@@ -56,6 +56,13 @@ any vendor and it notes their prices. `/vendorprices` says how many it has.
 | `foreverbuilds.io` | WoW Forever item stats for the upgrade finder | Downloaded once into `foreverbuilds-db.json.gz` the first time you press **Find upgrades**, refreshed every 14 days. |
 | `nether.wowhead.com`, `wow.zamimg.com` | Item tooltips, names of reagents nobody carries, and icons | Fetched in the background and cached in `wowhead-cache.json` and `icons\`. **Data > Fetch icons and tooltips** fills the cache in one go. |
 
+Icons and item names download automatically: when you open a bags window, pick a
+character on the Equipment tab, or start the window. To stop that, untick
+**Data > Download icons and names automatically**, or put
+`{"auto_download": false}` in `altstatus-settings.json` beside the scripts. Downloads then
+happen only when you ask (**Data > Fetch icons and tooltips**, the **Fetch icons** button,
+or **Find upgrades**).
+
 Offline, the window still opens. You just won't get icons or stats for items the caches
 don't have yet.
 
@@ -137,7 +144,7 @@ example `.\Get-AHPrice.ps1 -Args '--top','25'`.
 - The upgrade finder's stat weights are rough vanilla rules of thumb for levelling, in
   `ROLE_WEIGHTS` in `gearplan.py`. Change them to taste. Dungeon drops are chance-based,
   and quest chains aren't checked, only whether the quest itself is done.
-- The files these tools create (`sv-path.txt`, `gear-roles.json`, `wowhead-cache.json`,
+- The files these tools create (`sv-path.txt`, `altstatus-settings.json`, `gear-roles.json`, `wowhead-cache.json`,
   `foreverbuilds-db.json.gz`, `icons\`) are personal or caches, and `.gitignore` keeps
   them out of git.
 
