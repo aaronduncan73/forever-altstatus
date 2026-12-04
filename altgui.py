@@ -855,6 +855,7 @@ def launch(sv_dir):
                                    max(0, (root.winfo_screenwidth() - width) // 2),
                                    max(0, (root.winfo_screenheight() - height) // 3)))
     root.minsize(900, 560)
+    ttk.Style(root).configure("Treeview", rowheight=22)   # a little air between rows
     settings = load_settings()
     auto_var = tk.BooleanVar(value=bool(settings.get("auto_download", True)))
 
@@ -1368,7 +1369,7 @@ def launch(sv_dir):
 
     def source_text(s):
         if s["kind"] == "worn":
-            return "Worn now (%s): swap hands" % s.get("slot", "?")
+            return "Worn now"
         if s["kind"] == "crafted":
             if s.get("known", True):
                 return "Crafted: %s (%s)" % (s["prof"], s["who"])
@@ -1405,7 +1406,7 @@ def launch(sv_dir):
                   "def", "dodge", "parry", "block", "blockval"]
 
     def upgrade_lines(iid):
-        r, name, sources, rep_text, pct = upgrade_details[iid]
+        r, notes, sources, rep_text, pct = upgrade_details[iid]
         info = r["info"]
         cached = (art["cache"] or {}).get(str(r["item"])) or {}
         lines = [item_names.get(r["item"]) or cached.get("name") or "item %d" % r["item"]]
@@ -1425,6 +1426,7 @@ def launch(sv_dir):
                 lines.append("Requires level %d" % info["req"])
         lines.append("")
         lines.append("Upgrade: +%.1f points%s over %s" % (r["gain"], pct, rep_text))
+        lines += notes
         lines.append("From:")
         lines += ["  " + source_text(s) for s in sources]
         lines.append("Double-click for the item's Wowhead page")
@@ -1567,6 +1569,25 @@ def launch(sv_dir):
     upgrade_tab.tree.bind("<Return>", upgrade_open)
     compare_button.configure(command=compare_selected)
 
+    def layout_upgrade_columns(one_slot):
+        """With one slot picked, Slot and Replaces would say the same thing on
+        every row, so hide them and share their room out."""
+        tree = upgrade_tab.tree
+        tree.configure(displaycolumns=("Upgrade", "Req", "Gain", "Source") if one_slot
+                       else "#all")
+        total = max(tree.winfo_width(), 420) - 4
+        fixed = {"Req": 36, "Gain": 50}
+        if one_slot:
+            share = {"Upgrade": 0.45, "Source": 0.55}
+        else:
+            fixed["Slot"] = 66
+            share = {"Upgrade": 0.34, "Source": 0.36, "Replaces": 0.30}
+        spare = total - sum(fixed.values())
+        for column, width in fixed.items():
+            tree.column(column, width=width)
+        for column, part in share.items():
+            tree.column(column, width=int(spare * part))
+
     def show_upgrades(who):
         upgrade_tab.clear()
         upgrade_details.clear()
@@ -1620,14 +1641,18 @@ def launch(sv_dir):
             places = places_from([r for r in all_rows if r["slot"] == slot],
                                  by_zone_var.get(), both_hands=True)
         for r in rows:
+            # The table stays to name, level, gain and source; the rest of
+            # what is known about a row goes in its hover tooltip.
             name = item_names.get(r["item"]) or "item %d" % r["item"]
+            notes = []
             if r["info"]["random"]:
-                name += " (+random bonus)"
-            if r.get("swap_from"):
-                name += " (swap from %s)" % r["swap_from"]
-            elif not r.get("best", True):
-                name += " (better in the other hand)"
-            name += skill_note(who, r["info"])
+                notes.append("Rolls a random bonus, not counted in the gain")
+            if not r.get("best", True) and not r.get("swap_from"):
+                notes.append("Scores better in the other hand")
+            skill = skill_note(who, r["info"]).strip(" ()")
+            if skill:
+                notes.append(skill)
+                name += " (untrained)" if "not trained" in skill else " (low skill)"
             replaced = equipment.get(who, {}).get("slots", {}).get(r["slot_id"])
             rep_text = replaced["name"] if replaced else "(empty)"
             if r["replaces_random"]:
@@ -1636,15 +1661,15 @@ def launch(sv_dir):
             sources = sorted(r["sources"], key=lambda s: (s["kind"] != "worn",
                                                           s["kind"] != "quest"))
             src = source_text(sources[0])
-            if len(sources) > 1:
+            if len(sources) > 1 and sources[0]["kind"] != "worn":
                 src += "  (+%d more)" % (len(sources) - 1)
             req = r["info"]["req"] or ""
             iid = upgrade_tab.add(
-                (r["slot"], name, req, "%.1f%s" % (r["gain"], pct), src, rep_text),
+                (r["slot"], name, req, "%.1f" % r["gain"], src, rep_text),
                 {"Slot": r["slot_id"], "Upgrade": name.lower(), "Req": req or 0,
                  "Gain": r["gain"], "Source": src.lower(),
                  "Replaces": rep_text.lower()})
-            upgrade_details[iid] = (r, name, sources, rep_text, pct)
+            upgrade_details[iid] = (r, notes, sources, rep_text, pct)
         for p in places[:40]:
             d = p["detail"]
             if p["kind"] in ("dungeon", "raid"):
@@ -1675,8 +1700,14 @@ def launch(sv_dir):
         upgrade_tab.sort("Gain")
         places_tab.descending["Total gain"] = False
         places_tab.sort("Total gain")
+        layout_upgrade_columns(slot != "All slots")
         shown = ("the best 5 per slot" if slot == "All slots"
                  else "the top %d for %s" % (len(rows), slot))
+        if slot != "All slots" and rows:
+            shown += ", replacing %s" % (
+                (equipment.get(who, {}).get("slots", {}).get(rows[0]["slot_id"]) or
+                 {}).get("name", "nothing")
+                if slot not in ("Finger", "Trinket") else "the weaker one")
         note = ("%d upgrades for %s as %s up to level %d (showing %s), checked %s. "
                 % (len({r["item"] for r in all_rows}), who, role, row["level"] + ahead, shown, stamp))
         if any(r["replaces_random"] for r in rows):
