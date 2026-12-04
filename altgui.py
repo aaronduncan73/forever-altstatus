@@ -1109,15 +1109,31 @@ def launch(sv_dir):
             bind_tip(text, lines, colour)
         return box, text
 
+    doll_shown = {"name": None, "fetched": set()}
+
     def show_character(name):
+        draw_doll(name)
+        if by_name.get(name):
+            show_upgrades(name)
+        # Fetch this character's missing icons straight away, once per
+        # character per session; they appear as they arrive.
+        gear = equipment.get(name) or {"slots": {}}
+        missing = [item["item_id"] for item in gear["slots"].values()
+                   if item and icon_for(item["item_id"]) is None]
+        if missing and wowhead and ImageTk and name not in doll_shown["fetched"]:
+            doll_shown["fetched"].add(name)
+            run_fetch(missing, True, False)
+
+    def draw_doll(name):
         for child in grid.winfo_children():
             child.destroy()
+        hide_tip()
         row = by_name.get(name)
         gear = equipment.get(name) or {"slots": {}, "ail": 0, "guild": None}
+        doll_shown["name"] = name if row else None
         if not row:
             return
         heading.configure(text=name)
-        show_upgrades(name)
         bits = ["%d %s %s" % (row["level"], row["race"], row["class"])]
         if gear.get("guild"):
             bits.append("<%s>" % gear["guild"])
@@ -2244,21 +2260,25 @@ def launch(sv_dir):
 
     def show_arrived():
         arrived["queued"] = False
-        if not any(w.winfo_exists() for w in bag_windows.values()):
-            arrived["ids"].clear()
-            return
         # The cache file is only written every so often, so take the new
         # entries straight from the fetch rather than re-reading it.
         cache = dict(art["cache"] or {})
+        doll_stale = False
         for item_id, info in list(arrived["ids"].items()):
             cache[str(item_id)] = info
             if bag_photos.get(item_id) is None:
                 bag_photos.pop(item_id, None)       # try the icon file again
+            if item_id in photos and photos[item_id] is None:
+                photos.pop(item_id)
+                doll_stale = True
         arrived["ids"].clear()
         art["cache"] = cache
         for win in list(bag_windows.values()):
             if win.winfo_exists():
                 win.draw()
+        # The paper doll too, if it is showing an item that just arrived.
+        if doll_stale and doll_shown["name"]:
+            draw_doll(doll_shown["name"])
 
     def drain_fetch_queue():
         """Start the next fetch that was asked for while another ran."""
