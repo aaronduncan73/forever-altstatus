@@ -1,0 +1,8 @@
+## Interface: 16001, 20506
+## Title: VendorPrices
+## Notes: Remembers what vendors charge for their goods, for the offline Alt status window (/vendorprices)
+## Author: Aaron
+## Version: 1.0.0
+## SavedVariables: VendorPricesDB
+
+VendorPrices.lua

@@ -1,0 +1,11 @@
+# Personal settings and caches the tools write beside themselves
+sv-path.txt
+gear-roles.json
+wowhead-cache.json
+foreverbuilds-db.json.gz
+icons/
+*.csv
+
+# Python
+__pycache__/
+*.pyc
