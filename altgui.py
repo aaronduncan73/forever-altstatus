@@ -1325,6 +1325,8 @@ def launch(sv_dir):
             if not r.get("best", True) and not both_hands:
                 continue                      # one item can't fill both hands
             for s in r["sources"]:
+                if s["kind"] == "worn":
+                    continue                  # already owned: nowhere to go
                 if by_zone and s["kind"] == "quest" and s.get("zone"):
                     key = ("zone", s["zone"])
                     p = found.setdefault(key, {"kind": "zone", "name": s["zone"],
@@ -1365,6 +1367,8 @@ def launch(sv_dir):
         return sorted(found.values(), key=lambda p: -p["total"])
 
     def source_text(s):
+        if s["kind"] == "worn":
+            return "Worn now (%s): swap hands" % s.get("slot", "?")
         if s["kind"] == "crafted":
             if s.get("known", True):
                 return "Crafted: %s (%s)" % (s["prof"], s["who"])
@@ -1590,6 +1594,8 @@ def launch(sv_dir):
         kind = SOURCE_KINDS.get(source_var.get())
 
         def wanted(s):
+            if s["kind"] == "worn":
+                return True                   # swaps show under every source
             if kind == "crafted":
                 return s["kind"] == "crafted" and s.get("known", True)
             if kind == "learn":
@@ -1617,7 +1623,9 @@ def launch(sv_dir):
             name = item_names.get(r["item"]) or "item %d" % r["item"]
             if r["info"]["random"]:
                 name += " (+random bonus)"
-            if not r.get("best", True):
+            if r.get("swap_from"):
+                name += " (swap from %s)" % r["swap_from"]
+            elif not r.get("best", True):
                 name += " (better in the other hand)"
             name += skill_note(who, r["info"])
             replaced = equipment.get(who, {}).get("slots", {}).get(r["slot_id"])
@@ -1625,7 +1633,8 @@ def launch(sv_dir):
             if r["replaces_random"]:
                 rep_text += " *"
             pct = " (+%.0f%%)" % r["pct"] if r["pct"] is not None else ""
-            sources = sorted(r["sources"], key=lambda s: s["kind"] != "quest")
+            sources = sorted(r["sources"], key=lambda s: (s["kind"] != "worn",
+                                                          s["kind"] != "quest"))
             src = source_text(sources[0])
             if len(sources) > 1:
                 src += "  (+%d more)" % (len(sources) - 1)

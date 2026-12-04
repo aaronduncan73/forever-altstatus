@@ -843,11 +843,29 @@ class Planner:
         two_hand_now = bool(cur.get(16) and cur[16]["slot"] == "twohand")
         dual = level >= DUAL_WIELD.get(cls, 99)
 
+        # Each slot is judged on its own merits: a weapon worn in one hand is
+        # also a candidate for the other, as a swap (the player can always
+        # move it). It is only left out of the slot it already fills, and a
+        # ring or trinket isn't "moved" to its twin slot.
+        found = dict(found)
+        for sid in (16, 17):
+            worn_id = equipped.get(sid)
+            if worn_id and worn_id not in found:
+                found[worn_id] = []
+        worn_in = defaultdict(set)
+        for sid, worn_id in equipped.items():
+            worn_in[worn_id].add(sid)
+
         rows = []
         for item_id, sources in found.items():
-            if item_id in equipped.values():
-                continue
-            info = info_for(item_id)
+            here = worn_in.get(item_id, set())
+            if here and not here & {16, 17}:
+                continue                      # armour, rings, trinkets: already worn
+            if here:
+                # A worn weapon: its own slot's link carries its random suffix.
+                sources = list(sources) + [{"kind": "worn", "name": "Worn now",
+                                            "slot": SLOT_LABEL.get(min(here), "?")}]
+            info = info_for(item_id, links.get(min(here)) if here else None)
             if not info or not info["slot"] or \
                     not can_use(cls, max(level, min(info["req"], level + ahead)), info):
                 continue
@@ -879,7 +897,7 @@ class Planner:
             best_slot = max(options, key=lambda o: o[1])[0]
             for slot_id, gain in options:
                 base = current.get(slot_id, 0)
-                if gain < min_gain:
+                if gain < min_gain or slot_id in here:
                     continue
                 replaces = equipped.get(slot_id)
                 rows.append({"item": item_id, "slot_id": slot_id,
@@ -890,6 +908,7 @@ class Planner:
                              "replaces_random": bool(cur.get(slot_id) and
                                                      cur[slot_id]["random"]),
                              "best": slot_id == best_slot,
+                             "swap_from": SLOT_LABEL.get(min(here)) if here else None,
                              "sources": sources})
         rows.sort(key=lambda r: -r["gain"])
 
@@ -899,6 +918,8 @@ class Planner:
             if not r["best"]:
                 continue                  # one item can't fill both hands
             for s in r["sources"]:
+                if s["kind"] == "worn":
+                    continue              # nowhere to go: already owned
                 key = (s["kind"], s["name"])
                 p = places.setdefault(key, {"kind": s["kind"], "name": s["name"],
                                             "detail": s, "slots": {}})
