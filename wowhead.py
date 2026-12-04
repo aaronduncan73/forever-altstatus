@@ -32,7 +32,8 @@ ICON_DIR = os.path.join(HERE, "icons")
 TOOLTIP_URL = "https://nether.wowhead.com/forever/tooltip/item/%d?locale=0"
 ICON_URL = "https://wow.zamimg.com/images/wow/icons/large/%s.jpg"
 HEADERS = {"User-Agent": "Mozilla/5.0 (altstatus offline tool; personal use)"}
-THROTTLE = 0.4                      # seconds between requests in a bulk fetch
+THROTTLE = 0.15                     # seconds between requests, per worker
+WORKERS = 4                         # parallel downloads in a bulk fetch
 
 COMMENT = re.compile(r"<!--.*?-->", re.S)
 # Opening tags break lines too: "Binds when picked up<table><tr><td>Hands"
@@ -135,37 +136,64 @@ def icon_file(item_id, cache=None):
     return path if os.path.exists(path) else None
 
 
-def prime(item_ids, progress=None, with_icons=True):
+def prime(item_ids, progress=None, with_icons=True, on_item=None):
     """Fetch everything not already cached. -> (fetched, failed, skipped).
 
-    `progress` is called as progress(done, total, item_id) if given, so a
-    caller can drive a progress bar.
+    A few downloads run at once, and each item's icon is fetched straight
+    after its tooltip, so icons start arriving within a second or two rather
+    than after every tooltip is in. `progress(done, total, item_id)` is called
+    as each item finishes; `on_item(item_id, info)` once an item's icon is on disk
+    (or its tooltip, without icons), so a window can show it straight away.
+    Both are called from worker threads.
     """
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+
     cache = load_cache()
     wanted = [int(i) for i in dict.fromkeys(item_ids)]
     todo = [i for i in wanted if str(i) not in cache]
-    fetched = failed = 0
+    # Cached tooltips whose icon file never came down still need the icon.
+    icon_only = [i for i in wanted if str(i) in cache and with_icons
+                 and (cache[str(i)] or {}).get("icon")
+                 and not icon_file(i, cache)]
+    jobs = todo + icon_only
+    lock = threading.Lock()
+    counts = {"fetched": 0, "failed": 0, "done": 0}
 
-    for position, item_id in enumerate(todo, 1):
+    def one(item_id):
+        info = cache.get(str(item_id))
+        if info is None:
+            try:
+                info = fetch(item_id)
+            except Exception:                   # 404, rate limit, no network
+                with lock:
+                    counts["failed"] += 1
+                    counts["done"] += 1
+                time.sleep(THROTTLE)
+                return
+            with lock:
+                cache[str(item_id)] = info
+                counts["fetched"] += 1
+            time.sleep(THROTTLE)
+        if with_icons:
+            ensure_icon(info.get("icon"))
+        with lock:
+            counts["done"] += 1
+            done = counts["done"]
         if progress:
-            progress(position, len(todo), item_id)
-        try:
-            cache[str(item_id)] = fetch(item_id)
-            fetched += 1
-        except Exception:                       # 404, rate limit, no network
-            failed += 1
-        time.sleep(THROTTLE)
-        if fetched and fetched % 20 == 0:
-            save_cache(cache)                   # checkpoint a long first run
+            progress(done, len(jobs), item_id)
+        if on_item:
+            on_item(item_id, info)
 
-    if with_icons:
-        for item_id in wanted:
-            info = cache.get(str(item_id))
-            if info:
-                ensure_icon(info.get("icon"))
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        for n, _ in enumerate(pool.map(one, jobs), 1):
+            if n % 25 == 0:
+                with lock:
+                    snapshot = dict(cache)
+                save_cache(snapshot)            # checkpoint a long first run
 
     save_cache(cache)
-    return fetched, failed, len(wanted) - len(todo)
+    return counts["fetched"], counts["failed"], len(wanted) - len(todo)
 
 
 # --------------------------------------------------------------------------

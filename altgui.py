@@ -1518,6 +1518,7 @@ def launch(sv_dir):
 
         def finish(result, err):
             fetching["busy"] = False
+            root.after(0, drain_fetch_queue)
             upgrade_button.state(["!disabled"])
             if err is not None:
                 upgrade_note.configure(text="Could not check upgrades: %s" % err)
@@ -2124,6 +2125,11 @@ def launch(sv_dir):
             ids = [s["id"] for slots in b["bag_slots"] + (b["bank_slots"] or [])
                    for s in slots if s]
             missing = [i for i in dict.fromkeys(ids) if bag_icon(i) is None]
+            if missing and wowhead and ImageTk and not win.auto_fetched:
+                # Once per window: fetch them straight away. They fill in as
+                # they arrive, and are cached so the next opening is instant.
+                win.auto_fetched = True
+                run_fetch(missing, True, False)
             if missing and wowhead and ImageTk and not fetching["busy"]:
                 fetch_btn.configure(text="Fetch %d icons" % len(missing),
                                     command=lambda: run_fetch(missing, True, False))
@@ -2132,6 +2138,7 @@ def launch(sv_dir):
                 fetch_btn.pack_forget()
 
         win.draw = draw
+        win.auto_fetched = False
         query_var.trace_add("write", lambda *_: draw())
         win.bind("<Destroy>", lambda e: hide_tip() if e.widget is win else None)
         draw()
@@ -2225,13 +2232,49 @@ def launch(sv_dir):
                         ids.append(r["item"])
         return list(dict.fromkeys(ids))
 
+    arrived = {"ids": {}, "queued": False}
+
+    def icon_arrived(item_id, info):
+        """Called on a worker thread as each item lands: batch them and
+        redraw the open bag windows at most a few times a second."""
+        arrived["ids"][item_id] = info
+        if not arrived["queued"]:
+            arrived["queued"] = True
+            root.after(300, show_arrived)
+
+    def show_arrived():
+        arrived["queued"] = False
+        if not any(w.winfo_exists() for w in bag_windows.values()):
+            arrived["ids"].clear()
+            return
+        # The cache file is only written every so often, so take the new
+        # entries straight from the fetch rather than re-reading it.
+        cache = dict(art["cache"] or {})
+        for item_id, info in list(arrived["ids"].items()):
+            cache[str(item_id)] = info
+            if bag_photos.get(item_id) is None:
+                bag_photos.pop(item_id, None)       # try the icon file again
+        arrived["ids"].clear()
+        art["cache"] = cache
+        for win in list(bag_windows.values()):
+            if win.winfo_exists():
+                win.draw()
+
+    def drain_fetch_queue():
+        """Start the next fetch that was asked for while another ran."""
+        if fetching.get("queue") and not fetching["busy"]:
+            run_fetch(*fetching["queue"].pop(0))
+
     def run_fetch(ids, with_icons, quiet):
         """Fill the Wowhead cache for `ids` on a worker thread so the window
         stays responsive. Every Tk call goes back through root.after, because
         Tk is not thread-safe. One fetch at a time, since both write the cache.
         `quiet` (the automatic name lookup) keeps failures out of the way: no
         network just leaves the "item 1234" fallback showing."""
-        if fetching["busy"] or not ids:
+        if not ids:
+            return
+        if fetching["busy"]:
+            fetching.setdefault("queue", []).append((ids, with_icons, quiet))
             return
         fetching["busy"] = True
         show_recipes()                  # the hint says a lookup is running
@@ -2245,7 +2288,8 @@ def launch(sv_dir):
                     % (done, total, item_id))
             try:
                 got, bad, had = wowhead.prime(ids, progress=progress,
-                                              with_icons=with_icons)
+                                              with_icons=with_icons,
+                                              on_item=icon_arrived)
             except Exception as err:
                 root.after(0, lambda e=err: finish(None, e))
                 return
@@ -2253,6 +2297,7 @@ def launch(sv_dir):
 
         def finish(counts, err):
             fetching["busy"] = False
+            root.after(0, drain_fetch_queue)
             if err is not None:
                 status.configure(text="Fetch failed: %s" % err)
                 show_recipes()
