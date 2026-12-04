@@ -64,6 +64,31 @@ try:
 except ImportError:
     gearplan = None
 ROLES_FILE = os.path.join(HERE, "gear-roles.json")       # role picked per character
+SETTINGS_FILE = os.path.join(HERE, "altstatus-settings.json")
+# auto_download: look up missing icons and item names on Wowhead without being
+# asked (when a bags window opens, a character is picked on the Equipment tab,
+# and at startup). Off means only the Data menu and Fetch buttons download.
+DEFAULT_SETTINGS = {"auto_download": True}
+
+
+def load_settings():
+    settings = dict(DEFAULT_SETTINGS)
+    try:
+        with open(SETTINGS_FILE, encoding="utf-8") as fh:
+            saved = json.load(fh)
+        if isinstance(saved, dict):
+            settings.update(saved)
+    except (OSError, ValueError):
+        pass
+    return settings
+
+
+def save_settings(settings):
+    try:
+        with open(SETTINGS_FILE, "w", encoding="utf-8") as fh:
+            json.dump(settings, fh, indent=1, sort_keys=True)
+    except OSError:
+        pass
 
 ITEM_LINK = re.compile(r"Hitem:(\d+)[^|]*\|h\[([^\]]+)\]")
 ITEM_ID = re.compile(r"Hitem:(\d+)")
@@ -822,7 +847,15 @@ def launch(sv_dir):
 
     root = tk.Tk()
     root.title("Alt status - WoW Forever")
-    root.geometry("1200x700")
+    # Big enough for the Equipment tab, but never larger than the screen.
+    width = min(1360, root.winfo_screenwidth() - 40)
+    height = min(820, root.winfo_screenheight() - 80)
+    root.geometry("%dx%d+%d+%d" % (width, height,
+                                   max(0, (root.winfo_screenwidth() - width) // 2),
+                                   max(0, (root.winfo_screenheight() - height) // 3)))
+    root.minsize(900, 560)
+    settings = load_settings()
+    auto_var = tk.BooleanVar(value=bool(settings.get("auto_download", True)))
 
     # ---- which characters are shown, on every tab at once -----------------
     shown = {name: tk.BooleanVar(value=True) for name in order}
@@ -981,23 +1014,26 @@ def launch(sv_dir):
     slot_pick = ttk.Combobox(upgrade_bar, textvariable=slot_var, state="readonly",
                              width=11, values=UPGRADE_SLOTS)
     slot_pick.pack(side="left", padx=(6, 0))
-    ttk.Label(upgrade_bar, text="Levels ahead:").pack(side="left", padx=(14, 0))
+    # A second row, so the Equipment tab fits a narrower window.
+    upgrade_bar2 = ttk.Frame(upgrade_box)
+    upgrade_bar2.pack(side="top", fill="x", pady=(2, 2))
+    ttk.Label(upgrade_bar2, text="Levels ahead:").pack(side="left")
     ahead_var = tk.IntVar(value=5)
-    ahead_pick = ttk.Spinbox(upgrade_bar, from_=0, to=15, width=4, textvariable=ahead_var)
+    ahead_pick = ttk.Spinbox(upgrade_bar2, from_=0, to=15, width=4, textvariable=ahead_var)
     ahead_pick.pack(side="left", padx=(6, 0))
-    ttk.Label(upgrade_bar, text="Source:").pack(side="left", padx=(14, 0))
+    ttk.Label(upgrade_bar2, text="Source:").pack(side="left", padx=(14, 0))
     SOURCE_KINDS = {"All sources": None, "Quests": "quest", "Dungeons": "dungeon",
                     "Raids": "raid", "Crafted by my alts": "crafted",
                     "Crafted (recipes to learn)": "learn"}
     source_var = tk.StringVar(value="All sources")
-    source_pick = ttk.Combobox(upgrade_bar, textvariable=source_var, state="readonly",
+    source_pick = ttk.Combobox(upgrade_bar2, textvariable=source_var, state="readonly",
                                width=17, values=list(SOURCE_KINDS))
     source_pick.pack(side="left", padx=(6, 0))
     by_zone_var = tk.BooleanVar(value=True)
-    ttk.Checkbutton(upgrade_bar, text="Quests by zone", variable=by_zone_var,
+    ttk.Checkbutton(upgrade_bar2, text="Quests by zone", variable=by_zone_var,
                     command=lambda: picked_character() and show_upgrades(picked_character())
                     ).pack(side="left", padx=(14, 0))
-    upgrade_note = ttk.Label(upgrade_box, anchor="w", padding=(2, 4), wraplength=700,
+    upgrade_note = ttk.Label(upgrade_box, anchor="w", padding=(2, 4), wraplength=480,
                              justify="left")
     upgrade_note.pack(side="top", fill="x")
     upgrade_split = ttk.PanedWindow(upgrade_box, orient="vertical")
@@ -1120,7 +1156,8 @@ def launch(sv_dir):
         gear = equipment.get(name) or {"slots": {}}
         missing = [item["item_id"] for item in gear["slots"].values()
                    if item and icon_for(item["item_id"]) is None]
-        if missing and wowhead and ImageTk and name not in doll_shown["fetched"]:
+        if missing and wowhead and ImageTk and auto_var.get() \
+                and name not in doll_shown["fetched"]:
             doll_shown["fetched"].add(name)
             run_fetch(missing, True, False)
 
@@ -2141,7 +2178,8 @@ def launch(sv_dir):
             ids = [s["id"] for slots in b["bag_slots"] + (b["bank_slots"] or [])
                    for s in slots if s]
             missing = [i for i in dict.fromkeys(ids) if bag_icon(i) is None]
-            if missing and wowhead and ImageTk and not win.auto_fetched:
+            if missing and wowhead and ImageTk and not win.auto_fetched \
+                    and auto_var.get():
                 # Once per window: fetch them straight away. They fill in as
                 # they arrive, and are cached so the next opening is instant.
                 win.auto_fetched = True
@@ -2355,7 +2393,7 @@ def launch(sv_dir):
         """Look up just the recipe items no saved file names - typically
         vendor reagents nobody has carried yet. Each is fetched once and then
         cached, so after the first time this finds nothing to do."""
-        if not wowhead:
+        if not wowhead or not auto_var.get():
             return
         missing = [i for i in recipe_item_ids() if not item_names.get(i)]
         if missing:
@@ -2364,6 +2402,15 @@ def launch(sv_dir):
     if wowhead:
         data_menu.add_command(label="Fetch icons and tooltips from Wowhead",
                               command=fetch_art)
+
+        def toggle_auto():
+            settings["auto_download"] = bool(auto_var.get())
+            save_settings(settings)
+            status.configure(text="Automatic Wowhead downloads %s (saved in %s)."
+                             % ("on" if auto_var.get() else "off",
+                                os.path.basename(SETTINGS_FILE)))
+        data_menu.add_checkbutton(label="Download icons and names automatically",
+                                  variable=auto_var, command=toggle_auto)
     else:
         data_menu.add_command(label="wowhead.py not found", state="disabled")
     if not ImageTk:
