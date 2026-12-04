@@ -126,6 +126,9 @@ The window has these tabs:
 - **Equipment**: a paper doll for any character, and **Find upgrades**, which lists quest
   rewards, dungeon drops and craftable items near the character's level that beat what
   they're wearing, grouped by zone or dungeon. Pick the character's role in the box beside it.
+  Hover an upgrade for its stats and where it comes from, double-click it for its Wowhead
+  page, or Ctrl-click several and press **Compare** for a side-by-side table against what
+  each would replace. Drag the divider beside the paper doll to give the lists more room.
 - **Professions**: every character's ranks in one grid. Click one to list their recipes.
 - **Reputation & skills**: reputations, colour-coded by standing, and weapon skills.
 - **Bags**: each character's bag and bank bag sizes at a glance (a gold corner means
