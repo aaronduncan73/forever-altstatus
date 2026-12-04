@@ -1,0 +1,155 @@
+# Forever Alt Status
+
+See every WoW Forever character on your account (levels, rested XP, gold, gear,
+professions, reputations, bags and bank) without logging in, plus a gear upgrade
+finder that tells you which quests and dungeons are worth doing next.
+
+Everything is read from the files your addons write when a character logs out, so the
+game doesn't have to be running. Log each character in and out once after installing
+the addons below, and they'll show up.
+
+```powershell
+.\Get-AltStatus.ps1          # a table in the console
+.\Get-AltStatus.ps1 -Gui     # the window
+```
+
+## What you need
+
+### 1. Windows and Python
+
+| Need | Why | Notes |
+|---|---|---|
+| **Windows PowerShell 5.1** or PowerShell 7 | runs `Get-AltStatus.ps1` | Built into Windows 10 and 11. |
+| **Python 3.9 or newer** | the scripts themselves | Install from [python.org](https://www.python.org/downloads/windows/). Leave **tcl/tk and IDLE** ticked (it's on by default), because the window needs `tkinter`. The Microsoft Store "python" shortcut doesn't count; the script skips it. |
+| **Pillow** (optional) | item icons in the Equipment and bags windows | `py -m pip install pillow`. Without it you get lettered boxes instead of icons; everything else works. |
+
+Nothing else needs installing: the scripts use only Python's standard library, apart from
+Pillow.
+
+### 2. Addons (in game)
+
+The scripts read what these addons save. Only the first is required; each of the others
+switches on part of the window and the rest still works without it.
+
+| Addon | Required? | What it gives the tools |
+|---|---|---|
+| **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, where each character is parked (`DataStore_Characters`); equipped gear (`DataStore_Inventory`); reputation fallback (`DataStore_Reputations`). |
+| **AltsForever** | Recommended | Professions, recipes, reputations and weapon skills. |
+| **Baganator** (includes **Syndicator**) | Recommended | Bags, bank and mail contents for the Items and Bags tabs and the bags window, plus random suffixes ("of the Monkey") on gear. |
+| **Questie** | For upgrades | Which quests each character has already done, and the quest database (`QuestieDB`) with quest rewards, levels and zones. |
+| **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances (`AtlasLootClassic_DungeonsAndRaids`). |
+| **Skillet** | Optional | Which reagents vendors sell, and profession ranks for a character AltsForever hasn't seen. Also the recipe list for "Crafted (recipes to learn)". |
+| **Auctionator** | Optional | Auction house prices on the Items tab, and `Get-AHPrice.ps1`. |
+| **VendorPrices** | Optional | What vendors charge for reagents. It's a small addon included in this repository, see below. |
+
+#### Installing VendorPrices
+
+Copy the `addon\VendorPrices` folder into
+`<WoW>\_forever_\Interface\AddOns\` so that you end up with
+`...\Interface\AddOns\VendorPrices\VendorPrices.toc`. In game there's nothing to do: open
+any vendor and it notes their prices. `/vendorprices` says how many it has.
+
+### 3. Internet (optional)
+
+| Site | Used for | When |
+|---|---|---|
+| `foreverbuilds.io` | WoW Forever item stats for the upgrade finder | Downloaded once into `foreverbuilds-db.json.gz` the first time you press **Find upgrades**, refreshed every 14 days. |
+| `nether.wowhead.com`, `wow.zamimg.com` | Item tooltips, names of reagents nobody carries, and icons | Fetched in the background and cached in `wowhead-cache.json` and `icons\`. **Data > Fetch icons and tooltips** fills the cache in one go. |
+
+Offline, the window still opens. You just won't get icons or stats for items the caches
+don't have yet.
+
+## Setting up
+
+1. Install Python and the addons above, and log each character in and out once.
+2. Download this repository (**Code > Download ZIP** on GitHub, or `git clone`) and unzip
+   it anywhere.
+3. Open PowerShell in that folder and run `.\Get-AltStatus.ps1`.
+
+If PowerShell says running scripts is disabled, run this once (it only affects your own
+account):
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+If the files came from a downloaded ZIP, Windows may also block them. Unblock them with:
+
+```powershell
+Get-ChildItem -Recurse | Unblock-File
+```
+
+### Where it looks for your saved data
+
+The tools need WoW Forever's SavedVariables folder:
+`<WoW>\_forever_\WTF\Account\<ACCOUNT NAME>\SavedVariables`. They look, in this order:
+
+1. the `ALTSTATUS_SV` environment variable,
+2. `sv-path.txt` beside the scripts (see below),
+3. a World of Warcraft folder the scripts are inside (if you unzip them into your WoW
+   folder, for example),
+4. the WoW folder Battle.net recorded in the registry,
+5. `World of Warcraft`, `Program Files (x86)\World of Warcraft`,
+   `Program Files\World of Warcraft`, `Games\World of Warcraft` and
+   `Blizzard\World of Warcraft` on every drive.
+
+With more than one account, the one played most recently wins. If yours isn't found, or
+you want a different account, point at it once and it's remembered:
+
+```powershell
+.\Get-AltStatus.ps1 -Sv 'D:\Games\World of Warcraft\_forever_\WTF\Account\MYACCOUNT\SavedVariables' -Remember
+```
+
+## Using it
+
+```powershell
+.\Get-AltStatus.ps1                      # table, highest level first
+.\Get-AltStatus.ps1 -Gui                 # the window
+.\Get-AltStatus.ps1 -Sort rest           # most rested first (also gold, xp, played, full, ...)
+.\Get-AltStatus.ps1 -Sort full -MinLevel 10
+.\Get-AltStatus.ps1 -Class Mage, Rogue
+.\Get-AltStatus.ps1 -Name 'thor*'
+.\Get-AltStatus.ps1 -Csv | Set-Content alts.csv -Encoding UTF8
+Get-Help .\Get-AltStatus.ps1 -Full      # every option
+```
+
+The window has these tabs:
+
+- **Characters**: level, XP, rested (stored, and estimated now), gold, played, where they're parked.
+- **Equipment**: a paper doll for any character, and **Find upgrades**, which lists quest
+  rewards, dungeon drops and craftable items near the character's level that beat what
+  they're wearing, grouped by zone or dungeon. Pick the character's role in the box beside it.
+- **Professions**: every character's ranks in one grid. Click one to list their recipes.
+- **Reputation & skills**: reputations, colour-coded by standing, and weapon skills.
+- **Bags**: each character's bag and bank bag sizes at a glance (a gold corner means
+  soulbound). Click a character for a Baganator-style bags and bank window.
+- **Items**: search every bag, bank and mailbox at once.
+
+F5 re-reads everything, so you can leave the window open while you play.
+
+`Get-AHPrice.ps1` reports Auctionator's last scanned prices from the console, for
+example `.\Get-AHPrice.ps1 -Args '--top','25'`.
+
+## Good to know
+
+- Rested XP is a snapshot from logout. The "est." column projects it forward at vanilla
+  rates.
+- The upgrade finder's stat weights are rough vanilla rules of thumb for levelling, in
+  `ROLE_WEIGHTS` in `gearplan.py`. Change them to taste. Dungeon drops are chance-based,
+  and quest chains aren't checked, only whether the quest itself is done.
+- The files these tools create (`sv-path.txt`, `gear-roles.json`, `wowhead-cache.json`,
+  `foreverbuilds-db.json.gz`, `icons\`) are personal or caches, and `.gitignore` keeps
+  them out of git.
+
+## Files
+
+| File | What it is |
+|---|---|
+| `Get-AltStatus.ps1` | The entry point. Finds Python and runs `altstatus.py`. |
+| `altstatus.py` | Console table and the SavedVariables search. |
+| `altgui.py` | The window. |
+| `gearplan.py` | The upgrade finder. |
+| `wowhead.py` | Icon and tooltip cache. |
+| `ahprice.py`, `Get-AHPrice.ps1` | Auctionator prices. |
+| `luasv.py` | Reads the addons' saved `.lua` files. |
+| `addon\VendorPrices\` | The VendorPrices addon. |

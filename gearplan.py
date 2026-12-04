@@ -1,0 +1,968 @@
+#!/usr/bin/env python3
+"""Gear upgrade finder for the Alt status window (Equipment tab).
+
+For one character, list the quest rewards and dungeon drops at or near their
+level that would beat what they are wearing, and which quests and dungeons
+are worth doing for gear.
+
+Where everything comes from, and how sure it is:
+
+    AtlasLoot (installed addon)   dungeon loot tables, boss by boss, with each
+                                  dungeon's level range, and drop chances.
+                                  Interface/AddOns/AtlasLootClassic_DungeonsAndRaids
+    QuestieDB (installed addon)   which quests reward which items, each quest's
+                                  level, zone, race/class limits; each item's
+                                  class (armour/weapon) and required level.
+                                  Interface/AddOns/QuestieDB
+    Questie (saved variables)     the quests each character has completed, so
+                                  those rewards are left out.
+    foreverbuilds item database   item stats (slot, armour, stats, weapon DPS,
+                                  class limits) and the random-suffix table,
+                                  from foreverbuilds.io/sim-engine/<build>/
+                                  database.json.gz, built from the WoW Forever
+                                  game data by wowsims/forever. Saved as
+                                  tools/foreverbuilds-db.json.gz, refreshed
+                                  every 14 days. Random suffixes ("of the
+                                  Monkey") on worn items are read from the
+                                  item links in the saved variables.
+    Wowhead tooltips              fallback stats for items the database lacks,
+                                  plus whether a quest/drop item rolls a random
+                                  suffix. Cached in wowhead-cache.json.
+
+    STAT WEIGHTS                  NOT from any data file. They are rough
+                                  vanilla-era (level 60 cap) rules of thumb,
+                                  levelling-oriented, written into ROLE_WEIGHTS
+                                  below. Change them to taste.
+    PROFICIENCIES                 vanilla rules: mail/plate at 40, which
+                                  weapons each class can train. Also an
+                                  assumption about Forever, in USABLE below.
+
+Not handled: an upgrade that rolls a random suffix scores on its base stats
+only (which suffix you get is random); enchants on worn items; quest chains and prerequisites
+are not checked, only whether a quest itself is done; "Use:" and "Chance on
+hit:" effects score nothing.
+"""
+import base64
+import os
+import re
+import struct
+from collections import defaultdict
+
+# --------------------------------------------------------------------------
+# Paths
+# --------------------------------------------------------------------------
+def game_dir(sv_dir):
+    """_forever_ from ..._forever_/WTF/Account/<account>/SavedVariables."""
+    return os.path.normpath(os.path.join(sv_dir, os.pardir, os.pardir, os.pardir, os.pardir))
+
+
+def addon_file(sv_dir, *parts):
+    return os.path.join(game_dir(sv_dir), "Interface", "AddOns", *parts)
+
+
+# --------------------------------------------------------------------------
+# A small CBOR reader: QuestieDB stores its rows as base64 CBOR in its .toc,
+# and the standard library has no CBOR. Only the parts QuestieDB uses.
+# --------------------------------------------------------------------------
+def _cbor(data, pos=0):
+    head = data[pos]
+    major, info = head >> 5, head & 31
+    pos += 1
+    if info < 24:
+        value = info
+    elif info == 24:
+        value = data[pos]; pos += 1
+    elif info == 25:
+        value = struct.unpack(">H", data[pos:pos + 2])[0]; pos += 2
+    elif info == 26:
+        if major == 7:
+            return struct.unpack(">f", data[pos:pos + 4])[0], pos + 4
+        value = struct.unpack(">I", data[pos:pos + 4])[0]; pos += 4
+    elif info == 27:
+        if major == 7:
+            return struct.unpack(">d", data[pos:pos + 8])[0], pos + 8
+        value = struct.unpack(">Q", data[pos:pos + 8])[0]; pos += 8
+    else:
+        raise ValueError("indefinite CBOR not supported")
+    if major == 0:
+        return value, pos
+    if major == 1:
+        return -1 - value, pos
+    if major in (2, 3):
+        raw = data[pos:pos + value]
+        return raw.decode("utf-8", "replace"), pos + value
+    if major == 4:
+        out = []
+        for _ in range(value):
+            item, pos = _cbor(data, pos)
+            out.append(item)
+        return out, pos
+    if major == 5:
+        out = {}
+        for _ in range(value):
+            key, pos = _cbor(data, pos)
+            item, pos = _cbor(data, pos)
+            out[key] = item
+        return out, pos
+    if major == 6:
+        return _cbor(data, pos)            # tag: take the tagged value
+    if major == 7:
+        return {20: False, 21: True, 22: None}.get(value), pos
+    raise ValueError("bad CBOR")
+
+
+def cbor_loads(data):
+    return _cbor(data, 0)[0]
+
+
+# --------------------------------------------------------------------------
+# QuestieDB
+# --------------------------------------------------------------------------
+class QuestieDB:
+    """Reads items and quests from QuestieDB's baked .toc metadata."""
+
+    ITEM = {"name": 1, "quest_rewards": 6, "item_level": 9, "req_level": 10,
+            "class": 12, "subclass": 13}
+    QUEST = {"name": 1, "req_level": 4, "level": 5, "races": 6, "classes": 7,
+             "zone": 17}
+
+    def __init__(self, sv_dir):
+        self.meta = {}
+        path = addon_file(sv_dir, "QuestieDB", "QuestieDB_Forever.toc")
+        if not os.path.exists(path):
+            path = addon_file(sv_dir, "QuestieDB", "QuestieDB.toc")
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                if line.startswith("## X-Item-") or line.startswith("## X-Quest-"):
+                    key, _, value = line[5:].rstrip("\r\n").partition(": ")
+                    self.meta[key] = value
+        self._items, self._quests = {}, {}
+
+    def _get(self, key):
+        value = self.meta.get(key)
+        if value and value.startswith("~"):
+            parts = int(value.strip("~"))
+            value = "".join(self.meta[key + "-%d" % i] for i in range(1, parts + 1))
+        return value
+
+    def _decode(self, key):
+        value = self._get(key)
+        return cbor_loads(base64.b64decode(value)) if value else None
+
+    def item(self, item_id):
+        if item_id not in self._items:
+            row = self._decode("Item-%d-S" % item_id)
+            info = None
+            if isinstance(row, dict):
+                info = {k: row.get(i) for k, i in self.ITEM.items() if i != 6}
+                info["quest_rewards"] = self._decode("Item-%d-6" % item_id) or []
+            self._items[item_id] = info
+        return self._items[item_id]
+
+    def quest(self, quest_id):
+        if quest_id not in self._quests:
+            row = self._decode("Quest-%d-S" % quest_id)
+            self._quests[quest_id] = {k: row.get(i) for k, i in self.QUEST.items()} \
+                if isinstance(row, dict) else None
+        return self._quests[quest_id]
+
+    def reward_items(self):
+        """Every item ID some quest rewards."""
+        return [int(m.group(1)) for k in self.meta
+                for m in [re.match(r"Item-(\d+)-6$", k)] if m]
+
+
+def zone_names(sv_dir):
+    """{areaID: "Zone Name"} from QuestieDB's zone enum (NAME_IN_CAPS = id)."""
+    path = addon_file(sv_dir, "QuestieDB", "src", "corrections", "enum", "zones.lua")
+    names = {}
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for name, number in re.findall(r"^\s*([A-Z][A-Z0-9_]+)\s*=\s*(\d+)", fh.read(), re.M):
+                names.setdefault(int(number), name.replace("_", " ").title()
+                                 .replace("'S", "'s").replace(" Of ", " of ")
+                                 .replace(" The ", " the "))
+    except OSError:
+        pass
+    return names
+
+
+# --------------------------------------------------------------------------
+# AtlasLoot
+# --------------------------------------------------------------------------
+DUNGEON_START = re.compile(r'^data\["([^"]+)"\]\s*=\s*\{', re.M)
+
+
+NICE_NAMES = {"Ragefire": "Ragefire Chasm", "Zul'Farrak": "Zul'Farrak",
+              "TheTempleOfAtal'Hakkar": "Sunken Temple (Atal'Hakkar)"}
+
+
+def _pretty(key):
+    if key in NICE_NAMES:
+        return NICE_NAMES[key]
+    text = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", key)
+    text = re.sub(r"(?<=[a-z])of ", " of ", text)
+    return text.replace("Of", "of").replace(" The ", " the ").strip()
+
+
+def atlasloot_dungeons(sv_dir):
+    """-> list of {key, name, forever, levels (enter, min, max), bosses:
+    [{name, npc, items: [itemID]}]}. Raids are left out."""
+    path = addon_file(sv_dir, "AtlasLootClassic_DungeonsAndRaids", "data.lua")
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        text = fh.read()
+    rates = drop_rates(sv_dir)
+    starts = [(m.start(), m.group(1)) for m in DUNGEON_START.finditer(text)]
+    out = []
+    for n, (start, key) in enumerate(starts):
+        body = text[start:starts[n + 1][0] if n + 1 < len(starts) else len(text)]
+        content = re.search(r"ContentType\s*=\s*(\w+)", body)
+        content = content.group(1) if content else ""
+        raid = "RAID" in content
+        if "DUNGEON" not in content and not raid:
+            continue
+        levels = re.search(r"^\s*LevelRange\s*=\s*(?:GetForVersion\()?\{\s*(\d+),\s*(\d+),\s*(\d+)",
+                           body, re.M)
+        if levels:
+            levels = tuple(int(x) for x in levels.groups())
+        elif raid:
+            levels = (58, 60, 60)            # raids give no range: level-60 content
+        else:
+            continue
+        name = re.search(r'^\s*name\s*=\s*"([^"]+)"', body, re.M)
+        bosses = []
+        # Each boss block: name = ..., optional npcID, then item rows.
+        for block in re.split(r"\n\t\t\{", body)[1:]:
+            boss = re.search(r'name\s*=\s*(?:AL\["([^"]+)"\]|"([^"]+)")', block)
+            npc = re.search(r"npcID\s*=\s*\{?\s*(\d+)", block)
+            items = [int(i) for i in re.findall(r"\{\s*\d+\s*,\s*(\d{2,})\s*[,}]", block)]
+            if boss and items:
+                npc_id = int(npc.group(1)) if npc else None
+                bosses.append({"name": boss.group(1) or boss.group(2), "npc": npc_id,
+                               "items": items,
+                               "rates": rates.get(npc_id, {}) if npc_id else {}})
+        out.append({"key": key,
+                    "name": name.group(1) if name else _pretty(key),
+                    "forever": "FOREVER" in content,
+                    "raid": raid,
+                    "levels": levels,
+                    "bosses": bosses})
+    return out
+
+
+def drop_rates(sv_dir):
+    """{npcID: {itemID: percent}} from AtlasLoot's droprate.lua."""
+    path = addon_file(sv_dir, "AtlasLootClassic_DungeonsAndRaids", "droprate.lua")
+    rates = {}
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    except OSError:
+        return rates
+    for npc, body in re.findall(r"\[(\d+)\]\s*=\s*\{([^{}]*)\}", text):
+        rates[int(npc)] = {int(i): float(p) for i, p in
+                           re.findall(r"\[(\d+)\]\s*=\s*([\d.]+)", body)}
+    return rates
+
+
+# --------------------------------------------------------------------------
+# Tooltips -> stats
+# --------------------------------------------------------------------------
+SLOTS = {"Head": "head", "Neck": "neck", "Shoulder": "shoulder", "Back": "back",
+         "Chest": "chest", "Shirt": "shirt", "Tabard": "tabard", "Wrist": "wrist",
+         "Hands": "hands", "Waist": "waist", "Legs": "legs", "Feet": "feet",
+         "Finger": "finger", "Trinket": "trinket", "Main Hand": "mainhand",
+         "One-Hand": "onehand", "Two-Hand": "twohand", "Off Hand": "offhand",
+         "Held In Off-hand": "holdable", "Ranged": "ranged", "Thrown": "ranged",
+         "Relic": "ranged", "Projectile": None}
+ARMOR_TYPES = {"Cloth", "Leather", "Mail", "Plate"}
+WEAPON_TYPES = {"Sword", "Axe", "Mace", "Dagger", "Fist Weapon", "Polearm", "Staff",
+                "Bow", "Gun", "Crossbow", "Wand", "Thrown", "Shield", "Totem",
+                "Idol", "Libram", "Fishing Pole"}
+STAT_LINE = re.compile(r"^([+-]\d+) (Strength|Agility|Stamina|Intellect|Spirit)$")
+STAT_KEY = {"Strength": "str", "Agility": "agi", "Stamina": "sta",
+            "Intellect": "int", "Spirit": "spi"}
+EQUIP = [
+    (r"damage and healing done by magical spells and effects by up to (\d+)", "sp"),
+    (r"healing done by spells and effects by up to (\d+)", "heal"),
+    (r"damage done by (?:Arcane|Fire|Frost|Nature|Shadow|Holy) spells and effects by up to (\d+)", "school"),
+    (r"critical strike with spells by (\d+)%", "scrit"),
+    (r"hit with spells by (\d+)%", "shit"),
+    (r"critical strike by (\d+)%", "crit"),
+    (r"chance to hit by (\d+)%", "hit"),
+    (r"\+(\d+) ranged Attack Power", "rap"),
+    (r"\+(\d+) Attack Power in Cat, Bear", "feral"),
+    (r"\+(\d+) Attack Power", "ap"),
+    (r"(\d+) mana per 5 sec", "mp5"),
+    (r"Increased Defense \+(\d+)", "def"),
+    (r"dodge an attack by (\d+)%", "dodge"),
+    (r"parry an attack by (\d+)%", "parry"),
+    (r"block attacks with a shield by (\d+)%", "block"),
+    (r"block value of your shield by (\d+)", "blockval"),
+]
+EQUIP = [(re.compile(p, re.I), k) for p, k in EQUIP]
+
+
+def parse_tooltip(lines):
+    """Wowhead tooltip lines -> {slot, type, stats{}, dps, classes, req, random, special}."""
+    out = {"slot": None, "type": None, "stats": defaultdict(float), "dps": 0.0,
+           "speed": 0.0, "classes": None, "req": 0, "random": False, "special": False}
+    for raw in lines[1:]:
+        line = raw.strip()
+        if line in SLOTS and out["slot"] is None:
+            out["slot"] = SLOTS[line]
+        elif (line in ARMOR_TYPES or line in WEAPON_TYPES) and out["type"] is None:
+            out["type"] = line
+        elif re.match(r"^\d+ Armor$", line):
+            out["stats"]["armor"] += int(line.split()[0])
+        elif re.match(r"^\d+ Block$", line):
+            out["stats"]["blockval"] += int(line.split()[0])
+        elif STAT_LINE.match(line):
+            value, stat = STAT_LINE.match(line).groups()
+            out["stats"][STAT_KEY[stat]] += int(value)
+        elif re.match(r"^Speed \d", line):
+            out["speed"] = float(line.split()[1])
+        elif line.startswith("(") and "damage per second" in line:
+            out["dps"] = float(re.search(r"([\d.]+)", line).group(1))
+        elif line.startswith("Classes:"):
+            out["classes"] = {c.strip() for c in line[8:].split(",")}
+        elif line.startswith("Requires Level"):
+            out["req"] = int(re.search(r"(\d+)", line).group(1))
+        elif line == "<Random enchantment>":
+            out["random"] = True
+        elif line.startswith("Equip:"):
+            matched = False
+            for pattern, key in EQUIP:
+                m = pattern.search(line)
+                if m:
+                    out["stats"][key] += int(m.group(1))
+                    matched = True
+                    break
+            out["special"] |= not matched
+        elif line.startswith("Use:") or line.startswith("Chance on hit:"):
+            out["special"] = True
+    if out["slot"] == "ranged" and out["type"] in (None,) and "Thrown" in lines:
+        out["type"] = "Thrown"
+    return out
+
+
+# --------------------------------------------------------------------------
+# foreverbuilds item database -> stats (preferred over Wowhead tooltips)
+# --------------------------------------------------------------------------
+# foreverbuilds.io publishes the WoW Forever item data its simulator uses
+# (built from the game's own tables by the wowsims/forever project) as one
+# gzip file. It has every item's stats, armour, weapon damage and the
+# random-suffix table, so suffixes in our own saved item links can be worked
+# out locally. The numbering below is wowsims' proto/common.proto.
+ITEMDB_FILE = "foreverbuilds-db.json.gz"
+ITEMDB_SITE = "https://foreverbuilds.io"
+ITEMDB_KNOWN_BUILD = "8880d55831501f2a"      # the build seen on 2026-12-04
+ITEMDB_MAX_AGE_DAYS = 14
+
+DB_SLOT = {1: "head", 2: "neck", 3: "shoulder", 4: "back", 5: "chest", 6: "wrist",
+           7: "hands", 8: "waist", 9: "legs", 10: "feet", 11: "finger", 12: "trinket"}
+DB_HAND = {1: "mainhand", 2: "onehand", 3: "offhand", 4: "twohand"}
+DB_ARMOR = {1: "Cloth", 2: "Leather", 3: "Mail", 4: "Plate"}
+DB_WEAPON = {1: "Axe", 2: "Dagger", 3: "Fist Weapon", 4: "Mace", 6: "Polearm",
+             7: "Shield", 8: "Staff", 9: "Sword"}
+DB_RANGED = {1: "Bow", 2: "Crossbow", 3: "Gun", 4: "Thrown", 5: "Wand", 6: "Idol",
+             7: "Libram", 8: "Totem"}
+DB_CLASS = {1: "Warrior", 2: "Paladin", 3: "Hunter", 4: "Rogue", 5: "Priest",
+            7: "Shaman", 8: "Mage", 9: "Warlock", 11: "Druid"}
+# Stat index -> our stat key. Ratings are turned into % with the values the
+# data uses for vanilla's "+1%" items (hit 10, crit 14, dodge 12, parry 15,
+# block 10) - read off the data, not documented anywhere.
+DB_STAT = {0: "str", 1: "agi", 2: "sta", 3: "int", 13: "spi", 14: "ap",
+           16: "feral", 22: "def", 24: "blockval", 27: "armor", 28: "armor",
+           31: "mp5"}
+DB_RATING = {17: (("hit", "shit"), 10.0), 18: (("crit", "scrit"), 14.0),
+             25: (("dodge",), 12.0), 26: (("parry",), 15.0), 23: (("block",), 10.0)}
+
+
+def item_db_path(tools_dir):
+    return os.path.join(tools_dir, ITEMDB_FILE)
+
+
+def update_item_db(tools_dir, force=False):
+    """Download foreverbuilds' item database if ours is missing or old.
+    -> 'fresh' / 'updated' / an error message (the old file is kept)."""
+    import gzip
+    import json
+    import time
+    import urllib.request
+    path = item_db_path(tools_dir)
+    try:
+        age = (time.time() - os.path.getmtime(path)) / 86400
+    except OSError:
+        age = None
+    if not force and age is not None and age < ITEMDB_MAX_AGE_DAYS:
+        return "fresh"
+    headers = {"User-Agent": "Mozilla/5.0 (altstatus offline tool; personal use)"}
+
+    def get(url):
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            return resp.read()
+
+    builds = []
+    try:                     # the site names its current build in its worker
+        page = get(ITEMDB_SITE + "/").decode("utf-8", "replace")
+        worker = re.search(r'/simulation-worker\.js\?v=\w+', page)
+        if worker:
+            js = get(ITEMDB_SITE + worker.group(0)).decode("utf-8", "replace")
+            builds += re.findall(r'/sim-engine/(\w+)/manifest\.json', js)
+    except Exception:
+        pass
+    builds.append(ITEMDB_KNOWN_BUILD)
+    last = "no build found"
+    for build in dict.fromkeys(builds):
+        try:
+            data = get("%s/sim-engine/%s/database.json.gz" % (ITEMDB_SITE, build))
+            json.loads(gzip.decompress(data))          # make sure it is whole
+        except Exception as err:
+            last = str(err)
+            continue
+        tmp = path + ".tmp"
+        with open(tmp, "wb") as fh:
+            fh.write(data)
+        os.replace(tmp, path)
+        return "updated"
+    return "could not download the item database (%s)" % last
+
+
+def link_bonus_ids(link):
+    """Bonus IDs (random suffixes) from an item link, e.g.
+    'item:6268::::::::13:1488:::1:12728::::::' -> [12728]."""
+    m = re.search(r"item:([-\d:]*)", link or "")
+    if not m:
+        return []
+    f = m.group(1).split(":")
+    try:
+        count = int(f[12] or 0)
+        return [int(x) for x in f[13:13 + count] if x]
+    except (IndexError, ValueError):
+        return []
+
+
+class ItemDB:
+    """foreverbuilds' database.json.gz, turned into parse_tooltip()-style info."""
+
+    def __init__(self, tools_dir):
+        import gzip
+        import json
+        with open(item_db_path(tools_dir), "rb") as fh:
+            raw = fh.read()
+        try:
+            raw = gzip.decompress(raw)
+        except OSError:
+            pass                                  # already plain JSON
+        data = json.loads(raw)
+        self.items = {i["id"]: i for i in data.get("items", [])}
+        self.suffixes = {s["id"]: s for s in data.get("randomSuffixes", [])}
+
+    def __contains__(self, item_id):
+        return item_id in self.items
+
+    def name(self, item_id):
+        item = self.items.get(item_id)
+        return item and item.get("name")
+
+    def info(self, item_id, bonus_ids=()):
+        item = self.items.get(item_id)
+        if not item or "type" not in item:
+            return None
+        kind = item["type"]
+        out = {"slot": None, "type": None, "stats": defaultdict(float), "dps": 0.0,
+               "speed": float(item.get("weaponSpeed") or 0), "classes": None,
+               "req": 0, "random": False, "special": False,
+               "suffix": None, "source": "foreverbuilds"}
+        if kind in DB_SLOT:
+            out["slot"] = DB_SLOT[kind]
+            out["type"] = DB_ARMOR.get(item.get("armorType"))
+        elif kind == 13:
+            weapon = item.get("weaponType")
+            out["slot"] = DB_HAND.get(item.get("handType"))
+            out["type"] = DB_WEAPON.get(weapon)
+            if weapon == 5:                       # held in off-hand
+                out["slot"] = "holdable"
+        elif kind == 14:
+            out["slot"] = "ranged"
+            out["type"] = DB_RANGED.get(item.get("rangedWeaponType"))
+        if item.get("classAllowlist"):
+            out["classes"] = {DB_CLASS[c] for c in item["classAllowlist"] if c in DB_CLASS}
+        option = (item.get("scalingOptions") or {}).get("0") or {}
+        stats = {int(k): v for k, v in (option.get("stats") or {}).items()}
+        rpp = option.get("randPropPoints") or 0
+        for bonus in bonus_ids or ():
+            suffix = self.suffixes.get(bonus)
+            if not suffix:
+                continue
+            out["suffix"] = suffix.get("name")
+            for index, coeff in enumerate(suffix.get("stats") or []):
+                if coeff:
+                    stats[index] = stats.get(index, 0) + int(rpp * coeff / 10000)
+        self._add_stats(out["stats"], stats)
+        out["dps"] = float(option.get("unroundedDps") or 0)
+        out["special"] = bool(item.get("itemEffects"))
+        return out
+
+    @staticmethod
+    def _add_stats(into, stats):
+        for index, value in stats.items():
+            if index in DB_STAT:
+                into[DB_STAT[index]] += value
+            elif index in DB_RATING:
+                keys, per = DB_RATING[index]
+                for key in keys:
+                    into[key] += value / per
+        # Spell damage also heals; "heal" is only the healing on top of it.
+        sd, heal = stats.get(5, 0), stats.get(4, 0)
+        into["sp"] += sd
+        if heal > sd:
+            into["heal"] += heal - sd
+        school = max([stats.get(i, 0) for i in range(6, 12)] or [0])
+        if school:
+            into["school"] += school
+        # Vanilla "+N Attack Power" gives melee and ranged alike; only the
+        # ranged-only part counts as rap.
+        if stats.get(15, 0) > stats.get(14, 0):
+            into["rap"] += stats[15] - stats.get(14, 0)
+
+
+# --------------------------------------------------------------------------
+# Roles and weights - ASSUMPTIONS, vanilla-era rules of thumb for levelling
+# --------------------------------------------------------------------------
+# Per point of each stat; % stats per 1%. dps_* multiply the weapon's DPS in
+# that slot. "school" is single-school spell damage, worth part of "sp".
+_CASTER = {"sp": 1.0, "school": 0.4, "int": 0.6, "spi": 0.4, "sta": 0.6,
+           "scrit": 10, "shit": 10, "mp5": 1.0, "armor": 0.005, "dps_ranged": 1.5}
+_HEALER = {"sp": 0.8, "heal": 0.8, "int": 1.0, "spi": 0.5, "mp5": 1.8, "sta": 0.4,
+           "scrit": 8, "armor": 0.005, "dps_ranged": 0.5}
+ROLE_WEIGHTS = {
+    "Warrior": {
+        "Damage": {"str": 1.0, "agi": 0.7, "sta": 0.5, "ap": 0.5, "crit": 14, "hit": 12,
+                   "armor": 0.01, "def": 0.1, "dps_main": 3.5, "dps_off": 1.5,
+                   "dps_two": 3.5, "dps_ranged": 0.3},
+        "Tank": {"sta": 1.0, "armor": 0.06, "def": 1.0, "agi": 0.6, "str": 0.5,
+                 "dodge": 12, "parry": 10, "block": 6, "blockval": 0.4, "hit": 5,
+                 "dps_main": 1.5, "dps_two": 1.0, "dps_ranged": 0.2},
+    },
+    "Paladin": {
+        "Retribution": {"str": 1.0, "agi": 0.5, "sta": 0.5, "int": 0.3, "ap": 0.45,
+                        "crit": 12, "hit": 10, "sp": 0.3, "armor": 0.01,
+                        "dps_main": 3.0, "dps_two": 3.5},
+        "Holy": dict(_HEALER, spi=0.3),
+        "Protection": {"sta": 1.0, "def": 1.0, "armor": 0.05, "sp": 0.6, "str": 0.4,
+                       "int": 0.3, "block": 6, "blockval": 0.4, "dps_main": 1.0},
+    },
+    "Shaman": {
+        "Enhancement": {"str": 1.0, "agi": 0.7, "int": 0.35, "sta": 0.5, "ap": 0.45,
+                        "crit": 12, "hit": 10, "sp": 0.2, "armor": 0.01,
+                        "dps_main": 3.0, "dps_two": 3.5},
+        "Elemental": dict(_CASTER, mp5=1.2, dps_ranged=0),
+        "Restoration": dict(_HEALER, dps_ranged=0),
+    },
+    "Druid": {
+        "Feral": {"agi": 1.0, "str": 1.0, "sta": 0.6, "ap": 0.5, "feral": 0.5,
+                  "crit": 12, "hit": 10, "armor": 0.02},
+        "Balance": dict(_CASTER, dps_ranged=0),
+        "Restoration": dict(_HEALER, dps_ranged=0),
+    },
+    "Priest": {
+        "Shadow": dict(_CASTER, spi=0.6),
+        "Holy": dict(_HEALER, spi=0.8),
+    },
+    "Mage": {"Damage": dict(_CASTER)},
+    "Warlock": {"Damage": dict(_CASTER, sta=0.9)},
+    "Hunter": {"Damage": {"agi": 1.0, "rap": 0.45, "int": 0.35, "sta": 0.5, "str": 0.1,
+                          "ap": 0.1, "crit": 12, "hit": 12, "armor": 0.01,
+                          "dps_ranged": 3.0, "dps_two": 0.5, "dps_main": 0.3}},
+    "Rogue": {"Damage": {"agi": 1.0, "str": 0.55, "ap": 0.5, "sta": 0.5, "crit": 14,
+                         "hit": 14, "armor": 0.01, "dps_main": 3.0, "dps_off": 2.0,
+                         "dps_ranged": 0.3}},
+}
+DEFAULT_ROLE = {"Warrior": "Damage", "Paladin": "Retribution", "Shaman": "Enhancement",
+                "Druid": "Feral", "Priest": "Shadow", "Mage": "Damage",
+                "Warlock": "Damage", "Hunter": "Damage", "Rogue": "Damage"}
+
+# Vanilla proficiencies. (type, minimum level) - an ASSUMPTION about Forever.
+USABLE = {
+    "Warrior": {"Cloth": 1, "Leather": 1, "Mail": 1, "Plate": 40, "Shield": 1,
+                "Sword": 1, "Axe": 1, "Mace": 1, "Dagger": 1, "Fist Weapon": 1,
+                "Polearm": 1, "Staff": 1, "Bow": 1, "Gun": 1, "Crossbow": 1, "Thrown": 1},
+    "Paladin": {"Cloth": 1, "Leather": 1, "Mail": 1, "Plate": 40, "Shield": 1,
+                "Sword": 1, "Axe": 1, "Mace": 1, "Polearm": 1, "Libram": 1},
+    "Hunter": {"Cloth": 1, "Leather": 1, "Mail": 40, "Sword": 1, "Axe": 1,
+               "Dagger": 1, "Fist Weapon": 1, "Polearm": 1, "Staff": 1, "Bow": 1,
+               "Gun": 1, "Crossbow": 1},
+    "Rogue": {"Cloth": 1, "Leather": 1, "Sword": 1, "Mace": 1, "Dagger": 1,
+              "Fist Weapon": 1, "Bow": 1, "Gun": 1, "Crossbow": 1, "Thrown": 1},
+    "Priest": {"Cloth": 1, "Mace": 1, "Dagger": 1, "Staff": 1, "Wand": 1},
+    "Shaman": {"Cloth": 1, "Leather": 1, "Mail": 40, "Shield": 1, "Axe": 1, "Mace": 1,
+               "Dagger": 1, "Fist Weapon": 1, "Staff": 1, "Totem": 1},
+    "Mage": {"Cloth": 1, "Sword": 1, "Dagger": 1, "Staff": 1, "Wand": 1},
+    "Warlock": {"Cloth": 1, "Sword": 1, "Dagger": 1, "Staff": 1, "Wand": 1},
+    "Druid": {"Cloth": 1, "Leather": 1, "Mace": 1, "Dagger": 1, "Fist Weapon": 1,
+              "Staff": 1, "Idol": 1},
+}
+DUAL_WIELD = {"Warrior": 20, "Rogue": 10, "Hunter": 20}   # vanilla trainer levels
+CLASS_BIT = {"Warrior": 1, "Paladin": 2, "Hunter": 4, "Rogue": 8, "Priest": 16,
+             "Shaman": 64, "Mage": 128, "Warlock": 256, "Druid": 1024}
+# QuestieDB's race bits. Skyborne is Forever's own race; bit 32 is what
+# QuestieDB puts in every Alliance-wide quest mask (77 + 2^32), so it is read
+# as Alliance Skyborne.
+RACE_BIT = {"Human": 1, "Orc": 2, "Dwarf": 4, "Night Elf": 8, "Undead": 16,
+            "Tauren": 32, "Gnome": 64, "Troll": 128, "Skyborne": 1 << 32}
+
+
+# QuestieDB item (class, subclass) -> the tooltip type name, so gear a class
+# can never use is skipped before anything is fetched from Wowhead.
+SUBCLASS_TYPE = {
+    (4, 1): "Cloth", (4, 2): "Leather", (4, 3): "Mail", (4, 4): "Plate",
+    (4, 6): "Shield", (4, 7): "Libram", (4, 8): "Idol", (4, 9): "Totem",
+    (2, 0): "Axe", (2, 1): "Axe", (2, 2): "Bow", (2, 3): "Gun", (2, 4): "Mace",
+    (2, 5): "Mace", (2, 6): "Polearm", (2, 7): "Sword", (2, 8): "Sword",
+    (2, 10): "Staff", (2, 13): "Fist Weapon", (2, 15): "Dagger", (2, 16): "Thrown",
+    (2, 18): "Crossbow", (2, 19): "Wand", (2, 20): "Fishing Pole",
+}
+
+
+def worth_fetching(cls, level, qinfo):
+    """Could this class ever wear it? Judged from QuestieDB alone, before
+    the tooltip is known. Unknown subclasses (cloaks, rings, trinkets,
+    off-hand items are armour subclass 0) are kept."""
+    kind = SUBCLASS_TYPE.get((qinfo.get("class"), qinfo.get("subclass")))
+    if kind is None:
+        return qinfo.get("class") == 4 or qinfo.get("class") == 2 and qinfo.get("subclass") not in (14, 17, 20)
+    need = USABLE.get(cls, {}).get(kind)
+    return need is not None and level + 4 >= need
+
+
+HORDE_RACES = {"Orc", "Undead", "Tauren", "Troll"}
+HORDE_ONLY = {"Ragefire"}                 # in Orgrimmar
+ALLIANCE_ONLY = {"TheStockade"}           # in Stormwind
+
+
+def roles_for(cls):
+    return list(ROLE_WEIGHTS.get(cls, {"Damage": _CASTER}))
+
+
+# Two-handed weapon types each class can train (vanilla). Rogues none, casters
+# only staves, priests no two-handed maces.
+TWO_HANDED = {
+    "Warrior": {"Sword", "Axe", "Mace", "Polearm", "Staff"},
+    "Paladin": {"Sword", "Axe", "Mace", "Polearm"},
+    "Hunter": {"Sword", "Axe", "Polearm", "Staff"},
+    "Shaman": {"Axe", "Mace", "Staff"},
+    "Druid": {"Mace", "Staff"},
+    "Priest": {"Staff"}, "Mage": {"Staff"}, "Warlock": {"Staff"},
+    "Rogue": set(),
+}
+
+
+def can_use(cls, level, info):
+    if info["classes"] and cls not in info["classes"]:
+        return False
+    if info["slot"] == "twohand" and info["type"] not in TWO_HANDED.get(cls, set()):
+        return False
+    if info["type"] == "Staff" and info["slot"] != "twohand":
+        return False
+    kind = info["type"]
+    if kind is None or kind in ("Fishing Pole",):
+        return kind is None and info["slot"] not in (None, "shirt", "tabard")
+    need = USABLE.get(cls, {}).get(kind)
+    if need is None:
+        return False
+    if kind in ("Totem", "Idol", "Libram") and info["slot"] != "ranged":
+        return False
+    return level >= need
+
+
+# Rogue weapon speed. WoW Forever, per the wowsims/forever simulator (built
+# from the game's spell data): Sinister Strike, Backstab and Ambush use
+# NORMALISED weapon damage, so a slow main hand does not make them hit
+# harder - only weapon DPS counts. Poisons proc at a flat chance per landed
+# hit (Instant 20%, "measured in game"; Deadly 30%), so a faster weapon
+# lands more poison per second. Levelling guides put Instant Poison on both
+# hands, so both hands get a speed bonus from level 20 (when poisons train).
+# ASSUMPTIONS: vanilla Instant Poison damage per rank (Forever also adds an
+# Attack Power share, not counted), 80% of swings landing, and 4 points per
+# point of poison DPS (roughly what the weights give white-hit DPS).
+INSTANT_POISON = [(60, 130), (52, 105), (44, 76), (36, 50), (28, 34), (20, 22)]
+POISON_CHANCE, POISON_LANDED, POISON_POINTS = 0.20, 0.80, 4.0
+
+
+def poison_points(info, level):
+    """Extra points a rogue's melee weapon earns from poison procs."""
+    if not info or not info.get("speed") or info.get("slot") == "ranged" or \
+            info.get("type") in (None, "Shield", "Staff", "Polearm"):
+        return 0.0
+    damage = next((d for lvl, d in INSTANT_POISON if level >= lvl), 0)
+    return POISON_POINTS * POISON_CHANCE * POISON_LANDED * damage / info["speed"]
+
+
+def score(info, weights, slot_key, poison_level=0):
+    """Points for one item in one equipment slot under these weights.
+    poison_level: a rogue's level, to add the poison-per-hit bonus."""
+    if info is None:
+        return 0.0
+    total = sum(weights.get(k, 0) * v for k, v in info["stats"].items())
+    if poison_level and slot_key in ("main", "off") and info.get("dps"):
+        total += poison_points(info, poison_level)
+    if info["dps"]:
+        if slot_key == "ranged":
+            total += weights.get("dps_ranged", 0) * info["dps"]
+        elif info["slot"] == "twohand":
+            total += weights.get("dps_two", weights.get("dps_main", 0)) * info["dps"]
+        elif slot_key == "off":
+            total += weights.get("dps_off", 0) * info["dps"]
+        else:
+            total += weights.get("dps_main", 0) * info["dps"]
+    return total
+
+
+# Equipment slot IDs (DataStore) for each tooltip slot
+SLOT_IDS = {"head": [1], "neck": [2], "shoulder": [3], "chest": [5], "waist": [6],
+            "legs": [7], "feet": [8], "wrist": [9], "hands": [10], "finger": [11, 12],
+            "trinket": [13, 14], "back": [15], "ranged": [18]}
+SLOT_LABEL = {1: "Head", 2: "Neck", 3: "Shoulder", 5: "Chest", 6: "Waist", 7: "Legs",
+              8: "Feet", 9: "Wrist", 10: "Hands", 11: "Finger", 12: "Finger",
+              13: "Trinket", 14: "Trinket", 15: "Back", 16: "Main Hand",
+              17: "Off Hand", 18: "Ranged"}
+
+
+# --------------------------------------------------------------------------
+# Candidates and upgrades
+# --------------------------------------------------------------------------
+class Planner:
+    """Loads the addon data once; then .candidates() and .upgrades() per character."""
+
+    def __init__(self, sv_dir):
+        self.sv_dir = sv_dir
+        self.db = QuestieDB(sv_dir)
+        self.zones = zone_names(sv_dir)
+        self.dungeons = atlasloot_dungeons(sv_dir)
+        self.completed = completed_quests(sv_dir)
+        self._reward_ids = None
+
+    def _gear(self, item_id):
+        info = self.db.item(item_id)
+        return info if info and info.get("class") in (2, 4) else None
+
+    def candidates(self, who, cls, race, level, ahead=4, behind=6):
+        """{itemID: [source, ...]} for gear this character could get soon.
+        Sources are dicts: kind 'quest' or 'dungeon'."""
+        found = defaultdict(list)
+        lo, hi = level - behind, level + ahead
+        # Dungeons whose recommended range touches [level-2, level+ahead]
+        horde = race in HORDE_RACES
+        for d in self.dungeons:
+            if d["key"] in (ALLIANCE_ONLY if horde else HORDE_ONLY):
+                continue                      # inside the other faction's city
+            enter, rmin, rmax = d["levels"]
+            if enter > level + ahead or rmin > level + ahead or rmax < level - 2:
+                continue
+            for boss in d["bosses"]:
+                for item_id in boss["items"]:
+                    info = self._gear(item_id)
+                    if not info or not worth_fetching(cls, level, info):
+                        continue
+                    req = info.get("req_level") or 0
+                    if req > hi or (req and req < lo):
+                        continue
+                    found[item_id].append({
+                        "kind": "raid" if d["raid"] else "dungeon",
+                        "name": d["name"], "boss": boss["name"],
+                        "levels": d["levels"], "forever": d["forever"],
+                        "chance": boss["rates"].get(item_id)})
+        # Quest rewards
+        if self._reward_ids is None:
+            self._reward_ids = self.db.reward_items()
+        done = self.completed.get(who, set())
+        cbit, rbit = CLASS_BIT.get(cls, 0), RACE_BIT.get(race, 0)
+        for item_id in self._reward_ids:
+            info = self._gear(item_id)
+            if not info or not worth_fetching(cls, level, info):
+                continue
+            req = info.get("req_level") or 0
+            if req > hi or (req and req < lo):
+                continue
+            for quest_id in info["quest_rewards"]:
+                q = self.db.quest(quest_id)
+                if not q or quest_id in done:
+                    continue
+                qlevel = q.get("level") or q.get("req_level") or 0
+                if qlevel <= 0 or not (level - 3 <= qlevel <= level + ahead):
+                    continue
+                if (q.get("req_level") or 0) > level + ahead:
+                    continue
+                if q.get("races") and rbit and not (q["races"] & rbit):
+                    continue
+                if q.get("classes") and cbit and not (q["classes"] & cbit):
+                    continue
+                found[item_id].append({
+                    "kind": "quest", "name": q.get("name") or "quest %d" % quest_id,
+                    "id": quest_id, "level": qlevel,
+                    "zone": self.zones.get(q.get("zone") or 0, "")})
+        return found
+
+    def upgrades(self, cls, level, role, equipped, tooltips, found, min_gain=0.5,
+                 per_slot=None, ahead=0, itemdb=None, links=None):
+        """-> (rows, places, current). rows: one per upgrade, best first.
+        equipped: {slotID: itemID}; tooltips: {itemID: [lines]};
+        itemdb: an ItemDB or None; links: {slotID: worn item link}."""
+        weights = ROLE_WEIGHTS.get(cls, {}).get(role) or _CASTER
+        links = links or {}
+        parsed = {}
+
+        def info_for(item_id, link=None):
+            key = (item_id, link)
+            if key not in parsed:
+                lines = tooltips.get(item_id)
+                tip = parse_tooltip(lines) if lines else None
+                info = itemdb.info(item_id, link_bonus_ids(link)) if itemdb else None
+                if info is None:
+                    info = tip
+                elif tip:
+                    info["req"] = tip["req"]
+                    info["random"] = tip["random"] and not info["suffix"]
+                else:
+                    q = self.db.item(item_id) or {}
+                    info["req"] = q.get("req_level") or 0
+                parsed[key] = info
+            return parsed[key]
+
+        poison_level = level if cls == "Rogue" and level >= 20 else 0
+
+        def sc(info, slot_key):
+            return score(info, weights, slot_key, poison_level)
+
+        cur = {sid: info_for(i, links.get(sid)) for sid, i in equipped.items()}
+        current = {sid: sc(cur[sid], "ranged" if sid == 18 else
+                              "off" if sid == 17 else "main") for sid in cur}
+        two_hand_now = bool(cur.get(16) and cur[16]["slot"] == "twohand")
+        dual = level >= DUAL_WIELD.get(cls, 99)
+
+        rows = []
+        for item_id, sources in found.items():
+            if item_id in equipped.values():
+                continue
+            info = info_for(item_id)
+            if not info or not info["slot"] or \
+                    not can_use(cls, max(level, min(info["req"], level + ahead)), info):
+                continue
+            slot = info["slot"]
+            options = []                      # (slotID, gain, replaces)
+            if slot in SLOT_IDS:
+                ids = SLOT_IDS[slot]
+                worst = min(ids, key=lambda s: current.get(s, 0))
+                key = "ranged" if slot == "ranged" else "main"
+                options.append((worst, sc(info, key) - current.get(worst, 0)))
+            elif slot == "twohand":
+                # A two-hander replaces the main hand and the off hand together.
+                now = current.get(16, 0) + (0 if two_hand_now else current.get(17, 0))
+                options.append((16, sc(info, "main") - now))
+            elif slot in ("mainhand", "onehand"):
+                options.append((16, sc(info, "main") - current.get(16, 0)))
+                if slot == "onehand" and dual and not two_hand_now:
+                    options.append((17, sc(info, "off") - current.get(17, 0)))
+            elif slot in ("offhand", "holdable"):
+                if info["type"] == "Shield" or slot == "holdable" or dual:
+                    gain = sc(info, "off") - current.get(17, 0)
+                    if two_hand_now:
+                        gain = -1                 # would mean dropping the 2H
+                    options.append((17, gain))
+            if not options:
+                continue
+            # A one-hander that could go in either hand is listed for both, so
+            # the Off Hand list shows it too; "best" marks the hand it suits most.
+            best_slot = max(options, key=lambda o: o[1])[0]
+            for slot_id, gain in options:
+                base = current.get(slot_id, 0)
+                if gain < min_gain:
+                    continue
+                replaces = equipped.get(slot_id)
+                rows.append({"item": item_id, "slot_id": slot_id,
+                             "slot": SLOT_LABEL.get(slot_id, "?"), "gain": gain,
+                             "pct": (gain / base * 100) if base >= 3 else None,
+                             "info": info, "replaces": replaces,
+                             "replaces_random": bool(cur.get(slot_id) and
+                                                     cur[slot_id]["random"]),
+                             "best": slot_id == best_slot,
+                             "sources": sources})
+        rows.sort(key=lambda r: -r["gain"])
+
+        # Where to go: per source, the best gain per slot (one item per slot).
+        places = {}
+        for r in rows:
+            if not r["best"]:
+                continue                  # one item can't fill both hands
+            for s in r["sources"]:
+                key = (s["kind"], s["name"])
+                p = places.setdefault(key, {"kind": s["kind"], "name": s["name"],
+                                            "detail": s, "slots": {}})
+                p["slots"][r["slot_id"]] = max(p["slots"].get(r["slot_id"], 0), r["gain"])
+        for p in places.values():
+            p["total"] = sum(p["slots"].values())
+            p["count"] = len(p["slots"])
+        ranked = sorted(places.values(), key=lambda p: -p["total"])
+        # Keep the list readable: the best few per slot.
+        kept, per = [], defaultdict(int)
+        for r in rows:
+            per[r["slot_id"]] += 1
+            if per_slot is None or per[r["slot_id"]] <= per_slot:
+                kept.append(r)
+        return kept, ranked, current
+
+
+# Crafted gear and the skill each recipe needs, from the LibPeriodicTable
+# copy inside Skillet ("Tradeskill.Crafted.Tailoring" = "itemID:skill,...").
+# It covers the classic recipes; Forever's own new recipes are only known
+# once one of your characters has learned them (AltsForever's list).
+CRAFT_PROFESSIONS = {"Tailoring", "Leatherworking", "Blacksmithing", "Engineering",
+                     "Enchanting", "Jewelcrafting"}
+
+
+def crafted_catalog(sv_dir):
+    """{itemID: [(profession, skill needed)]} - empty if Skillet isn't installed."""
+    path = addon_file(sv_dir, "Skillet", "Libs", "LibPeriodicTable-3.1",
+                      "LibPeriodicTable-3.1-Tradeskill",
+                      "LibPeriodicTable-3.1-Tradeskill.lua")
+    out = defaultdict(list)
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    except OSError:
+        return out
+    for key, body in re.findall(r'\["Tradeskill\.Crafted\.([^"]+)"\]="([^"]*)"', text):
+        prof = key.split(".")[0]
+        if prof not in CRAFT_PROFESSIONS:
+            continue
+        for pair in body.split(","):
+            item, _, skill = pair.partition(":")
+            if item.isdigit() and skill.isdigit():
+                out[int(item)].append((prof, int(skill)))
+    return out
+
+
+def completed_quests(sv_dir):
+    """{short name: {questID}} from Questie's saved variables."""
+    path = os.path.join(sv_dir, "Questie.lua")
+    out = {}
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
+    except OSError:
+        return out
+    # Walk the "char" table by hand: luasv would parse the whole 200KB+ file,
+    # which is fine too, but this keeps gearplan.py free of other imports.
+    for match in re.finditer(r'^\["([^"]+)"\] = \{\n\["vendorList"\]', text, re.M):
+        who = match.group(1).split(" ")[0]
+        nxt = re.search(r'^\["[^"]+"\] = \{\n\["vendorList"\]', text[match.end():], re.M)
+        block = text[match.end(): match.end() + nxt.start()] if nxt else text[match.end():]
+        done = set()
+        c = re.search(r'\["complete"\] = \{(.*?)\n\}', block, re.S)
+        if c:
+            done = {int(x) for x in re.findall(r"\[(\d+)\] = true", c.group(1))}
+        out[who] = done
+    return out

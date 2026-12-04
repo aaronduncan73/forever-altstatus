@@ -1,0 +1,2391 @@
+#!/usr/bin/env python3
+"""An Altoholic-style window over the same offline saved-variable data.
+
+Launched by `altstatus.py --gui` (or `Get-AltStatus.ps1 -Gui`). Nothing here
+needs the game running: every figure comes from the files the addons wrote at
+the last logout.
+
+    Characters   level, XP, rested, gold, played, where they are parked
+    Equipment    an armory-style paper doll for any character
+    Professions  every character's profession ranks in one grid; click a
+                 profession to list that character's recipes underneath
+    Items        search every bag, bank and mailbox at once, valued at
+                 Auctionator's last scan prices where it has one
+
+The Characters menu chooses which characters appear, on every tab at once.
+Refresh (the button, F5, or Data > Refresh) re-reads every file, so the window
+can stay open while you play: log a character out and refresh to see it.
+Click any column heading to sort by it; click again to reverse. Sorting uses a
+value kept alongside each row, not the displayed text, so "1g 75s 77c" and
+"50/75" order properly.
+
+The data layer (the collect_* functions) is deliberately separate from the
+window, so it can be tested without a display.
+
+Sources, all read with luasv:
+    DataStore.lua              which array index belongs to which character
+    DataStore_Characters.lua   levels, XP, rest, gold, played   (via altstatus)
+    DataStore_Inventory.lua    equipped items, average item level
+    AltsForever.lua            current professions, ranks, caps and recipes
+    Skillet.lua                profession ranks, only for a character
+                               AltsForever has never seen
+    Syndicator.lua             bag/bank/mail contents and item names
+    VendorPrices.lua           what vendors charge (the small addon in this
+                               repository's addon/VendorPrices folder)
+    Skillet's LibPeriodicTable which reagents vendors sell (read from the
+                               addon folder, Interface/AddOns/Skillet)
+    Auctionator.lua            prices                           (via ahprice)
+"""
+import json
+import os
+import re
+import sys
+import threading
+from collections import defaultdict
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+import altstatus                                        # noqa: E402
+import luasv                                            # noqa: E402
+
+# Both optional. Without them the paper doll still works, just with coloured
+# boxes instead of icons and no stat lines.
+try:
+    import wowhead                                      # icon + tooltip cache
+except ImportError:
+    wowhead = None
+try:
+    from PIL import Image, ImageTk                      # tkinter cannot do jpg
+except ImportError:
+    Image = ImageTk = None
+try:
+    import gearplan                                     # upgrade finder
+except ImportError:
+    gearplan = None
+ROLES_FILE = os.path.join(HERE, "gear-roles.json")       # role picked per character
+
+ITEM_LINK = re.compile(r"Hitem:(\d+)[^|]*\|h\[([^\]]+)\]")
+ITEM_ID = re.compile(r"Hitem:(\d+)")
+EQUIPPED = re.compile(r"\|cnIQ(\d)[^|]*\|Hitem:(\d+):(\d*):[^|]*\|h\[([^\]]+)\]")
+BUCKETS = ("bags", "bank", "mail")
+SECONDARY = ("Cooking", "First Aid", "Fishing", "Poisons")
+
+# AltsForever's recipe colours: the game's Enum.TradeskillRelativeDifficulty.
+# The display colours are darkened so they read on the table's white rows.
+DIFFICULTY = {0: "orange", 1: "yellow", 2: "green", 3: "grey"}
+DIFFICULTY_FG = {0: "#d45500", 1: "#a68a00", 2: "#1f8a1f", 3: "#8a8a8a"}
+
+# Blizzard's item quality colours, used for the item names and slot borders.
+# Rare is lightened from #0070dd, which is too dark to read on any background.
+QUALITY = {0: "#9d9d9d", 1: "#ffffff", 2: "#1eff00", 3: "#3b9dff",
+           4: "#a335ee", 5: "#ff8000"}
+
+# The paper doll is drawn dark, because the quality colours above assume it.
+DOLL_BG = "#1b1b1b"
+DOLL_DIM = "#8a8a8a"
+
+# Inventory slot IDs, and the armory's arrangement of them.
+SLOT_NAMES = {1: "Head", 2: "Neck", 3: "Shoulder", 4: "Shirt", 5: "Chest",
+              6: "Waist", 7: "Legs", 8: "Feet", 9: "Wrist", 10: "Hands",
+              11: "Finger 1", 12: "Finger 2", 13: "Trinket 1", 14: "Trinket 2",
+              15: "Back", 16: "Main Hand", 17: "Off Hand", 18: "Ranged",
+              19: "Tabard"}
+LEFT_SLOTS = (1, 2, 3, 15, 5, 4, 19, 9)
+RIGHT_SLOTS = (10, 6, 7, 8, 11, 12, 13, 14)
+BOTTOM_SLOTS = (16, 17, 18)
+
+# Enchant IDs are not names anywhere in the saved files, so anything missing
+# here is shown as its number. Add a line whenever you identify one.
+ENCHANTS = {
+    66: "Stamina +3",
+    783: "Armor +10",
+    8481: "Stamina +2 and Armor +16",
+}
+
+
+# Vendor-bought reagents. Nobody has to carry one for it to appear in a
+# recipe, so its name may be in none of the saved files. This is only the
+# offline fallback: Skillet's vendor list, the Wowhead cache and Syndicator's
+# links all win over it, and the window looks up anything still unnamed on
+# Wowhead by itself. Add a line if an "item 1234" ever shows up offline.
+VENDOR_REAGENTS = {
+    # Tailoring: thread, dye, bleach
+    2320: "Coarse Thread", 2321: "Fine Thread", 4291: "Silken Thread",
+    8343: "Heavy Silken Thread", 14341: "Rune Thread",
+    2324: "Bleach", 2325: "Black Dye", 2604: "Red Dye", 2605: "Green Dye",
+    4340: "Gray Dye", 4341: "Yellow Dye", 4342: "Purple Dye",
+    6260: "Blue Dye", 6261: "Orange Dye", 10290: "Pink Dye",
+    # Cooking
+    159: "Refreshing Spring Water", 1179: "Ice Cold Milk",
+    2596: "Skin of Dwarven Stout", 2665: "Stormwind Seasoning Herbs",
+    2678: "Mild Spices", 2692: "Hot Spices", 2894: "Rhapsody Malt",
+    3713: "Soothing Spices", 30817: "Simple Flour",
+    # Alchemy, Leatherworking, Blacksmithing, Engineering, Enchanting
+    3371: "Empty Vial", 3372: "Leaded Vial", 8925: "Crystal Vial",
+    18256: "Imbued Vial", 4289: "Salt", 2880: "Weak Flux", 3466: "Strong Flux",
+    3857: "Coal", 4399: "Wooden Stock", 4400: "Heavy Stock",
+    6217: "Copper Rod", 4470: "Simple Wood",
+    # Poisons
+    2928: "Dust of Decay", 2930: "Essence of Pain", 3777: "Lethargy Root",
+    5173: "Deathweed", 8924: "Dust of Deterioration",
+}
+
+
+# --------------------------------------------------------------------------
+# Data
+# --------------------------------------------------------------------------
+def short(name):
+    """'Name Surname-Realm' -> 'Name'."""
+    return name.split("-")[0].split(" ")[0]
+
+
+def _load(sv_dir, filename):
+    """Read one saved-variables file, or return {} if it isn't there."""
+    path = os.path.join(sv_dir, filename)
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        return luasv.load(fh.read())
+
+
+def collect_characters(sv_dir):
+    """The altstatus table, already computed - reuse it rather than re-derive."""
+    return altstatus.read(sv_dir)
+
+
+def collect_equipment(sv_dir):
+    """-> {character: {"slots": {id: item}, "ail": float, "guild": str|None}}.
+
+    DataStore stores one record per character in a plain array, so the index
+    has to be mapped back through DataStore_CharacterIDs: the keys there look
+    like "Default..Name Surname".
+    """
+    index = _load(sv_dir, "DataStore.lua")
+    ids = (index.get("DataStore_CharacterIDs") or {}).get("Set") or {}
+    names = {number: key.split("..", 1)[-1] for key, number in ids.items()}
+
+    guild_list = (index.get("DataStore_GuildIDs") or {}).get("List") or []
+    char_guild = index.get("DataStore_CharacterGuilds") or {}
+
+    records = _load(sv_dir, "DataStore_Inventory.lua").get(
+        "DataStore_Inventory_Characters") or {}
+
+    out = {}
+    for number, record in records.items():
+        who = names.get(number)
+        if not who or not isinstance(record, dict):
+            continue
+        slots = {}
+        for slot_id, link in (record.get("Inventory") or {}).items():
+            if not isinstance(link, str):
+                continue
+            match = EQUIPPED.search(link)
+            if not match:
+                continue
+            enchant = int(match.group(3)) if match.group(3) else 0
+            slots[slot_id] = {
+                "quality": int(match.group(1)),
+                "item_id": int(match.group(2)),
+                "enchant": enchant,
+                "enchant_name": ENCHANTS.get(enchant),
+                "name": match.group(4),
+                "link": link,
+            }
+
+        # luasv hands back Lua arrays as dicts keyed from 1, so index by the
+        # guild number directly rather than subtracting one.
+        guild_number = char_guild.get(number)
+        raw_guild = None
+        if guild_number:
+            if isinstance(guild_list, dict):
+                raw_guild = guild_list.get(guild_number)
+            elif 0 < guild_number <= len(guild_list):
+                raw_guild = guild_list[guild_number - 1]
+        guild = raw_guild.split("..", 1)[-1] if isinstance(raw_guild, str) else None
+
+        out[short(who)] = {
+            "slots": slots,
+            "ail": record.get("averageItemLvl") or 0,
+            "overall_ail": record.get("overallAIL") or 0,
+            "updated": record.get("lastUpdate") or 0,
+            "guild": guild,
+        }
+    return out
+
+
+def load_altsforever(sv_dir):
+    """AltsForever's whole saved table, or {} if the addon isn't installed."""
+    return _load(sv_dir, "AltsForever.lua").get("AltsForeverDB") or {}
+
+
+# The questing zones that feed each dungeon (where its quests are picked up
+# and its prerequisite chains run) - classic geography, both factions.
+DUNGEON_HUBS = {
+    "The Deadmines": ["Westfall"],
+    "Wailing Caverns": ["The Barrens"],
+    "Shadowfang Keep": ["Silverpine Forest"],
+    "Blackfathom Deeps": ["Ashenvale", "Darkshore"],
+    "The Stockade": ["Stormwind City", "Elwynn Forest", "Redridge Mountains"],
+    "Ragefire Chasm": ["Orgrimmar"],
+    "Gnomeregan": ["Dun Morogh"],
+    "Razorfen Kraul": ["The Barrens"],
+    "Razorfen Downs": ["The Barrens", "Thousand Needles"],
+    "Scarlet Monastery": ["Tirisfal Glades"],
+    "Uldaman": ["Badlands", "Loch Modan"],
+    "Zul'Farrak": ["Tanaris"],
+    "Maraudon": ["Desolace"],
+    "Sunken Temple": ["Swamp of Sorrows"],
+}
+
+# Reputation standings (classic): the lowest value of each, from Hated up.
+STANDINGS = [(42000, "Exalted"), (21000, "Revered"), (9000, "Honored"),
+             (3000, "Friendly"), (0, "Neutral"), (-3000, "Unfriendly"),
+             (-6000, "Hostile"), (-42000, "Hated")]
+# The game's reputation bar colours, drawn on the dark doll background.
+STANDING_COLOUR = {"Hated": "#cc2222", "Hostile": "#ff3333", "Unfriendly": "#ee6622",
+                   "Neutral": "#ffff00", "Friendly": "#00ff00", "Honored": "#00ff88",
+                   "Revered": "#00ffcc", "Exalted": "#00ffff"}
+STANDING_TOP = {"Exalted": 43000, "Revered": 42000, "Honored": 21000,
+                "Friendly": 9000, "Neutral": 3000, "Unfriendly": 0,
+                "Hostile": -3000, "Hated": -6000}
+
+# Weapon and armour skill lines (C_SkillInfo IDs), as AltsForever records them.
+SKILL_NAMES = {43: "Swords", 55: "2H Swords", 44: "Axes", 172: "2H Axes",
+               54: "Maces", 160: "2H Maces", 173: "Daggers", 473: "Fist Weapons",
+               136: "Staves", 229: "Polearms", 162: "Unarmed", 45: "Bows",
+               46: "Guns", 226: "Crossbows", 176: "Thrown", 228: "Wands",
+               95: "Defense"}
+SKILL_ORDER = [43, 55, 44, 172, 54, 160, 173, 473, 136, 229, 162, 45, 46, 226, 176,
+               228, 95]
+# gearplan's weapon type (and whether two-handed) -> skill line
+WEAPON_SKILL = {("Sword", False): 43, ("Sword", True): 55, ("Axe", False): 44,
+                ("Axe", True): 172, ("Mace", False): 54, ("Mace", True): 160,
+                ("Dagger", False): 173, ("Fist Weapon", False): 473,
+                ("Staff", True): 136, ("Polearm", True): 229, ("Bow", False): 45,
+                ("Gun", False): 46, ("Crossbow", False): 226, ("Thrown", False): 176,
+                ("Wand", False): 228}
+
+
+def standing(value):
+    """Reputation value -> (standing name, into it, size of it)."""
+    for low, name in STANDINGS:
+        if value >= low:
+            return name, value - low, STANDING_TOP[name] - low
+    return "Hated", value + 42000, 36000
+
+
+def collect_reputation(sv_dir, af=None):
+    """-> (factions, reps, headings). factions: {id: name};
+    reps: {short name: {factionID: value}}; headings: {factionID: heading name}.
+    AltsForever keeps names and values; DataStore_Reputations (value * 256 +
+    flags, read only for characters AltsForever has none for) is the fallback."""
+    af = af if af is not None else load_altsforever(sv_dir)
+    names = dict(af.get("factions") or {})
+    groups = af.get("factionGroups") or {}
+    reps = {}
+    for key, c in (af.get("chars") or {}).items():
+        if isinstance(c, dict) and isinstance(c.get("reps"), dict) and c["reps"]:
+            reps[short(key)] = {int(f): int(v) for f, v in c["reps"].items()}
+    index = _load(sv_dir, "DataStore.lua")
+    ids = (index.get("DataStore_CharacterIDs") or {}).get("Set") or {}
+    who_by_number = {n: short(k.split("..", 1)[-1]) for k, n in ids.items()}
+    records = _load(sv_dir, "DataStore_Reputations.lua").get(
+        "DataStore_Reputations_Characters") or {}
+    if isinstance(records, list):
+        records = dict(enumerate(records, 1))
+    for number, record in records.items():
+        who = who_by_number.get(number)
+        if not who or who in reps or not isinstance(record, dict):
+            continue
+        factions = record.get("Factions") or {}
+        reps[who] = {int(f): int(v) >> 8 for f, v in factions.items()
+                     if int(f) not in groups.values() or int(f) in groups}
+    headings = {}
+    for faction, heading in groups.items():
+        headings[int(faction)] = names.get(heading) or ""
+    # Headings themselves (Alliance, Steamwheedle Cartel) are not factions to show.
+    heading_ids = {h for h in groups.values() if h}
+    for who in reps:
+        for h in heading_ids:
+            if h not in groups:
+                reps[who].pop(h, None)
+    return names, reps, headings
+
+
+def collect_skills(af):
+    """{short name: {skillID: (rank, max)}} from AltsForever (rank*1000 + max)."""
+    out = {}
+    for key, c in (af.get("chars") or {}).items():
+        if isinstance(c, dict) and isinstance(c.get("skills"), dict):
+            out[short(key)] = {int(k): (int(v) // 1000, int(v) % 1000)
+                               for k, v in c["skills"].items()}
+    return out
+
+
+def _skillet_professions(sv_dir):
+    """{character: {profession: (rank, max)}} from Skillet. Skillet keeps the
+    ranks of professions a character has since unlearned, so this is only a
+    fallback for characters AltsForever has no record of."""
+    data = _load(sv_dir, "Skillet.lua")
+
+    def find(node):
+        if isinstance(node, dict):
+            if "tradeSkills" in node:
+                return node["tradeSkills"]
+            for value in node.values():
+                found = find(value)
+                if found is not None:
+                    return found
+        return None
+
+    by_char = {}
+    for who, rows in (find(data) or {}).items():
+        entry = {}
+        for record in (rows or {}).values():
+            if isinstance(record, dict) and record.get("name"):
+                entry[record["name"]] = (record.get("rank") or 0, record.get("maxRank") or 0)
+        by_char[short(who)] = entry
+    return by_char
+
+
+def collect_professions(sv_dir, af=None):
+    """-> (ordered profession names, {character: {profession: (rank, max)}},
+    names of characters that came from Skillet instead of AltsForever).
+
+    AltsForever re-reads the professions at every login and whenever skills
+    change, dropping any that were unlearned, so it is the source of truth."""
+    if af is None:
+        af = load_altsforever(sv_dir)
+    by_char = {}
+    for who, c in (af.get("chars") or {}).items():
+        if not isinstance(c, dict):
+            continue
+        maxes = c.get("profMax") or {}
+        by_char[short(who)] = {name: (rank or 0, maxes.get(name) or 0)
+                               for name, rank in (c.get("profs") or {}).items()}
+
+    from_skillet = []
+    for who, entry in _skillet_professions(sv_dir).items():
+        if who not in by_char:
+            by_char[who] = entry
+            from_skillet.append(who)
+
+    names = {n for entry in by_char.values() for n in entry}
+    ordered = sorted(n for n in names if n not in SECONDARY)
+    ordered += [n for n in SECONDARY if n in names]
+    return ordered, by_char, sorted(from_skillet)
+
+
+def syndicator_names(sv_dir):
+    """{itemID: name} from every item link Syndicator has saved."""
+    path = os.path.join(sv_dir, "Syndicator.lua")
+    names = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            for match in ITEM_LINK.finditer(fh.read()):
+                names.setdefault(int(match.group(1)), match.group(2))
+    return names
+
+
+def skillet_vendor_names(sv_dir):
+    """{itemID: name} from Skillet's MissingVendorItems: vendor reagents Skillet
+    has seen on a merchant, which nobody may ever have carried in their bags."""
+    data = _load(sv_dir, "Skillet.lua")
+    names = {}
+
+    def walk(node):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "MissingVendorItems" and isinstance(value, dict):
+                    for item_id, record in value.items():
+                        name = record.get("name") if isinstance(record, dict) else record
+                        if isinstance(name, str) and name:
+                            try:
+                                names.setdefault(int(item_id), name)
+                            except (TypeError, ValueError):
+                                pass
+                else:
+                    walk(value)
+    walk(data)
+    return names
+
+
+def wowhead_names():
+    """{itemID: name} from the Wowhead cache, or {} without wowhead.py."""
+    names = {}
+    if wowhead:
+        try:
+            for key, entry in wowhead.load_cache().items():
+                if isinstance(entry, dict) and entry.get("name"):
+                    names[int(key)] = entry["name"]
+        except Exception:
+            pass
+    return names
+
+
+SKILLET_VENDOR_LIST = os.path.join(
+    "Interface", "AddOns", "Skillet", "Libs", "LibPeriodicTable-3.1",
+    "LibPeriodicTable-3.1-Tradeskill", "LibPeriodicTable-3.1-Tradeskill.lua")
+PT_VENDOR = re.compile(r'\["Tradeskill\.Mat\.BySource\.Vendor"\]\s*=\s*"([\d,]*)"')
+
+
+def _game_dir(sv_dir):
+    """_forever_ from ..._forever_/WTF/Account/<account>/SavedVariables."""
+    return os.path.normpath(os.path.join(sv_dir, os.pardir, os.pardir, os.pardir, os.pardir))
+
+
+def collect_vendor(sv_dir):
+    """-> ({itemID} sold by vendors, {itemID: copper per item}).
+
+    Which reagents vendors sell is Skillet's own rule: its LibPeriodicTable
+    vendor list, plus what Skillet has seen on merchants (MissingVendorItems),
+    minus its NotVendorItems. The VENDOR_REAGENTS table and anything the
+    VendorPrices addon has seen on a merchant count too.
+    Prices come only from what a vendor actually charged in game: the
+    VendorPrices addon first, then the few Skillet records that carry one."""
+    vendor = set(VENDOR_REAGENTS)
+    prices = {}
+    path = os.path.join(_game_dir(sv_dir), SKILLET_VENDOR_LIST)
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            match = PT_VENDOR.search(fh.read())
+        if match:
+            vendor.update(int(i) for i in match.group(1).split(",") if i)
+    except OSError:
+        pass
+
+    def find(node, key):
+        if isinstance(node, dict):
+            for k, value in node.items():
+                if k == key and isinstance(value, dict):
+                    return value
+                found = find(value, key)
+                if found is not None:
+                    return found
+        return None
+
+    skillet = _load(sv_dir, "Skillet.lua")
+    for item_id, record in (find(skillet, "MissingVendorItems") or {}).items():
+        try:
+            item_id = int(item_id)
+        except (TypeError, ValueError):
+            continue
+        vendor.add(item_id)
+        if isinstance(record, dict) and record.get("price") and \
+                not record.get("hasExtendedCost"):
+            prices[item_id] = record["price"] / (record.get("stackCount") or 1)
+    for item_id in (find(skillet, "NotVendorItems") or {}):
+        try:
+            vendor.discard(int(item_id))
+        except (TypeError, ValueError):
+            pass
+
+    logged = (_load(sv_dir, "VendorPrices.lua").get("VendorPricesDB") or {}).get("items") or {}
+    for item_id, record in logged.items():
+        if isinstance(record, dict) and record.get("price"):
+            try:
+                item_id = int(item_id)
+            except (TypeError, ValueError):
+                continue
+            vendor.add(item_id)
+            prices[item_id] = record["price"] / (record.get("stack") or 1)
+    return vendor, prices
+
+
+def _parse_info(value):
+    """AltsForever's recipeInfo value, "grey;Name;,id:qty,...;recipeID;
+    categoryID;icon;made" (the last four optional), as a dict."""
+    if not isinstance(value, str):
+        return {}
+    parts = value.split(";")
+    def num(i):
+        try:
+            return int(parts[i]) if len(parts) > i and parts[i] else None
+        except ValueError:
+            return None
+    reagents = [(int(a), int(b)) for a, b in re.findall(r",(\d+):(\d+)",
+                                                       parts[2] if len(parts) > 2 else "")]
+    return {"grey": num(0), "name": parts[1] if len(parts) > 1 else None,
+            "reagents": reagents, "recipe_id": num(3), "category": num(4),
+            "made": num(6)}
+
+
+def collect_recipes(sv_dir, af=None):
+    """-> {character: {profession: {...}}} for each profession the character
+    knows now and has opened at least once (AltsForever only learns recipes
+    from the open profession window). Each profession:
+        skill, max, read_at   current skill, cap, skill when last opened
+        recipes               list of {name, category, category_order,
+                              colour (0-3 or None), grey, item, made,
+                              reagents [(itemID, qty, have)], can_make}
+    and the second value is {itemID: name} for showing reagents."""
+    if af is None:
+        af = load_altsforever(sv_dir)
+    info_all = af.get("recipeInfo") or {}
+    categories = {}
+    for cat_id, text in (af.get("recipeCategories") or {}).items():
+        order, _, name = str(text).partition(";")
+        try:
+            categories[int(cat_id)] = (int(order), name)
+        except ValueError:
+            categories[int(cat_id)] = (0, name or str(text))
+
+    # Item names, best last: the VENDOR_REAGENTS table, whatever a recipe that
+    # makes the item calls it, Skillet's list of vendor reagents, the Wowhead
+    # cache, Syndicator's links.
+    # A reagent nobody has ever carried (a vendor spice, say) is in none of
+    # the saved files; the window fetches those from Wowhead on its own.
+    names = dict(VENDOR_REAGENTS)
+    crafted = {}
+    for c in (af.get("chars") or {}).values():
+        for prof, made in ((c or {}).get("crafts") or {}).items():
+            for item_id, lname in (made or {}).items():
+                if isinstance(lname, str):
+                    shown = _parse_info((info_all.get(prof) or {}).get(lname)).get("name")
+                    if item_id not in crafted:
+                        crafted[item_id] = names[item_id] = shown or lname.title()
+    names.update(skillet_vendor_names(sv_dir))
+    names.update(wowhead_names())
+    names.update(syndicator_names(sv_dir))
+
+    out = {}
+    for who, c in (af.get("chars") or {}).items():
+        if not isinstance(c, dict):
+            continue
+        profs, maxes = c.get("profs") or {}, c.get("profMax") or {}
+        stock = defaultdict(int)
+        for bucket in ("bags", "bank"):
+            for item_id, count in (c.get(bucket) or {}).items():
+                if isinstance(count, (int, float)):
+                    stock[item_id] += int(count)
+        entry = {}
+        for prof, known in (c.get("recipes") or {}).items():
+            if prof not in profs or not isinstance(known, dict):
+                continue                      # unlearned since: never show it
+            info = info_all.get(prof) or {}
+            makes = {lname: item_id for item_id, lname
+                     in ((c.get("crafts") or {}).get(prof) or {}).items()
+                     if isinstance(lname, str)}
+            recipes = []
+            for lname, value in known.items():
+                facts = _parse_info(info.get(lname))
+                grey = facts.get("grey")
+                colour = value if isinstance(value, int) and 0 <= value <= 3 else None
+                if grey and profs[prof] >= grey:
+                    colour = 3                # same rule as AltsForever's window
+                order, cat_name = categories.get(facts.get("category"), (9999, ""))
+                reagents = [(item_id, qty, stock.get(item_id, 0))
+                            for item_id, qty in facts.get("reagents") or []]
+                can = min((have // qty for _, qty, have in reagents if qty),
+                          default=None) if reagents else None
+                recipes.append({
+                    "name": facts.get("name") or lname.title(),
+                    "category": cat_name, "category_order": order,
+                    "colour": colour, "grey": grey,
+                    "item": makes.get(lname), "made": facts.get("made") or 1,
+                    "reagents": reagents, "can_make": can,
+                })
+            entry[prof] = {"skill": profs[prof], "max": maxes.get(prof) or 0,
+                           "read_at": (c.get("recipesAt") or {}).get(prof),
+                           "recipes": recipes}
+        out[short(who)] = entry
+    return out, names
+
+
+def collect_prices(sv_dir):
+    """{itemID: lowest buyout} from Auctionator's last scan, or {} if none."""
+    try:
+        import ahprice
+    except ImportError:
+        return {}
+    try:
+        realms = ahprice.load(sv_dir)
+    except Exception:
+        return {}
+    if not realms:
+        return {}
+    best = max(realms, key=lambda r: len(realms[r]))
+    prices = {}
+    for item_id, record in realms[best].items():
+        if isinstance(record, dict) and record.get("m"):
+            try:
+                prices[int(item_id)] = record["m"]
+            except (TypeError, ValueError):
+                pass
+    return prices
+
+
+def _vals(node):
+    """Lua arrays come back as dicts keyed from 1 or as lists: values in order."""
+    if isinstance(node, dict):
+        return [node[k] for k in sorted(node, key=lambda k: (not isinstance(k, int), k))]
+    return list(node or [])
+
+
+def collect_bags(sv_dir):
+    """{short name: {bags: [bag], bank: [bag] or None, bag_slots: [[slot]],
+    bank_slots: [[slot]] or None}} from Syndicator, as of each logout.
+    bag: {name, slots, free, bound, quality, item_id, kind} where kind is
+    "backpack", "bag", "empty" (no bag in that slot) or "bank" (the bank's
+    own tab). slot: None (empty) or {id, count, quality, name, bound}.
+    Syndicator keeps every bag slot by slot, empty ones included, so a bag's
+    size is its slot count. Forever's bank is tabbed: tab 1 is the bank
+    itself and each further tab is a bag placed in the bank."""
+    path = os.path.join(sv_dir, "Syndicator.lua")
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        data = luasv.load(fh.read()).get("SYNDICATOR_DATA") or {}
+
+    def slot_of(node):
+        if not isinstance(node, dict) or not node.get("itemID"):
+            return None
+        link = node.get("itemLink") or ""
+        m = re.search(r"\|h\[([^\]]+)\]", link)
+        return {"id": int(node["itemID"]), "count": int(node.get("itemCount") or 1),
+                "quality": node.get("quality") if node.get("quality") is not None else 1,
+                "name": m.group(1) if m else "item %s" % node["itemID"],
+                "bound": bool(node.get("isBound"))}
+
+    def bag_of(entry, slots, kind):
+        item = slot_of(entry)
+        return {"name": item["name"] if item else None, "slots": len(slots),
+                "free": sum(1 for s in slots if s is None),
+                "bound": bool(item and item["bound"]),
+                "quality": item["quality"] if item else None,
+                "item_id": item["id"] if item else None,
+                "kind": kind if item or kind in ("backpack", "bank") else "empty"}
+
+    out = {}
+    for key, c in (data.get("Characters") or {}).items():
+        if not isinstance(c, dict):
+            continue
+        info = c.get("containerInfo") or {}
+        contents = [[slot_of(x) for x in _vals(b)] for b in _vals(c.get("bags"))]
+        while len(contents) < 5:
+            contents.append([])
+        bag_slots = contents[:5]
+        bags = [bag_of(None, bag_slots[0], "backpack")]
+        bags[0]["name"] = "Backpack"
+        holders = _vals(info.get("bags"))
+        for i in range(4):
+            bags.append(bag_of(holders[i] if i < len(holders) else None,
+                               bag_slots[i + 1], "bag"))
+        bank = bank_slots = None
+        tabs = _vals(c.get("bankTabs"))
+        if tabs:
+            placed = _vals(info.get("characterBank"))
+            bank, bank_slots = [], []
+            for i, tab in enumerate(tabs):
+                raw = tab.get("slots") or []
+                slots = [slot_of(x) for x in _vals(raw)] if isinstance(raw, (dict, list)) \
+                    else [None] * int(raw)
+                bank_slots.append(slots)
+                if i == 0:
+                    b = bag_of(None, slots, "bank")
+                    b["name"] = "Bank"
+                else:
+                    b = bag_of(placed[i] if i < len(placed) else None, slots, "bag")
+                    b["name"] = b["name"] or tab.get("name") or "Tab %d" % (i + 1)
+                bank.append(b)
+        out[short(key)] = {"bags": bags, "bank": bank, "bag_slots": bag_slots,
+                           "bank_slots": bank_slots}
+    return out
+
+
+def collect_items(sv_dir):
+    """-> list of {item, character, where, count, unit, value}, priced if possible."""
+    path = os.path.join(sv_dir, "Syndicator.lua")
+    if not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        text = fh.read()
+
+    names = wowhead_names()
+    found = {}
+    for match in ITEM_LINK.finditer(text):
+        found.setdefault(int(match.group(1)), match.group(2))
+    names.update(found)
+    prices = collect_prices(sv_dir)
+
+    def walk(node, out):
+        if isinstance(node, dict):
+            link = node.get("itemLink")
+            if isinstance(link, str) and "Hitem:" in link:
+                match = ITEM_ID.search(link)
+                if match:
+                    out[int(match.group(1))] += node.get("itemCount") or 1
+                return
+            for value in node.values():
+                walk(value, out)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value, out)
+
+    characters = (luasv.load(text).get("SYNDICATOR_DATA") or {}).get("Characters") or {}
+    rows = []
+    for who, char in sorted(characters.items()):
+        for bucket in BUCKETS:
+            if bucket not in char:
+                continue
+            counts = defaultdict(int)
+            walk(char[bucket], counts)
+            for item_id, count in counts.items():
+                unit = prices.get(item_id)
+                rows.append({
+                    "item": names.get(item_id) or "item %d" % item_id,
+                    "character": short(who),
+                    "where": bucket,
+                    "count": count,
+                    "unit": unit,
+                    "value": unit * count if unit else None,
+                })
+    return rows
+
+
+def money(copper):
+    return altstatus.money(copper) if copper else "-"
+
+
+def coin(copper):
+    """Short price for reagents: 10c, 1s 25c, 2g 5s. Under 1c shows <1c."""
+    copper = int(round(copper))
+    if copper < 1:
+        return "<1c"
+    g, rem = divmod(copper, 10000)
+    sv, c = divmod(rem, 100)
+    bits = [("%dg" % g) if g else "", ("%ds" % sv) if sv else "", ("%dc" % c) if c else ""]
+    return " ".join(b for b in bits if b)
+
+
+def load_all(sv_dir):
+    """Every collect_* at once. Used at startup and by Refresh."""
+    af = load_altsforever(sv_dir)
+    prof_names, prof_rows, from_skillet = collect_professions(sv_dir, af)
+    recipes, item_names = collect_recipes(sv_dir, af)
+    return {
+        "characters": collect_characters(sv_dir),
+        "equipment": collect_equipment(sv_dir),
+        "prof_names": prof_names,
+        "prof_rows": prof_rows,
+        "prof_from_skillet": from_skillet,
+        "recipes": recipes,
+        "item_names": item_names,
+        "vendor": collect_vendor(sv_dir),
+        "items": collect_items(sv_dir),
+        "reputation": collect_reputation(sv_dir, af),
+        "skills": collect_skills(af),
+        "bags": collect_bags(sv_dir),
+    }
+
+
+def newest_logout(characters):
+    """Latest real logout; a character saved while online doesn't count."""
+    return max((r["logout"] for r in characters if not r.get("online")), default=0)
+
+
+# --------------------------------------------------------------------------
+# Window
+# --------------------------------------------------------------------------
+def launch(sv_dir):
+    try:
+        import tkinter as tk
+        from tkinter import ttk
+    except ImportError:
+        raise SystemExit(
+            "--gui needs tkinter, which is missing from this Python install.\n"
+            "On Windows, re-run the python.org installer and tick 'tcl/tk and IDLE'.\n"
+            "Everything else in altstatus.py works without it.")
+
+    import datetime as dt
+
+    # Everything read from disk lives in these names. Refresh rebinds them
+    # (nonlocal), and the fill_* functions look them up each time they run.
+    loaded = load_all(sv_dir)
+    characters = loaded["characters"]
+    equipment = loaded["equipment"]
+    prof_names, prof_rows = loaded["prof_names"], loaded["prof_rows"]
+    prof_from_skillet = loaded["prof_from_skillet"]
+    recipes, item_names = loaded["recipes"], loaded["item_names"]
+    vendor_ids, vendor_prices = loaded["vendor"]
+    items = loaded["items"]
+    factions, reps, faction_groups = loaded["reputation"]
+    skills = loaded["skills"]
+    bags = loaded["bags"]
+
+    def ordered_names():
+        return sorted(by_name, key=lambda n: (-by_name[n]["level"], n.lower()))
+
+    by_name = {short(r["name"]): r for r in characters}
+    order = ordered_names()
+
+    root = tk.Tk()
+    root.title("Alt status - WoW Forever")
+    root.geometry("1200x700")
+
+    # ---- which characters are shown, on every tab at once -----------------
+    shown = {name: tk.BooleanVar(value=True) for name in order}
+
+    menubar = tk.Menu(root)
+    picker = tk.Menu(menubar, tearoff=False)
+    menubar.add_cascade(label="Characters", menu=picker)
+    root.config(menu=menubar)
+
+    toolbar = ttk.Frame(root)
+    toolbar.pack(fill="x", padx=8, pady=(8, 0))
+    refresh_button = ttk.Button(toolbar, text="Refresh (F5)")
+    refresh_button.pack(side="left")
+    loaded_label = ttk.Label(toolbar, padding=(10, 0), foreground="#666666")
+    loaded_label.pack(side="left")
+
+    notebook = ttk.Notebook(root)
+    notebook.pack(fill="both", expand=True, padx=8, pady=(6, 0))
+    status = ttk.Label(root, anchor="w", padding=(10, 6))
+    status.pack(fill="x")
+
+    def visible():
+        return [n for n in order if shown[n].get()]
+
+    class Table:
+        """One sortable table. Each row carries its own sort values, so the
+        ordering never has to be guessed back out of the formatted text."""
+
+        def __init__(self, title, columns, widths, right_aligned, parent=None):
+            self.columns = columns
+            self.keys = {}
+            self.descending = {}
+            self.last_sort = None            # re-applied after a refresh
+
+            # With a parent the table sits inside another tab (the recipe list
+            # under Professions); without one it is a notebook tab of its own.
+            self.frame = ttk.Frame(parent if parent is not None else notebook)
+            if parent is None:
+                notebook.add(self.frame, text=title)
+            self.body = ttk.Frame(self.frame)
+            self.body.pack(side="top", fill="both", expand=True)
+
+            self.tree = ttk.Treeview(self.body, columns=columns, show="headings",
+                                     selectmode="browse")
+            bar = ttk.Scrollbar(self.body, orient="vertical", command=self.tree.yview)
+            self.tree.configure(yscrollcommand=bar.set)
+            self.tree.pack(side="left", fill="both", expand=True)
+            bar.pack(side="right", fill="y")
+
+            self.set_columns(columns, widths, right_aligned)
+
+            self.footer = ttk.Label(self.frame, anchor="w", padding=(4, 6))
+            self.footer.pack(side="bottom", fill="x")
+
+        def set_columns(self, columns, widths, right_aligned):
+            """(Re)define the columns - Professions changes them on refresh."""
+            self.columns = columns
+            self.tree.configure(columns=columns)
+            for column, width in zip(columns, widths):
+                self.tree.heading(column, text=column,
+                                  command=lambda c=column: self.sort(c))
+                self.tree.column(column, width=width,
+                                 stretch=(column == columns[0]),
+                                 anchor="e" if column in right_aligned else "w")
+            if self.last_sort not in columns:
+                self.last_sort = None
+
+        def clear(self):
+            self.tree.delete(*self.tree.get_children(""))
+            self.keys.clear()
+
+        def add(self, values, sort_values, tags=()):
+            self.keys[self.tree.insert("", "end", values=values, tags=tags)] = sort_values
+
+        def sort(self, column, toggle=True):
+            if toggle:
+                self.descending[column] = not self.descending.get(column, False)
+            down = self.descending.get(column, False)
+            self.last_sort = column
+            rows = sorted(self.tree.get_children(""),
+                          key=lambda iid: self.keys[iid].get(column, 0),
+                          reverse=down)
+            for position, iid in enumerate(rows):
+                self.tree.move(iid, "", position)
+
+        def resort(self):
+            """Put back the user's last column sort after the rows are refilled."""
+            if self.last_sort:
+                self.sort(self.last_sort, toggle=False)
+
+    # ---- Characters -------------------------------------------------------
+    chars_tab = Table("Characters",
+                      ("Character", "Lvl", "Class", "Race", "iLvl", "XP", "Rested",
+                       "Gold", "Played", "Offline", "Parked"),
+                      (140, 45, 85, 90, 55, 65, 70, 115, 80, 80, 200),
+                      {"Lvl", "iLvl", "XP", "Rested", "Gold", "Played", "Offline"})
+
+    def fill_characters():
+        chars_tab.clear()
+        rows = [by_name[n] for n in visible()]
+        for row in rows:
+            name = short(row["name"])
+            gear = equipment.get(name) or {}
+            chars_tab.add(
+                (name, row["level"], row["class"], row["race"],
+                 "%.1f" % gear["ail"] if gear.get("ail") else "-",
+                 "%.0f%%" % row["xp_pct"] if row["xp_pct"] is not None else "-",
+                 "%.0f%%" % row["rest_pct_est"] if row["rest_pct_est"] is not None else "-",
+                 money(row["copper"]), altstatus.dur(row["played"]),
+                 "online" if row.get("online") else altstatus.dur(row["offline_seconds"]),
+                 row["zone"] or row["bind"] or ""),
+                {"Character": name.lower(), "Lvl": row["level"],
+                 "Class": row["class"].lower(), "Race": row["race"].lower(),
+                 "iLvl": gear.get("ail") or 0,
+                 "XP": row["xp_pct"] or 0, "Rested": row["rest_pct_est"] or 0,
+                 "Gold": row["copper"], "Played": row["played"],
+                 "Offline": row["offline_seconds"],
+                 "Parked": (row["zone"] or row["bind"] or "").lower()})
+        chars_tab.footer.configure(
+            text="%d of %d characters   ·   %s in total   ·   %s played"
+                 % (len(rows), len(characters),
+                    altstatus.money(sum(r["copper"] for r in rows)),
+                    altstatus.dur(sum(r["played"] for r in rows))))
+        chars_tab.resort()
+
+    # ---- Equipment --------------------------------------------------------
+    equip_frame = ttk.Frame(notebook)
+    notebook.add(equip_frame, text="Equipment")
+
+    chooser = tk.Listbox(equip_frame, width=18, exportselection=False,
+                         activestyle="none")
+    chooser.pack(side="left", fill="y", padx=(0, 10), pady=4)
+
+    # The paper doll gets a dark backdrop, like the armory: Blizzard's quality
+    # colours are chosen for a dark background, and common (white) items are
+    # invisible on the default grey.
+    doll = tk.Frame(equip_frame, bg=DOLL_BG)
+    doll.pack(side="left", fill="y")
+
+    # ---- Upgrades: quest rewards and dungeon drops worth having -----------
+    upgrade_box = ttk.Frame(equip_frame)
+    upgrade_box.pack(side="left", fill="both", expand=True, padx=(10, 0))
+    upgrade_bar = ttk.Frame(upgrade_box)
+    upgrade_bar.pack(side="top", fill="x", pady=(4, 2))
+    ttk.Label(upgrade_bar, text="Upgrades for role:").pack(side="left")
+    role_var = tk.StringVar()
+    role_pick = ttk.Combobox(upgrade_bar, textvariable=role_var, state="readonly", width=14)
+    role_pick.pack(side="left", padx=(6, 8))
+    upgrade_button = ttk.Button(upgrade_bar, text="Find upgrades")
+    upgrade_button.pack(side="left")
+    ttk.Label(upgrade_bar, text="Slot:").pack(side="left", padx=(14, 0))
+    UPGRADE_SLOTS = ["All slots", "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist",
+                     "Hands", "Waist", "Legs", "Feet", "Finger", "Trinket", "Main Hand",
+                     "Off Hand", "Ranged"]
+    slot_var = tk.StringVar(value="All slots")
+    slot_pick = ttk.Combobox(upgrade_bar, textvariable=slot_var, state="readonly",
+                             width=11, values=UPGRADE_SLOTS)
+    slot_pick.pack(side="left", padx=(6, 0))
+    ttk.Label(upgrade_bar, text="Levels ahead:").pack(side="left", padx=(14, 0))
+    ahead_var = tk.IntVar(value=5)
+    ahead_pick = ttk.Spinbox(upgrade_bar, from_=0, to=15, width=4, textvariable=ahead_var)
+    ahead_pick.pack(side="left", padx=(6, 0))
+    ttk.Label(upgrade_bar, text="Source:").pack(side="left", padx=(14, 0))
+    SOURCE_KINDS = {"All sources": None, "Quests": "quest", "Dungeons": "dungeon",
+                    "Raids": "raid", "Crafted by my alts": "crafted",
+                    "Crafted (recipes to learn)": "learn"}
+    source_var = tk.StringVar(value="All sources")
+    source_pick = ttk.Combobox(upgrade_bar, textvariable=source_var, state="readonly",
+                               width=17, values=list(SOURCE_KINDS))
+    source_pick.pack(side="left", padx=(6, 0))
+    by_zone_var = tk.BooleanVar(value=True)
+    ttk.Checkbutton(upgrade_bar, text="Quests by zone", variable=by_zone_var,
+                    command=lambda: picked_character() and show_upgrades(picked_character())
+                    ).pack(side="left", padx=(14, 0))
+    upgrade_note = ttk.Label(upgrade_box, anchor="w", padding=(2, 4), wraplength=700,
+                             justify="left")
+    upgrade_note.pack(side="top", fill="x")
+    upgrade_split = ttk.PanedWindow(upgrade_box, orient="vertical")
+    upgrade_split.pack(side="top", fill="both", expand=True)
+    heading = tk.Label(doll, anchor="w", bg=DOLL_BG, fg="#f8f8f8",
+                       font=("Segoe UI", 14, "bold"), padx=12, pady=(0))
+    heading.pack(fill="x", pady=(10, 0))
+    subheading = tk.Label(doll, anchor="w", bg=DOLL_BG, fg=DOLL_DIM, padx=12,
+                          font=("Segoe UI", 9))
+    subheading.pack(fill="x", pady=(2, 10))
+    grid = tk.Frame(doll, bg=DOLL_BG)
+    grid.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+
+    # ---- icons and tooltips, if the cache has been filled -----------------
+    art = {"cache": wowhead.load_cache() if wowhead else {}}
+    fetching = {"busy": False}       # one Wowhead fetch at a time
+    photos = {}                      # item_id -> PhotoImage, kept from the GC
+
+    def icon_for(item_id):
+        if not (wowhead and ImageTk):
+            return None
+        if item_id in photos:
+            return photos[item_id]
+        path = wowhead.icon_file(item_id, art["cache"])
+        photo = None
+        if path:
+            try:
+                photo = ImageTk.PhotoImage(
+                    Image.open(path).resize((30, 30), Image.LANCZOS))
+            except Exception:
+                photo = None
+        photos[item_id] = photo
+        return photo
+
+    tip = {"window": None}
+
+    def hide_tip(_event=None):
+        if tip["window"]:
+            tip["window"].destroy()
+            tip["window"] = None
+
+    def show_tip(event, lines, colour):
+        hide_tip()
+        if not lines:
+            return
+        window = tk.Toplevel(root)
+        window.overrideredirect(True)
+        window.attributes("-topmost", True)
+        panel = tk.Frame(window, bg="#0b0b0b", highlightbackground="#5a5a5a",
+                         highlightthickness=1)
+        panel.pack()
+        for position, line in enumerate(lines):
+            tk.Label(panel, text=line, bg="#0b0b0b", anchor="w", justify="left",
+                     fg=colour if position == 0 else "#dcdcdc",
+                     font=("Segoe UI", 9, "bold" if position == 0 else "normal")
+                     ).pack(fill="x", padx=9, pady=(6 if position == 0 else 1, 0))
+        tk.Frame(panel, bg="#0b0b0b", height=7).pack()
+        window.geometry("+%d+%d" % (event.x_root + 18, event.y_root + 14))
+        tip["window"] = window
+
+    def bind_tip(widget, lines, colour):
+        """Labels inside a frame swallow <Enter>, so bind the children too."""
+        widget.bind("<Enter>", lambda e: show_tip(e, lines, colour))
+        widget.bind("<Leave>", hide_tip)
+        for child in widget.winfo_children():
+            bind_tip(child, lines, colour)
+
+    def slot_tile(parent, slot_id, item, anchor):
+        """One equipment slot: the icon (or a bordered box) plus the slot's
+        caption, the item name in its quality colour, and any enchant."""
+        colour = QUALITY.get(item["quality"], "#ffffff") if item else "#4a4a4a"
+        photo = icon_for(item["item_id"]) if item else None
+        if photo is not None:
+            box = tk.Label(parent, image=photo, bg="#101010", bd=0,
+                           highlightbackground=colour, highlightthickness=2)
+            box.image = photo
+        else:
+            box = tk.Frame(parent, bg="#101010", highlightbackground=colour,
+                           highlightthickness=2, width=30, height=30)
+            box.pack_propagate(False)
+
+        text = tk.Frame(parent, bg=DOLL_BG)
+        # Caption first, so filled and empty slots read the same way down the
+        # column and the two sides stay aligned.
+        tk.Label(text, text=SLOT_NAMES[slot_id], anchor=anchor, bg=DOLL_BG,
+                 fg=DOLL_DIM, font=("Segoe UI", 8)).pack(fill="x")
+        tk.Label(text, text=item["name"] if item else "empty",
+                 fg=colour if item else "#555555", bg=DOLL_BG, anchor=anchor,
+                 font=("Segoe UI", 10, "bold") if item else ("Segoe UI", 9, "italic")
+                 ).pack(fill="x")
+        if item and item["enchant"]:
+            tk.Label(text, anchor=anchor, bg=DOLL_BG, fg="#4ad24a",
+                     font=("Segoe UI", 8),
+                     text="Enchanted: %s" % (item["enchant_name"]
+                                             or "enchant %d" % item["enchant"])
+                     ).pack(fill="x")
+
+        if item:
+            info = art["cache"].get(str(item["item_id"])) or {}
+            lines = list(info.get("lines") or [])
+            if not lines:
+                lines = [item["name"], SLOT_NAMES[slot_id]]
+            if item["enchant"]:
+                lines.append("Enchanted: %s" % (item["enchant_name"]
+                                                or "enchant %d" % item["enchant"]))
+            if not info:
+                lines.append("(no Wowhead data cached - use Data > Fetch)")
+            bind_tip(box, lines, colour)
+            bind_tip(text, lines, colour)
+        return box, text
+
+    def show_character(name):
+        for child in grid.winfo_children():
+            child.destroy()
+        row = by_name.get(name)
+        gear = equipment.get(name) or {"slots": {}, "ail": 0, "guild": None}
+        if not row:
+            return
+        heading.configure(text=name)
+        show_upgrades(name)
+        bits = ["%d %s %s" % (row["level"], row["race"], row["class"])]
+        if gear.get("guild"):
+            bits.append("<%s>" % gear["guild"])
+        if gear.get("ail"):
+            bits.append("item level %.1f" % gear["ail"])
+        subheading.configure(text="   ".join(bits))
+
+        # Only the two text columns stretch. Giving the right-hand box column
+        # weight pushes the boxes out to the window edge, away from their items.
+        grid.columnconfigure(0, weight=0)
+        grid.columnconfigure(1, weight=1)
+        grid.columnconfigure(2, weight=1)
+        grid.columnconfigure(3, weight=0)
+        # A fixed row height keeps the two columns level even though only some
+        # rows carry an enchant line.
+        for line in range(len(LEFT_SLOTS)):
+            grid.rowconfigure(line, minsize=52)
+
+        for line, slot_id in enumerate(LEFT_SLOTS):
+            box, text = slot_tile(grid, slot_id, gear["slots"].get(slot_id), "w")
+            box.grid(row=line, column=0, padx=(0, 8), pady=2, sticky="nw")
+            text.grid(row=line, column=1, sticky="nwe", pady=2)
+        for line, slot_id in enumerate(RIGHT_SLOTS):
+            box, text = slot_tile(grid, slot_id, gear["slots"].get(slot_id), "e")
+            text.grid(row=line, column=2, sticky="nwe", pady=2, padx=(24, 8))
+            box.grid(row=line, column=3, padx=(0, 0), pady=2, sticky="ne")
+
+        weapons = tk.Frame(grid, bg=DOLL_BG)
+        weapons.grid(row=len(LEFT_SLOTS), column=0, columnspan=4, pady=(18, 4))
+        for slot_id in BOTTOM_SLOTS:
+            cell = tk.Frame(weapons, bg=DOLL_BG)
+            cell.pack(side="left", padx=18)
+            box, text = slot_tile(cell, slot_id, gear["slots"].get(slot_id), "center")
+            box.pack()
+            text.pack()
+
+    def on_pick(_event=None):
+        picked = chooser.curselection()
+        if picked:
+            show_character(chooser.get(picked[0]))
+
+    chooser.bind("<<ListboxSelect>>", on_pick)
+
+    def fill_equipment():
+        picked = chooser.curselection()
+        current = chooser.get(picked[0]) if picked else None
+        chooser.delete(0, "end")
+        names = visible()
+        for name in names:
+            chooser.insert("end", name)
+        if names:
+            at = names.index(current) if current in names else 0
+            chooser.selection_set(at)
+            chooser.see(at)
+            show_character(names[at])
+        else:
+            for child in grid.winfo_children():
+                child.destroy()
+            heading.configure(text="")
+            subheading.configure(text="No characters selected.")
+
+    # Two tables under the role picker: each upgrade, and where to go for them.
+    upgrade_tab = Table("Upgrades", ("Slot", "Upgrade", "Req", "Gain", "Source", "Replaces"),
+                        (70, 200, 40, 70, 300, 170), {"Req", "Gain"}, parent=upgrade_split)
+    places_tab = Table("Where to go", ("Where to go", "Type", "Levels", "Upgrades",
+                                       "Total gain"),
+                       (260, 70, 110, 70, 80), {"Upgrades", "Total gain"},
+                       parent=upgrade_split)
+    upgrade_split.add(upgrade_tab.frame, weight=3)
+    upgrade_split.add(places_tab.frame, weight=2)
+    upgrade_tab.footer.configure(
+        text="Gain is in points from the role's stat weights, compared with what is worn now "
+             "(the weaker ring or trinket). Click a heading to sort.")
+    places_tab.footer.configure(
+        text="Stats: foreverbuilds item database (Wowhead if missing). Loot and quests: your AtlasLoot and Questie addons. Stat weights "
+             "and class proficiencies are vanilla rules of thumb (see gearplan.py), not data.")
+
+    planner = {"obj": None, "results": {}}      # results[(who, role)] = (rows, places)
+
+    def load_roles():
+        try:
+            with open(ROLES_FILE, encoding="utf-8") as fh:
+                return json.load(fh)
+        except (OSError, ValueError):
+            return {}
+
+    def save_role(who, role):
+        roles = load_roles()
+        roles[who] = role
+        try:
+            with open(ROLES_FILE, "w", encoding="utf-8") as fh:
+                json.dump(roles, fh, indent=1, sort_keys=True)
+        except OSError:
+            pass
+
+    def picked_character():
+        picked = chooser.curselection()
+        return chooser.get(picked[0]) if picked else None
+
+    def skill_note(who, info):
+        """' (Maces not trained)' / ' (Axes 1/65)' for a weapon upgrade."""
+        mine = skills.get(who)
+        key = (info.get("type"), info.get("slot") == "twohand")
+        skill = WEAPON_SKILL.get(key)
+        if not mine or skill is None:
+            return ""
+        if skill not in mine:
+            return " (%s not trained)" % SKILL_NAMES[skill]
+        rank, top = mine[skill]
+        if top and rank < top - 25:
+            return " (%s %d/%d)" % (SKILL_NAMES[skill], rank, top)
+        return ""
+
+    def places_from(rows, by_zone=False, both_hands=False):
+        """Where to go: each quest, dungeon, raid or craft (or, by_zone, each
+        zone's quests together), with the best gain per slot it offers."""
+        found = {}
+        for r in rows:
+            if not r.get("best", True) and not both_hands:
+                continue                      # one item can't fill both hands
+            for s in r["sources"]:
+                if by_zone and s["kind"] == "quest" and s.get("zone"):
+                    key = ("zone", s["zone"])
+                    p = found.setdefault(key, {"kind": "zone", "name": s["zone"],
+                                               "detail": {"levels": set(), "quests": set()},
+                                               "slots": {}})
+                    p["detail"]["levels"].add(s["level"])
+                    p["detail"]["quests"].add(s["name"])
+                else:
+                    key = (s["kind"], s["name"])
+                    p = found.setdefault(key, {"kind": s["kind"], "name": s["name"],
+                                               "detail": s, "slots": {}})
+                    if s.get("skill"):
+                        p.setdefault("skills", set()).add(s["skill"])
+                p["slots"][r["slot_id"]] = max(p["slots"].get(r["slot_id"], 0), r["gain"])
+        if by_zone:
+            # Routes: a dungeon, the quests for it (Questie files them under
+            # the dungeon itself) and the questing zone where they start, as
+            # one trip - one item per slot across all three.
+            for (kind, name), p in list(found.items()):
+                if kind not in ("dungeon", "raid"):
+                    continue
+                parts = [p]
+                if ("zone", name) in found:
+                    parts.append(found[("zone", name)])
+                hubs = [h for h in DUNGEON_HUBS.get(name, ()) if ("zone", h) in found]
+                parts += [found[("zone", h)] for h in hubs]
+                if len(parts) == 1:
+                    continue
+                slots = {}
+                for part in parts:
+                    for sid, gain in part["slots"].items():
+                        slots[sid] = max(slots.get(sid, 0), gain)
+                label = " + ".join(hubs + [name]) if hubs else name + " + its quests"
+                found[("route", name)] = {"kind": "route", "name": label,
+                                          "detail": p["detail"], "slots": slots}
+        for p in found.values():
+            p["total"], p["count"] = sum(p["slots"].values()), len(p["slots"])
+        return sorted(found.values(), key=lambda p: -p["total"])
+
+    def source_text(s):
+        if s["kind"] == "crafted":
+            if s.get("known", True):
+                return "Crafted: %s (%s)" % (s["prof"], s["who"])
+            return "Learn: %s %d (%s has %d)" % (s["prof"], s["skill"], s["who"], s["have"])
+        if s["kind"] in ("dungeon", "raid"):
+            text = "%s - %s" % (s["name"], s["boss"])
+            if s.get("chance"):
+                text += " (%.0f%%)" % s["chance"]
+            return text
+        where = " - %s" % s["zone"] if s.get("zone") else ""
+        return "Quest: %s [%d]%s" % (s["name"], s["level"], where)
+
+    def role_for(who, cls):
+        """The role picked for this character, else the class default."""
+        roles = gearplan.roles_for(cls)
+        role = load_roles().get(who)
+        return role if role in roles else gearplan.DEFAULT_ROLE.get(cls, roles[0])
+
+    def show_upgrades(who):
+        upgrade_tab.clear()
+        places_tab.clear()
+        row = by_name.get(who)
+        if not gearplan or not wowhead:
+            upgrade_note.configure(text="Needs gearplan.py and wowhead.py next to this script.")
+            upgrade_button.state(["disabled"])
+            return
+        if not row:
+            return
+        cls = row["class"]
+        role_pick.configure(values=gearplan.roles_for(cls))
+        role = role_for(who, cls)
+        role_var.set(role)
+        ahead = levels_ahead()
+        done = planner["results"].get((who, role, ahead))
+        if not done:
+            upgrade_note.configure(
+                text="Press Find upgrades to check quest rewards, dungeon and raid drops up "
+                     "to level %d. The first time it fetches item stats from Wowhead (a "
+                     "minute or two); after that it is instant." % (row["level"] + ahead))
+            return
+        all_rows, places, stamp = done
+        kind = SOURCE_KINDS.get(source_var.get())
+
+        def wanted(s):
+            if kind == "crafted":
+                return s["kind"] == "crafted" and s.get("known", True)
+            if kind == "learn":
+                return s["kind"] == "crafted" and not s.get("known", True)
+            return s["kind"] == kind
+        if kind:
+            all_rows = [dict(r, sources=[s for s in r["sources"] if wanted(s)])
+                        for r in all_rows]
+            all_rows = [r for r in all_rows if r["sources"]]
+        slot = slot_var.get()
+        if slot == "All slots":
+            rows, per = [], defaultdict(int)
+            for r in all_rows:                # best five per slot
+                per[r["slot"]] += 1
+                if per[r["slot"]] <= 5:
+                    rows.append(r)
+        else:
+            rows = [r for r in all_rows if r["slot"] == slot][:20]
+        if slot == "All slots":
+            places = places_from(all_rows, by_zone_var.get())
+        else:
+            places = places_from([r for r in all_rows if r["slot"] == slot],
+                                 by_zone_var.get(), both_hands=True)
+        for r in rows:
+            name = item_names.get(r["item"]) or "item %d" % r["item"]
+            if r["info"]["random"]:
+                name += " (+random bonus)"
+            if not r.get("best", True):
+                name += " (better in the other hand)"
+            name += skill_note(who, r["info"])
+            replaced = equipment.get(who, {}).get("slots", {}).get(r["slot_id"])
+            rep_text = replaced["name"] if replaced else "(empty)"
+            if r["replaces_random"]:
+                rep_text += " *"
+            pct = " (+%.0f%%)" % r["pct"] if r["pct"] is not None else ""
+            sources = sorted(r["sources"], key=lambda s: s["kind"] != "quest")
+            src = source_text(sources[0])
+            if len(sources) > 1:
+                src += "  (+%d more)" % (len(sources) - 1)
+            req = r["info"]["req"] or ""
+            upgrade_tab.add((r["slot"], name, req, "%.1f%s" % (r["gain"], pct), src, rep_text),
+                            {"Slot": r["slot_id"], "Upgrade": name.lower(), "Req": req or 0,
+                             "Gain": r["gain"], "Source": src.lower(),
+                             "Replaces": rep_text.lower()})
+        for p in places[:40]:
+            d = p["detail"]
+            if p["kind"] in ("dungeon", "raid"):
+                levels = "%d-%d" % (d["levels"][1], d["levels"][2])
+                kind = p["kind"].title()
+            elif p["kind"] == "crafted":
+                sk = sorted(p.get("skills") or [])
+                levels = ("skill %d" % sk[0] if len(sk) == 1 else
+                          "skill %d-%d" % (sk[0], sk[-1]) if sk else "-")
+                kind = "Crafted" if d.get("known", True) else "Recipe to learn"
+            elif p["kind"] == "route":
+                levels = "%d-%d" % (d["levels"][1], d["levels"][2])
+                kind = "Route"
+            elif p["kind"] == "zone":
+                lv = sorted(d["levels"])
+                levels = "quests %d-%d" % (lv[0], lv[-1]) if lv[0] != lv[-1] \
+                    else "quests %d" % lv[0]
+                kind = "Zone (%d quest%s)" % (len(d["quests"]),
+                                              "" if len(d["quests"]) == 1 else "s")
+            else:
+                levels = "quest %d" % d["level"]
+                kind = "Quest"
+            name = p["name"] + (" - %s" % d["zone"] if p["kind"] == "quest" and d.get("zone") else "")
+            places_tab.add((name, kind, levels, p["count"], "%.1f" % p["total"]),
+                           {"Where to go": name.lower(), "Type": kind, "Levels": levels,
+                            "Upgrades": p["count"], "Total gain": p["total"]})
+        upgrade_tab.descending["Gain"] = False
+        upgrade_tab.sort("Gain")
+        places_tab.descending["Total gain"] = False
+        places_tab.sort("Total gain")
+        shown = ("the best 5 per slot" if slot == "All slots"
+                 else "the top %d for %s" % (len(rows), slot))
+        note = ("%d upgrades for %s as %s up to level %d (showing %s), checked %s. "
+                % (len({r["item"] for r in all_rows}), who, role, row["level"] + ahead, shown, stamp))
+        if any(r["replaces_random"] for r in rows):
+            note += "* the worn item has a random bonus that isn't counted, so it may " \
+                    "be better than it scores. "
+        if not rows:
+            note = "Nothing up to level %d beats what %s wears%s as %s. " % (
+                row["level"] + ahead, who,
+                "" if slot == "All slots" else " in %s" % slot, role)
+        upgrade_note.configure(text=note + "Quests already done are left out; quest "
+                               "prerequisites are not checked.")
+
+    def add_crafted(found, plan, itemdb, level, ahead):
+        """Gear your characters can make: recipes AltsForever has seen them
+        learn, plus (from Skillet's recipe list) recipes for professions they
+        have but haven't learned yet, with the skill needed."""
+        if planner.get("catalog") is None:
+            planner["catalog"] = gearplan.crafted_catalog(sv_dir)
+        catalog = planner["catalog"]
+
+        def usable(item_id):
+            info = plan.db.item(item_id) or {}
+            if info and info.get("class") not in (2, 4):
+                return False
+            if not info and not (itemdb and item_id in itemdb):
+                return False
+            req = info.get("req_level") or 0
+            return not (req > level + ahead or (req and req < level - 6))
+
+        known = set()
+        for maker, profs in recipes.items():
+            for prof, entry in profs.items():
+                for recipe in entry.get("recipes") or []:
+                    item_id = recipe.get("item")
+                    if not item_id or not usable(item_id):
+                        continue
+                    known.add((item_id, prof))
+                    skill = min([k for p, k in catalog.get(item_id, []) if p == prof] or [0])
+                    found[item_id].append({"kind": "crafted", "prof": prof, "who": maker,
+                                           "known": True, "skill": skill,
+                                           "name": "%s (%s)" % (prof, maker)})
+        # Who has each profession, best skill first.
+        holders = defaultdict(list)
+        for maker, entry in prof_rows.items():
+            for prof, value in entry.items():
+                rank = value[0] if isinstance(value, (tuple, list)) else value
+                holders[prof].append((rank or 0, maker))
+        for item_id, options in catalog.items():
+            for prof, skill in options:
+                if (item_id, prof) in known or not holders.get(prof):
+                    continue
+                if not usable(item_id):
+                    continue
+                have, maker = max(holders[prof])
+                if skill > have + 75:
+                    continue                  # too far off to be worth planning for
+                found[item_id].append({"kind": "crafted", "prof": prof, "who": maker,
+                                       "known": False, "skill": skill, "have": have,
+                                       "name": "%s (%s) - to learn" % (prof, maker)})
+
+    def find_upgrades():
+        who = picked_character()
+        row = by_name.get(who)
+        if not who or not row or not gearplan or not wowhead:
+            return
+        if fetching["busy"]:
+            upgrade_note.configure(text="A Wowhead fetch is already running - try again "
+                                        "when it finishes.")
+            return
+        role = role_for(who, row["class"])
+        ahead = levels_ahead()
+        fetching["busy"] = True
+        upgrade_button.state(["disabled"])
+        gear = equipment.get(who, {}).get("slots", {})
+        worn = {sid: item["item_id"] for sid, item in gear.items()}
+        worn_links = {sid: item.get("link") for sid, item in gear.items()}
+
+        def say(text):
+            root.after(0, lambda: upgrade_note.configure(text=text))
+
+        def work():
+            try:
+                if planner["obj"] is None:
+                    say("Reading AtlasLoot and Questie data...")
+                    planner["obj"] = gearplan.Planner(sv_dir)
+                plan = planner["obj"]
+                if planner.get("itemdb") is None:
+                    say("Checking the foreverbuilds item database...")
+                    status = gearplan.update_item_db(HERE)
+                    try:
+                        planner["itemdb"] = gearplan.ItemDB(HERE)
+                        planner["itemdb_note"] = "" if status in ("fresh", "updated") \
+                            else " (item database not refreshed: %s)" % status
+                    except (OSError, ValueError):
+                        planner["itemdb"] = False      # not downloaded: Wowhead only
+                        planner["itemdb_note"] = " (no item database: %s)" % status
+                itemdb = planner["itemdb"] or None
+                found = plan.candidates(who, row["class"], row["race"], row["level"],
+                                        ahead=ahead)
+                add_crafted(found, plan, itemdb, row["level"], ahead)
+                ids = list(found) + list(worn.values())
+
+                def progress(done, total, item_id):
+                    say("Fetching item stats from Wowhead: %d of %d..." % (done, total))
+                wowhead.prime(ids, progress=progress, with_icons=False)
+                cache = wowhead.load_cache()
+                tips = {i: (cache.get(str(i)) or {}).get("lines") for i in ids}
+                rows, places, _ = plan.upgrades(row["class"], row["level"], role,
+                                                worn, tips, found, ahead=ahead,
+                                                itemdb=itemdb, links=worn_links)
+                missing = sum(1 for i in ids if not tips.get(i) and
+                              not (itemdb and i in itemdb))
+            except Exception as err:          # missing addon, bad file, no network
+                root.after(0, lambda e=err: finish(None, e))
+                return
+            root.after(0, lambda: finish((rows, places, missing), None))
+
+        def finish(result, err):
+            fetching["busy"] = False
+            upgrade_button.state(["!disabled"])
+            if err is not None:
+                upgrade_note.configure(text="Could not check upgrades: %s" % err)
+                return
+            rows, places, missing = result
+            art["cache"] = wowhead.load_cache()
+            for key, entry in art["cache"].items():
+                if isinstance(entry, dict) and entry.get("name") and not item_names.get(int(key)):
+                    item_names[int(key)] = entry["name"]
+            if planner.get("itemdb"):
+                for r in rows:
+                    if not item_names.get(r["item"]):
+                        item_names[r["item"]] = planner["itemdb"].name(r["item"]) or ""
+            stamp = dt.datetime.now().strftime("%H:%M")
+            if missing:
+                stamp += " (%d items had no stats and were skipped)" % missing
+            stamp += planner.get("itemdb_note", "")
+            planner["results"][(who, role, ahead)] = (rows, places, stamp)
+            if picked_character() == who:
+                show_upgrades(who)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def levels_ahead():
+        try:
+            return max(0, min(15, int(ahead_var.get())))
+        except (tk.TclError, ValueError):
+            return 5
+
+    def rescore_if_checked(who):
+        """Re-run straight away when this character was already checked:
+        the items are cached, so it is only a re-score."""
+        if (who, role_var.get(), levels_ahead()) not in planner["results"] and any(
+                k[0] == who for k in planner["results"]):
+            find_upgrades()
+
+    def on_role(_event=None):
+        who = picked_character()
+        if who:
+            save_role(who, role_var.get())
+            show_upgrades(who)
+            rescore_if_checked(who)
+
+    def on_slot_or_levels(_event=None):
+        who = picked_character()
+        if who:
+            show_upgrades(who)
+            rescore_if_checked(who)
+
+    role_pick.bind("<<ComboboxSelected>>", on_role)
+    slot_pick.bind("<<ComboboxSelected>>", on_slot_or_levels)
+    source_pick.bind("<<ComboboxSelected>>",
+                     lambda _e=None: picked_character() and show_upgrades(picked_character()))
+    ahead_pick.configure(command=on_slot_or_levels)
+    ahead_pick.bind("<Return>", on_slot_or_levels)
+    upgrade_button.configure(command=find_upgrades)
+
+    # ---- Professions ------------------------------------------------------
+    # The rank grid on top; click a profession cell and that character's
+    # recipes for it are listed underneath.
+    prof_frame = ttk.Frame(notebook)
+    notebook.add(prof_frame, text="Professions")
+    prof_split = ttk.PanedWindow(prof_frame, orient="vertical")
+    prof_split.pack(fill="both", expand=True)
+
+    prof_tab = Table("Professions", ("Character",) + tuple(prof_names),
+                     (150,) + (105,) * len(prof_names), set(prof_names),
+                     parent=prof_split)
+    prof_split.add(prof_tab.frame, weight=1)
+
+    recipe_box = ttk.Frame(prof_split)
+    prof_split.add(recipe_box, weight=2)
+    recipe_heading = ttk.Label(recipe_box, anchor="w", padding=(4, 8, 4, 2),
+                               font=("Segoe UI", 10, "bold"))
+    recipe_heading.pack(side="top", fill="x")
+    recipe_tab = Table("Recipes", ("Recipe", "Category", "Skill-up", "Can make",
+                                   "Gathered / crafted (have)", "Vendor (have, each)",
+                                   "Vendor cost"),
+                       (210, 140, 70, 70, 330, 300, 85), {"Can make", "Vendor cost"},
+                       parent=recipe_box)
+    recipe_tab.frame.pack(side="top", fill="both", expand=True)
+    for value, colour in DIFFICULTY_FG.items():
+        recipe_tab.tree.tag_configure("d%d" % value, foreground=colour)
+    recipe_tab.footer.configure(
+        text="Skill-up chance: orange always, yellow usually, green sometimes, grey never. "
+             "Can make counts bags and bank (not mail), as AltsForever does.")
+
+    picked_prof = {"who": None, "prof": None}
+
+    def show_recipes():
+        recipe_tab.clear()
+        who, prof = picked_prof["who"], picked_prof["prof"]
+        if not who or who not in visible():
+            recipe_heading.configure(
+                text="Click a character's profession above to list their recipes here.")
+            return
+        rank = prof_rows.get(who, {}).get(prof)
+        entry = recipes.get(who, {}).get(prof)
+        if not rank:
+            recipe_heading.configure(text="%s doesn't know %s." % (who, prof))
+            return
+        if entry is None:
+            recipe_heading.configure(
+                text="%s - %s %d/%d. No recipes recorded yet: open the %s window on %s "
+                     "once in game and AltsForever will save them."
+                     % (who, prof, rank[0], rank[1], prof, who))
+            return
+
+        unnamed = 0
+        unpriced = set()
+        for r in entry["recipes"]:
+            gathered, bought = [], []
+            cost, cost_known = 0, True
+            for item_id, qty, have in r["reagents"]:
+                name = item_names.get(item_id)
+                if not name:
+                    unnamed += 1
+                    name = "item %d" % item_id
+                if item_id in vendor_ids:
+                    each = vendor_prices.get(item_id)
+                    if each is None:
+                        cost_known = False
+                        unpriced.add(item_id)
+                        bought.append("%s x%d (%d)" % (name, qty, have))
+                    else:
+                        cost += each * qty
+                        bought.append("%s x%d (%d, %s)" % (name, qty, have, coin(each)))
+                else:
+                    gathered.append("%s x%d (%d)" % (name, qty, have))
+            if not bought:
+                cost_text, cost_sort = "", -1
+            elif cost_known:
+                cost_text, cost_sort = coin(cost), cost
+            else:
+                # Part priced: show what is known, marked as incomplete.
+                cost_text = (coin(cost) + " + ?") if cost else "?"
+                cost_sort = cost + 0.5
+            colour = r["colour"]
+            made = " (makes %d)" % r["made"] if r["made"] and r["made"] > 1 else ""
+            gathered_text = ", ".join(gathered) or \
+                ("-" if bought else "(reagents not recorded)")
+            bought_text = ", ".join(bought) or "-"
+            recipe_tab.add(
+                (r["name"] + made, r["category"] or "-",
+                 DIFFICULTY.get(colour, "?"),
+                 "" if r["can_make"] is None else r["can_make"],
+                 gathered_text, bought_text, cost_text),
+                {"Recipe": r["name"].lower(),
+                 "Category": (r["category_order"], r["category"].lower(), r["name"].lower()),
+                 "Skill-up": (9 if colour is None else colour, r["name"].lower()),
+                 "Can make": -1 if r["can_make"] is None else r["can_make"],
+                 "Gathered / crafted (have)": gathered_text.lower(),
+                 "Vendor (have, each)": bought_text.lower(),
+                 "Vendor cost": cost_sort},
+                tags=("d%d" % colour,) if colour is not None else ())
+
+        bits = ["%s - %s %d/%d" % (who, prof, entry["skill"], entry["max"]),
+                "%d recipes" % len(entry["recipes"])]
+        if entry["read_at"] is not None and entry["read_at"] != entry["skill"]:
+            bits.append("colours as of skill %d - open the window in game to update"
+                        % entry["read_at"])
+        if unpriced:
+            bits.append("%d vendor reagent%s without a price: visit a vendor that sells "
+                        "%s with the VendorPrices addon on" % (
+                            len(unpriced), "" if len(unpriced) == 1 else "s",
+                            "it" if len(unpriced) == 1 else "them"))
+        if unnamed:
+            bits.append("%d unnamed reagent%s: %s" % (
+                unnamed, "" if unnamed == 1 else "s",
+                "looking them up on Wowhead..." if fetching["busy"]
+                else "Data > Fetch from Wowhead names them"))
+        recipe_heading.configure(text="   ·   ".join(bits))
+        # Default order is the game's: category, then name.
+        if recipe_tab.last_sort:
+            recipe_tab.resort()
+        else:
+            recipe_tab.sort("Category")
+
+    def on_prof_click(event):
+        tree = prof_tab.tree
+        if tree.identify_region(event.x, event.y) != "cell":
+            return
+        iid = tree.identify_row(event.y)
+        index = int(tree.identify_column(event.x).lstrip("#") or 0) - 1
+        if not iid or index < 0:
+            return
+        who = tree.item(iid, "values")[0]
+        if index == 0:
+            # The name itself: their first profession with recipes recorded.
+            known = recipes.get(who, {})
+            prof = next((p for p in prof_names if p in known), None) \
+                or next(iter(prof_rows.get(who, {})), None)
+            if not prof:
+                return
+        else:
+            prof = prof_tab.columns[index]
+        picked_prof.update(who=who, prof=prof)
+        show_recipes()
+
+    prof_tab.tree.bind("<ButtonRelease-1>", on_prof_click)
+
+    def fill_professions():
+        prof_tab.clear()
+        for who in visible():
+            entry = prof_rows.get(who, {})
+            values, sort_values = [who], {"Character": who.lower()}
+            for profession in prof_names:
+                rank, maximum = entry.get(profession, (0, 0))
+                if profession not in entry:
+                    text = "-"
+                elif maximum:
+                    text = "%d/%d" % (rank, maximum)
+                else:
+                    text = str(rank)
+                values.append(text)
+                sort_values[profession] = rank if profession in entry else -1
+            prof_tab.add(tuple(values), sort_values)
+        note = ("Current professions from AltsForever. Click a cell to list that "
+                "character's recipes below; click a name for their first profession.")
+        if prof_from_skillet:
+            note += ("  From Skillet (may include unlearned professions): %s."
+                     % ", ".join(prof_from_skillet))
+        prof_tab.footer.configure(text=note)
+        prof_tab.resort()
+        show_recipes()
+
+    # ---- Reputation & skills ----------------------------------------------
+    rep_frame = ttk.Frame(notebook)
+    notebook.add(rep_frame, text="Reputation & skills")
+    rep_split = ttk.PanedWindow(rep_frame, orient="vertical")
+    rep_split.pack(fill="both", expand=True)
+    # Reputation is drawn on a canvas (a Treeview can't colour single cells):
+    # each cell is a dark box with a bar for progress through the standing,
+    # and the text in the standing's in-game colour.
+    rep_box = ttk.Frame(rep_split)
+    rep_body = ttk.Frame(rep_box)
+    rep_body.pack(side="top", fill="both", expand=True)
+    rep_canvas = tk.Canvas(rep_body, bg=DOLL_BG, highlightthickness=0)
+    rep_ybar = ttk.Scrollbar(rep_body, orient="vertical", command=rep_canvas.yview)
+    rep_xbar = ttk.Scrollbar(rep_box, orient="horizontal", command=rep_canvas.xview)
+    rep_canvas.configure(yscrollcommand=rep_ybar.set, xscrollcommand=rep_xbar.set)
+    rep_canvas.pack(side="left", fill="both", expand=True)
+    rep_ybar.pack(side="right", fill="y")
+    rep_xbar.pack(side="top", fill="x")
+    rep_footer = ttk.Label(rep_box, anchor="w", padding=(4, 6))
+    rep_footer.pack(side="bottom", fill="x")
+    rep_canvas.bind("<MouseWheel>",
+                    lambda e: rep_canvas.yview_scroll(-1 if e.delta > 0 else 1, "units"))
+    skill_tab = Table("Skills", ("Character", "Lvl"), (130, 45), {"Lvl"}, parent=rep_split)
+    rep_split.add(rep_box, weight=3)
+    rep_split.add(skill_tab.frame, weight=2)
+
+    def rep_text(value):
+        name, into, size = standing(value)
+        return name if name == "Exalted" else "%s %d/%d" % (name, into, size)
+
+    def fill_reputation():
+        who_list = [w for w in visible()]
+        c = rep_canvas
+        c.delete("all")
+        name_w, group_w, cell_w, row_h, pad = 190, 140, 140, 30, 3
+        font, bold = ("Segoe UI", 9), ("Segoe UI", 9, "bold")
+        fg, dim = "#e8e8e8", "#9d9d9d"
+        c.create_text(6, row_h / 2, text="Faction", anchor="w", fill=fg, font=bold)
+        c.create_text(name_w + 6, row_h / 2, text="Group", anchor="w", fill=fg, font=bold)
+        x0 = name_w + group_w
+        for col, w in enumerate(who_list):
+            c.create_text(x0 + col * cell_w + cell_w / 2, row_h / 2, text=w,
+                          fill=fg, font=bold)
+        ids = {f for w in who_list for f in reps.get(w, {})}
+        ordered = sorted(ids, key=lambda f: (faction_groups.get(f) or "~",
+                                             factions.get(f) or ""))
+        for r, f in enumerate(ordered, 1):
+            y = r * row_h
+            if r % 2:
+                c.create_rectangle(0, y, x0 + len(who_list) * cell_w, y + row_h,
+                                   fill="#232323", width=0)
+            c.create_text(6, y + row_h / 2, anchor="w", fill=fg, font=font,
+                          text=factions.get(f) or "faction %d" % f)
+            c.create_text(name_w + 6, y + row_h / 2, anchor="w", fill=dim, font=font,
+                          text=faction_groups.get(f) or "")
+            for col, w in enumerate(who_list):
+                value = reps.get(w, {}).get(f)
+                left = x0 + col * cell_w + pad
+                right = left + cell_w - 2 * pad
+                if value is None:
+                    c.create_text((left + right) / 2, y + row_h / 2, text="-",
+                                  fill="#555555", font=font)
+                    continue
+                name, into, size = standing(value)
+                colour = STANDING_COLOUR[name]
+                c.create_rectangle(left, y + pad, right, y + row_h - pad,
+                                   fill="#111111", outline="#3a3a3a")
+                share = 1.0 if name == "Exalted" else max(0.0, min(1.0, into / size))
+                if share > 0:
+                    c.create_rectangle(left + 1, y + row_h - pad - 4,
+                                       left + 1 + (right - left - 2) * share,
+                                       y + row_h - pad - 2, fill=colour, width=0)
+                c.create_text((left + right) / 2, y + row_h / 2 - 3, fill=colour,
+                              font=font, text=rep_text(value))
+        height = (len(ordered) + 1) * row_h
+        c.configure(scrollregion=(0, 0, x0 + len(who_list) * cell_w, height))
+        rep_footer.configure(
+            text="Reputation from AltsForever (each character as of their last logout), "
+                 "in the game's colours; the bar under each is progress through that "
+                 "standing.")
+
+        present = [k for k in SKILL_ORDER
+                   if any(k in skills.get(w, {}) for w in who_list)]
+        labels = tuple(SKILL_NAMES[k] for k in present)
+        skill_tab.set_columns(("Character", "Lvl") + labels,
+                              (130, 45) + (80,) * len(labels), {"Lvl"} | set(labels))
+        skill_tab.clear()
+        for w in who_list:
+            mine = skills.get(w, {})
+            row = by_name[w]
+            values, keys = [w, row["level"]], {"Character": w.lower(), "Lvl": row["level"]}
+            for k, label in zip(present, labels):
+                rank, top = mine.get(k, (None, None))
+                values.append("%d/%d" % (rank, top) if rank is not None else "-")
+                keys[label] = rank if rank is not None else -1
+            skill_tab.add(tuple(values), keys)
+        skill_tab.footer.configure(
+            text="Weapon skills and Defense from AltsForever: skill / cap. '-' = not "
+                 "trained. Missing for a character until AltsForever has read their skills.")
+        skill_tab.resort()
+
+    # ---- Bags -------------------------------------------------------------
+    # Drawn on a canvas: each bag is a box with its slot count, coloured by
+    # size, a gold corner when it is soulbound; hover for the details, click
+    # a character's row for a Baganator-style window of their bags and bank.
+    bag_frame = ttk.Frame(notebook)
+    notebook.add(bag_frame, text="Bags")
+    bag_body = ttk.Frame(bag_frame)
+    bag_body.pack(side="top", fill="both", expand=True)
+    bag_canvas = tk.Canvas(bag_body, bg=DOLL_BG, highlightthickness=0)
+    bag_ybar = ttk.Scrollbar(bag_body, orient="vertical", command=bag_canvas.yview)
+    bag_canvas.configure(yscrollcommand=bag_ybar.set)
+    bag_canvas.pack(side="left", fill="both", expand=True)
+    bag_ybar.pack(side="right", fill="y")
+    bag_footer = ttk.Label(bag_frame, anchor="w", padding=(4, 6), wraplength=1100,
+                           justify="left")
+    bag_footer.pack(side="bottom", fill="x")
+
+    def size_colour(slots):
+        """Darker for small bags, brighter for big ones."""
+        for limit, colour in ((4, "#4a2c2c"), (6, "#5a4523"), (8, "#3f5a23"),
+                              (10, "#235a3c"), (12, "#23505a"), (16, "#2c3a6b")):
+            if slots <= limit:
+                return colour
+        return "#4b2c6b"
+
+    def bag_lines(b):
+        if b["kind"] == "empty":
+            return ["Empty bag slot", "No bag equipped here"]
+        lines = [b["name"] or "Bag", "%d slots, %d free" % (b["slots"], b["free"])]
+        if b["kind"] in ("bag",):
+            lines.append("Soulbound" if b["bound"] else "Not bound - can be traded")
+        return lines
+
+    def draw_bag(c, x, y, b, w=44, h=30):
+        """One bag box; returns its canvas tag for hover binding."""
+        tag = "bag%d_%d" % (x, y)
+        if b["kind"] == "empty":
+            c.create_rectangle(x, y, x + w, y + h, outline="#555555", dash=(3, 3),
+                               fill="", tags=tag)
+            c.create_text(x + w / 2, y + h / 2, text="-", fill="#666666",
+                          font=("Segoe UI", 10), tags=tag)
+        else:
+            c.create_rectangle(x, y, x + w, y + h, fill=size_colour(b["slots"]),
+                               outline=QUALITY.get(b["quality"], "#888888")
+                               if b["kind"] == "bag" else "#777777", tags=tag)
+            c.create_text(x + w / 2, y + h / 2, text=str(b["slots"]), fill="#ffffff",
+                          font=("Segoe UI", 11, "bold"), tags=tag)
+            if b["bound"]:
+                c.create_polygon(x + w - 12, y + 1, x + w - 1, y + 1, x + w - 1, y + 12,
+                                 fill="#ffd100", outline="", tags=tag)
+        c.tag_bind(tag, "<Enter>", lambda e, b=b: show_tip(e, bag_lines(b), "#ffffff"))
+        c.tag_bind(tag, "<Leave>", hide_tip)
+        return tag
+
+    def fill_bags():
+        c = bag_canvas
+        c.delete("all")
+        hide_tip()
+        fg, dim, bold = "#e8e8e8", "#9d9d9d", ("Segoe UI", 9, "bold")
+        row_h, box_w = 40, 44
+        x_bags, x_slots, x_free, x_bank = 170, 170 + 5 * 50 + 10, 170 + 5 * 50 + 70, 170 + 5 * 50 + 130
+        heads = [(10, "Character"), (128, "Lvl"), (x_bags, "Backpack + bags"),
+                 (x_slots, "Slots"), (x_free, "Free"), (x_bank, "Bank (+ bags in it)")]
+        for x, text in heads:
+            c.create_text(x, 14, text=text, anchor="w", fill=fg, font=bold)
+        for r, w in enumerate(visible()):
+            y = 30 + r * row_h
+            row, b = by_name[w], bags.get(w)
+            band = "row_%s" % w
+            c.create_rectangle(0, y - 4, 2000, y + row_h - 6,
+                               fill="#232323" if r % 2 == 0 else DOLL_BG, width=0,
+                               tags=band)
+            c.create_text(10, y + 15, text=w, anchor="w", fill=fg,
+                          font=("Segoe UI", 10, "bold"), tags=band)
+            c.create_text(128, y + 15, text=str(row["level"]), anchor="w", fill=dim,
+                          tags=band)
+            c.tag_bind(band, "<Button-1>", lambda e, w=w: open_baganator(w))
+            if not b:
+                c.create_text(x_bags, y + 15, anchor="w", fill=dim,
+                              text="not in Syndicator yet")
+                continue
+            for i, bag in enumerate(b["bags"]):
+                draw_bag(c, x_bags + i * 50, y, bag, box_w)
+            total = sum(g["slots"] for g in b["bags"])
+            free = sum(g["free"] for g in b["bags"])
+            c.create_text(x_slots + 30, y + 15, text=str(total), anchor="e", fill=fg,
+                          font=("Segoe UI", 10, "bold"))
+            c.create_text(x_free + 30, y + 15, text=str(free), anchor="e",
+                          fill="#ff6060" if free <= 3 else fg, font=("Segoe UI", 10))
+            if b["bank"] is None:
+                c.create_text(x_bank, y + 15, anchor="w", fill=dim,
+                              text="bank not opened yet")
+            else:
+                x = x_bank
+                for bag in b["bank"]:
+                    width = 56 if bag["kind"] == "bank" else box_w
+                    draw_bag(c, x, y, bag, width)
+                    x += width + 6
+                c.create_text(x + 6, y + 15, anchor="w", fill=dim,
+                              text="= %d slots, %d free" % (
+                                  sum(g["slots"] for g in b["bank"]),
+                                  sum(g["free"] for g in b["bank"])))
+            c.create_text(x_bank + 370, y + 15, anchor="w", fill="#6aa0ff",
+                          text="open", font=("Segoe UI", 9, "underline"),
+                          tags=(band, "link_%s" % w))
+        c.configure(scrollregion=(0, 0, 1100, 40 + len(visible()) * row_h))
+        bag_footer.configure(
+            text="Each box is one bag: the number is its slots, brighter = bigger, and a "
+                 "gold corner means it is soulbound. Hover a bag for its name; click a "
+                 "character (or 'open') for a Baganator-style view of their bags and bank. "
+                 "From Syndicator, as of each character's last logout.")
+
+    # ---- Baganator-style window -------------------------------------------
+    # One window per character: the bank on the left (when known), the bags on
+    # the right, each a grid of item buttons like Baganator's single-bag view:
+    # icon, quality border, stack count, empty slots dimmed, the bags along
+    # the top, money underneath, and a search box that fades what doesn't
+    # match. Icons come from the Wowhead icon cache; missing ones show as a
+    # lettered box until "Fetch icons" fills them in.
+    bag_windows = {}
+    bag_photos = {}
+    SLOT_PX, GAP = 41, 3
+
+    def bag_icon(item_id):
+        if not (wowhead and ImageTk):
+            return None
+        if item_id in bag_photos:
+            return bag_photos[item_id]
+        path = wowhead.icon_file(item_id, art["cache"])
+        photo = None
+        if path:
+            try:
+                photo = ImageTk.PhotoImage(
+                    Image.open(path).resize((SLOT_PX - 4, SLOT_PX - 4), Image.LANCZOS))
+            except Exception:
+                photo = None
+        bag_photos[item_id] = photo
+        return photo
+
+    def open_baganator(who):
+        win = bag_windows.get(who)
+        if win is not None and win.winfo_exists():
+            win.lift()
+            win.draw()
+            return
+        win = tk.Toplevel(root)
+        win.title("%s - Bags and Bank" % who)
+        win.configure(bg="#14110f")
+        bag_windows[who] = win
+        top = tk.Frame(win, bg="#14110f")
+        top.pack(fill="x", padx=10, pady=(8, 4))
+        tk.Label(top, text="%s's Inventory" % who, bg="#14110f", fg="#ffd100",
+                 font=("Segoe UI", 12, "bold")).pack(side="left")
+        query_var = tk.StringVar()
+        search_box = tk.Entry(top, textvariable=query_var, width=28, bg="#24201c",
+                              fg="#f0f0f0", insertbackground="#f0f0f0", relief="flat")
+        search_box.pack(side="right", ipady=3)
+        tk.Label(top, text="Search", bg="#14110f", fg="#9d9d9d").pack(side="right",
+                                                                      padx=6)
+        fetch_btn = tk.Button(top, text="Fetch icons", bg="#2a2420", fg="#f0f0f0",
+                              relief="flat", activebackground="#3a332c")
+        canvas = tk.Canvas(win, bg="#14110f", highlightthickness=0)
+        canvas.pack(fill="both", expand=True, padx=6, pady=(0, 8))
+
+        def panel(c, x0, y0, title, holders, contents, columns, money=None):
+            """Draw one Baganator panel; returns its (width, height)."""
+            needle = query_var.get().strip().lower()
+            width = columns * (SLOT_PX + GAP) - GAP + 20
+            c.create_rectangle(x0, y0, x0 + width, y0 + 10, fill="", outline="")
+            c.create_text(x0 + 10, y0 + 12, text=title, anchor="w", fill="#ffffff",
+                          font=("Segoe UI", 10, "bold"))
+            # The bags along the top, each with its slot count.
+            bx = x0 + 10
+            for b in holders:
+                w = 30
+                c.create_rectangle(bx, y0 + 26, bx + w, y0 + 26 + w,
+                                   fill=size_colour(b["slots"]) if b["kind"] != "empty"
+                                   else "#1c1c1c",
+                                   outline=QUALITY.get(b["quality"], "#555555"))
+                c.create_text(bx + w / 2, y0 + 26 + w / 2,
+                              text=str(b["slots"]) if b["kind"] != "empty" else "",
+                              fill="#ffffff", font=("Segoe UI", 9, "bold"))
+                if b["bound"]:
+                    c.create_polygon(bx + w - 9, y0 + 27, bx + w - 1, y0 + 27,
+                                     bx + w - 1, y0 + 35, fill="#ffd100", outline="")
+                tag = "h%d_%d" % (bx, y0)
+                c.create_rectangle(bx, y0 + 26, bx + w, y0 + 26 + w, outline="",
+                                   fill="", tags=tag)
+                c.tag_bind(tag, "<Enter>", lambda e, b=b: show_tip(e, bag_lines(b),
+                                                                   "#ffffff"))
+                c.tag_bind(tag, "<Leave>", hide_tip)
+                bx += w + 4
+            used = sum(1 for slots in contents for s in slots if s)
+            total = sum(len(slots) for slots in contents)
+            c.create_text(x0 + width - 10, y0 + 41, anchor="e", fill="#9d9d9d",
+                          text="%d/%d" % (used, total), font=("Segoe UI", 9))
+            # The items, bag after bag, in one grid.
+            y_grid = y0 + 66
+            n = 0
+            for slots in contents:
+                for s in slots:
+                    col, line = n % columns, n // columns
+                    x = x0 + 10 + col * (SLOT_PX + GAP)
+                    y = y_grid + line * (SLOT_PX + GAP)
+                    n += 1
+                    if s is None:
+                        c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX,
+                                           fill="#1f1b18", outline="#2c2723")
+                        continue
+                    match = not needle or needle in s["name"].lower()
+                    border = QUALITY.get(s["quality"], "#ffffff") \
+                        if (s["quality"] or 0) >= 2 else "#3a3530"
+                    c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX, fill="#0d0d0d",
+                                       outline=border, width=2 if border != "#3a3530" else 1)
+                    photo = bag_icon(s["id"])
+                    if photo is not None:
+                        c.create_image(x + SLOT_PX / 2, y + SLOT_PX / 2, image=photo)
+                    else:
+                        c.create_text(x + SLOT_PX / 2, y + SLOT_PX / 2 - 2,
+                                      text="".join(p[0] for p in s["name"].split()[:2]),
+                                      fill=QUALITY.get(s["quality"], "#ffffff"),
+                                      font=("Segoe UI", 10, "bold"))
+                    if s["count"] > 1:
+                        c.create_text(x + SLOT_PX - 2, y + SLOT_PX - 1, anchor="se",
+                                      text=str(s["count"]), fill="#000000",
+                                      font=("Segoe UI", 9, "bold"))
+                        c.create_text(x + SLOT_PX - 3, y + SLOT_PX - 2, anchor="se",
+                                      text=str(s["count"]), fill="#ffffff",
+                                      font=("Segoe UI", 9, "bold"))
+                    if not match:
+                        c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX,
+                                           fill="#000000", stipple="gray75", outline="")
+                    tag = "s%d_%d" % (x, y)
+                    c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX, outline="",
+                                       fill="", tags=tag)
+                    lines = [s["name"]]
+                    if s["count"] > 1:
+                        lines.append("Stack of %d" % s["count"])
+                    if s["bound"]:
+                        lines.append("Soulbound")
+                    c.tag_bind(tag, "<Enter>",
+                               lambda e, l=lines, q=s["quality"]:
+                               show_tip(e, l, QUALITY.get(q, "#ffffff")))
+                    c.tag_bind(tag, "<Leave>", hide_tip)
+            rows_used = (n + columns - 1) // columns
+            height = 66 + rows_used * (SLOT_PX + GAP) + 10
+            if money is not None:
+                c.create_text(x0 + width - 10, y0 + height + 4, anchor="e",
+                              fill="#ffd100", text=money, font=("Segoe UI", 9))
+                height += 18
+            c.create_rectangle(x0, y0, x0 + width, y0 + height, outline="#3a3530")
+            return width, height
+
+        def draw():
+            c = canvas
+            c.delete("all")
+            hide_tip()
+            b = bags.get(who)
+            if not b:
+                c.create_text(20, 20, anchor="w", fill="#9d9d9d",
+                              text="Syndicator has nothing for %s yet." % who)
+                return
+            x, tallest = 4, 0
+            if b["bank"] is not None:
+                w, h = panel(c, x, 4, "Bank", b["bank"], b["bank_slots"], 12)
+                x += w + 12
+                tallest = h
+            row = by_name.get(who) or {}
+            w, h = panel(c, x, 4, "Bags", b["bags"], b["bag_slots"], 10,
+                         money=money(row.get("copper")) if row else None)
+            tallest = max(tallest, h)
+            if b["bank"] is None:
+                c.create_text(x, tallest + 20, anchor="w", fill="#9d9d9d",
+                              text="Bank not seen yet: open it once on %s." % who)
+                tallest += 20
+            c.configure(width=x + w + 8, height=tallest + 12)
+            ids = [s["id"] for slots in b["bag_slots"] + (b["bank_slots"] or [])
+                   for s in slots if s]
+            missing = [i for i in dict.fromkeys(ids) if bag_icon(i) is None]
+            if missing and wowhead and ImageTk and not fetching["busy"]:
+                fetch_btn.configure(text="Fetch %d icons" % len(missing),
+                                    command=lambda: run_fetch(missing, True, False))
+                fetch_btn.pack(side="right", padx=10)
+            else:
+                fetch_btn.pack_forget()
+
+        win.draw = draw
+        query_var.trace_add("write", lambda *_: draw())
+        win.bind("<Destroy>", lambda e: hide_tip() if e.widget is win else None)
+        draw()
+
+    def redraw_bag_windows():
+        bag_photos.clear()
+        for win in list(bag_windows.values()):
+            if win.winfo_exists():
+                win.draw()
+
+    # ---- Items ------------------------------------------------------------
+    items_tab = Table("Items", ("Item", "Character", "Where", "Count", "Each", "Value"),
+                      (330, 130, 80, 80, 120, 120), {"Count", "Each", "Value"})
+
+    search = ttk.Frame(items_tab.frame)
+    search.pack(side="top", fill="x", before=items_tab.body)
+    ttk.Label(search, text="Find:", padding=(4, 6)).pack(side="left")
+    query = tk.StringVar()
+    box = ttk.Entry(search, textvariable=query, width=40)
+    box.pack(side="left", padx=4)
+
+    def fill_items(*_):
+        needle = query.get().strip().lower()
+        allowed = set(visible())
+        items_tab.clear()
+        shown_rows = total = 0
+        for row in sorted(items, key=lambda r: (-(r["value"] or 0), r["item"].lower())):
+            if row["character"] not in allowed:
+                continue
+            if needle and needle not in row["item"].lower():
+                continue
+            shown_rows += 1
+            total += row["value"] or 0
+            items_tab.add(
+                (row["item"], row["character"], row["where"], row["count"],
+                 money(row["unit"]), money(row["value"])),
+                {"Item": row["item"].lower(), "Character": row["character"].lower(),
+                 "Where": row["where"], "Count": row["count"],
+                 "Each": row["unit"] or 0, "Value": row["value"] or 0})
+        items_tab.footer.configure(
+            text="%d of %d stacks%s   ·   %s at the last scan's lowest buyout   ·   "
+                 "bags, bank and mail (bank only where that character has opened it)"
+                 % (shown_rows, len(items), " matching '%s'" % needle if needle else "",
+                    altstatus.money(total)))
+        items_tab.resort()
+
+    query.trace_add("write", fill_items)
+
+    # ---- wire the picker up -----------------------------------------------
+    def refresh():
+        fill_characters()
+        fill_equipment()
+        fill_professions()
+        fill_reputation()
+        fill_bags()
+        fill_items()
+
+    def set_all(value):
+        for variable in shown.values():
+            variable.set(value)
+        refresh()
+
+    def build_picker():
+        """(Re)build the Characters menu. A new character starts ticked; the
+        ones already there keep whatever you chose."""
+        for name in order:
+            if name not in shown:
+                shown[name] = tk.BooleanVar(value=True)
+        picker.delete(0, "end")
+        for name in order:
+            picker.add_checkbutton(label="%s (%d)" % (name, by_name[name]["level"]),
+                                   variable=shown[name], command=refresh)
+        picker.add_separator()
+        picker.add_command(label="Show all", command=lambda: set_all(True))
+        picker.add_command(label="Show none", command=lambda: set_all(False))
+
+    build_picker()
+
+    # ---- Data menu: fill the icon and tooltip cache from Wowhead ----------
+    data_menu = tk.Menu(menubar, tearoff=False)
+    menubar.add_cascade(label="Data", menu=data_menu)
+
+    def recipe_item_ids():
+        """Every reagent and crafted item in the recipe lists."""
+        ids = []
+        for professions in recipes.values():
+            for entry in professions.values():
+                for r in entry["recipes"]:
+                    ids.extend(item_id for item_id, _, _ in r["reagents"])
+                    if r["item"]:
+                        ids.append(r["item"])
+        return list(dict.fromkeys(ids))
+
+    def run_fetch(ids, with_icons, quiet):
+        """Fill the Wowhead cache for `ids` on a worker thread so the window
+        stays responsive. Every Tk call goes back through root.after, because
+        Tk is not thread-safe. One fetch at a time, since both write the cache.
+        `quiet` (the automatic name lookup) keeps failures out of the way: no
+        network just leaves the "item 1234" fallback showing."""
+        if fetching["busy"] or not ids:
+            return
+        fetching["busy"] = True
+        show_recipes()                  # the hint says a lookup is running
+
+        def say(text):
+            root.after(0, lambda: status.configure(text=text))
+
+        def work():
+            def progress(done, total, item_id):
+                say("Fetching item %d of %d from Wowhead (%d)..."
+                    % (done, total, item_id))
+            try:
+                got, bad, had = wowhead.prime(ids, progress=progress,
+                                              with_icons=with_icons)
+            except Exception as err:
+                root.after(0, lambda e=err: finish(None, e))
+                return
+            root.after(0, lambda: finish((got, bad, had), None))
+
+        def finish(counts, err):
+            fetching["busy"] = False
+            if err is not None:
+                status.configure(text="Fetch failed: %s" % err)
+                show_recipes()
+                return
+            got, bad, had = counts
+            art["cache"] = wowhead.load_cache()
+            photos.clear()
+            # Only fill gaps: a name already known came from the saved files.
+            for key, entry in art["cache"].items():
+                if isinstance(entry, dict) and entry.get("name"):
+                    if not item_names.get(int(key)):
+                        item_names[int(key)] = entry["name"]
+            if quiet:
+                text = "Named %d item%s from Wowhead." % (got, "" if got == 1 else "s")
+                if bad:
+                    text += " %d could not be looked up (offline?) - Data > " \
+                            "Fetch from Wowhead tries again." % bad
+            else:
+                text = "Fetched %d new, %d already cached, %d failed. Cached in %s" \
+                       % (got, had, bad, wowhead.CACHE_FILE)
+            status.configure(text=text)
+            fill_equipment()
+            show_recipes()
+            redraw_bag_windows()
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def fetch_art():
+        ids = [item["item_id"] for gear in equipment.values()
+               for item in gear["slots"].values()]
+        # Plus every reagent and crafted item, so the recipe list can name them.
+        run_fetch(list(dict.fromkeys(ids + recipe_item_ids())), True, False)
+
+    def fetch_missing_names():
+        """Look up just the recipe items no saved file names - typically
+        vendor reagents nobody has carried yet. Each is fetched once and then
+        cached, so after the first time this finds nothing to do."""
+        if not wowhead:
+            return
+        missing = [i for i in recipe_item_ids() if not item_names.get(i)]
+        if missing:
+            run_fetch(missing, False, True)
+
+    if wowhead:
+        data_menu.add_command(label="Fetch icons and tooltips from Wowhead",
+                              command=fetch_art)
+    else:
+        data_menu.add_command(label="wowhead.py not found", state="disabled")
+    if not ImageTk:
+        data_menu.add_command(
+            label="Pillow missing - run: python -m pip install pillow",
+            state="disabled")
+
+    # ---- Refresh: re-read every file without restarting -------------------
+    busy = {"loading": False}
+
+    def describe_load(prefix):
+        newest = newest_logout(characters)
+        loaded_label.configure(text="Data read %s" % dt.datetime.now().strftime("%H:%M:%S"))
+        text = prefix
+        if newest:
+            text += " Newest logout: %s." % dt.datetime.fromtimestamp(newest).strftime(
+                "%a %d %b %Y %H:%M")
+        status.configure(text=text)
+
+    def apply(fresh):
+        nonlocal characters, equipment, prof_names, prof_rows, items, by_name, order
+        nonlocal prof_from_skillet, recipes, item_names, vendor_ids, vendor_prices
+        nonlocal factions, reps, faction_groups, skills, bags
+        old_profs = prof_names
+        characters = fresh["characters"]
+        equipment = fresh["equipment"]
+        prof_names, prof_rows = fresh["prof_names"], fresh["prof_rows"]
+        prof_from_skillet = fresh["prof_from_skillet"]
+        recipes, item_names = fresh["recipes"], fresh["item_names"]
+        vendor_ids, vendor_prices = fresh["vendor"]
+        items = fresh["items"]
+        factions, reps, faction_groups = fresh["reputation"]
+        skills = fresh["skills"]
+        bags = fresh["bags"]
+        by_name = {short(r["name"]): r for r in characters}
+        order = ordered_names()
+        if prof_names != old_profs:
+            prof_tab.set_columns(("Character",) + tuple(prof_names),
+                                 (150,) + (105,) * len(prof_names), set(prof_names))
+        planner["obj"] = None             # completed quests may have changed
+        planner["catalog"] = None
+        planner["results"].clear()        # and gear, and levels
+        build_picker()
+        refresh()
+        describe_load("Refreshed from the saved files.")
+        fetch_missing_names()
+
+    def reload(_event=None):
+        """Parse on a worker thread (Syndicator's file can be large), then
+        swap the data in on Tk's thread. A file caught half-written by the
+        game raises here, and the window simply keeps the previous data."""
+        if busy["loading"]:
+            return
+        busy["loading"] = True
+        refresh_button.state(["disabled"])
+        status.configure(text="Reading the saved files...")
+
+        def work():
+            try:
+                fresh = load_all(sv_dir)
+            except Exception as err:
+                message = "Refresh failed, still showing the previous data: %s" % err
+                root.after(0, lambda: done(None, message))
+                return
+            root.after(0, lambda: done(fresh, None))
+
+        def done(fresh, error):
+            busy["loading"] = False
+            refresh_button.state(["!disabled"])
+            if error:
+                status.configure(text=error)
+            else:
+                apply(fresh)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    refresh_button.configure(command=reload)
+    root.bind("<F5>", reload)
+    data_menu.insert_command(0, label="Refresh from the saved files", accelerator="F5",
+                             command=reload)
+    data_menu.insert_separator(1)
+
+    refresh()
+    describe_load("Read from the saved files - nothing here needs the game running.")
+    root.after(500, fetch_missing_names)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    launch(altstatus.require_sv(sys.argv[1] if len(sys.argv) > 1 else altstatus.DEFAULT_SV))
