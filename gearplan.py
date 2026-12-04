@@ -886,6 +886,7 @@ class Planner:
                              "slot": SLOT_LABEL.get(slot_id, "?"), "gain": gain,
                              "pct": (gain / base * 100) if base >= 3 else None,
                              "info": info, "replaces": replaces,
+                             "base": base, "replaces_info": cur.get(slot_id),
                              "replaces_random": bool(cur.get(slot_id) and
                                                      cur[slot_id]["random"]),
                              "best": slot_id == best_slot,

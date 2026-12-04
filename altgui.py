@@ -65,6 +65,7 @@ except ImportError:
     gearplan = None
 ROLES_FILE = os.path.join(HERE, "gear-roles.json")       # role picked per character
 SETTINGS_FILE = os.path.join(HERE, "altstatus-settings.json")
+WOWHEAD_ITEM_PAGE = "https://www.wowhead.com/forever/item=%d"
 # auto_download: look up missing icons and item names on Wowhead without being
 # asked (when a bags window opens, a character is picked on the Equipment tab,
 # and at startup). Off means only the Data menu and Fetch buttons download.
@@ -884,8 +885,12 @@ def launch(sv_dir):
         """One sortable table. Each row carries its own sort values, so the
         ordering never has to be guessed back out of the formatted text."""
 
-        def __init__(self, title, columns, widths, right_aligned, parent=None):
+        def __init__(self, title, columns, widths, right_aligned, parent=None,
+                     stretch=None):
             self.columns = columns
+            # Columns that give up width when the table is narrow (and take
+            # any spare). The first column unless told otherwise.
+            self.stretch = set(stretch) if stretch else None
             self.keys = {}
             self.descending = {}
             self.last_sort = None            # re-applied after a refresh
@@ -907,8 +912,12 @@ def launch(sv_dir):
 
             self.set_columns(columns, widths, right_aligned)
 
-            self.footer = ttk.Label(self.frame, anchor="w", padding=(4, 6))
-            self.footer.pack(side="bottom", fill="x")
+            self.footer = ttk.Label(self.frame, anchor="w", padding=(4, 6),
+                                    justify="left")
+            self.footer.pack(side="bottom", fill="x", before=self.body)
+            # Wrap the footer to the table's width rather than run off the edge.
+            self.footer.bind("<Configure>", lambda e: self.footer.configure(
+                wraplength=max(200, e.width - 12)))
 
         def set_columns(self, columns, widths, right_aligned):
             """(Re)define the columns - Professions changes them on refresh."""
@@ -917,8 +926,10 @@ def launch(sv_dir):
             for column, width in zip(columns, widths):
                 self.tree.heading(column, text=column,
                                   command=lambda c=column: self.sort(c))
-                self.tree.column(column, width=width,
-                                 stretch=(column == columns[0]),
+                stretchy = (column in self.stretch) if self.stretch \
+                    else (column == columns[0])
+                self.tree.column(column, width=width, stretch=stretchy,
+                                 minwidth=min(width, 40),
                                  anchor="e" if column in right_aligned else "w")
             if self.last_sort not in columns:
                 self.last_sort = None
@@ -928,7 +939,9 @@ def launch(sv_dir):
             self.keys.clear()
 
         def add(self, values, sort_values, tags=()):
-            self.keys[self.tree.insert("", "end", values=values, tags=tags)] = sort_values
+            iid = self.tree.insert("", "end", values=values, tags=tags)
+            self.keys[iid] = sort_values
+            return iid
 
         def sort(self, column, toggle=True):
             if toggle:
@@ -992,32 +1005,49 @@ def launch(sv_dir):
     # The paper doll gets a dark backdrop, like the armory: Blizzard's quality
     # colours are chosen for a dark background, and common (white) items are
     # invisible on the default grey.
-    doll = tk.Frame(equip_frame, bg=DOLL_BG)
-    doll.pack(side="left", fill="y")
+    # The doll and the upgrade lists share a split: drag the divider to give
+    # the upgrade tables more room.
+    equip_split = ttk.PanedWindow(equip_frame, orient="horizontal")
+    equip_split.pack(side="left", fill="both", expand=True)
+    doll = tk.Frame(equip_split, bg=DOLL_BG)
+    equip_split.add(doll, weight=0)
 
     # ---- Upgrades: quest rewards and dungeon drops worth having -----------
-    upgrade_box = ttk.Frame(equip_frame)
-    upgrade_box.pack(side="left", fill="both", expand=True, padx=(10, 0))
+    upgrade_box = ttk.Frame(equip_split, padding=(10, 0, 0, 0))
+    equip_split.add(upgrade_box, weight=1)
+
+    def place_divider(_event=None):
+        """Give the doll what it asks for, but leave the upgrade lists at
+        least 580 pixels, once the tab first has a real size."""
+        total = equip_split.winfo_width()
+        if total < 100:
+            return
+        equip_split.unbind("<Map>")
+        want = doll.winfo_reqwidth()
+        equip_split.sashpos(0, max(360, min(want, total - 600)))
+    equip_split.bind("<Map>", lambda e: equip_split.after(50, place_divider))
     upgrade_bar = ttk.Frame(upgrade_box)
     upgrade_bar.pack(side="top", fill="x", pady=(4, 2))
     ttk.Label(upgrade_bar, text="Upgrades for role:").pack(side="left")
     role_var = tk.StringVar()
-    role_pick = ttk.Combobox(upgrade_bar, textvariable=role_var, state="readonly", width=14)
+    role_pick = ttk.Combobox(upgrade_bar, textvariable=role_var, state="readonly", width=12)
     role_pick.pack(side="left", padx=(6, 8))
     upgrade_button = ttk.Button(upgrade_bar, text="Find upgrades")
     upgrade_button.pack(side="left")
-    ttk.Label(upgrade_bar, text="Slot:").pack(side="left", padx=(14, 0))
+    compare_button = ttk.Button(upgrade_bar, text="Compare")
+    compare_button.pack(side="left", padx=(6, 0))
+    # A second row, so the Equipment tab fits a narrower window.
+    upgrade_bar2 = ttk.Frame(upgrade_box)
+    upgrade_bar2.pack(side="top", fill="x", pady=(2, 2))
+    ttk.Label(upgrade_bar2, text="Slot:").pack(side="left")
     UPGRADE_SLOTS = ["All slots", "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist",
                      "Hands", "Waist", "Legs", "Feet", "Finger", "Trinket", "Main Hand",
                      "Off Hand", "Ranged"]
     slot_var = tk.StringVar(value="All slots")
-    slot_pick = ttk.Combobox(upgrade_bar, textvariable=slot_var, state="readonly",
+    slot_pick = ttk.Combobox(upgrade_bar2, textvariable=slot_var, state="readonly",
                              width=11, values=UPGRADE_SLOTS)
     slot_pick.pack(side="left", padx=(6, 0))
-    # A second row, so the Equipment tab fits a narrower window.
-    upgrade_bar2 = ttk.Frame(upgrade_box)
-    upgrade_bar2.pack(side="top", fill="x", pady=(2, 2))
-    ttk.Label(upgrade_bar2, text="Levels ahead:").pack(side="left")
+    ttk.Label(upgrade_bar2, text="Levels ahead:").pack(side="left", padx=(14, 0))
     ahead_var = tk.IntVar(value=5)
     ahead_pick = ttk.Spinbox(upgrade_bar2, from_=0, to=15, width=4, textvariable=ahead_var)
     ahead_pick.pack(side="left", padx=(6, 0))
@@ -1027,10 +1057,10 @@ def launch(sv_dir):
                     "Crafted (recipes to learn)": "learn"}
     source_var = tk.StringVar(value="All sources")
     source_pick = ttk.Combobox(upgrade_bar2, textvariable=source_var, state="readonly",
-                               width=17, values=list(SOURCE_KINDS))
+                               width=15, values=list(SOURCE_KINDS))
     source_pick.pack(side="left", padx=(6, 0))
     by_zone_var = tk.BooleanVar(value=True)
-    ttk.Checkbutton(upgrade_bar2, text="Quests by zone", variable=by_zone_var,
+    ttk.Checkbutton(upgrade_bar, text="By zone", variable=by_zone_var,
                     command=lambda: picked_character() and show_upgrades(picked_character())
                     ).pack(side="left", padx=(14, 0))
     upgrade_note = ttk.Label(upgrade_box, anchor="w", padding=(2, 4), wraplength=480,
@@ -1234,16 +1264,19 @@ def launch(sv_dir):
 
     # Two tables under the role picker: each upgrade, and where to go for them.
     upgrade_tab = Table("Upgrades", ("Slot", "Upgrade", "Req", "Gain", "Source", "Replaces"),
-                        (70, 200, 40, 70, 300, 170), {"Req", "Gain"}, parent=upgrade_split)
+                        (62, 120, 34, 46, 130, 90), {"Req", "Gain"}, parent=upgrade_split,
+                        stretch=("Upgrade", "Source", "Replaces"))
     places_tab = Table("Where to go", ("Where to go", "Type", "Levels", "Upgrades",
                                        "Total gain"),
-                       (260, 70, 110, 70, 80), {"Upgrades", "Total gain"},
+                       (160, 60, 75, 62, 70), {"Upgrades", "Total gain"},
                        parent=upgrade_split)
     upgrade_split.add(upgrade_tab.frame, weight=3)
     upgrade_split.add(places_tab.frame, weight=2)
     upgrade_tab.footer.configure(
         text="Gain is in points from the role's stat weights, compared with what is worn now "
-             "(the weaker ring or trinket). Click a heading to sort.")
+             "(the weaker ring or trinket). Hover a row for the item's details, double-click "
+             "for its Wowhead page, Ctrl-click several and press Compare to compare them "
+             "with what is worn. Click a heading to sort.")
     places_tab.footer.configure(
         text="Stats: foreverbuilds item database (Wowhead if missing). Loot and quests: your AtlasLoot and Questie addons. Stat weights "
              "and class proficiencies are vanilla rules of thumb (see gearplan.py), not data.")
@@ -1350,8 +1383,189 @@ def launch(sv_dir):
         role = load_roles().get(who)
         return role if role in roles else gearplan.DEFAULT_ROLE.get(cls, roles[0])
 
+    # ---- item details for an upgrade row: hover for a tooltip, double-click
+    # (or Enter) for the item's Wowhead page ---------------------------------
+    upgrade_details = {}                 # tree row -> (row, name, sources, replaces, pct)
+    hover = {"row": None}
+    STAT_NAMES = {"str": "Strength", "agi": "Agility", "sta": "Stamina",
+                  "int": "Intellect", "spi": "Spirit", "armor": "Armor",
+                  "ap": "Attack Power", "rap": "Ranged Attack Power",
+                  "feral": "Feral Attack Power", "sp": "Spell Power",
+                  "heal": "Healing", "school": "School Spell Power",
+                  "hit": "Hit %", "crit": "Crit %", "shit": "Spell Hit %",
+                  "scrit": "Spell Crit %", "mp5": "Mana per 5 sec",
+                  "def": "Defense", "dodge": "Dodge %", "parry": "Parry %",
+                  "block": "Block %", "blockval": "Block Value"}
+    STAT_ORDER = ["armor", "str", "agi", "sta", "int", "spi", "ap", "rap", "feral",
+                  "sp", "heal", "school", "hit", "crit", "shit", "scrit", "mp5",
+                  "def", "dodge", "parry", "block", "blockval"]
+
+    def upgrade_lines(iid):
+        r, name, sources, rep_text, pct = upgrade_details[iid]
+        info = r["info"]
+        cached = (art["cache"] or {}).get(str(r["item"])) or {}
+        lines = [item_names.get(r["item"]) or cached.get("name") or "item %d" % r["item"]]
+        if len(cached.get("lines") or []) > 1:
+            lines += cached["lines"][1:]          # Wowhead's own tooltip text
+        else:
+            kind = " ".join(x for x in (info.get("type"), r["slot"]) if x)
+            if kind:
+                lines.append(kind)
+            if info.get("dps"):
+                lines.append("%.1f damage per second%s" % (
+                    info["dps"], ", speed %.2f" % info["speed"] if info.get("speed") else ""))
+            for stat, value in sorted((info.get("stats") or {}).items()):
+                if value:
+                    lines.append("+%g %s" % (value, STAT_NAMES.get(stat, stat)))
+            if info.get("req"):
+                lines.append("Requires level %d" % info["req"])
+        lines.append("")
+        lines.append("Upgrade: +%.1f points%s over %s" % (r["gain"], pct, rep_text))
+        lines.append("From:")
+        lines += ["  " + source_text(s) for s in sources]
+        lines.append("Double-click for the item's Wowhead page")
+        return lines
+
+    def upgrade_hover(event):
+        iid = upgrade_tab.tree.identify_row(event.y)
+        if iid == hover["row"]:
+            return
+        hover["row"] = iid
+        hide_tip()
+        if iid in upgrade_details:
+            r = upgrade_details[iid][0]
+            show_tip(event, upgrade_lines(iid),
+                     QUALITY.get((art["cache"].get(str(r["item"])) or {}).get("quality"),
+                                 "#ffffff"))
+
+    def upgrade_leave(_event=None):
+        hover["row"] = None
+        hide_tip()
+
+    def upgrade_open(_event=None):
+        picked = upgrade_tab.tree.focus()
+        if picked in upgrade_details:
+            import webbrowser
+            webbrowser.open(WOWHEAD_ITEM_PAGE % upgrade_details[picked][0]["item"])
+
+    upgrade_tab.tree.configure(selectmode="extended")   # Ctrl/Shift-click several
+    compare_windows = []
+
+    def compare_selected(_event=None):
+        """A window comparing the selected upgrades with what each would
+        replace: one column per item, equipped first, stat by stat."""
+        picked = [i for i in upgrade_tab.tree.selection() if i in upgrade_details]
+        if not picked:
+            upgrade_note.configure(text="Select one or more upgrades first (Ctrl-click or "
+                                        "Shift-click for several), then Compare.")
+            return
+        who = picked_character()
+        gear = (equipment.get(who) or {}).get("slots", {})
+        columns = []                     # (heading, info, points, gain or None, source, sid)
+        seen_slots = []
+        for iid in picked:
+            r = upgrade_details[iid][0]
+            if r["slot_id"] not in seen_slots:
+                seen_slots.append(r["slot_id"])
+        for sid in seen_slots:
+            worn = gear.get(sid)
+            sample = next(upgrade_details[i][0] for i in picked
+                          if upgrade_details[i][0]["slot_id"] == sid)
+            columns.append(("Worn: %s" % (worn["name"] if worn else "(empty)"),
+                            sample.get("replaces_info"), sample.get("base", 0), None,
+                            "worn now", sid))
+            for iid in picked:
+                r, name, sources, rep_text, pct = upgrade_details[iid]
+                if r["slot_id"] != sid:
+                    continue
+                label = item_names.get(r["item"]) or "item %d" % r["item"]
+                columns.append((label, r["info"],
+                                r.get("base", 0) + r["gain"], r["gain"],
+                                source_text(sources[0]) if sources else "", sid))
+
+        win = tk.Toplevel(root)
+        win.title("Compare - %s" % who)
+        compare_windows.append(win)
+        frame = ttk.Frame(win, padding=8)
+        frame.pack(fill="both", expand=True)
+        cols = ["Stat"] + ["c%d" % n for n in range(len(columns))]
+        tree = ttk.Treeview(frame, columns=cols, show="headings", height=18)
+        tree.heading("Stat", text="")
+        tree.column("Stat", width=150, anchor="w", stretch=False)
+        for n, (heading, *_rest) in enumerate(columns):
+            tree.heading("c%d" % n, text=heading)
+            tree.column("c%d" % n, width=210, anchor="e", stretch=True)
+        tree.tag_configure("section", background="#e8e8e8")
+        tree.tag_configure("better", foreground="#1f8a1f")
+        tree.tag_configure("worse", foreground="#b03030")
+
+        def info_of(c):
+            return c[1] or {}
+
+        def stat(info, key):
+            if key == "dps":
+                return info.get("dps") or 0
+            if key == "speed":
+                return info.get("speed") or 0
+            return (info.get("stats") or {}).get(key) or 0
+
+        def fmt(v):
+            return ("%.2f" % v).rstrip("0").rstrip(".") if v else ""
+
+        def row(label, values):
+            tree.insert("", "end", values=[label] + values)
+
+        row("Slot", [("Worn " if c[3] is None else "") + gearplan.SLOT_LABEL.get(c[5], "")
+                     for c in columns])
+        row("Type", [info_of(c).get("type") or "" for c in columns])
+        row("Requires level", [str(info_of(c).get("req") or "") for c in columns])
+        row("Source", [c[4] for c in columns])
+        keys = [k for k in ["dps", "speed"] + STAT_ORDER
+                if any(stat(info_of(c), k) for c in columns)]
+        keys += sorted({k for c in columns for k in (info_of(c).get("stats") or {})
+                        if k not in keys and stat(info_of(c), k)})
+        tree.insert("", "end", values=["Stats"] + [""] * len(columns), tags=("section",))
+        for key in keys:
+            values = []
+            for c in columns:
+                v = stat(info_of(c), key)
+                text = fmt(v)
+                if c[3] is not None:              # an upgrade: show the change
+                    base = next(stat(info_of(e), key) for e in columns
+                                if e[3] is None and e[5] == c[5])
+                    if key != "speed" and v != base:
+                        text = "%s (%+g)" % (fmt(v) or "0", round(v - base, 2))
+                values.append(text)
+            row({"dps": "Damage per second", "speed": "Speed"}.get(
+                key, STAT_NAMES.get(key, key)), values)
+        tree.insert("", "end", values=["Role score"] + [""] * len(columns),
+                    tags=("section",))
+        row("Points (%s)" % role_var.get(), ["%.1f" % c[2] for c in columns])
+        row("Gain", ["" if c[3] is None else "%+.1f" % c[3] for c in columns])
+        if any(info_of(c).get("random") for c in columns):
+            row("Random bonus", ["yes" if info_of(c).get("random") else ""
+                                 for c in columns])
+        tree.pack(side="left", fill="both", expand=True)
+        xbar = ttk.Scrollbar(win, orient="horizontal", command=tree.xview)
+        tree.configure(xscrollcommand=xbar.set)
+        xbar.pack(fill="x")
+        ttk.Label(win, padding=(8, 4), wraplength=700, justify="left",
+                  text="Each upgrade is compared with what it would replace. Points are "
+                       "the role's stat weights, the same as the Gain column. Stats come "
+                       "from the foreverbuilds item database, or Wowhead's tooltip.").pack(
+            fill="x")
+        win.geometry("%dx%d" % (min(150 + 215 * len(columns) + 30,
+                                    root.winfo_screenwidth() - 80), 560))
+
+    upgrade_tab.tree.bind("<Motion>", upgrade_hover)
+    upgrade_tab.tree.bind("<Leave>", upgrade_leave)
+    upgrade_tab.tree.bind("<Double-1>", upgrade_open)
+    upgrade_tab.tree.bind("<Return>", upgrade_open)
+    compare_button.configure(command=compare_selected)
+
     def show_upgrades(who):
         upgrade_tab.clear()
+        upgrade_details.clear()
         places_tab.clear()
         row = by_name.get(who)
         if not gearplan or not wowhead:
@@ -1416,10 +1630,12 @@ def launch(sv_dir):
             if len(sources) > 1:
                 src += "  (+%d more)" % (len(sources) - 1)
             req = r["info"]["req"] or ""
-            upgrade_tab.add((r["slot"], name, req, "%.1f%s" % (r["gain"], pct), src, rep_text),
-                            {"Slot": r["slot_id"], "Upgrade": name.lower(), "Req": req or 0,
-                             "Gain": r["gain"], "Source": src.lower(),
-                             "Replaces": rep_text.lower()})
+            iid = upgrade_tab.add(
+                (r["slot"], name, req, "%.1f%s" % (r["gain"], pct), src, rep_text),
+                {"Slot": r["slot_id"], "Upgrade": name.lower(), "Req": req or 0,
+                 "Gain": r["gain"], "Source": src.lower(),
+                 "Replaces": rep_text.lower()})
+            upgrade_details[iid] = (r, name, sources, rep_text, pct)
         for p in places[:40]:
             d = p["detail"]
             if p["kind"] in ("dungeon", "raid"):
