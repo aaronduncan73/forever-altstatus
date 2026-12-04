@@ -1479,31 +1479,25 @@ def launch(sv_dir):
                           if upgrade_details[i][0]["slot_id"] == sid)
             columns.append(("Worn: %s" % (worn["name"] if worn else "(empty)"),
                             sample.get("replaces_info"), sample.get("base", 0), None,
-                            "worn now", sid))
+                            "Worn now", sid, worn["item_id"] if worn else None,
+                            worn["quality"] if worn else None))
             for iid in picked:
                 r, name, sources, rep_text, pct = upgrade_details[iid]
                 if r["slot_id"] != sid:
                     continue
                 label = item_names.get(r["item"]) or "item %d" % r["item"]
+                cached = (art["cache"] or {}).get(str(r["item"])) or {}
                 columns.append((label, r["info"],
                                 r.get("base", 0) + r["gain"], r["gain"],
-                                source_text(sources[0]) if sources else "", sid))
+                                source_text(sources[0]) if sources else "", sid,
+                                r["item"], cached.get("quality")))
 
         win = tk.Toplevel(root)
         win.title("Compare - %s" % who)
+        win.configure(bg=DOLL_BG)
         compare_windows.append(win)
-        frame = ttk.Frame(win, padding=8)
-        frame.pack(fill="both", expand=True)
-        cols = ["Stat"] + ["c%d" % n for n in range(len(columns))]
-        tree = ttk.Treeview(frame, columns=cols, show="headings", height=18)
-        tree.heading("Stat", text="")
-        tree.column("Stat", width=150, anchor="w", stretch=False)
-        for n, (heading, *_rest) in enumerate(columns):
-            tree.heading("c%d" % n, text=heading)
-            tree.column("c%d" % n, width=210, anchor="e", stretch=True)
-        tree.tag_configure("section", background="#e8e8e8")
-        tree.tag_configure("better", foreground="#1f8a1f")
-        tree.tag_configure("worse", foreground="#b03030")
+        UP, DOWN, SAME = "#3fd04a", "#ff5c5c", "#ffd100"     # increase / decrease / same
+        TEXT, DIM = "#e6e6e6", DOLL_DIM
 
         def info_of(c):
             return c[1] or {}
@@ -1516,52 +1510,135 @@ def launch(sv_dir):
             return (info.get("stats") or {}).get(key) or 0
 
         def fmt(v):
-            return ("%.2f" % v).rstrip("0").rstrip(".") if v else ""
+            return ("%.2f" % v).rstrip("0").rstrip(".") if v else "0"
 
-        def row(label, values):
-            tree.insert("", "end", values=[label] + values)
-
-        row("Slot", [("Worn " if c[3] is None else "") + gearplan.SLOT_LABEL.get(c[5], "")
-                     for c in columns])
-        row("Type", [info_of(c).get("type") or "" for c in columns])
-        row("Requires level", [str(info_of(c).get("req") or "") for c in columns])
-        row("Source", [c[4] for c in columns])
         keys = [k for k in ["dps", "speed"] + STAT_ORDER
                 if any(stat(info_of(c), k) for c in columns)]
         keys += sorted({k for c in columns for k in (info_of(c).get("stats") or {})
                         if k not in keys and stat(info_of(c), k)})
-        tree.insert("", "end", values=["Stats"] + [""] * len(columns), tags=("section",))
-        for key in keys:
-            values = []
-            for c in columns:
-                v = stat(info_of(c), key)
-                text = fmt(v)
-                if c[3] is not None:              # an upgrade: show the change
-                    base = next(stat(info_of(e), key) for e in columns
+
+        # A grid of labels rather than a table, so every cell can have its own
+        # colour: each upgrade's figure is green above, red below and yellow
+        # level with the worn item it would replace.
+        outer = tk.Frame(win, bg=DOLL_BG)
+        outer.pack(fill="both", expand=True)
+        canvas = tk.Canvas(outer, bg=DOLL_BG, highlightthickness=0)
+        xbar = ttk.Scrollbar(outer, orient="horizontal", command=canvas.xview)
+        canvas.configure(xscrollcommand=xbar.set)
+        canvas.pack(side="top", fill="both", expand=True)
+        xbar.pack(side="bottom", fill="x")
+        grid = tk.Frame(canvas, bg=DOLL_BG, padx=10, pady=10)
+        canvas.create_window(0, 0, window=grid, anchor="nw")
+
+        def draw():
+            for child in grid.winfo_children():
+                child.destroy()
+            line = 0
+
+            def cell(row, col, text, fg=TEXT, bold=False, anchor="e", **grid_opts):
+                label = tk.Label(grid, text=text, bg=DOLL_BG, fg=fg, anchor=anchor,
+                                 justify="center" if anchor == "center" else "left",
+                                 font=("Segoe UI", 9, "bold" if bold else "normal"),
+                                 wraplength=190 if anchor == "center" else 0)
+                label.grid(row=row, column=col, sticky="ew", padx=8, pady=1, **grid_opts)
+                return label
+
+            # Headings: icon, name in its quality colour, worn or not.
+            for n, c in enumerate(columns, 1):
+                colour = QUALITY.get(c[7], "#ffffff")
+                photo = icon_for(c[6]) if c[6] else None
+                if photo is not None:
+                    box = tk.Label(grid, image=photo, bg="#101010", bd=0,
+                                   highlightbackground=colour, highlightthickness=2)
+                    box.image = photo
+                else:
+                    box = tk.Frame(grid, bg="#101010", highlightbackground=colour,
+                                   highlightthickness=2, width=30, height=30)
+                box.grid(row=0, column=n, pady=(0, 4))
+                name = c[0][len("Worn: "):] if c[3] is None else c[0]
+                cell(1, n, name, fg=colour, bold=True, anchor="center")
+                cell(2, n, "worn now" if c[3] is None else "upgrade", fg=DIM,
+                     anchor="center")
+            line = 3
+
+            def section(title):
+                nonlocal line
+                tk.Frame(grid, bg="#3a3a3a", height=1).grid(
+                    row=line, column=0, columnspan=len(columns) + 1, sticky="ew",
+                    pady=(8, 2))
+                line += 1
+                cell(line, 0, title, fg=DIM, bold=True, anchor="w")
+                line += 1
+
+            def plain(label, values):
+                nonlocal line
+                cell(line, 0, label, anchor="w")
+                for n, v in enumerate(values, 1):
+                    cell(line, n, v, fg=DIM)
+                line += 1
+
+            def compared(label, value_of, as_text=fmt, coloured=True, places=2):
+                """One row: worn columns plain, upgrade columns coloured
+                against the worn item in the same slot. A slot where nothing
+                has the stat stays blank rather than showing rows of zeros."""
+                nonlocal line
+                cell(line, 0, label, anchor="w")
+                for n, c in enumerate(columns, 1):
+                    v = value_of(c)
+                    if not any(value_of(e) for e in columns if e[5] == c[5]):
+                        cell(line, n, "")
+                        continue
+                    if c[3] is None:
+                        cell(line, n, as_text(v))
+                        continue
+                    base = next(value_of(e) for e in columns
                                 if e[3] is None and e[5] == c[5])
-                    if key != "speed" and v != base:
-                        text = "%s (%+g)" % (fmt(v) or "0", round(v - base, 2))
-                values.append(text)
-            row({"dps": "Damage per second", "speed": "Speed"}.get(
-                key, STAT_NAMES.get(key, key)), values)
-        tree.insert("", "end", values=["Role score"] + [""] * len(columns),
-                    tags=("section",))
-        row("Points (%s)" % role_var.get(), ["%.1f" % c[2] for c in columns])
-        row("Gain", ["" if c[3] is None else "%+.1f" % c[3] for c in columns])
-        if any(info_of(c).get("random") for c in columns):
-            row("Random bonus", ["yes" if info_of(c).get("random") else ""
-                                 for c in columns])
-        tree.pack(side="left", fill="both", expand=True)
-        xbar = ttk.Scrollbar(win, orient="horizontal", command=tree.xview)
-        tree.configure(xscrollcommand=xbar.set)
-        xbar.pack(fill="x")
-        ttk.Label(win, padding=(8, 4), wraplength=700, justify="left",
-                  text="Each upgrade is compared with what it would replace. Points are "
-                       "the role's stat weights, the same as the Gain column. Stats come "
-                       "from the foreverbuilds item database, or Wowhead's tooltip.").pack(
-            fill="x")
-        win.geometry("%dx%d" % (min(150 + 215 * len(columns) + 30,
-                                    root.winfo_screenwidth() - 80), 560))
+                    diff = round(v - base, places)
+                    text = as_text(v) if not diff else "%s (%+g)" % (as_text(v), diff)
+                    fg = TEXT if not coloured else UP if diff > 0 else \
+                        DOWN if diff < 0 else SAME
+                    cell(line, n, text, fg=fg)
+                line += 1
+
+            section("Item")
+            plain("Slot", [gearplan.SLOT_LABEL.get(c[5], "") for c in columns])
+            plain("Type", [info_of(c).get("type") or "" for c in columns])
+            plain("Requires level", [str(info_of(c).get("req") or "") for c in columns])
+            plain("Source", [c[4] for c in columns])
+            if any(info_of(c).get("random") for c in columns):
+                plain("Random bonus", ["yes, not counted" if info_of(c).get("random")
+                                       else "" for c in columns])
+            section("Stats")
+            for key in keys:
+                label = {"dps": "Damage per second", "speed": "Speed"}.get(
+                    key, STAT_NAMES.get(key, key))
+                # Speed is neither better nor worse in itself, so it isn't coloured.
+                compared(label, lambda c, k=key: stat(info_of(c), k),
+                         coloured=key != "speed")
+            section("Score for %s" % role_var.get())
+            compared("Points", lambda c: c[2], as_text=lambda v: "%.1f" % v, places=1)
+            grid.update_idletasks()
+            canvas.configure(scrollregion=(0, 0, grid.winfo_reqwidth(),
+                                           grid.winfo_reqheight()),
+                             height=grid.winfo_reqheight())
+
+        win.draw = draw
+        draw()
+        tk.Label(win, bg=DOLL_BG, fg=DIM, padx=10, pady=6, justify="left",
+                 wraplength=640, anchor="w",
+                 text="Green is more than the worn item it would replace, red is less, "
+                      "yellow is the same. Points are the role's stat weights, as in the "
+                      "Gain column. Stats: foreverbuilds item database, or Wowhead's "
+                      "tooltip.").pack(fill="x")
+        win.update_idletasks()
+        win.geometry("%dx%d" % (min(grid.winfo_reqwidth() + 24,
+                                    root.winfo_screenwidth() - 80),
+                                min(grid.winfo_reqheight() + 90,
+                                    root.winfo_screenheight() - 120)))
+        # Fetch any missing icons; the window fills them in as they arrive.
+        missing = [c[6] for c in columns if c[6] and icon_for(c[6]) is None]
+        if missing and wowhead and ImageTk and auto_var.get():
+            run_fetch(missing, True, False)
 
     upgrade_tab.tree.bind("<Motion>", upgrade_hover)
     upgrade_tab.tree.bind("<Leave>", upgrade_leave)
@@ -2565,11 +2642,18 @@ def launch(sv_dir):
             if item_id in photos and photos[item_id] is None:
                 photos.pop(item_id)
                 doll_stale = True
+            elif item_id not in photos:
+                doll_stale = doll_stale or False
         arrived["ids"].clear()
         art["cache"] = cache
         for win in list(bag_windows.values()):
             if win.winfo_exists():
                 win.draw()
+        for win in list(compare_windows):
+            if win.winfo_exists():
+                win.draw()
+            else:
+                compare_windows.remove(win)
         # The paper doll too, if it is showing an item that just arrived.
         if doll_stale and doll_shown["name"]:
             draw_doll(doll_shown["name"])
