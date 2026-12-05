@@ -1913,7 +1913,7 @@ def launch(sv_dir):
 
     places_tab.tree.bind("<<TreeviewSelect>>", show_place)
 
-    zone_state = {"obj": None, "cache": {}}
+    zone_state = {"obj": None, "cache": {}, "tried": set()}
 
     def zone_xp(who, above=3, compute=True):
         """{zone name: zone} of quest XP still on offer for `who`, or None
@@ -2247,7 +2247,14 @@ def launch(sv_dir):
                                         row["level"] + above,
                                         sum(1 for z in xp.values() if z["xp"]),
                                         format(total, ",")))
-        if ups is None:
+        if ups is None and auto_var.get() and wowhead and who not in zone_state["tried"]:
+            # Downloads are allowed: check upgrades straight away, once per
+            # character, rather than wait for the button.
+            zone_state["tried"].add(who)
+            note += ("Checking which quest rewards beat %s's gear (the first time it "
+                     "fetches item stats, a minute or two)..." % who)
+            root.after(10, lambda: check_zone_upgrades(auto=True))
+        elif ups is None:
             note += ("Press Check upgrades to add the quest rewards that beat %s's gear "
                      "(the first time it fetches item stats, a minute or two)." % who)
         else:
@@ -2286,9 +2293,12 @@ def launch(sv_dir):
             zone_quests.add((s["name"], s["level"], "-", text),
                             {"Quest": s["name"].lower(), "Level": s["level"], "XP": 0,
                              "Upgrade": -max(g for _i, g, _s in gives)})
-        zone_quests.descending["Level"] = True
-        zone_quests.sort("Level")
-        zone_quests.resort()
+        # Quests that give an upgrade first (best first), then by level.
+        for iid in zone_quests.tree.get_children(""):
+            k = zone_quests.keys[iid]
+            k["Upgrade"] = (k["Upgrade"], k["Level"], k["Quest"])
+        zone_quests.descending["Upgrade"] = True
+        zone_quests.sort("Upgrade")
 
     def load_zone_data(who):
         """Read the Questie and AtlasLoot data on a worker thread, then show."""
@@ -2334,9 +2344,13 @@ def launch(sv_dir):
             if notebook.select() == str(zone_frame):
                 show_zones(names[at])
 
-    def check_zone_upgrades():
+    def check_zone_upgrades(auto=False):
         who = zone_picked()
         if not who:
+            return
+        if fetching["busy"] and auto:
+            # An icon download is running: try again when it is done.
+            root.after(2000, lambda: zone_picked() == who and check_zone_upgrades(True))
             return
         if fetching["busy"]:
             zone_note.configure(text="A Wowhead fetch is already running - try again when "
@@ -2350,7 +2364,7 @@ def launch(sv_dir):
     zone_tab.tree.bind("<<TreeviewSelect>>", show_zone_quests)
     above_pick.configure(command=lambda: show_zones())
     above_pick.bind("<Return>", lambda _e: show_zones())
-    zone_button.configure(command=check_zone_upgrades)
+    zone_button.configure(command=lambda: check_zone_upgrades())
     notebook.bind("<<NotebookTabChanged>>",
                   lambda _e: notebook.select() == str(zone_frame) and show_zones(),
                   add="+")
@@ -3187,6 +3201,7 @@ def launch(sv_dir):
         planner["obj"] = None             # completed quests may have changed
         zone_state["obj"] = None
         zone_state["cache"].clear()
+        zone_state["tried"].clear()
         planner["catalog"] = None
         planner["results"].clear()        # and gear, and levels
         build_picker()
