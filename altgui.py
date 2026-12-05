@@ -1053,12 +1053,13 @@ def launch(sv_dir):
     ahead_pick = ttk.Spinbox(upgrade_bar2, from_=0, to=15, width=4, textvariable=ahead_var)
     ahead_pick.pack(side="left", padx=(6, 0))
     ttk.Label(upgrade_bar2, text="Source:").pack(side="left", padx=(14, 0))
-    SOURCE_KINDS = {"All sources": None, "Quests": "quest", "Dungeons": "dungeon",
+    SOURCE_KINDS = {"All sources": None, "Quests (outdoors)": "quest",
+                    "Dungeon quests": "dquest", "Dungeons": "dungeon",
                     "Raids": "raid", "Crafted by my alts": "crafted",
                     "Crafted (recipes to learn)": "learn"}
     source_var = tk.StringVar(value="All sources")
     source_pick = ttk.Combobox(upgrade_bar2, textvariable=source_var, state="readonly",
-                               width=15, values=list(SOURCE_KINDS))
+                               width=17, values=list(SOURCE_KINDS))
     source_pick.pack(side="left", padx=(6, 0))
     by_zone_var = tk.BooleanVar(value=True)
     ttk.Checkbutton(upgrade_bar, text="By zone", variable=by_zone_var,
@@ -1380,7 +1381,8 @@ def launch(sv_dir):
                 text += " (%.0f%%)" % s["chance"]
             return text
         where = " - %s" % s["zone"] if s.get("zone") else ""
-        return "Quest: %s [%d]%s" % (s["name"], s["level"], where)
+        return "%s: %s [%d]%s" % ("Dungeon quest" if s.get("dungeon") else "Quest",
+                                  s["name"], s["level"], where)
 
     def role_for(who, cls):
         """The role picked for this character, else the class default."""
@@ -1698,6 +1700,12 @@ def launch(sv_dir):
                 return s["kind"] == "crafted" and s.get("known", True)
             if kind == "learn":
                 return s["kind"] == "crafted" and not s.get("known", True)
+            # Quests done inside an instance are their own source, so the
+            # outdoor list is what can be had without entering one.
+            if kind == "quest":
+                return s["kind"] == "quest" and not s.get("dungeon")
+            if kind == "dquest":
+                return s["kind"] == "quest" and s.get("dungeon")
             return s["kind"] == kind
         if kind:
             all_rows = [dict(r, sources=[s for s in r["sources"] if wanted(s)])
