@@ -36,7 +36,7 @@ switches on part of the window and the rest still works without it.
 | **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, where each character is parked (`DataStore_Characters`); equipped gear (`DataStore_Inventory`); reputation fallback (`DataStore_Reputations`). |
 | **AltsForever** | Recommended | Professions, recipes, reputations and weapon skills. |
 | **Baganator** (includes **Syndicator**) | Recommended | Bags, bank and mail contents for the Items and Bags tabs and the bags window, plus random suffixes ("of the Monkey") on gear. |
-| **Questie** | For upgrades | Which quests each character has already done, and the quest database (`QuestieDB`) with quest rewards, levels and zones. |
+| **Questie** | For upgrades and Zones | Which quests each character has already done, and the quest database (`QuestieDB`) with quest rewards, levels, zones and quest XP. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances (`AtlasLootClassic_DungeonsAndRaids`). |
 | **Skillet** | Optional | Which reagents vendors sell, and profession ranks for a character AltsForever hasn't seen. Also the recipe list for "Crafted (recipes to learn)". |
 | **Auctionator** | Optional | Auction house prices on the Items tab, and `Get-AHPrice.ps1`. |
@@ -128,7 +128,17 @@ The window has these tabs:
   they're wearing, grouped by zone or dungeon. Pick the character's role in the box beside it.
   Hover an upgrade for its stats and where it comes from, double-click it for its Wowhead
   page, or Ctrl-click several and press **Compare** for a side-by-side table against what
-  each would replace. Drag the divider beside the paper doll to give the lists more room.
+  each would replace. Click a place under **Where to go** to see why it's worth the trip:
+  each upgrade there with the boss that drops it or the quest that gives it, and for quest
+  zones the quest XP on offer. Drag the divider beside the paper doll to give the lists
+  more room.
+- **Zones**: the best zones to quest in, worked out the way the
+  Zone Finder addon does it. Each
+  zone is ranked by the XP of the quests the character hasn't done yet, up to a few levels
+  above them (follow-up quests in a chain count too), with how many levels that XP is
+  worth. **Check upgrades** adds the quest rewards in each zone that beat their gear.
+  Click a zone to list its quests. Dungeon, repeatable and profession quests, and the
+  other faction's quests, are left out. Needs Questie.
 - **Professions**: every character's ranks in one grid. Click one to list their recipes.
 - **Reputation & skills**: reputations, colour-coded by standing, and weapon skills.
 - **Bags**: each character's bag and bank bag sizes at a glance (a gold corner means

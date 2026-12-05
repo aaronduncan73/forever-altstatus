@@ -128,6 +128,9 @@ class QuestieDB:
 
     def __init__(self, sv_dir):
         self.meta = {}
+        self.npc_meta = {}
+        self._factions = {}
+        self._starters = {}
         path = addon_file(sv_dir, "QuestieDB", "QuestieDB_Forever.toc")
         if not os.path.exists(path):
             path = addon_file(sv_dir, "QuestieDB", "QuestieDB.toc")
@@ -136,6 +139,12 @@ class QuestieDB:
                 if line.startswith("## X-Item-") or line.startswith("## X-Quest-"):
                     key, _, value = line[5:].rstrip("\r\n").partition(": ")
                     self.meta[key] = value
+                elif line.startswith("## X-Npc-"):
+                    # Only each NPC's scalar row, for which faction it is
+                    # friendly to (who can take its quests).
+                    key, _, value = line[5:].rstrip("\r\n").partition(": ")
+                    if "-S" in key:
+                        self.npc_meta[key] = value
         self._items, self._quests = {}, {}
 
     def _get(self, key):
@@ -148,6 +157,47 @@ class QuestieDB:
     def _decode(self, key):
         value = self._get(key)
         return cbor_loads(base64.b64decode(value)) if value else None
+
+    def npc_faction(self, npc_id):
+        """'A', 'H', 'AH' or None: who the NPC is friendly to."""
+        if npc_id not in self._factions:
+            key = "Npc-%d-S" % npc_id
+            value = self.npc_meta.get(key)
+            if value and value.startswith("~"):          # split over several keys
+                value = "".join(self.npc_meta.get(key + "-%d" % i, "")
+                                for i in range(1, int(value.strip("~")) + 1))
+            try:
+                row = cbor_loads(base64.b64decode(value)) if value else None
+            except Exception:
+                row = None
+            self._factions[npc_id] = row.get(13) if isinstance(row, dict) else None
+        return self._factions[npc_id]
+
+    def starters(self, quest_id):
+        """[npcIDs, objectIDs, itemIDs] that start the quest, or None."""
+        if quest_id not in self._starters:
+            try:
+                self._starters[quest_id] = self._decode("Quest-%d-2" % quest_id)
+            except Exception:
+                self._starters[quest_id] = None
+        return self._starters[quest_id]
+
+    def other_faction(self, quest_id, horde):
+        """True when only the other faction's NPCs give this quest (a Horde
+        quest in Durotar for an Alliance character, say). Quests started by
+        an object or an item, or with no starter data, are kept."""
+        start = self.starters(quest_id)
+        if not isinstance(start, list) or not start:
+            return False
+        npcs = start[0] if isinstance(start[0], list) else []
+        rest = [x for part in start[1:] if isinstance(part, list) for x in part]
+        if not npcs or rest:
+            return False
+        mine = "H" if horde else "A"
+        factions = [self.npc_faction(n) for n in npcs]
+        known = [f for f in factions if f]
+        return bool(known) and len(known) == len(factions) and \
+            not any(mine in f for f in known)
 
     def item(self, item_id):
         if item_id not in self._items:
@@ -815,6 +865,8 @@ class Planner:
                     continue
                 if q.get("classes") and cbit and not (q["classes"] & cbit):
                     continue
+                if self.db.other_faction(quest_id, horde):
+                    continue
                 zone = self.zones.get(q.get("zone") or 0, "")
                 found[item_id].append({
                     "kind": "quest", "name": q.get("name") or "quest %d" % quest_id,
@@ -981,6 +1033,208 @@ def crafted_catalog(sv_dir):
             if item.isdigit() and skill.isdigit():
                 out[int(item)].append((prof, int(skill)))
     return out
+
+
+# --------------------------------------------------------------------------
+# Best zones: quest XP left per zone, the way the Zone Finder addon counts it
+# (same XP formula as Questie's QuestieXP.lua, Forever's 50% floor).
+# --------------------------------------------------------------------------
+XP_TO_LEVEL = [400, 900, 1400, 2100, 2800, 3600, 4500, 5400, 6500, 7600,
+               8800, 10100, 11400, 12900, 14400, 16000, 17700, 19400, 21300, 23200,
+               25200, 27300, 29400, 31700, 34000, 36400, 38900, 41400, 44300, 47400,
+               50800, 54500, 58600, 62800, 67100, 71600, 76100, 80800, 85700, 90700,
+               95800, 101000, 106300, 111800, 117500, 123200, 129100, 135100, 141200,
+               147500, 153900, 160400, 167100, 173900, 180800, 187900, 195000, 202300,
+               209800]
+MAX_LEVEL = 60
+QF_DAILY, QF_WEEKLY, QF_MONTHLY = 4096, 32768, 65536
+
+
+def _server_round(xp):
+    if xp <= 100:
+        return 5 * int((xp + 2) // 5)
+    if xp <= 500:
+        return 10 * int((xp + 5) // 10)
+    if xp <= 1000:
+        return 25 * int((xp + 12) // 25)
+    return 50 * int((xp + 25) // 50)
+
+
+def quest_xp(base_xp, quest_level, char_level):
+    """XP for one quest at char_level: 100% down to 50% for low quests."""
+    if not base_xp or char_level >= MAX_LEVEL:
+        return 0
+    mult = max(5, min(10, 2 * (quest_level - char_level) + 20))
+    return _server_round(base_xp * mult / 10)
+
+
+def levels_worth(level, into, xp):
+    """How many levels `xp` buys from `level` with `into` XP already earned."""
+    levels = 0.0
+    while xp > 0 and level < MAX_LEVEL:
+        need = max(1, XP_TO_LEVEL[level - 1] - into)
+        if xp >= need:
+            xp -= need
+            levels += 1
+            level += 1
+            into = 0
+        else:
+            levels += xp / need
+            xp = 0
+    return levels
+
+
+def _has(mask, bit):
+    return bool(mask) and (mask // bit) % 2 == 1
+
+
+def _lua_pairs(path, pattern):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return re.findall(pattern, fh.read())
+    except OSError:
+        return []
+
+
+class ZoneXP:
+    """Quest XP still available per zone for one character."""
+
+    def __init__(self, sv_dir, db=None, zones=None):
+        self.db = db or QuestieDB(sv_dir)
+        self.zones = zones if zones is not None else zone_names(sv_dir)
+        support = addon_file(sv_dir, "QuestieDB", "support", "Forever")
+        self.base_xp = {}
+        for name in ("xpDB-classic.lua", "xpDB-traces.lua"):     # traces win
+            for qid, lvl, xp in _lua_pairs(os.path.join(support, "QuestXP", name),
+                                           r"\[(\d+)\]\s*=\s*\{(\d+),\s*(\d+)\}"):
+                self.base_xp[int(qid)] = (int(lvl), int(xp))
+        self.parent = {int(a): int(b) for a, b in _lua_pairs(
+            os.path.join(support, "Zones", "subZoneToParentZone.lua"),
+            r"\[(\d+)\]\s*=\s*(\d+)")}
+        self.instances = set()
+        for area, alts in _lua_pairs(os.path.join(support, "Zones", "dungeons.lua"),
+                                     r'\[(\d+)\]\s*=\s*\{"[^"]*",\{([\d,]*)\}'):
+            self.instances.add(int(area))
+            self.instances.update(int(a) for a in alts.split(",") if a)
+        self._quests = None
+
+    def _field(self, qid, index):
+        return self.db._decode("Quest-%d-%d" % (qid, index))
+
+    def quests(self):
+        """Every quest with what eligibility needs, read once."""
+        if self._quests is None:
+            out = {}
+            for key in self.db.meta:
+                m = re.match(r"Quest-(\d+)-S$", key)
+                if not m:
+                    continue
+                qid = int(m.group(1))
+                row = self.db._decode(key)
+                if not isinstance(row, dict):
+                    continue
+                present = row.get("p") or 0
+                has = lambda i: _has(present, 2 ** (i - 1))      # noqa: E731
+                zone = row.get(17) or 0
+                if zone <= 0 or zone in self.instances:
+                    continue                       # categories, dungeons, raids
+                guard = 0
+                while zone not in self.zones and zone in self.parent and guard < 5:
+                    zone = self.parent[zone]
+                    guard += 1
+                if zone in self.instances:
+                    continue
+                flags, special = row.get(23) or 0, row.get(24) or 0
+                starters = self._field(qid, 2) if has(2) else None
+                out[qid] = {
+                    "name": row.get(1) or "quest %d" % qid,
+                    "req": row.get(4) or 1,
+                    "level": row.get(5) if (row.get(5) or 0) > 0 else (row.get(4) or 1),
+                    "races": row.get(6) or 0, "classes": row.get(7) or 0,
+                    "zone": zone,
+                    "pre_all": self._field(qid, 12) if has(12) else None,
+                    "pre_any": self._field(qid, 13) if has(13) else None,
+                    "exclusive": self._field(qid, 16) if has(16) else None,
+                    "next": row.get(22) or 0, "parent": row.get(25) or 0,
+                    "breadcrumb_for": row.get(27) or 0, "max_level": row.get(32) or 0,
+                    "until": row.get(33) or 0, "start_with": row.get(34) or 0,
+                    "special": has(18) or has(19) or has(35) or bool(row.get(30))
+                    or bool(row.get(31)),
+                    "repeatable": _has(special, 1) or _has(flags, QF_DAILY)
+                    or _has(flags, QF_WEEKLY) or _has(flags, QF_MONTHLY),
+                    "starter": bool(starters and any(starters)),
+                }
+            self._quests = out
+        return self._quests
+
+    def zone_name(self, zone):
+        return self.zones.get(zone) or "Zone %d" % zone
+
+    def for_character(self, cls, race, level, into, done, above=3):
+        """-> list of zones, most XP first: {zone, xp, levels, quests: [
+        (questID, name, level, xp)], lo, hi}. Quests up to level+above count,
+        including ones whose prerequisites are themselves counted."""
+        cbit, rbit = CLASS_BIT.get(cls, 0), RACE_BIT.get(race, 0)
+        horde = race in HORDE_RACES
+        cap = level + above
+        todo = {}
+        for qid, q in self.quests().items():
+            if qid in done or q["repeatable"] or q["special"] or not q["starter"]:
+                continue
+            if q["level"] > cap or q["req"] > cap:
+                continue
+            if q["races"] and rbit and not _has(q["races"], rbit):
+                continue
+            if q["classes"] and cbit and not _has(q["classes"], cbit):
+                continue
+            if q["max_level"] and level > q["max_level"]:
+                continue
+            if self.db.other_faction(qid, horde):
+                continue
+            if any(x in done for x in (q["exclusive"] or ())):
+                continue
+            if any(x and x in done for x in (q["next"], q["until"], q["breadcrumb_for"])):
+                continue
+            todo[qid] = q
+        counted = set()
+        reach = set(done)
+        changed = True
+        while changed:                      # chains: count follow-ups too
+            changed = False
+            for qid, q in todo.items():
+                if qid in counted:
+                    continue
+                if q["pre_all"] and not all(x in reach for x in q["pre_all"]):
+                    continue
+                if q["pre_any"] and not any(x in reach for x in q["pre_any"]):
+                    continue
+                if q["parent"] and q["parent"] not in reach:
+                    continue
+                if q["start_with"] and q["start_with"] not in reach:
+                    continue
+                counted.add(qid)
+                reach.add(qid)
+                changed = True
+        zones = {}
+        for qid in counted:
+            q = todo[qid]
+            xp_level, base = self.base_xp.get(qid, (q["level"], 0))
+            xp = quest_xp(base, xp_level or q["level"], max(level, q["req"]))
+            z = zones.setdefault(q["zone"], {"zone": self.zone_name(q["zone"]),
+                                             "xp": 0, "quests": []})
+            z["xp"] += xp
+            z["quests"].append((qid, q["name"], q["level"], xp))
+        out = []
+        for z in zones.values():
+            if not z["xp"]:
+                continue
+            z["quests"].sort(key=lambda r: (r[2], r[1]))
+            z["lo"] = min(r[2] for r in z["quests"])
+            z["hi"] = max(r[2] for r in z["quests"])
+            z["levels"] = levels_worth(level, into, z["xp"])
+            out.append(z)
+        out.sort(key=lambda z: (-z["xp"], z["zone"]))
+        return out
 
 
 def completed_quests(sv_dir):

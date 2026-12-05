@@ -1274,14 +1274,31 @@ def launch(sv_dir):
                        parent=upgrade_split)
     upgrade_split.add(upgrade_tab.frame, weight=3)
     upgrade_split.add(places_tab.frame, weight=2)
+    # Pick a place and this says why it's worth going: each upgrade there,
+    # what drops it or which quest gives it, and the quest XP on offer.
+    place_box = ttk.Frame(upgrade_split)
+    place_text = tk.Text(place_box, height=7, wrap="word", relief="flat",
+                         padx=6, pady=4, font=("Segoe UI", 9), cursor="arrow",
+                         tabs=("12p", "70p"))
+    place_bar = ttk.Scrollbar(place_box, orient="vertical", command=place_text.yview)
+    place_text.configure(yscrollcommand=place_bar.set)
+    place_text.pack(side="left", fill="both", expand=True)
+    place_bar.pack(side="right", fill="y")
+    place_text.tag_configure("head", font=("Segoe UI", 10, "bold"))
+    place_text.tag_configure("sub", font=("Segoe UI", 9, "bold"))
+    place_text.tag_configure("gain", foreground="#1a8f2a")
+    place_text.tag_configure("dim", foreground="#777777")
+    upgrade_split.add(place_box, weight=2)
+    place_rows = {}                      # Where to go row -> place
     upgrade_tab.footer.configure(
         text="Gain is in points from the role's stat weights, compared with what is worn now "
              "(the weaker ring or trinket). Hover a row for the item's details, double-click "
              "for its Wowhead page, Ctrl-click several and press Compare to compare them "
              "with what is worn. Click a heading to sort.")
-    places_tab.footer.configure(
-        text="Stats: foreverbuilds item database (Wowhead if missing). Loot and quests: your AtlasLoot and Questie addons. Stat weights "
-             "and class proficiencies are vanilla rules of thumb (see gearplan.py), not data.")
+    places_tab.footer.pack_forget()      # its note is in the details pane below
+    DATA_NOTE = ("Stats: foreverbuilds item database (Wowhead if missing). Loot and quests: "
+                 "your AtlasLoot and Questie addons. Stat weights and class proficiencies "
+                 "are vanilla rules of thumb (see gearplan.py), not data.")
 
     planner = {"obj": None, "results": {}}      # results[(who, role)] = (rows, places)
 
@@ -1343,6 +1360,7 @@ def launch(sv_dir):
                     if s.get("skill"):
                         p.setdefault("skills", set()).add(s["skill"])
                 p["slots"][r["slot_id"]] = max(p["slots"].get(r["slot_id"], 0), r["gain"])
+                p.setdefault("hits", []).append((r, s))      # for the details pane
         if by_zone:
             # Routes: a dungeon, the quests for it (Questie files them under
             # the dungeon itself) and the questing zone where they start, as
@@ -1363,7 +1381,10 @@ def launch(sv_dir):
                         slots[sid] = max(slots.get(sid, 0), gain)
                 label = " + ".join(hubs + [name]) if hubs else name + " + its quests"
                 found[("route", name)] = {"kind": "route", "name": label,
-                                          "detail": p["detail"], "slots": slots}
+                                          "detail": p["detail"], "slots": slots,
+                                          "hits": [h for part in parts
+                                                   for h in part.get("hits", [])],
+                                          "zones": hubs}
         for p in found.values():
             p["total"], p["count"] = sum(p["slots"].values()), len(p["slots"])
         return sorted(found.values(), key=lambda p: -p["total"])
@@ -1671,6 +1692,10 @@ def launch(sv_dir):
         upgrade_tab.clear()
         upgrade_details.clear()
         places_tab.clear()
+        place_rows.clear()
+        set_place_text([("Select a place under Where to go to see why it is worth "
+                         "going: the upgrades there and, for quests, the quests that "
+                         "give them and the XP on offer.\n\n", ""), (DATA_NOTE, "dim")])
         row = by_name.get(who)
         if not gearplan or not wowhead:
             upgrade_note.configure(text="Needs gearplan.py and wowhead.py next to this script.")
@@ -1778,9 +1803,11 @@ def launch(sv_dir):
                 levels = "quest %d" % d["level"]
                 kind = "Quest"
             name = p["name"] + (" - %s" % d["zone"] if p["kind"] == "quest" and d.get("zone") else "")
-            places_tab.add((name, kind, levels, p["count"], "%.1f" % p["total"]),
-                           {"Where to go": name.lower(), "Type": kind, "Levels": levels,
-                            "Upgrades": p["count"], "Total gain": p["total"]})
+            iid = places_tab.add((name, kind, levels, p["count"], "%.1f" % p["total"]),
+                                 {"Where to go": name.lower(), "Type": kind,
+                                  "Levels": levels, "Upgrades": p["count"],
+                                  "Total gain": p["total"]})
+            place_rows[iid] = dict(p, label=name, type=kind, level_text=levels)
         upgrade_tab.descending["Gain"] = False
         upgrade_tab.sort("Gain")
         places_tab.descending["Total gain"] = False
@@ -1804,6 +1831,117 @@ def launch(sv_dir):
                 "" if slot == "All slots" else " in %s" % slot, role)
         upgrade_note.configure(text=note + "Quests already done are left out; quest "
                                "prerequisites are not checked.")
+
+    def set_place_text(parts):
+        place_text.configure(state="normal")
+        place_text.delete("1.0", "end")
+        for text, tag in parts:
+            place_text.insert("end", text, tag)
+        place_text.configure(state="disabled")
+
+    def hit_where(s, with_zone=False):
+        """Where one upgrade comes from, for the details pane."""
+        if s["kind"] in ("dungeon", "raid"):
+            text = "drops from %s" % s["boss"]
+            if s.get("chance"):
+                text += " (%.0f%%)" % s["chance"]
+            return text + (" in %s" % s["name"] if with_zone else "")
+        if s["kind"] == "quest":
+            text = "%squest %s [%d]" % ("dungeon " if s.get("dungeon") else "",
+                                         s["name"], s["level"])
+            return text + (" in %s" % s["zone"] if with_zone and s.get("zone") else "")
+        return source_text(s)
+
+    def show_place(_event=None):
+        picked = places_tab.tree.focus()
+        p = place_rows.get(picked)
+        who = picked_character()
+        if not p or not who:
+            return
+        parts = [(p["label"], "head"),
+                 ("   %s, %s\n" % (p["type"], p["level_text"]), "dim")]
+        mixed = p["kind"] == "route"
+        # Each slot's upgrades here, best first; the best one per slot is
+        # what Total gain adds up.
+        by_slot = defaultdict(dict)
+        for r, s in p.get("hits", []):
+            seen = by_slot[r["slot_id"]].get(r["item"])
+            if seen is None or (s.get("chance") or 0) > (seen[1].get("chance") or 0):
+                by_slot[r["slot_id"]][r["item"]] = (r, s)
+        parts.append(("\nUpgrades here (%d slot%s, %.1f points in total)\n"
+                      % (len(by_slot), "" if len(by_slot) == 1 else "s", p["total"]),
+                      "sub"))
+        for sid in sorted(by_slot, key=lambda k: -max(r["gain"] for r, _ in
+                                                       by_slot[k].values())):
+            hits = sorted(by_slot[sid].values(), key=lambda h: -h[0]["gain"])
+            for n, (r, s) in enumerate(hits[:3]):
+                name = item_names.get(r["item"]) or "item %d" % r["item"]
+                slot = gearplan.SLOT_LABEL.get(sid, r["slot"]) if n == 0 else ""
+                parts.append(("\t%s\t%s" % (slot, name), ""))
+                parts.append(("  +%.1f" % r["gain"], "gain"))
+                parts.append(("  %s\n" % hit_where(s, mixed), "dim"))
+            if len(hits) > 3:
+                parts.append(("\t\tand %d more\n" % (len(hits) - 3), "dim"))
+        # Quest XP still on offer in a questing zone.
+        zones = []
+        if p["kind"] == "zone":
+            zones = [p["name"]]
+        elif p["kind"] == "route":
+            zones = p.get("zones") or []
+        elif p["kind"] == "quest" and p["detail"].get("zone") \
+                and not p["detail"].get("dungeon"):
+            zones = [p["detail"]["zone"]]
+        xp = zone_xp(who, compute=bool(zones)) if zones else None
+        for zone in zones:
+            z = (xp or {}).get(zone)
+            if not z:
+                continue
+            parts.append(("\nQuest XP in %s: " % zone, "sub"))
+            parts.append(("%s XP from %d quests, about %.1f levels\n"
+                          % (format(z["xp"], ","), len(z["quests"]), z["levels"]), ""))
+            rewards = {s.get("id") for r, s in p.get("hits", []) if s["kind"] == "quest"}
+            top = sorted(z["quests"], key=lambda q: (-(q[0] in rewards), -q[3]))[:8]
+            for qid, qname, qlevel, qxp in top:
+                parts.append(("\t[%d]\t%s" % (qlevel, qname), ""))
+                parts.append(("  %s XP%s\n" % (format(qxp, ","),
+                                               "  - gives an upgrade" if qid in rewards
+                                               else ""), "dim"))
+            if len(z["quests"]) > len(top):
+                parts.append(("\t\t...and %d more on the Zones tab\n"
+                              % (len(z["quests"]) - len(top)), "dim"))
+        set_place_text(parts)
+
+    places_tab.tree.bind("<<TreeviewSelect>>", show_place)
+
+    zone_state = {"obj": None, "cache": {}}
+
+    def zone_xp(who, above=3, compute=True):
+        """{zone name: zone} of quest XP still on offer for `who`, or None
+        when the quest data isn't loaded yet (compute=False) or missing."""
+        row = by_name.get(who)
+        if not row or not gearplan:
+            return None
+        if zone_state["obj"] is None:
+            if not compute or planner["obj"] is None:
+                return None
+            try:
+                zone_state["obj"] = gearplan.ZoneXP(sv_dir, db=planner["obj"].db,
+                                                    zones=planner["obj"].zones)
+            except Exception:
+                return None
+        plan = planner["obj"]
+        done = plan.completed.get(who, set()) if plan else set()
+        key = (who, row["level"], row.get("xp") or 0, above, len(done))
+        if key not in zone_state["cache"]:
+            if not compute:
+                return None
+            found = zone_state["obj"].for_character(
+                row["class"], row["race"], row["level"], row.get("xp") or 0, done,
+                above=above)
+            skip = plan.instance_zones if plan else set()
+            zone_state["cache"][key] = {z["zone"]: z for z in found
+                                        if gearplan._place_key(z["zone"]) not in skip}
+        return zone_state["cache"][key]
 
     def add_crafted(found, plan, itemdb, level, ahead):
         """Gear your characters can make: recipes AltsForever has seen them
@@ -1853,8 +1991,8 @@ def launch(sv_dir):
                                        "known": False, "skill": skill, "have": have,
                                        "name": "%s (%s) - to learn" % (prof, maker)})
 
-    def find_upgrades():
-        who = picked_character()
+    def find_upgrades(who=None):
+        who = who or picked_character()
         row = by_name.get(who)
         if not who or not row or not gearplan or not wowhead:
             return
@@ -1914,6 +2052,9 @@ def launch(sv_dir):
             fetching["busy"] = False
             root.after(0, drain_fetch_queue)
             upgrade_button.state(["!disabled"])
+            zone_button.state(["!disabled"])
+            if err is not None and zone_picked() == who:
+                zone_note.configure(text="Could not check upgrades: %s" % err)
             if err is not None:
                 upgrade_note.configure(text="Could not check upgrades: %s" % err)
                 return
@@ -1933,6 +2074,8 @@ def launch(sv_dir):
             planner["results"][(who, role, ahead)] = (rows, places, stamp)
             if picked_character() == who:
                 show_upgrades(who)
+            if zone_picked() == who:
+                show_zones(who)
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -1968,7 +2111,249 @@ def launch(sv_dir):
                      lambda _e=None: picked_character() and show_upgrades(picked_character()))
     ahead_pick.configure(command=on_slot_or_levels)
     ahead_pick.bind("<Return>", on_slot_or_levels)
-    upgrade_button.configure(command=find_upgrades)
+    upgrade_button.configure(command=lambda: find_upgrades())
+
+    # ---- Zones: where the quest XP is ---------------------------------------
+    # Like the Zone Finder addon: each zone ranked by the XP of the quests a
+    # character can still do there, up to a few levels above them (follow-ups
+    # in a chain count too), plus the quest rewards that beat their gear.
+    zone_frame = ttk.Frame(notebook)
+    notebook.add(zone_frame, text="Zones")
+    zone_chooser = tk.Listbox(zone_frame, width=18, exportselection=False,
+                              activestyle="none")
+    zone_chooser.pack(side="left", fill="y", padx=(0, 10), pady=4)
+    zone_box = ttk.Frame(zone_frame)
+    zone_box.pack(side="left", fill="both", expand=True)
+    zone_bar = ttk.Frame(zone_box)
+    zone_bar.pack(side="top", fill="x", pady=(4, 2))
+    ttk.Label(zone_bar, text="Quests up to").pack(side="left")
+    above_var = tk.IntVar(value=3)
+    above_pick = ttk.Spinbox(zone_bar, from_=0, to=8, width=3, textvariable=above_var)
+    above_pick.pack(side="left", padx=6)
+    ttk.Label(zone_bar, text="levels above the character").pack(side="left")
+    zone_button = ttk.Button(zone_bar, text="Check upgrades")
+    zone_button.pack(side="left", padx=(14, 0))
+    zone_note = ttk.Label(zone_box, anchor="w", padding=(2, 4), justify="left")
+    zone_note.pack(side="top", fill="x")
+    zone_note.bind("<Configure>", lambda e: zone_note.configure(
+        wraplength=max(200, e.width - 12)))
+    zone_split = ttk.PanedWindow(zone_box, orient="vertical")
+    zone_split.pack(side="top", fill="both", expand=True)
+    zone_tab = Table("Zones", ("Zone", "Quest levels", "Quests", "Quest XP",
+                               "Levels' worth", "Upgrades", "Upgrade gain"),
+                     (150, 90, 60, 80, 100, 80, 100),
+                     {"Quests", "Quest XP", "Levels' worth", "Upgrades", "Upgrade gain"},
+                     parent=zone_split)
+    zone_quests = Table("Quests", ("Quest", "Level", "XP", "Upgrade"),
+                        (240, 50, 70, 260), {"Level", "XP"}, parent=zone_split,
+                        stretch=("Quest", "Upgrade"))
+    zone_split.add(zone_tab.frame, weight=3)
+    zone_split.add(zone_quests.frame, weight=2)
+    zone_tab.footer.configure(
+        text="Quest XP is what the quests a character hasn't done (per Questie) are worth "
+             "at their level now, the way Zone Finder works it out: full XP for quests at "
+             "or above their level, less for lower ones. Dungeon quests, repeatable and "
+             "profession quests, and the other faction's quests are left out. Upgrades "
+             "are quest rewards there that beat what they wear, from Check upgrades (or "
+             "Find upgrades on the Equipment tab).")
+    zone_quests.footer.configure(
+        text="Click a zone to list its quests. Quests that need an earlier one in the "
+             "chain are listed when that one is also within reach.")
+    zone_rows = {}                       # zone table row -> (zone, upgrades there)
+
+    def zone_picked():
+        picked = zone_chooser.curselection()
+        return zone_chooser.get(picked[0]) if picked else None
+
+    def zone_above():
+        try:
+            return max(0, min(8, int(above_var.get())))
+        except (tk.TclError, ValueError):
+            return 3
+
+    def zone_upgrades(who):
+        """Upgrades from outdoor quests for `who`, per zone: ({zone: {"slots":
+        {slot: best gain}, "quests": {questID: [(item, gain)]}}}, note)."""
+        row = by_name.get(who)
+        results = planner["results"]
+        key = (who, role_for(who, row["class"]), levels_ahead())
+        if key not in results:
+            key = next((k for k in results if k[0] == who), None)
+        if key is None:
+            return None, ""
+        rows, _places, stamp = results[key]
+        out = {}
+        for r in rows:
+            if not r.get("best", True):
+                continue
+            for s in r["sources"]:
+                if s["kind"] != "quest" or s.get("dungeon") or not s.get("zone"):
+                    continue
+                z = out.setdefault(s["zone"], {"slots": {}, "quests": defaultdict(list)})
+                z["slots"][r["slot_id"]] = max(z["slots"].get(r["slot_id"], 0), r["gain"])
+                z["quests"][s.get("id")].append((r["item"], r["gain"], s))
+        return out, "Upgrades: quest rewards up to level %d for the %s role, checked %s." % (
+            row["level"] + key[2], key[1], stamp)
+
+    def show_zones(who=None):
+        who = who or zone_picked()
+        zone_tab.clear()
+        zone_quests.clear()
+        zone_rows.clear()
+        row = by_name.get(who)
+        if not row or not gearplan:
+            zone_note.configure(text="" if gearplan else
+                                "Needs gearplan.py next to this script.")
+            return
+        if planner["obj"] is None or zone_state["obj"] is None:
+            load_zone_data(who)
+            return
+        above = zone_above()
+        try:
+            xp = zone_xp(who, above) or {}
+        except Exception as err:          # missing or unexpected Questie data
+            zone_note.configure(text="Could not read Questie's quest data: %s" % err)
+            return
+        ups, up_note = zone_upgrades(who)
+        names = set(xp) | set(ups or {})
+        total = 0
+        for name in names:
+            z = xp.get(name) or {"zone": name, "xp": 0, "quests": [], "levels": 0}
+            u = (ups or {}).get(name) or {"slots": {}, "quests": {}}
+            if z["quests"]:
+                lo, hi = z["lo"], z["hi"]
+                levels = "%d-%d" % (lo, hi) if lo != hi else "%d" % lo
+            else:
+                lo, levels = 0, "-"
+            gain = sum(u["slots"].values())
+            total += z["xp"]
+            iid = zone_tab.add(
+                (name, levels, len(z["quests"]) or "-",
+                 format(z["xp"], ",") if z["xp"] else "-",
+                 "%.1f" % z["levels"] if z["xp"] else "-",
+                 len(u["slots"]) or "", "%.1f" % gain if gain else ""),
+                {"Zone": name.lower(), "Quest levels": lo, "Quests": len(z["quests"]),
+                 "Quest XP": z["xp"], "Levels' worth": z["levels"],
+                 "Upgrades": len(u["slots"]), "Upgrade gain": gain})
+            zone_rows[iid] = (z, u)
+        zone_tab.descending["Quest XP"] = False
+        zone_tab.sort("Quest XP")
+        if row["level"] >= gearplan.MAX_LEVEL:
+            note = "%s is level %d: quests give no XP at the level cap. " % (
+                who, row["level"])
+        else:
+            note = ("%s, level %d (%.0f%% through it): quests up to level %d in %d zones, "
+                    "%s XP in all. " % (who, row["level"], row["xp_pct"] or 0,
+                                        row["level"] + above,
+                                        sum(1 for z in xp.values() if z["xp"]),
+                                        format(total, ",")))
+        if ups is None:
+            note += ("Press Check upgrades to add the quest rewards that beat %s's gear "
+                     "(the first time it fetches item stats, a minute or two)." % who)
+        else:
+            note += up_note
+        zone_note.configure(text=note)
+        first = zone_tab.tree.get_children("")
+        if first:
+            zone_tab.tree.selection_set(first[0])
+            zone_tab.tree.focus(first[0])
+            show_zone_quests()
+
+    def show_zone_quests(_event=None):
+        zone_quests.clear()
+        picked = zone_tab.tree.focus()
+        if picked not in zone_rows:
+            return
+        z, u = zone_rows[picked]
+        listed = set()
+        for qid, name, level, xp in z["quests"]:
+            gives = u["quests"].get(qid) or []
+            text = ", ".join("%s (+%.1f)" % (item_names.get(i) or "item %d" % i, g)
+                             for i, g, _s in sorted(gives, key=lambda h: -h[1]))
+            zone_quests.add((name, level, format(xp, ","), text),
+                            {"Quest": name.lower(), "Level": level, "XP": xp,
+                             "Upgrade": -max([g for _i, g, _s in gives] or [0])})
+            listed.add(qid)
+        # Rewards from quests beyond the XP window (or with no XP data).
+        extra = defaultdict(list)
+        for qid, gives in u["quests"].items():
+            if qid not in listed:
+                extra[qid] += gives
+        for qid, gives in extra.items():
+            s = gives[0][2]
+            text = ", ".join("%s (+%.1f)" % (item_names.get(i) or "item %d" % i, g)
+                             for i, g, _s in sorted(gives, key=lambda h: -h[1]))
+            zone_quests.add((s["name"], s["level"], "-", text),
+                            {"Quest": s["name"].lower(), "Level": s["level"], "XP": 0,
+                             "Upgrade": -max(g for _i, g, _s in gives)})
+        zone_quests.descending["Level"] = True
+        zone_quests.sort("Level")
+        zone_quests.resort()
+
+    def load_zone_data(who):
+        """Read the Questie and AtlasLoot data on a worker thread, then show."""
+        if zone_state.get("loading"):
+            return
+        zone_state["loading"] = True
+        zone_note.configure(text="Reading Questie's quest data...")
+
+        def work():
+            err = None
+            try:
+                if planner["obj"] is None:
+                    planner["obj"] = gearplan.Planner(sv_dir)
+                if zone_state["obj"] is None:
+                    zone_state["obj"] = gearplan.ZoneXP(sv_dir, db=planner["obj"].db,
+                                                        zones=planner["obj"].zones)
+                    zone_state["obj"].quests()
+            except Exception as e:        # Questie not installed, unreadable file
+                err = e
+            root.after(0, lambda: done(err))
+
+        def done(err):
+            zone_state["loading"] = False
+            if err is not None:
+                zone_note.configure(text="Could not read Questie's quest data (is Questie "
+                                         "installed?): %s" % err)
+                return
+            if zone_picked():
+                show_zones(zone_picked())
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def fill_zones():
+        current = zone_picked()
+        zone_chooser.delete(0, "end")
+        names = visible()
+        for name in names:
+            zone_chooser.insert("end", name)
+        if names:
+            at = names.index(current) if current in names else 0
+            zone_chooser.selection_set(at)
+            zone_chooser.see(at)
+            if notebook.select() == str(zone_frame):
+                show_zones(names[at])
+
+    def check_zone_upgrades():
+        who = zone_picked()
+        if not who:
+            return
+        if fetching["busy"]:
+            zone_note.configure(text="A Wowhead fetch is already running - try again when "
+                                     "it finishes.")
+            return
+        zone_button.state(["disabled"])
+        zone_note.configure(text="Checking quest rewards for %s..." % who)
+        find_upgrades(who)
+
+    zone_chooser.bind("<<ListboxSelect>>", lambda _e: show_zones())
+    zone_tab.tree.bind("<<TreeviewSelect>>", show_zone_quests)
+    above_pick.configure(command=lambda: show_zones())
+    above_pick.bind("<Return>", lambda _e: show_zones())
+    zone_button.configure(command=check_zone_upgrades)
+    notebook.bind("<<NotebookTabChanged>>",
+                  lambda _e: notebook.select() == str(zone_frame) and show_zones(),
+                  add="+")
 
     # ---- Professions ------------------------------------------------------
     # The rank grid on top; click a profession cell and that character's
@@ -2586,6 +2971,7 @@ def launch(sv_dir):
     def refresh():
         fill_characters()
         fill_equipment()
+        fill_zones()
         fill_professions()
         fill_reputation()
         fill_bags()
@@ -2799,6 +3185,8 @@ def launch(sv_dir):
             prof_tab.set_columns(("Character",) + tuple(prof_names),
                                  (150,) + (105,) * len(prof_names), set(prof_names))
         planner["obj"] = None             # completed quests may have changed
+        zone_state["obj"] = None
+        zone_state["cache"].clear()
         planner["catalog"] = None
         planner["results"].clear()        # and gear, and levels
         build_picker()
