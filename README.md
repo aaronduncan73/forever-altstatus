@@ -157,7 +157,9 @@ example `.\Get-AHPrice.ps1 -Args '--top','25'`.
 - Rested XP is a snapshot from logout. The "est." column projects it forward at vanilla
   rates.
 - The upgrade finder's stat weights are rough vanilla rules of thumb for levelling, in
-  `ROLE_WEIGHTS` in `gearplan.py`. Change them to taste. Dungeon drops are chance-based,
+  `ROLE_WEIGHTS` in `gearplan.py`. Change them to taste. Mages pick Frost, Fire or
+  Arcane, with weights taken from the WoW Forever guides, so their own school's damage
+  ("+Frost damage" for Frost) counts as fully as spell damage. Dungeon drops are chance-based,
   and quest chains aren't checked, only whether the quest itself is done.
 - The files these tools create (`sv-path.txt`, `altstatus-settings.json`, `gear-roles.json`, `wowhead-cache.json`,
   `foreverbuilds-db.json.gz`, `icons\`) are personal or caches, and `.gitignore` keeps

@@ -1417,12 +1417,16 @@ def launch(sv_dir):
                   "ap": "Attack Power", "rap": "Ranged Attack Power",
                   "feral": "Feral Attack Power", "sp": "Spell Power",
                   "heal": "Healing", "school": "School Spell Power",
+                  "sd_arcane": "Arcane Damage", "sd_fire": "Fire Damage",
+                  "sd_frost": "Frost Damage", "sd_holy": "Holy Damage",
+                  "sd_nature": "Nature Damage", "sd_shadow": "Shadow Damage",
                   "hit": "Hit %", "crit": "Crit %", "shit": "Spell Hit %",
                   "scrit": "Spell Crit %", "mp5": "Mana per 5 sec",
                   "def": "Defense", "dodge": "Dodge %", "parry": "Parry %",
                   "block": "Block %", "blockval": "Block Value"}
     STAT_ORDER = ["armor", "str", "agi", "sta", "int", "spi", "ap", "rap", "feral",
-                  "sp", "heal", "school", "hit", "crit", "shit", "scrit", "mp5",
+                  "sp", "heal", "sd_fire", "sd_frost", "sd_arcane", "sd_shadow", "sd_nature",
+                  "sd_holy", "hit", "crit", "shit", "scrit", "mp5",
                   "def", "dodge", "parry", "block", "blockval"]
 
     def upgrade_lines(iid):
@@ -1440,7 +1444,7 @@ def launch(sv_dir):
                 lines.append("%.1f damage per second%s" % (
                     info["dps"], ", speed %.2f" % info["speed"] if info.get("speed") else ""))
             for stat, value in sorted((info.get("stats") or {}).items()):
-                if value:
+                if value and stat != "school":      # shown per school instead
                     lines.append("+%g %s" % (value, STAT_NAMES.get(stat, stat)))
             if info.get("req"):
                 lines.append("Requires level %d" % info["req"])
@@ -1535,7 +1539,7 @@ def launch(sv_dir):
         keys = [k for k in ["dps", "speed"] + STAT_ORDER
                 if any(stat(info_of(c), k) for c in columns)]
         keys += sorted({k for c in columns for k in (info_of(c).get("stats") or {})
-                        if k not in keys and stat(info_of(c), k)})
+                        if k not in keys and k != "school" and stat(info_of(c), k)})
 
         # A grid of labels rather than a table, so every cell can have its own
         # colour: each upgrade's figure is green above, red below and yellow
@@ -1921,7 +1925,7 @@ def launch(sv_dir):
                 lines.append("%.1f damage per second%s" % (
                     info["dps"], ", speed %.2f" % info["speed"] if info.get("speed") else ""))
             for stat, value in sorted((info.get("stats") or {}).items()):
-                if value:
+                if value and stat != "school":      # shown per school instead
                     lines.append("+%g %s" % (value, STAT_NAMES.get(stat, stat)))
             if info.get("req"):
                 lines.append("Requires level %d" % info["req"])

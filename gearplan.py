@@ -441,7 +441,7 @@ STAT_KEY = {"Strength": "str", "Agility": "agi", "Stamina": "sta",
 EQUIP = [
     (r"damage and healing done by magical spells and effects by up to (\d+)", "sp"),
     (r"healing done by spells and effects by up to (\d+)", "heal"),
-    (r"damage done by (?:Arcane|Fire|Frost|Nature|Shadow|Holy) spells and effects by up to (\d+)", "school"),
+    (r"damage done by (Arcane|Fire|Frost|Nature|Shadow|Holy) spells and effects by up to (\d+)", "school"),
     (r"critical strike with spells by (\d+)%", "scrit"),
     (r"hit with spells by (\d+)%", "shit"),
     (r"critical strike by (\d+)%", "crit"),
@@ -491,7 +491,11 @@ def parse_tooltip(lines):
             for pattern, key in EQUIP:
                 m = pattern.search(line)
                 if m:
-                    out["stats"][key] += int(m.group(1))
+                    if key == "school":           # and which school, for mages
+                        out["stats"]["school"] += int(m.group(2))
+                        out["stats"]["sd_" + m.group(1).lower()] += int(m.group(2))
+                    else:
+                        out["stats"][key] += int(m.group(1))
                     matched = True
                     break
             out["special"] |= not matched
@@ -531,6 +535,8 @@ DB_CLASS = {1: "Warrior", 2: "Paladin", 3: "Hunter", 4: "Rogue", 5: "Priest",
 DB_STAT = {0: "str", 1: "agi", 2: "sta", 3: "int", 13: "spi", 14: "ap",
            16: "feral", 22: "def", 24: "blockval", 27: "armor", 28: "armor",
            31: "mp5"}
+SCHOOL_STAT = {6: "arcane", 7: "fire", 8: "frost", 9: "holy", 10: "nature",
+               11: "shadow"}
 DB_RATING = {17: (("hit", "shit"), 10.0), 18: (("crit", "scrit"), 14.0),
              25: (("dodge",), 12.0), 26: (("parry",), 15.0), 23: (("block",), 10.0)}
 
@@ -679,6 +685,11 @@ class ItemDB:
         school = max([stats.get(i, 0) for i in range(6, 12)] or [0])
         if school:
             into["school"] += school
+        # Each school on its own too: a mage's Fire or Frost damage is as
+        # good as spell damage for nearly every spell that spec casts.
+        for index, name in SCHOOL_STAT.items():
+            if stats.get(index):
+                into["sd_" + name] += stats[index]
         # Vanilla "+N Attack Power" gives melee and ranged alike; only the
         # ranged-only part counts as rap.
         if stats.get(15, 0) > stats.get(14, 0):
@@ -692,6 +703,8 @@ class ItemDB:
 # that slot. "school" is single-school spell damage, worth part of "sp".
 _CASTER = {"sp": 1.0, "school": 0.4, "int": 0.6, "spi": 0.4, "sta": 0.6,
            "scrit": 10, "shit": 10, "mp5": 1.0, "armor": 0.005, "dps_ranged": 1.5}
+_MAGE = {"sp": 1.0, "int": 0.5, "spi": 0.3, "mp5": 0.8, "sta": 0.25, "scrit": 6,
+         "shit": 5, "armor": 0.002, "dps_ranged": 1.5}
 _HEALER = {"sp": 0.8, "heal": 0.8, "int": 1.0, "spi": 0.5, "mp5": 1.8, "sta": 0.4,
            "scrit": 8, "armor": 0.005, "dps_ranged": 0.5}
 ROLE_WEIGHTS = {
@@ -728,7 +741,18 @@ ROLE_WEIGHTS = {
         "Shadow": dict(_CASTER, spi=0.6),
         "Holy": dict(_HEALER, spi=0.8),
     },
-    "Mage": {"Damage": dict(_CASTER)},
+    # Mage weights follow the WoW Forever guides (Icy Veins, Method,
+    # ConquestCapped, Dec 2026): Fire or Frost damage counts like spell
+    # damage for its own spec ("value these equally"), crit is worth roughly
+    # 6-9 spell damage per 1% (less at levelling spell power), the 4% hit
+    # cap for same-level mobs comes mostly from Elemental Precision, Mp5
+    # beats Spirit, and Stamina adds no damage (a little kept for survival
+    # while levelling).
+    "Mage": {
+        "Frost": dict(_MAGE, sd_frost=1.0, sd_fire=0.1, sd_arcane=0.1, scrit=6),
+        "Fire": dict(_MAGE, sd_fire=0.95, sd_frost=0.1, sd_arcane=0.1, scrit=7),
+        "Arcane": dict(_MAGE, sd_arcane=1.0, sd_fire=0.2, sd_frost=0.2, int=0.7),
+    },
     "Warlock": {"Damage": dict(_CASTER, sta=0.9)},
     "Hunter": {"Damage": {"agi": 1.0, "rap": 0.45, "int": 0.35, "sta": 0.5, "str": 0.1,
                           "ap": 0.1, "crit": 12, "hit": 12, "armor": 0.01,
@@ -738,7 +762,7 @@ ROLE_WEIGHTS = {
                          "dps_ranged": 0.3}},
 }
 DEFAULT_ROLE = {"Warrior": "Damage", "Paladin": "Retribution", "Shaman": "Enhancement",
-                "Druid": "Feral", "Priest": "Shadow", "Mage": "Damage",
+                "Druid": "Feral", "Priest": "Shadow", "Mage": "Frost",
                 "Warlock": "Damage", "Hunter": "Damage", "Rogue": "Damage"}
 
 # Vanilla proficiencies. (type, minimum level) - an ASSUMPTION about Forever.
