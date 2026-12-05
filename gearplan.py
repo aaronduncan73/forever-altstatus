@@ -734,6 +734,17 @@ SLOT_LABEL = {1: "Head", 2: "Neck", 3: "Shoulder", 5: "Chest", 6: "Waist", 7: "L
 # --------------------------------------------------------------------------
 # Candidates and upgrades
 # --------------------------------------------------------------------------
+def _place_key(name):
+    """'The Shapers Terrace Forever', "Shaper's Terrace" -> 'shapersterrace'."""
+    key = re.sub(r"[^a-z]", "", (name or "").lower().replace("forever", ""))
+    return key[3:] if key.startswith("the") else key
+
+
+# Questie names some instances once where AtlasLoot splits them into wings.
+INSTANCE_ZONES = {"blackrockspire", "diremaul", "scarletmonastery", "ahnqiraj",
+                  "sunkentemple"}
+
+
 class Planner:
     """Loads the addon data once; then .candidates() and .upgrades() per character."""
 
@@ -742,6 +753,10 @@ class Planner:
         self.db = QuestieDB(sv_dir)
         self.zones = zone_names(sv_dir)
         self.dungeons = atlasloot_dungeons(sv_dir)
+        # Quests Questie files under an instance are done inside it.
+        self.instance_zones = INSTANCE_ZONES | {
+            _place_key(d["name"]) for d in self.dungeons
+            if d["name"] not in ("World Bosses",) and not d["name"].startswith("Quest Rewards")}
         self.completed = completed_quests(sv_dir)
         self._reward_ids = None
 
@@ -800,10 +815,11 @@ class Planner:
                     continue
                 if q.get("classes") and cbit and not (q["classes"] & cbit):
                     continue
+                zone = self.zones.get(q.get("zone") or 0, "")
                 found[item_id].append({
                     "kind": "quest", "name": q.get("name") or "quest %d" % quest_id,
-                    "id": quest_id, "level": qlevel,
-                    "zone": self.zones.get(q.get("zone") or 0, "")})
+                    "id": quest_id, "level": qlevel, "zone": zone,
+                    "dungeon": _place_key(zone) in self.instance_zones})
         return found
 
     def upgrades(self, cls, level, role, equipped, tooltips, found, min_gain=0.5,
