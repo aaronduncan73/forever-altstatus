@@ -130,14 +130,16 @@ The window has these tabs:
   page, or Ctrl-click several and press **Compare** for a side-by-side table against what
   each would replace. Click a place under **Where to go** to see why it's worth the trip:
   each upgrade there with the boss that drops it or the quest that gives it, and for quest
-  zones the quest XP on offer. Drag the divider beside the paper doll to give the lists
+  zones the quest XP on offer. Double-click the place for a window with all of it, where
+  each item and quest can be clicked for its details. Drag the divider beside the paper doll to give the lists
   more room.
 - **Zones**: the best zones to quest in, worked out the way the
   Zone Finder addon does it. Each
   zone is ranked by the XP of the quests the character hasn't done yet, up to a few levels
   above them (follow-up quests in a chain count too), with how many levels that XP is
   worth. **Check upgrades** adds the quest rewards in each zone that beat their gear.
-  Click a zone to list its quests. Dungeon, repeatable and profession quests, and the
+  Click a zone to list its quests, and double-click a quest for its details: who gives
+  it, objectives, rewards (hover one for its stats) and reputation. Dungeon, repeatable and profession quests, and the
   other faction's quests, are left out. Needs Questie.
 - **Professions**: every character's ranks in one grid. Click one to list their recipes.
 - **Reputation & skills**: reputations, colour-coded by standing, and weapon skills.
