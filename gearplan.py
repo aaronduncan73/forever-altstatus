@@ -139,6 +139,10 @@ class QuestieDB:
                 if line.startswith("## X-Item-") or line.startswith("## X-Quest-"):
                     key, _, value = line[5:].rstrip("\r\n").partition(": ")
                     self.meta[key] = value
+                elif line.startswith("## X-Object-"):
+                    key, _, value = line[5:].rstrip("\r\n").partition(": ")
+                    if "-S" in key:
+                        self.npc_meta[key] = value       # names of quest objects
                 elif line.startswith("## X-Npc-"):
                     # Only each NPC's scalar row, for which faction it is
                     # friendly to (who can take its quests).
@@ -157,6 +161,108 @@ class QuestieDB:
     def _decode(self, key):
         value = self._get(key)
         return cbor_loads(base64.b64decode(value)) if value else None
+
+    def _small(self, key):
+        value = self.npc_meta.get(key)
+        if value and value.startswith("~"):          # split over several keys
+            value = "".join(self.npc_meta.get(key + "-%d" % i, "")
+                            for i in range(1, int(value.strip("~")) + 1))
+        try:
+            row = cbor_loads(base64.b64decode(value)) if value else None
+        except Exception:
+            row = None
+        return row if isinstance(row, dict) else {}
+
+    def npc(self, npc_id):
+        """{1: name, 9: zoneID, 13: faction, ...} or {}."""
+        return self._small("Npc-%d-S" % npc_id)
+
+    def object_name(self, object_id):
+        return self._small("Object-%d-S" % object_id).get(1)
+
+    def _safe(self, key):
+        try:
+            return self._decode(key)
+        except Exception:
+            return None
+
+    def rewards_of(self, quest_id):
+        """Item IDs the quest gives (choices and fixed rewards together)."""
+        if getattr(self, "_rewards", None) is None:
+            index = defaultdict(list)
+            for item_id in self.reward_items():
+                for q in self._safe("Item-%d-6" % item_id) or []:
+                    index[q].append(item_id)
+            self._rewards = index
+        return self._rewards.get(quest_id, [])
+
+    def quest_details(self, quest_id, zones=None):
+        """What a quest window shows: name, levels, zone, who starts and
+        ends it, objectives, rewards, reputation and chain neighbours."""
+        row = self._safe("Quest-%d-S" % quest_id)
+        if not isinstance(row, dict):
+            return None
+        zones = zones or {}
+
+        def givers(index):
+            out = []
+            data = self._safe("Quest-%d-%d" % (quest_id, index))
+            if not isinstance(data, list):
+                return out
+            for kind, ids in zip(("npc", "object", "item"), data):
+                for x in ids or []:
+                    if kind == "npc":
+                        n = self.npc(x)
+                        out.append(("npc", x, n.get(1) or "NPC %d" % x,
+                                    zones.get(n.get(9) or 0, "")))
+                    elif kind == "object":
+                        out.append(("object", x, self.object_name(x) or "object %d" % x, ""))
+                    else:
+                        out.append(("item", x, (self.item(x) or {}).get("name")
+                                    or "item %d" % x, ""))
+            return out
+
+        targets = []
+        obj = self._safe("Quest-%d-10" % quest_id)
+        if isinstance(obj, dict):
+            obj = [obj.get(i) for i in range(1, 6)]
+        for kind, part in zip(("kill", "object", "item", "rep", "credit"), obj or []):
+            for entry in part or []:
+                if not isinstance(entry, list) or not entry:
+                    continue
+                x, text = entry[0], entry[1] if len(entry) > 1 else None
+                if kind in ("kill", "credit") and isinstance(x, int):
+                    name = text or self.npc(x).get(1) or "NPC %d" % x
+                elif kind == "object" and isinstance(x, int):
+                    name = text or self.object_name(x) or "object %d" % x
+                elif kind == "item" and isinstance(x, int):
+                    name = text or (self.item(x) or {}).get("name") or "item %d" % x
+                else:
+                    continue
+                targets.append((kind, x, name))
+
+        def names(ids):
+            return [(q, (self.quest(q) or {}).get("name") or "quest %d" % q)
+                    for q in ids or [] if isinstance(q, int) and q > 0]
+
+        nxt = row.get(22) or 0
+        zone = row.get(17) or 0
+        return {
+            "id": quest_id, "name": row.get(1) or "quest %d" % quest_id,
+            "level": row.get(5) if (row.get(5) or 0) > 0 else row.get(4) or 0,
+            "req": row.get(4) or 0,
+            "zone": zones.get(zone, "") if zone > 0 else "",
+            "starts": givers(2), "ends": givers(3),
+            "text": [t for t in (self._safe("Quest-%d-8" % quest_id) or [])
+                     if isinstance(t, str) and t],
+            "targets": targets,
+            "rewards": self.rewards_of(quest_id),
+            "rep": [tuple(x) for x in (self._safe("Quest-%d-26" % quest_id) or [])
+                    if isinstance(x, list) and len(x) == 2],
+            "pre": names((self._safe("Quest-%d-12" % quest_id) or []) +
+                         (self._safe("Quest-%d-13" % quest_id) or [])),
+            "next": names([nxt]),
+        }
 
     def npc_faction(self, npc_id):
         """'A', 'H', 'AH' or None: who the NPC is friendly to."""

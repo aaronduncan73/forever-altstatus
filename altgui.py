@@ -66,6 +66,7 @@ except ImportError:
 ROLES_FILE = os.path.join(HERE, "gear-roles.json")       # role picked per character
 SETTINGS_FILE = os.path.join(HERE, "altstatus-settings.json")
 WOWHEAD_ITEM_PAGE = "https://www.wowhead.com/forever/item=%d"
+WOWHEAD_QUEST_PAGE = "https://www.wowhead.com/forever/quest=%d"
 # auto_download: look up missing icons and item names on Wowhead without being
 # asked (when a bags window opens, a character is picked on the Equipment tab,
 # and at startup). Off means only the Data menu and Fetch buttons download.
@@ -1284,10 +1285,6 @@ def launch(sv_dir):
     place_text.configure(yscrollcommand=place_bar.set)
     place_text.pack(side="left", fill="both", expand=True)
     place_bar.pack(side="right", fill="y")
-    place_text.tag_configure("head", font=("Segoe UI", 10, "bold"))
-    place_text.tag_configure("sub", font=("Segoe UI", 9, "bold"))
-    place_text.tag_configure("gain", foreground="#1a8f2a")
-    place_text.tag_configure("dim", foreground="#777777")
     upgrade_split.add(place_box, weight=2)
     place_rows = {}                      # Where to go row -> place
     upgrade_tab.footer.configure(
@@ -1695,7 +1692,9 @@ def launch(sv_dir):
         place_rows.clear()
         set_place_text([("Select a place under Where to go to see why it is worth "
                          "going: the upgrades there and, for quests, the quests that "
-                         "give them and the XP on offer.\n\n", ""), (DATA_NOTE, "dim")])
+                         "give them and the XP on offer. Double-click a place for a "
+                         "window with all of it. Click an item or a quest for its "
+                         "details.\n\n", ""), (DATA_NOTE, "dim")])
         row = by_name.get(who)
         if not gearplan or not wowhead:
             upgrade_note.configure(text="Needs gearplan.py and wowhead.py next to this script.")
@@ -1832,12 +1831,262 @@ def launch(sv_dir):
         upgrade_note.configure(text=note + "Quests already done are left out; quest "
                                "prerequisites are not checked.")
 
+    def style_text(widget, dark=False):
+        """The tags rich_text() uses."""
+        base = 10 if dark else 9
+        widget.tag_configure("head", font=("Segoe UI", base + 2 if dark else base + 1,
+                                           "bold"))
+        widget.tag_configure("sub", font=("Segoe UI", base, "bold"))
+        widget.tag_configure("gain", foreground="#3fd04a" if dark else "#1a8f2a")
+        widget.tag_configure("dim", foreground="#9a9a9a" if dark else "#777777")
+        widget.tag_configure("link", foreground="#6fb6ff" if dark else "#1a5fb4",
+                             underline=True)
+        widget.tag_configure("bad", foreground="#ff5c5c" if dark else "#b02020")
+
+    def rich_text(widget, parts):
+        """Fill a Text with (text, style[, link]) parts. A link is
+        ("item", id), ("quest", id) or ("url", address): hover an item for
+        its tooltip, click any link to open it."""
+        widget.configure(state="normal")
+        widget.delete("1.0", "end")
+        for n, part in enumerate(parts):
+            text, style = part[0], part[1]
+            link = part[2] if len(part) > 2 else None
+            tags = (style,) if style else ()
+            if link:
+                name = "L%d" % n
+                tags = (style, "link", name) if style else ("link", name)
+                widget.tag_bind(name, "<Button-1>",
+                                lambda e, l=link: (hide_tip(), open_link(l)))
+                if link[0] == "item":
+                    widget.tag_bind(name, "<Enter>", lambda e, i=link[1]: (
+                        widget.configure(cursor="hand2"),
+                        show_tip(e, item_lines(i), item_colour(i))))
+                else:
+                    widget.tag_bind(name, "<Enter>",
+                                    lambda e: widget.configure(cursor="hand2"))
+                widget.tag_bind(name, "<Leave>", lambda e: (
+                    widget.configure(cursor="arrow"), hide_tip()))
+            widget.insert("end", text, tags)
+        widget.configure(state="disabled")
+
+    style_text(place_text)
+
     def set_place_text(parts):
-        place_text.configure(state="normal")
-        place_text.delete("1.0", "end")
-        for text, tag in parts:
-            place_text.insert("end", text, tag)
-        place_text.configure(state="disabled")
+        rich_text(place_text, parts)
+
+    def item_name(item_id):
+        cached = (art["cache"] or {}).get(str(item_id)) or {}
+        db = planner["obj"].db if planner.get("obj") else None
+        return (item_names.get(item_id) or cached.get("name")
+                or ((db.item(item_id) or {}).get("name") if db else None)
+                or "item %d" % item_id)
+
+    def item_colour(item_id):
+        return QUALITY.get(((art["cache"] or {}).get(str(item_id)) or {}).get("quality"),
+                           "#ffffff")
+
+    def upgrade_row(who, item_id):
+        """This character's upgrade row for an item, from the last check."""
+        results = planner["results"]
+        row = by_name.get(who) or {}
+        key = (who, role_for(who, row["class"]), levels_ahead()) if row else None
+        keys = ([key] if key in results else []) + [k for k in results if k[0] == who]
+        for k in keys:
+            for r in results[k][0]:
+                if r["item"] == item_id:
+                    return r
+        return None
+
+    def item_lines(item_id, who=None):
+        """Tooltip lines for any item: Wowhead's text when cached, else the
+        stats we know, plus the upgrade it would be for `who`."""
+        who = who or detail_who()
+        r = upgrade_row(who, item_id) if who else None
+        cached = (art["cache"] or {}).get(str(item_id)) or {}
+        lines = [item_name(item_id)]
+        info = (r or {}).get("info")
+        if info is None and planner.get("itemdb"):
+            try:
+                info = planner["itemdb"].info(item_id)
+            except Exception:
+                info = None
+        if len(cached.get("lines") or []) > 1:
+            lines += cached["lines"][1:]          # Wowhead's own tooltip text
+        elif info:
+            kind = " ".join(x for x in (info.get("type"), (r or {}).get("slot")) if x)
+            if kind:
+                lines.append(kind)
+            if info.get("dps"):
+                lines.append("%.1f damage per second%s" % (
+                    info["dps"], ", speed %.2f" % info["speed"] if info.get("speed") else ""))
+            for stat, value in sorted((info.get("stats") or {}).items()):
+                if value:
+                    lines.append("+%g %s" % (value, STAT_NAMES.get(stat, stat)))
+            if info.get("req"):
+                lines.append("Requires level %d" % info["req"])
+        else:
+            lines.append("(no details cached yet)")
+        if r:
+            worn = equipment.get(who, {}).get("slots", {}).get(r["slot_id"])
+            pct = " (+%.0f%%)" % r["pct"] if r.get("pct") is not None else ""
+            lines += ["", "Upgrade for %s: +%.1f points%s over %s" % (
+                who, r["gain"], pct, worn["name"] if worn else "(empty)")]
+            lines.append("From:")
+            lines += ["  " + source_text(x) for x in r["sources"]]
+        return lines
+
+    def detail_who():
+        """The character the detail windows are about: the one picked on
+        whichever of the Equipment or Zones tabs is showing."""
+        if notebook.select() == str(zone_frame):
+            return zone_picked() or picked_character()
+        return picked_character() or zone_picked()
+
+    detail_windows = {}
+
+    def detail_window(key, title, dark=True):
+        """One window per thing shown: a second click brings it forward."""
+        win = detail_windows.get(key)
+        if win is not None and win.winfo_exists():
+            win.deiconify()
+            win.lift()
+            return None
+        win = tk.Toplevel(root)
+        win.title(title)
+        detail_windows[key] = win
+        bg = DOLL_BG if dark else None
+        text = tk.Text(win, width=72, height=28, wrap="word", relief="flat",
+                       padx=12, pady=10, font=("Segoe UI", 10 if dark else 9),
+                       cursor="arrow", tabs=("14p", "80p"))
+        if dark:
+            text.configure(bg=bg, fg="#e6e6e6", insertbackground="#e6e6e6")
+        bar = ttk.Scrollbar(win, orient="vertical", command=text.yview)
+        text.configure(yscrollcommand=bar.set)
+        text.pack(side="left", fill="both", expand=True)
+        bar.pack(side="right", fill="y")
+        style_text(text, dark)
+        win.bind("<Escape>", lambda e: win.destroy())
+        return text
+
+    def open_link(link):
+        kind, value = link[0], link[1]
+        if kind == "item":
+            open_item(value)
+        elif kind == "quest":
+            open_quest(value)
+        elif kind == "url":
+            import webbrowser
+            webbrowser.open(value)
+
+    def open_item(item_id):
+        """A window with an item's full details; Wowhead link at the foot."""
+        text = detail_window(("item", item_id), item_name(item_id))
+        if text is None:
+            return
+        text.tag_configure("q", foreground=item_colour(item_id),
+                           font=("Segoe UI", 12, "bold"))
+        lines = item_lines(item_id)
+        parts = [(lines[0] + "\n", "q")]
+        parts += [(line + "\n", "") for line in lines[1:]]
+        parts += [("\n", ""), ("Open on Wowhead", "", ("url", WOWHEAD_ITEM_PAGE % item_id))]
+        rich_text(text, parts)
+        text.configure(height=min(28, len(lines) + 4), width=56)
+
+    def open_quest(quest_id):
+        """A window with everything Questie knows about a quest."""
+        if planner.get("obj") is None:
+            return
+        plan = planner["obj"]
+        try:
+            q = plan.db.quest_details(quest_id, plan.zones)
+        except Exception as err:
+            q, problem = None, err
+        else:
+            problem = "not in Questie's data"
+        if not q:
+            status.configure(text="Quest %d: %s" % (quest_id, problem))
+            return
+        text = detail_window(("quest", quest_id), q["name"])
+        if text is None:
+            return
+        who = detail_who()
+        row = by_name.get(who) or {}
+        parts = [(q["name"] + "\n", "head")]
+        where = "Level %d" % q["level"] if q["level"] else "Level ?"
+        if q["req"] and q["req"] != q["level"]:
+            where += " (can start at %d)" % q["req"]
+        if q["zone"]:
+            where += "  -  %s" % q["zone"]
+        parts.append((where + "\n", "dim"))
+        done = plan.completed.get(who, set()) if who else set()
+        if who and quest_id in done:
+            parts.append(("%s has done this quest.\n" % who, "gain"))
+        elif who and row and zone_state.get("obj") is not None:
+            base = zone_state["obj"].base_xp.get(quest_id)
+            if base:
+                xp = gearplan.quest_xp(base[1], base[0] or q["level"],
+                                       max(row["level"], q["req"]))
+                if xp:
+                    parts.append(("Worth %s XP to %s at level %d\n"
+                                  % (format(xp, ","), who, row["level"]), ""))
+
+        def people(label, givers):
+            if not givers:
+                return
+            parts.append(("\n%s: " % label, "sub"))
+            for n, (kind, _x, name, zone) in enumerate(givers[:4]):
+                text_ = name + (" (%s)" % zone if zone and zone != q["zone"] else "")
+                if kind == "object":
+                    text_ += " (object)"
+                elif kind == "item":
+                    text_ += " (item)"
+                parts.append(((", " if n else "") + text_, ""))
+            parts.append(("\n", ""))
+        people("Starts with", q["starts"])
+        people("Hand in to", q["ends"])
+        if q["text"]:
+            parts.append(("\nObjectives\n", "sub"))
+            for line in q["text"]:
+                parts.append((line + "\n", ""))
+        if q["targets"]:
+            verbs = {"kill": "Kill", "credit": "Kill or do", "object": "Use",
+                     "item": "Collect"}
+            for kind, x, name in q["targets"]:
+                if kind == "item":
+                    parts.append(("\t%s " % verbs[kind], "dim"))
+                    parts.append((name, "", ("item", x)))
+                    parts.append(("\n", ""))
+                else:
+                    parts.append(("\t%s %s\n" % (verbs.get(kind, ""), name), "dim"))
+        if q["rewards"]:
+            parts.append(("\nRewards\n", "sub"))
+            for item_id in sorted(q["rewards"], key=lambda i: -((upgrade_row(who, i)
+                                                                  or {}).get("gain") or 0)):
+                parts.append(("\t", ""))
+                parts.append((item_name(item_id), "", ("item", item_id)))
+                r = upgrade_row(who, item_id) if who else None
+                if r:
+                    parts.append(("  +%.1f upgrade (%s)" % (r["gain"], r["slot"]), "gain"))
+                parts.append(("\n", ""))
+        if q["rep"]:
+            parts.append(("\nReputation\n", "sub"))
+            for faction, value in q["rep"]:
+                parts.append(("\t%+d %s\n" % (value, factions.get(faction)
+                                               or "faction %d" % faction),
+                              "gain" if value > 0 else "bad"))
+        for label, quests in (("Comes after", q["pre"]), ("Leads to", q["next"])):
+            if quests:
+                parts.append(("\n%s: " % label, "sub"))
+                for n, (qid, name) in enumerate(quests):
+                    parts.append((", " if n else "", ""))
+                    parts.append((name, "", ("quest", qid)))
+                    if qid in done:
+                        parts.append((" (done)", "dim"))
+                parts.append(("\n", ""))
+        parts += [("\n", ""), ("Open on Wowhead", "",
+                                ("url", WOWHEAD_QUEST_PAGE % quest_id))]
+        rich_text(text, parts)
 
     def hit_where(s, with_zone=False):
         """Where one upgrade comes from, for the details pane."""
@@ -1858,6 +2107,20 @@ def launch(sv_dir):
         who = picked_character()
         if not p or not who:
             return
+        set_place_text(place_parts(p, who, 3, 8))
+
+    def open_place(_event=None):
+        """Double-click: the same details in a window of their own, with
+        every upgrade and quest listed."""
+        p = place_rows.get(places_tab.tree.focus())
+        who = picked_character()
+        if not p or not who:
+            return
+        text = detail_window(("place", who, p["label"]), "%s - %s" % (p["label"], who))
+        if text is not None:
+            rich_text(text, place_parts(p, who, 99, 999))
+
+    def place_parts(p, who, per_slot, max_quests):
         parts = [(p["label"], "head"),
                  ("   %s, %s\n" % (p["type"], p["level_text"]), "dim")]
         mixed = p["kind"] == "route"
@@ -1874,14 +2137,23 @@ def launch(sv_dir):
         for sid in sorted(by_slot, key=lambda k: -max(r["gain"] for r, _ in
                                                        by_slot[k].values())):
             hits = sorted(by_slot[sid].values(), key=lambda h: -h[0]["gain"])
-            for n, (r, s) in enumerate(hits[:3]):
-                name = item_names.get(r["item"]) or "item %d" % r["item"]
+            for n, (r, s) in enumerate(hits[:per_slot]):
                 slot = gearplan.SLOT_LABEL.get(sid, r["slot"]) if n == 0 else ""
-                parts.append(("\t%s\t%s" % (slot, name), ""))
-                parts.append(("  +%.1f" % r["gain"], "gain"))
-                parts.append(("  %s\n" % hit_where(s, mixed), "dim"))
-            if len(hits) > 3:
-                parts.append(("\t\tand %d more\n" % (len(hits) - 3), "dim"))
+                parts.append(("\t%s\t" % slot, ""))
+                parts.append((item_name(r["item"]), "", ("item", r["item"])))
+                parts.append(("  +%.1f  " % r["gain"], "gain"))
+                if s["kind"] == "quest" and s.get("id"):
+                    parts.append(("%squest " % ("dungeon " if s.get("dungeon") else ""),
+                                  "dim"))
+                    parts.append((s["name"], "dim", ("quest", s["id"])))
+                    parts.append((" [%d]%s\n" % (s["level"], " in %s" % s["zone"]
+                                                 if mixed and s.get("zone") else ""),
+                                  "dim"))
+                else:
+                    parts.append(("%s\n" % hit_where(s, mixed), "dim"))
+            if len(hits) > per_slot:
+                parts.append(("\t\tand %d more (double-click the place for all)\n"
+                              % (len(hits) - per_slot), "dim"))
         # Quest XP still on offer in a questing zone.
         zones = []
         if p["kind"] == "zone":
@@ -1900,18 +2172,22 @@ def launch(sv_dir):
             parts.append(("%s XP from %d quests, about %.1f levels\n"
                           % (format(z["xp"], ","), len(z["quests"]), z["levels"]), ""))
             rewards = {s.get("id") for r, s in p.get("hits", []) if s["kind"] == "quest"}
-            top = sorted(z["quests"], key=lambda q: (-(q[0] in rewards), -q[3]))[:8]
+            top = sorted(z["quests"], key=lambda q: (-(q[0] in rewards),
+                                                     -q[3]))[:max_quests]
             for qid, qname, qlevel, qxp in top:
-                parts.append(("\t[%d]\t%s" % (qlevel, qname), ""))
+                parts.append(("\t[%d]\t" % qlevel, ""))
+                parts.append((qname, "", ("quest", qid)))
                 parts.append(("  %s XP%s\n" % (format(qxp, ","),
                                                "  - gives an upgrade" if qid in rewards
                                                else ""), "dim"))
             if len(z["quests"]) > len(top):
-                parts.append(("\t\t...and %d more on the Zones tab\n"
+                parts.append(("\t\t...and %d more (double-click the place for all)\n"
                               % (len(z["quests"]) - len(top)), "dim"))
-        set_place_text(parts)
+        return parts
 
     places_tab.tree.bind("<<TreeviewSelect>>", show_place)
+    places_tab.tree.bind("<Double-1>", open_place)
+    places_tab.tree.bind("<Return>", open_place)
 
     zone_state = {"obj": None, "cache": {}, "tried": set()}
 
@@ -2157,9 +2433,11 @@ def launch(sv_dir):
              "are quest rewards there that beat what they wear, from Check upgrades (or "
              "Find upgrades on the Equipment tab).")
     zone_quests.footer.configure(
-        text="Click a zone to list its quests. Quests that need an earlier one in the "
+        text="Click a zone to list its quests; double-click a quest for its details "
+             "(who gives it, objectives, rewards). Quests that need an earlier one in the "
              "chain are listed when that one is also within reach.")
     zone_rows = {}                       # zone table row -> (zone, upgrades there)
+    quest_rows = {}                      # quest list row -> questID
 
     def zone_picked():
         picked = zone_chooser.curselection()
@@ -2268,6 +2546,7 @@ def launch(sv_dir):
 
     def show_zone_quests(_event=None):
         zone_quests.clear()
+        quest_rows.clear()
         picked = zone_tab.tree.focus()
         if picked not in zone_rows:
             return
@@ -2277,9 +2556,9 @@ def launch(sv_dir):
             gives = u["quests"].get(qid) or []
             text = ", ".join("%s (+%.1f)" % (item_names.get(i) or "item %d" % i, g)
                              for i, g, _s in sorted(gives, key=lambda h: -h[1]))
-            zone_quests.add((name, level, format(xp, ","), text),
+            quest_rows[zone_quests.add((name, level, format(xp, ","), text),
                             {"Quest": name.lower(), "Level": level, "XP": xp,
-                             "Upgrade": -max([g for _i, g, _s in gives] or [0])})
+                             "Upgrade": -max([g for _i, g, _s in gives] or [0])})] = qid
             listed.add(qid)
         # Rewards from quests beyond the XP window (or with no XP data).
         extra = defaultdict(list)
@@ -2290,9 +2569,9 @@ def launch(sv_dir):
             s = gives[0][2]
             text = ", ".join("%s (+%.1f)" % (item_names.get(i) or "item %d" % i, g)
                              for i, g, _s in sorted(gives, key=lambda h: -h[1]))
-            zone_quests.add((s["name"], s["level"], "-", text),
+            quest_rows[zone_quests.add((s["name"], s["level"], "-", text),
                             {"Quest": s["name"].lower(), "Level": s["level"], "XP": 0,
-                             "Upgrade": -max(g for _i, g, _s in gives)})
+                             "Upgrade": -max(g for _i, g, _s in gives)})] = qid
         # Quests that give an upgrade first (best first), then by level.
         for iid in zone_quests.tree.get_children(""):
             k = zone_quests.keys[iid]
@@ -2362,6 +2641,13 @@ def launch(sv_dir):
 
     zone_chooser.bind("<<ListboxSelect>>", lambda _e: show_zones())
     zone_tab.tree.bind("<<TreeviewSelect>>", show_zone_quests)
+
+    def zone_quest_open(_event=None):
+        qid = quest_rows.get(zone_quests.tree.focus())
+        if qid:
+            open_quest(qid)
+    zone_quests.tree.bind("<Double-1>", zone_quest_open)
+    zone_quests.tree.bind("<Return>", zone_quest_open)
     above_pick.configure(command=lambda: show_zones())
     above_pick.bind("<Return>", lambda _e: show_zones())
     zone_button.configure(command=lambda: check_zone_upgrades())
