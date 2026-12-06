@@ -3603,23 +3603,55 @@ def launch(sv_dir):
         skill_tab.resort()
 
     # ---- Bags -------------------------------------------------------------
-    # Drawn on a canvas: each bag is a box with its slot count, coloured by
-    # size, a gold corner when it is soulbound; hover for the details, click
-    # a character's row for a Baganator-style window of their bags and bank.
+    # One tab, two sides: every character's bags at a glance on the left, and
+    # the one picked shown Baganator-style on the right - bags and bank as
+    # grids of item buttons with a search box that fades what doesn't match.
+    # Click an item for its details in the details panel.
     bag_frame = ttk.Frame(notebook)
     notebook.add(bag_frame, text="Bags")
-    bag_body = ttk.Frame(bag_frame)
-    bag_body.pack(side="top", fill="both", expand=True)
-    bag_canvas = tk.Canvas(bag_body, bg=DOLL_BG, highlightthickness=0)
-    bag_ybar = ttk.Scrollbar(bag_body, orient="vertical", command=bag_canvas.yview)
+    add_help(bag_frame, "Overview",
+             "Each box is one bag: the number is its slots, brighter = bigger, and a "
+             "gold corner means it is soulbound. Hover a bag for its name. Click a "
+             "character to show their bags and bank on the right.")
+    add_help(bag_frame, "Inventory",
+             "The picked character's bags and bank, as of their last logout (from "
+             "Syndicator; the bank only once they have opened it). Type in Search to "
+             "fade everything that doesn't match. Click an item for its details, or "
+             "right-click it for Wowhead.")
+    bag_split = ttk.PanedWindow(bag_frame, orient="horizontal")
+    bag_split.pack(side="top", fill="both", expand=True)
+    over_box = ttk.Frame(bag_split)
+    bag_split.add(over_box, weight=0)
+    bag_canvas = tk.Canvas(over_box, bg=DOLL_BG, highlightthickness=0, width=470)
+    bag_ybar = ttk.Scrollbar(over_box, orient="vertical", command=bag_canvas.yview)
     bag_canvas.configure(yscrollcommand=bag_ybar.set)
     bag_canvas.pack(side="left", fill="both", expand=True)
     bag_ybar.pack(side="right", fill="y")
-    add_help(bag_frame, None,
-             "Each box is one bag: the number is its slots, brighter = bigger, and a "
-             "gold corner means it is soulbound. Hover a bag for its name; click a "
-             "character (or 'open') for a Baganator-style view of their bags and bank. "
-             "From Syndicator, as of each character's last logout.")
+
+    inv_box = tk.Frame(bag_split, bg=theme.BG)
+    bag_split.add(inv_box, weight=1)
+    remember_split("bags", bag_split,
+                   lambda total: bag_split.sashpos(0, max(300, min(480, total - 500))))
+    inv_top = tk.Frame(inv_box, bg=theme.BG)
+    inv_top.pack(fill="x", padx=10, pady=(8, 4))
+    inv_title = tk.Label(inv_top, text="", bg=theme.BG, fg=theme.GOLD,
+                         font=(theme.FAMILY, 12, "bold"))
+    inv_title.pack(side="left")
+    bag_query = tk.StringVar()
+    bag_search = tk.Entry(inv_top, textvariable=bag_query, width=24, bg=theme.PANEL,
+                          fg=theme.TEXT, insertbackground=theme.TEXT, relief="flat")
+    bag_search.pack(side="right", ipady=3)
+    tk.Label(inv_top, text="Search", bg=theme.BG, fg=theme.DIM).pack(side="right", padx=6)
+    fetch_btn = tk.Button(inv_top, text="Fetch icons", bg=theme.HEAD, fg=theme.TEXT,
+                          relief="flat", activebackground=theme.HEAD_ACTIVE)
+    inv_body = tk.Frame(inv_box, bg=theme.BG)
+    inv_body.pack(fill="both", expand=True, padx=(6, 0), pady=(0, 4))
+    inv_canvas = tk.Canvas(inv_body, bg=theme.BG, highlightthickness=0)
+    inv_ybar = ttk.Scrollbar(inv_body, orient="vertical", command=inv_canvas.yview)
+    inv_canvas.configure(yscrollcommand=inv_ybar.set)
+    inv_ybar.pack(side="right", fill="y")
+    inv_canvas.pack(side="left", fill="both", expand=True)
+    bag_state = {"who": None, "fetched": set(), "width": 0}
 
     def size_colour(slots):
         """Darker for small bags, brighter for big ones."""
@@ -3659,67 +3691,68 @@ def launch(sv_dir):
         return tag
 
     def fill_bags():
+        """The overview: one row per character, their bags as boxes."""
         c = bag_canvas
         c.delete("all")
         hide_tip()
+        names = visible()
+        if bag_state["who"] not in names:
+            bag_state["who"] = focus["who"] if focus["who"] in names else \
+                (names[0] if names else None)
         fg, dim, bold = theme.TEXT, theme.DIM, theme.font(-1, True)
-        row_h, box_w = 40, 44
-        x_bags, x_slots, x_free, x_bank = 170, 170 + 5 * 50 + 10, 170 + 5 * 50 + 70, 170 + 5 * 50 + 130
-        heads = [(10, "Character"), (128, "Lvl"), (x_bags, "Backpack + bags"),
-                 (x_slots, "Slots"), (x_free, "Free"), (x_bank, "Bank (+ bags in it)")]
-        for x, text in heads:
-            c.create_text(x, 14, text=text, anchor="w", fill=theme.GOLD, font=bold)
-        for r, w in enumerate(visible()):
+        row_h, box_w = 40, 34
+        x_bags, x_free, x_bank = 140, 140 + 5 * 38 + 46, 140 + 5 * 38 + 64
+        for x, text, anchor in ((10, "Character", "w"), (104, "Lvl", "w"),
+                                (x_bags, "Bags", "w"), (x_free, "Free", "e"),
+                                (x_bank, "Bank free", "w")):
+            c.create_text(x, 14, text=text, anchor=anchor, fill=theme.GOLD, font=bold)
+        for r, w in enumerate(names):
             y = 30 + r * row_h
             row, b = by_name[w], bags.get(w)
             band = "row_%s" % w
-            c.create_rectangle(0, y - 4, 2000, y + row_h - 6,
-                               fill=theme.STRIPE if r % 2 == 0 else DOLL_BG, width=0,
-                               tags=band)
+            picked = w == bag_state["who"]
+            c.create_rectangle(0, y - 4, 2000, y + row_h - 6, width=0, tags=band,
+                               fill=theme.SELECT if picked else
+                               theme.STRIPE if r % 2 == 0 else DOLL_BG)
             c.create_text(10, y + 15, text=w, anchor="w",
                           fill=theme.class_colour(row.get("class")),
                           font=theme.font(1, True), tags=band)
-            c.create_text(128, y + 15, text=str(row["level"]), anchor="w", fill=dim,
+            c.create_text(104, y + 15, text=str(row["level"]), anchor="w", fill=dim,
                           tags=band)
-            c.tag_bind(band, "<Button-1>", lambda e, w=w: open_baganator(w))
+            c.tag_bind(band, "<Button-1>", lambda e, w=w: show_bags(w))
+            c.tag_bind(band, "<Enter>", lambda e: c.configure(cursor="hand2"))
+            c.tag_bind(band, "<Leave>", lambda e: c.configure(cursor=""))
             if not b:
-                c.create_text(x_bags, y + 15, anchor="w", fill=dim,
+                c.create_text(x_bags, y + 15, anchor="w", fill=dim, tags=band,
                               text="not in Syndicator yet")
                 continue
             for i, bag in enumerate(b["bags"]):
-                draw_bag(c, x_bags + i * 50, y, bag, box_w)
-            total = sum(g["slots"] for g in b["bags"])
+                tag = draw_bag(c, x_bags + i * 38, y, bag, box_w)
+                c.tag_bind(tag, "<Button-1>", lambda e, w=w: show_bags(w))
             free = sum(g["free"] for g in b["bags"])
-            c.create_text(x_slots + 30, y + 15, text=str(total), anchor="e", fill=fg,
-                          font=theme.font(1, True))
-            c.create_text(x_free + 30, y + 15, text=str(free), anchor="e",
-                          fill=theme.BAD if free <= 3 else fg, font=theme.font())
+            c.create_text(x_free, y + 15, text=str(free), anchor="e", tags=band,
+                          fill=theme.BAD if free <= 3 else fg, font=theme.font(1, True))
             if b["bank"] is None:
-                c.create_text(x_bank, y + 15, anchor="w", fill=dim,
-                              text="bank not opened yet")
+                text, colour = "not opened", dim
             else:
-                x = x_bank
-                for bag in b["bank"]:
-                    width = 56 if bag["kind"] == "bank" else box_w
-                    draw_bag(c, x, y, bag, width)
-                    x += width + 6
-                c.create_text(x + 6, y + 15, anchor="w", fill=dim,
-                              text="= %d slots, %d free" % (
-                                  sum(g["slots"] for g in b["bank"]),
-                                  sum(g["free"] for g in b["bank"])))
-            c.create_text(x_bank + 370, y + 15, anchor="w", fill=theme.LINK,
-                          text="open", font=(theme.FAMILY, 9, "underline"),
-                          tags=(band, "link_%s" % w))
-        c.configure(scrollregion=(0, 0, 1100, 40 + len(visible()) * row_h))
+                total = sum(g["slots"] for g in b["bank"])
+                bank_free = sum(g["free"] for g in b["bank"])
+                text = "%d of %d" % (bank_free, total)
+                colour = theme.BAD if bank_free <= 3 else fg
+            c.create_text(x_bank, y + 15, anchor="w", fill=colour, text=text, tags=band)
+        c.configure(scrollregion=(0, 0, 470, 40 + len(names) * row_h))
+        draw_inventory()
 
-    # ---- Baganator-style window -------------------------------------------
-    # One window per character: the bank on the left (when known), the bags on
-    # the right, each a grid of item buttons like Baganator's single-bag view:
-    # icon, quality border, stack count, empty slots dimmed, the bags along
-    # the top, money underneath, and a search box that fades what doesn't
-    # match. Icons come from the Wowhead icon cache; missing ones show as a
-    # lettered box until "Fetch icons" fills them in.
-    bag_windows = {}
+    def show_bags(who):
+        """Pick a character on the Bags tab (and for the other tabs)."""
+        bag_state["who"] = focus["who"] = who
+        fill_bags()
+
+    def open_baganator(who):
+        """Show `who`'s bags and bank: the Bags tab, with them picked."""
+        notebook.select(bag_frame)
+        show_bags(who)
+
     bag_photos = {}
     SLOT_PX, GAP = 41, 3
 
@@ -3739,168 +3772,176 @@ def launch(sv_dir):
         bag_photos[item_id] = photo
         return photo
 
-    def open_baganator(who):
-        win = bag_windows.get(who)
-        if win is not None and win.winfo_exists():
-            win.lift()
-            win.draw()
-            return
-        win = child_window("%s - Bags and Bank" % who)
-        bag_windows[who] = win
-        top = tk.Frame(win, bg=theme.BG)
-        top.pack(fill="x", padx=10, pady=(8, 4))
-        tk.Label(top, text="%s's Inventory" % who, bg=theme.BG, fg=theme.GOLD,
-                 font=(theme.FAMILY, 12, "bold")).pack(side="left")
-        query_var = tk.StringVar()
-        search_box = tk.Entry(top, textvariable=query_var, width=28, bg=theme.PANEL,
-                              fg=theme.TEXT, insertbackground=theme.TEXT, relief="flat")
-        search_box.pack(side="right", ipady=3)
-        tk.Label(top, text="Search", bg=theme.BG, fg=theme.DIM).pack(side="right",
-                                                                      padx=6)
-        fetch_btn = tk.Button(top, text="Fetch icons", bg=theme.HEAD, fg=theme.TEXT,
-                              relief="flat", activebackground=theme.HEAD_ACTIVE)
-        canvas = tk.Canvas(win, bg=theme.BG, highlightthickness=0)
-        canvas.pack(fill="both", expand=True, padx=6, pady=(0, 8))
+    def item_menu(event, item_id):
+        m = tk.Menu(inv_canvas, tearoff=False)
+        m.add_command(label="Item details", command=lambda: (
+            nav["stack"].clear(), open_item(item_id)))
+        m.add_command(label="Open on Wowhead", command=lambda: open_link(
+            ("url", WOWHEAD_ITEM_PAGE % item_id)))
+        m.tk_popup(event.x_root, event.y_root)
 
-        def panel(c, x0, y0, title, holders, contents, columns, money=None):
-            """Draw one Baganator panel; returns its (width, height)."""
-            needle = query_var.get().strip().lower()
-            width = columns * (SLOT_PX + GAP) - GAP + 20
-            c.create_rectangle(x0, y0, x0 + width, y0 + 10, fill="", outline="")
-            c.create_text(x0 + 10, y0 + 12, text=title, anchor="w", fill="#ffffff",
-                          font=(theme.FAMILY, 10, "bold"))
-            # The bags along the top, each with its slot count.
-            bx = x0 + 10
-            for b in holders:
-                w = 30
-                c.create_rectangle(bx, y0 + 26, bx + w, y0 + 26 + w,
-                                   fill=size_colour(b["slots"]) if b["kind"] != "empty"
-                                   else "#1c1c1c",
-                                   outline=QUALITY.get(b["quality"], "#555555"))
-                c.create_text(bx + w / 2, y0 + 26 + w / 2,
-                              text=str(b["slots"]) if b["kind"] != "empty" else "",
-                              fill="#ffffff", font=theme.font(-1, True))
-                if b["bound"]:
-                    c.create_polygon(bx + w - 9, y0 + 27, bx + w - 1, y0 + 27,
-                                     bx + w - 1, y0 + 35, fill=theme.GOLD, outline="")
-                tag = "h%d_%d" % (bx, y0)
-                c.create_rectangle(bx, y0 + 26, bx + w, y0 + 26 + w, outline="",
+    def bag_panel(c, x0, y0, title, holders, contents, columns, money_text=None):
+        """Draw one Baganator panel; returns its (width, height)."""
+        needle = bag_query.get().strip().lower()
+        width = columns * (SLOT_PX + GAP) - GAP + 20
+        c.create_text(x0 + 10, y0 + 12, text=title, anchor="w", fill="#ffffff",
+                      font=(theme.FAMILY, 10, "bold"))
+        # The bags along the top, each with its slot count.
+        bx = x0 + 10
+        for b in holders:
+            w = 30
+            c.create_rectangle(bx, y0 + 26, bx + w, y0 + 26 + w,
+                               fill=size_colour(b["slots"]) if b["kind"] != "empty"
+                               else "#1c1c1c",
+                               outline=QUALITY.get(b["quality"], "#555555"))
+            c.create_text(bx + w / 2, y0 + 26 + w / 2,
+                          text=str(b["slots"]) if b["kind"] != "empty" else "",
+                          fill="#ffffff", font=theme.font(-1, True))
+            if b["bound"]:
+                c.create_polygon(bx + w - 9, y0 + 27, bx + w - 1, y0 + 27,
+                                 bx + w - 1, y0 + 35, fill=theme.GOLD, outline="")
+            tag = "h%d_%d" % (bx, y0)
+            c.create_rectangle(bx, y0 + 26, bx + w, y0 + 26 + w, outline="",
+                               fill="", tags=tag)
+            c.tag_bind(tag, "<Enter>", lambda e, b=b: show_tip(e, bag_lines(b), "#ffffff"))
+            c.tag_bind(tag, "<Leave>", hide_tip)
+            bx += w + 4
+        used = sum(1 for slots in contents for s in slots if s)
+        total = sum(len(slots) for slots in contents)
+        c.create_text(x0 + width - 10, y0 + 41, anchor="e", fill=theme.DIM,
+                      text="%d/%d" % (used, total), font=theme.font(-1))
+        # The items, bag after bag, in one grid.
+        y_grid = y0 + 66
+        n = 0
+        for slots in contents:
+            for s in slots:
+                col, line = n % columns, n // columns
+                x = x0 + 10 + col * (SLOT_PX + GAP)
+                y = y_grid + line * (SLOT_PX + GAP)
+                n += 1
+                if s is None:
+                    c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX,
+                                       fill="#1f1b18", outline="#2c2723")
+                    continue
+                match = not needle or needle in s["name"].lower()
+                border = QUALITY.get(s["quality"], "#ffffff") \
+                    if (s["quality"] or 0) >= 2 else theme.BORDER
+                c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX, fill="#0d0d0d",
+                                   outline=border, width=2 if border != theme.BORDER else 1)
+                photo = bag_icon(s["id"])
+                if photo is not None:
+                    c.create_image(x + SLOT_PX / 2, y + SLOT_PX / 2, image=photo)
+                else:
+                    c.create_text(x + SLOT_PX / 2, y + SLOT_PX / 2 - 2,
+                                  text="".join(p[0] for p in s["name"].split()[:2]),
+                                  fill=QUALITY.get(s["quality"], "#ffffff"),
+                                  font=(theme.FAMILY, 10, "bold"))
+                if s["count"] > 1:
+                    c.create_text(x + SLOT_PX - 2, y + SLOT_PX - 1, anchor="se",
+                                  text=str(s["count"]), fill="#000000",
+                                  font=theme.font(-1, True))
+                    c.create_text(x + SLOT_PX - 3, y + SLOT_PX - 2, anchor="se",
+                                  text=str(s["count"]), fill="#ffffff",
+                                  font=theme.font(-1, True))
+                if not match:
+                    c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX,
+                                       fill="#000000", stipple="gray75", outline="")
+                tag = "s%d_%d" % (x, y)
+                c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX, outline="",
                                    fill="", tags=tag)
-                c.tag_bind(tag, "<Enter>", lambda e, b=b: show_tip(e, bag_lines(b),
-                                                                   "#ffffff"))
-                c.tag_bind(tag, "<Leave>", hide_tip)
-                bx += w + 4
-            used = sum(1 for slots in contents for s in slots if s)
-            total = sum(len(slots) for slots in contents)
-            c.create_text(x0 + width - 10, y0 + 41, anchor="e", fill=theme.DIM,
-                          text="%d/%d" % (used, total), font=theme.font(-1))
-            # The items, bag after bag, in one grid.
-            y_grid = y0 + 66
-            n = 0
-            for slots in contents:
-                for s in slots:
-                    col, line = n % columns, n // columns
-                    x = x0 + 10 + col * (SLOT_PX + GAP)
-                    y = y_grid + line * (SLOT_PX + GAP)
-                    n += 1
-                    if s is None:
-                        c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX,
-                                           fill="#1f1b18", outline="#2c2723")
-                        continue
-                    match = not needle or needle in s["name"].lower()
-                    border = QUALITY.get(s["quality"], "#ffffff") \
-                        if (s["quality"] or 0) >= 2 else theme.BORDER
-                    c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX, fill="#0d0d0d",
-                                       outline=border, width=2 if border != theme.BORDER else 1)
-                    photo = bag_icon(s["id"])
-                    if photo is not None:
-                        c.create_image(x + SLOT_PX / 2, y + SLOT_PX / 2, image=photo)
-                    else:
-                        c.create_text(x + SLOT_PX / 2, y + SLOT_PX / 2 - 2,
-                                      text="".join(p[0] for p in s["name"].split()[:2]),
-                                      fill=QUALITY.get(s["quality"], "#ffffff"),
-                                      font=(theme.FAMILY, 10, "bold"))
-                    if s["count"] > 1:
-                        c.create_text(x + SLOT_PX - 2, y + SLOT_PX - 1, anchor="se",
-                                      text=str(s["count"]), fill="#000000",
-                                      font=theme.font(-1, True))
-                        c.create_text(x + SLOT_PX - 3, y + SLOT_PX - 2, anchor="se",
-                                      text=str(s["count"]), fill="#ffffff",
-                                      font=theme.font(-1, True))
-                    if not match:
-                        c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX,
-                                           fill="#000000", stipple="gray75", outline="")
-                    tag = "s%d_%d" % (x, y)
-                    c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX, outline="",
-                                       fill="", tags=tag)
-                    lines = [s["name"]]
-                    if s["count"] > 1:
-                        lines.append("Stack of %d" % s["count"])
-                    if s["bound"]:
-                        lines.append("Soulbound")
-                    c.tag_bind(tag, "<Enter>",
-                               lambda e, l=lines, q=s["quality"]:
-                               show_tip(e, l, QUALITY.get(q, "#ffffff")))
-                    c.tag_bind(tag, "<Leave>", hide_tip)
-            rows_used = (n + columns - 1) // columns
-            height = 66 + rows_used * (SLOT_PX + GAP) + 10
-            if money is not None:
-                c.create_text(x0 + width - 10, y0 + height + 4, anchor="e",
-                              fill=theme.GOLD, text=money, font=theme.font(-1))
-                height += 18
-            c.create_rectangle(x0, y0, x0 + width, y0 + height, outline=theme.BORDER)
-            return width, height
+                lines = [s["name"]]
+                if s["count"] > 1:
+                    lines.append("Stack of %d" % s["count"])
+                if s["bound"]:
+                    lines.append("Soulbound")
+                lines.append("Click for details")
+                c.tag_bind(tag, "<Enter>", lambda e, l=lines, q=s["quality"]: (
+                    c.configure(cursor="hand2"), show_tip(e, l, QUALITY.get(q, "#ffffff"))))
+                c.tag_bind(tag, "<Leave>", lambda e: (c.configure(cursor=""), hide_tip()))
+                c.tag_bind(tag, "<ButtonRelease-1>", lambda e, i=s["id"]: (
+                    hide_tip(), nav["stack"].clear(), open_item(i)))
+                c.tag_bind(tag, "<Button-3>", lambda e, i=s["id"]: item_menu(e, i))
+                c.tag_bind(tag, "<Button-2>", lambda e, i=s["id"]: item_menu(e, i))
+        rows_used = (n + columns - 1) // columns
+        height = 66 + rows_used * (SLOT_PX + GAP) + 10
+        if money_text is not None:
+            c.create_text(x0 + width - 10, y0 + height + 4, anchor="e",
+                          fill=theme.GOLD, text=money_text, font=theme.font(-1))
+            height += 18
+        c.create_rectangle(x0, y0, x0 + width, y0 + height, outline=theme.BORDER)
+        return width, height
 
-        def draw():
-            c = canvas
-            c.delete("all")
-            hide_tip()
-            b = bags.get(who)
-            if not b:
-                c.create_text(20, 20, anchor="w", fill=theme.DIM,
-                              text="Syndicator has nothing for %s yet." % who)
-                return
-            x, tallest = 4, 0
-            if b["bank"] is not None:
-                w, h = panel(c, x, 4, "Bank", b["bank"], b["bank_slots"], 12)
-                x += w + 12
-                tallest = h
-            row = by_name.get(who) or {}
-            w, h = panel(c, x, 4, "Bags", b["bags"], b["bag_slots"], 10,
-                         money=money(row.get("copper")) if row else None)
-            tallest = max(tallest, h)
-            if b["bank"] is None:
-                c.create_text(x, tallest + 20, anchor="w", fill=theme.DIM,
-                              text="Bank not seen yet: open it once on %s." % who)
-                tallest += 20
-            c.configure(width=x + w + 8, height=tallest + 12)
-            ids = [s["id"] for slots in b["bag_slots"] + (b["bank_slots"] or [])
-                   for s in slots if s]
-            missing = [i for i in dict.fromkeys(ids) if bag_icon(i) is None]
-            if missing and wowhead and ImageTk and not win.auto_fetched \
-                    and auto_var.get():
-                # Once per window: fetch them straight away. They fill in as
-                # they arrive, and are cached so the next opening is instant.
-                win.auto_fetched = True
-                run_fetch(missing, True, False)
-            if missing and wowhead and ImageTk and not fetching["busy"]:
-                fetch_btn.configure(text="Fetch %d icons" % len(missing),
-                                    command=lambda: run_fetch(missing, True, False))
-                fetch_btn.pack(side="right", padx=10)
+    def draw_inventory(_event=None):
+        """The picked character's bags, then their bank beside them if the
+        tab is wide enough, or underneath."""
+        c = inv_canvas
+        c.delete("all")
+        hide_tip()
+        who = bag_state["who"]
+        bag_state["width"] = c.winfo_width()
+        if not who:
+            inv_title.configure(text="")
+            fetch_btn.pack_forget()
+            return
+        row = by_name.get(who) or {}
+        inv_title.configure(text="%s's bags and bank" % who,
+                            fg=theme.class_colour(row.get("class")))
+        b = bags.get(who)
+        if not b:
+            c.create_text(14, 20, anchor="w", fill=theme.DIM,
+                          text="Syndicator has nothing for %s yet." % who)
+            fetch_btn.pack_forget()
+            return
+        w, h = bag_panel(c, 4, 4, "Bags", b["bags"], b["bag_slots"], 10,
+                         money_text=money(row.get("copper")) if row else None)
+        if b["bank"] is not None:
+            bank_w = 12 * (SLOT_PX + GAP) - GAP + 20
+            room = max(c.winfo_width(), 200)
+            if 4 + w + 12 + bank_w <= room:
+                bw, bh = bag_panel(c, 4 + w + 12, 4, "Bank", b["bank"], b["bank_slots"], 12)
+                w, h = 4 + w + 12 + bw, max(h, bh)
             else:
-                fetch_btn.pack_forget()
+                bw, bh = bag_panel(c, 4, h + 16, "Bank", b["bank"], b["bank_slots"], 12)
+                w, h = max(w, bw), h + 16 + bh
+        else:
+            c.create_text(8, h + 20, anchor="w", fill=theme.DIM,
+                          text="Bank not seen yet: open it once on %s." % who)
+            h += 30
+        c.configure(scrollregion=(0, 0, w + 8, h + 12))
+        ids = [s["id"] for slots in b["bag_slots"] + (b["bank_slots"] or [])
+               for s in slots if s]
+        missing = [i for i in dict.fromkeys(ids) if bag_icon(i) is None]
+        if missing and wowhead and ImageTk and who not in bag_state["fetched"] \
+                and auto_var.get():
+            # Once per character per session: fetch them straight away. They
+            # fill in as they arrive, and are cached for next time.
+            bag_state["fetched"].add(who)
+            run_fetch(missing, True, False)
+        if missing and wowhead and ImageTk and not fetching["busy"]:
+            fetch_btn.configure(text="Fetch %d icons" % len(missing),
+                                command=lambda: run_fetch(missing, True, False))
+            fetch_btn.pack(side="right", padx=10)
+        else:
+            fetch_btn.pack_forget()
 
-        win.draw = draw
-        win.auto_fetched = False
-        query_var.trace_add("write", lambda *_: draw())
-        win.bind("<Destroy>", lambda e: hide_tip() if e.widget is win else None)
-        draw()
+    def inv_resized(event):
+        # Redraw only when the width changes enough to move the bank.
+        if abs(event.width - bag_state["width"]) > 40:
+            draw_inventory()
+    inv_canvas.bind("<Configure>", inv_resized)
+    bag_query.trace_add("write", lambda *_: draw_inventory())
+
+    def bag_wheel(canvas):
+        def scroll(event):
+            canvas.yview_scroll(-1 if (event.delta > 0 or event.num == 4) else 1, "units")
+        for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            canvas.bind(seq, scroll)
+    bag_wheel(inv_canvas)
+    bag_wheel(bag_canvas)
 
     def redraw_bag_windows():
         bag_photos.clear()
-        for win in list(bag_windows.values()):
-            if win.winfo_exists():
-                win.draw()
+        draw_inventory()
 
     # ---- Items ------------------------------------------------------------
     items_tab = Table("Items", ("Item", "Character", "Where", "Count", "Each", "Value"),
@@ -3958,6 +3999,9 @@ def launch(sv_dir):
                 and who in visible():
             select_in(chooser, who)
             show_character(who)
+        if notebook.select() == str(bag_frame) and who and who != bag_state["who"] \
+                and who in visible():
+            show_bags(who)
 
     notebook.bind("<<NotebookTabChanged>>", on_tab_changed, add="+")
 
@@ -4202,9 +4246,7 @@ def launch(sv_dir):
                 doll_stale = doll_stale or False
         arrived["ids"].clear()
         art["cache"] = cache
-        for win in list(bag_windows.values()):
-            if win.winfo_exists():
-                win.draw()
+        draw_inventory()
         for win in list(compare_windows):
             if win.winfo_exists():
                 win.draw()
