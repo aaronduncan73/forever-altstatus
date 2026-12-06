@@ -9,7 +9,8 @@ This download is the ready-made program: there's no Python or PowerShell to inst
 ## Getting started
 
 1. Unzip this folder anywhere you like, for example `Documents\Forever Alt Status`.
-   Keep the files together: the program saves its settings and caches beside itself.
+   Keep the files together (the `_internal` folder is part of the program), and the
+   program saves its settings and caches beside itself.
 2. Install the addons below in WoW Forever, then log each character in and out once.
    The program reads what those addons save at logout, so the game doesn't need to be
    running.
@@ -77,8 +78,11 @@ pictures or stats for items it hasn't downloaded before.
   Ctrl+plus and Ctrl+minus change the text size, Ctrl+C copies the selected rows, and
   Escape closes the details panel.
 - **Help > Check for updates** tells you when a newer version is out. To update, download
-  the new zip and replace **Forever Alt Status.exe**; your settings stay.
-- If something goes wrong, **Help > Open the error log** shows `altstatus-error.log`.
+  the new zip and unzip it over this folder; your settings stay. What changed is in
+  `CHANGELOG.md`.
+- If something goes wrong, **Help > Open the error log** shows `altstatus-error.log`, and
+  **Help > Report a problem...** opens a problem report on GitHub with your version filled
+  in (you need a free GitHub account to send it).
 - The stat weights the upgrade finder uses can be changed with **Weights...** on the
   Equipment tab.
 

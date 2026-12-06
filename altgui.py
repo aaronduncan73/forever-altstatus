@@ -4440,7 +4440,8 @@ def launch(sv_dir):
             if version_tuple(latest) > version_tuple(theme.VERSION):
                 say("Version %s is out (you have %s): Help > Open the download page."
                     % (latest, theme.VERSION),
-                    ["Download ForeverAltStatus-windows.zip and replace the .exe."
+                    ["Download ForeverAltStatus-windows.zip and unzip it over this "
+                     "folder (your settings stay)."
                      if getattr(sys, "frozen", False) else
                      "On the page: Code > Download ZIP, then copy the files over these."])
                 help_menu.entryconfigure(1, label="Open the download page (%s is out)"
@@ -4467,6 +4468,30 @@ def launch(sv_dir):
             import webbrowser
             webbrowser.open("file://" + errlog.LOG_FILE)
     help_menu.add_command(label="Open the error log", command=open_error_log)
+
+    def report_problem():
+        """Open a new GitHub issue with the version filled in, and the newest
+        error log entry (home folder hidden) for the reporter to look over."""
+        import platform
+        import urllib.parse
+        import webbrowser
+        kind = ".exe" if getattr(sys, "frozen", False) else "scripts"
+        lines = ["**What happened?**", "", "", "**What did you expect?**", "", "", "---",
+                 "%s %s (%s), %s, Python %s" % (theme.APP_NAME, theme.VERSION, kind,
+                                                platform.platform(terse=True),
+                                                platform.python_version())]
+        try:
+            with open(errlog.LOG_FILE, encoding="utf-8", errors="replace") as fh:
+                entries = fh.read().strip().split("\n\n")
+            last = entries[-1].replace(os.path.expanduser("~"), "~")[-1500:]
+            lines += ["", "Newest entry in altstatus-error.log (check it before sending):",
+                      "```", last, "```"]
+        except OSError:
+            pass
+        query = urllib.parse.urlencode({"title": "", "body": "\n".join(lines)})
+        webbrowser.open("%s/issues/new?%s" % (REPO_PAGE, query))
+        say("Opened a new problem report on GitHub (you need a free GitHub account to send it).")
+    help_menu.add_command(label="Report a problem...", command=report_problem)
 
     def text_window(title, width=92, height=30):
         """A child window holding a read-only text area. -> (window, text)."""

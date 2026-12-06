@@ -1,0 +1,70 @@
+# What's new
+
+## 1.0.0
+
+The first full release.
+
+- **One folder.** The Windows download is now a folder with `Forever Alt Status.exe`
+  in it, not a single file. It starts faster, and virus scanners complain about it
+  less. To update, unzip the new download over your old folder: your settings stay.
+- **Help > Report a problem...** opens a new problem report on GitHub with your version
+  already filled in. If something went wrong, the newest entry from the error log is
+  added too, so look it over before you send it.
+- Release notes (this file) now come with each download.
+
+## 0.23.0
+
+- **The Forever Alt Status addon** (in the `addon` folder) replaces VendorPrices. Along
+  with vendor prices, it notes each character's weapon, armour and Defense skills, and
+  every recipe they've learned, with its reagents, colour and what it makes. It's read
+  first, ahead of every other addon. Prices VendorPrices already saved are still read,
+  so you can remove VendorPrices.
+- Help > Setup check has a Recipes column, and lists VendorPrices only if you have it.
+
+## 0.22.0
+
+- **Altoholic is enough.** Professions, recipes, reputations, bags and bank all come
+  from Altoholic now. AltsForever and Baganator are optional extras.
+- Recipe names, reagents and colours come from Skillet for characters the companion
+  addon hasn't seen yet.
+
+## 0.21.0
+
+- **Choose your WoW folder in the window.** If the program can't find WoW Forever, it
+  asks. Data > Choose WoW folder... changes it later, and Data > Account switches
+  between accounts.
+- **Help > Setup check** shows which addons were found and which characters have saved
+  data for each tab. It opens by itself the first time.
+- A tab with nothing to show says which addon it needs.
+- Help > About shows the version and where the program keeps its files.
+
+## 0.20.4
+
+- The download's Read Me is a PDF.
+
+## 0.20.3
+
+- The download comes with a Read Me for the program, not for the scripts.
+
+## 0.20.2
+
+- The Equipment tab explains why a character has no picture: Blizzard's armory only
+  has characters from level 10.
+
+## 0.20.0
+
+- Dark menu bar, an error log (Help > Open the error log), Help > Check for updates,
+  and a Windows program that needs no Python.
+
+## 0.19.0
+
+- Reputation for one character, bag highlighting, sorting and worth, item names
+  without going online, and editable stat weights.
+
+## 0.18.0
+
+- Text size (View menu), refresh when new data is saved, Items grouping and mail days.
+
+## 0.17.0
+
+- Characters tab alerts and summary panel, quest log, and class colours.

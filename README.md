@@ -13,6 +13,15 @@ the addons below, and they'll show up.
 .\Get-AltStatus.ps1 -Gui     # the window
 ```
 
+![Characters tab: every character's level, rested XP, gold and where they're parked](docs/characters.png)
+
+| Zones: where to quest next | Professions and recipes |
+|---|---|
+| ![Zones tab](docs/zones.png) | ![Professions tab](docs/professions.png) |
+
+(The characters in these pictures are made up.) What changed in each version is in
+[CHANGELOG.md](CHANGELOG.md).
+
 ## What you need
 
 **No Python?** Each [release](https://github.com/aaronduncan73/forever-altstatus/releases)
@@ -227,7 +236,8 @@ example `.\Get-AHPrice.ps1 -Args '--top','25'`.
   `altstatus-error.log`. Smaller problems the window works around (an icon that won't
   open, a site that's offline) are written there too; **Help > Open the error log** shows it.
 - **Help > Check for updates** compares your version with the one on GitHub, and
-  **Help > Open the download page** goes there.
+  **Help > Open the download page** goes there. **Help > Report a problem...** opens a
+  new GitHub issue with the version filled in.
 - Tests: `py -m unittest discover tests` checks the file readers against small made-up
   saved files in `tests\sample-sv`.
 - The files these tools create (`sv-path.txt`, `altstatus-settings.json`, `gear-roles.json`, `wowhead-cache.json`,

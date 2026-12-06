@@ -1,4 +1,6 @@
-# Builds "Forever Alt Status.exe" (Windows, no Python needed) with PyInstaller.
+# Builds "Forever Alt Status.exe" (Windows, no Python needed) with PyInstaller,
+# as one folder (the .exe beside an _internal folder): it starts faster than a
+# single-file build and virus scanners flag it less often.
 #
 # Push a tag such as v0.20.0 and the .exe, zipped with a Read Me PDF (from README-windows.md), licence
 # and the Forever Alt Status addon, is attached to a GitHub release of that name.
@@ -35,7 +37,7 @@ jobs:
 
       - name: Build the .exe
         run: >
-          pyinstaller --noconfirm --onefile --windowed
+          pyinstaller --noconfirm --onedir --windowed
           --name "Forever Alt Status"
           --icon ForeverAltStatus.ico
           --hidden-import altgui --hidden-import altdata --hidden-import gearplan
@@ -52,7 +54,8 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory release | Out-Null
-          Copy-Item "dist\Forever Alt Status.exe", LICENSE release\
+          Copy-Item -Recurse "dist\Forever Alt Status\*" release\
+          Copy-Item LICENSE, CHANGELOG.md release\
           # The PDF if it was made, otherwise the Markdown it comes from.
           if (Test-Path "Read Me.pdf") { Copy-Item "Read Me.pdf" release\ } else { Copy-Item README-windows.md release\README.md }
           Copy-Item -Recurse addon release\addon
@@ -65,8 +68,23 @@ jobs:
           name: ForeverAltStatus-windows
           path: ForeverAltStatus-windows.zip
 
+      - name: Release notes from CHANGELOG.md
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          # This version's section of CHANGELOG.md ("## 1.0.0 ..." up to the next "## ").
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          $notes = @(); $inside = $false
+          foreach ($line in Get-Content CHANGELOG.md) {
+            if ($line -match '^## ') { $inside = $line -match "^## $([regex]::Escape($version))\b"; continue }
+            if ($inside) { $notes += $line }
+          }
+          ($notes -join "`n").Trim() | Set-Content notes.md -Encoding utf8
+
       - name: Attach to the release (tags)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: ForeverAltStatus-windows.zip
+          body_path: notes.md
+          append_body: true

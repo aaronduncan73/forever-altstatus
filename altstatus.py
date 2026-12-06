@@ -182,7 +182,8 @@ def require_sv(sv_dir):
         raise SystemExit(
             "Couldn't find WoW Forever's SavedVariables folder. Point at it once with\n"
             "  .\\Get-AltStatus.ps1 -Sv '<WoW>\\_forever_\\WTF\\Account\\<ACCOUNT>\\SavedVariables' -Remember\n"
-            "(or set ALTSTATUS_SV, or put the path in sv-path.txt beside the scripts).")
+            "(or set ALTSTATUS_SV, or put the path in sv-path.txt beside the scripts).\n"
+            "In the Forever Alt Status window, Data > Choose WoW folder... does the same.")
     if not os.path.exists(os.path.join(sv_dir, "DataStore_Characters.lua")):
         raise SystemExit(
             "No DataStore_Characters.lua in %s\n"
