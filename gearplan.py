@@ -765,6 +765,54 @@ DEFAULT_ROLE = {"Warrior": "Damage", "Paladin": "Retribution", "Shaman": "Enhanc
                 "Druid": "Feral", "Priest": "Shadow", "Mage": "Frost",
                 "Warlock": "Damage", "Hunter": "Damage", "Rogue": "Damage"}
 
+# The weights as shipped; stat-weights.json beside the scripts holds only
+# what you have changed (Equipment tab > Weights...), laid over these.
+DEFAULT_WEIGHTS = {cls: {role: dict(w) for role, w in roles.items()}
+                   for cls, roles in ROLE_WEIGHTS.items()}
+WEIGHTS_FILE = "stat-weights.json"
+
+
+def load_custom_weights(tools_dir):
+    """Lay stat-weights.json over the defaults in ROLE_WEIGHTS.
+    -> {class: {role: {stat: weight}}}, the changes as saved."""
+    import json
+    try:
+        with open(os.path.join(tools_dir, WEIGHTS_FILE), encoding="utf-8") as fh:
+            custom = json.load(fh)
+        if not isinstance(custom, dict):
+            custom = {}
+    except (OSError, ValueError):
+        custom = {}
+    for cls, roles in DEFAULT_WEIGHTS.items():
+        for role, weights in roles.items():
+            merged = dict(weights)
+            changes = (custom.get(cls) or {}).get(role) or {}
+            if isinstance(changes, dict):
+                merged.update({k: float(v) for k, v in changes.items()
+                               if isinstance(v, (int, float))})
+            ROLE_WEIGHTS[cls][role] = {k: v for k, v in merged.items() if v}
+    return custom
+
+
+def save_custom_weights(tools_dir, custom):
+    """Save just the changes from the defaults, then apply them."""
+    import json
+    tidy = {}
+    for cls, roles in custom.items():
+        for role, changes in (roles or {}).items():
+            base = (DEFAULT_WEIGHTS.get(cls) or {}).get(role) or {}
+            diff = {k: v for k, v in changes.items() if base.get(k, 0) != v}
+            if diff:
+                tidy.setdefault(cls, {})[role] = diff
+    path = os.path.join(tools_dir, WEIGHTS_FILE)
+    if tidy:
+        with open(path + ".part", "w", encoding="utf-8") as fh:
+            json.dump(tidy, fh, indent=1, sort_keys=True)
+        os.replace(path + ".part", path)
+    elif os.path.exists(path):
+        os.remove(path)
+    return load_custom_weights(tools_dir)
+
 # Vanilla proficiencies. (type, minimum level) - an ASSUMPTION about Forever.
 USABLE = {
     "Warrior": {"Cloth": 1, "Leather": 1, "Mail": 1, "Plate": 40, "Shield": 1,

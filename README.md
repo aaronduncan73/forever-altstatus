@@ -162,11 +162,15 @@ The window has these tabs:
 - **Professions**: every character's ranks in one grid (▲ marks a next rank they can learn now). The first character's recipes show straight away; click a rank to list another's,
   and click a recipe for its reagents (what they have of each, and vendor prices) and what
   it makes.
-- **Reputation & skills**: reputations, colour-coded by standing, and weapon skills.
+- **Reputation & skills**: reputations, colour-coded by standing, and weapon skills. Pick one
+  character in **Show** (or click a name at the top of the grid) for just theirs, with how
+  far each faction is from the next standing.
 - **Bags**: each character's bag sizes and free space at a glance on the left (a gold
   corner means soulbound). Click a character to see their bags and bank Baganator-style on
-  the right, with a search box that fades what doesn't match. Click an item for its
-  details in the details panel.
+  the right, with a search box that fades what doesn't match. **Highlight** picks out junk,
+  green-or-better, rare-or-better, tradeable or soulbound items, and **Sort by quality and
+  name** packs them together. What each character's bags and bank are worth at the last
+  Auctionator scan is in the Worth column. Click an item for its details in the details panel.
 - **Items**: search every bag, bank and mailbox at once. Pick Bags, Bank or Mail to see one
   place, tick **Group by item** for one row per item with totals across characters, and see
   how many days each piece of mail has left (red under 3).
@@ -196,7 +200,9 @@ example `.\Get-AHPrice.ps1 -Args '--top','25'`.
 - Rested XP is a snapshot from logout. The "est." column projects it forward at vanilla
   rates.
 - The upgrade finder's stat weights are rough vanilla rules of thumb for levelling, in
-  `ROLE_WEIGHTS` in `gearplan.py`. Change them to taste. Mages pick Frost, Fire or
+  `ROLE_WEIGHTS` in `gearplan.py`. Change them to taste with **Weights...** on the
+  Equipment tab: your changes are saved in `stat-weights.json` beside the scripts, and
+  **Back to defaults** undoes them. Mages pick Frost, Fire or
   Arcane, with weights taken from the WoW Forever guides, so their own school's damage
   ("+Frost damage" for Frost) counts as fully as spell damage. Dungeon drops are chance-based,
   and quest chains aren't checked, only whether the quest itself is done.
