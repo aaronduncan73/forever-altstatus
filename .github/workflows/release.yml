@@ -1,6 +1,6 @@
 # Builds "Forever Alt Status.exe" (Windows, no Python needed) with PyInstaller.
 #
-# Push a tag such as v0.20.0 and the .exe, zipped with the README, licence
+# Push a tag such as v0.20.0 and the .exe, zipped with README-windows.md, licence
 # and the VendorPrices addon, is attached to a GitHub release of that name.
 # "Run workflow" on the Actions tab builds it without a release, as a
 # downloadable artifact, to try it first.
@@ -42,11 +42,12 @@ jobs:
           --hidden-import wowhead --hidden-import armory --hidden-import ahprice
           "Forever Alt Status.pyw"
 
-      - name: Zip it with the README, licence and addon
+      - name: Zip it with the Windows README, licence and addon
         shell: pwsh
         run: |
           New-Item -ItemType Directory release | Out-Null
-          Copy-Item "dist\Forever Alt Status.exe", README.md, LICENSE release\
+          Copy-Item "dist\Forever Alt Status.exe", LICENSE release\
+          Copy-Item README-windows.md release\README.md
           Copy-Item -Recurse addon release\addon
           Compress-Archive -Path release\* -DestinationPath ForeverAltStatus-windows.zip
 

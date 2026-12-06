@@ -1,0 +1,90 @@
+# Forever Alt Status for Windows
+
+See every WoW Forever character on your account (levels, rested XP, gold, gear,
+professions, reputations, bags and bank) without logging in, plus a gear upgrade
+finder that tells you which quests and dungeons are worth doing next.
+
+This download is the ready-made program: there's no Python or PowerShell to install.
+
+## Getting started
+
+1. Unzip this folder anywhere you like, for example `Documents\Forever Alt Status`.
+   Keep the files together: the program saves its settings and caches beside itself.
+2. Install the addons below in WoW Forever, then log each character in and out once.
+   The program reads what those addons save at logout, so the game doesn't need to be
+   running.
+3. Double-click **Forever Alt Status.exe**.
+
+Windows may warn that it "protected your PC", because the program isn't signed.
+Click **More info**, then **Run anyway**. You only need to do this once.
+
+For a Start menu entry, right-click the .exe and choose **Pin to Start** (on Windows 11,
+**Show more options** first). For a desktop icon, right-click it and choose
+**Send to > Desktop (create shortcut)**.
+
+## Addons
+
+Only Altoholic is required. Each of the others turns on part of the window, and the rest
+still works without it.
+
+| Addon | Required? | What it adds |
+|---|---|---|
+| **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, where each character is, and their gear. |
+| **AltsForever** | Recommended | Professions, recipes, reputations and weapon skills. |
+| **Baganator** (includes **Syndicator**) | Recommended | Bags, bank and mail for the Items and Bags tabs, and random suffixes ("of the Monkey") on gear. |
+| **Questie** | For upgrades and Zones | Which quests each character has done, and the quest rewards, levels and XP. |
+| **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances. |
+| **Skillet** | Optional | Which reagents vendors sell, and recipes to learn. |
+| **Auctionator** | Optional | Auction house prices on the Items and Bags tabs. |
+| **VendorPrices** | Optional | What vendors charge for reagents. It's in the `addon` folder here. |
+
+To install VendorPrices, copy the `addon\VendorPrices` folder into
+`<WoW>\_forever_\Interface\AddOns\`, so that you end up with
+`...\Interface\AddOns\VendorPrices\VendorPrices.toc`. In game, just open any vendor and
+it notes their prices.
+
+## If it can't find your characters
+
+The program looks for WoW Forever's saved data in
+`<WoW>\_forever_\WTF\Account\<ACCOUNT NAME>\SavedVariables`. It checks the folder it's
+in, the WoW folder Battle.net recorded, and the usual install folders on every drive.
+With more than one account, the one played most recently wins.
+
+If yours isn't found, or you want a different account, make a text file called
+`sv-path.txt` beside the .exe containing just that folder's full path, for example:
+
+```
+D:\Games\World of Warcraft\_forever_\WTF\Account\MYACCOUNT\SavedVariables
+```
+
+## Internet use
+
+All of this is optional. Offline, the window still opens; you just won't get icons,
+pictures or stats for items it hasn't downloaded before.
+
+- **foreverbuilds.io**: item stats for the upgrade finder, downloaded the first time you
+  press **Find upgrades**.
+- **worldofwarcraft.blizzard.com**: character pictures on the Equipment tab, from each
+  character's armory page. The armory only lists characters from level 10. Untick
+  **Data > Show character pictures from the armory** to turn this off.
+- **wowhead.com**: item icons, names and tooltips. Untick
+  **Data > Download icons and names automatically** to fetch them only when you ask.
+
+## Good to know
+
+- Each tab has a **?** button beside Refresh that explains it.
+- Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+7 switch tabs, Ctrl+F searches items,
+  Ctrl+plus and Ctrl+minus change the text size, Ctrl+C copies the selected rows, and
+  Escape closes the details panel.
+- **Help > Check for updates** tells you when a newer version is out. To update, download
+  the new zip and replace **Forever Alt Status.exe**; your settings stay.
+- If something goes wrong, **Help > Open the error log** shows `altstatus-error.log`.
+- The stat weights the upgrade finder uses can be changed with **Weights...** on the
+  Equipment tab.
+
+The source code, and the PowerShell and Python version, are at
+https://github.com/aaronduncan73/forever-altstatus
+
+## Licence
+
+MIT: use, change and share it freely. See `LICENSE`.
