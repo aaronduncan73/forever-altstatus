@@ -13,3 +13,4 @@ altstatus-error.log
 # Python
 __pycache__/
 *.pyc
+stat-weights.json

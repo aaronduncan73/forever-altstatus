@@ -1372,6 +1372,8 @@ def launch(sv_dir):
     upgrade_button.pack(side="left")
     compare_button = ttk.Button(upgrade_bar, text="Compare")
     compare_button.pack(side="left", padx=(6, 0))
+    weights_button = ttk.Button(upgrade_bar, text="Weights...")
+    weights_button.pack(side="left", padx=(6, 0))
     # A second row, so the Equipment tab fits a narrower window.
     upgrade_bar2 = ttk.Frame(upgrade_box)
     upgrade_bar2.pack(side="top", fill="x", pady=(2, 2))
@@ -1893,7 +1895,7 @@ def launch(sv_dir):
         r, notes, sources, rep_text, pct = upgrade_details[iid]
         info = r["info"]
         cached = (art["cache"] or {}).get(str(r["item"])) or {}
-        lines = [item_names.get(r["item"]) or cached.get("name") or "item %d" % r["item"]]
+        lines = [item_name(r["item"])]
         if len(cached.get("lines") or []) > 1:
             lines += cached["lines"][1:]          # Wowhead's own tooltip text
         else:
@@ -1973,7 +1975,7 @@ def launch(sv_dir):
                 r, name, sources, rep_text, pct = upgrade_details[iid]
                 if r["slot_id"] != sid:
                     continue
-                label = item_names.get(r["item"]) or "item %d" % r["item"]
+                label = item_name(r["item"])
                 cached = (art["cache"] or {}).get(str(r["item"])) or {}
                 columns.append((label, r["info"],
                                 r.get("base", 0) + r["gain"], r["gain"],
@@ -2154,6 +2156,128 @@ def launch(sv_dir):
     upgrade_tab.tree.bind("<Return>", upgrade_open)
     compare_button.configure(command=compare_selected)
 
+    # ---- stat weights: change how upgrades are scored, per class and role ---
+    WEIGHT_EXTRA = {"dps_main": "Main-hand DPS", "dps_off": "Off-hand DPS",
+                    "dps_two": "Two-hand DPS", "dps_ranged": "Ranged DPS",
+                    "school": "School Spell Power"}
+    custom_weights = {"saved": gearplan.load_custom_weights(HERE) if gearplan else {}}
+
+    def open_weights(_event=None):
+        if not gearplan:
+            return
+        who = picked_character()
+        cls = (by_name.get(who) or {}).get("class") or "Warrior"
+        win = child_window("Stat weights", "weights")
+        body = ttk.Frame(win, padding=12)
+        body.pack(fill="both", expand=True)
+        top = ttk.Frame(body)
+        top.pack(fill="x")
+        ttk.Label(top, text="Class:").pack(side="left")
+        cls_var = tk.StringVar(value=cls)
+        ttk.Combobox(top, textvariable=cls_var, state="readonly", width=10,
+                     values=sorted(gearplan.DEFAULT_WEIGHTS)).pack(side="left", padx=6)
+        ttk.Label(top, text="Role:").pack(side="left", padx=(10, 0))
+        role_box_var = tk.StringVar(value=role_for(who, cls) if who else
+                                    gearplan.roles_for(cls)[0])
+        role_box = ttk.Combobox(top, textvariable=role_box_var, state="readonly", width=12)
+        role_box.pack(side="left", padx=6)
+        ttk.Label(body, style="Small.TLabel", wraplength=460, justify="left",
+                  text="How much one point of each stat is worth when scoring upgrades "
+                       "(Strength is usually 1). Crit, hit, dodge and the like are per 1%%. "
+                       "0 ignores a stat. Changed values are gold; the default is shown "
+                       "beside each. Saved in %s beside the scripts."
+                       % gearplan.WEIGHTS_FILE).pack(fill="x", pady=(8, 6))
+        grid = ttk.Frame(body)
+        grid.pack(fill="both", expand=True)
+        entries = {}
+
+        def stats_for(c, r):
+            base = gearplan.DEFAULT_WEIGHTS[c][r]
+            order = STAT_ORDER + list(WEIGHT_EXTRA)
+            known = [k for k in order if k in base or k in ("str", "agi", "sta", "int", "spi")]
+            rest = [k for k in order if k not in known]
+            return known + rest
+
+        def draw():
+            for child in grid.winfo_children():
+                child.destroy()
+            entries.clear()
+            c = cls_var.get()
+            roles = list(gearplan.DEFAULT_WEIGHTS.get(c) or {})
+            role_box.configure(values=roles)
+            if role_box_var.get() not in roles:
+                role_box_var.set(gearplan.DEFAULT_ROLE.get(c, roles[0]))
+            r = role_box_var.get()
+            base = gearplan.DEFAULT_WEIGHTS[c][r]
+            now = gearplan.ROLE_WEIGHTS[c][r]
+            keys = stats_for(c, r)
+            half = (len(keys) + 1) // 2
+            for n, key in enumerate(keys):
+                col, row = (n // half) * 3, n % half
+                ttk.Label(grid, text=STAT_NAMES.get(key) or WEIGHT_EXTRA.get(key, key)
+                          ).grid(row=row, column=col, sticky="w", padx=(0 if col == 0 else 18, 6),
+                                 pady=1)
+                var = tk.StringVar(value="%g" % now.get(key, 0))
+                entry = tk.Entry(grid, textvariable=var, width=6, bg=theme.PANEL,
+                                 relief="flat", insertbackground=theme.TEXT, justify="right")
+                entry.grid(row=row, column=col + 1, pady=1)
+                ttk.Label(grid, text="(%g)" % base.get(key, 0), style="Small.TLabel"
+                          ).grid(row=row, column=col + 2, sticky="w", padx=(4, 0))
+
+                def recolour(*_a, v=var, e=entry, d=base.get(key, 0)):
+                    try:
+                        changed = float(v.get() or 0) != d
+                        e.configure(fg=theme.GOLD if changed else theme.TEXT)
+                    except ValueError:
+                        e.configure(fg=theme.BAD)
+                var.trace_add("write", recolour)
+                recolour()
+                entries[key] = var
+
+        def save():
+            c, r = cls_var.get(), role_box_var.get()
+            values = {}
+            for key, var in entries.items():
+                try:
+                    values[key] = float(var.get() or 0)
+                except ValueError:
+                    say("'%s' isn't a number: not saved." % var.get())
+                    return
+            saved = custom_weights["saved"]
+            saved.setdefault(c, {})[r] = values
+            custom_weights["saved"] = gearplan.save_custom_weights(HERE, saved)
+            say("Saved the %s %s weights." % (r, c))
+            rescore_all()
+            draw()
+
+        def reset():
+            c, r = cls_var.get(), role_box_var.get()
+            saved = custom_weights["saved"]
+            (saved.get(c) or {}).pop(r, None)
+            custom_weights["saved"] = gearplan.save_custom_weights(HERE, saved)
+            say("%s %s weights back to the defaults." % (r, c))
+            rescore_all()
+            draw()
+
+        buttons = ttk.Frame(body)
+        buttons.pack(fill="x", pady=(10, 0))
+        ttk.Button(buttons, text="Save", style="Accent.TButton", command=save).pack(side="left")
+        ttk.Button(buttons, text="Back to defaults", command=reset).pack(side="left", padx=6)
+        ttk.Button(buttons, text="Close", command=win.destroy).pack(side="right")
+        cls_var.trace_add("write", lambda *_: draw())
+        role_box.bind("<<ComboboxSelected>>", lambda e: draw())
+        draw()
+
+    def rescore_all():
+        """New weights: drop the old scores, re-score whoever is showing."""
+        planner["results"].clear()
+        who = picked_character()
+        if who:
+            show_upgrades(who)
+            find_upgrades()
+
+    weights_button.configure(command=open_weights)
+
     def layout_upgrade_columns(one_slot):
         """With one slot picked, Slot and Replaces would say the same thing on
         every row, so hide them and share their room out."""
@@ -2240,7 +2364,7 @@ def launch(sv_dir):
         for r in rows:
             # The table stays to name, level, gain and source; the rest of
             # what is known about a row goes in its hover tooltip.
-            name = item_names.get(r["item"]) or "item %d" % r["item"]
+            name = item_name(r["item"])
             notes = []
             if r["info"]["random"]:
                 notes.append("Rolls a random bonus, not counted in the gain")
@@ -2363,12 +2487,33 @@ def launch(sv_dir):
     def set_place_text(parts):
         rich_text(place_text, parts)
 
+    def item_db():
+        """foreverbuilds' item database, loaded the first time it's wanted
+        (None until Find upgrades has downloaded it)."""
+        db = planner.get("itemdb")
+        if db is None and gearplan and not planner.get("itemdb_tried"):
+            planner["itemdb_tried"] = True
+            try:
+                db = planner["itemdb"] = gearplan.ItemDB(HERE)
+            except (OSError, ValueError):
+                db = None
+        return db or None
+
     def item_name(item_id):
-        cached = (art["cache"] or {}).get(str(item_id)) or {}
-        db = planner["obj"].db if planner.get("obj") else None
-        return (item_names.get(item_id) or cached.get("name")
-                or ((db.item(item_id) or {}).get("name") if db else None)
-                or "item %d" % item_id)
+        """Every offline source first (saved files, the Wowhead cache, the
+        item database, Questie), so names show without a connection."""
+        name = item_names.get(item_id) or \
+            ((art["cache"] or {}).get(str(item_id)) or {}).get("name")
+        if not name:
+            db = item_db()
+            name = db.name(item_id) if db else None
+        if not name:
+            questie = planner["obj"].db if planner.get("obj") else None
+            name = (questie.item(item_id) or {}).get("name") if questie else None
+        if name:
+            item_names.setdefault(item_id, name)
+            return name
+        return "item %d" % item_id
 
     def item_colour(item_id):
         return QUALITY.get(((art["cache"] or {}).get(str(item_id)) or {}).get("quality"),
@@ -2634,12 +2779,7 @@ def launch(sv_dir):
         text = detail_window(key, item["name"], lambda: open_worn(who, slot_id))
         if text is None:
             return
-        db = planner.get("itemdb")
-        if db is None and gearplan:
-            try:
-                db = planner["itemdb"] = gearplan.ItemDB(HERE)
-            except (OSError, ValueError):
-                db = None                 # not downloaded yet: Find upgrades does
+        db = item_db()                    # None until Find upgrades has downloaded it
         colour = QUALITY.get(item["quality"], "#ffffff")
         text.tag_configure("q", foreground=colour, font=theme.font(3, True))
         text.tag_configure("ench", foreground=theme.GOOD)
@@ -3555,7 +3695,7 @@ def launch(sv_dir):
         listed = set()
         for qid, name, level, xp in z["quests"]:
             gives = u["quests"].get(qid) or []
-            text = ", ".join("%s (+%.1f)" % (item_names.get(i) or "item %d" % i, g)
+            text = ", ".join("%s (+%.1f)" % (item_name(i), g)
                              for i, g, _s in sorted(gives, key=lambda h: -h[1]))
             quest_rows[zone_quests.add((name, level, format(xp, ","), text),
                             {"Quest": name.lower(), "Level": level, "XP": xp,
@@ -3568,7 +3708,7 @@ def launch(sv_dir):
                 extra[qid] += gives
         for qid, gives in extra.items():
             s = gives[0][2]
-            text = ", ".join("%s (+%.1f)" % (item_names.get(i) or "item %d" % i, g)
+            text = ", ".join("%s (+%.1f)" % (item_name(i), g)
                              for i, g, _s in sorted(gives, key=lambda h: -h[1]))
             quest_rows[zone_quests.add((s["name"], s["level"], "-", text),
                             {"Quest": s["name"].lower(), "Level": s["level"], "XP": 0,
@@ -3871,6 +4011,12 @@ def launch(sv_dir):
     # each cell is a dark box with a bar for progress through the standing,
     # and the text in the standing's in-game colour.
     rep_box = ttk.Frame(rep_split)
+    rep_bar = ttk.Frame(rep_box)
+    rep_bar.pack(side="top", fill="x")
+    ttk.Label(rep_bar, text="Show:", padding=(4, 6)).pack(side="left")
+    rep_who = tk.StringVar(value="Everyone")
+    rep_pick = ttk.Combobox(rep_bar, textvariable=rep_who, state="readonly", width=18)
+    rep_pick.pack(side="left", padx=4)
     rep_body = ttk.Frame(rep_box)
     rep_body.pack(side="top", fill="both", expand=True)
     rep_canvas = tk.Canvas(rep_body, bg=DOLL_BG, highlightthickness=0)
@@ -3886,7 +4032,9 @@ def launch(sv_dir):
     skill_tab.footer.pack_forget()
     add_help(rep_frame, "Reputation",
              "Reputation from AltsForever (each character as of their last logout), in "
-             "the game's colours; the bar under each is progress through that standing.")
+             "the game's colours; the bar under each is progress through that standing. "
+             "Pick one character in Show (or click a name at the top) for just theirs, "
+             "with how far each faction is from the next standing.")
     add_help(rep_frame, "Skills",
              "Weapon skills and Defense from AltsForever: skill / cap; blank = not trained. "
              "Missing for a character until AltsForever has read their skills.")
@@ -3897,10 +4045,63 @@ def launch(sv_dir):
         name, into, size = standing(value)
         return name if name == "Exalted" else "%s %d/%d" % (name, into, size)
 
-    def fill_reputation():
-        who_list = [w for w in visible()]
+    def fill_one_reputation(who):
+        """One character's reputations, a wide bar each, best first in each group."""
         c = rep_canvas
         c.delete("all")
+        name_w, group_w, bar_w, row_h = px(230), px(140), px(360), px(30)
+        font, bold = theme.font(-1), theme.font(-1, True)
+        mine = reps.get(who, {})
+        for x, text in ((6, "Faction"), (name_w + 6, "Group"),
+                        (name_w + group_w + 6, "%s's standing" % who),
+                        (name_w + group_w + bar_w + 16, "To next standing")):
+            c.create_text(x, row_h / 2, text=text, anchor="w", fill=theme.GOLD, font=bold)
+        ordered = sorted(mine, key=lambda f: (faction_groups.get(f) or "~", -mine[f],
+                                              factions.get(f) or ""))
+        for r, f in enumerate(ordered, 1):
+            y, value = r * row_h, mine[f]
+            if r % 2:
+                c.create_rectangle(0, y, name_w + group_w + bar_w + px(200), y + row_h,
+                                   fill=theme.STRIPE, width=0)
+            c.create_text(6, y + row_h / 2, anchor="w", fill=theme.TEXT, font=font,
+                          text=factions.get(f) or "faction %d" % f)
+            c.create_text(name_w + 6, y + row_h / 2, anchor="w", fill=theme.DIM, font=font,
+                          text=faction_groups.get(f) or "")
+            name, into, size = standing(value)
+            colour = STANDING_COLOUR[name]
+            left, right = name_w + group_w, name_w + group_w + bar_w
+            c.create_rectangle(left, y + 3, right, y + row_h - 3,
+                               fill=theme.ICON_BG, outline=theme.BORDER)
+            share = 1.0 if name == "Exalted" else max(0.0, min(1.0, into / size))
+            if share > 0:
+                c.create_rectangle(left + 1, y + row_h - 8, left + 1 + (right - left - 2) * share,
+                                   y + row_h - 5, fill=colour, width=0)
+            c.create_text((left + right) / 2, y + row_h / 2 - 2, fill=colour, font=bold,
+                          text=rep_text(value))
+            c.create_text(right + 10, y + row_h / 2, anchor="w", fill=theme.DIM, font=font,
+                          text="" if name == "Exalted" else "%s more" % format(size - into, ","))
+        if not ordered:
+            c.create_text(6, row_h * 1.5, anchor="w", fill=theme.DIM, font=font,
+                          text="No reputations saved for %s yet: log in once with "
+                               "AltsForever on." % who)
+        c.configure(scrollregion=(0, 0, name_w + group_w + bar_w + px(200),
+                                  (len(ordered) + 2) * row_h))
+
+    def on_rep_pick(_event=None):
+        fill_reputation()
+    rep_pick.bind("<<ComboboxSelected>>", on_rep_pick)
+
+    def fill_reputation():
+        who_list = [w for w in visible()]
+        rep_pick.configure(values=["Everyone"] + who_list)
+        if rep_who.get() not in who_list:
+            rep_who.set("Everyone")
+        c = rep_canvas
+        c.delete("all")
+        if rep_who.get() != "Everyone":
+            fill_one_reputation(rep_who.get())
+            fill_skills(who_list)
+            return
         name_w, group_w, cell_w, row_h, pad = px(190), px(140), px(140), px(30), 3
         font, bold = theme.font(-1), theme.font(-1, True)
         fg, dim = theme.TEXT, theme.DIM
@@ -3908,9 +4109,14 @@ def launch(sv_dir):
         c.create_text(name_w + 6, row_h / 2, text="Group", anchor="w", fill=theme.GOLD, font=bold)
         x0 = name_w + group_w
         for col, w in enumerate(who_list):
+            head = "rephead_%d" % col
             c.create_text(x0 + col * cell_w + cell_w / 2, row_h / 2, text=w,
                           fill=theme.class_colour(by_name.get(w, {}).get("class")),
-                          font=bold)
+                          font=bold, tags=head)
+            c.tag_bind(head, "<Button-1>",
+                       lambda e, w=w: (rep_who.set(w), fill_reputation()))
+            c.tag_bind(head, "<Enter>", lambda e: c.configure(cursor="hand2"))
+            c.tag_bind(head, "<Leave>", lambda e: c.configure(cursor=""))
         ids = {f for w in who_list for f in reps.get(w, {})}
         ordered = sorted(ids, key=lambda f: (faction_groups.get(f) or "~",
                                              factions.get(f) or ""))
@@ -3944,7 +4150,9 @@ def launch(sv_dir):
                               font=font, text=rep_text(value))
         height = (len(ordered) + 1) * row_h
         c.configure(scrollregion=(0, 0, x0 + len(who_list) * cell_w, height))
+        fill_skills(who_list)
 
+    def fill_skills(who_list):
         present = [k for k in SKILL_ORDER
                    if any(k in skills.get(w, {}) for w in who_list)]
         labels = tuple(SKILL_NAMES[k] for k in present)
@@ -4004,6 +4212,22 @@ def launch(sv_dir):
     tk.Label(inv_top, text="Search", bg=theme.BG, fg=theme.DIM).pack(side="right", padx=6)
     fetch_btn = tk.Button(inv_top, text="Fetch icons", bg=theme.HEAD, fg=theme.TEXT,
                           relief="flat", activebackground=theme.HEAD_ACTIVE)
+    inv_tools = tk.Frame(inv_box, bg=theme.BG)
+    inv_tools.pack(fill="x", padx=10, pady=(0, 4))
+    tk.Label(inv_tools, text="Highlight", bg=theme.BG, fg=theme.DIM).pack(side="left")
+    BAG_FILTERS = ("Everything", "Junk (grey)", "Uncommon and better", "Rare and better",
+                   "Not bound (tradeable)", "Soulbound", "Stacks of 2 or more")
+    bag_filter = tk.StringVar(value=BAG_FILTERS[0])
+    bag_filter_box = ttk.Combobox(inv_tools, textvariable=bag_filter, values=BAG_FILTERS,
+                                  state="readonly", width=22)
+    bag_filter_box.pack(side="left", padx=6)
+    bag_sorted = tk.BooleanVar(value=bool(settings.get("bags_sorted", False)))
+    ttk.Checkbutton(inv_tools, text="Sort by quality and name", variable=bag_sorted,
+                    command=lambda: (settings.__setitem__("bags_sorted", bag_sorted.get()),
+                                     save_settings(settings), draw_inventory())
+                    ).pack(side="left", padx=(14, 0))
+    bag_worth = tk.Label(inv_tools, text="", bg=theme.BG, fg=theme.GOLD)
+    bag_worth.pack(side="right")
     inv_body = tk.Frame(inv_box, bg=theme.BG)
     inv_body.pack(fill="both", expand=True, padx=(6, 0), pady=(0, 4))
     inv_canvas = tk.Canvas(inv_body, bg=theme.BG, highlightthickness=0)
@@ -4012,6 +4236,30 @@ def launch(sv_dir):
     inv_ybar.pack(side="right", fill="y")
     inv_canvas.pack(side="left", fill="both", expand=True)
     bag_state = {"who": None, "fetched": set(), "width": 0}
+
+    def unit_price(item_id):
+        """Auctionator's last-scan price for one, or 0."""
+        return bag_prices().get(item_id) or 0
+
+    def bag_prices():
+        if bag_state.get("prices_from") is not items:
+            bag_state["prices"] = {r["id"]: r["unit"] for r in items if r.get("unit")}
+            bag_state["prices_from"] = items
+        return bag_state["prices"]
+
+    def slots_worth(slot_lists):
+        return sum(unit_price(s["id"]) * s["count"]
+                   for slots in slot_lists or [] for s in slots if s)
+
+    def filter_ok(s):
+        f = bag_filter.get()
+        q = s["quality"] or 0
+        return {"Junk (grey)": q == 0,
+                "Uncommon and better": q >= 2,
+                "Rare and better": q >= 3,
+                "Not bound (tradeable)": not s["bound"],
+                "Soulbound": s["bound"],
+                "Stacks of 2 or more": s["count"] > 1}.get(f, True)
 
     def size_colour(slots):
         """Darker for small bags, brighter for big ones."""
@@ -4063,9 +4311,10 @@ def launch(sv_dir):
         row_h, box_w = max(40, px(30) + 10), 34
         x_lvl, x_bags = px(104), px(140)
         x_free, x_bank = x_bags + 5 * 38 + px(46), x_bags + 5 * 38 + px(64)
+        x_worth = x_bank + px(150)                  # right edge of the Worth column
         for x, text, anchor in ((10, "Character", "w"), (x_lvl, "Lvl", "w"),
                                 (x_bags, "Bags", "w"), (x_free, "Free", "e"),
-                                (x_bank, "Bank free", "w")):
+                                (x_bank, "Bank free", "w"), (x_worth, "Worth", "e")):
             c.create_text(x, 14, text=text, anchor=anchor, fill=theme.GOLD, font=bold)
         for r, w in enumerate(names):
             y = 30 + r * row_h
@@ -4101,10 +4350,15 @@ def launch(sv_dir):
                 text = "%d of %d" % (bank_free, total)
                 colour = theme.BAD if bank_free <= 3 else fg
             c.create_text(x_bank, y + 15, anchor="w", fill=colour, text=text, tags=band)
-        c.configure(scrollregion=(0, 0, x_bank + px(80), 40 + len(names) * row_h),
-                    width=x_bank + px(80))
+            worth = slots_worth(b["bag_slots"]) + slots_worth(b["bank_slots"])
+            if worth:
+                c.create_text(x_worth, y + 15, anchor="e", fill=theme.GOLD, tags=band,
+                              text=theme.money(worth) if worth < 10000 else
+                              "%dg %02ds" % (worth // 10000, worth // 100 % 100))
+        c.configure(scrollregion=(0, 0, x_worth + 10, 40 + len(names) * row_h),
+                    width=x_worth + 10)
 
-        def widen(need=x_bank + px(80) + 16):
+        def widen(need=x_worth + 10 + 16):
             try:
                 if bag_split.winfo_ismapped() and bag_split.sashpos(0) < need:
                     bag_split.sashpos(0, need)
@@ -4154,6 +4408,13 @@ def launch(sv_dir):
     def bag_panel(c, x0, y0, title, holders, contents, columns, money_text=None):
         """Draw one Baganator panel; returns its (width, height)."""
         needle = bag_query.get().strip().lower()
+        if bag_sorted.get():
+            # One packed grid: best quality first, then by name, empties last.
+            full = [s for slots in contents for s in slots if s]
+            empty = sum(1 for slots in contents for s in slots if s is None)
+            full.sort(key=lambda s: (-(s["quality"] or 0), s["name"].lower(), -s["count"]))
+            contents = [full + [None] * empty]
+        worth = slots_worth(contents)
         width = columns * (SLOT_PX + GAP) - GAP + 20
         c.create_text(x0 + 10, y0 + 12, text=title, anchor="w", fill="#ffffff",
                       font=theme.font(1, True))
@@ -4194,7 +4455,7 @@ def launch(sv_dir):
                     c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX,
                                        fill="#1f1b18", outline="#2c2723")
                     continue
-                match = not needle or needle in s["name"].lower()
+                match = (not needle or needle in s["name"].lower()) and filter_ok(s)
                 border = QUALITY.get(s["quality"], "#ffffff") \
                     if (s["quality"] or 0) >= 2 else theme.BORDER
                 c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX, fill="#0d0d0d",
@@ -4225,6 +4486,10 @@ def launch(sv_dir):
                     lines.append("Stack of %d" % s["count"])
                 if s["bound"]:
                     lines.append("Soulbound")
+                if unit_price(s["id"]):
+                    lines.append("AH: %s each" % theme.money(unit_price(s["id"])) +
+                                 (", %s for the stack" % theme.money(
+                                     unit_price(s["id"]) * s["count"]) if s["count"] > 1 else ""))
                 lines.append("Click for details")
                 c.tag_bind(tag, "<Enter>", lambda e, l=lines, q=s["quality"]: (
                     c.configure(cursor="hand2"), show_tip(e, l, QUALITY.get(q, "#ffffff"))))
@@ -4235,9 +4500,14 @@ def launch(sv_dir):
                 c.tag_bind(tag, "<Button-2>", lambda e, i=s["id"]: item_menu(e, i))
         rows_used = (n + columns - 1) // columns
         height = 66 + rows_used * (SLOT_PX + GAP) + 10
+        if worth:
+            c.create_text(x0 + 10, y0 + height + 4, anchor="w", fill=theme.DIM,
+                          text="Worth %s at AH prices" % theme.money(worth),
+                          font=theme.font(-1))
         if money_text is not None:
             c.create_text(x0 + width - 10, y0 + height + 4, anchor="e",
                           fill=theme.GOLD, text=money_text, font=theme.font(-1))
+        if worth or money_text is not None:
             height += 18
         c.create_rectangle(x0, y0, x0 + width, y0 + height, outline=theme.BORDER)
         return width, height
@@ -4279,6 +4549,9 @@ def launch(sv_dir):
                           text="Bank not seen yet: open it once on %s." % who)
             h += 30
         c.configure(scrollregion=(0, 0, w + 8, h + 12))
+        total = slots_worth(b["bag_slots"]) + slots_worth(b["bank_slots"])
+        bag_worth.configure(text="Bags and bank worth %s (last Auctionator scan)"
+                            % theme.money(total) if total else "")
         ids = [s["id"] for slots in b["bag_slots"] + (b["bank_slots"] or [])
                for s in slots if s]
         missing = [i for i in dict.fromkeys(ids) if bag_icon(i) is None]
@@ -4301,6 +4574,7 @@ def launch(sv_dir):
             draw_inventory()
     inv_canvas.bind("<Configure>", inv_resized)
     bag_query.trace_add("write", lambda *_: draw_inventory())
+    bag_filter_box.bind("<<ComboboxSelected>>", lambda e: draw_inventory())
 
     def bag_wheel(canvas):
         def scroll(event):
