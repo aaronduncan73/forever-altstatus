@@ -810,6 +810,7 @@ def load_all(sv_dir):
         "skills": collect_skills(af),
         "bags": collect_bags(sv_dir),
         "quest_logs": collect_quest_logs(sv_dir),
+        "mail": collect_mail(sv_dir),
     }
 
 
@@ -870,6 +871,76 @@ def collect_quest_logs(sv_dir):
         done = data.get("complete") or {}
         out[who] = {q for q in log if not done.get(q)}
     return out
+
+
+def collect_mail(sv_dir):
+    """-> {character: [letter]} from DataStore_Mails: what each letter holds
+    and how many days it has left, counted on from when the mailbox was
+    last opened. A letter with "returned" set is deleted when it runs out,
+    not sent back."""
+    index = _load(sv_dir, "DataStore.lua")
+    ids = (index.get("DataStore_CharacterIDs") or {}).get("Set") or {}
+    names = {number: key.split("..", 1)[-1] for key, number in ids.items()}
+    records = _load(sv_dir, "DataStore_Mails.lua").get("DataStore_Mails_Characters") or {}
+    if not isinstance(records, dict):
+        records = dict(enumerate(_as_list(records), 1))
+    now = time.time()
+    out = {}
+    for number, record in records.items():
+        who = names.get(number)
+        if not who or not isinstance(record, dict):
+            continue
+        letters = []
+        for m in _as_list(record.get("Mails")):
+            if not isinstance(m, dict) or m.get("daysLeft") is None:
+                continue
+            checked = m.get("lastCheck") or record.get("lastUpdate") or now
+            left = float(m["daysLeft"]) - max(0, now - checked) / 86400.0
+            match = ITEM_LINK.search(m.get("link") or "")
+            letters.append({
+                "left": left,
+                "returned": bool(m.get("returned")),
+                "item_id": m.get("itemID"),
+                "name": match.group(2) if match else (m.get("subject") or "a letter"),
+                "count": m.get("count") or 1,
+                "money": m.get("money") or 0,
+                "sender": (m.get("sender") or "").split(" ")[0],
+            })
+        # DataStore lists a letter and each thing attached to it separately;
+        # keep the bare letter only when nothing is attached to it.
+        attached = {round(l["left"], 3) for l in letters if l["item_id"]}
+        letters = [l for l in letters if l["item_id"] or l["money"]
+                   or round(l["left"], 3) not in attached]
+        out[short(who)] = sorted(letters, key=lambda l: l["left"])
+    return out
+
+
+# Profession ranks: the current cap -> (next rank, skill needed, level needed).
+# Vanilla's rules; secondary skills (Cooking, First Aid, Fishing) take a book
+# or a quest for the higher ranks instead of a trainer.
+NEXT_RANK = {75: ("Journeyman", 50, 10), 150: ("Expert", 125, 20),
+             225: ("Artisan", 200, 35)}
+MAIL_WARN_DAYS = 3
+BAGS_WARN_FREE = 3
+
+
+def next_rank(profession, rank, maximum, level):
+    """-> None, or (state, text) where state is "ready" (can train now),
+    "level" (skill is there, character is too low) or "soon" (within 10)."""
+    step = NEXT_RANK.get(maximum)
+    if not step:
+        return None
+    name, skill, need_level = step
+    how = "find the book or quest" if profession in SECONDARY else "visit a trainer"
+    if rank >= skill and level >= need_level:
+        return "ready", "%s %d/%d: can learn %s now (%s)" % (
+            profession, rank, maximum, name, how)
+    if rank >= skill:
+        return "level", "%s %d/%d: %s needs level %d" % (
+            profession, rank, maximum, name, need_level)
+    if rank >= skill - 10:
+        return "soon", "%s %d/%d: %s at %d" % (profession, rank, maximum, name, skill)
+    return None
 
 
 def newest_logout(characters):
@@ -939,6 +1010,7 @@ def launch(sv_dir):
     skills = loaded["skills"]
     bags = loaded["bags"]
     quest_logs = loaded["quest_logs"]
+    mail = loaded["mail"]
 
     def ordered_names():
         return sorted(by_name, key=lambda n: (-by_name[n]["level"], n.lower()))
@@ -1109,17 +1181,94 @@ def launch(sv_dir):
 
     # ---- Characters -------------------------------------------------------
     chars_tab = Table("Characters",
-                      ("Character", "Lvl", "Class", "Race", "iLvl", "XP", "Rested",
-                       "Gold", "Played", "Offline", "Parked"),
-                      (140, 45, 85, 90, 55, 65, 70, 115, 80, 80, 200),
-                      {"Lvl", "iLvl", "XP", "Rested", "Gold", "Played", "Offline"})
+                      ("Character", "Lvl", "Class", "Race", "iLvl", "XP", "To level",
+                       "Rested", "Full in", "Gold", "Played", "Offline", "Parked",
+                       "Alerts"),
+                      (120, 40, 75, 80, 45, 50, 75, 60, 70, 105, 70, 70, 150, 150),
+                      {"Lvl", "iLvl", "XP", "To level", "Rested", "Full in", "Gold",
+                       "Played", "Offline"},
+                      stretch=("Parked", "Alerts"))
     add_help(chars_tab.frame, None,
-             "Every character as of their last logout. Rested is projected forward from "
-             "logout at vanilla rates. iLvl is the average item level of what they wear. "
-             "Parked is where they logged out (or their hearthstone). Double-click a "
-             "character for their equipment, or right-click for more. The Characters "
-             "menu chooses who is shown on every tab. Characters greyed out haven't "
-             "logged out for over a week, so their numbers may be out of date.")
+             "Every character as of their last logout. Click one for a summary in the "
+             "details panel: XP, professions, bags, mail and their quest log. Rested is "
+             "projected forward from logout at vanilla rates, and Full in is how long "
+             "until it reaches the 150%% cap. iLvl is the average item level of what they "
+             "wear. Parked is where they logged out (or their hearthstone). Alerts: mail "
+             "running out within %d days, %d or fewer free bag slots, a profession rank "
+             "ready to learn, and rested XP that is full. Double-click a character for "
+             "their equipment, or right-click for more. Characters greyed out haven't "
+             "logged out for over a week." % (MAIL_WARN_DAYS, BAGS_WARN_FREE))
+    for cls, colour in theme.CLASS.items():
+        chars_tab.tree.tag_configure("cls_" + cls, foreground=colour)
+
+    # The alerts for every shown character, in a strip above the table.
+    alert_text = tk.Text(chars_tab.frame, height=1, bg=theme.PANEL, fg=theme.TEXT,
+                         relief="flat", wrap="word", padx=8, pady=6, cursor="arrow",
+                         font=theme.font(-1))
+    alert_text.tag_configure("warn", foreground=theme.WARN)
+    alert_text.tag_configure("bad", foreground=theme.BAD)
+    alert_text.tag_configure("dim", foreground=theme.DIM)
+    alert_text.tag_configure("who", font=theme.font(-1, True), underline=True)
+
+    def char_alerts(name):
+        """-> [(style, short, long)] for one character: "bad" needs doing
+        soon, "warn" is worth knowing."""
+        row = by_name.get(name) or {}
+        out = []
+        letters = mail.get(name) or []
+        soon = [l for l in letters if l["left"] <= MAIL_WARN_DAYS]
+        if soon:
+            first = soon[0]["left"]
+            gone = first <= 0
+            out.append(("bad", "mail %s" % ("expired?" if gone else
+                                            altstatus.dur(first * 86400)),
+                        "%d mail item%s %s (soonest: %s)" % (
+                            len(soon), "" if len(soon) == 1 else "s",
+                            "may already have run out" if gone else
+                            "run out within %d days" % MAIL_WARN_DAYS,
+                            soon[0]["name"])))
+        b = bags.get(name)
+        if b:
+            free = sum(g["free"] for g in b["bags"])
+            if free <= BAGS_WARN_FREE:
+                out.append(("bad" if free == 0 else "warn", "bags %d free" % free,
+                            "only %d free bag slot%s" % (free, "" if free == 1 else "s")))
+        for profession, (rank, maximum) in sorted((prof_rows.get(name) or {}).items()):
+            step = next_rank(profession, rank, maximum, row.get("level") or 0)
+            if step and step[0] == "ready":
+                out.append(("warn", "train %s" % profession, step[1]))
+        if row.get("rest_full_seconds") == 0 and (row.get("level") or 0) < 60:
+            out.append(("warn", "rested full", "rested XP is full (150%)"))
+        return out
+
+    def fill_alerts(names):
+        alert_text.configure(state="normal")
+        alert_text.delete("1.0", "end")
+        lines = 0
+        for name in names:
+            found = char_alerts(name)
+            if not found:
+                continue
+            if lines:
+                alert_text.insert("end", "\n")
+            tag = "alert_" + name
+            alert_text.insert("end", name, ("who", tag))
+            alert_text.tag_bind(tag, "<Button-1>",
+                                lambda e, n=name: (nav["stack"].clear(), open_character(n)))
+            alert_text.tag_bind(tag, "<Enter>",
+                                lambda e: alert_text.configure(cursor="hand2"))
+            alert_text.tag_bind(tag, "<Leave>",
+                                lambda e: alert_text.configure(cursor="arrow"))
+            alert_text.insert("end", ":  ", "dim")
+            for n, (style, _short, text) in enumerate(found):
+                alert_text.insert("end", ("   ·   " if n else ""), "dim")
+                alert_text.insert("end", text, style)
+            lines += 1
+        alert_text.configure(state="disabled", height=min(max(lines, 1), 6))
+        if lines:
+            alert_text.pack(side="top", fill="x", before=chars_tab.body, pady=(0, 4))
+        else:
+            alert_text.pack_forget()
 
     def fill_characters():
         chars_tab.clear()
@@ -1128,28 +1277,38 @@ def launch(sv_dir):
             name = short(row["name"])
             gear = equipment.get(name) or {}
             stale = not row.get("online") and row["offline_seconds"] > STALE_SECONDS
+            to_level = (row["max_xp"] - row["xp"]) if row.get("max_xp") else None
+            full = row.get("rest_full_seconds")
+            alerts = char_alerts(name)
             chars_tab.add(
                 (name, row["level"], row["class"], row["race"],
                  "%.1f" % gear["ail"] if gear.get("ail") else "-",
                  "%.0f%%" % row["xp_pct"] if row["xp_pct"] is not None else "-",
+                 format(to_level, ",") if to_level is not None else "-",
                  "%.0f%%" % row["rest_pct_est"] if row["rest_pct_est"] is not None else "-",
+                 "-" if full is None else "full" if full == 0 else altstatus.dur(full),
                  money(row["copper"]), altstatus.dur(row["played"]),
                  "online" if row.get("online") else altstatus.dur(row["offline_seconds"]),
-                 row["zone"] or row["bind"] or ""),
+                 row["zone"] or row["bind"] or "",
+                 ", ".join(a[1] for a in alerts)),
                 {"Character": name.lower(), "Lvl": row["level"],
                  "Class": row["class"].lower(), "Race": row["race"].lower(),
                  "iLvl": gear.get("ail") or 0,
-                 "XP": row["xp_pct"] or 0, "Rested": row["rest_pct_est"] or 0,
+                 "XP": row["xp_pct"] or 0, "To level": to_level or 0,
+                 "Rested": row["rest_pct_est"] or 0,
+                 "Full in": -1 if full is None else full,
                  "Gold": row["copper"], "Played": row["played"],
                  "Offline": row["offline_seconds"],
-                 "Parked": (row["zone"] or row["bind"] or "").lower()},
-                tags=("dim",) if stale else ())
+                 "Parked": (row["zone"] or row["bind"] or "").lower(),
+                 "Alerts": -len(alerts)},
+                tags=("dim",) if stale else ("cls_" + row["class"],))
         chars_tab.footer.configure(
             text="%d of %d characters   ·   %s in total   ·   %s played"
                  % (len(rows), len(characters),
                     theme.money(sum(r["copper"] for r in rows)),
                     altstatus.dur(sum(r["played"] for r in rows))))
         chars_tab.resort()
+        fill_alerts([short(r["name"]) for r in rows])
 
     # ---- Equipment --------------------------------------------------------
     equip_frame = ttk.Frame(notebook)
@@ -2254,6 +2413,8 @@ def launch(sv_dir):
         whichever of the Equipment or Zones tabs is showing."""
         if notebook.select() == str(zone_frame):
             return zone_picked() or picked_character()
+        if notebook.select() != str(equip_frame) and focus["who"] in by_name:
+            return focus["who"]               # Characters, Bags and the rest
         return picked_character() or zone_picked()
 
     # ---- details panel ------------------------------------------------------
@@ -2371,6 +2532,14 @@ def launch(sv_dir):
             open_quest(value)
         elif kind == "compare":
             compare_selected(picked=[value])
+        elif kind == "char":
+            open_character(value)
+        elif kind == "bags":
+            open_baganator(value)
+        elif kind == "equip":
+            go_to(equip_frame, value)
+        elif kind == "zones":
+            go_to(zone_frame, value)
         elif kind == "url":
             import webbrowser
             webbrowser.open(value)
@@ -2743,6 +2912,163 @@ def launch(sv_dir):
             parts.append(("Nothing in the chain can be picked up yet.\n", "dim"))
         return parts
 
+    def quest_planner():
+        """Questie's data (gearplan.Planner), read on first use."""
+        if planner.get("obj") is None and gearplan:
+            try:
+                planner["obj"] = gearplan.Planner(sv_dir)
+            except Exception:
+                return None
+        return planner.get("obj")
+
+    def quest_log_parts(who):
+        """The character's quest log for the details panel, by zone: each
+        quest with its place in a chain and who to hand it in to."""
+        log = sorted(quest_logs.get(who) or ())
+        if not log:
+            return [("No quests in the log (or Questie and DataStore_Quests "
+                     "haven't seen it).\n", "dim")]
+        plan = quest_planner()
+        zx = quest_zone_xp() if plan else None
+        if plan is None:
+            return [("%d quests in the log; Questie is needed to name them.\n" % len(log),
+                     "dim")]
+        row = by_name.get(who) or {}
+        done = plan.completed.get(who, set())
+        by_zone = defaultdict(list)
+        for qid in log:
+            try:
+                d = plan.db.quest_details(qid, plan.zones) or {}
+            except Exception:
+                d = {}
+            by_zone[d.get("zone") or "Elsewhere"].append((qid, d))
+        parts = []
+        for zone in sorted(by_zone, key=lambda z: (z == "Elsewhere", z)):
+            parts.append(("%s\n" % zone, "sub"))
+            for qid, d in sorted(by_zone[zone], key=lambda t: t[1].get("level") or 0):
+                parts.append(("\t", ""))
+                parts.append((d.get("name") or "quest %d" % qid, "", ("quest", qid)))
+                bits = ["[%d]" % d["level"]] if d.get("level") else []
+                try:
+                    steps = zx.chain(qid, row.get("class"), row.get("race")) if zx else []
+                except Exception:
+                    steps = []
+                if steps:
+                    depth = dict(steps)
+                    bits.append("step %d of %d" % (depth.get(qid, 1), max(depth.values())))
+                ends = [name for kind, _x, name, _z in (d.get("ends") or [])
+                        if kind == "npc"][:1]
+                if ends:
+                    bits.append("hand in to %s" % ends[0])
+                if qid in done:
+                    bits.append("done")
+                parts.append(("  " + "  ·  ".join(bits) + "\n", "dim"))
+        return parts
+
+    def open_character(name):
+        """A character at a glance in the details panel."""
+        row = by_name.get(name)
+        if not row:
+            return
+        focus["who"] = name
+        text = detail_window(("char", name), name, lambda: open_character(name))
+        if text is None:
+            return
+        text.tag_configure("cls", foreground=theme.class_colour(row["class"]),
+                           font=(theme.FAMILY, 13, "bold"))
+        text.tag_configure("warn", foreground=theme.WARN)
+        gear = equipment.get(name) or {}
+        parts = [(name + "\n", "cls")]
+        line = "Level %d %s %s" % (row["level"], row["race"], row["class"])
+        if gear.get("guild"):
+            line += "  <%s>" % gear["guild"]
+        parts.append((line + "\n", "dim"))
+        parts.append(("%s\n" % ("Online now" if row.get("online") else
+                                 "Logged out %s ago, at %s" % (
+                                     altstatus.dur(row["offline_seconds"]),
+                                     row["zone"] or row["bind"] or "?")), "dim"))
+        if row.get("max_xp"):
+            parts.append(("\n%s / %s XP (%.0f%%), %s to level %d\n" % (
+                format(row["xp"], ","), format(row["max_xp"], ","), row["xp_pct"] or 0,
+                format(row["max_xp"] - row["xp"], ","), row["level"] + 1), ""))
+            full = row.get("rest_full_seconds")
+            parts.append(("Rested %s (%.0f%%)%s\n" % (
+                format(row.get("rest_xp_est") or 0, ","), row.get("rest_pct_est") or 0,
+                ", full" if full == 0 else ", full in %s" % altstatus.dur(full)
+                if full else ""), "gain" if full == 0 else ""))
+        parts.append(("%s   ·   played %s" % (money(row["copper"]),
+                                             altstatus.dur(row["played"])), ""))
+        if gear.get("ail"):
+            parts.append(("   ·   item level %.1f" % gear["ail"], ""))
+        parts.append(("\n", ""))
+
+        alerts = char_alerts(name)
+        if alerts:
+            parts.append(("\nAlerts\n", "sub"))
+            for style, _short, long_text in alerts:
+                parts.append(("\t%s\n" % long_text, style))
+
+        profs = prof_rows.get(name) or {}
+        if profs:
+            parts.append(("\nProfessions\n", "sub"))
+            for profession, (rank, maximum) in sorted(
+                    profs.items(), key=lambda t: (t[0] in SECONDARY, t[0])):
+                parts.append(("\t%s %s" % (profession, "%d/%d" % (rank, maximum)
+                                            if maximum else rank), ""))
+                step = next_rank(profession, rank, maximum, row["level"])
+                if step:
+                    parts.append(("  " + step[1].split(": ", 1)[1],
+                                  "gain" if step[0] == "ready" else "dim"))
+                parts.append(("\n", ""))
+
+        b = bags.get(name)
+        parts.append(("\nBags  ", "sub"))
+        parts.append(("show", "", ("bags", name)))
+        parts.append(("\n", ""))
+        if b:
+            free = sum(g["free"] for g in b["bags"])
+            total = sum(g["slots"] for g in b["bags"])
+            parts.append(("\t%d of %d bag slots free" % (free, total),
+                          "bad" if free <= BAGS_WARN_FREE else ""))
+            if b["bank"] is not None:
+                parts.append(("   ·   bank %d of %d free" % (
+                    sum(g["free"] for g in b["bank"]),
+                    sum(g["slots"] for g in b["bank"])), ""))
+            else:
+                parts.append(("   ·   bank not opened yet", "dim"))
+            parts.append(("\n", ""))
+        else:
+            parts.append(("\tNot in Syndicator yet\n", "dim"))
+
+        letters = mail.get(name) or []
+        if letters:
+            parts.append(("\nMail (%d)\n" % len(letters), "sub"))
+            for l in letters[:6]:
+                parts.append(("\t", ""))
+                if l["item_id"]:
+                    parts.append((l["name"], "", ("item", l["item_id"])))
+                    if l["count"] > 1:
+                        parts.append((" x%d" % l["count"], ""))
+                elif l["money"]:
+                    parts.append((money(l["money"]), ""))
+                else:
+                    parts.append((l["name"], ""))
+                left = l["left"]
+                parts.append(("  %s%s\n" % (
+                    "may have run out" if left <= 0 else
+                    "%s left" % altstatus.dur(left * 86400),
+                    ", then deleted" if l["returned"] else ""),
+                    "bad" if left <= MAIL_WARN_DAYS else "dim"))
+            if len(letters) > 6:
+                parts.append(("\t... and %d more\n" % (len(letters) - 6), "dim"))
+
+        parts.append(("\nQuest log (%d)\n" % len(quest_logs.get(name) or ()), "sub"))
+        parts += quest_log_parts(name)
+        parts += [("\n", ""), ("Equipment", "", ("equip", name)), ("   ·   ", "dim"),
+                  ("Zones", "", ("zones", name)), ("   ·   ", "dim"),
+                  ("Bags and bank", "", ("bags", name))]
+        rich_text(text, parts)
+
     def hit_where(s, with_zone=False):
         """Where one upgrade comes from, for the details pane."""
         if s["kind"] in ("dungeon", "raid"):
@@ -3059,6 +3385,9 @@ def launch(sv_dir):
     ttk.Label(zone_bar, text="levels above the character").pack(side="left")
     zone_button = ttk.Button(zone_bar, text="Check upgrades")
     zone_button.pack(side="left", padx=(14, 0))
+    quest_log_button = ttk.Button(zone_bar, text="Quest log", command=lambda: (
+        nav["stack"].clear(), open_character(zone_picked()) if zone_picked() else None))
+    quest_log_button.pack(side="left", padx=(6, 0))
     zone_note = ttk.Label(zone_box, anchor="w", padding=(2, 4), justify="left")
     zone_note.pack(side="top", fill="x")
     zone_note.bind("<Configure>", lambda e: zone_note.configure(
@@ -3352,6 +3681,11 @@ def launch(sv_dir):
     # keeps to the columns worth scanning and sorting.
     recipe_tab.tree.configure(displaycolumns=("Recipe", "Category", "Skill-up", "Can make",
                                               "Vendor cost"))
+    add_help(prof_frame, "Ranks",
+             "Each character's rank and cap in every profession they know. A \u25b2 means "
+             "the next rank (Journeyman at 50, Expert at 125, Artisan at 200, with levels "
+             "10, 20 and 35) can be learned now; Cooking, First Aid and Fishing take a "
+             "book or quest for it. Click a cell for that character's recipes.")
     add_help(prof_frame, "Recipes",
              "Click a recipe for its reagents, what this character has of each, and what "
              "the vendor ones cost. Skill-up chance: orange always, yellow usually, green "
@@ -3486,6 +3820,10 @@ def launch(sv_dir):
                     text = ""                     # blank, so the ranks stand out
                 elif maximum:
                     text = "%d/%d" % (rank, maximum)
+                    step = next_rank(profession, rank, maximum,
+                                     (by_name.get(who) or {}).get("level") or 0)
+                    if step and step[0] == "ready":
+                        text += "  \u25b2"       # the next rank can be learned
                 else:
                     text = str(rank)
                 values.append(text)
@@ -4133,10 +4471,13 @@ def launch(sv_dir):
 
     def char_menu(iid):
         who = chars_tab.tree.set(iid, "Character")
-        return [("Equipment and upgrades", lambda: go_to(equip_frame, who)),
+        return [("Summary and quest log", lambda: (nav["stack"].clear(),
+                                                    open_character(who))),
+                ("Equipment and upgrades", lambda: go_to(equip_frame, who)),
                 ("Best zones to quest", lambda: go_to(zone_frame, who)),
                 ("Bags and bank", lambda: open_baganator(who))]
     chars_tab.context_menu(char_menu)
+    on_click(chars_tab, lambda iid: open_character(chars_tab.tree.set(iid, "Character")))
     chars_tab.tree.bind("<Double-1>", lambda e: chars_tab.tree.identify_row(e.y) and go_to(
         equip_frame, chars_tab.tree.set(chars_tab.tree.identify_row(e.y), "Character")))
 
@@ -4374,7 +4715,7 @@ def launch(sv_dir):
     def apply(fresh):
         nonlocal characters, equipment, prof_names, prof_rows, items, by_name, order
         nonlocal prof_from_skillet, recipes, item_names, vendor_ids, vendor_prices
-        nonlocal factions, reps, faction_groups, skills, bags, quest_logs
+        nonlocal factions, reps, faction_groups, skills, bags, quest_logs, mail
         old_profs = prof_names
         characters = fresh["characters"]
         equipment = fresh["equipment"]
@@ -4387,6 +4728,7 @@ def launch(sv_dir):
         skills = fresh["skills"]
         bags = fresh["bags"]
         quest_logs = fresh["quest_logs"]
+        mail = fresh["mail"]
         by_name = {short(r["name"]): r for r in characters}
         order = ordered_names()
         if prof_names != old_profs:
