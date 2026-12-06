@@ -4080,13 +4080,12 @@ def launch(sv_dir):
              "Sells for is one craft at its usual price, less the 5% the auction house "
              "keeps. Reagents cost what a vendor charges where a vendor sells them (seen "
              "with the Forever Alt Status addon), otherwise their usual price; ? means "
-             "a reagent has no price. Made by lists who knows it, with the skill-up "
-             "colour for each (orange, yellow, green or grey), and who could learn it "
+             "a reagent has no price. Made by lists who knows it, each name in its "
+             "skill-up colour (orange, yellow, green or grey), and who could learn it "
              "now. Recipes nobody has yet are in italics, with How to learn from "
              "AtlasLoot's recipe data (trainer unless a recipe item teaches it, ? where "
              "AtlasLoot doesn't say for a Forever recipe); untick "
-             "Recipes they could learn to hide them. Click a row to see the names in "
-             "their skill-up colours.")
+             "Recipes they could learn to hide them.")
     add_help(market_frame, "Selling",
              "What your shown characters hold in bags, bank and mail that has an auction "
              "price, most valuable first, at the usual price. Listed is how many were up "
@@ -4129,6 +4128,12 @@ def launch(sv_dir):
                      "7-day"),
                     (250, 60, 230, 90, 100, 90, 70, 70),
                     {"Count", "Each", "Total", "Last scan", "Listed", "7-day"})
+    # With Pillow, Made by moves into the tree column as a small picture of the
+    # names, each in its skill-up colour (a table cell holds only one colour).
+    if ImageTk:
+        CRAFT_COLUMNS = tuple(
+            tuple(v for c, v in zip(CRAFT_COLUMNS[0], part) if c != "Made by")
+            for part in CRAFT_COLUMNS[:2]) + (CRAFT_COLUMNS[2],)
     market_tab = Table("Market", *CRAFT_COLUMNS, parent=market_split)
     market_tab.tree.tag_configure("loss", foreground=theme.BAD)
     market_tab.tree.tag_configure("gain", foreground=theme.GOOD)
@@ -4164,6 +4169,56 @@ def launch(sv_dir):
         return names.get(item_id) or "item %d" % item_id
 
     COLOUR_WORD = {0: "orange", 1: "yellow", 2: "green", 3: "grey"}
+    name_pictures = {}                   # (parts, size) -> PhotoImage
+    picture_font = {}
+
+    def names_font():
+        """A TrueType font for drawing names, at the window's text size."""
+        from PIL import ImageFont
+        size = max(8, int(round(theme.SIZE * float(root.tk.call("tk", "scaling")))))
+        if size not in picture_font:
+            windows = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts")
+            for path in (os.path.join(windows, "segoeui.ttf"),
+                         os.path.join(windows, "arial.ttf"),
+                         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                         "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+                         "/Library/Fonts/Arial.ttf"):
+                try:
+                    picture_font[size] = ImageFont.truetype(path, size)
+                    break
+                except OSError:
+                    continue
+            else:
+                picture_font[size] = ImageFont.load_default()
+        return picture_font[size]
+
+    def names_picture(row):
+        """Made by as a picture: each name in its skill-up colour, then who
+        could learn it (dimmed label). None without Pillow."""
+        if not ImageTk:
+            return None
+        from PIL import ImageDraw
+        parts = []
+        for n, (who, colour) in enumerate(by_colour(row["makers"])):
+            parts.append(((", " if n else "") + who, theme.DIFFICULTY.get(colour, theme.TEXT)))
+        if row.get("learners"):
+            parts.append((("   " if parts else "") + "could learn: ", theme.FAINT))
+            for n, (who, colour) in enumerate(by_colour(row["learners"])):
+                parts.append(((", " if n else "") + who,
+                              theme.DIFFICULTY.get(colour, theme.TEXT)))
+        key = (tuple(parts), theme.SIZE)
+        if key not in name_pictures:
+            font = names_font()
+            width = int(sum(font.getlength(text) for text, _ in parts)) + 4
+            height = theme.row_height() - 2
+            picture = Image.new("RGBA", (max(width, 1), height), (0, 0, 0, 0))
+            draw = ImageDraw.Draw(picture)
+            x = 0.0
+            for text, colour in parts:
+                draw.text((x, height / 2), text, font=font, fill=colour, anchor="lm")
+                x += font.getlength(text)
+            name_pictures[key] = ImageTk.PhotoImage(picture)
+        return name_pictures[key]
 
     def by_colour(people):
         return sorted(people, key=lambda p: (p[1] if p[1] is not None else 9, p[0].lower()))
@@ -4194,6 +4249,13 @@ def launch(sv_dir):
         columns = CRAFT_COLUMNS if crafting else SELL_COLUMNS
         if market_tab.columns != columns[0]:
             market_tab.set_columns(*columns)
+        if crafting and ImageTk:
+            market_tab.tree.configure(show=("tree", "headings"))
+            market_tab.tree.heading("#0", text="Made by", anchor="w",
+                                    command=lambda: market_tab.sort("Made by"))
+            market_tab.tree.column("#0", width=px(240), stretch=False, minwidth=px(80))
+        else:
+            market_tab.tree.configure(show="headings")
         if crafting:
             market_tick.pack(side="left", padx=(14, 0))
             market_learn_tick.pack(side="left", padx=(14, 0))
@@ -4232,19 +4294,26 @@ def launch(sv_dir):
                     ("gain",) if profit else ()
                 if not row["makers"]:
                     tags += ("learnable",)
-                market_rows[market_tab.add(
-                    (label, row["profession"], who_text, learn, money(row["sells"]),
-                     "?" if row["cost"] is None else money(row["cost"]),
-                     "?" if profit is None else
-                     ("-" + money(-profit) if profit < 0 else money(profit)),
-                     "" if listed is None else format(listed, ","), change_text(change)),
+                cells = (label, row["profession"], who_text, learn, money(row["sells"]),
+                         "?" if row["cost"] is None else money(row["cost"]),
+                         "?" if profit is None else
+                         ("-" + money(-profit) if profit < 0 else money(profit)),
+                         "" if listed is None else format(listed, ","), change_text(change))
+                picture = names_picture(row)
+                if picture:
+                    cells = cells[:2] + cells[3:]
+                iid = market_tab.add(
+                    cells,
                     {"Item": label.lower(), "Profession": row["profession"].lower(),
                      "Made by": (not row["makers"], who_text.lower()),
                      "How to learn": learn, "Sells for": row["sells"],
                      "Reagents": row["cost"] if row["cost"] is not None else 1e12,
                      "Profit": profit if profit is not None else -1e12,
                      "Listed": listed or 0, "7-day": change if change is not None else -9},
-                    tags=tags)] = (row["item"], row)
+                    tags=tags)
+                if picture:
+                    market_tab.tree.item(iid, image=picture)
+                market_rows[iid] = (row["item"], row)
                 shown_rows += 1
             good = sum(1 for r in rows if (r["profit"] or 0) > 0)
             known = sum(1 for r in rows if r["makers"])

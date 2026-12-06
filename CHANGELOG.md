@@ -1,5 +1,10 @@
 # What's new
 
+## 1.2.1
+
+- Market: Made by shows each character's name in their skill-up colour (orange,
+  yellow, green or grey) instead of the colour's name in brackets.
+
 ## 1.2.0
 
 - **Crafting profit shows recipes your characters could learn.** Recipes nobody has yet,
