@@ -1,0 +1,329 @@
+-- Forever Alt Status: the companion addon for the Forever Alt Status window.
+-- Nothing to do in game. It notes, for each character you log in with:
+--   * weapon, armour and Defense skills (when you log in and when they change)
+--   * professions and every learned recipe, with its reagents, colour and
+--     what it makes (when you open a profession window)
+-- and, for every character, what vendors charge (when you open a vendor;
+-- the cheapest price seen wins). It replaces the older VendorPrices addon.
+--
+-- Saved as ForeverAltStatusDB = {
+--   v = 1,
+--   vendor = { [itemID] = { name, price (copper per purchase), stack, vendor, zone, seen } },
+--   categories = { [categoryID] = { name, order } },
+--   chars = { ["First Last"] = {
+--       class, level, seen,
+--       skills = { [skillLineID] = { rank, max } },
+--       professions = { [name] = { rank, max, line } },
+--       recipes = { [profession] = { at = skill when read, seen,
+--           list = { [recipeID] = { name, colour (0 orange .. 3 grey), category,
+--                                   item, made, reagents = { { itemID, qty }, ... } } } } },
+--   } },
+-- }
+--
+-- /fas            what is recorded
+-- /fas 2678       what a vendor charges for one item ID
+
+local frame = CreateFrame("Frame")
+local TS = C_TradeSkillUI
+local secret = issecretvalue or function() return false end
+
+local function Print(msg)
+    print("|cff33ff99Forever Alt Status|r: " .. msg)
+end
+
+-- A plain number or string the game gave us, or nil.
+local function Num(v)
+    if v == nil or secret(v) or type(v) ~= "number" then return nil end
+    return v
+end
+local function Str(v)
+    if v == nil or secret(v) or type(v) ~= "string" or v == "" then return nil end
+    return v
+end
+
+local function DB()
+    ForeverAltStatusDB = ForeverAltStatusDB or {}
+    local db = ForeverAltStatusDB
+    db.v = 1
+    db.vendor = db.vendor or {}
+    db.categories = db.categories or {}
+    db.chars = db.chars or {}
+    return db
+end
+
+-- Forever names are "First Last"; UnitName gives the two parts separately.
+local function Me()
+    local first, last = UnitName("player")
+    first, last = Str(first), Str(last)
+    if not first then return nil end
+    local key = last and (first .. " " .. last) or first
+    local db = DB()
+    local c = db.chars[key] or {}
+    db.chars[key] = c
+    local _, class = UnitClass("player")
+    c.class = Str(class) or c.class
+    c.level = Num(UnitLevel("player")) or c.level
+    c.seen = time()
+    return c
+end
+
+---------------------------------------------------------------------------
+-- Weapon, armour and Defense skills (Classic's skill line IDs)
+---------------------------------------------------------------------------
+local SKILLS = {
+    43, 55, 44, 172, 54, 160, 173, 473, 136, 229, 162, -- melee and Unarmed
+    45, 46, 226, 176, 228,                            -- ranged and wands
+    95,                                               -- Defense
+    415, 414, 413, 293, 433,                          -- cloth, leather, mail, plate, shields
+}
+
+local function ReadSkill(id)
+    if C_SkillInfo and C_SkillInfo.GetSkillLineInfoByID then
+        local ok, s = pcall(C_SkillInfo.GetSkillLineInfoByID, id)
+        if ok and type(s) == "table" then
+            local rank, most = Num(s.rank), Num(s.maxRank)
+            if rank and most then return rank, most end
+        end
+    end
+end
+
+-- Older clients only have the numbered skills list, which gives names.
+local SKILL_IDS = {
+    ["Swords"] = 43, ["Two-Handed Swords"] = 55, ["Axes"] = 44, ["Two-Handed Axes"] = 172,
+    ["Maces"] = 54, ["Two-Handed Maces"] = 160, ["Daggers"] = 173, ["Fist Weapons"] = 473,
+    ["Staves"] = 136, ["Polearms"] = 229, ["Unarmed"] = 162, ["Bows"] = 45, ["Guns"] = 46,
+    ["Crossbows"] = 226, ["Thrown"] = 176, ["Wands"] = 228, ["Defense"] = 95,
+    ["Cloth"] = 415, ["Leather"] = 414, ["Mail"] = 413, ["Plate Mail"] = 293, ["Shield"] = 433,
+}
+
+local function ReadSkillsByName(found)
+    if not (GetNumSkillLines and GetSkillLineInfo) then return end
+    for i = 1, GetNumSkillLines() do
+        local name, header, _, rank, _, _, most = GetSkillLineInfo(i)
+        local id = Str(name) and not header and SKILL_IDS[name]
+        if id and Num(rank) and Num(most) then found[id] = { rank = rank, max = most } end
+    end
+end
+
+local function ScanSkills()
+    local c = Me()
+    if not c then return end
+    local found = {}
+    for _, id in ipairs(SKILLS) do
+        local rank, most = ReadSkill(id)
+        if rank then found[id] = { rank = rank, max = most } end
+    end
+    if not found[95] then ReadSkillsByName(found) end
+    -- Every character has Defense: without it the list isn't ready yet.
+    if found[95] then c.skills = found end
+end
+
+---------------------------------------------------------------------------
+-- Professions and recipes
+---------------------------------------------------------------------------
+local function ScanProfessions(c)
+    if not (GetProfessions and GetProfessionInfo) then return end
+    local list = { GetProfessions() }
+    local profs = {}
+    for i = 1, 6 do
+        local index = list[i]
+        if index then
+            local name, _, rank, most, _, _, line = GetProfessionInfo(index)
+            name = Str(name)
+            if name and Num(rank) then
+                profs[name] = { rank = rank, max = Num(most) or 0, line = Num(line) }
+            end
+        end
+    end
+    if next(profs) then
+        -- Recipes of a profession that was unlearned go with it.
+        if c.recipes then
+            for name in pairs(c.recipes) do
+                if not profs[name] then c.recipes[name] = nil end
+            end
+        end
+        c.professions = profs
+    end
+end
+
+local function WindowProfession()
+    local ok, info = pcall(TS.GetBaseProfessionInfo)
+    if not ok or type(info) ~= "table" then return nil end
+    return Str(info.professionName) or Str(info.parentProfessionName)
+end
+
+local function RecipeProfession(id)
+    if not TS.GetProfessionInfoByRecipeID then return nil end
+    local ok, info = pcall(TS.GetProfessionInfoByRecipeID, id)
+    if not ok or type(info) ~= "table" then return nil end
+    return Str(info.professionName) or Str(info.parentProfessionName)
+end
+
+local function Category(db, id)
+    id = Num(id)
+    if not id or db.categories[id] or not TS.GetCategoryInfo then return id end
+    local ok, cat = pcall(TS.GetCategoryInfo, id)
+    if ok and type(cat) == "table" and Str(cat.name) then
+        db.categories[id] = { name = cat.name, order = Num(cat.uiOrder) or 0 }
+    end
+    return id
+end
+
+local function OutputItem(id, s)
+    local item = s and Num(s.outputItemID)
+    if not item and TS.GetRecipeItemLink then
+        local ok, link = pcall(TS.GetRecipeItemLink, id)
+        link = ok and Str(link)
+        item = link and tonumber(link:match("|Hitem:(%d+)"))
+    end
+    if item and item > 0 then return item end
+end
+
+local function Reagents(s)
+    local out = {}
+    local slots = s and s.reagentSlotSchematics
+    if type(slots) ~= "table" then return out end
+    for _, slot in ipairs(slots) do
+        local r = type(slot.reagents) == "table" and slot.reagents[1]
+        local item, qty = r and Num(r.itemID), Num(slot.quantityRequired)
+        if item and qty then out[#out + 1] = { item, qty } end
+    end
+    return out
+end
+
+local function ScanRecipes()
+    if not (TS and TS.GetAllRecipeIDs and TS.GetRecipeInfo) then return end
+    if TS.IsTradeSkillReady and not TS.IsTradeSkillReady() then return end
+    if TS.IsTradeSkillLinked and TS.IsTradeSkillLinked() then return end
+    if TS.IsTradeSkillGuild and TS.IsTradeSkillGuild() then return end
+    local c = Me()
+    if not c then return end
+    ScanProfessions(c)
+    local prof = WindowProfession()
+    if not prof then return end
+    local db = DB()
+    local list, any = {}, false
+    for _, id in ipairs(TS.GetAllRecipeIDs() or {}) do
+        local r = TS.GetRecipeInfo(id)
+        -- The game's list can hold another profession's recipes after switching
+        -- windows, so each learned one is checked.
+        if type(r) == "table" and r.learned and Str(r.name) then
+            local own = RecipeProfession(id)
+            if own == nil or own == prof then
+                any = true
+                local s
+                if TS.GetRecipeSchematic then
+                    local ok, got = pcall(TS.GetRecipeSchematic, id, false)
+                    s = ok and type(got) == "table" and got or nil
+                end
+                local colour = Num(r.relativeDifficulty)
+                list[id] = {
+                    name = r.name,
+                    colour = (colour and colour >= 0 and colour <= 3) and colour or nil,
+                    category = Category(db, r.categoryID),
+                    item = OutputItem(id, s),
+                    made = s and Num(s.quantityMin) or 1,
+                    reagents = Reagents(s),
+                }
+            end
+        end
+    end
+    if not any then return end           -- the wrong list: try again on the next update
+    local known = c.professions and c.professions[prof]
+    c.recipes = c.recipes or {}
+    c.recipes[prof] = { at = known and known.rank, seen = time(), list = list }
+end
+
+---------------------------------------------------------------------------
+-- Vendor prices
+---------------------------------------------------------------------------
+-- Classic-era clients have GetMerchantItemInfo; newer ones moved it to
+-- C_MerchantFrame.GetItemInfo, which returns a table. Accept either.
+local function MerchantItem(index)
+    if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+        local info = C_MerchantFrame.GetItemInfo(index)
+        if info then
+            return info.name, info.price, info.stackCount, info.hasExtendedCost
+        end
+        return nil
+    end
+    local name, _, price, stack, _, _, _, extended = GetMerchantItemInfo(index)
+    return name, price, stack, extended
+end
+
+local function ScanVendor()
+    local items = DB().vendor
+    local vendor = UnitName("npc") or "?"
+    local zone = GetRealZoneText and GetRealZoneText() or ""
+    for i = 1, GetMerchantNumItems() do
+        local link = GetMerchantItemLink(i)
+        local id = link and tonumber(link:match("item:(%d+)"))
+        local name, price, stack, extended = MerchantItem(i)
+        -- Gold-only items; token and honour costs are skipped.
+        if id and name and price and price > 0 and not extended then
+            stack = (stack and stack > 0) and stack or 1
+            local old = items[id]
+            if not old or (price / stack) <= (old.price / (old.stack or 1)) then
+                items[id] = { name = name, price = price, stack = stack,
+                              vendor = vendor, zone = zone, seen = time() }
+            else
+                old.seen = time()
+            end
+        end
+    end
+end
+
+---------------------------------------------------------------------------
+-- Events
+---------------------------------------------------------------------------
+local pending = {}
+local function Soon(key, fn, delay)
+    if pending[key] then return end
+    pending[key] = true
+    local function run() pending[key] = nil fn() end
+    if C_Timer and C_Timer.After then C_Timer.After(delay or 0.5, run) else run() end
+end
+
+local handlers = {
+    PLAYER_LOGIN = function() Soon("skills", ScanSkills, 3) end,
+    SKILL_LINES_CHANGED = function() Soon("skills", ScanSkills, 1) end,
+    TRADE_SKILL_SHOW = function() Soon("recipes", ScanRecipes) end,
+    TRADE_SKILL_LIST_UPDATE = function() Soon("recipes", ScanRecipes) end,
+    TRADE_SKILL_DATA_SOURCE_CHANGED = function() Soon("recipes", ScanRecipes) end,
+    MERCHANT_SHOW = ScanVendor,
+    MERCHANT_UPDATE = ScanVendor,
+}
+for event in pairs(handlers) do
+    pcall(frame.RegisterEvent, frame, event)      -- not every client has every event
+end
+frame:SetScript("OnEvent", function(_, event) handlers[event]() end)
+
+local function Count(t)
+    local n = 0
+    for _ in pairs(t or {}) do n = n + 1 end
+    return n
+end
+
+SLASH_FOREVERALTSTATUS1 = "/fas"
+SLASH_FOREVERALTSTATUS2 = "/foreveraltstatus"
+SlashCmdList.FOREVERALTSTATUS = function(msg)
+    local db = DB()
+    local id = tonumber(msg or "")
+    if id then
+        local r = db.vendor[id]
+        if r then
+            Print(string.format("%s: %s for %d, from %s (%s)", r.name,
+                GetCoinTextureString and GetCoinTextureString(r.price) or (r.price .. "c"),
+                r.stack or 1, r.vendor or "?", r.zone or "?"))
+        else
+            Print("no vendor price recorded for item " .. id .. " yet")
+        end
+        return
+    end
+    local c = Me()
+    local recipes = 0
+    for _, p in pairs(c and c.recipes or {}) do recipes = recipes + Count(p.list) end
+    Print(string.format("%d characters, %d vendor prices. This character: %d skills, %d recipes.",
+        Count(db.chars), Count(db.vendor), Count(c and c.skills), recipes))
+    Print("Open each profession window once to record its recipes.")
+end

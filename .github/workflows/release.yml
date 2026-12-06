@@ -1,7 +1,7 @@
 # Builds "Forever Alt Status.exe" (Windows, no Python needed) with PyInstaller.
 #
 # Push a tag such as v0.20.0 and the .exe, zipped with a Read Me PDF (from README-windows.md), licence
-# and the VendorPrices addon, is attached to a GitHub release of that name.
+# and the Forever Alt Status addon, is attached to a GitHub release of that name.
 # "Run workflow" on the Actions tab builds it without a release, as a
 # downloadable artifact, to try it first.
 name: Windows release

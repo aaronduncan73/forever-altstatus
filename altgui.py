@@ -75,24 +75,30 @@ WOWHEAD_QUEST_PAGE = "https://www.wowhead.com/forever/quest=%d"
 DEFAULT_SETTINGS = {"auto_download": True, "portraits": True}
 
 # What the Setup check lists: (name, AddOns folder, saved file or None,
-# how much it matters, what it gives the window). The first is required.
+# how much it matters, what it gives the window). The first is required;
+# "Older" rows are listed only when that addon is installed.
 ADDONS = (
     ("Altoholic", "Altoholic", "DataStore_Characters.lua", "Required",
      "Characters, gear, quests, mail, professions, reputations, bags and bank"),
-    ("VendorPrices", "VendorPrices", "VendorPrices.lua", "Recommended",
-     "What vendors charge for reagents (in the addon folder of this download)"),
+    ("Forever Alt Status", "ForeverAltStatus", "ForeverAltStatus.lua", "Recommended",
+     "Weapon skills, recipe names and reagents, and what vendors charge "
+     "(the addon folder of this download)"),
     ("Questie", "Questie", "Questie.lua", "For upgrades and Zones",
      "Quests done, quest rewards and quest XP"),
     ("AtlasLoot Classic", "AtlasLootClassic", None, "For upgrades",
      "Dungeon and raid drops"),
+    ("Skillet", "Skillet", "Skillet.lua", "Optional",
+     "Which reagents vendors sell, and recipe names for characters the companion "
+     "addon hasn't seen yet"),
     ("AltsForever", "AltsForever", "AltsForever.lua", "Optional",
-     "Weapon skills, and more exact profession ranks"),
-    ("Skillet", "Skillet", "Skillet.lua", "Recommended",
-     "Recipe names, reagents and colours, and which reagents vendors sell"),
+     "Another source of professions, recipes, reputations and weapon skills"),
     ("Baganator", "Baganator", "Syndicator.lua", "Optional",
      "Which bag items are soulbound, and more item names"),
     ("Auctionator", "Auctionator", "Auctionator.lua", "Optional",
      "Auction house prices"),
+    ("VendorPrices", "VendorPrices", "VendorPrices.lua", "Older",
+     "Replaced by the Forever Alt Status addon (its prices are still read; "
+     "you can remove it)"),
 )
 
 
@@ -2710,7 +2716,7 @@ def launch(sv_dir):
         return zone_state["cache"][key]
 
     def add_crafted(found, plan, itemdb, level, ahead):
-        """Gear your characters can make: recipes AltsForever has seen them
+        """Gear your characters can make: recipes they are known to have
         learn, plus (from Skillet's recipe list) recipes for professions they
         have but haven't learned yet, with the skill needed."""
         if planner.get("catalog") is None:
@@ -3206,8 +3212,7 @@ def launch(sv_dir):
     add_help(prof_frame, "Recipes",
              "Click a recipe for its reagents, what this character has of each, and what "
              "the vendor ones cost. Skill-up chance: orange always, yellow usually, green "
-             "sometimes, grey never. Can make counts bags and bank (not mail), as "
-             "AltsForever does.")
+             "sometimes, grey never. Can make counts bags and bank (not mail).")
 
     picked_prof = {"who": None, "prof": None}
 
@@ -3235,7 +3240,7 @@ def launch(sv_dir):
         if entry is None:
             recipe_heading.configure(
                 text="%s - %s %d/%d. No recipes recorded yet: open the %s window on %s "
-                     "once in game and AltsForever will save them."
+                     "once in game with the Forever Alt Status addon on."
                      % (who, prof, rank[0], rank[1], prof, who))
             return
 
@@ -3294,7 +3299,7 @@ def launch(sv_dir):
                         % entry["read_at"])
         if unpriced:
             bits.append("%d vendor reagent%s without a price: visit a vendor that sells "
-                        "%s with the VendorPrices addon on" % (
+                        "%s with the Forever Alt Status addon on" % (
                             len(unpriced), "" if len(unpriced) == 1 else "s",
                             "it" if len(unpriced) == 1 else "them"))
         if unnamed:
@@ -3392,13 +3397,14 @@ def launch(sv_dir):
     skill_tab = Table("Skills", ("Character", "Lvl"), (130, 45), {"Lvl"}, parent=rep_split)
     skill_tab.footer.pack_forget()
     add_help(rep_frame, "Reputation",
-             "Reputation from AltsForever (each character as of their last logout), in "
+             "Reputation from Altoholic (each character as of their last logout), in "
              "the game's colours; the bar under each is progress through that standing. "
              "Pick one character in Show (or click a name at the top) for just theirs, "
              "with how far each faction is from the next standing.")
     add_help(rep_frame, "Skills",
-             "Weapon skills and Defense from AltsForever: skill / cap; blank = not trained. "
-             "Missing for a character until AltsForever has read their skills.")
+             "Weapon skills and Defense from the Forever Alt Status addon (or AltsForever): "
+             "skill / cap; blank = not trained. Missing for a character until they've "
+             "logged in with it on.")
     rep_split.add(rep_box, weight=3)
     rep_split.add(skill_tab.frame, weight=2)
 
@@ -3444,7 +3450,7 @@ def launch(sv_dir):
         if not ordered:
             c.create_text(6, row_h * 1.5, anchor="w", fill=theme.DIM, font=font,
                           text="No reputations saved for %s yet: log in once with "
-                               "AltsForever on." % who)
+                               "Altoholic on." % who)
         c.configure(scrollregion=(0, 0, name_w + group_w + bar_w + px(200),
                                   (len(ordered) + 2) * row_h))
 
@@ -4256,13 +4262,14 @@ def launch(sv_dir):
     EMPTY = {
         "professions": "No professions yet.\n\nThey come from Altoholic (or AltsForever or "
                        "Skillet). Log each character in and out once after installing it.",
-        "recipes": "No recipes yet.\n\nOpen each profession window once in game; "
-                   "Altoholic saves the recipes when you log out. Their names and "
-                   "reagents come from Skillet or AltsForever.",
+        "recipes": "No recipes yet.\n\nOpen each profession window once in game "
+                   "with the Forever Alt Status addon on (it's in the addon folder of "
+                   "this download). Altoholic with Skillet works too.",
         "reputation": "No reputations yet.\n\nThey come from Altoholic (or AltsForever). "
                       "Log each character in and out once after installing it.",
-        "skills": "No weapon skills yet.\n\nThey come from AltsForever. Log each "
-                  "character in and out once after installing it.",
+        "skills": "No weapon skills yet.\n\nThey come from the Forever Alt Status "
+                  "addon (in the addon folder of this download). Log each character "
+                  "in and out once after installing it.",
         "bags": "No bags yet.\n\nThey come from Altoholic (or Baganator). Log each "
                 "character in and out once after installing it.",
         "items": "No items yet.\n\nBags, bank and mail come from Altoholic (or Baganator). "
@@ -4488,7 +4495,8 @@ def launch(sv_dir):
         game = _game_dir(sv_dir)
         win, text = text_window("Setup check", width=100, height=44)
         text.tag_configure("addon", tabs=(px(170), px(330)))
-        text.tag_configure("chars", tabs=(px(170), px(290), px(390), px(490), px(560)))
+        text.tag_configure("chars", tabs=(px(170), px(290), px(390), px(470),
+                                          px(570), px(640)))
         if first:
             text.insert("end", "Welcome to %s\n" % theme.APP_NAME, "h")
             text.insert("end", "Everything here is read from the files your addons save "
@@ -4497,6 +4505,8 @@ def launch(sv_dir):
         text.insert("end", "Addons\n", "h")
         for name, folder, saved, need, what in ADDONS:
             installed = os.path.isdir(os.path.join(game, "Interface", "AddOns", folder))
+            if need == "Older" and not installed:
+                continue
             path = os.path.join(sv_dir, saved) if saved else None
             has_data = bool(path) and os.path.exists(path)
             if has_data or (installed and not saved):
@@ -4516,13 +4526,13 @@ def launch(sv_dir):
         text.insert("end", "Characters\n", "h")
         text.insert("end", "Log each character in and out once after installing an addon, "
                     "and its data appears here.\n\n", "dim")
-        text.insert("end", "Character\tLast logout\tProfessions\tReputations\t"
-                    "Bags\tSkills\n", ("b", "chars"))
+        text.insert("end", "Character\tLast logout\tProfessions\tRecipes\t"
+                    "Reputations\tBags\tSkills\n", ("b", "chars"))
         for name in order:
             row = by_name[name]
             when = dt.datetime.fromtimestamp(logout_time(name)).strftime("%d %b %Y")
             text.insert("end", "%s (%d)\t%s" % (name, row["level"], when), "chars")
-            for data in (prof_rows, reps, bags, skills):
+            for data in (prof_rows, recipes, reps, bags, skills):
                 got = bool(data.get(name))
                 text.insert("end", "\t" + ("\u2713" if got else "\u2013"),
                             ("ok" if got else "dim", "chars"))

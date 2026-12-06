@@ -188,5 +188,33 @@ class AltoholicData(unittest.TestCase):
             shutil.rmtree(root)
 
 
+class CompanionAddon(unittest.TestCase):
+    """The Forever Alt Status addon's own saved file (sample-sv holds one the
+    addon wrote in a test run with made-up game answers)."""
+
+    def test_skills_and_professions(self):
+        fas = altdata.load_companion(SAMPLE)
+        skills = altdata.collect_skills({}, fas)["Ada"]
+        self.assertEqual(skills[95], (60, 70))
+        self.assertEqual(skills[136], (55, 70))
+        names, rows, _ = altdata.collect_professions(SAMPLE, {}, fas)
+        self.assertEqual(rows["Ada"]["Tailoring"], (75, 150))
+        self.assertEqual(names, ["Tailoring", "Cooking"])        # secondary last
+
+    def test_recipes_with_reagents(self):
+        recipes, names = altdata.collect_recipes(SAMPLE)
+        tailoring = {r["name"]: r for r in recipes["Ada"]["Tailoring"]["recipes"]}
+        self.assertEqual(set(tailoring), {"Brown Linen Vest", "Linen Cloak"})
+        vest = tailoring["Brown Linen Vest"]
+        self.assertEqual([(i, q) for i, q, _ in vest["reagents"]], [(2996, 2), (2320, 1)])
+        self.assertEqual((vest["category"], vest["colour"], vest["item"]), ("Chest", 2, 2568))
+        self.assertEqual(names[2568], "Brown Linen Vest")
+
+    def test_vendor_prices(self):
+        vendor, prices = altdata.collect_vendor(SAMPLE)
+        self.assertIn(2320, vendor)
+        self.assertEqual(prices[2678], 2.0)                       # 10c for 5
+
+
 if __name__ == "__main__":
     unittest.main()

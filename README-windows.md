@@ -30,18 +30,20 @@ rest still works without it.
 | Addon | Required? | What it adds |
 |---|---|---|
 | **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, gear, professions and recipes, reputations, bags, bank, mail and quests. |
-| **Skillet** | Recommended | Recipe names, reagents and colours. |
-| **VendorPrices** | Recommended | What vendors charge for reagents. It's in the `addon` folder here. |
+| **Forever Alt Status** | Recommended | Weapon skills, recipes with their reagents, and what vendors charge. It's in the `addon` folder here. |
 | **Questie** | For upgrades and Zones | Which quests each character has done, and the quest rewards, levels and XP. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances. |
-| **AltsForever** | Optional | Weapon skills. |
+| **Skillet** | Optional | Which reagents vendors sell. |
+| **AltsForever** | Optional | Another source of weapon skills and recipes. |
 | **Baganator** | Optional | Which bag items are soulbound. |
 | **Auctionator** | Optional | Auction house prices on the Items and Bags tabs. |
 
-To install VendorPrices, copy the `addon\VendorPrices` folder into
+To install the Forever Alt Status addon, copy the `addon\ForeverAltStatus` folder into
 `<WoW>\_forever_\Interface\AddOns\`, so that you end up with
-`...\Interface\AddOns\VendorPrices\VendorPrices.toc`. In game, just open any vendor and
-it notes their prices.
+`...\Interface\AddOns\ForeverAltStatus\ForeverAltStatus.toc`. Then, in game, log each
+character in once, open each of their profession windows once, and visit vendors as you
+normally would. Type `/fas` to see what it has recorded. If you have the older VendorPrices
+addon, you can remove it: its prices are still read.
 
 ## If it can't find your characters
 

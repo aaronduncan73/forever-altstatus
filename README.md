@@ -40,20 +40,23 @@ check** in the window shows which were found.
 | Addon | Required? | What it gives the tools |
 |---|---|---|
 | **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, where each character is parked (`DataStore_Characters`); equipped gear (`DataStore_Inventory`); professions, ranks and known recipes (`DataStore_Crafts`); reputations (`DataStore_Reputations`); bags and bank (`DataStore_Containers`); mail (`DataStore_Mails`); the quest log (`DataStore_Quests`). |
-| **Skillet** | Recommended | Recipe names, reagents and colour levels for the recipes Altoholic lists, and which reagents vendors sell. |
-| **VendorPrices** | Recommended | What vendors charge for reagents. It's a small addon included in this repository, see below. |
+| **Forever Alt Status** | Recommended | The companion addon in this repository's `addon` folder, see below. Weapon and Defense skills, every learned recipe with its reagents, colour and what it makes, and what vendors charge. Its professions and recipes are used ahead of every other addon's. |
 | **Questie** | For upgrades and Zones | Which quests each character has already done, and the quest database (`QuestieDB`) with quest rewards, levels, zones and quest XP. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances (`AtlasLootClassic_DungeonsAndRaids`). |
-| **AltsForever** | Optional | Weapon and Defense skills. Where it's installed, its professions, recipes and reputations are used ahead of Altoholic's (they're re-read at every login). |
+| **Skillet** | Optional | Which reagents vendors sell, and recipe names, reagents and colour levels for characters the companion addon hasn't seen yet. |
+| **AltsForever** | Optional | Another source of weapon skills, professions, recipes and reputations, for characters the companion addon hasn't seen. |
 | **Baganator** (includes **Syndicator**) | Optional | Which bag items are soulbound. Where it's installed, its bags, bank and mail are used ahead of Altoholic's. |
 | **Auctionator** | Optional | Auction house prices on the Items tab, and `Get-AHPrice.ps1`. |
 
-#### Installing VendorPrices
+#### Installing the Forever Alt Status addon
 
-Copy the `addon\VendorPrices` folder into
+Copy the `addon\ForeverAltStatus` folder into
 `<WoW>\_forever_\Interface\AddOns\` so that you end up with
-`...\Interface\AddOns\VendorPrices\VendorPrices.toc`. In game there's nothing to do: open
-any vendor and it notes their prices. `/vendorprices` says how many it has.
+`...\Interface\AddOns\ForeverAltStatus\ForeverAltStatus.toc`. In game there's little to
+do: log each character in once (for weapon skills), open each of their profession windows
+once (for recipes), and visit vendors as you normally would (for prices). `/fas` says what
+it has recorded. It replaces the older VendorPrices addon, whose saved prices are still
+read, so VendorPrices can be removed.
 
 ### 3. Internet (optional)
 
@@ -252,7 +255,7 @@ example `.\Get-AHPrice.ps1 -Args '--top','25'`.
 | `armory.py` | Character pictures from Blizzard's armory. |
 | `ahprice.py`, `Get-AHPrice.ps1` | Auctionator prices. |
 | `luasv.py` | Reads the addons' saved `.lua` files. |
-| `addon\VendorPrices\` | The VendorPrices addon. |
+| `addon\ForeverAltStatus\` | The companion addon. |
 
 ## Licence
 

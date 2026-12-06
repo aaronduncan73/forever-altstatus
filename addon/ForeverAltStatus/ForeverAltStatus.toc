@@ -1,0 +1,8 @@
+## Interface: 16001, 20506
+## Title: Forever Alt Status
+## Notes: Notes your characters' weapon skills, recipes and the prices vendors charge, for the Forever Alt Status window (/fas)
+## Author: Aaron
+## Version: 1.0.0
+## SavedVariables: ForeverAltStatusDB
+
+ForeverAltStatus.lua

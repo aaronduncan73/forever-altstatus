@@ -11,12 +11,15 @@ Sources:
     DataStore_Inventory.lua    equipped items, average item level
     DataStore_Quests.lua       quest logs (with Questie's journey)
     DataStore_Mails.lua        what's in each mailbox and when it runs out
+    ForeverAltStatus.lua       weapon skills, professions, recipes with
+                               reagents, vendor prices (the companion addon
+                               in this repository's addon folder)
     AltsForever.lua            current professions, ranks, caps and recipes
     Skillet.lua                profession ranks, only for a character
                                AltsForever has never seen
     Syndicator.lua             bag/bank/mail contents and item names
-    VendorPrices.lua           what vendors charge (the small addon in this
-                               repository's addon/VendorPrices folder)
+    VendorPrices.lua           what vendors charge (the older addon that
+                               ForeverAltStatus replaced; still read)
     Skillet's LibPeriodicTable which reagents vendors sell (read from the
                                addon folder, Interface/AddOns/Skillet)
     Auctionator.lua            prices                           (via ahprice)
@@ -181,6 +184,17 @@ def collect_equipment(sv_dir):
     return out
 
 
+def load_companion(sv_dir):
+    """The Forever Alt Status addon's saved table, or {} without it."""
+    data = _load(sv_dir, "ForeverAltStatus.lua").get("ForeverAltStatusDB")
+    return data if isinstance(data, dict) else {}
+
+
+def _companion_chars(fas):
+    """{short name: record} from the companion addon."""
+    return {short(k): c for k, c in (fas.get("chars") or {}).items() if isinstance(c, dict)}
+
+
 def load_altsforever(sv_dir):
     """AltsForever's whole saved table, or {} if the addon isn't installed."""
     return _load(sv_dir, "AltsForever.lua").get("AltsForeverDB") or {}
@@ -323,11 +337,17 @@ def collect_reputation(sv_dir, af=None):
     return names, reps, headings
 
 
-def collect_skills(af):
-    """{short name: {skillID: (rank, max)}} from AltsForever (rank*1000 + max)."""
+def collect_skills(af, fas=None):
+    """{short name: {skillID: (rank, max)}}: the companion addon's
+    {rank, max} records first, then AltsForever's (rank*1000 + max)."""
     out = {}
+    for who, c in _companion_chars(fas or {}).items():
+        skills = c.get("skills")
+        if isinstance(skills, dict) and skills:
+            out[who] = {int(k): (int(v.get("rank") or 0), int(v.get("max") or 0))
+                        for k, v in skills.items() if isinstance(v, dict)}
     for key, c in (af.get("chars") or {}).items():
-        if isinstance(c, dict) and isinstance(c.get("skills"), dict):
+        if isinstance(c, dict) and isinstance(c.get("skills"), dict) and short(key) not in out:
             out[short(key)] = {int(k): (int(v) // 1000, int(v) % 1000)
                                for k, v in c["skills"].items()}
     return out
@@ -382,18 +402,26 @@ def _datastore_professions(sv_dir):
     return out
 
 
-def collect_professions(sv_dir, af=None):
+def collect_professions(sv_dir, af=None, fas=None):
     """-> (ordered profession names, {character: {profession: (rank, max)}},
     names of characters that came from Skillet instead of AltsForever).
 
     AltsForever re-reads the professions at every login and whenever skills
     change, dropping any that were unlearned, so it is the source of truth.
-    Altoholic (DataStore_Crafts) covers everyone else, then Skillet."""
+    Altoholic (DataStore_Crafts) covers everyone else, then Skillet. The
+    companion addon, which reads them the same way, comes before all."""
     if af is None:
         af = load_altsforever(sv_dir)
+    if fas is None:
+        fas = load_companion(sv_dir)
     by_char = {}
+    for who, c in _companion_chars(fas).items():
+        profs = c.get("professions")
+        if isinstance(profs, dict) and profs:
+            by_char[who] = {name: (int(p.get("rank") or 0), int(p.get("max") or 0))
+                            for name, p in profs.items() if isinstance(p, dict)}
     for who, c in (af.get("chars") or {}).items():
-        if not isinstance(c, dict):
+        if not isinstance(c, dict) or short(who) in by_char:
             continue
         maxes = c.get("profMax") or {}
         by_char[short(who)] = {name: (rank or 0, maxes.get(name) or 0)
@@ -481,9 +509,10 @@ def collect_vendor(sv_dir):
     Which reagents vendors sell is Skillet's own rule: its LibPeriodicTable
     vendor list, plus what Skillet has seen on merchants (MissingVendorItems),
     minus its NotVendorItems. The VENDOR_REAGENTS table and anything the
-    VendorPrices addon has seen on a merchant count too.
+    companion addon (or the older VendorPrices) has seen on a merchant count too.
     Prices come only from what a vendor actually charged in game: the
-    VendorPrices addon first, then the few Skillet records that carry one."""
+    companion addon and VendorPrices first, then the few Skillet records that
+    carry one."""
     vendor = set(VENDOR_REAGENTS)
     prices = {}
     path = os.path.join(_game_dir(sv_dir), SKILLET_VENDOR_LIST)
@@ -521,7 +550,8 @@ def collect_vendor(sv_dir):
         except (TypeError, ValueError):
             pass
 
-    logged = (_load(sv_dir, "VendorPrices.lua").get("VendorPricesDB") or {}).get("items") or {}
+    logged = dict((_load(sv_dir, "VendorPrices.lua").get("VendorPricesDB") or {}).get("items") or {})
+    logged.update(load_companion(sv_dir).get("vendor") or {})
     for item_id, record in logged.items():
         if isinstance(record, dict) and record.get("price"):
             try:
@@ -551,7 +581,7 @@ def _parse_info(value):
             "made": num(6)}
 
 
-def collect_recipes(sv_dir, af=None):
+def collect_recipes(sv_dir, af=None, fas=None):
     """-> {character: {profession: {...}}} for each profession the character
     knows now and has opened at least once (AltsForever only learns recipes
     from the open profession window). Each profession:
@@ -562,6 +592,8 @@ def collect_recipes(sv_dir, af=None):
     and the second value is {itemID: name} for showing reagents."""
     if af is None:
         af = load_altsforever(sv_dir)
+    if fas is None:
+        fas = load_companion(sv_dir)
     info_all = af.get("recipeInfo") or {}
     categories = {}
     for cat_id, text in (af.get("recipeCategories") or {}).items():
@@ -588,10 +620,14 @@ def collect_recipes(sv_dir, af=None):
     names.update(skillet_vendor_names(sv_dir))
     names.update(wowhead_names())
     names.update(syndicator_names(sv_dir))
+    for item_id, record in (fas.get("vendor") or {}).items():
+        if isinstance(record, dict) and record.get("name"):
+            names.setdefault(int(item_id), record["name"])
+    professions = collect_professions(sv_dir, af, fas)[1]
 
-    out = {}
+    out = _companion_recipes(sv_dir, af, fas, professions, names)
     for who, c in (af.get("chars") or {}).items():
-        if not isinstance(c, dict):
+        if not isinstance(c, dict) or out.get(short(who)):
             continue
         profs, maxes = c.get("profs") or {}, c.get("profMax") or {}
         stock = defaultdict(int)
@@ -630,8 +666,7 @@ def collect_recipes(sv_dir, af=None):
                            "read_at": (c.get("recipesAt") or {}).get(prof),
                            "recipes": recipes}
         out[short(who)] = entry
-    # Characters AltsForever hasn't seen: Altoholic and Skillet.
-    professions = collect_professions(sv_dir, af)[1]
+    # Characters neither addon has seen: Altoholic and Skillet.
     extra = _datastore_recipes(sv_dir, professions, {w for w, e in out.items() if e})
     out.update(extra)
     if extra:
@@ -639,6 +674,68 @@ def collect_recipes(sv_dir, af=None):
             if info["item"] and info["name"] and info["item"] not in names:
                 names[info["item"]] = info["name"]
     return out, names
+
+
+def _companion_recipes(sv_dir, af, fas, professions, names):
+    """collect_recipes' shape from the companion addon, which saves every
+    learned recipe with its name, colour, category, item and reagents when a
+    profession window is opened. Recipe items' names go into `names`."""
+    categories = {}
+    for cat_id, cat in (fas.get("categories") or {}).items():
+        if isinstance(cat, dict):
+            categories[int(cat_id)] = (int(cat.get("order") or 0), cat.get("name") or "")
+    chars = _companion_chars(fas)
+    stock = {}
+    if any(c.get("recipes") for c in chars.values()):
+        # What each character carries: AltsForever's counts, else Altoholic's.
+        stock = _datastore_stock(sv_dir)
+        for key, c in (af.get("chars") or {}).items():
+            counts = defaultdict(int)
+            for bucket in ("bags", "bank"):
+                for item_id, count in ((c or {}).get(bucket) or {}).items():
+                    if isinstance(count, (int, float)):
+                        counts[int(item_id)] += int(count)
+            if counts:
+                stock[short(key)] = dict(counts)
+    out = {}
+    for who, c in chars.items():
+        mine = stock.get(who, {})
+        known = professions.get(who) or {}
+        entry = {}
+        for prof, record in (c.get("recipes") or {}).items():
+            if prof not in known or not isinstance(record, dict):
+                continue                      # unlearned since: never show it
+            skill, cap = known[prof]
+            recipes = []
+            for spell, r in (record.get("list") or {}).items():
+                if not isinstance(r, dict):
+                    continue
+                reagents = []
+                for pair in _vals(r.get("reagents")):
+                    pair = _as_list(pair)
+                    if len(pair) == 2:
+                        reagents.append((int(pair[0]), int(pair[1]), mine.get(int(pair[0]), 0)))
+                can = min((have // qty for _, qty, have in reagents if qty),
+                          default=None) if reagents else None
+                colour = r.get("colour")
+                if record.get("at") is not None and skill > record["at"] and colour is not None:
+                    colour = None                 # read at a lower skill: may be out of date
+                order, cat_name = categories.get(r.get("category"), (9999, ""))
+                item = r.get("item")
+                if item and r.get("name"):
+                    names.setdefault(int(item), r["name"])
+                recipes.append({
+                    "name": r.get("name") or "Recipe %s" % spell,
+                    "category": cat_name, "category_order": order,
+                    "colour": colour if colour in (0, 1, 2, 3) else None, "grey": None,
+                    "item": item, "made": r.get("made") or 1,
+                    "reagents": reagents, "can_make": can,
+                })
+            entry[prof] = {"skill": skill, "max": cap, "read_at": record.get("at"),
+                           "recipes": recipes}
+        if entry:
+            out[who] = entry
+    return out
 
 
 def _skillet_recipe_db(sv_dir):
@@ -1025,8 +1122,9 @@ def coin(copper):
 def load_all(sv_dir):
     """Every collect_* at once. Used at startup and by Refresh."""
     af = load_altsforever(sv_dir)
-    prof_names, prof_rows, from_skillet = collect_professions(sv_dir, af)
-    recipes, item_names = collect_recipes(sv_dir, af)
+    fas = load_companion(sv_dir)
+    prof_names, prof_rows, from_skillet = collect_professions(sv_dir, af, fas)
+    recipes, item_names = collect_recipes(sv_dir, af, fas)
     return {
         "characters": collect_characters(sv_dir),
         "equipment": collect_equipment(sv_dir),
@@ -1038,7 +1136,7 @@ def load_all(sv_dir):
         "vendor": collect_vendor(sv_dir),
         "items": collect_items(sv_dir),
         "reputation": collect_reputation(sv_dir, af),
-        "skills": collect_skills(af),
+        "skills": collect_skills(af, fas),
         "bags": collect_bags(sv_dir),
         "quest_logs": collect_quest_logs(sv_dir),
         "mail": collect_mail(sv_dir),
