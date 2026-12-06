@@ -41,6 +41,7 @@ import os
 import re
 import sys
 import threading
+import time
 from collections import defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -62,6 +63,10 @@ try:
 except ImportError:
     Image = ImageTk = None
 try:
+    import armory                                       # character pictures
+except ImportError:
+    armory = None
+try:
     import gearplan                                     # upgrade finder
 except ImportError:
     gearplan = None
@@ -72,7 +77,8 @@ WOWHEAD_QUEST_PAGE = "https://www.wowhead.com/forever/quest=%d"
 # auto_download: look up missing icons and item names on Wowhead without being
 # asked (when a bags window opens, a character is picked on the Equipment tab,
 # and at startup). Off means only the Data menu and Fetch buttons download.
-DEFAULT_SETTINGS = {"auto_download": True}
+# portraits: show each character's armory picture on the Equipment tab.
+DEFAULT_SETTINGS = {"auto_download": True, "portraits": True}
 
 
 def load_settings():
@@ -229,6 +235,7 @@ def collect_equipment(sv_dir):
         guild = raw_guild.split("..", 1)[-1] if isinstance(raw_guild, str) else None
 
         out[short(who)] = {
+            "full": who,                  # "First Surname", for the armory
             "slots": slots,
             "ail": record.get("averageItemLvl") or 0,
             "overall_ail": record.get("overallAIL") or 0,
@@ -1087,7 +1094,10 @@ def launch(sv_dir):
     equip_frame = ttk.Frame(notebook)
     add_help(equip_frame, "Gear",
              "The character's worn gear, in quality colours; hover an item for its "
-             "tooltip. Find upgrades checks loot and quest rewards up to the levels "
+             "tooltip, click it for its details and better choices for that slot. "
+             "The picture in the middle is the character as Blizzard's armory last "
+             "drew them (it needs the internet, and updates after they log out); "
+             "click it for their armory page. Find upgrades checks loot and quest rewards up to the levels "
              "ahead you choose, for the role picked for this character.")
     notebook.add(equip_frame, text="Equipment")
 
@@ -1232,7 +1242,128 @@ def launch(sv_dir):
                 lines.append("(no Wowhead data cached - use Data > Fetch)")
             bind_tip(box, lines, colour)
             bind_tip(text, lines, colour)
+            # A click shows the worn item in the details panel.
+            who = doll_shown["name"]
+            for widget in [box, text] + text.winfo_children():
+                widget.configure(cursor="hand2")
+                widget.bind("<ButtonRelease-1>",
+                            lambda e, w=who, s=slot_id: (hide_tip(), open_worn(w, s)))
         return box, text
+
+    # ---- the character's picture, from Blizzard's armory ------------------
+    portraits = {"photo": {}, "busy": set(), "tried": set(), "failed": {}}
+    portrait_var = tk.BooleanVar(value=bool(settings.get("portraits", True)))
+    region = armory.region_from_config(_game_dir(sv_dir)) if armory else "us"
+
+    def logout_time(name):
+        row = by_name.get(name) or {}
+        if row.get("online"):
+            return time.time()
+        return time.time() - (row.get("offline_seconds") or 0)
+
+    def full_name(name):
+        return (equipment.get(name) or {}).get("full")
+
+    def portrait_photo(name, height, width=300):
+        """The character's armory picture, trimmed to the figure and scaled
+        to `height`, on the doll's background. None if there isn't one."""
+        full = (equipment.get(name) or {}).get("full")
+        path = armory.cached(full) if (armory and full) else None
+        if not path:
+            return None
+        key = (path, os.path.getmtime(path), height, width)
+        if key in portraits["photo"]:
+            return portraits["photo"][key]
+        photo = None
+        try:
+            if Image and ImageTk:
+                img = Image.open(path).convert("RGBA")
+                box = img.getchannel("A").point(lambda a: 255 if a > 24 else 0).getbbox()
+                if box:
+                    img = img.crop(box)
+                scale = min(height / img.height, width / img.width)
+                img = img.resize((max(1, int(img.width * scale)),
+                                  max(1, int(img.height * scale))), Image.LANCZOS)
+                back = Image.new("RGBA", img.size, DOLL_BG)
+                photo = ImageTk.PhotoImage(Image.alpha_composite(back, img).convert("RGB"))
+            else:
+                photo = tk.PhotoImage(file=path)
+                step = max(1, -(-photo.height() // height), -(-photo.width() // width))
+                if step > 1:
+                    photo = photo.subsample(step, step)
+        except Exception:
+            photo = None
+        portraits["photo"][key] = photo
+        return photo
+
+    def fetch_portrait(name, force=False):
+        """Download the picture on a worker thread if the character has
+        logged out since the saved one (or there is none); redraw the doll
+        when it arrives."""
+        full = (equipment.get(name) or {}).get("full")
+        if not (armory and full and portrait_var.get()) or name in portraits["busy"]:
+            return
+        if not force and (name in portraits["tried"]
+                          or not armory.stale(full, logout_time(name))):
+            return
+        portraits["busy"].add(name)
+        portraits["tried"].add(name)
+
+        def work():
+            try:
+                armory.fetch(full, region)
+                err = None
+            except Exception as problem:            # offline, no page, ...
+                err = problem
+            root.after(0, lambda: done(err))
+
+        def done(err):
+            portraits["busy"].discard(name)
+            if err is None:
+                portraits["failed"].pop(name, None)
+                if doll_shown["name"] == name:
+                    draw_doll(name)
+            else:
+                portraits["failed"][name] = str(err)
+                if force:
+                    status.configure(text="No armory picture for %s: %s" % (name, err))
+        threading.Thread(target=work, daemon=True).start()
+
+    def portrait_tile(parent, name, width):
+        height = len(LEFT_SLOTS) * 52 - 8
+        photo = portrait_photo(name, height, width) if portrait_var.get() else None
+        if photo is None:
+            return None
+        full = equipment[name]["full"]
+        label = tk.Label(parent, image=photo, bg=DOLL_BG, bd=0, cursor="hand2")
+        label.image = photo
+        drawn = os.path.getmtime(armory.cached(full))
+        bind_tip(label, [name, "As the armory drew them %s ago"
+                         % altstatus.dur(max(0, time.time() - drawn)),
+                         "Click to open their armory page",
+                         "Right-click to download it again"], theme.class_colour(
+                             by_name[name]["class"]))
+        url = armory.page_url(full, region)
+        label.bind("<ButtonRelease-1>", lambda e: (hide_tip(), open_link(("url", url))))
+
+        def menu(event):
+            m = tk.Menu(label, tearoff=False)
+            m.add_command(label="Open armory page", command=lambda: open_link(("url", url)))
+            m.add_command(label="Download the picture again",
+                          command=lambda: fetch_portrait(name, force=True))
+            m.add_separator()
+            m.add_command(label="Hide character pictures",
+                          command=lambda: (portrait_var.set(False), toggle_portraits()))
+            m.tk_popup(event.x_root, event.y_root)
+        label.bind("<Button-3>", menu)
+        label.bind("<Button-2>", menu)
+        return label
+
+    def toggle_portraits():
+        settings["portraits"] = bool(portrait_var.get())
+        save_settings(settings)
+        if doll_shown["name"]:
+            show_character(doll_shown["name"])
 
     doll_shown = {"name": None, "fetched": set()}
 
@@ -1250,6 +1381,8 @@ def launch(sv_dir):
                 and name not in doll_shown["fetched"]:
             doll_shown["fetched"].add(name)
             run_fetch(missing, True, False)
+        if auto_var.get():
+            fetch_portrait(name)
 
     def draw_doll(name):
         for child in grid.winfo_children():
@@ -1274,10 +1407,15 @@ def launch(sv_dir):
 
         # Only the two text columns stretch. Giving the right-hand box column
         # weight pushes the boxes out to the window edge, away from their items.
+        # The picture, if there is one, stands between them as on the armory.
         grid.columnconfigure(0, weight=0)
         grid.columnconfigure(1, weight=1)
-        grid.columnconfigure(2, weight=1)
-        grid.columnconfigure(3, weight=0)
+        grid.columnconfigure(2, weight=0)
+        grid.columnconfigure(3, weight=1)
+        grid.columnconfigure(4, weight=0)
+        # The picture is fitted in last, to whatever room the gear leaves.
+        picture = full_name(name) and portrait_var.get() and armory and \
+            armory.cached(full_name(name))
         # A fixed row height keeps the two columns level even though only some
         # rows carry an enchant line.
         for line in range(len(LEFT_SLOTS)):
@@ -1289,17 +1427,34 @@ def launch(sv_dir):
             text.grid(row=line, column=1, sticky="nwe", pady=2)
         for line, slot_id in enumerate(RIGHT_SLOTS):
             box, text = slot_tile(grid, slot_id, gear["slots"].get(slot_id), "e")
-            text.grid(row=line, column=2, sticky="nwe", pady=2, padx=(24, 8))
-            box.grid(row=line, column=3, padx=(0, 0), pady=2, sticky="ne")
+            text.grid(row=line, column=3, sticky="nwe", pady=2,
+                      padx=(8 if picture else 24, 8))
+            box.grid(row=line, column=4, padx=(0, 0), pady=2, sticky="ne")
 
         weapons = tk.Frame(grid, bg=DOLL_BG)
-        weapons.grid(row=len(LEFT_SLOTS), column=0, columnspan=4, pady=(18, 4))
+        weapons.grid(row=len(LEFT_SLOTS), column=0, columnspan=5, pady=(18, 4))
         for slot_id in BOTTOM_SLOTS:
             cell = tk.Frame(weapons, bg=DOLL_BG)
             cell.pack(side="left", padx=18)
             box, text = slot_tile(cell, slot_id, gear["slots"].get(slot_id), "center")
             box.pack()
             text.pack()
+
+        if picture:
+            # Widen the doll's side of the divider for it if the upgrade
+            # lists can spare the room (they keep 600 pixels); otherwise
+            # draw the picture narrower.
+            doll.update_idletasks()
+            base = doll.winfo_reqwidth()
+            total = equip_split.winfo_width()
+            room = 300 if total < 100 else min(300, total - 600 - base)
+            tile = portrait_tile(grid, name, max(90, room))
+            if tile is not None:
+                tile.grid(row=0, column=2, rowspan=len(LEFT_SLOTS), padx=4, sticky="s")
+                doll.update_idletasks()
+                want = doll.winfo_reqwidth()
+                if total >= 100 and equip_split.sashpos(0) < want:
+                    equip_split.sashpos(0, max(360, min(want, total - 600)))
 
     def on_pick(_event=None):
         picked = chooser.curselection()
@@ -2221,6 +2376,81 @@ def launch(sv_dir):
                   ("  (its View in 3D button shows what it looks like)", "dim")]
         rich_text(text, parts)
         add_item_picture(text, item_id, ("item", item_id))
+
+    def open_worn(who, slot_id):
+        """A worn item in the details panel: its tooltip, the random bonus
+        it rolled and its enchant, then the best upgrades found for that slot."""
+        item = (equipment.get(who) or {}).get("slots", {}).get(slot_id)
+        if not item:
+            return
+        item_id = item["item_id"]
+        key = ("worn", who, slot_id)
+        text = detail_window(key, item["name"], lambda: open_worn(who, slot_id))
+        if text is None:
+            return
+        db = planner.get("itemdb")
+        if db is None and gearplan:
+            try:
+                db = planner["itemdb"] = gearplan.ItemDB(HERE)
+            except (OSError, ValueError):
+                db = None                 # not downloaded yet: Find upgrades does
+        colour = QUALITY.get(item["quality"], "#ffffff")
+        text.tag_configure("q", foreground=colour, font=(theme.FAMILY, 12, "bold"))
+        text.tag_configure("ench", foreground=theme.GOOD)
+        parts = [(item["name"] + "\n", "q")]
+        cached = (art["cache"] or {}).get(str(item_id)) or {}
+        lines = cached.get("lines") or []
+        if len(lines) > 1:
+            parts += [(line + "\n", "") for line in lines[1:]
+                      if "<Random enchantment>" not in line]
+        else:
+            parts += [(line + "\n", "") for line in item_lines(item_id, who)[1:]
+                      if line and not line.startswith(("Upgrade for", "From:", "  "))]
+        # The random bonus ("of the Monkey"): its stats, from the bonus ID in
+        # the item link, worked out as the game does.
+        if db and gearplan:
+            try:
+                bonus = gearplan.link_bonus_ids(item.get("link"))
+                with_bonus = db.info(item_id, bonus) if bonus else None
+                plain = db.info(item_id) if with_bonus else None
+            except Exception:
+                with_bonus = None
+            if with_bonus and with_bonus.get("suffix"):
+                extra = []
+                for stat, value in sorted(with_bonus["stats"].items()):
+                    gained = value - (plain["stats"].get(stat, 0) if plain else 0)
+                    if gained >= 0.5 and stat != "school":
+                        extra.append("+%g %s" % (round(gained, 1), STAT_NAMES.get(stat, stat)))
+                if extra:
+                    parts.append(("Random bonus (%s): %s\n"
+                                  % (with_bonus["suffix"], ", ".join(extra)), "ench"))
+        if item["enchant"]:
+            parts.append(("Enchanted: %s\n" % (item["enchant_name"]
+                                               or "enchant %d" % item["enchant"]), "ench"))
+        parts.append(("\nWorn by %s in the %s slot.\n" % (who, SLOT_NAMES[slot_id]), "dim"))
+
+        # The best upgrades already found for this slot, if Find upgrades ran.
+        row = by_name.get(who) or {}
+        found_key = (who, role_for(who, row["class"]), levels_ahead()) if row else None
+        results = planner["results"].get(found_key)
+        if results is None:
+            results = next((v for k, v in planner["results"].items() if k[0] == who), None)
+        if results is not None:
+            better = [r for r in results[0] if r.get("slot_id") == slot_id][:5]
+            parts.append(("\nBetter for this slot\n", "sub"))
+            if not better:
+                parts.append(("Nothing better found with the current choices.\n", "dim"))
+            for r in better:
+                parts.append((item_name(r["item"]), "", ("item", r["item"])))
+                parts.append(("  +%.1f\n" % r["gain"], "gain"))
+                if r.get("sources"):
+                    parts.append(("    " + source_text(r["sources"][0]) + "\n", "dim"))
+        else:
+            parts.append(("\nFind upgrades lists better choices for this slot.\n", "dim"))
+        parts += [("\n", ""), ("Open on Wowhead", "", ("url", WOWHEAD_ITEM_PAGE % item_id)),
+                  ("  (its View in 3D button shows what it looks like)", "dim")]
+        rich_text(text, parts)
+        add_item_picture(text, item_id, key)
 
     def open_quest(quest_id):
         """A window with everything Questie knows about a quest."""
@@ -3878,6 +4108,9 @@ def launch(sv_dir):
                                 os.path.basename(SETTINGS_FILE)))
         data_menu.add_checkbutton(label="Download icons and names automatically",
                                   variable=auto_var, command=toggle_auto)
+    if armory:
+        data_menu.add_checkbutton(label="Show character pictures from the armory",
+                                  variable=portrait_var, command=toggle_portraits)
     else:
         data_menu.add_command(label="wowhead.py not found", state="disabled")
     if not ImageTk:
