@@ -48,6 +48,8 @@ sys.path.insert(0, HERE)
 
 import altstatus                                        # noqa: E402
 import luasv                                            # noqa: E402
+import theme                                            # noqa: E402
+import widgets                                          # noqa: E402
 
 # Both optional. Without them the paper doll still works, just with coloured
 # boxes instead of icons and no stat lines.
@@ -99,18 +101,13 @@ BUCKETS = ("bags", "bank", "mail")
 SECONDARY = ("Cooking", "First Aid", "Fishing", "Poisons")
 
 # AltsForever's recipe colours: the game's Enum.TradeskillRelativeDifficulty.
-# The display colours are darkened so they read on the table's white rows.
 DIFFICULTY = {0: "orange", 1: "yellow", 2: "green", 3: "grey"}
-DIFFICULTY_FG = {0: "#d45500", 1: "#a68a00", 2: "#1f8a1f", 3: "#8a8a8a"}
+DIFFICULTY_FG = theme.DIFFICULTY
 
-# Blizzard's item quality colours, used for the item names and slot borders.
-# Rare is lightened from #0070dd, which is too dark to read on any background.
-QUALITY = {0: "#9d9d9d", 1: "#ffffff", 2: "#1eff00", 3: "#3b9dff",
-           4: "#a335ee", 5: "#ff8000"}
-
-# The paper doll is drawn dark, because the quality colours above assume it.
-DOLL_BG = "#1b1b1b"
-DOLL_DIM = "#8a8a8a"
+# Colours all come from theme.py; these names are kept for the code below.
+QUALITY = theme.QUALITY
+DOLL_BG = theme.PANEL
+DOLL_DIM = theme.DIM
 
 # Inventory slot IDs, and the armory's arrangement of them.
 SLOT_NAMES = {1: "Head", 2: "Neck", 3: "Shoulder", 4: "Shirt", 5: "Chest",
@@ -772,7 +769,7 @@ def collect_items(sv_dir):
 
 
 def money(copper):
-    return altstatus.money(copper) if copper else "-"
+    return theme.money(copper) if copper else "-"
 
 
 def coin(copper):
@@ -848,7 +845,13 @@ def launch(sv_dir):
     order = ordered_names()
 
     root = tk.Tk()
-    root.title("Alt status - WoW Forever")
+    root.title(theme.APP_NAME)
+    theme.apply(root)
+    try:
+        root.app_icon = theme.icon_image(root)
+        root.iconphoto(True, root.app_icon)
+    except tk.TclError:
+        pass
     # Big enough for the Equipment tab, but never larger than the screen.
     width = min(1360, root.winfo_screenwidth() - 40)
     height = min(820, root.winfo_screenheight() - 80)
@@ -856,7 +859,6 @@ def launch(sv_dir):
                                    max(0, (root.winfo_screenwidth() - width) // 2),
                                    max(0, (root.winfo_screenheight() - height) // 3)))
     root.minsize(900, 560)
-    ttk.Style(root).configure("Treeview", rowheight=22)   # a little air between rows
     settings = load_settings()
     auto_var = tk.BooleanVar(value=bool(settings.get("auto_download", True)))
 
@@ -869,97 +871,27 @@ def launch(sv_dir):
     root.config(menu=menubar)
 
     toolbar = ttk.Frame(root)
-    toolbar.pack(fill="x", padx=8, pady=(8, 0))
-    refresh_button = ttk.Button(toolbar, text="Refresh (F5)")
-    refresh_button.pack(side="left")
-    loaded_label = ttk.Label(toolbar, padding=(10, 0), foreground="#666666")
+    toolbar.pack(fill="x", padx=12, pady=(10, 0))
+    ttk.Label(toolbar, text=theme.APP_NAME, style="Title.TLabel").pack(side="left")
+    loaded_label = ttk.Label(toolbar, padding=(14, 4, 0, 0), style="Dim.TLabel")
     loaded_label.pack(side="left")
+    refresh_button = ttk.Button(toolbar, text="Refresh (F5)")
+    refresh_button.pack(side="right")
 
+    # The status line is packed first, at the bottom, so a tall tab can
+    # never push it out of the window.
+    status = ttk.Label(root, anchor="w", padding=(12, 4), style="Dim.TLabel")
+    status.pack(side="bottom", fill="x")
     notebook = ttk.Notebook(root)
     notebook.pack(fill="both", expand=True, padx=8, pady=(6, 0))
-    status = ttk.Label(root, anchor="w", padding=(10, 6))
-    status.pack(fill="x")
 
     def visible():
         return [n for n in order if shown[n].get()]
 
-    class Table:
-        """One sortable table. Each row carries its own sort values, so the
-        ordering never has to be guessed back out of the formatted text."""
-
-        def __init__(self, title, columns, widths, right_aligned, parent=None,
-                     stretch=None):
-            self.columns = columns
-            # Columns that give up width when the table is narrow (and take
-            # any spare). The first column unless told otherwise.
-            self.stretch = set(stretch) if stretch else None
-            self.keys = {}
-            self.descending = {}
-            self.last_sort = None            # re-applied after a refresh
-
-            # With a parent the table sits inside another tab (the recipe list
-            # under Professions); without one it is a notebook tab of its own.
-            self.frame = ttk.Frame(parent if parent is not None else notebook)
-            if parent is None:
-                notebook.add(self.frame, text=title)
-            self.body = ttk.Frame(self.frame)
-            self.body.pack(side="top", fill="both", expand=True)
-
-            self.tree = ttk.Treeview(self.body, columns=columns, show="headings",
-                                     selectmode="browse")
-            bar = ttk.Scrollbar(self.body, orient="vertical", command=self.tree.yview)
-            self.tree.configure(yscrollcommand=bar.set)
-            self.tree.pack(side="left", fill="both", expand=True)
-            bar.pack(side="right", fill="y")
-
-            self.set_columns(columns, widths, right_aligned)
-
-            self.footer = ttk.Label(self.frame, anchor="w", padding=(4, 6),
-                                    justify="left")
-            self.footer.pack(side="bottom", fill="x", before=self.body)
-            # Wrap the footer to the table's width rather than run off the edge.
-            self.footer.bind("<Configure>", lambda e: self.footer.configure(
-                wraplength=max(200, e.width - 12)))
-
-        def set_columns(self, columns, widths, right_aligned):
-            """(Re)define the columns - Professions changes them on refresh."""
-            self.columns = columns
-            self.tree.configure(columns=columns)
-            for column, width in zip(columns, widths):
-                self.tree.heading(column, text=column,
-                                  command=lambda c=column: self.sort(c))
-                stretchy = (column in self.stretch) if self.stretch \
-                    else (column == columns[0])
-                self.tree.column(column, width=width, stretch=stretchy,
-                                 minwidth=min(width, 40),
-                                 anchor="e" if column in right_aligned else "w")
-            if self.last_sort not in columns:
-                self.last_sort = None
-
-        def clear(self):
-            self.tree.delete(*self.tree.get_children(""))
-            self.keys.clear()
-
-        def add(self, values, sort_values, tags=()):
-            iid = self.tree.insert("", "end", values=values, tags=tags)
-            self.keys[iid] = sort_values
-            return iid
-
-        def sort(self, column, toggle=True):
-            if toggle:
-                self.descending[column] = not self.descending.get(column, False)
-            down = self.descending.get(column, False)
-            self.last_sort = column
-            rows = sorted(self.tree.get_children(""),
-                          key=lambda iid: self.keys[iid].get(column, 0),
-                          reverse=down)
-            for position, iid in enumerate(rows):
-                self.tree.move(iid, "", position)
-
-        def resort(self):
-            """Put back the user's last column sort after the rows are refilled."""
-            if self.last_sort:
-                self.sort(self.last_sort, toggle=False)
+    def Table(*args, **kwargs):
+        """A sortable, striped table: a notebook tab of its own, or inside
+        another tab when given a parent (widgets.Table)."""
+        return widgets.Table(notebook, *args, **kwargs)
 
     # ---- Characters -------------------------------------------------------
     chars_tab = Table("Characters",
@@ -992,7 +924,7 @@ def launch(sv_dir):
         chars_tab.footer.configure(
             text="%d of %d characters   ·   %s in total   ·   %s played"
                  % (len(rows), len(characters),
-                    altstatus.money(sum(r["copper"] for r in rows)),
+                    theme.money(sum(r["copper"] for r in rows)),
                     altstatus.dur(sum(r["played"] for r in rows))))
         chars_tab.resort()
 
@@ -1071,11 +1003,11 @@ def launch(sv_dir):
     upgrade_note.pack(side="top", fill="x")
     upgrade_split = ttk.PanedWindow(upgrade_box, orient="vertical")
     upgrade_split.pack(side="top", fill="both", expand=True)
-    heading = tk.Label(doll, anchor="w", bg=DOLL_BG, fg="#f8f8f8",
-                       font=("Segoe UI", 14, "bold"), padx=12, pady=(0))
+    heading = tk.Label(doll, anchor="w", bg=DOLL_BG, fg=theme.TEXT,
+                       font=(theme.FAMILY, 14, "bold"), padx=12, pady=(0))
     heading.pack(fill="x", pady=(10, 0))
     subheading = tk.Label(doll, anchor="w", bg=DOLL_BG, fg=DOLL_DIM, padx=12,
-                          font=("Segoe UI", 9))
+                          font=theme.font(-1))
     subheading.pack(fill="x", pady=(2, 10))
     grid = tk.Frame(doll, bg=DOLL_BG)
     grid.pack(fill="both", expand=True, padx=12, pady=(0, 12))
@@ -1101,38 +1033,8 @@ def launch(sv_dir):
         photos[item_id] = photo
         return photo
 
-    tip = {"window": None}
-
-    def hide_tip(_event=None):
-        if tip["window"]:
-            tip["window"].destroy()
-            tip["window"] = None
-
-    def show_tip(event, lines, colour):
-        hide_tip()
-        if not lines:
-            return
-        window = tk.Toplevel(root)
-        window.overrideredirect(True)
-        window.attributes("-topmost", True)
-        panel = tk.Frame(window, bg="#0b0b0b", highlightbackground="#5a5a5a",
-                         highlightthickness=1)
-        panel.pack()
-        for position, line in enumerate(lines):
-            tk.Label(panel, text=line, bg="#0b0b0b", anchor="w", justify="left",
-                     fg=colour if position == 0 else "#dcdcdc",
-                     font=("Segoe UI", 9, "bold" if position == 0 else "normal")
-                     ).pack(fill="x", padx=9, pady=(6 if position == 0 else 1, 0))
-        tk.Frame(panel, bg="#0b0b0b", height=7).pack()
-        window.geometry("+%d+%d" % (event.x_root + 18, event.y_root + 14))
-        tip["window"] = window
-
-    def bind_tip(widget, lines, colour):
-        """Labels inside a frame swallow <Enter>, so bind the children too."""
-        widget.bind("<Enter>", lambda e: show_tip(e, lines, colour))
-        widget.bind("<Leave>", hide_tip)
-        for child in widget.winfo_children():
-            bind_tip(child, lines, colour)
+    tooltip = widgets.Tooltip(root)
+    hide_tip, show_tip, bind_tip = tooltip.hide, tooltip.show, tooltip.bind
 
     def slot_tile(parent, slot_id, item, anchor):
         """One equipment slot: the icon (or a bordered box) plus the slot's
@@ -1140,11 +1042,11 @@ def launch(sv_dir):
         colour = QUALITY.get(item["quality"], "#ffffff") if item else "#4a4a4a"
         photo = icon_for(item["item_id"]) if item else None
         if photo is not None:
-            box = tk.Label(parent, image=photo, bg="#101010", bd=0,
+            box = tk.Label(parent, image=photo, bg=theme.ICON_BG, bd=0,
                            highlightbackground=colour, highlightthickness=2)
             box.image = photo
         else:
-            box = tk.Frame(parent, bg="#101010", highlightbackground=colour,
+            box = tk.Frame(parent, bg=theme.ICON_BG, highlightbackground=colour,
                            highlightthickness=2, width=30, height=30)
             box.pack_propagate(False)
 
@@ -1152,14 +1054,14 @@ def launch(sv_dir):
         # Caption first, so filled and empty slots read the same way down the
         # column and the two sides stay aligned.
         tk.Label(text, text=SLOT_NAMES[slot_id], anchor=anchor, bg=DOLL_BG,
-                 fg=DOLL_DIM, font=("Segoe UI", 8)).pack(fill="x")
+                 fg=DOLL_DIM, font=(theme.FAMILY, 8)).pack(fill="x")
         tk.Label(text, text=item["name"] if item else "empty",
                  fg=colour if item else "#555555", bg=DOLL_BG, anchor=anchor,
-                 font=("Segoe UI", 10, "bold") if item else ("Segoe UI", 9, "italic")
+                 font=(theme.FAMILY, 10, "bold") if item else (theme.FAMILY, 9, "italic")
                  ).pack(fill="x")
         if item and item["enchant"]:
             tk.Label(text, anchor=anchor, bg=DOLL_BG, fg="#4ad24a",
-                     font=("Segoe UI", 8),
+                     font=(theme.FAMILY, 8),
                      text="Enchanted: %s" % (item["enchant_name"]
                                              or "enchant %d" % item["enchant"])
                      ).pack(fill="x")
@@ -1203,7 +1105,7 @@ def launch(sv_dir):
         doll_shown["name"] = name if row else None
         if not row:
             return
-        heading.configure(text=name)
+        heading.configure(text=name, fg=theme.class_colour(row["class"]))
         bits = ["%d %s %s" % (row["level"], row["race"], row["class"])]
         if gear.get("guild"):
             bits.append("<%s>" % gear["guild"])
@@ -1254,6 +1156,7 @@ def launch(sv_dir):
         names = visible()
         for name in names:
             chooser.insert("end", name)
+            chooser.itemconfig("end", foreground=theme.class_colour(by_name[name]["class"]))
         if names:
             at = names.index(current) if current in names else 0
             chooser.selection_set(at)
@@ -1279,7 +1182,7 @@ def launch(sv_dir):
     # what drops it or which quest gives it, and the quest XP on offer.
     place_box = ttk.Frame(upgrade_split)
     place_text = tk.Text(place_box, height=7, wrap="word", relief="flat",
-                         padx=6, pady=4, font=("Segoe UI", 9), cursor="arrow",
+                         padx=6, pady=4, font=theme.font(-1), cursor="arrow",
                          tabs=("12p", "70p"))
     place_bar = ttk.Scrollbar(place_box, orient="vertical", command=place_text.yview)
     place_text.configure(yscrollcommand=place_bar.set)
@@ -1520,8 +1423,8 @@ def launch(sv_dir):
         win.title("Compare - %s" % who)
         win.configure(bg=DOLL_BG)
         compare_windows.append(win)
-        UP, DOWN, SAME = "#3fd04a", "#ff5c5c", "#ffd100"     # increase / decrease / same
-        TEXT, DIM = "#e6e6e6", DOLL_DIM
+        UP, DOWN, SAME = theme.GOOD, theme.BAD, theme.GOLD     # increase / decrease / same
+        TEXT, DIM = theme.TEXT, DOLL_DIM
 
         def info_of(c):
             return c[1] or {}
@@ -1562,7 +1465,7 @@ def launch(sv_dir):
             def cell(row, col, text, fg=TEXT, bold=False, anchor="e", **grid_opts):
                 label = tk.Label(grid, text=text, bg=DOLL_BG, fg=fg, anchor=anchor,
                                  justify="center" if anchor == "center" else "left",
-                                 font=("Segoe UI", 9, "bold" if bold else "normal"),
+                                 font=(theme.FAMILY, 9, "bold" if bold else "normal"),
                                  wraplength=190 if anchor == "center" else 0)
                 label.grid(row=row, column=col, sticky="ew", padx=8, pady=1, **grid_opts)
                 return label
@@ -1572,11 +1475,11 @@ def launch(sv_dir):
                 colour = QUALITY.get(c[7], "#ffffff")
                 photo = icon_for(c[6]) if c[6] else None
                 if photo is not None:
-                    box = tk.Label(grid, image=photo, bg="#101010", bd=0,
+                    box = tk.Label(grid, image=photo, bg=theme.ICON_BG, bd=0,
                                    highlightbackground=colour, highlightthickness=2)
                     box.image = photo
                 else:
-                    box = tk.Frame(grid, bg="#101010", highlightbackground=colour,
+                    box = tk.Frame(grid, bg=theme.ICON_BG, highlightbackground=colour,
                                    highlightthickness=2, width=30, height=30)
                 box.grid(row=0, column=n, pady=(0, 4))
                 name = c[0][len("Worn: "):] if c[3] is None else c[0]
@@ -1587,7 +1490,7 @@ def launch(sv_dir):
 
             def section(title):
                 nonlocal line
-                tk.Frame(grid, bg="#3a3a3a", height=1).grid(
+                tk.Frame(grid, bg=theme.BORDER, height=1).grid(
                     row=line, column=0, columnspan=len(columns) + 1, sticky="ew",
                     pady=(8, 2))
                 line += 1
@@ -1835,17 +1738,17 @@ def launch(sv_dir):
         upgrade_note.configure(text=note + "Quests already done are left out; quest "
                                "prerequisites are not checked.")
 
-    def style_text(widget, dark=False):
+    def style_text(widget, dark=True):
         """The tags rich_text() uses."""
         base = 10 if dark else 9
-        widget.tag_configure("head", font=("Segoe UI", base + 2 if dark else base + 1,
+        widget.tag_configure("head", font=(theme.FAMILY, base + 2 if dark else base + 1,
                                            "bold"))
-        widget.tag_configure("sub", font=("Segoe UI", base, "bold"))
-        widget.tag_configure("gain", foreground="#3fd04a" if dark else "#1a8f2a")
+        widget.tag_configure("sub", font=(theme.FAMILY, base, "bold"))
+        widget.tag_configure("gain", foreground=theme.GOOD if dark else "#1a8f2a")
         widget.tag_configure("dim", foreground="#9a9a9a" if dark else "#777777")
-        widget.tag_configure("link", foreground="#6fb6ff" if dark else "#1a5fb4",
+        widget.tag_configure("link", foreground=theme.LINK if dark else "#1a5fb4",
                              underline=True)
-        widget.tag_configure("bad", foreground="#ff5c5c" if dark else "#b02020")
+        widget.tag_configure("bad", foreground=theme.BAD if dark else "#b02020")
 
     def rich_text(widget, parts):
         """Fill a Text with (text, style[, link]) parts. A link is
@@ -1961,10 +1864,10 @@ def launch(sv_dir):
         detail_windows[key] = win
         bg = DOLL_BG if dark else None
         text = tk.Text(win, width=72, height=28, wrap="word", relief="flat",
-                       padx=12, pady=10, font=("Segoe UI", 10 if dark else 9),
+                       padx=12, pady=10, font=(theme.FAMILY, 10 if dark else 9),
                        cursor="arrow", tabs=("14p", "80p"))
         if dark:
-            text.configure(bg=bg, fg="#e6e6e6", insertbackground="#e6e6e6")
+            text.configure(bg=bg, fg=theme.TEXT, insertbackground=theme.TEXT)
         bar = ttk.Scrollbar(win, orient="vertical", command=text.yview)
         text.configure(yscrollcommand=bar.set)
         text.pack(side="left", fill="both", expand=True)
@@ -1989,7 +1892,7 @@ def launch(sv_dir):
         if text is None:
             return
         text.tag_configure("q", foreground=item_colour(item_id),
-                           font=("Segoe UI", 12, "bold"))
+                           font=(theme.FAMILY, 12, "bold"))
         lines = item_lines(item_id)
         parts = [(lines[0] + "\n", "q")]
         parts += [(line + "\n", "") for line in lines[1:]]
@@ -2620,6 +2523,8 @@ def launch(sv_dir):
         names = visible()
         for name in names:
             zone_chooser.insert("end", name)
+            zone_chooser.itemconfig("end",
+                                    foreground=theme.class_colour(by_name[name]["class"]))
         if names:
             at = names.index(current) if current in names else 0
             zone_chooser.selection_set(at)
@@ -2675,7 +2580,7 @@ def launch(sv_dir):
     recipe_box = ttk.Frame(prof_split)
     prof_split.add(recipe_box, weight=2)
     recipe_heading = ttk.Label(recipe_box, anchor="w", padding=(4, 8, 4, 2),
-                               font=("Segoe UI", 10, "bold"))
+                               font=(theme.FAMILY, 10, "bold"))
     recipe_heading.pack(side="top", fill="x")
     recipe_tab = Table("Recipes", ("Recipe", "Category", "Skill-up", "Can make",
                                    "Gathered / crafted (have)", "Vendor (have, each)",
@@ -2863,14 +2768,15 @@ def launch(sv_dir):
         c = rep_canvas
         c.delete("all")
         name_w, group_w, cell_w, row_h, pad = 190, 140, 140, 30, 3
-        font, bold = ("Segoe UI", 9), ("Segoe UI", 9, "bold")
-        fg, dim = "#e8e8e8", "#9d9d9d"
-        c.create_text(6, row_h / 2, text="Faction", anchor="w", fill=fg, font=bold)
-        c.create_text(name_w + 6, row_h / 2, text="Group", anchor="w", fill=fg, font=bold)
+        font, bold = theme.font(-1), theme.font(-1, True)
+        fg, dim = theme.TEXT, theme.DIM
+        c.create_text(6, row_h / 2, text="Faction", anchor="w", fill=theme.GOLD, font=bold)
+        c.create_text(name_w + 6, row_h / 2, text="Group", anchor="w", fill=theme.GOLD, font=bold)
         x0 = name_w + group_w
         for col, w in enumerate(who_list):
             c.create_text(x0 + col * cell_w + cell_w / 2, row_h / 2, text=w,
-                          fill=fg, font=bold)
+                          fill=theme.class_colour(by_name.get(w, {}).get("class")),
+                          font=bold)
         ids = {f for w in who_list for f in reps.get(w, {})}
         ordered = sorted(ids, key=lambda f: (faction_groups.get(f) or "~",
                                              factions.get(f) or ""))
@@ -2878,7 +2784,7 @@ def launch(sv_dir):
             y = r * row_h
             if r % 2:
                 c.create_rectangle(0, y, x0 + len(who_list) * cell_w, y + row_h,
-                                   fill="#232323", width=0)
+                                   fill=theme.STRIPE, width=0)
             c.create_text(6, y + row_h / 2, anchor="w", fill=fg, font=font,
                           text=factions.get(f) or "faction %d" % f)
             c.create_text(name_w + 6, y + row_h / 2, anchor="w", fill=dim, font=font,
@@ -2889,12 +2795,12 @@ def launch(sv_dir):
                 right = left + cell_w - 2 * pad
                 if value is None:
                     c.create_text((left + right) / 2, y + row_h / 2, text="-",
-                                  fill="#555555", font=font)
+                                  fill=theme.FAINT, font=font)
                     continue
                 name, into, size = standing(value)
                 colour = STANDING_COLOUR[name]
                 c.create_rectangle(left, y + pad, right, y + row_h - pad,
-                                   fill="#111111", outline="#3a3a3a")
+                                   fill=theme.ICON_BG, outline=theme.BORDER)
                 share = 1.0 if name == "Exalted" else max(0.0, min(1.0, into / size))
                 if share > 0:
                     c.create_rectangle(left + 1, y + row_h - pad - 4,
@@ -2969,16 +2875,16 @@ def launch(sv_dir):
             c.create_rectangle(x, y, x + w, y + h, outline="#555555", dash=(3, 3),
                                fill="", tags=tag)
             c.create_text(x + w / 2, y + h / 2, text="-", fill="#666666",
-                          font=("Segoe UI", 10), tags=tag)
+                          font=theme.font(), tags=tag)
         else:
             c.create_rectangle(x, y, x + w, y + h, fill=size_colour(b["slots"]),
                                outline=QUALITY.get(b["quality"], "#888888")
                                if b["kind"] == "bag" else "#777777", tags=tag)
             c.create_text(x + w / 2, y + h / 2, text=str(b["slots"]), fill="#ffffff",
-                          font=("Segoe UI", 11, "bold"), tags=tag)
+                          font=(theme.FAMILY, 11, "bold"), tags=tag)
             if b["bound"]:
                 c.create_polygon(x + w - 12, y + 1, x + w - 1, y + 1, x + w - 1, y + 12,
-                                 fill="#ffd100", outline="", tags=tag)
+                                 fill=theme.GOLD, outline="", tags=tag)
         c.tag_bind(tag, "<Enter>", lambda e, b=b: show_tip(e, bag_lines(b), "#ffffff"))
         c.tag_bind(tag, "<Leave>", hide_tip)
         return tag
@@ -2987,22 +2893,23 @@ def launch(sv_dir):
         c = bag_canvas
         c.delete("all")
         hide_tip()
-        fg, dim, bold = "#e8e8e8", "#9d9d9d", ("Segoe UI", 9, "bold")
+        fg, dim, bold = theme.TEXT, theme.DIM, theme.font(-1, True)
         row_h, box_w = 40, 44
         x_bags, x_slots, x_free, x_bank = 170, 170 + 5 * 50 + 10, 170 + 5 * 50 + 70, 170 + 5 * 50 + 130
         heads = [(10, "Character"), (128, "Lvl"), (x_bags, "Backpack + bags"),
                  (x_slots, "Slots"), (x_free, "Free"), (x_bank, "Bank (+ bags in it)")]
         for x, text in heads:
-            c.create_text(x, 14, text=text, anchor="w", fill=fg, font=bold)
+            c.create_text(x, 14, text=text, anchor="w", fill=theme.GOLD, font=bold)
         for r, w in enumerate(visible()):
             y = 30 + r * row_h
             row, b = by_name[w], bags.get(w)
             band = "row_%s" % w
             c.create_rectangle(0, y - 4, 2000, y + row_h - 6,
-                               fill="#232323" if r % 2 == 0 else DOLL_BG, width=0,
+                               fill=theme.STRIPE if r % 2 == 0 else DOLL_BG, width=0,
                                tags=band)
-            c.create_text(10, y + 15, text=w, anchor="w", fill=fg,
-                          font=("Segoe UI", 10, "bold"), tags=band)
+            c.create_text(10, y + 15, text=w, anchor="w",
+                          fill=theme.class_colour(row.get("class")),
+                          font=theme.font(1, True), tags=band)
             c.create_text(128, y + 15, text=str(row["level"]), anchor="w", fill=dim,
                           tags=band)
             c.tag_bind(band, "<Button-1>", lambda e, w=w: open_baganator(w))
@@ -3015,9 +2922,9 @@ def launch(sv_dir):
             total = sum(g["slots"] for g in b["bags"])
             free = sum(g["free"] for g in b["bags"])
             c.create_text(x_slots + 30, y + 15, text=str(total), anchor="e", fill=fg,
-                          font=("Segoe UI", 10, "bold"))
+                          font=theme.font(1, True))
             c.create_text(x_free + 30, y + 15, text=str(free), anchor="e",
-                          fill="#ff6060" if free <= 3 else fg, font=("Segoe UI", 10))
+                          fill=theme.BAD if free <= 3 else fg, font=theme.font())
             if b["bank"] is None:
                 c.create_text(x_bank, y + 15, anchor="w", fill=dim,
                               text="bank not opened yet")
@@ -3031,8 +2938,8 @@ def launch(sv_dir):
                               text="= %d slots, %d free" % (
                                   sum(g["slots"] for g in b["bank"]),
                                   sum(g["free"] for g in b["bank"])))
-            c.create_text(x_bank + 370, y + 15, anchor="w", fill="#6aa0ff",
-                          text="open", font=("Segoe UI", 9, "underline"),
+            c.create_text(x_bank + 370, y + 15, anchor="w", fill=theme.LINK,
+                          text="open", font=(theme.FAMILY, 9, "underline"),
                           tags=(band, "link_%s" % w))
         c.configure(scrollregion=(0, 0, 1100, 40 + len(visible()) * row_h))
         bag_footer.configure(
@@ -3076,21 +2983,21 @@ def launch(sv_dir):
             return
         win = tk.Toplevel(root)
         win.title("%s - Bags and Bank" % who)
-        win.configure(bg="#14110f")
+        win.configure(bg=theme.BG)
         bag_windows[who] = win
-        top = tk.Frame(win, bg="#14110f")
+        top = tk.Frame(win, bg=theme.BG)
         top.pack(fill="x", padx=10, pady=(8, 4))
-        tk.Label(top, text="%s's Inventory" % who, bg="#14110f", fg="#ffd100",
-                 font=("Segoe UI", 12, "bold")).pack(side="left")
+        tk.Label(top, text="%s's Inventory" % who, bg=theme.BG, fg=theme.GOLD,
+                 font=(theme.FAMILY, 12, "bold")).pack(side="left")
         query_var = tk.StringVar()
-        search_box = tk.Entry(top, textvariable=query_var, width=28, bg="#24201c",
-                              fg="#f0f0f0", insertbackground="#f0f0f0", relief="flat")
+        search_box = tk.Entry(top, textvariable=query_var, width=28, bg=theme.PANEL,
+                              fg=theme.TEXT, insertbackground=theme.TEXT, relief="flat")
         search_box.pack(side="right", ipady=3)
-        tk.Label(top, text="Search", bg="#14110f", fg="#9d9d9d").pack(side="right",
+        tk.Label(top, text="Search", bg=theme.BG, fg=theme.DIM).pack(side="right",
                                                                       padx=6)
-        fetch_btn = tk.Button(top, text="Fetch icons", bg="#2a2420", fg="#f0f0f0",
-                              relief="flat", activebackground="#3a332c")
-        canvas = tk.Canvas(win, bg="#14110f", highlightthickness=0)
+        fetch_btn = tk.Button(top, text="Fetch icons", bg=theme.HEAD, fg=theme.TEXT,
+                              relief="flat", activebackground=theme.HEAD_ACTIVE)
+        canvas = tk.Canvas(win, bg=theme.BG, highlightthickness=0)
         canvas.pack(fill="both", expand=True, padx=6, pady=(0, 8))
 
         def panel(c, x0, y0, title, holders, contents, columns, money=None):
@@ -3099,7 +3006,7 @@ def launch(sv_dir):
             width = columns * (SLOT_PX + GAP) - GAP + 20
             c.create_rectangle(x0, y0, x0 + width, y0 + 10, fill="", outline="")
             c.create_text(x0 + 10, y0 + 12, text=title, anchor="w", fill="#ffffff",
-                          font=("Segoe UI", 10, "bold"))
+                          font=(theme.FAMILY, 10, "bold"))
             # The bags along the top, each with its slot count.
             bx = x0 + 10
             for b in holders:
@@ -3110,10 +3017,10 @@ def launch(sv_dir):
                                    outline=QUALITY.get(b["quality"], "#555555"))
                 c.create_text(bx + w / 2, y0 + 26 + w / 2,
                               text=str(b["slots"]) if b["kind"] != "empty" else "",
-                              fill="#ffffff", font=("Segoe UI", 9, "bold"))
+                              fill="#ffffff", font=theme.font(-1, True))
                 if b["bound"]:
                     c.create_polygon(bx + w - 9, y0 + 27, bx + w - 1, y0 + 27,
-                                     bx + w - 1, y0 + 35, fill="#ffd100", outline="")
+                                     bx + w - 1, y0 + 35, fill=theme.GOLD, outline="")
                 tag = "h%d_%d" % (bx, y0)
                 c.create_rectangle(bx, y0 + 26, bx + w, y0 + 26 + w, outline="",
                                    fill="", tags=tag)
@@ -3123,8 +3030,8 @@ def launch(sv_dir):
                 bx += w + 4
             used = sum(1 for slots in contents for s in slots if s)
             total = sum(len(slots) for slots in contents)
-            c.create_text(x0 + width - 10, y0 + 41, anchor="e", fill="#9d9d9d",
-                          text="%d/%d" % (used, total), font=("Segoe UI", 9))
+            c.create_text(x0 + width - 10, y0 + 41, anchor="e", fill=theme.DIM,
+                          text="%d/%d" % (used, total), font=theme.font(-1))
             # The items, bag after bag, in one grid.
             y_grid = y0 + 66
             n = 0
@@ -3140,9 +3047,9 @@ def launch(sv_dir):
                         continue
                     match = not needle or needle in s["name"].lower()
                     border = QUALITY.get(s["quality"], "#ffffff") \
-                        if (s["quality"] or 0) >= 2 else "#3a3530"
+                        if (s["quality"] or 0) >= 2 else theme.BORDER
                     c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX, fill="#0d0d0d",
-                                       outline=border, width=2 if border != "#3a3530" else 1)
+                                       outline=border, width=2 if border != theme.BORDER else 1)
                     photo = bag_icon(s["id"])
                     if photo is not None:
                         c.create_image(x + SLOT_PX / 2, y + SLOT_PX / 2, image=photo)
@@ -3150,14 +3057,14 @@ def launch(sv_dir):
                         c.create_text(x + SLOT_PX / 2, y + SLOT_PX / 2 - 2,
                                       text="".join(p[0] for p in s["name"].split()[:2]),
                                       fill=QUALITY.get(s["quality"], "#ffffff"),
-                                      font=("Segoe UI", 10, "bold"))
+                                      font=(theme.FAMILY, 10, "bold"))
                     if s["count"] > 1:
                         c.create_text(x + SLOT_PX - 2, y + SLOT_PX - 1, anchor="se",
                                       text=str(s["count"]), fill="#000000",
-                                      font=("Segoe UI", 9, "bold"))
+                                      font=theme.font(-1, True))
                         c.create_text(x + SLOT_PX - 3, y + SLOT_PX - 2, anchor="se",
                                       text=str(s["count"]), fill="#ffffff",
-                                      font=("Segoe UI", 9, "bold"))
+                                      font=theme.font(-1, True))
                     if not match:
                         c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX,
                                            fill="#000000", stipple="gray75", outline="")
@@ -3177,9 +3084,9 @@ def launch(sv_dir):
             height = 66 + rows_used * (SLOT_PX + GAP) + 10
             if money is not None:
                 c.create_text(x0 + width - 10, y0 + height + 4, anchor="e",
-                              fill="#ffd100", text=money, font=("Segoe UI", 9))
+                              fill=theme.GOLD, text=money, font=theme.font(-1))
                 height += 18
-            c.create_rectangle(x0, y0, x0 + width, y0 + height, outline="#3a3530")
+            c.create_rectangle(x0, y0, x0 + width, y0 + height, outline=theme.BORDER)
             return width, height
 
         def draw():
@@ -3188,7 +3095,7 @@ def launch(sv_dir):
             hide_tip()
             b = bags.get(who)
             if not b:
-                c.create_text(20, 20, anchor="w", fill="#9d9d9d",
+                c.create_text(20, 20, anchor="w", fill=theme.DIM,
                               text="Syndicator has nothing for %s yet." % who)
                 return
             x, tallest = 4, 0
@@ -3201,7 +3108,7 @@ def launch(sv_dir):
                          money=money(row.get("copper")) if row else None)
             tallest = max(tallest, h)
             if b["bank"] is None:
-                c.create_text(x, tallest + 20, anchor="w", fill="#9d9d9d",
+                c.create_text(x, tallest + 20, anchor="w", fill=theme.DIM,
                               text="Bank not seen yet: open it once on %s." % who)
                 tallest += 20
             c.configure(width=x + w + 8, height=tallest + 12)
@@ -3266,7 +3173,7 @@ def launch(sv_dir):
             text="%d of %d stacks%s   ·   %s at the last scan's lowest buyout   ·   "
                  "bags, bank and mail (bank only where that character has opened it)"
                  % (shown_rows, len(items), " matching '%s'" % needle if needle else "",
-                    altstatus.money(total)))
+                    theme.money(total)))
         items_tab.resort()
 
     query.trace_add("write", fill_items)
