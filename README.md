@@ -130,8 +130,8 @@ The window has these tabs:
   page, or Ctrl-click several and press **Compare** for a side-by-side table against what
   each would replace. Click a place under **Where to go** to see why it's worth the trip:
   each upgrade there with the boss that drops it or the quest that gives it, and for quest
-  zones the quest XP on offer. Double-click the place for a window with all of it, where
-  each item and quest can be clicked for its details. Drag the divider beside the paper doll to give the lists
+  zones the quest XP on offer. Double-click the place for all of it in the details panel,
+  where each item and quest can be clicked for its details. Drag the divider beside the paper doll to give the lists
   more room.
 - **Zones**: the best zones to quest in, worked out the way the
   Zone Finder addon does it. Each
@@ -146,6 +146,13 @@ The window has these tabs:
 - **Bags**: each character's bag and bank bag sizes at a glance (a gold corner means
   soulbound). Click a character for a Baganator-style bags and bank window.
 - **Items**: search every bag, bank and mailbox at once.
+
+Details of items, quests and places open in a panel on the right of the window. Follow
+the links in it, use **‹** to go back, and **✕** or Escape to close it. Right-click a row
+in any table for what you can do with it (and to copy it), and hover the gold **?** beside
+Refresh for how the tab you're on works. Picking a character on Equipment also picks them
+on Zones, and the other way round; double-click a character on the Characters tab to jump
+to their equipment.
 
 F5 re-reads everything, so you can leave the window open while you play.
 

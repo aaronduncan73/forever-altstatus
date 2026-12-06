@@ -761,6 +761,7 @@ def collect_items(sv_dir):
                     "item": names.get(item_id) or "item %d" % item_id,
                     "character": short(who),
                     "where": bucket,
+                    "id": item_id,
                     "count": count,
                     "unit": unit,
                     "value": unit * count if unit else None,
@@ -882,11 +883,70 @@ def launch(sv_dir):
     # never push it out of the window.
     status = ttk.Label(root, anchor="w", padding=(12, 4), style="Dim.TLabel")
     status.pack(side="bottom", fill="x")
-    notebook = ttk.Notebook(root)
-    notebook.pack(fill="both", expand=True, padx=8, pady=(6, 0))
+    # The tabs on the left; the details panel (items, quests, places) opens
+    # on the right of the same window rather than in windows of its own.
+    main_split = ttk.PanedWindow(root, orient="horizontal")
+    main_split.pack(fill="both", expand=True, padx=8, pady=(6, 0))
+    notebook = ttk.Notebook(main_split)
+    main_split.add(notebook, weight=1)
+    theme.window_chrome(root)
+
+    def child_window(title, key=None):
+        """A window that belongs to this one: same icon, same dark frame,
+        kept above the main window and opened over it, Escape to close."""
+        win = tk.Toplevel(root)
+        win.title("%s  ·  %s" % (title, theme.APP_NAME))
+        win.configure(bg=theme.BG)
+        win.transient(root)
+        try:
+            win.iconphoto(False, root.app_icon)
+        except (AttributeError, tk.TclError):
+            pass
+        win.geometry("+%d+%d" % (root.winfo_rootx() + 60, root.winfo_rooty() + 70))
+        win.bind("<Escape>", lambda e: win.destroy())
+        theme.window_chrome(win)
+        return win
+    tooltip = widgets.Tooltip(root)
+    hide_tip, show_tip, bind_tip = tooltip.hide, tooltip.show, tooltip.bind
+
+    # How each tab works, shown by hovering the gold "?" in the toolbar
+    # rather than written under every table.
+    tab_help = {}
+
+    def add_help(frame, section, text):
+        lines = tab_help.setdefault(str(frame), [])
+        if lines:
+            lines.append("")
+        if section:
+            lines.append(section)
+        lines += widgets.wrap(text, 78)
+
+    def current_help():
+        return tab_help.get(notebook.select(), [])
+
+    def current_title():
+        try:
+            return "How the %s tab works" % notebook.tab(notebook.select(), "text")
+        except tk.TclError:
+            return "How this tab works"
+
+    widgets.help_button(toolbar, tooltip, current_help, current_title).pack(
+        side="right", padx=(0, 10), ipady=3)
 
     def visible():
         return [n for n in order if shown[n].get()]
+
+    # One character is "picked" across the Equipment and Zones tabs: choose
+    # someone on either and the other follows.
+    focus = {"who": None, "equip": None}
+
+    def select_in(listbox, name):
+        names = listbox.get(0, "end")
+        if name in names:
+            at = names.index(name)
+            listbox.selection_clear(0, "end")
+            listbox.selection_set(at)
+            listbox.see(at)
 
     def Table(*args, **kwargs):
         """A sortable, striped table: a notebook tab of its own, or inside
@@ -899,6 +959,12 @@ def launch(sv_dir):
                        "Gold", "Played", "Offline", "Parked"),
                       (140, 45, 85, 90, 55, 65, 70, 115, 80, 80, 200),
                       {"Lvl", "iLvl", "XP", "Rested", "Gold", "Played", "Offline"})
+    add_help(chars_tab.frame, None,
+             "Every character as of their last logout. Rested is projected forward from "
+             "logout at vanilla rates. iLvl is the average item level of what they wear. "
+             "Parked is where they logged out (or their hearthstone). Double-click a "
+             "character for their equipment, or right-click for more. The Characters "
+             "menu chooses who is shown on every tab.")
 
     def fill_characters():
         chars_tab.clear()
@@ -930,6 +996,10 @@ def launch(sv_dir):
 
     # ---- Equipment --------------------------------------------------------
     equip_frame = ttk.Frame(notebook)
+    add_help(equip_frame, "Gear",
+             "The character's worn gear, in quality colours; hover an item for its "
+             "tooltip. Find upgrades checks loot and quest rewards up to the levels "
+             "ahead you choose, for the role picked for this character.")
     notebook.add(equip_frame, text="Equipment")
 
     chooser = tk.Listbox(equip_frame, width=18, exportselection=False,
@@ -1033,8 +1103,6 @@ def launch(sv_dir):
         photos[item_id] = photo
         return photo
 
-    tooltip = widgets.Tooltip(root)
-    hide_tip, show_tip, bind_tip = tooltip.hide, tooltip.show, tooltip.bind
 
     def slot_tile(parent, slot_id, item, anchor):
         """One equipment slot: the icon (or a bordered box) plus the slot's
@@ -1083,6 +1151,7 @@ def launch(sv_dir):
     doll_shown = {"name": None, "fetched": set()}
 
     def show_character(name):
+        focus["who"] = focus["equip"] = name
         draw_doll(name)
         if by_name.get(name):
             show_upgrades(name)
@@ -1146,6 +1215,7 @@ def launch(sv_dir):
         picked = chooser.curselection()
         if picked:
             show_character(chooser.get(picked[0]))
+            select_in(zone_chooser, focus["who"])
 
     chooser.bind("<<ListboxSelect>>", on_pick)
 
@@ -1190,11 +1260,16 @@ def launch(sv_dir):
     place_bar.pack(side="right", fill="y")
     upgrade_split.add(place_box, weight=2)
     place_rows = {}                      # Where to go row -> place
-    upgrade_tab.footer.configure(
-        text="Gain is in points from the role's stat weights, compared with what is worn now "
+    upgrade_tab.footer.pack_forget()
+    add_help(equip_frame, "Upgrades",
+             "Gain is in points from the role's stat weights, compared with what is worn now "
              "(the weaker ring or trinket). Hover a row for the item's details, double-click "
              "for its Wowhead page, Ctrl-click several and press Compare to compare them "
-             "with what is worn. Click a heading to sort.")
+             "with what is worn. Click a heading to sort. Right-click a row for more.")
+    add_help(equip_frame, "Where to go",
+             "Places ranked by the total gain of the upgrades there. Click one for the "
+             "details underneath; double-click to open every upgrade and quest in the "
+             "details panel on the right, with clickable links.")
     places_tab.footer.pack_forget()      # its note is in the details pane below
     DATA_NOTE = ("Stats: foreverbuilds item database (Wowhead if missing). Loot and quests: "
                  "your AtlasLoot and Questie addons. Stat weights and class proficiencies "
@@ -1419,8 +1494,7 @@ def launch(sv_dir):
                                 source_text(sources[0]) if sources else "", sid,
                                 r["item"], cached.get("quality")))
 
-        win = tk.Toplevel(root)
-        win.title("Compare - %s" % who)
+        win = child_window("Compare - %s" % who)
         win.configure(bg=DOLL_BG)
         compare_windows.append(win)
         UP, DOWN, SAME = theme.GOOD, theme.BAD, theme.GOLD     # increase / decrease / same
@@ -1599,8 +1673,8 @@ def launch(sv_dir):
         place_rows.clear()
         set_place_text([("Select a place under Where to go to see why it is worth "
                          "going: the upgrades there and, for quests, the quests that "
-                         "give them and the XP on offer. Double-click a place for a "
-                         "window with all of it. Click an item or a quest for its "
+                         "give them and the XP on offer. Double-click a place for "
+                         "all of it in the details panel. Click an item or a quest for its "
                          "details.\n\n", ""), (DATA_NOTE, "dim")])
         row = by_name.get(who)
         if not gearplan or not wowhead:
@@ -1775,6 +1849,7 @@ def launch(sv_dir):
                 widget.tag_bind(name, "<Leave>", lambda e: (
                     widget.configure(cursor="arrow"), hide_tip()))
             widget.insert("end", text, tags)
+        widget.tag_add("hang", "1.0", "end")
         widget.configure(state="disabled")
 
     style_text(place_text)
@@ -1850,31 +1925,107 @@ def launch(sv_dir):
             return zone_picked() or picked_character()
         return picked_character() or zone_picked()
 
-    detail_windows = {}
+    # ---- details panel ------------------------------------------------------
+    # Items, quests and places open here, docked on the right of the main
+    # window, with Back to retrace the links followed and x (or Escape) to
+    # close it again.
+    DRAWER_WIDTH = 440
+    drawer = tk.Frame(main_split, bg=theme.PANEL, highlightthickness=1,
+                      highlightbackground=theme.BORDER)
+    drawer_head = tk.Frame(drawer, bg=theme.HEAD)
+    drawer_head.pack(side="top", fill="x")
 
-    def detail_window(key, title, dark=True):
-        """One window per thing shown: a second click brings it forward."""
-        win = detail_windows.get(key)
-        if win is not None and win.winfo_exists():
-            win.deiconify()
-            win.lift()
+    def head_button(text, command):
+        label = tk.Label(drawer_head, text=text, bg=theme.HEAD, fg=theme.DIM,
+                         font=theme.font(1, True), padx=10, pady=5, cursor="hand2")
+        label.bind("<Button-1>", lambda e: command())
+        label.bind("<Enter>", lambda e: label.configure(fg=theme.GOLD, bg=theme.HEAD_ACTIVE))
+        label.bind("<Leave>", lambda e: label.configure(fg=theme.DIM, bg=theme.HEAD))
+        return label
+
+    back_button = head_button("\u2039", lambda: drawer_back())
+    close_button = head_button("\u2715", lambda: close_drawer())
+    close_button.pack(side="right")
+    drawer_title = tk.Frame(drawer_head, bg=theme.HEAD)      # spacer
+    drawer_title.pack(side="left", fill="x", expand=True)
+    drawer_text = tk.Text(drawer, width=50, wrap="word", relief="flat", padx=14, pady=10,
+                          font=theme.font(1), cursor="arrow", tabs=("14p", "80p"),
+                          bg=theme.PANEL, fg=theme.TEXT, insertbackground=theme.TEXT)
+    drawer_bar = ttk.Scrollbar(drawer, orient="vertical", command=drawer_text.yview)
+    drawer_text.configure(yscrollcommand=drawer_bar.set)
+    drawer_bar.pack(side="right", fill="y")
+    drawer_text.pack(side="left", fill="both", expand=True)
+    style_text(drawer_text)
+    drawer_text.tag_configure("hang", lmargin2="80p")    # wrapped lines stay in column
+    nav = {"stack": [], "open": False}   # stack of (key, title, reopen)
+
+    def open_drawer():
+        """Dock the panel on the right. The window grows to make room for it
+        where the screen allows, so the tabs keep their width; past that the
+        tabs give up the room."""
+        if nav["open"]:
+            return
+        nav["open"] = True
+        nav["grown"] = 0
+        if root.state() == "normal":
+            x, width = root.winfo_x(), root.winfo_width()
+            room = root.winfo_screenwidth() - (x + width) - 8
+            if room < DRAWER_WIDTH and x > 0:          # slide left to make room
+                shift = min(x, DRAWER_WIDTH - max(room, 0))
+                x, room = x - shift, room + shift
+            grow = max(0, min(DRAWER_WIDTH, room))
+            if grow:
+                nav["grown"] = grow
+                nav["moved_from"] = root.winfo_x()
+                root.geometry("%dx%d+%d+%d" % (width + grow, root.winfo_height(),
+                                               x, root.winfo_y()))
+        main_split.add(drawer, weight=0)
+        root.update_idletasks()
+        main_split.sashpos(0, max(420, main_split.winfo_width() - DRAWER_WIDTH))
+
+    def close_drawer(_event=None):
+        hide_tip()
+        if nav["open"]:
+            main_split.forget(drawer)
+            nav["open"] = False
+            if nav.get("grown") and root.state() == "normal":
+                root.geometry("%dx%d+%d+%d" % (root.winfo_width() - nav["grown"],
+                                               root.winfo_height(), nav["moved_from"],
+                                               root.winfo_y()))
+            nav["grown"] = 0
+        nav["stack"].clear()
+
+    def drawer_back():
+        stack = nav["stack"]
+        if len(stack) < 2:
+            return
+        stack.pop()
+        _key, _title, reopen = stack.pop()
+        reopen()
+
+    root.bind("<Escape>", close_drawer)
+    root.bind("<Alt-Left>", lambda e: drawer_back())
+
+    def detail_window(key, title, reopen):
+        """Show the details panel for `key`, ready to fill: returns its Text,
+        or None when it is already showing that."""
+        stack = nav["stack"]
+        if nav["open"] and stack and stack[-1][0] == key:
             return None
-        win = tk.Toplevel(root)
-        win.title(title)
-        detail_windows[key] = win
-        bg = DOLL_BG if dark else None
-        text = tk.Text(win, width=72, height=28, wrap="word", relief="flat",
-                       padx=12, pady=10, font=(theme.FAMILY, 10 if dark else 9),
-                       cursor="arrow", tabs=("14p", "80p"))
-        if dark:
-            text.configure(bg=bg, fg=theme.TEXT, insertbackground=theme.TEXT)
-        bar = ttk.Scrollbar(win, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=bar.set)
-        text.pack(side="left", fill="both", expand=True)
-        bar.pack(side="right", fill="y")
-        style_text(text, dark)
-        win.bind("<Escape>", lambda e: win.destroy())
-        return text
+        stack.append((key, title, reopen))
+        del stack[:-40]
+        if len(stack) > 1:
+            previous = stack[-2][1]
+            if len(previous) > 30:
+                previous = previous[:29] + "\u2026"
+            back_button.configure(text="\u2039  " + previous)
+            back_button.pack(side="left", before=drawer_title)
+        else:
+            back_button.pack_forget()
+        open_drawer()
+        hide_tip()
+        drawer_text.yview_moveto(0)
+        return drawer_text
 
     def open_link(link):
         kind, value = link[0], link[1]
@@ -1888,7 +2039,8 @@ def launch(sv_dir):
 
     def open_item(item_id):
         """A window with an item's full details; Wowhead link at the foot."""
-        text = detail_window(("item", item_id), item_name(item_id))
+        text = detail_window(("item", item_id), item_name(item_id),
+                             lambda: open_item(item_id))
         if text is None:
             return
         text.tag_configure("q", foreground=item_colour(item_id),
@@ -1898,7 +2050,6 @@ def launch(sv_dir):
         parts += [(line + "\n", "") for line in lines[1:]]
         parts += [("\n", ""), ("Open on Wowhead", "", ("url", WOWHEAD_ITEM_PAGE % item_id))]
         rich_text(text, parts)
-        text.configure(height=min(28, len(lines) + 4), width=56)
 
     def open_quest(quest_id):
         """A window with everything Questie knows about a quest."""
@@ -1914,7 +2065,7 @@ def launch(sv_dir):
         if not q:
             status.configure(text="Quest %d: %s" % (quest_id, problem))
             return
-        text = detail_window(("quest", quest_id), q["name"])
+        text = detail_window(("quest", quest_id), q["name"], lambda: open_quest(quest_id))
         if text is None:
             return
         who = detail_who()
@@ -2017,13 +2168,17 @@ def launch(sv_dir):
         set_place_text(place_parts(p, who, 3, 8))
 
     def open_place(_event=None):
-        """Double-click: the same details in a window of their own, with
+        """Double-click: the same details in the details panel, with
         every upgrade and quest listed."""
         p = place_rows.get(places_tab.tree.focus())
         who = picked_character()
         if not p or not who:
             return
-        text = detail_window(("place", who, p["label"]), "%s - %s" % (p["label"], who))
+        show_place_details(p, who)
+
+    def show_place_details(p, who):
+        text = detail_window(("place", who, p["label"]), p["label"],
+                             lambda: show_place_details(p, who))
         if text is not None:
             rich_text(text, place_parts(p, who, 99, 999))
 
@@ -2332,15 +2487,17 @@ def launch(sv_dir):
                         stretch=("Quest", "Upgrade"))
     zone_split.add(zone_tab.frame, weight=3)
     zone_split.add(zone_quests.frame, weight=2)
-    zone_tab.footer.configure(
-        text="Quest XP is what the quests a character hasn't done (per Questie) are worth "
+    zone_tab.footer.pack_forget()
+    zone_quests.footer.pack_forget()
+    add_help(zone_frame, "Zones",
+             "Quest XP is what the quests a character hasn't done (per Questie) are worth "
              "at their level now, the way Zone Finder works it out: full XP for quests at "
              "or above their level, less for lower ones. Dungeon quests, repeatable and "
              "profession quests, and the other faction's quests are left out. Upgrades "
              "are quest rewards there that beat what they wear, from Check upgrades (or "
              "Find upgrades on the Equipment tab).")
-    zone_quests.footer.configure(
-        text="Click a zone to list its quests; double-click a quest for its details "
+    add_help(zone_frame, "Quests",
+             "Click a zone to list its quests; double-click a quest for its details "
              "(who gives it, objectives, rewards). Quests that need an earlier one in the "
              "chain are listed when that one is also within reach.")
     zone_rows = {}                       # zone table row -> (zone, upgrades there)
@@ -2548,7 +2705,14 @@ def launch(sv_dir):
         zone_note.configure(text="Checking quest rewards for %s..." % who)
         find_upgrades(who)
 
-    zone_chooser.bind("<<ListboxSelect>>", lambda _e: show_zones())
+    def on_zone_pick(_event=None):
+        who = zone_picked()
+        if who:
+            focus["who"] = who
+            select_in(chooser, who)
+            show_zones(who)
+
+    zone_chooser.bind("<<ListboxSelect>>", on_zone_pick)
     zone_tab.tree.bind("<<TreeviewSelect>>", show_zone_quests)
 
     def zone_quest_open(_event=None):
@@ -2590,8 +2754,9 @@ def launch(sv_dir):
     recipe_tab.frame.pack(side="top", fill="both", expand=True)
     for value, colour in DIFFICULTY_FG.items():
         recipe_tab.tree.tag_configure("d%d" % value, foreground=colour)
-    recipe_tab.footer.configure(
-        text="Skill-up chance: orange always, yellow usually, green sometimes, grey never. "
+    recipe_tab.footer.pack_forget()
+    add_help(prof_frame, "Recipes",
+             "Skill-up chance: orange always, yellow usually, green sometimes, grey never. "
              "Can make counts bags and bank (not mail), as AltsForever does.")
 
     picked_prof = {"who": None, "prof": None}
@@ -2724,12 +2889,13 @@ def launch(sv_dir):
                 values.append(text)
                 sort_values[profession] = rank if profession in entry else -1
             prof_tab.add(tuple(values), sort_values)
-        note = ("Current professions from AltsForever. Click a cell to list that "
-                "character's recipes below; click a name for their first profession.")
         if prof_from_skillet:
-            note += ("  From Skillet (may include unlearned professions): %s."
+            prof_tab.footer.configure(
+                text="From Skillet (may include unlearned professions): %s."
                      % ", ".join(prof_from_skillet))
-        prof_tab.footer.configure(text=note)
+            prof_tab.footer.pack(side="bottom", fill="x", before=prof_tab.body)
+        else:
+            prof_tab.footer.pack_forget()
         prof_tab.resort()
         show_recipes()
 
@@ -2751,11 +2917,16 @@ def launch(sv_dir):
     rep_canvas.pack(side="left", fill="both", expand=True)
     rep_ybar.pack(side="right", fill="y")
     rep_xbar.pack(side="top", fill="x")
-    rep_footer = ttk.Label(rep_box, anchor="w", padding=(4, 6))
-    rep_footer.pack(side="bottom", fill="x")
     rep_canvas.bind("<MouseWheel>",
                     lambda e: rep_canvas.yview_scroll(-1 if e.delta > 0 else 1, "units"))
     skill_tab = Table("Skills", ("Character", "Lvl"), (130, 45), {"Lvl"}, parent=rep_split)
+    skill_tab.footer.pack_forget()
+    add_help(rep_frame, "Reputation",
+             "Reputation from AltsForever (each character as of their last logout), in "
+             "the game's colours; the bar under each is progress through that standing.")
+    add_help(rep_frame, "Skills",
+             "Weapon skills and Defense from AltsForever: skill / cap. '-' = not trained. "
+             "Missing for a character until AltsForever has read their skills.")
     rep_split.add(rep_box, weight=3)
     rep_split.add(skill_tab.frame, weight=2)
 
@@ -2810,10 +2981,6 @@ def launch(sv_dir):
                               font=font, text=rep_text(value))
         height = (len(ordered) + 1) * row_h
         c.configure(scrollregion=(0, 0, x0 + len(who_list) * cell_w, height))
-        rep_footer.configure(
-            text="Reputation from AltsForever (each character as of their last logout), "
-                 "in the game's colours; the bar under each is progress through that "
-                 "standing.")
 
         present = [k for k in SKILL_ORDER
                    if any(k in skills.get(w, {}) for w in who_list)]
@@ -2830,9 +2997,6 @@ def launch(sv_dir):
                 values.append("%d/%d" % (rank, top) if rank is not None else "-")
                 keys[label] = rank if rank is not None else -1
             skill_tab.add(tuple(values), keys)
-        skill_tab.footer.configure(
-            text="Weapon skills and Defense from AltsForever: skill / cap. '-' = not "
-                 "trained. Missing for a character until AltsForever has read their skills.")
         skill_tab.resort()
 
     # ---- Bags -------------------------------------------------------------
@@ -2848,9 +3012,11 @@ def launch(sv_dir):
     bag_canvas.configure(yscrollcommand=bag_ybar.set)
     bag_canvas.pack(side="left", fill="both", expand=True)
     bag_ybar.pack(side="right", fill="y")
-    bag_footer = ttk.Label(bag_frame, anchor="w", padding=(4, 6), wraplength=1100,
-                           justify="left")
-    bag_footer.pack(side="bottom", fill="x")
+    add_help(bag_frame, None,
+             "Each box is one bag: the number is its slots, brighter = bigger, and a "
+             "gold corner means it is soulbound. Hover a bag for its name; click a "
+             "character (or 'open') for a Baganator-style view of their bags and bank. "
+             "From Syndicator, as of each character's last logout.")
 
     def size_colour(slots):
         """Darker for small bags, brighter for big ones."""
@@ -2942,11 +3108,6 @@ def launch(sv_dir):
                           text="open", font=(theme.FAMILY, 9, "underline"),
                           tags=(band, "link_%s" % w))
         c.configure(scrollregion=(0, 0, 1100, 40 + len(visible()) * row_h))
-        bag_footer.configure(
-            text="Each box is one bag: the number is its slots, brighter = bigger, and a "
-                 "gold corner means it is soulbound. Hover a bag for its name; click a "
-                 "character (or 'open') for a Baganator-style view of their bags and bank. "
-                 "From Syndicator, as of each character's last logout.")
 
     # ---- Baganator-style window -------------------------------------------
     # One window per character: the bank on the left (when known), the bags on
@@ -2981,9 +3142,7 @@ def launch(sv_dir):
             win.lift()
             win.draw()
             return
-        win = tk.Toplevel(root)
-        win.title("%s - Bags and Bank" % who)
-        win.configure(bg=theme.BG)
+        win = child_window("%s - Bags and Bank" % who)
         bag_windows[who] = win
         top = tk.Frame(win, bg=theme.BG)
         top.pack(fill="x", padx=10, pady=(8, 4))
@@ -3143,6 +3302,11 @@ def launch(sv_dir):
     # ---- Items ------------------------------------------------------------
     items_tab = Table("Items", ("Item", "Character", "Where", "Count", "Each", "Value"),
                       (330, 130, 80, 80, 120, 120), {"Count", "Each", "Value"})
+    add_help(items_tab.frame, None,
+             "Every stack in bags, bank and mail (bank only where that character has "
+             "opened it), from Syndicator, valued at the last Auctionator scan's lowest "
+             "buyout. Type in Find to filter by name. Right-click a row to copy it or "
+             "open the item.")
 
     search = ttk.Frame(items_tab.frame)
     search.pack(side="top", fill="x", before=items_tab.body)
@@ -3163,20 +3327,85 @@ def launch(sv_dir):
                 continue
             shown_rows += 1
             total += row["value"] or 0
-            items_tab.add(
+            item_rows[items_tab.add(
                 (row["item"], row["character"], row["where"], row["count"],
                  money(row["unit"]), money(row["value"])),
                 {"Item": row["item"].lower(), "Character": row["character"].lower(),
                  "Where": row["where"], "Count": row["count"],
-                 "Each": row["unit"] or 0, "Value": row["value"] or 0})
+                 "Each": row["unit"] or 0, "Value": row["value"] or 0})] = row.get("id")
         items_tab.footer.configure(
-            text="%d of %d stacks%s   ·   %s at the last scan's lowest buyout   ·   "
-                 "bags, bank and mail (bank only where that character has opened it)"
+            text="%d of %d stacks%s   ·   %s at the last scan's lowest buyout"
                  % (shown_rows, len(items), " matching '%s'" % needle if needle else "",
                     theme.money(total)))
         items_tab.resort()
 
     query.trace_add("write", fill_items)
+
+    # ---- going from one tab to another ------------------------------------
+    def go_to(frame, who):
+        """Show `who` on the Equipment or Zones tab."""
+        focus["who"] = who
+        select_in(chooser, who)
+        select_in(zone_chooser, who)
+        notebook.select(frame)
+
+    def on_tab_changed(_event=None):
+        who = focus["who"]
+        if notebook.select() == str(equip_frame) and who and who != focus["equip"] \
+                and who in visible():
+            select_in(chooser, who)
+            show_character(who)
+
+    notebook.bind("<<NotebookTabChanged>>", on_tab_changed, add="+")
+
+    # ---- right-click menus -------------------------------------------------
+    def wowhead_link(page, value):
+        def go():
+            import webbrowser
+            webbrowser.open(page % value)
+        return go
+
+    def char_menu(iid):
+        who = chars_tab.tree.set(iid, "Character")
+        return [("Equipment and upgrades", lambda: go_to(equip_frame, who)),
+                ("Best zones to quest", lambda: go_to(zone_frame, who)),
+                ("Bags and bank", lambda: open_baganator(who))]
+    chars_tab.context_menu(char_menu)
+    chars_tab.tree.bind("<Double-1>", lambda e: chars_tab.tree.identify_row(e.y) and go_to(
+        equip_frame, chars_tab.tree.set(chars_tab.tree.identify_row(e.y), "Character")))
+
+    def upgrade_menu(iid):
+        if iid not in upgrade_details:
+            return []
+        item = upgrade_details[iid][0]["item"]
+        return [("Item details", lambda: open_item(item)),
+                ("Compare with what is worn", compare_selected),
+                ("Open on Wowhead", wowhead_link(WOWHEAD_ITEM_PAGE, item))]
+    upgrade_tab.context_menu(upgrade_menu)
+    places_tab.context_menu(lambda iid: [("Details", open_place)]
+                            if iid in place_rows else [])
+
+    def quest_menu(iid):
+        qid = quest_rows.get(iid)
+        if not qid:
+            return []
+        return [("Quest details", lambda: open_quest(qid)),
+                ("Open on Wowhead", wowhead_link(WOWHEAD_QUEST_PAGE, qid))]
+    zone_quests.context_menu(quest_menu)
+    zone_tab.context_menu()
+    prof_tab.context_menu()
+    recipe_tab.context_menu()
+    skill_tab.context_menu()
+
+    item_rows = {}                       # Items tab row -> item id
+
+    def items_menu(iid):
+        item = item_rows.get(iid)
+        if not item:
+            return []
+        return [("Item details", lambda: open_item(item)),
+                ("Open on Wowhead", wowhead_link(WOWHEAD_ITEM_PAGE, item))]
+    items_tab.context_menu(items_menu)
 
     # ---- wire the picker up -----------------------------------------------
     def refresh():

@@ -6,7 +6,7 @@ this file, not hunting colours through altgui.py.
 """
 
 APP_NAME = "Forever Alt Status"
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 
 # ---- palette ---------------------------------------------------------------
 # Warm near-blacks like the game's own frames, with the game's gold for
@@ -194,6 +194,37 @@ def apply(root):
     style.configure("Horizontal.TProgressbar", background=GOLD, troughcolor=PANEL,
                     bordercolor=BORDER, lightcolor=GOLD, darkcolor=GOLD)
     return style
+
+
+def _colorref(colour):
+    """'#rrggbb' as the 0x00bbggrr number Windows wants."""
+    r, g, b = int(colour[1:3], 16), int(colour[3:5], 16), int(colour[5:7], 16)
+    return r | (g << 8) | (b << 16)
+
+
+def window_chrome(window):
+    """Dark title bar on Windows, coloured like the window itself, so a
+    window and its title bar read as one dark frame (Windows 10 takes the
+    dark mode, Windows 11 the exact colours). Does nothing elsewhere."""
+    import sys
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        window.update_idletasks()
+        hwnd = ctypes.windll.user32.GetParent(window.winfo_id()) or window.winfo_id()
+        dwm = ctypes.windll.dwmapi
+
+        def put(attribute, value):
+            value = ctypes.c_int(value)
+            return dwm.DwmSetWindowAttribute(hwnd, attribute, ctypes.byref(value),
+                                             ctypes.sizeof(value)) == 0
+        put(20, 1) or put(19, 1)              # immersive dark mode (new id, old id)
+        put(35, _colorref(BG))                # caption colour (Windows 11)
+        put(34, _colorref(BORDER))            # border colour (Windows 11)
+        put(36, _colorref(TEXT))              # caption text colour (Windows 11)
+    except Exception:
+        pass
 
 
 def icon_image(root, size=32):

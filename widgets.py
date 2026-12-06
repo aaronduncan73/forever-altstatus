@@ -129,6 +129,40 @@ class Table:
     def _on_leave(self, _event):
         self._set_hover(None)
 
+    # ---- right-click menu ---------------------------------------------------
+    def context_menu(self, build=None):
+        """Right-click a row for a menu: build(iid) gives [(label, command)]
+        (None for a separator) for that row; "Copy" is always added."""
+        def popup(event):
+            iid = self.tree.identify_row(event.y)
+            if not iid:
+                return
+            if iid not in self.tree.selection():
+                self.tree.selection_set(iid)
+            self.tree.focus(iid)
+            menu = tk.Menu(self.tree, tearoff=False)
+            entries = list(build(iid) or []) if build else []
+            if entries and entries[-1] is not None:
+                entries.append(None)
+            entries.append(("Copy row", lambda: self.copy(iid)))
+            for entry in entries:
+                if entry is None:
+                    menu.add_separator()
+                else:
+                    menu.add_command(label=entry[0], command=entry[1])
+            menu.tk_popup(event.x_root, event.y_root)
+            menu.grab_release()
+        self.tree.bind("<Button-3>", popup, add="+")
+        self.tree.bind("<Button-2>", popup, add="+")      # macOS right button
+
+    def copy(self, iid):
+        """The row's visible values, tab-separated, onto the clipboard."""
+        shown = self.tree.cget("displaycolumns")
+        columns = self.columns if shown in ("#all", ("#all",)) else shown
+        values = [str(self.tree.set(iid, c)) for c in columns]
+        self.tree.clipboard_clear()
+        self.tree.clipboard_append("\t".join(values))
+
 
 class Tooltip:
     """A game-style tooltip: dark panel, first line in the item's colour."""
@@ -178,11 +212,18 @@ class Tooltip:
 
 
 def help_button(parent, tooltip, lines, title="How this tab works"):
-    """A small gold "?" that shows a tab's explanation on hover, so the
-    explanation doesn't take a row of the window."""
+    """A small gold "?" that shows an explanation on hover, so it doesn't
+    take a row of the window. lines (and title) may be callables, read
+    each time, so one button can explain whichever tab is showing."""
     label = tk.Label(parent, text="?", fg=theme.BG, bg=theme.GOLD, width=2,
                      font=theme.font(0, True), cursor="question_arrow")
-    label.bind("<Enter>", lambda e: tooltip.show(e, [title] + list(lines), theme.GOLD))
+
+    def show(event):
+        head = title() if callable(title) else title
+        body = lines() if callable(lines) else lines
+        if body:
+            tooltip.show(event, [head] + list(body), theme.GOLD)
+    label.bind("<Enter>", show)
     label.bind("<Leave>", tooltip.hide)
     return label
 
