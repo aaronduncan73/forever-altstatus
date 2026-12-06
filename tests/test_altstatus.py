@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 SAMPLE = os.path.join(HERE, "sample-sv")
 
 import altdata          # noqa: E402
+import altstatus        # noqa: E402
 import armory           # noqa: E402
 import gearplan         # noqa: E402
 import luasv            # noqa: E402
@@ -151,6 +152,40 @@ class StatWeights(unittest.TestCase):
         same = dict(gearplan.DEFAULT_WEIGHTS["Rogue"]["Damage"])
         self.assertEqual(gearplan.save_custom_weights(
             self.folder, {"Rogue": {"Damage": same}}), {})
+
+
+class AltoholicData(unittest.TestCase):
+    """Reading Altoholic's packed numbers (made-up values)."""
+
+    def test_bag_slot(self):
+        bag = {"items": {1: 6948 * 65536 + 3},
+               "links": {1: "|cnIQ2:|Hitem:6948::::::::28:1489:::::::::|h[Hearthstone]|h|r"}}
+        self.assertEqual(altdata._ds_slot(bag, 1),
+                         {"id": 6948, "count": 3, "quality": 2, "name": "Hearthstone",
+                          "bound": False})
+        self.assertIsNone(altdata._ds_slot(bag, 2))
+
+    def test_bag_size(self):
+        info = 1 + (16 << 3) + (5 << 10)            # rarity 1, 16 slots, 5 free
+        summary, slots = altdata._ds_bag({"info": info}, "bag")
+        self.assertEqual((summary["slots"], len(slots)), (16, 16))
+
+    def test_recipe_colour(self):
+        levels = (1, 45, 65, 85)
+        self.assertEqual([altdata._colour_at(levels, n) for n in (10, 50, 70, 90)],
+                         [0, 1, 2, 3])
+
+    def test_choose_any_folder(self):
+        root = tempfile.mkdtemp()
+        try:
+            sv = os.path.join(root, "_forever_", "WTF", "Account", "ME", "SavedVariables")
+            os.makedirs(sv)
+            open(os.path.join(sv, "DataStore_Characters.lua"), "w").close()
+            for start in (root, os.path.join(root, "_forever_"), os.path.dirname(sv), sv):
+                self.assertEqual(altstatus.resolve_sv(start), [os.path.normpath(sv)])
+            self.assertEqual(altstatus.resolve_sv(tempfile.gettempdir() + "/nothing-here"), [])
+        finally:
+            shutil.rmtree(root)
 
 
 if __name__ == "__main__":

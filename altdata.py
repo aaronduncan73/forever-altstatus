@@ -242,14 +242,57 @@ def standing(value):
     return "Hated", value + 42000, 36000
 
 
+# Faction names and the heading each sits under, for when AltsForever (which
+# saves them as it meets them) isn't installed: DataStore saves only the IDs.
+# 0 = no heading ("Other"). AltsForever's own names win where it has them.
+FACTIONS = {
+    469: "Alliance", 67: "Horde", 169: "Steamwheedle Cartel", 0: "Other",
+    72: "Stormwind", 47: "Ironforge", 54: "Gnomeregan Exiles", 69: "Darnassus",
+    76: "Orgrimmar", 68: "Undercity", 81: "Thunder Bluff", 530: "Darkspear Trolls",
+    21: "Booty Bay", 369: "Gadgetzan", 470: "Ratchet", 577: "Everlook",
+    529: "Argent Dawn", 609: "Cenarion Circle", 59: "Thorium Brotherhood",
+    576: "Timbermaw Hold", 909: "Darkmoon Faire", 270: "Zandalar Tribe",
+    749: "Hydraxian Waterlords", 349: "Ravenholdt", 87: "Bloodsail Buccaneers",
+    92: "Gelkis Clan Centaur", 93: "Magram Clan Centaur", 589: "Wintersaber Trainers",
+    471: "Wildhammer Clan", 70: "Syndicate", 910: "Brood of Nozdormu",
+    809: "Shen'dralar", 730: "Stormpike Guard", 729: "Frostwolf Clan",
+    890: "Silverwing Sentinels", 889: "Warsong Outriders",
+    509: "The League of Arathor", 510: "The Defilers",
+    2586: "Azeroth Commerce Authority", 2740: "Kirin Tor", 2779: "High Order",
+    2758: "Nightclaw Druids",
+}
+FACTION_GROUPS = {
+    72: 469, 47: 469, 54: 469, 69: 469, 76: 67, 68: 67, 81: 67, 530: 67,
+    21: 169, 369: 169, 470: 169, 577: 169,
+}
+
+
+def _datastore_names(sv_dir):
+    """{DataStore character number: short name}."""
+    ids = (_load(sv_dir, "DataStore.lua").get("DataStore_CharacterIDs") or {}).get("Set") or {}
+    return {number: short(key.split("..", 1)[-1]) for key, number in ids.items()}
+
+
+def _datastore_records(sv_dir, filename, table):
+    """[(short name, record)] from one of DataStore's per-character arrays."""
+    names = _datastore_names(sv_dir)
+    records = _load(sv_dir, filename).get(table) or {}
+    if not isinstance(records, dict):
+        records = dict(enumerate(_as_list(records), 1))
+    return [(names[n], r) for n, r in records.items()
+            if n in names and isinstance(r, dict)]
+
+
 def collect_reputation(sv_dir, af=None):
     """-> (factions, reps, headings). factions: {id: name};
     reps: {short name: {factionID: value}}; headings: {factionID: heading name}.
     AltsForever keeps names and values; DataStore_Reputations (value * 256 +
     flags, read only for characters AltsForever has none for) is the fallback."""
     af = af if af is not None else load_altsforever(sv_dir)
-    names = dict(af.get("factions") or {})
-    groups = af.get("factionGroups") or {}
+    names = dict(FACTIONS)
+    names.update(af.get("factions") or {})
+    groups = dict(FACTION_GROUPS)
+    groups.update(af.get("factionGroups") or {})
     reps = {}
     for key, c in (af.get("chars") or {}).items():
         if isinstance(c, dict) and isinstance(c.get("reps"), dict) and c["reps"]:
@@ -316,12 +359,36 @@ def _skillet_professions(sv_dir):
     return by_char
 
 
+def _datastore_professions(sv_dir):
+    """{character: {profession: (rank, max)}} from Altoholic's DataStore_Crafts.
+    Each profession's rank is packed as max * 65536 + rank."""
+    out = {}
+    for who, record in _datastore_records(sv_dir, "DataStore_Crafts.lua",
+                                          "DataStore_Crafts_Characters"):
+        professions = record.get("Professions") or {}
+        ranks = record.get("Ranks") or {}
+        if not isinstance(professions, dict):
+            professions = dict(enumerate(_as_list(professions), 1))
+        if not isinstance(ranks, dict):
+            ranks = dict(enumerate(_as_list(ranks), 1))
+        entry = {}
+        for i, prof in professions.items():
+            packed = int(ranks.get(i) or 0)
+            # 0 means DataStore never read the rank (often a secondary skill).
+            if isinstance(prof, dict) and prof.get("Name") and packed:
+                entry[prof["Name"]] = (packed & 0xFFFF, packed >> 16)
+        if entry:
+            out[who] = entry
+    return out
+
+
 def collect_professions(sv_dir, af=None):
     """-> (ordered profession names, {character: {profession: (rank, max)}},
     names of characters that came from Skillet instead of AltsForever).
 
     AltsForever re-reads the professions at every login and whenever skills
-    change, dropping any that were unlearned, so it is the source of truth."""
+    change, dropping any that were unlearned, so it is the source of truth.
+    Altoholic (DataStore_Crafts) covers everyone else, then Skillet."""
     if af is None:
         af = load_altsforever(sv_dir)
     by_char = {}
@@ -331,6 +398,11 @@ def collect_professions(sv_dir, af=None):
         maxes = c.get("profMax") or {}
         by_char[short(who)] = {name: (rank or 0, maxes.get(name) or 0)
                                for name, rank in (c.get("profs") or {}).items()}
+
+    # Altoholic next: everyone who has it, whether or not AltsForever is there.
+    for who, entry in _datastore_professions(sv_dir).items():
+        if who not in by_char:
+            by_char[who] = entry
 
     from_skillet = []
     for who, entry in _skillet_professions(sv_dir).items():
@@ -558,7 +630,193 @@ def collect_recipes(sv_dir, af=None):
                            "read_at": (c.get("recipesAt") or {}).get(prof),
                            "recipes": recipes}
         out[short(who)] = entry
+    # Characters AltsForever hasn't seen: Altoholic and Skillet.
+    professions = collect_professions(sv_dir, af)[1]
+    extra = _datastore_recipes(sv_dir, professions, {w for w, e in out.items() if e})
+    out.update(extra)
+    if extra:
+        for info in _skillet_recipe_db(sv_dir).values():
+            if info["item"] and info["name"] and info["item"] not in names:
+                names[info["item"]] = info["name"]
     return out, names
+
+
+def _skillet_recipe_db(sv_dir):
+    """Skillet's shared recipe database: {spellID: {name, item, made,
+    reagents [(itemID, qty)], levels (orange, yellow, green, grey) or None}}."""
+    shared = ((_load(sv_dir, "Skillet.lua").get("SkilletDB") or {}).get("global")) or {}
+    names = shared.get("recipeNameDB") or {}
+    levels = shared.get("SkillLineAbility") or {}
+    out = {}
+    for spell, text in (shared.get("recipeDB") or {}).items():
+        try:
+            parts = str(text).split(" ")
+            made_item, _, made = parts[1].partition(":")
+            numbers = [int(x) for x in parts[2].split(":")] if len(parts) > 2 and \
+                parts[2] not in ("", "nil") else []
+            steps = [int(x) for x in str(levels.get(spell) or "").split("/") if x.isdigit()]
+            out[int(spell)] = {
+                "trade": int(parts[0]),
+                "name": names.get(spell) or "Recipe %s" % spell,
+                "item": int(made_item) or None, "made": int(made or 1),
+                "reagents": list(zip(numbers[0::2], numbers[1::2])),
+                "levels": steps if len(steps) == 4 else None}
+        except (ValueError, IndexError):
+            continue
+    return out
+
+
+# Each profession's own spell, as Skillet files its recipes under it.
+TRADE_SPELLS = {"Alchemy": 2259, "Blacksmithing": 2018, "Cooking": 2550, "Enchanting": 7411,
+                "Engineering": 4036, "First Aid": 3273, "Fishing": 7620, "Herbalism": 2366,
+                "Leatherworking": 2108, "Mining": 2575, "Skinning": 8613, "Tailoring": 3908}
+
+
+def _colour_at(levels, skill):
+    """Recipe colour from its (orange, yellow, green, grey) levels: 0-3."""
+    if not levels:
+        return None
+    _, yellow, green, grey = levels
+    return 3 if skill >= grey else 2 if skill >= green else 1 if skill >= yellow else 0
+
+
+def _datastore_recipes(sv_dir, professions, skip):
+    """collect_recipes' shape for characters AltsForever doesn't cover, from
+    Altoholic's DataStore_Crafts (which recipes are learned) and Skillet's
+    recipe database (names, reagents, colour levels). Each saved recipe packs
+    colour (bits 0-1), learned (bit 2) and the recipe's spell ID (bits 7+)."""
+    crafts = _load(sv_dir, "DataStore_Crafts.lua")
+    category_names = crafts.get("DataStore_Crafts_RecipeCategories") or {}
+    db = _skillet_recipe_db(sv_dir)
+    stock = _datastore_stock(sv_dir)
+    out = {}
+    for who, record in _datastore_records(sv_dir, "DataStore_Crafts.lua",
+                                          "DataStore_Crafts_Characters"):
+        if who in skip:
+            continue
+        mine = stock.get(who, {})
+        entry = {}
+        for prof in (record.get("Professions") or {}).values():
+            if not isinstance(prof, dict) or not prof.get("Crafts"):
+                continue
+            name = prof.get("Name")
+            if name not in (professions.get(who) or {}):
+                continue
+            skill, cap = professions[who][name]
+            order = [c for group in _vals(prof.get("Categories")) for c in _vals(group)]
+            recipes = []
+            for cat, packed_list in prof["Crafts"].items():
+                for packed in _vals(packed_list):
+                    packed = int(packed)
+                    if not (packed >> 2) & 1:
+                        continue                  # listed, but not learned
+                    spell = packed >> 7
+                    info = db.get(spell) or {"name": "Recipe %d" % spell, "item": None,
+                                             "made": 1, "reagents": [], "levels": None}
+                    if info.get("trade") and TRADE_SPELLS.get(name, info["trade"]) != info["trade"]:
+                        continue                  # left over from an unlearned profession
+                    colour = _colour_at(info["levels"], skill)
+                    reagents = [(i, q, mine.get(i, 0)) for i, q in info["reagents"]]
+                    can = min((have // qty for _, qty, have in reagents if qty),
+                              default=None) if reagents else None
+                    recipes.append({
+                        "name": info["name"],
+                        "category": category_names.get(cat) or "",
+                        "category_order": order.index(cat) if cat in order else 9999,
+                        "colour": packed & 3 if colour is None else colour,
+                        "grey": info["levels"][3] if info["levels"] else None,
+                        "item": info["item"], "made": info["made"],
+                        "reagents": reagents, "can_make": can,
+                    })
+            if recipes:
+                entry[name] = {"skill": skill, "max": cap, "read_at": None,
+                               "recipes": recipes}
+        if entry:
+            out[who] = entry
+    return out
+
+
+def _datastore_containers(sv_dir):
+    """{character: {bagID: bag record}} from Altoholic's DataStore_Containers."""
+    return {who: record.get("Containers") or {} for who, record in _datastore_records(
+        sv_dir, "DataStore_Containers.lua", "DataStore_Containers_Characters")}
+
+
+def _ds_slot(bag, index):
+    """One slot of a DataStore bag: None or {id, count, quality, name, bound}.
+    Each slot packs count (bits 0-15) and item ID (bits 16+)."""
+    packed = (bag.get("items") or {}).get(index)
+    if not packed:
+        return None
+    packed = int(packed)
+    link = (bag.get("links") or {}).get(index) or ""
+    found = ITEM_LINK.search(link)
+    quality = re.search(r"\|cnIQ(\d)", link)
+    return {"id": packed >> 16, "count": packed & 0xFFFF or 1,
+            "quality": int(quality.group(1)) if quality else 1,
+            "name": found.group(2) if found else "item %d" % (packed >> 16),
+            "bound": False}
+
+
+def _ds_bag(bag, kind):
+    """(bag summary, slots) for one DataStore bag. bag.info packs rarity
+    (bits 0-2), size (bits 3-9) and free slots (bits 10-16)."""
+    info = int(bag.get("info") or 0)
+    size = (info >> 3) & 127
+    slots = [_ds_slot(bag, i) for i in range(1, size + 1)]
+    link = bag.get("link") if isinstance(bag.get("link"), str) else ""
+    found = ITEM_LINK.search(link)
+    summary = {"name": found.group(2) if found else None, "slots": size,
+               "free": sum(1 for x in slots if x is None), "bound": False,
+               "quality": info & 7 if found else None,
+               "item_id": int(found.group(1)) if found else None,
+               "kind": kind if found or kind in ("backpack", "bank") else "empty"}
+    return summary, slots
+
+
+# DataStore's bag numbers: 0 the backpack, 1-4 the bags, 6-11 Forever's bank
+# tabs (6 being the bank itself).
+DS_BAGS, DS_BANK = (0, 1, 2, 3, 4), (6, 7, 8, 9, 10, 11)
+
+
+def _datastore_bags(sv_dir):
+    """collect_bags' shape from DataStore_Containers."""
+    out = {}
+    for who, containers in _datastore_containers(sv_dir).items():
+        bags, bag_slots = [], []
+        for n in DS_BAGS:
+            summary, slots = _ds_bag(containers.get(n) or {}, "backpack" if n == 0 else "bag")
+            if n == 0:
+                summary["name"] = "Backpack"
+            bags.append(summary)
+            bag_slots.append(slots)
+        bank = bank_slots = None
+        if any(int((containers.get(n) or {}).get("info") or 0) for n in DS_BANK):
+            bank, bank_slots = [], []
+            for n in DS_BANK:
+                summary, slots = _ds_bag(containers.get(n) or {}, "bank" if n == 6 else "bag")
+                if n == 6:
+                    summary["name"] = "Bank"
+                elif not summary["slots"]:
+                    continue
+                bank.append(summary)
+                bank_slots.append(slots)
+        out[who] = {"bags": bags, "bank": bank, "bag_slots": bag_slots,
+                    "bank_slots": bank_slots}
+    return out
+
+
+def _datastore_stock(sv_dir):
+    """{character: {itemID: count in bags and bank}} from DataStore_Containers."""
+    out = {}
+    for who, containers in _datastore_containers(sv_dir).items():
+        counts = defaultdict(int)
+        for n in DS_BAGS + DS_BANK:
+            for packed in ((containers.get(n) or {}).get("items") or {}).values():
+                if packed:
+                    counts[int(packed) >> 16] += int(packed) & 0xFFFF or 1
+        out[who] = dict(counts)
+    return out
 
 
 def collect_prices(sv_dir):
@@ -603,7 +861,7 @@ def collect_bags(sv_dir):
     itself and each further tab is a bag placed in the bank."""
     path = os.path.join(sv_dir, "Syndicator.lua")
     if not os.path.exists(path):
-        return {}
+        return _datastore_bags(sv_dir)       # Altoholic's copy instead
     with open(path, encoding="utf-8", errors="replace") as fh:
         data = luasv.load(fh.read()).get("SYNDICATOR_DATA") or {}
 
@@ -660,16 +918,18 @@ def collect_bags(sv_dir):
                 bank.append(b)
         out[short(key)] = {"bags": bags, "bank": bank, "bag_slots": bag_slots,
                            "bank_slots": bank_slots}
+    for who, entry in _datastore_bags(sv_dir).items():
+        out.setdefault(who, entry)           # characters Baganator hasn't seen
     return out
 
 
 def collect_items(sv_dir):
     """-> list of {item, character, where, count, unit, value}, priced if possible."""
     path = os.path.join(sv_dir, "Syndicator.lua")
-    if not os.path.exists(path):
-        return []
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        text = fh.read()
+    text = ""
+    if os.path.exists(path):
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            text = fh.read()
 
     names = wowhead_names()
     found = {}
@@ -692,8 +952,41 @@ def collect_items(sv_dir):
             for value in node:
                 walk(value, out)
 
-    characters = (luasv.load(text).get("SYNDICATOR_DATA") or {}).get("Characters") or {}
+    characters = ((luasv.load(text).get("SYNDICATOR_DATA") or {}).get("Characters") or {}) \
+        if text else {}
     rows = []
+
+    def add(who, bucket, counts):
+        for item_id, count in counts.items():
+            unit = prices.get(item_id)
+            rows.append({
+                "item": names.get(item_id) or "item %d" % item_id,
+                "character": who, "where": bucket, "id": item_id, "count": count,
+                "unit": unit, "value": unit * count if unit else None,
+            })
+
+    # Characters Baganator hasn't seen (or everyone, without it): Altoholic.
+    seen = {short(who) for who in characters}
+    for who, containers in _datastore_containers(sv_dir).items():
+        if who in seen:
+            continue
+        for bucket, numbers in (("bags", DS_BAGS), ("bank", DS_BANK)):
+            counts = defaultdict(int)
+            for n in numbers:
+                bag = containers.get(n) or {}
+                for index in (bag.get("items") or {}):
+                    slot = _ds_slot(bag, index)
+                    if slot:
+                        counts[slot["id"]] += slot["count"]
+                        names.setdefault(slot["id"], slot["name"])
+            add(who, bucket, counts)
+        counts = defaultdict(int)
+        for letter in collect_mail(sv_dir).get(who, []):
+            if letter["item_id"]:
+                counts[int(letter["item_id"])] += int(letter["count"] or 1)
+                names.setdefault(int(letter["item_id"]), letter["name"])
+        add(who, "mail", counts)
+
     for who, char in sorted(characters.items()):
         for bucket in BUCKETS:
             if bucket not in char:

@@ -33,19 +33,20 @@ Pillow.
 
 ### 2. Addons (in game)
 
-The scripts read what these addons save. Only the first is required; each of the others
-switches on part of the window and the rest still works without it.
+The scripts read what these addons save. Only Altoholic is required; each of the others
+adds detail to part of the window, and the rest still works without it. **Help > Setup
+check** in the window shows which were found.
 
 | Addon | Required? | What it gives the tools |
 |---|---|---|
-| **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, where each character is parked (`DataStore_Characters`); equipped gear (`DataStore_Inventory`); reputation fallback (`DataStore_Reputations`). |
-| **AltsForever** | Recommended | Professions, recipes, reputations and weapon skills. |
-| **Baganator** (includes **Syndicator**) | Recommended | Bags, bank and mail contents for the Items and Bags tabs, plus random suffixes ("of the Monkey") on gear. |
+| **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, where each character is parked (`DataStore_Characters`); equipped gear (`DataStore_Inventory`); professions, ranks and known recipes (`DataStore_Crafts`); reputations (`DataStore_Reputations`); bags and bank (`DataStore_Containers`); mail (`DataStore_Mails`); the quest log (`DataStore_Quests`). |
+| **Skillet** | Recommended | Recipe names, reagents and colour levels for the recipes Altoholic lists, and which reagents vendors sell. |
+| **VendorPrices** | Recommended | What vendors charge for reagents. It's a small addon included in this repository, see below. |
 | **Questie** | For upgrades and Zones | Which quests each character has already done, and the quest database (`QuestieDB`) with quest rewards, levels, zones and quest XP. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances (`AtlasLootClassic_DungeonsAndRaids`). |
-| **Skillet** | Optional | Which reagents vendors sell, and profession ranks for a character AltsForever hasn't seen. Also the recipe list for "Crafted (recipes to learn)". |
+| **AltsForever** | Optional | Weapon and Defense skills. Where it's installed, its professions, recipes and reputations are used ahead of Altoholic's (they're re-read at every login). |
+| **Baganator** (includes **Syndicator**) | Optional | Which bag items are soulbound. Where it's installed, its bags, bank and mail are used ahead of Altoholic's. |
 | **Auctionator** | Optional | Auction house prices on the Items tab, and `Get-AHPrice.ps1`. |
-| **VendorPrices** | Optional | What vendors charge for reagents. It's a small addon included in this repository, see below. |
 
 #### Installing VendorPrices
 

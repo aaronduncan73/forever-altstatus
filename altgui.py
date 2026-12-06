@@ -86,11 +86,11 @@ ADDONS = (
     ("AtlasLoot Classic", "AtlasLootClassic", None, "For upgrades",
      "Dungeon and raid drops"),
     ("AltsForever", "AltsForever", "AltsForever.lua", "Optional",
-     "Weapon skills, and reagents for recipe costs"),
+     "Weapon skills, and more exact profession ranks"),
+    ("Skillet", "Skillet", "Skillet.lua", "Recommended",
+     "Recipe names, reagents and colours, and which reagents vendors sell"),
     ("Baganator", "Baganator", "Syndicator.lua", "Optional",
-     "Random suffixes (\"of the Monkey\") on bag items, and item names"),
-    ("Skillet", "Skillet", "Skillet.lua", "Optional",
-     "Which reagents vendors sell"),
+     "Which bag items are soulbound, and more item names"),
     ("Auctionator", "Auctionator", "Auctionator.lua", "Optional",
      "Auction house prices"),
 )
@@ -4257,15 +4257,16 @@ def launch(sv_dir):
         "professions": "No professions yet.\n\nThey come from Altoholic (or AltsForever or "
                        "Skillet). Log each character in and out once after installing it.",
         "recipes": "No recipes yet.\n\nOpen each profession window once in game; "
-                   "Altoholic (or AltsForever) saves the recipes when you log out.",
+                   "Altoholic saves the recipes when you log out. Their names and "
+                   "reagents come from Skillet or AltsForever.",
         "reputation": "No reputations yet.\n\nThey come from Altoholic (or AltsForever). "
                       "Log each character in and out once after installing it.",
         "skills": "No weapon skills yet.\n\nThey come from AltsForever. Log each "
                   "character in and out once after installing it.",
-        "bags": "No bags yet.\n\nThey come from Baganator. Log each character in and "
-                "out once after installing it.",
-        "items": "No items yet.\n\nBags, bank and mail come from Baganator. Log each "
-                 "character in and out once after installing it.",
+        "bags": "No bags yet.\n\nThey come from Altoholic (or Baganator). Log each "
+                "character in and out once after installing it.",
+        "items": "No items yet.\n\nBags, bank and mail come from Altoholic (or Baganator). "
+                 "Log each character in and out once after installing it.",
     }
 
     def show_empty(widget, key):

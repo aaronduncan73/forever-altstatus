@@ -24,19 +24,19 @@ For a Start menu entry, right-click the .exe and choose **Pin to Start** (on Win
 
 ## Addons
 
-Only Altoholic is required. Each of the others turns on part of the window, and the rest
-still works without it.
+Only Altoholic is required. Each of the others adds detail to part of the window, and the
+rest still works without it.
 
 | Addon | Required? | What it adds |
 |---|---|---|
-| **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, where each character is, and their gear. |
-| **AltsForever** | Recommended | Professions, recipes, reputations and weapon skills. |
-| **Baganator** (includes **Syndicator**) | Recommended | Bags, bank and mail for the Items and Bags tabs, and random suffixes ("of the Monkey") on gear. |
+| **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, gear, professions and recipes, reputations, bags, bank, mail and quests. |
+| **Skillet** | Recommended | Recipe names, reagents and colours. |
+| **VendorPrices** | Recommended | What vendors charge for reagents. It's in the `addon` folder here. |
 | **Questie** | For upgrades and Zones | Which quests each character has done, and the quest rewards, levels and XP. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances. |
-| **Skillet** | Optional | Which reagents vendors sell, and recipes to learn. |
+| **AltsForever** | Optional | Weapon skills. |
+| **Baganator** | Optional | Which bag items are soulbound. |
 | **Auctionator** | Optional | Auction house prices on the Items and Bags tabs. |
-| **VendorPrices** | Optional | What vendors charge for reagents. It's in the `addon` folder here. |
 
 To install VendorPrices, copy the `addon\VendorPrices` folder into
 `<WoW>\_forever_\Interface\AddOns\`, so that you end up with
