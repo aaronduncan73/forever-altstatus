@@ -132,7 +132,7 @@ The window has these tabs:
   they're wearing, grouped by zone or dungeon. Pick the character's role in the box beside it.
   Click an upgrade for its stats and where it comes from, double-click it for its Wowhead
   page, or Ctrl-click several and press **Compare** for a side-by-side table against what
-  each would replace. Click a place under **Where to go** to see why it's worth the trip:
+  each would replace (in the details panel for one or two, a window of its own for more). Click a place under **Where to go** to see why it's worth the trip:
   each upgrade there with the boss that drops it or the quest that gives it, and for quest
   zones the quest XP on offer, all in the details panel, where each item and quest can be
   clicked for its details. Drag the divider beside the paper doll to give the lists
@@ -145,7 +145,9 @@ The window has these tabs:
   Click a zone to list its quests, and click a quest for its details: who gives
   it, objectives, rewards (hover one for its stats) and reputation. Dungeon, repeatable and profession quests, and the
   other faction's quests, are left out. Needs Questie.
-- **Professions**: every character's ranks in one grid. Click one to list their recipes.
+- **Professions**: every character's ranks in one grid. Click one to list their recipes,
+  and click a recipe for its reagents (what they have of each, and vendor prices) and what
+  it makes.
 - **Reputation & skills**: reputations, colour-coded by standing, and weapon skills.
 - **Bags**: each character's bag and bank bag sizes at a glance (a gold corner means
   soulbound). Click a character for a Baganator-style bags and bank window.
