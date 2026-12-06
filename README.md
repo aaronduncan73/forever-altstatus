@@ -72,6 +72,10 @@ don't have yet.
 2. Download this repository (**Code > Download ZIP** on GitHub, or `git clone`) and unzip
    it anywhere.
 3. Open PowerShell in that folder and run `.\Get-AltStatus.ps1`.
+4. Optional: run `.\Install-Shortcut.ps1` once for a **Forever Alt Status** shortcut in
+   the Start menu and on the desktop. It opens the window straight away, with its own
+   icon and no PowerShell window behind it. (`-NoDesktop` for the Start menu only,
+   `-Remove` to take them away; run it again if you move the folder.)
 
 If PowerShell says running scripts is disabled, run this once (it only affects your own
 account):
@@ -155,7 +159,7 @@ Refresh for how the tab you're on works. Picking a character on Equipment also p
 on Zones, and the other way round; double-click a character on the Characters tab to jump
 to their equipment.
 
-The window opens where you left it, at the same size and on the same tab (saved in
+The window opens where you left it, at the same size, on the same tab and with the dividers inside each tab where you left them (saved in
 `altstatus-settings.json`). If that spot is no longer on a screen, it opens centred instead.
 
 F5 re-reads everything, so you can leave the window open while you play.
@@ -172,8 +176,13 @@ example `.\Get-AHPrice.ps1 -Args '--top','25'`.
   Arcane, with weights taken from the WoW Forever guides, so their own school's damage
   ("+Frost damage" for Frost) counts as fully as spell damage. Dungeon drops are chance-based,
   and quest chains aren't checked, only whether the quest itself is done.
+- Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+7 switch tabs, Ctrl+F searches items,
+  Ctrl+C copies the selected rows, Escape closes the details panel and Alt+Left goes back
+  in it.
+- If the shortcut's window doesn't open, the reason is shown in a message box and saved in
+  `altstatus-error.log`.
 - The files these tools create (`sv-path.txt`, `altstatus-settings.json`, `gear-roles.json`, `wowhead-cache.json`,
-  `foreverbuilds-db.json.gz`, `icons\`) are personal or caches, and `.gitignore` keeps
+  `foreverbuilds-db.json.gz`, `icons\`, `ForeverAltStatus.ico`, `altstatus-error.log`) are personal or caches, and `.gitignore` keeps
   them out of git.
 
 ## Files
@@ -181,6 +190,8 @@ example `.\Get-AHPrice.ps1 -Args '--top','25'`.
 | File | What it is |
 |---|---|
 | `Get-AltStatus.ps1` | The entry point. Finds Python and runs `altstatus.py`. |
+| `Forever Alt Status.pyw` | Opens the window with no console (what the shortcut runs). |
+| `Install-Shortcut.ps1` | Makes the Start menu and desktop shortcuts. |
 | `altstatus.py` | Console table and the SavedVariables search. |
 | `altgui.py` | The window. |
 | `theme.py` | The window's look: a dark, WoW-style palette with the game's gold, quality and class colours, fonts and widget styles. Restyle the app here. |
@@ -190,3 +201,7 @@ example `.\Get-AHPrice.ps1 -Args '--top','25'`.
 | `ahprice.py`, `Get-AHPrice.ps1` | Auctionator prices. |
 | `luasv.py` | Reads the addons' saved `.lua` files. |
 | `addon\VendorPrices\` | The VendorPrices addon. |
+
+## Licence
+
+MIT: use, change and share it freely. See [LICENSE](LICENSE).

@@ -5,6 +5,8 @@ gear-roles.json
 wowhead-cache.json
 foreverbuilds-db.json.gz
 icons/
+ForeverAltStatus.ico
+altstatus-error.log
 *.csv
 
 # Python

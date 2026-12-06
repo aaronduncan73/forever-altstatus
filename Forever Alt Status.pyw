@@ -1,0 +1,58 @@
+"""Opens the Forever Alt Status window with no console behind it.
+
+Double-click this file, or the shortcut Install-Shortcut.ps1 makes. It does
+what `Get-AltStatus.ps1 -Gui` does; any problem that would have been printed
+in the console is shown in a message box instead, and written to
+altstatus-error.log beside the scripts.
+"""
+
+import os
+import sys
+import traceback
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+LOG = os.path.join(HERE, "altstatus-error.log")
+
+
+def complain(title, text):
+    try:
+        with open(LOG, "w", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+    except OSError:
+        pass
+    try:
+        import tkinter as tk
+        from tkinter import messagebox
+        root = tk.Tk()
+        root.withdraw()
+        messagebox.showerror(title, text)
+        root.destroy()
+    except Exception:
+        pass
+
+
+def main():
+    # pythonw has no console: give print() somewhere harmless to go.
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    try:
+        import altstatus
+        sv = altstatus.DEFAULT_SV
+        if hasattr(altstatus, "require_sv"):
+            sv = altstatus.require_sv(sv)
+        import altgui
+        altgui.launch(sv)
+    except SystemExit as stop:
+        if stop.code not in (None, 0):
+            complain("Forever Alt Status", str(stop.code))
+    except Exception:
+        complain("Forever Alt Status - something went wrong",
+                 "The window could not open:\n\n%s\nThis is also saved in %s."
+                 % (traceback.format_exc(), LOG))
+
+
+if __name__ == "__main__":
+    main()

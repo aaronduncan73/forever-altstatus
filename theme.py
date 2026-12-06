@@ -6,7 +6,7 @@ this file, not hunting colours through altgui.py.
 """
 
 APP_NAME = "Forever Alt Status"
-VERSION = "0.11.0"
+VERSION = "0.12.0"
 
 # ---- palette ---------------------------------------------------------------
 # Warm near-blacks like the game's own frames, with the game's gold for
@@ -227,27 +227,75 @@ def window_chrome(window):
         pass
 
 
+def _icon_colour(x, y):
+    """The crest at a point in the unit square: a gold ring on a dark
+    shield with a gold cross, like a guild emblem. None outside it."""
+    d = ((x - 0.5) ** 2 + (y - 0.5) ** 2) ** 0.5 * 2
+    if d > 1.0:
+        return None
+    if d > 0.82:
+        return GOLD
+    if d > 0.70:
+        return "#3a2a08"
+    if abs(x - 0.5) < 0.09 or abs(y - 0.45) < 0.07:
+        return GOLD
+    return "#241a08"
+
+
+def icon_rgba(size, samples=4):
+    """The crest as rows of (r, g, b, a), smoothed by sampling each pixel
+    samples x samples times, so small sizes keep a clean edge."""
+    rows = []
+    n = samples * samples
+    for py in range(size):
+        row = []
+        for px in range(size):
+            r = g = b = a = 0
+            for sy in range(samples):
+                for sx in range(samples):
+                    colour = _icon_colour((px + (sx + 0.5) / samples) / size,
+                                          (py + (sy + 0.5) / samples) / size)
+                    if colour:
+                        r += int(colour[1:3], 16)
+                        g += int(colour[3:5], 16)
+                        b += int(colour[5:7], 16)
+                        a += 1
+            row.append((r // a, g // a, b // a, 255 * a // n) if a else (0, 0, 0, 0))
+        rows.append(row)
+    return rows
+
+
+def write_ico(path, sizes=(16, 24, 32, 48, 64, 256)):
+    """Save the crest as a Windows .ico (for the desktop shortcut), with no
+    image library: each size is a 32-bit BMP with its alpha channel."""
+    import struct
+    images = []
+    for size in sizes:
+        rows = icon_rgba(size)
+        pixels = bytearray()
+        for row in reversed(rows):                 # BMP rows go bottom up
+            for r, g, b, a in row:
+                pixels += bytes((b, g, r, a))
+        mask_row = ((size + 31) // 32) * 4        # AND mask, unused with alpha
+        header = struct.pack("<IiiHHIIiiII", 40, size, size * 2, 1, 32, 0,
+                             len(pixels), 0, 0, 0, 0)
+        images.append((size, header + bytes(pixels) + bytes(mask_row * size)))
+    out = struct.pack("<HHH", 0, 1, len(images))
+    offset = 6 + 16 * len(images)
+    for size, data in images:
+        out += struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32,
+                           len(data), offset)
+        offset += len(data)
+    with open(path, "wb") as fh:
+        fh.write(out + b"".join(data for _size, data in images))
+
+
 def icon_image(root, size=32):
-    """The window icon, drawn here so no image file is needed: a gold
-    ring on a dark shield, like a guild crest."""
+    """The window icon, drawn here so no image file is needed."""
     import tkinter as tk
     img = tk.PhotoImage(master=root, width=size, height=size)
-    mid = (size - 1) / 2.0
-    for y in range(size):
-        row = []
-        for x in range(size):
-            d = ((x - mid) ** 2 + (y - mid) ** 2) ** 0.5 / mid
-            if d > 1.0:
-                row.append("#000000" if False else None)
-            elif d > 0.82:
-                row.append(GOLD)
-            elif d > 0.70:
-                row.append("#3a2a08")
-            elif abs(x - mid) < size * 0.09 or abs(y - mid * 0.9) < size * 0.07:
-                row.append(GOLD)
-            else:
-                row.append("#241a08")
-        for x, colour in enumerate(row):
-            if colour:
-                img.put(colour, (x, y))
+    for y, row in enumerate(icon_rgba(size, 2)):
+        for x, (r, g, b, a) in enumerate(row):
+            if a > 110:
+                img.put("#%02x%02x%02x" % (r, g, b), (x, y))
     return img
