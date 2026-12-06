@@ -1026,9 +1026,10 @@ def launch(sv_dir):
                 "ForeverAltStatus.Window")
         except Exception:
             pass
+    settings = load_settings()
     root = tk.Tk()
     root.title(theme.APP_NAME)
-    theme.apply(root)
+    theme.apply(root, settings.get("text_size"))
     try:
         root.app_icon = theme.icon_image(root)
         root.iconphoto(True, root.app_icon)
@@ -1041,7 +1042,6 @@ def launch(sv_dir):
                                    max(0, (root.winfo_screenwidth() - width) // 2),
                                    max(0, (root.winfo_screenheight() - height) // 3)))
     root.minsize(900, 560)
-    settings = load_settings()
     restore_window(root, settings.get("window"))
     auto_var = tk.BooleanVar(value=bool(settings.get("auto_download", True)))
 
@@ -1065,6 +1065,12 @@ def launch(sv_dir):
     # never push it out of the window.
     status = ttk.Label(root, anchor="w", padding=(12, 4), style="Dim.TLabel")
     status.pack(side="bottom", fill="x")
+    status_detail = {"lines": None}
+
+    def say(text, detail=None):
+        """One short line at the bottom; anything longer shows on hover."""
+        status.configure(text=text)
+        status_detail["lines"] = detail
     # The tabs on the left; the details panel (items, quests, places) opens
     # on the right of the same window rather than in windows of its own.
     main_split = ttk.PanedWindow(root, orient="horizontal")
@@ -1090,6 +1096,9 @@ def launch(sv_dir):
         return win
     tooltip = widgets.Tooltip(root)
     hide_tip, show_tip, bind_tip = tooltip.hide, tooltip.show, tooltip.bind
+    status.bind("<Enter>", lambda e: status_detail["lines"] and show_tip(
+        e, [status.cget("text")] + list(status_detail["lines"])))
+    status.bind("<Leave>", hide_tip)
 
     # How each tab works, shown by hovering the gold "?" in the toolbar
     # rather than written under every table.
@@ -1174,10 +1183,18 @@ def launch(sv_dir):
             listbox.selection_set(at)
             listbox.see(at)
 
+    def px(n):
+        """A canvas distance scaled to the text size (as drawn at size 9)."""
+        return int(round(n * theme.SIZE / 9.0))
+
     def Table(*args, **kwargs):
         """A sortable, striped table: a notebook tab of its own, or inside
         another tab when given a parent (widgets.Table)."""
-        return widgets.Table(notebook, *args, **kwargs)
+        table = widgets.Table(notebook, *args, **kwargs)
+        all_tables.append(table)
+        return table
+
+    all_tables = []
 
     # ---- Characters -------------------------------------------------------
     chars_tab = Table("Characters",
@@ -1390,7 +1407,7 @@ def launch(sv_dir):
     upgrade_split.pack(side="top", fill="both", expand=True)
     remember_split("upgrades", upgrade_split)
     heading = tk.Label(doll, anchor="w", bg=DOLL_BG, fg=theme.TEXT,
-                       font=(theme.FAMILY, 14, "bold"), padx=12, pady=(0))
+                       font=theme.font(5, True), padx=12, pady=(0))
     heading.pack(fill="x", pady=(10, 0))
     subheading = tk.Label(doll, anchor="w", justify="left", bg=DOLL_BG, fg=DOLL_DIM, padx=12,
                           font=theme.font(-1))
@@ -1438,14 +1455,14 @@ def launch(sv_dir):
         # Caption first, so filled and empty slots read the same way down the
         # column and the two sides stay aligned.
         tk.Label(text, text=SLOT_NAMES[slot_id], anchor=anchor, bg=DOLL_BG,
-                 fg=DOLL_DIM, font=(theme.FAMILY, 8)).pack(fill="x")
+                 fg=DOLL_DIM, font=theme.font(-1)).pack(fill="x")
         tk.Label(text, text=item["name"] if item else "empty",
                  fg=colour if item else "#555555", bg=DOLL_BG, anchor=anchor,
-                 font=(theme.FAMILY, 10, "bold") if item else (theme.FAMILY, 9, "italic")
+                 font=theme.font(1, True) if item else theme.font(0, False, True)
                  ).pack(fill="x")
         if item and item["enchant"]:
             tk.Label(text, anchor=anchor, bg=DOLL_BG, fg="#4ad24a",
-                     font=(theme.FAMILY, 8),
+                     font=theme.font(-1),
                      text="Enchanted: %s" % (item["enchant_name"]
                                              or "enchant %d" % item["enchant"])
                      ).pack(fill="x")
@@ -1546,7 +1563,7 @@ def launch(sv_dir):
             else:
                 portraits["failed"][name] = str(err)
                 if force:
-                    status.configure(text="No armory picture for %s: %s" % (name, err))
+                    say("No armory picture for %s." % name, [str(err)])
         threading.Thread(target=work, daemon=True).start()
 
     def portrait_tile(parent, name, width):
@@ -2028,7 +2045,7 @@ def launch(sv_dir):
             def cell(row, col, text, fg=TEXT, bold=False, anchor="e", **grid_opts):
                 label = tk.Label(grid, text=text, bg=DOLL_BG, fg=fg, anchor=anchor,
                                  justify="center" if anchor == "center" else "left",
-                                 font=(theme.FAMILY, 9, "bold" if bold else "normal"),
+                                 font=theme.font(0, bold),
                                  wraplength=105 if in_panel else
                                  (190 if anchor == "center" else 0))
                 label.grid(row=row, column=col, sticky="ew", padx=4 if in_panel else 8,
@@ -2304,10 +2321,9 @@ def launch(sv_dir):
 
     def style_text(widget, dark=True):
         """The tags rich_text() uses."""
-        base = 10 if dark else 9
-        widget.tag_configure("head", font=(theme.FAMILY, base + 2 if dark else base + 1,
-                                           "bold"))
-        widget.tag_configure("sub", font=(theme.FAMILY, base, "bold"))
+        base = 1 if dark else 0
+        widget.tag_configure("head", font=theme.font(base + 2 if dark else base + 1, True))
+        widget.tag_configure("sub", font=theme.font(base, True))
         widget.tag_configure("gain", foreground=theme.GOOD if dark else "#1a8f2a")
         widget.tag_configure("dim", foreground="#9a9a9a" if dark else "#777777")
         widget.tag_configure("link", foreground=theme.LINK if dark else "#1a5fb4",
@@ -2598,7 +2614,7 @@ def launch(sv_dir):
         if text is None:
             return
         text.tag_configure("q", foreground=item_colour(item_id),
-                           font=(theme.FAMILY, 12, "bold"))
+                           font=theme.font(3, True))
         lines = item_lines(item_id)
         parts = [(lines[0] + "\n", "q")]
         parts += [(line + "\n", "") for line in lines[1:]]
@@ -2625,7 +2641,7 @@ def launch(sv_dir):
             except (OSError, ValueError):
                 db = None                 # not downloaded yet: Find upgrades does
         colour = QUALITY.get(item["quality"], "#ffffff")
-        text.tag_configure("q", foreground=colour, font=(theme.FAMILY, 12, "bold"))
+        text.tag_configure("q", foreground=colour, font=theme.font(3, True))
         text.tag_configure("ench", foreground=theme.GOOD)
         parts = [(item["name"] + "\n", "q")]
         cached = (art["cache"] or {}).get(str(item_id)) or {}
@@ -2694,7 +2710,7 @@ def launch(sv_dir):
         else:
             problem = "not in Questie's data"
         if not q:
-            status.configure(text="Quest %d: %s" % (quest_id, problem))
+            say("Quest %d: %s" % (quest_id, problem))
             return
         text = detail_window(("quest", quest_id), q["name"], lambda: open_quest(quest_id))
         if text is None:
@@ -2975,7 +2991,7 @@ def launch(sv_dir):
         if text is None:
             return
         text.tag_configure("cls", foreground=theme.class_colour(row["class"]),
-                           font=(theme.FAMILY, 13, "bold"))
+                           font=theme.font(4, True))
         text.tag_configure("warn", foreground=theme.WARN)
         gear = equipment.get(name) or {}
         parts = [(name + "\n", "cls")]
@@ -3666,7 +3682,7 @@ def launch(sv_dir):
     recipe_box = ttk.Frame(prof_split)
     prof_split.add(recipe_box, weight=2)
     recipe_heading = ttk.Label(recipe_box, anchor="w", padding=(4, 8, 4, 2),
-                               font=(theme.FAMILY, 10, "bold"))
+                               font=theme.font(1, True))
     recipe_heading.pack(side="top", fill="x")
     recipe_tab = Table("Recipes", ("Recipe", "Category", "Skill-up", "Can make",
                                    "Gathered / crafted (have)", "Vendor (have, each)",
@@ -3701,6 +3717,12 @@ def launch(sv_dir):
         recipe_rows.clear()
         who, prof = picked_prof["who"], picked_prof["prof"]
         if not who or who not in visible():
+            # Nobody picked yet: the first character shown with recipes saved.
+            who = next((w for w in visible() if recipes.get(w)), None)
+            prof = next((p for p in prof_names if p in recipes.get(who, {})), None) \
+                if who else None
+            picked_prof.update(who=who, prof=prof)
+        if not who or not prof:
             recipe_heading.configure(
                 text="Click a character's profession above to list their recipes here.")
             return
@@ -3879,7 +3901,7 @@ def launch(sv_dir):
         who_list = [w for w in visible()]
         c = rep_canvas
         c.delete("all")
-        name_w, group_w, cell_w, row_h, pad = 190, 140, 140, 30, 3
+        name_w, group_w, cell_w, row_h, pad = px(190), px(140), px(140), px(30), 3
         font, bold = theme.font(-1), theme.font(-1, True)
         fg, dim = theme.TEXT, theme.DIM
         c.create_text(6, row_h / 2, text="Faction", anchor="w", fill=theme.GOLD, font=bold)
@@ -3973,7 +3995,7 @@ def launch(sv_dir):
     inv_top = tk.Frame(inv_box, bg=theme.BG)
     inv_top.pack(fill="x", padx=10, pady=(8, 4))
     inv_title = tk.Label(inv_top, text="", bg=theme.BG, fg=theme.GOLD,
-                         font=(theme.FAMILY, 12, "bold"))
+                         font=theme.font(3, True))
     inv_title.pack(side="left")
     bag_query = tk.StringVar()
     bag_search = tk.Entry(inv_top, textvariable=bag_query, width=24, bg=theme.PANEL,
@@ -4020,7 +4042,7 @@ def launch(sv_dir):
                                outline=QUALITY.get(b["quality"], "#888888")
                                if b["kind"] == "bag" else "#777777", tags=tag)
             c.create_text(x + w / 2, y + h / 2, text=str(b["slots"]), fill="#ffffff",
-                          font=(theme.FAMILY, 11, "bold"), tags=tag)
+                          font=theme.font(2, True), tags=tag)
             if b["bound"]:
                 c.create_polygon(x + w - 12, y + 1, x + w - 1, y + 1, x + w - 1, y + 12,
                                  fill=theme.GOLD, outline="", tags=tag)
@@ -4038,9 +4060,10 @@ def launch(sv_dir):
             bag_state["who"] = focus["who"] if focus["who"] in names else \
                 (names[0] if names else None)
         fg, dim, bold = theme.TEXT, theme.DIM, theme.font(-1, True)
-        row_h, box_w = 40, 34
-        x_bags, x_free, x_bank = 140, 140 + 5 * 38 + 46, 140 + 5 * 38 + 64
-        for x, text, anchor in ((10, "Character", "w"), (104, "Lvl", "w"),
+        row_h, box_w = max(40, px(30) + 10), 34
+        x_lvl, x_bags = px(104), px(140)
+        x_free, x_bank = x_bags + 5 * 38 + px(46), x_bags + 5 * 38 + px(64)
+        for x, text, anchor in ((10, "Character", "w"), (x_lvl, "Lvl", "w"),
                                 (x_bags, "Bags", "w"), (x_free, "Free", "e"),
                                 (x_bank, "Bank free", "w")):
             c.create_text(x, 14, text=text, anchor=anchor, fill=theme.GOLD, font=bold)
@@ -4055,7 +4078,7 @@ def launch(sv_dir):
             c.create_text(10, y + 15, text=w, anchor="w",
                           fill=theme.class_colour(row.get("class")),
                           font=theme.font(1, True), tags=band)
-            c.create_text(104, y + 15, text=str(row["level"]), anchor="w", fill=dim,
+            c.create_text(x_lvl, y + 15, text=str(row["level"]), anchor="w", fill=dim,
                           tags=band)
             c.tag_bind(band, "<Button-1>", lambda e, w=w: show_bags(w))
             c.tag_bind(band, "<Enter>", lambda e: c.configure(cursor="hand2"))
@@ -4078,7 +4101,17 @@ def launch(sv_dir):
                 text = "%d of %d" % (bank_free, total)
                 colour = theme.BAD if bank_free <= 3 else fg
             c.create_text(x_bank, y + 15, anchor="w", fill=colour, text=text, tags=band)
-        c.configure(scrollregion=(0, 0, 470, 40 + len(names) * row_h))
+        c.configure(scrollregion=(0, 0, x_bank + px(80), 40 + len(names) * row_h),
+                    width=x_bank + px(80))
+
+        def widen(need=x_bank + px(80) + 16):
+            try:
+                if bag_split.winfo_ismapped() and bag_split.sashpos(0) < need:
+                    bag_split.sashpos(0, need)
+            except tk.TclError:
+                pass
+        bag_state["widen"] = widen
+        root.after_idle(widen)
         draw_inventory()
 
     def show_bags(who):
@@ -4123,7 +4156,7 @@ def launch(sv_dir):
         needle = bag_query.get().strip().lower()
         width = columns * (SLOT_PX + GAP) - GAP + 20
         c.create_text(x0 + 10, y0 + 12, text=title, anchor="w", fill="#ffffff",
-                      font=(theme.FAMILY, 10, "bold"))
+                      font=theme.font(1, True))
         # The bags along the top, each with its slot count.
         bx = x0 + 10
         for b in holders:
@@ -4134,7 +4167,7 @@ def launch(sv_dir):
                                outline=QUALITY.get(b["quality"], "#555555"))
             c.create_text(bx + w / 2, y0 + 26 + w / 2,
                           text=str(b["slots"]) if b["kind"] != "empty" else "",
-                          fill="#ffffff", font=theme.font(-1, True))
+                          fill="#ffffff", font=(theme.FAMILY, 8, "bold"))
             if b["bound"]:
                 c.create_polygon(bx + w - 9, y0 + 27, bx + w - 1, y0 + 27,
                                  bx + w - 1, y0 + 35, fill=theme.GOLD, outline="")
@@ -4173,14 +4206,14 @@ def launch(sv_dir):
                     c.create_text(x + SLOT_PX / 2, y + SLOT_PX / 2 - 2,
                                   text="".join(p[0] for p in s["name"].split()[:2]),
                                   fill=QUALITY.get(s["quality"], "#ffffff"),
-                                  font=(theme.FAMILY, 10, "bold"))
+                                  font=(theme.FAMILY, 10, "bold"))   # fixed: slots keep their size
                 if s["count"] > 1:
                     c.create_text(x + SLOT_PX - 2, y + SLOT_PX - 1, anchor="se",
                                   text=str(s["count"]), fill="#000000",
-                                  font=theme.font(-1, True))
+                                  font=(theme.FAMILY, 8, "bold"))
                     c.create_text(x + SLOT_PX - 3, y + SLOT_PX - 2, anchor="se",
                                   text=str(s["count"]), fill="#ffffff",
-                                  font=theme.font(-1, True))
+                                  font=(theme.FAMILY, 8, "bold"))
                 if not match:
                     c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX,
                                        fill="#000000", stipple="gray75", outline="")
@@ -4282,46 +4315,110 @@ def launch(sv_dir):
         draw_inventory()
 
     # ---- Items ------------------------------------------------------------
-    items_tab = Table("Items", ("Item", "Character", "Where", "Count", "Each", "Value"),
-                      (330, 130, 80, 80, 120, 120), {"Count", "Each", "Value"})
+    items_tab = Table("Items", ("Item", "Character", "Where", "Count", "Each", "Value",
+                                "Days left"),
+                      (330, 130, 80, 80, 120, 120, 90), {"Count", "Each", "Value", "Days left"})
+    items_tab.tree.tag_configure("expiring", foreground=theme.BAD)
     add_help(items_tab.frame, None,
              "Every stack in bags, bank and mail (bank only where that character has "
              "opened it), from Syndicator, valued at the last Auctionator scan's lowest "
-             "buyout. Type in Find to filter by name. Right-click a row to copy it or "
-             "open the item.")
+             "buyout. Type in Find to filter by name, pick Bags, Bank or Mail to see one "
+             "place, and tick Group by item for one row per item with totals. Days left "
+             "is how long mail has before it runs out (from DataStore_Mails, counted from "
+             "when the mailbox was last opened); under %d days it shows red. Right-click "
+             "a row to copy it or open the item." % MAIL_WARN_DAYS)
 
     search = ttk.Frame(items_tab.frame)
     search.pack(side="top", fill="x", before=items_tab.body)
     ttk.Label(search, text="Find:", padding=(4, 6)).pack(side="left")
     query = tk.StringVar()
-    box = ttk.Entry(search, textvariable=query, width=40)
+    box = ttk.Entry(search, textvariable=query, width=34)
     box.pack(side="left", padx=4)
+    ttk.Label(search, text="In:", padding=(12, 6, 4, 6)).pack(side="left")
+    where_var = tk.StringVar(value="Everywhere")
+    where_box = ttk.Combobox(search, textvariable=where_var, state="readonly", width=11,
+                             values=("Everywhere", "Bags", "Bank", "Mail"))
+    where_box.pack(side="left")
+    group_var = tk.BooleanVar(value=False)
+    ttk.Checkbutton(search, text="Group by item", variable=group_var,
+                    command=lambda: fill_items()).pack(side="left", padx=(14, 0))
+
+    def mail_days(who, item_id):
+        """Fewest days left on that character's mail holding this item."""
+        lefts = [l["left"] for l in mail.get(who, []) if l["item_id"] == item_id]
+        return min(lefts) if lefts else None
+
+    def days_text(left):
+        if left is None:
+            return ""
+        return "<1" if left < 1 else "%d" % int(left)
 
     def fill_items(*_):
         needle = query.get().strip().lower()
+        place = where_var.get().lower()
         allowed = set(visible())
         items_tab.clear()
-        shown_rows = total = 0
-        for row in sorted(items, key=lambda r: (-(r["value"] or 0), r["item"].lower())):
+        item_rows.clear()
+        picked = []
+        for row in items:
             if row["character"] not in allowed:
+                continue
+            if place in BUCKETS and row["where"] != place:
                 continue
             if needle and needle not in row["item"].lower():
                 continue
-            shown_rows += 1
-            total += row["value"] or 0
-            item_rows[items_tab.add(
-                (row["item"], row["character"], row["where"], row["count"],
-                 money(row["unit"]), money(row["value"])),
-                {"Item": row["item"].lower(), "Character": row["character"].lower(),
-                 "Where": row["where"], "Count": row["count"],
-                 "Each": row["unit"] or 0, "Value": row["value"] or 0})] = row.get("id")
+            left = mail_days(row["character"], row.get("id")) if row["where"] == "mail" \
+                else None
+            picked.append(dict(row, left=left))
+        total = sum(r["value"] or 0 for r in picked)
+
+        if group_var.get():
+            groups = {}
+            for r in picked:
+                g = groups.setdefault(r.get("id") or r["item"], {
+                    "item": r["item"], "id": r.get("id"), "unit": r["unit"], "count": 0,
+                    "value": 0, "who": defaultdict(int), "where": set(), "left": None})
+                g["count"] += r["count"]
+                g["value"] += r["value"] or 0
+                g["who"][r["character"]] += r["count"]
+                g["where"].add(r["where"])
+                if r["left"] is not None:
+                    g["left"] = r["left"] if g["left"] is None else min(g["left"], r["left"])
+            rows = sorted(groups.values(), key=lambda g: (-g["value"], g["item"].lower()))
+            for g in rows:
+                people = sorted(g["who"].items(), key=lambda kv: -kv[1])
+                who_text = people[0][0] if len(people) == 1 else \
+                    ", ".join("%s %d" % kv for kv in people)
+                where = ", ".join(b for b in BUCKETS if b in g["where"])
+                item_rows[items_tab.add(
+                    (g["item"], who_text, where, g["count"], money(g["unit"]),
+                     money(g["value"]), days_text(g["left"])),
+                    {"Item": g["item"].lower(), "Character": (-len(people), who_text.lower()),
+                     "Where": where, "Count": g["count"], "Each": g["unit"] or 0,
+                     "Value": g["value"], "Days left": 999 if g["left"] is None else g["left"]},
+                    tags=("expiring",) if g["left"] is not None and g["left"] < MAIL_WARN_DAYS
+                    else ())] = g["id"]
+            counted = "%d items in %d stacks" % (len(rows), len(picked))
+        else:
+            for row in sorted(picked, key=lambda r: (-(r["value"] or 0), r["item"].lower())):
+                left = row["left"]
+                item_rows[items_tab.add(
+                    (row["item"], row["character"], row["where"], row["count"],
+                     money(row["unit"]), money(row["value"]), days_text(left)),
+                    {"Item": row["item"].lower(), "Character": row["character"].lower(),
+                     "Where": row["where"], "Count": row["count"],
+                     "Each": row["unit"] or 0, "Value": row["value"] or 0,
+                     "Days left": 999 if left is None else left},
+                    tags=("expiring",) if left is not None and left < MAIL_WARN_DAYS
+                    else ())] = row.get("id")
+            counted = "%d of %d stacks" % (len(picked), len(items))
         items_tab.footer.configure(
-            text="%d of %d stacks%s   ·   %s at the last scan's lowest buyout"
-                 % (shown_rows, len(items), " matching '%s'" % needle if needle else "",
-                    theme.money(total)))
+            text="%s%s   ·   %s at the last scan's lowest buyout"
+                 % (counted, " matching '%s'" % needle if needle else "", theme.money(total)))
         items_tab.resort()
 
     query.trace_add("write", fill_items)
+    where_box.bind("<<ComboboxSelected>>", fill_items)
 
     # ---- going from one tab to another ------------------------------------
     def go_to(frame, who):
@@ -4340,6 +4437,8 @@ def launch(sv_dir):
         if notebook.select() == str(bag_frame) and who and who != bag_state["who"] \
                 and who in visible():
             show_bags(who)
+        if notebook.select() == str(bag_frame) and bag_state.get("widen"):
+            root.after(250, bag_state["widen"])     # after the saved divider is put back
 
     notebook.bind("<<NotebookTabChanged>>", on_tab_changed, add="+")
 
@@ -4549,6 +4648,47 @@ def launch(sv_dir):
     data_menu = tk.Menu(menubar, tearoff=False)
     menubar.add_cascade(label="Data", menu=data_menu)
 
+    # ---- View menu: text size ----------------------------------------------
+    view_menu = tk.Menu(menubar, tearoff=False)
+    menubar.add_cascade(label="View", menu=view_menu)
+    size_var = tk.IntVar(value=theme.SIZE)
+
+    def set_text_size(size):
+        size = min(theme.SIZES, key=lambda s: abs(s - size))
+        size_var.set(size)
+        if size == theme.SIZE:
+            return
+        old = theme.SIZE
+        theme.set_size(root, size)
+        for table in all_tables:
+            table.rescale(size / float(old))
+        settings["text_size"] = size
+        save_settings(settings)
+        refresh()                        # the canvases redraw at the new size
+        say("Text size %d." % size)
+
+    def step_text_size(step):
+        sizes = theme.SIZES
+        i = sizes.index(theme.SIZE) if theme.SIZE in sizes else 1
+        set_text_size(sizes[max(0, min(len(sizes) - 1, i + step))])
+        return "break"
+
+    view_menu.add_command(label="Larger text", accelerator="Ctrl++",
+                          command=lambda: step_text_size(1))
+    view_menu.add_command(label="Smaller text", accelerator="Ctrl+-",
+                          command=lambda: step_text_size(-1))
+    view_menu.add_command(label="Normal text size", accelerator="Ctrl+0",
+                          command=lambda: set_text_size(9))
+    view_menu.add_separator()
+    for size in theme.SIZES:
+        view_menu.add_radiobutton(label="Text size %d" % size, variable=size_var,
+                                  value=size, command=lambda s=size: set_text_size(s))
+    for key in ("<Control-plus>", "<Control-equal>", "<Control-KP_Add>"):
+        root.bind(key, lambda e: step_text_size(1))
+    for key in ("<Control-minus>", "<Control-KP_Subtract>"):
+        root.bind(key, lambda e: step_text_size(-1))
+    root.bind("<Control-Key-0>", lambda e: set_text_size(9))
+
     def recipe_item_ids():
         """Every reagent and crafted item in the recipe lists."""
         ids = []
@@ -4616,13 +4756,12 @@ def launch(sv_dir):
         fetching["busy"] = True
         show_recipes()                  # the hint says a lookup is running
 
-        def say(text):
-            root.after(0, lambda: status.configure(text=text))
+        def say_later(text):
+            root.after(0, lambda: say(text))
 
         def work():
             def progress(done, total, item_id):
-                say("Fetching item %d of %d from Wowhead (%d)..."
-                    % (done, total, item_id))
+                say_later("Wowhead: item %d of %d..." % (done, total))
             try:
                 got, bad, had = wowhead.prime(ids, progress=progress,
                                               with_icons=with_icons,
@@ -4636,7 +4775,7 @@ def launch(sv_dir):
             fetching["busy"] = False
             root.after(0, drain_fetch_queue)
             if err is not None:
-                status.configure(text="Fetch failed: %s" % err)
+                say("Wowhead fetch failed (offline?).", [str(err)])
                 show_recipes()
                 return
             got, bad, had = counts
@@ -4647,15 +4786,16 @@ def launch(sv_dir):
                 if isinstance(entry, dict) and entry.get("name"):
                     if not item_names.get(int(key)):
                         item_names[int(key)] = entry["name"]
+            detail = None
             if quiet:
                 text = "Named %d item%s from Wowhead." % (got, "" if got == 1 else "s")
                 if bad:
-                    text += " %d could not be looked up (offline?) - Data > " \
-                            "Fetch from Wowhead tries again." % bad
+                    text += " %d failed (offline?)." % bad
+                    detail = ["Data > Fetch icons and tooltips from Wowhead tries again."]
             else:
-                text = "Fetched %d new, %d already cached, %d failed. Cached in %s" \
-                       % (got, had, bad, wowhead.CACHE_FILE)
-            status.configure(text=text)
+                text = "Wowhead: %d new, %d cached, %d failed." % (got, had, bad)
+                detail = ["Cached in %s" % wowhead.CACHE_FILE]
+            say(text, detail)
             fill_equipment()
             show_recipes()
             redraw_bag_windows()
@@ -4685,16 +4825,15 @@ def launch(sv_dir):
         def toggle_auto():
             settings["auto_download"] = bool(auto_var.get())
             save_settings(settings)
-            status.configure(text="Automatic Wowhead downloads %s (saved in %s)."
-                             % ("on" if auto_var.get() else "off",
-                                os.path.basename(SETTINGS_FILE)))
+            say("Automatic downloads %s." % ("on" if auto_var.get() else "off"),
+                ["Saved in %s" % os.path.basename(SETTINGS_FILE)])
         data_menu.add_checkbutton(label="Download icons and names automatically",
                                   variable=auto_var, command=toggle_auto)
+    else:
+        data_menu.add_command(label="wowhead.py not found", state="disabled")
     if armory:
         data_menu.add_checkbutton(label="Show character pictures from the armory",
                                   variable=portrait_var, command=toggle_portraits)
-    else:
-        data_menu.add_command(label="wowhead.py not found", state="disabled")
     if not ImageTk:
         data_menu.add_command(
             label="Pillow missing - run: python -m pip install pillow",
@@ -4708,9 +4847,10 @@ def launch(sv_dir):
         loaded_label.configure(text="Data read %s" % dt.datetime.now().strftime("%H:%M:%S"))
         text = prefix
         if newest:
-            text += " Newest logout: %s." % dt.datetime.fromtimestamp(newest).strftime(
-                "%a %d %b %Y %H:%M")
-        status.configure(text=text)
+            text += " Newest logout %s." % dt.datetime.fromtimestamp(newest).strftime(
+                "%a %d %b %H:%M")
+        say(text, ["Everything here comes from the game's saved files,",
+                   "so the game doesn't need to be running."])
 
     def apply(fresh):
         nonlocal characters, equipment, prof_names, prof_rows, items, by_name, order
@@ -4742,8 +4882,46 @@ def launch(sv_dir):
         planner["results"].clear()        # and gear, and levels
         build_picker()
         refresh()
-        describe_load("Refreshed from the saved files.")
+        describe_load("Refreshed.")
         fetch_missing_names()
+
+    def sv_stamp():
+        """The newest .lua change in SavedVariables (the game writes them all
+        at logout and /reload). Cheap enough to check every few seconds."""
+        newest = 0.0
+        try:
+            for entry in os.scandir(sv_dir):
+                if entry.name.endswith(".lua"):
+                    newest = max(newest, entry.stat().st_mtime)
+        except OSError:
+            pass
+        return newest
+
+    watch = {"loaded": sv_stamp(), "seen": None, "new": False}
+    autorefresh_var = tk.BooleanVar(value=bool(settings.get("auto_refresh", True)))
+
+    def mark_new_data(new):
+        watch["new"] = new
+        refresh_button.configure(text="New data: Refresh (F5)" if new else "Refresh (F5)",
+                                 style="Accent.TButton" if new else "TButton")
+
+    def watch_files():
+        """When the saved files change and then sit still for a few seconds
+        (the game has finished writing), refresh, or light up the button."""
+        stamp = sv_stamp()
+        if stamp > watch["loaded"] and not busy["loading"]:
+            if stamp == watch["seen"]:
+                if autorefresh_var.get():
+                    reload()
+                elif not watch["new"]:
+                    mark_new_data(True)
+                    say("The game saved new data: press Refresh to see it.")
+            watch["seen"] = stamp
+        root.after(4000, watch_files)
+
+    def toggle_autorefresh():
+        settings["auto_refresh"] = bool(autorefresh_var.get())
+        save_settings(settings)
 
     def reload(_event=None):
         """Parse on a worker thread (Syndicator's file can be large), then
@@ -4753,22 +4931,26 @@ def launch(sv_dir):
             return
         busy["loading"] = True
         refresh_button.state(["disabled"])
-        status.configure(text="Reading the saved files...")
+        say("Reading the saved files...")
+
+        stamp = sv_stamp()
 
         def work():
             try:
                 fresh = load_all(sv_dir)
             except Exception as err:
-                message = "Refresh failed, still showing the previous data: %s" % err
-                root.after(0, lambda: done(None, message))
+                root.after(0, lambda e=err: done(None, e))
                 return
             root.after(0, lambda: done(fresh, None))
 
         def done(fresh, error):
             busy["loading"] = False
             refresh_button.state(["!disabled"])
+            watch["loaded"] = stamp          # a broken file isn't retried until it changes
+            mark_new_data(bool(error))
             if error:
-                status.configure(text=error)
+                say("Refresh failed; still showing the previous data.",
+                    [str(error), "A file the game was still saving? Try again."])
             else:
                 apply(fresh)
 
@@ -4778,7 +4960,9 @@ def launch(sv_dir):
     root.bind("<F5>", reload)
     data_menu.insert_command(0, label="Refresh from the saved files", accelerator="F5",
                              command=reload)
-    data_menu.insert_separator(1)
+    data_menu.insert_checkbutton(1, label="Refresh when the game saves new data",
+                                 variable=autorefresh_var, command=toggle_autorefresh)
+    data_menu.insert_separator(2)
 
     # ---- remember where the window was ------------------------------------
     for tab_id in notebook.tabs():
@@ -4828,8 +5012,9 @@ def launch(sv_dir):
     root.bind("<Control-F>", find_items)
 
     refresh()
-    describe_load("Read from the saved files - nothing here needs the game running.")
+    describe_load("Read the saved files.")
     root.after(500, fetch_missing_names)
+    root.after(4000, watch_files)
     root.mainloop()
 
 

@@ -35,8 +35,20 @@ class Table:
                                  selectmode="browse")
         bar = ttk.Scrollbar(self.body, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=bar.set)
-        self.tree.pack(side="left", fill="both", expand=True)
+        # A sideways bar, only while the columns are wider than the table
+        # (large text sizes, narrow windows).
+        xbar = ttk.Scrollbar(self.body, orient="horizontal", command=self.tree.xview)
+
+        def xset(first, last):
+            xbar.set(first, last)
+            wide = float(first) > 0 or float(last) < 1
+            if wide and not xbar.winfo_ismapped():
+                xbar.pack(side="bottom", fill="x", before=self.tree)
+            elif not wide and xbar.winfo_ismapped():
+                xbar.pack_forget()
+        self.tree.configure(xscrollcommand=xset)
         bar.pack(side="right", fill="y")
+        self.tree.pack(side="left", fill="both", expand=True)
         # Tag order sets priority: later tags win, so hover beats the stripe.
         self.tree.tag_configure("stripe", background=theme.STRIPE)
         self.tree.tag_configure("hover", background=theme.HOVER)
@@ -64,6 +76,8 @@ class Table:
                               command=lambda c=column: self.sort(c))
             stretchy = (column in self.stretch) if self.stretch \
                 else (column == columns[0])
+            # Never narrower than the heading itself, sort arrow included.
+            width = max(width, self._heading_width(column + " \u25b2"))
             self.tree.column(column, width=width, stretch=stretchy,
                              minwidth=min(width, 40),
                              anchor="e" if column in right_aligned else "w")
@@ -107,6 +121,23 @@ class Table:
                                            if c == column else ""))
         self._fit_heading(column, column + " ▲")
         self.restripe()
+
+    @staticmethod
+    def _heading_width(text):
+        import tkinter.font as tkfont
+        try:
+            return tkfont.Font(font=theme.font(0, True)).measure(text) + 20
+        except tk.TclError:
+            return 0
+
+    def rescale(self, factor):
+        """Widen or narrow every column for a new text size."""
+        for column in self.columns:
+            try:
+                width = int(self.tree.column(column, "width") * factor)
+                self.tree.column(column, width=max(width, self._heading_width(column + " \u25b2")))
+            except tk.TclError:
+                pass
 
     def _fit_heading(self, column, text):
         """Widen a column just enough that its heading (with the arrow)
