@@ -83,8 +83,6 @@ pictures or stats for items it hasn't downloaded before.
   Equipment tab.
 
 The source code, and the PowerShell and Python version, are at
-https://github.com/aaronduncan73/forever-altstatus
+[github.com/aaronduncan73/forever-altstatus](https://github.com/aaronduncan73/forever-altstatus)
 
-## Licence
-
-MIT: use, change and share it freely. See `LICENSE`.
+Forever Alt Status is free to use, change and share under the MIT licence (see the `LICENSE` file).

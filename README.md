@@ -239,7 +239,7 @@ example `.\Get-AHPrice.ps1 -Args '--top','25'`.
 | `errlog.py` | Writes the problems the window works around to `altstatus-error.log`. |
 | `tests\` | Tests, with made-up sample saved files. |
 | `.github\workflows\release.yml` | Builds the Windows .exe for each release. |
-| `README-windows.md` | The README that goes in the .exe download (as `README.md`). |
+| `README-windows.md`, `.github\readme_pdf.py` | The Read Me for the .exe download, and the script that turns it into `Read Me.pdf`. |
 | `theme.py` | The window's look: a dark, WoW-style palette with the game's gold, quality and class colours, fonts and widget styles. Restyle the app here. |
 | `widgets.py` | Pieces every tab shares: the sortable striped table and the game-style tooltip. |
 | `gearplan.py` | The upgrade finder. |
