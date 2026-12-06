@@ -21,7 +21,7 @@ the addons below, and they'll show up.
 |---|---|---|
 | **Windows PowerShell 5.1** or PowerShell 7 | runs `Get-AltStatus.ps1` | Built into Windows 10 and 11. |
 | **Python 3.9 or newer** | the scripts themselves | Install from [python.org](https://www.python.org/downloads/windows/). Leave **tcl/tk and IDLE** ticked (it's on by default), because the window needs `tkinter`. The Microsoft Store "python" shortcut doesn't count; the script skips it. |
-| **Pillow** (optional) | item icons in the Equipment and bags windows | `py -m pip install pillow`. Without it you get lettered boxes instead of icons; everything else works. |
+| **Pillow** (optional) | item icons on the Equipment and Bags tabs | `py -m pip install pillow`. Without it you get lettered boxes instead of icons; everything else works. |
 
 Nothing else needs installing: the scripts use only Python's standard library, apart from
 Pillow.
@@ -35,7 +35,7 @@ switches on part of the window and the rest still works without it.
 |---|---|---|
 | **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, where each character is parked (`DataStore_Characters`); equipped gear (`DataStore_Inventory`); reputation fallback (`DataStore_Reputations`). |
 | **AltsForever** | Recommended | Professions, recipes, reputations and weapon skills. |
-| **Baganator** (includes **Syndicator**) | Recommended | Bags, bank and mail contents for the Items and Bags tabs and the bags window, plus random suffixes ("of the Monkey") on gear. |
+| **Baganator** (includes **Syndicator**) | Recommended | Bags, bank and mail contents for the Items and Bags tabs, plus random suffixes ("of the Monkey") on gear. |
 | **Questie** | For upgrades and Zones | Which quests each character has already done, and the quest database (`QuestieDB`) with quest rewards, levels, zones and quest XP. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances (`AtlasLootClassic_DungeonsAndRaids`). |
 | **Skillet** | Optional | Which reagents vendors sell, and profession ranks for a character AltsForever hasn't seen. Also the recipe list for "Crafted (recipes to learn)". |
@@ -57,7 +57,7 @@ any vendor and it notes their prices. `/vendorprices` says how many it has.
 | `worldofwarcraft.blizzard.com`, `render.worldofwarcraft.com` | The character pictures on the Equipment tab, from each character's public armory page | Downloaded when you pick a character, saved in `portraits\`, and downloaded again only after that character has logged out. Untick **Data > Show character pictures from the armory** to turn them off. |
 | `nether.wowhead.com`, `wow.zamimg.com` | Item tooltips, names of reagents nobody carries, and icons | Fetched in the background and cached in `wowhead-cache.json` and `icons\`. **Data > Fetch icons and tooltips** fills the cache in one go. |
 
-Icons and item names download automatically: when you open a bags window, pick a
+Icons and item names download automatically: when you pick a character on the Bags tab, pick a
 character on the Equipment tab, or start the window. To stop that, untick
 **Data > Download icons and names automatically**, or put
 `{"auto_download": false}` in `altstatus-settings.json` beside the scripts. Downloads then
@@ -157,8 +157,10 @@ The window has these tabs:
   and click a recipe for its reagents (what they have of each, and vendor prices) and what
   it makes.
 - **Reputation & skills**: reputations, colour-coded by standing, and weapon skills.
-- **Bags**: each character's bag and bank bag sizes at a glance (a gold corner means
-  soulbound). Click a character for a Baganator-style bags and bank window.
+- **Bags**: each character's bag sizes and free space at a glance on the left (a gold
+  corner means soulbound). Click a character to see their bags and bank Baganator-style on
+  the right, with a search box that fades what doesn't match. Click an item for its
+  details in the details panel.
 - **Items**: search every bag, bank and mailbox at once.
 
 Click an upgrade, a place, a quest or an item and its details open in a panel on the
