@@ -126,19 +126,19 @@ The window has these tabs:
 - **Equipment**: a paper doll for any character, and **Find upgrades**, which lists quest
   rewards, dungeon drops and craftable items near the character's level that beat what
   they're wearing, grouped by zone or dungeon. Pick the character's role in the box beside it.
-  Hover an upgrade for its stats and where it comes from, double-click it for its Wowhead
+  Click an upgrade for its stats and where it comes from, double-click it for its Wowhead
   page, or Ctrl-click several and press **Compare** for a side-by-side table against what
   each would replace. Click a place under **Where to go** to see why it's worth the trip:
   each upgrade there with the boss that drops it or the quest that gives it, and for quest
-  zones the quest XP on offer. Double-click the place for all of it in the details panel,
-  where each item and quest can be clicked for its details. Drag the divider beside the paper doll to give the lists
+  zones the quest XP on offer, all in the details panel, where each item and quest can be
+  clicked for its details. Drag the divider beside the paper doll to give the lists
   more room.
 - **Zones**: the best zones to quest in, worked out the way the
   Zone Finder addon does it. Each
   zone is ranked by the XP of the quests the character hasn't done yet, up to a few levels
   above them (follow-up quests in a chain count too), with how many levels that XP is
   worth. **Check upgrades** adds the quest rewards in each zone that beat their gear.
-  Click a zone to list its quests, and double-click a quest for its details: who gives
+  Click a zone to list its quests, and click a quest for its details: who gives
   it, objectives, rewards (hover one for its stats) and reputation. Dungeon, repeatable and profession quests, and the
   other faction's quests, are left out. Needs Questie.
 - **Professions**: every character's ranks in one grid. Click one to list their recipes.
@@ -147,12 +147,16 @@ The window has these tabs:
   soulbound). Click a character for a Baganator-style bags and bank window.
 - **Items**: search every bag, bank and mailbox at once.
 
-Details of items, quests and places open in a panel on the right of the window. Follow
+Click an upgrade, a place, a quest or an item and its details open in a panel on the
+right of the window. Follow
 the links in it, use **‹** to go back, and **✕** or Escape to close it. Right-click a row
 in any table for what you can do with it (and to copy it), and hover the gold **?** beside
 Refresh for how the tab you're on works. Picking a character on Equipment also picks them
 on Zones, and the other way round; double-click a character on the Characters tab to jump
 to their equipment.
+
+The window opens where you left it, at the same size and on the same tab (saved in
+`altstatus-settings.json`). If that spot is no longer on a screen, it opens centred instead.
 
 F5 re-reads everything, so you can leave the window open while you play.
 
