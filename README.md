@@ -147,7 +147,11 @@ The window has these tabs:
   above them (follow-up quests in a chain count too), with how many levels that XP is
   worth. **Check upgrades** adds the quest rewards in each zone that beat their gear.
   Click a zone to list its quests, and click a quest for its details: who gives
-  it, objectives, rewards (hover one for its stats) and reputation. Dungeon, repeatable and profession quests, and the
+  it, objectives, rewards (hover one for its stats) and reputation. If the quest is part of
+  a chain, the details show the whole chain with where the character is up to (done, in the
+  quest log, can take now, or needs a level) and what to do next: who to hand the current
+  quest in to, or who to see to pick the chain up. The quest log comes from DataStore_Quests
+  or Questie's journey, whichever is newer. Dungeon, repeatable and profession quests, and the
   other faction's quests, are left out. Needs Questie.
 - **Professions**: every character's ranks in one grid. Click one to list their recipes,
   and click a recipe for its reagents (what they have of each, and vendor prices) and what

@@ -6,7 +6,7 @@ this file, not hunting colours through altgui.py.
 """
 
 APP_NAME = "Forever Alt Status"
-VERSION = "0.14.0"
+VERSION = "0.15.0"
 
 # ---- palette ---------------------------------------------------------------
 # Warm near-blacks like the game's own frames, with the game's gold for

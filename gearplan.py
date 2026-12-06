@@ -1247,6 +1247,8 @@ class ZoneXP:
             self.instances.add(int(area))
             self.instances.update(int(a) for a in alts.split(",") if a)
         self._quests = None
+        self._all = {}
+        self._followers = None
 
     def _field(self, qid, index):
         return self.db._decode("Quest-%d-%d" % (qid, index))
@@ -1266,17 +1268,19 @@ class ZoneXP:
                 present = row.get("p") or 0
                 has = lambda i: _has(present, 2 ** (i - 1))      # noqa: E731
                 zone = row.get(17) or 0
-                if zone <= 0 or zone in self.instances:
-                    continue                       # categories, dungeons, raids
+                # Categories, dungeons and raids are kept only in _all, for
+                # quest chains; the zone tally leaves them out.
+                in_zone = zone > 0 and zone not in self.instances
                 guard = 0
-                while zone not in self.zones and zone in self.parent and guard < 5:
+                while in_zone and zone not in self.zones and zone in self.parent \
+                        and guard < 5:
                     zone = self.parent[zone]
                     guard += 1
                 if zone in self.instances:
-                    continue
+                    in_zone = False
                 flags, special = row.get(23) or 0, row.get(24) or 0
                 starters = self._field(qid, 2) if has(2) else None
-                out[qid] = {
+                entry = {
                     "name": row.get(1) or "quest %d" % qid,
                     "req": row.get(4) or 1,
                     "level": row.get(5) if (row.get(5) or 0) > 0 else (row.get(4) or 1),
@@ -1293,9 +1297,88 @@ class ZoneXP:
                     "repeatable": _has(special, 1) or _has(flags, QF_DAILY)
                     or _has(flags, QF_WEEKLY) or _has(flags, QF_MONTHLY),
                     "starter": bool(starters and any(starters)),
+                    "zone_ok": in_zone,
                 }
+                self._all[qid] = entry
+                if in_zone:
+                    out[qid] = entry
             self._quests = out
         return self._quests
+
+    def chain(self, quest_id, cls=None, race=None, limit=30):
+        """The quest chain `quest_id` belongs to, in order: [(questID, step)].
+        Earlier quests come from the prerequisites, later ones from "next in
+        chain" and from quests that need this one. Quests the character's
+        race, class or faction can't take are left out."""
+        self.quests()
+        allq = self._all
+        if quest_id not in allq:
+            return []
+        cbit, rbit = CLASS_BIT.get(cls, 0), RACE_BIT.get(race, 0)
+        horde = race in HORDE_RACES if race else None
+
+        def fits(qid):
+            q = allq.get(qid)
+            if not q:
+                return False
+            if q["races"] and rbit and not _has(q["races"], rbit):
+                return False
+            if q["classes"] and cbit and not _has(q["classes"], cbit):
+                return False
+            if horde is not None and self.db.other_faction(qid, horde):
+                return False
+            return True
+
+        def before(qid):
+            q = allq.get(qid) or {}
+            return [x for x in list(q["pre_all"] or []) + list(q["pre_any"] or [])
+                    if x in allq] if q else []
+
+        if self._followers is None:
+            followers = defaultdict(set)
+            for qid, q in allq.items():
+                for x in before(qid):
+                    followers[x].add(qid)
+                if q["next"] and q["next"] in allq:
+                    followers[qid].add(q["next"])
+            self._followers = followers
+
+        members = {quest_id}
+        todo = [quest_id]
+        while todo and len(members) < limit:           # back to the start
+            for x in before(todo.pop()):
+                if x not in members and fits(x):
+                    members.add(x)
+                    todo.append(x)
+        todo = list(members)
+        while todo and len(members) < limit:           # and on to the end
+            qid = todo.pop()
+            after = self._followers.get(qid, ())
+            # A quest that half the zone needs (a breadcrumb into town) would
+            # pull in everything; only follow a fan-out of a few.
+            if len(after) > 4:
+                after = [x for x in after if x == allq[qid]["next"]]
+            for x in sorted(after):
+                if x not in members and fits(x):
+                    members.add(x)
+                    todo.append(x)
+        if len(members) < 2:
+            return []
+        step = {}
+
+        def depth(qid, seen=()):
+            if qid not in step:
+                prev = [x for x in before(qid) if x in members and x not in seen]
+                step[qid] = 1 + max((depth(x, seen + (qid,)) for x in prev), default=0)
+            return step[qid]
+        for qid in members:
+            depth(qid)
+        return sorted(((q, step[q]) for q in members),
+                      key=lambda t: (t[1], allq[t[0]]["level"], t[0]))
+
+    def info(self, quest_id):
+        self.quests()
+        return self._all.get(quest_id)
 
     def zone_name(self, zone):
         return self.zones.get(zone) or "Zone %d" % zone
