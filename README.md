@@ -159,7 +159,7 @@ The window has these tabs:
   quest in to, or who to see to pick the chain up. The quest log comes from DataStore_Quests
   or Questie's journey, whichever is newer. Dungeon, repeatable and profession quests, and the
   other faction's quests, are left out. Needs Questie.
-- **Professions**: every character's ranks in one grid (▲ marks a next rank they can learn now). Click one to list their recipes,
+- **Professions**: every character's ranks in one grid (▲ marks a next rank they can learn now). The first character's recipes show straight away; click a rank to list another's,
   and click a recipe for its reagents (what they have of each, and vendor prices) and what
   it makes.
 - **Reputation & skills**: reputations, colour-coded by standing, and weapon skills.
@@ -167,7 +167,9 @@ The window has these tabs:
   corner means soulbound). Click a character to see their bags and bank Baganator-style on
   the right, with a search box that fades what doesn't match. Click an item for its
   details in the details panel.
-- **Items**: search every bag, bank and mailbox at once.
+- **Items**: search every bag, bank and mailbox at once. Pick Bags, Bank or Mail to see one
+  place, tick **Group by item** for one row per item with totals across characters, and see
+  how many days each piece of mail has left (red under 3).
 
 Click an upgrade, a place, a quest or an item and its details open in a panel on the
 right of the window. Follow
@@ -180,7 +182,11 @@ to their equipment.
 The window opens where you left it, at the same size, on the same tab and with the dividers inside each tab where you left them (saved in
 `altstatus-settings.json`). If that spot is no longer on a screen, it opens centred instead.
 
-F5 re-reads everything, so you can leave the window open while you play.
+F5 re-reads everything, so you can leave the window open while you play. When the game saves
+new data (at logout or /reload) the window refreshes by itself a few seconds later; untick
+**Data > Refresh when the game saves new data** and the Refresh button lights up instead.
+
+**View** sets the text size (Ctrl+plus, Ctrl+minus, Ctrl+0 for normal), and it's remembered.
 
 `Get-AHPrice.ps1` reports Auctionator's last scanned prices from the console, for
 example `.\Get-AHPrice.ps1 -Args '--top','25'`.
@@ -195,6 +201,7 @@ example `.\Get-AHPrice.ps1 -Args '--top','25'`.
   ("+Frost damage" for Frost) counts as fully as spell damage. Dungeon drops are chance-based,
   and quest chains aren't checked, only whether the quest itself is done.
 - Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+7 switch tabs, Ctrl+F searches items,
+  Ctrl+plus and Ctrl+minus change the text size,
   Ctrl+C copies the selected rows, Escape closes the details panel and Alt+Left goes back
   in it.
 - If the shortcut's window doesn't open, the reason is shown in a message box and saved in

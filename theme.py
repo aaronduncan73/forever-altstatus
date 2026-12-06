@@ -6,7 +6,7 @@ this file, not hunting colours through altgui.py.
 """
 
 APP_NAME = "Forever Alt Status"
-VERSION = "0.17.0"
+VERSION = "0.18.0"
 
 # ---- palette ---------------------------------------------------------------
 # Warm near-blacks like the game's own frames, with the game's gold for
@@ -56,9 +56,46 @@ FAMILY = "Segoe UI"       # replaced at start-up if this machine lacks it
 SIZE = 9
 
 
-def font(size=0, bold=False):
-    """A font tuple at the app's family: size is relative to the base."""
-    return (FAMILY, SIZE + size, "bold" if bold else "normal")
+SIZES = (8, 9, 10, 11, 12, 14)   # the text sizes View > Text size steps through
+_FONTS = {}               # (size, bold, italic) -> tkinter.font.Font
+_ROOT = []
+
+
+def font(size=0, bold=False, italic=False):
+    """A font at the app's family, size relative to the base. Once apply()
+    has run this is a named Tk font, so set_size() resizes every widget and
+    canvas item that uses it without redrawing anything."""
+    if not _ROOT:
+        return (FAMILY, SIZE + size, "bold" if bold else "normal")
+    key = (size, bool(bold), bool(italic))
+    if key not in _FONTS:
+        import tkinter.font as tkfont
+        _FONTS[key] = tkfont.Font(root=_ROOT[0], family=FAMILY, size=max(6, SIZE + size),
+                                  weight="bold" if bold else "normal",
+                                  slant="italic" if italic else "roman")
+    return _FONTS[key].name
+
+
+def row_height():
+    """Table row height for the current text size (24 at the default 9)."""
+    return SIZE * 2 + 6
+
+
+def set_size(root, size):
+    """Change the base text size everywhere, at once."""
+    global SIZE
+    import tkinter.font as tkfont
+    from tkinter import ttk
+    SIZE = int(size)
+    for (relative, _bold, _italic), f in _FONTS.items():
+        f.configure(size=max(6, SIZE + relative))
+    for named in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont",
+                  "TkCaptionFont", "TkSmallCaptionFont", "TkIconFont", "TkTooltipFont"):
+        try:
+            tkfont.nametofont(named).configure(size=SIZE)
+        except Exception:
+            pass
+    ttk.Style(root).configure("Treeview", rowheight=row_height())
 
 
 def class_colour(cls):
@@ -80,9 +117,11 @@ def money(copper):
     return "%dc" % c
 
 
-def apply(root):
+def apply(root, size=None):
     """Put the theme on the whole application. Call once, right after Tk()."""
-    global FAMILY
+    global FAMILY, SIZE
+    if size in SIZES:
+        SIZE = size
     import tkinter.font as tkfont
     from tkinter import ttk
 
@@ -97,6 +136,7 @@ def apply(root):
             tkfont.nametofont(named).configure(family=FAMILY, size=SIZE)
         except Exception:
             pass
+    _ROOT[:] = [root]
 
     root.configure(bg=BG)
     # Plain Tk widgets (lists, text areas, menus, canvases, windows).
@@ -171,7 +211,7 @@ def apply(root):
               expand=[("selected", (0, 2, 0, 0))])
 
     style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT,
-                    rowheight=24, borderwidth=0, relief="flat", font=font())
+                    rowheight=row_height(), borderwidth=0, relief="flat", font=font())
     style.map("Treeview", background=[("selected", SELECT)],
               foreground=[("selected", "#ffffff")])
     style.configure("Treeview.Heading", background=HEAD, foreground=GOLD, relief="flat",
