@@ -127,7 +127,13 @@ Get-Help .\Get-AltStatus.ps1 -Full      # every option
 
 The window has these tabs:
 
-- **Characters**: level, XP, rested (stored, and estimated now), gold, played, where they're parked.
+- **Characters**: level, XP and XP to the next level, rested (stored, estimated now, and how
+  long until it is full), gold, played, where they're parked, in class colours. An **alerts**
+  strip on top lists mail running out within 3 days, bags with 3 or fewer free slots, a
+  profession rank ready to learn, and full rested XP. Click a character for a summary in the
+  details panel: XP, professions and their next rank, bags, mail with days left, and their
+  **quest log** by zone with each quest's step in its chain and who to hand it in to (the
+  Zones tab's **Quest log** button opens the same).
 - **Equipment**: a paper doll for any character, with the character's picture from
   Blizzard's armory in the middle (click it for their armory page). Click a worn item for
   its details: its stats, the random bonus it rolled ("of the Monkey"), its enchant, and
@@ -153,7 +159,7 @@ The window has these tabs:
   quest in to, or who to see to pick the chain up. The quest log comes from DataStore_Quests
   or Questie's journey, whichever is newer. Dungeon, repeatable and profession quests, and the
   other faction's quests, are left out. Needs Questie.
-- **Professions**: every character's ranks in one grid. Click one to list their recipes,
+- **Professions**: every character's ranks in one grid (▲ marks a next rank they can learn now). Click one to list their recipes,
   and click a recipe for its reagents (what they have of each, and vendor prices) and what
   it makes.
 - **Reputation & skills**: reputations, colour-coded by standing, and weapon skills.
