@@ -19,22 +19,9 @@ Click any column heading to sort by it; click again to reverse. Sorting uses a
 value kept alongside each row, not the displayed text, so "1g 75s 77c" and
 "50/75" order properly.
 
-The data layer (the collect_* functions) is deliberately separate from the
-window, so it can be tested without a display.
-
-Sources, all read with luasv:
-    DataStore.lua              which array index belongs to which character
-    DataStore_Characters.lua   levels, XP, rest, gold, played   (via altstatus)
-    DataStore_Inventory.lua    equipped items, average item level
-    AltsForever.lua            current professions, ranks, caps and recipes
-    Skillet.lua                profession ranks, only for a character
-                               AltsForever has never seen
-    Syndicator.lua             bag/bank/mail contents and item names
-    VendorPrices.lua           what vendors charge (the small addon in this
-                               repository's addon/VendorPrices folder)
-    Skillet's LibPeriodicTable which reagents vendors sell (read from the
-                               addon folder, Interface/AddOns/Skillet)
-    Auctionator.lua            prices                           (via ahprice)
+The data layer (the collect_* functions) lives in altdata.py, apart from the
+window, so it can be tested without a display; its docstring lists the
+saved files each tab reads.
 """
 import json
 import os
@@ -44,13 +31,20 @@ import threading
 import time
 from collections import defaultdict
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+# Beside the scripts, or beside the .exe when built with PyInstaller.
+HERE = os.path.dirname(os.path.abspath(
+    sys.executable if getattr(sys, "frozen", False) else __file__))
 sys.path.insert(0, HERE)
 
 import altstatus                                        # noqa: E402
-import luasv                                            # noqa: E402
 import theme                                            # noqa: E402
 import widgets                                          # noqa: E402
+import errlog                                           # noqa: E402
+from altdata import (                                  # noqa: E402
+    BAGS_WARN_FREE, BOTTOM_SLOTS, BUCKETS, DIFFICULTY, DIFFICULTY_FG, DOLL_BG,
+    DOLL_DIM, DUNGEON_HUBS, LEFT_SLOTS, MAIL_WARN_DAYS, QUALITY, RIGHT_SLOTS,
+    SECONDARY, SKILL_NAMES, SKILL_ORDER, SLOT_NAMES, STANDING_COLOUR, WEAPON_SKILL,
+    _game_dir, coin, load_all, money, newest_logout, next_rank, short, standing)
 
 # Both optional. Without them the paper doll still works, just with coloured
 # boxes instead of icons and no stat lines.
@@ -100,857 +94,6 @@ def save_settings(settings):
     except OSError:
         pass
 
-ITEM_LINK = re.compile(r"Hitem:(\d+)[^|]*\|h\[([^\]]+)\]")
-ITEM_ID = re.compile(r"Hitem:(\d+)")
-EQUIPPED = re.compile(r"\|cnIQ(\d)[^|]*\|Hitem:(\d+):(\d*):[^|]*\|h\[([^\]]+)\]")
-BUCKETS = ("bags", "bank", "mail")
-SECONDARY = ("Cooking", "First Aid", "Fishing", "Poisons")
-
-# AltsForever's recipe colours: the game's Enum.TradeskillRelativeDifficulty.
-DIFFICULTY = {0: "orange", 1: "yellow", 2: "green", 3: "grey"}
-DIFFICULTY_FG = theme.DIFFICULTY
-
-# Colours all come from theme.py; these names are kept for the code below.
-QUALITY = theme.QUALITY
-DOLL_BG = theme.PANEL
-DOLL_DIM = theme.DIM
-
-# Inventory slot IDs, and the armory's arrangement of them.
-SLOT_NAMES = {1: "Head", 2: "Neck", 3: "Shoulder", 4: "Shirt", 5: "Chest",
-              6: "Waist", 7: "Legs", 8: "Feet", 9: "Wrist", 10: "Hands",
-              11: "Finger 1", 12: "Finger 2", 13: "Trinket 1", 14: "Trinket 2",
-              15: "Back", 16: "Main Hand", 17: "Off Hand", 18: "Ranged",
-              19: "Tabard"}
-LEFT_SLOTS = (1, 2, 3, 15, 5, 4, 19, 9)
-RIGHT_SLOTS = (10, 6, 7, 8, 11, 12, 13, 14)
-BOTTOM_SLOTS = (16, 17, 18)
-
-# Enchant IDs are not names anywhere in the saved files, so anything missing
-# here is shown as its number. Add a line whenever you identify one.
-ENCHANTS = {
-    66: "Stamina +3",
-    783: "Armor +10",
-    8481: "Stamina +2 and Armor +16",
-}
-
-
-# Vendor-bought reagents. Nobody has to carry one for it to appear in a
-# recipe, so its name may be in none of the saved files. This is only the
-# offline fallback: Skillet's vendor list, the Wowhead cache and Syndicator's
-# links all win over it, and the window looks up anything still unnamed on
-# Wowhead by itself. Add a line if an "item 1234" ever shows up offline.
-VENDOR_REAGENTS = {
-    # Tailoring: thread, dye, bleach
-    2320: "Coarse Thread", 2321: "Fine Thread", 4291: "Silken Thread",
-    8343: "Heavy Silken Thread", 14341: "Rune Thread",
-    2324: "Bleach", 2325: "Black Dye", 2604: "Red Dye", 2605: "Green Dye",
-    4340: "Gray Dye", 4341: "Yellow Dye", 4342: "Purple Dye",
-    6260: "Blue Dye", 6261: "Orange Dye", 10290: "Pink Dye",
-    # Cooking
-    159: "Refreshing Spring Water", 1179: "Ice Cold Milk",
-    2596: "Skin of Dwarven Stout", 2665: "Stormwind Seasoning Herbs",
-    2678: "Mild Spices", 2692: "Hot Spices", 2894: "Rhapsody Malt",
-    3713: "Soothing Spices", 30817: "Simple Flour",
-    # Alchemy, Leatherworking, Blacksmithing, Engineering, Enchanting
-    3371: "Empty Vial", 3372: "Leaded Vial", 8925: "Crystal Vial",
-    18256: "Imbued Vial", 4289: "Salt", 2880: "Weak Flux", 3466: "Strong Flux",
-    3857: "Coal", 4399: "Wooden Stock", 4400: "Heavy Stock",
-    6217: "Copper Rod", 4470: "Simple Wood",
-    # Poisons
-    2928: "Dust of Decay", 2930: "Essence of Pain", 3777: "Lethargy Root",
-    5173: "Deathweed", 8924: "Dust of Deterioration",
-}
-
-
-# --------------------------------------------------------------------------
-# Data
-# --------------------------------------------------------------------------
-def short(name):
-    """'Name Surname-Realm' -> 'Name'."""
-    return name.split("-")[0].split(" ")[0]
-
-
-def _load(sv_dir, filename):
-    """Read one saved-variables file, or return {} if it isn't there."""
-    path = os.path.join(sv_dir, filename)
-    if not os.path.exists(path):
-        return {}
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        return luasv.load(fh.read())
-
-
-def collect_characters(sv_dir):
-    """The altstatus table, already computed - reuse it rather than re-derive."""
-    return altstatus.read(sv_dir)
-
-
-def collect_equipment(sv_dir):
-    """-> {character: {"slots": {id: item}, "ail": float, "guild": str|None}}.
-
-    DataStore stores one record per character in a plain array, so the index
-    has to be mapped back through DataStore_CharacterIDs: the keys there look
-    like "Default..Name Surname".
-    """
-    index = _load(sv_dir, "DataStore.lua")
-    ids = (index.get("DataStore_CharacterIDs") or {}).get("Set") or {}
-    names = {number: key.split("..", 1)[-1] for key, number in ids.items()}
-
-    guild_list = (index.get("DataStore_GuildIDs") or {}).get("List") or []
-    char_guild = index.get("DataStore_CharacterGuilds") or {}
-
-    records = _load(sv_dir, "DataStore_Inventory.lua").get(
-        "DataStore_Inventory_Characters") or {}
-
-    out = {}
-    for number, record in records.items():
-        who = names.get(number)
-        if not who or not isinstance(record, dict):
-            continue
-        slots = {}
-        for slot_id, link in (record.get("Inventory") or {}).items():
-            if not isinstance(link, str):
-                continue
-            match = EQUIPPED.search(link)
-            if not match:
-                continue
-            enchant = int(match.group(3)) if match.group(3) else 0
-            slots[slot_id] = {
-                "quality": int(match.group(1)),
-                "item_id": int(match.group(2)),
-                "enchant": enchant,
-                "enchant_name": ENCHANTS.get(enchant),
-                "name": match.group(4),
-                "link": link,
-            }
-
-        # luasv hands back Lua arrays as dicts keyed from 1, so index by the
-        # guild number directly rather than subtracting one.
-        guild_number = char_guild.get(number)
-        raw_guild = None
-        if guild_number:
-            if isinstance(guild_list, dict):
-                raw_guild = guild_list.get(guild_number)
-            elif 0 < guild_number <= len(guild_list):
-                raw_guild = guild_list[guild_number - 1]
-        guild = raw_guild.split("..", 1)[-1] if isinstance(raw_guild, str) else None
-
-        out[short(who)] = {
-            "full": who,                  # "First Surname", for the armory
-            "slots": slots,
-            "ail": record.get("averageItemLvl") or 0,
-            "overall_ail": record.get("overallAIL") or 0,
-            "updated": record.get("lastUpdate") or 0,
-            "guild": guild,
-        }
-    return out
-
-
-def load_altsforever(sv_dir):
-    """AltsForever's whole saved table, or {} if the addon isn't installed."""
-    return _load(sv_dir, "AltsForever.lua").get("AltsForeverDB") or {}
-
-
-# The questing zones that feed each dungeon (where its quests are picked up
-# and its prerequisite chains run) - classic geography, both factions.
-DUNGEON_HUBS = {
-    "The Deadmines": ["Westfall"],
-    "Wailing Caverns": ["The Barrens"],
-    "Shadowfang Keep": ["Silverpine Forest"],
-    "Blackfathom Deeps": ["Ashenvale", "Darkshore"],
-    "The Stockade": ["Stormwind City", "Elwynn Forest", "Redridge Mountains"],
-    "Ragefire Chasm": ["Orgrimmar"],
-    "Gnomeregan": ["Dun Morogh"],
-    "Razorfen Kraul": ["The Barrens"],
-    "Razorfen Downs": ["The Barrens", "Thousand Needles"],
-    "Scarlet Monastery": ["Tirisfal Glades"],
-    "Uldaman": ["Badlands", "Loch Modan"],
-    "Zul'Farrak": ["Tanaris"],
-    "Maraudon": ["Desolace"],
-    "Sunken Temple": ["Swamp of Sorrows"],
-}
-
-# Reputation standings (classic): the lowest value of each, from Hated up.
-STANDINGS = [(42000, "Exalted"), (21000, "Revered"), (9000, "Honored"),
-             (3000, "Friendly"), (0, "Neutral"), (-3000, "Unfriendly"),
-             (-6000, "Hostile"), (-42000, "Hated")]
-# The game's reputation bar colours, drawn on the dark doll background.
-STANDING_COLOUR = {"Hated": "#cc2222", "Hostile": "#ff3333", "Unfriendly": "#ee6622",
-                   "Neutral": "#ffff00", "Friendly": "#00ff00", "Honored": "#00ff88",
-                   "Revered": "#00ffcc", "Exalted": "#00ffff"}
-STANDING_TOP = {"Exalted": 43000, "Revered": 42000, "Honored": 21000,
-                "Friendly": 9000, "Neutral": 3000, "Unfriendly": 0,
-                "Hostile": -3000, "Hated": -6000}
-
-# Weapon and armour skill lines (C_SkillInfo IDs), as AltsForever records them.
-SKILL_NAMES = {43: "Swords", 55: "2H Swords", 44: "Axes", 172: "2H Axes",
-               54: "Maces", 160: "2H Maces", 173: "Daggers", 473: "Fist Weapons",
-               136: "Staves", 229: "Polearms", 162: "Unarmed", 45: "Bows",
-               46: "Guns", 226: "Crossbows", 176: "Thrown", 228: "Wands",
-               95: "Defense"}
-SKILL_ORDER = [43, 55, 44, 172, 54, 160, 173, 473, 136, 229, 162, 45, 46, 226, 176,
-               228, 95]
-# gearplan's weapon type (and whether two-handed) -> skill line
-WEAPON_SKILL = {("Sword", False): 43, ("Sword", True): 55, ("Axe", False): 44,
-                ("Axe", True): 172, ("Mace", False): 54, ("Mace", True): 160,
-                ("Dagger", False): 173, ("Fist Weapon", False): 473,
-                ("Staff", True): 136, ("Polearm", True): 229, ("Bow", False): 45,
-                ("Gun", False): 46, ("Crossbow", False): 226, ("Thrown", False): 176,
-                ("Wand", False): 228}
-
-
-def standing(value):
-    """Reputation value -> (standing name, into it, size of it)."""
-    for low, name in STANDINGS:
-        if value >= low:
-            return name, value - low, STANDING_TOP[name] - low
-    return "Hated", value + 42000, 36000
-
-
-def collect_reputation(sv_dir, af=None):
-    """-> (factions, reps, headings). factions: {id: name};
-    reps: {short name: {factionID: value}}; headings: {factionID: heading name}.
-    AltsForever keeps names and values; DataStore_Reputations (value * 256 +
-    flags, read only for characters AltsForever has none for) is the fallback."""
-    af = af if af is not None else load_altsforever(sv_dir)
-    names = dict(af.get("factions") or {})
-    groups = af.get("factionGroups") or {}
-    reps = {}
-    for key, c in (af.get("chars") or {}).items():
-        if isinstance(c, dict) and isinstance(c.get("reps"), dict) and c["reps"]:
-            reps[short(key)] = {int(f): int(v) for f, v in c["reps"].items()}
-    index = _load(sv_dir, "DataStore.lua")
-    ids = (index.get("DataStore_CharacterIDs") or {}).get("Set") or {}
-    who_by_number = {n: short(k.split("..", 1)[-1]) for k, n in ids.items()}
-    records = _load(sv_dir, "DataStore_Reputations.lua").get(
-        "DataStore_Reputations_Characters") or {}
-    if isinstance(records, list):
-        records = dict(enumerate(records, 1))
-    for number, record in records.items():
-        who = who_by_number.get(number)
-        if not who or who in reps or not isinstance(record, dict):
-            continue
-        factions = record.get("Factions") or {}
-        reps[who] = {int(f): int(v) >> 8 for f, v in factions.items()
-                     if int(f) not in groups.values() or int(f) in groups}
-    headings = {}
-    for faction, heading in groups.items():
-        headings[int(faction)] = names.get(heading) or ""
-    # Headings themselves (Alliance, Steamwheedle Cartel) are not factions to show.
-    heading_ids = {h for h in groups.values() if h}
-    for who in reps:
-        for h in heading_ids:
-            if h not in groups:
-                reps[who].pop(h, None)
-    return names, reps, headings
-
-
-def collect_skills(af):
-    """{short name: {skillID: (rank, max)}} from AltsForever (rank*1000 + max)."""
-    out = {}
-    for key, c in (af.get("chars") or {}).items():
-        if isinstance(c, dict) and isinstance(c.get("skills"), dict):
-            out[short(key)] = {int(k): (int(v) // 1000, int(v) % 1000)
-                               for k, v in c["skills"].items()}
-    return out
-
-
-def _skillet_professions(sv_dir):
-    """{character: {profession: (rank, max)}} from Skillet. Skillet keeps the
-    ranks of professions a character has since unlearned, so this is only a
-    fallback for characters AltsForever has no record of."""
-    data = _load(sv_dir, "Skillet.lua")
-
-    def find(node):
-        if isinstance(node, dict):
-            if "tradeSkills" in node:
-                return node["tradeSkills"]
-            for value in node.values():
-                found = find(value)
-                if found is not None:
-                    return found
-        return None
-
-    by_char = {}
-    for who, rows in (find(data) or {}).items():
-        entry = {}
-        for record in (rows or {}).values():
-            if isinstance(record, dict) and record.get("name"):
-                entry[record["name"]] = (record.get("rank") or 0, record.get("maxRank") or 0)
-        by_char[short(who)] = entry
-    return by_char
-
-
-def collect_professions(sv_dir, af=None):
-    """-> (ordered profession names, {character: {profession: (rank, max)}},
-    names of characters that came from Skillet instead of AltsForever).
-
-    AltsForever re-reads the professions at every login and whenever skills
-    change, dropping any that were unlearned, so it is the source of truth."""
-    if af is None:
-        af = load_altsforever(sv_dir)
-    by_char = {}
-    for who, c in (af.get("chars") or {}).items():
-        if not isinstance(c, dict):
-            continue
-        maxes = c.get("profMax") or {}
-        by_char[short(who)] = {name: (rank or 0, maxes.get(name) or 0)
-                               for name, rank in (c.get("profs") or {}).items()}
-
-    from_skillet = []
-    for who, entry in _skillet_professions(sv_dir).items():
-        if who not in by_char:
-            by_char[who] = entry
-            from_skillet.append(who)
-
-    names = {n for entry in by_char.values() for n in entry}
-    ordered = sorted(n for n in names if n not in SECONDARY)
-    ordered += [n for n in SECONDARY if n in names]
-    return ordered, by_char, sorted(from_skillet)
-
-
-def syndicator_names(sv_dir):
-    """{itemID: name} from every item link Syndicator has saved."""
-    path = os.path.join(sv_dir, "Syndicator.lua")
-    names = {}
-    if os.path.exists(path):
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            for match in ITEM_LINK.finditer(fh.read()):
-                names.setdefault(int(match.group(1)), match.group(2))
-    return names
-
-
-def skillet_vendor_names(sv_dir):
-    """{itemID: name} from Skillet's MissingVendorItems: vendor reagents Skillet
-    has seen on a merchant, which nobody may ever have carried in their bags."""
-    data = _load(sv_dir, "Skillet.lua")
-    names = {}
-
-    def walk(node):
-        if isinstance(node, dict):
-            for key, value in node.items():
-                if key == "MissingVendorItems" and isinstance(value, dict):
-                    for item_id, record in value.items():
-                        name = record.get("name") if isinstance(record, dict) else record
-                        if isinstance(name, str) and name:
-                            try:
-                                names.setdefault(int(item_id), name)
-                            except (TypeError, ValueError):
-                                pass
-                else:
-                    walk(value)
-    walk(data)
-    return names
-
-
-def wowhead_names():
-    """{itemID: name} from the Wowhead cache, or {} without wowhead.py."""
-    names = {}
-    if wowhead:
-        try:
-            for key, entry in wowhead.load_cache().items():
-                if isinstance(entry, dict) and entry.get("name"):
-                    names[int(key)] = entry["name"]
-        except Exception:
-            pass
-    return names
-
-
-SKILLET_VENDOR_LIST = os.path.join(
-    "Interface", "AddOns", "Skillet", "Libs", "LibPeriodicTable-3.1",
-    "LibPeriodicTable-3.1-Tradeskill", "LibPeriodicTable-3.1-Tradeskill.lua")
-PT_VENDOR = re.compile(r'\["Tradeskill\.Mat\.BySource\.Vendor"\]\s*=\s*"([\d,]*)"')
-
-
-def _game_dir(sv_dir):
-    """_forever_ from ..._forever_/WTF/Account/<account>/SavedVariables."""
-    return os.path.normpath(os.path.join(sv_dir, os.pardir, os.pardir, os.pardir, os.pardir))
-
-
-def collect_vendor(sv_dir):
-    """-> ({itemID} sold by vendors, {itemID: copper per item}).
-
-    Which reagents vendors sell is Skillet's own rule: its LibPeriodicTable
-    vendor list, plus what Skillet has seen on merchants (MissingVendorItems),
-    minus its NotVendorItems. The VENDOR_REAGENTS table and anything the
-    VendorPrices addon has seen on a merchant count too.
-    Prices come only from what a vendor actually charged in game: the
-    VendorPrices addon first, then the few Skillet records that carry one."""
-    vendor = set(VENDOR_REAGENTS)
-    prices = {}
-    path = os.path.join(_game_dir(sv_dir), SKILLET_VENDOR_LIST)
-    try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            match = PT_VENDOR.search(fh.read())
-        if match:
-            vendor.update(int(i) for i in match.group(1).split(",") if i)
-    except OSError:
-        pass
-
-    def find(node, key):
-        if isinstance(node, dict):
-            for k, value in node.items():
-                if k == key and isinstance(value, dict):
-                    return value
-                found = find(value, key)
-                if found is not None:
-                    return found
-        return None
-
-    skillet = _load(sv_dir, "Skillet.lua")
-    for item_id, record in (find(skillet, "MissingVendorItems") or {}).items():
-        try:
-            item_id = int(item_id)
-        except (TypeError, ValueError):
-            continue
-        vendor.add(item_id)
-        if isinstance(record, dict) and record.get("price") and \
-                not record.get("hasExtendedCost"):
-            prices[item_id] = record["price"] / (record.get("stackCount") or 1)
-    for item_id in (find(skillet, "NotVendorItems") or {}):
-        try:
-            vendor.discard(int(item_id))
-        except (TypeError, ValueError):
-            pass
-
-    logged = (_load(sv_dir, "VendorPrices.lua").get("VendorPricesDB") or {}).get("items") or {}
-    for item_id, record in logged.items():
-        if isinstance(record, dict) and record.get("price"):
-            try:
-                item_id = int(item_id)
-            except (TypeError, ValueError):
-                continue
-            vendor.add(item_id)
-            prices[item_id] = record["price"] / (record.get("stack") or 1)
-    return vendor, prices
-
-
-def _parse_info(value):
-    """AltsForever's recipeInfo value, "grey;Name;,id:qty,...;recipeID;
-    categoryID;icon;made" (the last four optional), as a dict."""
-    if not isinstance(value, str):
-        return {}
-    parts = value.split(";")
-    def num(i):
-        try:
-            return int(parts[i]) if len(parts) > i and parts[i] else None
-        except ValueError:
-            return None
-    reagents = [(int(a), int(b)) for a, b in re.findall(r",(\d+):(\d+)",
-                                                       parts[2] if len(parts) > 2 else "")]
-    return {"grey": num(0), "name": parts[1] if len(parts) > 1 else None,
-            "reagents": reagents, "recipe_id": num(3), "category": num(4),
-            "made": num(6)}
-
-
-def collect_recipes(sv_dir, af=None):
-    """-> {character: {profession: {...}}} for each profession the character
-    knows now and has opened at least once (AltsForever only learns recipes
-    from the open profession window). Each profession:
-        skill, max, read_at   current skill, cap, skill when last opened
-        recipes               list of {name, category, category_order,
-                              colour (0-3 or None), grey, item, made,
-                              reagents [(itemID, qty, have)], can_make}
-    and the second value is {itemID: name} for showing reagents."""
-    if af is None:
-        af = load_altsforever(sv_dir)
-    info_all = af.get("recipeInfo") or {}
-    categories = {}
-    for cat_id, text in (af.get("recipeCategories") or {}).items():
-        order, _, name = str(text).partition(";")
-        try:
-            categories[int(cat_id)] = (int(order), name)
-        except ValueError:
-            categories[int(cat_id)] = (0, name or str(text))
-
-    # Item names, best last: the VENDOR_REAGENTS table, whatever a recipe that
-    # makes the item calls it, Skillet's list of vendor reagents, the Wowhead
-    # cache, Syndicator's links.
-    # A reagent nobody has ever carried (a vendor spice, say) is in none of
-    # the saved files; the window fetches those from Wowhead on its own.
-    names = dict(VENDOR_REAGENTS)
-    crafted = {}
-    for c in (af.get("chars") or {}).values():
-        for prof, made in ((c or {}).get("crafts") or {}).items():
-            for item_id, lname in (made or {}).items():
-                if isinstance(lname, str):
-                    shown = _parse_info((info_all.get(prof) or {}).get(lname)).get("name")
-                    if item_id not in crafted:
-                        crafted[item_id] = names[item_id] = shown or lname.title()
-    names.update(skillet_vendor_names(sv_dir))
-    names.update(wowhead_names())
-    names.update(syndicator_names(sv_dir))
-
-    out = {}
-    for who, c in (af.get("chars") or {}).items():
-        if not isinstance(c, dict):
-            continue
-        profs, maxes = c.get("profs") or {}, c.get("profMax") or {}
-        stock = defaultdict(int)
-        for bucket in ("bags", "bank"):
-            for item_id, count in (c.get(bucket) or {}).items():
-                if isinstance(count, (int, float)):
-                    stock[item_id] += int(count)
-        entry = {}
-        for prof, known in (c.get("recipes") or {}).items():
-            if prof not in profs or not isinstance(known, dict):
-                continue                      # unlearned since: never show it
-            info = info_all.get(prof) or {}
-            makes = {lname: item_id for item_id, lname
-                     in ((c.get("crafts") or {}).get(prof) or {}).items()
-                     if isinstance(lname, str)}
-            recipes = []
-            for lname, value in known.items():
-                facts = _parse_info(info.get(lname))
-                grey = facts.get("grey")
-                colour = value if isinstance(value, int) and 0 <= value <= 3 else None
-                if grey and profs[prof] >= grey:
-                    colour = 3                # same rule as AltsForever's window
-                order, cat_name = categories.get(facts.get("category"), (9999, ""))
-                reagents = [(item_id, qty, stock.get(item_id, 0))
-                            for item_id, qty in facts.get("reagents") or []]
-                can = min((have // qty for _, qty, have in reagents if qty),
-                          default=None) if reagents else None
-                recipes.append({
-                    "name": facts.get("name") or lname.title(),
-                    "category": cat_name, "category_order": order,
-                    "colour": colour, "grey": grey,
-                    "item": makes.get(lname), "made": facts.get("made") or 1,
-                    "reagents": reagents, "can_make": can,
-                })
-            entry[prof] = {"skill": profs[prof], "max": maxes.get(prof) or 0,
-                           "read_at": (c.get("recipesAt") or {}).get(prof),
-                           "recipes": recipes}
-        out[short(who)] = entry
-    return out, names
-
-
-def collect_prices(sv_dir):
-    """{itemID: lowest buyout} from Auctionator's last scan, or {} if none."""
-    try:
-        import ahprice
-    except ImportError:
-        return {}
-    try:
-        realms = ahprice.load(sv_dir)
-    except Exception:
-        return {}
-    if not realms:
-        return {}
-    best = max(realms, key=lambda r: len(realms[r]))
-    prices = {}
-    for item_id, record in realms[best].items():
-        if isinstance(record, dict) and record.get("m"):
-            try:
-                prices[int(item_id)] = record["m"]
-            except (TypeError, ValueError):
-                pass
-    return prices
-
-
-def _vals(node):
-    """Lua arrays come back as dicts keyed from 1 or as lists: values in order."""
-    if isinstance(node, dict):
-        return [node[k] for k in sorted(node, key=lambda k: (not isinstance(k, int), k))]
-    return list(node or [])
-
-
-def collect_bags(sv_dir):
-    """{short name: {bags: [bag], bank: [bag] or None, bag_slots: [[slot]],
-    bank_slots: [[slot]] or None}} from Syndicator, as of each logout.
-    bag: {name, slots, free, bound, quality, item_id, kind} where kind is
-    "backpack", "bag", "empty" (no bag in that slot) or "bank" (the bank's
-    own tab). slot: None (empty) or {id, count, quality, name, bound}.
-    Syndicator keeps every bag slot by slot, empty ones included, so a bag's
-    size is its slot count. Forever's bank is tabbed: tab 1 is the bank
-    itself and each further tab is a bag placed in the bank."""
-    path = os.path.join(sv_dir, "Syndicator.lua")
-    if not os.path.exists(path):
-        return {}
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        data = luasv.load(fh.read()).get("SYNDICATOR_DATA") or {}
-
-    def slot_of(node):
-        if not isinstance(node, dict) or not node.get("itemID"):
-            return None
-        link = node.get("itemLink") or ""
-        m = re.search(r"\|h\[([^\]]+)\]", link)
-        return {"id": int(node["itemID"]), "count": int(node.get("itemCount") or 1),
-                "quality": node.get("quality") if node.get("quality") is not None else 1,
-                "name": m.group(1) if m else "item %s" % node["itemID"],
-                "bound": bool(node.get("isBound"))}
-
-    def bag_of(entry, slots, kind):
-        item = slot_of(entry)
-        return {"name": item["name"] if item else None, "slots": len(slots),
-                "free": sum(1 for s in slots if s is None),
-                "bound": bool(item and item["bound"]),
-                "quality": item["quality"] if item else None,
-                "item_id": item["id"] if item else None,
-                "kind": kind if item or kind in ("backpack", "bank") else "empty"}
-
-    out = {}
-    for key, c in (data.get("Characters") or {}).items():
-        if not isinstance(c, dict):
-            continue
-        info = c.get("containerInfo") or {}
-        contents = [[slot_of(x) for x in _vals(b)] for b in _vals(c.get("bags"))]
-        while len(contents) < 5:
-            contents.append([])
-        bag_slots = contents[:5]
-        bags = [bag_of(None, bag_slots[0], "backpack")]
-        bags[0]["name"] = "Backpack"
-        holders = _vals(info.get("bags"))
-        for i in range(4):
-            bags.append(bag_of(holders[i] if i < len(holders) else None,
-                               bag_slots[i + 1], "bag"))
-        bank = bank_slots = None
-        tabs = _vals(c.get("bankTabs"))
-        if tabs:
-            placed = _vals(info.get("characterBank"))
-            bank, bank_slots = [], []
-            for i, tab in enumerate(tabs):
-                raw = tab.get("slots") or []
-                slots = [slot_of(x) for x in _vals(raw)] if isinstance(raw, (dict, list)) \
-                    else [None] * int(raw)
-                bank_slots.append(slots)
-                if i == 0:
-                    b = bag_of(None, slots, "bank")
-                    b["name"] = "Bank"
-                else:
-                    b = bag_of(placed[i] if i < len(placed) else None, slots, "bag")
-                    b["name"] = b["name"] or tab.get("name") or "Tab %d" % (i + 1)
-                bank.append(b)
-        out[short(key)] = {"bags": bags, "bank": bank, "bag_slots": bag_slots,
-                           "bank_slots": bank_slots}
-    return out
-
-
-def collect_items(sv_dir):
-    """-> list of {item, character, where, count, unit, value}, priced if possible."""
-    path = os.path.join(sv_dir, "Syndicator.lua")
-    if not os.path.exists(path):
-        return []
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        text = fh.read()
-
-    names = wowhead_names()
-    found = {}
-    for match in ITEM_LINK.finditer(text):
-        found.setdefault(int(match.group(1)), match.group(2))
-    names.update(found)
-    prices = collect_prices(sv_dir)
-
-    def walk(node, out):
-        if isinstance(node, dict):
-            link = node.get("itemLink")
-            if isinstance(link, str) and "Hitem:" in link:
-                match = ITEM_ID.search(link)
-                if match:
-                    out[int(match.group(1))] += node.get("itemCount") or 1
-                return
-            for value in node.values():
-                walk(value, out)
-        elif isinstance(node, list):
-            for value in node:
-                walk(value, out)
-
-    characters = (luasv.load(text).get("SYNDICATOR_DATA") or {}).get("Characters") or {}
-    rows = []
-    for who, char in sorted(characters.items()):
-        for bucket in BUCKETS:
-            if bucket not in char:
-                continue
-            counts = defaultdict(int)
-            walk(char[bucket], counts)
-            for item_id, count in counts.items():
-                unit = prices.get(item_id)
-                rows.append({
-                    "item": names.get(item_id) or "item %d" % item_id,
-                    "character": short(who),
-                    "where": bucket,
-                    "id": item_id,
-                    "count": count,
-                    "unit": unit,
-                    "value": unit * count if unit else None,
-                })
-    return rows
-
-
-def money(copper):
-    return theme.money(copper) if copper else "-"
-
-
-def coin(copper):
-    """Short price for reagents: 10c, 1s 25c, 2g 5s. Under 1c shows <1c."""
-    copper = int(round(copper))
-    if copper < 1:
-        return "<1c"
-    g, rem = divmod(copper, 10000)
-    sv, c = divmod(rem, 100)
-    bits = [("%dg" % g) if g else "", ("%ds" % sv) if sv else "", ("%dc" % c) if c else ""]
-    return " ".join(b for b in bits if b)
-
-
-def load_all(sv_dir):
-    """Every collect_* at once. Used at startup and by Refresh."""
-    af = load_altsforever(sv_dir)
-    prof_names, prof_rows, from_skillet = collect_professions(sv_dir, af)
-    recipes, item_names = collect_recipes(sv_dir, af)
-    return {
-        "characters": collect_characters(sv_dir),
-        "equipment": collect_equipment(sv_dir),
-        "prof_names": prof_names,
-        "prof_rows": prof_rows,
-        "prof_from_skillet": from_skillet,
-        "recipes": recipes,
-        "item_names": item_names,
-        "vendor": collect_vendor(sv_dir),
-        "items": collect_items(sv_dir),
-        "reputation": collect_reputation(sv_dir, af),
-        "skills": collect_skills(af),
-        "bags": collect_bags(sv_dir),
-        "quest_logs": collect_quest_logs(sv_dir),
-        "mail": collect_mail(sv_dir),
-    }
-
-
-def _as_list(value):
-    """luasv hands Lua arrays back as dicts keyed from 1."""
-    if isinstance(value, dict):
-        return [value[k] for k in sorted(value) if isinstance(k, int)]
-    return list(value or [])
-
-
-def collect_quest_logs(sv_dir):
-    """-> {character: {questID}}: the quests in each character's log.
-
-    Two sources, and the newer one wins for each character:
-    - DataStore_Quests, a copy of the log taken at logout. Each quest is
-      packed in one number: bit 0 is 0, bits 1-5 the header (zone) number,
-      bits 6-23 the quest ID; higher bits hold other details.
-    - Questie's journey, which notes every quest accepted, completed and
-      abandoned as it happens.
-    """
-    out, when = {}, {}
-    index = _load(sv_dir, "DataStore.lua")
-    ids = (index.get("DataStore_CharacterIDs") or {}).get("Set") or {}
-    names = {number: key.split("..", 1)[-1] for key, number in ids.items()}
-    records = _load(sv_dir, "DataStore_Quests.lua").get("DataStore_Quests_Characters") or {}
-    if not isinstance(records, dict):
-        records = dict(enumerate(_as_list(records), 1))
-    for number, record in records.items():
-        who = names.get(number)
-        if not who or not isinstance(record, dict):
-            continue
-        log = set()
-        for packed in _as_list(record.get("Quests")):
-            if isinstance(packed, int) and packed % 2 == 0 and packed >= 64:
-                log.add((packed >> 6) & 0x3FFFF)
-        out[short(who)] = log
-        when[short(who)] = record.get("lastUpdate") or 0
-
-    questie = _load(sv_dir, "Questie.lua").get("QuestieConfig") or {}
-    for key, data in (questie.get("char") or {}).items():
-        if not isinstance(data, dict):
-            continue
-        events = _as_list(data.get("journey"))
-        quest_events = [e for e in events if isinstance(e, dict)
-                        and e.get("Event") == "Quest" and e.get("Quest")]
-        if not quest_events:
-            continue
-        latest = max(e.get("Timestamp") or 0 for e in quest_events)
-        who = short(key)
-        if who in out and when.get(who, 0) > latest:
-            continue                       # DataStore's copy is newer
-        log = set()
-        for e in quest_events:
-            if e.get("SubType") == "Accept":
-                log.add(e["Quest"])
-            else:                          # Complete, Abandon
-                log.discard(e["Quest"])
-        done = data.get("complete") or {}
-        out[who] = {q for q in log if not done.get(q)}
-    return out
-
-
-def collect_mail(sv_dir):
-    """-> {character: [letter]} from DataStore_Mails: what each letter holds
-    and how many days it has left, counted on from when the mailbox was
-    last opened. A letter with "returned" set is deleted when it runs out,
-    not sent back."""
-    index = _load(sv_dir, "DataStore.lua")
-    ids = (index.get("DataStore_CharacterIDs") or {}).get("Set") or {}
-    names = {number: key.split("..", 1)[-1] for key, number in ids.items()}
-    records = _load(sv_dir, "DataStore_Mails.lua").get("DataStore_Mails_Characters") or {}
-    if not isinstance(records, dict):
-        records = dict(enumerate(_as_list(records), 1))
-    now = time.time()
-    out = {}
-    for number, record in records.items():
-        who = names.get(number)
-        if not who or not isinstance(record, dict):
-            continue
-        letters = []
-        for m in _as_list(record.get("Mails")):
-            if not isinstance(m, dict) or m.get("daysLeft") is None:
-                continue
-            checked = m.get("lastCheck") or record.get("lastUpdate") or now
-            left = float(m["daysLeft"]) - max(0, now - checked) / 86400.0
-            match = ITEM_LINK.search(m.get("link") or "")
-            letters.append({
-                "left": left,
-                "returned": bool(m.get("returned")),
-                "item_id": m.get("itemID"),
-                "name": match.group(2) if match else (m.get("subject") or "a letter"),
-                "count": m.get("count") or 1,
-                "money": m.get("money") or 0,
-                "sender": (m.get("sender") or "").split(" ")[0],
-            })
-        # DataStore lists a letter and each thing attached to it separately;
-        # keep the bare letter only when nothing is attached to it.
-        attached = {round(l["left"], 3) for l in letters if l["item_id"]}
-        letters = [l for l in letters if l["item_id"] or l["money"]
-                   or round(l["left"], 3) not in attached]
-        out[short(who)] = sorted(letters, key=lambda l: l["left"])
-    return out
-
-
-# Profession ranks: the current cap -> (next rank, skill needed, level needed).
-# Vanilla's rules; secondary skills (Cooking, First Aid, Fishing) take a book
-# or a quest for the higher ranks instead of a trainer.
-NEXT_RANK = {75: ("Journeyman", 50, 10), 150: ("Expert", 125, 20),
-             225: ("Artisan", 200, 35)}
-MAIL_WARN_DAYS = 3
-BAGS_WARN_FREE = 3
-
-
-def next_rank(profession, rank, maximum, level):
-    """-> None, or (state, text) where state is "ready" (can train now),
-    "level" (skill is there, character is too low) or "soon" (within 10)."""
-    step = NEXT_RANK.get(maximum)
-    if not step:
-        return None
-    name, skill, need_level = step
-    how = "find the book or quest" if profession in SECONDARY else "visit a trainer"
-    if rank >= skill and level >= need_level:
-        return "ready", "%s %d/%d: can learn %s now (%s)" % (
-            profession, rank, maximum, name, how)
-    if rank >= skill:
-        return "level", "%s %d/%d: %s needs level %d" % (
-            profession, rank, maximum, name, need_level)
-    if rank >= skill - 10:
-        return "soon", "%s %d/%d: %s at %d" % (profession, rank, maximum, name, skill)
-    return None
-
-
-def newest_logout(characters):
-    """Latest real logout; a character saved while online doesn't count."""
-    return max((r["logout"] for r in characters if not r.get("online")), default=0)
-
-
-# --------------------------------------------------------------------------
-# Window
-# --------------------------------------------------------------------------
 def _point_on_screen(root, x, y):
     """Is (x, y) on some monitor? On Windows ask the system (it knows every
     monitor, which Tk does not); elsewhere check the screen Tk reports."""
@@ -1048,10 +191,10 @@ def launch(sv_dir):
     # ---- which characters are shown, on every tab at once -----------------
     shown = {name: tk.BooleanVar(value=True) for name in order}
 
-    menubar = tk.Menu(root)
+    menubar = widgets.MenuBar(root)          # dark, unlike Windows' own menu bar
+    menubar.pack(side="top", fill="x")
     picker = tk.Menu(menubar, tearoff=False)
     menubar.add_cascade(label="Characters", menu=picker)
-    root.config(menu=menubar)
 
     toolbar = ttk.Frame(root)
     toolbar.pack(fill="x", padx=12, pady=(10, 0))
@@ -1434,6 +577,7 @@ def launch(sv_dir):
                 photo = ImageTk.PhotoImage(
                     Image.open(path).resize((30, 30), Image.LANCZOS))
             except Exception:
+                errlog.note()
                 photo = None
         photos[item_id] = photo
         return photo
@@ -1531,6 +675,7 @@ def launch(sv_dir):
                 if step > 1:
                     photo = photo.subsample(step, step)
         except Exception:
+            errlog.note()
             photo = None
         portraits["photo"][key] = photo
         return photo
@@ -1553,6 +698,7 @@ def launch(sv_dir):
                 armory.fetch(full, region)
                 err = None
             except Exception as problem:            # offline, no page, ...
+                errlog.note()
                 err = problem
             root.after(0, lambda: done(err))
 
@@ -2543,6 +1689,7 @@ def launch(sv_dir):
             try:
                 info = planner["itemdb"].info(item_id)
             except Exception:
+                errlog.note()
                 info = None
         if len(cached.get("lines") or []) > 1:
             lines += cached["lines"][1:]          # Wowhead's own tooltip text
@@ -2718,6 +1865,7 @@ def launch(sv_dir):
                     big_photos[item_id] = ImageTk.PhotoImage(
                         Image.open(path).resize((56, 56), Image.LANCZOS))
                 except Exception:
+                    errlog.note()
                     pass
         return big_photos.get(item_id)
 
@@ -2800,6 +1948,7 @@ def launch(sv_dir):
                 with_bonus = db.info(item_id, bonus) if bonus else None
                 plain = db.info(item_id) if with_bonus else None
             except Exception:
+                errlog.note()
                 with_bonus = None
             if with_bonus and with_bonus.get("suffix"):
                 extra = []
@@ -2846,6 +1995,7 @@ def launch(sv_dir):
         try:
             q = plan.db.quest_details(quest_id, plan.zones)
         except Exception as err:
+            errlog.note()
             q, problem = None, err
         else:
             problem = "not in Questie's data"
@@ -2947,6 +2097,7 @@ def launch(sv_dir):
                 zone_state["obj"] = gearplan.ZoneXP(sv_dir, db=planner["obj"].db,
                                                     zones=planner["obj"].zones)
             except Exception:
+                errlog.note()
                 return None
         return zone_state.get("obj")
 
@@ -2960,6 +2111,7 @@ def launch(sv_dir):
         try:
             steps = zx.chain(quest_id, row.get("class"), row.get("race"))
         except Exception:
+            errlog.note()
             return []
         if not steps:
             return []
@@ -3030,6 +2182,7 @@ def launch(sv_dir):
             try:
                 return plan.db.quest_details(qid, plan.zones) or {}
             except Exception:
+                errlog.note()
                 return {}
         if current:
             for qid in current:
@@ -3074,6 +2227,7 @@ def launch(sv_dir):
             try:
                 planner["obj"] = gearplan.Planner(sv_dir)
             except Exception:
+                errlog.note()
                 return None
         return planner.get("obj")
 
@@ -3096,6 +2250,7 @@ def launch(sv_dir):
             try:
                 d = plan.db.quest_details(qid, plan.zones) or {}
             except Exception:
+                errlog.note()
                 d = {}
             by_zone[d.get("zone") or "Elsewhere"].append((qid, d))
         parts = []
@@ -3108,6 +2263,7 @@ def launch(sv_dir):
                 try:
                     steps = zx.chain(qid, row.get("class"), row.get("race")) if zx else []
                 except Exception:
+                    errlog.note()
                     steps = []
                 if steps:
                     depth = dict(steps)
@@ -3336,6 +2492,7 @@ def launch(sv_dir):
                 zone_state["obj"] = gearplan.ZoneXP(sv_dir, db=planner["obj"].db,
                                                     zones=planner["obj"].zones)
             except Exception:
+                errlog.note()
                 return None
         plan = planner["obj"]
         done = plan.completed.get(who, set()) if plan else set()
@@ -3452,6 +2609,7 @@ def launch(sv_dir):
                 missing = sum(1 for i in ids if not tips.get(i) and
                               not (itemdb and i in itemdb))
             except Exception as err:          # missing addon, bad file, no network
+                errlog.note()
                 root.after(0, lambda e=err: finish(None, e))
                 return
             root.after(0, lambda: finish((rows, places, missing), None))
@@ -3631,6 +2789,7 @@ def launch(sv_dir):
         try:
             xp = zone_xp(who, above) or {}
         except Exception as err:          # missing or unexpected Questie data
+            errlog.note()
             zone_note.configure(text="Could not read Questie's quest data: %s" % err)
             return
         ups, up_note = zone_upgrades(who)
@@ -3737,6 +2896,7 @@ def launch(sv_dir):
                                                         zones=planner["obj"].zones)
                     zone_state["obj"].quests()
             except Exception as e:        # Questie not installed, unreadable file
+                errlog.note()
                 err = e
             root.after(0, lambda: done(err))
 
@@ -4393,6 +3553,7 @@ def launch(sv_dir):
                 photo = ImageTk.PhotoImage(
                     Image.open(path).resize((SLOT_PX - 4, SLOT_PX - 4), Image.LANCZOS))
             except Exception:
+                errlog.note()
                 photo = None
         bag_photos[item_id] = photo
         return photo
@@ -4963,6 +4124,70 @@ def launch(sv_dir):
         root.bind(key, lambda e: step_text_size(-1))
     root.bind("<Control-Key-0>", lambda e: set_text_size(9))
 
+    # ---- Help menu: version and updates -----------------------------------
+    help_menu = tk.Menu(menubar, tearoff=False)
+    menubar.add_cascade(label="Help", menu=help_menu)
+    REPO_PAGE = "https://github.com/%s" % theme.REPO
+
+    def version_tuple(text):
+        return tuple(int(x) for x in re.findall(r"\d+", text)[:3])
+
+    def check_updates(quiet=False):
+        """Compare VERSION with theme.py on GitHub's main branch."""
+        if not quiet:
+            say("Checking GitHub for a newer version...")
+
+        def work():
+            import urllib.request
+            try:
+                url = "https://raw.githubusercontent.com/%s/main/theme.py" % theme.REPO
+                request = urllib.request.Request(url, headers={"User-Agent": theme.APP_NAME})
+                with urllib.request.urlopen(request, timeout=15) as response:
+                    text = response.read().decode("utf-8", "replace")
+                found = re.search(r'^VERSION = "([^"]+)"', text, re.M)
+                latest = found.group(1) if found else None
+            except Exception as err:
+                errlog.note()
+                root.after(0, lambda e=err: quiet or say(
+                    "Couldn't check for updates (offline?).", [str(e)]))
+                return
+            root.after(0, lambda: done(latest))
+
+        def done(latest):
+            if not latest:
+                if not quiet:
+                    say("Couldn't read the version on GitHub.")
+                return
+            if version_tuple(latest) > version_tuple(theme.VERSION):
+                say("Version %s is out (you have %s): Help > Open the download page."
+                    % (latest, theme.VERSION),
+                    ["On the page: Code > Download ZIP, then copy the files over these."])
+                help_menu.entryconfigure(1, label="Open the download page (%s is out)"
+                                         % latest)
+            elif not quiet:
+                say("You have the latest version (%s)." % theme.VERSION)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def open_repo():
+        import webbrowser
+        webbrowser.open(REPO_PAGE)
+
+    help_menu.add_command(label="Check for updates", command=check_updates)
+    help_menu.add_command(label="Open the download page", command=open_repo)
+
+    def open_error_log():
+        if not os.path.exists(errlog.LOG_FILE):
+            say("Nothing has gone wrong: the error log is empty.")
+        elif sys.platform == "win32":
+            os.startfile(errlog.LOG_FILE)
+        else:
+            import webbrowser
+            webbrowser.open("file://" + errlog.LOG_FILE)
+    help_menu.add_command(label="Open the error log", command=open_error_log)
+    help_menu.add_separator()
+    help_menu.add_command(label="%s %s" % (theme.APP_NAME, theme.VERSION), state="disabled")
+
     def recipe_item_ids():
         """Every reagent and crafted item in the recipe lists."""
         ids = []
@@ -5041,6 +4266,7 @@ def launch(sv_dir):
                                               with_icons=with_icons,
                                               on_item=icon_arrived)
             except Exception as err:
+                errlog.note()
                 root.after(0, lambda e=err: finish(None, e))
                 return
             root.after(0, lambda: finish((got, bad, had), None))
@@ -5213,6 +4439,7 @@ def launch(sv_dir):
             try:
                 fresh = load_all(sv_dir)
             except Exception as err:
+                errlog.note()
                 root.after(0, lambda e=err: done(None, e))
                 return
             root.after(0, lambda: done(fresh, None))

@@ -36,7 +36,9 @@ import os
 import sys
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+# Beside the scripts, or beside the .exe when built with PyInstaller.
+HERE = os.path.dirname(os.path.abspath(
+    sys.executable if getattr(sys, "frozen", False) else __file__))
 sys.path.insert(0, HERE)
 import luasv                                    # noqa: E402  (same folder)
 

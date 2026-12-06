@@ -220,6 +220,51 @@ class Table:
         self.tree.clipboard_append("\t".join(values))
 
 
+class MenuBar(tk.Frame):
+    """A menu bar drawn in the app's colours. Windows paints the standard
+    one (root.config(menu=...)) itself, white whatever the theme says; the
+    drop-down menus do take the theme. Same add_cascade() as a tk.Menu,
+    and Alt+the underlined letter opens a menu from the keyboard."""
+
+    def __init__(self, root):
+        super().__init__(root, bg=theme.HEAD)
+        self.root = root
+        self.buttons = []
+        self.open_menu = None
+
+    def add_cascade(self, label, menu, underline=0):
+        button = tk.Label(self, text=label, bg=theme.HEAD, fg=theme.TEXT, padx=10, pady=3,
+                          font=theme.font(), underline=underline)
+        button.pack(side="left")
+        self.buttons.append((button, menu))
+        button.bind("<Enter>", lambda e: self._hover(button, menu))
+        button.bind("<Leave>", lambda e: button.configure(
+            bg=theme.HEAD if self.open_menu is not menu else theme.SELECT))
+        button.bind("<Button-1>", lambda e: self.post(button, menu))
+        if underline is not None and 0 <= underline < len(label):
+            key = label[underline].lower()
+            self.root.bind("<Alt-%s>" % key, lambda e: (self.post(button, menu), "break")[1])
+        menu.bind("<Unmap>", lambda e: self._closed(button, menu), add="+")
+
+    def _hover(self, button, menu):
+        button.configure(bg=theme.HEAD_ACTIVE)
+
+    def _closed(self, button, menu):
+        if self.open_menu is menu:
+            self.open_menu = None
+        button.configure(bg=theme.HEAD)
+
+    def post(self, button, menu):
+        self.open_menu = menu
+        button.configure(bg=theme.SELECT)
+        x, y = button.winfo_rootx(), button.winfo_rooty() + button.winfo_height()
+        try:
+            menu.tk_popup(x, y)
+        finally:
+            menu.grab_release()
+            self._closed(button, menu)
+
+
 class Tooltip:
     """A game-style tooltip: dark panel, first line in the item's colour."""
 

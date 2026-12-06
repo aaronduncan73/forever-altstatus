@@ -10,15 +10,17 @@ import os
 import sys
 import traceback
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+# Beside this file, or beside the .exe when built with PyInstaller.
+HERE = os.path.dirname(os.path.abspath(
+    sys.executable if getattr(sys, "frozen", False) else __file__))
 sys.path.insert(0, HERE)
 LOG = os.path.join(HERE, "altstatus-error.log")
 
 
 def complain(title, text):
     try:
-        with open(LOG, "w", encoding="utf-8") as fh:
-            fh.write(text + "\n")
+        with open(LOG, "a", encoding="utf-8") as fh:
+            fh.write(text + "\n\n")
     except OSError:
         pass
     try:

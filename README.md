@@ -15,6 +15,11 @@ the addons below, and they'll show up.
 
 ## What you need
 
+**No Python?** Each [release](https://github.com/aaronduncan73/forever-altstatus/releases)
+has `ForeverAltStatus-windows.zip`: unzip it anywhere and double-click
+**Forever Alt Status.exe**. It finds your WoW folder the same way the scripts do, and
+keeps its settings and caches beside itself. You still need the addons below.
+
 ### 1. Windows and Python
 
 | Need | Why | Notes |
@@ -211,9 +216,14 @@ example `.\Get-AHPrice.ps1 -Args '--top','25'`.
   Ctrl+C copies the selected rows, Escape closes the details panel and Alt+Left goes back
   in it.
 - If the shortcut's window doesn't open, the reason is shown in a message box and saved in
-  `altstatus-error.log`.
+  `altstatus-error.log`. Smaller problems the window works around (an icon that won't
+  open, a site that's offline) are written there too; **Help > Open the error log** shows it.
+- **Help > Check for updates** compares your version with the one on GitHub, and
+  **Help > Open the download page** goes there.
+- Tests: `py -m unittest discover tests` checks the file readers against small made-up
+  saved files in `tests\sample-sv`.
 - The files these tools create (`sv-path.txt`, `altstatus-settings.json`, `gear-roles.json`, `wowhead-cache.json`,
-  `foreverbuilds-db.json.gz`, `icons\`, `ForeverAltStatus.ico`, `altstatus-error.log`) are personal or caches, and `.gitignore` keeps
+  `foreverbuilds-db.json.gz`, `icons\`, `ForeverAltStatus.ico`, `altstatus-error.log`, `stat-weights.json`) are personal or caches, and `.gitignore` keeps
   them out of git.
 
 ## Files
@@ -225,6 +235,10 @@ example `.\Get-AHPrice.ps1 -Args '--top','25'`.
 | `Install-Shortcut.ps1` | Makes the Start menu and desktop shortcuts. |
 | `altstatus.py` | Console table and the SavedVariables search. |
 | `altgui.py` | The window. |
+| `altdata.py` | Reads every addon's saved file for the window (no tkinter, so it can be tested). |
+| `errlog.py` | Writes the problems the window works around to `altstatus-error.log`. |
+| `tests\` | Tests, with made-up sample saved files. |
+| `.github\workflows\release.yml` | Builds the Windows .exe for each release. |
 | `theme.py` | The window's look: a dark, WoW-style palette with the game's gold, quality and class colours, fonts and widget styles. Restyle the app here. |
 | `widgets.py` | Pieces every tab shares: the sortable striped table and the game-style tooltip. |
 | `gearplan.py` | The upgrade finder. |

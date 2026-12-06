@@ -27,7 +27,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+# Beside the scripts, or beside the .exe when built with PyInstaller.
+HERE = os.path.dirname(os.path.abspath(
+    sys.executable if getattr(sys, "frozen", False) else __file__))
 PORTRAIT_DIR = os.path.join(HERE, "portraits")
 
 PAGE_URL = "https://worldofwarcraft.blizzard.com/en-us/forever/%s/armory/character/%s"

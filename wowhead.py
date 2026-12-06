@@ -25,7 +25,9 @@ import time
 import urllib.error
 import urllib.request
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+# Beside the scripts, or beside the .exe when built with PyInstaller.
+HERE = os.path.dirname(os.path.abspath(
+    sys.executable if getattr(sys, "frozen", False) else __file__))
 CACHE_FILE = os.path.join(HERE, "wowhead-cache.json")
 ICON_DIR = os.path.join(HERE, "icons")
 
@@ -199,10 +201,10 @@ def prime(item_ids, progress=None, with_icons=True, on_item=None):
 # --------------------------------------------------------------------------
 def _equipped_ids():
     sys.path.insert(0, HERE)
-    import altgui
+    import altdata
     import altstatus
     ids = []
-    for gear in altgui.collect_equipment(altstatus.require_sv(altstatus.DEFAULT_SV)).values():
+    for gear in altdata.collect_equipment(altstatus.require_sv(altstatus.DEFAULT_SV)).values():
         ids += [item["item_id"] for item in gear["slots"].values()]
     return ids
 
