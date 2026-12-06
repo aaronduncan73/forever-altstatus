@@ -54,6 +54,7 @@ any vendor and it notes their prices. `/vendorprices` says how many it has.
 | Site | Used for | When |
 |---|---|---|
 | `foreverbuilds.io` | WoW Forever item stats for the upgrade finder | Downloaded once into `foreverbuilds-db.json.gz` the first time you press **Find upgrades**, refreshed every 14 days. |
+| `worldofwarcraft.blizzard.com`, `render.worldofwarcraft.com` | The character pictures on the Equipment tab, from each character's public armory page | Downloaded when you pick a character, saved in `portraits\`, and downloaded again only after that character has logged out. Untick **Data > Show character pictures from the armory** to turn them off. |
 | `nether.wowhead.com`, `wow.zamimg.com` | Item tooltips, names of reagents nobody carries, and icons | Fetched in the background and cached in `wowhead-cache.json` and `icons\`. **Data > Fetch icons and tooltips** fills the cache in one go. |
 
 Icons and item names download automatically: when you open a bags window, pick a
@@ -127,7 +128,10 @@ Get-Help .\Get-AltStatus.ps1 -Full      # every option
 The window has these tabs:
 
 - **Characters**: level, XP, rested (stored, and estimated now), gold, played, where they're parked.
-- **Equipment**: a paper doll for any character, and **Find upgrades**, which lists quest
+- **Equipment**: a paper doll for any character, with the character's picture from
+  Blizzard's armory in the middle (click it for their armory page). Click a worn item for
+  its details: its stats, the random bonus it rolled ("of the Monkey"), its enchant, and
+  the best upgrades found for that slot. **Find upgrades**, which lists quest
   rewards, dungeon drops and craftable items near the character's level that beat what
   they're wearing, grouped by zone or dungeon. Pick the character's role in the box beside it.
   Click an upgrade for its stats and where it comes from, double-click it for its Wowhead
@@ -200,6 +204,7 @@ example `.\Get-AHPrice.ps1 -Args '--top','25'`.
 | `widgets.py` | Pieces every tab shares: the sortable striped table and the game-style tooltip. |
 | `gearplan.py` | The upgrade finder. |
 | `wowhead.py` | Icon and tooltip cache. |
+| `armory.py` | Character pictures from Blizzard's armory. |
 | `ahprice.py`, `Get-AHPrice.ps1` | Auctionator prices. |
 | `luasv.py` | Reads the addons' saved `.lua` files. |
 | `addon\VendorPrices\` | The VendorPrices addon. |
