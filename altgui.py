@@ -813,6 +813,39 @@ def newest_logout(characters):
 # --------------------------------------------------------------------------
 # Window
 # --------------------------------------------------------------------------
+def _point_on_screen(root, x, y):
+    """Is (x, y) on some monitor? On Windows ask the system (it knows every
+    monitor, which Tk does not); elsewhere check the screen Tk reports."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            from ctypes import wintypes
+            point = wintypes.POINT(int(x), int(y))
+            return bool(ctypes.windll.user32.MonitorFromPoint(point, 0))
+        except Exception:
+            pass
+    return 0 <= x < root.winfo_screenwidth() and 0 <= y < root.winfo_screenheight()
+
+
+def restore_window(root, saved):
+    """Put the window back where it was last time (altstatus-settings.json),
+    as long as its title bar would still be on a screen - a monitor may have
+    been unplugged since."""
+    if not isinstance(saved, dict):
+        return
+    match = re.match(r"(\d+)x(\d+)([+-]-?\d+)([+-]-?\d+)$", saved.get("geometry") or "")
+    if match:
+        width, height, x, y = (int(v.replace("+", "")) for v in match.groups())
+        if width >= 600 and height >= 400 and _point_on_screen(root, x + 60, y + 10) \
+                and _point_on_screen(root, x + width - 60, y + 10):
+            root.geometry("%dx%d+%d+%d" % (width, height, x, y))
+    if saved.get("zoomed"):
+        try:
+            root.state("zoomed")
+        except Exception:                 # not every window manager has it
+            pass
+
+
 def launch(sv_dir):
     try:
         import tkinter as tk
@@ -861,6 +894,7 @@ def launch(sv_dir):
                                    max(0, (root.winfo_screenheight() - height) // 3)))
     root.minsize(900, 560)
     settings = load_settings()
+    restore_window(root, settings.get("window"))
     auto_var = tk.BooleanVar(value=bool(settings.get("auto_download", True)))
 
     # ---- which characters are shown, on every tab at once -----------------
@@ -1258,19 +1292,19 @@ def launch(sv_dir):
     place_text.configure(yscrollcommand=place_bar.set)
     place_text.pack(side="left", fill="both", expand=True)
     place_bar.pack(side="right", fill="y")
-    upgrade_split.add(place_box, weight=2)
+    # (no longer shown: a place's details open in the details panel instead)
     place_rows = {}                      # Where to go row -> place
     upgrade_tab.footer.pack_forget()
     add_help(equip_frame, "Upgrades",
              "Gain is in points from the role's stat weights, compared with what is worn now "
-             "(the weaker ring or trinket). Hover a row for the item's details, double-click "
-             "for its Wowhead page, Ctrl-click several and press Compare to compare them "
+             "(the weaker ring or trinket). Click a row for its details in the panel on the "
+             "right (hover for a quick look), double-click for its Wowhead page, Ctrl-click several and press Compare to compare them "
              "with what is worn. Click a heading to sort. Right-click a row for more.")
     add_help(equip_frame, "Where to go",
-             "Places ranked by the total gain of the upgrades there. Click one for the "
-             "details underneath; double-click to open every upgrade and quest in the "
-             "details panel on the right, with clickable links.")
-    places_tab.footer.pack_forget()      # its note is in the details pane below
+             "Places ranked by the total gain of the upgrades there. Click one to see "
+             "every upgrade and quest there in the details panel on the right, with "
+             "clickable links.")
+    places_tab.footer.pack_forget()
     DATA_NOTE = ("Stats: foreverbuilds item database (Wowhead if missing). Loot and quests: "
                  "your AtlasLoot and Questie addons. Stat weights and class proficiencies "
                  "are vanilla rules of thumb (see gearplan.py), not data.")
@@ -1959,6 +1993,12 @@ def launch(sv_dir):
     drawer_text.tag_configure("hang", lmargin2="80p")    # wrapped lines stay in column
     nav = {"stack": [], "open": False}   # stack of (key, title, reopen)
 
+    def wm_geometry():
+        """(width, height, x, y) as the window manager has them: placing the
+        window with winfo_x/y would creep it down by the title bar."""
+        return tuple(int(v.replace("+", "")) for v in re.match(
+            r"(\d+)x(\d+)([+-]-?\d+)([+-]-?\d+)", root.geometry()).groups())
+
     def open_drawer():
         """Dock the panel on the right. The window grows to make room for it
         where the screen allows, so the tabs keep their width; past that the
@@ -1968,7 +2008,7 @@ def launch(sv_dir):
         nav["open"] = True
         nav["grown"] = 0
         if root.state() == "normal":
-            x, width = root.winfo_x(), root.winfo_width()
+            width, height, x, y = wm_geometry()
             room = root.winfo_screenwidth() - (x + width) - 8
             if room < DRAWER_WIDTH and x > 0:          # slide left to make room
                 shift = min(x, DRAWER_WIDTH - max(room, 0))
@@ -1976,9 +2016,8 @@ def launch(sv_dir):
             grow = max(0, min(DRAWER_WIDTH, room))
             if grow:
                 nav["grown"] = grow
-                nav["moved_from"] = root.winfo_x()
-                root.geometry("%dx%d+%d+%d" % (width + grow, root.winfo_height(),
-                                               x, root.winfo_y()))
+                nav["moved_from"] = wm_geometry()[2]
+                root.geometry("%dx%d+%d+%d" % (width + grow, height, x, y))
         main_split.add(drawer, weight=0)
         root.update_idletasks()
         main_split.sashpos(0, max(420, main_split.winfo_width() - DRAWER_WIDTH))
@@ -1989,9 +2028,9 @@ def launch(sv_dir):
             main_split.forget(drawer)
             nav["open"] = False
             if nav.get("grown") and root.state() == "normal":
-                root.geometry("%dx%d+%d+%d" % (root.winfo_width() - nav["grown"],
-                                               root.winfo_height(), nav["moved_from"],
-                                               root.winfo_y()))
+                width, height, _x, y = wm_geometry()
+                root.geometry("%dx%d+%d+%d" % (width - nav["grown"], height,
+                                               nav["moved_from"], y))
             nav["grown"] = 0
         nav["stack"].clear()
 
@@ -2033,6 +2072,10 @@ def launch(sv_dir):
             open_item(value)
         elif kind == "quest":
             open_quest(value)
+        elif kind == "compare":
+            if upgrade_tab.tree.exists(value):
+                upgrade_tab.tree.selection_set(value)
+                compare_selected()
         elif kind == "url":
             import webbrowser
             webbrowser.open(value)
@@ -2159,16 +2202,8 @@ def launch(sv_dir):
             return text + (" in %s" % s["zone"] if with_zone and s.get("zone") else "")
         return source_text(s)
 
-    def show_place(_event=None):
-        picked = places_tab.tree.focus()
-        p = place_rows.get(picked)
-        who = picked_character()
-        if not p or not who:
-            return
-        set_place_text(place_parts(p, who, 3, 8))
-
     def open_place(_event=None):
-        """Double-click: the same details in the details panel, with
+        """The place's details in the details panel, with
         every upgrade and quest listed."""
         p = place_rows.get(places_tab.tree.focus())
         who = picked_character()
@@ -2214,7 +2249,7 @@ def launch(sv_dir):
                 else:
                     parts.append(("%s\n" % hit_where(s, mixed), "dim"))
             if len(hits) > per_slot:
-                parts.append(("\t\tand %d more (double-click the place for all)\n"
+                parts.append(("\t\tand %d more (click the place for all)\n"
                               % (len(hits) - per_slot), "dim"))
         # Quest XP still on offer in a questing zone.
         zones = []
@@ -2243,11 +2278,10 @@ def launch(sv_dir):
                                                "  - gives an upgrade" if qid in rewards
                                                else ""), "dim"))
             if len(z["quests"]) > len(top):
-                parts.append(("\t\t...and %d more (double-click the place for all)\n"
+                parts.append(("\t\t...and %d more (click the place for all)\n"
                               % (len(z["quests"]) - len(top)), "dim"))
         return parts
 
-    places_tab.tree.bind("<<TreeviewSelect>>", show_place)
     places_tab.tree.bind("<Double-1>", open_place)
     places_tab.tree.bind("<Return>", open_place)
 
@@ -2497,7 +2531,7 @@ def launch(sv_dir):
              "are quest rewards there that beat what they wear, from Check upgrades (or "
              "Find upgrades on the Equipment tab).")
     add_help(zone_frame, "Quests",
-             "Click a zone to list its quests; double-click a quest for its details "
+             "Click a zone to list its quests, and click a quest for its details "
              "(who gives it, objectives, rewards). Quests that need an earlier one in the "
              "chain are listed when that one is also within reach.")
     zone_rows = {}                       # zone table row -> (zone, upgrades there)
@@ -3358,6 +3392,66 @@ def launch(sv_dir):
 
     notebook.bind("<<NotebookTabChanged>>", on_tab_changed, add="+")
 
+    # ---- single click opens the details panel ------------------------------
+    def on_click(table, show):
+        """Clicking a row (or moving onto one with the arrow keys while the
+        panel is open) shows it in the details panel, starting a new trail."""
+        tree = table.tree
+
+        def clicked(event):
+            if tree.identify_region(event.x, event.y) not in ("cell", "tree"):
+                return
+            iid = tree.identify_row(event.y)
+            if iid:
+                nav["stack"].clear()
+                show(iid)
+
+        def keyed(_event):
+            iid = tree.focus()
+            if iid and nav["open"]:
+                nav["stack"].clear()
+                show(iid)
+        tree.bind("<ButtonRelease-1>", clicked, add="+")
+        for key in ("<KeyRelease-Up>", "<KeyRelease-Down>", "<KeyRelease-Prior>",
+                    "<KeyRelease-Next>"):
+            tree.bind(key, keyed, add="+")
+
+    def open_upgrade(iid):
+        if iid not in upgrade_details:
+            return
+        r, _notes, sources, _rep, _pct = upgrade_details[iid]
+        who = picked_character()
+        item = r["item"]
+        text = detail_window(("upgrade", who, iid), item_name(item),
+                             lambda: open_upgrade(iid))
+        if text is None:
+            return
+        text.tag_configure("q", foreground=item_colour(item), font=theme.font(3, True))
+        lines = upgrade_lines(iid)[:-1]          # all but the double-click hint
+        parts = [(lines[0] + "\n", "q")]
+        for line in lines[1:]:
+            parts.append((line + "\n", "sub" if line == "From:" else ""))
+        quests = [s for s in sources if s.get("kind") == "quest" and s.get("id")]
+        if quests:
+            parts.append(("\nQuest details: ", "dim"))
+            for n, s in enumerate(quests):
+                parts.append((", " if n else "", ""))
+                parts.append((s.get("name") or "quest %d" % s["id"], "", ("quest", s["id"])))
+            parts.append(("\n", ""))
+        parts += [("\n", ""), ("Compare with what is worn", "", ("compare", iid)),
+                  ("     ", ""), ("Open on Wowhead", "", ("url", WOWHEAD_ITEM_PAGE % item))]
+        rich_text(text, parts)
+
+    def open_place_row(iid):
+        p, who = place_rows.get(iid), picked_character()
+        if p and who:
+            show_place_details(p, who)
+
+    on_click(upgrade_tab, open_upgrade)
+    on_click(places_tab, open_place_row)
+    on_click(zone_quests, lambda iid: quest_rows.get(iid) and open_quest(quest_rows[iid]))
+    on_click(items_tab, lambda iid: item_rows.get(iid) and open_item(item_rows[iid]))
+
     # ---- right-click menus -------------------------------------------------
     def wowhead_link(page, value):
         def go():
@@ -3669,6 +3763,35 @@ def launch(sv_dir):
     data_menu.insert_command(0, label="Refresh from the saved files", accelerator="F5",
                              command=reload)
     data_menu.insert_separator(1)
+
+    # ---- remember where the window was ------------------------------------
+    for tab_id in notebook.tabs():
+        if notebook.tab(tab_id, "text") == (settings.get("window") or {}).get("tab"):
+            notebook.select(tab_id)
+
+    def on_close():
+        saved = dict(settings.get("window") or {})
+        try:
+            zoomed = root.state() == "zoomed"
+        except tk.TclError:
+            zoomed = False
+        saved["zoomed"] = zoomed
+        if not zoomed and root.state() == "normal":
+            # The size without the details panel's extra width, if it is open.
+            # The window manager's own numbers, so it opens exactly here again.
+            width, height, x, y = wm_geometry()
+            if nav["open"] and nav.get("grown"):
+                width, x = width - nav["grown"], nav["moved_from"]
+            saved["geometry"] = "%dx%d+%d+%d" % (width, height, x, y)
+        try:
+            saved["tab"] = notebook.tab(notebook.select(), "text")
+        except tk.TclError:
+            pass
+        settings["window"] = saved
+        save_settings(settings)
+        root.destroy()
+
+    root.protocol("WM_DELETE_WINDOW", on_close)
 
     refresh()
     describe_load("Read from the saved files - nothing here needs the game running.")
