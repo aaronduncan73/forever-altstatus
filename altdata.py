@@ -916,28 +916,130 @@ def _datastore_stock(sv_dir):
     return out
 
 
-def collect_prices(sv_dir):
-    """{itemID: lowest buyout} from Auctionator's last scan, or {} if none."""
+_MARKET_CACHE = {}
+
+
+def collect_market(sv_dir):
+    """{itemID: {"m": lowest buyout at the last scan, "days": [(date, low,
+    high, listed)] oldest first}} from Auctionator's price database (the realm
+    with the most items). Each day's low and high are the lowest and highest
+    "cheapest listing" Auctionator saw that day; listed is the most it saw on
+    sale. Gear with random suffixes ("gr:" keys) is left out. Read once per
+    change of Auctionator.lua."""
+    path = os.path.join(sv_dir, "Auctionator.lua")
+    try:
+        stamp = (path, os.path.getmtime(path))
+    except OSError:
+        return {}
+    if _MARKET_CACHE.get("stamp") == stamp:
+        return _MARKET_CACHE["data"]
     try:
         import ahprice
-    except ImportError:
-        return {}
-    try:
         realms = ahprice.load(sv_dir)
     except Exception:
         errlog.note()
         return {}
-    if not realms:
-        return {}
-    best = max(realms, key=lambda r: len(realms[r]))
-    prices = {}
-    for item_id, record in realms[best].items():
-        if isinstance(record, dict) and record.get("m"):
+    market = {}
+    if realms:
+        best = max(realms, key=lambda r: len(realms[r]))
+        for key, record in realms[best].items():
             try:
-                prices[int(item_id)] = record["m"]
+                item_id = int(key)
             except (TypeError, ValueError):
-                pass
-    return prices
+                continue
+            if isinstance(record, dict) and record.get("m"):
+                market[item_id] = {"m": record["m"], "days": _market_days(record)}
+    _MARKET_CACHE.update(stamp=stamp, data=market)
+    return market
+
+
+def _market_days(record):
+    """One Auctionator record's history as [(date, low, high, listed)]."""
+    import ahprice
+
+    def as_dict(node):
+        return {int(k): v for k, v in node.items()} if isinstance(node, dict) else {}
+    highs, lows, listed = as_dict(record.get("h")), as_dict(record.get("l")), \
+        as_dict(record.get("a"))
+    return [(ahprice.day_to_date(day), lows.get(day, high), high, listed.get(day))
+            for day, high in sorted(highs.items())]
+
+
+def usual_price(record, span=7):
+    """An item's usual price: the median of each day's cheapest listing over
+    the last `span` days of scans. One scan can catch an odd price (a single
+    cheap or dear listing, or a partial scan), so the Market tab goes by
+    this rather than the last scan alone."""
+    days = record.get("days") or []
+    if not days:
+        return record.get("m")
+    newest = days[-1][0]
+    recent = sorted(d[2] for d in days if (newest - d[0]).days < span)
+    middle = len(recent) // 2
+    return recent[middle] if len(recent) % 2 else (recent[middle - 1] + recent[middle]) / 2
+
+
+def price_change(days, span=7):
+    """How the price moved: the newest day's price against the median of the
+    days before it within `span` days, as a fraction (0.1 = 10% dearer), or
+    None without enough history."""
+    if len(days) < 2:
+        return None
+    newest = days[-1]
+    earlier = sorted(d[2] for d in days[:-1] if (newest[0] - d[0]).days <= span)
+    if not earlier:
+        return None
+    middle = earlier[len(earlier) // 2]
+    return (newest[2] - middle) / middle if middle else None
+
+
+AH_CUT = 0.05      # the auction house keeps 5% of every sale
+
+
+def crafting_profit(recipes, market, vendor_ids, vendor_prices):
+    """One row per item your characters can craft that has an auction price:
+    {item, recipe, profession, makers [(who, colour)], made, sells (copper for
+    one craft at the usual price, after the AH cut), cost (copper, None if a reagent has no
+    price), reagents [(itemID, qty, each, "vendor"|"ah"|None)], profit}.
+    A reagent a vendor sells costs the vendor price, anything else its usual
+    auction price (usual_price), which is also what the item sells for."""
+    rows = {}
+    for who, professions in recipes.items():
+        for prof, entry in professions.items():
+            for r in entry.get("recipes") or []:
+                item = r.get("item")
+                price = usual_price(market[item]) if item in market else None
+                if not price:
+                    continue
+                row = rows.get((item, prof))
+                if row is None:
+                    made = r.get("made") or 1
+                    reagents, cost = [], 0
+                    for reagent, qty, _ in r.get("reagents") or []:
+                        if reagent in vendor_ids and vendor_prices.get(reagent):
+                            each, source = vendor_prices[reagent], "vendor"
+                        elif reagent in market and usual_price(market[reagent]):
+                            each, source = usual_price(market[reagent]), "ah"
+                        else:
+                            each, source = None, None
+                        reagents.append((reagent, qty, each, source))
+                        cost = None if cost is None or each is None else cost + each * qty
+                    if not reagents:
+                        cost = None
+                    sells = price * made * (1 - AH_CUT)
+                    row = rows[(item, prof)] = {
+                        "item": item, "recipe": r["name"], "profession": prof,
+                        "makers": [], "made": made, "sells": sells, "cost": cost,
+                        "reagents": reagents,
+                        "profit": None if cost is None else sells - cost}
+                row["makers"].append((who, r.get("colour")))
+    return sorted(rows.values(), key=lambda row: -(row["profit"] if row["profit"]
+                                                   is not None else -1e12))
+
+
+def collect_prices(sv_dir):
+    """{itemID: lowest buyout} from Auctionator's last scan, or {} if none."""
+    return {item_id: record["m"] for item_id, record in collect_market(sv_dir).items()}
 
 
 def _vals(node):
@@ -1134,6 +1236,7 @@ def load_all(sv_dir):
         "recipes": recipes,
         "item_names": item_names,
         "vendor": collect_vendor(sv_dir),
+        "market": collect_market(sv_dir),
         "items": collect_items(sv_dir),
         "reputation": collect_reputation(sv_dir, af),
         "skills": collect_skills(af, fas),

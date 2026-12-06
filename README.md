@@ -55,7 +55,7 @@ check** in the window shows which were found.
 | **Skillet** | Optional | Which reagents vendors sell, and recipe names, reagents and colour levels for characters the companion addon hasn't seen yet. |
 | **AltsForever** | Optional | Another source of weapon skills, professions, recipes and reputations, for characters the companion addon hasn't seen. |
 | **Baganator** (includes **Syndicator**) | Optional | Which bag items are soulbound. Where it's installed, its bags, bank and mail are used ahead of Altoholic's. |
-| **Auctionator** | Optional | Auction house prices on the Items tab, and `Get-AHPrice.ps1`. |
+| **Auctionator** | Optional | Auction house prices: the Market tab, worth on the Items and Bags tabs, and `Get-AHPrice.ps1`. |
 
 #### Installing the Forever Alt Status addon
 
@@ -196,6 +196,12 @@ The window has these tabs:
 - **Items**: search every bag, bank and mailbox at once. Pick Bags, Bank or Mail to see one
   place, tick **Group by item** for one row per item with totals across characters, and see
   how many days each piece of mail has left (red under 3).
+- **Market** (needs Auctionator): **Crafting profit** lists everything your characters can
+  make that sells at the auction house, with what one craft sells for, what its reagents
+  cost (vendor price where a vendor sells them) and the profit. **Selling** lists what
+  your characters hold that has an auction price, most valuable first. Click a row for its
+  price history. Prices are each item's usual price over the last week of scans, so one
+  odd scan doesn't throw them.
 
 Click an upgrade, a place, a quest or an item and its details open in a panel on the
 right of the window. Follow

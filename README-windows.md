@@ -37,7 +37,7 @@ rest still works without it.
 | **Skillet** | Optional | Which reagents vendors sell. |
 | **AltsForever** | Optional | Another source of weapon skills and recipes. |
 | **Baganator** | Optional | Which bag items are soulbound. |
-| **Auctionator** | Optional | Auction house prices on the Items and Bags tabs. |
+| **Auctionator** | Optional | Auction house prices: the Market tab (crafting profit, what to sell, price history), and worth on the Items and Bags tabs. |
 
 To install the Forever Alt Status addon, copy the `addon\ForeverAltStatus` folder into
 `<WoW>\_forever_\Interface\AddOns\`, so that you end up with

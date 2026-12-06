@@ -36,6 +36,7 @@ HERE = os.path.dirname(os.path.abspath(
     sys.executable if getattr(sys, "frozen", False) else __file__))
 sys.path.insert(0, HERE)
 
+import altdata                                          # noqa: E402
 import altstatus                                        # noqa: E402
 import theme                                            # noqa: E402
 import widgets                                          # noqa: E402
@@ -310,6 +311,7 @@ def launch(sv_dir):
     prof_from_skillet = loaded["prof_from_skillet"]
     recipes, item_names = loaded["recipes"], loaded["item_names"]
     vendor_ids, vendor_prices = loaded["vendor"]
+    market = loaded["market"]
     items = loaded["items"]
     factions, reps, faction_groups = loaded["reputation"]
     skills = loaded["skills"]
@@ -4062,6 +4064,296 @@ def launch(sv_dir):
     query.trace_add("write", fill_items)
     where_box.bind("<<ComboboxSelected>>", fill_items)
 
+    # ---- Market -----------------------------------------------------------
+    # What Auctionator's scans say: which crafts make money, what's worth
+    # selling, and how one item's price has moved.
+    market_frame = ttk.Frame(notebook)
+    notebook.add(market_frame, text="Market")
+    add_help(market_frame, None,
+             "Prices come from Auctionator's scans at the auction house. One scan can "
+             "catch an odd price, so this tab goes by each item's usual price: the middle "
+             "of its cheapest listings over the last week of scans. Scan more often for "
+             "fresher numbers.")
+    add_help(market_frame, "Crafting profit",
+             "Everything your shown characters can make that sells at the auction house. "
+             "Sells for is one craft at its usual price, less the 5% the auction house "
+             "keeps. Reagents cost what a vendor charges where a vendor sells them (seen "
+             "with the Forever Alt Status addon), otherwise their usual price; ? means a reagent has no price. Made by lists who knows it, "
+             "whoever still gets skill-ups from it first.")
+    add_help(market_frame, "Selling",
+             "What your shown characters hold in bags, bank and mail that has an auction "
+             "price, most valuable first, at the usual price. Listed is how many were up "
+             "for sale at the last scan; 7-day compares the last scan's price with the "
+             "week before it, so a big number may just be one odd scan.")
+    add_help(market_frame, "Price history",
+             "Click a row (or type a name in Find) for that item's price over the days "
+             "Auctionator scanned it: the gold line is each day's cheapest listing, the "
+             "grey bars how many were listed.")
+
+    market_bar = ttk.Frame(market_frame)
+    market_bar.pack(side="top", fill="x")
+    ttk.Label(market_bar, text="Show:", padding=(4, 6)).pack(side="left")
+    market_view = tk.StringVar(value="Crafting profit")
+    market_box = ttk.Combobox(market_bar, textvariable=market_view, state="readonly",
+                              width=15, values=("Crafting profit", "Selling"))
+    market_box.pack(side="left")
+    ttk.Label(market_bar, text="Find:", padding=(14, 6, 4, 6)).pack(side="left")
+    market_query = tk.StringVar()
+    ttk.Entry(market_bar, textvariable=market_query, width=30).pack(side="left")
+    market_profitable = tk.BooleanVar(value=False)
+    market_tick = ttk.Checkbutton(market_bar, text="Only profitable",
+                                  variable=market_profitable,
+                                  command=lambda: fill_market())
+    market_tick.pack(side="left", padx=(14, 0))
+
+    market_split = ttk.PanedWindow(market_frame, orient="vertical")
+    remember_split("market", market_split)
+    market_split.pack(fill="both", expand=True)
+    CRAFT_COLUMNS = (("Item", "Profession", "Made by", "Sells for", "Reagents", "Profit",
+                      "Listed", "7-day"),
+                     (250, 110, 190, 90, 90, 90, 70, 70),
+                     {"Sells for", "Reagents", "Profit", "Listed", "7-day"})
+    SELL_COLUMNS = (("Item", "Count", "Held by", "Each", "Total", "Last scan", "Listed",
+                     "7-day"),
+                    (250, 60, 230, 90, 100, 90, 70, 70),
+                    {"Count", "Each", "Total", "Last scan", "Listed", "7-day"})
+    market_tab = Table("Market", *CRAFT_COLUMNS, parent=market_split)
+    market_tab.tree.tag_configure("loss", foreground=theme.BAD)
+    market_tab.tree.tag_configure("gain", foreground=theme.GOOD)
+    market_split.add(market_tab.frame, weight=3)
+
+    chart_box = ttk.Frame(market_split)
+    market_split.add(chart_box, weight=2)
+    chart_title = ttk.Label(chart_box, anchor="w", padding=(4, 6, 4, 0),
+                            font=theme.font(1, True))
+    chart_title.pack(side="top", fill="x")
+    chart_note = ttk.Label(chart_box, anchor="w", padding=(4, 0, 4, 4),
+                           style="Small.TLabel", justify="left")
+    chart_note.pack(side="top", fill="x")
+    chart_note.bind("<Configure>", lambda e: chart_note.configure(
+        wraplength=max(200, e.width - 12)))
+    chart = tk.Canvas(chart_box, background=theme.PANEL, highlightthickness=0,
+                      height=px(170))
+    chart.pack(side="top", fill="both", expand=True, padx=4, pady=(0, 4))
+
+    market_rows = {}                     # table row -> (itemID, crafting row or None)
+    chart_state = {"item": None, "craft": None}
+
+    def market_name(item_id):
+        names = dict(item_names)
+        names.update({r["id"]: r["item"] for r in items if r.get("id")})
+        return names.get(item_id) or "item %d" % item_id
+
+    def change_text(fraction):
+        if fraction is None:
+            return ""
+        return "%+d%%" % round(fraction * 100)
+
+    def fill_market(*_):
+        crafting = market_view.get() == "Crafting profit"
+        columns = CRAFT_COLUMNS if crafting else SELL_COLUMNS
+        if market_tab.columns != columns[0]:
+            market_tab.set_columns(*columns)
+        if crafting:
+            market_tick.pack(side="left", padx=(14, 0))
+        else:
+            market_tick.pack_forget()
+        needle = market_query.get().strip().lower()
+        allowed = set(visible())
+        market_tab.clear()
+        market_rows.clear()
+        if crafting:
+            mine = {who: profs for who, profs in recipes.items() if who in allowed}
+            rows = altdata.crafting_profit(mine, market, vendor_ids, vendor_prices)
+            shown_rows = 0
+            for row in rows:
+                name = market_name(row["item"])
+                if needle and needle not in name.lower() and \
+                        needle not in row["recipe"].lower():
+                    continue
+                if market_profitable.get() and not (row["profit"] or 0) > 0:
+                    continue
+                record = market.get(row["item"]) or {}
+                days = record.get("days") or []
+                makers = sorted(row["makers"], key=lambda m: (
+                    m[1] if m[1] is not None else 9, m[0].lower()))
+                who_text = ", ".join(m[0] for m in makers)
+                listed = days[-1][3] if days and days[-1][3] is not None else None
+                change = altdata.price_change(days)
+                profit = row["profit"]
+                label = name + (" (x%d)" % row["made"] if row["made"] > 1 else "")
+                market_rows[market_tab.add(
+                    (label, row["profession"], who_text, money(row["sells"]),
+                     "?" if row["cost"] is None else money(row["cost"]),
+                     "?" if profit is None else
+                     ("-" + money(-profit) if profit < 0 else money(profit)),
+                     "" if listed is None else format(listed, ","), change_text(change)),
+                    {"Item": label.lower(), "Profession": row["profession"].lower(),
+                     "Made by": who_text.lower(), "Sells for": row["sells"],
+                     "Reagents": row["cost"] if row["cost"] is not None else 1e12,
+                     "Profit": profit if profit is not None else -1e12,
+                     "Listed": listed or 0, "7-day": change if change is not None else -9},
+                    tags=("loss",) if profit is not None and profit < 0 else
+                    ("gain",) if profit else ())] = (row["item"], row)
+                shown_rows += 1
+            good = sum(1 for r in rows if (r["profit"] or 0) > 0)
+            market_tab.footer.configure(
+                text="%d of %d craftable items with an auction price   ·   %d make a "
+                     "profit at the last scan" % (shown_rows, len(rows), good))
+        else:
+            held = {}
+            for r in items:
+                item_id = r.get("id")
+                if r["character"] not in allowed or not item_id or item_id not in market:
+                    continue
+                if needle and needle not in r["item"].lower():
+                    continue
+                h = held.setdefault(item_id, {"name": r["item"], "count": 0,
+                                              "who": defaultdict(int)})
+                h["count"] += r["count"]
+                h["who"][r["character"]] += r["count"]
+            total = 0
+            for item_id, h in held.items():
+                record = market[item_id]
+                days = record.get("days") or []
+                each = altdata.usual_price(record)
+                value = each * h["count"]
+                total += value
+                people = sorted(h["who"].items(), key=lambda kv: -kv[1])
+                who_text = people[0][0] if len(people) == 1 else \
+                    ", ".join("%s %d" % kv for kv in people)
+                listed = days[-1][3] if days and days[-1][3] is not None else None
+                change = altdata.price_change(days)
+                market_rows[market_tab.add(
+                    (h["name"], h["count"], who_text, money(each), money(value),
+                     money(record["m"]), "" if listed is None else format(listed, ","),
+                     change_text(change)),
+                    {"Item": h["name"].lower(), "Count": h["count"],
+                     "Held by": who_text.lower(), "Each": each, "Total": value,
+                     "Last scan": record["m"], "Listed": listed or 0,
+                     "7-day": change if change is not None else -9})] = (item_id, None)
+            market_tab.footer.configure(
+                text="%d items with an auction price   ·   %s in all at their usual "
+                     "prices (before the 5%% cut)" % (len(held), theme.money(total)))
+        if market_tab.last_sort:
+            market_tab.resort()
+        else:                                 # best first
+            market_tab.descending["Profit" if crafting else "Total"] = True
+            market_tab.sort("Profit" if crafting else "Total", toggle=False)
+        # Nothing in the list matches what was typed: chart the item by name.
+        if needle and not market_rows:
+            for item_id in market:
+                if needle in market_name(item_id).lower():
+                    show_chart(item_id)
+                    break
+        elif chart_state["item"] is None and market_rows:
+            first = market_tab.tree.get_children("")
+            if first:
+                show_chart(*market_rows[first[0]])
+        else:
+            draw_chart()
+
+    def show_chart(item_id, craft=None):
+        chart_state.update(item=item_id, craft=craft)
+        draw_chart()
+
+    def draw_chart(*_):
+        chart.delete("all")
+        item_id, craft = chart_state["item"], chart_state["craft"]
+        record = market.get(item_id) if item_id else None
+        if not record:
+            chart_title.configure(text="Price history")
+            chart_note.configure(text="Click a row for its price history.")
+            return
+        days = record.get("days") or []
+        chart_title.configure(text="%s  -  usually %s, %s at the last scan" % (
+            market_name(item_id), theme.money(altdata.usual_price(record)),
+            theme.money(record["m"])))
+        if craft:
+            bits = []
+            for reagent, qty, each, source in craft["reagents"]:
+                where = {"vendor": "vendor", "ah": "auction"}.get(source, "no price")
+                bits.append("%d x %s (%s%s)" % (
+                    qty, market_name(reagent), where,
+                    ", %s each" % money(each) if each is not None else ""))
+            chart_note.configure(text="Reagents: " + ("; ".join(bits) or "none known"))
+        else:
+            chart_note.configure(text="%d days of scans" % len(days))
+        width, height = chart.winfo_width(), chart.winfo_height()
+        if len(days) < 1 or width < 50 or height < 50:
+            return
+        font = theme.font(-1)
+        left, right, top, bottom = px(70), width - px(60), px(10), height - px(22)
+        first, last = days[0][0], days[-1][0]
+        span = max(1, (last - first).days)
+        lo = min(d[1] for d in days)
+        hi = max(d[2] for d in days)
+        if hi == lo:
+            lo, hi = lo * 0.9, hi * 1.1 + 1
+        most = max((d[3] or 0) for d in days) or 1
+
+        def x_of(day):
+            return left + (right - left) * ((day - first).days / span if span else 0.5)
+
+        def y_of(price):
+            return bottom - (bottom - top) * (price - lo) / (hi - lo)
+
+        bar_w = max(2, min(px(14), (right - left) / max(span, 1) * 0.6))
+        for day, _, _, listed in days:
+            if listed:
+                x = x_of(day)
+                bar_h = (bottom - top) * 0.35 * listed / most
+                chart.create_rectangle(x - bar_w / 2, bottom - bar_h, x + bar_w / 2, bottom,
+                                       fill=theme.FAINT, outline="")
+        for price in (lo, (lo + hi) / 2, hi):
+            y = y_of(price)
+            chart.create_line(left, y, right, y, fill=theme.BORDER, dash=(2, 3))
+            chart.create_text(left - px(6), y, anchor="e", fill=theme.DIM, font=font,
+                              text=money(price))
+        band = [(x_of(d[0]), y_of(d[1])) for d in days] + \
+            [(x_of(d[0]), y_of(d[2])) for d in reversed(days)]
+        if len(days) > 1 and any(d[1] != d[2] for d in days):
+            chart.create_polygon(*[c for point in band for c in point],
+                                 fill=theme.HEAD_ACTIVE, outline="")
+        points = [(x_of(d[0]), y_of(d[2])) for d in days]
+        if len(points) > 1:
+            chart.create_line(*[c for point in points for c in point], fill=theme.GOLD,
+                              width=2)
+        for x, y in points:
+            chart.create_oval(x - 3, y - 3, x + 3, y + 3, fill=theme.GOLD, outline="")
+        chart.create_text(left, bottom + px(4), anchor="nw", fill=theme.DIM, font=font,
+                          text=first.strftime("%d %b"))
+        if span:
+            chart.create_text(right, bottom + px(4), anchor="ne", fill=theme.DIM,
+                              font=font, text=last.strftime("%d %b"))
+        chart.create_text(right + px(6), bottom, anchor="sw", fill=theme.DIM, font=font,
+                          text="%s listed" % format(most, ",") if most > 1 else "")
+
+        def hover(event):
+            nearest = min(days, key=lambda d: abs(x_of(d[0]) - event.x))
+            chart.delete("hover")
+            x = x_of(nearest[0])
+            chart.create_line(x, top, x, bottom, fill=theme.DIM, tags="hover")
+            text = "%s: %s" % (nearest[0].strftime("%a %d %b"), money(nearest[2]))
+            if nearest[1] != nearest[2]:
+                text += " (as low as %s)" % money(nearest[1])
+            if nearest[3]:
+                text += ", %s listed" % format(nearest[3], ",")
+            chart.create_text(min(max(x, left + px(90)), right - px(90)), top,
+                              anchor="n", fill=theme.TEXT, font=font, text=text,
+                              tags="hover")
+        chart.bind("<Motion>", hover)
+        chart.bind("<Leave>", lambda e: chart.delete("hover"))
+
+    chart.bind("<Configure>", draw_chart)
+    market_box.bind("<<ComboboxSelected>>", lambda e: (
+        market_tab.__setattr__("last_sort", None), fill_market()))
+    market_query.trace_add("write", fill_market)
+
+    market_tab.tree.bind("<<TreeviewSelect>>", lambda e: (
+        market_tab.tree.focus() in market_rows and
+        show_chart(*market_rows[market_tab.tree.focus()])), add="+")
+
     # ---- going from one tab to another ------------------------------------
     def go_to(frame, who):
         """Show `who` on the Equipment or Zones tab."""
@@ -4274,6 +4566,8 @@ def launch(sv_dir):
                 "character in and out once after installing it.",
         "items": "No items yet.\n\nBags, bank and mail come from Altoholic (or Baganator). "
                  "Log each character in and out once after installing it.",
+        "market": "No auction prices yet.\n\nThey come from Auctionator. Do a full scan "
+                  "at the auction house, then log out or /reload.",
     }
 
     def show_empty(widget, key):
@@ -4299,6 +4593,7 @@ def launch(sv_dir):
         show_empty(skill_tab.body, None if skills else "skills")
         show_empty(bag_canvas, None if bags else "bags")
         show_empty(items_tab.body, None if items else "items")
+        show_empty(market_tab.body, None if market else "market")
 
     def refresh():
         fill_characters()
@@ -4308,6 +4603,7 @@ def launch(sv_dir):
         fill_reputation()
         fill_bags()
         fill_items()
+        fill_market()
         mark_empty_tabs()
 
     def set_all(value):
@@ -4756,7 +5052,7 @@ def launch(sv_dir):
     def apply(fresh):
         nonlocal characters, equipment, prof_names, prof_rows, items, by_name, order
         nonlocal prof_from_skillet, recipes, item_names, vendor_ids, vendor_prices
-        nonlocal factions, reps, faction_groups, skills, bags, quest_logs, mail
+        nonlocal factions, reps, faction_groups, skills, bags, quest_logs, mail, market
         old_profs = prof_names
         characters = fresh["characters"]
         equipment = fresh["equipment"]
@@ -4764,6 +5060,7 @@ def launch(sv_dir):
         prof_from_skillet = fresh["prof_from_skillet"]
         recipes, item_names = fresh["recipes"], fresh["item_names"]
         vendor_ids, vendor_prices = fresh["vendor"]
+        market = fresh["market"]
         items = fresh["items"]
         factions, reps, faction_groups = fresh["reputation"]
         skills = fresh["skills"]

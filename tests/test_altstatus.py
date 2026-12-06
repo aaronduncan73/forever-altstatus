@@ -216,5 +216,39 @@ class CompanionAddon(unittest.TestCase):
         self.assertEqual(prices[2678], 2.0)                       # 10c for 5
 
 
+class Market(unittest.TestCase):
+    """Usual prices, price changes and crafting profit (made-up prices)."""
+
+    def days(self, *prices):
+        import datetime as dt
+        start = dt.date(2026, 12, 1)
+        return [(start + dt.timedelta(days=n), p, p, 10) for n, p in enumerate(prices)]
+
+    def test_usual_price_ignores_one_odd_scan(self):
+        record = {"m": 900, "days": self.days(100, 110, 90, 105, 900)}
+        self.assertEqual(altdata.usual_price(record), 105)
+        self.assertEqual(altdata.usual_price({"m": 50, "days": []}), 50)
+
+    def test_price_change(self):
+        self.assertAlmostEqual(altdata.price_change(self.days(100, 100, 120)), 0.2)
+        self.assertIsNone(altdata.price_change(self.days(100)))
+
+    def test_crafting_profit(self):
+        market = {2568: {"m": 300, "days": self.days(300)},      # the vest
+                  2996: {"m": 50, "days": self.days(50)}}        # bolt of linen
+        recipes = {"Ada": {"Tailoring": {"recipes": [
+            {"name": "Brown Linen Vest", "item": 2568, "made": 1, "colour": 2,
+             "reagents": [(2996, 2, 0), (2320, 1, 0)]}]}}}
+        rows = altdata.crafting_profit(recipes, market, {2320}, {2320: 10})
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["cost"], 2 * 50 + 10)               # thread from a vendor
+        self.assertAlmostEqual(row["sells"], 300 * 0.95)
+        self.assertAlmostEqual(row["profit"], 285 - 110)
+        self.assertEqual(row["makers"], [("Ada", 2)])
+        no_price = altdata.crafting_profit(recipes, market, set(), {})
+        self.assertIsNone(no_price[0]["profit"])                  # thread unpriced
+
+
 if __name__ == "__main__":
     unittest.main()

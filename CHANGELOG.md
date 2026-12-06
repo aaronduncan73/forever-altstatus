@@ -1,5 +1,16 @@
 # What's new
 
+## 1.1.0
+
+- **Market tab** (needs Auctionator). **Crafting profit** shows everything your
+  characters can make that sells at the auction house: what one craft sells for after
+  the auction house's 5%, what the reagents cost (the vendor price where a vendor sells
+  them), and the profit. **Selling** shows what your characters hold that's worth
+  selling, most valuable first. Click any row for a chart of its price and how many were
+  listed on each day Auctionator scanned.
+- Market prices are each item's usual price over the last week of scans, so one odd
+  scan doesn't throw them.
+
 ## 1.0.0
 
 The first full release.
