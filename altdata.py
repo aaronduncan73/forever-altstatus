@@ -996,16 +996,41 @@ def price_change(days, span=7):
 AH_CUT = 0.05      # the auction house keeps 5% of every sale
 
 
-def crafting_profit(recipes, market, vendor_ids, vendor_prices):
+def crafting_profit(recipes, market, vendor_ids, vendor_prices, catalog=None,
+                    professions=None):
     """One row per item your characters can craft that has an auction price:
     {item, recipe, profession, makers [(who, colour)], made, sells (copper for
     one craft at the usual price, after the AH cut), cost (copper, None if a reagent has no
     price), reagents [(itemID, qty, each, "vendor"|"ah"|None)], profit}.
     A reagent a vendor sells costs the vendor price, anything else its usual
-    auction price (usual_price), which is also what the item sells for."""
+    auction price (usual_price), which is also what the item sells for.
+
+    With a recipe_catalog and {character: {profession: (rank, max)}}, each
+    row also has learners [(who, colour)]: characters whose skill is high
+    enough to learn it but who haven't (only where their recipes for that
+    profession have been read), with source and recipe_item saying how it's
+    learned; a row only they could make has no makers."""
+
+    def costing(made, reagent_list, price):
+        reagents, cost = [], 0
+        for reagent, qty in reagent_list:
+            if reagent in vendor_ids and vendor_prices.get(reagent):
+                each, source = vendor_prices[reagent], "vendor"
+            elif reagent in market and usual_price(market[reagent]):
+                each, source = usual_price(market[reagent]), "ah"
+            else:
+                each, source = None, None
+            reagents.append((reagent, qty, each, source))
+            cost = None if cost is None or each is None else cost + each * qty
+        if not reagents:
+            cost = None
+        sells = price * made * (1 - AH_CUT)
+        return {"made": made, "sells": sells, "cost": cost, "reagents": reagents,
+                "profit": None if cost is None else sells - cost}
+
     rows = {}
-    for who, professions in recipes.items():
-        for prof, entry in professions.items():
+    for who, known_profs in recipes.items():
+        for prof, entry in known_profs.items():
             for r in entry.get("recipes") or []:
                 item = r.get("item")
                 price = usual_price(market[item]) if item in market else None
@@ -1013,28 +1038,115 @@ def crafting_profit(recipes, market, vendor_ids, vendor_prices):
                     continue
                 row = rows.get((item, prof))
                 if row is None:
-                    made = r.get("made") or 1
-                    reagents, cost = [], 0
-                    for reagent, qty, _ in r.get("reagents") or []:
-                        if reagent in vendor_ids and vendor_prices.get(reagent):
-                            each, source = vendor_prices[reagent], "vendor"
-                        elif reagent in market and usual_price(market[reagent]):
-                            each, source = usual_price(market[reagent]), "ah"
-                        else:
-                            each, source = None, None
-                        reagents.append((reagent, qty, each, source))
-                        cost = None if cost is None or each is None else cost + each * qty
-                    if not reagents:
-                        cost = None
-                    sells = price * made * (1 - AH_CUT)
-                    row = rows[(item, prof)] = {
-                        "item": item, "recipe": r["name"], "profession": prof,
-                        "makers": [], "made": made, "sells": sells, "cost": cost,
-                        "reagents": reagents,
-                        "profit": None if cost is None else sells - cost}
+                    row = rows[(item, prof)] = dict(
+                        costing(r.get("made") or 1,
+                                [(i, q) for i, q, _ in r.get("reagents") or []], price),
+                        item=item, recipe=r["name"], profession=prof, makers=[],
+                        learners=[], source=None, recipe_item=None)
                 row["makers"].append((who, r.get("colour")))
+    # Recipes a character could learn now.
+    read = {(who, prof) for who, profs in recipes.items() for prof in profs}
+    for info in (catalog or {}).values():
+        item, prof = info["item"], info["profession"]
+        if item not in market:
+            continue
+        row = rows.get((item, prof))
+        knows = {who for who, _ in row["makers"]} if row else set()
+        for who, profs in (professions or {}).items():
+            rank = (profs.get(prof) or (0, 0))[0]
+            if who in knows or (who, prof) not in read or rank < info["skill"]:
+                continue
+            if row is None:
+                name = re.sub(r"^\w+:\s*", "", info["recipe_name"]) or None
+                row = rows[(item, prof)] = dict(
+                    costing(info["made"], info["reagents"], usual_price(market[item])),
+                    item=item, recipe=name, profession=prof, makers=[], learners=[],
+                    source=None, recipe_item=None)
+            if not any(w == who for w, _ in row["learners"]):
+                row["learners"].append((who, _colour_at(info["levels"], rank)))
+                row["source"], row["recipe_item"] = info["source"], info["recipe_item"]
     return sorted(rows.values(), key=lambda row: -(row["profit"] if row["profit"]
                                                    is not None else -1e12))
+
+
+# AtlasLoot's profession numbers.
+ATLAS_PROFESSIONS = {1: "First Aid", 2: "Blacksmithing", 3: "Leatherworking", 4: "Alchemy",
+                     6: "Cooking", 7: "Mining", 8: "Tailoring", 9: "Engineering",
+                     10: "Enchanting"}
+ATLAS_SPELL = re.compile(r"^\s*\[(\d+)\]\s*=\s*\{\s*(nil|\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,"
+                         r"\s*(\d+)\s*,\s*(\d+)\s*,\s*\{([\d,\s]*)\}\s*,\s*\{([\d,\s]*)\}"
+                         r"\s*(?:,\s*(\d+))?", re.M)
+ATLAS_RECIPE = re.compile(r"^\s*\[(\d+)\]\s*=\s*\{\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\}"
+                          r"\s*,?\s*(?:--\s*(.*))?$", re.M)
+PT_RECIPE = re.compile(r'\["Tradeskill\.Recipe\.[^".]+\.(Vendor|Drop|Quest|Crafted|Other)"\]'
+                       r'\s*=\s*"([\d:,]*)"')
+RECIPE_SOURCE = {"Vendor": "sold by a vendor", "Drop": "drops", "Quest": "quest reward",
+                 "Crafted": "crafted", "Other": "found in the world"}
+
+
+def _classic_block(text, table):
+    """The CLASSIC part of an AtlasLoot data table: up to the BCC one."""
+    start = text.find(table + ".CLASSIC")
+    if start < 0:
+        return ""
+    end = text.find(table + ".BCC", start)
+    return text[start:end if end > 0 else len(text)]
+
+
+def recipe_catalog(sv_dir):
+    """Every recipe AtlasLoot knows for the classic game (Forever's own
+    additions included): {spellID: {item, profession, skill (to learn it),
+    levels (orange, yellow, green, grey) or None, made, reagents [(itemID,
+    qty)], recipe_item, recipe_name, source}}.
+    source is "trainer" unless a recipe item teaches it, then how that item is
+    found (from Skillet's LibPeriodicTable) where known; "unknown" for
+    Forever's own recipes with no recipe item. {} without AtlasLoot."""
+    data = os.path.join(_game_dir(sv_dir), "Interface", "AddOns", "AtlasLootClassic", "Data")
+    try:
+        with open(os.path.join(data, "Profession.lua"), encoding="utf-8",
+                  errors="replace") as fh:
+            spells_text = _classic_block(fh.read(), "PROFESSION_DATA")
+        with open(os.path.join(data, "Recipe.lua"), encoding="utf-8",
+                  errors="replace") as fh:
+            recipes_text = _classic_block(fh.read(), "RECIPE_DATA")
+    except OSError:
+        return {}
+    sources = {}
+    try:
+        with open(os.path.join(_game_dir(sv_dir), SKILLET_VENDOR_LIST), encoding="utf-8",
+                  errors="replace") as fh:
+            for kind, body in PT_RECIPE.findall(fh.read()):
+                for pair in body.split(","):
+                    item = pair.partition(":")[0]
+                    if item.isdigit():
+                        sources.setdefault(int(item), kind)
+    except OSError:
+        pass
+    taught_by = {}
+    for item, _, _, spell, comment in ATLAS_RECIPE.findall(recipes_text):
+        taught_by.setdefault(int(spell), (int(item), (comment or "").strip()))
+    catalog = {}
+    for spell, made_item, prof, skill, low, high, reagents, counts, made in \
+            ATLAS_SPELL.findall(spells_text):
+        name = ATLAS_PROFESSIONS.get(int(prof))
+        if not name or made_item == "nil":
+            continue
+        ids = [int(x) for x in reagents.replace(" ", "").split(",") if x]
+        qty = [int(x) for x in counts.replace(" ", "").split(",") if x]
+        recipe_item, recipe_name = taught_by.get(int(spell), (None, ""))
+        # Forever's own recipes (spell IDs in the millions) don't say how
+        # they're learned unless a recipe item teaches them.
+        source = "unknown" if int(spell) >= 1000000 else "trainer"
+        if recipe_item:
+            source = RECIPE_SOURCE.get(sources.get(recipe_item), "a recipe item")
+        catalog[int(spell)] = {
+            "item": int(made_item), "profession": name, "skill": int(skill),
+            # AtlasLoot shows these as orange, yellow, green (halfway), grey.
+            "levels": (int(skill), int(low), (int(low) + int(high)) // 2, int(high))
+            if int(high) else None,
+            "made": int(made or 1), "reagents": list(zip(ids, qty)),
+            "recipe_item": recipe_item, "recipe_name": recipe_name, "source": source}
+    return catalog
 
 
 def collect_prices(sv_dir):
@@ -1237,6 +1349,7 @@ def load_all(sv_dir):
         "item_names": item_names,
         "vendor": collect_vendor(sv_dir),
         "market": collect_market(sv_dir),
+        "catalog": recipe_catalog(sv_dir),
         "items": collect_items(sv_dir),
         "reputation": collect_reputation(sv_dir, af),
         "skills": collect_skills(af, fas),

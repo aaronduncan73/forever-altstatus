@@ -1,5 +1,15 @@
 # What's new
 
+## 1.2.0
+
+- **Crafting profit shows recipes your characters could learn.** Recipes nobody has yet,
+  but someone's skill is high enough for, are listed in italics with who could learn
+  them and how: from a trainer, or the recipe item and where it comes from (and its
+  auction price, if it's up for sale). This comes from AtlasLoot's recipe data. Untick
+  **Recipes they could learn** to hide them.
+- **Skill-up colours.** Made by shows each character's skill-up colour for the recipe
+  (orange, yellow, green or grey), and clicking a row shows the names in those colours.
+
 ## 1.1.0
 
 - **Market tab** (needs Auctionator). **Crafting profit** shows everything your

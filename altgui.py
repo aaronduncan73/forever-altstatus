@@ -312,6 +312,7 @@ def launch(sv_dir):
     recipes, item_names = loaded["recipes"], loaded["item_names"]
     vendor_ids, vendor_prices = loaded["vendor"]
     market = loaded["market"]
+    catalog = loaded["catalog"]
     items = loaded["items"]
     factions, reps, faction_groups = loaded["reputation"]
     skills = loaded["skills"]
@@ -4078,8 +4079,14 @@ def launch(sv_dir):
              "Everything your shown characters can make that sells at the auction house. "
              "Sells for is one craft at its usual price, less the 5% the auction house "
              "keeps. Reagents cost what a vendor charges where a vendor sells them (seen "
-             "with the Forever Alt Status addon), otherwise their usual price; ? means a reagent has no price. Made by lists who knows it, "
-             "whoever still gets skill-ups from it first.")
+             "with the Forever Alt Status addon), otherwise their usual price; ? means "
+             "a reagent has no price. Made by lists who knows it, with the skill-up "
+             "colour for each (orange, yellow, green or grey), and who could learn it "
+             "now. Recipes nobody has yet are in italics, with How to learn from "
+             "AtlasLoot's recipe data (trainer unless a recipe item teaches it, ? where "
+             "AtlasLoot doesn't say for a Forever recipe); untick "
+             "Recipes they could learn to hide them. Click a row to see the names in "
+             "their skill-up colours.")
     add_help(market_frame, "Selling",
              "What your shown characters hold in bags, bank and mail that has an auction "
              "price, most valuable first, at the usual price. Listed is how many were up "
@@ -4105,13 +4112,18 @@ def launch(sv_dir):
                                   variable=market_profitable,
                                   command=lambda: fill_market())
     market_tick.pack(side="left", padx=(14, 0))
+    market_learn = tk.BooleanVar(value=True)
+    market_learn_tick = ttk.Checkbutton(market_bar, text="Recipes they could learn",
+                                        variable=market_learn,
+                                        command=lambda: fill_market())
+    market_learn_tick.pack(side="left", padx=(14, 0))
 
     market_split = ttk.PanedWindow(market_frame, orient="vertical")
     remember_split("market", market_split)
     market_split.pack(fill="both", expand=True)
-    CRAFT_COLUMNS = (("Item", "Profession", "Made by", "Sells for", "Reagents", "Profit",
-                      "Listed", "7-day"),
-                     (250, 110, 190, 90, 90, 90, 70, 70),
+    CRAFT_COLUMNS = (("Item", "Profession", "Made by", "How to learn", "Sells for",
+                      "Reagents", "Profit", "Listed", "7-day"),
+                     (230, 100, 230, 100, 85, 85, 85, 65, 60),
                      {"Sells for", "Reagents", "Profit", "Listed", "7-day"})
     SELL_COLUMNS = (("Item", "Count", "Held by", "Each", "Total", "Last scan", "Listed",
                      "7-day"),
@@ -4120,6 +4132,7 @@ def launch(sv_dir):
     market_tab = Table("Market", *CRAFT_COLUMNS, parent=market_split)
     market_tab.tree.tag_configure("loss", foreground=theme.BAD)
     market_tab.tree.tag_configure("gain", foreground=theme.GOOD)
+    market_tab.tree.tag_configure("learnable", font=theme.font(0, False, True))
     market_split.add(market_tab.frame, weight=3)
 
     chart_box = ttk.Frame(market_split)
@@ -4127,6 +4140,12 @@ def launch(sv_dir):
     chart_title = ttk.Label(chart_box, anchor="w", padding=(4, 6, 4, 0),
                             font=theme.font(1, True))
     chart_title.pack(side="top", fill="x")
+    chart_who = tk.Text(chart_box, height=1, background=theme.BG, foreground=theme.TEXT,
+                        borderwidth=0, highlightthickness=0, font=theme.font(-1),
+                        wrap="word", padx=4, cursor="arrow")
+    for value, colour in theme.DIFFICULTY.items():
+        chart_who.tag_configure("c%d" % value, foreground=colour)
+    chart_who.tag_configure("label", foreground=theme.DIM)
     chart_note = ttk.Label(chart_box, anchor="w", padding=(4, 0, 4, 4),
                            style="Small.TLabel", justify="left")
     chart_note.pack(side="top", fill="x")
@@ -4144,6 +4163,27 @@ def launch(sv_dir):
         names.update({r["id"]: r["item"] for r in items if r.get("id")})
         return names.get(item_id) or "item %d" % item_id
 
+    COLOUR_WORD = {0: "orange", 1: "yellow", 2: "green", 3: "grey"}
+
+    def by_colour(people):
+        return sorted(people, key=lambda p: (p[1] if p[1] is not None else 9, p[0].lower()))
+
+    def people_text(row):
+        """Made by: "Bram (orange), Ada (grey)", then who could learn it."""
+        def named(people):
+            return ", ".join("%s (%s)" % (w, COLOUR_WORD[c]) if c in COLOUR_WORD else w
+                             for w, c in by_colour(people))
+        bits = [named(row["makers"])] if row["makers"] else []
+        if row.get("learners"):
+            bits.append("could learn: " + named(row["learners"]))
+        return "; ".join(bits)
+
+    def learn_text(row):
+        source = row.get("source") or ""
+        return {"sold by a vendor": "vendor", "found in the world": "world drop",
+                "drops": "drop", "quest reward": "quest",
+                "unknown": "?"}.get(source, source)
+
     def change_text(fraction):
         if fraction is None:
             return ""
@@ -4156,18 +4196,25 @@ def launch(sv_dir):
             market_tab.set_columns(*columns)
         if crafting:
             market_tick.pack(side="left", padx=(14, 0))
+            market_learn_tick.pack(side="left", padx=(14, 0))
         else:
             market_tick.pack_forget()
+            market_learn_tick.pack_forget()
         needle = market_query.get().strip().lower()
         allowed = set(visible())
         market_tab.clear()
         market_rows.clear()
         if crafting:
             mine = {who: profs for who, profs in recipes.items() if who in allowed}
-            rows = altdata.crafting_profit(mine, market, vendor_ids, vendor_prices)
+            rows = altdata.crafting_profit(
+                mine, market, vendor_ids, vendor_prices,
+                catalog if market_learn.get() else None,
+                {who: prof_rows.get(who, {}) for who in allowed})
             shown_rows = 0
             for row in rows:
                 name = market_name(row["item"])
+                if name.startswith("item ") and row["recipe"]:
+                    name = row["recipe"]
                 if needle and needle not in name.lower() and \
                         needle not in row["recipe"].lower():
                     continue
@@ -4175,31 +4222,36 @@ def launch(sv_dir):
                     continue
                 record = market.get(row["item"]) or {}
                 days = record.get("days") or []
-                makers = sorted(row["makers"], key=lambda m: (
-                    m[1] if m[1] is not None else 9, m[0].lower()))
-                who_text = ", ".join(m[0] for m in makers)
+                who_text = people_text(row)
                 listed = days[-1][3] if days and days[-1][3] is not None else None
                 change = altdata.price_change(days)
                 profit = row["profit"]
                 label = name + (" (x%d)" % row["made"] if row["made"] > 1 else "")
+                learn = "" if row["makers"] else learn_text(row)
+                tags = ("loss",) if profit is not None and profit < 0 else \
+                    ("gain",) if profit else ()
+                if not row["makers"]:
+                    tags += ("learnable",)
                 market_rows[market_tab.add(
-                    (label, row["profession"], who_text, money(row["sells"]),
+                    (label, row["profession"], who_text, learn, money(row["sells"]),
                      "?" if row["cost"] is None else money(row["cost"]),
                      "?" if profit is None else
                      ("-" + money(-profit) if profit < 0 else money(profit)),
                      "" if listed is None else format(listed, ","), change_text(change)),
                     {"Item": label.lower(), "Profession": row["profession"].lower(),
-                     "Made by": who_text.lower(), "Sells for": row["sells"],
+                     "Made by": (not row["makers"], who_text.lower()),
+                     "How to learn": learn, "Sells for": row["sells"],
                      "Reagents": row["cost"] if row["cost"] is not None else 1e12,
                      "Profit": profit if profit is not None else -1e12,
                      "Listed": listed or 0, "7-day": change if change is not None else -9},
-                    tags=("loss",) if profit is not None and profit < 0 else
-                    ("gain",) if profit else ())] = (row["item"], row)
+                    tags=tags)] = (row["item"], row)
                 shown_rows += 1
             good = sum(1 for r in rows if (r["profit"] or 0) > 0)
+            known = sum(1 for r in rows if r["makers"])
             market_tab.footer.configure(
-                text="%d of %d craftable items with an auction price   ·   %d make a "
-                     "profit at the last scan" % (shown_rows, len(rows), good))
+                text="%d of %d items with an auction price (%d known, %d could be "
+                     "learned)   ·   %d make a profit" % (
+                         shown_rows, len(rows), known, len(rows) - known, good))
         else:
             held = {}
             for r in items:
@@ -4269,6 +4321,35 @@ def launch(sv_dir):
         chart_title.configure(text="%s  -  usually %s, %s at the last scan" % (
             market_name(item_id), theme.money(altdata.usual_price(record)),
             theme.money(record["m"])))
+        chart_who.configure(state="normal")
+        chart_who.delete("1.0", "end")
+        if craft:
+            for label, people in (("Made by ", craft["makers"]),
+                                  ("Could learn ", craft.get("learners") or [])):
+                if not people:
+                    continue
+                chart_who.insert("end", label, "label")
+                for n, (who, colour) in enumerate(by_colour(people)):
+                    chart_who.insert("end", (", " if n else "") + who,
+                                     "c%d" % colour if colour in COLOUR_WORD else ())
+                chart_who.insert("end", "    ")
+            if not craft["makers"]:
+                how = craft.get("source") or "trainer"
+                if how == "unknown":
+                    how = "not known (a Forever recipe AtlasLoot has no source for)"
+                if craft.get("recipe_item"):
+                    recipe = market.get(craft["recipe_item"])
+                    recipe_name = market_name(craft["recipe_item"])
+                    how = "%s (%s%s)" % (
+                        "recipe item" if recipe_name.startswith("item ") else recipe_name,
+                        how, ", %s at the auction house" % money(altdata.usual_price(recipe))
+                        if recipe else "")
+                chart_who.insert("end", "How to learn ", "label")
+                chart_who.insert("end", how)
+            chart_who.pack(side="top", fill="x", before=chart_note)
+        else:
+            chart_who.pack_forget()
+        chart_who.configure(state="disabled")
         if craft:
             bits = []
             for reagent, qty, each, source in craft["reagents"]:
@@ -4895,6 +4976,18 @@ def launch(sv_dir):
                         ids.append(r["item"])
         return list(dict.fromkeys(ids))
 
+    def market_item_ids():
+        """Items the Market tab lists (crafts your characters know or could
+        learn, their reagents and recipe items), so they can be named."""
+        ids = []
+        for row in altdata.crafting_profit(recipes, market, vendor_ids, vendor_prices,
+                                           catalog, prof_rows):
+            ids.append(row["item"])
+            ids.extend(i for i, _, _, _ in row["reagents"])
+            if row.get("recipe_item"):
+                ids.append(row["recipe_item"])
+        return list(dict.fromkeys(ids))
+
     arrived = {"ids": {}, "queued": False}
 
     def icon_arrived(item_id, info):
@@ -4994,6 +5087,7 @@ def launch(sv_dir):
             say(text, detail)
             fill_equipment()
             show_recipes()
+            fill_market()
             redraw_bag_windows()
 
         threading.Thread(target=work, daemon=True).start()
@@ -5010,7 +5104,8 @@ def launch(sv_dir):
         cached, so after the first time this finds nothing to do."""
         if not wowhead or not auto_var.get():
             return
-        missing = [i for i in recipe_item_ids() if not item_names.get(i)]
+        missing = [i for i in recipe_item_ids() + market_item_ids()
+                   if not item_names.get(i)]
         if missing:
             run_fetch(missing, False, True)
 
@@ -5053,6 +5148,7 @@ def launch(sv_dir):
         nonlocal characters, equipment, prof_names, prof_rows, items, by_name, order
         nonlocal prof_from_skillet, recipes, item_names, vendor_ids, vendor_prices
         nonlocal factions, reps, faction_groups, skills, bags, quest_logs, mail, market
+        nonlocal catalog
         old_profs = prof_names
         characters = fresh["characters"]
         equipment = fresh["equipment"]
@@ -5061,6 +5157,7 @@ def launch(sv_dir):
         recipes, item_names = fresh["recipes"], fresh["item_names"]
         vendor_ids, vendor_prices = fresh["vendor"]
         market = fresh["market"]
+        catalog = fresh["catalog"]
         items = fresh["items"]
         factions, reps, faction_groups = fresh["reputation"]
         skills = fresh["skills"]

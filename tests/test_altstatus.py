@@ -249,6 +249,33 @@ class Market(unittest.TestCase):
         no_price = altdata.crafting_profit(recipes, market, set(), {})
         self.assertIsNone(no_price[0]["profit"])                  # thread unpriced
 
+    def test_recipes_they_could_learn(self):
+        market = {2568: {"m": 300, "days": self.days(300)},
+                  2572: {"m": 900, "days": self.days(900)},      # a robe nobody knows
+                  2996: {"m": 50, "days": self.days(50)}}
+        recipes = {"Ada": {"Tailoring": {"recipes": [
+            {"name": "Brown Linen Vest", "item": 2568, "made": 1, "colour": 1,
+             "reagents": [(2996, 2, 0)]}]}},
+                   "Bram": {"Tailoring": {"recipes": []}}}
+        catalog = {
+            2385: {"item": 2568, "profession": "Tailoring", "skill": 10,
+                   "levels": (10, 45, 57, 70), "made": 1, "reagents": [(2996, 2)],
+                   "recipe_item": None, "recipe_name": "", "source": "trainer"},
+            2389: {"item": 2572, "profession": "Tailoring", "skill": 40,
+                   "levels": (40, 65, 77, 90), "made": 1, "reagents": [(2996, 3)],
+                   "recipe_item": 2598, "recipe_name": "Pattern: Red Linen Robe",
+                   "source": "drops"}}
+        professions = {"Ada": {"Tailoring": (50, 75)}, "Bram": {"Tailoring": (30, 75)},
+                       "Cara": {"Tailoring": (99, 150)}}     # recipes never read
+        rows = {r["item"]: r for r in altdata.crafting_profit(
+            recipes, market, set(), {}, catalog, professions)}
+        self.assertEqual(rows[2568]["makers"], [("Ada", 1)])
+        self.assertEqual(rows[2568]["learners"], [("Bram", 0)])  # orange at 30
+        robe = rows[2572]
+        self.assertEqual((robe["makers"], robe["learners"]), ([], [("Ada", 0)]))
+        self.assertEqual((robe["recipe"], robe["source"], robe["recipe_item"]),
+                         ("Red Linen Robe", "drops", 2598))
+
 
 if __name__ == "__main__":
     unittest.main()
