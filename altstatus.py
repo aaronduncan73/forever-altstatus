@@ -43,6 +43,7 @@ sys.path.insert(0, HERE)
 import luasv                                    # noqa: E402  (same folder)
 
 SV_FILE = os.path.join(HERE, "sv-path.txt")         # optional, one line
+SETTINGS_FILE = os.path.join(HERE, "altstatus-settings.json")   # the window's
 WOW_FOLDERS = ("World of Warcraft",
                os.path.join("Program Files (x86)", "World of Warcraft"),
                os.path.join("Program Files", "World of Warcraft"),
@@ -77,11 +78,60 @@ def _registry_wow():
     return None
 
 
+def account_folders(sv_dir):
+    """[(account, SavedVariables folder)] for every account beside sv_dir
+    that DataStore has written, sorted by name."""
+    if not sv_dir:
+        return []
+    account_root = os.path.dirname(os.path.dirname(os.path.normpath(sv_dir)))
+    hits = glob.glob(os.path.join(account_root, "*", "SavedVariables",
+                                  "DataStore_Characters.lua"))
+    return sorted(((os.path.basename(os.path.dirname(os.path.dirname(h))),
+                    os.path.dirname(h)) for h in hits), key=lambda a: a[0].lower())
+
+
+def resolve_sv(path):
+    r"""Turn any folder someone picks into SavedVariables folders.
+
+    Accepts the WoW folder, _forever_, WTF, WTF\Account, an account folder or
+    SavedVariables itself. -> [SavedVariables folders DataStore has written],
+    most recently written first (empty if none)."""
+    if not path:
+        return []
+    path = os.path.normpath(path.strip().strip('"'))
+    patterns = [
+        ("DataStore_Characters.lua",),
+        ("SavedVariables", "DataStore_Characters.lua"),
+        ("*", "SavedVariables", "DataStore_Characters.lua"),
+        ("Account", "*", "SavedVariables", "DataStore_Characters.lua"),
+        ("WTF", "Account", "*", "SavedVariables", "DataStore_Characters.lua"),
+        ("_forever_", "WTF", "Account", "*", "SavedVariables", "DataStore_Characters.lua"),
+    ]
+    hits = []
+    for parts in patterns:
+        hits = glob.glob(os.path.join(glob.escape(path), *parts))
+        if hits:
+            break
+    hits.sort(key=os.path.getmtime, reverse=True)
+    return [os.path.dirname(h) for h in hits]
+
+
+def _saved_choice():
+    """The folder picked in the window (Data > Choose WoW folder), or None."""
+    try:
+        with open(SETTINGS_FILE, encoding="utf-8") as fh:
+            value = json.load(fh).get("sv_path")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return value if isinstance(value, str) and value.strip() else None
+
+
 def _default_sv():
     r"""Find the SavedVariables folder, so no account name or drive letter is
     baked in. In order:
       1. the ALTSTATUS_SV environment variable
-      2. sv-path.txt beside this script (Get-AltStatus.ps1 -Sv ... -Remember)
+      2. the folder picked in the window (altstatus-settings.json), then
+         sv-path.txt beside this script (Get-AltStatus.ps1 -Sv ... -Remember)
       3. a World of Warcraft folder this script sits inside
       4. the install folder Battle.net recorded in the registry
       5. <drive>:\World of Warcraft and the other usual places, every drive
@@ -91,6 +141,9 @@ def _default_sv():
     env = os.environ.get("ALTSTATUS_SV", "").strip().strip('"')
     if env:
         return env
+    picked = _saved_choice()
+    if picked:
+        return picked
     try:
         with open(SV_FILE, encoding="utf-8-sig") as fh:
             saved = fh.readline().strip().strip('"')

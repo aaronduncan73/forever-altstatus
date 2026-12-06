@@ -45,17 +45,14 @@ it notes their prices.
 
 ## If it can't find your characters
 
-The program looks for WoW Forever's saved data in
-`<WoW>\_forever_\WTF\Account\<ACCOUNT NAME>\SavedVariables`. It checks the folder it's
-in, the WoW folder Battle.net recorded, and the usual install folders on every drive.
-With more than one account, the one played most recently wins.
+The program looks for WoW Forever in the folder it's in, the WoW folder Battle.net
+recorded, and the usual install folders on every drive. If it can't find it, it asks
+you to choose your World of Warcraft folder (the one with `_forever_` inside it). It
+remembers your choice.
 
-If yours isn't found, or you want a different account, make a text file called
-`sv-path.txt` beside the .exe containing just that folder's full path, for example:
-
-```
-D:\Games\World of Warcraft\_forever_\WTF\Account\MYACCOUNT\SavedVariables
-```
+To change it later, use **Data > Choose WoW folder...**. If you have more than one WoW
+account, **Data > Account** switches between them. **Help > Setup check** shows which
+addons were found and which characters have saved data.
 
 ## Internet use
 
@@ -72,7 +69,8 @@ pictures or stats for items it hasn't downloaded before.
 
 ## Good to know
 
-- Each tab has a **?** button beside Refresh that explains it.
+- Each tab has a **?** button beside Refresh that explains it. If a tab is empty, it
+  says which addon it needs.
 - Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+7 switch tabs, Ctrl+F searches items,
   Ctrl+plus and Ctrl+minus change the text size, Ctrl+C copies the selected rows, and
   Escape closes the details panel.

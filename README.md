@@ -102,7 +102,8 @@ The tools need WoW Forever's SavedVariables folder:
 `<WoW>\_forever_\WTF\Account\<ACCOUNT NAME>\SavedVariables`. They look, in this order:
 
 1. the `ALTSTATUS_SV` environment variable,
-2. `sv-path.txt` beside the scripts (see below),
+2. the folder chosen in the window (saved in `altstatus-settings.json`), then
+   `sv-path.txt` beside the scripts (see below),
 3. a World of Warcraft folder the scripts are inside (if you unzip them into your WoW
    folder, for example),
 4. the WoW folder Battle.net recorded in the registry,
@@ -110,8 +111,11 @@ The tools need WoW Forever's SavedVariables folder:
    `Program Files\World of Warcraft`, `Games\World of Warcraft` and
    `Blizzard\World of Warcraft` on every drive.
 
-With more than one account, the one played most recently wins. If yours isn't found, or
-you want a different account, point at it once and it's remembered:
+With more than one account, the one played most recently wins. In the window,
+**Data > Choose WoW folder...** picks another folder (any folder from the WoW folder down to
+`SavedVariables`), **Data > Account** switches accounts, and **Help > Setup check** lists
+which addons and characters were found. The window asks for the folder itself when it can't
+find one. From the console, point at it once and it's remembered:
 
 ```powershell
 .\Get-AltStatus.ps1 -Sv 'D:\Games\World of Warcraft\_forever_\WTF\Account\MYACCOUNT\SavedVariables' -Remember

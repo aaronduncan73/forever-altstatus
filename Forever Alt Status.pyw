@@ -41,12 +41,9 @@ def main():
     if sys.stderr is None:
         sys.stderr = open(os.devnull, "w", encoding="utf-8")
     try:
-        import altstatus
-        sv = altstatus.DEFAULT_SV
-        if hasattr(altstatus, "require_sv"):
-            sv = altstatus.require_sv(sv)
         import altgui
-        altgui.launch(sv)
+        # run() asks for the WoW folder when it can't be found.
+        altgui.run()
     except SystemExit as stop:
         if stop.code not in (None, 0):
             complain("Forever Alt Status", str(stop.code))

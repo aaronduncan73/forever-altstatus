@@ -74,6 +74,27 @@ WOWHEAD_QUEST_PAGE = "https://www.wowhead.com/forever/quest=%d"
 # portraits: show each character's armory picture on the Equipment tab.
 DEFAULT_SETTINGS = {"auto_download": True, "portraits": True}
 
+# What the Setup check lists: (name, AddOns folder, saved file or None,
+# how much it matters, what it gives the window). The first is required.
+ADDONS = (
+    ("Altoholic", "Altoholic", "DataStore_Characters.lua", "Required",
+     "Characters, gear, quests, mail, professions, reputations, bags and bank"),
+    ("VendorPrices", "VendorPrices", "VendorPrices.lua", "Recommended",
+     "What vendors charge for reagents (in the addon folder of this download)"),
+    ("Questie", "Questie", "Questie.lua", "For upgrades and Zones",
+     "Quests done, quest rewards and quest XP"),
+    ("AtlasLoot Classic", "AtlasLootClassic", None, "For upgrades",
+     "Dungeon and raid drops"),
+    ("AltsForever", "AltsForever", "AltsForever.lua", "Optional",
+     "Weapon skills, and reagents for recipe costs"),
+    ("Baganator", "Baganator", "Syndicator.lua", "Optional",
+     "Random suffixes (\"of the Monkey\") on bag items, and item names"),
+    ("Skillet", "Skillet", "Skillet.lua", "Optional",
+     "Which reagents vendors sell"),
+    ("Auctionator", "Auctionator", "Auctionator.lua", "Optional",
+     "Auction house prices"),
+)
+
 
 def load_settings():
     settings = dict(DEFAULT_SETTINGS)
@@ -93,6 +114,141 @@ def save_settings(settings):
             json.dump(settings, fh, indent=1, sort_keys=True)
     except OSError:
         pass
+
+def pick_account(parent, folders):
+    """Ask which account to show when a folder holds several. -> path or None."""
+    import tkinter as tk
+    from tkinter import ttk
+    win = tk.Toplevel(parent)
+    win.title("Which account?")
+    win.configure(bg=theme.BG)
+    win.transient(parent)
+    theme.window_chrome(win)
+    ttk.Label(win, text="This folder has more than one WoW account.\nWhich one should the window show?",
+              padding=(16, 14, 16, 8), justify="left").pack(anchor="w")
+    names = [os.path.basename(os.path.dirname(f)) for f in folders]
+    chooser = tk.Listbox(win, height=min(8, len(names)), activestyle="none", exportselection=False,
+                         bg=theme.PANEL, fg=theme.TEXT, selectbackground=theme.SELECT,
+                         highlightthickness=0, borderwidth=0, font=theme.font())
+    for name in names:
+        chooser.insert("end", name)
+    chooser.selection_set(0)
+    chooser.pack(fill="both", expand=True, padx=16)
+    picked = {"path": None}
+
+    def ok(_event=None):
+        sel = chooser.curselection()
+        if sel:
+            picked["path"] = folders[sel[0]]
+        win.destroy()
+    buttons = ttk.Frame(win, padding=(16, 10))
+    buttons.pack(fill="x")
+    ttk.Button(buttons, text="Show this account", command=ok).pack(side="right")
+    ttk.Button(buttons, text="Cancel", command=win.destroy).pack(side="right", padx=8)
+    chooser.bind("<Double-Button-1>", ok)
+    win.bind("<Return>", ok)
+    win.bind("<Escape>", lambda e: win.destroy())
+    win.grab_set()
+    parent.wait_window(win)
+    return picked["path"]
+
+
+def choose_sv(parent, start=None):
+    """Folder picker for the WoW install. Any folder from the WoW folder down
+    to SavedVariables works. -> SavedVariables folder, or None if cancelled.
+    Says so (and returns None) when the folder has no Altoholic data."""
+    from tkinter import filedialog, messagebox
+    while True:
+        folder = filedialog.askdirectory(
+            parent=parent, mustexist=True, initialdir=start or None,
+            title="Choose your World of Warcraft folder")
+        if not folder:
+            return None
+        found = altstatus.resolve_sv(folder)
+        if len(found) == 1:
+            return found[0]
+        if found:
+            return pick_account(parent, found)
+        again = messagebox.askretrycancel(
+            "No WoW Forever data there", parent=parent,
+            message="There's no Altoholic data in\n%s\n\n"
+                    "Choose your World of Warcraft folder (the one with _forever_ in it). "
+                    "If that's what you chose, install Altoholic, then log each character "
+                    "in and out once." % folder)
+        if not again:
+            return None
+        start = folder
+
+
+def sv_usable(sv_dir):
+    return bool(sv_dir) and os.path.exists(os.path.join(sv_dir, "DataStore_Characters.lua"))
+
+
+def remember_sv(sv_dir):
+    """Keep the chosen folder for next time (altstatus-settings.json)."""
+    settings = load_settings()
+    settings["sv_path"] = sv_dir
+    save_settings(settings)
+
+
+def first_run(sv_dir=None):
+    """A small window for when WoW's saved data can't be found. -> folder or None."""
+    import tkinter as tk
+    from tkinter import ttk
+    root = tk.Tk()
+    root.title(theme.APP_NAME)
+    theme.apply(root, load_settings().get("text_size"))
+    try:
+        root.app_icon = theme.icon_image(root)
+        root.iconphoto(True, root.app_icon)
+    except tk.TclError:
+        pass
+    theme.window_chrome(root)
+    frame = ttk.Frame(root, padding=24)
+    frame.pack(fill="both", expand=True)
+    ttk.Label(frame, text=theme.APP_NAME, style="Title.TLabel").pack(anchor="w")
+    if sv_dir:
+        why = ("There's no Altoholic data in\n%s\n\n"
+               "Install Altoholic in WoW Forever and log each character in and out once, "
+               "or choose another folder." % sv_dir)
+    else:
+        why = ("Couldn't find WoW Forever on this PC.\n\n"
+               "Choose your World of Warcraft folder: the one with the _forever_ "
+               "folder inside it. You only need to do this once.")
+    ttk.Label(frame, text=why, wraplength=460, justify="left",
+              padding=(0, 12, 0, 16)).pack(anchor="w")
+    picked = {"path": None}
+
+    def choose():
+        found = choose_sv(root)
+        if found:
+            picked["path"] = found
+            root.destroy()
+    buttons = ttk.Frame(frame)
+    buttons.pack(fill="x")
+    ttk.Button(buttons, text="Choose folder...", command=choose).pack(side="left")
+    ttk.Button(buttons, text="Quit", command=root.destroy).pack(side="right")
+    root.update_idletasks()
+    root.geometry("+%d+%d" % ((root.winfo_screenwidth() - root.winfo_reqwidth()) // 2,
+                              (root.winfo_screenheight() - root.winfo_reqheight()) // 3))
+    root.mainloop()
+    return picked["path"]
+
+
+def run(sv_dir=None):
+    """Open the window, asking for the WoW folder first if it can't be found,
+    and reopen it when another folder or account is chosen in it."""
+    sv_dir = sv_dir or altstatus.DEFAULT_SV
+    while True:
+        if not sv_usable(sv_dir):
+            sv_dir = first_run(sv_dir)
+            if not sv_dir:
+                return
+            remember_sv(sv_dir)
+        sv_dir = launch(sv_dir)
+        if not sv_dir:
+            return
+
 
 def _point_on_screen(root, x, y):
     """Is (x, y) on some monitor? On Windows ask the system (it knows every
@@ -4094,6 +4250,48 @@ def launch(sv_dir):
     items_tab.context_menu(items_menu)
 
     # ---- wire the picker up -----------------------------------------------
+    # When a tab has nothing to show, say which addon it needs rather than
+    # leave it blank.
+    empty_notes = {}
+    EMPTY = {
+        "professions": "No professions yet.\n\nThey come from Altoholic (or AltsForever or "
+                       "Skillet). Log each character in and out once after installing it.",
+        "recipes": "No recipes yet.\n\nOpen each profession window once in game; "
+                   "Altoholic (or AltsForever) saves the recipes when you log out.",
+        "reputation": "No reputations yet.\n\nThey come from Altoholic (or AltsForever). "
+                      "Log each character in and out once after installing it.",
+        "skills": "No weapon skills yet.\n\nThey come from AltsForever. Log each "
+                  "character in and out once after installing it.",
+        "bags": "No bags yet.\n\nThey come from Baganator. Log each character in and "
+                "out once after installing it.",
+        "items": "No items yet.\n\nBags, bank and mail come from Baganator. Log each "
+                 "character in and out once after installing it.",
+    }
+
+    def show_empty(widget, key):
+        """Lay a note over widget (key into EMPTY), or take it away (None)."""
+        note = empty_notes.get(widget)
+        if key is None:
+            if note is not None:
+                note.place_forget()
+            return
+        if note is None:
+            note = tk.Label(widget, bg=theme.PANEL, fg=theme.DIM, justify="center",
+                            font=theme.font(0, False, True), padx=18, pady=14)
+            empty_notes[widget] = note
+        note.configure(text=EMPTY[key] + "\n\nHelp > Setup check shows what was found.",
+                       wraplength=px(420))
+        note.place(relx=0.5, rely=0.3, anchor="n")
+        note.lift()
+
+    def mark_empty_tabs():
+        show_empty(prof_tab.body, None if prof_rows else "professions")
+        show_empty(recipe_tab.body, None if any(recipes.values()) else "recipes")
+        show_empty(rep_canvas, None if reps else "reputation")
+        show_empty(skill_tab.body, None if skills else "skills")
+        show_empty(bag_canvas, None if bags else "bags")
+        show_empty(items_tab.body, None if items else "items")
+
     def refresh():
         fill_characters()
         fill_equipment()
@@ -4102,6 +4300,7 @@ def launch(sv_dir):
         fill_reputation()
         fill_bags()
         fill_items()
+        mark_empty_tabs()
 
     def set_all(value):
         for variable in shown.values():
@@ -4127,6 +4326,33 @@ def launch(sv_dir):
     # ---- Data menu: fill the icon and tooltip cache from Wowhead ----------
     data_menu = tk.Menu(menubar, tearoff=False)
     menubar.add_cascade(label="Data", menu=data_menu)
+
+    # ---- which WoW folder and account -------------------------------------
+    reopen = {"sv": None}
+
+    def switch_to(new_sv):
+        """Remember the folder, then close and reopen on it."""
+        if not new_sv or os.path.normcase(new_sv) == os.path.normcase(sv_dir):
+            return
+        settings["sv_path"] = new_sv
+        reopen["sv"] = new_sv
+        on_close()
+
+    def choose_folder():
+        start = os.path.normpath(os.path.join(sv_dir, *[os.pardir] * 5))
+        switch_to(choose_sv(root, start))
+
+    data_menu.add_command(label="Choose WoW folder...", command=choose_folder)
+    accounts = altstatus.account_folders(sv_dir)
+    if len(accounts) > 1:
+        account_menu = tk.Menu(data_menu, tearoff=False)
+        account_var = tk.StringVar(value=os.path.normcase(sv_dir))
+        for account, folder in accounts:
+            account_menu.add_radiobutton(
+                label=account, value=os.path.normcase(folder), variable=account_var,
+                command=lambda f=folder: switch_to(f))
+        data_menu.add_cascade(label="Account", menu=account_menu)
+    data_menu.add_separator()
 
     # ---- View menu: text size ----------------------------------------------
     view_menu = tk.Menu(menubar, tearoff=False)
@@ -4206,7 +4432,9 @@ def launch(sv_dir):
             if version_tuple(latest) > version_tuple(theme.VERSION):
                 say("Version %s is out (you have %s): Help > Open the download page."
                     % (latest, theme.VERSION),
-                    ["On the page: Code > Download ZIP, then copy the files over these."])
+                    ["Download ForeverAltStatus-windows.zip and replace the .exe."
+                     if getattr(sys, "frozen", False) else
+                     "On the page: Code > Download ZIP, then copy the files over these."])
                 help_menu.entryconfigure(1, label="Open the download page (%s is out)"
                                          % latest)
             elif not quiet:
@@ -4216,7 +4444,8 @@ def launch(sv_dir):
 
     def open_repo():
         import webbrowser
-        webbrowser.open(REPO_PAGE)
+        # The .exe comes from the Releases page; the scripts from the code.
+        webbrowser.open(REPO_PAGE + ("/releases/latest" if getattr(sys, "frozen", False) else ""))
 
     help_menu.add_command(label="Check for updates", command=check_updates)
     help_menu.add_command(label="Open the download page", command=open_repo)
@@ -4230,8 +4459,98 @@ def launch(sv_dir):
             import webbrowser
             webbrowser.open("file://" + errlog.LOG_FILE)
     help_menu.add_command(label="Open the error log", command=open_error_log)
+
+    def text_window(title, width=92, height=30):
+        """A child window holding a read-only text area. -> (window, text)."""
+        win = child_window(title)
+        height = min(height, max(12, (root.winfo_screenheight() - 160) // theme.row_height()))
+        box = ttk.Frame(win)
+        box.pack(fill="both", expand=True, padx=10, pady=10)
+        text = tk.Text(box, width=width, height=height, wrap="word", bg=theme.PANEL,
+                       fg=theme.TEXT, relief="flat", padx=14, pady=10,
+                       font=theme.font(), cursor="arrow", highlightthickness=0)
+        bar = ttk.Scrollbar(box, orient="vertical", command=text.yview)
+        text.configure(yscrollcommand=bar.set)
+        bar.pack(side="right", fill="y")
+        text.pack(side="left", fill="both", expand=True)
+        text.tag_configure("h", font=theme.font(2, True), foreground=theme.GOLD,
+                           spacing1=10, spacing3=4)
+        text.tag_configure("ok", foreground=theme.GOOD)
+        text.tag_configure("bad", foreground=theme.BAD)
+        text.tag_configure("dim", foreground=theme.DIM)
+        text.tag_configure("b", font=theme.font(0, True))
+        return win, text
+
+    def open_setup_check(first=False):
+        """Which addons the window can use, which were found, and which
+        characters have saved data for each part of the window."""
+        game = _game_dir(sv_dir)
+        win, text = text_window("Setup check", width=100, height=44)
+        text.tag_configure("addon", tabs=(px(170), px(330)))
+        text.tag_configure("chars", tabs=(px(170), px(290), px(390), px(490), px(560)))
+        if first:
+            text.insert("end", "Welcome to %s\n" % theme.APP_NAME, "h")
+            text.insert("end", "Everything here is read from the files your addons save "
+                        "when a character logs out. This list shows what was found. "
+                        "It's under Help > Setup check whenever you need it.\n")
+        text.insert("end", "Addons\n", "h")
+        for name, folder, saved, need, what in ADDONS:
+            installed = os.path.isdir(os.path.join(game, "Interface", "AddOns", folder))
+            path = os.path.join(sv_dir, saved) if saved else None
+            has_data = bool(path) and os.path.exists(path)
+            if has_data or (installed and not saved):
+                mark, tag = "\u2713 found", "ok"
+            elif installed:
+                mark, tag = "installed, nothing saved yet", "dim"
+            else:
+                mark, tag = "not found", "bad" if need == "Required" else "dim"
+            text.insert("end", name, ("b", "addon"))
+            text.insert("end", "\t%s\t" % need, ("dim", "addon"))
+            text.insert("end", mark + "\n", (tag, "addon"))
+            line = what
+            if has_data:
+                line += " (saved %s)" % dt.datetime.fromtimestamp(
+                    os.path.getmtime(path)).strftime("%d %b %H:%M")
+            text.insert("end", "    %s\n" % line, "dim")
+        text.insert("end", "Characters\n", "h")
+        text.insert("end", "Log each character in and out once after installing an addon, "
+                    "and its data appears here.\n\n", "dim")
+        text.insert("end", "Character\tLast logout\tProfessions\tReputations\t"
+                    "Bags\tSkills\n", ("b", "chars"))
+        for name in order:
+            row = by_name[name]
+            when = dt.datetime.fromtimestamp(logout_time(name)).strftime("%d %b %Y")
+            text.insert("end", "%s (%d)\t%s" % (name, row["level"], when), "chars")
+            for data in (prof_rows, reps, bags, skills):
+                got = bool(data.get(name))
+                text.insert("end", "\t" + ("\u2713" if got else "\u2013"),
+                            ("ok" if got else "dim", "chars"))
+            text.insert("end", "\n", "chars")
+        text.insert("end", "\nReading from\n", "h")
+        text.insert("end", sv_dir + "\n", "dim")
+        text.insert("end", "Wrong place? Data > Choose WoW folder...\n", "dim")
+        text.configure(state="disabled")
+        if first:
+            settings["setup_shown"] = True
+            save_settings(settings)
+        win.focus_set()
+
+    def open_about():
+        win, text = text_window("About", width=72, height=14)
+        text.insert("end", "%s %s\n" % (theme.APP_NAME, theme.VERSION), "h")
+        account = os.path.basename(os.path.dirname(os.path.normpath(sv_dir)))
+        for label, value in (("Account", account), ("Saved data", sv_dir),
+                             ("Settings", SETTINGS_FILE), ("Error log", errlog.LOG_FILE),
+                             ("Home page", REPO_PAGE)):
+            text.insert("end", "%s\n" % label, "b")
+            text.insert("end", "    %s\n" % value, "dim")
+        text.insert("end", "\nFree to use, change and share under the MIT licence.\n", "dim")
+        text.configure(state="disabled")
+
+    help_menu.add_command(label="Setup check", command=open_setup_check)
     help_menu.add_separator()
-    help_menu.add_command(label="%s %s" % (theme.APP_NAME, theme.VERSION), state="disabled")
+    help_menu.add_command(label="About %s %s" % (theme.APP_NAME, theme.VERSION),
+                          command=open_about)
 
     def recipe_item_ids():
         """Every reagent and crafted item in the recipe lists."""
@@ -4395,7 +4714,8 @@ def launch(sv_dir):
             text += " Newest logout %s." % dt.datetime.fromtimestamp(newest).strftime(
                 "%a %d %b %H:%M")
         say(text, ["Everything here comes from the game's saved files,",
-                   "so the game doesn't need to be running."])
+                   "so the game doesn't need to be running.",
+                   "Reading %s" % sv_dir])
 
     def apply(fresh):
         nonlocal characters, equipment, prof_names, prof_rows, items, by_name, order
@@ -4561,8 +4881,11 @@ def launch(sv_dir):
     describe_load("Read the saved files.")
     root.after(500, fetch_missing_names)
     root.after(4000, watch_files)
+    if not settings.get("setup_shown"):
+        root.after(1200, lambda: open_setup_check(first=True))
     root.mainloop()
+    return reopen["sv"]
 
 
 if __name__ == "__main__":
-    launch(altstatus.require_sv(sys.argv[1] if len(sys.argv) > 1 else altstatus.DEFAULT_SV))
+    run(sys.argv[1] if len(sys.argv) > 1 else None)
