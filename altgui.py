@@ -878,6 +878,14 @@ def launch(sv_dir):
     by_name = {short(r["name"]): r for r in characters}
     order = ordered_names()
 
+    if sys.platform == "win32":
+        # Its own taskbar button and icon, not Python's, when run by pythonw.
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+                "ForeverAltStatus.Window")
+        except Exception:
+            pass
     root = tk.Tk()
     root.title(theme.APP_NAME)
     theme.apply(root)
@@ -955,8 +963,13 @@ def launch(sv_dir):
             lines.append(section)
         lines += widgets.wrap(text, 78)
 
+    KEYS_HELP = ["", "Keys", "F5 re-read the saved files  ·  Ctrl+1 to Ctrl+7 switch tabs",
+                 "Ctrl+F search items  ·  Ctrl+C copy the selected rows",
+                 "Escape close the details panel  ·  Alt+Left back in it"]
+
     def current_help():
-        return tab_help.get(notebook.select(), [])
+        lines = tab_help.get(notebook.select(), [])
+        return lines + KEYS_HELP if lines else []
 
     def current_title():
         try:
@@ -967,8 +980,47 @@ def launch(sv_dir):
     widgets.help_button(toolbar, tooltip, current_help, current_title).pack(
         side="right", padx=(0, 10), ipady=3)
 
+    STALE_SECONDS = 7 * 24 * 3600        # a week since logout: data may be old
+
     def visible():
         return [n for n in order if shown[n].get()]
+
+    # The dividers inside tabs come back where they were left (saved with
+    # the window in altstatus-settings.json), once each tab is first shown.
+    splits = {}                          # name -> [pane, shown yet]
+    saved_sashes = dict((settings.get("window") or {}).get("sashes") or {})
+
+    def remember_split(name, pane, default=None):
+        splits[name] = [pane, False]
+
+        def first_show(_event=None):
+            size = pane.winfo_width() if str(pane.cget("orient")) == "horizontal" \
+                else pane.winfo_height()
+            if size < 100:
+                pane.after(50, first_show)
+                return
+            pane.unbind("<Map>")
+            splits[name][1] = True
+            positions = saved_sashes.get(name)
+            if isinstance(positions, list) and positions:
+                for i, at in enumerate(positions[:len(pane.panes()) - 1]):
+                    try:
+                        pane.sashpos(i, max(40, min(int(at), size - 40)))
+                    except (tk.TclError, ValueError, TypeError):
+                        pass
+            elif default:
+                default(size)
+        pane.bind("<Map>", lambda e: pane.after(50, first_show))
+
+    def sash_positions():
+        out = dict(saved_sashes)
+        for name, (pane, shown) in splits.items():
+            if shown:
+                try:
+                    out[name] = [pane.sashpos(i) for i in range(len(pane.panes()) - 1)]
+                except tk.TclError:
+                    pass
+        return out
 
     # One character is "picked" across the Equipment and Zones tabs: choose
     # someone on either and the other follows.
@@ -998,7 +1050,8 @@ def launch(sv_dir):
              "logout at vanilla rates. iLvl is the average item level of what they wear. "
              "Parked is where they logged out (or their hearthstone). Double-click a "
              "character for their equipment, or right-click for more. The Characters "
-             "menu chooses who is shown on every tab.")
+             "menu chooses who is shown on every tab. Characters greyed out haven't "
+             "logged out for over a week, so their numbers may be out of date.")
 
     def fill_characters():
         chars_tab.clear()
@@ -1006,6 +1059,7 @@ def launch(sv_dir):
         for row in rows:
             name = short(row["name"])
             gear = equipment.get(name) or {}
+            stale = not row.get("online") and row["offline_seconds"] > STALE_SECONDS
             chars_tab.add(
                 (name, row["level"], row["class"], row["race"],
                  "%.1f" % gear["ail"] if gear.get("ail") else "-",
@@ -1020,7 +1074,8 @@ def launch(sv_dir):
                  "XP": row["xp_pct"] or 0, "Rested": row["rest_pct_est"] or 0,
                  "Gold": row["copper"], "Played": row["played"],
                  "Offline": row["offline_seconds"],
-                 "Parked": (row["zone"] or row["bind"] or "").lower()})
+                 "Parked": (row["zone"] or row["bind"] or "").lower()},
+                tags=("dim",) if stale else ())
         chars_tab.footer.configure(
             text="%d of %d characters   ·   %s in total   ·   %s played"
                  % (len(rows), len(characters),
@@ -1054,16 +1109,12 @@ def launch(sv_dir):
     upgrade_box = ttk.Frame(equip_split, padding=(10, 0, 0, 0))
     equip_split.add(upgrade_box, weight=1)
 
-    def place_divider(_event=None):
+    def place_divider(total):
         """Give the doll what it asks for, but leave the upgrade lists at
-        least 580 pixels, once the tab first has a real size."""
-        total = equip_split.winfo_width()
-        if total < 100:
-            return
-        equip_split.unbind("<Map>")
+        least 600 pixels, once the tab first has a real size."""
         want = doll.winfo_reqwidth()
         equip_split.sashpos(0, max(360, min(want, total - 600)))
-    equip_split.bind("<Map>", lambda e: equip_split.after(50, place_divider))
+    remember_split("equipment", equip_split, place_divider)
     upgrade_bar = ttk.Frame(upgrade_box)
     upgrade_bar.pack(side="top", fill="x", pady=(4, 2))
     ttk.Label(upgrade_bar, text="Upgrades for role:").pack(side="left")
@@ -1107,10 +1158,11 @@ def launch(sv_dir):
     upgrade_note.pack(side="top", fill="x")
     upgrade_split = ttk.PanedWindow(upgrade_box, orient="vertical")
     upgrade_split.pack(side="top", fill="both", expand=True)
+    remember_split("upgrades", upgrade_split)
     heading = tk.Label(doll, anchor="w", bg=DOLL_BG, fg=theme.TEXT,
                        font=(theme.FAMILY, 14, "bold"), padx=12, pady=(0))
     heading.pack(fill="x", pady=(10, 0))
-    subheading = tk.Label(doll, anchor="w", bg=DOLL_BG, fg=DOLL_DIM, padx=12,
+    subheading = tk.Label(doll, anchor="w", justify="left", bg=DOLL_BG, fg=DOLL_DIM, padx=12,
                           font=theme.font(-1))
     subheading.pack(fill="x", pady=(2, 10))
     grid = tk.Frame(doll, bg=DOLL_BG)
@@ -1214,7 +1266,11 @@ def launch(sv_dir):
             bits.append("<%s>" % gear["guild"])
         if gear.get("ail"):
             bits.append("item level %.1f" % gear["ail"])
-        subheading.configure(text="   ".join(bits))
+        stale = not row.get("online") and row["offline_seconds"] > STALE_SECONDS
+        when = ("online now" if row.get("online") else
+                "as of their logout %s ago" % altstatus.dur(row["offline_seconds"]))
+        subheading.configure(text="   ".join(bits) + "\n" + when,
+                             fg=theme.WARN if stale else DOLL_DIM)
 
         # Only the two text columns stretch. Giving the right-hand box column
         # weight pushes the boxes out to the window edge, away from their items.
@@ -2080,6 +2136,53 @@ def launch(sv_dir):
             import webbrowser
             webbrowser.open(value)
 
+    big_photos = {}
+
+    def big_icon(item_id):
+        """The item's icon at full size (56px) for the details panel."""
+        if not (wowhead and ImageTk):
+            return None
+        if big_photos.get(item_id) is None:
+            path = wowhead.icon_file(item_id, art["cache"])
+            if path:
+                try:
+                    big_photos[item_id] = ImageTk.PhotoImage(
+                        Image.open(path).resize((56, 56), Image.LANCZOS))
+                except Exception:
+                    pass
+        return big_photos.get(item_id)
+
+    def add_item_picture(text, item_id, key):
+        """Put the item's icon, framed in its quality colour, before the
+        name at the top of the panel. If it isn't downloaded yet, fetch it
+        and redraw the panel when it arrives (if it still shows this)."""
+        photo = big_icon(item_id)
+        if photo is None:
+            if wowhead and ImageTk and auto_var.get() and not fetching["busy"]:
+                run_fetch([item_id], True, True)
+                waited = {"n": 0}
+
+                def check():
+                    waited["n"] += 1
+                    stack = nav["stack"]
+                    if not (nav["open"] and stack and stack[-1][0] == key):
+                        return
+                    if big_icon(item_id) is not None:
+                        _k, _t, reopen = stack.pop()
+                        reopen()
+                    elif waited["n"] < 20:
+                        root.after(500, check)
+                root.after(500, check)
+            return
+        frame = tk.Label(text, image=photo, bd=0, bg=theme.ICON_BG,
+                         highlightthickness=2,
+                         highlightbackground=item_colour(item_id))
+        frame.image = photo
+        text.configure(state="normal")
+        text.window_create("1.0", window=frame, align="center", padx=0, pady=2)
+        text.insert("1.0 + 1 chars", "  ")
+        text.configure(state="disabled")
+
     def open_item(item_id):
         """A window with an item's full details; Wowhead link at the foot."""
         text = detail_window(("item", item_id), item_name(item_id),
@@ -2091,8 +2194,10 @@ def launch(sv_dir):
         lines = item_lines(item_id)
         parts = [(lines[0] + "\n", "q")]
         parts += [(line + "\n", "") for line in lines[1:]]
-        parts += [("\n", ""), ("Open on Wowhead", "", ("url", WOWHEAD_ITEM_PAGE % item_id))]
+        parts += [("\n", ""), ("Open on Wowhead", "", ("url", WOWHEAD_ITEM_PAGE % item_id)),
+                  ("  (its View in 3D button shows what it looks like)", "dim")]
         rich_text(text, parts)
+        add_item_picture(text, item_id, ("item", item_id))
 
     def open_quest(quest_id):
         """A window with everything Questie knows about a quest."""
@@ -2510,6 +2615,7 @@ def launch(sv_dir):
     zone_note.bind("<Configure>", lambda e: zone_note.configure(
         wraplength=max(200, e.width - 12)))
     zone_split = ttk.PanedWindow(zone_box, orient="vertical")
+    remember_split("zones", zone_split)
     zone_split.pack(side="top", fill="both", expand=True)
     zone_tab = Table("Zones", ("Zone", "Quest levels", "Quests", "Quest XP",
                                "Levels' worth", "Upgrades", "Upgrade gain"),
@@ -2768,6 +2874,7 @@ def launch(sv_dir):
     prof_frame = ttk.Frame(notebook)
     notebook.add(prof_frame, text="Professions")
     prof_split = ttk.PanedWindow(prof_frame, orient="vertical")
+    remember_split("professions", prof_split)
     prof_split.pack(fill="both", expand=True)
 
     prof_tab = Table("Professions", ("Character",) + tuple(prof_names),
@@ -2915,7 +3022,7 @@ def launch(sv_dir):
             for profession in prof_names:
                 rank, maximum = entry.get(profession, (0, 0))
                 if profession not in entry:
-                    text = "-"
+                    text = ""                     # blank, so the ranks stand out
                 elif maximum:
                     text = "%d/%d" % (rank, maximum)
                 else:
@@ -2937,6 +3044,7 @@ def launch(sv_dir):
     rep_frame = ttk.Frame(notebook)
     notebook.add(rep_frame, text="Reputation & skills")
     rep_split = ttk.PanedWindow(rep_frame, orient="vertical")
+    remember_split("reputation", rep_split)
     rep_split.pack(fill="both", expand=True)
     # Reputation is drawn on a canvas (a Treeview can't colour single cells):
     # each cell is a dark box with a bar for progress through the standing,
@@ -2959,7 +3067,7 @@ def launch(sv_dir):
              "Reputation from AltsForever (each character as of their last logout), in "
              "the game's colours; the bar under each is progress through that standing.")
     add_help(rep_frame, "Skills",
-             "Weapon skills and Defense from AltsForever: skill / cap. '-' = not trained. "
+             "Weapon skills and Defense from AltsForever: skill / cap; blank = not trained. "
              "Missing for a character until AltsForever has read their skills.")
     rep_split.add(rep_box, weight=3)
     rep_split.add(skill_tab.frame, weight=2)
@@ -2999,7 +3107,7 @@ def launch(sv_dir):
                 left = x0 + col * cell_w + pad
                 right = left + cell_w - 2 * pad
                 if value is None:
-                    c.create_text((left + right) / 2, y + row_h / 2, text="-",
+                    c.create_text((left + right) / 2, y + row_h / 2, text="\u00b7",
                                   fill=theme.FAINT, font=font)
                     continue
                 name, into, size = standing(value)
@@ -3028,7 +3136,7 @@ def launch(sv_dir):
             values, keys = [w, row["level"]], {"Character": w.lower(), "Lvl": row["level"]}
             for k, label in zip(present, labels):
                 rank, top = mine.get(k, (None, None))
-                values.append("%d/%d" % (rank, top) if rank is not None else "-")
+                values.append("%d/%d" % (rank, top) if rank is not None else "")
                 keys[label] = rank if rank is not None else -1
             skill_tab.add(tuple(values), keys)
         skill_tab.resort()
@@ -3439,8 +3547,10 @@ def launch(sv_dir):
                 parts.append((s.get("name") or "quest %d" % s["id"], "", ("quest", s["id"])))
             parts.append(("\n", ""))
         parts += [("\n", ""), ("Compare with what is worn", "", ("compare", iid)),
-                  ("     ", ""), ("Open on Wowhead", "", ("url", WOWHEAD_ITEM_PAGE % item))]
+                  ("     ", ""), ("Open on Wowhead", "", ("url", WOWHEAD_ITEM_PAGE % item)),
+                  ("\n(Wowhead's View in 3D button shows what it looks like)", "dim")]
         rich_text(text, parts)
+        add_item_picture(text, item, ("upgrade", who, iid))
 
     def open_place_row(iid):
         p, who = place_rows.get(iid), picked_character()
@@ -3787,11 +3897,29 @@ def launch(sv_dir):
             saved["tab"] = notebook.tab(notebook.select(), "text")
         except tk.TclError:
             pass
+        saved["sashes"] = sash_positions()
         settings["window"] = saved
         save_settings(settings)
         root.destroy()
 
     root.protocol("WM_DELETE_WINDOW", on_close)
+
+    # ---- keyboard shortcuts ------------------------------------------------
+    def tab_number(n):
+        tabs = notebook.tabs()
+        if n < len(tabs):
+            notebook.select(tabs[n])
+
+    for n in range(9):
+        root.bind("<Control-Key-%d>" % (n + 1), lambda e, n=n: tab_number(n))
+
+    def find_items(_event=None):
+        notebook.select(items_tab.frame)
+        box.focus_set()
+        box.select_range(0, "end")
+        return "break"
+    root.bind("<Control-f>", find_items)
+    root.bind("<Control-F>", find_items)
 
     refresh()
     describe_load("Read from the saved files - nothing here needs the game running.")

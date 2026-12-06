@@ -42,6 +42,7 @@ class Table:
         self.tree.tag_configure("hover", background=theme.HOVER)
         self.tree.tag_configure("dim", foreground=theme.DIM)
         self.tree.bind("<Motion>", self._on_motion, add="+")
+        self.tree.bind("<Control-c>", lambda e: self.copy_selected(), add="+")
         self.tree.bind("<Leave>", self._on_leave, add="+")
 
         self.set_columns(columns, widths, right_aligned)
@@ -104,7 +105,19 @@ class Table:
         for c in self.columns:          # an arrow on the sorted heading
             self.tree.heading(c, text=c + ((" ▼" if down else " ▲")
                                            if c == column else ""))
+        self._fit_heading(column, column + " ▲")
         self.restripe()
+
+    def _fit_heading(self, column, text):
+        """Widen a column just enough that its heading (with the arrow)
+        isn't clipped."""
+        import tkinter.font as tkfont
+        try:
+            need = tkfont.Font(font=theme.font(0, True)).measure(text) + 16
+            if self.tree.column(column, "width") < need:
+                self.tree.column(column, width=need)
+        except tk.TclError:
+            pass
 
     def resort(self):
         """Put back the user's last column sort after the rows are refilled."""
@@ -154,6 +167,18 @@ class Table:
             menu.grab_release()
         self.tree.bind("<Button-3>", popup, add="+")
         self.tree.bind("<Button-2>", popup, add="+")      # macOS right button
+
+    def copy_selected(self):
+        """Ctrl+C: every selected row, one per line."""
+        rows = [self._row_text(iid) for iid in self.tree.selection()]
+        if rows:
+            self.tree.clipboard_clear()
+            self.tree.clipboard_append("\n".join(rows))
+
+    def _row_text(self, iid):
+        shown = self.tree.cget("displaycolumns")
+        columns = self.columns if shown in ("#all", ("#all",)) else shown
+        return "\t".join(str(self.tree.set(iid, c)) for c in columns)
 
     def copy(self, iid):
         """The row's visible values, tab-separated, onto the clipboard."""
