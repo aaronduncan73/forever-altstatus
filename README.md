@@ -172,6 +172,8 @@ example `.\Get-AHPrice.ps1 -Args '--top','25'`.
 | `Get-AltStatus.ps1` | The entry point. Finds Python and runs `altstatus.py`. |
 | `altstatus.py` | Console table and the SavedVariables search. |
 | `altgui.py` | The window. |
+| `theme.py` | The window's look: a dark, WoW-style palette with the game's gold, quality and class colours, fonts and widget styles. Restyle the app here. |
+| `widgets.py` | Pieces every tab shares: the sortable striped table and the game-style tooltip. |
 | `gearplan.py` | The upgrade finder. |
 | `wowhead.py` | Icon and tooltip cache. |
 | `ahprice.py`, `Get-AHPrice.ps1` | Auctionator prices. |

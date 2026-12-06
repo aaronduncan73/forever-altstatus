@@ -1,0 +1,222 @@
+"""The look of the Forever Alt Status window: one dark, WoW-style palette,
+the fonts, and the ttk styles that put them on every widget.
+
+Everything visual comes from here, so restyling the app means changing
+this file, not hunting colours through altgui.py.
+"""
+
+APP_NAME = "Forever Alt Status"
+VERSION = "0.9.0"
+
+# ---- palette ---------------------------------------------------------------
+# Warm near-blacks like the game's own frames, with the game's gold for
+# headings and accents. WoW's quality and class colours are chosen for a
+# dark background, so they read well on all of these.
+BG = "#15130f"            # window background
+PANEL = "#1c1915"         # panels, tables, text areas
+STRIPE = "#221f1a"        # every other table row
+HOVER = "#2e2922"         # row under the mouse
+SELECT = "#4d3c18"        # selected row
+HEAD = "#26221c"          # table headings, tabs, buttons
+HEAD_ACTIVE = "#332d24"
+BORDER = "#3a342c"
+TEXT = "#ece6d8"
+DIM = "#9d958a"
+FAINT = "#5e584f"
+GOLD = "#ffd100"          # headings, the selected tab, accents
+LINK = "#6fb6ff"
+GOOD = "#3fd04a"
+BAD = "#ff5c5c"
+WARN = "#ffb02e"
+TIP_BG = "#0b0a08"        # tooltips, like the game's
+ICON_BG = "#0d0c0a"       # behind item icons
+
+# Item quality (poor .. heirloom), as the game draws item names.
+QUALITY = {0: "#9d9d9d", 1: "#ffffff", 2: "#1eff00", 3: "#0070dd", 4: "#a335ee",
+           5: "#ff8000", 6: "#e6cc80", 7: "#00ccff"}
+# Rare blue is hard to read on near-black; the tooltip shade is used instead.
+QUALITY[3] = "#3b9dff"
+
+# Class colours, as in the game's raid frames and chat.
+CLASS = {"Warrior": "#c69b6d", "Paladin": "#f48cba", "Hunter": "#aad372",
+         "Rogue": "#fff468", "Priest": "#ffffff", "Shaman": "#0070dd",
+         "Mage": "#3fc7eb", "Warlock": "#8788ee", "Druid": "#ff7c0a",
+         "Death Knight": "#c41e3a", "Monk": "#00ff98", "Demon Hunter": "#a330c9",
+         "Evoker": "#33937f"}
+CLASS["Shaman"] = "#2f8fff"     # the game's shaman blue is too dark here
+
+# Trade skill difficulty: orange, yellow, green, grey, as the game shows it.
+DIFFICULTY = {0: "#ff8040", 1: "#ffff00", 2: "#40bf40", 3: "#808080"}
+
+# Coin colours for money.
+COIN = {"g": "#ffd100", "s": "#c7c7cf", "c": "#c8602c"}
+
+# ---- fonts -----------------------------------------------------------------
+FAMILY = "Segoe UI"       # replaced at start-up if this machine lacks it
+SIZE = 9
+
+
+def font(size=0, bold=False):
+    """A font tuple at the app's family: size is relative to the base."""
+    return (FAMILY, SIZE + size, "bold" if bold else "normal")
+
+
+def class_colour(cls):
+    return CLASS.get(cls, TEXT)
+
+
+def quality_colour(quality, default=None):
+    return QUALITY.get(quality, default or TEXT)
+
+
+def money(copper):
+    """'1g 22s 82c', '48s 78c', '5c': no leading zero units."""
+    copper = int(copper or 0)
+    g, s, c = copper // 10000, copper // 100 % 100, copper % 100
+    if g:
+        return "%dg %02ds %02dc" % (g, s, c)
+    if s:
+        return "%ds %02dc" % (s, c)
+    return "%dc" % c
+
+
+def apply(root):
+    """Put the theme on the whole application. Call once, right after Tk()."""
+    global FAMILY
+    import tkinter.font as tkfont
+    from tkinter import ttk
+
+    families = set(tkfont.families(root))
+    for name in ("Segoe UI", "Liberation Sans", "Noto Sans", "DejaVu Sans", "Helvetica"):
+        if name in families:
+            FAMILY = name
+            break
+    for named in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont",
+                  "TkCaptionFont", "TkSmallCaptionFont", "TkIconFont", "TkTooltipFont"):
+        try:
+            tkfont.nametofont(named).configure(family=FAMILY, size=SIZE)
+        except Exception:
+            pass
+
+    root.configure(bg=BG)
+    # Plain Tk widgets (lists, text areas, menus, canvases, windows).
+    for pattern, value in (
+            ("*Background", BG), ("*Foreground", TEXT),
+            ("*Listbox.background", PANEL), ("*Listbox.foreground", TEXT),
+            ("*Listbox.selectBackground", SELECT), ("*Listbox.selectForeground", "#ffffff"),
+            ("*Listbox.highlightThickness", 0), ("*Listbox.borderWidth", 0),
+            ("*Listbox.activeStyle", "none"), ("*Listbox.font", font(1)),
+            ("*Text.background", PANEL), ("*Text.foreground", TEXT),
+            ("*Text.insertBackground", TEXT), ("*Text.highlightThickness", 0),
+            ("*Text.borderWidth", 0), ("*Text.selectBackground", SELECT),
+            ("*Canvas.background", BG), ("*Canvas.highlightThickness", 0),
+            ("*Menu.background", PANEL), ("*Menu.foreground", TEXT),
+            ("*Menu.activeBackground", SELECT), ("*Menu.activeForeground", "#ffffff"),
+            ("*Menu.selectColor", GOLD), ("*Menu.borderWidth", 0),
+            ("*Entry.background", PANEL), ("*Entry.foreground", TEXT),
+            ("*Entry.insertBackground", TEXT),
+            ("*Toplevel.background", BG),
+            # The drop-down list of a combobox.
+            ("*TCombobox*Listbox.background", PANEL), ("*TCombobox*Listbox.foreground", TEXT),
+            ("*TCombobox*Listbox.selectBackground", SELECT),
+            ("*TCombobox*Listbox.selectForeground", "#ffffff")):
+        root.option_add(pattern, value)
+
+    style = ttk.Style(root)
+    style.theme_use("clam")          # the only built-in theme that takes colours
+    style.configure(".", background=BG, foreground=TEXT, fieldbackground=PANEL,
+                    bordercolor=BORDER, darkcolor=BG, lightcolor=BG, troughcolor=BG,
+                    selectbackground=SELECT, selectforeground="#ffffff",
+                    insertcolor=TEXT, focuscolor=BG, font=font())
+    style.configure("TFrame", background=BG)
+    style.configure("Panel.TFrame", background=PANEL)
+    style.configure("TLabel", background=BG, foreground=TEXT)
+    style.configure("Dim.TLabel", foreground=DIM)
+    style.configure("Small.TLabel", foreground=DIM, font=font(-1))
+    style.configure("Title.TLabel", foreground=GOLD, font=font(4, True))
+    style.configure("Panel.TLabel", background=PANEL)
+
+    style.configure("TButton", background=HEAD, foreground=TEXT, bordercolor=BORDER,
+                    lightcolor=HEAD, darkcolor=HEAD, padding=(12, 4), relief="flat")
+    style.map("TButton",
+              background=[("disabled", BG), ("pressed", SELECT), ("active", HEAD_ACTIVE)],
+              foreground=[("disabled", FAINT)],
+              bordercolor=[("active", GOLD), ("focus", BORDER)])
+    style.configure("Accent.TButton", foreground=GOLD)
+
+    for widget in ("TCombobox", "TSpinbox", "TEntry"):
+        style.configure(widget, fieldbackground=PANEL, background=HEAD, foreground=TEXT,
+                        arrowcolor=GOLD, bordercolor=BORDER, lightcolor=PANEL,
+                        darkcolor=PANEL, padding=(6, 3), insertcolor=TEXT)
+        style.map(widget, fieldbackground=[("readonly", PANEL), ("disabled", BG)],
+                  foreground=[("disabled", FAINT)],
+                  selectbackground=[("readonly", PANEL)],
+                  selectforeground=[("readonly", TEXT)],
+                  bordercolor=[("focus", GOLD), ("hover", HEAD_ACTIVE)],
+                  background=[("active", HEAD_ACTIVE)])
+
+    style.configure("TCheckbutton", background=BG, foreground=TEXT,
+                    indicatorbackground=PANEL, indicatorforeground=GOLD,
+                    indicatorcolor=PANEL, upperbordercolor=BORDER, lowerbordercolor=BORDER)
+    style.map("TCheckbutton", background=[("active", BG)],
+              indicatorcolor=[("selected", GOLD), ("pressed", HEAD)])
+
+    style.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(8, 6, 8, 0))
+    style.configure("TNotebook.Tab", background=HEAD, foreground=DIM, padding=(16, 6),
+                    bordercolor=BORDER, lightcolor=HEAD, darkcolor=HEAD, font=font(0, True))
+    style.map("TNotebook.Tab",
+              background=[("selected", PANEL), ("active", HEAD_ACTIVE)],
+              foreground=[("selected", GOLD), ("active", TEXT)],
+              lightcolor=[("selected", GOLD)],
+              expand=[("selected", (0, 2, 0, 0))])
+
+    style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT,
+                    rowheight=24, borderwidth=0, relief="flat", font=font())
+    style.map("Treeview", background=[("selected", SELECT)],
+              foreground=[("selected", "#ffffff")])
+    style.configure("Treeview.Heading", background=HEAD, foreground=GOLD, relief="flat",
+                    bordercolor=BORDER, lightcolor=HEAD, darkcolor=HEAD,
+                    padding=(6, 5), font=font(0, True))
+    style.map("Treeview.Heading", background=[("active", HEAD_ACTIVE)],
+              foreground=[("active", GOLD)])
+    style.layout("Treeview", [("Treeview.treearea", {"sticky": "nswe"})])   # no border
+
+    for orient in ("Vertical", "Horizontal"):
+        style.configure("%s.TScrollbar" % orient, background=HEAD, troughcolor=BG,
+                        bordercolor=BG, lightcolor=HEAD, darkcolor=HEAD, arrowcolor=DIM,
+                        gripcount=0, arrowsize=12)
+        style.map("%s.TScrollbar" % orient, background=[("active", HEAD_ACTIVE)],
+                  arrowcolor=[("active", GOLD)])
+
+    style.configure("TPanedwindow", background=BG)
+    style.configure("Sash", sashthickness=6, gripcount=0, background=BORDER)
+    style.configure("TSeparator", background=BORDER)
+    style.configure("Horizontal.TProgressbar", background=GOLD, troughcolor=PANEL,
+                    bordercolor=BORDER, lightcolor=GOLD, darkcolor=GOLD)
+    return style
+
+
+def icon_image(root, size=32):
+    """The window icon, drawn here so no image file is needed: a gold
+    ring on a dark shield, like a guild crest."""
+    import tkinter as tk
+    img = tk.PhotoImage(master=root, width=size, height=size)
+    mid = (size - 1) / 2.0
+    for y in range(size):
+        row = []
+        for x in range(size):
+            d = ((x - mid) ** 2 + (y - mid) ** 2) ** 0.5 / mid
+            if d > 1.0:
+                row.append("#000000" if False else None)
+            elif d > 0.82:
+                row.append(GOLD)
+            elif d > 0.70:
+                row.append("#3a2a08")
+            elif abs(x - mid) < size * 0.09 or abs(y - mid * 0.9) < size * 0.07:
+                row.append(GOLD)
+            else:
+                row.append("#241a08")
+        for x, colour in enumerate(row):
+            if colour:
+                img.put(colour, (x, y))
+    return img

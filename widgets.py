@@ -1,0 +1,196 @@
+"""Widgets shared by every tab of the window: the sortable table, the
+game-style tooltip, and a small "?" help button."""
+
+import tkinter as tk
+from tkinter import ttk
+
+import theme
+
+
+class Table:
+    """One sortable table. Each row carries its own sort values, so the
+    ordering never has to be guessed back out of the formatted text.
+    Rows are striped and the one under the mouse is highlighted."""
+
+    def __init__(self, notebook, title, columns, widths, right_aligned, parent=None,
+                 stretch=None):
+        self.columns = columns
+        # Columns that give up width when the table is narrow (and take
+        # any spare). The first column unless told otherwise.
+        self.stretch = set(stretch) if stretch else None
+        self.keys = {}
+        self.descending = {}
+        self.last_sort = None            # re-applied after a refresh
+        self._hover = None
+
+        # With a parent the table sits inside another tab (the recipe list
+        # under Professions); without one it is a notebook tab of its own.
+        self.frame = ttk.Frame(parent if parent is not None else notebook)
+        if parent is None:
+            notebook.add(self.frame, text=title)
+        self.body = ttk.Frame(self.frame)
+        self.body.pack(side="top", fill="both", expand=True)
+
+        self.tree = ttk.Treeview(self.body, columns=columns, show="headings",
+                                 selectmode="browse")
+        bar = ttk.Scrollbar(self.body, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=bar.set)
+        self.tree.pack(side="left", fill="both", expand=True)
+        bar.pack(side="right", fill="y")
+        # Tag order sets priority: later tags win, so hover beats the stripe.
+        self.tree.tag_configure("stripe", background=theme.STRIPE)
+        self.tree.tag_configure("hover", background=theme.HOVER)
+        self.tree.tag_configure("dim", foreground=theme.DIM)
+        self.tree.bind("<Motion>", self._on_motion, add="+")
+        self.tree.bind("<Leave>", self._on_leave, add="+")
+
+        self.set_columns(columns, widths, right_aligned)
+
+        self.footer = ttk.Label(self.frame, anchor="w", padding=(4, 6),
+                                justify="left", style="Small.TLabel")
+        self.footer.pack(side="bottom", fill="x", before=self.body)
+        # Wrap the footer to the table's width rather than run off the edge.
+        self.footer.bind("<Configure>", lambda e: self.footer.configure(
+            wraplength=max(200, e.width - 12)))
+
+    def set_columns(self, columns, widths, right_aligned):
+        """(Re)define the columns - Professions changes them on refresh."""
+        self.columns = columns
+        self.tree.configure(columns=columns)
+        for column, width in zip(columns, widths):
+            self.tree.heading(column, text=column,
+                              anchor="e" if column in right_aligned else "w",
+                              command=lambda c=column: self.sort(c))
+            stretchy = (column in self.stretch) if self.stretch \
+                else (column == columns[0])
+            self.tree.column(column, width=width, stretch=stretchy,
+                             minwidth=min(width, 40),
+                             anchor="e" if column in right_aligned else "w")
+        if self.last_sort not in columns:
+            self.last_sort = None
+
+    def clear(self):
+        self.tree.delete(*self.tree.get_children(""))
+        self.keys.clear()
+        self._hover = None
+
+    def add(self, values, sort_values, tags=()):
+        tags = tuple(tags)
+        if len(self.keys) % 2:
+            tags += ("stripe",)
+        iid = self.tree.insert("", "end", values=values, tags=tags)
+        self.keys[iid] = sort_values
+        return iid
+
+    def restripe(self):
+        for n, iid in enumerate(self.tree.get_children("")):
+            tags = [t for t in self.tree.item(iid, "tags") if t not in ("stripe", "hover")]
+            if n % 2:
+                tags.append("stripe")
+            if iid == self._hover:
+                tags.append("hover")
+            self.tree.item(iid, tags=tags)
+
+    def sort(self, column, toggle=True):
+        if toggle:
+            self.descending[column] = not self.descending.get(column, False)
+        down = self.descending.get(column, False)
+        self.last_sort = column
+        rows = sorted(self.tree.get_children(""),
+                      key=lambda iid: self.keys[iid].get(column, 0),
+                      reverse=down)
+        for position, iid in enumerate(rows):
+            self.tree.move(iid, "", position)
+        for c in self.columns:          # an arrow on the sorted heading
+            self.tree.heading(c, text=c + ((" ▼" if down else " ▲")
+                                           if c == column else ""))
+        self.restripe()
+
+    def resort(self):
+        """Put back the user's last column sort after the rows are refilled."""
+        if self.last_sort:
+            self.sort(self.last_sort, toggle=False)
+
+    # ---- hover highlight ----------------------------------------------------
+    def _set_hover(self, iid):
+        if iid == self._hover:
+            return
+        for row, add in ((self._hover, False), (iid, True)):
+            if row and self.tree.exists(row):
+                tags = [t for t in self.tree.item(row, "tags") if t != "hover"]
+                if add:
+                    tags.append("hover")
+                self.tree.item(row, tags=tags)
+        self._hover = iid
+
+    def _on_motion(self, event):
+        self._set_hover(self.tree.identify_row(event.y) or None)
+
+    def _on_leave(self, _event):
+        self._set_hover(None)
+
+
+class Tooltip:
+    """A game-style tooltip: dark panel, first line in the item's colour."""
+
+    def __init__(self, root):
+        self.root = root
+        self.window = None
+
+    def hide(self, _event=None):
+        if self.window:
+            self.window.destroy()
+            self.window = None
+
+    def show(self, event, lines, colour=None):
+        self.hide()
+        if not lines:
+            return
+        window = tk.Toplevel(self.root)
+        window.overrideredirect(True)
+        window.attributes("-topmost", True)
+        panel = tk.Frame(window, bg=theme.TIP_BG, highlightbackground=theme.BORDER,
+                         highlightthickness=1)
+        panel.pack()
+        for position, line in enumerate(lines):
+            tk.Label(panel, text=line, bg=theme.TIP_BG, anchor="w", justify="left",
+                     fg=(colour or theme.TEXT) if position == 0 else "#dcdcdc",
+                     font=theme.font(1 if position == 0 else -1, position == 0)
+                     ).pack(fill="x", padx=9, pady=(6 if position == 0 else 1, 0))
+        tk.Frame(panel, bg=theme.TIP_BG, height=7).pack()
+        # Keep it on screen: flip to the left or above near the edges.
+        window.update_idletasks()
+        w, h = window.winfo_reqwidth(), window.winfo_reqheight()
+        x, y = event.x_root + 18, event.y_root + 14
+        if x + w > window.winfo_screenwidth():
+            x = max(0, event.x_root - w - 12)
+        if y + h > window.winfo_screenheight():
+            y = max(0, event.y_root - h - 12)
+        window.geometry("+%d+%d" % (x, y))
+        self.window = window
+
+    def bind(self, widget, lines, colour=None):
+        """Labels inside a frame swallow <Enter>, so bind the children too."""
+        widget.bind("<Enter>", lambda e: self.show(e, lines, colour))
+        widget.bind("<Leave>", self.hide)
+        for child in widget.winfo_children():
+            self.bind(child, lines, colour)
+
+
+def help_button(parent, tooltip, lines, title="How this tab works"):
+    """A small gold "?" that shows a tab's explanation on hover, so the
+    explanation doesn't take a row of the window."""
+    label = tk.Label(parent, text="?", fg=theme.BG, bg=theme.GOLD, width=2,
+                     font=theme.font(0, True), cursor="question_arrow")
+    label.bind("<Enter>", lambda e: tooltip.show(e, [title] + list(lines), theme.GOLD))
+    label.bind("<Leave>", tooltip.hide)
+    return label
+
+
+def wrap(text, width=70):
+    """Tooltip lines from a paragraph."""
+    import textwrap
+    out = []
+    for para in text.split("\n"):
+        out += textwrap.wrap(para, width) or [""]
+    return out
