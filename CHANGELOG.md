@@ -1,5 +1,11 @@
 # What's new
 
+## 1.2.2
+
+- Market: **Look it up on wow-forever.gg** (under the table, or right-click a row) opens
+  the item on WoW Forever (wow-forever.gg) in your browser, which says where Forever's
+  own recipes come from.
+
 ## 1.2.1
 
 - Market: Made by shows each character's name in their skill-up colour (orange,

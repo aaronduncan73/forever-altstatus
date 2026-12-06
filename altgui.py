@@ -68,6 +68,8 @@ except ImportError:
 ROLES_FILE = os.path.join(HERE, "gear-roles.json")       # role picked per character
 SETTINGS_FILE = os.path.join(HERE, "altstatus-settings.json")
 WOWHEAD_ITEM_PAGE = "https://www.wowhead.com/forever/item=%d"
+# wow-forever.gg's item finder (it shows where an item or its recipe comes from).
+FOREVER_GG_ITEM = "https://wow-forever.gg/db/find/?item=%d"
 WOWHEAD_QUEST_PAGE = "https://www.wowhead.com/forever/quest=%d"
 # auto_download: look up missing icons and item names on Wowhead without being
 # asked (when a bags window opens, a character is picked on the Equipment tab,
@@ -4085,7 +4087,9 @@ def launch(sv_dir):
              "now. Recipes nobody has yet are in italics, with How to learn from "
              "AtlasLoot's recipe data (trainer unless a recipe item teaches it, ? where "
              "AtlasLoot doesn't say for a Forever recipe); untick "
-             "Recipes they could learn to hide them.")
+             "Recipes they could learn to hide them. Look it up on wow-forever.gg "
+             "(under the table, or right-click a row) opens the item on that site, which "
+             "says where Forever's own recipes come from.")
     add_help(market_frame, "Selling",
              "What your shown characters hold in bags, bank and mail that has an auction "
              "price, most valuable first, at the usual price. Listed is how many were up "
@@ -4151,6 +4155,15 @@ def launch(sv_dir):
     for value, colour in theme.DIFFICULTY.items():
         chart_who.tag_configure("c%d" % value, foreground=colour)
     chart_who.tag_configure("label", foreground=theme.DIM)
+    chart_who.tag_configure("link", foreground=theme.LINK, underline=True)
+
+    def open_forever_gg(_event=None):
+        import webbrowser
+        if chart_state["item"]:
+            webbrowser.open(FOREVER_GG_ITEM % chart_state["item"])
+    chart_who.tag_bind("link", "<Button-1>", open_forever_gg)
+    chart_who.tag_bind("link", "<Enter>", lambda e: chart_who.configure(cursor="hand2"))
+    chart_who.tag_bind("link", "<Leave>", lambda e: chart_who.configure(cursor="arrow"))
     chart_note = ttk.Label(chart_box, anchor="w", padding=(4, 0, 4, 4),
                            style="Small.TLabel", justify="left")
     chart_note.pack(side="top", fill="x")
@@ -4405,7 +4418,7 @@ def launch(sv_dir):
             if not craft["makers"]:
                 how = craft.get("source") or "trainer"
                 if how == "unknown":
-                    how = "not known (a Forever recipe AtlasLoot has no source for)"
+                    how = "not in AtlasLoot (a Forever recipe)"
                 if craft.get("recipe_item"):
                     recipe = market.get(craft["recipe_item"])
                     recipe_name = market_name(craft["recipe_item"])
@@ -4414,10 +4427,11 @@ def launch(sv_dir):
                         how, ", %s at the auction house" % money(altdata.usual_price(recipe))
                         if recipe else "")
                 chart_who.insert("end", "How to learn ", "label")
-                chart_who.insert("end", how)
-            chart_who.pack(side="top", fill="x", before=chart_note)
-        else:
-            chart_who.pack_forget()
+                chart_who.insert("end", how + "    ")
+        # Linking is free under wow-forever.gg's licence (automatic lookups
+        # would need their written permission), so the page opens in the browser.
+        chart_who.insert("end", "Look it up on wow-forever.gg", "link")
+        chart_who.pack(side="top", fill="x", before=chart_note)
         chart_who.configure(state="disabled")
         if craft:
             bits = []
@@ -4696,6 +4710,15 @@ def launch(sv_dir):
         return [("Item details", lambda: open_item(item)),
                 ("Open on Wowhead", wowhead_link(WOWHEAD_ITEM_PAGE, item))]
     items_tab.context_menu(items_menu)
+
+    def market_menu(iid):
+        if iid not in market_rows:
+            return []
+        item = market_rows[iid][0]
+        return [("Item details", lambda: open_item(item)),
+                ("Look it up on wow-forever.gg", wowhead_link(FOREVER_GG_ITEM, item)),
+                ("Open on Wowhead", wowhead_link(WOWHEAD_ITEM_PAGE, item))]
+    market_tab.context_menu(market_menu)
 
     # ---- wire the picker up -----------------------------------------------
     # When a tab has nothing to show, say which addon it needs rather than
