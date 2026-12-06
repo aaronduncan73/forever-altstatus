@@ -648,6 +648,7 @@ def launch(sv_dir):
         return (equipment.get(name) or {}).get("full")
 
     PORTRAIT_FILL = 0.82
+    ARMORY_MIN_LEVEL = 10                # Blizzard's armory skips lower levels
 
     def portrait_photo(name, height, width=300):
         """The character's armory picture, trimmed to the figure and scaled
@@ -705,7 +706,9 @@ def launch(sv_dir):
             try:
                 armory.fetch(full, region)
                 err = None
-            except Exception as problem:            # offline, no page, ...
+            except LookupError as problem:          # no page or picture
+                err = problem
+            except Exception as problem:            # offline, ...
                 errlog.note()
                 err = problem
             root.after(0, lambda: done(err))
@@ -718,6 +721,8 @@ def launch(sv_dir):
                     draw_doll(name)
             else:
                 portraits["failed"][name] = str(err)
+                if doll_shown["name"] == name:
+                    draw_doll(name)
                 if force:
                     say("No armory picture for %s." % name, [str(err)])
         threading.Thread(target=work, daemon=True).start()
@@ -774,7 +779,7 @@ def launch(sv_dir):
                 and name not in doll_shown["fetched"]:
             doll_shown["fetched"].add(name)
             run_fetch(missing, True, False)
-        if auto_var.get():
+        if auto_var.get() and (by_name.get(name) or {}).get("level", 0) >= ARMORY_MIN_LEVEL:
             fetch_portrait(name)
 
     def draw_doll(name):
@@ -833,6 +838,15 @@ def launch(sv_dir):
             box.pack()
             text.pack()
 
+        def make_room():
+            # Move the divider so the gear names beside the middle column
+            # aren't cut short.
+            doll.update_idletasks()
+            want = doll.winfo_reqwidth()
+            total = equip_split.winfo_width()
+            if total >= 100 and equip_split.sashpos(0) < want:
+                equip_split.sashpos(0, max(360, min(want, total - 600)))
+
         if picture:
             # Widen the doll's side of the divider for it if the upgrade
             # lists can spare the room (they keep 600 pixels); otherwise
@@ -849,10 +863,28 @@ def launch(sv_dir):
                 # with each figure's width.
                 grid.columnconfigure(2, minsize=max(220, room) // 2 + 8)
                 tile.grid(row=0, column=2, rowspan=len(LEFT_SLOTS), padx=4, sticky="s")
-                doll.update_idletasks()
-                want = doll.winfo_reqwidth()
-                if total >= 100 and equip_split.sashpos(0) < want:
-                    equip_split.sashpos(0, max(360, min(want, total - 600)))
+                make_room()
+        elif portrait_var.get() and armory and full_name(name):
+            # Say why there's no picture rather than leave a silent gap.
+            if row["level"] < ARMORY_MIN_LEVEL:
+                why = "No armory picture yet:\nthe armory shows\ncharacters from\nlevel %d" \
+                    % ARMORY_MIN_LEVEL
+            elif name in portraits["busy"]:
+                why = "Fetching the\narmory picture..."
+            elif name in portraits["failed"]:
+                why = "No armory picture.\nRight-click to\ntry again"
+            else:
+                why = None
+            if why:
+                note = tk.Label(grid, text=why, bg=DOLL_BG, fg=DOLL_DIM,
+                                font=theme.font(-1, False, True), justify="center")
+                note.grid(row=0, column=2, rowspan=len(LEFT_SLOTS), padx=12)
+                make_room()
+                if name in portraits["failed"]:
+                    bind_tip(note, ["No armory picture for %s" % name,
+                                    portraits["failed"][name],
+                                    "Right-click to try again"])
+                    note.bind("<Button-3>", lambda e: fetch_portrait(name, force=True))
 
     def on_pick(_event=None):
         picked = chooser.curselection()

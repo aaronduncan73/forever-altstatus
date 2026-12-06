@@ -140,7 +140,7 @@ The window has these tabs:
   **quest log** by zone with each quest's step in its chain and who to hand it in to (the
   Zones tab's **Quest log** button opens the same).
 - **Equipment**: a paper doll for any character, with the character's picture from
-  Blizzard's armory in the middle (click it for their armory page). Click a worn item for
+  Blizzard's armory in the middle (click it for their armory page; the armory only lists characters from level 10). Click a worn item for
   its details: its stats, the random bonus it rolled ("of the Monkey"), its enchant, and
   the best upgrades found for that slot. **Find upgrades**, which lists quest
   rewards, dungeon drops and craftable items near the character's level that beat what

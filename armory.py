@@ -103,7 +103,7 @@ def fetch(full_name, region="us"):
     try:
         page = _get(page_url(full_name, region))
     except urllib.error.HTTPError as err:
-        if err.code == 404:
+        if err.code in (404, 500):   # the armory sends 500 for unknown characters
             raise LookupError("the armory has no page for %s" % full_name)
         raise
     url = picture_url(page)
