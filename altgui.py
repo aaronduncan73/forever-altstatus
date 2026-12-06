@@ -1549,10 +1549,14 @@ def launch(sv_dir):
     upgrade_tab.tree.configure(selectmode="extended")   # Ctrl/Shift-click several
     compare_windows = []
 
-    def compare_selected(_event=None):
-        """A window comparing the selected upgrades with what each would
-        replace: one column per item, equipped first, stat by stat."""
-        picked = [i for i in upgrade_tab.tree.selection() if i in upgrade_details]
+    def compare_selected(_event=None, picked=None):
+        """Compare the selected upgrades with what each would replace: one
+        column per item, equipped first, stat by stat. One or two upgrades
+        for one slot fit in the details panel; more get a window."""
+        if picked is None:              # from the button: a fresh start in the panel
+            picked = [i for i in upgrade_tab.tree.selection() if i in upgrade_details]
+            nav["stack"].clear()
+        picked = [i for i in picked if i in upgrade_details]
         if not picked:
             upgrade_note.configure(text="Select one or more upgrades first (Ctrl-click or "
                                         "Shift-click for several), then Compare.")
@@ -1584,9 +1588,21 @@ def launch(sv_dir):
                                 source_text(sources[0]) if sources else "", sid,
                                 r["item"], cached.get("quality")))
 
-        win = child_window("Compare - %s" % who)
-        win.configure(bg=DOLL_BG)
-        compare_windows.append(win)
+        in_panel = len(columns) <= 3
+        LEGEND = ("Green is more than the worn item it would replace, red is less, "
+                  "yellow is the same. Points are the role's stat weights, as in the "
+                  "Gain column. Stats: foreverbuilds item database, or Wowhead's "
+                  "tooltip.")
+        if in_panel:
+            text = detail_window(("compare", who, tuple(picked)), "Compare",
+                                 lambda: compare_selected(picked=list(picked)))
+            if text is None:
+                return
+            rich_text(text, [("Compare for %s\n" % who, "head")])
+        else:
+            win = child_window("Compare - %s" % who)
+            win.configure(bg=DOLL_BG)
+            compare_windows.append(win)
         UP, DOWN, SAME = theme.GOOD, theme.BAD, theme.GOLD     # increase / decrease / same
         TEXT, DIM = theme.TEXT, DOLL_DIM
 
@@ -1611,15 +1627,23 @@ def launch(sv_dir):
         # A grid of labels rather than a table, so every cell can have its own
         # colour: each upgrade's figure is green above, red below and yellow
         # level with the worn item it would replace.
-        outer = tk.Frame(win, bg=DOLL_BG)
-        outer.pack(fill="both", expand=True)
-        canvas = tk.Canvas(outer, bg=DOLL_BG, highlightthickness=0)
-        xbar = ttk.Scrollbar(outer, orient="horizontal", command=canvas.xview)
-        canvas.configure(xscrollcommand=xbar.set)
-        canvas.pack(side="top", fill="both", expand=True)
-        xbar.pack(side="bottom", fill="x")
-        grid = tk.Frame(canvas, bg=DOLL_BG, padx=10, pady=10)
-        canvas.create_window(0, 0, window=grid, anchor="nw")
+        if in_panel:
+            canvas = None
+            grid = tk.Frame(text, bg=DOLL_BG, pady=4)
+            text.configure(state="normal")
+            text.window_create("end", window=grid)
+            text.insert("end", "\n\n" + LEGEND + "\n", ("dim",))
+            text.configure(state="disabled")
+        else:
+            outer = tk.Frame(win, bg=DOLL_BG)
+            outer.pack(fill="both", expand=True)
+            canvas = tk.Canvas(outer, bg=DOLL_BG, highlightthickness=0)
+            xbar = ttk.Scrollbar(outer, orient="horizontal", command=canvas.xview)
+            canvas.configure(xscrollcommand=xbar.set)
+            canvas.pack(side="top", fill="both", expand=True)
+            xbar.pack(side="bottom", fill="x")
+            grid = tk.Frame(canvas, bg=DOLL_BG, padx=10, pady=10)
+            canvas.create_window(0, 0, window=grid, anchor="nw")
 
         def draw():
             for child in grid.winfo_children():
@@ -1630,8 +1654,10 @@ def launch(sv_dir):
                 label = tk.Label(grid, text=text, bg=DOLL_BG, fg=fg, anchor=anchor,
                                  justify="center" if anchor == "center" else "left",
                                  font=(theme.FAMILY, 9, "bold" if bold else "normal"),
-                                 wraplength=190 if anchor == "center" else 0)
-                label.grid(row=row, column=col, sticky="ew", padx=8, pady=1, **grid_opts)
+                                 wraplength=105 if in_panel else
+                                 (190 if anchor == "center" else 0))
+                label.grid(row=row, column=col, sticky="ew", padx=4 if in_panel else 8,
+                           pady=1, **grid_opts)
                 return label
 
             # Headings: icon, name in its quality colour, worn or not.
@@ -1709,18 +1735,17 @@ def launch(sv_dir):
             section("Score for %s" % role_var.get())
             compared("Points", lambda c: c[2], as_text=lambda v: "%.1f" % v, places=1)
             grid.update_idletasks()
-            canvas.configure(scrollregion=(0, 0, grid.winfo_reqwidth(),
-                                           grid.winfo_reqheight()),
-                             height=grid.winfo_reqheight())
+            if canvas is not None:
+                canvas.configure(scrollregion=(0, 0, grid.winfo_reqwidth(),
+                                               grid.winfo_reqheight()),
+                                 height=grid.winfo_reqheight())
 
-        win.draw = draw
         draw()
+        if in_panel:
+            return
+        win.draw = draw
         tk.Label(win, bg=DOLL_BG, fg=DIM, padx=10, pady=6, justify="left",
-                 wraplength=640, anchor="w",
-                 text="Green is more than the worn item it would replace, red is less, "
-                      "yellow is the same. Points are the role's stat weights, as in the "
-                      "Gain column. Stats: foreverbuilds item database, or Wowhead's "
-                      "tooltip.").pack(fill="x")
+                 wraplength=640, anchor="w", text=LEGEND).pack(fill="x")
         win.update_idletasks()
         win.geometry("%dx%d" % (min(grid.winfo_reqwidth() + 24,
                                     root.winfo_screenwidth() - 80),
@@ -2129,9 +2154,7 @@ def launch(sv_dir):
         elif kind == "quest":
             open_quest(value)
         elif kind == "compare":
-            if upgrade_tab.tree.exists(value):
-                upgrade_tab.tree.selection_set(value)
-                compare_selected()
+            compare_selected(picked=[value])
         elif kind == "url":
             import webbrowser
             webbrowser.open(value)
@@ -2896,14 +2919,23 @@ def launch(sv_dir):
     for value, colour in DIFFICULTY_FG.items():
         recipe_tab.tree.tag_configure("d%d" % value, foreground=colour)
     recipe_tab.footer.pack_forget()
+    # The reagents are in the details panel now (click a recipe), so the list
+    # keeps to the columns worth scanning and sorting.
+    recipe_tab.tree.configure(displaycolumns=("Recipe", "Category", "Skill-up", "Can make",
+                                              "Vendor cost"))
     add_help(prof_frame, "Recipes",
-             "Skill-up chance: orange always, yellow usually, green sometimes, grey never. "
-             "Can make counts bags and bank (not mail), as AltsForever does.")
+             "Click a recipe for its reagents, what this character has of each, and what "
+             "the vendor ones cost. Skill-up chance: orange always, yellow usually, green "
+             "sometimes, grey never. Can make counts bags and bank (not mail), as "
+             "AltsForever does.")
 
     picked_prof = {"who": None, "prof": None}
 
+    recipe_rows = {}                     # recipe list row -> (recipe, who, profession)
+
     def show_recipes():
         recipe_tab.clear()
+        recipe_rows.clear()
         who, prof = picked_prof["who"], picked_prof["prof"]
         if not who or who not in visible():
             recipe_heading.configure(
@@ -2955,7 +2987,7 @@ def launch(sv_dir):
             gathered_text = ", ".join(gathered) or \
                 ("-" if bought else "(reagents not recorded)")
             bought_text = ", ".join(bought) or "-"
-            recipe_tab.add(
+            recipe_rows[recipe_tab.add(
                 (r["name"] + made, r["category"] or "-",
                  DIFFICULTY.get(colour, "?"),
                  "" if r["can_make"] is None else r["can_make"],
@@ -2967,7 +2999,7 @@ def launch(sv_dir):
                  "Gathered / crafted (have)": gathered_text.lower(),
                  "Vendor (have, each)": bought_text.lower(),
                  "Vendor cost": cost_sort},
-                tags=("d%d" % colour,) if colour is not None else ())
+                tags=("d%d" % colour,) if colour is not None else ())] = (r, who, prof)
 
         bits = ["%s - %s %d/%d" % (who, prof, entry["skill"], entry["max"]),
                 "%d recipes" % len(entry["recipes"])]
@@ -3557,6 +3589,63 @@ def launch(sv_dir):
         if p and who:
             show_place_details(p, who)
 
+    SKILL_UP = {0: "always gives a skill point", 1: "usually gives a skill point",
+                2: "sometimes gives a skill point", 3: "no longer gives skill points"}
+
+    def open_recipe(iid):
+        if iid not in recipe_rows:
+            return
+        r, who, prof = recipe_rows[iid]
+        text = detail_window(("recipe", who, prof, r["name"]), r["name"],
+                             lambda: open_recipe(iid))
+        if text is None:
+            return
+        colour = r["colour"]
+        text.tag_configure("q", foreground=DIFFICULTY_FG.get(colour, theme.TEXT),
+                           font=theme.font(3, True))
+        parts = [(r["name"] + "\n", "q")]
+        sub = [x for x in (prof, r["category"]) if x]
+        parts.append(("  \u00b7  ".join(sub) + "\n", "dim"))
+        if colour is not None:
+            parts.append(("%s for %s%s\n" % (
+                SKILL_UP[colour][0].upper() + SKILL_UP[colour][1:], who,
+                " (grey at %d)" % r["grey"] if r.get("grey") else ""), ""))
+        if r["item"]:
+            parts.append(("Makes: ", "sub"))
+            parts.append((("%d x " % r["made"]) if r["made"] > 1 else "", ""))
+            parts.append((item_name(r["item"]), "", ("item", r["item"])))
+            parts.append(("\n", ""))
+        if r["can_make"] is not None:
+            parts.append(("%s can make %d now (bags and bank)\n" % (who, r["can_make"]),
+                          "gain" if r["can_make"] else "dim"))
+        parts.append(("\nReagents\n", "sub"))
+        total, known = 0, True
+        if not r["reagents"]:
+            parts.append(("Not recorded yet: open the profession window in game.\n", "dim"))
+        for item_id, qty, have in r["reagents"]:
+            parts.append(("\t%d x\t" % qty, ""))
+            parts.append((item_name(item_id), "", ("item", item_id)))
+            parts.append(("   have %d" % have, "gain" if have >= qty else "bad"))
+            if item_id in vendor_ids:
+                each = vendor_prices.get(item_id)
+                if each is None:
+                    known = False
+                    parts.append(("   vendor, price not seen yet", "dim"))
+                else:
+                    total += each * qty
+                    parts.append(("   vendor %s each" % coin(each), "dim"))
+            parts.append(("\n", ""))
+        if any(i in vendor_ids for i, _q, _h in r["reagents"]):
+            parts.append(("\nVendor reagents cost %s%s per craft\n" % (
+                coin(total) if total else "", "" if known else " + ?"), ""))
+        if r["item"]:
+            parts += [("\n", ""), ("Open what it makes on Wowhead", "",
+                                   ("url", WOWHEAD_ITEM_PAGE % r["item"]))]
+        rich_text(text, parts)
+        if r["item"]:
+            add_item_picture(text, r["item"], ("recipe", who, prof, r["name"]))
+
+    on_click(recipe_tab, open_recipe)
     on_click(upgrade_tab, open_upgrade)
     on_click(places_tab, open_place_row)
     on_click(zone_quests, lambda iid: quest_rows.get(iid) and open_quest(quest_rows[iid]))
