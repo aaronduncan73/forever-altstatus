@@ -809,7 +809,67 @@ def load_all(sv_dir):
         "reputation": collect_reputation(sv_dir, af),
         "skills": collect_skills(af),
         "bags": collect_bags(sv_dir),
+        "quest_logs": collect_quest_logs(sv_dir),
     }
+
+
+def _as_list(value):
+    """luasv hands Lua arrays back as dicts keyed from 1."""
+    if isinstance(value, dict):
+        return [value[k] for k in sorted(value) if isinstance(k, int)]
+    return list(value or [])
+
+
+def collect_quest_logs(sv_dir):
+    """-> {character: {questID}}: the quests in each character's log.
+
+    Two sources, and the newer one wins for each character:
+    - DataStore_Quests, a copy of the log taken at logout. Each quest is
+      packed in one number: bit 0 is 0, bits 1-5 the header (zone) number,
+      bits 6-23 the quest ID; higher bits hold other details.
+    - Questie's journey, which notes every quest accepted, completed and
+      abandoned as it happens.
+    """
+    out, when = {}, {}
+    index = _load(sv_dir, "DataStore.lua")
+    ids = (index.get("DataStore_CharacterIDs") or {}).get("Set") or {}
+    names = {number: key.split("..", 1)[-1] for key, number in ids.items()}
+    records = _load(sv_dir, "DataStore_Quests.lua").get("DataStore_Quests_Characters") or {}
+    if not isinstance(records, dict):
+        records = dict(enumerate(_as_list(records), 1))
+    for number, record in records.items():
+        who = names.get(number)
+        if not who or not isinstance(record, dict):
+            continue
+        log = set()
+        for packed in _as_list(record.get("Quests")):
+            if isinstance(packed, int) and packed % 2 == 0 and packed >= 64:
+                log.add((packed >> 6) & 0x3FFFF)
+        out[short(who)] = log
+        when[short(who)] = record.get("lastUpdate") or 0
+
+    questie = _load(sv_dir, "Questie.lua").get("QuestieConfig") or {}
+    for key, data in (questie.get("char") or {}).items():
+        if not isinstance(data, dict):
+            continue
+        events = _as_list(data.get("journey"))
+        quest_events = [e for e in events if isinstance(e, dict)
+                        and e.get("Event") == "Quest" and e.get("Quest")]
+        if not quest_events:
+            continue
+        latest = max(e.get("Timestamp") or 0 for e in quest_events)
+        who = short(key)
+        if who in out and when.get(who, 0) > latest:
+            continue                       # DataStore's copy is newer
+        log = set()
+        for e in quest_events:
+            if e.get("SubType") == "Accept":
+                log.add(e["Quest"])
+            else:                          # Complete, Abandon
+                log.discard(e["Quest"])
+        done = data.get("complete") or {}
+        out[who] = {q for q in log if not done.get(q)}
+    return out
 
 
 def newest_logout(characters):
@@ -878,6 +938,7 @@ def launch(sv_dir):
     factions, reps, faction_groups = loaded["reputation"]
     skills = loaded["skills"]
     bags = loaded["bags"]
+    quest_logs = loaded["quest_logs"]
 
     def ordered_names():
         return sorted(by_name, key=lambda n: (-by_name[n]["level"], n.lower()))
@@ -2479,8 +2540,11 @@ def launch(sv_dir):
             where += "  -  %s" % q["zone"]
         parts.append((where + "\n", "dim"))
         done = plan.completed.get(who, set()) if who else set()
+        in_log = quest_logs.get(who, set()) if who else set()
         if who and quest_id in done:
             parts.append(("%s has done this quest.\n" % who, "gain"))
+        elif who and quest_id in in_log:
+            parts.append(("In %s's quest log.\n" % who, "gain"))
         elif who and row and zone_state.get("obj") is not None:
             base = zone_state["obj"].base_xp.get(quest_id)
             if base:
@@ -2502,6 +2566,9 @@ def launch(sv_dir):
                     text_ += " (item)"
                 parts.append(((", " if n else "") + text_, ""))
             parts.append(("\n", ""))
+        # The chain first: where the character is up to and what's next.
+        chain = quest_chain(quest_id, who, done, in_log)
+        parts += chain
         people("Starts with", q["starts"])
         people("Hand in to", q["ends"])
         if q["text"]:
@@ -2534,7 +2601,8 @@ def launch(sv_dir):
                 parts.append(("\t%+d %s\n" % (value, factions.get(faction)
                                                or "faction %d" % faction),
                               "gain" if value > 0 else "bad"))
-        for label, quests in (("Comes after", q["pre"]), ("Leads to", q["next"])):
+        for label, quests in (() if chain else
+                              (("Comes after", q["pre"]), ("Leads to", q["next"]))):
             if quests:
                 parts.append(("\n%s: " % label, "sub"))
                 for n, (qid, name) in enumerate(quests):
@@ -2546,6 +2614,134 @@ def launch(sv_dir):
         parts += [("\n", ""), ("Open on Wowhead", "",
                                 ("url", WOWHEAD_QUEST_PAGE % quest_id))]
         rich_text(text, parts)
+
+    def quest_zone_xp():
+        """The ZoneXP reader (Questie's quest list), made on first use."""
+        if zone_state.get("obj") is None and planner.get("obj") is not None:
+            try:
+                zone_state["obj"] = gearplan.ZoneXP(sv_dir, db=planner["obj"].db,
+                                                    zones=planner["obj"].zones)
+            except Exception:
+                return None
+        return zone_state.get("obj")
+
+    def quest_chain(quest_id, who, done, in_log):
+        """The 'Quest chain' part of a quest's details: every step with where
+        `who` is up to, then how to carry on (or pick the chain up)."""
+        zx = quest_zone_xp()
+        row = by_name.get(who) or {}
+        if zx is None:
+            return []
+        try:
+            steps = zx.chain(quest_id, row.get("class"), row.get("race"))
+        except Exception:
+            return []
+        if not steps:
+            return []
+        level = row.get("level") or 0
+
+        def state(qid):
+            info = zx.info(qid) or {}
+            if qid in done:
+                return "done"
+            if qid in in_log:
+                return "log"
+            if any(x in done for x in (info.get("exclusive") or ())):
+                return "skipped"
+            if info.get("pre_all") and not all(x in done for x in info["pre_all"]):
+                return "locked"
+            if info.get("pre_any") and not any(x in done for x in info["pre_any"]):
+                return "locked"
+            if level and info.get("req", 0) > level:
+                return "level"
+            return "open"
+
+        marks = {"done": ("\u2713", "gain"), "log": ("\u25b6", "gain"),
+                 "open": ("\u25cb", ""), "level": ("\u25cb", "dim"),
+                 "locked": ("\u00b7", "dim"), "skipped": ("\u2013", "dim")}
+        notes = {"done": "done", "log": "in the log", "open": "can take it now",
+                 "skipped": "not needed: another choice was taken"}
+        states = {qid: state(qid) for qid, _step in steps}
+        parts = [("\nQuest chain (%d quests)" % len(steps), "sub")]
+        if who:
+            parts.append(("  for %s" % who, "dim"))
+        parts.append(("\n", ""))
+        for qid, step in steps:
+            info = zx.info(qid) or {}
+            mark, style = marks[states[qid]]
+            parts.append(("%s  %d. " % (mark, step), style))
+            parts.append((info.get("name") or "quest %d" % qid,
+                          "sub" if qid == quest_id else "", ("quest", qid)))
+            note = notes.get(states[qid])
+            if states[qid] == "level":
+                note = "needs level %d" % info["req"]
+            elif states[qid] == "locked":
+                note = "after the steps before it"
+            parts.append(("  [%d]  %s\n" % (info.get("level") or 0, note), "dim"))
+
+        # Where to go from here.
+        plan = planner["obj"]
+        current = [qid for qid, _s in steps if states[qid] == "log"]
+        ready = [qid for qid, _s in steps if states[qid] == "open"]
+        waiting = [qid for qid, _s in steps if states[qid] == "level"]
+        parts.append(("\nWhat next\n", "sub"))
+
+        def where(givers):
+            bits = []
+            for kind, _x, name, zone in givers[:3]:
+                if kind == "item":
+                    bits.append("the item %s (it starts the quest when you loot "
+                                "and read it)" % name)
+                elif kind == "object":
+                    bits.append("%s, an object you click%s" % (
+                        name, " in %s" % zone if zone else ""))
+                else:
+                    bits.append(name + (" in %s" % zone if zone else ""))
+            if len(givers) > 3:
+                bits.append("or %d others" % (len(givers) - 3))
+            return ", ".join(bits) if bits else "someone Questie doesn't know"
+
+        def details(qid):
+            try:
+                return plan.db.quest_details(qid, plan.zones) or {}
+            except Exception:
+                return {}
+        if current:
+            for qid in current:
+                d = details(qid)
+                parts.append((d.get("name") or "quest %d" % qid, "", ("quest", qid)))
+                parts.append((" is in the log. ", ""))
+                if d.get("ends"):
+                    parts.append(("Finish it and hand it in to %s.\n" % where(d["ends"]), ""))
+                else:
+                    parts.append(("\n", ""))
+        if ready and not current:
+            qid = ready[0]
+            d = details(qid)
+            first = all(states[x] != "done" for x, _s in steps)
+            parts.append(("To %s the chain, pick up " % ("start" if first else "carry on"), ""))
+            parts.append((d.get("name") or "quest %d" % qid, "", ("quest", qid)))
+            parts.append((" from %s." % where(d.get("starts") or []), ""))
+            req = (zx.info(qid) or {}).get("req") or 0
+            if req > 1:
+                parts.append((" It needs level %d." % req, "dim"))
+            parts.append(("\n", ""))
+            for extra in ready[1:3]:
+                d = details(extra)
+                parts.append(("Also open: ", "dim"))
+                parts.append((d.get("name") or "quest %d" % extra, "", ("quest", extra)))
+                parts.append((" from %s.\n" % where(d.get("starts") or []), "dim"))
+        elif not current and waiting:
+            qid = waiting[0]
+            info = zx.info(qid) or {}
+            parts.append(("The next step, ", ""))
+            parts.append((info.get("name") or "quest %d" % qid, "", ("quest", qid)))
+            parts.append((", needs level %d (%s is %d).\n" % (info["req"], who, level), ""))
+        elif not current and all(states[x] in ("done", "skipped") for x, _s in steps):
+            parts.append(("%s has finished this chain.\n" % who, "gain"))
+        elif not current:
+            parts.append(("Nothing in the chain can be picked up yet.\n", "dim"))
+        return parts
 
     def hit_where(s, with_zone=False):
         """Where one upgrade comes from, for the details pane."""
@@ -2891,7 +3087,10 @@ def launch(sv_dir):
              "Find upgrades on the Equipment tab).")
     add_help(zone_frame, "Quests",
              "Click a zone to list its quests, and click a quest for its details "
-             "(who gives it, objectives, rewards). Quests that need an earlier one in the "
+             "(who gives it, objectives, rewards). If it is part of a chain, the details "
+             "list every quest in it with where the character is up to (done, in the "
+             "quest log, can take now, needs a level) and say what to do next: who to "
+             "hand in to, or where to pick the chain up. Quests that need an earlier one in the "
              "chain are listed when that one is also within reach.")
     zone_rows = {}                       # zone table row -> (zone, upgrades there)
     quest_rows = {}                      # quest list row -> questID
@@ -4133,7 +4332,7 @@ def launch(sv_dir):
     def apply(fresh):
         nonlocal characters, equipment, prof_names, prof_rows, items, by_name, order
         nonlocal prof_from_skillet, recipes, item_names, vendor_ids, vendor_prices
-        nonlocal factions, reps, faction_groups, skills, bags
+        nonlocal factions, reps, faction_groups, skills, bags, quest_logs
         old_profs = prof_names
         characters = fresh["characters"]
         equipment = fresh["equipment"]
@@ -4145,6 +4344,7 @@ def launch(sv_dir):
         factions, reps, faction_groups = fresh["reputation"]
         skills = fresh["skills"]
         bags = fresh["bags"]
+        quest_logs = fresh["quest_logs"]
         by_name = {short(r["name"]): r for r in characters}
         order = ordered_names()
         if prof_names != old_profs:
