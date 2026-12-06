@@ -1,0 +1,157 @@
+"""Tests for the parts of Forever Alt Status that don't need a window.
+
+    python -m unittest discover tests        (from the folder with the scripts)
+
+tests/sample-sv holds small made-up saved files in the addons' own formats,
+with invented characters (Ada and Bram), so nothing here depends on anyone's
+real game data.
+"""
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+SAMPLE = os.path.join(HERE, "sample-sv")
+
+import altdata          # noqa: E402
+import armory           # noqa: E402
+import gearplan         # noqa: E402
+import luasv            # noqa: E402
+import theme            # noqa: E402
+
+
+class LuaReading(unittest.TestCase):
+    def test_tables_lists_and_values(self):
+        data = luasv.load('X = { ["a"] = 1, ["b"] = "two", [3] = true, '
+                          '["list"] = { 10, 20, }, ["neg"] = -1.5, }')["X"]
+        self.assertEqual(data["a"], 1)
+        self.assertEqual(data["b"], "two")
+        self.assertIs(data[3], True)
+        self.assertEqual(altdata._as_list(data["list"]), [10, 20])
+        self.assertEqual(data["neg"], -1.5)
+
+    def test_escaped_strings(self):
+        data = luasv.load(r'Y = { ["s"] = "say \"hi\"\nbye", }')["Y"]
+        self.assertEqual(data["s"], 'say "hi"\nbye')
+
+
+class SmallHelpers(unittest.TestCase):
+    def test_short_names(self):
+        self.assertEqual(altdata.short("Ada-Default"), "Ada")
+        self.assertEqual(altdata.short("Bram - Default"), "Bram")
+
+    def test_money(self):
+        self.assertEqual(theme.money(12282), "1g 22s 82c")
+        self.assertEqual(theme.money(4878), "48s 78c")
+        self.assertEqual(theme.money(5), "5c")
+        self.assertEqual(altdata.money(0), "-")
+
+    def test_standing(self):
+        self.assertEqual(altdata.standing(0), ("Neutral", 0, 3000))
+        self.assertEqual(altdata.standing(3100)[0], "Friendly")
+        self.assertEqual(altdata.standing(42999)[0], "Exalted")
+        self.assertEqual(altdata.standing(-2000)[0], "Unfriendly")
+        self.assertEqual(altdata.standing(-3500)[0], "Hostile")
+
+    def test_next_rank(self):
+        self.assertEqual(altdata.next_rank("Mining", 57, 75, 11)[0], "ready")
+        self.assertEqual(altdata.next_rank("Mining", 57, 75, 9)[0], "level")
+        self.assertEqual(altdata.next_rank("Mining", 42, 75, 11)[0], "soon")
+        self.assertIsNone(altdata.next_rank("Mining", 20, 75, 11))
+        self.assertIn("book or quest", altdata.next_rank("Cooking", 130, 150, 28)[1])
+        self.assertIsNone(altdata.next_rank("Mining", 300, 300, 60))
+
+
+class SavedFiles(unittest.TestCase):
+    def test_mail_days_left(self):
+        mail = altdata.collect_mail(SAMPLE)
+        self.assertEqual(set(mail), {"Ada", "Bram"})
+        ada = mail["Ada"]
+        # The bare letter that carried the cloth is folded into its attachment.
+        self.assertEqual(len(ada), 2)
+        self.assertEqual(ada[0]["money"], 1500)        # soonest to run out first
+        self.assertEqual(ada[1]["item_id"], 2589)
+        self.assertEqual(ada[1]["name"], "Linen Cloth")
+        self.assertGreater(ada[1]["left"], ada[0]["left"])
+
+    def test_quest_logs_from_both_sources(self):
+        logs = altdata.collect_quest_logs(SAMPLE)
+        self.assertEqual(logs["Ada"], {783, 7})          # DataStore's packed log
+        self.assertEqual(logs["Bram"], {33})             # Questie: 7 was handed in
+
+    def test_bags(self):
+        bags = altdata.collect_bags(SAMPLE)["Ada"]
+        backpack, pouch = bags["bags"][0], bags["bags"][1]
+        self.assertEqual((backpack["slots"], backpack["free"]), (4, 2))
+        self.assertEqual((pouch["name"], pouch["slots"], pouch["free"]),
+                         ("Small Brown Pouch", 2, 1))
+        self.assertEqual([b["kind"] for b in bags["bags"][2:]], ["empty"] * 3)
+        self.assertIsNone(bags["bank"])                   # never opened
+        hearth = bags["bag_slots"][0][2]
+        self.assertTrue(hearth["bound"])
+
+    def test_items_add_up_stacks(self):
+        rows = {(r["item"], r["where"]): r["count"] for r in altdata.collect_items(SAMPLE)}
+        self.assertEqual(rows[("Linen Cloth", "bags")], 8)
+        self.assertEqual(rows[("Linen Cloth", "mail")], 20)
+        self.assertEqual(rows[("Hearthstone", "bags")], 1)
+
+    def test_missing_files_are_empty(self):
+        empty = tempfile.mkdtemp()
+        try:
+            self.assertEqual(altdata.collect_mail(empty), {})
+            self.assertEqual(altdata.collect_quest_logs(empty), {})
+            self.assertEqual(altdata.collect_bags(empty), {})
+            self.assertEqual(altdata.collect_items(empty), [])
+        finally:
+            shutil.rmtree(empty)
+
+
+class Armory(unittest.TestCase):
+    def test_page_address(self):
+        self.assertEqual(armory.slug("  Ada  Lovelace "), "ada-lovelace")
+        self.assertTrue(armory.page_url("Ada Lovelace", "eu").endswith(
+            "/forever/eu/armory/character/ada-lovelace"))
+
+    def test_picture_from_page(self):
+        page = ('{"render":{"foreground":{"url":"https://render.worldofwarcraft.com/'
+                'forever-us/character/x/1-main-raw.png"}}}')
+        self.assertTrue(armory.picture_url(page).endswith("1-main-raw.png"))
+        escaped = page.replace('"', '\\"')
+        self.assertTrue(armory.picture_url(escaped).endswith("1-main-raw.png"))
+        avatar = '"https://render.worldofwarcraft.com/forever-us/character/x/2-avatar.jpg"'
+        self.assertTrue(armory.picture_url(avatar).endswith("2-main-raw.png"))
+        self.assertIsNone(armory.picture_url("<html>no picture</html>"))
+
+
+class StatWeights(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.mkdtemp()
+
+    def tearDown(self):
+        gearplan.load_custom_weights(self.folder)        # back to the defaults
+        shutil.rmtree(self.folder)
+
+    def test_changes_are_saved_and_undone(self):
+        default = gearplan.DEFAULT_WEIGHTS["Warrior"]["Tank"]["sta"]
+        custom = gearplan.save_custom_weights(
+            self.folder, {"Warrior": {"Tank": {"sta": default + 1, "def": 0}}})
+        self.assertEqual(custom, {"Warrior": {"Tank": {"sta": default + 1, "def": 0}}})
+        weights = gearplan.ROLE_WEIGHTS["Warrior"]["Tank"]
+        self.assertEqual(weights["sta"], default + 1)
+        self.assertNotIn("def", weights)                 # 0 drops the stat
+        gearplan.save_custom_weights(self.folder, {})
+        self.assertEqual(gearplan.ROLE_WEIGHTS["Warrior"]["Tank"]["sta"], default)
+        self.assertFalse(os.path.exists(os.path.join(self.folder, gearplan.WEIGHTS_FILE)))
+
+    def test_unchanged_values_are_not_saved(self):
+        same = dict(gearplan.DEFAULT_WEIGHTS["Rogue"]["Damage"])
+        self.assertEqual(gearplan.save_custom_weights(
+            self.folder, {"Rogue": {"Damage": same}}), {})
+
+
+if __name__ == "__main__":
+    unittest.main()
