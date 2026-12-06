@@ -647,6 +647,8 @@ def launch(sv_dir):
     def full_name(name):
         return (equipment.get(name) or {}).get("full")
 
+    PORTRAIT_FILL = 0.82
+
     def portrait_photo(name, height, width=300):
         """The character's armory picture, trimmed to the figure and scaled
         to `height`, on the doll's background. None if there isn't one."""
@@ -661,10 +663,16 @@ def launch(sv_dir):
         try:
             if Image and ImageTk:
                 img = Image.open(path).convert("RGBA")
+                # One scale for everyone, from the armory's canvas (the same
+                # size for every character), so a gnome stands shorter than
+                # a human and nobody grows or shrinks with their gear's names.
+                # A human fills about 80% of the canvas's height.
+                scale = height / (img.height * PORTRAIT_FILL)
                 box = img.getchannel("A").point(lambda a: 255 if a > 24 else 0).getbbox()
                 if box:
                     img = img.crop(box)
-                scale = min(height / img.height, width / img.width)
+                # Only an unusually tall or wide figure is shrunk to fit.
+                scale = min(scale, height / img.height, width / img.width)
                 img = img.resize((max(1, int(img.width * scale)),
                                   max(1, int(img.height * scale))), Image.LANCZOS)
                 back = Image.new("RGBA", img.size, DOLL_BG)
@@ -833,8 +841,13 @@ def launch(sv_dir):
             base = doll.winfo_reqwidth()
             total = equip_split.winfo_width()
             room = 300 if total < 100 else min(300, total - 600 - base)
-            tile = portrait_tile(grid, name, max(90, room))
+            # The same size on every character unless the window is too
+            # narrow for it; the divider moves to make room.
+            tile = portrait_tile(grid, name, max(220, room))
             if tile is not None:
+                # A fixed column, so the right-hand gear doesn't move about
+                # with each figure's width.
+                grid.columnconfigure(2, minsize=max(220, room) // 2 + 8)
                 tile.grid(row=0, column=2, rowspan=len(LEFT_SLOTS), padx=4, sticky="s")
                 doll.update_idletasks()
                 want = doll.winfo_reqwidth()
