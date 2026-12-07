@@ -2,12 +2,12 @@
 
 ## 1.7.0
 
-- **altstatus.exe for the command line.** The download now has altstatus.exe beside
+- **altstatus-cmdline.exe for the command line.** The download now has altstatus-cmdline.exe beside
   Forever Alt Status.exe: the same program for a command prompt or a script. On its own it
   opens the window; `--table`, `--sort gold`, `--class mage`, `--csv`, `--json` and the
   other table options print every character as a table instead, and
-  `altstatus.exe price linen` (or `price --top 25`, `price --holdings`) reports
-  Auctionator's prices. `altstatus.exe --help` lists everything.
+  `altstatus-cmdline.exe price linen` (or `price --top 25`, `price --holdings`) reports
+  Auctionator's prices. `altstatus-cmdline.exe --help` lists everything.
 - `Get-AltStatus.ps1` works the same way when running from source: with no options it now
   opens the window (it used to print the table); `-Table` or any table option prints it.
 - The README starts with the Windows download; running from source comes later.

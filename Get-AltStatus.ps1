@@ -6,7 +6,7 @@
 .DESCRIPTION
   A thin wrapper around altstatus.py in this folder, which reads DataStore's
   SavedVariables (written by Altoholic at each logout). It works the same way
-  as altstatus.exe in the Windows download: with no options it opens the
+  as altstatus-cmdline.exe in the Windows download: with no options it opens the
   window; -Table, or any of the table options (-Sort, -MinLevel, -Class,
   -Name, -NoColor, -Csv, -Json), prints the table instead. The table is sorted
   by level, highest first, and totals the gold column underneath. Rested is shown

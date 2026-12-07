@@ -446,7 +446,7 @@ def main():
             stream.reconfigure(encoding="utf-8")
 
     # "price ..." is the auction price report (ahprice.py), so the one
-    # console program (altstatus.exe in the Windows download) does both.
+    # console program (altstatus-cmdline.exe in the Windows download) does both.
     if sys.argv[1:2] == ["price"]:
         import ahprice
         sys.argv = [sys.argv[0] + " price"] + sys.argv[2:]

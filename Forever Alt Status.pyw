@@ -1,7 +1,7 @@
 """Opens the Forever Alt Status window with no console behind it.
 
 Double-click this file, or the shortcut Install-Shortcut.ps1 makes. It does
-what `Get-AltStatus.ps1` (or altstatus.exe) does with no options; any problem that would have been printed
+what `Get-AltStatus.ps1` (or altstatus-cmdline.exe) does with no options; any problem that would have been printed
 in the console is shown in a message box instead, and written to
 altstatus-error.log beside the scripts.
 """

@@ -55,7 +55,7 @@ check** in the window shows which were found.
 | **Skillet** | Optional | Which reagents vendors sell, and recipe names, reagents and colour levels for characters the companion addon hasn't seen yet. |
 | **AltsForever** | Optional | Another source of weapon skills, professions, recipes and reputations, for characters the companion addon hasn't seen. |
 | **Baganator** (includes **Syndicator**) | Optional | Which bag items are soulbound. Where it's installed, its bags, bank and mail are used ahead of Altoholic's. |
-| **Auctionator** | Optional | Auction house prices: the Market tab, worth on the Items and Bags tabs, and `altstatus.exe price`. |
+| **Auctionator** | Optional | Auction house prices: the Market tab, worth on the Items and Bags tabs, and `altstatus-cmdline.exe price`. |
 
 ### Installing the Forever Alt Status addon
 
@@ -190,22 +190,22 @@ hover tooltips.
 
 ### From a command prompt
 
-The download also has **altstatus.exe**, the same program for a command prompt (cmd or
+The download also has **altstatus-cmdline.exe**, the same program for a command prompt (cmd or
 PowerShell) or a script. With no options it opens the window too; any table option prints
 the table instead:
 
 ```powershell
-.\altstatus.exe                          # the window
-.\altstatus.exe --table                  # every character, highest level first
-.\altstatus.exe --sort rest              # most rested first (also gold, xp, played, full, ...)
-.\altstatus.exe --sort full --min-level 10
-.\altstatus.exe --class mage --class rogue
-.\altstatus.exe --name "thor*"
-.\altstatus.exe --csv > alts.csv         # for a spreadsheet (--json too)
-.\altstatus.exe price linen              # Auctionator's prices for matching items
-.\altstatus.exe price --top 25           # the 25 dearest items scanned
-.\altstatus.exe price --holdings         # what everything you hold is worth
-.\altstatus.exe --help                   # every option (and: price --help)
+.\altstatus-cmdline.exe                          # the window
+.\altstatus-cmdline.exe --table                  # every character, highest level first
+.\altstatus-cmdline.exe --sort rest              # most rested first (also gold, xp, played, full, ...)
+.\altstatus-cmdline.exe --sort full --min-level 10
+.\altstatus-cmdline.exe --class mage --class rogue
+.\altstatus-cmdline.exe --name "thor*"
+.\altstatus-cmdline.exe --csv > alts.csv         # for a spreadsheet (--json too)
+.\altstatus-cmdline.exe price linen              # Auctionator's prices for matching items
+.\altstatus-cmdline.exe price --top 25           # the 25 dearest items scanned
+.\altstatus-cmdline.exe price --holdings         # what everything you hold is worth
+.\altstatus-cmdline.exe --help                   # every option (and: price --help)
 ```
 
 Running from source, `.\Get-AltStatus.ps1` takes the same options in PowerShell style
@@ -279,7 +279,7 @@ If the files came from a downloaded ZIP, Windows may also block them. Unblock th
 Get-ChildItem -Recurse | Unblock-File
 ```
 
-From PowerShell in the repository folder, `Get-AltStatus.ps1` does what `altstatus.exe`
+From PowerShell in the repository folder, `Get-AltStatus.ps1` does what `altstatus-cmdline.exe`
 does in the download (see [From a command prompt](#from-a-command-prompt)):
 
 ```powershell
@@ -305,7 +305,7 @@ builds them.
 | `Get-AltStatus.ps1` | The entry point from PowerShell. Finds Python and runs `altstatus.py`. |
 | `Forever Alt Status.pyw` | Opens the window with no console (what the shortcut runs). |
 | `Install-Shortcut.ps1` | Makes the Start menu and desktop shortcuts. |
-| `altstatus.py` | The command line (`altstatus.exe` in the download): the window, the console table, `price`, and the SavedVariables search. |
+| `altstatus.py` | The command line (`altstatus-cmdline.exe` in the download): the window, the console table, `price`, and the SavedVariables search. |
 | `altgui.py` | The window. |
 | `altdata.py` | Reads every addon's saved file for the window (no tkinter, so it can be tested). |
 | `errlog.py` | Writes the problems the window works around to `altstatus-error.log`. |

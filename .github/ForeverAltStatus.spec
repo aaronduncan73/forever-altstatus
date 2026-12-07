@@ -1,6 +1,6 @@
 # PyInstaller build of the Windows download: two programs sharing one folder.
 #   Forever Alt Status.exe  the window, no console (double-click it)
-#   altstatus.exe           the same program for a command prompt: the console
+#   altstatus-cmdline.exe   the same program for a command prompt: the console
 #                           table, CSV/JSON and auction prices; no options opens
 #                           the window, like the other one
 # Built by .github/workflows/release.yml:  pyinstaller --noconfirm .github/ForeverAltStatus.spec
@@ -22,7 +22,7 @@ console = analyse("altstatus.py")
 window_exe = EXE(PYZ(window.pure), window.scripts, [], exclude_binaries=True,
                  name="Forever Alt Status", icon=ICON, console=False)
 console_exe = EXE(PYZ(console.pure), console.scripts, [], exclude_binaries=True,
-                  name="altstatus", icon=ICON, console=True)
+                  name="altstatus-cmdline", icon=ICON, console=True)
 
 COLLECT(window_exe, window.binaries, window.datas,
         console_exe, console.binaries, console.datas,

@@ -1,4 +1,4 @@
-# Builds "Forever Alt Status.exe" and altstatus.exe (its command-prompt twin;
+# Builds "Forever Alt Status.exe" and altstatus-cmdline.exe (its command-prompt twin;
 # Windows, no Python needed) with PyInstaller (.github/ForeverAltStatus.spec),
 # as one folder (the .exe beside an _internal folder): it starts faster than a
 # single-file build and virus scanners flag it less often.
@@ -37,7 +37,7 @@ jobs:
         run: python -c "import theme; theme.write_ico('ForeverAltStatus.ico')"
 
       - name: Build the .exe files
-        # Forever Alt Status.exe (the window) and altstatus.exe (the same
+        # Forever Alt Status.exe (the window) and altstatus-cmdline.exe (the same
         # program for a command prompt), sharing one _internal folder.
         run: pyinstaller --noconfirm .github/ForeverAltStatus.spec
 
