@@ -1454,6 +1454,7 @@ def load_all(sv_dir):
     fas = load_companion(sv_dir)
     prof_names, prof_rows, from_skillet = collect_professions(sv_dir, af, fas)
     recipes, item_names = collect_recipes(sv_dir, af, fas)
+    questie = _load(sv_dir, "Questie.lua")
     return {
         "characters": collect_characters(sv_dir),
         "equipment": collect_equipment(sv_dir),
@@ -1469,7 +1470,8 @@ def load_all(sv_dir):
         "reputation": collect_reputation(sv_dir, af),
         "skills": collect_skills(af, fas),
         "bags": collect_bags(sv_dir),
-        "quest_logs": collect_quest_logs(sv_dir),
+        "quest_logs": collect_quest_logs(sv_dir, questie),
+        "journeys": collect_journeys(sv_dir, questie),
         "mail": collect_mail(sv_dir),
     }
 
@@ -1481,7 +1483,26 @@ def _as_list(value):
     return list(value or [])
 
 
-def collect_quest_logs(sv_dir):
+def collect_journeys(sv_dir, questie=None):
+    """-> {character: [event]}: Questie's journey for each character, oldest
+    first. Events are {"Event": "Quest", "SubType": "Accept" | "Complete" |
+    "Abandon", "Quest": id, "Level": character level, "Timestamp": seconds}
+    or {"Event": "Level", "NewLevel": n, "Timestamp": seconds}."""
+    if questie is None:
+        questie = _load(sv_dir, "Questie.lua")
+    out = {}
+    for key, data in ((questie.get("QuestieConfig") or {}).get("char") or {}).items():
+        if not isinstance(data, dict):
+            continue
+        events = [e for e in _as_list(data.get("journey"))
+                  if isinstance(e, dict) and isinstance(e.get("Timestamp"), (int, float))]
+        if events:
+            events.sort(key=lambda e: e["Timestamp"])
+            out[short(key)] = events
+    return out
+
+
+def collect_quest_logs(sv_dir, questie=None):
     """-> {character: {questID}}: the quests in each character's log.
 
     Two sources, and the newer one wins for each character:
@@ -1509,7 +1530,9 @@ def collect_quest_logs(sv_dir):
         out[short(who)] = log
         when[short(who)] = record.get("lastUpdate") or 0
 
-    questie = _load(sv_dir, "Questie.lua").get("QuestieConfig") or {}
+    if questie is None:
+        questie = _load(sv_dir, "Questie.lua")
+    questie = questie.get("QuestieConfig") or {}
     for key, data in (questie.get("char") or {}).items():
         if not isinstance(data, dict):
             continue

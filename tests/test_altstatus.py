@@ -315,5 +315,28 @@ class Market(unittest.TestCase):
                          ("trainer", 1500, 220, None))
 
 
+class QuestPace(unittest.TestCase):
+    def test_journey_from_questie(self):
+        bram = altdata.collect_journeys(SAMPLE)["Bram"]
+        self.assertEqual([e["Timestamp"] for e in bram], [500, 600, 700, 800])
+
+    def test_time_is_shared_and_breaks_skipped(self):
+        def q(t, kind, qid):
+            return {"Event": "Quest", "SubType": kind, "Quest": qid, "Timestamp": t}
+        zone = {1: "Vale", 2: "Vale", 3: "Hills"}.get
+        journey = [q(0, "Accept", 1), q(60, "Accept", 2),
+                   q(660, "Complete", 1),          # 600s shared by 1 and 2
+                   q(960, "Complete", 2),          # 300s, 2 alone
+                   q(9000, "Accept", 3),           # after a long break
+                   q(9120, "Complete", 3)]
+        pace = gearplan.quest_pace({"Ada": journey}, zone)
+        self.assertEqual(pace["quests"][1], [360.0])     # 60 alone + 300
+        self.assertEqual(pace["quests"][2], [600.0])     # 300 + 300
+        self.assertEqual(pace["quests"][3], [120.0])
+        self.assertEqual(pace["zones"]["Vale"], {"secs": 960.0, "quests": 2})
+        self.assertEqual(gearplan.quest_minutes(pace, 2, "Vale"), (10.0, "timed"))
+        self.assertEqual(gearplan.quest_minutes(pace, 9, "Vale"), (None, None))
+
+
 if __name__ == "__main__":
     unittest.main()

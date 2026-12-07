@@ -1,5 +1,15 @@
 # What's new
 
+## 1.8.0
+
+- **Zones: how long quests take.** Two new columns, **Hours** (how long the zone's quests
+  should take) and **XP/hr** (their XP for that time), so zones can be compared by pace,
+  not just by how much XP they hold. The times come from your own characters: Questie
+  notes when each quest is taken and handed in, the time between is shared among the
+  quests in the log at once, and breaks of 20 minutes or more are left out.
+- The quest list shows each quest's **Time** (the usual time it took your characters) and
+  **XP/hr**. A "~" means none of them has done that quest yet, so it is your average for
+  the zone (or for any quest, if you haven't quested there).
 ## 1.7.0
 
 - **altstatus-cmdline.exe for the command line.** The download now has altstatus-cmdline.exe beside

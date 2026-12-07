@@ -136,7 +136,10 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   Zone Finder addon does it. Each
   zone is ranked by the XP of the quests the character hasn't done yet, up to a few levels
   above them (follow-up quests in a chain count too), with how many levels that XP is
-  worth. **Check upgrades** adds the quest rewards in each zone that beat their gear.
+  worth. **Hours** and **XP/hr** show how long the zone should take and how fast it
+  levels you, from how long quests really took your characters (Questie notes when each
+  quest is taken and handed in); each quest shows its usual time too.
+  **Check upgrades** adds the quest rewards in each zone that beat their gear.
   Click a zone to list its quests, and click a quest for its details: who gives
   it, objectives, rewards (hover one for its stats) and reputation. If the quest is part of
   a chain, the details show the whole chain with where the character is up to (done, in the

@@ -1464,6 +1464,14 @@ class ZoneXP:
     def zone_name(self, zone):
         return self.zones.get(zone) or "Zone %d" % zone
 
+    def pace(self, journeys):
+        """quest_pace() with this quest data: zones by name, quest
+        categories (zone 0 or below) left out."""
+        def zone_of(qid):
+            q = self.info(qid)
+            return self.zone_name(q["zone"]) if q and q["zone"] and q["zone"] > 0 else None
+        return quest_pace(journeys, zone_of)
+
     def for_character(self, cls, race, level, into, done, above=3):
         """-> list of zones, most XP first: {zone, xp, levels, quests: [
         (questID, name, level, xp)], lo, hi}. Quests up to level+above count,
@@ -1529,6 +1537,78 @@ class ZoneXP:
             out.append(z)
         out.sort(key=lambda z: (-z["xp"], z["zone"]))
         return out
+
+
+PACE_GAP = 20 * 60          # no quest event for this long = a break
+
+
+def quest_pace(journeys, quest_zone, gap=PACE_GAP):
+    """How long quests really took, from Questie's journeys.
+
+    journeys: {character: [event]} (altdata.collect_journeys).
+    quest_zone(questID) -> zone, or None to leave the quest out.
+
+    Play time is the time between journey events, except gaps longer than
+    `gap` (logged off, AFK, doing something else). Each stretch is shared
+    between the quests in the log for the zone of the next quest event
+    (or every quest in the log, or the quest about to be taken, travelling
+    to it). A quest's time is its share from taking it to handing it in.
+
+    -> {"zones": {zone: {"secs", "quests"}}, "quests": {questID: [secs]},
+        "secs", "count"} (the last two over every zone)."""
+    zones, quests = {}, {}
+    for events in journeys.values():
+        active = {}                      # questID -> zone, in the log
+        share = {}                       # questID -> seconds so far
+        prev = None
+        for e in events:
+            t = e.get("Timestamp") or 0
+            qid = e.get("Quest") if e.get("Event") == "Quest" else None
+            zone = quest_zone(qid) if qid else None
+            if prev is not None and 0 < t - prev <= gap:
+                pool = [q for q, z in active.items() if zone is not None and z == zone]
+                pool = pool or list(active) or ([qid] if qid else [])
+                for q in pool:
+                    share[q] = share.get(q, 0.0) + (t - prev) / len(pool)
+            prev = t
+            if not qid:
+                continue
+            kind = e.get("SubType")
+            if kind == "Accept":
+                active[qid] = zone
+                continue
+            took = qid in active
+            active.pop(qid, None)
+            secs = share.pop(qid, 0.0)
+            if zone is None or not took:
+                continue                 # taken before the journey began
+            z = zones.setdefault(zone, {"secs": 0.0, "quests": 0})
+            z["secs"] += secs            # abandoned quests cost time too
+            if kind == "Complete":
+                z["quests"] += 1
+                quests.setdefault(qid, []).append(secs)
+    return {"zones": zones, "quests": quests,
+            "secs": sum(z["secs"] for z in zones.values()),
+            "count": sum(z["quests"] for z in zones.values())}
+
+
+def quest_minutes(pace, qid, zone):
+    """-> (minutes, how): how long a quest is likely to take. how is
+    "timed" (median of your own times for it), "zone" (your average for
+    quests in that zone) or "overall" (your average for any quest); None
+    when nothing has been timed at all."""
+    times = pace["quests"].get(qid) if pace else None
+    if times:
+        times = sorted(times)
+        mid = len(times) // 2
+        median = times[mid] if len(times) % 2 else (times[mid - 1] + times[mid]) / 2
+        return max(0.5, median / 60.0), "timed"
+    z = pace["zones"].get(zone) if pace else None
+    if z and z["quests"] >= 5:
+        return max(0.5, z["secs"] / z["quests"] / 60.0), "zone"
+    if pace and pace["count"] >= 5:
+        return max(0.5, pace["secs"] / pace["count"] / 60.0), "overall"
+    return None, None
 
 
 def completed_quests(sv_dir):

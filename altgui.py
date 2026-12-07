@@ -322,6 +322,7 @@ def launch(sv_dir):
     skills = loaded["skills"]
     bags = loaded["bags"]
     quest_logs = loaded["quest_logs"]
+    journeys = loaded.get("journeys") or {}
     mail = loaded["mail"]
 
     def ordered_names():
@@ -2691,7 +2692,28 @@ def launch(sv_dir):
     places_tab.tree.bind("<Double-1>", open_place)
     places_tab.tree.bind("<Return>", open_place)
 
-    zone_state = {"obj": None, "cache": {}, "tried": set()}
+    zone_state = {"obj": None, "cache": {}, "tried": set(), "pace": None}
+
+    def zone_pace():
+        """How long quests took your characters (Questie's journeys), worked
+        out once per load; None until the quest data is read."""
+        if zone_state["pace"] is None and zone_state["obj"] is not None:
+            try:
+                zone_state["pace"] = zone_state["obj"].pace(journeys)
+            except Exception:
+                errlog.note()
+                zone_state["pace"] = {"zones": {}, "quests": {}, "secs": 0, "count": 0}
+        return zone_state["pace"]
+
+    def quest_time(qid, zone, xp):
+        """-> (minutes, shown text, XP/hr text) for one quest."""
+        mins, how = gearplan.quest_minutes(zone_pace(), qid, zone)
+        if mins is None:
+            return None, "", ""
+        text = ("%d min" % round(mins) if mins >= 1 else "<1 min")
+        if how != "timed":
+            text = "~" + text
+        return mins, text, format(int(xp * 60 / mins), ",") if xp else ""
 
     def zone_xp(who, above=3, compute=True):
         """{zone name: zone} of quest XP still on offer for `who`, or None
@@ -2924,13 +2946,15 @@ def launch(sv_dir):
     remember_split("zones", zone_split)
     zone_split.pack(side="top", fill="both", expand=True)
     zone_tab = Table("Zones", ("Zone", "Quest levels", "Quests", "Quest XP",
-                               "Levels' worth", "Upgrades", "Upgrade gain"),
-                     (150, 90, 60, 80, 100, 80, 100),
-                     {"Quests", "Quest XP", "Levels' worth", "Upgrades", "Upgrade gain"},
+                               "Levels' worth", "Hours", "XP/hr", "Upgrades",
+                               "Upgrade gain"),
+                     (150, 90, 60, 80, 100, 60, 70, 80, 100),
+                     {"Quests", "Quest XP", "Levels' worth", "Hours", "XP/hr",
+                      "Upgrades", "Upgrade gain"},
                      parent=zone_split)
-    zone_quests = Table("Quests", ("Quest", "Level", "XP", "Upgrade"),
-                        (240, 50, 70, 260), {"Level", "XP"}, parent=zone_split,
-                        stretch=("Quest", "Upgrade"))
+    zone_quests = Table("Quests", ("Quest", "Level", "XP", "Time", "XP/hr", "Upgrade"),
+                        (240, 50, 70, 70, 70, 260), {"Level", "XP", "Time", "XP/hr"},
+                        parent=zone_split, stretch=("Quest", "Upgrade"))
     zone_split.add(zone_tab.frame, weight=3)
     zone_split.add(zone_quests.frame, weight=2)
     zone_tab.footer.pack_forget()
@@ -2941,14 +2965,22 @@ def launch(sv_dir):
              "or above their level, less for lower ones. Dungeon quests, repeatable and "
              "profession quests, and the other faction's quests are left out. Upgrades "
              "are quest rewards there that beat what they wear, from Check upgrades (or "
-             "Find upgrades on the Equipment tab).")
+             "Find upgrades on the Equipment tab).\n\n"
+             "Hours is how long the zone's quests should take, from how long quests "
+             "really took your characters (Questie notes when each quest is taken and "
+             "handed in; breaks of 20 minutes or more don't count). XP/hr is the quest "
+             "XP divided by that time, so it compares zones by pace rather than size. "
+             "Quests none of your characters have done are counted at your average for "
+             "that zone, or your average for any quest if you haven't quested there.")
     add_help(zone_frame, "Quests",
              "Click a zone to list its quests, and click a quest for its details "
              "(who gives it, objectives, rewards). If it is part of a chain, the details "
              "list every quest in it with where the character is up to (done, in the "
              "quest log, can take now, needs a level) and say what to do next: who to "
              "hand in to, or where to pick the chain up. Quests that need an earlier one in the "
-             "chain are listed when that one is also within reach.")
+             "chain are listed when that one is also within reach. Time is the usual "
+             "time it took your characters (the middle of their times); \"~\" means "
+             "nobody has done it yet, so it's your average for the zone.")
     zone_rows = {}                       # zone table row -> (zone, upgrades there)
     quest_rows = {}                      # quest list row -> questID
 
@@ -3019,13 +3051,19 @@ def launch(sv_dir):
                 lo, levels = 0, "-"
             gain = sum(u["slots"].values())
             total += z["xp"]
+            mins = [quest_time(q[0], name, 0)[0] for q in z["quests"]]
+            hours = sum(mins) / 60.0 if mins and None not in mins else 0
+            rate = z["xp"] / hours if hours and z["xp"] else 0
             iid = zone_tab.add(
                 (name, levels, len(z["quests"]) or "-",
                  format(z["xp"], ",") if z["xp"] else "-",
                  "%.1f" % z["levels"] if z["xp"] else "-",
+                 "%.1f" % hours if hours else "",
+                 format(int(rate), ",") if rate else "",
                  len(u["slots"]) or "", "%.1f" % gain if gain else ""),
                 {"Zone": name.lower(), "Quest levels": lo, "Quests": len(z["quests"]),
                  "Quest XP": z["xp"], "Levels' worth": z["levels"],
+                 "Hours": hours, "XP/hr": rate,
                  "Upgrades": len(u["slots"]), "Upgrade gain": gain})
             zone_rows[iid] = (z, u)
         zone_tab.descending["Quest XP"] = False
@@ -3051,6 +3089,11 @@ def launch(sv_dir):
                      "(the first time it fetches item stats, a minute or two)." % who)
         else:
             note += up_note
+        pace = zone_pace()
+        if pace and pace["count"]:
+            note += (" Hours and XP/hr come from %d quests your characters have done "
+                     "(%.1f minutes each on average)." % (
+                         pace["count"], pace["secs"] / pace["count"] / 60.0))
         zone_note.configure(text=note)
         first = zone_tab.tree.get_children("")
         if first:
@@ -3070,8 +3113,11 @@ def launch(sv_dir):
             gives = u["quests"].get(qid) or []
             text = ", ".join("%s (+%.1f)" % (item_name(i), g)
                              for i, g, _s in sorted(gives, key=lambda h: -h[1]))
-            quest_rows[zone_quests.add((name, level, format(xp, ","), text),
+            mins, took, rate = quest_time(qid, z["zone"], xp)
+            quest_rows[zone_quests.add((name, level, format(xp, ","), took, rate, text),
                             {"Quest": name.lower(), "Level": level, "XP": xp,
+                             "Time": mins or 0,
+                             "XP/hr": xp * 60.0 / mins if mins and xp else 0,
                              "Upgrade": -max([g for _i, g, _s in gives] or [0])})] = qid
             listed.add(qid)
         # Rewards from quests beyond the XP window (or with no XP data).
@@ -3083,8 +3129,10 @@ def launch(sv_dir):
             s = gives[0][2]
             text = ", ".join("%s (+%.1f)" % (item_name(i), g)
                              for i, g, _s in sorted(gives, key=lambda h: -h[1]))
-            quest_rows[zone_quests.add((s["name"], s["level"], "-", text),
+            mins, took, _rate = quest_time(qid, z["zone"], 0)
+            quest_rows[zone_quests.add((s["name"], s["level"], "-", took, "", text),
                             {"Quest": s["name"].lower(), "Level": s["level"], "XP": 0,
+                             "Time": mins or 0, "XP/hr": 0,
                              "Upgrade": -max(g for _i, g, _s in gives)})] = qid
         # Quests that give an upgrade first (best first), then by level.
         for iid in zone_quests.tree.get_children(""):
@@ -5523,7 +5571,7 @@ def launch(sv_dir):
         nonlocal characters, equipment, prof_names, prof_rows, items, by_name, order
         nonlocal prof_from_skillet, recipes, item_names, vendor_ids, vendor_prices
         nonlocal factions, reps, faction_groups, skills, bags, quest_logs, mail, market
-        nonlocal catalog
+        nonlocal catalog, journeys
         old_profs = prof_names
         characters = fresh["characters"]
         equipment = fresh["equipment"]
@@ -5538,6 +5586,7 @@ def launch(sv_dir):
         skills = fresh["skills"]
         bags = fresh["bags"]
         quest_logs = fresh["quest_logs"]
+        journeys = fresh.get("journeys") or {}
         mail = fresh["mail"]
         by_name = {short(r["name"]): r for r in characters}
         order = ordered_names()
@@ -5546,6 +5595,7 @@ def launch(sv_dir):
                                  (150,) + (105,) * len(prof_names), set(prof_names))
         planner["obj"] = None             # completed quests may have changed
         zone_state["obj"] = None
+        zone_state["pace"] = None
         zone_state["cache"].clear()
         zone_state["tried"].clear()
         planner["catalog"] = None
