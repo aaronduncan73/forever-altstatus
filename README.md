@@ -1,8 +1,9 @@
 # Forever Alt Status
 
 See every WoW Forever character on your account (levels, rested XP, gold, gear,
-professions, reputations, bags and bank) without logging in, plus a gear upgrade
-finder that tells you which quests and dungeons are worth doing next.
+professions, reputations, bags and bank) without logging in. It also plans where to
+quest next, timed from your own play, finds gear upgrades from quests and dungeons, and
+shows what your characters can craft or sell at a profit.
 
 Everything is read from the files your addons write when a character logs out, so the
 game doesn't have to be running. Log each character in and out once after installing
@@ -49,7 +50,7 @@ check** in the window shows which were found.
 |---|---|---|
 | **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, where each character is parked (`DataStore_Characters`); equipped gear (`DataStore_Inventory`); professions, ranks and known recipes (`DataStore_Crafts`); reputations (`DataStore_Reputations`); bags and bank (`DataStore_Containers`); mail (`DataStore_Mails`); the quest log (`DataStore_Quests`). |
 | **Forever Alt Status** | Recommended | The companion addon, in the `addon` folder of the download (and of this repository), see below. Weapon and Defense skills, every learned recipe with its reagents, colour and what it makes, what vendors charge, and what profession trainers teach. Its professions and recipes are used ahead of every other addon's. |
-| **Questie** | For upgrades and Zones | Which quests each character has already done, and the quest database (`QuestieDB`) with quest rewards, levels, zones and quest XP. |
+| **Questie** | For upgrades and Zones | Which quests each character has already done, when each quest was taken and handed in (its journey, for quest times), and the quest database (`QuestieDB`) with quest rewards, levels, zones, quest XP and where every quest giver, monster and quest object is. Also where recipe items are sold or drop, for the Market tab. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances (`AtlasLootClassic_DungeonsAndRaids`). |
 | **SkillUp Forever** | Optional | When each recipe can be learned (trainer and fee, or recipe item) and its skill-up colours, from Forever's own game data. Read from your copy; nothing of it is bundled. |
 | **Skillet** | Optional | Which reagents vendors sell, and recipe names, reagents and colour levels for characters the companion addon hasn't seen yet. |
@@ -132,25 +133,32 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   zones the quest XP on offer, all in the details panel, where each item and quest can be
   clicked for its details. Drag the divider beside the paper doll to give the lists
   more room.
-- **Zones**: the best zones to quest in, worked out the way the
-  Zone Finder addon does it. Each
-  zone is ranked by the XP of the quests the character hasn't done yet, up to a few levels
-  above them (follow-up quests in a chain count too), with how many levels that XP is
-  worth. **Hours** and **XP/hr** show how long the zone should take and how fast it
-  levels you, from how long quests really took your characters (Questie notes when each
-  quest is taken and handed in); each quest shows its usual time too.
-  **What next?** plans the next couple of hours as a route of stops: groups of quests
-  close together (the ones in the log and ones the character can take now), picked
-  for XP per hour including travel, with credit for quests that lead on to more and
-  for rewards that beat their gear.
-  **Check upgrades** adds the quest rewards in each zone that beat their gear.
-  Click a zone to list its quests, and click a quest for its details: who gives
-  it, objectives, rewards (hover one for its stats) and reputation. If the quest is part of
-  a chain, the details show the whole chain with where the character is up to (done, in the
-  quest log, can take now, or needs a level) and what to do next: who to hand the current
-  quest in to, or who to see to pick the chain up. The quest log comes from DataStore_Quests
-  or Questie's journey, whichever is newer. Dungeon, repeatable and profession quests, and the
-  other faction's quests, are left out. Needs Questie.
+- **Zones**: where to quest next. Needs Questie.
+  - **The zone list** ranks each zone by the XP of the quests the character hasn't done
+    yet, up to a few levels above them (follow-up quests in a chain count too), the way
+    the Zone Finder addon does it, with how many levels that XP is worth.
+  - **Hours** and **XP/hr** show how long a zone's quests should take and how fast they
+    level you, from how long quests really took your own characters. Questie notes when
+    each quest is taken and handed in; the time between is shared among the quests in
+    the log, and breaks of 20 minutes or more are left out. Each quest in the list below
+    shows its usual **Time** and **XP/hr** too ("~" means none of your characters has
+    done it yet, so it's your average for the zone).
+  - **What next?** plans the next couple of hours as a route of stops, starting where
+    the character last took or handed in a quest. A stop is a group of quests close
+    together in one zone: the ones in the log, and ones the character can take now.
+    Stops are picked for the most XP per hour including travel, with extra credit for
+    quests that lead on to more and for rewards that beat their gear. Each quest says
+    who gives it or who to hand it in to, and quests more than 2 levels up are marked
+    harder. A few other good places to start are listed at the end.
+  - **Check upgrades** adds the quest rewards in each zone that beat their gear.
+  - Click a zone to list its quests, and click a quest for its details: who gives it,
+    objectives, rewards (hover one for its stats) and reputation. If the quest is part of
+    a chain, the details show the whole chain with where the character is up to (done, in
+    the quest log, can take now, or needs a level) and what to do next: who to hand the
+    current quest in to, or who to see to pick the chain up.
+  - The quest log comes from DataStore_Quests or Questie's journey, whichever is newer.
+    Dungeon, repeatable and profession quests, and the other faction's quests, are left
+    out.
 - **Professions**: every character's ranks in one grid (▲ marks a next rank they can learn now). The first character's recipes show straight away; click a rank to list another's,
   and click a recipe for its reagents (what they have of each, and vendor prices) and what
   it makes.
@@ -170,11 +178,18 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   make that sells at the auction house, with what one craft sells for, what its reagents
   cost (vendor price where a vendor sells them) and the profit, with each maker's
   skill-up colour, plus recipes your characters could learn now and how to learn them
-  (from SkillUp Forever and AtlasLoot's recipe data, with who sells or drops each recipe item
-  and where, from Questie). **Selling** lists what
-  your characters hold that has an auction price, most valuable first. Click a row for its
-  price history. Prices are each item's usual price over the last week of scans, so one
-  odd scan doesn't throw them.
+  (from SkillUp Forever and AtlasLoot's recipe data). How to learn says "trainer" when a
+  profession trainer teaches it (seen by the companion addon or SkillUp Forever), or
+  which recipe item to get, with who sells it, which quest gives it or what drops it and
+  where, from Questie. The names in **Made by** are in each maker's skill-up colour; hover
+  them when there are too many to fit. **Selling** lists what your characters hold that
+  has an auction price, most valuable first. Click a row for its price history and a
+  **Look it up on wow-forever.gg** link. Prices are each item's usual price over the last
+  week of scans, so one odd scan doesn't throw them. **Find** matches every word you type
+  against the item, recipe, profession, how to learn it and who makes it ("tailoring
+  vendor"). Hover the Item, Profession or How to learn column for a tooltip: the item,
+  the recipe with each character's skill, or how to get the recipe (turn them off in
+  Settings).
 
 Click an upgrade, a place, a quest or an item and its details open in a panel on the
 right of the window. Follow
@@ -321,7 +336,7 @@ builds them.
 | `README-windows.md`, `.github\readme_pdf.py` | The Read Me for the .exe download, and the script that turns it into `Read Me.pdf`. |
 | `theme.py` | The window's look: a dark, WoW-style palette with the game's gold, quality and class colours, fonts and widget styles. Restyle the app here. |
 | `widgets.py` | Pieces every tab shares: the sortable striped table and the game-style tooltip. |
-| `gearplan.py` | The upgrade finder. |
+| `gearplan.py` | The upgrade finder, and the Zones tab's quest data: quest XP, quest times and the What next? route. |
 | `wowhead.py` | Icon and tooltip cache. |
 | `armory.py` | Character pictures from Blizzard's armory. |
 | `ahprice.py`, `Get-AHPrice.ps1` | Auctionator prices. |

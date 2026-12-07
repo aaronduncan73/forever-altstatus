@@ -1,8 +1,9 @@
 # Forever Alt Status for Windows
 
 See every WoW Forever character on your account (levels, rested XP, gold, gear,
-professions, reputations, bags and bank) without logging in, plus a gear upgrade
-finder that tells you which quests and dungeons are worth doing next.
+professions, reputations, bags and bank) without logging in. It also plans where to
+quest next, timed from your own play, finds gear upgrades from quests and dungeons, and
+shows what your characters can craft or sell at a profit.
 
 This download is the ready-made program: there's no Python or PowerShell to install.
 
@@ -32,7 +33,7 @@ rest still works without it.
 |---|---|---|
 | **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, gear, professions and recipes, reputations, bags, bank, mail and quests. |
 | **Forever Alt Status** | Recommended | Weapon skills, recipes with their reagents, what vendors charge, and what profession trainers teach. It's in the `addon` folder here. |
-| **Questie** | For upgrades and Zones | Which quests each character has done, and the quest rewards, levels and XP. |
+| **Questie** | For upgrades and Zones | Which quests each character has done and how long they took, the quest rewards, levels and XP, and where quest givers and monsters are. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances. |
 | **SkillUp Forever** | Optional | When recipes can be learned (trainer or recipe item) on the Market tab. |
 | **Skillet** | Optional | Which reagents vendors sell. |
@@ -75,6 +76,10 @@ pictures or stats for items it hasn't downloaded before.
 
 - Each tab has a **?** button beside Refresh that explains it. If a tab is empty, it
   says which addon it needs.
+- On the **Zones** tab, **Hours** and **XP/hr** show how long each zone's quests should
+  take, from how long quests really took your own characters, and **What next?** plans
+  the next couple of hours as a route of quest stops close together, picked for XP per
+  hour.
 - Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+7 switch tabs, Ctrl+F searches items,
   Ctrl+plus and Ctrl+minus change the text size, Ctrl+C copies the selected rows, and
   Escape closes the details panel.
