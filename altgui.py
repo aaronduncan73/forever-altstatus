@@ -4341,9 +4341,17 @@ def launch(sv_dir):
                     lines.append("  and %d more vendors" % (len(found["vendors"]) - 4))
             if found.get("quests"):
                 kind = kind or "quest"
-                lines.append("Reward from " + few(
-                    [(db.quest(q) or {}).get("name") or "quest %d" % q
-                     for q in found["quests"]]))
+                for quest_id in found["quests"][:3]:
+                    quest = db.quest(quest_id) or {}
+                    text = "Reward from the quest %s" % (quest.get("name") or quest_id)
+                    if quest.get("level"):
+                        text += " (level %d)" % quest["level"]
+                    start = db.starters(quest_id)
+                    givers = start[0] if isinstance(start, list) and start and \
+                        isinstance(start[0], list) else []
+                    if givers:
+                        text += ", from " + npc_text(givers[0])
+                    lines.append(text)
             if found.get("drops"):
                 kind = kind or "drop"
                 drops = found["drops"]
@@ -4357,7 +4365,9 @@ def launch(sv_dir):
 
     def learn_text(row):
         source = row.get("source") or ""
-        if source == "a recipe item" and row.get("recipe_item"):
+        # Questie's database (Forever's) wins over Skillet's older recipe
+        # lists, which call quest rewards and vendor items "world drops".
+        if source not in ("trainer", "unknown") and row.get("recipe_item"):
             source = {"vendor": "vendor", "drop": "drop", "object": "world drop",
                       "quest": "quest"}.get(item_where(row["recipe_item"])[0], source)
         return {"sold by a vendor": "vendor", "found in the world": "world drop",
@@ -4689,6 +4699,8 @@ def launch(sv_dir):
             what = market_name(recipe_item) if recipe_item else "a recipe item"
             if what.startswith("item "):
                 what = "a recipe item"
+            if recipe_item and item_where(recipe_item)[0]:
+                how = "a recipe item"         # the lines below say where
             lines.append("Learned from %s%s" % (what, "" if how == "a recipe item"
                                                 else " (%s)" % how))
             if recipe_item:

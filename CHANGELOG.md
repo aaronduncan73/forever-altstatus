@@ -1,5 +1,11 @@
 # What's new
 
+## 1.6.1
+
+- How to learn now goes by Questie's database ahead of Skillet's older recipe lists, which
+  called some quest rewards and vendor recipes "world drops" (Recipe: Dig Rat Stew is a
+  quest reward). A quest reward names the quest, its level, and who gives it and where.
+
 ## 1.6.0
 
 - **Trainer recipes say "trainer".** The Forever Alt Status addon now notes everything a
