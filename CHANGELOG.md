@@ -1,5 +1,14 @@
 # What's new
 
+## 1.4.0
+
+- **Market tooltips.** On Crafting profit, hover over an item for its tooltip, over the
+  profession for each character's skill in it and the recipe's colour for them, and over
+  How to learn for the recipe: the skill it needs, its skill-up levels, where it's
+  learned, what it makes and its reagents. Selling shows the item tooltip.
+- **View > Settings...** (Ctrl+,) puts every setting in one window: refreshing when the
+  game saves, automatic downloads, armory pictures, Market tooltips and text size.
+
 ## 1.3.0
 
 - **Learn levels from SkillUp Forever.** If you have the SkillUp Forever addon, Crafting

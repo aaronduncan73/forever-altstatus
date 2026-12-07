@@ -4091,7 +4091,9 @@ def launch(sv_dir):
              "? where neither says for a Forever recipe); untick "
              "Recipes they could learn to hide them. Look it up on wow-forever.gg "
              "(under the table, or right-click a row) opens the item on that site, which "
-             "says where Forever's own recipes come from.")
+             "says where Forever's own recipes come from. Hover over Item, Profession "
+             "or How to learn for the item, your characters' skill in that profession, "
+             "or the recipe (View > Settings turns these off).")
     add_help(market_frame, "Selling",
              "What your shown characters hold in bags, bank and mail that has an auction "
              "price, most valuable first, at the usual price. Listed is how many were up "
@@ -4176,6 +4178,7 @@ def launch(sv_dir):
     chart.pack(side="top", fill="both", expand=True, padx=4, pady=(0, 4))
 
     market_rows = {}                     # table row -> (itemID, crafting row or None)
+    market_tips_var = tk.BooleanVar(value=bool(settings.get("market_tooltips", True)))
     chart_state = {"item": None, "craft": None}
 
     def market_name(item_id):
@@ -4523,6 +4526,111 @@ def launch(sv_dir):
     market_tab.tree.bind("<<TreeviewSelect>>", lambda e: (
         market_tab.tree.focus() in market_rows and
         show_chart(*market_rows[market_tab.tree.focus()])), add="+")
+
+    # ---- Market tooltips: the item, the crafting skill, the recipe --------
+    def recipe_info(craft):
+        """The catalog entry for a crafting row (AtlasLoot / SkillUp Forever)."""
+        for info in (catalog or {}).values():
+            if info["item"] == craft["item"] and info["profession"] == craft["profession"]:
+                return info
+        return None
+
+    def profession_lines(craft):
+        prof = craft["profession"]
+        info = recipe_info(craft)
+        colours = dict(craft["makers"] + craft.get("learners", []))
+        lines = [prof]
+        for who in visible():
+            rank = (prof_rows.get(who) or {}).get(prof)
+            if not rank:
+                continue
+            colour = colours.get(who)
+            if colour is None and info and who not in colours:
+                colour = altdata._colour_at(info["levels"], rank[0])
+            lines.append("%s  %d / %d%s" % (
+                who, rank[0], rank[1],
+                "  (%s for this recipe)" % COLOUR_WORD[colour] if colour in COLOUR_WORD
+                else ""))
+        if len(lines) == 1:
+            return []
+        if info and info["levels"]:
+            lines += ["", "This recipe: orange %d, yellow %d, green %d, grey %d" %
+                      info["levels"]]
+        return lines
+
+    def recipe_lines(craft):
+        info = recipe_info(craft) or {}
+        recipe_item = craft.get("recipe_item") or info.get("recipe_item")
+        title = market_name(recipe_item) if recipe_item else ""
+        if not title or title.startswith("item "):
+            title = "Recipe: %s" % (craft.get("recipe") or market_name(craft["item"]))
+        lines = [title]
+        if info.get("skill"):
+            lines.append("Requires %s (%d)" % (craft["profession"], info["skill"]))
+        if info.get("levels"):
+            lines.append("Skill-up: orange %d, yellow %d, green %d, grey %d" % info["levels"])
+        how = craft.get("source") or info.get("source")
+        if how == "trainer":
+            fee = craft.get("fee") or info.get("fee")
+            lines.append("Learned from a trainer" + (", %s" % money(fee) if fee else ""))
+        elif how == "unknown":
+            lines.append("Not in AtlasLoot or SkillUp Forever")
+        elif how:
+            what = market_name(recipe_item) if recipe_item else "a recipe item"
+            if what.startswith("item "):
+                what = "a recipe item"
+            lines.append("Learned from %s%s" % (what, "" if how == "a recipe item"
+                                                else " (%s)" % how))
+            record = market.get(recipe_item) if recipe_item else None
+            if record and altdata.usual_price(record):
+                lines.append("Recipe at the auction house: %s" %
+                             money(altdata.usual_price(record)))
+        lines.append("Makes %s%s" % ("%s x " % craft["made"] if craft["made"] != 1 else "",
+                                     market_name(craft["item"])))
+        if craft["reagents"]:
+            lines.append("Reagents:")
+            lines += ["  %d x %s" % (qty, market_name(reagent))
+                      for reagent, qty, _, _ in craft["reagents"]]
+        # Wowhead's own tooltip for the recipe item, when it has been fetched.
+        cached = ((art["cache"] or {}).get(str(recipe_item)) or {}) if recipe_item else {}
+        if len(cached.get("lines") or []) > 1:
+            lines += [""] + cached["lines"][1:]
+        return lines
+
+    market_hover = {"key": None}
+
+    def market_leave(_event=None):
+        market_hover["key"] = None
+        hide_tip()
+
+    def market_motion(event):
+        if not market_tips_var.get():
+            return
+        tree = market_tab.tree
+        iid, column = tree.identify_row(event.y), tree.identify_column(event.x)
+        if (iid, column) == market_hover["key"]:
+            return
+        market_leave()
+        market_hover["key"] = (iid, column)
+        if iid not in market_rows or not column.startswith("#") or column == "#0":
+            return
+        index = int(column[1:]) - 1
+        if not 0 <= index < len(market_tab.columns):
+            return
+        name = market_tab.columns[index]
+        item_id, craft = market_rows[iid]
+        if name == "Item":
+            show_tip(event, item_lines(item_id), item_colour(item_id))
+        elif craft and name == "Profession":
+            lines = profession_lines(craft)
+            if lines:
+                show_tip(event, lines, theme.GOLD)
+        elif craft and name == "How to learn" and tree.set(iid, "How to learn"):
+            show_tip(event, recipe_lines(craft), theme.GOLD)
+
+    market_tab.tree.bind("<Motion>", market_motion, add="+")
+    market_tab.tree.bind("<Leave>", market_leave, add="+")
+    market_tab.tree.bind("<ButtonPress>", market_leave, add="+")
 
     # ---- going from one tab to another ------------------------------------
     def go_to(frame, who):
@@ -5357,6 +5465,53 @@ def launch(sv_dir):
     data_menu.insert_checkbutton(1, label="Refresh when the game saves new data",
                                  variable=autorefresh_var, command=toggle_autorefresh)
     data_menu.insert_separator(2)
+
+    # ---- Settings window: every setting in one place -----------------------
+    def toggle_market_tips():
+        settings["market_tooltips"] = bool(market_tips_var.get())
+        save_settings(settings)
+        market_leave()
+
+    def open_settings():
+        win = child_window("Settings")
+        win.resizable(False, False)
+        body = ttk.Frame(win, padding=(18, 14, 18, 16))
+        body.pack(fill="both", expand=True)
+
+        def section(text):
+            ttk.Label(body, text=text, foreground=theme.GOLD,
+                      font=theme.font(1, True)).pack(anchor="w", pady=(10, 4))
+
+        def tick(text, variable, command):
+            ttk.Checkbutton(body, text=text, variable=variable,
+                            command=command).pack(anchor="w", pady=2)
+
+        section("Data")
+        tick("Refresh when the game saves new data", autorefresh_var, toggle_autorefresh)
+        if wowhead:
+            tick("Download icons and names automatically", auto_var, toggle_auto)
+        if armory:
+            tick("Show character pictures from the armory", portrait_var,
+                 toggle_portraits)
+        section("Market tab")
+        tick("Show tooltips when hovering over Item, Profession and How to learn",
+             market_tips_var, toggle_market_tips)
+        section("Text size")
+        sizes = ttk.Frame(body)
+        sizes.pack(anchor="w")
+        for size in theme.SIZES:
+            ttk.Radiobutton(sizes, text=str(size), value=size, variable=size_var,
+                            command=lambda s=size: set_text_size(s)).pack(
+                side="left", padx=(0, 12))
+        ttk.Label(body, text="Saved in %s" % os.path.basename(SETTINGS_FILE),
+                  foreground=theme.FAINT, font=theme.font(-1)).pack(anchor="w",
+                                                                    pady=(14, 0))
+        ttk.Button(body, text="Close", command=win.destroy).pack(anchor="e", pady=(10, 0))
+        win.focus_set()
+
+    view_menu.add_separator()
+    view_menu.add_command(label="Settings...", accelerator="Ctrl+,", command=open_settings)
+    root.bind("<Control-comma>", lambda e: open_settings())
 
     # ---- remember where the window was ------------------------------------
     for tab_id in notebook.tabs():

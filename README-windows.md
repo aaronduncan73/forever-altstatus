@@ -78,6 +78,8 @@ pictures or stats for items it hasn't downloaded before.
 - Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+7 switch tabs, Ctrl+F searches items,
   Ctrl+plus and Ctrl+minus change the text size, Ctrl+C copies the selected rows, and
   Escape closes the details panel.
+- **View > Settings...** (Ctrl+,) has every setting in one window. On the Market tab, hover
+  over an item, a profession or How to learn for a tooltip; Settings turns them off.
 - **Help > Check for updates** tells you when a newer version is out. To update, download
   the new zip and unzip it over this folder; your settings stay. What changed is in
   `CHANGELOG.md`.

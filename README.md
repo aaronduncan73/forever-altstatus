@@ -223,6 +223,8 @@ new data (at logout or /reload) the window refreshes by itself a few seconds lat
 **Data > Refresh when the game saves new data** and the Refresh button lights up instead.
 
 **View** sets the text size (Ctrl+plus, Ctrl+minus, Ctrl+0 for normal), and it's remembered.
+**View > Settings...** (Ctrl+,) has every setting in one window, including the Market tab's
+hover tooltips.
 
 `Get-AHPrice.ps1` reports Auctionator's last scanned prices from the console, for
 example `.\Get-AHPrice.ps1 -Args '--top','25'`.
