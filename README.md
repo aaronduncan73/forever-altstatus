@@ -52,6 +52,7 @@ check** in the window shows which were found.
 | **Forever Alt Status** | Recommended | The companion addon in this repository's `addon` folder, see below. Weapon and Defense skills, every learned recipe with its reagents, colour and what it makes, and what vendors charge. Its professions and recipes are used ahead of every other addon's. |
 | **Questie** | For upgrades and Zones | Which quests each character has already done, and the quest database (`QuestieDB`) with quest rewards, levels, zones and quest XP. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances (`AtlasLootClassic_DungeonsAndRaids`). |
+| **SkillUp Forever** | Optional | When each recipe can be learned (trainer and fee, or recipe item) and its skill-up colours, from Forever's own game data. Read from your copy; nothing of it is bundled. |
 | **Skillet** | Optional | Which reagents vendors sell, and recipe names, reagents and colour levels for characters the companion addon hasn't seen yet. |
 | **AltsForever** | Optional | Another source of weapon skills, professions, recipes and reputations, for characters the companion addon hasn't seen. |
 | **Baganator** (includes **Syndicator**) | Optional | Which bag items are soulbound. Where it's installed, its bags, bank and mail are used ahead of Altoholic's. |
@@ -201,7 +202,7 @@ The window has these tabs:
   make that sells at the auction house, with what one craft sells for, what its reagents
   cost (vendor price where a vendor sells them) and the profit, with each maker's
   skill-up colour, plus recipes your characters could learn now and how to learn them
-  (from AtlasLoot's recipe data). **Selling** lists what
+  (from SkillUp Forever and AtlasLoot's recipe data). **Selling** lists what
   your characters hold that has an auction price, most valuable first. Click a row for its
   price history. Prices are each item's usual price over the last week of scans, so one
   odd scan doesn't throw them.

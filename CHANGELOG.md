@@ -1,5 +1,13 @@
 # What's new
 
+## 1.3.0
+
+- **Learn levels from SkillUp Forever.** If you have the SkillUp Forever addon, Crafting
+  profit uses its recipe data, which comes from Forever's own game files: the skill each
+  recipe is learned at, its skill-up colours, the trainer's fee, and the recipe item for
+  Forever's own recipes, which used to show **?**. It also adds Forever recipes AtlasLoot
+  doesn't list. Help > Setup check lists SkillUp Forever.
+
 ## 1.2.2
 
 - Market: **Look it up on wow-forever.gg** (under the table, or right-click a row) opens

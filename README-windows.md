@@ -34,6 +34,7 @@ rest still works without it.
 | **Forever Alt Status** | Recommended | Weapon skills, recipes with their reagents, and what vendors charge. It's in the `addon` folder here. |
 | **Questie** | For upgrades and Zones | Which quests each character has done, and the quest rewards, levels and XP. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances. |
+| **SkillUp Forever** | Optional | When recipes can be learned (trainer or recipe item) on the Market tab. |
 | **Skillet** | Optional | Which reagents vendors sell. |
 | **AltsForever** | Optional | Another source of weapon skills and recipes. |
 | **Baganator** | Optional | Which bag items are soulbound. |

@@ -90,6 +90,8 @@ ADDONS = (
      "Quests done, quest rewards and quest XP"),
     ("AtlasLoot Classic", "AtlasLootClassic", None, "For upgrades",
      "Dungeon and raid drops"),
+    ("SkillUp Forever", "SkillUpForever", None, "Optional",
+     "When Forever's recipes can be learned, from a trainer or a recipe item"),
     ("Skillet", "Skillet", "Skillet.lua", "Optional",
      "Which reagents vendors sell, and recipe names for characters the companion "
      "addon hasn't seen yet"),
@@ -4085,8 +4087,8 @@ def launch(sv_dir):
              "a reagent has no price. Made by lists who knows it, each name in its "
              "skill-up colour (orange, yellow, green or grey), and who could learn it "
              "now. Recipes nobody has yet are in italics, with How to learn from "
-             "AtlasLoot's recipe data (trainer unless a recipe item teaches it, ? where "
-             "AtlasLoot doesn't say for a Forever recipe); untick "
+             "SkillUp Forever and AtlasLoot (trainer unless a recipe item teaches it, "
+             "? where neither says for a Forever recipe); untick "
              "Recipes they could learn to hide them. Look it up on wow-forever.gg "
              "(under the table, or right-click a row) opens the item on that site, which "
              "says where Forever's own recipes come from.")
@@ -4250,7 +4252,7 @@ def launch(sv_dir):
         source = row.get("source") or ""
         return {"sold by a vendor": "vendor", "found in the world": "world drop",
                 "drops": "drop", "quest reward": "quest",
-                "unknown": "?"}.get(source, source)
+                "a recipe item": "recipe item", "unknown": "?"}.get(source, source)
 
     def change_text(fraction):
         if fraction is None:
@@ -4418,14 +4420,18 @@ def launch(sv_dir):
             if not craft["makers"]:
                 how = craft.get("source") or "trainer"
                 if how == "unknown":
-                    how = "not in AtlasLoot (a Forever recipe)"
+                    how = "not in AtlasLoot or SkillUp Forever (a Forever recipe)"
+                elif how == "trainer" and craft.get("fee"):
+                    how = "trainer, %s" % money(craft["fee"])
                 if craft.get("recipe_item"):
                     recipe = market.get(craft["recipe_item"])
                     recipe_name = market_name(craft["recipe_item"])
-                    how = "%s (%s%s)" % (
-                        "recipe item" if recipe_name.startswith("item ") else recipe_name,
-                        how, ", %s at the auction house" % money(altdata.usual_price(recipe))
-                        if recipe else "")
+                    named = not recipe_name.startswith("item ")
+                    bits = [how] if named and how != "a recipe item" else []
+                    if recipe:
+                        bits.append("%s at the auction house" % money(altdata.usual_price(recipe)))
+                    how = (recipe_name if named else "a recipe item") + (
+                        " (%s)" % ", ".join(bits) if bits else "")
                 chart_who.insert("end", "How to learn ", "label")
                 chart_who.insert("end", how + "    ")
         # Linking is free under wow-forever.gg's licence (automatic lookups

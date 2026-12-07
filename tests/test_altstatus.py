@@ -276,6 +276,36 @@ class Market(unittest.TestCase):
         self.assertEqual((robe["recipe"], robe["source"], robe["recipe_item"]),
                          ("Red Linen Robe", "drops", 2598))
 
+    def test_skillup_forever_learn_levels(self):
+        game = tempfile.mkdtemp()
+        sv = os.path.join(game, "WTF", "Account", "DEMO", "SavedVariables")
+        data = os.path.join(game, "Interface", "AddOns", "SkillUpForever", "Data")
+        os.makedirs(sv)
+        os.makedirs(data)
+        files = {
+            "Recipes.lua": "ns.RecipeData = {\n"
+            "\t[2153] = { skillLine = 165, reagents = { { itemID = 2318, quantity = 4 }, "
+            "{ itemID = 2320, quantity = 1 } }, output = { itemID = 2303, quantity = 1 } },\n"
+            "\t[1000001] = { skillLine = 185, reagents = { { itemID = 13890, quantity = 1 } }, "
+            "output = { itemID = 200001, quantity = 1 } },\n"
+            "\t[1000002] = { skillLine = 185, reagents = {}, output = false },\n"
+            "}\nns.RecipeScrolls = {\n\t[1000001] = { 200002, 225 },\n}\n",
+            "Trainer.lua": "ns.TrainerFees = {\n\t[2153] = { 50, 15 },\n}\n",
+            "Thresholds.lua": "ns.Thresholds = {\n\t[2153] = { 1, 45, 60, 75 },\n"
+            "\t[1000001] = { 225, 245, 250, 255 },\n}\n"}
+        for name, text in files.items():
+            with open(os.path.join(data, name), "w") as fh:
+                fh.write(text)
+        catalog = altdata.recipe_catalog(sv)
+        self.assertEqual(sorted(catalog), [2153, 1000001])     # no item, no row
+        bracers, fish = catalog[2153], catalog[1000001]
+        self.assertEqual((bracers["source"], bracers["fee"], bracers["skill"],
+                          bracers["levels"]), ("trainer", 50, 15, (15, 45, 60, 75)))
+        self.assertEqual((fish["source"], fish["recipe_item"], fish["profession"],
+                          fish["levels"], fish["reagents"]),
+                         ("a recipe item", 200002, "Cooking", (225, 245, 250, 255),
+                          [(13890, 1)]))
+
 
 if __name__ == "__main__":
     unittest.main()

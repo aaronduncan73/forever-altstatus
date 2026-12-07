@@ -1065,6 +1065,7 @@ def crafting_profit(recipes, market, vendor_ids, vendor_prices, catalog=None,
             if not any(w == who for w, _ in row["learners"]):
                 row["learners"].append((who, _colour_at(info["levels"], rank)))
                 row["source"], row["recipe_item"] = info["source"], info["recipe_item"]
+                row["fee"] = info.get("fee")
     return sorted(rows.values(), key=lambda row: -(row["profit"] if row["profit"]
                                                    is not None else -1e12))
 
@@ -1093,14 +1094,80 @@ def _classic_block(text, table):
     return text[start:end if end > 0 else len(text)]
 
 
+# SkillUp Forever's professions (skill line IDs) by the names used here.
+SKILLUP_PROFESSIONS = {129: "First Aid", 164: "Blacksmithing", 165: "Leatherworking",
+                       171: "Alchemy", 185: "Cooking", 186: "Mining", 197: "Tailoring",
+                       202: "Engineering", 333: "Enchanting"}
+SKILLUP_RECIPE = re.compile(r"^\t\[(\d+)\] = \{ skillLine = (\d+), (.*)$", re.M)
+SKILLUP_PART = re.compile(r"itemID = (\d+), quantity = ([\d.]+)")
+SKILLUP_PAIR = re.compile(r"^\t\[(\d+)\] = \{ (\d+), (\d+) \}", re.M)
+SKILLUP_LEVELS = re.compile(r"^\t\[(\d+)\] = \{ (\d+), (\d+), (\d+), (\d+) \}", re.M)
+
+
+def _lua_table(text, name):
+    """The body of `ns.<name> = { ... }` in a SkillUp Forever data file."""
+    start = text.find("ns.%s = {" % name)
+    if start < 0:
+        return ""
+    end = text.find("\n}", start)
+    return text[start:end if end > 0 else len(text)]
+
+
+def skillup_data(sv_dir):
+    """What SkillUp Forever (GPL-3, read from the user's own copy) knows about
+    Forever's recipes, from this Forever build's game data:
+    {"recipes": {spell: (profession, made item or None, made, [(id, qty)])},
+     "trainer": {spell: (fee in copper, skill to learn)},
+     "scrolls": {spell: (recipe item, skill to use it)},
+     "levels": {spell: (orange, yellow, green, grey)}}, or {} without it.
+    Orange is 1 where the game data has no real value."""
+    data = os.path.join(_game_dir(sv_dir), "Interface", "AddOns", "SkillUpForever", "Data")
+
+    def read(name):
+        try:
+            with open(os.path.join(data, name), encoding="utf-8", errors="replace") as fh:
+                return fh.read()
+        except OSError:
+            return ""
+
+    recipes_text = read("Recipes.lua")
+    if not recipes_text:
+        return {}
+    recipes = {}
+    for spell, line, rest in SKILLUP_RECIPE.findall(_lua_table(recipes_text, "RecipeData")):
+        prof = SKILLUP_PROFESSIONS.get(int(line))
+        if not prof:
+            continue
+        reagents_part, _, output = rest.partition("output =")
+        made_item, made = None, 1
+        out = SKILLUP_PART.search(output)
+        if out:
+            made_item, made = int(out.group(1)), float(out.group(2))
+            made = int(made) if made.is_integer() else made
+        recipes[int(spell)] = (prof, made_item, made,
+                               [(int(i), int(float(q)))
+                                for i, q in SKILLUP_PART.findall(reagents_part)])
+    pairs = lambda text: {int(a): (int(b), int(c)) for a, b, c in SKILLUP_PAIR.findall(text)}
+    return {
+        "recipes": recipes,
+        "trainer": pairs(_lua_table(read("Trainer.lua"), "TrainerFees")),
+        "scrolls": pairs(_lua_table(recipes_text, "RecipeScrolls")),
+        "levels": {int(s): tuple(int(x) for x in rest) for s, *rest in
+                   SKILLUP_LEVELS.findall(_lua_table(read("Thresholds.lua"), "Thresholds"))},
+    }
+
+
 def recipe_catalog(sv_dir):
-    """Every recipe AtlasLoot knows for the classic game (Forever's own
-    additions included): {spellID: {item, profession, skill (to learn it),
-    levels (orange, yellow, green, grey) or None, made, reagents [(itemID,
-    qty)], recipe_item, recipe_name, source}}.
-    source is "trainer" unless a recipe item teaches it, then how that item is
-    found (from Skillet's LibPeriodicTable) where known; "unknown" for
-    Forever's own recipes with no recipe item. {} without AtlasLoot."""
+    """Every recipe AtlasLoot or SkillUp Forever knows for the classic game
+    (Forever's own additions included): {spellID: {item, profession, skill
+    (to learn it), levels (orange, yellow, green, grey) or None, made,
+    reagents [(itemID, qty)], recipe_item, recipe_name, source, fee}}.
+    source is "trainer" (fee is the trainer's base fee in copper, or None)
+    unless a recipe item teaches it, then how that item is found (from
+    Skillet's LibPeriodicTable) where known, else "a recipe item"; "unknown"
+    for Forever's own recipes neither addon says how to learn.
+    SkillUp Forever's learn levels and skill-up colours are this Forever
+    build's, so they win over AtlasLoot's (Classic's). {} with neither."""
     data = os.path.join(_game_dir(sv_dir), "Interface", "AddOns", "AtlasLootClassic", "Data")
     try:
         with open(os.path.join(data, "Profession.lua"), encoding="utf-8",
@@ -1110,7 +1177,7 @@ def recipe_catalog(sv_dir):
                   errors="replace") as fh:
             recipes_text = _classic_block(fh.read(), "RECIPE_DATA")
     except OSError:
-        return {}
+        spells_text = recipes_text = ""
     sources = {}
     try:
         with open(os.path.join(_game_dir(sv_dir), SKILLET_VENDOR_LIST), encoding="utf-8",
@@ -1133,19 +1200,46 @@ def recipe_catalog(sv_dir):
             continue
         ids = [int(x) for x in reagents.replace(" ", "").split(",") if x]
         qty = [int(x) for x in counts.replace(" ", "").split(",") if x]
-        recipe_item, recipe_name = taught_by.get(int(spell), (None, ""))
-        # Forever's own recipes (spell IDs in the millions) don't say how
-        # they're learned unless a recipe item teaches them.
-        source = "unknown" if int(spell) >= 1000000 else "trainer"
-        if recipe_item:
-            source = RECIPE_SOURCE.get(sources.get(recipe_item), "a recipe item")
         catalog[int(spell)] = {
             "item": int(made_item), "profession": name, "skill": int(skill),
             # AtlasLoot shows these as orange, yellow, green (halfway), grey.
             "levels": (int(skill), int(low), (int(low) + int(high)) // 2, int(high))
             if int(high) else None,
-            "made": int(made or 1), "reagents": list(zip(ids, qty)),
-            "recipe_item": recipe_item, "recipe_name": recipe_name, "source": source}
+            "made": int(made or 1), "reagents": list(zip(ids, qty))}
+    skillup = skillup_data(sv_dir)
+    for spell, (prof, made_item, made, reagents) in skillup.get("recipes", {}).items():
+        if spell not in catalog and made_item:
+            catalog[spell] = {"item": made_item, "profession": prof, "skill": 1,
+                              "levels": None, "made": made, "reagents": reagents}
+    trainer, scrolls = skillup.get("trainer", {}), skillup.get("scrolls", {})
+    levels = skillup.get("levels", {})
+    for spell, info in catalog.items():
+        recipe_item, recipe_name = taught_by.get(spell, (None, ""))
+        fee = None
+        # SkillUp Forever asks the same way: a trainer first, then a recipe item.
+        if spell in trainer:
+            fee, info["skill"] = trainer[spell]
+            recipe_item, recipe_name = None, ""
+            source = "trainer"
+        elif recipe_item or spell in scrolls:
+            if spell in scrolls:
+                recipe_item = recipe_item or scrolls[spell][0]
+                info["skill"] = scrolls[spell][1]
+            source = RECIPE_SOURCE.get(sources.get(recipe_item), "a recipe item")
+        else:
+            # Forever's own recipes (spell IDs in the millions) don't say
+            # how they're learned unless something above does.
+            source = "unknown" if spell >= 1000000 else "trainer"
+            if spell in levels and levels[spell][0] > 1:
+                info["skill"] = levels[spell][0]
+            elif spell in levels and info["skill"] <= 1:
+                # The game data's placeholder 1: going by yellow claims
+                # nobody can learn it before they really can.
+                info["skill"] = levels[spell][1]
+        if spell in levels:
+            _, yellow, green, grey = levels[spell]
+            info["levels"] = (min(info["skill"], yellow), yellow, green, grey)
+        info.update(recipe_item=recipe_item, recipe_name=recipe_name, source=source, fee=fee)
     return catalog
 
 
