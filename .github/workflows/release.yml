@@ -79,7 +79,10 @@ jobs:
             if ($line -match '^## ') { $inside = $line -match "^## $([regex]::Escape($version))\b"; continue }
             if ($inside) { $notes += $line }
           }
-          ($notes -join "`n").Trim() | Set-Content notes.md -Encoding utf8
+          # Point people at the right download first: GitHub also lists the
+          # developer "Source code" zips on every release.
+          $head = "**Download ForeverAltStatus-windows.zip** below, unzip it and run Forever Alt Status.exe (no Python needed). The Source code zips are the developer files.`n`n"
+          ($head + ($notes -join "`n").Trim()) | Set-Content notes.md -Encoding utf8
 
       - name: Attach to the release (tags)
         if: startsWith(github.ref, 'refs/tags/v')

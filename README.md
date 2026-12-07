@@ -8,11 +8,6 @@ Everything is read from the files your addons write when a character logs out, s
 game doesn't have to be running. Log each character in and out once after installing
 the addons below, and they'll show up.
 
-```powershell
-.\Get-AltStatus.ps1          # a table in the console
-.\Get-AltStatus.ps1 -Gui     # the window
-```
-
 ![Characters tab: every character's level, rested XP, gold and where they're parked](docs/characters.png)
 
 | Zones: where to quest next | Professions and recipes |
@@ -22,34 +17,38 @@ the addons below, and they'll show up.
 (The characters in these pictures are made up.) What changed in each version is in
 [CHANGELOG.md](CHANGELOG.md).
 
-## What you need
+## Download (Windows, nothing else to install)
 
-**No Python?** Each [release](https://github.com/aaronduncan73/forever-altstatus/releases)
-has `ForeverAltStatus-windows.zip`: unzip it anywhere and double-click
-**Forever Alt Status.exe**. It finds your WoW folder the same way the scripts do, and
-keeps its settings and caches beside itself. You still need the addons below.
+**[Download the latest version](https://github.com/aaronduncan73/forever-altstatus/releases/latest/download/ForeverAltStatus-windows.zip)**
+(`ForeverAltStatus-windows.zip`, from the
+[releases page](https://github.com/aaronduncan73/forever-altstatus/releases/latest)).
+You don't need Python or anything else: everything the program needs is in the zip.
 
-### 1. Windows and Python
+1. Unzip it anywhere you like, for example `Documents\Forever Alt Status`.
+2. Copy its `addon\ForeverAltStatus` folder into your WoW Forever AddOns folder (see
+   [below](#installing-the-forever-alt-status-addon)), and install the other addons you
+   want from the table under [Addons you need in game](#addons-you-need-in-game).
+3. Log each character in and out once, so the addons save their data.
+4. Double-click **Forever Alt Status.exe**. It finds your WoW folder by itself (or asks),
+   and **Help > Setup check** shows which addons and characters it found.
 
-| Need | Why | Notes |
-|---|---|---|
-| **Windows PowerShell 5.1** or PowerShell 7 | runs `Get-AltStatus.ps1` | Built into Windows 10 and 11. |
-| **Python 3.9 or newer** | the scripts themselves | Install from [python.org](https://www.python.org/downloads/windows/). Leave **tcl/tk and IDLE** ticked (it's on by default), because the window needs `tkinter`. The Microsoft Store "python" shortcut doesn't count; the script skips it. |
-| **Pillow** (optional) | item icons on the Equipment and Bags tabs | `py -m pip install pillow`. Without it you get lettered boxes instead of icons; everything else works. |
+To update, download the new zip and unzip it over the old folder: your settings stay.
+**Help > Check for updates** tells you when there's a new version. If Windows SmartScreen
+warns about an unrecognised app, choose **More info > Run anyway**.
 
-Nothing else needs installing: the scripts use only Python's standard library, apart from
-Pillow.
+(On the releases page, ignore the "Source code" zips: they're the developer files
+described under [Running from source](#running-from-source).)
 
-### 2. Addons (in game)
+## Addons you need in game
 
-The scripts read what these addons save. Only Altoholic is required; each of the others
+The window reads what these addons save. Only Altoholic is required; each of the others
 adds detail to part of the window, and the rest still works without it. **Help > Setup
 check** in the window shows which were found.
 
 | Addon | Required? | What it gives the tools |
 |---|---|---|
 | **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, where each character is parked (`DataStore_Characters`); equipped gear (`DataStore_Inventory`); professions, ranks and known recipes (`DataStore_Crafts`); reputations (`DataStore_Reputations`); bags and bank (`DataStore_Containers`); mail (`DataStore_Mails`); the quest log (`DataStore_Quests`). |
-| **Forever Alt Status** | Recommended | The companion addon in this repository's `addon` folder, see below. Weapon and Defense skills, every learned recipe with its reagents, colour and what it makes, what vendors charge, and what profession trainers teach. Its professions and recipes are used ahead of every other addon's. |
+| **Forever Alt Status** | Recommended | The companion addon, in the `addon` folder of the download (and of this repository), see below. Weapon and Defense skills, every learned recipe with its reagents, colour and what it makes, what vendors charge, and what profession trainers teach. Its professions and recipes are used ahead of every other addon's. |
 | **Questie** | For upgrades and Zones | Which quests each character has already done, and the quest database (`QuestieDB`) with quest rewards, levels, zones and quest XP. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances (`AtlasLootClassic_DungeonsAndRaids`). |
 | **SkillUp Forever** | Optional | When each recipe can be learned (trainer and fee, or recipe item) and its skill-up colours, from Forever's own game data. Read from your copy; nothing of it is bundled. |
@@ -58,7 +57,7 @@ check** in the window shows which were found.
 | **Baganator** (includes **Syndicator**) | Optional | Which bag items are soulbound. Where it's installed, its bags, bank and mail are used ahead of Altoholic's. |
 | **Auctionator** | Optional | Auction house prices: the Market tab, worth on the Items and Bags tabs, and `Get-AHPrice.ps1`. |
 
-#### Installing the Forever Alt Status addon
+### Installing the Forever Alt Status addon
 
 Copy the `addon\ForeverAltStatus` folder into
 `<WoW>\_forever_\Interface\AddOns\` so that you end up with
@@ -68,7 +67,7 @@ once (for recipes), and visit vendors as you normally would (for prices). `/fas`
 it has recorded. It replaces the older VendorPrices addon, whose saved prices are still
 read, so VendorPrices can be removed.
 
-### 3. Internet (optional)
+## Internet (optional)
 
 | Site | Used for | When |
 |---|---|---|
@@ -87,31 +86,7 @@ or **Find upgrades**).
 Offline, the window still opens. You just won't get icons or stats for items the caches
 don't have yet.
 
-## Setting up
-
-1. Install Python and the addons above, and log each character in and out once.
-2. Download this repository (**Code > Download ZIP** on GitHub, or `git clone`) and unzip
-   it anywhere.
-3. Open PowerShell in that folder and run `.\Get-AltStatus.ps1`.
-4. Optional: run `.\Install-Shortcut.ps1` once for a **Forever Alt Status** shortcut in
-   the Start menu and on the desktop. It opens the window straight away, with its own
-   icon and no PowerShell window behind it. (`-NoDesktop` for the Start menu only,
-   `-Remove` to take them away; run it again if you move the folder.)
-
-If PowerShell says running scripts is disabled, run this once (it only affects your own
-account):
-
-```powershell
-Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-```
-
-If the files came from a downloaded ZIP, Windows may also block them. Unblock them with:
-
-```powershell
-Get-ChildItem -Recurse | Unblock-File
-```
-
-### Where it looks for your saved data
+## Where it looks for your saved data
 
 The tools need WoW Forever's SavedVariables folder:
 `<WoW>\_forever_\WTF\Account\<ACCOUNT NAME>\SavedVariables`. They look, in this order:
@@ -251,11 +226,62 @@ example `.\Get-AHPrice.ps1 -Args '--top','25'`.
 - **Help > Check for updates** compares your version with the one on GitHub, and
   **Help > Open the download page** goes there. **Help > Report a problem...** opens a
   new GitHub issue with the version filled in.
-- Tests: `py -m unittest discover tests` checks the file readers against small made-up
-  saved files in `tests\sample-sv`.
 - The files these tools create (`sv-path.txt`, `altstatus-settings.json`, `gear-roles.json`, `wowhead-cache.json`,
   `foreverbuilds-db.json.gz`, `icons\`, `ForeverAltStatus.ico`, `altstatus-error.log`, `stat-weights.json`) are personal or caches, and `.gitignore` keeps
   them out of git.
+
+## Running from source
+
+For anyone who wants to change the code, or would rather run the Python scripts than the
+.exe. The .exe download above is the same program, so you don't need any of this to use
+it.
+
+### 1. Python and PowerShell
+
+| Need | Why | Notes |
+|---|---|---|
+| **Windows PowerShell 5.1** or PowerShell 7 | runs `Get-AltStatus.ps1` | Built into Windows 10 and 11. |
+| **Python 3.9 or newer** | the scripts themselves | Install from [python.org](https://www.python.org/downloads/windows/). Leave **tcl/tk and IDLE** ticked (it's on by default), because the window needs `tkinter`. The Microsoft Store "python" shortcut doesn't count; the script skips it. |
+| **Pillow** (optional) | item icons on the Equipment and Bags tabs | `py -m pip install pillow`. Without it you get lettered boxes instead of icons; everything else works. |
+
+Nothing else needs installing: the scripts use only Python's standard library, apart from
+Pillow.
+
+### 2. Setting up
+
+1. Install Python and the addons above, and log each character in and out once.
+2. Download this repository (**Code > Download ZIP** on GitHub, or `git clone`) and unzip
+   it anywhere.
+3. Open PowerShell in that folder and run `.\Get-AltStatus.ps1`.
+4. Optional: run `.\Install-Shortcut.ps1` once for a **Forever Alt Status** shortcut in
+   the Start menu and on the desktop. It opens the window straight away, with its own
+   icon and no PowerShell window behind it. (`-NoDesktop` for the Start menu only,
+   `-Remove` to take them away; run it again if you move the folder.)
+
+If PowerShell says running scripts is disabled, run this once (it only affects your own
+account):
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+If the files came from a downloaded ZIP, Windows may also block them. Unblock them with:
+
+```powershell
+Get-ChildItem -Recurse | Unblock-File
+```
+
+From PowerShell in the repository folder:
+
+```powershell
+.\Get-AltStatus.ps1          # a table in the console
+.\Get-AltStatus.ps1 -Gui     # the window
+```
+
+- Tests: `py -m unittest discover tests` checks the file readers against small made-up
+  saved files in `tests\sample-sv`.
+- The Windows download is built by `.github\workflows\release.yml` with PyInstaller each
+  time a version tag (such as `v1.6.2`) is pushed.
 
 ## Files
 
