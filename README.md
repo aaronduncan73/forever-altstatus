@@ -139,6 +139,10 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   worth. **Hours** and **XP/hr** show how long the zone should take and how fast it
   levels you, from how long quests really took your characters (Questie notes when each
   quest is taken and handed in); each quest shows its usual time too.
+  **What next?** plans the next couple of hours as a route of stops: groups of quests
+  close together (the ones in the log and ones the character can take now), picked
+  for XP per hour including travel, with credit for quests that lead on to more and
+  for rewards that beat their gear.
   **Check upgrades** adds the quest rewards in each zone that beat their gear.
   Click a zone to list its quests, and click a quest for its details: who gives
   it, objectives, rewards (hover one for its stats) and reputation. If the quest is part of

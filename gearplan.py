@@ -43,6 +43,7 @@ are not checked, only whether a quest itself is done; "Use:" and "Chance on
 hit:" effects score nothing.
 """
 import base64
+import math
 import os
 import re
 import struct
@@ -141,8 +142,8 @@ class QuestieDB:
                     self.meta[key] = value
                 elif line.startswith("## X-Object-"):
                     key, _, value = line[5:].rstrip("\r\n").partition(": ")
-                    if "-S" in key:
-                        self.npc_meta[key] = value       # names of quest objects
+                    if "-S" in key or "-4" in key:
+                        self.npc_meta[key] = value       # names and spawns of objects
                 elif line.startswith("## X-Npc-"):
                     # Each NPC's scalar row (name, zone, which faction it is
                     # friendly to) and its spawns (where it stands).
@@ -177,10 +178,17 @@ class QuestieDB:
         """{1: name, 9: zoneID, 13: faction, ...} or {}."""
         return self._small("Npc-%d-S" % npc_id)
 
-    def npc_places(self, npc_id, most=2):
+    def npc_places(self, npc_id, most=2, middle=False):
         """[(zoneID, x, y)] where the NPC stands (x and y in map percent),
-        one per zone, up to `most`."""
-        key = "Npc-%d-7" % npc_id
+        one per zone, up to `most`. middle=True gives the middle of all its
+        spawns in each zone instead of the first (for monsters)."""
+        return self._places("Npc-%d-7" % npc_id, most, middle)
+
+    def object_places(self, object_id, most=2, middle=False):
+        """Like npc_places, for a quest object (a chest, a plant, a sign)."""
+        return self._places("Object-%d-4" % object_id, most, middle)
+
+    def _places(self, key, most, middle=False):
         value = self.npc_meta.get(key)
         if value and value.startswith("~"):
             value = "".join(self.npc_meta.get(key + "-%d" % i, "")
@@ -190,9 +198,15 @@ class QuestieDB:
         except Exception:
             spawns = None
         places = []
+        number = (int, float)
         for zone, points in (spawns.items() if isinstance(spawns, dict) else []):
             point = points[0] if isinstance(points, list) and points else None
-            number = (int, float)
+            if middle and isinstance(points, list):
+                xy = [p for p in points if isinstance(p, list) and len(p) >= 2
+                      and isinstance(p[0], number) and isinstance(p[1], number)
+                      and p[0] >= 0]
+                if xy:
+                    point = [sum(p[0] for p in xy) / len(xy), sum(p[1] for p in xy) / len(xy)]
             if isinstance(point, list) and len(point) >= 2 and isinstance(point[0], number) \
                     and isinstance(point[1], number) and point[0] >= 0:
                 places.append((zone, point[0], point[1]))
@@ -1334,6 +1348,247 @@ class ZoneXP:
     def _field(self, qid, index):
         return self.db._decode("Quest-%d-%d" % (qid, index))
 
+    def top_zone(self, zone):
+        """A sub-zone's zone (the one with a map and a name)."""
+        guard = 0
+        while zone not in self.zones and zone in self.parent and guard < 5:
+            zone = self.parent[zone]
+            guard += 1
+        return zone
+
+    def quest_places(self, qid):
+        """Where a quest happens, each None or (zoneID, x, y), with the NPC's
+        or object's name added for "start" (who or what gives it) and "end"
+        (who takes it back); "do" is the
+        middle of the monsters, objects and drops it asks for, in the
+        quest's own zone where it has some)."""
+        cache = self.__dict__.setdefault("_place_cache", {})
+        if qid in cache:
+            return cache[qid]
+        q = self._all.get(qid) or {}
+        home = q.get("zone") or 0
+        db = self.db
+
+        def points(places):
+            return [(self.top_zone(z), x, y) for z, x, y in places
+                    if x is not None and y is not None]
+
+        def first(npcs, objects):
+            for n in npcs or []:
+                p = points(db.npc_places(n, most=4)) if isinstance(n, int) else []
+                if p:
+                    t = next((t for t in p if t[0] == home), p[0])
+                    return t + (db.npc(n).get(1) or "",)
+            for o in objects or []:
+                p = points(db.object_places(o, most=4)) if isinstance(o, int) else []
+                if p:
+                    t = next((t for t in p if t[0] == home), p[0])
+                    return t + (db.object_name(o) or "",)
+            return None
+
+        def givers(data):
+            if not isinstance(data, list):
+                return None
+            return first(data[0] if len(data) > 0 else None,
+                         data[1] if len(data) > 1 else None)
+
+        try:
+            start = givers(db.starters(qid))
+            end = givers(db._safe("Quest-%d-3" % qid))
+            spots = []
+            obj = db._safe("Quest-%d-10" % qid)
+            if isinstance(obj, dict):
+                obj = [obj.get(i) for i in range(1, 6)]
+            for kind, part in zip(("kill", "object", "item", "rep", "credit"), obj or []):
+                for entry in part or []:
+                    x = entry[0] if isinstance(entry, list) and entry else None
+                    if not isinstance(x, int):
+                        continue
+                    if kind in ("kill", "credit"):
+                        spots += points(db.npc_places(x, most=4, middle=True))
+                    elif kind == "object":
+                        spots += points(db.object_places(x, most=4, middle=True))
+                    elif kind == "item":
+                        found = db.item_sources(x)
+                        for n in found["drops"][:4]:
+                            spots += points(db.npc_places(n, most=4, middle=True))
+                        for o in found["objects"][:3]:
+                            spots += points(db.object_places(o, most=4, middle=True))
+            near = [p for p in spots if p[0] == home] or spots
+            if near:
+                zone = near[0][0]
+                near = [p for p in near if p[0] == zone]
+                do = (zone, sum(p[1] for p in near) / len(near),
+                      sum(p[2] for p in near) / len(near))
+            else:
+                do = None
+        except Exception:
+            start = end = do = None
+        cache[qid] = {"start": start, "end": end, "do": do}
+        return cache[qid]
+
+    def needed_by(self):
+        """{questID: [quests that need it first]}."""
+        if getattr(self, "_needed_by", None) is None:
+            out = defaultdict(list)
+            for qid, q in self._all.items():
+                for pre in set(list(q["pre_all"] or []) + list(q["pre_any"] or [])
+                               + [q["parent"], q["start_with"]]):
+                    if pre:
+                        out[pre].append(qid)
+            self._needed_by = out
+        return self._needed_by
+
+    def plan_route(self, cls, race, level, done, in_log, pace=None, where=None,
+                   rewards=None, above=3, stops=5, budget=240):
+        """What to do next, as a route of stops: each stop is a cluster of
+        quests close together in one zone, picked for the most XP per hour
+        (your own quest times from `pace`, travel to it from where the last
+        stop ended, a few minutes at each stop for hand-ins), with credit
+        for quests that lead on to more and for rewards that beat your gear
+        (rewards: {questID: best gain}). `where` is (zoneID, x, y) or None.
+
+        -> {"stops": [stop], "others": [stop]} ("others" are the next-best
+        first stops). stop = {"zone", "zone_id", "x", "y", "quests": [entry],
+        "minutes", "travel", "xp", "rate", "unlocks": [(questID, name)]};
+        entry = {"id", "name", "level", "xp", "minutes", "how", "status"
+        ("log" or "take"), "upgrade", "hard", "where" (x, y) or None,
+        "from" and "to" (who gives it and takes it back, or "")}."""
+        self.quests()
+        rewards = rewards or {}
+        todo, counted = self._open_quests(cls, race, level, done, above)
+        done = set(done)
+        in_log = {q for q in in_log if q not in done and q in self._all}
+        follow = self.needed_by()
+        used = set()
+        route, others, elapsed = [], [], 0.0
+        pos = where
+        for turn in range(stops):
+            entries = []
+            for qid in sorted(in_log | counted):
+                if qid in used:
+                    continue
+                q = self._all.get(qid)
+                if qid in in_log:
+                    status = "log"
+                else:
+                    if q["req"] > level or not self.ready(q, done):
+                        continue
+                    status = "take"
+                places = self.quest_places(qid)
+                spot = (places["do"] or places["end"]) if status == "log" else \
+                    (places["start"] or places["do"])
+                zone = spot[0] if spot else self.top_zone(q["zone"])
+                if not zone or zone <= 0 or zone in self.instances:
+                    continue
+                xp = self.xp_at(qid, level)
+                mins, how = quest_minutes(pace, qid, self.zone_name(zone))
+                hard = q["level"] > level + 2
+                entries.append({
+                    "id": qid, "name": q["name"], "level": q["level"], "xp": xp,
+                    "minutes": (mins or 5.0) * (1.5 if hard else 1.0), "how": how,
+                    "status": status, "upgrade": rewards.get(qid) or 0, "hard": hard,
+                    "zone_id": zone, "where": (spot[1], spot[2]) if spot else None,
+                    "from": (places["start"] or (0, 0, 0, ""))[3],
+                    "to": (places["end"] or (0, 0, 0, ""))[3]})
+            hubs = self._hubs(entries)
+            scored = []
+            for hub in hubs:
+                # A town that hands out a whole zone's quests is one stop of
+                # an hour or so: the quests already in the log, then the
+                # best XP for the time; the rest wait for a later stop.
+                hub["quests"].sort(key=lambda e: (e["status"] != "log",
+                                                  -e["xp"] / e["minutes"]))
+                kept, total = [], 0.0
+                for e in hub["quests"]:
+                    if e["status"] == "log" or total + e["minutes"] <= self.STOP_MINUTES:
+                        kept.append(e)
+                        total += e["minutes"]
+                hub["quests"] = kept
+                ids = {e["id"] for e in hub["quests"]}
+                after = done | ids
+                unlocks = sorted({f for i in ids for f in follow.get(i, ())
+                                  if f in counted and f not in used and f not in ids
+                                  and f not in done and self._all[f]["req"] <= level + 1
+                                  and self.ready(self._all[f], after)})
+                extra = sum(self.xp_at(f, level) for f in unlocks
+                            if self.top_zone(self._all[f]["zone"]) == hub["zone_id"])
+                travel = self._travel(pos, hub)
+                minutes = sum(e["minutes"] for e in hub["quests"]) + 5
+                xp = sum(e["xp"] for e in hub["quests"])
+                if not xp:
+                    continue
+                ups = sum(1 for e in hub["quests"] if e["upgrade"])
+                score = (xp + extra / 2.0) / ((minutes + travel) / 60.0) \
+                    * min(1.45, 1 + 0.15 * ups)
+                hub.update({"zone": self.zone_name(hub["zone_id"]), "minutes": minutes,
+                            "travel": travel, "xp": xp, "score": score,
+                            "rate": xp / ((minutes + travel) / 60.0),
+                            "unlocks": [(f, self._all[f]["name"]) for f in unlocks]})
+                scored.append(hub)
+            if not scored:
+                break
+            scored.sort(key=lambda h: -h["score"])
+            best = scored[0]
+            if turn == 0:
+                others = scored[1:4]
+            best["quests"].sort(key=lambda e: (e["status"] != "log", -e["xp"]))
+            route.append(best)
+            ids = {e["id"] for e in best["quests"]}
+            used |= ids
+            done |= ids
+            in_log -= ids
+            pos = (best["zone_id"], best["x"], best["y"])
+            best["start"] = elapsed
+            elapsed += best["minutes"] + best["travel"]
+            if elapsed >= budget:
+                break
+        return {"stops": route, "others": others}
+
+    STOP_MINUTES = 45        # most quest time in one stop (besides the log)
+    HUB_RADIUS = 15          # map percent: quests this close are one stop
+    TRAVEL_PER_UNIT = 0.06   # minutes per map percent (about 6 across a zone)
+    ZONE_CHANGE = 15         # minutes to get to another zone
+
+    def _hubs(self, entries):
+        """Group quests into stops: per zone, each within HUB_RADIUS of the
+        middle of its stop. Quests with no known place join their zone's
+        biggest stop."""
+        hubs, loose = [], []
+        for e in sorted(entries, key=lambda e: -e["xp"]):
+            if e["where"] is None:
+                loose.append(e)
+                continue
+            x, y = e["where"]
+            near = None
+            for h in hubs:
+                if h["zone_id"] == e["zone_id"] and \
+                        math.hypot(h["x"] - x, h["y"] - y) <= self.HUB_RADIUS:
+                    near = h
+                    break
+            if near is None:
+                hubs.append({"zone_id": e["zone_id"], "x": x, "y": y, "quests": [e]})
+            else:
+                near["quests"].append(e)
+                n = len(near["quests"])
+                near["x"] += (x - near["x"]) / n
+                near["y"] += (y - near["y"]) / n
+        for e in loose:
+            same = [h for h in hubs if h["zone_id"] == e["zone_id"]]
+            if same:
+                max(same, key=lambda h: len(h["quests"]))["quests"].append(e)
+            else:
+                hubs.append({"zone_id": e["zone_id"], "x": 50.0, "y": 50.0,
+                             "quests": [e]})
+        return hubs
+
+    def _travel(self, pos, hub):
+        if not pos:
+            return self.ZONE_CHANGE / 2.0
+        if pos[0] != hub["zone_id"] or pos[1] is None:
+            return float(self.ZONE_CHANGE)
+        return math.hypot(pos[1] - hub["x"], pos[2] - hub["y"]) * self.TRAVEL_PER_UNIT
+
     def quests(self):
         """Every quest with what eligibility needs, read once."""
         if self._quests is None:
@@ -1476,6 +1731,51 @@ class ZoneXP:
         """-> list of zones, most XP first: {zone, xp, levels, quests: [
         (questID, name, level, xp)], lo, hi}. Quests up to level+above count,
         including ones whose prerequisites are themselves counted."""
+        todo, counted = self._open_quests(cls, race, level, done, above)
+        zones = {}
+        for qid in counted:
+            q = todo[qid]
+            xp = self.xp_at(qid, level)
+            z = zones.setdefault(q["zone"], {"zone": self.zone_name(q["zone"]),
+                                             "xp": 0, "quests": []})
+            z["xp"] += xp
+            z["quests"].append((qid, q["name"], q["level"], xp))
+        out = []
+        for z in zones.values():
+            if not z["xp"]:
+                continue
+            z["quests"].sort(key=lambda r: (r[2], r[1]))
+            z["lo"] = min(r[2] for r in z["quests"])
+            z["hi"] = max(r[2] for r in z["quests"])
+            z["levels"] = levels_worth(level, into, z["xp"])
+            out.append(z)
+        out.sort(key=lambda z: (-z["xp"], z["zone"]))
+        return out
+
+    def xp_at(self, qid, level):
+        """XP the quest gives a character of `level`."""
+        q = self._all.get(qid) or self.quests().get(qid)
+        if not q:
+            return 0
+        xp_level, base = self.base_xp.get(qid, (q["level"], 0))
+        return quest_xp(base, xp_level or q["level"], max(level, q["req"]))
+
+    def ready(self, q, done):
+        """True when a quest's prerequisites are all handed in."""
+        if q["pre_all"] and not all(x in done for x in q["pre_all"]):
+            return False
+        if q["pre_any"] and not any(x in done for x in q["pre_any"]):
+            return False
+        if q["parent"] and q["parent"] not in done:
+            return False
+        if q["start_with"] and q["start_with"] not in done:
+            return False
+        return True
+
+    def _open_quests(self, cls, race, level, done, above=3):
+        """-> ({questID: quest} a character could ever take up to
+        level+above, {questIDs} of those reachable: takeable now, or after
+        quests that are themselves reachable)."""
         cbit, rbit = CLASS_BIT.get(cls, 0), RACE_BIT.get(race, 0)
         horde = race in HORDE_RACES
         cap = level + above
@@ -1517,26 +1817,7 @@ class ZoneXP:
                 counted.add(qid)
                 reach.add(qid)
                 changed = True
-        zones = {}
-        for qid in counted:
-            q = todo[qid]
-            xp_level, base = self.base_xp.get(qid, (q["level"], 0))
-            xp = quest_xp(base, xp_level or q["level"], max(level, q["req"]))
-            z = zones.setdefault(q["zone"], {"zone": self.zone_name(q["zone"]),
-                                             "xp": 0, "quests": []})
-            z["xp"] += xp
-            z["quests"].append((qid, q["name"], q["level"], xp))
-        out = []
-        for z in zones.values():
-            if not z["xp"]:
-                continue
-            z["quests"].sort(key=lambda r: (r[2], r[1]))
-            z["lo"] = min(r[2] for r in z["quests"])
-            z["hi"] = max(r[2] for r in z["quests"])
-            z["levels"] = levels_worth(level, into, z["xp"])
-            out.append(z)
-        out.sort(key=lambda z: (-z["xp"], z["zone"]))
-        return out
+        return todo, counted
 
 
 PACE_GAP = 20 * 60          # no quest event for this long = a break

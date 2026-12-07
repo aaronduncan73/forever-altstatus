@@ -2305,6 +2305,113 @@ def launch(sv_dir):
                                 ("url", WOWHEAD_QUEST_PAGE % quest_id))]
         rich_text(text, parts)
 
+    def last_place(who, zx):
+        """(zoneID, x, y, name) where `who` last took or handed in a quest,
+        from Questie's journey, or None."""
+        for e in reversed(journeys.get(who) or []):
+            if e.get("Event") == "Quest" and e.get("Quest"):
+                places = zx.quest_places(e["Quest"])
+                return places["end"] if e.get("SubType") == "Complete" else places["start"]
+        return None
+
+    def open_next(who):
+        """A route of quest stops for `who`'s next couple of hours."""
+        row = by_name.get(who)
+        zx = quest_zone_xp()
+        plan = planner.get("obj")
+        if not row or zx is None or plan is None:
+            say("What next? needs Questie's quest data: open the Zones tab first.")
+            return
+        text = detail_window(("next", who), "What next for %s" % who,
+                             lambda: open_next(who))
+        if text is None:
+            return
+        rewards = {}
+        ups, _note = zone_upgrades(who)
+        for z in (ups or {}).values():
+            for qid, gives in z["quests"].items():
+                rewards[qid] = max([g for _i, g, _s in gives] + [rewards.get(qid, 0)])
+        done = plan.completed.get(who, set())
+        try:
+            zx.quests()
+            where = last_place(who, zx)
+            route = zx.plan_route(row["class"], row["race"], row["level"], done,
+                                  quest_logs.get(who, set()), zone_pace(), where,
+                                  rewards, above=zone_above())
+        except Exception as err:
+            errlog.note()
+            rich_text(text, [("What next for %s\n" % who, "head"),
+                             ("Could not plan a route: %s\n" % err, "bad")])
+            return
+        parts = [("What next for %s\n" % who, "head")]
+        if row["level"] >= gearplan.MAX_LEVEL:
+            parts.append(("%s is level %d: quests give no XP now.\n" % (who, row["level"]),
+                          "dim"))
+            rich_text(text, parts)
+            return
+        stops = route["stops"]
+        if where:
+            parts.append(("Level %d. Starting from %s, %s %.0f,%.0f, where %s last took "
+                          "or handed in a quest.\n" % (
+                              row["level"], where[3] or "there", zx.zone_name(where[0]),
+                              where[1], where[2], who), "dim"))
+        else:
+            parts.append(("Level %d.\n" % row["level"], "dim"))
+        if not stops:
+            parts.append(("\nNo quests to plan: nothing in the log and nothing to take "
+                          "up to level %d.\n" % (row["level"] + zone_above()), ""))
+            rich_text(text, parts)
+            return
+        minutes = sum(h["minutes"] + h["travel"] for h in stops)
+        xp = sum(h["xp"] for h in stops)
+        parts.append(("About %s, %s XP (%.1f levels).\n" % (
+            "%.1f hours" % (minutes / 60.0) if minutes >= 90 else "%d minutes" % minutes,
+            format(xp, ","), gearplan.levels_worth(row["level"], row.get("xp") or 0, xp)),
+            "dim"))
+
+        def stop_title(n, h):
+            head = "%s%s %.0f,%.0f" % ("%d. " % n if n else "", h["zone"], h["x"], h["y"])
+            return head, "%d quest%s, about %d min%s, %s XP/hr" % (
+                len(h["quests"]), "" if len(h["quests"]) == 1 else "s",
+                round(h["minutes"] + h["travel"]),
+                " with %d min getting there" % round(h["travel"]) if h["travel"] >= 3
+                else "", format(int(h["rate"]), ","))
+
+        for n, h in enumerate(stops, 1):
+            head, line = stop_title(n, h)
+            parts.append(("\n" + head + "\n", "sub"))
+            parts.append((line + "\n", "dim"))
+            for e in h["quests"]:
+                parts.append(("\t", ""))
+                parts.append((e["name"], "", ("quest", e["id"])))
+                bits = ["%d" % e["level"]]
+                if e["status"] == "log":
+                    bits.append("in the log" + (", hand in to %s" % e["to"] if e["to"] else ""))
+                elif e["from"]:
+                    bits.append("from %s" % e["from"])
+                parts.append(("  (%s)" % ", ".join(bits), "dim"))
+                parts.append(("  %s XP" % format(e["xp"], ","), ""))
+                if e["upgrade"]:
+                    parts.append(("  +%.1f upgrade" % e["upgrade"], "gain"))
+                if e["hard"]:
+                    parts.append(("  harder", "bad"))
+                parts.append(("\n", ""))
+            if h["unlocks"]:
+                parts.append(("\tLeads on to: ", "dim"))
+                for i, (qid, name) in enumerate(h["unlocks"][:6]):
+                    parts.append((", " if i else "", "dim"))
+                    parts.append((name, "", ("quest", qid)))
+                parts.append(("\n", ""))
+        if route["others"]:
+            parts.append(("\nOther good places to start\n", "sub"))
+            for h in route["others"]:
+                head, line = stop_title(0, h)
+                parts.append(("\t%s: %s\n" % (head, line), "dim"))
+        parts.append(("\nTimes are your characters' own (\"Hours\" on the Zones tab); "
+                      "travel is a rough guess (about 6 minutes across a zone, 15 to "
+                      "another zone).\n", "dim"))
+        rich_text(text, parts)
+
     def quest_zone_xp():
         """The ZoneXP reader (Questie's quest list), made on first use."""
         if zone_state.get("obj") is None and planner.get("obj") is not None:
@@ -2938,6 +3045,9 @@ def launch(sv_dir):
     quest_log_button = ttk.Button(zone_bar, text="Quest log", command=lambda: (
         nav["stack"].clear(), open_character(zone_picked()) if zone_picked() else None))
     quest_log_button.pack(side="left", padx=(6, 0))
+    next_button = ttk.Button(zone_bar, text="What next?", command=lambda: (
+        nav["stack"].clear(), open_next(zone_picked()) if zone_picked() else None))
+    next_button.pack(side="left", padx=(6, 0))
     zone_note = ttk.Label(zone_box, anchor="w", padding=(2, 4), justify="left")
     zone_note.pack(side="top", fill="x")
     zone_note.bind("<Configure>", lambda e: zone_note.configure(
@@ -2959,6 +3069,17 @@ def launch(sv_dir):
     zone_split.add(zone_quests.frame, weight=2)
     zone_tab.footer.pack_forget()
     zone_quests.footer.pack_forget()
+    add_help(zone_frame, "What next?",
+             "What next? plans the next couple of hours of questing as a route of "
+             "stops. A stop is a group of quests close together in one zone: the ones "
+             "already in the quest log, and ones the character can take now. Stops are "
+             "picked for the most XP per hour: your own quest times (see Hours), "
+             "travel from where the last stop ended (or where the character last "
+             "handed in a quest), and a few minutes at each stop for hand-ins. Quests "
+             "that lead on to more get extra credit, and so do quest rewards that beat "
+             "the character's gear (after Check upgrades). Quests more than 2 levels "
+             "above the character are marked harder and counted at half again the time. "
+             "Click a quest for its details.")
     add_help(zone_frame, "Zones",
              "Quest XP is what the quests a character hasn't done (per Questie) are worth "
              "at their level now, the way Zone Finder works it out: full XP for quests at "

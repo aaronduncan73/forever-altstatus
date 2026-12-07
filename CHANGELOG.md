@@ -1,5 +1,17 @@
 # What's new
 
+## 1.9.0
+
+- **Zones: What next?** A new button plans the next couple of hours of questing as a
+  route of stops. Each stop is a group of quests close together in one zone (Questie
+  knows where every quest giver, monster and quest object is): the quests already in
+  the log, and ones the character can take now. Stops are chosen for the most XP per
+  hour, counting your own quest times, travel from where the last stop ended (it
+  starts where the character last took or handed in a quest) and a few minutes for
+  hand-ins. Quests that lead on to more get extra credit, and so do rewards that beat
+  the character's gear. Each quest says who gives it or who to hand it in to, and
+  quests more than 2 levels up are marked harder. A few other good places to start
+  are listed at the end.
 ## 1.8.0
 
 - **Zones: how long quests take.** Two new columns, **Hours** (how long the zone's quests
