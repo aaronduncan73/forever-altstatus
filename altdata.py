@@ -1211,14 +1211,35 @@ def recipe_catalog(sv_dir):
         if spell not in catalog and made_item:
             catalog[spell] = {"item": made_item, "profession": prof, "skill": 1,
                               "levels": None, "made": made, "reagents": reagents}
-    trainer, scrolls = skillup.get("trainer", {}), skillup.get("scrolls", {})
+    trainer, scrolls = dict(skillup.get("trainer", {})), skillup.get("scrolls", {})
     levels = skillup.get("levels", {})
+    # What trainers were seen teaching in game wins over the bundled lists:
+    # SkillUp Forever notes what it saw (by spell), and so does the companion
+    # addon (by profession and the item the recipe makes).
+    sv = _load(sv_dir, "SkillUpForever.lua").get("SkillUpForeverDB")
+    for recipes_seen in ((sv.get("trainer") if isinstance(sv, dict) else None) or {}).values():
+        for spell, seen in (recipes_seen.items() if isinstance(recipes_seen, dict) else []):
+            if isinstance(seen, dict) and isinstance(spell, int):
+                fee, skill = seen.get(1), seen.get(3) or seen.get(2)
+                old = trainer.get(spell, (None, 0))
+                trainer[spell] = (fee if fee is not None else old[0], skill or old[1])
+    taught = {}
+    for prof, services in (load_companion(sv_dir).get("trainers") or {}).items():
+        for service in (services.values() if isinstance(services, dict) else []):
+            if isinstance(service, dict) and service.get("item"):
+                taught[(prof, service["item"])] = (service.get("cost"), service.get("skill"))
+    for spell, info in catalog.items():
+        seen = taught.get((info["profession"], info["item"]))
+        if seen:
+            old = trainer.get(spell, (None, 0))
+            trainer[spell] = (seen[0] if seen[0] is not None else old[0], seen[1] or old[1])
     for spell, info in catalog.items():
         recipe_item, recipe_name = taught_by.get(spell, (None, ""))
         fee = None
         # SkillUp Forever asks the same way: a trainer first, then a recipe item.
         if spell in trainer:
-            fee, info["skill"] = trainer[spell]
+            fee, skill = trainer[spell]
+            info["skill"] = skill or info["skill"]
             recipe_item, recipe_name = None, ""
             source = "trainer"
         elif recipe_item or spell in scrolls:

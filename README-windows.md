@@ -31,7 +31,7 @@ rest still works without it.
 | Addon | Required? | What it adds |
 |---|---|---|
 | **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, gear, professions and recipes, reputations, bags, bank, mail and quests. |
-| **Forever Alt Status** | Recommended | Weapon skills, recipes with their reagents, and what vendors charge. It's in the `addon` folder here. |
+| **Forever Alt Status** | Recommended | Weapon skills, recipes with their reagents, what vendors charge, and what profession trainers teach. It's in the `addon` folder here. |
 | **Questie** | For upgrades and Zones | Which quests each character has done, and the quest rewards, levels and XP. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances. |
 | **SkillUp Forever** | Optional | When recipes can be learned (trainer or recipe item) on the Market tab. |

@@ -1,5 +1,16 @@
 # What's new
 
+## 1.6.0
+
+- **Trainer recipes say "trainer".** The Forever Alt Status addon now notes everything a
+  profession trainer teaches when you open their window, with the skill it needs and the
+  fee (update the addon from the `addon` folder). Recipes a trainer was seen teaching show
+  "trainer" in How to learn, even where a recipe item also teaches them. What SkillUp
+  Forever saw at trainers counts too. Open each profession trainer once to fill this in.
+- Made by no longer spills over the Item column when many characters can make something:
+  names that don't fit end in "...", and hovering Made by lists them all. Drag the column
+  wider to see more.
+
 ## 1.5.1
 
 - Fixed: the window could fail to open when Questie had a place with no map position for

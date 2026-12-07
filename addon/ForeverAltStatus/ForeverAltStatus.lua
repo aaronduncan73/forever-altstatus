@@ -4,12 +4,14 @@
 --   * professions and every learned recipe, with its reagents, colour and
 --     what it makes (when you open a profession window)
 -- and, for every character, what vendors charge (when you open a vendor;
--- the cheapest price seen wins). It replaces the older VendorPrices addon.
+-- the cheapest price seen wins) and what profession trainers teach (when
+-- you open a profession trainer). It replaces the older VendorPrices addon.
 --
 -- Saved as ForeverAltStatusDB = {
 --   v = 1,
 --   vendor = { [itemID] = { name, price (copper per purchase), stack, vendor, zone, seen } },
 --   categories = { [categoryID] = { name, order } },
+--   trainers = { [profession] = { [recipe name] = { item, skill, cost, seen } } },
 --   chars = { ["First Last"] = {
 --       class, level, seen,
 --       skills = { [skillLineID] = { rank, max } },
@@ -47,6 +49,7 @@ local function DB()
     db.v = 1
     db.vendor = db.vendor or {}
     db.categories = db.categories or {}
+    db.trainers = db.trainers or {}
     db.chars = db.chars or {}
     return db
 end
@@ -273,6 +276,42 @@ local function ScanVendor()
     end
 end
 
+-- Every recipe a profession trainer teaches, learned or not and whatever
+-- skill it needs: the trainer's filters are opened up while reading, then
+-- put back as they were.
+local FILTERS = { "available", "unavailable", "used" }
+local scanningTrainer = false
+local function ScanTrainer()
+    if scanningTrainer or not GetNumTrainerServices then return end
+    if IsTradeskillTrainer and not IsTradeskillTrainer() then return end
+    scanningTrainer = true
+    local saved = {}
+    if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
+        for _, f in ipairs(FILTERS) do
+            saved[f] = GetTrainerServiceTypeFilter(f)
+            if not saved[f] then SetTrainerServiceTypeFilter(f, 1) end
+        end
+    end
+    local trainers = DB().trainers
+    for i = 1, GetNumTrainerServices() do
+        local name, _, kind = GetTrainerServiceInfo(i)
+        name = Str(name)
+        local prof = GetTrainerServiceSkillLine and Str(GetTrainerServiceSkillLine(i))
+        if name and prof and kind ~= "header" then
+            local link = GetTrainerServiceItemLink and GetTrainerServiceItemLink(i)
+            local _, skill = GetTrainerServiceSkillReq(i)
+            trainers[prof] = trainers[prof] or {}
+            trainers[prof][name] = {
+                item = link and tonumber(link:match("item:(%d+)")) or nil,
+                skill = Num(skill), cost = Num(GetTrainerServiceCost(i)), seen = time() }
+        end
+    end
+    for f, was in pairs(saved) do
+        if not was then SetTrainerServiceTypeFilter(f, 0) end
+    end
+    scanningTrainer = false
+end
+
 ---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
@@ -292,6 +331,8 @@ local handlers = {
     TRADE_SKILL_DATA_SOURCE_CHANGED = function() Soon("recipes", ScanRecipes) end,
     MERCHANT_SHOW = ScanVendor,
     MERCHANT_UPDATE = ScanVendor,
+    TRAINER_SHOW = function() Soon("trainer", ScanTrainer) end,
+    TRAINER_UPDATE = function() if not scanningTrainer then Soon("trainer", ScanTrainer) end end,
 }
 for event in pairs(handlers) do
     pcall(frame.RegisterEvent, frame, event)      -- not every client has every event
@@ -323,7 +364,9 @@ SlashCmdList.FOREVERALTSTATUS = function(msg)
     local c = Me()
     local recipes = 0
     for _, p in pairs(c and c.recipes or {}) do recipes = recipes + Count(p.list) end
-    Print(string.format("%d characters, %d vendor prices. This character: %d skills, %d recipes.",
-        Count(db.chars), Count(db.vendor), Count(c and c.skills), recipes))
-    Print("Open each profession window once to record its recipes.")
+    Print(string.format("%d characters, %d vendor prices, %d profession trainers. "
+        .. "This character: %d skills, %d recipes.",
+        Count(db.chars), Count(db.vendor), Count(db.trainers), Count(c and c.skills), recipes))
+    Print("Open each profession window once to record its recipes, and each "
+        .. "profession trainer once to record what it teaches.")
 end

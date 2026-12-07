@@ -4225,15 +4225,30 @@ def launch(sv_dir):
             for n, (who, colour) in enumerate(by_colour(row["learners"])):
                 parts.append(((", " if n else "") + who,
                               theme.DIFFICULTY.get(colour, theme.TEXT)))
-        key = (tuple(parts), theme.SIZE)
+        # Kept inside the Made by column (the picture would spill over Item):
+        # names that don't fit end in "...", and the tooltip lists them all.
+        try:
+            limit = int(market_tab.tree.column("#0", "width")) - px(26)
+        except tk.TclError:
+            limit = px(214)
+        limit = max(limit, px(40))
+        key = (tuple(parts), theme.SIZE, limit)
         if key not in name_pictures:
             font = names_font()
-            width = int(sum(font.getlength(text) for text, _ in parts)) + 4
+            dots = "\u2026"
+            full = sum(font.getlength(text) for text, _ in parts)
             height = theme.row_height() - 2
-            picture = Image.new("RGBA", (max(width, 1), height), (0, 0, 0, 0))
+            picture = Image.new("RGBA", (int(min(full, limit)) + 4, height), (0, 0, 0, 0))
             draw = ImageDraw.Draw(picture)
             x = 0.0
+            room = limit - (font.getlength(dots) if full > limit else 0)
             for text, colour in parts:
+                if full > limit and x + font.getlength(text) > room:
+                    while text and x + font.getlength(text) > room:
+                        text = text[:-1]
+                    draw.text((x, height / 2), text.rstrip(", ") + dots, font=font,
+                              fill=colour, anchor="lm")
+                    break
                 draw.text((x, height / 2), text, font=font, fill=colour, anchor="lm")
                 x += font.getlength(text)
             name_pictures[key] = ImageTk.PhotoImage(picture)
@@ -4712,7 +4727,20 @@ def launch(sv_dir):
             return
         market_leave()
         market_hover["key"] = (iid, column)
-        if iid not in market_rows or not column.startswith("#") or column == "#0":
+        if iid not in market_rows or not column.startswith("#"):
+            return
+        if column == "#0":
+            craft = market_rows[iid][1]
+            lines = []
+            for label, people in (("Made by", craft["makers"] if craft else []),
+                                  ("Could learn", craft.get("learners") if craft else [])):
+                if people:
+                    lines.append(label + ":")
+                    lines += ["  %s%s" % (who, " (%s)" % COLOUR_WORD[c] if c in COLOUR_WORD
+                                          else "") for who, c in by_colour(people)]
+            if lines:
+                show_tip(event, [market_name(market_rows[iid][0])] + lines,
+                         item_colour(market_rows[iid][0]))
             return
         index = int(column[1:]) - 1
         if not 0 <= index < len(market_tab.columns):
@@ -4731,6 +4759,17 @@ def launch(sv_dir):
     market_tab.tree.bind("<Motion>", market_motion, add="+")
     market_tab.tree.bind("<Leave>", market_leave, add="+")
     market_tab.tree.bind("<ButtonPress>", market_leave, add="+")
+
+    def market_column_resized(event):
+        # Made by's names are drawn to fit its width, so redraw after a drag.
+        if market_tab.tree.identify_region(event.x, event.y) == "separator" or \
+                market_hover.get("dragging"):
+            market_hover["dragging"] = False
+            root.after(10, fill_market)
+
+    market_tab.tree.bind("<ButtonPress-1>", lambda e: market_hover.__setitem__(
+        "dragging", market_tab.tree.identify_region(e.x, e.y) == "separator"), add="+")
+    market_tab.tree.bind("<ButtonRelease-1>", market_column_resized, add="+")
 
     # ---- going from one tab to another ------------------------------------
     def go_to(frame, who):

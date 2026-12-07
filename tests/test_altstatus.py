@@ -305,6 +305,14 @@ class Market(unittest.TestCase):
                           fish["levels"], fish["reagents"]),
                          ("a recipe item", 200002, "Cooking", (225, 245, 250, 255),
                           [(13890, 1)]))
+        # Once a trainer has been seen teaching it, it's a trainer recipe.
+        with open(os.path.join(sv, "ForeverAltStatus.lua"), "w") as fh:
+            fh.write('ForeverAltStatusDB = { ["trainers"] = { ["Cooking"] = { '
+                     '["Plated Fish"] = { ["item"] = 200001, ["skill"] = 220, '
+                     '["cost"] = 1500 } } } }\n')
+        fish = altdata.recipe_catalog(sv)[1000001]
+        self.assertEqual((fish["source"], fish["fee"], fish["skill"], fish["recipe_item"]),
+                         ("trainer", 1500, 220, None))
 
 
 if __name__ == "__main__":
