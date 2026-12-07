@@ -1,5 +1,17 @@
 # What's new
 
+## 1.7.0
+
+- **altstatus.exe for the command line.** The download now has altstatus.exe beside
+  Forever Alt Status.exe: the same program for a command prompt or a script. On its own it
+  opens the window; `--table`, `--sort gold`, `--class mage`, `--csv`, `--json` and the
+  other table options print every character as a table instead, and
+  `altstatus.exe price linen` (or `price --top 25`, `price --holdings`) reports
+  Auctionator's prices. `altstatus.exe --help` lists everything.
+- `Get-AltStatus.ps1` works the same way when running from source: with no options it now
+  opens the window (it used to print the table); `-Table` or any table option prints it.
+- The README starts with the Windows download; running from source comes later.
+
 ## 1.6.2
 
 - Market: **Find** works properly. It stopped part-way through the list at a recipe your

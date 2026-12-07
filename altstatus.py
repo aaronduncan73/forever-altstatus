@@ -5,10 +5,12 @@ DataStore (installed with Altoholic) writes one record per character at logout,
 so this needs no running game and no logging in. Fields come from
 DataStore_Characters_Info in DataStore_Characters.lua.
 
-    python altstatus.py                  # table, highest level first
-    python altstatus.py --sort rest      # most rested first
-    python altstatus.py --sort logout    # newest logout last (the old default)
-    python altstatus.py --gui            # Altoholic-style window
+    python altstatus.py                  # the window (as the .exe opens it)
+    python altstatus.py --table          # table, highest level first
+    python altstatus.py --sort rest      # most rested first (any table option
+                                         # means the table)
+    python altstatus.py --sort logout    # newest logout last
+    python altstatus.py price linen      # Auctionator prices (ahprice.py)
     python altstatus.py --csv            # for a spreadsheet
     python altstatus.py --json
     python altstatus.py --sv "D:\\...\\SavedVariables"
@@ -443,12 +445,28 @@ def main():
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
 
-    ap = argparse.ArgumentParser(description="Report every character's state from DataStore's saved data.")
+    # "price ..." is the auction price report (ahprice.py), so the one
+    # console program (altstatus.exe in the Windows download) does both.
+    if sys.argv[1:2] == ["price"]:
+        import ahprice
+        sys.argv = [sys.argv[0] + " price"] + sys.argv[2:]
+        ahprice.main()
+        return
+
+    ap = argparse.ArgumentParser(
+        description="Every WoW Forever character's state from the addons' saved data. "
+                    "With no table options this opens the window; any of --table, --sort, "
+                    "--min-level, --class, --name, --no-color, --csv or --json prints a "
+                    "table instead.",
+        epilog="Auction prices: '%(prog)s price [items] [--top N] [--holdings]' "
+               "('%(prog)s price --help' for more).")
     ap.add_argument("--sv", default=DEFAULT_SV,
                     help="SavedVariables folder (default: %(default)s)")
-    ap.add_argument("--sort", choices=sorted(SORTS), default="level",
+    ap.add_argument("--table", action="store_true",
+                    help="print the table (the default sort: level, highest first)")
+    ap.add_argument("--sort", choices=sorted(SORTS), default=None,
                     help="column to sort by (default: level, highest first)")
-    ap.add_argument("--min-level", type=int, default=0, metavar="N",
+    ap.add_argument("--min-level", type=int, default=None, metavar="N",
                     help="only characters at level N or above")
     ap.add_argument("--class", dest="classes", action="append", metavar="CLASS",
                     help="only this class (any case); repeat for several")
@@ -458,16 +476,20 @@ def main():
                     help="plain text even in a console (NO_COLOR also works)")
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--gui", action="store_true",
-                      help="open the window instead of printing (needs tkinter)")
+                      help="open the window (what happens without table options)")
     mode.add_argument("--csv", action="store_true")
     mode.add_argument("--json", action="store_true")
     args = ap.parse_args()
-    require_sv(args.sv)
-
-    if args.gui:
+    table = args.table or args.csv or args.json or args.no_color or args.classes or \
+        args.name or args.sort is not None or args.min_level is not None
+    if args.gui or not table:
         import altgui                       # kept separate: it imports tkinter
-        altgui.launch(args.sv)
+        # run() asks for the WoW folder when it can't find one.
+        altgui.run(args.sv)
         return
+    require_sv(args.sv)
+    args.sort = args.sort or "level"
+    args.min_level = args.min_level or 0
 
     rows = read(args.sv)
     if not rows:

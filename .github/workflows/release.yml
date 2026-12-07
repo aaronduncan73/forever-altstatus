@@ -1,4 +1,5 @@
-# Builds "Forever Alt Status.exe" (Windows, no Python needed) with PyInstaller,
+# Builds "Forever Alt Status.exe" and altstatus.exe (its command-prompt twin;
+# Windows, no Python needed) with PyInstaller (.github/ForeverAltStatus.spec),
 # as one folder (the .exe beside an _internal folder): it starts faster than a
 # single-file build and virus scanners flag it less often.
 #
@@ -35,14 +36,10 @@ jobs:
       - name: Draw the icon
         run: python -c "import theme; theme.write_ico('ForeverAltStatus.ico')"
 
-      - name: Build the .exe
-        run: >
-          pyinstaller --noconfirm --onedir --windowed
-          --name "Forever Alt Status"
-          --icon ForeverAltStatus.ico
-          --hidden-import altgui --hidden-import altdata --hidden-import gearplan
-          --hidden-import wowhead --hidden-import armory --hidden-import ahprice
-          "Forever Alt Status.pyw"
+      - name: Build the .exe files
+        # Forever Alt Status.exe (the window) and altstatus.exe (the same
+        # program for a command prompt), sharing one _internal folder.
+        run: pyinstaller --noconfirm .github/ForeverAltStatus.spec
 
       - name: Make the Read Me PDF
         continue-on-error: true

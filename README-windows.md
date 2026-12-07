@@ -88,6 +88,10 @@ pictures or stats for items it hasn't downloaded before.
   in (you need a free GitHub account to send it).
 - The stat weights the upgrade finder uses can be changed with **Weights...** on the
   Equipment tab.
+- **altstatus.exe** is the same program for a command prompt. On its own it opens the
+  window; `altstatus.exe --table` prints every character as a table (`--sort gold`,
+  `--csv` and the rest: `altstatus.exe --help` lists them), and
+  `altstatus.exe price linen` shows Auctionator's prices for matching items.
 
 The source code, and the PowerShell and Python version, are at
 [github.com/aaronduncan73/forever-altstatus](https://github.com/aaronduncan73/forever-altstatus)

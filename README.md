@@ -55,7 +55,7 @@ check** in the window shows which were found.
 | **Skillet** | Optional | Which reagents vendors sell, and recipe names, reagents and colour levels for characters the companion addon hasn't seen yet. |
 | **AltsForever** | Optional | Another source of weapon skills, professions, recipes and reputations, for characters the companion addon hasn't seen. |
 | **Baganator** (includes **Syndicator**) | Optional | Which bag items are soulbound. Where it's installed, its bags, bank and mail are used ahead of Altoholic's. |
-| **Auctionator** | Optional | Auction house prices: the Market tab, worth on the Items and Bags tabs, and `Get-AHPrice.ps1`. |
+| **Auctionator** | Optional | Auction house prices: the Market tab, worth on the Items and Bags tabs, and `altstatus.exe price`. |
 
 ### Installing the Forever Alt Status addon
 
@@ -105,26 +105,12 @@ With more than one account, the one played most recently wins. In the window,
 **Data > Choose WoW folder...** picks another folder (any folder from the WoW folder down to
 `SavedVariables`), **Data > Account** switches accounts, and **Help > Setup check** lists
 which addons and characters were found. The window asks for the folder itself when it can't
-find one. From the console, point at it once and it's remembered:
-
-```powershell
-.\Get-AltStatus.ps1 -Sv 'D:\Games\World of Warcraft\_forever_\WTF\Account\MYACCOUNT\SavedVariables' -Remember
-```
+find one, and remembers what you pick (the command line uses the same folder). For one run
+from a command prompt, `--sv "D:\...\SavedVariables"` reads another folder.
 
 ## Using it
 
-```powershell
-.\Get-AltStatus.ps1                      # table, highest level first
-.\Get-AltStatus.ps1 -Gui                 # the window
-.\Get-AltStatus.ps1 -Sort rest           # most rested first (also gold, xp, played, full, ...)
-.\Get-AltStatus.ps1 -Sort full -MinLevel 10
-.\Get-AltStatus.ps1 -Class Mage, Rogue
-.\Get-AltStatus.ps1 -Name 'thor*'
-.\Get-AltStatus.ps1 -Csv | Set-Content alts.csv -Encoding UTF8
-Get-Help .\Get-AltStatus.ps1 -Full      # every option
-```
-
-The window has these tabs:
+Double-click **Forever Alt Status.exe** for the window. The window has these tabs:
 
 - **Characters**: level, XP and XP to the next level, rested (stored, estimated now, and how
   long until it is full), gold, played, where they're parked, in class colours. An **alerts**
@@ -202,8 +188,30 @@ new data (at logout or /reload) the window refreshes by itself a few seconds lat
 **View > Settings...** (Ctrl+,) has every setting in one window, including the Market tab's
 hover tooltips.
 
-`Get-AHPrice.ps1` reports Auctionator's last scanned prices from the console, for
-example `.\Get-AHPrice.ps1 -Args '--top','25'`.
+### From a command prompt
+
+The download also has **altstatus.exe**, the same program for a command prompt (cmd or
+PowerShell) or a script. With no options it opens the window too; any table option prints
+the table instead:
+
+```powershell
+.\altstatus.exe                          # the window
+.\altstatus.exe --table                  # every character, highest level first
+.\altstatus.exe --sort rest              # most rested first (also gold, xp, played, full, ...)
+.\altstatus.exe --sort full --min-level 10
+.\altstatus.exe --class mage --class rogue
+.\altstatus.exe --name "thor*"
+.\altstatus.exe --csv > alts.csv         # for a spreadsheet (--json too)
+.\altstatus.exe price linen              # Auctionator's prices for matching items
+.\altstatus.exe price --top 25           # the 25 dearest items scanned
+.\altstatus.exe price --holdings         # what everything you hold is worth
+.\altstatus.exe --help                   # every option (and: price --help)
+```
+
+Running from source, `.\Get-AltStatus.ps1` takes the same options in PowerShell style
+(`-Table`, `-Sort rest`, `-MinLevel 10`, `-Class Mage, Rogue`, `-Csv`; `Get-Help
+.\Get-AltStatus.ps1 -Full` lists them) and `.\Get-AHPrice.ps1 -Args '--top','25'` does the
+prices.
 
 ## Good to know
 
@@ -271,26 +279,33 @@ If the files came from a downloaded ZIP, Windows may also block them. Unblock th
 Get-ChildItem -Recurse | Unblock-File
 ```
 
-From PowerShell in the repository folder:
+From PowerShell in the repository folder, `Get-AltStatus.ps1` does what `altstatus.exe`
+does in the download (see [From a command prompt](#from-a-command-prompt)):
 
 ```powershell
-.\Get-AltStatus.ps1          # a table in the console
-.\Get-AltStatus.ps1 -Gui     # the window
+.\Get-AltStatus.ps1               # the window
+.\Get-AltStatus.ps1 -Table        # the table in the console (or -Sort, -Csv, ...)
+.\Get-AHPrice.ps1 -Args 'linen'   # auction prices
 ```
+
+The repository doesn't include the .exe files: like most projects, it keeps only the
+source, and each [release](https://github.com/aaronduncan73/forever-altstatus/releases)
+builds them.
 
 - Tests: `py -m unittest discover tests` checks the file readers against small made-up
   saved files in `tests\sample-sv`.
-- The Windows download is built by `.github\workflows\release.yml` with PyInstaller each
-  time a version tag (such as `v1.6.2`) is pushed.
+- The Windows download is built by `.github\workflows\release.yml` with PyInstaller
+  (`.github\ForeverAltStatus.spec`: both .exe files share one `_internal` folder) each
+  time a version tag (such as `v1.7.0`) is pushed.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `Get-AltStatus.ps1` | The entry point. Finds Python and runs `altstatus.py`. |
+| `Get-AltStatus.ps1` | The entry point from PowerShell. Finds Python and runs `altstatus.py`. |
 | `Forever Alt Status.pyw` | Opens the window with no console (what the shortcut runs). |
 | `Install-Shortcut.ps1` | Makes the Start menu and desktop shortcuts. |
-| `altstatus.py` | Console table and the SavedVariables search. |
+| `altstatus.py` | The command line (`altstatus.exe` in the download): the window, the console table, `price`, and the SavedVariables search. |
 | `altgui.py` | The window. |
 | `altdata.py` | Reads every addon's saved file for the window (no tkinter, so it can be tested). |
 | `errlog.py` | Writes the problems the window works around to `altstatus-error.log`. |

@@ -1,16 +1,24 @@
 <#
 .SYNOPSIS
-  Shows every WoW Forever character's level, XP, rested XP and gold without logging in.
+  Opens the Forever Alt Status window, or prints every WoW Forever character's
+  level, XP, rested XP and gold as a table, without logging in.
 
 .DESCRIPTION
   A thin wrapper around altstatus.py in this folder, which reads DataStore's
-  SavedVariables (written by Altoholic at each logout). The table is sorted by
-  level, highest first, and totals the gold column underneath. Rested is shown
+  SavedVariables (written by Altoholic at each logout). It works the same way
+  as altstatus.exe in the Windows download: with no options it opens the
+  window; -Table, or any of the table options (-Sort, -MinLevel, -Class,
+  -Name, -NoColor, -Csv, -Json), prints the table instead. The table is sorted
+  by level, highest first, and totals the gold column underneath. Rested is shown
   as a percentage of the current level, so the cap is 150%. Anything passed in
   -ExtraArgs goes straight through to the script.
 
+.PARAMETER Table
+  Prints the table instead of opening the window (the other table options
+  imply it).
+
 .PARAMETER Gui
-  Opens an Altoholic-style window instead of printing a table, with tabs for
+  Opens the window (what happens anyway without table options), with tabs for
   Characters, Equipment, Professions, Reputation & skills, Bags and Items.
   Every column sorts by clicking its heading, the Items tab searches every
   bag, bank and mailbox at once, and clicking a character on the Bags tab
@@ -67,8 +75,8 @@
   Extra arguments passed straight to altstatus.py. -Args still works as an alias.
 
 .EXAMPLE
-  .\Get-AltStatus.ps1
-  .\Get-AltStatus.ps1 -Gui
+  .\Get-AltStatus.ps1                 # the window
+  .\Get-AltStatus.ps1 -Table
   .\Get-AltStatus.ps1 -Sort gold
   .\Get-AltStatus.ps1 -Sort rest
   .\Get-AltStatus.ps1 -Sort full -MinLevel 10
@@ -81,6 +89,9 @@
 param(
     [Parameter(ParameterSetName = 'Gui')]
     [switch] $Gui,
+
+    [Parameter(ParameterSetName = 'Table')]
+    [switch] $Table,
 
     [ValidateSet('level', 'name', 'class', 'gold', 'rest', 'xp', 'played', 'offline', 'logout', 'full')]
     [string] $Sort,
@@ -140,6 +151,7 @@ if (-not $python) {
 # explicit --sort there still wins (argparse keeps the last one it sees).
 $passed = @()
 if ($Gui)  { $passed += '--gui' }
+if ($Table) { $passed += '--table' }
 if ($Sort) { $passed += @('--sort', $Sort) }
 if ($Sv)   { $passed += @('--sv', $Sv) }
 if ($MinLevel) { $passed += @('--min-level', $MinLevel) }
