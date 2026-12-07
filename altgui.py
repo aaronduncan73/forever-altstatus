@@ -4081,6 +4081,8 @@ def launch(sv_dir):
              "fresher numbers.")
     add_help(market_frame, "Crafting profit",
              "Everything your shown characters can make that sells at the auction house. "
+             "Find matches the item, recipe, profession, how to learn it and who makes "
+             "it; every word typed must match (try: tailoring vendor). "
              "Sells for is one craft at its usual price, less the 5% the auction house "
              "keeps. Reagents cost what a vendor charges where a vendor sells them (seen "
              "with the Forever Alt Status addon), otherwise their usual price; ? means "
@@ -4379,6 +4381,13 @@ def launch(sv_dir):
             return ""
         return "%+d%%" % round(fraction * 100)
 
+    def matches(*texts):
+        """Every word typed in Find appears somewhere in these texts (item,
+        recipe, profession, how to learn, who makes or could learn it)."""
+        words = market_query.get().lower().split()
+        haystack = " ".join(t for t in texts if t).lower()
+        return all(word in haystack for word in words)
+
     def fill_market(*_):
         crafting = market_view.get() == "Crafting profit"
         columns = CRAFT_COLUMNS if crafting else SELL_COLUMNS
@@ -4412,8 +4421,9 @@ def launch(sv_dir):
                 name = market_name(row["item"])
                 if name.startswith("item ") and row["recipe"]:
                     name = row["recipe"]
-                if needle and needle not in name.lower() and \
-                        needle not in row["recipe"].lower():
+                if needle and not matches(
+                        name, row["recipe"], row["profession"], learn_text(row),
+                        *[who for who, _ in row["makers"] + row.get("learners", [])]):
                     continue
                 if market_profitable.get() and not (row["profit"] or 0) > 0:
                     continue
@@ -4462,7 +4472,7 @@ def launch(sv_dir):
                 item_id = r.get("id")
                 if r["character"] not in allowed or not item_id or item_id not in market:
                     continue
-                if needle and needle not in r["item"].lower():
+                if needle and not matches(r["item"], r["character"]):
                     continue
                 h = held.setdefault(item_id, {"name": r["item"], "count": 0,
                                               "who": defaultdict(int)})
@@ -4643,7 +4653,15 @@ def launch(sv_dir):
     chart.bind("<Configure>", draw_chart)
     market_box.bind("<<ComboboxSelected>>", lambda e: (
         market_tab.__setattr__("last_sort", None), fill_market()))
-    market_query.trace_add("write", fill_market)
+    # Refill once typing pauses, not on every key press.
+    find_wait = {"job": None}
+
+    def find_typed(*_):
+        if find_wait["job"]:
+            root.after_cancel(find_wait["job"])
+        find_wait["job"] = root.after(250, fill_market)
+
+    market_query.trace_add("write", find_typed)
 
     market_tab.tree.bind("<<TreeviewSelect>>", lambda e: (
         market_tab.tree.focus() in market_rows and

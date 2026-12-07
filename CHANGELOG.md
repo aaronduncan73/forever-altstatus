@@ -1,5 +1,13 @@
 # What's new
 
+## 1.6.2
+
+- Market: **Find** works properly. It stopped part-way through the list at a recipe your
+  characters could learn that had no name, so most matches never showed. It now matches
+  the item, the recipe, the profession, how to learn it and who makes or could learn it,
+  and every word you type must match (try "tailoring vendor"). It waits until you pause
+  typing instead of redrawing on every key.
+
 ## 1.6.1
 
 - How to learn now goes by Questie's database ahead of Skillet's older recipe lists, which
