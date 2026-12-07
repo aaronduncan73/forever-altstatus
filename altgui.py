@@ -4275,14 +4275,19 @@ def launch(sv_dir):
         "object", "quest" or None; lines say who sells or drops it and where."""
         if item_id in recipe_places["cache"]:
             return recipe_places["cache"][item_id]
+        try:
+            result = find_where(item_id)
+        except Exception:                 # odd data in Questie: just say nothing
+            errlog.note()
+            result = (None, [])
+        recipe_places["cache"][item_id] = result
+        return result
+
+    def find_where(item_id):
         db, zones = questie_db()
         kind, lines = None, []
         if db is not None:
-            try:
-                found = db.item_sources(item_id)
-            except Exception:
-                errlog.note()
-                found = {}
+            found = db.item_sources(item_id)
 
             def place(npc_id):
                 spots = []
@@ -4333,7 +4338,6 @@ def launch(sv_dir):
                 kind = kind or "object"
                 lines.append("Found in " + few(
                     [db.object_name(o) or "object %d" % o for o in found["objects"]]))
-        recipe_places["cache"][item_id] = (kind, lines)
         return kind, lines
 
     def learn_text(row):

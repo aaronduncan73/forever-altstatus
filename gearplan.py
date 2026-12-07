@@ -192,7 +192,9 @@ class QuestieDB:
         places = []
         for zone, points in (spawns.items() if isinstance(spawns, dict) else []):
             point = points[0] if isinstance(points, list) and points else None
-            if isinstance(point, list) and len(point) >= 2 and point[0] >= 0:
+            number = (int, float)
+            if isinstance(point, list) and len(point) >= 2 and isinstance(point[0], number) \
+                    and isinstance(point[1], number) and point[0] >= 0:
                 places.append((zone, point[0], point[1]))
             elif isinstance(zone, int):
                 places.append((zone, None, None))

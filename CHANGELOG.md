@@ -1,5 +1,10 @@
 # What's new
 
+## 1.5.1
+
+- Fixed: the window could fail to open when Questie had a place with no map position for
+  an NPC that drops a recipe item.
+
 ## 1.5.0
 
 - **Where to get recipe items.** For a recipe learned from a recipe item, Crafting profit
