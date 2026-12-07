@@ -15,6 +15,8 @@ the addons below, and they'll show up.
 |---|---|
 | ![Zones tab](docs/zones.png) | ![Professions tab](docs/professions.png) |
 
+![What next?: a route of quest stops, each a group of nearby quests, ranked by XP per hour](docs/whats-next.png)
+
 (The characters in these pictures are made up.) What changed in each version is in
 [CHANGELOG.md](CHANGELOG.md).
 
