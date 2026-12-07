@@ -1,5 +1,17 @@
 # What's new
 
+## 1.5.0
+
+- **Where to get recipe items.** For a recipe learned from a recipe item, Crafting profit
+  now says who sells it, with their side and where they stand (for example, sold by Fritz
+  Fizzle (Alliance), Redridge Mountains 10.4, 74.3), or which quest gives it, or what
+  drops it. This comes from Questie's database. Vendors your characters' side can use
+  are listed first. How to learn says vendor, drop or quest instead of recipe item where
+  Questie knows. The vendor's price shows once a character has visited them with the
+  Forever Alt Status addon.
+- The Profession tooltip starts with the recipe (what it needs, its skill-up levels,
+  where it's learned, what it makes and its reagents), then each character's skill.
+
 ## 1.4.0
 
 - **Market tooltips.** On Crafting profit, hover over an item for its tooltip, over the

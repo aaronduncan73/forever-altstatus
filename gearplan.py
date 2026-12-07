@@ -144,10 +144,10 @@ class QuestieDB:
                     if "-S" in key:
                         self.npc_meta[key] = value       # names of quest objects
                 elif line.startswith("## X-Npc-"):
-                    # Only each NPC's scalar row, for which faction it is
-                    # friendly to (who can take its quests).
+                    # Each NPC's scalar row (name, zone, which faction it is
+                    # friendly to) and its spawns (where it stands).
                     key, _, value = line[5:].rstrip("\r\n").partition(": ")
-                    if "-S" in key:
+                    if "-S" in key or "-7" in key:
                         self.npc_meta[key] = value
         self._items, self._quests = {}, {}
 
@@ -176,6 +176,37 @@ class QuestieDB:
     def npc(self, npc_id):
         """{1: name, 9: zoneID, 13: faction, ...} or {}."""
         return self._small("Npc-%d-S" % npc_id)
+
+    def npc_places(self, npc_id, most=2):
+        """[(zoneID, x, y)] where the NPC stands (x and y in map percent),
+        one per zone, up to `most`."""
+        key = "Npc-%d-7" % npc_id
+        value = self.npc_meta.get(key)
+        if value and value.startswith("~"):
+            value = "".join(self.npc_meta.get(key + "-%d" % i, "")
+                            for i in range(1, int(value.strip("~")) + 1))
+        try:
+            spawns = cbor_loads(base64.b64decode(value)) if value else None
+        except Exception:
+            spawns = None
+        places = []
+        for zone, points in (spawns.items() if isinstance(spawns, dict) else []):
+            point = points[0] if isinstance(points, list) and points else None
+            if isinstance(point, list) and len(point) >= 2 and point[0] >= 0:
+                places.append((zone, point[0], point[1]))
+            elif isinstance(zone, int):
+                places.append((zone, None, None))
+        return places[:most]
+
+    def item_sources(self, item_id):
+        """How an item is found, from QuestieDB: {"vendors": [npcID],
+        "drops": [npcID], "objects": [objectID], "quests": [questID]}
+        (each list may be empty)."""
+        out = {}
+        for name, index in (("drops", 2), ("objects", 3), ("quests", 6), ("vendors", 14)):
+            ids = self._safe("Item-%d-%d" % (item_id, index))
+            out[name] = [x for x in ids if isinstance(x, int)] if isinstance(ids, list) else []
+        return out
 
     def object_name(self, object_id):
         return self._small("Object-%d-S" % object_id).get(1)

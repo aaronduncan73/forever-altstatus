@@ -4091,9 +4091,10 @@ def launch(sv_dir):
              "? where neither says for a Forever recipe); untick "
              "Recipes they could learn to hide them. Look it up on wow-forever.gg "
              "(under the table, or right-click a row) opens the item on that site, which "
-             "says where Forever's own recipes come from. Hover over Item, Profession "
-             "or How to learn for the item, your characters' skill in that profession, "
-             "or the recipe (View > Settings turns these off).")
+             "says where Forever's own recipes come from. Where Questie knows, How to "
+             "learn says who sells or drops a recipe item and where. Hover over Item, "
+             "Profession or How to learn for the item, the recipe with your characters' "
+             "skill in that profession, or the recipe (View > Settings turns these off).")
     add_help(market_frame, "Selling",
              "What your shown characters hold in bags, bank and mail that has an auction "
              "price, most valuable first, at the usual price. Listed is how many were up "
@@ -4251,8 +4252,95 @@ def launch(sv_dir):
             bits.append("could learn: " + named(row["learners"]))
         return "; ".join(bits)
 
+    # Where recipe items come from, from QuestieDB (vendors with where they
+    # stand, drops, chests, quests): read once, the first time it's wanted.
+    recipe_places = {"db": None, "zones": {}, "tried": False, "cache": {}}
+
+    def questie_db():
+        if planner.get("obj") is not None:
+            return planner["obj"].db, planner["obj"].zones
+        if not recipe_places["tried"] and gearplan:
+            recipe_places["tried"] = True
+            try:
+                recipe_places["db"] = gearplan.QuestieDB(sv_dir)
+                recipe_places["zones"] = gearplan.zone_names(sv_dir)
+            except Exception:             # Questie not installed, unreadable file
+                errlog.note()
+        return recipe_places["db"], recipe_places["zones"]
+
+    FACTION_WORD = {"A": "Alliance", "H": "Horde"}
+
+    def item_where(item_id):
+        """(kind, [lines]) for how to get an item: kind is "vendor", "drop",
+        "object", "quest" or None; lines say who sells or drops it and where."""
+        if item_id in recipe_places["cache"]:
+            return recipe_places["cache"][item_id]
+        db, zones = questie_db()
+        kind, lines = None, []
+        if db is not None:
+            try:
+                found = db.item_sources(item_id)
+            except Exception:
+                errlog.note()
+                found = {}
+
+            def place(npc_id):
+                spots = []
+                for zone, x, y in db.npc_places(npc_id):
+                    name = zones.get(zone, "")
+                    if name and x is not None:
+                        name += " %.1f, %.1f" % (x, y)
+                    if name:
+                        spots.append(name)
+                return "; ".join(spots)
+
+            def npc_text(npc_id, where=True):
+                npc = db.npc(npc_id)
+                text = npc.get(1) or "NPC %d" % npc_id
+                side = FACTION_WORD.get(npc.get(13))
+                if side:
+                    text += " (%s)" % side
+                spot = place(npc_id) if where else ""
+                return text + (", " + spot if spot else "")
+
+            def few(names, most=3):
+                names = list(dict.fromkeys(names))
+                more = len(names) - most
+                return ", ".join(names[:most]) + (" and %d more" % more if more > 0 else "")
+
+            if found.get("vendors"):
+                kind = "vendor"
+                # Vendors your characters' side can use come first.
+                horde = [(by_name.get(w) or {}).get("race") in gearplan.HORDE_RACES
+                         for w in visible()]
+                side = "H" if horde and sum(horde) * 2 > len(horde) else "A"
+                vendors = sorted(found["vendors"],
+                                 key=lambda n: side not in (db.npc(n).get(13) or side))
+                lines += ["Sold by " + npc_text(n) for n in vendors[:4]]
+                if len(found["vendors"]) > 4:
+                    lines.append("  and %d more vendors" % (len(found["vendors"]) - 4))
+            if found.get("quests"):
+                kind = kind or "quest"
+                lines.append("Reward from " + few(
+                    [(db.quest(q) or {}).get("name") or "quest %d" % q
+                     for q in found["quests"]]))
+            if found.get("drops"):
+                kind = kind or "drop"
+                drops = found["drops"]
+                lines.append("Drops from " + (npc_text(drops[0]) if len(drops) == 1 else
+                                              few([npc_text(n, False) for n in drops])))
+            if found.get("objects"):
+                kind = kind or "object"
+                lines.append("Found in " + few(
+                    [db.object_name(o) or "object %d" % o for o in found["objects"]]))
+        recipe_places["cache"][item_id] = (kind, lines)
+        return kind, lines
+
     def learn_text(row):
         source = row.get("source") or ""
+        if source == "a recipe item" and row.get("recipe_item"):
+            source = {"vendor": "vendor", "drop": "drop", "object": "world drop",
+                      "quest": "quest"}.get(item_where(row["recipe_item"])[0], source)
         return {"sold by a vendor": "vendor", "found in the world": "world drop",
                 "drops": "drop", "quest reward": "quest",
                 "a recipe item": "recipe item", "unknown": "?"}.get(source, source)
@@ -4430,7 +4518,12 @@ def launch(sv_dir):
                     recipe = market.get(craft["recipe_item"])
                     recipe_name = market_name(craft["recipe_item"])
                     named = not recipe_name.startswith("item ")
-                    bits = [how] if named and how != "a recipe item" else []
+                    where = item_where(craft["recipe_item"])[1]
+                    bits = [where[0][0].lower() + where[0][1:]] if where else \
+                        [how] if named and how != "a recipe item" else []
+                    if vendor_prices.get(craft["recipe_item"]):
+                        bits.append("%s from the vendor" %
+                                    money(vendor_prices[craft["recipe_item"]]))
                     if recipe:
                         bits.append("%s at the auction house" % money(altdata.usual_price(recipe)))
                     how = (recipe_name if named else "a recipe item") + (
@@ -4539,7 +4632,8 @@ def launch(sv_dir):
         prof = craft["profession"]
         info = recipe_info(craft)
         colours = dict(craft["makers"] + craft.get("learners", []))
-        lines = [prof]
+        lines = recipe_lines(craft, wowhead=False) + ["", prof]
+        heading = len(lines)
         for who in visible():
             rank = (prof_rows.get(who) or {}).get(prof)
             if not rank:
@@ -4551,14 +4645,11 @@ def launch(sv_dir):
                 who, rank[0], rank[1],
                 "  (%s for this recipe)" % COLOUR_WORD[colour] if colour in COLOUR_WORD
                 else ""))
-        if len(lines) == 1:
-            return []
-        if info and info["levels"]:
-            lines += ["", "This recipe: orange %d, yellow %d, green %d, grey %d" %
-                      info["levels"]]
+        if len(lines) == heading:
+            lines.append("None of your shown characters has it")
         return lines
 
-    def recipe_lines(craft):
+    def recipe_lines(craft, wowhead=True):
         info = recipe_info(craft) or {}
         recipe_item = craft.get("recipe_item") or info.get("recipe_item")
         title = market_name(recipe_item) if recipe_item else ""
@@ -4581,6 +4672,10 @@ def launch(sv_dir):
                 what = "a recipe item"
             lines.append("Learned from %s%s" % (what, "" if how == "a recipe item"
                                                 else " (%s)" % how))
+            if recipe_item:
+                lines += ["  " + line for line in item_where(recipe_item)[1]]
+                if vendor_prices.get(recipe_item):
+                    lines.append("  Vendor price: %s" % money(vendor_prices[recipe_item]))
             record = market.get(recipe_item) if recipe_item else None
             if record and altdata.usual_price(record):
                 lines.append("Recipe at the auction house: %s" %
@@ -4592,7 +4687,8 @@ def launch(sv_dir):
             lines += ["  %d x %s" % (qty, market_name(reagent))
                       for reagent, qty, _, _ in craft["reagents"]]
         # Wowhead's own tooltip for the recipe item, when it has been fetched.
-        cached = ((art["cache"] or {}).get(str(recipe_item)) or {}) if recipe_item else {}
+        cached = ((art["cache"] or {}).get(str(recipe_item)) or {}) \
+            if recipe_item and wowhead else {}
         if len(cached.get("lines") or []) > 1:
             lines += [""] + cached["lines"][1:]
         return lines

@@ -202,7 +202,8 @@ The window has these tabs:
   make that sells at the auction house, with what one craft sells for, what its reagents
   cost (vendor price where a vendor sells them) and the profit, with each maker's
   skill-up colour, plus recipes your characters could learn now and how to learn them
-  (from SkillUp Forever and AtlasLoot's recipe data). **Selling** lists what
+  (from SkillUp Forever and AtlasLoot's recipe data, with who sells or drops each recipe item
+  and where, from Questie). **Selling** lists what
   your characters hold that has an auction price, most valuable first. Click a row for its
   price history. Prices are each item's usual price over the last week of scans, so one
   odd scan doesn't throw them.
