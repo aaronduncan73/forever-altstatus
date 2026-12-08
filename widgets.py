@@ -51,6 +51,7 @@ class Table:
         self.tree.pack(side="left", fill="both", expand=True)
         # Tag order sets priority: later tags win, so hover beats the stripe.
         self.tree.tag_configure("stripe", background=theme.STRIPE)
+        self.solid_tags = set()       # tags with a background of their own: no stripe
         self.tree.tag_configure("hover", background=theme.HOVER)
         self.tree.tag_configure("dim", foreground=theme.DIM)
         self.tree.bind("<Motion>", self._on_motion, add="+")
@@ -91,7 +92,7 @@ class Table:
 
     def add(self, values, sort_values, tags=()):
         tags = tuple(tags)
-        if len(self.keys) % 2:
+        if len(self.keys) % 2 and not self.solid_tags.intersection(tags):
             tags += ("stripe",)
         iid = self.tree.insert("", "end", values=values, tags=tags)
         self.keys[iid] = sort_values
@@ -100,7 +101,7 @@ class Table:
     def restripe(self):
         for n, iid in enumerate(self.tree.get_children("")):
             tags = [t for t in self.tree.item(iid, "tags") if t not in ("stripe", "hover")]
-            if n % 2:
+            if n % 2 and not self.solid_tags.intersection(tags):
                 tags.append("stripe")
             if iid == self._hover:
                 tags.append("hover")

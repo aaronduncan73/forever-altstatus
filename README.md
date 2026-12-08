@@ -191,7 +191,11 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   which recipe item to get, with who sells it, which quest gives it or what drops it and
   where, from Questie. The names in **Made by** are in each maker's skill-up colour; hover
   them when there are too many to fit. **Selling** lists what your characters hold that
-  has an auction price, most valuable first. Click a row for its price history and a
+  has an auction price, most valuable first, with what a vendor pays for it. **Below vendor
+  price** lists items whose cheapest listing at the last scan was less than a vendor pays
+  for them (buy and sell to a vendor), or less than a vendor charges; those rows are green
+  in every Market view. A vendor's price is known once the item's tooltip has been
+  downloaded, or the companion addon has seen it at a vendor. Click a row for its price history and a
   **Look it up on wow-forever.gg** link. Prices are each item's usual price over the last
   week of scans, so one odd scan doesn't throw them. **Find** matches every word you type
   against the item, recipe, profession, how to learn it and who makes it ("tailoring

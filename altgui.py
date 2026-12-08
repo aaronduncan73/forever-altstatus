@@ -4379,6 +4379,16 @@ def launch(sv_dir):
              "price, most valuable first, at the usual price. Listed is how many were up "
              "for sale at the last scan; 7-day compares the last scan's price with the "
              "week before it, so a big number may just be one odd scan.")
+    add_help(market_frame, "Below vendor price",
+             "Items listed on the auction house, at the last scan, for less than a vendor "
+             "pays for them (buy them and sell them to any vendor), or for less than a "
+             "vendor charges (buy them at the auction house instead). These rows have a "
+             "green background, and so do rows in Crafting profit and Selling whose "
+             "cheapest listing is below what a vendor pays. What a vendor pays comes from "
+             "the Wowhead tooltips the window has fetched (hover items, or Data > Fetch "
+             "icons and tooltips, to learn more); what a vendor charges comes from "
+             "vendors visited with the Forever Alt Status addon. The last scan's cheapest "
+             "listing may be a single item, and the deal may have gone since.")
     add_help(market_frame, "Price history",
              "Click a row (or type a name in Find) for that item's price over the days "
              "Auctionator scanned it: the gold line is each day's cheapest listing, the "
@@ -4389,7 +4399,8 @@ def launch(sv_dir):
     ttk.Label(market_bar, text="Show:", padding=(4, 6)).pack(side="left")
     market_view = tk.StringVar(value="Crafting profit")
     market_box = ttk.Combobox(market_bar, textvariable=market_view, state="readonly",
-                              width=15, values=("Crafting profit", "Selling"))
+                              width=18, values=("Crafting profit", "Selling",
+                                                "Below vendor price"))
     market_box.pack(side="left")
     ttk.Label(market_bar, text="Find:", padding=(14, 6, 4, 6)).pack(side="left")
     market_query = tk.StringVar()
@@ -4412,10 +4423,36 @@ def launch(sv_dir):
                       "Reagents", "Profit", "Listed", "7-day"),
                      (230, 100, 230, 100, 85, 85, 85, 65, 60),
                      {"Sells for", "Reagents", "Profit", "Listed", "7-day"})
-    SELL_COLUMNS = (("Item", "Count", "Held by", "Each", "Total", "Last scan", "Listed",
-                     "7-day"),
-                    (250, 60, 230, 90, 100, 90, 70, 70),
-                    {"Count", "Each", "Total", "Last scan", "Listed", "7-day"})
+    SELL_COLUMNS = (("Item", "Count", "Held by", "Each", "Total", "Last scan",
+                     "Vendor pays", "Listed", "7-day"),
+                    (250, 60, 200, 90, 100, 90, 90, 70, 70),
+                    {"Count", "Each", "Total", "Last scan", "Vendor pays", "Listed",
+                     "7-day"})
+    BELOW_COLUMNS = (("Item", "Last scan", "Vendor pays", "Vendor charges", "Gain each",
+                      "Listed", "What to do"),
+                     (250, 90, 95, 105, 90, 70, 300),
+                     {"Last scan", "Vendor pays", "Vendor charges", "Gain each", "Listed"})
+
+    def sell_prices():
+        """What a vendor pays for each item, from the cached Wowhead tooltips
+        (worked out again only when the cache grows)."""
+        cache = art["cache"] or {}
+        if planner.get("sell_size") != len(cache):
+            planner["sell_prices"] = altdata.vendor_sell_prices(cache)
+            planner["sell_size"] = len(cache)
+        return planner.get("sell_prices") or {}
+
+    def under_vendor(item_id):
+        """True when the last scan's cheapest listing is below what a vendor pays."""
+        record = market.get(item_id) or {}
+        pays = sell_prices().get(item_id)
+        return bool(pays and record.get("m") and record["m"] < pays)
+
+    def any_name(item_id):
+        name = market_name(item_id)
+        if name.startswith("item "):
+            name = ((art["cache"] or {}).get(str(item_id)) or {}).get("name") or name
+        return name
     # With Pillow, Made by moves into the tree column as a small picture of the
     # names, each in its skill-up colour (a table cell holds only one colour).
     if ImageTk:
@@ -4426,6 +4463,8 @@ def launch(sv_dir):
     market_tab.tree.tag_configure("loss", foreground=theme.BAD)
     market_tab.tree.tag_configure("gain", foreground=theme.GOOD)
     market_tab.tree.tag_configure("learnable", font=theme.font(0, False, True))
+    market_tab.tree.tag_configure("cheap", background=theme.CHEAP_BG)
+    market_tab.solid_tags.add("cheap")
     market_split.add(market_tab.frame, weight=3)
 
     chart_box = ttk.Frame(market_split)
@@ -4667,7 +4706,8 @@ def launch(sv_dir):
 
     def fill_market(*_):
         crafting = market_view.get() == "Crafting profit"
-        columns = CRAFT_COLUMNS if crafting else SELL_COLUMNS
+        below = market_view.get() == "Below vendor price"
+        columns = CRAFT_COLUMNS if crafting else BELOW_COLUMNS if below else SELL_COLUMNS
         if market_tab.columns != columns[0]:
             market_tab.set_columns(*columns)
         if crafting and ImageTk:
@@ -4716,6 +4756,8 @@ def launch(sv_dir):
                     ("gain",) if profit else ()
                 if not row["makers"]:
                     tags += ("learnable",)
+                if under_vendor(row["item"]):
+                    tags += ("cheap",)
                 cells = (label, row["profession"], who_text, learn, money(row["sells"]),
                          "?" if row["cost"] is None else money(row["cost"]),
                          "?" if profit is None else
@@ -4743,6 +4785,30 @@ def launch(sv_dir):
                 text="%d of %d items with an auction price (%d known, %d could be "
                      "learned)   ·   %d make a profit" % (
                          shown_rows, len(rows), known, len(rows) - known, good))
+        elif below:
+            found = altdata.below_vendor(market, sell_prices(), vendor_prices)
+            for r in found:
+                name = any_name(r["item"])
+                if needle and not matches(name):
+                    continue
+                days = (market.get(r["item"]) or {}).get("days") or []
+                listed = days[-1][3] if days and days[-1][3] is not None else None
+                todo = ("buy at the auction house and sell to a vendor" if r["kind"] == "sell"
+                        else "buy at the auction house, not from the vendor")
+                market_rows[market_tab.add(
+                    (name, money(r["ah"]), money(r["pays"]) if r["pays"] else "?",
+                     money(r["charges"]) if r["charges"] else "?", money(r["gain"]),
+                     "" if listed is None else format(listed, ","), todo),
+                    {"Item": name.lower(), "Last scan": r["ah"], "Vendor pays": r["pays"] or 0,
+                     "Vendor charges": r["charges"] or 0, "Gain each": r["gain"],
+                     "Listed": listed or 0, "What to do": todo},
+                    tags=("cheap",) if r["kind"] == "sell" else ())] = (r["item"], None)
+            market_tab.footer.configure(
+                text="%d items listed below a vendor's price at the last scan   ·   "
+                     "vendor sell prices are known for %d items (those whose Wowhead "
+                     "tooltip has been fetched), vendor charges for %d (vendors visited "
+                     "with the Forever Alt Status addon)" % (
+                         len(market_rows), len(sell_prices()), len(vendor_prices)))
         else:
             held = {}
             for r in items:
@@ -4767,22 +4833,27 @@ def launch(sv_dir):
                     ", ".join("%s %d" % kv for kv in people)
                 listed = days[-1][3] if days and days[-1][3] is not None else None
                 change = altdata.price_change(days)
+                pays = sell_prices().get(item_id)
                 market_rows[market_tab.add(
                     (h["name"], h["count"], who_text, money(each), money(value),
-                     money(record["m"]), "" if listed is None else format(listed, ","),
+                     money(record["m"]), money(pays) if pays else "",
+                     "" if listed is None else format(listed, ","),
                      change_text(change)),
                     {"Item": h["name"].lower(), "Count": h["count"],
                      "Held by": who_text.lower(), "Each": each, "Total": value,
-                     "Last scan": record["m"], "Listed": listed or 0,
-                     "7-day": change if change is not None else -9})] = (item_id, None)
+                     "Last scan": record["m"], "Vendor pays": pays or 0,
+                     "Listed": listed or 0,
+                     "7-day": change if change is not None else -9},
+                    tags=("cheap",) if under_vendor(item_id) else ())] = (item_id, None)
             market_tab.footer.configure(
                 text="%d items with an auction price   ·   %s in all at their usual "
                      "prices (before the 5%% cut)" % (len(held), theme.money(total)))
         if market_tab.last_sort:
             market_tab.resort()
         else:                                 # best first
-            market_tab.descending["Profit" if crafting else "Total"] = True
-            market_tab.sort("Profit" if crafting else "Total", toggle=False)
+            best = "Profit" if crafting else "Gain each" if below else "Total"
+            market_tab.descending[best] = True
+            market_tab.sort(best, toggle=False)
         # Nothing in the list matches what was typed: chart the item by name.
         if needle and not market_rows:
             for item_id in market:
@@ -4809,9 +4880,13 @@ def launch(sv_dir):
             chart_note.configure(text="Click a row for its price history.")
             return
         days = record.get("days") or []
-        chart_title.configure(text="%s  -  usually %s, %s at the last scan" % (
-            market_name(item_id), theme.money(altdata.usual_price(record)),
-            theme.money(record["m"])))
+        pays = sell_prices().get(item_id)
+        chart_title.configure(text="%s  -  usually %s, %s at the last scan%s" % (
+            any_name(item_id), theme.money(altdata.usual_price(record)),
+            theme.money(record["m"]),
+            ("  -  a vendor pays %s%s" % (theme.money(pays), ", more than the auction "
+                                          "house" if under_vendor(item_id) else ""))
+            if pays else ""))
         chart_who.configure(state="normal")
         chart_who.delete("1.0", "end")
         if craft:

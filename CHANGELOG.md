@@ -1,5 +1,15 @@
 # What's new
 
+## 1.11.0
+
+- **Market: items listed below a vendor's price.** Rows are green where the cheapest
+  auction at the last scan is less than a vendor pays for the item, so buying it and
+  selling it to a vendor makes money. A new **Below vendor price** view lists those
+  items with the gain on each, plus items listed for less than a vendor sells them for.
+  **Selling** has a new **Vendor pays** column, and the price chart's title says what a
+  vendor pays. A vendor's price is only known once the item's tooltip has been
+  downloaded (or the companion addon has seen it at a vendor).
+
 ## 1.10.0
 
 - **Alerts say how to learn the next profession rank.** "Can learn Journeyman now" now

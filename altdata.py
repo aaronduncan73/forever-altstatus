@@ -993,6 +993,55 @@ def price_change(days, span=7):
     return (newest[2] - middle) / middle if middle else None
 
 
+_SELL_PRICE = re.compile(r"Sell Price:\s*(\d+(?:\s+\d+)*)")
+
+
+def vendor_sell_prices(cache):
+    """{itemID: copper} a vendor pays for one, from the "Sell Price" line of
+    the Wowhead tooltips in wowhead-cache.json (Forever's own prices; only
+    items whose tooltip has been fetched). The line's numbers are gold,
+    silver and copper with the coin pictures left out, so "1 64" is 1s 64c."""
+    out = {}
+    for key, entry in (cache or {}).items():
+        if not isinstance(entry, dict):
+            continue
+        for line in entry.get("lines") or ():
+            match = _SELL_PRICE.match(line) if isinstance(line, str) else None
+            if match:
+                coins = [int(x) for x in match.group(1).split()][-3:]
+                copper = 0
+                for value in coins:
+                    copper = copper * 100 + value
+                try:
+                    out[int(key)] = copper
+                except ValueError:
+                    pass
+                break
+    return out
+
+
+def below_vendor(market, sell_prices, vendor_prices):
+    """Items listed on the auction house for less than a vendor pays for them
+    (buy and sell to a vendor) or less than a vendor charges (buy from the
+    auction house instead): [{"item", "ah", "pays", "charges", "gain",
+    "kind"}], biggest gain per item first. Goes by the last scan's lowest
+    buyout, which may be a single listing."""
+    out = []
+    for item_id, record in market.items():
+        ah = record.get("m")
+        if not ah:
+            continue
+        pays, charges = sell_prices.get(item_id), vendor_prices.get(item_id)
+        if pays and ah < pays:
+            out.append({"item": item_id, "ah": ah, "pays": pays, "charges": charges,
+                        "gain": pays - ah, "kind": "sell"})
+        elif charges and ah < charges:
+            out.append({"item": item_id, "ah": ah, "pays": pays, "charges": charges,
+                        "gain": charges - ah, "kind": "buy"})
+    out.sort(key=lambda r: -r["gain"])
+    return out
+
+
 AH_CUT = 0.05      # the auction house keeps 5% of every sale
 
 

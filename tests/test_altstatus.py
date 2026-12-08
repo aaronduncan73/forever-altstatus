@@ -354,5 +354,19 @@ class QuestPace(unittest.TestCase):
         self.assertEqual(zx._travel((12, 40, 50), hub), zx.ZONE_CHANGE)
 
 
+class BelowVendor(unittest.TestCase):
+    def test_sell_price_lines(self):
+        cache = {"10": {"lines": ["Bread", "Sell Price: 1 64"]},
+                 "11": {"lines": ["Sell Price: 2 3 4Dropped by somebody"]},
+                 "12": {"lines": ["No price"]}}
+        self.assertEqual(altdata.vendor_sell_prices(cache), {10: 164, 11: 20304})
+
+    def test_below_vendor(self):
+        market = {10: {"m": 100}, 11: {"m": 500}, 12: {"m": 50}}
+        rows = altdata.below_vendor(market, {10: 164, 11: 400}, {12: 80})
+        self.assertEqual([(r["item"], r["kind"], r["gain"]) for r in rows],
+                         [(10, "sell", 64), (12, "buy", 30)])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,7 @@ this file, not hunting colours through altgui.py.
 """
 
 APP_NAME = "Forever Alt Status"
-VERSION = "1.10.0"
+VERSION = "1.11.0"
 REPO = "aaronduncan73/forever-altstatus"     # on GitHub: Help > Check for updates
 
 # ---- palette ---------------------------------------------------------------
@@ -28,6 +28,7 @@ GOLD = "#ffd100"          # headings, the selected tab, accents
 LINK = "#6fb6ff"
 GOOD = "#3fd04a"
 BAD = "#ff5c5c"
+CHEAP_BG = "#1f3a1f"          # a row worth buying: below what a vendor pays
 WARN = "#ffb02e"
 TIP_BG = "#0b0a08"        # tooltips, like the game's
 ICON_BG = "#0d0c0a"       # behind item icons
