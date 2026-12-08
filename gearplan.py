@@ -445,7 +445,8 @@ def atlasloot_dungeons(sv_dir):
                                "items": items,
                                "rates": rates.get(npc_id, {}) if npc_id else {}})
         out.append({"key": key,
-                    "name": name.group(1) if name else _pretty(key),
+                    "name": name.group(1) if name and not name.group(1).startswith(
+                        "Quest Rewards") else _pretty(key),
                     "forever": "FOREVER" in content,
                     "raid": raid,
                     "levels": levels,
@@ -1339,10 +1340,20 @@ class ZoneXP:
             os.path.join(support, "Zones", "subZoneToParentZone.lua"),
             r"\[(\d+)\]\s*=\s*(\d+)")}
         self.instances = set()
-        for area, alts in _lua_pairs(os.path.join(support, "Zones", "dungeons.lua"),
-                                     r'\[(\d+)\]\s*=\s*\{"[^"]*",\{([\d,]*)\}'):
-            self.instances.add(int(area))
-            self.instances.update(int(a) for a in alts.split(",") if a)
+        # dungeons.lua: [area] = {"Name", {alternative areas} or nil, parent,
+        # {{zone, x, y}, ...} entrances}
+        self.instance_names = {}          # areaID (and its alternatives) -> name
+        self.entrances = {}               # dungeon name key -> [(zone, x, y)]
+        for area, name, alts, doors in _lua_pairs(
+                os.path.join(support, "Zones", "dungeons.lua"),
+                r'\[(\d+)\]\s*=\s*\{"([^"]*)",(?:\{([\d,]*)\}|nil),\d+,\{(.*)\}\},'):
+            ids = [int(area)] + [int(a) for a in (alts or "").split(",") if a]
+            self.instances.update(ids)
+            for i in ids:
+                self.instance_names[i] = name
+            self.entrances[_place_key(name)] = [
+                (int(z), float(x), float(y)) for z, x, y in
+                re.findall(r"\{(\d+),\s*([\d.]+),\s*([\d.]+)\}", doors or "")]
         self._quests = None
         self._all = {}
         self._followers = None
@@ -1773,6 +1784,43 @@ class ZoneXP:
                     ends.append(cur)
         return ends
 
+    def entrance(self, dungeon, also=None):
+        """Where the dungeon called `dungeon` (or AtlasLoot key `also`) is
+        entered: [(zone, x, y)]."""
+        for here, doors in self.entrances.items():
+            if same_dungeon(here, dungeon, also):
+                return doors
+        return []
+
+    def dungeon_quests(self, dungeon, cls, race, level, done, also=None):
+        """Quests Questie files under the dungeon called `dungeon` (an
+        AtlasLoot name) that this character could do: [(questID, state)],
+        state "ready" (can take it now), "level" (too low) or "earlier"
+        (needs an earlier quest first). Done, repeatable and other-faction,
+        -race or -class quests are left out."""
+        self.quests()
+        fits = self._fits(cls, race)
+        out = []
+        for qid, q in self._all.items():
+            zone = q["zone"]
+            if zone <= 0 or zone not in self.instances or qid in done:
+                continue
+            here = _place_key(self.instance_names.get(zone) or self.zones.get(zone, ""))
+            if not same_dungeon(here, dungeon, also):
+                continue
+            if q["repeatable"] or not q["starter"] or not fits(qid):
+                continue
+            if q["max_level"] and level > q["max_level"]:
+                continue
+            if any(x in done for x in (q["exclusive"] or ())):
+                continue
+            state = "earlier" if not self.ready(q, done) else \
+                "level" if q["req"] > level else "ready"
+            out.append((qid, state))
+        order = {"ready": 0, "level": 1, "earlier": 2}
+        out.sort(key=lambda t: (order[t[1]], self._all[t[0]]["level"], t[0]))
+        return out
+
     def info(self, quest_id):
         self.quests()
         return self._all.get(quest_id)
@@ -2141,3 +2189,49 @@ def weapon_trainers(db, skill, faction, where, most=2):
     (nearest_places rows)."""
     ids = [npc for npc, taught in WEAPON_MASTERS.items() if skill in taught]
     return nearest_places(db, ids, where, faction, most) if ids else []
+
+
+def dungeon_source(source, dungeon):
+    """True when an upgrade source comes from the dungeon called `dungeon`:
+    one of its bosses, or a quest Questie files under it."""
+    if source.get("kind") in ("dungeon", "raid"):
+        return source.get("name") == dungeon
+    if source.get("kind") == "quest" and source.get("dungeon"):
+        return same_dungeon(_place_key(source.get("zone")), dungeon)
+    return False
+
+
+def same_dungeon(here, dungeon, also=None):
+    """True when Questie's place key `here` is the AtlasLoot dungeon called
+    `dungeon` (or with AtlasLoot key `also`); Questie names some instances
+    once where AtlasLoot splits them into wings."""
+    if not here:
+        return False
+    for name in (dungeon, also):
+        key = _place_key(name)
+        if key and (here == key or here in INSTANCE_ZONES and here in key):
+            return True
+    return False
+
+
+HEAL_ROLES = {"Holy", "Restoration"}
+TANK_ROLES = {"Tank", "Protection", "Feral"}
+
+
+def group_role(role):
+    """A role as a dungeon group needs it: "Tank", "Healer" or "Damage"
+    (Feral counts as a tank: druids tank in bear form)."""
+    return "Healer" if role in HEAL_ROLES else "Tank" if role in TANK_ROLES else "Damage"
+
+
+def in_range(levels, level, below=2):
+    """Where a character stands for a dungeon's (enter, min, max) levels:
+    "in range", "soon" (within 3 levels of it), "above" or None (too low)."""
+    enter, low, high = levels
+    if level > high + 2:
+        return "above"
+    if level >= max(enter, low - below):
+        return "in range"
+    if level >= low - below - 3:
+        return "soon"
+    return None

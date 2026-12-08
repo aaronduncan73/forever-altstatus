@@ -1,5 +1,18 @@
 # What's new
 
+## 1.19.0
+
+- **New Dungeons tab.** Every dungeon (AtlasLoot's list, Forever's own dungeons
+  included) with its level range, where its entrance is (Questie), which of your shown
+  characters it suits now and who will soon, the upgrades each would get from it, and
+  the dungeon quests each can pick up before going in. **Check upgrades for everyone in
+  range** runs Find upgrades for each of those characters in turn. Click a dungeon for
+  the details: the group by role (tank, healer, damage, from the roles set on the
+  Equipment tab), each character's upgrades boss by boss with drop chances, and where
+  to pick up each dungeon quest.
+- AtlasLoot's Scarlet Monastery Cathedral is no longer called "Quest Rewards - Alliance
+  Only".
+
 ## 1.18.0
 
 - **Where to learn weapon skills.** Click a character on the Reputation & skills tab for

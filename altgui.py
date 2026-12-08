@@ -426,7 +426,7 @@ def launch(sv_dir):
             lines.append(section)
         lines += widgets.wrap(text, 78)
 
-    KEYS_HELP = ["", "Keys", "F5 re-read the saved files  ·  Ctrl+1 to Ctrl+7 switch tabs",
+    KEYS_HELP = ["", "Keys", "F5 re-read the saved files  ·  Ctrl+1 to Ctrl+9 switch tabs",
                  "Ctrl+F search items  ·  Ctrl+C copy the selected rows",
                  "Escape close the details panel  ·  Alt+Left back in it"]
 
@@ -3191,6 +3191,8 @@ def launch(sv_dir):
                 zone_note.configure(text="Could not check upgrades: %s" % err)
             if err is not None:
                 upgrade_note.configure(text="Could not check upgrades: %s" % err)
+                for hook in list(upgrade_hooks):
+                    hook(who)
                 return
             rows, places, missing = result
             art["cache"] = wowhead.load_cache()
@@ -3210,6 +3212,8 @@ def launch(sv_dir):
                 show_upgrades(who)
             if zone_picked() == who:
                 show_zones(who)
+            for hook in list(upgrade_hooks):
+                hook(who)
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -3572,6 +3576,344 @@ def launch(sv_dir):
     notebook.bind("<<NotebookTabChanged>>",
                   lambda _e: notebook.select() == str(zone_frame) and show_zones(),
                   add="+")
+
+    # ---- Dungeons: who can go where, and what's in it for them ---------------
+    # Every dungeon (AtlasLoot's list and level ranges) against the shown
+    # characters: who is in range, what upgrades each would get boss by boss
+    # (from Find upgrades), and the dungeon quests each can pick up first
+    # (Questie). Click a dungeon for the details.
+    dungeon_frame = ttk.Frame(notebook)
+    notebook.add(dungeon_frame, text="Dungeons")
+    dungeon_bar = ttk.Frame(dungeon_frame)
+    dungeon_bar.pack(side="top", fill="x", pady=(4, 2))
+    dungeon_only = tk.BooleanVar(value=True)
+    ttk.Checkbutton(dungeon_bar, text="Only dungeons someone is in range for",
+                    variable=dungeon_only, command=lambda: fill_dungeons(True)
+                    ).pack(side="left")
+    dungeon_check = ttk.Button(dungeon_bar, text="Check upgrades for everyone in range",
+                               command=lambda: check_dungeon_upgrades())
+    dungeon_check.pack(side="left", padx=(14, 0))
+    dungeon_note = ttk.Label(dungeon_frame, anchor="w", padding=(2, 4), justify="left")
+    dungeon_note.pack(side="top", fill="x")
+    dungeon_tab = Table("Dungeons", ("Dungeon", "Levels", "Entrance", "In range",
+                                     "Upgrades", "Quests to take"),
+                        (190, 90, 150, 230, 260, 200), set(), parent=dungeon_frame,
+                        stretch=("In range", "Upgrades", "Quests to take"))
+    dungeon_tab.frame.pack(side="top", fill="both", expand=True)
+    add_help(dungeon_frame, "Dungeons",
+             "Every dungeon from AtlasLoot with its level range (enter from, then the "
+             "levels it suits) and where its entrance is (Questie). In range lists the "
+             "shown characters it suits now (within two levels below its range), with "
+             "\"soon\" for those a few levels short. Upgrades lists, for those characters, "
+             "how many items from its bosses and its quests beat what they wear, and the "
+             "best gain: press Check upgrades for everyone in range to run Find upgrades "
+             "for each of them (as on the Equipment tab, with each one's role). Quests to "
+             "take counts the dungeon quests each can pick up now: take them before going "
+             "in. Click a dungeon for the details: the group by role, each character's "
+             "upgrades boss by boss, and where to pick up each quest.")
+    dungeon_rows = {}                    # table row -> dungeon dict
+    dungeon_state = {"dirty": True}
+    upgrade_hooks = []                   # called with (who) after Find upgrades
+
+    def dungeon_list():
+        plan = quest_planner()
+        if plan is None:
+            return []
+        return [d for d in plan.dungeons if not d["raid"]]
+
+    def results_for(who):
+        """This character's last Find upgrades rows, or None."""
+        row = by_name.get(who) or {}
+        results = planner["results"]
+        key = (who, role_for(who, row["class"]), levels_ahead()) if row else None
+        found = results.get(key)
+        if found is None:
+            found = next((v for k, v in results.items() if k[0] == who), None)
+        return found[0] if found else None
+
+    def faction_of(who):
+        return "H" if (by_name.get(who) or {}).get("race") in gearplan.HORDE_RACES else "A"
+
+    def can_enter(d, who):
+        blocked = gearplan.ALLIANCE_ONLY if faction_of(who) == "H" else gearplan.HORDE_ONLY
+        return d["key"] not in blocked
+
+    def standing_for(d, who):
+        row = by_name.get(who) or {}
+        if not row or not can_enter(d, who):
+            return None
+        return gearplan.in_range(d["levels"], row["level"])
+
+    def dungeon_upgrades(d, who):
+        """[(row, source)] of this character's upgrades from the dungeon."""
+        rows = results_for(who)
+        if rows is None:
+            return None
+        out = []
+        for r in rows:
+            for src in r["sources"]:
+                if gearplan.dungeon_source(src, d["name"]):
+                    out.append((r, src))
+                    break
+        return out
+
+    def dungeon_quest_list(d, who):
+        zx = quest_zone_xp()
+        plan = planner.get("obj")
+        row = by_name.get(who) or {}
+        if zx is None or plan is None or not row:
+            return []
+        key = ("dq", d["key"], who, row["level"])
+        cache = planner.setdefault("dungeon_quests", {})
+        if key not in cache:
+            try:
+                cache[key] = zx.dungeon_quests(d["name"], row["class"], row["race"],
+                                               row["level"], plan.completed.get(who, set()),
+                                               also=d["key"])
+            except Exception:
+                errlog.note()
+                cache[key] = []
+        return cache[key]
+
+    def entrance_text(d):
+        zx = quest_zone_xp()
+        if zx is None:
+            return ""
+        doors = zx.entrance(d["name"], d["key"])
+        if not doors:
+            return ""
+        zone, x, y = doors[0]
+        return "%s %.1f, %.1f" % (zx.zones.get(zone) or "zone %d" % zone, x, y)
+
+    def fill_dungeons(force=False):
+        try:
+            showing = notebook.tab(notebook.select(), "text") == "Dungeons"
+        except tk.TclError:
+            showing = False
+        if not showing and not force:
+            dungeon_state["dirty"] = True
+            return
+        dungeon_state["dirty"] = False
+        dungeon_tab.clear()
+        dungeon_rows.clear()
+        dungeons = dungeon_list()
+        if not dungeons:
+            dungeon_note.configure(text="Dungeons need AtlasLoot and Questie.")
+            return
+        who_list = visible()
+        unchecked = set()
+        shown_rows = 0
+        for d in dungeons:
+            here = [(w, standing_for(d, w)) for w in who_list]
+            now = sorted((w for w, st in here if st == "in range"),
+                         key=lambda w: -by_name[w]["level"])
+            soon = [w for w, st in here if st == "soon"]
+            if dungeon_only.get() and not now and not soon:
+                continue
+            enter, low, high = d["levels"]
+            levels = "%d-%d" % (low, high) + (" (%d)" % enter if enter < low else "")
+            reach = ", ".join("%s %d" % (w, by_name[w]["level"]) for w in now)
+            if soon:
+                reach += ("; " if reach else "") + "soon: " + ", ".join(soon)
+            ups, best_all = [], 0
+            for w in now:
+                found = dungeon_upgrades(d, w)
+                if found is None:
+                    unchecked.add(w)
+                    continue
+                if found:
+                    best = max(r["gain"] for r, _s in found)
+                    best_all = max(best_all, best)
+                    ups.append("%s %d (+%.1f)" % (w, len(found), best))
+            upgrades = ", ".join(ups)
+            missing = [w for w in now if w in unchecked]
+            if missing:
+                upgrades += ("; " if upgrades else "") + "%d not checked" % len(missing)
+            quests, total = [], 0
+            for w in now + soon:
+                ready = sum(1 for _q, st in dungeon_quest_list(d, w) if st == "ready")
+                if ready:
+                    quests.append("%s %d" % (w, ready))
+                    total += ready
+            name = d["name"] + (" (Forever)" if d["forever"] else "")
+            iid = dungeon_tab.add(
+                (name, levels, entrance_text(d), reach, upgrades, ", ".join(quests)),
+                {"Dungeon": (low, name.lower()), "Levels": (low, high),
+                 "Entrance": entrance_text(d).lower(), "In range": len(now),
+                 "Upgrades": best_all, "Quests to take": total},
+                tags=("gain",) if best_all else ())
+            dungeon_rows[iid] = d
+            shown_rows += 1
+        if not dungeon_tab.last_sort:
+            dungeon_tab.sort("Levels", toggle=False)
+        else:
+            dungeon_tab.resort()
+        note = "%d dungeons" % shown_rows
+        if unchecked:
+            note += ("   \u00b7   upgrades not checked yet for %s: press Check upgrades for "
+                     "everyone in range" % ", ".join(sorted(unchecked)))
+        dungeon_note.configure(text=note)
+
+    dungeon_tab.tree.tag_configure("gain", foreground=theme.GOOD)
+
+    def dungeon_tab_shown(_event=None):
+        try:
+            if notebook.tab(notebook.select(), "text") == "Dungeons" and \
+                    dungeon_state["dirty"]:
+                fill_dungeons(True)
+        except tk.TclError:
+            pass
+    notebook.bind("<<NotebookTabChanged>>", dungeon_tab_shown, add="+")
+
+    dungeon_queue = []
+
+    def check_dungeon_upgrades():
+        """Find upgrades for every shown character in range of a shown
+        dungeon who hasn't been checked, one after another."""
+        wanted = []
+        for d in dungeon_rows.values():
+            for w in visible():
+                if standing_for(d, w) == "in range" and results_for(w) is None \
+                        and w not in wanted:
+                    wanted.append(w)
+        if not wanted:
+            dungeon_note.configure(text="Everyone in range has been checked.")
+            return
+        dungeon_queue[:] = wanted
+        dungeon_check.state(["disabled"])
+        next_dungeon_check()
+
+    def next_dungeon_check(_who=None):
+        if not dungeon_queue:
+            dungeon_check.state(["!disabled"])
+            fill_dungeons(True)
+            return
+        if fetching["busy"]:
+            root.after(1000, next_dungeon_check)
+            return
+        who = dungeon_queue.pop(0)
+        dungeon_note.configure(text="Checking upgrades for %s (%d more to go)..." % (
+            who, len(dungeon_queue)))
+        find_upgrades(who)
+
+    def dungeon_hook(who):
+        if dungeon_queue or dungeon_check.instate(["disabled"]):
+            root.after(200, next_dungeon_check)
+        else:
+            dungeon_state["dirty"] = True
+            dungeon_tab_shown()
+    upgrade_hooks.append(dungeon_hook)
+
+    def open_dungeon(d):
+        """A dungeon in the details panel: levels and entrance, the group by
+        role, each character's upgrades boss by boss, and its quests."""
+        text = detail_window(("dungeon", d["key"]), d["name"], lambda: open_dungeon(d))
+        if text is None:
+            return
+        enter, low, high = d["levels"]
+        parts = [(d["name"] + "\n", "head"),
+                 ("Levels %d-%d, can enter from %d%s\n" % (
+                     low, high, enter, "   \u00b7   a Forever dungeon" if d["forever"]
+                     else ""), "dim")]
+        door = entrance_text(d)
+        if door:
+            parts.append(("Entrance: %s\n" % door, ""))
+        parts.append(("%d bosses with loot (AtlasLoot)\n" % len(d["bosses"]), "dim"))
+
+        who_list = visible()
+        now = sorted((w for w in who_list if standing_for(d, w) == "in range"),
+                     key=lambda w: -by_name[w]["level"])
+        soon = [w for w in who_list if standing_for(d, w) == "soon"]
+        parts.append(("\nWho can go\n", "sub"))
+        if not now:
+            parts.append(("None of the shown characters is in range.\n", "dim"))
+        groups = defaultdict(list)
+        for w in now:
+            row = by_name[w]
+            role = role_for(w, row["class"])
+            groups[gearplan.group_role(role)].append("%s (%d %s, %s)" % (
+                w, row["level"], row["class"], role))
+        for kind in ("Tank", "Healer", "Damage"):
+            if groups.get(kind):
+                parts.append(("%s: " % kind, "sub"))
+                parts.append((", ".join(groups[kind]) + "\n", ""))
+        if now and not groups.get("Tank"):
+            parts.append(("No tank among them (set roles on the Equipment tab).\n", "dim"))
+        if now and not groups.get("Healer"):
+            parts.append(("No healer among them.\n", "dim"))
+        if soon:
+            parts.append(("Soon: %s\n" % ", ".join(
+                "%s (%d)" % (w, by_name[w]["level"]) for w in soon), "dim"))
+
+        parts.append(("\nUpgrades\n", "sub"))
+        if not now:
+            parts.append(("Nobody in range.\n", "dim"))
+        boss_order = {b["name"]: n for n, b in enumerate(d["bosses"])}
+        for w in now:
+            found = dungeon_upgrades(d, w)
+            parts.append((w, "", ("char", w)))
+            if found is None:
+                parts.append(("  not checked yet (Check upgrades for everyone in range)\n",
+                              "dim"))
+                continue
+            if not found:
+                parts.append(("  nothing better than what they wear\n", "dim"))
+                continue
+            parts.append(("\n", ""))
+            by_boss = defaultdict(list)
+            for r, src in found:
+                where = src.get("boss") if src["kind"] in ("dungeon", "raid") else \
+                    "Quest: %s" % src["name"]
+                by_boss[where].append((r, src))
+            for where in sorted(by_boss, key=lambda b: (b.startswith("Quest"),
+                                                         boss_order.get(b, 99), b)):
+                parts.append(("   %s: " % where, "dim"))
+                for n, (r, src) in enumerate(sorted(by_boss[where],
+                                                    key=lambda t: -t[0]["gain"])):
+                    if n:
+                        parts.append((", ", "dim"))
+                    parts.append((item_name(r["item"]), "", ("item", r["item"])))
+                    chance = " %.0f%%" % src["chance"] if src.get("chance") else ""
+                    parts.append((" +%.1f%s" % (r["gain"], chance), "gain"))
+                parts.append(("\n", ""))
+
+        parts.append(("\nDungeon quests\n", "sub"))
+        plan = planner.get("obj")
+        any_quest = False
+        for w in now + soon:
+            quests = dungeon_quest_list(d, w)
+            if not quests:
+                continue
+            any_quest = True
+            parts.append((w, "", ("char", w)))
+            parts.append(("\n", ""))
+            for qid, state in quests[:12]:
+                info = (quest_zone_xp().info(qid) or {}) if quest_zone_xp() else {}
+                parts.append(("   ", ""))
+                parts.append((info.get("name") or "quest %d" % qid, "", ("quest", qid)))
+                parts.append(("  [%d]  " % (info.get("level") or 0), "dim"))
+                if state == "ready":
+                    try:
+                        dd = plan.db.quest_details(qid, plan.zones) or {}
+                    except Exception:
+                        errlog.note()
+                        dd = {}
+                    starts = [("%s, %s" % (name, zone) if zone else name)
+                              for _k, _x, name, zone in (dd.get("starts") or [])[:2]]
+                    parts.append(("take it from %s\n" % (" or ".join(starts) or
+                                                          "someone Questie doesn't know"),
+                                  ""))
+                elif state == "level":
+                    parts.append(("needs level %d\n" % info.get("req", 0), "dim"))
+                else:
+                    parts.append(("after an earlier quest (click it for the chain)\n",
+                                  "dim"))
+            if len(quests) > 12:
+                parts.append(("   and %d more\n" % (len(quests) - 12), "dim"))
+        if not any_quest:
+            parts.append(("None for the characters in range (or Questie has none).\n",
+                          "dim"))
+        rich_text(text, parts)
 
     # ---- Professions ------------------------------------------------------
     # The rank grid on top; click a profession cell and that character's
@@ -5690,6 +6032,8 @@ def launch(sv_dir):
     on_click(places_tab, open_place_row)
     on_click(zone_quests, lambda iid: quest_rows.get(iid) and open_quest(quest_rows[iid]))
     on_click(items_tab, lambda iid: item_rows.get(iid) and open_item(item_rows[iid]))
+    on_click(dungeon_tab, lambda iid: iid in dungeon_rows and open_dungeon(
+        dungeon_rows[iid]))
     on_click(market_tab, lambda iid: iid in market_rows and open_market_item(
         *market_rows[iid]))
 
@@ -5848,6 +6192,8 @@ def launch(sv_dir):
         fill_characters()
         fill_equipment()
         fill_zones()
+        planner.pop("dungeon_quests", None)
+        fill_dungeons()
         fill_professions()
         fill_reputation()
         fill_bags()

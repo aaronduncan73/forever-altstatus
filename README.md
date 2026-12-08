@@ -170,6 +170,10 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
 - **Professions**: every character's ranks in one grid (▲ marks a next rank they can learn now). The first character's recipes show straight away; click a rank to list another's,
   and click a recipe for its reagents (what they have of each, and vendor prices) and what
   it makes.
+- **Dungeons**: every dungeon with its level range and entrance, which characters it suits
+  now (and soon), the upgrades each would get from it and the dungeon quests to pick up
+  first. **Check upgrades for everyone in range** checks them all; click a dungeon for the
+  group by role, each character's upgrades boss by boss, and where each quest starts.
 - **Reputation & skills**: reputations, colour-coded by standing, and weapon skills. Pick one
   character in **Show** (or click a name at the top of the grid) for just theirs, with how
   far each faction is from the next standing. Click a character in the skills list for the
@@ -265,7 +269,7 @@ prices.
   Arcane, with weights taken from the WoW Forever guides, so their own school's damage
   ("+Frost damage" for Frost) counts as fully as spell damage. Dungeon drops are chance-based,
   and quest chains aren't checked, only whether the quest itself is done.
-- Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+7 switch tabs, Ctrl+F searches items,
+- Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+9 switch tabs, Ctrl+F searches items,
   Ctrl+plus and Ctrl+minus change the text size,
   Ctrl+C copies the selected rows, Escape closes the details panel and Alt+Left goes back
   in it.

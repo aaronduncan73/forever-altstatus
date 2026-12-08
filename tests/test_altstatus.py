@@ -388,6 +388,22 @@ class BelowVendor(unittest.TestCase):
         taught = set().union(*gearplan.WEAPON_MASTERS.values())
         self.assertTrue(gearplan.class_weapon_skills("Warrior") <= taught)
 
+    def test_dungeon_helpers(self):
+        self.assertEqual(gearplan.in_range((10, 17, 26), 16), "in range")
+        self.assertEqual(gearplan.in_range((10, 17, 26), 12), "soon")
+        self.assertIsNone(gearplan.in_range((10, 17, 26), 8))
+        self.assertEqual(gearplan.in_range((10, 17, 26), 30), "above")
+        self.assertEqual(gearplan.group_role("Restoration"), "Healer")
+        self.assertEqual(gearplan.group_role("Feral"), "Tank")
+        self.assertEqual(gearplan.group_role("Fire"), "Damage")
+        self.assertTrue(gearplan.same_dungeon("blackrockspire", "Lower Blackrock Spire"))
+        self.assertTrue(gearplan.same_dungeon("templeofatalhakkar", "Sunken Temple",
+                                              "TheTempleOfAtal'Hakkar"))
+        self.assertFalse(gearplan.same_dungeon("deadmines", "Shadowfang Keep"))
+        self.assertTrue(gearplan.dungeon_source(
+            {"kind": "dungeon", "name": "The Deadmines", "boss": "VanCleef"},
+            "The Deadmines"))
+
     def test_cheaper_than_vendor(self):
         market = {1: {"m": 99}, 2: {"m": 300}}
         rows = altdata.cheaper_than_vendor(market, {1: 250, 2: 250, 3: 10})
