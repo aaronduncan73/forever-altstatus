@@ -13,7 +13,7 @@ the addons below, and they'll show up.
 
 | Equipment: gear and upgrades | Zones: where to quest next, with the What next? route |
 |---|---|
-| ![Equipment tab](docs/equipment.png) | ![Zones tab with the What next? route](docs/zones.png) |
+| ![Equipment tab](docs/equipment.png) | ![Zones tab with the What next? route](docs/zones-what-next.png) |
 | **Professions and recipes** | **Reputation & skills** |
 | ![Professions tab](docs/professions.png) | ![Reputation & skills tab](docs/reputation.png) |
 | **Bags and bank** | **Items: everything, everywhere** |
