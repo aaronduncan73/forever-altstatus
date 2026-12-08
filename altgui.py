@@ -1278,6 +1278,12 @@ def launch(sv_dir):
         lines.append("")
         lines.append("Upgrade: +%.1f points%s over %s" % (r["gain"], pct, rep_text))
         lines += notes
+        who = picked_character()
+        skill = WEAPON_SKILL.get((info.get("type"), info.get("slot") == "twohand"))
+        if who and skill and skill not in (skills.get(who) or {}) and skills.get(who):
+            hint = weapon_hint(who, skill)
+            if hint:
+                lines.append(hint)
         lines.append("From:")
         lines += ["  " + source_text(s) for s in sources]
         lines.append("Double-click for the item's Wowhead page")
@@ -2376,6 +2382,38 @@ def launch(sv_dir):
                 errlog.note()
                 return None
         return planner.get("obj")
+
+    def weapon_hint(who, skill):
+        """Where `who` learns weapon skill line `skill`: text naming the
+        nearest weapon masters, or ""."""
+        plan = rank_planner()
+        row = by_name.get(who) or {}
+        if plan is None or not row:
+            return ""
+        faction = "H" if row.get("race") in gearplan.HORDE_RACES else "A"
+        key = ("weapon", who, skill)
+        cache = planner.setdefault("rank_hints", {})
+        if key not in cache:
+            try:
+                cache[key] = gearplan.weapon_trainers(plan.db, skill, faction,
+                                                      where_is(who))
+            except Exception:
+                errlog.note()
+                cache[key] = []
+        places = cache[key]
+        if not places:
+            return ""
+
+        def place(p):
+            spot = (" %.1f, %.1f" % (p["x"], p["y"])) if p["x"] is not None else ""
+            return "%s, %s%s" % (p["name"], plan.zones.get(p["zone"])
+                                 or "zone %d" % p["zone"], spot)
+        cost = money(gearplan.WEAPON_SKILL_COST.get(skill, 1000))
+        need = gearplan.WEAPON_SKILL_LEVEL.get(skill)
+        return "Learn %s from %s%s (%s%s)" % (
+            SKILL_NAMES.get(skill, "it"), place(places[0]),
+            "".join(" or " + place(p) for p in places[1:]), cost,
+            ", from level %d" % need if need else "")
 
     def rank_hint(who, profession, maximum):
         """How `who` learns the next rank of `profession`: (short text for
@@ -3767,7 +3805,8 @@ def launch(sv_dir):
     add_help(rep_frame, "Skills",
              "Weapon skills and Defense from the Forever Alt Status addon (or AltsForever): "
              "skill / cap; blank = not trained. Missing for a character until they've "
-             "logged in with it on.")
+             "logged in with it on. Click a character for the weapon skills they can "
+             "still learn and the nearest weapon master who teaches each.")
     rep_split.add(rep_box, weight=3)
     rep_split.add(skill_tab.frame, weight=2)
 
@@ -5695,6 +5734,47 @@ def launch(sv_dir):
     prof_tab.context_menu()
     recipe_tab.context_menu()
     skill_tab.context_menu()
+
+    def open_weapon_skills(who):
+        """A character's weapon skills in the details panel, with where to
+        learn the ones their class can use but hasn't trained."""
+        row = by_name.get(who)
+        if not row:
+            return
+        text = detail_window(("weapons", who), "%s's weapon skills" % who,
+                             lambda: open_weapon_skills(who))
+        if text is None:
+            return
+        mine = skills.get(who) or {}
+        parts = [("%s's weapon skills\n" % who, "head"),
+                 ("Level %d %s\n" % (row["level"], row["class"]), "dim")]
+        known = [k for k in SKILL_ORDER if k in mine]
+        if known:
+            parts.append(("\nTrained\n", "sub"))
+            for k in known:
+                rank, top = mine[k]
+                parts.append(("%s  %d / %d\n" % (SKILL_NAMES[k], rank, top),
+                              "dim" if top and rank >= top else ""))
+        can = gearplan.class_weapon_skills(row["class"]) if gearplan else set()
+        missing = [k for k in SKILL_ORDER if k in can and k not in mine and k != 228]
+        if not mine:
+            parts.append(("\nNo skills recorded yet: log in with the Forever Alt Status "
+                          "addon on.\n", "dim"))
+        elif missing:
+            parts.append(("\nNot trained yet\n", "sub"))
+            for k in missing:
+                parts.append((SKILL_NAMES[k] + "\n", ""))
+                hint = weapon_hint(who, k)
+                parts.append(("   %s\n" % (hint[len("Learn %s " % SKILL_NAMES[k]):]
+                                           if hint else "no trainer known"), "dim"))
+        else:
+            parts.append(("\nEvery weapon skill %s can use is trained.\n" % row["class"],
+                          "gain"))
+        parts.append(("\nWho teaches what is from Warcraft Tavern's Forever weapon "
+                      "trainer guide; where they stand is from Questie.\n", "dim"))
+        rich_text(text, parts)
+
+    on_click(skill_tab, lambda iid: open_weapon_skills(skill_tab.tree.item(iid, "values")[0]))
 
     item_rows = {}                       # Items tab row -> item id
 

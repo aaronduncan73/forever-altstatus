@@ -172,7 +172,8 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   it makes.
 - **Reputation & skills**: reputations, colour-coded by standing, and weapon skills. Pick one
   character in **Show** (or click a name at the top of the grid) for just theirs, with how
-  far each faction is from the next standing.
+  far each faction is from the next standing. Click a character in the skills list for the
+  weapon skills they can still learn and the nearest weapon master who teaches each.
 - **Bags**: each character's bag sizes and free space at a glance on the left (a gold
   corner means soulbound). Click a character to see their bags and bank Baganator-style on
   the right, with a search box that fades what doesn't match. **Highlight** picks out junk,

@@ -1,5 +1,17 @@
 # What's new
 
+## 1.18.0
+
+- **Where to learn weapon skills.** Click a character on the Reputation & skills tab for
+  their weapon skills in the details panel: the ones trained, and every weapon skill
+  their class can use but hasn't learned, each with the nearest weapon masters who
+  teach it, where they stand, and the cost. An untrained upgrade on the Equipment tab
+  says the same ("Learn Thrown from Bixi Wobblebonk, Ironforge 62.2, 89.6 (10s)").
+  Who teaches what comes from Warcraft Tavern's WoW Forever weapon trainer guide;
+  where they stand from Questie.
+- Forever's weapon changes: rogues can use one-handed axes and druids polearms, so
+  upgrades now include them.
+
 ## 1.17.0
 
 - **Quest chains are untangled.** Some chains share their first quests with other

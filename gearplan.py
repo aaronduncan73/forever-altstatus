@@ -860,7 +860,9 @@ def save_custom_weights(tools_dir, custom):
         os.remove(path)
     return load_custom_weights(tools_dir)
 
-# Vanilla proficiencies. (type, minimum level) - an ASSUMPTION about Forever.
+# Vanilla proficiencies. (type, minimum level) - an ASSUMPTION about Forever,
+# apart from Forever's own changes: rogues use one-handed axes and druids
+# polearms (Warcraft Tavern's Forever weapon trainer guide).
 USABLE = {
     "Warrior": {"Cloth": 1, "Leather": 1, "Mail": 1, "Plate": 40, "Shield": 1,
                 "Sword": 1, "Axe": 1, "Mace": 1, "Dagger": 1, "Fist Weapon": 1,
@@ -871,14 +873,14 @@ USABLE = {
                "Dagger": 1, "Fist Weapon": 1, "Polearm": 1, "Staff": 1, "Bow": 1,
                "Gun": 1, "Crossbow": 1},
     "Rogue": {"Cloth": 1, "Leather": 1, "Sword": 1, "Mace": 1, "Dagger": 1,
-              "Fist Weapon": 1, "Bow": 1, "Gun": 1, "Crossbow": 1, "Thrown": 1},
+              "Fist Weapon": 1, "Axe": 1, "Bow": 1, "Gun": 1, "Crossbow": 1, "Thrown": 1},
     "Priest": {"Cloth": 1, "Mace": 1, "Dagger": 1, "Staff": 1, "Wand": 1},
     "Shaman": {"Cloth": 1, "Leather": 1, "Mail": 40, "Shield": 1, "Axe": 1, "Mace": 1,
                "Dagger": 1, "Fist Weapon": 1, "Staff": 1, "Totem": 1},
     "Mage": {"Cloth": 1, "Sword": 1, "Dagger": 1, "Staff": 1, "Wand": 1},
     "Warlock": {"Cloth": 1, "Sword": 1, "Dagger": 1, "Staff": 1, "Wand": 1},
     "Druid": {"Cloth": 1, "Leather": 1, "Mace": 1, "Dagger": 1, "Fist Weapon": 1,
-              "Staff": 1, "Idol": 1},
+              "Staff": 1, "Polearm": 1, "Idol": 1},
 }
 DUAL_WIELD = {"Warrior": 20, "Rogue": 10, "Hunter": 20}   # vanilla trainer levels
 CLASS_BIT = {"Warrior": 1, "Paladin": 2, "Hunter": 4, "Rogue": 8, "Priest": 16,
@@ -929,7 +931,7 @@ TWO_HANDED = {
     "Paladin": {"Sword", "Axe", "Mace", "Polearm"},
     "Hunter": {"Sword", "Axe", "Polearm", "Staff"},
     "Shaman": {"Axe", "Mace", "Staff"},
-    "Druid": {"Mace", "Staff"},
+    "Druid": {"Mace", "Staff", "Polearm"},
     "Priest": {"Staff"}, "Mage": {"Staff"}, "Warlock": {"Staff"},
     "Rogue": set(),
 }
@@ -2093,3 +2095,49 @@ def rank_help(db, profession, rank_name, faction, where):
         if cap >= need:
             ids.append(npc_id)
     return {"kind": "trainer", "places": nearest_places(db, ids, where, faction)}
+
+
+# Weapon masters and the weapon skills each teaches (skill line IDs, as in
+# altdata.SKILL_NAMES). Questie knows who and where they are, not what they
+# teach; this is from Warcraft Tavern's WoW Forever weapon trainer guide
+# (warcrafttavern.com/forever/guides/weapon-trainers/), the same as Classic.
+WEAPON_MASTERS = {
+    11867: {43, 55, 229, 136, 226, 173},          # Woo Ping, Stormwind
+    13084: {226, 173, 176},                       # Bixi Wobblebonk, Ironforge
+    11865: {473, 46, 44, 172, 54, 160},           # Buliwyf Stonehand, Ironforge
+    11866: {45, 173, 473, 136, 176},              # Ilyenia Moonfire, Darnassus
+    11868: {45, 173, 473, 44, 136, 176, 172},     # Sayoc, Orgrimmar
+    2704: {45, 44, 136, 176, 172},                # Hanashi, Orgrimmar
+    11869: {46, 54, 136, 160},                    # Ansekhwa, Thunder Bluff
+    11870: {226, 173, 43, 55, 229},               # Archibald, Undercity
+}
+WEAPON_SKILL_LEVEL = {229: 20}                    # Polearms from level 20
+WEAPON_SKILL_COST = {229: 10000}                  # copper; the rest 10 silver
+# gearplan weapon type -> (one-handed skill, two-handed skill)
+WEAPON_TYPE_SKILLS = {"Sword": (43, 55), "Axe": (44, 172), "Mace": (54, 160),
+                      "Dagger": (173, None), "Fist Weapon": (473, None),
+                      "Staff": (None, 136), "Polearm": (None, 229), "Bow": (45, None),
+                      "Gun": (46, None), "Crossbow": (226, None), "Thrown": (176, None),
+                      "Wand": (228, None)}
+
+
+def class_weapon_skills(cls):
+    """The weapon skill lines a class can train (vanilla rules, as USABLE
+    and TWO_HANDED); Wands come with the class, not from a trainer."""
+    out = set()
+    usable, two = USABLE.get(cls, {}), TWO_HANDED.get(cls, set())
+    for kind, (one, both) in WEAPON_TYPE_SKILLS.items():
+        if kind not in usable:
+            continue
+        if one and kind not in ("Staff", "Polearm"):
+            out.add(one)
+        if both and kind in two:
+            out.add(both)
+    return out
+
+
+def weapon_trainers(db, skill, faction, where, most=2):
+    """The nearest weapon masters `faction` can use who teach `skill`
+    (nearest_places rows)."""
+    ids = [npc for npc, taught in WEAPON_MASTERS.items() if skill in taught]
+    return nearest_places(db, ids, where, faction, most) if ids else []
