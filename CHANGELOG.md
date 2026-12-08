@@ -1,5 +1,19 @@
 # What's new
 
+## 1.17.0
+
+- **Quest chains are untangled.** Some chains share their first quests with other
+  chains (the warrior weapon quests in Elwynn, Darnassus and Dun Morogh all start with
+  "one of" three quests), and the chain used to pull every branch into one muddled
+  list. Now a quest's chain is just its own line: back through its prerequisites until
+  they branch, then on through "next in chain". A step that any one of several quests
+  opens says "One of these" and lists them together; optional quests that only send you
+  on to a step (breadcrumbs) are marked optional; and the other chains from the same
+  start are named underneath ("The same start also leads to Dead-tooth Jack and Grey
+  Iron Weapons").
+- Wowhead tooltip lines that ran together ("Durability 50 / 50Classes: Warrior") are
+  split, and sell prices show in gold, silver and copper.
+
 ## 1.16.0
 
 - **Played time stays up to date.** The game only reports time played when asked

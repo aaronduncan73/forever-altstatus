@@ -1262,7 +1262,7 @@ def launch(sv_dir):
         cached = (art["cache"] or {}).get(str(r["item"])) or {}
         lines = [item_name(r["item"])]
         if len(cached.get("lines") or []) > 1:
-            lines += cached["lines"][1:]          # Wowhead's own tooltip text
+            lines += tidy_tooltip(cached["lines"][1:])   # Wowhead's own tooltip text
         else:
             kind = " ".join(x for x in (info.get("type"), r["slot"]) if x)
             if kind:
@@ -1896,12 +1896,18 @@ def launch(sv_dir):
                     return r
         return None
 
+    RUN_ON = re.compile(r"(?<=[0-9a-z)])(?=(?:Classes|Races|Requires|Durability|"
+                        r"Sell Price|Max Stack|Unique)\b)")
+
     def tidy_tooltip(lines):
         """Wowhead's sell price line loses its coin pictures and can run on
         from the line before ("Max Stack: 20Sell Price: 1 64"): put it on its
         own line, in gold, silver and copper."""
         out = []
-        for line in lines:
+        split = []
+        for line in lines:                # "Durability 50 / 50Classes: Warrior"
+            split += [bit for bit in RUN_ON.split(line) if bit]
+        for line in split:
             at = line.find("Sell Price:")
             if at < 0:
                 out.append(line)
@@ -2174,7 +2180,7 @@ def launch(sv_dir):
         cached = (art["cache"] or {}).get(str(item_id)) or {}
         lines = cached.get("lines") or []
         if len(lines) > 1:
-            parts += [(line + "\n", "") for line in lines[1:]
+            parts += [(line + "\n", "") for line in tidy_tooltip(lines[1:])
                       if "<Random enchantment>" not in line]
         else:
             parts += [(line + "\n", "") for line in item_lines(item_id, who)[1:]
@@ -2556,12 +2562,19 @@ def launch(sv_dir):
         if zx is None:
             return []
         try:
-            steps = zx.chain(quest_id, row.get("class"), row.get("race"))
+            line = zx.chain_line(quest_id, row.get("class"), row.get("race"))
+            others = zx.other_endings(quest_id, row.get("class"), row.get("race"))
         except Exception:
             errlog.note()
             return []
-        if not steps:
+        if not line:
             return []
+        steps = [(qid, step) for qid, step, _kind in line]
+        kind_of = {qid: kind for qid, _step, kind in line}
+        choices = defaultdict(list)                  # step -> its "one of" quests
+        for qid, step, kind in line:
+            if kind in ("any", "all"):
+                choices[step].append(qid)
         level = row.get("level") or 0
 
         def state(qid):
@@ -2570,6 +2583,15 @@ def launch(sv_dir):
                 return "done"
             if qid in in_log:
                 return "log"
+            kind = kind_of.get(qid)
+            step = dict(steps).get(qid)
+            if kind == "any" and any(x in done for x in choices[step]):
+                return "skipped"
+            if kind == "lead":
+                target = (info.get("breadcrumb_for") or info.get("next"))
+                if target in done or target in in_log or \
+                        any(x in done for x in choices.get(step, ())):
+                    return "skipped"
             if any(x in done for x in (info.get("exclusive") or ())):
                 return "skipped"
             if info.get("pre_all") and not all(x in done for x in info["pre_all"]):
@@ -2586,14 +2608,34 @@ def launch(sv_dir):
         notes = {"done": "done", "log": "in the log", "open": "can take it now",
                  "skipped": "not needed: another choice was taken"}
         states = {qid: state(qid) for qid, _step in steps}
-        parts = [("\nQuest chain (%d quests)" % len(steps), "sub")]
+        count = len({step for _q, step in steps})
+        parts = [("\nQuest chain (%d steps)" % count, "sub")]
         if who:
             parts.append(("  for %s" % who, "dim"))
         parts.append(("\n", ""))
+        shown_choice = set()
         for qid, step in steps:
             info = zx.info(qid) or {}
+            kind = kind_of.get(qid)
             mark, style = marks[states[qid]]
-            parts.append(("%s  %d. " % (mark, step), style))
+            indent = ""
+            if kind in ("any", "all"):
+                if step not in shown_choice:
+                    shown_choice.add(step)
+                    parts.append(("    %d. %s\n" % (step, "One of these (each opens the "
+                                                     "next step):" if kind == "any" else
+                                                     "All of these:"), "dim"))
+                indent = "      "
+            if kind == "lead":
+                target = info.get("breadcrumb_for") or info.get("next")
+                parts.append(("%s      optional: " % mark, style))
+                parts.append((info.get("name") or "quest %d" % qid, "", ("quest", qid)))
+                parts.append(("  [%d]  sends you on to %s%s\n" % (
+                    info.get("level") or 0,
+                    (zx.info(target) or {}).get("name") or "the next step",
+                    ", " + notes["done"] if states[qid] == "done" else ""), "dim"))
+                continue
+            parts.append(("%s  %s" % (mark, indent or "%d. " % step), style))
             parts.append((info.get("name") or "quest %d" % qid,
                           "sub" if qid == quest_id else "", ("quest", qid)))
             note = notes.get(states[qid])
@@ -2601,12 +2643,27 @@ def launch(sv_dir):
                 note = "needs level %d" % info["req"]
             elif states[qid] == "locked":
                 note = "after the steps before it"
+            if states[qid] == "skipped" and kind == "any":
+                note = "not needed: another one was done"
             parts.append(("  [%d]  %s\n" % (info.get("level") or 0, note), "dim"))
+        if others:
+            parts.append(("The same start also leads to ", "dim"))
+            for n, qid in enumerate(others[:4]):
+                if n:
+                    parts.append((" and " if n == len(others[:4]) - 1 else ", ", "dim"))
+                info = zx.info(qid) or {}
+                parts.append((info.get("name") or "quest %d" % qid, "", ("quest", qid)))
+                zone = zx.zone_name(info["zone"]) if (info.get("zone") or 0) > 0 else ""
+                if zone:
+                    parts.append((" (%s)" % zone, "dim"))
+            parts.append((": the same chain in other places, each with its own "
+                          "rewards.\n", "dim"))
 
         # Where to go from here.
         plan = planner["obj"]
         current = [qid for qid, _s in steps if states[qid] == "log"]
-        ready = [qid for qid, _s in steps if states[qid] == "open"]
+        ready = [qid for qid, _s in steps if states[qid] == "open" and kind_of[qid] != "lead"]
+        ready += [qid for qid, _s in steps if states[qid] == "open" and kind_of[qid] == "lead"]
         waiting = [qid for qid, _s in steps if states[qid] == "level"]
         parts.append(("\nWhat next\n", "sub"))
 
@@ -2662,7 +2719,8 @@ def launch(sv_dir):
             parts.append(("The next step, ", ""))
             parts.append((info.get("name") or "quest %d" % qid, "", ("quest", qid)))
             parts.append((", needs level %d (%s is %d).\n" % (info["req"], who, level), ""))
-        elif not current and all(states[x] in ("done", "skipped") for x, _s in steps):
+        elif not current and all(states[x] in ("done", "skipped") or kind_of[x] == "lead"
+                                 for x, _s in steps):
             parts.append(("%s has finished this chain.\n" % who, "gain"))
         elif not current:
             parts.append(("Nothing in the chain can be picked up yet.\n", "dim"))
@@ -5294,7 +5352,7 @@ def launch(sv_dir):
         cached = ((art["cache"] or {}).get(str(recipe_item)) or {}) \
             if recipe_item and wowhead else {}
         if len(cached.get("lines") or []) > 1:
-            lines += [""] + cached["lines"][1:]
+            lines += [""] + tidy_tooltip(cached["lines"][1:])
         return lines
 
     def open_market_item(item_id, craft=None):

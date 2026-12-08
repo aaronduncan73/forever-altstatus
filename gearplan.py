@@ -1642,14 +1642,13 @@ class ZoneXP:
         return self._quests
 
     def chain(self, quest_id, cls=None, race=None, limit=30):
-        """The quest chain `quest_id` belongs to, in order: [(questID, step)].
-        Earlier quests come from the prerequisites, later ones from "next in
-        chain" and from quests that need this one. Quests the character's
-        race, class or faction can't take are left out."""
-        self.quests()
+        """The quest chain `quest_id` belongs to, in order: [(questID, step)]
+        (see chain_line, which also says which steps are a choice)."""
+        return [(qid, step) for qid, step, _kind in
+                self.chain_line(quest_id, cls, race, limit)]
+
+    def _fits(self, cls, race):
         allq = self._all
-        if quest_id not in allq:
-            return []
         cbit, rbit = CLASS_BIT.get(cls, 0), RACE_BIT.get(race, 0)
         horde = race in HORDE_RACES if race else None
 
@@ -1664,53 +1663,113 @@ class ZoneXP:
             if horde is not None and self.db.other_faction(qid, horde):
                 return False
             return True
+        return fits
 
-        def before(qid):
-            q = allq.get(qid) or {}
-            return [x for x in list(q["pre_all"] or []) + list(q["pre_any"] or [])
-                    if x in allq] if q else []
-
+    def _follower_index(self):
         if self._followers is None:
             followers = defaultdict(set)
-            for qid, q in allq.items():
-                for x in before(qid):
-                    followers[x].add(qid)
-                if q["next"] and q["next"] in allq:
+            for qid, q in self._all.items():
+                for x in list(q["pre_all"] or []) + list(q["pre_any"] or []):
+                    if x in self._all:
+                        followers[x].add(qid)
+                if q["next"] and q["next"] in self._all:
                     followers[qid].add(q["next"])
             self._followers = followers
+        return self._followers
 
-        members = {quest_id}
-        todo = [quest_id]
-        while todo and len(members) < limit:           # back to the start
-            for x in before(todo.pop()):
-                if x not in members and fits(x):
-                    members.add(x)
-                    todo.append(x)
-        todo = list(members)
-        while todo and len(members) < limit:           # and on to the end
-            qid = todo.pop()
-            after = self._followers.get(qid, ())
-            # A quest that half the zone needs (a breadcrumb into town) would
-            # pull in everything; only follow a fan-out of a few.
-            if len(after) > 4:
-                after = [x for x in after if x == allq[qid]["next"]]
-            for x in sorted(after):
-                if x not in members and fits(x):
-                    members.add(x)
-                    todo.append(x)
-        if len(members) < 2:
+    def chain_line(self, quest_id, cls=None, race=None, limit=30):
+        """The line of quests leading to `quest_id` and on from it:
+        [(questID, step, kind)] in order. kind is "" for a step of the line,
+        "any" for one of several quests that each open the next step (do one
+        of them; Questie's "any one of" prerequisites, often the same start
+        in different zones), "all" for one of several that are all needed,
+        and "lead" for an optional quest that only sends you on to the step
+        after it (a breadcrumb; it carries that step's number). Back from the quest it follows the prerequisites until
+        they branch; on from it, "next in chain". Other lines that share a
+        start are left out (see other_endings). Quests the character's race,
+        class or faction can't take are left out."""
+        self.quests()
+        allq = self._all
+        if quest_id not in allq:
             return []
-        step = {}
+        fits = self._fits(cls, race)
+        followers = self._follower_index()
+        line = [[quest_id]]                          # steps, first to last
+        kinds = {quest_id: ""}
+        cur, guard = quest_id, 0
+        while guard < limit:                          # back to the start
+            guard += 1
+            q = allq[cur]
+            need = [x for x in q["pre_all"] or [] if fits(x) and x not in kinds]
+            either = [x for x in q["pre_any"] or [] if fits(x) and x not in kinds]
+            group, kind = (need, "all") if need else (either, "any")
+            if not group:
+                break
+            if len(group) > 1:
+                line.insert(0, sorted(group, key=lambda x: (allq[x]["level"], x)))
+                kinds.update((x, kind) for x in group)
+                break
+            line.insert(0, group)
+            kinds[group[0]] = ""
+            cur = group[0]
+        cur, guard = quest_id, 0
+        while guard < limit:                          # and on to the end
+            guard += 1
+            nxt = allq[cur]["next"]
+            if not nxt or nxt not in allq:
+                after = [x for x in followers.get(cur, ()) if fits(x) and x not in kinds]
+                nxt = after[0] if len(after) == 1 else None
+            if not nxt or nxt in kinds or not fits(nxt):
+                break
+            line.append([nxt])
+            kinds[nxt] = ""
+            cur = nxt
+        # Optional quests that only send you on to a step (breadcrumbs):
+        # Questie points them at the step with "next" or "breadcrumb for".
+        leads = defaultdict(list)
+        where = {qid: n for n, group in enumerate(line) for qid in group}
+        for qid, q in allq.items():
+            if qid in kinds or not fits(qid):
+                continue
+            target = q["breadcrumb_for"] if q["breadcrumb_for"] in where else \
+                q["next"] if q["next"] in where else None
+            if target is not None and len(leads[where[target]]) < 3:
+                leads[where[target]].append(qid)
+        if sum(len(group) for group in line) + sum(map(len, leads.values())) < 2:
+            return []
+        out = []
+        for n, group in enumerate(line):
+            out += [(qid, n + 1, "lead") for qid in
+                    sorted(leads.get(n, ()), key=lambda x: (allq[x]["level"], x))]
+            out += [(qid, n + 1, kinds[qid]) for qid in group]
+        return out
 
-        def depth(qid, seen=()):
-            if qid not in step:
-                prev = [x for x in before(qid) if x in members and x not in seen]
-                step[qid] = 1 + max((depth(x, seen + (qid,)) for x in prev), default=0)
-            return step[qid]
-        for qid in members:
-            depth(qid)
-        return sorted(((q, step[q]) for q in members),
-                      key=lambda t: (t[1], allq[t[0]]["level"], t[0]))
+    def other_endings(self, quest_id, cls=None, race=None):
+        """The last quests of other lines that start from the same "one of"
+        quests as `quest_id`'s line (the same chain in other zones):
+        [questID]."""
+        steps = self.chain_line(quest_id, cls, race)
+        if not steps:
+            return []
+        mine = {qid for qid, _s, _k in steps}
+        starts = [qid for qid, _s, kind in steps if kind in ("any", "all")]
+        if not starts:
+            return []
+        fits = self._fits(cls, race)
+        followers = self._follower_index()
+        ends = []
+        for start in starts:
+            for after in sorted(followers.get(start, ())):
+                if after in mine or not fits(after):
+                    continue
+                cur, guard = after, 0
+                while self._all[cur]["next"] in self._all and guard < 30 \
+                        and fits(self._all[cur]["next"]):
+                    cur = self._all[cur]["next"]
+                    guard += 1
+                if cur not in mine and cur not in ends:
+                    ends.append(cur)
+        return ends
 
     def info(self, quest_id):
         self.quests()
