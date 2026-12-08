@@ -11,15 +11,15 @@ the addons below, and they'll show up.
 
 ![Characters tab: every character's level, rested XP, gold and where they're parked](docs/characters.png)
 
-| Equipment: gear and upgrades | Zones: where to quest next |
+| Equipment: gear and upgrades | Zones: where to quest next, with the What next? route |
 |---|---|
-| ![Equipment tab](docs/equipment.png) | ![Zones tab](docs/zones.png) |
-| **What next?: a route of quest stops** | **Professions and recipes** |
-| ![What next? route](docs/whats-next.png) | ![Professions tab](docs/professions.png) |
-| **Reputation & skills** | **Bags and bank** |
-| ![Reputation & skills tab](docs/reputation.png) | ![Bags tab](docs/bags.png) |
-| **Items: everything, everywhere** | **Market: crafting profit and prices** |
-| ![Items tab](docs/items.png) | ![Market tab](docs/market.png) |
+| ![Equipment tab](docs/equipment.png) | ![Zones tab with the What next? route](docs/zones.png) |
+| **Professions and recipes** | **Reputation & skills** |
+| ![Professions tab](docs/professions.png) | ![Reputation & skills tab](docs/reputation.png) |
+| **Bags and bank** | **Items: everything, everywhere** |
+| ![Bags tab](docs/bags.png) | ![Items tab](docs/items.png) |
+| **Market: crafting profit and prices** | |
+| ![Market tab](docs/market.png) | |
 
 Click a picture to see it full size. (The characters in these pictures are made up.) What changed in each version is in
 [CHANGELOG.md](CHANGELOG.md).
