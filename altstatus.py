@@ -204,7 +204,9 @@ CLASSES = {1: "Warrior", 2: "Paladin", 3: "Hunter", 4: "Rogue", 5: "Priest",
            11: "Druid", 12: "Demon Hunter", 13: "Evoker"}
 RACES = {1: "Human", 2: "Orc", 3: "Dwarf", 4: "Night Elf", 5: "Undead", 6: "Tauren",
          7: "Gnome", 8: "Troll", 9: "Goblin", 10: "Blood Elf", 11: "Draenei",
-         22: "Worgen", 95: "Skyborne"}
+         22: "Worgen", 95: "Skyborne", 96: "Skyborne (Horde)"}
+# Forever's Skyborne can be either faction: race 95 is the Alliance one, 96
+# the Horde one (QuestieDB's race enum; quest race bits 2^32 and 2^33).
 
 # Forever's rules. REST_CAP confirmed in game 2026-12-02; a stored rest above it
 # (flagged "over cap") is DataStore recording too much, not a different cap.
@@ -270,6 +272,30 @@ def pct(part, whole):
     return round(100.0 * part / whole, 1) if whole else None
 
 
+# Characters are known by their first name, unless two share it: then by
+# their full name ("Ada North" and "Ada South"), so neither overwrites the
+# other. read() sets which first names are shared.
+_SHARED_FIRST = set()
+
+
+def set_roster(full_names):
+    """Note which first names more than one character has."""
+    seen = {}
+    for name in full_names:
+        base = str(name).split("-")[0].strip()
+        seen.setdefault(base.split(" ")[0], set()).add(base)
+    _SHARED_FIRST.clear()
+    _SHARED_FIRST.update(first for first, fulls in seen.items() if len(fulls) > 1)
+
+
+def label(name):
+    """'Name Surname-Realm' -> 'Name' (or 'Name Surname' when another
+    character has the same first name)."""
+    base = str(name).split("-")[0].strip()
+    first = base.split(" ")[0]
+    return base if first in _SHARED_FIRST and " " in base else first
+
+
 def _companion_played(sv_dir):
     """{first name: seconds played} from the Forever Alt Status addon, which
     also adds the time since /played when you log out (DataStore keeps the
@@ -283,7 +309,7 @@ def _companion_played(sv_dir):
     out = {}
     for name, c in (db.get("chars") or {}).items():
         if isinstance(c, dict) and isinstance(c.get("played"), (int, float)):
-            out[str(name).split("-")[0].split(" ")[0]] = c["played"]
+            out[label(name)] = c["played"]
     return out
 
 
@@ -301,6 +327,7 @@ def read(sv_dir):
     else:
         rows = list(info)
 
+    set_roster(c.get("name", "?") for c in rows)
     played = _companion_played(sv_dir)
     now = time.time()
     out = []
@@ -353,7 +380,7 @@ def read(sv_dir):
             "parked": parked(c.get("subZone"), c.get("zone")),
             "bind": c.get("bindLocation") or "",
             "played": max(c.get("played") or 0,
-                          played.get(str(c.get("name", "")).split(" ")[0], 0)),
+                          played.get(label(c.get("name", "")), 0)),
             "online": online,
             "logout": int(logout),
             "offline_seconds": int(offline),

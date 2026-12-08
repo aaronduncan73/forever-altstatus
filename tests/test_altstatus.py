@@ -164,7 +164,7 @@ class AltoholicData(unittest.TestCase):
                "links": {1: "|cnIQ2:|Hitem:6948::::::::28:1489:::::::::|h[Hearthstone]|h|r"}}
         self.assertEqual(altdata._ds_slot(bag, 1),
                          {"id": 6948, "count": 3, "quality": 2, "name": "Hearthstone",
-                          "bound": False})
+                          "bound": None})            # Altoholic doesn't say: unknown
         self.assertIsNone(altdata._ds_slot(bag, 2))
 
     def test_bag_size(self):
@@ -534,6 +534,62 @@ FDJ.ORDER = { "Leaky Sewer", "Gloomy Cellar" }
                                       "Leaky Sewer": {"general": ""}})
         self.assertEqual(journal.load_notes(self.tmp),
                          {"Gloomy Cellar": {"trash": "Pull slowly."}})
+
+
+class ReviewFixes(unittest.TestCase):
+    """The first round of fixes from the December 2026 review."""
+
+    def tearDown(self):
+        altstatus.set_roster([])
+
+    def test_same_first_name_stays_apart(self):
+        altstatus.set_roster(["Ada North", "Ada South", "Bram North"])
+        self.assertEqual(altstatus.label("Ada North"), "Ada North")
+        self.assertEqual(altstatus.label("Ada South-Forever"), "Ada South")
+        self.assertEqual(altstatus.label("Bram North"), "Bram")
+        self.assertEqual(altdata.short("Bram North-Forever"), "Bram")
+        altstatus.set_roster(["Ada North", "Bram North"])
+        self.assertEqual(altstatus.label("Ada North"), "Ada")
+
+    def test_horde_skyborne(self):
+        self.assertEqual(altstatus.RACES[96], "Skyborne (Horde)")
+        self.assertIn("Skyborne (Horde)", gearplan.HORDE_RACES)
+        self.assertNotIn("Skyborne", gearplan.HORDE_RACES)
+        self.assertEqual(gearplan.RACE_BIT["Skyborne (Horde)"], 1 << 33)
+
+    def test_completed_quests_read_as_lua(self):
+        self.assertEqual(gearplan.completed_quests(SAMPLE), {"Bram": {7}})
+
+    def _planner(self):
+        plan = gearplan.Planner.__new__(gearplan.Planner)
+        plan.db = None
+        return plan
+
+    def test_no_upgrade_above_the_look_ahead(self):
+        cape = ["Silk Cape", "Back", "12 Armor", "+4 Intellect", "+3 Stamina",
+                "Requires Level 19"]
+        tips = {900: cape}
+        found = {900: [{"kind": "dungeon", "name": "Test", "boss": "X"}]}
+        plan = self._planner()
+        rows, _p, _c = plan.upgrades("Mage", 14, "Frost", {}, tips, found, ahead=2)
+        self.assertEqual(rows, [])
+        rows, _p, _c = plan.upgrades("Mage", 14, "Frost", {}, tips, found, ahead=5)
+        self.assertEqual([r["item"] for r in rows], [900])
+
+    def test_unknown_worn_item_is_not_an_empty_slot(self):
+        cape = ["Silk Cape", "Back", "12 Armor", "+4 Intellect", "Requires Level 10"]
+        found = {900: [{"kind": "dungeon", "name": "Test", "boss": "X"}]}
+        plan = self._planner()
+        # Something is worn on the back (item 100) but its stats aren't known.
+        plan.db = type("NoQuestie", (), {"item": staticmethod(lambda i: None)})()
+        rows, _p, current = plan.upgrades("Mage", 14, "Frost", {15: 100},
+                                          {900: cape}, found)
+        self.assertEqual(rows, [])
+        self.assertNotIn(15, current)
+        self.assertEqual(plan.unknown_slots, [15])
+        # With nothing worn there it is an upgrade.
+        rows, _p, _c = plan.upgrades("Mage", 14, "Frost", {}, {900: cape}, found)
+        self.assertEqual(len(rows), 1)
 
 
 if __name__ == "__main__":

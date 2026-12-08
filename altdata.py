@@ -105,8 +105,9 @@ VENDOR_REAGENTS = {
 # Data
 # --------------------------------------------------------------------------
 def short(name):
-    """'Name Surname-Realm' -> 'Name'."""
-    return name.split("-")[0].split(" ")[0]
+    """'Name Surname-Realm' -> 'Name' (the full name when another character
+    shares the first name: altstatus.label)."""
+    return altstatus.label(name)
 
 
 def _load(sv_dir, filename):
@@ -852,7 +853,7 @@ def _ds_slot(bag, index):
     return {"id": packed >> 16, "count": packed & 0xFFFF or 1,
             "quality": int(quality.group(1)) if quality else 1,
             "name": found.group(2) if found else "item %d" % (packed >> 16),
-            "bound": False}
+            "bound": None}                   # Altoholic doesn't record it: unknown
 
 
 def _ds_bag(bag, kind):
@@ -864,7 +865,7 @@ def _ds_bag(bag, kind):
     link = bag.get("link") if isinstance(bag.get("link"), str) else ""
     found = ITEM_LINK.search(link)
     summary = {"name": found.group(2) if found else None, "slots": size,
-               "free": sum(1 for x in slots if x is None), "bound": False,
+               "free": sum(1 for x in slots if x is None), "bound": None,
                "quality": info & 7 if found else None,
                "item_id": int(found.group(1)) if found else None,
                "kind": kind if found or kind in ("backpack", "bank") else "empty"}
@@ -1477,7 +1478,9 @@ def collect_bags(sv_dir):
 
 
 def collect_items(sv_dir):
-    """-> list of {item, character, where, count, unit, value}, priced if possible."""
+    """-> list of {item, character, where, count, bound, unit, value}, priced if
+    possible. bound: how many of the count are soulbound (Baganator records
+    it), or None where it isn't known (Altoholic's bags and mail)."""
     path = os.path.join(sv_dir, "Syndicator.lua")
     text = ""
     if os.path.exists(path):
@@ -1491,19 +1494,22 @@ def collect_items(sv_dir):
     names.update(found)
     prices = collect_prices(sv_dir)
 
-    def walk(node, out):
+    def walk(node, out, bound=None):
         if isinstance(node, dict):
             link = node.get("itemLink")
             if isinstance(link, str) and "Hitem:" in link:
                 match = ITEM_ID.search(link)
                 if match:
-                    out[int(match.group(1))] += node.get("itemCount") or 1
+                    count = node.get("itemCount") or 1
+                    out[int(match.group(1))] += count
+                    if bound is not None and node.get("isBound"):
+                        bound[int(match.group(1))] += count
                 return
             for value in node.values():
-                walk(value, out)
+                walk(value, out, bound)
         elif isinstance(node, list):
             for value in node:
-                walk(value, out)
+                walk(value, out, bound)
 
     characters = ((luasv.load(text).get("SYNDICATOR_DATA") or {}).get("Characters") or {}) \
         if text else {}
@@ -1515,7 +1521,7 @@ def collect_items(sv_dir):
             rows.append({
                 "item": names.get(item_id) or "item %d" % item_id,
                 "character": who, "where": bucket, "id": item_id, "count": count,
-                "unit": unit, "value": unit * count if unit else None,
+                "bound": None, "unit": unit, "value": unit * count if unit else None,
             })
 
     # Characters Baganator hasn't seen (or everyone, without it): Altoholic.
@@ -1544,8 +1550,8 @@ def collect_items(sv_dir):
         for bucket in BUCKETS:
             if bucket not in char:
                 continue
-            counts = defaultdict(int)
-            walk(char[bucket], counts)
+            counts, bound = defaultdict(int), defaultdict(int)
+            walk(char[bucket], counts, bound)
             for item_id, count in counts.items():
                 unit = prices.get(item_id)
                 rows.append({
@@ -1554,6 +1560,7 @@ def collect_items(sv_dir):
                     "where": bucket,
                     "id": item_id,
                     "count": count,
+                    "bound": bound.get(item_id, 0),
                     "unit": unit,
                     "value": unit * count if unit else None,
                 })
@@ -1577,13 +1584,14 @@ def coin(copper):
 
 def load_all(sv_dir):
     """Every collect_* at once. Used at startup and by Refresh."""
+    characters = collect_characters(sv_dir)       # first: it sets how names read
     af = load_altsforever(sv_dir)
     fas = load_companion(sv_dir)
     prof_names, prof_rows, from_skillet = collect_professions(sv_dir, af, fas)
     recipes, item_names = collect_recipes(sv_dir, af, fas)
     questie = _load(sv_dir, "Questie.lua")
     return {
-        "characters": collect_characters(sv_dir),
+        "characters": characters,
         "equipment": collect_equipment(sv_dir),
         "prof_names": prof_names,
         "prof_rows": prof_rows,

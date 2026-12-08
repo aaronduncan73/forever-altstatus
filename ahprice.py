@@ -451,6 +451,19 @@ def main():
 
     if args.holdings:
         rows = holdings(args.sv, db)
+        if args.json:
+            print(json.dumps(dict(realm=realm, items=[
+                dict(id=iid, name=name, quantity=n, each_copper=unit, total_copper=value)
+                for value, n, unit, iid, name in rows],
+                total_copper=sum(r[0] for r in rows)), indent=2))
+            return
+        if args.csv:
+            import csv
+            w = csv.writer(sys.stdout, lineterminator="\n")
+            w.writerow(["id", "name", "quantity", "each_copper", "total_copper"])
+            for value, n, unit, iid, name in rows:
+                w.writerow([iid, name, n, unit, value])
+            return
         print("Holdings in bags, bank and mail, at the latest scan prices")
         print()
         print("%-34s %6s %12s %14s" % ("Item", "Qty", "Each", "Total"))

@@ -3210,6 +3210,8 @@ def launch(sv_dir):
             if missing:
                 stamp += " (%d items had no stats and were skipped)" % missing
             stamp += planner.get("itemdb_note", "")
+            if planner.get("obj") and "AtlasLoot" in planner["obj"].missing:
+                stamp += " (AtlasLoot not found: dungeon drops left out)"
             planner["results"][(who, role, ahead)] = (rows, places, stamp)
             if picked_character() == who:
                 show_upgrades(who)
@@ -3751,7 +3753,9 @@ def launch(sv_dir):
     add_help(dungeon_frame, "Bosses",
              "Each boss in the order the journal lists them, with its loot. Upgrade for "
              "names the characters a drop would be an upgrade for, scored as Find "
-             "upgrades does (each one's role and stat weights), with the gain in points. "
+             "upgrades does (each one's role and stat weights), with the gain in points; "
+             "\"later: Ada at 19\" is one they can only wear from that level (beyond "
+             "the levels-ahead setting on the Equipment tab). "
              "The first time a dungeon is opened its drops are checked (item stats come "
              "from the Wowhead cache, fetched if automatic downloads are on). Click a drop "
              "for its details. Write your own tactics for the boss under Strategy.")
@@ -3781,6 +3785,7 @@ def launch(sv_dir):
     upgrade_hooks = []                   # called with (who) after Find upgrades
     loot_gains = {}                      # itemID -> {who: gain}, from the journal pages
     dj_fits = {}                         # dungeon name -> {who: {itemID: gain}}
+    dj_later = {}                        # ... -> {who: {itemID: (gain, level)}}: wearable later
     dj_boss_rows, dj_loot_rows, dj_quest_rows = {}, {}, {}
     dj_clicks = []                       # (table, show) wired up with on_click below
 
@@ -3814,8 +3819,32 @@ def launch(sv_dir):
         try:
             journal.save_notes(HERE, notes())
         except OSError as err:
+            # The edits stay in memory and are tried again on the next change
+            # or when the window closes.
             errlog.note()
-            dungeon_note.configure(text="Could not save the notes: %s" % err)
+            dungeon_state["unsaved"] = True
+            dungeon_note.configure(text="Could not save your notes (they're kept "
+                                        "until it works): %s" % err)
+            return False
+        if dungeon_state.pop("unsaved", False):
+            dungeon_note.configure(text="Your notes are saved.")
+        return True
+
+    def flush_notes():
+        """Save a note being typed straight away (closing, Refresh)."""
+        try:
+            save_strategy()
+            save_page_notes()
+        except tk.TclError:
+            pass
+        if dungeon_state.get("saving"):
+            try:
+                root.after_cancel(dungeon_state["saving"])
+            except tk.TclError:
+                pass
+            save_notes_now()
+        elif dungeon_state.get("unsaved"):
+            save_notes_now()
 
     def dungeon_list():
         """[entry] for every dungeon: name, key, levels (enter, low, high),
@@ -4027,40 +4056,52 @@ def launch(sv_dir):
         if download:
             fetching["busy"] = True
 
+        soon = levels_ahead()
+        gear_of = {w: equipment.get(w, {}).get("slots", {}) for w in people}
+        worn_ids = sorted({it["item_id"] for g in gear_of.values() for it in g.values()})
+
         def work():
-            fits = {}
+            fits, later = {}, {}
             try:
                 plan = quest_planner()
                 if plan is None:
                     raise RuntimeError("Questie's data could not be read")
                 if download:
-                    wowhead.prime(ids, with_icons=False)
+                    wowhead.prime(ids + worn_ids, with_icons=False)
                 cache = wowhead.load_cache() if wowhead else {}
-                tips = {i: (cache.get(str(i)) or {}).get("lines") for i in ids}
+                # What they wear too: a worn item without stats isn't scored
+                # as an empty slot.
+                tips = {i: (cache.get(str(i)) or {}).get("lines") for i in ids + worn_ids}
                 itemdb = item_db()
                 source = [{"kind": "dungeon", "name": name, "boss": ""}]
                 found = {i: source for i in ids}
                 for who in people:
                     row = by_name[who]
-                    gear = equipment.get(who, {}).get("slots", {})
+                    gear = gear_of[who]
                     worn = {sid: it["item_id"] for sid, it in gear.items()}
                     links = {sid: it.get("link") for sid, it in gear.items()}
-                    # Gear they could wear by the time they go: within the
-                    # usual few levels, or by the dungeon's lowest level.
-                    ahead = max(levels_ahead(), e["levels"][1] - row["level"])
+                    # Upgrades within the usual look-ahead; and, apart, the
+                    # ones they can only wear later (by the dungeon's top level).
+                    far = max(soon, e["levels"][2] - row["level"])
                     rows, _places, _cur = plan.upgrades(
                         row["class"], row["level"], role_for(who, row["class"]), worn,
-                        tips, found, ahead=ahead, itemdb=itemdb, links=links)
-                    best = {}
+                        tips, found, ahead=far, itemdb=itemdb, links=links)
+                    best, late = {}, {}
                     for r in rows:
-                        if r["item"] in found:
+                        if r["item"] not in found:
+                            continue
+                        req = (r.get("info") or {}).get("req") or 0
+                        if req > row["level"] + soon:
+                            if r["gain"] > late.get(r["item"], (0, 0))[0]:
+                                late[r["item"]] = (r["gain"], req)
+                        else:
                             best[r["item"]] = max(best.get(r["item"], 0), r["gain"])
-                    fits[who] = best
+                    fits[who], later[who] = best, late
             except Exception as err:
                 errlog.note()
                 root.after(0, lambda err=err: done(None, err))
                 return
-            root.after(0, lambda: done(fits, None))
+            root.after(0, lambda: done((fits, later), None))
 
         def done(fits, err):
             if download:
@@ -4070,7 +4111,9 @@ def launch(sv_dir):
             if err is not None:
                 dj_loot_note.configure(text="Could not check the drops: %s" % err)
                 return
+            fits, later = fits
             dj_fits[name] = fits
+            dj_later[name] = later
             for who, best in fits.items():
                 for item_id, gain in best.items():
                     loot_gains.setdefault(item_id, {})[who] = gain
@@ -4106,6 +4149,16 @@ def launch(sv_dir):
 
     def gains_text(gains):
         return ", ".join("%s +%.1f" % (w, g) for w, g in gains)
+
+    def later_for(e, item_id):
+        """[(who, gain, level)] for those who can only wear it later."""
+        later = dj_later.get(e["name"]) or {}
+        people = set(dj_people())
+        return sorted(((w, g[item_id][0], g[item_id][1]) for w, g in later.items()
+                       if w in people and item_id in g), key=lambda t: t[2])
+
+    def later_text(rows):
+        return ", ".join("%s at %d (+%.1f)" % (w, lvl, g) for w, g, lvl in rows)
 
     def show_bosses(e):
         dj_boss_tab.clear()
@@ -4154,10 +4207,14 @@ def launch(sv_dir):
             return
         for it in b["loot"]:
             gains = gains_for(e, it["id"])
-            if dj_useful_only.get() and not gains:
+            later = later_for(e, it["id"])
+            if dj_useful_only.get() and not gains and not later:
                 continue
             name = it.get("name") or item_name(it["id"])
-            iid = dj_loot_tab.add((name, it.get("slot") or "", gains_text(gains)),
+            text = gains_text(gains)
+            if later:
+                text += ("; " if text else "") + "later: " + later_text(later)
+            iid = dj_loot_tab.add((name, it.get("slot") or "", text),
                                   {"Item": name.lower(), "Slot": (it.get("slot") or "").lower(),
                                    "Upgrade for": gains[0][1] if gains else 0},
                                   tags=("gain",) if gains else ())
@@ -5155,8 +5212,8 @@ def launch(sv_dir):
         return {"Junk (grey)": q == 0,
                 "Uncommon and better": q >= 2,
                 "Rare and better": q >= 3,
-                "Not bound (tradeable)": not s["bound"],
-                "Soulbound": s["bound"],
+                "Not bound (tradeable)": s["bound"] is False,
+                "Soulbound": bool(s["bound"]),
                 "Stacks of 2 or more": s["count"] > 1}.get(f, True)
 
     def size_colour(slots):
@@ -5172,7 +5229,8 @@ def launch(sv_dir):
             return ["Empty bag slot", "No bag equipped here"]
         lines = [b["name"] or "Bag", "%d slots, %d free" % (b["slots"], b["free"])]
         if b["kind"] in ("bag",):
-            lines.append("Soulbound" if b["bound"] else "Not bound - can be traded")
+            if b["bound"] is not None:
+                lines.append("Soulbound" if b["bound"] else "Not bound - can be traded")
         return lines
 
     def draw_bag(c, x, y, b, w=44, h=30):
@@ -6129,17 +6187,22 @@ def launch(sv_dir):
                      "Wowhead tooltip has been fetched)" % (
                          len(market_rows), len(sell_prices())))
         else:
-            held = {}
+            held, left_bound = {}, 0
             for r in items:
                 item_id = r.get("id")
                 if r["character"] not in allowed or not item_id or item_id not in market:
                     continue
                 if needle and not matches(r["item"], r["character"]):
                     continue
+                # Soulbound copies can't be sold on the auction house.
+                free = r["count"] - (r.get("bound") or 0)
+                left_bound += r["count"] - free
+                if free <= 0:
+                    continue
                 h = held.setdefault(item_id, {"name": r["item"], "count": 0,
                                               "who": defaultdict(int)})
-                h["count"] += r["count"]
-                h["who"][r["character"]] += r["count"]
+                h["count"] += free
+                h["who"][r["character"]] += free
             total = 0
             for item_id, h in held.items():
                 record = market[item_id]
@@ -6166,7 +6229,9 @@ def launch(sv_dir):
                     tags=("cheap",) if under_vendor(item_id) else ())] = (item_id, None)
             market_tab.footer.configure(
                 text="%d items with an auction price   ·   %s in all at their usual "
-                     "prices (before the 5%% cut)" % (len(held), theme.money(total)))
+                     "prices (before the 5%% cut)%s" % (
+                         len(held), theme.money(total),
+                         "   ·   %d soulbound left out" % left_bound if left_bound else ""))
         if market_tab.last_sort:
             market_tab.resort()
         else:                                 # best first
@@ -6981,10 +7046,11 @@ def launch(sv_dir):
         fill_zones()
         planner.pop("dungeon_quests", None)
         dj_fits.clear()
+        dj_later.clear()
         loot_gains.clear()
         dungeon_state["journal_tried"] = False
         dungeon_state["journal"] = None
-        dungeon_state["notes"] = None
+        flush_notes()                       # your notes aren't game data: kept
         fill_dungeons()
         fill_professions()
         fill_reputation()
@@ -7543,7 +7609,7 @@ def launch(sv_dir):
         def work():
             try:
                 fresh = load_all(sv_dir)
-            except Exception as err:
+            except (Exception, SystemExit) as err:  # incl. a missing file
                 errlog.note()
                 root.after(0, lambda e=err: done(None, e))
                 return
@@ -7651,6 +7717,7 @@ def launch(sv_dir):
             notebook.select(tab_id)
 
     def on_close():
+        flush_notes()                       # a note typed just now is kept
         saved = dict(settings.get("window") or {})
         try:
             zoomed = root.state() == "zoomed"

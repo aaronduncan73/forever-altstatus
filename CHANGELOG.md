@@ -1,5 +1,32 @@
 # What's new
 
+## 1.21.0
+
+Fixes from a review of the program:
+
+- **Two characters with the same first name** are no longer merged into one: when a
+  first name is shared, both are shown by their full name.
+- **Horde Skyborne** are treated as Horde (dungeons, quests, trainers). Only the
+  Alliance Skyborne were recognised before.
+- **Upgrades are never above the level look-ahead.** An item a character can't wear
+  within the levels-ahead setting is no longer offered as an upgrade. On the Dungeons
+  tab such drops are listed apart, as "later: Ada at 19".
+- **Gear worn whose stats aren't known** is no longer scored as an empty slot (which
+  made anything look like an upgrade). That slot is left out until its stats are
+  fetched. The Dungeons tab now also reads the stats of what everyone wears. A
+  two-hander's percentage is now worked out against both hands it replaces.
+- **Dungeon notes are saved when the window closes** and on Refresh, even if typed a
+  moment before. If a note can't be saved it is kept and tried again.
+- **Without AtlasLoot**, the Zones tab, quest rewards and the rest of Find upgrades
+  still work; only dungeon drops are left out, and Find upgrades says so.
+- **Soulbound items are left out of the Market tab's Selling view** (where Baganator
+  says they're bound), and the Bags tab no longer calls items "not bound" when
+  Altoholic simply doesn't record it.
+- **Refresh can be pressed again** after it failed on a file the game was still
+  writing.
+- **Completed quests** are read from Questie's file properly whatever its layout.
+- `altstatus-cmdline.exe price --holdings` now honours `--json` and `--csv`.
+
 ## 1.20.0
 
 - **The Dungeons tab is now a dungeon journal.** Pick a dungeon from the list on the left

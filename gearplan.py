@@ -888,9 +888,10 @@ CLASS_BIT = {"Warrior": 1, "Paladin": 2, "Hunter": 4, "Rogue": 8, "Priest": 16,
              "Shaman": 64, "Mage": 128, "Warlock": 256, "Druid": 1024}
 # QuestieDB's race bits. Skyborne is Forever's own race; bit 32 is what
 # QuestieDB puts in every Alliance-wide quest mask (77 + 2^32), so it is read
-# as Alliance Skyborne.
+# as Alliance Skyborne; Horde Skyborne (race 96) have bit 33.
 RACE_BIT = {"Human": 1, "Orc": 2, "Dwarf": 4, "Night Elf": 8, "Undead": 16,
-            "Tauren": 32, "Gnome": 64, "Troll": 128, "Skyborne": 1 << 32}
+            "Tauren": 32, "Gnome": 64, "Troll": 128, "Skyborne": 1 << 32,
+            "Skyborne (Horde)": 1 << 33}
 
 
 # QuestieDB item (class, subclass) -> the tooltip type name, so gear a class
@@ -916,7 +917,7 @@ def worth_fetching(cls, level, qinfo):
     return need is not None and level + 4 >= need
 
 
-HORDE_RACES = {"Orc", "Undead", "Tauren", "Troll"}
+HORDE_RACES = {"Orc", "Undead", "Tauren", "Troll", "Skyborne (Horde)"}
 HORDE_ONLY = {"Ragefire"}                 # in Orgrimmar
 ALLIANCE_ONLY = {"TheStockade"}           # in Stormwind
 
@@ -1030,7 +1031,14 @@ class Planner:
         self.sv_dir = sv_dir
         self.db = QuestieDB(sv_dir)
         self.zones = zone_names(sv_dir)
-        self.dungeons = atlasloot_dungeons(sv_dir)
+        # AtlasLoot only adds dungeon drops: without it, quests, zones and
+        # quest rewards still work.
+        self.missing = []
+        try:
+            self.dungeons = atlasloot_dungeons(sv_dir)
+        except (OSError, ValueError):
+            self.dungeons = []
+            self.missing.append("AtlasLoot")
         # Quests Questie files under an instance are done inside it.
         self.instance_zones = INSTANCE_ZONES | {
             _place_key(d["name"]) for d in self.dungeons
@@ -1134,8 +1142,12 @@ class Planner:
             return score(info, weights, slot_key, poison_level)
 
         cur = {sid: info_for(i, links.get(sid)) for sid, i in equipped.items()}
+        # A slot with something in it whose stats we don't have can't be
+        # compared: it is not an empty slot, so nothing is scored against it.
+        unknown = {sid for sid, info in cur.items() if info is None}
         current = {sid: sc(cur[sid], "ranged" if sid == 18 else
-                              "off" if sid == 17 else "main") for sid in cur}
+                              "off" if sid == 17 else "main")
+                   for sid in cur if sid not in unknown}
         two_hand_now = bool(cur.get(16) and cur[16]["slot"] == "twohand")
         dual = level >= DUAL_WIELD.get(cls, 99)
 
@@ -1162,37 +1174,47 @@ class Planner:
                 sources = list(sources) + [{"kind": "worn", "name": "Worn now",
                                             "slot": SLOT_LABEL.get(min(here), "?")}]
             info = info_for(item_id, links.get(min(here)) if here else None)
-            if not info or not info["slot"] or \
+            if not info or not info["slot"] or (info.get("req") or 0) > level + ahead or \
                     not can_use(cls, max(level, min(info["req"], level + ahead)), info):
-                continue
+                continue                      # not wearable within the look-ahead
             slot = info["slot"]
             options = []                      # (slotID, gain, replaces)
             if slot in SLOT_IDS:
                 ids = SLOT_IDS[slot]
-                worst = min(ids, key=lambda s: current.get(s, 0))
+                known = [s for s in ids if s not in unknown]
+                if not known:
+                    continue
+                worst = min(known, key=lambda s: current.get(s, 0))
                 key = "ranged" if slot == "ranged" else "main"
-                options.append((worst, sc(info, key) - current.get(worst, 0)))
+                options.append((worst, sc(info, key) - current.get(worst, 0),
+                                current.get(worst, 0)))
             elif slot == "twohand":
                 # A two-hander replaces the main hand and the off hand together.
                 now = current.get(16, 0) + (0 if two_hand_now else current.get(17, 0))
-                options.append((16, sc(info, "main") - now))
+                unknown_pair = 17 in unknown and not two_hand_now
+                options.append((16, None if unknown_pair else sc(info, "main") - now,
+                                now))
             elif slot in ("mainhand", "onehand"):
-                options.append((16, sc(info, "main") - current.get(16, 0)))
+                options.append((16, sc(info, "main") - current.get(16, 0),
+                                current.get(16, 0)))
                 if slot == "onehand" and dual and not two_hand_now:
-                    options.append((17, sc(info, "off") - current.get(17, 0)))
+                    options.append((17, sc(info, "off") - current.get(17, 0),
+                                    current.get(17, 0)))
             elif slot in ("offhand", "holdable"):
                 if info["type"] == "Shield" or slot == "holdable" or dual:
                     gain = sc(info, "off") - current.get(17, 0)
                     if two_hand_now:
                         gain = -1                 # would mean dropping the 2H
-                    options.append((17, gain))
+                    options.append((17, gain, current.get(17, 0)))
             if not options:
                 continue
             # A one-hander that could go in either hand is listed for both, so
             # the Off Hand list shows it too; "best" marks the hand it suits most.
+            options = [o for o in options if o[0] not in unknown and o[1] is not None]
+            if not options:
+                continue
             best_slot = max(options, key=lambda o: o[1])[0]
-            for slot_id, gain in options:
-                base = current.get(slot_id, 0)
+            for slot_id, gain, base in options:
                 if gain < min_gain or slot_id in here:
                     continue
                 replaces = equipped.get(slot_id)
@@ -1230,6 +1252,7 @@ class Planner:
             per[r["slot_id"]] += 1
             if per_slot is None or per[r["slot_id"]] <= per_slot:
                 kept.append(r)
+        self.unknown_slots = sorted(unknown)
         return kept, ranked, current
 
 
@@ -2002,25 +2025,25 @@ def quest_minutes(pace, qid, zone):
 
 
 def completed_quests(sv_dir):
-    """{short name: {questID}} from Questie's saved variables."""
+    """{short name: {questID}} from Questie's saved variables (read as Lua,
+    so the layout and order of the file don't matter). A character Questie
+    has no "complete" list for is left out: unknown, not "none done"."""
+    import altstatus                  # here, so gearplan loads on its own
+    import luasv
     path = os.path.join(sv_dir, "Questie.lua")
     out = {}
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
-            text = fh.read()
-    except OSError:
+            data = luasv.load(fh.read())
+    except (OSError, ValueError):
         return out
-    # Walk the "char" table by hand: luasv would parse the whole 200KB+ file,
-    # which is fine too, but this keeps gearplan.py free of other imports.
-    for match in re.finditer(r'^\["([^"]+)"\] = \{\n\["vendorList"\]', text, re.M):
-        who = match.group(1).split(" ")[0]
-        nxt = re.search(r'^\["[^"]+"\] = \{\n\["vendorList"\]', text[match.end():], re.M)
-        block = text[match.end(): match.end() + nxt.start()] if nxt else text[match.end():]
-        done = set()
-        c = re.search(r'\["complete"\] = \{(.*?)\n\}', block, re.S)
-        if c:
-            done = {int(x) for x in re.findall(r"\[(\d+)\] = true", c.group(1))}
-        out[who] = done
+    chars = ((data.get("QuestieConfig") or {}).get("char")) or {}
+    for key, c in chars.items():
+        if not isinstance(c, dict) or not isinstance(c.get("complete"), dict):
+            continue
+        who = altstatus.label(str(key).split(" - ")[0])
+        out[who] = {int(q) for q, v in c["complete"].items()
+                    if v and str(q).lstrip("-").isdigit()}
     return out
 
 
