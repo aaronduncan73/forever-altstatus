@@ -18,8 +18,8 @@ the addons below, and they'll show up.
 | ![Professions tab](docs/professions.png) | ![Reputation & skills tab](docs/reputation.png) |
 | **Bags and bank** | **Items: everything, everywhere** |
 | ![Bags tab](docs/bags.png) | ![Items tab](docs/items.png) |
-| **Market: crafting profit and prices** | |
-| ![Market tab](docs/market.png) | |
+| **Market: crafting profit and prices** | **A character's summary and quest log** |
+| ![Market tab](docs/market.png) | ![Character summary with the quest log](docs/quest-log.png) |
 
 Click a picture to see it full size. (The characters in these pictures are made up.) What changed in each version is in
 [CHANGELOG.md](CHANGELOG.md).
