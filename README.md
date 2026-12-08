@@ -122,7 +122,9 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
 - **Characters**: level, XP and XP to the next level, rested (stored, estimated now, and how
   long until it is full), gold, played, where they're parked, in class colours. An **alerts**
   strip on top lists mail running out within 3 days, bags with 3 or fewer free slots, a
-  profession rank ready to learn, and full rested XP. Click a character for a summary in the
+  profession rank ready to learn (with the nearest trainer who teaches it, or for
+  Cooking, First Aid and Fishing the book's vendors and auction price, or the quest),
+  and full rested XP. Click a character for a summary in the
   details panel: XP, professions and their next rank, bags, mail with days left, and their
   **quest log** by zone with each quest's step in its chain and who to hand it in to (the
   Zones tab's **Quest log** button opens the same).

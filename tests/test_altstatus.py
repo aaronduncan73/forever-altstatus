@@ -62,7 +62,8 @@ class SmallHelpers(unittest.TestCase):
         self.assertEqual(altdata.next_rank("Mining", 57, 75, 9)[0], "level")
         self.assertEqual(altdata.next_rank("Mining", 42, 75, 11)[0], "soon")
         self.assertIsNone(altdata.next_rank("Mining", 20, 75, 11))
-        self.assertIn("book or quest", altdata.next_rank("Cooking", 130, 150, 28)[1])
+        self.assertIn("buy the book", altdata.next_rank("Cooking", 130, 150, 28)[1])
+        self.assertIn("visit a trainer", altdata.next_rank("Cooking", 60, 75, 12)[1])
         self.assertIsNone(altdata.next_rank("Mining", 300, 300, 60))
 
 

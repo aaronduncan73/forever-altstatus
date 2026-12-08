@@ -566,7 +566,10 @@ def launch(sv_dir):
         for profession, (rank, maximum) in sorted((prof_rows.get(name) or {}).items()):
             step = next_rank(profession, rank, maximum, row.get("level") or 0)
             if step and step[0] == "ready":
-                out.append(("warn", "train %s" % profession, step[1]))
+                hint = rank_hint(name, profession, maximum)
+                text = step[1].split(" (")[0] + (" - " + hint[0] if hint else
+                                                  " (" + step[1].split(" (", 1)[1])
+                out.append(("warn", "train %s" % profession, text))
         if row.get("rest_full_seconds") == 0 and (row.get("level") or 0) < 60:
             out.append(("warn", "rested full", "rested XP is full (150%)"))
         return out
@@ -2314,6 +2317,107 @@ def launch(sv_dir):
                 return places["end"] if e.get("SubType") == "Complete" else places["start"]
         return None
 
+    def where_is(who):
+        """(zoneID, x, y) for where `who` is, x and y None when unknown: the
+        zone they logged out in (when it's a whole zone's name) with the spot
+        of their last quest there, or else the spot of their last quest."""
+        plan = rank_planner()
+        if plan is None:
+            return None
+        row = by_name.get(who) or {}
+        names = planner.setdefault("zone_ids", {v: k for k, v in plan.zones.items()})
+        zone = names.get(row.get("zone"))
+        spot = None
+        zx = quest_zone_xp()
+        if zx is not None:
+            try:
+                spot = last_place(who, zx)
+            except Exception:
+                errlog.note()
+        if zone and spot and spot[0] == zone:
+            return spot[:3]
+        if zone:
+            return (zone, None, None)
+        return spot[:3] if spot else None
+
+    def rank_planner():
+        """Questie's data for where to train, loaded on first use."""
+        if planner.get("obj") is None and gearplan:
+            try:
+                planner["obj"] = gearplan.Planner(sv_dir)
+            except Exception:
+                errlog.note()
+                return None
+        return planner.get("obj")
+
+    def rank_hint(who, profession, maximum):
+        """How `who` learns the next rank of `profession`: (short text for
+        the alerts strip, parts for the details panel), or None."""
+        step = altdata.NEXT_RANK.get(maximum)
+        plan = rank_planner()
+        row = by_name.get(who) or {}
+        if not step or plan is None:
+            return None
+        faction = "H" if row.get("race") in gearplan.HORDE_RACES else "A"
+        key = ("rank", who, profession, maximum)
+        cache = planner.setdefault("rank_hints", {})
+        if key not in cache:
+            try:
+                cache[key] = gearplan.rank_help(plan.db, profession, step[0], faction,
+                                                where_is(who))
+            except Exception:
+                errlog.note()
+                cache[key] = None
+        found = cache[key]
+        if not found:
+            return None
+
+        def place(p):
+            spot = (" %.1f, %.1f" % (p["x"], p["y"])) if p["x"] is not None else ""
+            far = " (on the other continent)" if p["near"] == "far" and \
+                gearplan.continent(p["zone"]) else ""
+            return "%s (%s), %s%s%s" % (p["name"], p["title"], plan.zones.get(p["zone"])
+                                        or "zone %d" % p["zone"], spot, far)
+        places = found["places"]
+        parts = []
+        if found["kind"] == "trainer":
+            if not places:
+                return None
+            short_text = "nearest trainer: " + place(places[0])
+            parts.append(("\t\tTrainer: %s" % place(places[0]), "dim"))
+            for p in places[1:]:
+                parts.append(("; or %s" % place(p), "dim"))
+            parts.append(("\n", ""))
+            return short_text, parts
+        if found["kind"] == "book":
+            item = found["item"]
+            book = item_name(item)
+            bits = []
+            if places:
+                bits.append("from " + " or ".join(place(p) for p in places))
+            record = market.get(item)
+            if record and record.get("m"):
+                when = record["days"][-1][0].strftime("%d %b") if record.get("days") else ""
+                bits.append("on the auction house from %s (cheapest at the last scan%s)"
+                            % (money(record["m"]), ", " + when if when else ""))
+            if not bits:
+                return None
+            short_text = "buy %s %s" % (book, "; or ".join(bits))
+            parts.append(("\t\tBuy ", "dim"))
+            parts.append((book, "", ("item", item)))
+            parts.append((" %s\n" % "; or ".join(bits), "dim"))
+            return short_text, parts
+        quest = found["quest"]
+        info = plan.db.quest_details(quest, plan.zones) or {}
+        title = info.get("name") or "quest %d" % quest
+        short_text = "quest \"%s\"%s" % (
+            title, " from " + place(places[0]) if places else "")
+        parts.append(("\t\tQuest: ", "dim"))
+        parts.append((title, "", ("quest", quest)))
+        parts.append(((" from %s" % place(places[0]) if places else "") +
+                      ", the start of a short chain\n", "dim"))
+        return short_text, parts
+
     def open_next(who):
         """A route of quest stops for `who`'s next couple of hours."""
         row = by_name.get(who)
@@ -2654,6 +2758,10 @@ def launch(sv_dir):
                     parts.append(("  " + step[1].split(": ", 1)[1],
                                   "gain" if step[0] == "ready" else "dim"))
                 parts.append(("\n", ""))
+                if step and step[0] in ("ready", "level"):
+                    hint = rank_hint(name, profession, maximum)
+                    if hint:
+                        parts += hint[1]
 
         b = bags.get(name)
         parts.append(("\nBags  ", "sub"))

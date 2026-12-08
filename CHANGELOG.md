@@ -1,5 +1,17 @@
 # What's new
 
+## 1.10.0
+
+- **Alerts say how to learn the next profession rank.** "Can learn Journeyman now" now
+  names the nearest trainer who teaches that rank, with their zone and map position,
+  starting from where the character logged out (a "Journeyman Tailor" only teaches up
+  to Journeyman, so for Expert it finds an Expert or Artisan trainer). For Cooking,
+  First Aid and Fishing, Expert takes a book: the alert names the vendors who sell it
+  and where, and its cheapest price on the auction house at the last scan. Artisan
+  takes a quest: the alert names the quest and who starts it. The character's summary
+  panel shows the same under Professions, with links to the book and the quest.
+- Secondary skills' Journeyman rank now says to visit a trainer (it used to say to find
+  a book or quest).
 ## 1.9.0
 
 - **Zones: What next?** A new button plans the next couple of hours of questing as a

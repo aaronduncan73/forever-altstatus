@@ -1600,7 +1600,7 @@ def collect_mail(sv_dir):
 
 # Profession ranks: the current cap -> (next rank, skill needed, level needed).
 # Vanilla's rules; secondary skills (Cooking, First Aid, Fishing) take a book
-# or a quest for the higher ranks instead of a trainer.
+# for Expert and a quest for Artisan instead of a trainer.
 NEXT_RANK = {75: ("Journeyman", 50, 10), 150: ("Expert", 125, 20),
              225: ("Artisan", 200, 35)}
 MAIL_WARN_DAYS = 3
@@ -1614,7 +1614,11 @@ def next_rank(profession, rank, maximum, level):
     if not step:
         return None
     name, skill, need_level = step
-    how = "find the book or quest" if profession in SECONDARY else "visit a trainer"
+    how = "visit a trainer"
+    if profession in SECONDARY and name == "Expert":
+        how = "buy the book"
+    elif profession in SECONDARY and name == "Artisan":
+        how = "do the quest"
     if rank >= skill and level >= need_level:
         return "ready", "%s %d/%d: can learn %s now (%s)" % (
             profession, rank, maximum, name, how)
