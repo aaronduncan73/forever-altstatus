@@ -1035,6 +1035,21 @@ def below_vendor(market, sell_prices):
     return out
 
 
+def cheaper_than_vendor(market, vendor_prices):
+    """Items a vendor sells that are listed on the auction house for less
+    than the vendor charges (if you need one, buy it there): [{"item", "ah",
+    "charges", "saving"}], biggest saving first, by the last scan's lowest
+    buyout."""
+    out = []
+    for item_id, charges in vendor_prices.items():
+        ah = (market.get(item_id) or {}).get("m")
+        if ah and charges and ah < charges:
+            out.append({"item": item_id, "ah": ah, "charges": charges,
+                        "saving": charges - ah})
+    out.sort(key=lambda r: -r["saving"])
+    return out
+
+
 def above_vendor(market, vendor_prices, markup=1.0, min_profit=1000):
     """Items a vendor sells that usually sell on the auction house for well
     over the vendor's price (buy from the vendor, sell at the auction house):

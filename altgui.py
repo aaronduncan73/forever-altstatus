@@ -4380,7 +4380,7 @@ def launch(sv_dir):
              "price, most valuable first, at the usual price. Listed is how many were up "
              "for sale at the last scan; 7-day compares the last scan's price with the "
              "week before it, so a big number may just be one odd scan.")
-    add_help(market_frame, "Below vendor price",
+    add_help(market_frame, "Below sell-to-vendor price",
              "Items listed on the auction house, at the last scan, for less than a vendor "
              "pays for them: buy them and sell them to any vendor. These rows have a "
              "green background, and so do rows in Crafting profit and Selling whose "
@@ -4388,6 +4388,12 @@ def launch(sv_dir):
              "the Wowhead tooltips the window has fetched (hover items, or Data > Fetch "
              "icons and tooltips, to learn more). The last scan's cheapest listing may be "
              "a single item, and the deal may have gone since.")
+    add_help(market_frame, "Below buy-from-vendor price",
+             "Items a vendor sells that are listed on the auction house, at the last "
+             "scan, for less than the vendor charges: if you need one, buy it there "
+             "rather than from the vendor. Saving each is the vendor's price less the "
+             "cheapest listing. Vendor prices are only known for vendors visited with the "
+             "Forever Alt Status addon; Vendor says which vendor and where.")
     add_help(market_frame, "Above vendor price",
              "Items a vendor sells that usually sell on the auction house for well over "
              "the vendor's price: buy them from the vendor and sell them at the auction "
@@ -4410,8 +4416,9 @@ def launch(sv_dir):
     ttk.Label(market_bar, text="Show:", padding=(4, 6)).pack(side="left")
     market_view = tk.StringVar(value="Crafting profit")
     market_box = ttk.Combobox(market_bar, textvariable=market_view, state="readonly",
-                              width=18, values=("Crafting profit", "Selling",
-                                                "Below vendor price",
+                              width=26, values=("Crafting profit", "Selling",
+                                                "Below sell-to-vendor price",
+                                                "Below buy-from-vendor price",
                                                 "Above vendor price"))
     market_box.pack(side="left")
     ttk.Label(market_bar, text="Find:", padding=(14, 6, 4, 6)).pack(side="left")
@@ -4448,6 +4455,10 @@ def launch(sv_dir):
                       "Listed", "Where"),
                      (240, 105, 90, 90, 75, 65, 330),
                      {"Vendor charges", "Usual price", "Profit each", "Markup", "Listed"})
+    CHEAPER_COLUMNS = (("Item", "Last scan", "Vendor charges", "Saving each", "Listed",
+                        "Vendor"),
+                       (260, 90, 105, 95, 70, 330),
+                       {"Last scan", "Vendor charges", "Saving each", "Listed"})
     BELOW_COLUMNS = (("Item", "Last scan", "Vendor pays", "Gain each", "Listed"),
                      (300, 100, 100, 100, 80),
                      {"Last scan", "Vendor pays", "Gain each", "Listed"})
@@ -4726,10 +4737,11 @@ def launch(sv_dir):
 
     def fill_market(*_):
         crafting = market_view.get() == "Crafting profit"
-        below = market_view.get() == "Below vendor price"
+        below = market_view.get() == "Below sell-to-vendor price"
+        cheaper = market_view.get() == "Below buy-from-vendor price"
         above = market_view.get() == "Above vendor price"
         columns = CRAFT_COLUMNS if crafting else BELOW_COLUMNS if below else \
-            ABOVE_COLUMNS if above else SELL_COLUMNS
+            CHEAPER_COLUMNS if cheaper else ABOVE_COLUMNS if above else SELL_COLUMNS
         if market_tab.columns != columns[0]:
             market_tab.set_columns(*columns)
         if crafting and ImageTk:
@@ -4813,6 +4825,25 @@ def launch(sv_dir):
                          shown_rows, len(rows), known, len(rows) - known, good))
         elif above:
             fill_above(needle)
+        elif cheaper:
+            for r in altdata.cheaper_than_vendor(market, vendor_prices):
+                name = any_name(r["item"])
+                where = vendor_where(r["item"])
+                if needle and not matches(name, where):
+                    continue
+                days = (market.get(r["item"]) or {}).get("days") or []
+                listed = days[-1][3] if days and days[-1][3] is not None else None
+                market_rows[market_tab.add(
+                    (name, money(r["ah"]), money(r["charges"]), money(r["saving"]),
+                     "" if listed is None else format(listed, ","), where),
+                    {"Item": name.lower(), "Last scan": r["ah"],
+                     "Vendor charges": r["charges"], "Saving each": r["saving"],
+                     "Listed": listed or 0, "Vendor": where.lower()})] = (r["item"], None)
+            market_tab.footer.configure(
+                text="%d items listed at the last scan for less than a vendor charges: "
+                     "if you need one, buy it at the auction house   ·   vendor prices "
+                     "known for %d items (vendors visited with the Forever Alt Status "
+                     "addon)" % (len(market_rows), len(vendor_prices)))
         elif below:
             found = altdata.below_vendor(market, sell_prices())
             for r in found:
@@ -4875,7 +4906,7 @@ def launch(sv_dir):
             market_tab.resort()
         else:                                 # best first
             best = "Profit" if crafting else "Gain each" if below else \
-                "Profit each" if above else "Total"
+                "Saving each" if cheaper else "Profit each" if above else "Total"
             market_tab.descending[best] = True
             market_tab.sort(best, toggle=False)
         # Nothing in the list matches what was typed: chart the item by name.

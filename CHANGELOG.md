@@ -1,5 +1,13 @@
 # What's new
 
+## 1.13.0
+
+- **Market: two "below vendor price" views.** **Below sell-to-vendor price** (the old
+  Below vendor price) lists items listed for less than a vendor pays: buy them and sell
+  them to a vendor. The new **Below buy-from-vendor price** lists items a vendor sells
+  that are cheaper at the auction house, with the saving on each and which vendor sells
+  them, so if you need one you know to buy it there.
+
 ## 1.12.1
 
 - **Below vendor price now only compares with what a vendor pays.** It also listed items
