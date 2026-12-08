@@ -1,5 +1,23 @@
 # What's new
 
+## 1.22.0
+
+Clearer about where the data comes from:
+
+- **Bank and mail no longer go missing.** Where Baganator has never seen a character's
+  bank or mail, Altoholic's copy is used for just that part, so the Items tab and its
+  totals include it. The Items footer names the characters that rely on Altoholic's copy.
+- **Help > Setup check** now lists, for each character, whether its bags, bank and mail
+  come from Baganator or Altoholic, and the date of the newest auction scan.
+- **Market prices say what they are.** The details panel explains each usual price (the
+  middle of the cheapest listings over the scan days of the last week, with the dates),
+  shows the cheapest listing when the item was last seen, and warns when an item hasn't
+  been seen in the last week of scans. Usual prices now count back from the newest scan
+  of the whole auction house, not from the item's own last scan.
+- **Selling? says what was measured**: "listings move", "some movement" or "no
+  movement" in place of yes / slowly / no sign, as Auctionator records listings, not sales.
+- **Refresh is faster**: each saved file is read once per refresh instead of once per tab.
+
 ## 1.21.0
 
 Fixes from a review of the program:

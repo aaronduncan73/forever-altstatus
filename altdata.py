@@ -110,13 +110,27 @@ def short(name):
     return altstatus.label(name)
 
 
+_PARSED = None      # {path: (mtime, size, table)} while load_all runs
+
+
 def _load(sv_dir, filename):
-    """Read one saved-variables file, or return {} if it isn't there."""
+    """Read one saved-variables file, or return {} if it isn't there. During
+    load_all each file is parsed once, however many collectors read it (the
+    tables are shared, so callers must not change them)."""
     path = os.path.join(sv_dir, filename)
-    if not os.path.exists(path):
+    try:
+        st = os.stat(path)
+    except OSError:
         return {}
+    if _PARSED is not None:
+        hit = _PARSED.get(path)
+        if hit and hit[0] == st.st_mtime and hit[1] == st.st_size:
+            return hit[2]
     with open(path, encoding="utf-8", errors="replace") as fh:
-        return luasv.load(fh.read())
+        table = luasv.load(fh.read())
+    if _PARSED is not None:
+        _PARSED[path] = (st.st_mtime, st.st_size, table)
+    return table
 
 
 def collect_characters(sv_dir):
@@ -950,6 +964,13 @@ def collect_market(sv_dir):
                 continue
             if isinstance(record, dict) and record.get("m"):
                 market[item_id] = {"m": record["m"], "days": _market_days(record)}
+        # Prices are judged against the newest scan of the whole auction
+        # house, not the item's own last appearance: an item last seen weeks
+        # ago has no usual price "now".
+        newest = max((r["days"][-1][0] for r in market.values() if r["days"]), default=None)
+        for r in market.values():
+            r["today"] = newest
+            r["realm"] = best
     _MARKET_CACHE.update(stamp=stamp, data=market)
     return market
 
@@ -966,18 +987,37 @@ def _market_days(record):
             for day, high in sorted(highs.items())]
 
 
-def usual_price(record, span=7):
-    """An item's usual price: the median of each day's cheapest listing over
-    the last `span` days of scans. One scan can catch an odd price (a single
-    cheap or dear listing, or a partial scan), so the Market tab goes by
-    this rather than the last scan alone."""
+def price_basis(record, span=7):
+    """How an item's usual price was worked out: {"price", "days" (scan days
+    used), "first", "last" (their dates), "seen" (the item's last scan date),
+    "ask" (its cheapest listing then), "stale" (not seen in the last `span`
+    days of the auction house's scans)}.
+
+    The usual price is the median, over the scan days in the last `span`
+    days, of the lowest "cheapest listing" Auctionator saw each day: what
+    you'd have to undercut, or pay. One scan can catch an odd price (a single
+    cheap or dear listing, or a partial scan), so it goes by this rather than
+    the last scan alone. Not seen lately: its last day's cheapest listing."""
     days = record.get("days") or []
     if not days:
-        return record.get("m")
-    newest = days[-1][0]
-    recent = sorted(d[2] for d in days if (newest - d[0]).days < span)
-    middle = len(recent) // 2
-    return recent[middle] if len(recent) % 2 else (recent[middle - 1] + recent[middle]) / 2
+        return {"price": record.get("m"), "days": 0, "first": None, "last": None,
+                "seen": None, "ask": record.get("m"), "stale": False}
+    today = record.get("today") or days[-1][0]
+    recent = [d for d in days if (today - d[0]).days < span]
+    stale = not recent
+    if stale:
+        recent = days[-1:]
+    lows = sorted(d[1] for d in recent)
+    middle = len(lows) // 2
+    price = lows[middle] if len(lows) % 2 else (lows[middle - 1] + lows[middle]) / 2
+    return {"price": price, "days": len(recent), "first": recent[0][0],
+            "last": recent[-1][0], "seen": days[-1][0], "ask": days[-1][1],
+            "stale": stale}
+
+
+def usual_price(record, span=7):
+    """An item's usual price (see price_basis)."""
+    return price_basis(record, span)["price"]
 
 
 def turnover(days, span=7):
@@ -1416,8 +1456,7 @@ def collect_bags(sv_dir):
     path = os.path.join(sv_dir, "Syndicator.lua")
     if not os.path.exists(path):
         return _datastore_bags(sv_dir)       # Altoholic's copy instead
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        data = luasv.load(fh.read()).get("SYNDICATOR_DATA") or {}
+    data = _load(sv_dir, "Syndicator.lua").get("SYNDICATOR_DATA") or {}
 
     def slot_of(node):
         if not isinstance(node, dict) or not node.get("itemID"):
@@ -1511,8 +1550,8 @@ def collect_items(sv_dir):
             for value in node:
                 walk(value, out, bound)
 
-    characters = ((luasv.load(text).get("SYNDICATOR_DATA") or {}).get("Characters") or {}) \
-        if text else {}
+    characters = ((_load(sv_dir, "Syndicator.lua").get("SYNDICATOR_DATA") or {})
+                  .get("Characters") or {}) if text else {}
     rows = []
 
     def add(who, bucket, counts):
@@ -1522,14 +1561,24 @@ def collect_items(sv_dir):
                 "item": names.get(item_id) or "item %d" % item_id,
                 "character": who, "where": bucket, "id": item_id, "count": count,
                 "bound": None, "unit": unit, "value": unit * count if unit else None,
+                "source": "Altoholic",
             })
 
-    # Characters Baganator hasn't seen (or everyone, without it): Altoholic.
-    seen = {short(who) for who in characters}
-    for who, containers in _datastore_containers(sv_dir).items():
-        if who in seen:
-            continue
+    # Whatever Baganator hasn't seen, per character and per container (a bank
+    # never opened with Baganator on, mail, or characters it never saw):
+    # Altoholic's copy.
+    covered = {}
+    for who, char in characters.items():
+        if isinstance(char, dict):
+            covered[short(who)] = {b for b in BUCKETS if char.get(b)}
+    mail = None
+    containers_by = _datastore_containers(sv_dir)
+    for who in sorted(set(containers_by) | set(covered)):
+        have = covered.get(who, set())
+        containers = containers_by.get(who) or {}
         for bucket, numbers in (("bags", DS_BAGS), ("bank", DS_BANK)):
+            if bucket in have or not containers:
+                continue
             counts = defaultdict(int)
             for n in numbers:
                 bag = containers.get(n) or {}
@@ -1539,8 +1588,12 @@ def collect_items(sv_dir):
                         counts[slot["id"]] += slot["count"]
                         names.setdefault(slot["id"], slot["name"])
             add(who, bucket, counts)
+        if "mail" in have:
+            continue
+        if mail is None:
+            mail = collect_mail(sv_dir)
         counts = defaultdict(int)
-        for letter in collect_mail(sv_dir).get(who, []):
+        for letter in mail.get(who, []):
             if letter["item_id"]:
                 counts[int(letter["item_id"])] += int(letter["count"] or 1)
                 names.setdefault(int(letter["item_id"]), letter["name"])
@@ -1563,6 +1616,7 @@ def collect_items(sv_dir):
                     "bound": bound.get(item_id, 0),
                     "unit": unit,
                     "value": unit * count if unit else None,
+                    "source": "Baganator",
                 })
     return rows
 
@@ -1583,7 +1637,17 @@ def coin(copper):
 
 
 def load_all(sv_dir):
-    """Every collect_* at once. Used at startup and by Refresh."""
+    """Every collect_* at once. Used at startup and by Refresh. Each saved-
+    variables file is parsed once for the whole refresh."""
+    global _PARSED
+    _PARSED = {}
+    try:
+        return _load_all(sv_dir)
+    finally:
+        _PARSED = None
+
+
+def _load_all(sv_dir):
     characters = collect_characters(sv_dir)       # first: it sets how names read
     af = load_altsforever(sv_dir)
     fas = load_companion(sv_dir)

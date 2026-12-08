@@ -5643,9 +5643,15 @@ def launch(sv_dir):
                     tags=("expiring",) if left is not None and left < MAIL_WARN_DAYS
                     else ())] = row.get("id")
             counted = "%d of %d stacks" % (len(picked), len(items))
+        older = sorted({r["character"] for r in picked if r.get("source") == "Altoholic"})
+        if older:
+            names = ", ".join(older[:4]) + (" and %d more" % (len(older) - 4)
+                                            if len(older) > 4 else "")
+            older = "   ·   Altoholic's copy for %s (Help > Setup check)" % names
         items_tab.footer.configure(
-            text="%s%s   ·   %s at the last scan's lowest buyout"
-                 % (counted, " matching '%s'" % needle if needle else "", theme.money(total)))
+            text="%s%s   ·   %s at the last scan's lowest buyout%s"
+                 % (counted, " matching '%s'" % needle if needle else "", theme.money(total),
+                    older or ""))
         items_tab.resort()
 
     query.trace_add("write", fill_items)
@@ -5710,11 +5716,12 @@ def launch(sv_dir):
              "items with no price yet to also list (in grey) items Questie says a vendor "
              "sells that are worth at least the minimum profit at the auction house, "
              "so you know which vendors to visit. Where says which vendor and zone. "
-             "Auctionator records listings, not sales, so Selling? is a guess from the "
-             "last week of scans: no sign when the cheapest price is exactly the same in "
-             "every scan (the same listing still sitting there, often an overpriced one "
-             "nobody buys), yes when the cheapest price changes in most scans and the "
-             "count listed drops, slowly in between, ? with fewer than three scans. "
+             "Auctionator records listings, not sales, so Selling? only describes how the "
+             "listings changed over the last week of scans: no movement when the cheapest "
+             "price is exactly the same in every scan (the same listing still sitting "
+             "there, often an overpriced one nobody buys), listings move when the cheapest "
+             "price changes in most scans and the count listed drops, some movement in "
+             "between, ? with fewer than three scans. "
              "It's a hint (partial scans and reposts move the numbers too) and gets "
              "better the more often you scan. Rows that seem to sell are green. Hide "
              "white items leaves out common (white) items.")
@@ -6253,6 +6260,8 @@ def launch(sv_dir):
             draw_chart()
 
     SELLING_ORDER = {"yes": 3, "slowly": 2, "no sign": 1}
+    SELLING_WORDS = {"yes": "listings move", "slowly": "some movement",
+                     "no sign": "no movement"}
 
     def flip_limits():
         """(markup as a fraction, minimum profit in copper) from the settings."""
@@ -6291,7 +6300,7 @@ def launch(sv_dir):
 
         def selling(item_id):
             word, _scans = altdata.turnover((market.get(item_id) or {}).get("days") or [])
-            return word or "?", SELLING_ORDER.get(word, 0)
+            return SELLING_WORDS.get(word, "?"), SELLING_ORDER.get(word, 0)
 
         hidden = 0
         for r in found:
@@ -6607,8 +6616,22 @@ def launch(sv_dir):
         parts.append(("\nAt the auction house\n", "sub"))
         if record.get("m"):
             days = record.get("days") or []
-            parts.append(("Usual price %s, %s at the last scan\n" % (
-                money(altdata.usual_price(record)), money(record["m"])), ""))
+            basis = altdata.price_basis(record)
+            parts.append(("Usual price %s" % money(basis["price"]), ""))
+            if basis["stale"]:
+                parts.append(("  (not listed lately: its cheapest listing when last seen, "
+                              "%s)\n" % basis["seen"].strftime("%d %b"), "bad"))
+            elif basis["days"]:
+                parts.append(("  (the middle of the cheapest listing on %d scan day%s, "
+                              "%s to %s)\n" % (
+                                  basis["days"], "" if basis["days"] == 1 else "s",
+                                  basis["first"].strftime("%d %b"),
+                                  basis["last"].strftime("%d %b")), "dim"))
+            else:
+                parts.append(("\n", ""))
+            if basis["seen"]:
+                parts.append(("Cheapest listing when last seen (%s): %s\n" % (
+                    basis["seen"].strftime("%d %b"), money(basis["ask"])), ""))
             if days and days[-1][3] is not None:
                 parts.append(("%s listed at the last scan (%s)\n" % (
                     format(days[-1][3], ","), days[-1][0].strftime("%d %b")), "dim"))
@@ -6617,11 +6640,11 @@ def launch(sv_dir):
                 parts.append(("%s on the week before\n" % change_text(change), "dim"))
             word, scans = altdata.turnover(days)
             if word:
-                parts.append(({"yes": "Seems to be selling: the cheapest price keeps "
-                                      "changing and the count listed drops",
-                               "slowly": "May be selling slowly: the listings change now "
-                                         "and then",
-                               "no sign": "No sign of selling: the same cheapest price in "
+                parts.append(({"yes": "Listings move: the cheapest price keeps "
+                                      "changing and the count listed drops (Auctionator "
+                                      "sees listings, not sales)",
+                               "slowly": "Some movement: the listings change now and then",
+                               "no sign": "No movement: the same cheapest price in "
                                           "every scan"}[word]
                               + " (%d scans this week)\n" % scans,
                               "gain" if word == "yes" else "dim"))
@@ -7311,6 +7334,28 @@ def launch(sv_dir):
                 text.insert("end", "\t" + ("\u2713" if got else "\u2013"),
                             ("ok" if got else "dim", "chars"))
             text.insert("end", "\n", "chars")
+        text.insert("end", "Bags, bank and mail\n", "h")
+        text.insert("end", "Baganator's copy is used where it has one; otherwise "
+                    "Altoholic's (no soulbound counts there).\n", "dim")
+        sources = defaultdict(lambda: defaultdict(set))
+        for row in items:
+            sources[row["character"]][row.get("source") or "?"].add(row["where"])
+        for name in order:
+            got = sources.get(name)
+            if not got:
+                text.insert("end", "    %s: nothing saved\n" % name, "dim")
+                continue
+            parts = ["%s from %s" % (", ".join(b for b in BUCKETS if b in places), src)
+                     for src, places in sorted(got.items())]
+            text.insert("end", "    %s: %s\n" % (name, "; ".join(parts)), "dim")
+        newest = max((r["today"] for r in market.values() if r.get("today")),
+                     default=None)
+        if newest:
+            text.insert("end", "Auction prices\n", "h")
+            text.insert("end", "    Newest Auctionator scan: %s. Usual prices are the "
+                        "median of the daily lows in the 7 days up to it.\n"
+                        % newest.strftime("%d %b %Y"),
+                        "dim")
         text.insert("end", "\nReading from\n", "h")
         text.insert("end", sv_dir + "\n", "dim")
         text.insert("end", "Wrong place? Data > Choose WoW folder...\n", "dim")
