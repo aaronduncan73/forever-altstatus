@@ -11,15 +11,17 @@ the addons below, and they'll show up.
 
 ![Characters tab: every character's level, rested XP, gold and where they're parked](docs/characters.png)
 
-![Equipment tab: the paper doll with the character picture from the armory, and the upgrades worth getting with where to go for them](docs/equipment.png)
-
-| Zones: where to quest next | Professions and recipes |
+| Equipment: gear and upgrades | Zones: where to quest next |
 |---|---|
-| ![Zones tab](docs/zones.png) | ![Professions tab](docs/professions.png) |
+| ![Equipment tab](docs/equipment.png) | ![Zones tab](docs/zones.png) |
+| **What next?: a route of quest stops** | **Professions and recipes** |
+| ![What next? route](docs/whats-next.png) | ![Professions tab](docs/professions.png) |
+| **Reputation & skills** | **Bags and bank** |
+| ![Reputation & skills tab](docs/reputation.png) | ![Bags tab](docs/bags.png) |
+| **Items: everything, everywhere** | **Market: crafting profit and prices** |
+| ![Items tab](docs/items.png) | ![Market tab](docs/market.png) |
 
-![What next?: a route of quest stops, each a group of nearby quests, ranked by XP per hour](docs/whats-next.png)
-
-(The characters in these pictures are made up.) What changed in each version is in
+Click a picture to see it full size. (The characters in these pictures are made up.) What changed in each version is in
 [CHANGELOG.md](CHANGELOG.md).
 
 ## Download (Windows, nothing else to install)
