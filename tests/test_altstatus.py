@@ -20,6 +20,7 @@ import altdata          # noqa: E402
 import altstatus        # noqa: E402
 import armory           # noqa: E402
 import gearplan         # noqa: E402
+import journal          # noqa: E402
 import luasv            # noqa: E402
 import theme            # noqa: E402
 
@@ -419,6 +420,120 @@ class BelowVendor(unittest.TestCase):
         self.assertEqual([r["item"] for r in rows], [1])
         self.assertAlmostEqual(rows[0]["profit"], 850)
         self.assertAlmostEqual(rows[0]["markup"], 9)
+
+
+class DungeonJournal(unittest.TestCase):
+    """journal.py reads the Dungeon Journal addon's Lua source. These files
+    are made up in its format: two dungeons, one map floor."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        game = os.path.join(self.tmp, "_forever_")
+        self.sv = os.path.join(game, "WTF", "Account", "ACCOUNT", "SavedVariables")
+        os.makedirs(self.sv)
+        addon = os.path.join(game, "Interface", "AddOns", "ForeverDungeonJournal")
+        for sub in ("Data", "Core", "Media"):
+            os.makedirs(os.path.join(addon, sub))
+        with open(os.path.join(addon, "Data", "Dungeons.lua"), "w") as f:
+            f.write("""local ADDON_NAME, FDJ = ...
+local SOMEWHERE = FDJ.Constants.SOMEWHERE
+FDJ.DB = {
+    ["Gloomy Cellar"] = {
+        level = "12-18",
+        location = "Under the inn",
+        description = "Rats.",
+        quests = {{
+            id = 900001, name = "Rat Trouble", faction = "Alliance", level = 14,
+            requires = 10, pickup = "Innkeeper", turnin = SOMEWHERE,
+            objective = "Kill rats.", classOnly = "WARRIOR",
+            rewardItems = {{800001, "Ratty Cloak", 2}},
+            rewardChoice = true,
+        }},
+        bosses = {
+            { name = "Big Rat", npcID = 1, loot = {
+                {800002, "Rat Tooth", "Neck", 3},
+                {800003, "Cheese", "Quest Item", 1, allTrash = true},
+            } },
+            { name = "Rat King", loot = {}, rare = true },
+        },
+    },
+}
+local DB = FDJ.DB
+DB["Leaky Sewer"] = { level = "20-25", location = "", description = "",
+    quests = {}, bosses = {} }
+FDJ.ORDER = { "Leaky Sewer", "Gloomy Cellar" }
+""")
+        with open(os.path.join(addon, "Data", "Bosses.lua"), "w") as f:
+            f.write('FDJ.BOSS_LEVELS = { ["Gloomy Cellar"] = { ["Big Rat"] = "15" } }\n')
+        with open(os.path.join(addon, "Core", "Journal.lua"), "w") as f:
+            f.write("""FDJ.DUNGEON_MAPS = {
+    ["Gloomy Cellar"] = {
+        floors = { { texture = "Interface\\\\AddOns\\\\ForeverDungeonJournal\\\\Media\\\\Cellar",
+                     texBottom = 512 / 1024 } },
+        entrance = { floor = 1, x = 0.1, y = 0.5, angle = 0 },
+        bosses = { { name = "Big Rat", x = 0.9, y = 0.5 } },
+    },
+}
+""")
+        self.addon = addon
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp)
+
+    def test_reads_dungeons_bosses_quests(self):
+        self.assertEqual(journal.find(self.sv), self.addon)
+        j = journal.Journal(self.addon)
+        self.assertEqual(j.problems, [])
+        self.assertEqual(j.order, ["Gloomy Cellar", "Leaky Sewer"])   # by level
+        d = j.dungeons["Gloomy Cellar"]
+        self.assertEqual(d["levels"], (12, 18))
+        boss = d["bosses"][0]
+        self.assertEqual((boss["name"], boss["level"]), ("Big Rat", "15"))
+        self.assertEqual(boss["loot"][0]["id"], 800002)
+        self.assertTrue(boss["loot"][1]["all_trash"])
+        self.assertTrue(d["bosses"][1]["rare"])
+        q = d["quests"][0]
+        self.assertEqual((q["id"], q["faction"], q["classes"]),
+                         (900001, "Alliance", ["Warrior"]))
+        self.assertEqual(q["turnin"], "")                # a name, not a string
+        self.assertEqual(q["reward_items"], [{"id": 800001, "name": "Ratty Cloak"}])
+        m = j.maps["Gloomy Cellar"]
+        self.assertAlmostEqual(m["floors"][0]["bottom"], 0.5)
+        self.assertEqual(m["entrance"], {"floor": 1, "x": 0.1, "y": 0.5})
+        self.assertEqual([s[2] for s in j.stops("Gloomy Cellar", 1)],
+                         ["Entrance", "Big Rat"])
+
+    def test_route_follows_the_corridor(self):
+        try:
+            from PIL import Image, ImageDraw
+        except ImportError:
+            self.skipTest("needs Pillow")
+        # A dark picture with a light U-shaped corridor: in at the left,
+        # down, across and up to the boss on the right.
+        img = Image.new("RGB", (400, 400), (40, 30, 20))
+        draw = ImageDraw.Draw(img)
+        for box in ((10, 90, 60, 110), (10, 90, 30, 180), (10, 160, 390, 180),
+                    (370, 90, 390, 180), (340, 90, 390, 110)):
+            draw.rectangle(box, fill=(220, 200, 160))
+        img.save(os.path.join(self.addon, "Media", "Cellar.tga"))
+        j = journal.Journal(self.addon)
+        self.assertEqual(j.floor_image("Gloomy Cellar", 1).size, (400, 200))
+        (points, found), = j.route("Gloomy Cellar", 1)
+        self.assertTrue(found)
+        self.assertGreater(max(y for _x, y in points), 0.75)    # went down and round
+
+    def test_same_place_and_notes(self):
+        self.assertTrue(journal.same_place("Stratholme", "Stratholme: Living"))
+        self.assertTrue(journal.same_place("Sunken Temple (Atal'Hakkar)",
+                                           "Sunken Temple"))
+        self.assertTrue(journal.same_place("The Shapers Terrace Forever",
+                                           "Shaper's Terrace"))
+        self.assertFalse(journal.same_place("Gnomeregan", "Uldaman"))
+        journal.save_notes(self.tmp, {"Gloomy Cellar": {"trash": "Pull slowly.",
+                                                        "bosses": {"Big Rat": ""}},
+                                      "Leaky Sewer": {"general": ""}})
+        self.assertEqual(journal.load_notes(self.tmp),
+                         {"Gloomy Cellar": {"trash": "Pull slowly."}})
 
 
 if __name__ == "__main__":

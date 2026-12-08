@@ -35,6 +35,7 @@ rest still works without it.
 | **Forever Alt Status** | Recommended | Weapon skills, recipes with their reagents, what vendors charge, and what profession trainers teach. It's in the `addon` folder here. |
 | **Questie** | For upgrades and Zones | Which quests each character has done and how long they took, the quest rewards, levels and XP, and where quest givers and monsters are. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances. |
+| **Dungeon Journal** | For the Dungeons tab | Each dungeon's bosses, loot, quests and maps. |
 | **SkillUp Forever** | Optional | When recipes can be learned (trainer or recipe item) on the Market tab. |
 | **Skillet** | Optional | Which reagents vendors sell. |
 | **AltsForever** | Optional | Another source of weapon skills and recipes. |

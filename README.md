@@ -58,6 +58,7 @@ check** in the window shows which were found.
 | **Forever Alt Status** | Recommended | The companion addon, in the `addon` folder of the download (and of this repository), see below. Weapon and Defense skills, every learned recipe with its reagents, colour and what it makes, what vendors charge, what profession trainers teach, and time played up to the moment you log out (DataStore keeps it only from the last `/played`). Its professions and recipes are used ahead of every other addon's. |
 | **Questie** | For upgrades and Zones | Which quests each character has already done, when each quest was taken and handed in (its journey, for quest times), and the quest database (`QuestieDB`) with quest rewards, levels, zones, quest XP and where every quest giver, monster and quest object is. Also where recipe items are sold or drop, for the Market tab. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances (`AtlasLootClassic_DungeonsAndRaids`). |
+| **Dungeon Journal** (ForeverDungeonJournal) | For the Dungeons tab | Each dungeon's bosses, loot, quests (where they start and end) and maps with boss positions. Read from your copy each time; nothing of it is copied or bundled. Without it the Dungeons tab uses AtlasLoot and Questie, with no maps. |
 | **SkillUp Forever** | Optional | When each recipe can be learned (trainer and fee, or recipe item) and its skill-up colours, from Forever's own game data. Read from your copy; nothing of it is bundled. |
 | **Skillet** | Optional | Which reagents vendors sell, and recipe names, reagents and colour levels for characters the companion addon hasn't seen yet. |
 | **AltsForever** | Optional | Another source of weapon skills, professions, recipes and reputations, for characters the companion addon hasn't seen. |
@@ -170,10 +171,15 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
 - **Professions**: every character's ranks in one grid (▲ marks a next rank they can learn now). The first character's recipes show straight away; click a rank to list another's,
   and click a recipe for its reagents (what they have of each, and vendor prices) and what
   it makes.
-- **Dungeons**: every dungeon with its level range and entrance, which characters it suits
-  now (and soon), the upgrades each would get from it and the dungeon quests to pick up
-  first. **Check upgrades for everyone in range** checks them all; click a dungeon for the
-  group by role, each character's upgrades boss by boss, and where each quest starts.
+- **Dungeons**: a journal of every dungeon. Pick one from the list (with its level range and
+  who it suits now) and browse it on five pages: **Overview** (entrance, who can go by role,
+  the upgrades in it for each character), **Bosses** (each boss's loot, with which
+  characters a drop is an upgrade for, and your own strategy for the boss), **Quests**
+  (where each starts and ends, its rewards, each character's status and the chain of
+  quests that leads to it), **Map** (the Dungeon Journal's map of each floor with the
+  bosses marked and a suggested route traced along its corridors, or a route of your own)
+  and **Notes** (the way through and trash tactics). **For:** shows one character's view.
+  Your notes and routes are kept in `dungeon-notes.json`.
 - **Reputation & skills**: reputations, colour-coded by standing, and weapon skills. Pick one
   character in **Show** (or click a name at the top of the grid) for just theirs, with how
   far each faction is from the next standing. Click a character in the skills list for the

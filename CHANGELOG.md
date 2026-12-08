@@ -1,5 +1,29 @@
 # What's new
 
+## 1.20.0
+
+- **The Dungeons tab is now a dungeon journal.** Pick a dungeon from the list on the left
+  and browse it on five pages:
+  - **Overview**: where the entrance is, who can go (grouped by tank, healer and damage),
+    who will soon, and the upgrades in it for each character.
+  - **Bosses**: every boss with its level and loot. **Upgrade for** names the characters
+    each drop would be an upgrade for, scored like Find upgrades with each one's role,
+    and the gain. Under the loot, write your own strategy for the boss.
+  - **Quests**: the dungeon's quests with where to pick them up and hand them in, the
+    rewards (and who they suit), each character's status (done, in the log, can take it,
+    needs a level, after an earlier quest) and the chain of quests that leads to it.
+  - **Map**: the map of each floor with the entrance, the bosses (numbered, rare spawns
+    in grey, a green ring where there's an upgrade) and the ways between floors. A
+    suggested route runs from the entrance past each boss, traced along the corridors
+    drawn on the map. Tick **Draw my own route** to click in a route of your own.
+  - **Notes**: the way through and tactics for the trash, saved as you type.
+- **For:** at the top shows one character's view (their upgrades and quests) instead of
+  everyone's.
+- Bosses, loot, quests and maps come from the **Dungeon Journal** addon
+  (ForeverDungeonJournal), read from your AddOns folder each time; nothing of it is
+  copied. Without it the tab uses AtlasLoot's drops and Questie's quests, with no maps.
+  Your notes and routes are kept in `dungeon-notes.json` beside the program.
+
 ## 1.19.0
 
 - **New Dungeons tab.** Every dungeon (AtlasLoot's list, Forever's own dungeons

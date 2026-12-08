@@ -1,0 +1,490 @@
+"""The Dungeon Journal addon (ForeverDungeonJournal), read at run time from
+the AddOns folder: its dungeons, bosses, loot, quests and dungeon maps.
+Nothing of it is copied into this program; without the addon the Dungeons
+tab falls back to AtlasLoot and Questie.
+
+    j = journal.Journal(journal.find(sv_dir))
+    j.order                     # dungeon names, lowest level first
+    j.dungeons["The Deadmines"] # levels, bosses (with loot), quests, map
+    j.floor_image(name, 1)      # the map picture (needs Pillow)
+    j.route(name, 1)            # a walking route along the map's corridors
+
+The addon's data files are Lua source, not saved variables, so only the
+table literals are read: arithmetic like 683 / 1024 is worked out and any
+other name standing for a value is taken as nil.
+
+Notes the user writes (boss and trash strategies, a route of their own)
+live in dungeon-notes.json beside this program: load_notes / save_notes.
+"""
+import heapq
+import json
+import os
+import re
+
+import luasv
+
+FOLDER = "ForeverDungeonJournal"
+NOTES_FILE = "dungeon-notes.json"
+GRID = 240                     # route-finding grid width (cells across the map)
+
+
+def find(sv_dir):
+    """The addon's folder for SavedVariables `sv_dir`, or None."""
+    if not sv_dir:
+        return None
+    game = os.path.normpath(os.path.join(sv_dir, os.pardir, os.pardir, os.pardir,
+                                         os.pardir))
+    path = os.path.join(game, "Interface", "AddOns", FOLDER)
+    return path if os.path.isfile(os.path.join(path, "Data", "Dungeons.lua")) else None
+
+
+# --------------------------------------------------------------------------
+# Lua source -> Python
+# --------------------------------------------------------------------------
+def _blocks(text, head):
+    """(match, "{...}") for each assignment matching the regex `head`, which
+    must end at (or just before) the table's opening brace."""
+    out = []
+    for m in re.finditer(head, text, re.M):
+        i = text.find("{", m.end() - 1)
+        if i < 0:
+            continue
+        depth, j, n = 0, i, len(text)
+        while j < n:
+            c = text[j]
+            if c in "\"'":
+                j += 1
+                while j < n and text[j] != c:
+                    j += 2 if text[j] == "\\" else 1
+            elif text.startswith("--", j):
+                j = text.find("\n", j)
+                if j < 0:
+                    break
+            elif c == "{":
+                depth += 1
+            elif c == "}":
+                depth -= 1
+                if depth == 0:
+                    break
+            j += 1
+        out.append((m, text[i:j + 1]))
+    return out
+
+
+_DIVIDE = re.compile(r"(?<![\w\"'])(-?\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)(?![\w\"'])")
+_NAME_VALUE = re.compile(r"(=\s*)([A-Za-z_][\w.]*)(?=\s*[,}\n;])")
+
+
+def _table(text):
+    """A Lua table literal from addon source as Python (arrays as dicts from 1,
+    like luasv)."""
+    text = _DIVIDE.sub(lambda m: repr(float(m.group(1)) / float(m.group(2))), text)
+    text = _NAME_VALUE.sub(lambda m: m.group(1) + (
+        m.group(2) if m.group(2) in ("true", "false", "nil") else "nil"), text)
+    return luasv.load("x = " + text)["x"]
+
+
+def _list(value):
+    """A Lua array (dict keyed 1..n) as a list; anything else as []."""
+    if isinstance(value, dict):
+        keys = sorted(k for k in value if isinstance(k, int))
+        return [value[k] for k in keys]
+    return value if isinstance(value, list) else []
+
+
+def _read(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def _levels(text):
+    """"13-20" -> (13, 20); "60" -> (60, 60); None when unreadable."""
+    nums = [int(n) for n in re.findall(r"\d+", str(text or ""))]
+    if not nums:
+        return None
+    return (nums[0], nums[-1])
+
+
+# --------------------------------------------------------------------------
+# The journal
+# --------------------------------------------------------------------------
+class Journal:
+    def __init__(self, path):
+        self.path = path
+        self.dungeons = {}
+        self.order = []
+        self.maps = {}
+        self._images = {}
+        self._grids = {}
+        self._routes = {}
+        self.problems = []           # dungeons whose data could not be read
+        self._load()
+
+    # ---- reading -----------------------------------------------------------
+    def _load(self):
+        data = os.path.join(self.path, "Data")
+        text = _read(os.path.join(data, "Dungeons.lua"))
+        raw = {}
+        for m, body in _blocks(text, r'^(?:FDJ\.DB|DB)(\["[^"]+"\])?\s*=\s*\{'):
+            try:
+                value = _table(body)
+            except ValueError as err:
+                self.problems.append("%s: %s" % (m.group(1) or "DB", err))
+                continue
+            if m.group(1):
+                raw[m.group(1)[2:-2]] = value
+            elif isinstance(value, dict):
+                raw.update(value)
+        order = []
+        for _m, body in _blocks(text, r"^FDJ\.ORDER\s*=\s*\{"):
+            try:
+                order = _list(_table(body))
+            except ValueError:
+                pass
+        boss_levels = {}
+        for _m, body in _blocks(_read(os.path.join(data, "Bosses.lua")),
+                                r"^FDJ\.BOSS_LEVELS\s*=\s*\{"):
+            try:
+                boss_levels = _table(body)
+            except ValueError:
+                pass
+        for _m, body in _blocks(_read(os.path.join(self.path, "Core", "Journal.lua")),
+                                r"^FDJ\.DUNGEON_MAPS\s*=\s*\{"):
+            try:
+                self.maps = {k: self._map(v) for k, v in _table(body).items()
+                             if isinstance(v, dict)}
+            except ValueError as err:
+                self.problems.append("maps: %s" % err)
+        for name, d in raw.items():
+            if isinstance(d, dict):
+                self.dungeons[name] = self._dungeon(name, d, boss_levels.get(name) or {})
+        known = [n for n in order if n in self.dungeons]
+        rest = sorted((n for n in self.dungeons if n not in known),
+                      key=lambda n: (self.dungeons[n]["levels"] or (99, 99), n))
+        self.order = sorted(known + rest, key=lambda n: (
+            (self.dungeons[n]["levels"] or (99, 99))[0], (known + rest).index(n)))
+
+    def _dungeon(self, name, d, levels):
+        bosses = []
+        for b in _list(d.get("bosses")):
+            if not isinstance(b, dict) or not b.get("name"):
+                continue
+            loot = []
+            for it in _list(b.get("loot")):
+                row = _list(it) if isinstance(it, dict) else []
+                if not row or not isinstance(row[0], (int, float)):
+                    continue
+                loot.append({"id": int(row[0]),
+                             "name": row[1] if len(row) > 1 else "",
+                             "slot": row[2] if len(row) > 2 and isinstance(row[2], str) else "",
+                             "quality": row[3] if len(row) > 3 and
+                             isinstance(row[3], (int, float)) else None,
+                             "all_trash": bool(isinstance(it, dict) and it.get("allTrash"))})
+            bosses.append({
+                "name": b["name"], "npc": b.get("npcID"),
+                "level": levels.get(b["name"]),
+                "rare": bool(b.get("rare")), "trash": bool(b.get("trash")),
+                "optional": bool(b.get("optional")),
+                "hidden": bool(b.get("listHidden")),
+                "faction": b.get("factionOnly"),
+                "description": (b.get("description") or "").strip(),
+                "loot": loot})
+        quests = []
+        for q in _list(d.get("quests")):
+            if not isinstance(q, dict) or not q.get("id"):
+                continue
+            rewards = [{"id": int(_list(r)[0]), "name": _list(r)[1] if len(_list(r)) > 1
+                        else ""} for r in _list(q.get("rewardItems"))
+                       if _list(r) and isinstance(_list(r)[0], (int, float))]
+            quests.append({
+                "id": int(q["id"]), "name": q.get("name") or "",
+                "level": q.get("level") or 0, "requires": q.get("requires") or 0,
+                "faction": q.get("faction") or "Both",
+                "classes": [c.title() for c in ([q["classOnly"]] if isinstance(
+                    q.get("classOnly"), str) else _list(q.get("classOnly")))] or None,
+                "pickup": q.get("pickup") or "", "turnin": q.get("turnin") or "",
+                "objective": q.get("objective") or "", "note": q.get("note") or "",
+                "warning": q.get("warning") or "",
+                "rewards": q.get("rewards") or q.get("rewardSummary") or "",
+                "choice": bool(q.get("rewardChoice")), "reward_items": rewards,
+                "inside": bool(q.get("startsInDungeon")),
+                "hidden": bool(q.get("hideFromMainList")),
+                "unavailable": bool(q.get("unavailable"))})
+        return {"name": name, "levels": _levels(d.get("level")),
+                "location": d.get("location") or "",
+                "description": d.get("description") or "",
+                "bosses": bosses, "quests": quests}
+
+    def _map(self, m):
+        floors = []
+        for f in _list(m.get("floors")):
+            if not isinstance(f, dict):
+                continue
+            path, right, bottom = None, f.get("texRight") or 1.0, f.get("texBottom") or 1.0
+            if f.get("texture"):
+                path = self._media(f["texture"])
+            elif f.get("tiles"):
+                # The game's own map tiles; the addon carries a copy of most
+                # of them as one picture (1002 x 668 of a 1024 square).
+                base = re.split(r"[\\/]", f["tiles"])[-1].rstrip("_")
+                path = self._media("Media\\Maps\\" + base)
+                right, bottom = 1002 / 1024, 668 / 1024
+            floors.append({"file": path, "right": float(right), "bottom": float(bottom),
+                           "label": f.get("label") or ""})
+
+        def spots(key):
+            out = []
+            for p in _list(m.get(key)):
+                if isinstance(p, dict) and isinstance(p.get("x"), (int, float)) \
+                        and isinstance(p.get("y"), (int, float)):
+                    q = dict(p)
+                    q["floor"] = int(p.get("floor") or 1)
+                    out.append(q)
+            return out
+        entrance = m.get("entrance") if isinstance(m.get("entrance"), dict) else None
+        if entrance and isinstance(entrance.get("x"), (int, float)):
+            entrance = {"floor": int(entrance.get("floor") or 1),
+                        "x": entrance["x"], "y": entrance["y"]}
+        else:
+            entrance = None
+        return {"floors": floors, "entrance": entrance, "bosses": spots("bosses"),
+                "transitions": [t for t in spots("transitions") if t.get("to")],
+                "turnins": spots("turnins")}
+
+    def _media(self, texture):
+        """'Interface\\AddOns\\ForeverDungeonJournal\\Media\\X' -> the file, or None."""
+        parts = [p for p in re.split(r"[\\/]", texture) if p]
+        if FOLDER in parts:
+            parts = parts[parts.index(FOLDER) + 1:]
+        base = os.path.join(self.path, *parts)
+        for ext in (".tga", ".blp", ".png"):
+            if os.path.isfile(base + ext):
+                return base + ext
+        return None
+
+    # ---- maps -------------------------------------------------------------
+    def floors(self, name):
+        return (self.maps.get(name) or {}).get("floors") or []
+
+    def floor_image(self, name, floor):
+        """The floor's map picture as a Pillow RGB image (cropped to the
+        part the addon shows), or None."""
+        key = (name, floor)
+        if key not in self._images:
+            img = None
+            floors = self.floors(name)
+            if 1 <= floor <= len(floors) and floors[floor - 1]["file"]:
+                f = floors[floor - 1]
+                try:
+                    from PIL import Image
+                    with Image.open(f["file"]) as src:
+                        src = src.convert("RGB")
+                        img = src.crop((0, 0, max(1, round(src.width * f["right"])),
+                                        max(1, round(src.height * f["bottom"]))))
+                except Exception:          # no Pillow, or a picture it can't read
+                    img = None
+            self._images[key] = img
+        return self._images[key]
+
+    def stops(self, name, floor):
+        """The suggested stops on a floor, in order: where you arrive (the
+        entrance, or where the way down/up from the floor before comes out),
+        each boss on the floor as the addon lists them, then the way on to
+        the next floor. [(x, y, label)] in 0..1 map units."""
+        m = self.maps.get(name) or {}
+        out = []
+        e = m.get("entrance")
+        arrive = [t for t in m.get("transitions") or ()
+                  if t["floor"] == floor and t["to"] < floor]
+        if e and e["floor"] == floor:
+            out.append((e["x"], e["y"], "Entrance"))
+        elif arrive:
+            t = arrive[0]
+            out.append((t["x"], t["y"], "From floor %d" % t["to"]))
+        for b in m.get("bosses") or ():
+            if b["floor"] == floor:
+                out.append((b["x"], b["y"], b.get("name") or "Boss"))
+        onward = [t for t in m.get("transitions") or ()
+                  if t["floor"] == floor and t["to"] > floor]
+        if onward and floor < len(self.floors(name)):
+            t = min(onward, key=lambda t: t["to"])
+            out.append((t["x"], t["y"], "To floor %d" % t["to"]))
+        return out
+
+    def _grid(self, name, floor):
+        """(width, height, cost per cell or None for a wall) for route finding.
+        Corridors on these maps are drawn lighter than what is around them
+        and edged with darker lines: a cell darker than its surroundings
+        costs more, and a clearly dark edge can't be crossed."""
+        key = (name, floor)
+        if key not in self._grids:
+            img = self.floor_image(name, floor)
+            if img is None:
+                self._grids[key] = None
+            else:
+                from PIL import Image, ImageFilter
+                w = GRID
+                h = max(1, round(w * img.height / img.width))
+                grey = img.convert("L").filter(ImageFilter.MinFilter(3)).resize(
+                    (w, h), Image.BILINEAR)
+                around = grey.filter(ImageFilter.BoxBlur(12))
+                getter = getattr(grey, "get_flattened_data", None) or grey.getdata
+                cells = list(getter())
+                means = list((getattr(around, "get_flattened_data", None)
+                              or around.getdata)())
+                cost = []
+                for v, mean in zip(cells, means):
+                    d = mean - v
+                    cost.append(None if d > 28 else 1 + max(0, d + 12) ** 2 / 8.0)
+                self._grids[key] = (w, h, cost)
+        return self._grids[key]
+
+    def route(self, name, floor, stops=None):
+        """A walking route through `stops` ([(x, y), ...] in 0..1; the
+        suggested stops when None): [(points, found)] per leg, where points
+        follow the map's corridors when found is True and are just the two
+        ends (a straight line) when no way through could be traced."""
+        if stops is None:
+            if (name, floor) not in self._routes:
+                self._routes[(name, floor)] = self.route(
+                    name, floor, [(x, y) for x, y, _label in self.stops(name, floor)])
+            return self._routes[(name, floor)]
+        grid = self._grid(name, floor)
+        legs = []
+        for (ax, ay), (bx, by) in zip(stops, stops[1:]):
+            path = None
+            if grid:
+                w, h, cost = grid
+                path = _astar(cost, w, h, _cell(ax, ay, w, h), _cell(bx, by, w, h))
+            if path and len(path) > 1:
+                pts = [((x + 0.5) / grid[0], (y + 0.5) / grid[1])
+                       for x, y in _simplify(path, 1.2)]
+                pts[0], pts[-1] = (ax, ay), (bx, by)
+                legs.append((pts, True))
+            else:
+                legs.append(([(ax, ay), (bx, by)], False))
+        return legs
+
+
+def _cell(x, y, w, h):
+    return (min(w - 1, max(0, int(x * w))), min(h - 1, max(0, int(y * h))))
+
+
+def _astar(cost, w, h, start, goal, limit=400000):
+    """Cheapest 8-way path between two cells, or None. The two end cells are
+    always walkable (a boss marker sits on a picture of the boss)."""
+    if start == goal:
+        return [start]
+
+    def step_cost(cell):
+        # Near the two ends everything is walkable: markers sit on pictures
+        # of the boss or the portal, drawn darker than the floor.
+        for end in (start, goal):
+            if abs(cell[0] - end[0]) <= 4 and abs(cell[1] - end[1]) <= 4:
+                return 1.0
+        return cost[cell[1] * w + cell[0]]
+
+    best = {start: 0.0}
+    came = {}
+    todo = [(0.0, 0.0, start)]
+    gx, gy = goal
+    seen = 0
+    while todo:
+        _f, g, cell = heapq.heappop(todo)
+        if cell == goal:
+            path = [cell]
+            while path[-1] != start:
+                path.append(came[path[-1]])
+            return path[::-1]
+        if g > best.get(cell, 1e18):
+            continue
+        seen += 1
+        if seen > limit:
+            return None
+        x, y = cell
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                if not (dx or dy):
+                    continue
+                nx, ny = x + dx, y + dy
+                if not (0 <= nx < w and 0 <= ny < h):
+                    continue
+                c = step_cost((nx, ny))
+                if c is None:
+                    continue
+                ng = g + c * (1.4142 if dx and dy else 1.0)
+                if ng < best.get((nx, ny), 1e18):
+                    best[(nx, ny)] = ng
+                    came[(nx, ny)] = cell
+                    heapq.heappush(todo, (ng + ((gx - nx) ** 2 + (gy - ny) ** 2) ** 0.5,
+                                          ng, (nx, ny)))
+    return None
+
+
+def _simplify(points, tolerance):
+    """Fewer points along the same line (Ramer-Douglas-Peucker)."""
+    if len(points) < 3:
+        return list(points)
+    (x1, y1), (x2, y2) = points[0], points[-1]
+    dx, dy = x2 - x1, y2 - y1
+    length = (dx * dx + dy * dy) ** 0.5 or 1.0
+    far, at = -1.0, 0
+    for i in range(1, len(points) - 1):
+        px, py = points[i]
+        d = abs(dy * px - dx * py + x2 * y1 - y2 * x1) / length
+        if d > far:
+            far, at = d, i
+    if far <= tolerance:
+        return [points[0], points[-1]]
+    return _simplify(points[:at + 1], tolerance)[:-1] + _simplify(points[at:], tolerance)
+
+
+# --------------------------------------------------------------------------
+# Matching the journal's dungeons with AtlasLoot's
+# --------------------------------------------------------------------------
+def place_key(name):
+    """'The Shapers Terrace Forever', "Shaper's Terrace" -> 'shapersterrace'."""
+    key = re.sub(r"[^a-z]", "", (name or "").lower().replace("forever", ""))
+    return key[3:] if key.startswith("the") else key
+
+
+def same_place(a, b):
+    """Whether two dungeon names mean the same place ("Stratholme" and
+    "Stratholme: Living" do; so do "Sunken Temple" and "Sunken Temple
+    (Atal'Hakkar)")."""
+    ka, kb = place_key(a), place_key(b)
+    return bool(ka and kb) and (ka == kb or ka.startswith(kb) or kb.startswith(ka))
+
+
+# --------------------------------------------------------------------------
+# The user's own notes
+# --------------------------------------------------------------------------
+def load_notes(folder):
+    try:
+        with open(os.path.join(folder, NOTES_FILE), encoding="utf-8") as f:
+            notes = json.load(f)
+        return notes if isinstance(notes, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_notes(folder, notes):
+    """Write the notes, leaving out empty ones."""
+    tidy = {}
+    for name, entry in notes.items():
+        e = {}
+        for k, v in (entry or {}).items():
+            if isinstance(v, dict):
+                v = {kk: vv for kk, vv in v.items() if vv}
+            if v:
+                e[k] = v
+        if e:
+            tidy[name] = e
+    path = os.path.join(folder, NOTES_FILE)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(tidy, f, indent=1, ensure_ascii=False, sort_keys=True)
+    os.replace(tmp, path)

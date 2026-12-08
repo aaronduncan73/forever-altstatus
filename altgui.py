@@ -41,6 +41,7 @@ import altstatus                                        # noqa: E402
 import theme                                            # noqa: E402
 import widgets                                          # noqa: E402
 import errlog                                           # noqa: E402
+import journal                                          # noqa: E402
 from altdata import (                                  # noqa: E402
     BAGS_WARN_FREE, BOTTOM_SLOTS, BUCKETS, DIFFICULTY, DIFFICULTY_FG, DOLL_BG,
     DOLL_DIM, DUNGEON_HUBS, LEFT_SLOTS, MAIL_WARN_DAYS, QUALITY, RIGHT_SLOTS,
@@ -90,6 +91,8 @@ ADDONS = (
      "Quests done, quest rewards and quest XP"),
     ("AtlasLoot Classic", "AtlasLootClassic", None, "For upgrades",
      "Dungeon and raid drops"),
+    ("Dungeon Journal", "ForeverDungeonJournal", None, "For Dungeons",
+     "Each dungeon's bosses, loot, quests and maps"),
     ("SkillUp Forever", "SkillUpForever", None, "Optional",
      "When Forever's recipes can be learned, from a trainer or a recipe item"),
     ("Skillet", "Skillet", "Skillet.lua", "Optional",
@@ -3577,11 +3580,15 @@ def launch(sv_dir):
                   lambda _e: notebook.select() == str(zone_frame) and show_zones(),
                   add="+")
 
-    # ---- Dungeons: who can go where, and what's in it for them ---------------
-    # Every dungeon (AtlasLoot's list and level ranges) against the shown
-    # characters: who is in range, what upgrades each would get boss by boss
-    # (from Find upgrades), and the dungeon quests each can pick up first
-    # (Questie). Click a dungeon for the details.
+    # ---- Dungeons: a journal of every dungeon --------------------------------
+    # Pick a dungeon on the left; the pages on the right show it: Overview
+    # (levels, entrance, who can go), Bosses (each boss's loot and which
+    # characters a drop is an upgrade for), Quests (with the quests that lead
+    # to them), Map (the Dungeon Journal addon's map with a route) and Notes
+    # (strategies of your own, kept in dungeon-notes.json). The bosses, loot,
+    # quests and maps come from the Dungeon Journal addon when it is
+    # installed, read from it each time; without it, from AtlasLoot and Questie.
+    EVERYONE = "Everyone shown"
     dungeon_frame = ttk.Frame(notebook)
     notebook.add(dungeon_frame, text="Dungeons")
     dungeon_bar = ttk.Frame(dungeon_frame)
@@ -3590,96 +3597,279 @@ def launch(sv_dir):
     ttk.Checkbutton(dungeon_bar, text="Only dungeons someone is in range for",
                     variable=dungeon_only, command=lambda: fill_dungeons(True)
                     ).pack(side="left")
-    dungeon_check = ttk.Button(dungeon_bar, text="Check upgrades for everyone in range",
-                               command=lambda: check_dungeon_upgrades())
-    dungeon_check.pack(side="left", padx=(14, 0))
-    dungeon_note = ttk.Label(dungeon_frame, anchor="w", padding=(2, 4), justify="left")
-    dungeon_note.pack(side="top", fill="x")
-    dungeon_tab = Table("Dungeons", ("Dungeon", "Levels", "Entrance", "In range",
-                                     "Upgrades", "Quests to take"),
-                        (190, 90, 150, 230, 260, 200), set(), parent=dungeon_frame,
-                        stretch=("In range", "Upgrades", "Quests to take"))
-    dungeon_tab.frame.pack(side="top", fill="both", expand=True)
+    ttk.Label(dungeon_bar, text="For:").pack(side="left", padx=(16, 4))
+    dj_who = tk.StringVar(value=EVERYONE)
+    dj_who_pick = ttk.Combobox(dungeon_bar, textvariable=dj_who, state="readonly",
+                               width=20)
+    dj_who_pick.pack(side="left")
+    dungeon_note = ttk.Label(dungeon_bar, anchor="w", padding=(12, 0))
+    dungeon_note.pack(side="left", fill="x", expand=True)
+    dungeon_split = ttk.PanedWindow(dungeon_frame, orient="horizontal")
+    dungeon_split.pack(side="top", fill="both", expand=True)
+    dungeon_tab = Table("Dungeons", ("Dungeon", "Levels", "Who can go"),
+                        (175, 62, 170), set(), parent=dungeon_split,
+                        stretch=("Dungeon", "Who can go"))
+    dungeon_split.add(dungeon_tab.frame, weight=1)
+    dj_right = ttk.Frame(dungeon_split)
+    dungeon_split.add(dj_right, weight=3)
+    remember_split("dungeons", dungeon_split,
+                   lambda size: dungeon_split.sashpos(0, max(300, min(430, size // 3))))
+    dj_head = tk.Frame(dj_right, bg=theme.BG)
+    dj_head.pack(side="top", fill="x", padx=(8, 0))
+    dj_title = tk.Label(dj_head, bg=theme.BG, fg=theme.GOLD, anchor="w",
+                        font=theme.font(4, True), text="Pick a dungeon")
+    dj_title.pack(side="top", fill="x")
+    dj_sub = tk.Label(dj_head, bg=theme.BG, fg=theme.DIM, anchor="w", justify="left",
+                      font=theme.font(0))
+    dj_sub.pack(side="top", fill="x")
+    dj_pages = ttk.Notebook(dj_right)
+    dj_pages.pack(side="top", fill="both", expand=True, padx=(6, 0), pady=(4, 0))
+
+    def dj_text(parent, height=10):
+        box = ttk.Frame(parent)
+        text = tk.Text(box, height=height, wrap="word", relief="flat", padx=10, pady=8,
+                       font=theme.font(1), cursor="arrow", tabs=("14p", "80p"),
+                       bg=theme.PANEL, fg=theme.TEXT, insertbackground=theme.TEXT)
+        bar = ttk.Scrollbar(box, orient="vertical", command=text.yview)
+        text.configure(yscrollcommand=bar.set)
+        bar.pack(side="right", fill="y")
+        text.pack(side="left", fill="both", expand=True)
+        style_text(text)
+        return box, text
+
+    def note_text(parent, height=6):
+        """An editable Text for the user's own notes."""
+        box = ttk.Frame(parent)
+        text = tk.Text(box, height=height, wrap="word", relief="flat", padx=8, pady=6,
+                       font=theme.font(1), undo=True, bg=theme.PANEL, fg=theme.TEXT,
+                       insertbackground=theme.TEXT, selectbackground=theme.SELECT)
+        bar = ttk.Scrollbar(box, orient="vertical", command=text.yview)
+        text.configure(yscrollcommand=bar.set)
+        bar.pack(side="right", fill="y")
+        text.pack(side="left", fill="both", expand=True)
+        return box, text
+
+    # Overview
+    dj_over_box, dj_over = dj_text(dj_pages)
+    dj_pages.add(dj_over_box, text="Overview")
+
+    # Bosses: the list of bosses, the picked boss's loot, its strategy
+    dj_boss_page = ttk.Frame(dj_pages)
+    dj_pages.add(dj_boss_page, text="Bosses")
+    dj_boss_split = ttk.PanedWindow(dj_boss_page, orient="horizontal")
+    dj_boss_split.pack(fill="both", expand=True)
+    dj_boss_tab = Table("Bosses", ("#", "Boss", "Level"), (30, 190, 50), {"#", "Level"},
+                        parent=dj_boss_split, stretch=("Boss",))
+    dj_boss_tab.footer.pack_forget()
+    dj_boss_split.add(dj_boss_tab.frame, weight=1)
+    dj_loot_box = ttk.Frame(dj_boss_split)
+    dj_boss_split.add(dj_loot_box, weight=3)
+    remember_split("dungeon bosses", dj_boss_split,
+                   lambda size: dj_boss_split.sashpos(0, max(220, min(300, size // 3))))
+    dj_loot_bar = ttk.Frame(dj_loot_box)
+    dj_loot_bar.pack(side="top", fill="x", pady=(2, 2))
+    dj_useful_only = tk.BooleanVar(value=False)
+    ttk.Checkbutton(dj_loot_bar, text="Only drops that are an upgrade for someone",
+                    variable=dj_useful_only, command=lambda: show_boss()).pack(side="left")
+    dj_loot_note = ttk.Label(dj_loot_bar, anchor="w", padding=(10, 0))
+    dj_loot_note.pack(side="left", fill="x", expand=True)
+    dj_loot_split = ttk.PanedWindow(dj_loot_box, orient="vertical")
+    dj_loot_split.pack(side="top", fill="both", expand=True)
+    dj_loot_tab = Table("Loot", ("Item", "Slot", "Upgrade for"), (200, 130, 220),
+                        set(), parent=dj_loot_split, stretch=("Item", "Upgrade for"))
+    dj_loot_tab.footer.pack_forget()
+    dj_loot_split.add(dj_loot_tab.frame, weight=3)
+    dj_strat_box = ttk.Frame(dj_loot_split)
+    dj_loot_split.add(dj_strat_box, weight=2)
+    dj_strat_label = ttk.Label(dj_strat_box, text="Strategy", anchor="w",
+                               padding=(2, 4, 0, 2))
+    dj_strat_label.pack(side="top", fill="x")
+    dj_strat_wrap, dj_strat = note_text(dj_strat_box, height=5)
+    dj_strat_wrap.pack(side="top", fill="both", expand=True)
+
+    # Quests: the dungeon's quests, then the picked one with its lead-in
+    dj_quest_page = ttk.Frame(dj_pages)
+    dj_pages.add(dj_quest_page, text="Quests")
+    dj_quest_split = ttk.PanedWindow(dj_quest_page, orient="vertical")
+    dj_quest_split.pack(fill="both", expand=True)
+    dj_quest_tab = Table("Dungeon quests", ("Quest", "Level", "Side", "Status"),
+                         (230, 55, 70, 220), {"Level"}, parent=dj_quest_split,
+                         stretch=("Quest", "Status"))
+    dj_quest_tab.footer.pack_forget()
+    dj_quest_split.add(dj_quest_tab.frame, weight=2)
+    dj_quest_box, dj_quest_text = dj_text(dj_quest_split)
+    dj_quest_split.add(dj_quest_box, weight=3)
+    remember_split("dungeon quests", dj_quest_split)
+
+    # Map
+    dj_map_page = ttk.Frame(dj_pages)
+    dj_pages.add(dj_map_page, text="Map")
+    dj_map_bar = ttk.Frame(dj_map_page)
+    dj_map_bar.pack(side="top", fill="x", pady=(2, 2))
+    dj_floor = tk.StringVar()
+    dj_floor_pick = ttk.Combobox(dj_map_bar, textvariable=dj_floor, state="readonly",
+                                 width=26)
+    dj_floor_pick.pack(side="left")
+    dj_edit = tk.BooleanVar(value=False)
+    ttk.Checkbutton(dj_map_bar, text="Draw my own route", variable=dj_edit,
+                    command=lambda: draw_map()).pack(side="left", padx=(12, 0))
+    dj_reset = ttk.Button(dj_map_bar, text="Back to the suggested route",
+                          command=lambda: reset_route())
+    dj_reset.pack(side="left", padx=(8, 0))
+    dj_map_note = ttk.Label(dj_map_bar, anchor="w", padding=(10, 0))
+    dj_map_note.pack(side="left", fill="x", expand=True)
+    dj_map = tk.Canvas(dj_map_page, bg=theme.PANEL, highlightthickness=0)
+    dj_map.pack(side="top", fill="both", expand=True)
+    dj_legend = tk.Label(dj_map_page, bg=theme.BG, fg=theme.TEXT, anchor="w",
+                         justify="left", font=theme.font(0))
+    dj_legend.pack(side="top", fill="x", padx=4, pady=(2, 2))
+
+    # Notes
+    dj_notes_page = ttk.Frame(dj_pages)
+    dj_pages.add(dj_notes_page, text="Notes")
+    ttk.Label(dj_notes_page, text="The way through and general notes", anchor="w",
+              padding=(2, 4, 0, 2)).pack(side="top", fill="x")
+    dj_general_wrap, dj_general = note_text(dj_notes_page, height=8)
+    dj_general_wrap.pack(side="top", fill="both", expand=True)
+    ttk.Label(dj_notes_page, text="Trash: the packs between bosses", anchor="w",
+              padding=(2, 8, 0, 2)).pack(side="top", fill="x")
+    dj_trash_wrap, dj_trash = note_text(dj_notes_page, height=8)
+    dj_trash_wrap.pack(side="top", fill="both", expand=True)
+    ttk.Label(dj_notes_page, foreground=theme.DIM, anchor="w", padding=(2, 4),
+              text="Saved as you type, in dungeon-notes.json beside this program. Boss "
+                   "strategies are on the Bosses page, under each boss's loot."
+              ).pack(side="top", fill="x")
+
     add_help(dungeon_frame, "Dungeons",
-             "Every dungeon from AtlasLoot with its level range (enter from, then the "
-             "levels it suits) and where its entrance is (Questie). In range lists the "
-             "shown characters it suits now (within two levels below its range), with "
-             "\"soon\" for those a few levels short. Upgrades lists, for those characters, "
-             "how many items from its bosses and its quests beat what they wear, and the "
-             "best gain: press Check upgrades for everyone in range to run Find upgrades "
-             "for each of them (as on the Equipment tab, with each one's role). Quests to "
-             "take counts the dungeon quests each can pick up now: take them before going "
-             "in. Click a dungeon for the details: the group by role, each character's "
-             "upgrades boss by boss, and where to pick up each quest.")
-    dungeon_rows = {}                    # table row -> dungeon dict
-    dungeon_state = {"dirty": True}
+             "Every dungeon, lowest first, with its level range and the shown characters "
+             "it suits now (\"soon\" for those a few levels short). Pick one to see it on "
+             "the pages on the right. With the Dungeon Journal addon installed, its "
+             "bosses, loot, quests and maps are used (read from your AddOns folder each "
+             "time, nothing is copied); without it, AtlasLoot's drops and Questie's "
+             "quests. For: shows one character's view (their upgrades and quests) "
+             "instead of everyone's.")
+    add_help(dungeon_frame, "Bosses",
+             "Each boss in the order the journal lists them, with its loot. Upgrade for "
+             "names the characters a drop would be an upgrade for, scored as Find "
+             "upgrades does (each one's role and stat weights), with the gain in points. "
+             "The first time a dungeon is opened its drops are checked (item stats come "
+             "from the Wowhead cache, fetched if automatic downloads are on). Click a drop "
+             "for its details. Write your own tactics for the boss under Strategy.")
+    add_help(dungeon_frame, "Quests",
+             "The dungeon's quests, with where each is picked up and handed in. Status is "
+             "for the character picked in For: (or everyone shown): done, in the log, can "
+             "take it, needs a level, or after an earlier quest. Click a quest to see its "
+             "objective, rewards (and who they are an upgrade for) and the chain of "
+             "quests that lead to it, from Questie.")
+    add_help(dungeon_frame, "Map",
+             "The Dungeon Journal's map of each floor: the entrance in green, bosses "
+             "numbered in red (rare spawns in grey), the ways between floors in yellow. "
+             "The cyan line is a suggested route: entrance, then each boss in the "
+             "journal's order, traced along the corridors drawn on the map (a dashed line "
+             "where no way through could be traced). It is a guess from the picture, not "
+             "from the game: tick Draw my own route and click the map to lay out stops of "
+             "your own (right-click takes the last one off); the line goes straight from "
+             "stop to stop, so add a stop at each turn. Your route is saved. Click a boss "
+             "to see its loot.")
+    add_help(dungeon_frame, "Notes",
+             "Your own notes for the dungeon: the way through and tactics for the trash. "
+             "They're saved as you type.")
+
+    dungeon_rows = {}                    # table row -> dungeon entry
+    dungeon_state = {"dirty": True, "picked": None, "boss": None, "quest": None,
+                     "journal": None, "journal_tried": False, "notes": None}
     upgrade_hooks = []                   # called with (who) after Find upgrades
+    loot_gains = {}                      # itemID -> {who: gain}, from the journal pages
+    dj_fits = {}                         # dungeon name -> {who: {itemID: gain}}
+    dj_boss_rows, dj_loot_rows, dj_quest_rows = {}, {}, {}
+    dj_clicks = []                       # (table, show) wired up with on_click below
+
+    def the_journal():
+        """The Dungeon Journal addon's data, read on first use (None without it)."""
+        if not dungeon_state["journal_tried"]:
+            dungeon_state["journal_tried"] = True
+            path = journal.find(sv_dir)
+            if path:
+                try:
+                    dungeon_state["journal"] = journal.Journal(path)
+                except Exception:
+                    errlog.note()
+        return dungeon_state["journal"]
+
+    def notes():
+        if dungeon_state["notes"] is None:
+            dungeon_state["notes"] = journal.load_notes(HERE)
+        return dungeon_state["notes"]
+
+    def note_entry(name):
+        return notes().setdefault(name, {})
+
+    def save_notes_soon():
+        if dungeon_state.get("saving"):
+            root.after_cancel(dungeon_state["saving"])
+        dungeon_state["saving"] = root.after(800, save_notes_now)
+
+    def save_notes_now():
+        dungeon_state["saving"] = None
+        try:
+            journal.save_notes(HERE, notes())
+        except OSError as err:
+            errlog.note()
+            dungeon_note.configure(text="Could not save the notes: %s" % err)
 
     def dungeon_list():
+        """[entry] for every dungeon: name, key, levels (enter, low, high),
+        forever, al (AtlasLoot's dungeon or None), fdj (the journal's or None)."""
         plan = quest_planner()
-        if plan is None:
-            return []
-        return [d for d in plan.dungeons if not d["raid"]]
-
-    def results_for(who):
-        """This character's last Find upgrades rows, or None."""
-        row = by_name.get(who) or {}
-        results = planner["results"]
-        key = (who, role_for(who, row["class"]), levels_ahead()) if row else None
-        found = results.get(key)
-        if found is None:
-            found = next((v for k, v in results.items() if k[0] == who), None)
-        return found[0] if found else None
+        al = [d for d in plan.dungeons if not d["raid"]] if plan else []
+        j = the_journal()
+        out, used = [], set()
+        for name in (j.order if j else ()):
+            rec = j.dungeons[name]
+            match = next((d for d in al if journal.same_place(d["name"], name) and
+                          d["key"] not in used), None)
+            if match:
+                used.add(match["key"])
+            low, high = rec["levels"] or (match["levels"][1:] if match else (1, 60))
+            enter = min(match["levels"][0], low) if match else low
+            out.append({"name": name, "key": match["key"] if match else
+                        journal.place_key(name), "levels": (enter, low, high),
+                        "forever": match["forever"] if match else False,
+                        "al": match, "fdj": rec})
+        for d in al:
+            if d["key"] not in used:
+                out.append({"name": d["name"], "key": d["key"], "levels": d["levels"],
+                            "forever": d["forever"], "al": d, "fdj": None})
+        return out
 
     def faction_of(who):
         return "H" if (by_name.get(who) or {}).get("race") in gearplan.HORDE_RACES else "A"
 
-    def can_enter(d, who):
+    def can_enter(e, who):
         blocked = gearplan.ALLIANCE_ONLY if faction_of(who) == "H" else gearplan.HORDE_ONLY
-        return d["key"] not in blocked
+        return e["key"] not in blocked
 
-    def standing_for(d, who):
+    def standing_for(e, who):
         row = by_name.get(who) or {}
-        if not row or not can_enter(d, who):
+        if not row or not can_enter(e, who):
             return None
-        return gearplan.in_range(d["levels"], row["level"])
+        return gearplan.in_range(e["levels"], row["level"])
 
-    def dungeon_upgrades(d, who):
-        """[(row, source)] of this character's upgrades from the dungeon."""
-        rows = results_for(who)
-        if rows is None:
-            return None
-        out = []
-        for r in rows:
-            for src in r["sources"]:
-                if gearplan.dungeon_source(src, d["name"]):
-                    out.append((r, src))
-                    break
-        return out
+    def dj_people():
+        """The characters the pages are for: the one picked in For:, or
+        everyone shown."""
+        who = dj_who.get()
+        return [who] if who in by_name and who in visible() else visible()
 
-    def dungeon_quest_list(d, who):
-        zx = quest_zone_xp()
-        plan = planner.get("obj")
-        row = by_name.get(who) or {}
-        if zx is None or plan is None or not row:
-            return []
-        key = ("dq", d["key"], who, row["level"])
-        cache = planner.setdefault("dungeon_quests", {})
-        if key not in cache:
-            try:
-                cache[key] = zx.dungeon_quests(d["name"], row["class"], row["race"],
-                                               row["level"], plan.completed.get(who, set()),
-                                               also=d["key"])
-            except Exception:
-                errlog.note()
-                cache[key] = []
-        return cache[key]
-
-    def entrance_text(d):
+    def entrance_text(e):
         zx = quest_zone_xp()
         if zx is None:
             return ""
-        doors = zx.entrance(d["name"], d["key"])
+        try:
+            doors = zx.entrance(e["al"]["name"] if e["al"] else e["name"], e["key"])
+        except Exception:
+            errlog.note()
+            doors = []
         if not doors:
             return ""
         zone, x, y = doors[0]
@@ -3694,65 +3884,55 @@ def launch(sv_dir):
             dungeon_state["dirty"] = True
             return
         dungeon_state["dirty"] = False
+        names = [EVERYONE] + visible()
+        dj_who_pick.configure(values=names)
+        if dj_who.get() not in names:
+            dj_who.set(EVERYONE)
         dungeon_tab.clear()
         dungeon_rows.clear()
-        dungeons = dungeon_list()
-        if not dungeons:
-            dungeon_note.configure(text="Dungeons need AtlasLoot and Questie.")
+        entries = dungeon_list()
+        if not entries:
+            dungeon_note.configure(text="Dungeons need the Dungeon Journal addon, or "
+                                        "AtlasLoot and Questie.")
             return
-        who_list = visible()
-        unchecked = set()
-        shown_rows = 0
-        for d in dungeons:
-            here = [(w, standing_for(d, w)) for w in who_list]
+        people = dj_people()
+        shown_rows, pick_iid = 0, None
+        for e in entries:
+            here = [(w, standing_for(e, w)) for w in people]
             now = sorted((w for w, st in here if st == "in range"),
                          key=lambda w: -by_name[w]["level"])
             soon = [w for w, st in here if st == "soon"]
-            if dungeon_only.get() and not now and not soon:
+            if dungeon_only.get() and not now and not soon and \
+                    e["name"] != dungeon_state["picked"]:
                 continue
-            enter, low, high = d["levels"]
-            levels = "%d-%d" % (low, high) + (" (%d)" % enter if enter < low else "")
+            enter, low, high = e["levels"]
+            levels = "%d-%d" % (low, high)
             reach = ", ".join("%s %d" % (w, by_name[w]["level"]) for w in now)
             if soon:
                 reach += ("; " if reach else "") + "soon: " + ", ".join(soon)
-            ups, best_all = [], 0
-            for w in now:
-                found = dungeon_upgrades(d, w)
-                if found is None:
-                    unchecked.add(w)
-                    continue
-                if found:
-                    best = max(r["gain"] for r, _s in found)
-                    best_all = max(best_all, best)
-                    ups.append("%s %d (+%.1f)" % (w, len(found), best))
-            upgrades = ", ".join(ups)
-            missing = [w for w in now if w in unchecked]
-            if missing:
-                upgrades += ("; " if upgrades else "") + "%d not checked" % len(missing)
-            quests, total = [], 0
-            for w in now + soon:
-                ready = sum(1 for _q, st in dungeon_quest_list(d, w) if st == "ready")
-                if ready:
-                    quests.append("%s %d" % (w, ready))
-                    total += ready
-            name = d["name"] + (" (Forever)" if d["forever"] else "")
-            iid = dungeon_tab.add(
-                (name, levels, entrance_text(d), reach, upgrades, ", ".join(quests)),
-                {"Dungeon": (low, name.lower()), "Levels": (low, high),
-                 "Entrance": entrance_text(d).lower(), "In range": len(now),
-                 "Upgrades": best_all, "Quests to take": total},
-                tags=("gain",) if best_all else ())
-            dungeon_rows[iid] = d
+            iid = dungeon_tab.add((e["name"], levels, reach),
+                                  {"Dungeon": (low, e["name"].lower()),
+                                   "Levels": (low, high), "Who can go": len(now)},
+                                  tags=("gain",) if now else ())
+            dungeon_rows[iid] = e
+            if e["name"] == dungeon_state["picked"]:
+                pick_iid = iid
             shown_rows += 1
         if not dungeon_tab.last_sort:
             dungeon_tab.sort("Levels", toggle=False)
         else:
             dungeon_tab.resort()
-        note = "%d dungeons" % shown_rows
-        if unchecked:
-            note += ("   \u00b7   upgrades not checked yet for %s: press Check upgrades for "
-                     "everyone in range" % ", ".join(sorted(unchecked)))
-        dungeon_note.configure(text=note)
+        j = the_journal()
+        dungeon_note.configure(text="%d dungeons%s" % (
+            shown_rows, "" if j else "   ·   install the Dungeon Journal addon for "
+            "bosses, quests and maps"))
+        if pick_iid:
+            dungeon_tab.tree.selection_set(pick_iid)
+            show_dungeon(dungeon_rows[pick_iid], keep=True)
+        elif dungeon_rows and not dungeon_state["picked"]:
+            first = dungeon_tab.tree.get_children()[0]
+            dungeon_tab.tree.selection_set(first)
+            show_dungeon(dungeon_rows[first])
 
     dungeon_tab.tree.tag_configure("gain", foreground=theme.GOOD)
 
@@ -3765,155 +3945,762 @@ def launch(sv_dir):
             pass
     notebook.bind("<<NotebookTabChanged>>", dungeon_tab_shown, add="+")
 
-    dungeon_queue = []
-
-    def check_dungeon_upgrades():
-        """Find upgrades for every shown character in range of a shown
-        dungeon who hasn't been checked, one after another."""
-        wanted = []
-        for d in dungeon_rows.values():
-            for w in visible():
-                if standing_for(d, w) == "in range" and results_for(w) is None \
-                        and w not in wanted:
-                    wanted.append(w)
-        if not wanted:
-            dungeon_note.configure(text="Everyone in range has been checked.")
-            return
-        dungeon_queue[:] = wanted
-        dungeon_check.state(["disabled"])
-        next_dungeon_check()
-
-    def next_dungeon_check(_who=None):
-        if not dungeon_queue:
-            dungeon_check.state(["!disabled"])
-            fill_dungeons(True)
-            return
-        if fetching["busy"]:
-            root.after(1000, next_dungeon_check)
-            return
-        who = dungeon_queue.pop(0)
-        dungeon_note.configure(text="Checking upgrades for %s (%d more to go)..." % (
-            who, len(dungeon_queue)))
-        find_upgrades(who)
-
-    def dungeon_hook(who):
-        if dungeon_queue or dungeon_check.instate(["disabled"]):
-            root.after(200, next_dungeon_check)
-        else:
-            dungeon_state["dirty"] = True
-            dungeon_tab_shown()
+    def dungeon_hook(_who):
+        dungeon_state["dirty"] = True
+        dungeon_tab_shown()
     upgrade_hooks.append(dungeon_hook)
 
-    def open_dungeon(d):
-        """A dungeon in the details panel: levels and entrance, the group by
-        role, each character's upgrades boss by boss, and its quests."""
-        text = detail_window(("dungeon", d["key"]), d["name"], lambda: open_dungeon(d))
-        if text is None:
-            return
-        enter, low, high = d["levels"]
-        parts = [(d["name"] + "\n", "head"),
-                 ("Levels %d-%d, can enter from %d%s\n" % (
-                     low, high, enter, "   \u00b7   a Forever dungeon" if d["forever"]
-                     else ""), "dim")]
-        door = entrance_text(d)
-        if door:
-            parts.append(("Entrance: %s\n" % door, ""))
-        parts.append(("%d bosses with loot (AtlasLoot)\n" % len(d["bosses"]), "dim"))
+    def on_dj_who(_event=None):
+        fill_dungeons(True)
+    dj_who_pick.bind("<<ComboboxSelected>>", on_dj_who)
 
-        who_list = visible()
-        now = sorted((w for w in who_list if standing_for(d, w) == "in range"),
+    def picked_entry():
+        name = dungeon_state["picked"]
+        return next((e for e in dungeon_rows.values() if e["name"] == name), None)
+
+    def show_dungeon(e, keep=False):
+        """Fill every page for dungeon entry `e`."""
+        if not keep or dungeon_state["picked"] != e["name"]:
+            dungeon_state["boss"] = dungeon_state["quest"] = None
+        changed = dungeon_state["picked"] != e["name"]
+        dungeon_state["picked"] = e["name"]
+        enter, low, high = e["levels"]
+        dj_title.configure(text=e["name"])
+        sub = "Levels %d-%d" % (low, high)
+        if enter < low:
+            sub += ", can enter from %d" % enter
+        if e["fdj"] and e["fdj"]["location"]:
+            sub += "   ·   " + e["fdj"]["location"]
+        if e["forever"]:
+            sub += "   ·   a Forever dungeon"
+        dj_sub.configure(text=sub)
+        show_overview(e)
+        show_bosses(e)
+        show_quests(e)
+        load_notes_for(e)
+        if changed:
+            dj_floor.set("")
+        show_map(e)
+        check_loot(e)
+
+    def dungeon_picked(iid):
+        if iid in dungeon_rows:
+            dungeon_tab.tree.selection_set(iid)
+            show_dungeon(dungeon_rows[iid])
+    dj_clicks.append((dungeon_tab, dungeon_picked))
+
+    # ---- the bosses and what they drop ----------------------------------------
+    def bosses_of(e):
+        """[{name, level, rare, trash, description, loot: [{id, name, slot}]}]."""
+        if e["fdj"]:
+            return [b for b in e["fdj"]["bosses"] if not b["hidden"]]
+        if e["al"]:
+            return [{"name": b["name"], "level": None, "rare": False, "trash": False,
+                     "description": "", "loot": [{"id": i, "name": "", "slot": ""}
+                                                 for i in b["items"]]}
+                    for b in e["al"]["bosses"]]
+        return []
+
+    def reward_ids(e):
+        if not e["fdj"]:
+            return []
+        return [r["id"] for q in e["fdj"]["quests"] for r in q["reward_items"]]
+
+    def check_loot(e):
+        """Score every drop and quest reward of the dungeon for each shown
+        character (as Find upgrades would), in the background."""
+        name = e["name"]
+        if name in dj_fits or not gearplan or dungeon_state.get("checking") == name:
+            show_fit_note(e)
+            return
+        people = [w for w in visible() if can_enter(e, w) and
+                  by_name[w]["level"] >= e["levels"][1] - 6]
+        if not people:
+            dj_fits[name] = {}
+            show_fit_note(e)
+            return
+        ids = sorted({it["id"] for b in bosses_of(e) for it in b["loot"]} |
+                     set(reward_ids(e)))
+        dungeon_state["checking"] = name
+        dj_loot_note.configure(text="Checking the drops for %s..." % ", ".join(people))
+        download = bool(wowhead and auto_var.get() and not fetching["busy"])
+        if download:
+            fetching["busy"] = True
+
+        def work():
+            fits = {}
+            try:
+                plan = quest_planner()
+                if plan is None:
+                    raise RuntimeError("Questie's data could not be read")
+                if download:
+                    wowhead.prime(ids, with_icons=False)
+                cache = wowhead.load_cache() if wowhead else {}
+                tips = {i: (cache.get(str(i)) or {}).get("lines") for i in ids}
+                itemdb = item_db()
+                source = [{"kind": "dungeon", "name": name, "boss": ""}]
+                found = {i: source for i in ids}
+                for who in people:
+                    row = by_name[who]
+                    gear = equipment.get(who, {}).get("slots", {})
+                    worn = {sid: it["item_id"] for sid, it in gear.items()}
+                    links = {sid: it.get("link") for sid, it in gear.items()}
+                    # Gear they could wear by the time they go: within the
+                    # usual few levels, or by the dungeon's lowest level.
+                    ahead = max(levels_ahead(), e["levels"][1] - row["level"])
+                    rows, _places, _cur = plan.upgrades(
+                        row["class"], row["level"], role_for(who, row["class"]), worn,
+                        tips, found, ahead=ahead, itemdb=itemdb, links=links)
+                    best = {}
+                    for r in rows:
+                        if r["item"] in found:
+                            best[r["item"]] = max(best.get(r["item"], 0), r["gain"])
+                    fits[who] = best
+            except Exception as err:
+                errlog.note()
+                root.after(0, lambda err=err: done(None, err))
+                return
+            root.after(0, lambda: done(fits, None))
+
+        def done(fits, err):
+            if download:
+                fetching["busy"] = False
+                root.after(0, drain_fetch_queue)
+            dungeon_state["checking"] = None
+            if err is not None:
+                dj_loot_note.configure(text="Could not check the drops: %s" % err)
+                return
+            dj_fits[name] = fits
+            for who, best in fits.items():
+                for item_id, gain in best.items():
+                    loot_gains.setdefault(item_id, {})[who] = gain
+            if wowhead:
+                art["cache"] = wowhead.load_cache()
+            if dungeon_state["picked"] == name:
+                current = picked_entry()
+                if current:
+                    show_overview(current)
+                    show_bosses(current)
+                    show_quests(current)
+                    show_fit_note(current)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def show_fit_note(e):
+        if dungeon_state.get("checking") == e["name"]:
+            return
+        fits = dj_fits.get(e["name"])
+        if fits is None:
+            dj_loot_note.configure(text="")
+        elif not fits:
+            dj_loot_note.configure(text="Nobody shown is near its level.")
+        else:
+            dj_loot_note.configure(text="Checked for %s." % ", ".join(sorted(fits)))
+
+    def gains_for(e, item_id):
+        """[(who, gain)] best first, for the people the pages are for."""
+        fits = dj_fits.get(e["name"]) or {}
+        people = set(dj_people())
+        return sorted(((w, g[item_id]) for w, g in fits.items()
+                       if w in people and item_id in g), key=lambda t: -t[1])
+
+    def gains_text(gains):
+        return ", ".join("%s +%.1f" % (w, g) for w, g in gains)
+
+    def show_bosses(e):
+        dj_boss_tab.clear()
+        dj_boss_rows.clear()
+        bosses = bosses_of(e)
+        keep = None
+        for n, b in enumerate(bosses, 1):
+            useful = any(gains_for(e, it["id"]) for it in b["loot"])
+            label = b["name"] + (" (rare)" if b["rare"] else "")
+            tags = ("gain",) if useful else ("dim",) if b["rare"] or b["trash"] else ()
+            iid = dj_boss_tab.add(("" if b["trash"] else str(n), label,
+                                   b.get("level") or ""),
+                                  {"#": n, "Boss": label.lower(),
+                                   "Level": int(re.sub(r"\D", "", str(b.get("level")))
+                                                or 0) if b.get("level") else 0},
+                                  tags=tags)
+            dj_boss_rows[iid] = b
+            if b["name"] == dungeon_state["boss"]:
+                keep = iid
+        if keep is None and dj_boss_rows:
+            keep = next(iter(dj_boss_rows))
+        if keep:
+            dj_boss_tab.tree.selection_set(keep)
+            dungeon_state["boss"] = dj_boss_rows[keep]["name"]
+        show_boss()
+
+    dj_boss_tab.tree.tag_configure("gain", foreground=theme.GOOD)
+    dj_boss_tab.tree.tag_configure("dim", foreground=theme.DIM)
+
+    def picked_boss():
+        e = picked_entry()
+        if not e:
+            return None, None
+        b = next((b for b in bosses_of(e) if b["name"] == dungeon_state["boss"]), None)
+        return e, b
+
+    def show_boss():
+        save_strategy()
+        dj_loot_tab.clear()
+        dj_loot_rows.clear()
+        e, b = picked_boss()
+        dungeon_state["strategy_for"] = None
+        dj_strat.delete("1.0", "end")
+        if not b:
+            dj_strat_label.configure(text="Strategy")
+            return
+        for it in b["loot"]:
+            gains = gains_for(e, it["id"])
+            if dj_useful_only.get() and not gains:
+                continue
+            name = it.get("name") or item_name(it["id"])
+            iid = dj_loot_tab.add((name, it.get("slot") or "", gains_text(gains)),
+                                  {"Item": name.lower(), "Slot": (it.get("slot") or "").lower(),
+                                   "Upgrade for": gains[0][1] if gains else 0},
+                                  tags=("gain",) if gains else ())
+            dj_loot_rows[iid] = it["id"]
+        if dj_loot_tab.last_sort:
+            dj_loot_tab.resort()
+        text = (note_entry(e["name"]).get("bosses") or {}).get(b["name"], "")
+        dj_strat_label.configure(text="Strategy for %s%s" % (
+            b["name"], "  (the journal says: %s)" % b["description"]
+            if b.get("description") else ""))
+        dj_strat.insert("1.0", text)
+        dj_strat.edit_reset()
+        dungeon_state["strategy_for"] = (e["name"], b["name"])
+
+    dj_loot_tab.tree.tag_configure("gain", foreground=theme.GOOD)
+
+    def save_strategy(_event=None):
+        key = dungeon_state.get("strategy_for")
+        if not key:
+            return
+        text = dj_strat.get("1.0", "end").strip()
+        bosses = note_entry(key[0]).setdefault("bosses", {})
+        if bosses.get(key[1], "") != text:
+            bosses[key[1]] = text
+            save_notes_soon()
+
+    dj_strat.bind("<KeyRelease>", save_strategy)
+    dj_strat.bind("<FocusOut>", save_strategy)
+
+    def boss_picked(iid):
+        if iid in dj_boss_rows:
+            dj_boss_tab.tree.selection_set(iid)
+            dungeon_state["boss"] = dj_boss_rows[iid]["name"]
+            show_boss()
+    dj_clicks.append((dj_boss_tab, boss_picked))
+    dj_clicks.append((dj_loot_tab, lambda iid: iid in dj_loot_rows and open_item(
+        dj_loot_rows[iid])))
+
+    # ---- Overview ---------------------------------------------------------------
+    def show_overview(e):
+        enter, low, high = e["levels"]
+        parts = []
+        if e["fdj"] and e["fdj"]["description"]:
+            parts.append((e["fdj"]["description"] + "\n\n", ""))
+        door = entrance_text(e)
+        if door or (e["fdj"] and e["fdj"]["location"]):
+            parts.append(("Entrance: ", "sub"))
+            parts.append(("%s\n" % "  ·  ".join(
+                x for x in ((e["fdj"] or {}).get("location"), door) if x), ""))
+        bosses = bosses_of(e)
+        named = [b for b in bosses if not b["trash"] and not b["rare"]]
+        parts.append(("%d bosses" % len(named), "dim"))
+        rares = [b for b in bosses if b["rare"]]
+        if rares:
+            parts.append((", %d rare" % len(rares), "dim"))
+        if e["fdj"]:
+            parts.append((", %d quests" % len(
+                [q for q in e["fdj"]["quests"] if not q["hidden"]]), "dim"))
+        parts.append(("\n", ""))
+
+        who_list = dj_people()
+        here = {w: standing_for(e, w) for w in who_list}
+        now = sorted((w for w in who_list if here[w] == "in range"),
                      key=lambda w: -by_name[w]["level"])
-        soon = [w for w in who_list if standing_for(d, w) == "soon"]
         parts.append(("\nWho can go\n", "sub"))
         if not now:
-            parts.append(("None of the shown characters is in range.\n", "dim"))
+            parts.append(("Nobody shown is in range.\n", "dim"))
         groups = defaultdict(list)
         for w in now:
             row = by_name[w]
             role = role_for(w, row["class"])
-            groups[gearplan.group_role(role)].append("%s (%d %s, %s)" % (
-                w, row["level"], row["class"], role))
+            groups[gearplan.group_role(role)].append((w, row, role))
         for kind in ("Tank", "Healer", "Damage"):
             if groups.get(kind):
                 parts.append(("%s: " % kind, "sub"))
-                parts.append((", ".join(groups[kind]) + "\n", ""))
-        if now and not groups.get("Tank"):
-            parts.append(("No tank among them (set roles on the Equipment tab).\n", "dim"))
-        if now and not groups.get("Healer"):
-            parts.append(("No healer among them.\n", "dim"))
-        if soon:
-            parts.append(("Soon: %s\n" % ", ".join(
-                "%s (%d)" % (w, by_name[w]["level"]) for w in soon), "dim"))
-
-        parts.append(("\nUpgrades\n", "sub"))
-        if not now:
-            parts.append(("Nobody in range.\n", "dim"))
-        boss_order = {b["name"]: n for n, b in enumerate(d["bosses"])}
-        for w in now:
-            found = dungeon_upgrades(d, w)
-            parts.append((w, "", ("char", w)))
-            if found is None:
-                parts.append(("  not checked yet (Check upgrades for everyone in range)\n",
-                              "dim"))
-                continue
-            if not found:
-                parts.append(("  nothing better than what they wear\n", "dim"))
-                continue
-            parts.append(("\n", ""))
-            by_boss = defaultdict(list)
-            for r, src in found:
-                where = src.get("boss") if src["kind"] in ("dungeon", "raid") else \
-                    "Quest: %s" % src["name"]
-                by_boss[where].append((r, src))
-            for where in sorted(by_boss, key=lambda b: (b.startswith("Quest"),
-                                                         boss_order.get(b, 99), b)):
-                parts.append(("   %s: " % where, "dim"))
-                for n, (r, src) in enumerate(sorted(by_boss[where],
-                                                    key=lambda t: -t[0]["gain"])):
+                for n, (w, row, role) in enumerate(groups[kind]):
                     if n:
-                        parts.append((", ", "dim"))
-                    parts.append((item_name(r["item"]), "", ("item", r["item"])))
-                    chance = " %.0f%%" % src["chance"] if src.get("chance") else ""
-                    parts.append((" +%.1f%s" % (r["gain"], chance), "gain"))
-                parts.append(("\n", ""))
-
-        parts.append(("\nDungeon quests\n", "sub"))
-        plan = planner.get("obj")
-        any_quest = False
-        for w in now + soon:
-            quests = dungeon_quest_list(d, w)
-            if not quests:
-                continue
-            any_quest = True
-            parts.append((w, "", ("char", w)))
-            parts.append(("\n", ""))
-            for qid, state in quests[:12]:
-                info = (quest_zone_xp().info(qid) or {}) if quest_zone_xp() else {}
-                parts.append(("   ", ""))
-                parts.append((info.get("name") or "quest %d" % qid, "", ("quest", qid)))
-                parts.append(("  [%d]  " % (info.get("level") or 0), "dim"))
-                if state == "ready":
-                    try:
-                        dd = plan.db.quest_details(qid, plan.zones) or {}
-                    except Exception:
-                        errlog.note()
-                        dd = {}
-                    starts = [("%s, %s" % (name, zone) if zone else name)
-                              for _k, _x, name, zone in (dd.get("starts") or [])[:2]]
-                    parts.append(("take it from %s\n" % (" or ".join(starts) or
-                                                          "someone Questie doesn't know"),
-                                  ""))
-                elif state == "level":
-                    parts.append(("needs level %d\n" % info.get("req", 0), "dim"))
-                else:
-                    parts.append(("after an earlier quest (click it for the chain)\n",
+                        parts.append((", ", ""))
+                    parts.append((w, "", ("char", w)))
+                    parts.append((" (%d %s, %s)" % (row["level"], row["class"], role),
                                   "dim"))
-            if len(quests) > 12:
-                parts.append(("   and %d more\n" % (len(quests) - 12), "dim"))
-        if not any_quest:
-            parts.append(("None for the characters in range (or Questie has none).\n",
-                          "dim"))
-        rich_text(text, parts)
+                parts.append(("\n", ""))
+        if len(now) > 1 and not groups.get("Tank"):
+            parts.append(("No tank among them (set roles on the Equipment tab).\n", "dim"))
+        if len(now) > 1 and not groups.get("Healer"):
+            parts.append(("No healer among them.\n", "dim"))
+        for label, kind in (("Soon", "soon"), ("Above its levels", "above")):
+            names = [w for w in who_list if here[w] == kind]
+            if names:
+                parts.append(("%s: %s\n" % (label, ", ".join(
+                    "%s (%d)" % (w, by_name[w]["level"]) for w in names)), "dim"))
+        barred = [w for w in who_list if not can_enter(e, w)]
+        if barred:
+            parts.append(("Can't go in (inside the other side's city): %s\n" %
+                          ", ".join(barred), "dim"))
+
+        parts.append(("\nUpgrades here\n", "sub"))
+        fits = dj_fits.get(e["name"])
+        if fits is None:
+            parts.append(("Checking...\n" if dungeon_state.get("checking") == e["name"]
+                          else "Not checked yet.\n", "dim"))
+        else:
+            boss_of = {}
+            for b in bosses:
+                for it in b["loot"]:
+                    boss_of.setdefault(it["id"], b["name"])
+            quest_of = {}
+            for q in (e["fdj"] or {}).get("quests", ()):
+                for r in q["reward_items"]:
+                    quest_of.setdefault(r["id"], q["name"])
+            anyone = False
+            for w in who_list:
+                best = (fits or {}).get(w)
+                if not best:
+                    continue
+                anyone = True
+                parts.append((w, "", ("char", w)))
+                parts.append(("  %d upgrade%s\n" % (len(best), "" if len(best) == 1
+                                                     else "s"), "dim"))
+                for item_id, gain in sorted(best.items(), key=lambda t: -t[1])[:8]:
+                    parts.append(("   ", ""))
+                    parts.append((item_name(item_id), "", ("item", item_id)))
+                    parts.append((" +%.1f" % gain, "gain"))
+                    where = boss_of.get(item_id)
+                    where = ("from %s" % where) if where else \
+                        ("quest: %s" % quest_of[item_id]) if item_id in quest_of else ""
+                    parts.append(("  %s\n" % where, "dim"))
+                if len(best) > 8:
+                    parts.append(("   and %d more on the Bosses page\n" % (len(best) - 8),
+                                  "dim"))
+            if not anyone:
+                parts.append(("Nothing here beats what they wear.\n", "dim"))
+        own = note_entry(e["name"])
+        if own.get("general"):
+            parts.append(("\nYour notes\n", "sub"))
+            parts.append((own["general"].strip() + "\n", ""))
+        rich_text(dj_over, parts)
+
+    # ---- Quests -----------------------------------------------------------------
+    def quest_state(q, who):
+        """(status text, sort key, style) for one character."""
+        plan = planner.get("obj")
+        row = by_name.get(who) or {}
+        done = plan.completed.get(who, set()) if plan else set()
+        if q["id"] in done:
+            return "done", 5, "dim"
+        if q["id"] in (quest_logs.get(who) or ()):
+            return "in the log", 0, "gain"
+        side = "H" if faction_of(who) == "H" else "A"
+        if q["faction"] in ("Alliance", "Horde") and q["faction"][0] != side:
+            return None
+        if q["classes"] and row.get("class") not in q["classes"]:
+            return None
+        if row.get("level", 0) < (q["requires"] or 0):
+            return "needs level %d" % q["requires"], 3, "dim"
+        zx = quest_zone_xp()
+        info = (zx.info(q["id"]) or {}) if zx else {}
+        pre = (info.get("pre_all") or [])
+        either = (info.get("pre_any") or [])
+        if (pre and not all(x in done for x in pre)) or \
+                (either and not any(x in done for x in either)):
+            return "after an earlier quest", 2, "dim"
+        return "can take it", 1, "gain"
+
+    def quests_of(e):
+        """[{id, name, level, requires, faction, ...}]: the journal's quests,
+        or Questie's dungeon quests without it."""
+        if e["fdj"]:
+            return [q for q in e["fdj"]["quests"] if not q["hidden"]]
+        zx = quest_zone_xp()
+        if zx is None:
+            return []
+        out, seen = [], set()
+        for w in dj_people():
+            row = by_name[w]
+            plan = planner.get("obj")
+            try:
+                found = zx.dungeon_quests(e["al"]["name"] if e["al"] else e["name"],
+                                          row["class"], row["race"], row["level"],
+                                          plan.completed.get(w, set()) if plan else set(),
+                                          also=e["key"])
+            except Exception:
+                errlog.note()
+                found = []
+            for qid, _state in found:
+                if qid in seen:
+                    continue
+                seen.add(qid)
+                info = zx.info(qid) or {}
+                out.append({"id": qid, "name": info.get("name") or "quest %d" % qid,
+                            "level": info.get("level") or 0, "requires": info.get("req") or 0,
+                            "faction": "Both", "classes": None, "pickup": "", "turnin": "",
+                            "objective": "", "note": "", "warning": "", "rewards": "",
+                            "reward_items": [], "inside": False, "hidden": False})
+        return out
+
+    def show_quests(e):
+        dj_quest_tab.clear()
+        dj_quest_rows.clear()
+        people = dj_people()
+        keep = None
+        for q in quests_of(e):
+            states = [(w, quest_state(q, w)) for w in people]
+            states = [(w, s) for w, s in states if s]
+            if not states:
+                continue
+            if len(people) == 1:
+                status = states[0][1][0]
+            else:
+                by = defaultdict(list)
+                for w, s in states:
+                    by[s[0]].append(w)
+                status = "; ".join("%s: %s" % (k, ", ".join(v))
+                                   for k, v in sorted(by.items(),
+                                                      key=lambda t: _state_rank(t[0])))
+            best = min(s[1] for _w, s in states)
+            style = "gain" if best <= 1 else "dim"
+            side = {"Alliance": "Alliance", "Horde": "Horde"}.get(q["faction"], "Both")
+            iid = dj_quest_tab.add((q["name"], q["level"] or "", side, status),
+                                   {"Quest": q["name"].lower(), "Level": q["level"] or 0,
+                                    "Side": side, "Status": (best, status)},
+                                   tags=(style,))
+            dj_quest_rows[iid] = q
+            if q["id"] == dungeon_state["quest"]:
+                keep = iid
+        if not dj_quest_tab.last_sort:
+            dj_quest_tab.sort("Level", toggle=False)
+        else:
+            dj_quest_tab.resort()
+        if keep is None and dj_quest_rows:
+            keep = dj_quest_tab.tree.get_children()[0]
+        if keep:
+            dj_quest_tab.tree.selection_set(keep)
+            show_dj_quest(dj_quest_rows[keep])
+        else:
+            rich_text(dj_quest_text, [("No quests here for %s." % (
+                people[0] if len(people) == 1 else "the characters shown"), "dim")])
+
+    def _state_rank(text):
+        order = ("in the log", "can take it", "after an earlier quest", "needs level",
+                 "done")
+        return next((n for n, k in enumerate(order) if text.startswith(k)), 9)
+
+    dj_quest_tab.tree.tag_configure("gain", foreground=theme.GOOD)
+    dj_quest_tab.tree.tag_configure("dim", foreground=theme.DIM)
+
+    def show_dj_quest(q):
+        dungeon_state["quest"] = q["id"]
+        e = picked_entry()
+        parts = [(q["name"], "head", ("quest", q["id"])), ("\n", "")]
+        bits = []
+        if q["level"]:
+            bits.append("Level %d" % q["level"])
+        if q["requires"]:
+            bits.append("can start at %d" % q["requires"])
+        if q["faction"] in ("Alliance", "Horde"):
+            bits.append(q["faction"] + " only")
+        if q["classes"]:
+            bits.append(", ".join(q["classes"]) + " only")
+        if bits:
+            parts.append((", ".join(bits) + "\n", "dim"))
+        if q["objective"]:
+            parts.append(("\n" + q["objective"] + "\n", ""))
+        if q["pickup"]:
+            parts.append(("\nPick it up: ", "sub"))
+            parts.append((q["pickup"] + "\n", ""))
+        if q["turnin"]:
+            parts.append(("Hand it in: ", "sub"))
+            parts.append((q["turnin"] + "\n", ""))
+        if q["note"]:
+            parts.append(("\n" + q["note"] + "\n", "dim"))
+        if q["warning"]:
+            parts.append((q["warning"] + "\n", "bad"))
+        if q["reward_items"]:
+            parts.append(("\n%s\n" % ("Choose one reward:" if q["choice"] else "Rewards:"),
+                          "sub"))
+            for r in q["reward_items"]:
+                parts.append(("   ", ""))
+                parts.append((r["name"] or item_name(r["id"]), "", ("item", r["id"])))
+                gains = gains_for(e, r["id"]) if e else []
+                if gains:
+                    parts.append(("  upgrade for %s" % gains_text(gains), "gain"))
+                parts.append(("\n", ""))
+        elif q["rewards"]:
+            parts.append(("\nRewards: %s\n" % q["rewards"].replace("\n", ", "), "dim"))
+        people = dj_people()
+        for w in people:
+            s = quest_state(q, w)
+            if s:
+                parts.append(("%s: " % w, "sub"))
+                parts.append(("%s\n" % s[0], s[2]))
+        # The quests that lead to it, from Questie, for the first character
+        # who hasn't done it.
+        who = next((w for w in people if (quest_state(q, w) or ("done",))[0] != "done"),
+                   people[0] if people else None)
+        plan = planner.get("obj")
+        if who and plan:
+            chain = quest_chain(q["id"], who, plan.completed.get(who, set()),
+                                quest_logs.get(who, set()))
+            if chain:
+                parts += chain
+        rich_text(dj_quest_text, parts)
+
+    def dj_quest_picked(iid):
+        if iid in dj_quest_rows:
+            dj_quest_tab.tree.selection_set(iid)
+            show_dj_quest(dj_quest_rows[iid])
+    dj_clicks.append((dj_quest_tab, dj_quest_picked))
+
+    # ---- Map --------------------------------------------------------------------
+    map_state = {"photo": None, "box": None, "floor": 1, "markers": []}
+
+    def show_map(e):
+        j = the_journal()
+        floors = j.floors(e["name"]) if j and e["fdj"] else []
+        labels = []
+        for n, f in enumerate(floors, 1):
+            labels.append("Floor %d%s" % (n, ": " + f["label"] if f["label"] else ""))
+        dj_floor_pick.configure(values=labels)
+        if labels and dj_floor.get() not in labels:
+            dj_floor.set(labels[0])
+        if not labels:
+            dj_floor.set("")
+        draw_map()
+
+    def current_floor():
+        values = list(dj_floor_pick.cget("values") or ())
+        try:
+            return values.index(dj_floor.get()) + 1
+        except ValueError:
+            return 1
+
+    def own_route(name, floor):
+        routes = note_entry(name).get("routes") or {}
+        return routes.get(str(floor))
+
+    def draw_map(_event=None):
+        dj_map.delete("all")
+        map_state["markers"] = []
+        e = picked_entry()
+        j = the_journal()
+        if not e or not j or not e["fdj"]:
+            dj_legend.configure(text="")
+            dj_map_note.configure(text="")
+            dj_map.create_text(20, 20, anchor="nw", fill=theme.DIM, font=theme.font(1),
+                               text="Maps come from the Dungeon Journal addon."
+                               if not j else "The Dungeon Journal has no map of this "
+                               "dungeon.")
+            return
+        floor = current_floor()
+        img = j.floor_image(e["name"], floor) if Image else None
+        cw, ch = max(50, dj_map.winfo_width()), max(50, dj_map.winfo_height())
+        if img is None:
+            dj_map.create_text(20, 20, anchor="nw", fill=theme.DIM, font=theme.font(1),
+                               text="No picture of this floor%s." % (
+                                   "" if Image else " (needs Pillow)"))
+            box = (0, 0, cw, ch)
+        else:
+            scale = min(cw / img.width, ch / img.height)
+            w, h = max(1, int(img.width * scale)), max(1, int(img.height * scale))
+            key = (e["name"], floor, w, h)
+            if map_state.get("key") != key:
+                map_state["photo"] = ImageTk.PhotoImage(img.resize((w, h), Image.LANCZOS))
+                map_state["key"] = key
+            x0, y0 = (cw - w) // 2, (ch - h) // 2
+            dj_map.create_image(x0, y0, anchor="nw", image=map_state["photo"])
+            box = (x0, y0, w, h)
+        map_state["box"] = box
+        x0, y0, w, h = box
+
+        def at(x, y):
+            return x0 + x * w, y0 + y * h
+
+        m = j.maps.get(e["name"]) or {}
+        own = own_route(e["name"], floor)
+        stops = [tuple(p) for p in own] if own else None
+        if stops:
+            # Your own route goes straight from stop to stop: you place as
+            # many as the way needs.
+            legs = [([a, b], True) for a, b in zip(stops, stops[1:])]
+        else:
+            try:
+                legs = j.route(e["name"], floor)
+            except Exception:
+                errlog.note()
+                legs = []
+        r = px(3)
+        for pts, ok in legs:
+            flat = [c for p in pts for c in at(*p)]
+            if len(flat) >= 4:
+                dj_map.create_line(*flat, fill="#000000", width=px(6), capstyle="round",
+                                   joinstyle="round")
+                dj_map.create_line(*flat, fill="#38e1ff", width=px(3), capstyle="round",
+                                   joinstyle="round", arrow="last",
+                                   arrowshape=(px(10), px(12), px(5)),
+                                   dash=() if ok else (px(6), px(4)))
+        if own and dj_edit.get():
+            for n, (x, y) in enumerate(stops, 1):
+                cx, cy = at(x, y)
+                dj_map.create_oval(cx - r, cy - r, cx + r, cy + r, fill="#38e1ff",
+                                   outline="#000000")
+        legend = []
+        for t in m.get("transitions") or ():
+            if t["floor"] == floor:
+                cx, cy = at(t["x"], t["y"])
+                dj_map.create_rectangle(cx - px(7), cy - px(7), cx + px(7), cy + px(7),
+                                        fill="#e0b000", outline="#000000")
+                dj_map.create_text(cx, cy, text=str(t["to"]), fill="#000000",
+                                   font=theme.font(-1, True))
+        ent = m.get("entrance")
+        if ent and ent["floor"] == floor:
+            cx, cy = at(ent["x"], ent["y"])
+            dj_map.create_oval(cx - px(8), cy - px(8), cx + px(8), cy + px(8),
+                               fill="#2fbf3a", outline="#000000", width=2)
+        bosses = {b["name"]: (n, b) for n, b in enumerate(bosses_of(e), 1)}
+        for spot in m.get("bosses") or ():
+            if spot["floor"] != floor:
+                continue
+            n, b = bosses.get(spot.get("name"), (None, None))
+            cx, cy = at(spot["x"], spot["y"])
+            rare = bool(b and b["rare"])
+            useful = bool(b and any(gains_for(e, it["id"]) for it in b["loot"]))
+            size = px(10)
+            tag = "boss%d" % len(map_state["markers"])
+            dj_map.create_oval(cx - size, cy - size, cx + size, cy + size,
+                               fill="#7a7a7a" if rare else "#c4271f",
+                               outline="#3fd04a" if useful else "#000000",
+                               width=3 if useful else 2, tags=(tag,))
+            dj_map.create_text(cx, cy, text=str(n or "?"), fill="#ffffff",
+                               font=theme.font(-1, True), tags=(tag,))
+            map_state["markers"].append(spot.get("name"))
+            dj_map.tag_bind(tag, "<Button-1>",
+                            lambda ev, name=spot.get("name"): pick_boss_from_map(name))
+            dj_map.tag_bind(tag, "<Enter>", lambda ev, name=spot.get("name"), b=b: (
+                dj_map.configure(cursor="hand2"),
+                show_tip(ev, [name or "?"] + ([b["level"] and "Level %s" % b["level"]]
+                                              if b and b.get("level") else []) +
+                         (["Upgrades here for " + ", ".join(sorted({
+                             w for it in b["loot"] for w, _g in gains_for(e, it["id"])}))]
+                          if b and any(gains_for(e, it["id"]) for it in b["loot"])
+                          else []))))
+            dj_map.tag_bind(tag, "<Leave>", lambda ev: (dj_map.configure(cursor=""),
+                                                        hide_tip()))
+            legend.append("%s %s" % (n or "?", spot.get("name") or "?"))
+        dj_legend.configure(text="   ".join(legend))
+        if own:
+            dj_map_note.configure(text="Your route (%d stops)." % len(own) +
+                                  ("  Click to add a stop, right-click to take the last "
+                                   "off." if dj_edit.get() else ""))
+        else:
+            missing = sum(1 for _p, ok in legs if not ok)
+            dj_map_note.configure(text=(
+                "Click the map to start your own route." if dj_edit.get() else
+                "Suggested route, traced from the picture%s." % (
+                    "; dashed where no way through was found" if missing else "")))
+        dj_reset.state(["!disabled"] if own else ["disabled"])
+
+    def map_point(event):
+        box = map_state.get("box")
+        if not box:
+            return None
+        x0, y0, w, h = box
+        x, y = (event.x - x0) / w, (event.y - y0) / h
+        if 0 <= x <= 1 and 0 <= y <= 1:
+            return (round(x, 4), round(y, 4))
+        return None
+
+    def map_click(event):
+        if not dj_edit.get():
+            return
+        e = picked_entry()
+        p = map_point(event)
+        if not e or not p:
+            return
+        routes = note_entry(e["name"]).setdefault("routes", {})
+        routes.setdefault(str(current_floor()), []).append(list(p))
+        save_notes_soon()
+        draw_map()
+
+    def map_undo(_event=None):
+        e = picked_entry()
+        if not e or not dj_edit.get():
+            return
+        routes = note_entry(e["name"]).get("routes") or {}
+        stops = routes.get(str(current_floor()))
+        if stops:
+            stops.pop()
+            save_notes_soon()
+            draw_map()
+
+    def reset_route():
+        e = picked_entry()
+        if not e:
+            return
+        routes = note_entry(e["name"]).get("routes") or {}
+        routes.pop(str(current_floor()), None)
+        save_notes_soon()
+        draw_map()
+
+    def pick_boss_from_map(name):
+        if dj_edit.get():
+            return
+        dungeon_state["boss"] = name
+        e = picked_entry()
+        if e:
+            show_bosses(e)
+        dj_pages.select(dj_boss_page)
+
+    dj_map.bind("<Button-1>", map_click, add="+")
+    dj_map.bind("<Button-3>", map_undo)
+    dj_map.bind("<Configure>", lambda e: (map_state.get("after") and
+                                          root.after_cancel(map_state["after"]),
+                                          map_state.__setitem__(
+                                              "after", root.after(150, draw_map))))
+    dj_floor_pick.bind("<<ComboboxSelected>>", draw_map)
+
+    # ---- Notes ------------------------------------------------------------------
+    def load_notes_for(e):
+        dungeon_state["notes_for"] = None
+        own = note_entry(e["name"])
+        for widget, key in ((dj_general, "general"), (dj_trash, "trash")):
+            widget.delete("1.0", "end")
+            widget.insert("1.0", own.get(key, ""))
+            widget.edit_reset()
+        dungeon_state["notes_for"] = e["name"]
+
+    def save_page_notes(_event=None):
+        name = dungeon_state.get("notes_for")
+        if not name:
+            return
+        own = note_entry(name)
+        changed = False
+        for widget, key in ((dj_general, "general"), (dj_trash, "trash")):
+            text = widget.get("1.0", "end").strip()
+            if own.get(key, "") != text:
+                own[key] = text
+                changed = True
+        if changed:
+            save_notes_soon()
+
+    for widget in (dj_general, dj_trash):
+        widget.bind("<KeyRelease>", save_page_notes)
+        widget.bind("<FocusOut>", save_page_notes)
 
     # ---- Professions ------------------------------------------------------
     # The rank grid on top; click a profession cell and that character's
@@ -6032,8 +6819,8 @@ def launch(sv_dir):
     on_click(places_tab, open_place_row)
     on_click(zone_quests, lambda iid: quest_rows.get(iid) and open_quest(quest_rows[iid]))
     on_click(items_tab, lambda iid: item_rows.get(iid) and open_item(item_rows[iid]))
-    on_click(dungeon_tab, lambda iid: iid in dungeon_rows and open_dungeon(
-        dungeon_rows[iid]))
+    for table, show in dj_clicks:
+        on_click(table, show)
     on_click(market_tab, lambda iid: iid in market_rows and open_market_item(
         *market_rows[iid]))
 
@@ -6193,6 +6980,11 @@ def launch(sv_dir):
         fill_equipment()
         fill_zones()
         planner.pop("dungeon_quests", None)
+        dj_fits.clear()
+        loot_gains.clear()
+        dungeon_state["journal_tried"] = False
+        dungeon_state["journal"] = None
+        dungeon_state["notes"] = None
         fill_dungeons()
         fill_professions()
         fill_reputation()

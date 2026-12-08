@@ -14,3 +14,4 @@ altstatus-error.log
 __pycache__/
 *.pyc
 stat-weights.json
+dungeon-notes.json
