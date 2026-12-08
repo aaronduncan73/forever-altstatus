@@ -270,6 +270,23 @@ def pct(part, whole):
     return round(100.0 * part / whole, 1) if whole else None
 
 
+def _companion_played(sv_dir):
+    """{first name: seconds played} from the Forever Alt Status addon, which
+    also adds the time since /played when you log out (DataStore keeps the
+    figure from the last /played, so it lags by that session)."""
+    path = os.path.join(sv_dir, "ForeverAltStatus.lua")
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            db = luasv.load(fh.read()).get("ForeverAltStatusDB") or {}
+    except Exception:                    # missing, or caught half-written
+        return {}
+    out = {}
+    for name, c in (db.get("chars") or {}).items():
+        if isinstance(c, dict) and isinstance(c.get("played"), (int, float)):
+            out[str(name).split("-")[0].split(" ")[0]] = c["played"]
+    return out
+
+
 def read(sv_dir):
     path = os.path.join(sv_dir, "DataStore_Characters.lua")
     if not os.path.exists(path):
@@ -284,6 +301,7 @@ def read(sv_dir):
     else:
         rows = list(info)
 
+    played = _companion_played(sv_dir)
     now = time.time()
     out = []
     for c in rows:
@@ -334,7 +352,8 @@ def read(sv_dir):
             "zone": c.get("subZone") or c.get("zone") or "",     # the GUI's Parked
             "parked": parked(c.get("subZone"), c.get("zone")),
             "bind": c.get("bindLocation") or "",
-            "played": c.get("played") or 0,
+            "played": max(c.get("played") or 0,
+                          played.get(str(c.get("name", "")).split(" ")[0], 0)),
             "online": online,
             "logout": int(logout),
             "offline_seconds": int(offline),

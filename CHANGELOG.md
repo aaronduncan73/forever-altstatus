@@ -1,5 +1,15 @@
 # What's new
 
+## 1.16.0
+
+- **Played time stays up to date.** The game only reports time played when asked
+  (`/played`), and DataStore keeps the figure from that moment, so the Characters tab
+  lagged by a whole session. The companion addon (now 1.2.0) notes the time played
+  whenever the game reports it and adds the time since then when you log out; the
+  window uses that when it's newer. If nothing has asked within ten seconds of logging
+  in, the addon asks once (the game prints the usual "Total time played" line in chat).
+  Copy the new addon/ForeverAltStatus folder into your AddOns folder to get it.
+
 ## 1.15.0
 
 - **Market: Selling?** Auctionator records what's listed, never what sold, so an item can

@@ -3,6 +3,8 @@
 --   * weapon, armour and Defense skills (when you log in and when they change)
 --   * professions and every learned recipe, with its reagents, colour and
 --     what it makes (when you open a profession window)
+--   * time played: whenever the game reports it (/played, or another addon
+--     asking), and again when you log out, adding the time since then
 -- and, for every character, what vendors charge (when you open a vendor;
 -- the cheapest price seen wins) and what profession trainers teach (when
 -- you open a profession trainer). It replaces the older VendorPrices addon.
@@ -14,6 +16,8 @@
 --   trainers = { [profession] = { [recipe name] = { item, skill, cost, seen } } },
 --   chars = { ["First Last"] = {
 --       class, level, seen,
+--       played = seconds played in all, playedLevel = at this level,
+--       playedAt = when played was true (time()),
 --       skills = { [skillLineID] = { rank, max } },
 --       professions = { [name] = { rank, max, line } },
 --       recipes = { [profession] = { at = skill when read, seen,
@@ -313,6 +317,40 @@ local function ScanTrainer()
 end
 
 ---------------------------------------------------------------------------
+-- Time played. The game only says how long a character has played when
+-- asked (/played), and other addons keep the figure from that moment, so
+-- it goes stale over a session. Keep the last answer and when it came, and
+-- at logout add the time since then.
+---------------------------------------------------------------------------
+local played = nil        -- { total, level, at = GetTime() } from the last report
+
+local function TimePlayed(total, level)
+    total, level = Num(total), Num(level)
+    if not total then return end
+    played = { total = total, level = level, at = GetTime() }
+    local c = Me()
+    if c then
+        c.played, c.playedLevel, c.playedAt = total, level, time()
+    end
+end
+
+local function SavePlayed()
+    if not played then return end
+    local c = Me()
+    if not c then return end
+    local since = math.floor(GetTime() - played.at)
+    c.played = played.total + since
+    c.playedLevel = played.level and (played.level + since) or nil
+    c.playedAt = time()
+end
+
+-- If nothing has asked within a few seconds of logging in, ask once, so
+-- there is a figure to add to at logout (the game prints it in chat).
+local function AskPlayed()
+    if not played and RequestTimePlayed then RequestTimePlayed() end
+end
+
+---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
 local pending = {}
@@ -324,7 +362,12 @@ local function Soon(key, fn, delay)
 end
 
 local handlers = {
-    PLAYER_LOGIN = function() Soon("skills", ScanSkills, 3) end,
+    PLAYER_LOGIN = function()
+        Soon("skills", ScanSkills, 3)
+        Soon("played", AskPlayed, 10)
+    end,
+    TIME_PLAYED_MSG = TimePlayed,
+    PLAYER_LOGOUT = SavePlayed,
     SKILL_LINES_CHANGED = function() Soon("skills", ScanSkills, 1) end,
     TRADE_SKILL_SHOW = function() Soon("recipes", ScanRecipes) end,
     TRADE_SKILL_LIST_UPDATE = function() Soon("recipes", ScanRecipes) end,
@@ -337,7 +380,7 @@ local handlers = {
 for event in pairs(handlers) do
     pcall(frame.RegisterEvent, frame, event)      -- not every client has every event
 end
-frame:SetScript("OnEvent", function(_, event) handlers[event]() end)
+frame:SetScript("OnEvent", function(_, event, ...) handlers[event](...) end)
 
 local function Count(t)
     local n = 0

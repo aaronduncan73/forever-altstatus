@@ -377,6 +377,9 @@ class BelowVendor(unittest.TestCase):
         self.assertEqual(altdata.turnover(busy), ("yes", 4))
         self.assertEqual(altdata.turnover(busy[:2]), (None, 2))
 
+    def test_companion_played(self):
+        self.assertEqual(altstatus._companion_played(SAMPLE), {"Ada": 9000})
+
     def test_cheaper_than_vendor(self):
         market = {1: {"m": 99}, 2: {"m": 300}}
         rows = altdata.cheaper_than_vendor(market, {1: 250, 2: 250, 3: 10})
