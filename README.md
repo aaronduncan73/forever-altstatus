@@ -11,7 +11,7 @@ the addons below, and they'll show up.
 
 ![Characters tab: every character's level, rested XP, gold and where they're parked](docs/characters.png)
 
-![Equipment tab: the paper doll, and the upgrades worth getting with where to go for them](docs/equipment.png)
+![Equipment tab: the paper doll with the character picture from the armory, and the upgrades worth getting with where to go for them](docs/equipment.png)
 
 | Zones: where to quest next | Professions and recipes |
 |---|---|
