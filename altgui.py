@@ -315,6 +315,7 @@ def launch(sv_dir):
     prof_from_skillet = loaded["prof_from_skillet"]
     recipes, item_names = loaded["recipes"], loaded["item_names"]
     vendor_ids, vendor_prices = loaded["vendor"]
+    vendor_seen = loaded.get("vendor_seen") or {}
     market = loaded["market"]
     catalog = loaded["catalog"]
     items = loaded["items"]
@@ -4389,6 +4390,18 @@ def launch(sv_dir):
              "icons and tooltips, to learn more); what a vendor charges comes from "
              "vendors visited with the Forever Alt Status addon. The last scan's cheapest "
              "listing may be a single item, and the deal may have gone since.")
+    add_help(market_frame, "Above vendor price",
+             "Items a vendor sells that usually sell on the auction house for well over "
+             "the vendor's price: buy them from the vendor and sell them at the auction "
+             "house. Profit each is the usual price less the auction house's 5% cut and "
+             "the vendor's price (the deposit isn't counted, as a sale returns it). An "
+             "item shows when its usual price is at least the markup above the vendor's "
+             "and the profit is at least the amount set in View > Settings, so cheap "
+             "items with a big ratio but a tiny gain stay out. Vendor prices are only "
+             "known for vendors visited with the Forever Alt Status addon; tick Vendor "
+             "items with no price yet to also list (in grey) items Questie says a vendor "
+             "sells that are worth at least the minimum profit at the auction house, "
+             "so you know which vendors to visit. Where says which vendor and zone.")
     add_help(market_frame, "Price history",
              "Click a row (or type a name in Find) for that item's price over the days "
              "Auctionator scanned it: the gold line is each day's cheapest listing, the "
@@ -4400,7 +4413,8 @@ def launch(sv_dir):
     market_view = tk.StringVar(value="Crafting profit")
     market_box = ttk.Combobox(market_bar, textvariable=market_view, state="readonly",
                               width=18, values=("Crafting profit", "Selling",
-                                                "Below vendor price"))
+                                                "Below vendor price",
+                                                "Above vendor price"))
     market_box.pack(side="left")
     ttk.Label(market_bar, text="Find:", padding=(14, 6, 4, 6)).pack(side="left")
     market_query = tk.StringVar()
@@ -4415,6 +4429,10 @@ def launch(sv_dir):
                                         variable=market_learn,
                                         command=lambda: fill_market())
     market_learn_tick.pack(side="left", padx=(14, 0))
+    market_unpriced = tk.BooleanVar(value=False)
+    market_unpriced_tick = ttk.Checkbutton(market_bar, text="Vendor items with no price yet",
+                                           variable=market_unpriced,
+                                           command=lambda: fill_market())
 
     market_split = ttk.PanedWindow(market_frame, orient="vertical")
     remember_split("market", market_split)
@@ -4428,6 +4446,10 @@ def launch(sv_dir):
                     (250, 60, 200, 90, 100, 90, 90, 70, 70),
                     {"Count", "Each", "Total", "Last scan", "Vendor pays", "Listed",
                      "7-day"})
+    ABOVE_COLUMNS = (("Item", "Vendor charges", "Usual price", "Profit each", "Markup",
+                      "Listed", "Where"),
+                     (240, 105, 90, 90, 75, 65, 330),
+                     {"Vendor charges", "Usual price", "Profit each", "Markup", "Listed"})
     BELOW_COLUMNS = (("Item", "Last scan", "Vendor pays", "Vendor charges", "Gain each",
                       "Listed", "What to do"),
                      (250, 90, 95, 105, 90, 70, 300),
@@ -4465,6 +4487,7 @@ def launch(sv_dir):
     market_tab.tree.tag_configure("learnable", font=theme.font(0, False, True))
     market_tab.tree.tag_configure("cheap", background=theme.CHEAP_BG)
     market_tab.solid_tags.add("cheap")
+    market_tab.tree.tag_configure("unpriced", foreground=theme.DIM)
     market_split.add(market_tab.frame, weight=3)
 
     chart_box = ttk.Frame(market_split)
@@ -4707,7 +4730,9 @@ def launch(sv_dir):
     def fill_market(*_):
         crafting = market_view.get() == "Crafting profit"
         below = market_view.get() == "Below vendor price"
-        columns = CRAFT_COLUMNS if crafting else BELOW_COLUMNS if below else SELL_COLUMNS
+        above = market_view.get() == "Above vendor price"
+        columns = CRAFT_COLUMNS if crafting else BELOW_COLUMNS if below else \
+            ABOVE_COLUMNS if above else SELL_COLUMNS
         if market_tab.columns != columns[0]:
             market_tab.set_columns(*columns)
         if crafting and ImageTk:
@@ -4723,6 +4748,10 @@ def launch(sv_dir):
         else:
             market_tick.pack_forget()
             market_learn_tick.pack_forget()
+        if above:
+            market_unpriced_tick.pack(side="left", padx=(14, 0))
+        else:
+            market_unpriced_tick.pack_forget()
         needle = market_query.get().strip().lower()
         allowed = set(visible())
         market_tab.clear()
@@ -4785,6 +4814,8 @@ def launch(sv_dir):
                 text="%d of %d items with an auction price (%d known, %d could be "
                      "learned)   ·   %d make a profit" % (
                          shown_rows, len(rows), known, len(rows) - known, good))
+        elif above:
+            fill_above(needle)
         elif below:
             found = altdata.below_vendor(market, sell_prices(), vendor_prices)
             for r in found:
@@ -4851,7 +4882,8 @@ def launch(sv_dir):
         if market_tab.last_sort:
             market_tab.resort()
         else:                                 # best first
-            best = "Profit" if crafting else "Gain each" if below else "Total"
+            best = "Profit" if crafting else "Gain each" if below else \
+                "Profit each" if above else "Total"
             market_tab.descending[best] = True
             market_tab.sort(best, toggle=False)
         # Nothing in the list matches what was typed: chart the item by name.
@@ -4866,6 +4898,95 @@ def launch(sv_dir):
                 show_chart(*market_rows[first[0]])
         else:
             draw_chart()
+
+    def flip_limits():
+        """(markup as a fraction, minimum profit in copper) from the settings."""
+        try:
+            markup = max(0.0, float(settings.get("flip_markup", 100))) / 100
+        except (TypeError, ValueError):
+            markup = 1.0
+        try:
+            profit = max(0.0, float(settings.get("flip_min_profit", 10))) * 100
+        except (TypeError, ValueError):
+            profit = 1000
+        return markup, profit
+
+    def vendor_where(item_id):
+        """Which vendor sells it and where: the one the addon saw, else the
+        first vendor Questie names (your characters' side first)."""
+        seen = vendor_seen.get(item_id)
+        if seen:
+            return "%s, %s" % seen if seen[1] else seen[0]
+        kind, lines = item_where(item_id)
+        if kind == "vendor" and lines:
+            return lines[0].replace("Sold by ", "", 1)
+        return ""
+
+    def fill_above(needle):
+        markup, min_profit = flip_limits()
+        found = altdata.above_vendor(market, vendor_prices, markup, min_profit)
+
+        def listed_of(item_id):
+            days = (market.get(item_id) or {}).get("days") or []
+            return days[-1][3] if days and days[-1][3] is not None else None
+
+        for r in found:
+            name = any_name(r["item"])
+            where = vendor_where(r["item"])
+            if needle and not matches(name, where):
+                continue
+            listed = listed_of(r["item"])
+            market_rows[market_tab.add(
+                (name, money(r["charges"]), money(r["sells"]), money(r["profit"]),
+                 "%d%%" % round(r["markup"] * 100),
+                 "" if listed is None else format(listed, ","), where),
+                {"Item": name.lower(), "Vendor charges": r["charges"],
+                 "Usual price": r["sells"], "Profit each": r["profit"],
+                 "Markup": r["markup"], "Listed": listed or 0, "Where": where.lower()},
+                tags=("gain",))] = (r["item"], None)
+        unpriced = 0
+        if market_unpriced.get():
+            db, _zones = questie_db()
+            if db is not None:
+                for item_id, record in market.items():
+                    if item_id in vendor_prices:
+                        continue
+                    sells = altdata.usual_price(record)
+                    if not sells or sells * (1 - altdata.AH_CUT) < min_profit:
+                        continue
+                    # Most vendors charge about four times what they pay, so
+                    # skip items whose likely price already rules them out.
+                    pays = sell_prices().get(item_id)
+                    if pays and (sells / (4 * pays) - 1 < markup or
+                                 sells * (1 - altdata.AH_CUT) - 4 * pays < min_profit):
+                        continue
+                    try:
+                        if not db.item_sources(item_id).get("vendors"):
+                            continue
+                    except Exception:
+                        continue
+                    name = any_name(item_id)
+                    where = vendor_where(item_id)
+                    if needle and not matches(name, where):
+                        continue
+                    listed = listed_of(item_id)
+                    unpriced += 1
+                    market_rows[market_tab.add(
+                        (name, "?", money(sells), "?", "?",
+                         "" if listed is None else format(listed, ","), where),
+                        {"Item": name.lower(), "Vendor charges": 0, "Usual price": sells,
+                         "Profit each": sells - 1e9, "Markup": -1, "Listed": listed or 0,
+                         "Where": where.lower()},
+                        tags=("unpriced",))] = (item_id, None)
+        text = ("%d %s a vendor sells usually %s at the auction house for at least "
+                "%d%% more and %s profit each   ·   vendor prices known for %d items "
+                "(change the limits in View > Settings)" % (
+                    len(found), "item" if len(found) == 1 else "items",
+                    "sells" if len(found) == 1 else "sell",
+                    round(markup * 100), money(min_profit), len(vendor_prices)))
+        if unpriced:
+            text += "   ·   %d in grey: no vendor price seen yet" % unpriced
+        market_tab.footer.configure(text=text)
 
     def show_chart(item_id, craft=None):
         chart_state.update(item=item_id, craft=craft)
@@ -5004,7 +5125,8 @@ def launch(sv_dir):
 
     chart.bind("<Configure>", draw_chart)
     market_box.bind("<<ComboboxSelected>>", lambda e: (
-        market_tab.__setattr__("last_sort", None), fill_market()))
+        market_tab.__setattr__("last_sort", None), chart_state.update(item=None),
+        fill_market()))
     # Refill once typing pauses, not on every key press.
     find_wait = {"job": None}
 
@@ -5874,6 +5996,7 @@ def launch(sv_dir):
     def apply(fresh):
         nonlocal characters, equipment, prof_names, prof_rows, items, by_name, order
         nonlocal prof_from_skillet, recipes, item_names, vendor_ids, vendor_prices
+        nonlocal vendor_seen
         nonlocal factions, reps, faction_groups, skills, bags, quest_logs, mail, market
         nonlocal catalog, journeys
         old_profs = prof_names
@@ -5883,6 +6006,7 @@ def launch(sv_dir):
         prof_from_skillet = fresh["prof_from_skillet"]
         recipes, item_names = fresh["recipes"], fresh["item_names"]
         vendor_ids, vendor_prices = fresh["vendor"]
+        vendor_seen = fresh.get("vendor_seen") or {}
         market = fresh["market"]
         catalog = fresh["catalog"]
         items = fresh["items"]
@@ -6019,6 +6143,34 @@ def launch(sv_dir):
         section("Market tab")
         tick("Show tooltips when hovering over Item, Profession and How to learn",
              market_tips_var, toggle_market_tips)
+        ttk.Label(body, text="Above vendor price shows items whose auction price is:",
+                  padding=(0, 6, 0, 2)).pack(anchor="w")
+        markup_now, profit_now = flip_limits()
+        markup_var = tk.StringVar(value="%g" % round(markup_now * 100))
+        profit_var = tk.StringVar(value="%g" % (profit_now / 100))
+
+        def save_flip(*_):
+            try:
+                settings["flip_markup"] = max(0.0, float(markup_var.get()))
+                settings["flip_min_profit"] = max(0.0, float(profit_var.get()))
+            except ValueError:
+                return                        # half-typed number: wait for the rest
+            save_settings(settings)
+            if market_view.get() == "Above vendor price":
+                fill_market()
+
+        for label, variable, unit, top in (
+                ("at least", markup_var, "% above the vendor's price", 500),
+                ("and makes at least", profit_var, "silver profit each (after the 5% cut)",
+                 100000)):
+            row = ttk.Frame(body)
+            row.pack(anchor="w", pady=2, padx=(20, 0))
+            ttk.Label(row, text=label).pack(side="left")
+            ttk.Spinbox(row, from_=0, to=top, increment=10 if top == 500 else 5,
+                        textvariable=variable, width=7,
+                        command=save_flip).pack(side="left", padx=6)
+            ttk.Label(row, text=unit).pack(side="left")
+            variable.trace_add("write", save_flip)
         section("Text size")
         sizes = ttk.Frame(body)
         sizes.pack(anchor="w")

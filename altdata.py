@@ -1042,6 +1042,47 @@ def below_vendor(market, sell_prices, vendor_prices):
     return out
 
 
+def above_vendor(market, vendor_prices, markup=1.0, min_profit=1000):
+    """Items a vendor sells that usually sell on the auction house for well
+    over the vendor's price (buy from the vendor, sell at the auction house):
+    [{"item", "charges", "sells", "profit", "markup"}], biggest profit first.
+    sells is the usual price (see usual_price); profit is what's left after
+    the auction house's 5% cut (the deposit, returned on a sale, isn't
+    counted). A row needs both: a markup of at least `markup` (1.0 = the
+    auction price is double the vendor's) and a profit of at least
+    `min_profit` copper each, so cheap items with a big ratio but a tiny gain
+    (2c thread selling for 20c) stay out."""
+    out = []
+    for item_id, charges in vendor_prices.items():
+        record = market.get(item_id)
+        if not charges or not record:
+            continue
+        sells = usual_price(record)
+        if not sells:
+            continue
+        profit = sells * (1 - AH_CUT) - charges
+        ratio = sells / charges - 1
+        if ratio >= markup and profit >= min_profit:
+            out.append({"item": item_id, "charges": charges, "sells": sells,
+                        "profit": profit, "markup": ratio})
+    out.sort(key=lambda r: -r["profit"])
+    return out
+
+
+def vendor_places(sv_dir):
+    """{itemID: (vendor name, zone)} for items the Forever Alt Status addon
+    (or the older VendorPrices) saw on a vendor."""
+    logged = dict((_load(sv_dir, "VendorPrices.lua").get("VendorPricesDB") or {}).get("items") or {})
+    logged.update(load_companion(sv_dir).get("vendor") or {})
+    out = {}
+    for item_id, record in logged.items():
+        if isinstance(record, dict) and record.get("vendor"):
+            try:
+                out[int(item_id)] = (record.get("vendor"), record.get("zone") or "")
+            except (TypeError, ValueError):
+                pass
+    return out
+
 AH_CUT = 0.05      # the auction house keeps 5% of every sale
 
 
@@ -1513,6 +1554,7 @@ def load_all(sv_dir):
         "recipes": recipes,
         "item_names": item_names,
         "vendor": collect_vendor(sv_dir),
+        "vendor_seen": vendor_places(sv_dir),
         "market": collect_market(sv_dir),
         "catalog": recipe_catalog(sv_dir),
         "items": collect_items(sv_dir),

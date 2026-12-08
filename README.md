@@ -195,7 +195,10 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   price** lists items whose cheapest listing at the last scan was less than a vendor pays
   for them (buy and sell to a vendor), or less than a vendor charges; those rows are green
   in every Market view. A vendor's price is known once the item's tooltip has been
-  downloaded, or the companion addon has seen it at a vendor. Click a row for its price history and a
+  downloaded, or the companion addon has seen it at a vendor. **Above vendor price** is
+  the reverse: items a vendor sells that usually sell at the auction house for well over
+  the vendor's price, with the profit each and which vendor sells them where. Set the
+  smallest markup and profit worth the trip in **View > Settings**. Click a row for its price history and a
   **Look it up on wow-forever.gg** link. Prices are each item's usual price over the last
   week of scans, so one odd scan doesn't throw them. **Find** matches every word you type
   against the item, recipe, profession, how to learn it and who makes it ("tailoring

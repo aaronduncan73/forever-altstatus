@@ -1,5 +1,19 @@
 # What's new
 
+## 1.12.0
+
+- **Market: Above vendor price.** A new view lists items a vendor sells that usually
+  sell at the auction house for well over the vendor's price, so you can buy them from
+  the vendor and sell them on: what the vendor charges, the usual auction price, the
+  profit on each after the 5% cut, the markup, and which vendor sells it and where.
+  An item shows when it is at least a set markup above the vendor's price (100% to
+  start) and makes at least a set profit each (10 silver to start), so cheap items with
+  a big ratio but a tiny gain stay out. Change both in View > Settings.
+- Vendor prices are only known for vendors visited with the companion addon, so a tick
+  box also lists, in grey, items Questie says a vendor sells that would clear the
+  minimum profit: a list of vendors worth a visit.
+- Changing the Market view now shows the new list's first item in the price chart.
+
 ## 1.11.0
 
 - **Market: items listed below a vendor's price.** Rows are green where the cheapest
