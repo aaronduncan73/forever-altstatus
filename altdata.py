@@ -1020,24 +1020,17 @@ def vendor_sell_prices(cache):
     return out
 
 
-def below_vendor(market, sell_prices, vendor_prices):
+def below_vendor(market, sell_prices):
     """Items listed on the auction house for less than a vendor pays for them
-    (buy and sell to a vendor) or less than a vendor charges (buy from the
-    auction house instead): [{"item", "ah", "pays", "charges", "gain",
-    "kind"}], biggest gain per item first. Goes by the last scan's lowest
-    buyout, which may be a single listing."""
+    (buy them and sell them to any vendor): [{"item", "ah", "pays", "gain"}],
+    biggest gain first. Goes by the last scan's lowest buyout, which may be a
+    single listing. (Items cheaper than a vendor charges aren't listed: that
+    only says the auction house is the cheaper place to buy.)"""
     out = []
     for item_id, record in market.items():
-        ah = record.get("m")
-        if not ah:
-            continue
-        pays, charges = sell_prices.get(item_id), vendor_prices.get(item_id)
-        if pays and ah < pays:
-            out.append({"item": item_id, "ah": ah, "pays": pays, "charges": charges,
-                        "gain": pays - ah, "kind": "sell"})
-        elif charges and ah < charges:
-            out.append({"item": item_id, "ah": ah, "pays": pays, "charges": charges,
-                        "gain": charges - ah, "kind": "buy"})
+        ah, pays = record.get("m"), sell_prices.get(item_id)
+        if ah and pays and ah < pays:
+            out.append({"item": item_id, "ah": ah, "pays": pays, "gain": pays - ah})
     out.sort(key=lambda r: -r["gain"])
     return out
 

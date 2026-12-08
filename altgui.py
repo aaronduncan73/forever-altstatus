@@ -4382,14 +4382,12 @@ def launch(sv_dir):
              "week before it, so a big number may just be one odd scan.")
     add_help(market_frame, "Below vendor price",
              "Items listed on the auction house, at the last scan, for less than a vendor "
-             "pays for them (buy them and sell them to any vendor), or for less than a "
-             "vendor charges (buy them at the auction house instead). These rows have a "
+             "pays for them: buy them and sell them to any vendor. These rows have a "
              "green background, and so do rows in Crafting profit and Selling whose "
              "cheapest listing is below what a vendor pays. What a vendor pays comes from "
              "the Wowhead tooltips the window has fetched (hover items, or Data > Fetch "
-             "icons and tooltips, to learn more); what a vendor charges comes from "
-             "vendors visited with the Forever Alt Status addon. The last scan's cheapest "
-             "listing may be a single item, and the deal may have gone since.")
+             "icons and tooltips, to learn more). The last scan's cheapest listing may be "
+             "a single item, and the deal may have gone since.")
     add_help(market_frame, "Above vendor price",
              "Items a vendor sells that usually sell on the auction house for well over "
              "the vendor's price: buy them from the vendor and sell them at the auction "
@@ -4450,10 +4448,9 @@ def launch(sv_dir):
                       "Listed", "Where"),
                      (240, 105, 90, 90, 75, 65, 330),
                      {"Vendor charges", "Usual price", "Profit each", "Markup", "Listed"})
-    BELOW_COLUMNS = (("Item", "Last scan", "Vendor pays", "Vendor charges", "Gain each",
-                      "Listed", "What to do"),
-                     (250, 90, 95, 105, 90, 70, 300),
-                     {"Last scan", "Vendor pays", "Vendor charges", "Gain each", "Listed"})
+    BELOW_COLUMNS = (("Item", "Last scan", "Vendor pays", "Gain each", "Listed"),
+                     (300, 100, 100, 100, 80),
+                     {"Last scan", "Vendor pays", "Gain each", "Listed"})
 
     def sell_prices():
         """What a vendor pays for each item, from the cached Wowhead tooltips
@@ -4817,29 +4814,24 @@ def launch(sv_dir):
         elif above:
             fill_above(needle)
         elif below:
-            found = altdata.below_vendor(market, sell_prices(), vendor_prices)
+            found = altdata.below_vendor(market, sell_prices())
             for r in found:
                 name = any_name(r["item"])
                 if needle and not matches(name):
                     continue
                 days = (market.get(r["item"]) or {}).get("days") or []
                 listed = days[-1][3] if days and days[-1][3] is not None else None
-                todo = ("buy at the auction house and sell to a vendor" if r["kind"] == "sell"
-                        else "buy at the auction house, not from the vendor")
                 market_rows[market_tab.add(
-                    (name, money(r["ah"]), money(r["pays"]) if r["pays"] else "?",
-                     money(r["charges"]) if r["charges"] else "?", money(r["gain"]),
-                     "" if listed is None else format(listed, ","), todo),
-                    {"Item": name.lower(), "Last scan": r["ah"], "Vendor pays": r["pays"] or 0,
-                     "Vendor charges": r["charges"] or 0, "Gain each": r["gain"],
-                     "Listed": listed or 0, "What to do": todo},
-                    tags=("cheap",) if r["kind"] == "sell" else ())] = (r["item"], None)
+                    (name, money(r["ah"]), money(r["pays"]), money(r["gain"]),
+                     "" if listed is None else format(listed, ",")),
+                    {"Item": name.lower(), "Last scan": r["ah"], "Vendor pays": r["pays"],
+                     "Gain each": r["gain"], "Listed": listed or 0},
+                    tags=("cheap",))] = (r["item"], None)
             market_tab.footer.configure(
-                text="%d items listed below a vendor's price at the last scan   ·   "
-                     "vendor sell prices are known for %d items (those whose Wowhead "
-                     "tooltip has been fetched), vendor charges for %d (vendors visited "
-                     "with the Forever Alt Status addon)" % (
-                         len(market_rows), len(sell_prices()), len(vendor_prices)))
+                text="%d items listed at the last scan for less than a vendor pays for "
+                     "them   ·   what a vendor pays is known for %d items (those whose "
+                     "Wowhead tooltip has been fetched)" % (
+                         len(market_rows), len(sell_prices())))
         else:
             held = {}
             for r in items:

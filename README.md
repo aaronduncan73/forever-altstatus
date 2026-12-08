@@ -193,9 +193,8 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   them when there are too many to fit. **Selling** lists what your characters hold that
   has an auction price, most valuable first, with what a vendor pays for it. **Below vendor
   price** lists items whose cheapest listing at the last scan was less than a vendor pays
-  for them (buy and sell to a vendor), or less than a vendor charges; those rows are green
-  in every Market view. A vendor's price is known once the item's tooltip has been
-  downloaded, or the companion addon has seen it at a vendor. **Above vendor price** is
+  for them (buy and sell to a vendor); those rows are green in every Market view. What a
+  vendor pays is known once the item's tooltip has been downloaded. **Above vendor price** is
   the reverse: items a vendor sells that usually sell at the auction house for well over
   the vendor's price, with the profit each and which vendor sells them where. Set the
   smallest markup and profit worth the trip in **View > Settings**. Click a row for its price history and a

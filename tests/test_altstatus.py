@@ -363,9 +363,8 @@ class BelowVendor(unittest.TestCase):
 
     def test_below_vendor(self):
         market = {10: {"m": 100}, 11: {"m": 500}, 12: {"m": 50}}
-        rows = altdata.below_vendor(market, {10: 164, 11: 400}, {12: 80})
-        self.assertEqual([(r["item"], r["kind"], r["gain"]) for r in rows],
-                         [(10, "sell", 64), (12, "buy", 30)])
+        rows = altdata.below_vendor(market, {10: 164, 11: 400})
+        self.assertEqual([(r["item"], r["gain"]) for r in rows], [(10, 64)])
 
     def test_above_vendor(self):
         from datetime import date

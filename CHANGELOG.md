@@ -1,5 +1,12 @@
 # What's new
 
+## 1.12.1
+
+- **Below vendor price now only compares with what a vendor pays.** It also listed items
+  cheaper at the auction house than a vendor charges (a 99c pattern a vendor sells for
+  2s 50c), which isn't a deal to sell back. Those columns are gone; Above vendor price
+  covers vendor charges.
+
 ## 1.12.0
 
 - **Market: Above vendor price.** A new view lists items a vendor sells that usually
