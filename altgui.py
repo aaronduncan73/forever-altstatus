@@ -4425,7 +4425,15 @@ def launch(sv_dir):
              "known for vendors visited with the Forever Alt Status addon; tick Vendor "
              "items with no price yet to also list (in grey) items Questie says a vendor "
              "sells that are worth at least the minimum profit at the auction house, "
-             "so you know which vendors to visit. Where says which vendor and zone.")
+             "so you know which vendors to visit. Where says which vendor and zone. "
+             "Auctionator records listings, not sales, so Selling? is a guess from the "
+             "last week of scans: no sign when the cheapest price is exactly the same in "
+             "every scan (the same listing still sitting there, often an overpriced one "
+             "nobody buys), yes when the cheapest price changes in most scans and the "
+             "count listed drops, slowly in between, ? with fewer than three scans. "
+             "It's a hint (partial scans and reposts move the numbers too) and gets "
+             "better the more often you scan. Rows that seem to sell are green. Hide "
+             "white items leaves out common (white) items.")
     add_help(market_frame, "Price history",
              "Click a row (or type a name in Find) for that item's price over the days "
              "Auctionator scanned it: the gold line is each day's cheapest listing, the "
@@ -4455,6 +4463,15 @@ def launch(sv_dir):
                                         command=lambda: fill_market())
     market_learn_tick.pack(side="left", padx=(14, 0))
     market_unpriced = tk.BooleanVar(value=False)
+    market_hide_white = tk.BooleanVar(value=bool(settings.get("flip_hide_white", False)))
+
+    def toggle_hide_white():
+        settings["flip_hide_white"] = bool(market_hide_white.get())
+        save_settings(settings)
+        fill_market()
+    market_white_tick = ttk.Checkbutton(market_bar, text="Hide white items",
+                                        variable=market_hide_white,
+                                        command=toggle_hide_white)
     market_unpriced_tick = ttk.Checkbutton(market_bar, text="Vendor items with no price yet",
                                            variable=market_unpriced,
                                            command=lambda: fill_market())
@@ -4472,8 +4489,8 @@ def launch(sv_dir):
                     {"Count", "Each", "Total", "Last scan", "Vendor pays", "Listed",
                      "7-day"})
     ABOVE_COLUMNS = (("Item", "Vendor charges", "Usual price", "Profit each", "Markup",
-                      "Listed", "Where"),
-                     (240, 105, 90, 90, 75, 65, 330),
+                      "Listed", "Selling?", "Where"),
+                     (240, 105, 90, 90, 75, 65, 75, 330),
                      {"Vendor charges", "Usual price", "Profit each", "Markup", "Listed"})
     CHEAPER_COLUMNS = (("Item", "Last scan", "Vendor charges", "Saving each", "Listed",
                         "Vendor"),
@@ -4779,8 +4796,10 @@ def launch(sv_dir):
             market_learn_tick.pack_forget()
         if above:
             market_unpriced_tick.pack(side="left", padx=(14, 0))
+            market_white_tick.pack(side="left", padx=(14, 0))
         else:
             market_unpriced_tick.pack_forget()
+            market_white_tick.pack_forget()
         needle = market_query.get().strip().lower()
         allowed = set(visible())
         market_tab.clear()
@@ -4942,6 +4961,8 @@ def launch(sv_dir):
         else:
             draw_chart()
 
+    SELLING_ORDER = {"yes": 3, "slowly": 2, "no sign": 1}
+
     def flip_limits():
         """(markup as a fraction, minimum profit in copper) from the settings."""
         try:
@@ -4973,26 +4994,40 @@ def launch(sv_dir):
             days = (market.get(item_id) or {}).get("days") or []
             return days[-1][3] if days and days[-1][3] is not None else None
 
+        def white(item_id):
+            return market_hide_white.get() and \
+                ((art["cache"] or {}).get(str(item_id)) or {}).get("quality") == 1
+
+        def selling(item_id):
+            word, _scans = altdata.turnover((market.get(item_id) or {}).get("days") or [])
+            return word or "?", SELLING_ORDER.get(word, 0)
+
+        hidden = 0
         for r in found:
+            if white(r["item"]):
+                hidden += 1
+                continue
             name = any_name(r["item"])
             where = vendor_where(r["item"])
             if needle and not matches(name, where):
                 continue
             listed = listed_of(r["item"])
+            sold, order = selling(r["item"])
             market_rows[market_tab.add(
                 (name, money(r["charges"]), money(r["sells"]), money(r["profit"]),
                  "%d%%" % round(r["markup"] * 100),
-                 "" if listed is None else format(listed, ","), where),
+                 "" if listed is None else format(listed, ","), sold, where),
                 {"Item": name.lower(), "Vendor charges": r["charges"],
                  "Usual price": r["sells"], "Profit each": r["profit"],
-                 "Markup": r["markup"], "Listed": listed or 0, "Where": where.lower()},
-                tags=("gain",))] = (r["item"], None)
+                 "Markup": r["markup"], "Listed": listed or 0, "Selling?": order,
+                 "Where": where.lower()},
+                tags=("gain",) if order >= 2 else ())] = (r["item"], None)
         unpriced = 0
         if market_unpriced.get():
             db, _zones = questie_db()
             if db is not None:
                 for item_id, record in market.items():
-                    if item_id in vendor_prices:
+                    if item_id in vendor_prices or white(item_id):
                         continue
                     sells = altdata.usual_price(record)
                     if not sells or sells * (1 - altdata.AH_CUT) < min_profit:
@@ -5013,13 +5048,14 @@ def launch(sv_dir):
                     if needle and not matches(name, where):
                         continue
                     listed = listed_of(item_id)
+                    sold, order = selling(item_id)
                     unpriced += 1
                     market_rows[market_tab.add(
                         (name, "?", money(sells), "?", "?",
-                         "" if listed is None else format(listed, ","), where),
+                         "" if listed is None else format(listed, ","), sold, where),
                         {"Item": name.lower(), "Vendor charges": 0, "Usual price": sells,
                          "Profit each": sells - 1e9, "Markup": -1, "Listed": listed or 0,
-                         "Where": where.lower()},
+                         "Selling?": order, "Where": where.lower()},
                         tags=("unpriced",))] = (item_id, None)
         text = ("%d %s a vendor sells usually %s at the auction house for at least "
                 "%d%% more and %s profit each   ·   vendor prices known for %d items "
@@ -5029,6 +5065,8 @@ def launch(sv_dir):
                     round(markup * 100), money(min_profit), len(vendor_prices)))
         if unpriced:
             text += "   ·   %d in grey: no vendor price seen yet" % unpriced
+        if hidden:
+            text += "   ·   %d white items hidden" % hidden
         market_tab.footer.configure(text=text)
 
     def show_chart(item_id, craft=None):
@@ -5286,6 +5324,16 @@ def launch(sv_dir):
             change = altdata.price_change(days)
             if change is not None:
                 parts.append(("%s on the week before\n" % change_text(change), "dim"))
+            word, scans = altdata.turnover(days)
+            if word:
+                parts.append(({"yes": "Seems to be selling: the cheapest price keeps "
+                                      "changing and the count listed drops",
+                               "slowly": "May be selling slowly: the listings change now "
+                                         "and then",
+                               "no sign": "No sign of selling: the same cheapest price in "
+                                          "every scan"}[word]
+                              + " (%d scans this week)\n" % scans,
+                              "gain" if word == "yes" else "dim"))
         else:
             parts.append(("No auction price in Auctionator's data\n", "dim"))
         pays, charges = sell_prices().get(item_id), vendor_prices.get(item_id)

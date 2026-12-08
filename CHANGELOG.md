@@ -1,5 +1,17 @@
 # What's new
 
+## 1.15.0
+
+- **Market: Selling?** Auctionator records what's listed, never what sold, so an item can
+  look worth buying from a vendor when its listings just sit there. Above vendor price
+  has a new Selling? column, a guess from the last week of scans: "no sign" when the
+  cheapest price is exactly the same in every scan (the same listing still waiting for
+  a buyer), "yes" when the cheapest price keeps changing and the count listed drops,
+  "slowly" in between. Only rows that seem to sell are green, and the details panel
+  says the same. It gets better the more often you scan.
+- **Hide white items** in Above vendor price leaves out common (white) items, which are
+  often listed far above the vendor's price and rarely bought. The tick is remembered.
+
 ## 1.14.0
 
 - **Market: click a row for its details panel**, as on the Equipment tab. It shows the

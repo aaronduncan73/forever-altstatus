@@ -367,6 +367,16 @@ class BelowVendor(unittest.TestCase):
         rows = altdata.below_vendor(market, {10: 164, 11: 400})
         self.assertEqual([(r["item"], r["gain"]) for r in rows], [(10, 64)])
 
+    def test_turnover(self):
+        from datetime import date
+        d = [date(2026, 12, n) for n in (1, 2, 3, 4)]
+        stuck = [(x, 500, 500, 3) for x in d]
+        busy = [(d[0], 500, 500, 30), (d[1], 450, 450, 20), (d[2], 480, 480, 25),
+                (d[3], 440, 440, 12)]
+        self.assertEqual(altdata.turnover(stuck), ("no sign", 4))
+        self.assertEqual(altdata.turnover(busy), ("yes", 4))
+        self.assertEqual(altdata.turnover(busy[:2]), (None, 2))
+
     def test_cheaper_than_vendor(self):
         market = {1: {"m": 99}, 2: {"m": 300}}
         rows = altdata.cheaper_than_vendor(market, {1: 250, 2: 250, 3: 10})

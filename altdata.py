@@ -979,6 +979,35 @@ def usual_price(record, span=7):
     return recent[middle] if len(recent) % 2 else (recent[middle - 1] + recent[middle]) / 2
 
 
+def turnover(days, span=7):
+    """A rough guess at whether an item sells, from Auctionator's daily scans
+    (it records listings, never sales): ("yes" | "slowly" | "no sign" |
+    None, how many scans were compared).
+
+    "no sign": the cheapest price is exactly the same in every scan, so the
+    same listing is still sitting at the front (an overpriced listing nobody
+    buys looks like this). "yes": the cheapest price changes in most scans
+    and the count listed drops at least once, so listings come and go.
+    "slowly": in between. None with fewer than three scans in the last
+    `span` days. Counts also move when a scan is partial or someone reposts,
+    so this is a hint, and better with more scans."""
+    if not days:
+        return None, 0
+    newest = days[-1][0]
+    recent = [d for d in days if (newest - d[0]).days < span]
+    if len(recent) < 3:
+        return None, len(recent)
+    steps = list(zip(recent, recent[1:]))
+    changed = sum(1 for a, b in steps if b[1] != a[1])
+    drops = sum(1 for a, b in steps
+                if a[3] is not None and b[3] is not None and b[3] < a[3])
+    if changed == 0:
+        return "no sign", len(recent)
+    if changed * 2 > len(steps) and drops:
+        return "yes", len(recent)
+    return "slowly", len(recent)
+
+
 def price_change(days, span=7):
     """How the price moved: the newest day's price against the median of the
     days before it within `span` days, as a fraction (0.1 = 10% dearer), or
