@@ -191,7 +191,8 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   which recipe item to get, with who sells it, which quest gives it or what drops it and
   where, from Questie. The names in **Made by** are in each maker's skill-up colour; hover
   them when there are too many to fit. **Selling** lists what your characters hold that
-  has an auction price, most valuable first, with what a vendor pays for it. **Below
+  has an auction price, most valuable first, with what a vendor pays for it. Click any row
+  for its details panel: prices, vendors and, for crafts, the recipe and your skill. **Below
   sell-to-vendor price** lists items whose cheapest listing at the last scan was less than
   a vendor pays for them (buy and sell to a vendor); those rows are green in every Market
   view. **Below buy-from-vendor price** lists items a vendor sells that are cheaper at the

@@ -1896,6 +1896,26 @@ def launch(sv_dir):
                     return r
         return None
 
+    def tidy_tooltip(lines):
+        """Wowhead's sell price line loses its coin pictures and can run on
+        from the line before ("Max Stack: 20Sell Price: 1 64"): put it on its
+        own line, in gold, silver and copper."""
+        out = []
+        for line in lines:
+            at = line.find("Sell Price:")
+            if at < 0:
+                out.append(line)
+                continue
+            if line[:at].strip():
+                out.append(line[:at].strip())
+            copper = altdata.vendor_sell_prices({"0": {"lines": [line[at:]]}}).get(0)
+            match = altdata._SELL_PRICE.match(line[at:])
+            out.append("Sell price: %s" % money(copper) if copper else line[at:])
+            rest = line[at + match.end():].strip() if match else ""
+            if rest:
+                out.append(rest)
+        return out
+
     def item_lines(item_id, who=None):
         """Tooltip lines for any item: Wowhead's text when cached, else the
         stats we know, plus the upgrade it would be for `who`."""
@@ -1911,7 +1931,7 @@ def launch(sv_dir):
                 errlog.note()
                 info = None
         if len(cached.get("lines") or []) > 1:
-            lines += cached["lines"][1:]          # Wowhead's own tooltip text
+            lines += tidy_tooltip(cached["lines"][1:])   # Wowhead's own tooltip text
         elif info:
             kind = " ".join(x for x in (info.get("type"), (r or {}).get("slot")) if x)
             if kind:
@@ -5239,6 +5259,93 @@ def launch(sv_dir):
             lines += [""] + cached["lines"][1:]
         return lines
 
+    def open_market_item(item_id, craft=None):
+        """A Market row in the details panel: the item's tooltip, then its
+        auction prices and vendor prices, then (for a crafting row) the
+        profit and the recipe with each shown character's skill."""
+        key = ("market", item_id, craft["profession"] if craft else None)
+        text = detail_window(key, any_name(item_id),
+                             lambda: open_market_item(item_id, craft))
+        if text is None:
+            return
+        text.tag_configure("q", foreground=item_colour(item_id), font=theme.font(3, True))
+        lines = item_lines(item_id)
+        title = lines[0] if lines and not lines[0].startswith("item ") else any_name(item_id)
+        parts = [(title + "\n", "q")]
+        parts += [(line + "\n", "") for line in lines[1:]]
+
+        record = market.get(item_id) or {}
+        parts.append(("\nAt the auction house\n", "sub"))
+        if record.get("m"):
+            days = record.get("days") or []
+            parts.append(("Usual price %s, %s at the last scan\n" % (
+                money(altdata.usual_price(record)), money(record["m"])), ""))
+            if days and days[-1][3] is not None:
+                parts.append(("%s listed at the last scan (%s)\n" % (
+                    format(days[-1][3], ","), days[-1][0].strftime("%d %b")), "dim"))
+            change = altdata.price_change(days)
+            if change is not None:
+                parts.append(("%s on the week before\n" % change_text(change), "dim"))
+        else:
+            parts.append(("No auction price in Auctionator's data\n", "dim"))
+        pays, charges = sell_prices().get(item_id), vendor_prices.get(item_id)
+        if pays or charges:
+            parts.append(("\nVendors\n", "sub"))
+        if pays:
+            cheap = record.get("m") and record["m"] < pays
+            parts.append(("A vendor pays %s%s\n" % (
+                money(pays), ", more than the cheapest listing" if cheap else ""),
+                "gain" if cheap else ""))
+        if charges:
+            where = vendor_where(item_id)
+            parts.append(("A vendor charges %s%s\n" % (
+                money(charges), " (%s)" % where if where else ""), ""))
+            if record.get("m") and record["m"] < charges:
+                parts.append(("Cheaper at the auction house by %s\n" % money(
+                    charges - record["m"]), "gain"))
+            sells = altdata.usual_price(record) if record.get("m") else None
+            if sells and sells * (1 - altdata.AH_CUT) > charges:
+                parts.append(("Bought there and sold at the auction house: %s profit "
+                              "each after the 5%% cut\n" % money(
+                                  sells * (1 - altdata.AH_CUT) - charges), "gain"))
+        elif not pays:
+            kind, where_lines = item_where(item_id)
+            if kind == "vendor":
+                parts.append(("\nVendors\n", "sub"))
+                parts += [(line + "\n", "") for line in where_lines]
+                parts.append(("Price not seen yet (visit with the Forever Alt Status "
+                              "addon on)\n", "dim"))
+
+        if craft:
+            parts.append(("\nCrafting\n", "sub"))
+            profit = craft.get("profit")
+            parts.append(("Sells for %s, reagents %s" % (
+                money(craft["sells"]),
+                "?" if craft["cost"] is None else money(craft["cost"])), ""))
+            if profit is not None:
+                parts.append((", profit %s%s\n" % ("-" if profit < 0 else "",
+                                                    money(abs(profit))),
+                              "bad" if profit < 0 else "gain"))
+            else:
+                parts.append(("\n", ""))
+            parts.append(("\n", ""))
+            for line in profession_lines(craft):
+                parts.append((line + "\n", "sub" if line == craft["profession"] else ""))
+            info = recipe_info(craft) or {}
+            recipe_item = craft.get("recipe_item") or info.get("recipe_item")
+            if recipe_item:
+                parts.append(("\n", ""))
+                parts.append((market_name(recipe_item) if not market_name(
+                    recipe_item).startswith("item ") else "The recipe item",
+                              "", ("item", recipe_item)))
+                parts.append(("\n", ""))
+
+        parts += [("\n", ""), ("Open on Wowhead", "", ("url", WOWHEAD_ITEM_PAGE % item_id)),
+                  ("   ", ""), ("Look it up on wow-forever.gg", "",
+                                ("url", FOREVER_GG_ITEM % item_id))]
+        rich_text(text, parts)
+        add_item_picture(text, item_id, key)
+
     market_hover = {"key": None}
 
     def market_leave(_event=None):
@@ -5438,6 +5545,8 @@ def launch(sv_dir):
     on_click(places_tab, open_place_row)
     on_click(zone_quests, lambda iid: quest_rows.get(iid) and open_quest(quest_rows[iid]))
     on_click(items_tab, lambda iid: item_rows.get(iid) and open_item(item_rows[iid]))
+    on_click(market_tab, lambda iid: iid in market_rows and open_market_item(
+        *market_rows[iid]))
 
     # ---- right-click menus -------------------------------------------------
     def wowhead_link(page, value):
@@ -5495,7 +5604,8 @@ def launch(sv_dir):
         if iid not in market_rows:
             return []
         item = market_rows[iid][0]
-        return [("Item details", lambda: open_item(item)),
+        return [("Item details", lambda: (nav["stack"].clear(),
+                                          open_market_item(*market_rows[iid]))),
                 ("Look it up on wow-forever.gg", wowhead_link(FOREVER_GG_ITEM, item)),
                 ("Open on Wowhead", wowhead_link(WOWHEAD_ITEM_PAGE, item))]
     market_tab.context_menu(market_menu)

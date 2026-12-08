@@ -358,8 +358,9 @@ class BelowVendor(unittest.TestCase):
     def test_sell_price_lines(self):
         cache = {"10": {"lines": ["Bread", "Sell Price: 1 64"]},
                  "11": {"lines": ["Sell Price: 2 3 4Dropped by somebody"]},
-                 "12": {"lines": ["No price"]}}
-        self.assertEqual(altdata.vendor_sell_prices(cache), {10: 164, 11: 20304})
+                 "12": {"lines": ["No price"]},
+                 "13": {"lines": ["Max Stack: 20Sell Price: 4"]}}
+        self.assertEqual(altdata.vendor_sell_prices(cache), {10: 164, 11: 20304, 13: 4})
 
     def test_below_vendor(self):
         market = {10: {"m": 100}, 11: {"m": 500}, 12: {"m": 50}}

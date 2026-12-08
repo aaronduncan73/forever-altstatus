@@ -1006,7 +1006,7 @@ def vendor_sell_prices(cache):
         if not isinstance(entry, dict):
             continue
         for line in entry.get("lines") or ():
-            match = _SELL_PRICE.match(line) if isinstance(line, str) else None
+            match = _SELL_PRICE.search(line) if isinstance(line, str) else None
             if match:
                 coins = [int(x) for x in match.group(1).split()][-3:]
                 copper = 0

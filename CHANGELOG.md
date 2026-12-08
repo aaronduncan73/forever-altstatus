@@ -1,5 +1,16 @@
 # What's new
 
+## 1.14.0
+
+- **Market: click a row for its details panel**, as on the Equipment tab. It shows the
+  item's tooltip, its auction prices (usual, last scan, how many listed, the week's
+  change), what a vendor pays and charges and where, and for a crafting row the profit,
+  the recipe, how to learn it and each shown character's skill. The price chart stays
+  under the table.
+- Wowhead's sell price is read even when it runs on from the line before ("Max Stack:
+  20Sell Price: 4"), so a vendor's price is now known for about a quarter more items,
+  and tooltips show it as "Sell price: 4c" on its own line.
+
 ## 1.13.0
 
 - **Market: two "below vendor price" views.** **Below sell-to-vendor price** (the old
