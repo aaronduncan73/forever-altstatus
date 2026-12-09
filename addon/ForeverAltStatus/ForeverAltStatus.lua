@@ -338,11 +338,18 @@ local scanningTrainer = false
 
 -- Whether the open trainer teaches a profession (class trainers are skipped).
 -- WoW Forever's client has C_Trainer; older ones have IsTradeskillTrainer.
+-- If neither answers clearly, a service that needs a profession skill decides.
 local function TradeskillTrainer()
-    if C_Trainer and C_Trainer.GetTrainerType and Enum and Enum.TrainerType then
-        return C_Trainer.GetTrainerType() == Enum.TrainerType.Tradeskills
+    local kinds = Enum and Enum.TrainerType
+    if C_Trainer and C_Trainer.GetTrainerType and kinds and kinds.Tradeskills
+            and C_Trainer.GetTrainerType() == kinds.Tradeskills then
+        return true
     end
-    return not IsTradeskillTrainer or IsTradeskillTrainer()
+    if IsTradeskillTrainer and IsTradeskillTrainer() then return true end
+    for i = 1, GetNumTrainerServices() do
+        if GetTrainerServiceSkillReq and Str((GetTrainerServiceSkillReq(i))) then return true end
+    end
+    return false
 end
 
 -- The profession a service belongs to. Forever's client has no
@@ -501,6 +508,26 @@ SlashCmdList.FOREVERALTSTATUS = function(msg)
         end
         return
     end
+    if (msg or ""):lower() == "trainer" then        -- what the game reports here
+        local function show(label, f, ...)
+            local ok, a, b, c = pcall(f or error, ...)
+            Print(label .. ": " .. (f and (ok and (tostring(a) .. ", " .. tostring(b)
+                .. ", " .. tostring(c)) or ("error " .. tostring(a))) or "missing"))
+        end
+        show("C_Trainer.GetTrainerType", C_Trainer and C_Trainer.GetTrainerType)
+        Print("Enum.TrainerType.Tradeskills: " .. tostring(Enum and Enum.TrainerType
+            and Enum.TrainerType.Tradeskills))
+        show("IsTradeskillTrainer", IsTradeskillTrainer)
+        show("GetNumTrainerServices", GetNumTrainerServices)
+        show("GetTrainerServiceSkillLine(1)", GetTrainerServiceSkillLine, 1)
+        for i = 1, math.min(3, GetNumTrainerServices and GetNumTrainerServices() or 0) do
+            show("service " .. i, GetTrainerServiceInfo, i)
+            show("  skill needed", GetTrainerServiceSkillReq, i)
+        end
+        ScanTrainer()
+        Print(Count(db.trainers) .. " profession trainers recorded so far")
+        return
+    end
     local c = Me()
     local recipes = 0
     for _, p in pairs(c and c.recipes or {}) do recipes = recipes + Count(p.list) end
@@ -508,5 +535,6 @@ SlashCmdList.FOREVERALTSTATUS = function(msg)
         .. "This character: %d skills, %d recipes.",
         Count(db.chars), Count(db.vendor), Count(db.trainers), Count(c and c.skills), recipes))
     Print("Open each profession window once to record its recipes, and each "
-        .. "profession trainer once to record what it teaches.")
+        .. "profession trainer once to record what it teaches. At a trainer, /fas trainer "
+        .. "shows what the game reports there.")
 end

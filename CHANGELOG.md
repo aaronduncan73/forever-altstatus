@@ -2,12 +2,13 @@
 
 ## 1.27.1
 
-Companion addon 1.3.1:
+Companion addon 1.3.2:
 
 - **Profession trainers are recorded on WoW Forever.** The addon asked the game for a
   service's profession in a way Forever's client doesn't support, so no trainer was ever
   saved. It now takes the profession from each recipe's skill requirement, as SkillUp
-  Forever does, and a trainer it can't read says so in chat instead of failing silently.
+  Forever does, and a trainer it can't read says so in chat instead of failing silently. `/fas trainer`, typed at a trainer, shows what the game
+  reports there.
 
 ## 1.27.0
 
