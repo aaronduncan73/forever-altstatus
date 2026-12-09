@@ -12,6 +12,9 @@
 -- Saved as ForeverAltStatusDB = {
 --   v = 1,
 --   vendor = { [itemID] = { name, price (copper per purchase), stack, vendor, zone, seen } },
+--            (the cheapest quote below, kept here for older readers)
+--   quotes = { [itemID] = { [vendor key] = { name, price, stack, vendor, zone, seen } } },
+--            (each vendor's own last price; vendor key = NPC ID, else "name|zone")
 --   categories = { [categoryID] = { name, order } },
 --   trainers = { [profession] = { [recipe name] = { item, skill, cost, seen } } },
 --   chars = { ["First Last"] = {
@@ -20,6 +23,7 @@
 --       playedAt = when played was true (time()),
 --       skills = { [skillLineID] = { rank, max } },
 --       professions = { [name] = { rank, max, line } },
+--       professionsAt = when professions was last read in full (time()),
 --       recipes = { [profession] = { at = skill when read, seen,
 --           list = { [recipeID] = { name, colour (0 orange .. 3 grey), category,
 --                                   item, made, reagents = { { itemID, qty }, ... } } } } },
@@ -52,6 +56,7 @@ local function DB()
     local db = ForeverAltStatusDB
     db.v = 1
     db.vendor = db.vendor or {}
+    db.quotes = db.quotes or {}
     db.categories = db.categories or {}
     db.trainers = db.trainers or {}
     db.chars = db.chars or {}
@@ -112,6 +117,8 @@ local function ReadSkillsByName(found)
     end
 end
 
+local ScanProfessions                   -- defined with the recipes below
+
 local function ScanSkills()
     local c = Me()
     if not c then return end
@@ -122,16 +129,23 @@ local function ScanSkills()
     end
     if not found[95] then ReadSkillsByName(found) end
     -- Every character has Defense: without it the list isn't ready yet.
-    if found[95] then c.skills = found end
+    if found[95] then
+        c.skills = found
+        ScanProfessions(c, true)
+    end
 end
 
 ---------------------------------------------------------------------------
 -- Professions and recipes
 ---------------------------------------------------------------------------
-local function ScanProfessions(c)
+-- complete: the skill list is known to be loaded (Defense was read), so an
+-- empty answer really means no professions (the last one was unlearned).
+function ScanProfessions(c, complete)
     if not (GetProfessions and GetProfessionInfo) then return end
-    local list = { GetProfessions() }
-    local profs = {}
+    local ok, a, b, d, e, f, g = pcall(GetProfessions)
+    if not ok then return end
+    local list = { a, b, d, e, f, g }
+    local profs, unreadable = {}, false
     for i = 1, 6 do
         local index = list[i]
         if index then
@@ -139,10 +153,14 @@ local function ScanProfessions(c)
             name = Str(name)
             if name and Num(rank) then
                 profs[name] = { rank = rank, max = Num(most) or 0, line = Num(line) }
+            else
+                unreadable = true
             end
         end
     end
-    if next(profs) then
+    if unreadable then return end            -- not ready: keep what was known
+    if next(profs) or complete then
+        c.professionsAt = time()
         -- Recipes of a profession that was unlearned go with it.
         if c.recipes then
             for name in pairs(c.recipes) do
@@ -186,14 +204,17 @@ local function OutputItem(id, s)
     if item and item > 0 then return item end
 end
 
+-- The reagents, or nil when the schematic couldn't be read in full (then
+-- the last complete list is kept rather than replaced by a short one).
 local function Reagents(s)
-    local out = {}
     local slots = s and s.reagentSlotSchematics
-    if type(slots) ~= "table" then return out end
+    if type(slots) ~= "table" then return nil end
+    local out = {}
     for _, slot in ipairs(slots) do
         local r = type(slot.reagents) == "table" and slot.reagents[1]
         local item, qty = r and Num(r.itemID), Num(slot.quantityRequired)
-        if item and qty then out[#out + 1] = { item, qty } end
+        if not (item and qty) then return nil end
+        out[#out + 1] = { item, qty }
     end
     return out
 end
@@ -209,6 +230,7 @@ local function ScanRecipes()
     local prof = WindowProfession()
     if not prof then return end
     local db = DB()
+    local before = c.recipes and c.recipes[prof] and c.recipes[prof].list or {}
     local list, any = {}, false
     for _, id in ipairs(TS.GetAllRecipeIDs() or {}) do
         local r = TS.GetRecipeInfo(id)
@@ -224,13 +246,16 @@ local function ScanRecipes()
                     s = ok and type(got) == "table" and got or nil
                 end
                 local colour = Num(r.relativeDifficulty)
+                local old = before[id] or {}
+                local reagents = Reagents(s)
                 list[id] = {
                     name = r.name,
                     colour = (colour and colour >= 0 and colour <= 3) and colour or nil,
                     category = Category(db, r.categoryID),
-                    item = OutputItem(id, s),
-                    made = s and Num(s.quantityMin) or 1,
-                    reagents = Reagents(s),
+                    item = OutputItem(id, s) or old.item,
+                    made = (s and Num(s.quantityMin)) or old.made or 1,
+                    reagents = reagents or old.reagents or {},
+                    partial = (not reagents and not old.reagents) or nil,
                 }
             end
         end
@@ -258,10 +283,33 @@ local function MerchantItem(index)
     return name, price, stack, extended
 end
 
+-- Who this vendor is: the NPC ID from its GUID, else name and zone.
+local function VendorKey(vendor, zone)
+    local guid = Str(UnitGUID and UnitGUID("npc"))
+    local npc = guid and guid:match("^%a+%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+    return npc and ("npc:" .. npc) or (vendor .. "|" .. zone)
+end
+
+-- The cheapest of every vendor's own last quote (an older single price,
+-- from before quotes were kept, counts as one more vendor).
+local function Cheapest(db, id, legacy)
+    local best = nil
+    for _, q in pairs(db.quotes[id] or {}) do
+        if not best or q.price / q.stack < best.price / best.stack then best = q end
+    end
+    if legacy and not legacy.fromQuotes and
+            (not best or legacy.price / (legacy.stack or 1) < best.price / best.stack) then
+        return legacy
+    end
+    return best
+end
+
 local function ScanVendor()
-    local items = DB().vendor
-    local vendor = UnitName("npc") or "?"
+    local db = DB()
+    local vendor = Str(UnitName("npc")) or "?"
     local zone = GetRealZoneText and GetRealZoneText() or ""
+    local key = VendorKey(vendor, zone)
+    local now = time()
     for i = 1, GetMerchantNumItems() do
         local link = GetMerchantItemLink(i)
         local id = link and tonumber(link:match("item:(%d+)"))
@@ -269,12 +317,14 @@ local function ScanVendor()
         -- Gold-only items; token and honour costs are skipped.
         if id and name and price and price > 0 and not extended then
             stack = (stack and stack > 0) and stack or 1
-            local old = items[id]
-            if not old or (price / stack) <= (old.price / (old.stack or 1)) then
-                items[id] = { name = name, price = price, stack = stack,
-                              vendor = vendor, zone = zone, seen = time() }
-            else
-                old.seen = time()
+            db.quotes[id] = db.quotes[id] or {}
+            db.quotes[id][key] = { name = name, price = price, stack = stack,
+                                   vendor = vendor, zone = zone, seen = now }
+            local best = Cheapest(db, id, db.vendor[id])
+            if best then
+                db.vendor[id] = { name = best.name, price = best.price, stack = best.stack,
+                                  vendor = best.vendor, zone = best.zone, seen = best.seen,
+                                  fromQuotes = best ~= db.vendor[id] or nil }
             end
         end
     end
@@ -334,6 +384,14 @@ local function TimePlayed(total, level)
     end
 end
 
+local pending = {}
+local function Soon(key, fn, delay)
+    if pending[key] then return end
+    pending[key] = true
+    local function run() pending[key] = nil fn() end
+    if C_Timer and C_Timer.After then C_Timer.After(delay or 0.5, run) else run() end
+end
+
 local function SavePlayed()
     if not played then return end
     local c = Me()
@@ -342,6 +400,14 @@ local function SavePlayed()
     c.played = played.total + since
     c.playedLevel = played.level and (played.level + since) or nil
     c.playedAt = time()
+end
+
+-- A new level starts its own count: forget the old one until the game says.
+local function LevelUp()
+    if played then played.level = nil end
+    local c = Me()
+    if c then c.playedLevel = nil end
+    if RequestTimePlayed then Soon("played-level", RequestTimePlayed, 2) end
 end
 
 -- If nothing has asked within a few seconds of logging in, ask once, so
@@ -353,20 +419,13 @@ end
 ---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
-local pending = {}
-local function Soon(key, fn, delay)
-    if pending[key] then return end
-    pending[key] = true
-    local function run() pending[key] = nil fn() end
-    if C_Timer and C_Timer.After then C_Timer.After(delay or 0.5, run) else run() end
-end
-
 local handlers = {
     PLAYER_LOGIN = function()
         Soon("skills", ScanSkills, 3)
         Soon("played", AskPlayed, 10)
     end,
     TIME_PLAYED_MSG = TimePlayed,
+    PLAYER_LEVEL_UP = LevelUp,
     PLAYER_LOGOUT = SavePlayed,
     SKILL_LINES_CHANGED = function() Soon("skills", ScanSkills, 1) end,
     TRADE_SKILL_SHOW = function() Soon("recipes", ScanRecipes) end,
@@ -396,9 +455,11 @@ SlashCmdList.FOREVERALTSTATUS = function(msg)
     if id then
         local r = db.vendor[id]
         if r then
-            Print(string.format("%s: %s for %d, from %s (%s)", r.name,
+            local others = Count(db.quotes[id]) - 1
+            Print(string.format("%s: %s for %d, from %s (%s)%s", r.name,
                 GetCoinTextureString and GetCoinTextureString(r.price) or (r.price .. "c"),
-                r.stack or 1, r.vendor or "?", r.zone or "?"))
+                r.stack or 1, r.vendor or "?", r.zone or "?",
+                others > 0 and string.format(", the cheapest of %d vendors", others + 1) or ""))
         else
             Print("no vendor price recorded for item " .. id .. " yet")
         end

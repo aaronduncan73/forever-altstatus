@@ -2,7 +2,7 @@
 ## Title: Forever Alt Status
 ## Notes: Notes your characters' weapon skills, recipes, time played and the prices vendors charge, for the Forever Alt Status window (/fas)
 ## Author: Aaron
-## Version: 1.2.0
+## Version: 1.3.0
 ## SavedVariables: ForeverAltStatusDB
 
 ForeverAltStatus.lua

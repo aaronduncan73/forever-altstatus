@@ -203,6 +203,16 @@ class CompanionAddon(unittest.TestCase):
         self.assertEqual(rows["Ada"]["Tailoring"], (75, 150))
         self.assertEqual(names, ["Tailoring", "Cooking"])        # secondary last
 
+    def test_unlearned_all_professions(self):
+        """Addon 1.3.0: an empty list stamped professionsAt wins over older
+        sources that still remember the old professions."""
+        fas = {"chars": {"Ada Stone": {"professions": {}, "professionsAt": 1}}}
+        rows = altdata.collect_professions(SAMPLE, {}, fas)[1]
+        self.assertEqual(rows["Ada"], {})
+        fas = {"chars": {"Ada Stone": {"professions": {}}}}         # older addon
+        rows = altdata.collect_professions(SAMPLE, {}, fas)[1]
+        self.assertNotEqual(rows.get("Ada"), {})
+
     def test_recipes_with_reagents(self):
         recipes, names = altdata.collect_recipes(SAMPLE)
         tailoring = {r["name"]: r for r in recipes["Ada"]["Tailoring"]["recipes"]}

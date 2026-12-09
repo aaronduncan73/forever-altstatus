@@ -425,7 +425,8 @@ def collect_professions(sv_dir, af=None, fas=None):
     AltsForever re-reads the professions at every login and whenever skills
     change, dropping any that were unlearned, so it is the source of truth.
     Altoholic (DataStore_Crafts) covers everyone else, then Skillet. The
-    companion addon, which reads them the same way, comes before all."""
+    companion addon, which reads them the same way, comes before all; from
+    addon 1.3.0 its empty list (with professionsAt) means none are left."""
     if af is None:
         af = load_altsforever(sv_dir)
     if fas is None:
@@ -433,6 +434,11 @@ def collect_professions(sv_dir, af=None, fas=None):
     by_char = {}
     for who, c in _companion_chars(fas).items():
         profs = c.get("professions")
+        if not profs and c.get("professionsAt"):
+            # Addon 1.3.0 stamps a complete read, so an empty list means the
+            # character really has no professions (all unlearned).
+            by_char[who] = {}
+            continue
         if isinstance(profs, dict) and profs:
             by_char[who] = {name: (int(p.get("rank") or 0), int(p.get("max") or 0))
                             for name, p in profs.items() if isinstance(p, dict)}

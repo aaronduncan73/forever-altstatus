@@ -1,5 +1,20 @@
 # What's new
 
+## 1.27.0
+
+Companion addon 1.3.0 (copy the new `addon\ForeverAltStatus` folder into AddOns):
+
+- **Unlearned professions disappear.** The addon now notes when it has read the full
+  profession list, so a character who drops a profession (even their last one) stops
+  showing it, instead of older addons' copies bringing it back.
+- **A price for each vendor.** When two vendors sell the same item at different prices, the
+  addon keeps both and the app uses the cheapest; `/fas <item ID>` says how many vendors it
+  has seen.
+- **Recipe lists survive a half-loaded profession window.** If the game hasn't finished
+  loading a recipe's reagents, the addon keeps what it read last time instead of saving a
+  gap.
+- **Time played at this level resets on level-up**, and is asked for again a moment later.
+
 ## 1.26.0
 
 - **Settings stay with the right character.** Roles (both of them), goals and profession
