@@ -143,10 +143,11 @@ class Cbor:
         raise ValueError("bad length info %d at %d" % (info, self.i))
 
     def item(self):
-        b = self.byte()
+        b = self.d[self.i]
+        self.i += 1
         major, info = b >> 5, b & 0x1F
         if major == 0:
-            return self.uint(info)
+            return info if info < 24 else self.uint(info)
         if major == 1:
             return -1 - self.uint(info)
         if major in (2, 3):
@@ -234,8 +235,12 @@ def unescape(text):
     while i < n:
         c = text[i]
         if c != "\\":
-            out.extend(c.encode("latin-1"))
-            i += 1
+            # Copy the whole run up to the next escape at once.
+            end = text.find("\\", i)
+            if end < 0:
+                end = n
+            out.extend(text[i:end].encode("latin-1"))
+            i = end
             continue
         i += 1
         c = text[i]
@@ -390,33 +395,23 @@ def holdings(sv_dir, db):
     except ImportError:
         raise SystemExit("luasv.py must sit next to this script for --holdings")
 
-    text = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as fh:
+        text = fh.read()
     link_re = re.compile(r"Hitem:(\d+)[^|]*\|h\[([^\]]+)\]")
     found = {int(m.group(1)): m.group(2) for m in link_re.finditer(text)}
     data = luasv.load(text).get("SYNDICATOR_DATA") or {}
 
+    import inventory                 # the same reader the window uses
     totals = collections.Counter()
-
-    def walk(node):
-        if isinstance(node, dict):
-            link = node.get("itemLink")
-            if isinstance(link, str) and "Hitem:" in link:
-                m = re.search(r"Hitem:(\d+)", link)
-                if m:
-                    totals[int(m.group(1))] += node.get("itemCount") or 1
-                return
-            for value in node.values():
-                walk(value)
-        elif isinstance(node, list):
-            for value in node:
-                walk(value)
-
     for char in (data.get("Characters") or {}).values():
         if not isinstance(char, dict):
             continue
-        for bucket in ("bags", "bank", "mail"):      # sellable; equipped excluded
-            if bucket in char:
-                walk(char[bucket])
+        # Bags, bank (tabbed or older layout) and mail; equipped left out.
+        # Bound copies are counted too: this values what's owned, not what
+        # can be sold.
+        for counts in inventory.places(char).values():
+            for (iid, _bound), n in counts.items():
+                totals[iid] += n
 
     rows = []
     for iid, n in totals.items():
@@ -464,7 +459,8 @@ def main():
             for value, n, unit, iid, name in rows:
                 w.writerow([iid, name, n, unit, value])
             return
-        print("Holdings in bags, bank and mail, at the latest scan prices")
+        print("Holdings in bags, bank and mail (soulbound included), at the latest "
+              "scan prices")
         print()
         print("%-34s %6s %12s %14s" % ("Item", "Qty", "Each", "Total"))
         print("-" * 70)

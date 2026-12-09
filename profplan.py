@@ -236,21 +236,21 @@ class Holdings:
 
     def __init__(self, rows):
         self.at = defaultdict(lambda: {p: Counter() for p in PLACES})
-        self.bound = defaultdict(Counter)
+        self.bound = defaultdict(lambda: {p: Counter() for p in PLACES})
         self.unknown = defaultdict(set)      # binding not recorded
         self.ids = {}
         for r in rows:
             if r.get("where") not in PLACES or not r.get("count"):
                 continue
             key = r["item"].lower()
-            who = r["character"]
-            self.at[who][r["where"]][key] += r["count"]
+            who, place = r["character"], r["where"]
+            self.at[who][place][key] += r["count"]
             if r.get("id"):
                 self.ids.setdefault(key, r["id"])
-            if r.get("bound") is None:
+            if r.get("bound") is None or r.get("unknown"):
                 self.unknown[who].add(key)
-            elif r["bound"]:
-                self.bound[who][key] += min(r["bound"], r["count"])
+            if r.get("bound"):
+                self.bound[who][place][key] += min(r["bound"], r["count"])
 
     def people(self):
         return sorted(self.at)
@@ -263,17 +263,13 @@ class Holdings:
         return total
 
     def sendable(self, who):
-        """{place: Counter} of what `who` could mail: bound copies taken out
-        (from bags, then bank, then mail)."""
+        """{place: Counter} of what `who` could mail: each place's own bound
+        copies taken out (a bound ring in the bank doesn't block a tradeable
+        one in the bags)."""
         out = {p: Counter(c) for p, c in self.at.get(who, {}).items()}
-        for item, n in self.bound.get(who, {}).items():
-            for place in PLACES:
-                if n <= 0:
-                    break
-                take = min(n, out.get(place, Counter()).get(item, 0))
-                if take:
-                    out[place][item] -= take
-                    n -= take
+        for place, bound in self.bound.get(who, {}).items():
+            if place in out:
+                out[place].subtract(bound)     # each place's own bound copies
         return {p: +c for p, c in out.items()}
 
     def earmarks(self, reserves):

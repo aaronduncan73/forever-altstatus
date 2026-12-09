@@ -591,6 +591,22 @@ class ReviewFixes(unittest.TestCase):
         rows, _p, _c = plan.upgrades("Mage", 14, "Frost", {}, {900: cape}, found)
         self.assertEqual(len(rows), 1)
 
+    def test_unknown_main_hand_hides_off_hand_scores(self):
+        orb = ["Glowing Orb", "Held In Off-hand", "+3 Intellect", "Requires Level 10"]
+        found = {901: [{"kind": "dungeon", "name": "Test", "boss": "X"}]}
+        plan = self._planner()
+        plan.db = type("NoQuestie", (), {"item": staticmethod(lambda i: None)})()
+        rows, _p, _c = plan.upgrades("Mage", 14, "Frost", {16: 100}, {901: orb}, found)
+        self.assertEqual(rows, [])
+        rows, _p, _c = plan.upgrades("Mage", 14, "Frost", {}, {901: orb}, found)
+        self.assertEqual(len(rows), 1)
+
+    def test_last_ask_is_auctionators_own(self):
+        import datetime as dt
+        day = dt.date(2026, 12, 1)
+        basis = altdata.price_basis({"m": 845, "days": [(day, 844, 844, 3)], "today": day})
+        self.assertEqual((basis["ask"], basis["low"]), (845, 844))
+
 
 if __name__ == "__main__":
     unittest.main()
@@ -745,3 +761,72 @@ class Search(unittest.TestCase):
         self.assertEqual(search.rank("linen", entries)[0], (2589, "Linen"))
         self.assertEqual(search.rank("2589", entries), [(2589, "Linen")])
         self.assertEqual(search.rank("", entries), [])
+
+
+class Inventory(unittest.TestCase):
+    """Second review: one reader for the tabbed bank and binding."""
+
+    SV = """SYNDICATOR_DATA = {
+ ["Characters"] = {
+  ["Ada Stone-Default"] = {
+   ["bags"] = { { { ["itemID"] = 6948, ["itemCount"] = 1, ["isBound"] = false,
+       ["itemLink"] = "|cff|Hitem:6948::|h[Ring of the Shadow]|h|r" }, {} } },
+   ["bank"] = {},
+   ["bankTabs"] = {
+    { ["slots"] = {
+       { ["itemID"] = 6948, ["itemCount"] = 1, ["isBound"] = true,
+         ["itemLink"] = "|cff|Hitem:6948::|h[Ring of the Shadow]|h|r" },
+       {},
+       { ["itemID"] = 2770, ["itemCount"] = 20, ["isBound"] = false,
+         ["itemLink"] = "|cff|Hitem:2770::|h[Copper Ore]|h|r" } } },
+    { ["slots"] = 16 },
+   },
+  },
+  ["Bram Stone-Default"] = {
+   ["bags"] = { {} },
+   ["bank"] = { { { ["itemID"] = 2835, ["itemCount"] = 5,
+       ["itemLink"] = "|cff|Hitem:2835::|h[Rough Stone]|h|r" } } },
+  },
+ },
+}
+"""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        with open(os.path.join(self.dir, "Syndicator.lua"), "w") as fh:
+            fh.write(self.SV)
+
+    def tearDown(self):
+        shutil.rmtree(self.dir)
+
+    def test_tabbed_bank_and_binding_per_place(self):
+        rows = {(r["character"], r["where"], r["id"]): r
+                for r in altdata.collect_items(self.dir)}
+        bag_ring = rows[("Ada", "bags", 6948)]
+        bank_ring = rows[("Ada", "bank", 6948)]
+        self.assertEqual((bag_ring["count"], bag_ring["bound"]), (1, 0))
+        self.assertEqual((bank_ring["count"], bank_ring["bound"]), (1, 1))
+        self.assertEqual(rows[("Ada", "bank", 2770)]["count"], 20)
+        # Older files: the legacy bank layout, binding not recorded.
+        bram = rows[("Bram", "bank", 2835)]
+        self.assertEqual((bram["count"], bram["unknown"], bram["source"]), (5, 5, "Baganator"))
+
+    def test_bags_tab_reads_the_same_slots(self):
+        bags = altdata.collect_bags(self.dir)["Ada"]
+        self.assertEqual(len(bags["bank_slots"]), 1)     # the numeric-only tab is skipped
+        self.assertIsNone(bags["bank_slots"][0][1])      # recorded empty stays empty
+        self.assertTrue(bags["bank_slots"][0][0]["bound"])
+
+    def test_planner_never_moves_the_bound_copy(self):
+        import profplan
+        h = profplan.Holdings(altdata.collect_items(self.dir))
+        sendable = h.sendable("Ada")
+        self.assertEqual(sendable["bags"]["ring of the shadow"], 1)
+        self.assertEqual(sendable.get("bank", {}).get("ring of the shadow", 0), 0)
+
+    def test_cli_holdings_reads_the_tabs(self):
+        import ahprice
+        rows = ahprice.holdings(self.dir, {"2770": {"m": 10}, "6948": {"m": 500},
+                                           "2835": {"m": 3}})
+        qty = {iid: n for _v, n, _u, iid, _name in rows}
+        self.assertEqual(qty, {2770: 20, 6948: 2, 2835: 5})

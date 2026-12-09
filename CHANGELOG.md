@@ -1,5 +1,27 @@
 # What's new
 
+## 1.25.0
+
+Fixes from a second review:
+
+- **The bank is read properly everywhere.** Forever keeps the bank in tabs, and Baganator
+  empties its older bank table when tabs take over. The Items tab, the Market tab's Selling
+  view, the profession planner and `altstatus-cmdline.exe price --holdings` only looked
+  in the old table, so they fell back to Altoholic's copy, which doesn't record soulbound
+  items. All of them now read the bank the same way the Bags tab does.
+- **Soulbound items are never offered for sale or sent.** Binding is kept per place, so
+  a tradeable copy in the bags and a soulbound one in the bank are told apart. Selling
+  counts only copies known to be tradeable and shows the rest as "+N?" when their binding
+  isn't recorded.
+- **Faster loading**: reading the saved files takes about a third less time (more with a
+  large Auctionator file).
+- **The cheapest listing when last seen** is Auctionator's own last price (it could be a
+  copper or two off before).
+- **No off-hand upgrades against an unknown main hand**: if the main hand's stats aren't
+  known it might be a two-hander, so off-hand items aren't scored until they are.
+- **Missing quest history is said so**: when Questie has no quest history for a character,
+  the quest panel and Find upgrades say that done quests can't be told apart.
+
 ## 1.24.0
 
 - **Search everything** from the box at the top (Ctrl+K): items, quests, recipes (by name

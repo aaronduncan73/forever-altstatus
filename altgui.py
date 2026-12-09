@@ -1867,6 +1867,9 @@ def launch(sv_dir):
                 if slot not in ("Finger", "Trinket") else "the weaker one")
         note = ("%d upgrades for %s as %s up to level %d (showing %s), checked %s. "
                 % (len({r["item"] for r in all_rows}), who, role, row["level"] + ahead, shown, stamp))
+        if planner.get("obj") is not None and who not in planner["obj"].completed:
+            note += ("Questie has no quest history for %s, so quests already done may "
+                     "be listed. " % who)
         if role2:
             note += ("2nd role is the gain as %s; rows with Gain - are upgrades for %s "
                      "only. " % (role2, role2)) if second else \
@@ -2385,6 +2388,9 @@ def launch(sv_dir):
         in_log = quest_logs.get(who, set()) if who else set()
         if who and quest_id in done:
             parts.append(("%s has done this quest.\n" % who, "gain"))
+        elif who and who not in plan.completed:
+            parts.append(("Questie has no quest history for %s, so whether it's done "
+                          "isn't known.\n" % who, "dim"))
         elif who and quest_id in in_log:
             parts.append(("In %s's quest log.\n" % who, "gain"))
         elif who and row and zone_state.get("obj") is not None:
@@ -6606,22 +6612,27 @@ def launch(sv_dir):
                      "Wowhead tooltip has been fetched)" % (
                          len(market_rows), len(sell_prices())))
         else:
-            held, left_bound = {}, 0
+            held, left_bound, unverified = {}, 0, 0
             for r in items:
                 item_id = r.get("id")
                 if r["character"] not in allowed or not item_id or item_id not in market:
                     continue
                 if needle and not matches(r["item"], r["character"]):
                     continue
-                # Soulbound copies can't be sold on the auction house.
-                free = r["count"] - (r.get("bound") or 0)
-                left_bound += r["count"] - free
-                if free <= 0:
+                # Soulbound copies can't be sold on the auction house; copies
+                # whose binding isn't recorded are shown apart, not counted.
+                unknown = r.get("unknown", r["count"] if r.get("bound") is None else 0)
+                bound = r.get("bound") or 0
+                free = r["count"] - bound - unknown
+                left_bound += bound
+                unverified += unknown
+                if free <= 0 and not unknown:
                     continue
-                h = held.setdefault(item_id, {"name": r["item"], "count": 0,
+                h = held.setdefault(item_id, {"name": r["item"], "count": 0, "unknown": 0,
                                               "who": defaultdict(int)})
-                h["count"] += free
-                h["who"][r["character"]] += free
+                h["count"] += max(0, free)
+                h["unknown"] += unknown
+                h["who"][r["character"]] += max(0, free) + unknown
             total = 0
             for item_id, h in held.items():
                 record = market[item_id]
@@ -6635,8 +6646,10 @@ def launch(sv_dir):
                 listed = days[-1][3] if days and days[-1][3] is not None else None
                 change = altdata.price_change(days)
                 pays = sell_prices().get(item_id)
+                count_text = "%d" % h["count"] + (" +%d?" % h["unknown"] if h["unknown"]
+                                                   else "")
                 market_rows[market_tab.add(
-                    (h["name"], h["count"], who_text, money(each), money(value),
+                    (h["name"], count_text, who_text, money(each), money(value),
                      money(record["m"]), money(pays) if pays else "",
                      "" if listed is None else format(listed, ","),
                      change_text(change)),
@@ -6650,7 +6663,9 @@ def launch(sv_dir):
                 text="%d items with an auction price   ·   %s in all at their usual "
                      "prices (before the 5%% cut)%s" % (
                          len(held), theme.money(total),
-                         "   ·   %d soulbound left out" % left_bound if left_bound else ""))
+                         ("   ·   %d soulbound left out" % left_bound if left_bound else "")
+                         + ("   ·   +N? = copies whose binding isn't recorded (Altoholic's "
+                            "copy), not counted in the totals" if unverified else "")))
         if market_tab.last_sort:
             market_tab.resort()
         else:                                 # best first

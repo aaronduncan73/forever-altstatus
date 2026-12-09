@@ -18,6 +18,9 @@ _HEX_ESC = re.compile(r'[0-9a-fA-F]{2}')
 _UNI_ESC = re.compile(r'\{([0-9a-fA-F]+)\}')
 _SIMPLE_ESC = {'n': '\n', 't': '\t', 'r': '\r', '\\': '\\', '"': '"', "'": "'",
                '\n': '\n', 'a': '\a', 'b': '\b', 'f': '\f', 'v': '\v'}
+# The closing quote or the first backslash, whichever comes first: a string
+# with no escapes can then be sliced out in one go.
+_QUOTE_OR_ESCAPE = {quote: re.compile(re.escape(quote) + r'|\\') for quote in ('"', "'")}
 
 
 class _P:
@@ -86,6 +89,11 @@ class _P:
         s = self.s
         q = s[self.i]
         self.i += 1
+        match = _QUOTE_OR_ESCAPE[q].search(s, self.i)
+        if match is not None and s[match.start()] == q:
+            value = s[self.i:match.start()]
+            self.i = match.end()
+            return value
         out, raw = [], bytearray()     # raw: bytes from \ddd / \xXX escapes
 
         def flush():

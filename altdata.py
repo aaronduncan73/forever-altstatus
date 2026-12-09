@@ -27,10 +27,11 @@ Sources:
 import os
 import re
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import altstatus
 import errlog
+import inventory                                # noqa: E402
 import luasv
 import theme
 
@@ -990,8 +991,9 @@ def _market_days(record):
 def price_basis(record, span=7):
     """How an item's usual price was worked out: {"price", "days" (scan days
     used), "first", "last" (their dates), "seen" (the item's last scan date),
-    "ask" (its cheapest listing then), "stale" (not seen in the last `span`
-    days of the auction house's scans)}.
+    "ask" (Auctionator's last cheapest listing), "low" (the lowest seen that
+    last day), "stale" (not seen in the last `span` days of the auction
+    house's scans)}.
 
     The usual price is the median, over the scan days in the last `span`
     days, of the lowest "cheapest listing" Auctionator saw each day: what
@@ -1011,7 +1013,8 @@ def price_basis(record, span=7):
     middle = len(lows) // 2
     price = lows[middle] if len(lows) % 2 else (lows[middle - 1] + lows[middle]) / 2
     return {"price": price, "days": len(recent), "first": recent[0][0],
-            "last": recent[-1][0], "seen": days[-1][0], "ask": days[-1][1],
+            "last": recent[-1][0], "seen": days[-1][0],
+            "ask": record.get("m") or days[-1][1], "low": days[-1][1],
             "stale": stale}
 
 
@@ -1458,21 +1461,17 @@ def collect_bags(sv_dir):
         return _datastore_bags(sv_dir)       # Altoholic's copy instead
     data = _load(sv_dir, "Syndicator.lua").get("SYNDICATOR_DATA") or {}
 
-    def slot_of(node):
-        if not isinstance(node, dict) or not node.get("itemID"):
+    def slot_of(st):
+        if st is None:
             return None
-        link = node.get("itemLink") or ""
-        m = re.search(r"\|h\[([^\]]+)\]", link)
-        return {"id": int(node["itemID"]), "count": int(node.get("itemCount") or 1),
-                "quality": node.get("quality") if node.get("quality") is not None else 1,
-                "name": m.group(1) if m else "item %s" % node["itemID"],
-                "bound": bool(node.get("isBound"))}
+        return {"id": st.item_id, "count": st.count, "quality": st.quality,
+                "name": st.name, "bound": st.bound}
 
     def bag_of(entry, slots, kind):
-        item = slot_of(entry)
+        item = slot_of(inventory.stack(entry))
         return {"name": item["name"] if item else None, "slots": len(slots),
                 "free": sum(1 for s in slots if s is None),
-                "bound": bool(item and item["bound"]),
+                "bound": item["bound"] if item else None,
                 "quality": item["quality"] if item else None,
                 "item_id": item["id"] if item else None,
                 "kind": kind if item or kind in ("backpack", "bank") else "empty"}
@@ -1482,7 +1481,8 @@ def collect_bags(sv_dir):
         if not isinstance(c, dict):
             continue
         info = c.get("containerInfo") or {}
-        contents = [[slot_of(x) for x in _vals(b)] for b in _vals(c.get("bags"))]
+        found = inventory.containers(c)
+        contents = [[slot_of(x) for x in bag] for bag in found["bags"]]
         while len(contents) < 5:
             contents.append([])
         bag_slots = contents[:5]
@@ -1493,21 +1493,21 @@ def collect_bags(sv_dir):
             bags.append(bag_of(holders[i] if i < len(holders) else None,
                                bag_slots[i + 1], "bag"))
         bank = bank_slots = None
-        tabs = _vals(c.get("bankTabs"))
-        if tabs:
-            placed = _vals(info.get("characterBank"))
+        if found["bank"] is not None:
+            placed = _vals(info.get("characterBank") or info.get("bank"))
+            tab_names = [t.get("name") if isinstance(t, dict) else None
+                         for t in _vals(c.get("bankTabs"))]
             bank, bank_slots = [], []
-            for i, tab in enumerate(tabs):
-                raw = tab.get("slots") or []
-                slots = [slot_of(x) for x in _vals(raw)] if isinstance(raw, (dict, list)) \
-                    else [None] * int(raw)
+            for i, raw in enumerate(found["bank"]):
+                slots = [slot_of(x) for x in raw]
                 bank_slots.append(slots)
                 if i == 0:
                     b = bag_of(None, slots, "bank")
                     b["name"] = "Bank"
                 else:
                     b = bag_of(placed[i] if i < len(placed) else None, slots, "bag")
-                    b["name"] = b["name"] or tab.get("name") or "Tab %d" % (i + 1)
+                    b["name"] = b["name"] or (tab_names[i] if i < len(tab_names)
+                                              else None) or "Tab %d" % (i + 1)
                 bank.append(b)
         out[short(key)] = {"bags": bags, "bank": bank, "bag_slots": bag_slots,
                            "bank_slots": bank_slots}
@@ -1517,9 +1517,12 @@ def collect_bags(sv_dir):
 
 
 def collect_items(sv_dir):
-    """-> list of {item, character, where, count, bound, unit, value}, priced if
-    possible. bound: how many of the count are soulbound (Baganator records
-    it), or None where it isn't known (Altoholic's bags and mail)."""
+    """-> list of {item, id, character, where, count, bound, unknown, unit,
+    value, source}, one per item, holder and place, priced if possible.
+    bound: how many of the count are confirmed soulbound; unknown: how many
+    have no binding recorded (all of them in Altoholic's copy, where bound is
+    None). Baganator's copy is used for every place it observed (inventory.py
+    reads its tabbed bank); Altoholic's fills in the places it didn't."""
     path = os.path.join(sv_dir, "Syndicator.lua")
     text = ""
     if os.path.exists(path):
@@ -1532,45 +1535,43 @@ def collect_items(sv_dir):
         found.setdefault(int(match.group(1)), match.group(2))
     names.update(found)
     prices = collect_prices(sv_dir)
-
-    def walk(node, out, bound=None):
-        if isinstance(node, dict):
-            link = node.get("itemLink")
-            if isinstance(link, str) and "Hitem:" in link:
-                match = ITEM_ID.search(link)
-                if match:
-                    count = node.get("itemCount") or 1
-                    out[int(match.group(1))] += count
-                    if bound is not None and node.get("isBound"):
-                        bound[int(match.group(1))] += count
-                return
-            for value in node.values():
-                walk(value, out, bound)
-        elif isinstance(node, list):
-            for value in node:
-                walk(value, out, bound)
-
     characters = ((_load(sv_dir, "Syndicator.lua").get("SYNDICATOR_DATA") or {})
                   .get("Characters") or {}) if text else {}
     rows = []
 
-    def add(who, bucket, counts):
-        for item_id, count in counts.items():
+    def add(who, bucket, counts, source):
+        """counts: Counter((item_id, bound) -> n), bound True/False/None."""
+        per = defaultdict(lambda: [0, 0, 0])            # count, bound, unknown
+        for (item_id, bound), n in counts.items():
+            entry = per[item_id]
+            entry[0] += n
+            if bound is True:
+                entry[1] += n
+            elif bound is None:
+                entry[2] += n
+        for item_id, (count, bound, unknown) in per.items():
             unit = prices.get(item_id)
             rows.append({
                 "item": names.get(item_id) or "item %d" % item_id,
                 "character": who, "where": bucket, "id": item_id, "count": count,
-                "bound": None, "unit": unit, "value": unit * count if unit else None,
-                "source": "Altoholic",
+                "bound": None if source == "Altoholic" else bound,
+                "unknown": unknown, "unit": unit,
+                "value": unit * count if unit else None, "source": source,
             })
 
-    # Whatever Baganator hasn't seen, per character and per container (a bank
-    # never opened with Baganator on, mail, or characters it never saw):
-    # Altoholic's copy.
     covered = {}
-    for who, char in characters.items():
-        if isinstance(char, dict):
-            covered[short(who)] = {b for b in BUCKETS if char.get(b)}
+    for who, char in sorted(characters.items()):
+        if not isinstance(char, dict):
+            continue
+        inventory.names(char, names)
+        observed = inventory.places(char)
+        covered[short(who)] = set(observed)
+        for bucket in BUCKETS:
+            if bucket in observed:
+                add(short(who), bucket, observed[bucket], "Baganator")
+
+    # Whatever Baganator never observed, per character and per place (a bank
+    # never opened with it on, mail, or characters it never saw): Altoholic.
     mail = None
     containers_by = _datastore_containers(sv_dir)
     for who in sorted(set(containers_by) | set(covered)):
@@ -1579,45 +1580,28 @@ def collect_items(sv_dir):
         for bucket, numbers in (("bags", DS_BAGS), ("bank", DS_BANK)):
             if bucket in have or not containers:
                 continue
-            counts = defaultdict(int)
+            counts = Counter()
             for n in numbers:
                 bag = containers.get(n) or {}
                 for index in (bag.get("items") or {}):
                     slot = _ds_slot(bag, index)
                     if slot:
-                        counts[slot["id"]] += slot["count"]
+                        counts[slot["id"], None] += slot["count"]
                         names.setdefault(slot["id"], slot["name"])
-            add(who, bucket, counts)
+            add(who, bucket, counts, "Altoholic")
         if "mail" in have:
             continue
         if mail is None:
             mail = collect_mail(sv_dir)
-        counts = defaultdict(int)
+        counts = Counter()
         for letter in mail.get(who, []):
             if letter["item_id"]:
-                counts[int(letter["item_id"])] += int(letter["count"] or 1)
+                counts[int(letter["item_id"]), None] += int(letter["count"] or 1)
                 names.setdefault(int(letter["item_id"]), letter["name"])
-        add(who, "mail", counts)
-
-    for who, char in sorted(characters.items()):
-        for bucket in BUCKETS:
-            if bucket not in char:
-                continue
-            counts, bound = defaultdict(int), defaultdict(int)
-            walk(char[bucket], counts, bound)
-            for item_id, count in counts.items():
-                unit = prices.get(item_id)
-                rows.append({
-                    "item": names.get(item_id) or "item %d" % item_id,
-                    "character": short(who),
-                    "where": bucket,
-                    "id": item_id,
-                    "count": count,
-                    "bound": bound.get(item_id, 0),
-                    "unit": unit,
-                    "value": unit * count if unit else None,
-                    "source": "Baganator",
-                })
+        add(who, "mail", counts, "Altoholic")
+    for r in rows:                         # names found after the row was made
+        if r["item"].startswith("item ") and names.get(r["id"]):
+            r["item"] = names[r["id"]]
     return rows
 
 

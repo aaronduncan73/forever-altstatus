@@ -1,0 +1,132 @@
+"""One reader for Baganator's (Syndicator's) bag, bank and mail data.
+
+Bags, Items, Selling, the profession planner and the command line all read
+inventory through this module, so they agree about what is where and what
+is soulbound.
+
+Forever's client keeps the bank in tabs: character.bankTabs[tab].slots[slot].
+When tabbed banking takes over, Syndicator empties the older character.bank,
+so a reader that only looks there sees an empty bank. The older layout is
+still read for files written before tabs.
+
+Binding has three states: True (soulbound), False (tradeable) and None
+(not recorded). A slot can be a Stack, None (recorded empty in this
+snapshot), and an absent position means it was never observed.
+"""
+import re
+from collections import Counter, namedtuple
+
+Stack = namedtuple("Stack", "item_id count bound link quality name")
+
+_NAME = re.compile(r"\|h\[([^\]]+)\]")
+_ID = re.compile(r"Hitem:(\d+)")
+PLACES = ("bags", "bank", "mail")
+
+
+def _ordered(node):
+    """luasv turns Lua arrays into {1: x, 2: y}; also accept real lists.
+    -> [(index, value)] in index order, integer keys only."""
+    if isinstance(node, dict):
+        return sorted(((k, v) for k, v in node.items() if type(k) is int),
+                      key=lambda kv: kv[0])
+    if isinstance(node, list):
+        return list(enumerate(node, 1))
+    return []
+
+
+def stack(entry):
+    """One slot -> Stack, or None for a recorded empty slot (or one that
+    can't be read)."""
+    if not isinstance(entry, dict) or not entry:
+        return None
+    item_id = entry.get("itemID")
+    link = entry.get("itemLink") if isinstance(entry.get("itemLink"), str) else None
+    if not (type(item_id) is int and item_id > 0) and link:
+        m = _ID.search(link)
+        item_id = int(m.group(1)) if m else None
+    count = entry.get("itemCount", 1)
+    if not (type(item_id) is int and item_id > 0):
+        return None
+    if not (type(count) is int and count > 0):
+        count = 1
+    flag = entry.get("isBound")
+    name = _NAME.search(link or "")
+    quality = entry.get("quality")
+    return Stack(item_id, count, flag if type(flag) is bool else None, link,
+                 quality if isinstance(quality, int) else 1,
+                 name.group(1) if name else "item %d" % item_id)
+
+
+def _slots(raw):
+    """A container's slot table -> [Stack or None], or None if the layout
+    doesn't record slots (a bare capacity number, say)."""
+    if isinstance(raw, (dict, list)):
+        return [stack(v) for _i, v in _ordered(raw)]
+    return None
+
+
+def bank_tabs(character):
+    """[(tab number, [Stack or None])] from bankTabs, only tabs whose slots
+    were recorded. [] when there's no tab evidence."""
+    out = []
+    for tab_id, tab in _ordered(character.get("bankTabs")):
+        slots = _slots(tab.get("slots")) if isinstance(tab, dict) else None
+        if slots is not None:
+            out.append((tab_id, slots))
+    return out
+
+
+def containers(character):
+    """{"bags": [[slot]], "bank": [[slot]] or None, "mail": [slot] or None,
+    "bank_layout": "tabs" | "legacy" | None}. bank None = never observed
+    (no tabs with recorded slots and no populated older bank)."""
+    bags = [_slots(b) or [] for _i, b in _ordered(character.get("bags"))]
+    tabs = bank_tabs(character)
+    if tabs:
+        bank, layout = [slots for _t, slots in tabs], "tabs"
+    else:
+        legacy = [_slots(b) or [] for _i, b in _ordered(character.get("bank"))]
+        has_items = any(s for bag in legacy for s in bag)
+        bank, layout = (legacy, "legacy") if has_items else (None, None)
+    mail = None
+    if "mail" in character:
+        # Soulbound items can't be mailed, so mail is tradeable unless
+        # Syndicator says otherwise.
+        mail = [st._replace(bound=False) if st is not None and st.bound is None else st
+                for st in (stack(v) for _i, v in _ordered(character.get("mail")))]
+    return {"bags": bags, "bank": bank, "mail": mail, "bank_layout": layout}
+
+
+def totals(slots):
+    """Counter of (item_id, bound) -> count over a flat or nested slot list."""
+    out = Counter()
+    for s in slots or ():
+        if isinstance(s, list):
+            out.update(totals(s))
+        elif s is not None:
+            out[s.item_id, s.bound] += s.count
+    return out
+
+
+def places(character):
+    """{place: Counter((item_id, bound) -> count)} for the places observed;
+    a place missing from the result was never observed."""
+    c = containers(character)
+    out = {"bags": totals(c["bags"])}
+    if c["bank"] is not None:
+        out["bank"] = totals(c["bank"])
+    if c["mail"] is not None:
+        out["mail"] = totals(c["mail"])
+    return out
+
+
+def names(character, into=None):
+    """{item_id: name} from every item link the character's slots carry."""
+    into = {} if into is None else into
+    c = containers(character)
+    for group in (c["bags"], c["bank"] or [], [c["mail"] or []]):
+        for slots in group:
+            for s in slots:
+                if s is not None:
+                    into.setdefault(s.item_id, s.name)
+    return into

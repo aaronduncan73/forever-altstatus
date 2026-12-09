@@ -1210,7 +1210,10 @@ class Planner:
                 continue
             # A one-hander that could go in either hand is listed for both, so
             # the Off Hand list shows it too; "best" marks the hand it suits most.
-            options = [o for o in options if o[0] not in unknown and o[1] is not None]
+            # An unidentified main hand might be a two-hander, so nothing can
+            # be said about the off hand either.
+            options = [o for o in options if o[0] not in unknown and o[1] is not None
+                       and not (o[0] == 17 and 16 in unknown)]
             if not options:
                 continue
             best_slot = max(options, key=lambda o: o[1])[0]
