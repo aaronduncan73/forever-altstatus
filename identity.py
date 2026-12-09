@@ -25,6 +25,10 @@ def owner(roster, saved):
     for who in roster:
         if saved == key(roster, who):
             return who
+    if isinstance(saved, str) and saved.startswith("name:"):
+        # Saved before DataStore had this character's GUID.
+        hits = {w for w, row in roster.items() if row["name"] == saved[5:]}
+        return hits.pop() if len(hits) == 1 else None
     if isinstance(saved, str) and not saved.startswith(("Player-", "name:", "_")):
         hits = {w for w, row in roster.items()
                 if saved in (w, row["name"]) or saved == row["name"].split(" ")[0]}
@@ -36,10 +40,19 @@ def owner(roster, saved):
 def by_label(roster, mapping):
     """{saved key: v} -> ({name shown: v}, {key: v} for entries that aren't
     one of the roster's characters)."""
-    mine, rest = {}, {}
+    mine, rest, older = {}, {}, []
     for saved, value in (mapping or {}).items():
         who = owner(roster, saved)
         if who is None:
+            rest[saved] = value
+        elif saved == key(roster, who):
+            mine[who] = value
+        else:
+            older.append((saved, who, value))
+    # A name or provisional key fills in only where the character has no
+    # value under its own key yet; otherwise it is kept, untouched, as is.
+    for saved, who, value in older:
+        if who in mine:
             rest[saved] = value
         else:
             mine[who] = value
@@ -51,3 +64,12 @@ def by_key(roster, mine, rest):
     out = dict(rest)
     out.update({key(roster, who): value for who, value in mine.items()})
     return out
+
+
+def migrate(roster, mapping):
+    """-> (mapping with every entry that clearly belongs to one character
+    under that character's key, whether anything moved). Running it again
+    changes nothing."""
+    mapping = mapping or {}
+    out = by_key(roster, *by_label(roster, mapping))
+    return out, out != mapping

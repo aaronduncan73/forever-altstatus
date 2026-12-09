@@ -1,5 +1,30 @@
 # What's new
 
+## 1.28.0
+
+Fixes from a verification review (companion addon 1.3.4):
+
+- **Older settings move to the character ID straight away.** Roles, goals, plans and
+  kept materials saved under a first name by an older version, or under a full name
+  before Altoholic had the character's ID, are moved over when the app opens, while the
+  name still points to one character. A goal saved before you made a second character
+  with the same first name no longer disappears from Search. If a character has a value
+  under both its ID and an old name, the ID's value wins and the old one is kept unused.
+- **Unlearned professions take their recipes with them.** When the companion addon has
+  seen a profession dropped, an older AltsForever copy no longer brings back its recipes.
+- **Recipe lists only grow.** Recipes can't be forgotten one at a time, so if the game
+  hands the addon a shortened recipe list (a filter, or still loading), the recipes it
+  already knew are kept. A recipe whose reagents couldn't be read stays marked
+  incomplete until they are.
+- **An old vendor price gives way to the same vendor's new one.** A price saved before
+  1.3.0 no longer beats a newer, higher price from that same vendor.
+- **An empty bank tab placeholder isn't an empty bank.** Baganator creates a bank tab
+  before filling it in; until it does, Altoholic's copy of that bank is used. Bank slots
+  also keep their real positions in the Bags tab.
+- Each saved file is now read once per refresh by every reader. Mail is still counted as
+  tradeable when Baganator doesn't record binding: that's an inference (soulbound items
+  can't be mailed), not something the game reports.
+
 ## 1.27.1
 
 Companion addon 1.3.3:

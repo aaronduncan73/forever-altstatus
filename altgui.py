@@ -5034,6 +5034,47 @@ def launch(sv_dir):
         return {"plans": plans, "reserves": reserves,
                 "_rest": {"plans": plans_rest, "reserves": reserves_rest}}
 
+    def migrate_saved():
+        """Move roles, goals and plans saved under a name (older files) or a
+        provisional full-name key to the character's GUID key while the name
+        still belongs to one character, so they aren't stranded when a second
+        character with that name turns up. Files are only written if
+        something moved."""
+        raw = load_raw_roles()
+        if raw:
+            top = {k: v for k, v in raw.items() if not k.startswith("_")}
+            top, moved = identity.migrate(by_name, top)
+            second, moved2 = identity.migrate(by_name, raw.get("_second") or {})
+            if moved or moved2:
+                out = {k: v for k, v in raw.items() if k.startswith("_")}
+                out.update(top)
+                if second:
+                    out["_second"] = second
+                try:
+                    with open(ROLES_FILE, "w", encoding="utf-8") as fh:
+                        json.dump(out, fh, indent=1, sort_keys=True)
+                except OSError:
+                    pass
+        goals, moved = [], False
+        for g in settings.get("goals", []):
+            who = owner_of(g.get("char") or g.get("who")) if isinstance(g, dict) else None
+            if who and g.get("char") != char_key(who):
+                g = dict(g, char=char_key(who), who=who)
+                moved = True
+            goals.append(g)
+        if moved:
+            settings["goals"] = goals
+            save_settings(settings)
+        plans = profplan.load_plans(HERE)
+        new_plans, m1 = identity.migrate(by_name, plans.get("plans"))
+        new_res, m2 = identity.migrate(by_name, plans.get("reserves"))
+        if m1 or m2:
+            try:
+                profplan.save_plans(HERE, {"plans": new_plans, "reserves": new_res})
+            except OSError:
+                pass
+
+    migrate_saved()
     plan_data = {"data": load_plan_data()}
 
     def plan_sync():
@@ -8079,6 +8120,7 @@ def launch(sv_dir):
         journeys = fresh.get("journeys") or {}
         mail = fresh["mail"]
         by_name = {short(r["name"]): r for r in characters}
+        migrate_saved()
         plan_data["data"] = load_plan_data()     # names shown may have changed
         order = ordered_names()
         if prof_names != old_profs:

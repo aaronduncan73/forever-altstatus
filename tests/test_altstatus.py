@@ -209,6 +209,12 @@ class CompanionAddon(unittest.TestCase):
         fas = {"chars": {"Ada Stone": {"professions": {}, "professionsAt": 1}}}
         rows = altdata.collect_professions(SAMPLE, {}, fas)[1]
         self.assertEqual(rows["Ada"], {})
+        af = {"chars": {"Ada Stone": {"profs": {"Cooking": 40}, "profMax": {"Cooking": 75},
+                                      "recipes": {"Cooking": {"old meal": 1}}}}}
+        fas = {"chars": {"Ada Stone": {"professions": {}, "professionsAt": 1}}}
+        self.assertEqual(altdata.collect_professions(SAMPLE, af, fas)[1]["Ada"], {})
+        recipes = altdata.collect_recipes(SAMPLE, af, fas)[0]
+        self.assertFalse(recipes.get("Ada"))                        # no Old Meal either
         fas = {"chars": {"Ada Stone": {"professions": {}}}}         # older addon
         rows = altdata.collect_professions(SAMPLE, {}, fas)[1]
         self.assertNotEqual(rows.get("Ada"), {})
@@ -827,6 +833,16 @@ class Inventory(unittest.TestCase):
         self.assertIsNone(bags["bank_slots"][0][1])      # recorded empty stays empty
         self.assertTrue(bags["bank_slots"][0][0]["bound"])
 
+    def test_placeholder_tab_and_sparse_slots(self):
+        """Verification review: a tab Syndicator created but hasn't filled
+        isn't an observed empty bank, and slot numbers keep their place."""
+        import inventory
+        c = inventory.containers({"bags": {}, "bankTabs": {1: {"slots": {}}}})
+        self.assertIsNone(c["bank"])                       # Altoholic may fill in
+        ore = {"itemID": 2770, "itemCount": 4}
+        c = inventory.containers({"bankTabs": {1: {"slots": {3: ore}}}})
+        self.assertEqual([s and s.item_id for s in c["bank"][0]], [None, None, 2770])
+
     def test_planner_never_moves_the_bound_copy(self):
         import profplan
         h = profplan.Holdings(altdata.collect_items(self.dir))
@@ -873,3 +889,32 @@ class Identity(unittest.TestCase):
         roster = {"Bram": {"name": "Bram Stone", "guid": None}}
         self.assertEqual(identity.key(roster, "Bram"), "name:Bram Stone")
         self.assertEqual(identity.owner(roster, "name:Bram Stone"), "Bram")
+
+    def test_migrate_while_unambiguous(self):
+        """Verification review: an untouched legacy entry is moved at load,
+        so a later second Ada doesn't strand it."""
+        import identity
+        one = {"Ada": {"name": "Ada North", "guid": "Player-1-A"}}
+        moved, changed = identity.migrate(one, {"Ada": "Elemental", "Gone": "Tank"})
+        self.assertTrue(changed)
+        self.assertEqual(moved, {"Player-1-A": "Elemental", "Gone": "Tank"})
+        self.assertEqual(identity.migrate(one, moved), (moved, False))   # idempotent
+        two = {"Ada North": {"name": "Ada North", "guid": "Player-1-A"},
+               "Ada South": {"name": "Ada South", "guid": "Player-1-B"}}
+        self.assertEqual(identity.by_label(two, moved)[0], {"Ada North": "Elemental"})
+
+    def test_provisional_key_follows_the_guid(self):
+        import identity
+        roster = {"Bram": {"name": "Bram Stone", "guid": "Player-1-C"}}
+        self.assertEqual(identity.owner(roster, "name:Bram Stone"), "Bram")
+        moved, changed = identity.migrate(roster, {"name:Bram Stone": "Tank"})
+        self.assertEqual((moved, changed), ({"Player-1-C": "Tank"}, True))
+
+    def test_guid_value_wins_a_collision(self):
+        import identity
+        one = {"Ada": {"name": "Ada North", "guid": "Player-1-A"}}
+        for saved in ({"Player-1-A": "Elemental", "Ada": "Restoration"},
+                      {"Ada": "Restoration", "Player-1-A": "Elemental"}):
+            mine, rest = identity.by_label(one, saved)
+            self.assertEqual(mine, {"Ada": "Elemental"})
+            self.assertEqual(rest, {"Ada": "Restoration"})       # kept, not lost

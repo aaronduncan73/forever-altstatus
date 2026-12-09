@@ -231,7 +231,10 @@ local function ScanRecipes()
     if not prof then return end
     local db = DB()
     local before = c.recipes and c.recipes[prof] and c.recipes[prof].list or {}
+    -- Recipes can't be unlearned one by one, so one missing from this read
+    -- (a filtered or still-loading list) keeps what was known of it.
     local list, any = {}, false
+    for id, r in pairs(before) do list[id] = r end
     for _, id in ipairs(TS.GetAllRecipeIDs() or {}) do
         local r = TS.GetRecipeInfo(id)
         -- The game's list can hold another profession's recipes after switching
@@ -255,7 +258,8 @@ local function ScanRecipes()
                     item = OutputItem(id, s) or old.item,
                     made = (s and Num(s.quantityMin)) or old.made or 1,
                     reagents = reagents or old.reagents or {},
-                    partial = (not reagents and not old.reagents) or nil,
+                    -- incomplete until one read of its schematic succeeds
+                    partial = (not reagents and (old.partial or not old.reagents)) or nil,
                 }
             end
         end
@@ -290,12 +294,16 @@ local function VendorKey(vendor, zone)
     return npc and ("npc:" .. npc) or (vendor .. "|" .. zone)
 end
 
--- The cheapest of every vendor's own last quote (an older single price,
--- from before quotes were kept, counts as one more vendor).
+-- The cheapest of every vendor's own last quote. An older single price, from
+-- before quotes were kept, counts as one more vendor until that same vendor
+-- (same name and zone) quotes again.
 local function Cheapest(db, id, legacy)
     local best = nil
     for _, q in pairs(db.quotes[id] or {}) do
         if not best or q.price / q.stack < best.price / best.stack then best = q end
+        if legacy and q.vendor == legacy.vendor and q.zone == legacy.zone then
+            legacy = nil
+        end
     end
     if legacy and not legacy.fromQuotes and
             (not best or legacy.price / (legacy.stack or 1) < best.price / best.stack) then

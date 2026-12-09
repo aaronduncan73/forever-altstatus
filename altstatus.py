@@ -296,14 +296,28 @@ def label(name):
     return base if first in _SHARED_FIRST and " " in base else first
 
 
+# altdata points this at its own reader, which parses each file once per
+# refresh however many readers ask for it.
+LOAD = None
+
+
+def _sv_table(sv_dir, filename):
+    """One saved-variables file as a table ({} if it isn't there)."""
+    if LOAD is not None:
+        return LOAD(sv_dir, filename)
+    path = os.path.join(sv_dir, filename)
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        return luasv.load(fh.read())
+
+
 def _companion_played(sv_dir):
     """{first name: seconds played} from the Forever Alt Status addon, which
     also adds the time since /played when you log out (DataStore keeps the
     figure from the last /played, so it lags by that session)."""
-    path = os.path.join(sv_dir, "ForeverAltStatus.lua")
     try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            db = luasv.load(fh.read()).get("ForeverAltStatusDB") or {}
+        db = _sv_table(sv_dir, "ForeverAltStatus.lua").get("ForeverAltStatusDB") or {}
     except Exception:                    # missing, or caught half-written
         return {}
     out = {}
@@ -317,10 +331,8 @@ def _guids(sv_dir):
     """{DataStore character number: player GUID}. DataStore numbers every
     character the same way in all its files (DataStore_CharacterIDs.Set maps
     names to numbers); DataStore_CharacterGUIDs is indexed by that number."""
-    path = os.path.join(sv_dir, "DataStore.lua")
     try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            raw = luasv.load(fh.read()).get("DataStore_CharacterGUIDs")
+        raw = _sv_table(sv_dir, "DataStore.lua").get("DataStore_CharacterGUIDs")
     except (OSError, ValueError):
         return {}
     if isinstance(raw, list):
@@ -334,8 +346,7 @@ def read(sv_dir):
     path = os.path.join(sv_dir, "DataStore_Characters.lua")
     if not os.path.exists(path):
         raise SystemExit("Not found: %s\nPass --sv with your SavedVariables folder." % path)
-    with open(path, encoding="utf-8") as fh:
-        data = luasv.load(fh.read())
+    data = _sv_table(sv_dir, "DataStore_Characters.lua")
     info = data.get("DataStore_Characters_Info")
     if not info:
         raise SystemExit("No DataStore_Characters_Info in %s - is Altoholic installed?" % path)

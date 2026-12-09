@@ -134,6 +134,9 @@ def _load(sv_dir, filename):
     return table
 
 
+altstatus.LOAD = _load        # altstatus.read and friends share the cache
+
+
 def collect_characters(sv_dir):
     """The altstatus table, already computed - reuse it rather than re-derive."""
     return altstatus.read(sv_dir)
@@ -652,6 +655,12 @@ def collect_recipes(sv_dir, af=None, fas=None):
         if not isinstance(c, dict) or out.get(short(who)):
             continue
         profs, maxes = c.get("profs") or {}, c.get("profMax") or {}
+        if short(who) in professions:
+            # The current professions (an empty set when the companion addon
+            # saw them all unlearned) decide, not AltsForever's older list.
+            current = professions[short(who)]
+            profs = {p: current[p][0] for p in profs if p in current}
+            maxes = {p: current[p][1] for p in profs}
         stock = defaultdict(int)
         for bucket in ("bags", "bank"):
             for item_id, count in (c.get(bucket) or {}).items():

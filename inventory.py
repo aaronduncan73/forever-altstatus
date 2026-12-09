@@ -58,11 +58,20 @@ def stack(entry):
 
 
 def _slots(raw):
-    """A container's slot table -> [Stack or None], or None if the layout
-    doesn't record slots (a bare capacity number, say)."""
-    if isinstance(raw, (dict, list)):
-        return [stack(v) for _i, v in _ordered(raw)]
-    return None
+    """A container's slot table -> [Stack or None] by physical position
+    (slot n at index n-1, gaps None), or None if no slot was recorded: a bare
+    capacity number, or the empty table Syndicator creates for a tab before
+    it fills it in (a recorded empty slot is an entry of its own)."""
+    if not isinstance(raw, (dict, list)):
+        return None
+    pairs = _ordered(raw)
+    if not pairs:
+        return None
+    base = min(1, pairs[0][0])               # 1 for Lua arrays
+    out = [None] * (pairs[-1][0] - base + 1)
+    for i, v in pairs:
+        out[i - base] = stack(v)
+    return out
 
 
 def bank_tabs(character):
