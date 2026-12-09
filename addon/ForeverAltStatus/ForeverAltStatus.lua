@@ -390,6 +390,12 @@ local function ReadTrainer()
     end
 end
 
+-- Forever's client wants true/false here; older clients took 1/0.
+local function SetFilter(f, on)
+    return pcall(SetTrainerServiceTypeFilter, f, on)
+        or pcall(SetTrainerServiceTypeFilter, f, on and 1 or 0)
+end
+
 local function ScanTrainer()
     if scanningTrainer or not GetNumTrainerServices then return end
     if not TradeskillTrainer() then return end
@@ -397,14 +403,12 @@ local function ScanTrainer()
     local saved = {}
     if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
         for _, f in ipairs(FILTERS) do
-            saved[f] = GetTrainerServiceTypeFilter(f)
-            if not saved[f] then SetTrainerServiceTypeFilter(f, 1) end
+            local ok, was = pcall(GetTrainerServiceTypeFilter, f)
+            if ok and not was and SetFilter(f, true) then saved[f] = true end
         end
     end
     local ok, err = pcall(ReadTrainer)
-    for f, was in pairs(saved) do
-        if not was then SetTrainerServiceTypeFilter(f, 0) end
-    end
+    for f in pairs(saved) do SetFilter(f, false) end
     scanningTrainer = false
     if not ok then Print("could not read this trainer: " .. tostring(err)) end
 end
