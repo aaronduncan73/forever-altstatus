@@ -170,7 +170,12 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
     out.
 - **Professions**: every character's ranks in one grid (▲ marks a next rank they can learn now). The first character's recipes show straight away; click a rank to list another's,
   and click a recipe for its reagents (what they have of each, and vendor prices) and what
-  it makes.
+  it makes. **Levelling plan** walks a profession's route (Alchemy, Blacksmithing,
+  Enchanting, Engineering, Leatherworking, Tailoring, from the wow-professions.com Forever
+  guides) from a character's rank: how far their own materials go, how far the whole
+  account's go, what to mail them and from whom (soulbound items never move), what to buy,
+  and what's still missing. Materials can be kept for one character so other plans leave
+  them alone; plans are saved in profession-plan.json.
 - **Dungeons**: a journal of every dungeon. Pick one from the list (with its level range and
   who it suits now) and browse it on five pages: **Overview** (entrance, who can go by role,
   the upgrades in it for each character), **Bosses** (each boss's loot, with which

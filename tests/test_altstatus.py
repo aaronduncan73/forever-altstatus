@@ -647,3 +647,81 @@ class DataSources(unittest.TestCase):
         self.assertFalse(fresh["stale"])
         self.assertEqual((fresh["price"], fresh["days"]), (110, 2))
 
+
+
+class ProfessionPlanner(unittest.TestCase):
+    """Stage 3 of the review: the account-wide planner, from a frozen input."""
+
+    @staticmethod
+    def row(who, item, n, where="bags", bound=0):
+        return {"character": who, "item": item, "count": n, "where": where,
+                "bound": bound, "id": None}
+
+    def frozen(self, extra=()):
+        import profplan
+        rows = [self.row("Dorn", "Rough Stone", 28), self.row("Dorn", "Copper Bar", 31),
+                self.row("Juno", "Rough Stone", 40), self.row("Juno", "Copper Bar", 20),
+                self.row("Juno", "Copper Bar", 20, "bank"),
+                self.row("Juno", "Linen Cloth", 30),
+                self.row("Juno", "Handful of Copper Bolts", 3),
+                self.row("Kit", "Copper Bar", 25, bound=25)] + list(extra)
+        return profplan, profplan.Holdings(rows), profplan.Route("engineering", to=75)
+
+    @staticmethod
+    def totals(transfers):
+        out = {}
+        for t in transfers:
+            out[t["item"]] = out.get(t["item"], 0) + t["count"]
+        return out
+
+    def test_engineering_30_to_75_transfer_list(self):
+        P, holdings, route = self.frozen()
+        plan = P.plan(route, "Dorn", holdings, 30)
+        self.assertEqual(plan["own"]["skill"], 55)
+        self.assertEqual(plan["account"]["skill"], 75)
+        self.assertEqual(self.totals(plan["transfers"]),
+                         {"Rough Stone": 28, "Copper Bar": 31,
+                          "Handful of Copper Bolts": 3, "Linen Cloth": 28})
+
+    def test_bound_goods_never_move(self):
+        P, holdings, route = self.frozen()
+        plan = P.plan(route, "Dorn", holdings, 30)
+        self.assertNotIn("Kit", {t["from"] for t in plan["transfers"]})
+        # Kit's own bound bars still count for Kit.
+        self.assertEqual(holdings.owned("Kit")["copper bar"], 25)
+
+    def test_reserving_copper_shows_on_both(self):
+        P, holdings, route = self.frozen()
+        reserves = {"Bram": {"Copper Bar": 30}}
+        dorn = P.plan(route, "Dorn", holdings, 30, reserves)
+        self.assertLess(dorn["account"]["skill"], 75)
+        self.assertEqual(dorn["free_reach"], 75)
+        self.assertEqual(dorn["held_back"]["Bram"]["copper bar"], 30)
+        bram = P.plan(P.Route("engineering", to=75), "Bram", holdings, 35, reserves)
+        self.assertEqual(sum(c["copper bar"] for c in bram["kept_for"].values()), 30)
+        self.assertGreater(bram["reserved"]["skill"], bram["own"]["skill"])
+
+    def test_mail_is_not_on_hand(self):
+        P, holdings, route = self.frozen([self.row("Dorn", "Linen Cloth", 10, "mail"),
+                                          self.row("Ada", "Linen Cloth", 5, "mail")])
+        plan = P.plan(route, "Dorn", holdings, 30)
+        linen = [(t["from"], t["where"], t["count"]) for t in plan["transfers"]
+                 if t["item"] == "Linen Cloth"]
+        self.assertEqual(linen[0], ("Dorn", "mail", 10))     # collect your own first
+        self.assertEqual(linen[1], ("Juno", "bags", 18))     # on hand before mailboxes
+
+    def test_plan_reconciled_with_what_is_learned(self):
+        import datetime as dt
+        import profplan as P
+        data = {"plans": {}, "reserves": {}}
+        P.set_status(data, "Dorn", "Engineering", "proposed", today=dt.date(2026, 12, 1))
+        P.set_status(data, "Ada", "Tailoring", "proposed", today=dt.date(2026, 12, 1))
+        rows = {(r["who"], r["profession"]): r for r in P.reconcile(
+            data, {"Dorn": {"Engineering": (30, 75)}})}
+        self.assertEqual(rows[("Dorn", "Engineering")]["status"], "observed")
+        self.assertEqual(rows[("Dorn", "Engineering")]["suggest"], "confirm")
+        self.assertEqual(rows[("Ada", "Tailoring")]["status"], "proposed")
+        P.set_status(data, "Dorn", "Engineering", "confirmed", today=dt.date(2026, 12, 9))
+        entry = data["plans"]["Dorn"]["Engineering"]
+        self.assertEqual(entry["history"], [["2026-12-01", "proposed"],
+                                            ["2026-12-09", "confirmed"]])

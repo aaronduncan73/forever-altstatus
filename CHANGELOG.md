@@ -1,5 +1,28 @@
 # What's new
 
+## 1.23.0
+
+A profession planner for the whole account, on the Professions tab:
+
+- **Levelling plan**: pick a character and a profession (Alchemy, Blacksmithing,
+  Enchanting, Engineering, Leatherworking or Tailoring) and press Show plan. It follows
+  the wow-professions.com Forever guide from the character's rank to their cap, or to 150,
+  225 or 300.
+- **How far the materials go**, first with the character's own bags, bank and mail, then
+  with everything the other characters could send. Ore counts towards bars, and
+  intermediates made along the way are reused.
+- **What to send, from whom**: whoever holds the most sends it, so there are fewer
+  letters. Soulbound items never move. Items waiting in the character's own mailbox are
+  listed first ("collect it first"), and items still in someone else's mailbox come last.
+- **Shopping list** of vendor items with prices, and what the account still lacks for the
+  rest of the route.
+- **Keep materials for a character**: every other plan leaves kept materials alone and
+  says how far it would go without them. The character it's kept for counts them.
+- **Planned professions**: mark a profession a character hasn't learned yet as proposed,
+  confirmed or dropped. Once the game shows it learned, that's what counts, and a plan still
+  marked proposed offers to confirm it. Every change is kept with its date.
+- Plans and kept materials are saved in profession-plan.json beside the program.
+
 ## 1.22.0
 
 Clearer about where the data comes from:

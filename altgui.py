@@ -42,6 +42,7 @@ import theme                                            # noqa: E402
 import widgets                                          # noqa: E402
 import errlog                                           # noqa: E402
 import journal                                          # noqa: E402
+import profplan                                         # noqa: E402
 from altdata import (                                  # noqa: E402
     BAGS_WARN_FREE, BOTTOM_SLOTS, BUCKETS, DIFFICULTY, DIFFICULTY_FG, DOLL_BG,
     DOLL_DIM, DUNGEON_HUBS, LEFT_SLOTS, MAIL_WARN_DAYS, QUALITY, RIGHT_SLOTS,
@@ -2102,6 +2103,8 @@ def launch(sv_dir):
             go_to(equip_frame, value)
         elif kind == "zones":
             go_to(zone_frame, value)
+        elif kind == "call":
+            value()
         elif kind == "url":
             import webbrowser
             webbrowser.open(value)
@@ -4801,9 +4804,286 @@ def launch(sv_dir):
              "the vendor ones cost. Skill-up chance: orange always, yellow usually, green "
              "sometimes, grey never. Can make counts bags and bank (not mail).")
 
+    add_help(prof_frame, "Levelling plan",
+             "Pick a character and a profession and press Show plan. The route comes "
+             "from the wow-professions.com Forever guide. The plan starts at the "
+             "character's rank and goes to their cap (or 75 if not learned; the "
+             "'to 150' links change it). It shows how far their own bags, bank and mail "
+             "take them, how far everything the account could send takes them, and the "
+             "letters to send: from whom and from where. Soulbound items never move, and "
+             "items still in someone's mailbox come last. Keep materials for a character "
+             "and every other plan leaves them alone; each plan says what's kept for "
+             "others and how far it would go without that. A profession you mean to "
+             "learn can be marked proposed or confirmed; once the game shows it learned, "
+             "that's what counts. Plans are saved in profession-plan.json.")
+
     picked_prof = {"who": None, "prof": None}
 
     recipe_rows = {}                     # recipe list row -> (recipe, who, profession)
+
+    # -- Levelling plan: a profession's route for one character, with what
+    # the rest of the account can send them (profplan.py).
+    plan_bar = ttk.Frame(recipe_box)
+    plan_bar.pack(side="top", fill="x", before=recipe_heading)
+    ttk.Label(plan_bar, text="Levelling plan for", padding=(4, 6)).pack(side="left")
+    plan_who = tk.StringVar()
+    plan_who_box = ttk.Combobox(plan_bar, textvariable=plan_who, state="readonly", width=16)
+    plan_who_box.pack(side="left", padx=4)
+    ttk.Label(plan_bar, text="in", padding=(4, 6)).pack(side="left")
+    plan_prof = tk.StringVar()
+    plan_prof_box = ttk.Combobox(
+        plan_bar, textvariable=plan_prof, state="readonly", width=16,
+        values=[profplan.R.ROUTES[k]["name"] for k in sorted(profplan.R.ROUTES)])
+    plan_prof_box.pack(side="left", padx=4)
+    ttk.Button(plan_bar, text="Show plan", command=lambda: open_plan()).pack(
+        side="left", padx=8)
+    plan_data = {"data": profplan.load_plans(HERE)}
+
+    def plan_sync():
+        """Follow the character and profession picked in the grid."""
+        names = list(visible())
+        plan_who_box.configure(values=names)
+        who, prof = picked_prof["who"], picked_prof["prof"]
+        if who in names:
+            plan_who.set(who)
+        elif plan_who.get() not in names:
+            plan_who.set(names[0] if names else "")
+        if prof and profplan.route_key(prof):
+            plan_prof.set(prof)
+        elif not plan_prof.get():
+            plan_prof.set("Engineering")
+
+    def save_plan_data():
+        try:
+            profplan.save_plans(HERE, plan_data["data"])
+        except OSError as exc:
+            say("Couldn't save %s: %s" % (profplan.PLAN_FILE, exc))
+
+    def plan_target(who, prof):
+        """Where the plan stops: what was set, else the current cap, else 75."""
+        entry = (plan_data["data"]["plans"].get(who) or {}).get(prof) or {}
+        if entry.get("target"):
+            return entry["target"]
+        rank, top = prof_rows.get(who, {}).get(prof, (0, 0))
+        return top if top and top > rank else (300 if rank else 75)
+
+    def plan_route(who, prof, target=None):
+        key = profplan.route_key(prof)
+        if not key:
+            return None
+        cls = (by_name.get(who) or {}).get("class")
+        return profplan.Route(key, to=target or plan_target(who, prof), cls=cls)
+
+    def plan_holdings():
+        return profplan.Holdings(items)
+
+    def item_link(route, key, count=None):
+        """(text, style, link) for an item named in a route."""
+        item_id = plan_holdings_ids.get(key)
+        label = route.show(key) + ("" if count is None else " x%d" % count)
+        return (label, "", ("item", item_id)) if item_id else (label, "")
+
+    plan_holdings_ids = {}
+
+    def vendor_each(route, key):
+        item_id = plan_holdings_ids.get(key)
+        each = vendor_prices.get(item_id) if item_id else None
+        return each if each is not None else profplan.R.VENDOR_PRICES.get(route.show(key))
+
+    def change_plan(who, prof, status=None, target=None):
+        profplan.set_status(plan_data["data"], who, prof,
+                            status or ((plan_data["data"]["plans"].get(who) or {})
+                                       .get(prof) or {}).get("status") or "proposed",
+                            target=target)
+        save_plan_data()
+        open_plan(who, prof, again=True)
+
+    def change_reserve(who, key, count, prof):
+        kept = plan_data["data"]["reserves"].setdefault(who, {})
+        if count:
+            kept[key] = count
+        else:
+            kept.pop(key, None)
+        save_plan_data()
+        open_plan(who, prof, again=True)
+
+    def open_plan(who=None, prof=None, again=False):
+        who = who or plan_who.get()
+        prof = prof or plan_prof.get()
+        if not who or not prof:
+            return
+        route = plan_route(who, prof)
+        if route is None:
+            say("There's no levelling route for %s yet." % prof)
+            return
+        key = ("plan", who, prof)
+        if again and nav["stack"] and nav["stack"][-1][0] == key:
+            nav["stack"].pop()
+        text = detail_window(key, "%s plan: %s" % (prof, who),
+                             lambda: open_plan(who, prof))
+        if text is None:
+            return
+        holdings = plan_holdings()
+        plan_holdings_ids.clear()
+        plan_holdings_ids.update(holdings.ids)
+        for item_id, name in item_names.items():
+            plan_holdings_ids.setdefault(str(name).lower(), item_id)
+        reserves = plan_data["data"]["reserves"]
+        rank, top = prof_rows.get(who, {}).get(prof, (0, 0))
+        level = (by_name.get(who) or {}).get("level")
+        start = max(rank, 1)
+        result = profplan.plan(route, who, holdings, start, reserves)
+        parts = [("%s - %s\n" % (who, prof), "sub")]
+
+        # Plan status next to what the game shows.
+        entry = (plan_data["data"]["plans"].get(who) or {}).get(prof) or {}
+        status = entry.get("status")
+        if rank:
+            parts.append(("Learned: %d/%d" % (rank, top), "gain"))
+            if status == "proposed":
+                parts.append(("  (your plan still says proposed: ", "dim"))
+                parts.append(("mark it confirmed", "", (
+                    "call", lambda: change_plan(who, prof, "confirmed"))))
+                parts.append((")", "dim"))
+            elif status:
+                parts.append(("  (plan: %s)" % status, "dim"))
+            parts.append(("\n", ""))
+        else:
+            parts.append(("Not learned. Plan: %s   " % (status or "none"), ""))
+            for choice, label in (("proposed", "propose"), ("confirmed", "confirm"),
+                                  ("superseded", "drop")):
+                if choice != status:
+                    parts.append((label, "", ("call", lambda c=choice: change_plan(
+                        who, prof, c))))
+                    parts.append(("   ", ""))
+            parts.append(("\n", ""))
+        if entry.get("history"):
+            parts.append(("History: %s\n" % ", ".join(
+                "%s %s" % (status_word, when) for when, status_word in entry["history"]),
+                "dim"))
+
+        parts.append(("Plan from %d to %d   " % (start, route.target), ""))
+        for cap in sorted({c for c in (top, 75, 150, 225, 300)
+                           if c and c > start and c != route.target}):
+            parts.append(("to %d" % cap, "", ("call", lambda c=cap: change_plan(
+                who, prof, target=c))))
+            parts.append(("  ", ""))
+        parts.append(("\n", ""))
+
+        def reach(label, sim):
+            stop = sim["stopped"]
+            why = ("all the way" if not stop else "runs out in %s (%d-%d)"
+                   % (stop["craft"], stop["from"], stop["to"]))
+            parts.append(("%s: ~%d, %s\n" % (label, sim["skill"], why),
+                          "gain" if not stop else ""))
+        parts.append(("\nHow far the materials go\n", "sub"))
+        reach("With %s's own" % who, result["own"])
+        if result["reserved"]:
+            reach("With what's kept for %s too" % who, result["reserved"])
+        reach("With what everyone can send", result["account"])
+        for line in result["account"]["assumed"]:
+            parts.append(("(assumes %s first)\n" % line, "dim"))
+        if result["held_back"]:
+            kept = "; ".join("%s for %s" % (", ".join(
+                "%s %d" % (route.show(k), n) for k, n in c.items()), target)
+                for target, c in sorted(result["held_back"].items()))
+            parts.append(("Kept for others: %s. Without that: ~%d\n"
+                          % (kept, result["free_reach"]), "dim"))
+        for rank_name, cap, need, ready in profplan.training(
+                start, result["account"]["skill"], top, level):
+            parts.append(("Train %s before %d (level %d)%s\n" % (
+                rank_name, cap, need, "" if ready else ", %s is %s" % (who, level)),
+                "" if ready else "bad"))
+
+        parts.append(("\nTo send %s\n" % who, "sub"))
+        if not result["transfers"]:
+            parts.append(("Nothing: %s\n" % (
+                "their own stock is enough" if result["own"]["skill"] >= result[
+                    "account"]["skill"] else "nobody else holds what's needed"), "dim"))
+        groups = defaultdict(list)
+        for t in result["transfers"]:
+            groups[(t["from"], t["where"])].append(t)
+        for (sender, where), rows in sorted(
+                groups.items(), key=lambda g: (g[0][0] != who, g[0][1] == "mail", g[0])):
+            if sender == who:
+                head = "Waiting in %s's mailbox (collect it first): " % who
+            elif where == "mail":
+                head = "%s, still in their mailbox: " % sender
+            else:
+                head = "From %s's %s: " % (sender, where)
+            parts.append((head, ""))
+            for n, t in enumerate(rows):
+                if n:
+                    parts.append((", ", ""))
+                parts.append(item_link(route, t["key"], t["count"]))
+                if t["unknown"]:
+                    parts.append(("*", "dim"))
+            parts.append(("\n", ""))
+        if any(t["unknown"] for t in result["transfers"]):
+            parts.append(("* from Altoholic's copy, which doesn't record whether an item "
+                          "is soulbound\n", "dim"))
+
+        if result["vendor"]:
+            parts.append(("\nFrom a vendor\n", "sub"))
+            total, unknown = 0, False
+            for k in route.order(list(result["vendor"])):
+                n = result["vendor"][k]
+                each = vendor_each(route, k)
+                parts.append(item_link(route, k, n))
+                if each is None:
+                    unknown = True
+                    parts.append(("  ?\n", "dim"))
+                else:
+                    total += each * n
+                    parts.append(("  %s\n" % money(each * n), "dim"))
+            parts.append(("Total %s%s\n" % (money(total), " + ?" if unknown else ""), ""))
+
+        short = +result["rest"].short
+        parts.append(("\nStill missing for the rest of the route\n", "sub"))
+        if not short:
+            parts.append(("Nothing: the account has it all\n", "gain"))
+        mine = reserves.get(who) or {}
+        for k in route.order(list(short)):
+            parts.append(item_link(route, k, short[k]))
+            parts.append(("   ", ""))
+        if short:
+            parts.append(("\n", ""))
+
+        parts.append(("\nKept for %s\n" % who, "sub"))
+        parts.append(("Kept materials stay out of everyone else's plans.\n", "dim"))
+        for k, n in sorted(mine.items()):
+            parts.append(("%s %d  " % (route.show(k), n), ""))
+            parts.append(("release", "", ("call", lambda k=k: change_reserve(who, k, 0, prof))))
+            parts.append(("\n", ""))
+        used = result["account"]["ledger"].used
+        held = defaultdict(int)
+        for person in holdings.people():
+            for k, n in holdings.owned(person).items():
+                held[k] += n
+        offer = [(k, min(used[k], held[k])) for k in route.order(list(used))
+                 if used[k] and held[k] and k not in mine and k not in route.bought]
+        if offer:
+            parts.append(("Keep what this plan uses: ", "dim"))
+            for n, (k, count) in enumerate(offer):
+                if n:
+                    parts.append(("  ", ""))
+                parts.append(("%s %d" % (route.show(k), count), "", (
+                    "call", lambda k=k, c=count: change_reserve(who, k, c, prof))))
+            parts.append(("\n", ""))
+        effects = profplan.reserve_effect(
+            lambda w, p: plan_route(w, p), holdings, reserves,
+            {w: r for w, r in prof_rows.items() if w != who}) if reserves else []
+        for other, other_prof, with_r, without in effects:
+            parts.append(("%s's %s: ~%d with these kept, ~%d without\n" % (
+                other, other_prof, with_r, without), "dim"))
+
+        if route.notes:
+            parts.append(("\nNotes\n", "sub"))
+            parts += [("%s\n" % note, "dim") for note in route.notes]
+        if route.source:
+            parts += [("\n", ""), ("Route from wow-professions.com", "",
+                                   ("url", route.source)), ("\n", "")]
+        rich_text(text, parts)
 
     def show_recipes():
         recipe_tab.clear()
@@ -4921,6 +5201,7 @@ def launch(sv_dir):
             prof = prof_tab.columns[index]
         picked_prof.update(who=who, prof=prof)
         show_recipes()
+        plan_sync()
 
     prof_tab.tree.bind("<ButtonRelease-1>", on_prof_click)
 
@@ -4953,6 +5234,7 @@ def launch(sv_dir):
             prof_tab.footer.pack_forget()
         prof_tab.resort()
         show_recipes()
+        plan_sync()
 
     # ---- Reputation & skills ----------------------------------------------
     rep_frame = ttk.Frame(notebook)
