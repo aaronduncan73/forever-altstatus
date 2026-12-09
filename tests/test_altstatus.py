@@ -725,3 +725,23 @@ class ProfessionPlanner(unittest.TestCase):
         entry = data["plans"]["Dorn"]["Engineering"]
         self.assertEqual(entry["history"], [["2026-12-01", "proposed"],
                                             ["2026-12-09", "confirmed"]])
+
+
+class Search(unittest.TestCase):
+    """Stage 4 of the review: search by name or ID."""
+
+    def test_ids(self):
+        import search
+        self.assertEqual(search.parse("2589")[1], 2589)
+        self.assertEqual(search.parse("#2589")[1], 2589)
+        self.assertEqual(search.parse("item:2589")[1], 2589)
+        self.assertIsNone(search.parse("Linen 2")[1])
+
+    def test_ranking(self):
+        import search
+        entries = [(1, "Red Linen Shirt"), (2, "Linen Cloth"), (3, "Bolt of Linen Cloth"),
+                   (4, "Wool Cloth"), (2589, "Linen")]
+        self.assertEqual([k for k, _ in search.rank("linen cloth", entries)], [2, 3])
+        self.assertEqual(search.rank("linen", entries)[0], (2589, "Linen"))
+        self.assertEqual(search.rank("2589", entries), [(2589, "Linen")])
+        self.assertEqual(search.rank("", entries), [])

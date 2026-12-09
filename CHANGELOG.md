@@ -1,5 +1,18 @@
 # What's new
 
+## 1.24.0
+
+- **Search everything** from the box at the top (Ctrl+K): items, quests, recipes (by name
+  or spell ID), dungeons and characters, by name or ID (`2589`, `#2589` or an item link's
+  `item:2589`). Results open in the details panel.
+- **Item details** now say who holds the item and where (bags, bank or mail), and how to
+  get it from Questie's data.
+- **Goals**: pin an item as a goal for a character from its details. The search panel
+  lists every goal and whether that character has it yet.
+- **Two roles per character** on the Equipment tab (Elemental and Restoration, say): Find
+  upgrades scores both. The 2nd role column shows each item's gain for the second role,
+  and items only the second role wants are listed too, with Gain shown as -.
+
 ## 1.23.0
 
 A profession planner for the whole account, on the Professions tab:

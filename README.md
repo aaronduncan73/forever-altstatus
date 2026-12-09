@@ -134,7 +134,8 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   its details: its stats, the random bonus it rolled ("of the Monkey"), its enchant, and
   the best upgrades found for that slot. **Find upgrades**, which lists quest
   rewards, dungeon drops and craftable items near the character's level that beat what
-  they're wearing, grouped by zone or dungeon. Pick the character's role in the box beside it.
+  they're wearing, grouped by zone or dungeon. Pick the character's role in the box beside it,
+  and a second role if they play two (the 2nd role column shows each item's gain for it).
   Click an upgrade for its stats and where it comes from, double-click it for its Wowhead
   page, or Ctrl-click several and press **Compare** for a side-by-side table against what
   each would replace (in the details panel for one or two, a window of its own for more). Click a place under **Where to go** to see why it's worth the trip:
@@ -168,6 +169,9 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   - The quest log comes from DataStore_Quests or Questie's journey, whichever is newer.
     Dungeon, repeatable and profession quests, and the other faction's quests, are left
     out.
+- **Search** (top right, Ctrl+K): items, quests, recipes, spells, dungeons and characters
+  by name or ID. An item's details say who holds it and how to get it, and an item can be
+  pinned as a goal for a character.
 - **Professions**: every character's ranks in one grid (▲ marks a next rank they can learn now). The first character's recipes show straight away; click a rank to list another's,
   and click a recipe for its reagents (what they have of each, and vendor prices) and what
   it makes. **Levelling plan** walks a profession's route (Alchemy, Blacksmithing,
@@ -280,7 +284,7 @@ prices.
   Arcane, with weights taken from the WoW Forever guides, so their own school's damage
   ("+Frost damage" for Frost) counts as fully as spell damage. Dungeon drops are chance-based,
   and quest chains aren't checked, only whether the quest itself is done.
-- Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+9 switch tabs, Ctrl+F searches items,
+- Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+9 switch tabs, Ctrl+K searches everything, Ctrl+F searches items,
   Ctrl+plus and Ctrl+minus change the text size,
   Ctrl+C copies the selected rows, Escape closes the details panel and Alt+Left goes back
   in it.

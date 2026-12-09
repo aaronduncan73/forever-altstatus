@@ -43,6 +43,7 @@ import widgets                                          # noqa: E402
 import errlog                                           # noqa: E402
 import journal                                          # noqa: E402
 import profplan                                         # noqa: E402
+import search as finder                                 # noqa: E402
 from altdata import (                                  # noqa: E402
     BAGS_WARN_FREE, BOTTOM_SLOTS, BUCKETS, DIFFICULTY, DIFFICULTY_FG, DOLL_BG,
     DOLL_DIM, DUNGEON_HUBS, LEFT_SLOTS, MAIL_WARN_DAYS, QUALITY, RIGHT_SLOTS,
@@ -431,7 +432,7 @@ def launch(sv_dir):
         lines += widgets.wrap(text, 78)
 
     KEYS_HELP = ["", "Keys", "F5 re-read the saved files  ·  Ctrl+1 to Ctrl+9 switch tabs",
-                 "Ctrl+F search items  ·  Ctrl+C copy the selected rows",
+                 "Ctrl+K search everything  ·  Ctrl+F search items  ·  Ctrl+C copy rows",
                  "Escape close the details panel  ·  Alt+Left back in it"]
 
     def current_help():
@@ -688,7 +689,12 @@ def launch(sv_dir):
     ttk.Label(upgrade_bar, text="Upgrades for role:").pack(side="left")
     role_var = tk.StringVar()
     role_pick = ttk.Combobox(upgrade_bar, textvariable=role_var, state="readonly", width=12)
-    role_pick.pack(side="left", padx=(6, 8))
+    role_pick.pack(side="left", padx=(6, 4))
+    ttk.Label(upgrade_bar, text="and").pack(side="left")
+    NO_ROLE = "(none)"
+    role2_var = tk.StringVar(value=NO_ROLE)
+    role2_pick = ttk.Combobox(upgrade_bar, textvariable=role2_var, state="readonly", width=12)
+    role2_pick.pack(side="left", padx=(4, 8))
     upgrade_button = ttk.Button(upgrade_bar, text="Find upgrades")
     upgrade_button.pack(side="left")
     compare_button = ttk.Button(upgrade_bar, text="Compare")
@@ -1092,8 +1098,10 @@ def launch(sv_dir):
             subheading.configure(text="No characters selected.")
 
     # Two tables under the role picker: each upgrade, and where to go for them.
-    upgrade_tab = Table("Upgrades", ("Slot", "Upgrade", "Req", "Gain", "Source", "Replaces"),
-                        (62, 120, 34, 46, 130, 90), {"Req", "Gain"}, parent=upgrade_split,
+    upgrade_tab = Table("Upgrades", ("Slot", "Upgrade", "Req", "Gain", "2nd role", "Source",
+                                     "Replaces"),
+                        (62, 120, 34, 46, 56, 130, 90), {"Req", "Gain", "2nd role"},
+                        parent=upgrade_split,
                         stretch=("Upgrade", "Source", "Replaces"))
     places_tab = Table("Where to go", ("Where to go", "Type", "Levels", "Upgrades",
                                        "Total gain"),
@@ -1118,7 +1126,11 @@ def launch(sv_dir):
              "Gain is in points from the role's stat weights, compared with what is worn now "
              "(the weaker ring or trinket). Click a row for its details in the panel on the "
              "right (hover for a quick look), double-click for its Wowhead page, Ctrl-click several and press Compare to compare them "
-             "with what is worn. Click a heading to sort. Right-click a row for more.")
+             "with what is worn. Click a heading to sort. Right-click a row for more. Pick a "
+             "second role beside the first (Elemental and Restoration, say) and Find "
+             "upgrades scores both: 2nd role shows each item's gain for it, and items only "
+             "the second role wants are listed with Gain -. Where to go follows the first "
+             "role.")
     add_help(equip_frame, "Where to go",
              "Places ranked by the total gain of the upgrades there. Click one to see "
              "every upgrade and quest there in the details panel on the right, with "
@@ -1137,9 +1149,18 @@ def launch(sv_dir):
         except (OSError, ValueError):
             return {}
 
-    def save_role(who, role):
+    def save_role(who, role, second=False):
+        """The role picked for a character; second=True for the second role
+        (kept under "_second", so older files still read)."""
         roles = load_roles()
-        roles[who] = role
+        if second:
+            seconds = roles.setdefault("_second", {})
+            if role and role != NO_ROLE:
+                seconds[who] = role
+            else:
+                seconds.pop(who, None)
+        else:
+            roles[who] = role
         try:
             with open(ROLES_FILE, "w", encoding="utf-8") as fh:
                 json.dump(roles, fh, indent=1, sort_keys=True)
@@ -1238,6 +1259,13 @@ def launch(sv_dir):
         roles = gearplan.roles_for(cls)
         role = load_roles().get(who)
         return role if role in roles else gearplan.DEFAULT_ROLE.get(cls, roles[0])
+
+    def role2_for(who, cls):
+        """The second role picked for this character (e.g. Restoration next to
+        Elemental), or None."""
+        role = (load_roles().get("_second") or {}).get(who)
+        return role if role in gearplan.roles_for(cls) and role != role_for(who, cls) \
+            else None
 
     # ---- item details for an upgrade row: hover for a tooltip, double-click
     # (or Enter) for the item's Wowhead page ---------------------------------
@@ -1653,14 +1681,21 @@ def launch(sv_dir):
 
     weights_button.configure(command=open_weights)
 
+    upgrade_view = {"two": False}
+
     def layout_upgrade_columns(one_slot):
         """With one slot picked, Slot and Replaces would say the same thing on
         every row, so hide them and share their room out."""
         tree = upgrade_tab.tree
-        tree.configure(displaycolumns=("Upgrade", "Req", "Gain", "Source") if one_slot
-                       else "#all")
+        two = upgrade_view["two"]
+        shown = ["Upgrade", "Req", "Gain"] + (["2nd role"] if two else []) + ["Source"]
+        if not one_slot:
+            shown = ["Slot"] + shown + ["Replaces"]
+        tree.configure(displaycolumns=shown)
         total = max(tree.winfo_width(), 420) - 4
         fixed = {"Req": 36, "Gain": 50}
+        if two:
+            fixed["2nd role"] = 78
         if one_slot:
             share = {"Upgrade": 0.45, "Source": 0.55}
         else:
@@ -1693,6 +1728,12 @@ def launch(sv_dir):
         role_pick.configure(values=gearplan.roles_for(cls))
         role = role_for(who, cls)
         role_var.set(role)
+        role2 = role2_for(who, cls)
+        role2_pick.configure(values=[NO_ROLE] + [r for r in gearplan.roles_for(cls)
+                                                 if r != role])
+        role2_var.set(role2 or NO_ROLE)
+        upgrade_view["two"] = bool(role2)
+        layout_upgrade_columns(slot_var.get() != "All slots")
         ahead = levels_ahead()
         done = planner["results"].get((who, role, ahead))
         if not done:
@@ -1702,6 +1743,17 @@ def launch(sv_dir):
                      "minute or two); after that it is instant." % (row["level"] + ahead))
             return
         all_rows, places, stamp = done
+        # A second role: its gain for each item, and items only it wants.
+        second = planner["results"].get((who, role2, ahead)) if role2 else None
+        gain2 = {}
+        if second:
+            for r in second[0]:
+                key = (r["item"], r["slot_id"])
+                gain2[key] = max(gain2.get(key, r["gain"]), r["gain"])
+            have = {(r["item"], r["slot_id"]) for r in all_rows}
+            extra = [dict(r, second_only=True) for r in second[0]
+                     if (r["item"], r["slot_id"]) not in have]
+            all_rows = list(all_rows) + extra
         kind = SOURCE_KINDS.get(source_var.get())
 
         def wanted(s):
@@ -1725,16 +1777,17 @@ def launch(sv_dir):
         slot = slot_var.get()
         if slot == "All slots":
             rows, per = [], defaultdict(int)
-            for r in all_rows:                # best five per slot
-                per[r["slot"]] += 1
-                if per[r["slot"]] <= 5:
+            for r in all_rows:                # best five per slot (and role)
+                per[(r["slot"], r.get("second_only"))] += 1
+                if per[(r["slot"], r.get("second_only"))] <= 5:
                     rows.append(r)
         else:
             rows = [r for r in all_rows if r["slot"] == slot][:20]
+        main_rows = [r for r in all_rows if not r.get("second_only")]
         if slot == "All slots":
-            places = places_from(all_rows, by_zone_var.get())
+            places = places_from(main_rows, by_zone_var.get())
         else:
-            places = places_from([r for r in all_rows if r["slot"] == slot],
+            places = places_from([r for r in main_rows if r["slot"] == slot],
                                  by_zone_var.get(), both_hands=True)
         for r in rows:
             # The table stays to name, level, gain and source; the rest of
@@ -1760,10 +1813,16 @@ def launch(sv_dir):
             if len(sources) > 1 and sources[0]["kind"] != "worn":
                 src += "  (+%d more)" % (len(sources) - 1)
             req = r["info"]["req"] or ""
+            g2 = gain2.get((r["item"], r["slot_id"]))
+            if r.get("second_only"):
+                notes.append("An upgrade for %s only" % role2)
+            gain_text = "-" if r.get("second_only") else "%.1f" % r["gain"]
             iid = upgrade_tab.add(
-                (r["slot"], name, req, "%.1f" % r["gain"], src, rep_text),
+                (r["slot"], name, req, gain_text, "" if g2 is None else "%.1f" % g2,
+                 src, rep_text),
                 {"Slot": r["slot_id"], "Upgrade": name.lower(), "Req": req or 0,
-                 "Gain": r["gain"], "Source": src.lower(),
+                 "Gain": -1 if r.get("second_only") else r["gain"],
+                 "2nd role": -1 if g2 is None else g2, "Source": src.lower(),
                  "Replaces": rep_text.lower()})
             upgrade_details[iid] = (r, notes, sources, rep_text, pct)
         for p in places[:40]:
@@ -1808,6 +1867,10 @@ def launch(sv_dir):
                 if slot not in ("Finger", "Trinket") else "the weaker one")
         note = ("%d upgrades for %s as %s up to level %d (showing %s), checked %s. "
                 % (len({r["item"] for r in all_rows}), who, role, row["level"] + ahead, shown, stamp))
+        if role2:
+            note += ("2nd role is the gain as %s; rows with Gain - are upgrades for %s "
+                     "only. " % (role2, role2)) if second else \
+                ("Press Find upgrades again to score them as %s too. " % role2)
         if any(r["replaces_random"] for r in rows):
             note += "* the worn item has a random bonus that isn't counted, so it may " \
                     "be better than it scores. "
@@ -2168,10 +2231,57 @@ def launch(sv_dir):
         lines = item_lines(item_id)
         parts = [(lines[0] + "\n", "q")]
         parts += [(line + "\n", "") for line in lines[1:]]
+        parts += item_research(item_id)
         parts += [("\n", ""), ("Open on Wowhead", "", ("url", WOWHEAD_ITEM_PAGE % item_id)),
                   ("  (its View in 3D button shows what it looks like)", "dim")]
         rich_text(text, parts)
         add_item_picture(text, item_id, ("item", item_id))
+
+    def item_research(item_id):
+        """Parts for the item panel: who holds it, how it's found, and goals."""
+        parts = []
+        held = defaultdict(lambda: defaultdict(int))
+        for r in items:
+            if r.get("id") == item_id:
+                held[r["character"]][r["where"]] += r["count"]
+        if held:
+            parts.append(("\nHeld by\n", "sub"))
+            for who in sorted(held):
+                parts.append((who, "", ("char", who)))
+                parts.append((": %s\n" % ", ".join(
+                    "%d in %s" % (n, where) for where, n in held[who].items()), ""))
+        try:
+            _kind, where_lines = item_where(item_id)
+        except Exception:
+            errlog.note()
+            where_lines = []
+        if where_lines:
+            parts.append(("\nHow to get it (Questie)\n", "sub"))
+            parts += [(line + "\n", "") for line in where_lines[:6]]
+        goals = [g for g in settings.get("goals", []) if g.get("item") == item_id]
+        parts.append(("\nGoal\n", "sub"))
+        for g in goals:
+            parts.append(("A goal for %s since %s  " % (g["who"], g.get("added", "?")), "gain"))
+            parts.append(("unpin", "", ("call", lambda g=g: set_goal(g["who"], item_id, False))))
+            parts.append(("\n", ""))
+        who = detail_who()
+        if who and not any(g["who"] == who for g in goals):
+            parts.append(("Pin as a goal for %s" % who, "", (
+                "call", lambda: set_goal(who, item_id, True))))
+            parts.append(("  (goals are listed under Search, Ctrl+K)\n", "dim"))
+        return parts
+
+    def set_goal(who, item_id, on):
+        goals = [g for g in settings.get("goals", [])
+                 if not (g.get("who") == who and g.get("item") == item_id)]
+        if on:
+            goals.append({"who": who, "item": item_id,
+                          "added": dt.date.today().strftime("%d %b %Y")})
+        settings["goals"] = goals
+        save_settings(settings)
+        if nav["stack"] and nav["stack"][-1][0] == ("item", item_id):
+            nav["stack"].pop()
+        open_item(item_id)
 
     def open_worn(who, slot_id):
         """A worn item in the details panel: its tooltip, the random bonus
@@ -3140,6 +3250,7 @@ def launch(sv_dir):
                                         "when it finishes.")
             return
         role = role_for(who, row["class"])
+        role2 = role2_for(who, row["class"])
         ahead = levels_ahead()
         fetching["busy"] = True
         upgrade_button.state(["disabled"])
@@ -3180,13 +3291,18 @@ def launch(sv_dir):
                 rows, places, _ = plan.upgrades(row["class"], row["level"], role,
                                                 worn, tips, found, ahead=ahead,
                                                 itemdb=itemdb, links=worn_links)
+                second = None
+                if role2:
+                    second = plan.upgrades(row["class"], row["level"], role2,
+                                           worn, tips, found, ahead=ahead,
+                                           itemdb=itemdb, links=worn_links)[:2]
                 missing = sum(1 for i in ids if not tips.get(i) and
                               not (itemdb and i in itemdb))
             except Exception as err:          # missing addon, bad file, no network
                 errlog.note()
                 root.after(0, lambda e=err: finish(None, e))
                 return
-            root.after(0, lambda: finish((rows, places, missing), None))
+            root.after(0, lambda: finish((rows, places, missing, second), None))
 
         def finish(result, err):
             fetching["busy"] = False
@@ -3200,7 +3316,7 @@ def launch(sv_dir):
                 for hook in list(upgrade_hooks):
                     hook(who)
                 return
-            rows, places, missing = result
+            rows, places, missing, second = result
             art["cache"] = wowhead.load_cache()
             for key, entry in art["cache"].items():
                 if isinstance(entry, dict) and entry.get("name") and not item_names.get(int(key)):
@@ -3216,6 +3332,8 @@ def launch(sv_dir):
             if planner.get("obj") and "AtlasLoot" in planner["obj"].missing:
                 stamp += " (AtlasLoot not found: dungeon drops left out)"
             planner["results"][(who, role, ahead)] = (rows, places, stamp)
+            if second:
+                planner["results"][(who, role2, ahead)] = (second[0], second[1], stamp)
             if picked_character() == who:
                 show_upgrades(who)
             if zone_picked() == who:
@@ -3245,6 +3363,17 @@ def launch(sv_dir):
             show_upgrades(who)
             rescore_if_checked(who)
 
+    def on_role2(_event=None):
+        who = picked_character()
+        if not who:
+            return
+        save_role(who, role2_var.get(), second=True)
+        show_upgrades(who)
+        role2 = role2_for(who, by_name[who]["class"])
+        if role2 and (who, role2, levels_ahead()) not in planner["results"] and any(
+                k[0] == who for k in planner["results"]):
+            find_upgrades()
+
     def on_slot_or_levels(_event=None):
         who = picked_character()
         if who:
@@ -3252,6 +3381,7 @@ def launch(sv_dir):
             rescore_if_checked(who)
 
     role_pick.bind("<<ComboboxSelected>>", on_role)
+    role2_pick.bind("<<ComboboxSelected>>", on_role2)
     slot_pick.bind("<<ComboboxSelected>>", on_slot_or_levels)
     source_pick.bind("<<ComboboxSelected>>",
                      lambda _e=None: picked_character() and show_upgrades(picked_character()))
@@ -8068,6 +8198,145 @@ def launch(sv_dir):
         root.destroy()
 
     root.protocol("WM_DELETE_WINDOW", on_close)
+
+    # ---- Search: items, quests, recipes, spells, dungeons, characters --------
+    search_box = ttk.Frame(toolbar)
+    search_box.pack(side="right", padx=(0, 12))
+    search_var = tk.StringVar()
+    search_entry = ttk.Entry(search_box, textvariable=search_var, width=26)
+    search_entry.pack(side="right")
+    ttk.Label(search_box, text="Search (Ctrl+K):", style="Dim.TLabel",
+              padding=(0, 0, 6, 0)).pack(side="right")
+    search_state = {"quests": None}
+
+    def quest_names():
+        """{questID: name} from Questie, read once."""
+        if search_state["quests"] is None:
+            out = {}
+            db, _zones = questie_db()
+            if db is not None:
+                for key in db.meta:
+                    m = re.match(r"Quest-(\d+)-S$", key)
+                    if m:
+                        try:
+                            q = db.quest(int(m.group(1)))
+                        except Exception:
+                            q = None
+                        if q and q.get("name"):
+                            out[int(m.group(1))] = q["name"]
+            search_state["quests"] = out
+        return search_state["quests"]
+
+    def item_entries():
+        names = dict(item_names)
+        for key, entry in (art["cache"] or {}).items():
+            if isinstance(entry, dict) and entry.get("name"):
+                names.setdefault(int(key), entry["name"])
+        db = item_db()
+        if db:
+            for item_id, entry in db.items.items():
+                if entry.get("name"):
+                    names.setdefault(item_id, entry["name"])
+        return names
+
+    def open_dungeon_named(name):
+        dungeon_state["picked"] = name
+        dungeon_state["dirty"] = True
+        notebook.select(dungeon_frame)
+        fill_dungeons(True)
+
+    def open_search(query=None, _event=None):
+        query = search_var.get() if query is None else query
+        key = ("search", query.strip().lower())
+        text = detail_window(key, "Search: %s" % query.strip() if query.strip()
+                             else "Search", lambda: open_search(query))
+        if text is None:
+            return
+        parts = []
+        goals = settings.get("goals", [])
+        if goals:
+            parts.append(("Goals\n", "sub"))
+            for g in sorted(goals, key=lambda g: (g["who"], item_name(g["item"]))):
+                held = sum(r["count"] for r in items
+                           if r.get("id") == g["item"] and r["character"] == g["who"])
+                parts.append(("%s: " % g["who"], ""))
+                parts.append((item_name(g["item"]), "", ("item", g["item"])))
+                parts.append(("  %s, pinned %s\n" % ("has it" if held else "not yet",
+                                                     g.get("added", "?")),
+                              "gain" if held else "dim"))
+            parts.append(("\n", ""))
+        if not query.strip():
+            parts.append(("Type a name or ID in the search box and press Enter: items, "
+                          "quests, recipes (by name or spell ID), dungeons and characters. "
+                          "Open an item to pin it as a goal for a character.\n", "dim"))
+            rich_text(text, parts)
+            return
+        found_any = False
+
+        def section(title, rows, make):
+            nonlocal found_any
+            if not rows:
+                return
+            found_any = True
+            parts.append(("%s\n" % title, "sub"))
+            for row in rows:
+                parts.extend(make(row))
+                parts.append(("\n", ""))
+            parts.append(("\n", ""))
+
+        section("Characters", finder.rank(query, [(n, n) for n in by_name], 10),
+                lambda r: [(r[1], "", ("char", r[0])),
+                           ("  level %d %s" % (by_name[r[0]]["level"],
+                                               by_name[r[0]]["class"]), "dim")])
+        section("Items", finder.rank(query, item_entries().items(), 20),
+                lambda r: [(r[1], "", ("item", r[0])), ("  #%d" % r[0], "dim")])
+        made_names = {}
+        recipe_rows = []
+        for spell, rec in (catalog or {}).items():
+            name = rec.get("recipe_name") or (item_name(rec["item"]) if rec.get("item")
+                                              else "")
+            made_names[spell] = rec
+            recipe_rows.append((spell, name))
+        section("Recipes", finder.rank(query, recipe_rows, 15),
+                lambda r: [(r[1], "", ("item", made_names[r[0]]["item"]))
+                           if made_names[r[0]].get("item") else (r[1], ""),
+                           ("  %s %s, %s (spell %d)" % (
+                               made_names[r[0]].get("profession") or "",
+                               made_names[r[0]].get("skill") or "?",
+                               made_names[r[0]].get("source") or "?", r[0]), "dim")])
+        quests = finder.rank(query, quest_names().items(), 20)
+        section("Quests", quests,
+                lambda r: [(r[1], "", ("quest", r[0])), ("  #%d" % r[0], "dim")])
+        try:
+            dungeons = [(e["name"], e["name"]) for e in dungeon_list()]
+        except Exception:
+            errlog.note()
+            dungeons = []
+        section("Dungeons", finder.rank(query, dungeons, 10),
+                lambda r: [(r[1], "", ("call", lambda n=r[0]: open_dungeon_named(n)))])
+        if not found_any:
+            parts.append(("Nothing found for '%s'.\n" % query.strip(), "dim"))
+        rich_text(text, parts)
+
+    def run_search(_event=None):
+        if quests_needed() and planner.get("obj") is None and gearplan:
+            say("Reading Questie for quest names...")
+            root.update_idletasks()
+        open_search()
+        say("Searched for '%s'." % search_var.get().strip())
+        return "break"
+
+    def quests_needed():
+        return search_state["quests"] is None
+
+    search_entry.bind("<Return>", run_search)
+
+    def focus_search(_event=None):
+        search_entry.focus_set()
+        search_entry.select_range(0, "end")
+        return "break"
+    root.bind("<Control-k>", focus_search)
+    root.bind("<Control-K>", focus_search)
 
     # ---- keyboard shortcuts ------------------------------------------------
     def tab_number(n):

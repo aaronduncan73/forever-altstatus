@@ -81,7 +81,7 @@ pictures or stats for items it hasn't downloaded before.
   take, from how long quests really took your own characters, and **What next?** plans
   the next couple of hours as a route of quest stops close together, picked for XP per
   hour.
-- Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+9 switch tabs, Ctrl+F searches items,
+- Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+9 switch tabs, Ctrl+K searches everything, Ctrl+F searches items,
   Ctrl+plus and Ctrl+minus change the text size, Ctrl+C copies the selected rows, and
   Escape closes the details panel.
 - **View > Settings...** (Ctrl+,) has every setting in one window. On the Market tab, hover
