@@ -42,6 +42,7 @@ import theme                                            # noqa: E402
 import widgets                                          # noqa: E402
 import errlog                                           # noqa: E402
 import journal                                          # noqa: E402
+import identity                                         # noqa: E402
 import profplan                                         # noqa: E402
 import search as finder                                 # noqa: E402
 from altdata import (                                  # noqa: E402
@@ -336,6 +337,19 @@ def launch(sv_dir):
 
     by_name = {short(r["name"]): r for r in characters}
     order = ordered_names()
+
+    # ---- who a saved setting belongs to (identity.py) -------------------
+    def char_key(who):
+        return identity.key(by_name, who)
+
+    def owner_of(saved):
+        return identity.owner(by_name, saved)
+
+    def by_label(mapping):
+        return identity.by_label(by_name, mapping)
+
+    def by_key(mine, rest):
+        return identity.by_key(by_name, mine, rest)
 
     if sys.platform == "win32":
         # Its own taskbar button and icon, not Python's, when run by pythonw.
@@ -1142,25 +1156,38 @@ def launch(sv_dir):
 
     planner = {"obj": None, "results": {}}      # results[(who, role)] = (rows, places)
 
-    def load_roles():
+    def load_raw_roles():
         try:
             with open(ROLES_FILE, encoding="utf-8") as fh:
-                return json.load(fh)
+                data = json.load(fh)
         except (OSError, ValueError):
             return {}
+        return data if isinstance(data, dict) else {}
+
+    def load_roles():
+        """{name shown: role, "_second": {name shown: role}} from the file,
+        which keeps them by character GUID."""
+        raw = load_raw_roles()
+        mine, _rest = by_label({k: v for k, v in raw.items() if not k.startswith("_")})
+        second, _rest2 = by_label(raw.get("_second") or {})
+        mine["_second"] = second
+        return mine
 
     def save_role(who, role, second=False):
         """The role picked for a character; second=True for the second role
         (kept under "_second", so older files still read)."""
-        roles = load_roles()
+        raw = load_raw_roles()
+        firsts, rest = by_label({k: v for k, v in raw.items() if not k.startswith("_")})
+        seconds, rest2 = by_label(raw.get("_second") or {})
         if second:
-            seconds = roles.setdefault("_second", {})
             if role and role != NO_ROLE:
                 seconds[who] = role
             else:
                 seconds.pop(who, None)
         else:
-            roles[who] = role
+            firsts[who] = role
+        roles = by_key(firsts, rest)
+        roles["_second"] = by_key(seconds, rest2)
         try:
             with open(ROLES_FILE, "w", encoding="utf-8") as fh:
                 json.dump(roles, fh, indent=1, sort_keys=True)
@@ -2261,7 +2288,7 @@ def launch(sv_dir):
         if where_lines:
             parts.append(("\nHow to get it (Questie)\n", "sub"))
             parts += [(line + "\n", "") for line in where_lines[:6]]
-        goals = [g for g in settings.get("goals", []) if g.get("item") == item_id]
+        goals = [g for g in goal_list() if g["item"] == item_id]
         parts.append(("\nGoal\n", "sub"))
         for g in goals:
             parts.append(("A goal for %s since %s  " % (g["who"], g.get("added", "?")), "gain"))
@@ -2274,11 +2301,34 @@ def launch(sv_dir):
             parts.append(("  (goals are listed under Search, Ctrl+K)\n", "dim"))
         return parts
 
+    def goal_list():
+        """Saved goals whose character is one of those read, with "who" set
+        to the name shown now (goals are saved by character GUID)."""
+        out = []
+        for g in settings.get("goals", []):
+            if not isinstance(g, dict) or not g.get("item"):
+                continue
+            who = owner_of(g.get("char") or g.get("who"))
+            if who:
+                out.append(dict(g, who=who))
+        return out
+
+    def goal_has(who, item_id):
+        """'worn', 'held' or None: whether the character has the goal item."""
+        worn = (equipment.get(who) or {}).get("slots", {})
+        if any(i.get("item_id") == item_id for i in worn.values()):
+            return "worn"
+        if any(r.get("id") == item_id and r["character"] == who for r in items):
+            return "held"
+        return None
+
     def set_goal(who, item_id, on):
-        goals = [g for g in settings.get("goals", [])
-                 if not (g.get("who") == who and g.get("item") == item_id)]
+        key = char_key(who)
+        goals = [g for g in settings.get("goals", []) if not (
+            g.get("item") == item_id and
+            (g.get("char") == key or owner_of(g.get("char") or g.get("who")) == who))]
         if on:
-            goals.append({"who": who, "item": item_id,
+            goals.append({"char": key, "who": who, "item": item_id,
                           "added": dt.date.today().strftime("%d %b %Y")})
         settings["goals"] = goals
         save_settings(settings)
@@ -3970,20 +4020,22 @@ def launch(sv_dir):
         return True
 
     def flush_notes():
-        """Save a note being typed straight away (closing, Refresh)."""
+        """Save a note being typed straight away (closing, Refresh).
+        -> False if it couldn't be saved (the edits are still in memory)."""
         try:
             save_strategy()
             save_page_notes()
         except tk.TclError:
             pass
-        if dungeon_state.get("saving"):
+        pending = dungeon_state.get("saving")
+        if pending:
             try:
-                root.after_cancel(dungeon_state["saving"])
+                root.after_cancel(pending)
             except tk.TclError:
                 pass
-            save_notes_now()
-        elif dungeon_state.get("unsaved"):
-            save_notes_now()
+        if pending or dungeon_state.get("unsaved"):
+            return save_notes_now()
+        return True
 
     def dungeon_list():
         """[entry] for every dungeon: name, key, levels (enter, low, high),
@@ -4973,7 +5025,16 @@ def launch(sv_dir):
     plan_prof_box.pack(side="left", padx=4)
     ttk.Button(plan_bar, text="Show plan", command=lambda: open_plan()).pack(
         side="left", padx=8)
-    plan_data = {"data": profplan.load_plans(HERE)}
+    def load_plan_data():
+        """profession-plan.json, with its characters (saved by GUID) turned
+        into the names shown; the rest is kept to be saved back untouched."""
+        raw = profplan.load_plans(HERE)
+        plans, plans_rest = by_label(raw.get("plans"))
+        reserves, reserves_rest = by_label(raw.get("reserves"))
+        return {"plans": plans, "reserves": reserves,
+                "_rest": {"plans": plans_rest, "reserves": reserves_rest}}
+
+    plan_data = {"data": load_plan_data()}
 
     def plan_sync():
         """Follow the character and profession picked in the grid."""
@@ -4991,7 +5052,11 @@ def launch(sv_dir):
 
     def save_plan_data():
         try:
-            profplan.save_plans(HERE, plan_data["data"])
+            data = plan_data["data"]
+            rest = data.get("_rest") or {}
+            profplan.save_plans(HERE, {
+                "plans": by_key(data["plans"], rest.get("plans") or {}),
+                "reserves": by_key(data["reserves"], rest.get("reserves") or {})})
         except OSError as exc:
             say("Couldn't save %s: %s" % (profplan.PLAN_FILE, exc))
 
@@ -7537,13 +7602,15 @@ def launch(sv_dir):
     # ---- which WoW folder and account -------------------------------------
     reopen = {"sv": None}
 
+    account_var = None
+
     def switch_to(new_sv):
-        """Remember the folder, then close and reopen on it."""
+        """Close and reopen on another folder, unless closing was called off
+        (dungeon notes that couldn't be saved)."""
         if not new_sv or os.path.normcase(new_sv) == os.path.normcase(sv_dir):
             return
-        settings["sv_path"] = new_sv
-        reopen["sv"] = new_sv
-        on_close()
+        if not on_close(next_sv=new_sv) and account_var is not None:
+            account_var.set(os.path.normcase(sv_dir))
 
     def choose_folder():
         start = os.path.normpath(os.path.join(sv_dir, *[os.pardir] * 5))
@@ -8012,6 +8079,7 @@ def launch(sv_dir):
         journeys = fresh.get("journeys") or {}
         mail = fresh["mail"]
         by_name = {short(r["name"]): r for r in characters}
+        plan_data["data"] = load_plan_data()     # names shown may have changed
         order = ordered_names()
         if prof_names != old_profs:
             prof_tab.set_columns(("Character",) + tuple(prof_names),
@@ -8188,8 +8256,22 @@ def launch(sv_dir):
         if notebook.tab(tab_id, "text") == (settings.get("window") or {}).get("tab"):
             notebook.select(tab_id)
 
-    def on_close():
-        flush_notes()                       # a note typed just now is kept
+    def on_close(next_sv=None):
+        """Save the window's state and close. A dungeon note that can't be
+        saved calls it off unless the player says to close anyway.
+        -> True if the window closed."""
+        if not flush_notes():               # a note typed just now is kept
+            from tkinter import messagebox
+            if not messagebox.askyesno(
+                    "Dungeon notes not saved",
+                    "Your dungeon notes couldn't be saved to %s (see the message on "
+                    "the Dungeons tab). They're still open.\n\nClose anyway and lose "
+                    "the latest changes?" % journal.NOTES_FILE, icon="warning",
+                    default="no", parent=root):
+                return False
+        if next_sv is not None:
+            settings["sv_path"] = next_sv
+            reopen["sv"] = next_sv
         saved = dict(settings.get("window") or {})
         try:
             zoomed = root.state() == "zoomed"
@@ -8211,6 +8293,7 @@ def launch(sv_dir):
         settings["window"] = saved
         save_settings(settings)
         root.destroy()
+        return True
 
     root.protocol("WM_DELETE_WINDOW", on_close)
 
@@ -8268,17 +8351,16 @@ def launch(sv_dir):
         if text is None:
             return
         parts = []
-        goals = settings.get("goals", [])
+        goals = goal_list()
         if goals:
             parts.append(("Goals\n", "sub"))
             for g in sorted(goals, key=lambda g: (g["who"], item_name(g["item"]))):
-                held = sum(r["count"] for r in items
-                           if r.get("id") == g["item"] and r["character"] == g["who"])
+                has = goal_has(g["who"], g["item"])
                 parts.append(("%s: " % g["who"], ""))
                 parts.append((item_name(g["item"]), "", ("item", g["item"])))
-                parts.append(("  %s, pinned %s\n" % ("has it" if held else "not yet",
-                                                     g.get("added", "?")),
-                              "gain" if held else "dim"))
+                parts.append(("  %s, pinned %s\n" % (
+                    {"worn": "wearing it", "held": "has it"}.get(has, "not yet"),
+                    g.get("added", "?")), "gain" if has else "dim"))
             parts.append(("\n", ""))
         if not query.strip():
             parts.append(("Type a name or ID in the search box and press Enter: items, "

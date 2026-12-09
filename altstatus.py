@@ -313,6 +313,23 @@ def _companion_played(sv_dir):
     return out
 
 
+def _guids(sv_dir):
+    """{DataStore character number: player GUID}. DataStore numbers every
+    character the same way in all its files (DataStore_CharacterIDs.Set maps
+    names to numbers); DataStore_CharacterGUIDs is indexed by that number."""
+    path = os.path.join(sv_dir, "DataStore.lua")
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            raw = luasv.load(fh.read()).get("DataStore_CharacterGUIDs")
+    except (OSError, ValueError):
+        return {}
+    if isinstance(raw, list):
+        raw = dict(enumerate(raw, 1))
+    if not isinstance(raw, dict):
+        return {}
+    return {k: v for k, v in raw.items() if isinstance(v, str) and v.startswith("Player-")}
+
+
 def read(sv_dir):
     path = os.path.join(sv_dir, "DataStore_Characters.lua")
     if not os.path.exists(path):
@@ -323,15 +340,18 @@ def read(sv_dir):
     if not info:
         raise SystemExit("No DataStore_Characters_Info in %s - is Altoholic installed?" % path)
     if isinstance(info, dict):
-        rows = [info[k] for k in sorted(info, key=str)]
+        keys = sorted(info, key=str)
+        rows = [info[k] for k in keys]
     else:
+        keys = list(range(1, len(info) + 1))
         rows = list(info)
+    guids = _guids(sv_dir)
 
     set_roster(c.get("name", "?") for c in rows)
     played = _companion_played(sv_dir)
     now = time.time()
     out = []
-    for c in rows:
+    for number, c in zip(keys, rows):
         base = c.get("BaseInfo") or 0
         level = bits(base, 0, 7)
         xp = c.get("XP") or 0
@@ -362,6 +382,7 @@ def read(sv_dir):
 
         out.append({
             "name": c.get("name", "?"),
+            "guid": guids.get(number),
             "level": level,
             "class": CLASSES.get(bits(base, 7, 4), "class %d" % bits(base, 7, 4)),
             "race": RACES.get(bits(base, 11, 7), "race %d" % bits(base, 11, 7)),

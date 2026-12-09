@@ -830,3 +830,36 @@ class Inventory(unittest.TestCase):
                                            "2835": {"m": 3}})
         qty = {iid: n for _v, n, _u, iid, _name in rows}
         self.assertEqual(qty, {2770: 20, 6948: 2, 2835: 5})
+
+
+class Identity(unittest.TestCase):
+    """Second review: saved settings follow the character, not the name shown."""
+
+    def test_settings_survive_a_second_ada(self):
+        import identity
+        one = {"Ada": {"name": "Ada North", "guid": "Player-1-A"}}
+        # An old file keyed by the name shown moves to the GUID when saved.
+        roles, rest = identity.by_label(one, {"Ada": "Elemental", "Gone": "Tank"})
+        self.assertEqual(roles, {"Ada": "Elemental"})
+        saved = identity.by_key(one, roles, rest)
+        self.assertEqual(saved, {"Player-1-A": "Elemental", "Gone": "Tank"})
+        # A second Ada: both are now shown by full name.
+        two = {"Ada North": {"name": "Ada North", "guid": "Player-1-A"},
+               "Ada South": {"name": "Ada South", "guid": "Player-1-B"}}
+        roles, rest = identity.by_label(two, saved)
+        self.assertEqual(roles, {"Ada North": "Elemental"})
+        self.assertEqual(rest, {"Gone": "Tank"})          # kept, not lost
+
+    def test_ambiguous_old_name_is_kept_unplaced(self):
+        import identity
+        two = {"Ada North": {"name": "Ada North", "guid": "Player-1-A"},
+               "Ada South": {"name": "Ada South", "guid": "Player-1-B"}}
+        roles, rest = identity.by_label(two, {"Ada": "Restoration"})
+        self.assertEqual(roles, {})
+        self.assertEqual(rest, {"Ada": "Restoration"})
+
+    def test_no_guid_falls_back_to_full_name(self):
+        import identity
+        roster = {"Bram": {"name": "Bram Stone", "guid": None}}
+        self.assertEqual(identity.key(roster, "Bram"), "name:Bram Stone")
+        self.assertEqual(identity.owner(roster, "name:Bram Stone"), "Bram")

@@ -1,5 +1,18 @@
 # What's new
 
+## 1.26.0
+
+- **Settings stay with the right character.** Roles (both of them), goals and profession
+  plans and kept materials are now saved against each character's ID from Altoholic, not
+  the name shown. If you make a second character with the same first name (both are then
+  shown by full name), nothing moves to the wrong one. Older files are moved over the first
+  time each setting is saved; a name that could belong to two characters is kept as it
+  was rather than guessed.
+- **Dungeon notes are never lost on close.** If they can't be saved, closing the window or
+  switching account asks first, and leaves everything open if you say no.
+- **Goals count gear being worn**: the search panel says "wearing it" when the goal item is
+  equipped.
+
 ## 1.25.0
 
 Fixes from a second review:
