@@ -278,22 +278,27 @@ def pct(part, whole):
 _SHARED_FIRST = set()
 
 
-def set_roster(full_names):
-    """Note which first names more than one character has."""
+def shared_first_names(full_names):
+    """First names shared by more than one distinct character name."""
     seen = {}
     for name in full_names:
         base = str(name).split("-")[0].strip()
         seen.setdefault(base.split(" ")[0], set()).add(base)
+    return {first for first, fulls in seen.items() if len(fulls) > 1}
+
+
+def set_roster(full_names):
+    """Note which first names more than one character has."""
     _SHARED_FIRST.clear()
-    _SHARED_FIRST.update(first for first, fulls in seen.items() if len(fulls) > 1)
+    _SHARED_FIRST.update(shared_first_names(full_names))
 
 
-def label(name):
-    """'Name Surname-Realm' -> 'Name' (or 'Name Surname' when another
-    character has the same first name)."""
+def label(name, shared=None):
+    """Use the full name where two characters share a first name."""
     base = str(name).split("-")[0].strip()
     first = base.split(" ")[0]
-    return base if first in _SHARED_FIRST and " " in base else first
+    shared = _SHARED_FIRST if shared is None else shared
+    return base if first in shared and " " in base else first
 
 
 # altdata points this at its own reader, which parses each file once per

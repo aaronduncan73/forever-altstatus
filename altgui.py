@@ -1170,7 +1170,7 @@ def launch(sv_dir):
         raw = load_raw_roles()
         mine, _rest = by_label({k: v for k, v in raw.items() if not k.startswith("_")})
         second, _rest2 = by_label(raw.get("_second") or {})
-        mine["_second"] = second
+        mine["_second"] = {who: role for who, role in second.items() if role is not None}
         return mine
 
     def save_role(who, role, second=False):
@@ -1183,7 +1183,7 @@ def launch(sv_dir):
             if role and role != NO_ROLE:
                 seconds[who] = role
             else:
-                seconds.pop(who, None)
+                seconds[who] = None  # An explicit clear outranks a retained legacy alias.
         else:
             firsts[who] = role
         roles = by_key(firsts, rest)
@@ -5055,15 +5055,12 @@ def launch(sv_dir):
                         json.dump(out, fh, indent=1, sort_keys=True)
                 except OSError:
                     pass
-        goals, moved = [], False
-        for g in settings.get("goals", []):
-            who = owner_of(g.get("char") or g.get("who")) if isinstance(g, dict) else None
-            if who and g.get("char") != char_key(who):
-                g = dict(g, char=char_key(who), who=who)
-                moved = True
-            goals.append(g)
-        if moved:
+        previous = settings.get("goals", [])
+        goals, conflicts = identity.migrate_goals(by_name, previous)
+        if goals != previous:
             settings["goals"] = goals
+            if conflicts:
+                settings.setdefault("goal_conflicts", []).extend(conflicts)
             save_settings(settings)
         plans = profplan.load_plans(HERE)
         new_plans, m1 = identity.migrate(by_name, plans.get("plans"))
@@ -5752,6 +5749,8 @@ def launch(sv_dir):
         if b["kind"] == "empty":
             return ["Empty bag slot", "No bag equipped here"]
         lines = [b["name"] or "Bag", "%d slots, %d free" % (b["slots"], b["free"])]
+        if "tab_id" in b:
+            lines.append("Bank tab %d (%s)" % (b["tab_id"], b["source"]))
         if b["kind"] in ("bag",):
             if b["bound"] is not None:
                 lines.append("Soulbound" if b["bound"] else "Not bound - can be traded")
@@ -6167,7 +6166,7 @@ def launch(sv_dir):
                     tags=("expiring",) if left is not None and left < MAIL_WARN_DAYS
                     else ())] = row.get("id")
             counted = "%d of %d stacks" % (len(picked), len(items))
-        older = sorted({r["character"] for r in picked if r.get("source") == "Altoholic"})
+        older = sorted({r["character"] for r in picked if "Altoholic" in r.get("source", "")})
         if older:
             names = ", ".join(older[:4]) + (" and %d more" % (len(older) - 4)
                                             if len(older) > 4 else "")

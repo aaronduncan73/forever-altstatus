@@ -1,5 +1,19 @@
 # What's new
 
+## 1.28.1
+
+Fixes from a second verification review:
+
+- **Bags and Items agree on a partly recorded bank.** The bank is now picked tab by tab:
+  Baganator's copy for every tab it has recorded (empty slots included), Altoholic's
+  for the rest. The Bags tab, the Items tab and `altstatus-cmdline.exe price --holdings`
+  all use that one choice, and a bank tab's tooltip says which tab it is and where its
+  contents come from.
+- **No duplicate goals.** If the same goal was saved under a character's ID and under an
+  old name, only one is shown; the other is kept aside in the settings, not deleted.
+- **A cleared second role stays cleared**, even if an old name entry still holds one.
+- **Faster loading**: Auctionator's data is read about a fifth faster again.
+
 ## 1.28.0
 
 Fixes from a verification review (companion addon 1.3.4):
@@ -21,7 +35,7 @@ Fixes from a verification review (companion addon 1.3.4):
 - **An empty bank tab placeholder isn't an empty bank.** Baganator creates a bank tab
   before filling it in; until it does, Altoholic's copy of that bank is used. Bank slots
   also keep their real positions in the Bags tab.
-- Each saved file is now read once per refresh by every reader. Mail is still counted as
+- Each saved file is now parsed once per refresh, whichever readers use it. Mail is still counted as
   tradeable when Baganator doesn't record binding: that's an inference (soulbound items
   can't be mailed), not something the game reports.
 

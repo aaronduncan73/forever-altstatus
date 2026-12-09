@@ -174,13 +174,13 @@ class Cbor:
             out = {}
             if n is None:
                 while self.d[self.i] != 0xFF:
-                    k = self.item()
-                    out[self.key(k)] = self.item()
+                    k = self.map_key()
+                    out[k] = self.item()
                 self.i += 1
                 return out
             for _ in range(n):
-                k = self.item()
-                out[self.key(k)] = self.item()
+                k = self.map_key()
+                out[k] = self.item()
             return out
         if major == 6:
             self.uint(info)                  # tag: ignore, read the payload
@@ -208,6 +208,13 @@ class Cbor:
     def float16(self):
         import struct
         return struct.unpack(">e", self.take(2))[0]
+
+    def map_key(self):
+        header = self.d[self.i]
+        if 0x40 <= header <= 0x57:
+            self.i += 1
+            return self.take(header - 0x40).decode("utf-8", "replace")
+        return self.key(self.item())
 
     @staticmethod
     def key(k):
@@ -378,40 +385,27 @@ def rows_for(db, wanted, days):
 
 
 def holdings(sv_dir, db):
-    """Everything in bags, bank and mail across all characters, valued.
+    """Value the same bag, bank and mail quantities used by desktop Items."""
+    from collections import Counter
+    import altdata
+    import altstatus
 
-    Syndicator stores full item links, so this is also where item names come
-    from - Auctionator itself only keeps IDs. Parsing is done with luasv rather
-    than regex: slot tables nest, and pairing an itemLink with the wrong
-    itemCount silently inflates the quantities.
-    """
-    import collections
-    path = os.path.join(sv_dir, "Syndicator.lua")
-    if not os.path.exists(path):
-        raise SystemExit("Syndicator.lua not found - install Syndicator, or drop --holdings")
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    try:
-        import luasv
-    except ImportError:
-        raise SystemExit("luasv.py must sit next to this script for --holdings")
-
-    with open(path, encoding="utf-8") as fh:
-        text = fh.read()
-    link_re = re.compile(r"Hitem:(\d+)[^|]*\|h\[([^\]]+)\]")
-    found = {int(m.group(1)): m.group(2) for m in link_re.finditer(text)}
-    data = luasv.load(text).get("SYNDICATOR_DATA") or {}
-
-    import inventory                 # the same reader the window uses
-    totals = collections.Counter()
-    for char in (data.get("Characters") or {}).values():
-        if not isinstance(char, dict):
-            continue
-        # Bags, bank (tabbed or older layout) and mail; equipped left out.
-        # Bound copies are counted too: this values what's owned, not what
-        # can be sold.
-        for counts in inventory.places(char).values():
-            for (iid, _bound), n in counts.items():
-                totals[iid] += n
+    if not any(os.path.exists(os.path.join(sv_dir, name))
+               for name in ("Syndicator.lua", "DataStore_Containers.lua", "DataStore_Mails.lua")):
+        raise SystemExit("No inventory SavedVariables found for --holdings")
+    data = altdata._load(sv_dir, "Syndicator.lua").get("SYNDICATOR_DATA") or {}
+    names = list(data.get("Characters") or {})
+    names.extend(altdata._datastore_names(sv_dir, label=str).values())
+    # DataStore can contain a bare first name for a character whose
+    # Syndicator entry gives the surname. Only distinct full names prove a collision.
+    shared = altstatus.shared_first_names(n for n in names if " " in n.split("-")[0])
+    totals, found = Counter(), {}
+    # Use the caller's realm price table below. The CLI needs no second price scan.
+    for row in altdata.collect_items(sv_dir, prices={}, label=lambda n: altstatus.label(n, shared)):
+        iid = row["id"]
+        totals[iid] += row["count"]
+        if row["item"] != "item %d" % iid:
+            found[iid] = row["item"]
 
     rows = []
     for iid, n in totals.items():

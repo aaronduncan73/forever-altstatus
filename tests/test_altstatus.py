@@ -657,7 +657,7 @@ class DataSources(unittest.TestCase):
         bank = {6: {"items": {1: (2589 << 16) | 12},
                     "links": {1: "|cnIQ1:|Hitem:2589::|h[Linen Cloth]|h|r"}}}
         real = altdata._datastore_containers
-        altdata._datastore_containers = lambda sv: {"Ada": bank}
+        altdata._datastore_containers = lambda sv, label=altdata.short: {"Ada": bank}
         try:
             rows = altdata.collect_items(SAMPLE)
         finally:
@@ -856,6 +856,104 @@ class Inventory(unittest.TestCase):
                                            "2835": {"m": 3}})
         qty = {iid: n for _v, n, _u, iid, _name in rows}
         self.assertEqual(qty, {2770: 20, 6948: 2, 2835: 5})
+
+
+class BankAndAliasRegressions(unittest.TestCase):
+    def bank(self, tabs, with_syndicator=True, ds_tabs=(6, 7)):
+        import ahprice
+        with tempfile.TemporaryDirectory() as folder:
+            def write(filename, data):
+                with open(os.path.join(folder, filename), "w", encoding="utf-8") as fh:
+                    fh.write(data)
+            write("DataStore.lua", 'DataStore_CharacterIDs={Set={["Default..Ada"]=1}}')
+            # DS containers 6 and 7 are physical tabs 1 and 2.
+            packed = (2770 << 16) | 4
+            containers = ",".join("[%d]={info=32,items={[3]=%d}}" % (n, packed) for n in ds_tabs)
+            write("DataStore_Containers.lua", "DataStore_Containers_Characters={{Containers={"
+                  + containers + "}}}")
+            if with_syndicator:
+                write("Syndicator.lua", 'SYNDICATOR_DATA={Characters={["Ada North-Default"]='
+                      '{bags={},bankTabs={' + tabs + '}}}}')
+            bags = altdata.collect_bags(folder)["Ada"]
+            rows = {r["id"]: r for r in altdata.collect_items(folder) if r["where"] == "bank"}
+            cli = {iid: n for _, n, _, iid, _ in ahprice.holdings(
+                folder, {"2770": {"m": 10}, "2835": {"m": 1}})}
+            self.assertEqual(cli, {i: r["count"] for i, r in rows.items()})
+            return bags, rows
+
+    def test_bank_placeholder_and_datastore_only(self):
+        for present in (True, False):
+            with self.subTest(syndicator=present):
+                bags, rows = self.bank("{slots={}}", present)
+                self.assertEqual([(b["tab_id"], b["source"]) for b in bags["bank"]],
+                                 [(1, "Altoholic"), (2, "Altoholic")])
+                self.assertEqual([s[2]["count"] for s in bags["bank_slots"]], [4, 4])
+                self.assertEqual((rows[2770]["count"], rows[2770]["unknown"]), (8, 8))
+
+    def test_mixed_bank_retains_slot_binding_and_provenance(self):
+        bags, rows = self.bank("{slots={[3]={itemID=2770,itemCount=2,isBound=true}}},{slots={}}")
+        self.assertEqual([b["source"] for b in bags["bank"]], ["Baganator", "Altoholic"])
+        self.assertEqual(bags["bank_slots"][0][:2], [None, None])
+        self.assertEqual([s[2]["count"] for s in bags["bank_slots"]], [2, 4])
+        row = rows[2770]
+        self.assertEqual((row["count"], row["bound"], row["unknown"], row["source"]),
+                         (6, 2, 4, "Altoholic + Baganator"))
+
+    def test_explicit_empty_and_physical_second_tab(self):
+        bags, rows = self.bank('{slots={{}}},{name="Materials",slots={[3]={itemID=2835}}}')
+        self.assertEqual(set(rows), {2835})
+        self.assertEqual(bags["bank_slots"][0], [None])
+        self.assertEqual((bags["bank"][1]["tab_id"], bags["bank"][1]["name"]), (2, "Materials"))
+        self.assertEqual(bags["bank_slots"][1][2]["id"], 2835)
+
+    def test_second_tab_keeps_its_number_when_first_has_no_observation(self):
+        bags, rows = self.bank('{slots={}},{name="Materials",slots={[3]={itemID=2835}}}', ds_tabs=())
+        self.assertEqual(set(rows), {2835})
+        self.assertEqual([(b["tab_id"], b["name"]) for b in bags["bank"]], [(2, "Materials")])
+        self.assertEqual(bags["bank_slots"][0][2]["id"], 2835)
+
+    def test_cli_keeps_same_first_name_characters_separate(self):
+        import ahprice
+        with tempfile.TemporaryDirectory() as d:
+            def write(name, data):
+                with open(os.path.join(d, name), "w", encoding="utf-8") as fh:
+                    fh.write(data)
+            write("DataStore.lua",
+                  'DataStore_CharacterIDs={Set={["Default..Ada North"]=1,["Default..Ada South"]=2}}')
+            packed = (2770 << 16) | 4
+            write("DataStore_Containers.lua",
+                  "DataStore_Containers_Characters={{Containers={[6]={info=8,items={%d}}}},"
+                  "{Containers={[6]={info=8,items={%d}}}}}" % (packed, packed))
+            write("Syndicator.lua", 'SYNDICATOR_DATA={Characters={'
+                  '["Ada North-Default"]={bankTabs={{slots={{}}}}},'
+                  '["Ada South-Default"]={bankTabs={{slots={}}}}}}')
+            rows = ahprice.holdings(d, {"2770": {"m": 10}})
+            self.assertEqual([(iid, n) for _, n, _, iid, _ in rows], [(2770, 4)])
+
+    def test_goal_conflict_prefers_guid_in_either_order(self):
+        import identity
+        roster = {"Ada": {"name": "Ada North", "guid": "Player-N"}}
+        legacy = {"char": "name:Ada North", "item": 2840, "added": "old"}
+        guid = {"char": "Player-N", "item": 2840, "added": "canonical"}
+        for goals in ([legacy, guid], [guid, legacy]):
+            self.assertEqual(identity.migrate_goals(roster, goals), ([guid], [legacy]))
+        promoted = dict(legacy, char="Player-N")
+        self.assertEqual(identity.migrate_goals(roster, [promoted, guid]), ([promoted], [guid]))
+        self.assertEqual(identity.migrate_goals(roster, [guid]), ([guid], []))
+
+    def test_unknown_goal_and_explicit_clear_survive_roster_changes(self):
+        import identity
+        north = {"name": "Ada North", "guid": "Player-N"}
+        south = {"name": "Ada South", "guid": "Player-S"}
+        old = {"who": "Ada", "item": 2840}
+        mapping = {"Ada": "Elemental", "Player-N": None, "Player-S": "Frost"}
+        two = {"Ada North": north, "Ada South": south}
+        self.assertEqual(identity.migrate_goals(two, [old]), ([old], []))
+        for roster, label in ((two, "Ada North"), ({"Ada": north}, "Ada")):
+            roles, rest = identity.by_label(roster, mapping)
+            self.assertIsNone(roles[label])
+            self.assertEqual(rest["Ada"], "Elemental")
+            self.assertEqual(identity.by_key(roster, roles, rest), mapping)
 
 
 class Identity(unittest.TestCase):

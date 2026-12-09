@@ -73,3 +73,32 @@ def migrate(roster, mapping):
     mapping = mapping or {}
     out = by_key(roster, *by_label(roster, mapping))
     return out, out != mapping
+
+
+def migrate_goals(roster, goals):
+    """Choose one active row per known owner and item. Keep unresolved rows intact."""
+    active, conflicts, winners = [], [], {}
+    for goal in goals:
+        if not isinstance(goal, dict) or type(goal.get("item")) is not int:
+            active.append(goal)
+            continue
+        who = owner(roster, goal.get("char") or goal.get("who"))
+        if who is None:
+            active.append(goal)
+            continue
+        canonical = key(roster, who)
+        pair = (canonical, goal["item"])
+        stored = goal.get("char") == canonical
+        normalised = goal if stored else dict(goal, char=canonical, who=who)
+        if pair not in winners:
+            winners[pair] = (len(active), stored, goal)
+            active.append(normalised)
+            continue
+        index, previous_stored, original = winners[pair]
+        if stored and not previous_stored:
+            conflicts.append(original)
+            active[index] = normalised
+            winners[pair] = (index, True, goal)
+        else:
+            conflicts.append(goal)
+    return active, conflicts

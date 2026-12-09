@@ -300,15 +300,15 @@ FACTION_GROUPS = {
 }
 
 
-def _datastore_names(sv_dir):
+def _datastore_names(sv_dir, label=short):
     """{DataStore character number: short name}."""
     ids = (_load(sv_dir, "DataStore.lua").get("DataStore_CharacterIDs") or {}).get("Set") or {}
-    return {number: short(key.split("..", 1)[-1]) for key, number in ids.items()}
+    return {number: label(key.split("..", 1)[-1]) for key, number in ids.items()}
 
 
-def _datastore_records(sv_dir, filename, table):
+def _datastore_records(sv_dir, filename, table, label=short):
     """[(short name, record)] from one of DataStore's per-character arrays."""
-    names = _datastore_names(sv_dir)
+    names = _datastore_names(sv_dir, label)
     records = _load(sv_dir, filename).get(table) or {}
     if not isinstance(records, dict):
         records = dict(enumerate(_as_list(records), 1))
@@ -864,10 +864,10 @@ def _datastore_recipes(sv_dir, professions, skip):
     return out
 
 
-def _datastore_containers(sv_dir):
+def _datastore_containers(sv_dir, label=short):
     """{character: {bagID: bag record}} from Altoholic's DataStore_Containers."""
     return {who: record.get("Containers") or {} for who, record in _datastore_records(
-        sv_dir, "DataStore_Containers.lua", "DataStore_Containers_Characters")}
+        sv_dir, "DataStore_Containers.lua", "DataStore_Containers_Characters", label)}
 
 
 def _ds_slot(bag, index):
@@ -890,7 +890,8 @@ def _ds_bag(bag, kind):
     """(bag summary, slots) for one DataStore bag. bag.info packs rarity
     (bits 0-2), size (bits 3-9) and free slots (bits 10-16)."""
     info = int(bag.get("info") or 0)
-    size = (info >> 3) & 127
+    occupied = (i for i in (bag.get("items") or {}) if type(i) is int and 1 <= i <= 127)
+    size = max((info >> 3) & 127, max(occupied, default=0))
     slots = [_ds_slot(bag, i) for i in range(1, size + 1)]
     link = bag.get("link") if isinstance(bag.get("link"), str) else ""
     found = ITEM_LINK.search(link)
@@ -907,10 +908,10 @@ def _ds_bag(bag, kind):
 DS_BAGS, DS_BANK = (0, 1, 2, 3, 4), (6, 7, 8, 9, 10, 11)
 
 
-def _datastore_bags(sv_dir):
+def _datastore_bags(sv_dir, label=short):
     """collect_bags' shape from DataStore_Containers."""
     out = {}
-    for who, containers in _datastore_containers(sv_dir).items():
+    for who, containers in _datastore_containers(sv_dir, label).items():
         bags, bag_slots = [], []
         for n in DS_BAGS:
             summary, slots = _ds_bag(containers.get(n) or {}, "backpack" if n == 0 else "bag")
@@ -918,19 +919,18 @@ def _datastore_bags(sv_dir):
                 summary["name"] = "Backpack"
             bags.append(summary)
             bag_slots.append(slots)
-        bank = bank_slots = None
-        if any(int((containers.get(n) or {}).get("info") or 0) for n in DS_BANK):
-            bank, bank_slots = [], []
-            for n in DS_BANK:
-                summary, slots = _ds_bag(containers.get(n) or {}, "bank" if n == 6 else "bag")
-                if n == 6:
-                    summary["name"] = "Bank"
-                elif not summary["slots"]:
-                    continue
-                bank.append(summary)
-                bank_slots.append(slots)
-        out[who] = {"bags": bags, "bank": bank, "bag_slots": bag_slots,
-                    "bank_slots": bank_slots}
+        bank, bank_slots = [], []
+        for tab_id, n in enumerate(DS_BANK, 1):
+            summary, slots = _ds_bag(containers.get(n) or {}, "bank" if tab_id == 1 else "bag")
+            if not slots:
+                continue
+            summary.update(tab_id=tab_id, source="Altoholic",
+                           kind="bank" if tab_id == 1 else "bag")
+            summary["name"] = summary["name"] or ("Bank" if tab_id == 1 else "Tab %d" % tab_id)
+            bank.append(summary)
+            bank_slots.append(slots)
+        out[who] = {"bags": bags, "bank": bank or None, "bag_slots": bag_slots,
+                    "bank_slots": bank_slots or None}
     return out
 
 
@@ -1462,7 +1462,7 @@ def _vals(node):
     return list(node or [])
 
 
-def collect_bags(sv_dir):
+def collect_bags(sv_dir, label=short):
     """{short name: {bags: [bag], bank: [bag] or None, bag_slots: [[slot]],
     bank_slots: [[slot]] or None}} from Syndicator, as of each logout.
     bag: {name, slots, free, bound, quality, item_id, kind} where kind is
@@ -1472,8 +1472,9 @@ def collect_bags(sv_dir):
     size is its slot count. Forever's bank is tabbed: tab 1 is the bank
     itself and each further tab is a bag placed in the bank."""
     path = os.path.join(sv_dir, "Syndicator.lua")
+    out = _datastore_bags(sv_dir, label)
     if not os.path.exists(path):
-        return _datastore_bags(sv_dir)       # Altoholic's copy instead
+        return out
     data = _load(sv_dir, "Syndicator.lua").get("SYNDICATOR_DATA") or {}
 
     def slot_of(st):
@@ -1491,7 +1492,6 @@ def collect_bags(sv_dir):
                 "item_id": item["id"] if item else None,
                 "kind": kind if item or kind in ("backpack", "bank") else "empty"}
 
-    out = {}
     for key, c in (data.get("Characters") or {}).items():
         if not isinstance(c, dict):
             continue
@@ -1507,37 +1507,36 @@ def collect_bags(sv_dir):
         for i in range(4):
             bags.append(bag_of(holders[i] if i < len(holders) else None,
                                bag_slots[i + 1], "bag"))
-        bank = bank_slots = None
-        if found["bank"] is not None:
-            placed = _vals(info.get("characterBank") or info.get("bank"))
-            tab_names = [t.get("name") if isinstance(t, dict) else None
-                         for t in _vals(c.get("bankTabs"))]
-            bank, bank_slots = [], []
-            for i, raw in enumerate(found["bank"]):
-                slots = [slot_of(x) for x in raw]
-                bank_slots.append(slots)
-                if i == 0:
-                    b = bag_of(None, slots, "bank")
-                    b["name"] = "Bank"
-                else:
-                    b = bag_of(placed[i] if i < len(placed) else None, slots, "bag")
-                    b["name"] = b["name"] or (tab_names[i] if i < len(tab_names)
-                                              else None) or "Tab %d" % (i + 1)
-                bank.append(b)
-        out[short(key)] = {"bags": bags, "bank": bank, "bag_slots": bag_slots,
-                           "bank_slots": bank_slots}
-    for who, entry in _datastore_bags(sv_dir).items():
-        out.setdefault(who, entry)           # characters Baganator hasn't seen
+        who = label(key)
+        fallback = out.get(who, {})
+        tabs = {holder["tab_id"]: (holder, slots)
+                for holder, slots in zip(fallback.get("bank") or (), fallback.get("bank_slots") or ())}
+        if found["bank_layout"] == "legacy":
+            tabs.clear()  # Older bank containers have no reliable cross-addon tab mapping.
+        holders = dict(inventory.indexed(info.get("characterBank") or info.get("bank")))
+        metadata = dict(inventory.indexed(c.get("bankTabs")))
+        for tab_id, raw in zip(found["bank_ids"], found["bank"] or ()):
+            slots = [slot_of(x) for x in raw]
+            kind = "bank" if tab_id == 1 else "bag"
+            b = bag_of(holders.get(tab_id), slots, kind)
+            tab = metadata.get(tab_id)
+            name = tab.get("name") if isinstance(tab, dict) else None
+            b.update(tab_id=tab_id, source="Baganator", kind=kind)
+            b["name"] = "Bank" if tab_id == 1 else b["name"] or name or "Tab %d" % tab_id
+            tabs[tab_id] = b, slots
+        ordered = [tabs[i] for i in sorted(tabs)]
+        out[who] = {"bags": bags, "bank": [b for b, _ in ordered] or None,
+                    "bag_slots": bag_slots, "bank_slots": [s for _, s in ordered] or None}
     return out
 
 
-def collect_items(sv_dir):
+def collect_items(sv_dir, *, bags=None, prices=None, label=short):
     """-> list of {item, id, character, where, count, bound, unknown, unit,
     value, source}, one per item, holder and place, priced if possible.
     bound: how many of the count are confirmed soulbound; unknown: how many
     have no binding recorded (all of them in Altoholic's copy, where bound is
-    None). Baganator's copy is used for every place it observed (inventory.py
-    reads its tabbed bank); Altoholic's fills in the places it didn't."""
+    None). Bank quantities come from the same selected tabs as Bags. A
+    mixed-source row retains the binding counts from each contributing tab."""
     path = os.path.join(sv_dir, "Syndicator.lua")
     text = ""
     if os.path.exists(path):
@@ -1549,7 +1548,10 @@ def collect_items(sv_dir):
     for match in ITEM_LINK.finditer(text):
         found.setdefault(int(match.group(1)), match.group(2))
     names.update(found)
-    prices = collect_prices(sv_dir)
+    if prices is None:
+        prices = collect_prices(sv_dir)
+    if bags is None:
+        bags = collect_bags(sv_dir, label)
     characters = ((_load(sv_dir, "Syndicator.lua").get("SYNDICATOR_DATA") or {})
                   .get("Characters") or {}) if text else {}
     rows = []
@@ -1565,13 +1567,14 @@ def collect_items(sv_dir):
             elif bound is None:
                 entry[2] += n
         for item_id, (count, bound, unknown) in per.items():
+            origin = source[item_id] if isinstance(source, dict) else source
             unit = prices.get(item_id)
             rows.append({
                 "item": names.get(item_id) or "item %d" % item_id,
                 "character": who, "where": bucket, "id": item_id, "count": count,
-                "bound": None if source == "Altoholic" else bound,
+                "bound": None if origin == "Altoholic" else bound,
                 "unknown": unknown, "unit": unit,
-                "value": unit * count if unit else None, "source": source,
+                "value": unit * count if unit else None, "source": origin,
             })
 
     covered = {}
@@ -1580,34 +1583,42 @@ def collect_items(sv_dir):
             continue
         inventory.names(char, names)
         observed = inventory.places(char)
-        covered[short(who)] = set(observed)
-        for bucket in BUCKETS:
+        covered[label(who)] = set(observed)
+        for bucket in ("bags", "mail"):
             if bucket in observed:
-                add(short(who), bucket, observed[bucket], "Baganator")
+                add(label(who), bucket, observed[bucket], "Baganator")
 
-    # Whatever Baganator never observed, per character and per place (a bank
-    # never opened with it on, mail, or characters it never saw): Altoholic.
-    mail = None
-    containers_by = _datastore_containers(sv_dir)
-    for who in sorted(set(containers_by) | set(covered)):
+    for who, entry in bags.items():
+        counts = Counter()
+        sources = defaultdict(set)
+        for holder, slots in zip(entry["bank"] or (), entry["bank_slots"] or ()):
+            for slot in slots:
+                if slot:
+                    iid = slot["id"]
+                    counts[iid, slot["bound"]] += slot["count"]
+                    sources[iid].add(holder["source"])
+                    if names.get(iid) in (None, "item %d" % iid):
+                        names[iid] = slot["name"]
+        add(who, "bank", counts, {iid: " + ".join(sorted(src)) for iid, src in sources.items()})
+
+    # Fill unobserved bags and mail from Altoholic.
+    mail = collect_mail(sv_dir, label)
+    containers_by = _datastore_containers(sv_dir, label)
+    for who in sorted(set(containers_by) | set(covered) | set(mail)):
         have = covered.get(who, set())
         containers = containers_by.get(who) or {}
-        for bucket, numbers in (("bags", DS_BAGS), ("bank", DS_BANK)):
-            if bucket in have or not containers:
-                continue
+        if "bags" not in have and containers:
             counts = Counter()
-            for n in numbers:
+            for n in DS_BAGS:
                 bag = containers.get(n) or {}
                 for index in (bag.get("items") or {}):
                     slot = _ds_slot(bag, index)
                     if slot:
                         counts[slot["id"], None] += slot["count"]
                         names.setdefault(slot["id"], slot["name"])
-            add(who, bucket, counts, "Altoholic")
+            add(who, "bags", counts, "Altoholic")
         if "mail" in have:
             continue
-        if mail is None:
-            mail = collect_mail(sv_dir)
         counts = Counter()
         for letter in mail.get(who, []):
             if letter["item_id"]:
@@ -1653,6 +1664,7 @@ def _load_all(sv_dir):
     prof_names, prof_rows, from_skillet = collect_professions(sv_dir, af, fas)
     recipes, item_names = collect_recipes(sv_dir, af, fas)
     questie = _load(sv_dir, "Questie.lua")
+    bags = collect_bags(sv_dir)
     return {
         "characters": characters,
         "equipment": collect_equipment(sv_dir),
@@ -1665,10 +1677,10 @@ def _load_all(sv_dir):
         "vendor_seen": vendor_places(sv_dir),
         "market": collect_market(sv_dir),
         "catalog": recipe_catalog(sv_dir),
-        "items": collect_items(sv_dir),
+        "items": collect_items(sv_dir, bags=bags),
         "reputation": collect_reputation(sv_dir, af),
         "skills": collect_skills(af, fas),
-        "bags": collect_bags(sv_dir),
+        "bags": bags,
         "quest_logs": collect_quest_logs(sv_dir, questie),
         "journeys": collect_journeys(sv_dir, questie),
         "mail": collect_mail(sv_dir),
@@ -1755,7 +1767,7 @@ def collect_quest_logs(sv_dir, questie=None):
     return out
 
 
-def collect_mail(sv_dir):
+def collect_mail(sv_dir, label=short):
     """-> {character: [letter]} from DataStore_Mails: what each letter holds
     and how many days it has left, counted on from when the mailbox was
     last opened. A letter with "returned" set is deleted when it runs out,
@@ -1793,7 +1805,7 @@ def collect_mail(sv_dir):
         attached = {round(l["left"], 3) for l in letters if l["item_id"]}
         letters = [l for l in letters if l["item_id"] or l["money"]
                    or round(l["left"], 3) not in attached]
-        out[short(who)] = sorted(letters, key=lambda l: l["left"])
+        out[label(who)] = sorted(letters, key=lambda l: l["left"])
     return out
 
 

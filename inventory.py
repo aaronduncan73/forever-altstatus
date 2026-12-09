@@ -23,7 +23,7 @@ _ID = re.compile(r"Hitem:(\d+)")
 PLACES = ("bags", "bank", "mail")
 
 
-def _ordered(node):
+def indexed(node):
     """luasv turns Lua arrays into {1: x, 2: y}; also accept real lists.
     -> [(index, value)] in index order, integer keys only."""
     if isinstance(node, dict):
@@ -64,7 +64,7 @@ def _slots(raw):
     it fills it in (a recorded empty slot is an entry of its own)."""
     if not isinstance(raw, (dict, list)):
         return None
-    pairs = _ordered(raw)
+    pairs = indexed(raw)
     if not pairs:
         return None
     base = min(1, pairs[0][0])               # 1 for Lua arrays
@@ -78,7 +78,7 @@ def bank_tabs(character):
     """[(tab number, [Stack or None])] from bankTabs, only tabs whose slots
     were recorded. [] when there's no tab evidence."""
     out = []
-    for tab_id, tab in _ordered(character.get("bankTabs")):
+    for tab_id, tab in indexed(character.get("bankTabs")):
         slots = _slots(tab.get("slots")) if isinstance(tab, dict) else None
         if slots is not None:
             out.append((tab_id, slots))
@@ -89,12 +89,16 @@ def containers(character):
     """{"bags": [[slot]], "bank": [[slot]] or None, "mail": [slot] or None,
     "bank_layout": "tabs" | "legacy" | None}. bank None = never observed
     (no tabs with recorded slots and no populated older bank)."""
-    bags = [_slots(b) or [] for _i, b in _ordered(character.get("bags"))]
+    bags = [_slots(b) or [] for _i, b in indexed(character.get("bags"))]
     tabs = bank_tabs(character)
+    bank_ids = [tab_id for tab_id, _slots_in_tab in tabs]
     if tabs:
         bank, layout = [slots for _t, slots in tabs], "tabs"
     else:
-        legacy = [_slots(b) or [] for _i, b in _ordered(character.get("bank"))]
+        entries = indexed(character.get("bank"))
+        offset = int(bool(entries) and entries[0][0] == 0)
+        bank_ids = [index + offset for index, _bag in entries]
+        legacy = [_slots(b) or [] for _i, b in entries]
         has_items = any(s for bag in legacy for s in bag)
         bank, layout = (legacy, "legacy") if has_items else (None, None)
     mail = None
@@ -102,8 +106,9 @@ def containers(character):
         # Soulbound items can't be mailed, so mail is tradeable unless
         # Syndicator says otherwise.
         mail = [st._replace(bound=False) if st is not None and st.bound is None else st
-                for st in (stack(v) for _i, v in _ordered(character.get("mail")))]
-    return {"bags": bags, "bank": bank, "mail": mail, "bank_layout": layout}
+                for st in (stack(v) for _i, v in indexed(character.get("mail")))]
+    return {"bags": bags, "bank": bank, "mail": mail, "bank_layout": layout,
+            "bank_ids": bank_ids}
 
 
 def totals(slots):
