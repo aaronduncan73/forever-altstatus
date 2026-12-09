@@ -335,9 +335,57 @@ end
 -- put back as they were.
 local FILTERS = { "available", "unavailable", "used" }
 local scanningTrainer = false
+
+-- Whether the open trainer teaches a profession (class trainers are skipped).
+-- WoW Forever's client has C_Trainer; older ones have IsTradeskillTrainer.
+local function TradeskillTrainer()
+    if C_Trainer and C_Trainer.GetTrainerType and Enum and Enum.TrainerType then
+        return C_Trainer.GetTrainerType() == Enum.TrainerType.Tradeskills
+    end
+    return not IsTradeskillTrainer or IsTradeskillTrainer()
+end
+
+-- The profession a service belongs to. Forever's client has no
+-- GetTrainerServiceSkillLine, but each recipe's skill requirement names it.
+local function ServiceProfession(i)
+    local prof = GetTrainerServiceSkillLine and Str(GetTrainerServiceSkillLine(i))
+    if not prof and GetTrainerServiceSkillReq then
+        prof = Str((GetTrainerServiceSkillReq(i)))
+    end
+    return prof
+end
+
+local function ReadTrainer()
+    local services, count, best, most = {}, {}, nil, 0
+    for i = 1, GetNumTrainerServices() do
+        local name, second, third = GetTrainerServiceInfo(i)
+        name = Str(name)
+        if name and second ~= "header" and third ~= "header" then
+            local prof = ServiceProfession(i)
+            services[#services + 1] = { i = i, name = name, prof = prof }
+            if prof then
+                count[prof] = (count[prof] or 0) + 1
+                if count[prof] > most then best, most = prof, count[prof] end
+            end
+        end
+    end
+    local trainers = DB().trainers
+    for _, s in ipairs(services) do
+        local prof = s.prof or best      -- a rank with no skill named
+        if prof then
+            local link = GetTrainerServiceItemLink and GetTrainerServiceItemLink(s.i)
+            local _, skill = GetTrainerServiceSkillReq(s.i)
+            trainers[prof] = trainers[prof] or {}
+            trainers[prof][s.name] = {
+                item = link and tonumber(link:match("item:(%d+)")) or nil,
+                skill = Num(skill), cost = Num(GetTrainerServiceCost(s.i)), seen = time() }
+        end
+    end
+end
+
 local function ScanTrainer()
     if scanningTrainer or not GetNumTrainerServices then return end
-    if IsTradeskillTrainer and not IsTradeskillTrainer() then return end
+    if not TradeskillTrainer() then return end
     scanningTrainer = true
     local saved = {}
     if GetTrainerServiceTypeFilter and SetTrainerServiceTypeFilter then
@@ -346,24 +394,12 @@ local function ScanTrainer()
             if not saved[f] then SetTrainerServiceTypeFilter(f, 1) end
         end
     end
-    local trainers = DB().trainers
-    for i = 1, GetNumTrainerServices() do
-        local name, _, kind = GetTrainerServiceInfo(i)
-        name = Str(name)
-        local prof = GetTrainerServiceSkillLine and Str(GetTrainerServiceSkillLine(i))
-        if name and prof and kind ~= "header" then
-            local link = GetTrainerServiceItemLink and GetTrainerServiceItemLink(i)
-            local _, skill = GetTrainerServiceSkillReq(i)
-            trainers[prof] = trainers[prof] or {}
-            trainers[prof][name] = {
-                item = link and tonumber(link:match("item:(%d+)")) or nil,
-                skill = Num(skill), cost = Num(GetTrainerServiceCost(i)), seen = time() }
-        end
-    end
+    local ok, err = pcall(ReadTrainer)
     for f, was in pairs(saved) do
         if not was then SetTrainerServiceTypeFilter(f, 0) end
     end
     scanningTrainer = false
+    if not ok then Print("could not read this trainer: " .. tostring(err)) end
 end
 
 ---------------------------------------------------------------------------
