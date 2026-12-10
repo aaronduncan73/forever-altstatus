@@ -1,5 +1,13 @@
 # What's new
 
+## 1.29.1
+
+- **Dungeon upgrades compared with what's worn.** Clicking an upgrade on the Dungeons tab
+  (on the Upgrades page or in Overview) shows the upgrade's details, the item worn in that
+  slot now, and a stat-by-stat comparison of the two, as the Equipment tab's Compare does.
+- **The level bar shows the entry level.** Below the recommended range the bar is drawn in a
+  darker colour from the level that can enter, marked "enter N".
+
 ## 1.29.0
 
 A redesigned Dungeons tab:

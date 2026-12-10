@@ -1412,17 +1412,23 @@ def launch(sv_dir):
                                 source_text(sources[0]) if sources else "", sid,
                                 r["item"], cached.get("quality")))
 
+        compare_view(who, columns, ("compare", who, tuple(picked)),
+                     lambda: compare_selected(picked=list(picked)), role_var.get())
+
+    def compare_view(who, columns, key, reopen, role, intro=None):
+        """The stat-by-stat grid for `columns` (worn item first in each slot):
+        in the details panel for up to three, else in a window. `intro` is
+        rich text shown above the grid in the panel."""
         in_panel = len(columns) <= 3
         LEGEND = ("Green is more than the worn item it would replace, red is less, "
                   "yellow is the same. Points are the role's stat weights, as in the "
                   "Gain column. Stats: foreverbuilds item database, or Wowhead's "
                   "tooltip.")
         if in_panel:
-            text = detail_window(("compare", who, tuple(picked)), "Compare",
-                                 lambda: compare_selected(picked=list(picked)))
+            text = detail_window(key, "Compare", reopen)
             if text is None:
                 return
-            rich_text(text, [("Compare for %s\n" % who, "head")])
+            rich_text(text, intro or [("Compare for %s\n" % who, "head")])
         else:
             win = child_window("Compare - %s" % who)
             win.configure(bg=DOLL_BG)
@@ -1556,7 +1562,7 @@ def launch(sv_dir):
                 # Speed is neither better nor worse in itself, so it isn't coloured.
                 compared(label, lambda c, k=key: stat(info_of(c), k),
                          coloured=key != "speed")
-            section("Score for %s" % role_var.get())
+            section("Score for %s" % role)
             compared("Points", lambda c: c[2], as_text=lambda v: "%.1f" % v, places=1)
             grid.update_idletasks()
             if canvas is not None:
@@ -4005,6 +4011,7 @@ def launch(sv_dir):
     loot_gains = {}                      # itemID -> {who: gain}, from the journal pages
     dj_fits = {}                         # dungeon name -> {who: {itemID: gain}}
     dj_later = {}                        # ... -> {who: {itemID: (gain, level)}}: wearable later
+    dj_scored = {}                       # ... -> {who: {itemID: scored row}}: for Compare
     dj_boss_rows, dj_loot_rows, dj_quest_rows = {}, {}, {}
     dj_clicks = []                       # (table, show) wired up with on_click below
 
@@ -4273,12 +4280,14 @@ def launch(sv_dir):
         show_map(e)
         check_loot(e)
 
+    CAN_ENTER = "#6a5a24"          # the band from the entry level up to the recommended
+
     def draw_level_band(_event=None):
         dj_band.delete("all")
         entry = picked_entry()
         if not entry:
             return
-        _, low, high = entry["levels"]
+        enter, low, high = entry["levels"]
         who = dj_who.get()
         level = by_name.get(who, {}).get("level")
         end = max(60, high, level or 1)
@@ -4286,11 +4295,19 @@ def launch(sv_dir):
         def x(n):
             return left + (right - left) * (n - 1) / (end - 1)
         dj_band.create_line(left, y, right, y, fill=theme.BORDER, width=px(3))
+        if enter and enter < low:
+            # Can enter from here, but it's below the recommended range.
+            dj_band.create_line(x(enter), y, x(low), y, fill=CAN_ENTER, width=px(7))
+            dj_band.create_line(x(enter), y - px(5), x(enter), y + px(5),
+                                fill=theme.WARN, width=px(2))
         dj_band.create_line(x(low), y, max(x(low) + 2, x(high)), y,
                             fill=theme.GOOD, width=px(7))
-        for n in (1, end):
-            dj_band.create_text(x(n), y + px(7), anchor="n", text=str(n),
-                                fill=theme.DIM, font=theme.font(-1))
+        marks = [1, end] + ([enter] if enter and enter < low else [])
+        for n in marks:
+            label = "enter %d" % n if n == enter and n not in (1, end) else str(n)
+            dj_band.create_text(x(n), y + px(7), anchor="n", text=label,
+                                fill=theme.WARN if n == enter else theme.DIM,
+                                font=theme.font(-1))
         if level:
             dj_band.create_line(x(level), y-px(7), x(level), y+px(6),
                                 fill=theme.GOLD, width=px(2))
@@ -4352,7 +4369,7 @@ def launch(sv_dir):
         worn_ids = sorted({it["item_id"] for g in gear_of.values() for it in g.values()})
 
         def work():
-            fits, later = {}, {}
+            fits, later, rows_of = {}, {}, {}
             try:
                 plan = quest_planner()
                 if plan is None:
@@ -4378,9 +4395,12 @@ def launch(sv_dir):
                         row["class"], row["level"], role_for(who, row["class"]), worn,
                         tips, found, ahead=far, itemdb=itemdb, links=links)
                     best, late = {}, {}
+                    kept = rows_of.setdefault(who, {})
                     for r in rows:
                         if r["item"] not in found:
                             continue
+                        if r["gain"] > kept.get(r["item"], {}).get("gain", -1e9):
+                            kept[r["item"]] = r
                         req = (r.get("info") or {}).get("req") or 0
                         if req > row["level"] + soon:
                             if r["gain"] > late.get(r["item"], (0, 0))[0]:
@@ -4392,7 +4412,7 @@ def launch(sv_dir):
                 errlog.note()
                 root.after(0, lambda err=err: done(None, err))
                 return
-            root.after(0, lambda: done((fits, later), None))
+            root.after(0, lambda: done((fits, later, rows_of), None))
 
         def done(fits, err):
             if download:
@@ -4405,9 +4425,10 @@ def launch(sv_dir):
                 if picked_entry() and picked_entry()["name"] == name:
                     dj_loot_note.configure(text="Could not check the drops: %s" % err)
                 return
-            fits, later = fits
+            fits, later, rows_of = fits
             dj_fits[name] = fits
             dj_later[name] = later
+            dj_scored[name] = rows_of
             for who, best in fits.items():
                 for item_id, gain in best.items():
                     loot_gains.setdefault(item_id, {})[who] = gain
@@ -4660,7 +4681,7 @@ def launch(sv_dir):
             row = dj_up.add((name, origin, who, "%.1f" % -neg, when),
                             {"Item": name.lower(), "Source": origin, "Character": who,
                              "Gain": -neg, "When": (late, when)})
-            dj_up_rows[row] = iid
+            dj_up_rows[row] = (iid, who, e["name"], origin)
         if dj_up.last_sort:
             dj_up.resort()
         parts.append(("\nUpgrades\n", "sub"))
@@ -4677,7 +4698,9 @@ def launch(sv_dir):
         parts.append((summary + "\n", ""))
         if ranked:
             for late, neg, iid, who, when in (ranked[:3] if len(who_list) == 1 else []):
-                parts.append((local_names.get(iid) or item_name(iid), "", ("item", iid)))
+                parts.append((local_names.get(iid) or item_name(iid), "",
+                              ("call", lambda iid=iid, who=who: open_dj_upgrade(
+                                  iid, who, e["name"], ", ".join(origins[iid])))))
                 parts.append(("  +%.1f  ·  %s%s\n" % (-neg, ", ".join(origins[iid]),
                               "  ·  " + when if late else ""), "dim"))
             parts.append(("View all upgrades\n", "", ("call", lambda: dj_pages.select(dj_up.frame))))
@@ -4688,7 +4711,50 @@ def launch(sv_dir):
         rich_text(dj_over, parts)
 
     dj_up.footer.pack(fill="x")
-    dj_clicks.append((dj_up, lambda row: row in dj_up_rows and open_item(dj_up_rows[row])))
+    dj_clicks.append((dj_up, lambda row: row in dj_up_rows and open_dj_upgrade(*dj_up_rows[row])))
+
+    def open_dj_upgrade(item_id, who, dungeon, origin):
+        """A dungeon upgrade beside what it would replace: both items' details,
+        then the stat-by-stat comparison (as the Equipment tab's Compare)."""
+        r = (dj_scored.get(dungeon) or {}).get(who, {}).get(item_id)
+        if not r:
+            open_item(item_id)               # not scored for them: plain details
+            return
+        sid = r["slot_id"]
+        worn = (equipment.get(who) or {}).get("slots", {}).get(sid)
+        cached = (art["cache"] or {}).get(str(item_id)) or {}
+        columns = [
+            ("Worn: %s" % (worn["name"] if worn else "(empty)"), r.get("replaces_info"),
+             r.get("base", 0), None, "Worn now", sid,
+             worn["item_id"] if worn else None, worn["quality"] if worn else None),
+            (item_name(item_id), r.get("info"), r.get("base", 0) + r["gain"], r["gain"],
+             origin, sid, item_id, cached.get("quality")),
+        ]
+        intro = [("%s for %s\n" % (item_name(item_id), who), "head"),
+                 ("+%.1f points in the %s slot, from %s\n" % (
+                     r["gain"], SLOT_NAMES.get(sid, "?"), dungeon), "dim"),
+                 ("\nThe upgrade: %s\n" % item_name(item_id), "sub")]
+        intro += [(line + "\n", "") for line in item_lines(item_id, who)[1:]
+                  if line and not line.startswith(("Upgrade for", "From:", "  "))]
+        intro.append(("\nWorn now: ", "sub"))
+        if worn:
+            intro.append((worn["name"], "", ("call", lambda: open_worn(who, sid))))
+            intro.append(("\n", ""))
+            intro += [(line + "\n", "") for line in item_lines(worn["item_id"], who)[1:]
+                      if line and "<Random enchantment>" not in line
+                      and not line.startswith(("Upgrade for", "From:", "  "))]
+            if " of " in worn["name"]:
+                intro.append(("Its random bonus is counted in the comparison below.\n", "dim"))
+            if worn.get("enchant"):
+                intro.append(("Enchanted: %s\n" % (worn.get("enchant_name") or
+                              "enchant %d" % worn["enchant"]), "dim"))
+        else:
+            intro.append(("Nothing in this slot.\n", "dim"))
+        intro.append(("\nComparison\n", "sub"))
+        row = by_name.get(who) or {}
+        compare_view(who, columns, ("dj-compare", who, dungeon, item_id),
+                     lambda: open_dj_upgrade(item_id, who, dungeon, origin),
+                     role_for(who, row.get("class") or "Warrior"), intro)
 
     # ---- Quests -----------------------------------------------------------------
     def quest_state(q, who):
