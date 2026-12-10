@@ -1415,11 +1415,11 @@ def launch(sv_dir):
         compare_view(who, columns, ("compare", who, tuple(picked)),
                      lambda: compare_selected(picked=list(picked)), role_var.get())
 
-    def compare_view(who, columns, key, reopen, role, intro=None):
+    def compare_view(who, columns, key, reopen, role, intro=None, panel_max=3):
         """The stat-by-stat grid for `columns` (worn item first in each slot):
         in the details panel for up to three, else in a window. `intro` is
         rich text shown above the grid in the panel."""
-        in_panel = len(columns) <= 3
+        in_panel = len(columns) <= panel_max
         LEGEND = ("Green is more than the worn item it would replace, red is less, "
                   "yellow is the same. Points are the role's stat weights, as in the "
                   "Gain column. Stats: foreverbuilds item database, or Wowhead's "
@@ -1484,9 +1484,10 @@ def launch(sv_dir):
                 label = tk.Label(grid, text=text, bg=DOLL_BG, fg=fg, anchor=anchor,
                                  justify="center" if anchor == "center" else "left",
                                  font=theme.font(0, bold),
-                                 wraplength=105 if in_panel else
+                                 wraplength=(105 if len(columns) <= 3 else 76) if in_panel else
                                  (190 if anchor == "center" else 0))
-                label.grid(row=row, column=col, sticky="ew", padx=4 if in_panel else 8,
+                label.grid(row=row, column=col, sticky="ew",
+                           padx=(4 if len(columns) <= 3 else 2) if in_panel else 8,
                            pady=1, **grid_opts)
                 return label
 
@@ -4013,7 +4014,7 @@ def launch(sv_dir):
     loot_gains = {}                      # itemID -> {who: gain}, from the journal pages
     dj_fits = {}                         # dungeon name -> {who: {itemID: gain}}
     dj_later = {}                        # ... -> {who: {itemID: (gain, level)}}: wearable later
-    dj_scored = {}                       # ... -> {who: {itemID: scored row}}: for Compare
+    dj_scored = {}                       # ... -> {who: {itemID: {slotID: scored row}}}
     dj_boss_rows, dj_loot_rows, dj_quest_rows = {}, {}, {}
     dj_clicks = []                       # (table, show) wired up with on_click below
 
@@ -4440,14 +4441,16 @@ def launch(sv_dir):
                     for r in rows:
                         if r["item"] not in found:
                             continue
-                        if r["gain"] > kept.get(r["item"], {}).get("gain", -1e9):
-                            kept[r["item"]] = r
+                        kept.setdefault(r["item"], {})[r["slot_id"]] = r
+                        # Moving the worn weapon to the other hand can beat
+                        # either plain swap: count the best way to wear it.
+                        gain = max(r["gain"], (r.get("hands") or [{}])[0].get("gain", -1e9))
                         req = (r.get("info") or {}).get("req") or 0
                         if req > row["level"] + soon:
-                            if r["gain"] > late.get(r["item"], (0, 0))[0]:
-                                late[r["item"]] = (r["gain"], req)
+                            if gain > late.get(r["item"], (0, 0))[0]:
+                                late[r["item"]] = (gain, req)
                         else:
-                            best[r["item"]] = max(best.get(r["item"], 0), r["gain"])
+                            best[r["item"]] = max(best.get(r["item"], 0), gain)
                     fits[who], later[who] = best, late
             except Exception as err:
                 errlog.note()
@@ -4757,46 +4760,75 @@ def launch(sv_dir):
 
     def open_dj_upgrade(item_id, who, dungeon, origin):
         """A dungeon upgrade beside what it would replace: both items' details,
-        then the stat-by-stat comparison (as the Equipment tab's Compare)."""
-        r = (dj_scored.get(dungeon) or {}).get(who, {}).get(item_id)
-        if not r:
+        then the stat-by-stat comparison (as the Equipment tab's Compare). A
+        weapon that suits either hand is compared with both, and the ways of
+        wearing it (moving the worn weapon across too) are added up."""
+        by_slot = (dj_scored.get(dungeon) or {}).get(who, {}).get(item_id)
+        if not by_slot:
             open_item(item_id)               # not scored for them: plain details
             return
-        sid = r["slot_id"]
-        worn = (equipment.get(who) or {}).get("slots", {}).get(sid)
+        slots = sorted(by_slot, key=lambda sid: (sid not in (16, 17), sid))
+        if not any(sid in (16, 17) for sid in slots):
+            slots = sorted(by_slot, key=lambda sid: -by_slot[sid]["gain"])[:1]
+        top = max((by_slot[sid] for sid in slots), key=lambda r: r["gain"])
+        gear = (equipment.get(who) or {}).get("slots", {})
         cached = (art["cache"] or {}).get(str(item_id)) or {}
-        columns = [
-            ("Worn: %s" % (worn["name"] if worn else "(empty)"), r.get("replaces_info"),
-             r.get("base", 0), None, "Worn now", sid,
-             worn["item_id"] if worn else None, worn["quality"] if worn else None),
-            (item_name(item_id), r.get("info"), r.get("base", 0) + r["gain"], r["gain"],
-             origin, sid, item_id, cached.get("quality")),
-        ]
+        columns = []
+        for sid in slots:
+            r = by_slot[sid]
+            worn = gear.get(sid)
+            columns.append(
+                ("Worn: %s" % (worn["name"] if worn else "(empty)"), r.get("replaces_info"),
+                 r.get("base", 0), None, "Worn now", sid,
+                 worn["item_id"] if worn else None, worn["quality"] if worn else None))
+            columns.append(
+                (item_name(item_id), r.get("info"), r.get("base", 0) + r["gain"], r["gain"],
+                 origin, sid, item_id, cached.get("quality")))
+        where = " or ".join("+%.1f in the %s" % (by_slot[sid]["gain"], SLOT_NAMES.get(sid, "?"))
+                            for sid in slots)
         intro = [("%s for %s\n" % (item_name(item_id), who), "head"),
-                 ("+%.1f points in the %s slot, from %s\n" % (
-                     r["gain"], SLOT_NAMES.get(sid, "?"), dungeon), "dim"),
+                 ("%s points, from %s\n" % (where, dungeon), "dim"),
                  ("\nThe upgrade: %s\n" % item_name(item_id), "sub")]
         intro += [(line + "\n", "") for line in item_lines(item_id, who)[1:]
                   if line and not line.startswith(("Upgrade for", "From:", "  "))]
-        intro.append(("\nWorn now: ", "sub"))
-        if worn:
-            intro.append((worn["name"], "", ("call", lambda: open_worn(who, sid))))
-            intro.append(("\n", ""))
-            intro += [(line + "\n", "") for line in item_lines(worn["item_id"], who)[1:]
-                      if line and "<Random enchantment>" not in line
-                      and not line.startswith(("Upgrade for", "From:", "  "))]
-            if " of " in worn["name"]:
-                intro.append(("Its random bonus is counted in the comparison below.\n", "dim"))
-            if worn.get("enchant"):
-                intro.append(("Enchanted: %s\n" % (worn.get("enchant_name") or
-                              "enchant %d" % worn["enchant"]), "dim"))
-        else:
-            intro.append(("Nothing in this slot.\n", "dim"))
+        for sid in slots:
+            worn = gear.get(sid)
+            intro.append((("\nWorn now (%s): " % SLOT_NAMES.get(sid, "?")) if len(slots) > 1
+                          else "\nWorn now: ", "sub"))
+            if worn:
+                intro.append((worn["name"], "", ("call", lambda sid=sid: open_worn(who, sid))))
+                intro.append(("\n", ""))
+                intro += [(line + "\n", "") for line in item_lines(worn["item_id"], who)[1:]
+                          if line and "<Random enchantment>" not in line
+                          and not line.startswith(("Upgrade for", "From:", "  "))]
+                if " of " in worn["name"]:
+                    intro.append(("Its random bonus is counted in the comparison below.\n", "dim"))
+                if worn.get("enchant"):
+                    intro.append(("Enchanted: %s\n" % (worn.get("enchant_name") or
+                                  "enchant %d" % worn["enchant"]), "dim"))
+            else:
+                intro.append(("Nothing in this slot.\n", "dim"))
+        hands = top.get("hands")
+        if hands:
+            mh, oh = gear.get(16), gear.get(17)
+            intro.append(("\nWays to wear it\n", "sub"))
+            now = hands[0]["total"] - hands[0]["gain"]
+            kept = {h["key"]: h for h in hands}
+            now_off = kept["main"]["off"] if "main" in kept else now - kept["off"]["main"]
+            intro.append(("Both hands' points added up, against %.1f now (%s %.1f + %s %.1f).\n" % (
+                now, mh["name"] if mh else "empty main hand", now - now_off,
+                oh["name"] if oh else "empty off hand", now_off), "dim"))
+            for n, h in enumerate(hands):
+                intro.append(("%s%s: %.1f + %.1f = %.1f (%+.1f)\n" % (
+                    "Best: " if n == 0 else "", h["text"], h["main"], h["off"],
+                    h["total"], h["gain"]),
+                    "gain" if n == 0 and h["gain"] > 0 else "" if h["gain"] > 0 else "dim"))
         intro.append(("\nComparison\n", "sub"))
         row = by_name.get(who) or {}
         compare_view(who, columns, ("dj-compare", who, dungeon, item_id),
                      lambda: open_dj_upgrade(item_id, who, dungeon, origin),
-                     role_for(who, row.get("class") or "Warrior"), intro)
+                     role_for(who, row.get("class") or "Warrior"), intro,
+                     panel_max=4)
 
     # ---- Quests -----------------------------------------------------------------
     def quest_state(q, who):

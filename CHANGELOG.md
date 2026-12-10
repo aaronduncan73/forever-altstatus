@@ -1,5 +1,14 @@
 # What's new
 
+## 1.29.3
+
+- **Weapons that suit either hand.** In the Dungeons tab, a one-handed weapon that is an
+  upgrade for the main hand and the off hand is now compared with both worn weapons. For
+  characters who dual wield, a "Ways to wear it" list adds up both hands' points for each
+  way of wearing it: in the main hand or the off hand on its own, or in one hand with the
+  worn weapon moved to the other (so the new weapon can replace the stronger one and push
+  out the weaker). The Gain column uses the best of these.
+
 ## 1.29.2
 
 - **Dungeon fit by the recommended levels.** "In range" now means the character's level is

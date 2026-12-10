@@ -980,6 +980,52 @@ def poison_points(info, level):
     return POISON_POINTS * POISON_CHANCE * POISON_LANDED * damage / info["speed"]
 
 
+def fits_hand(info, sid):
+    """Can this weapon go in that hand (16 main, 17 off)? Dual wielding
+    is assumed; shields and held-in-off-hand items only go in the off hand."""
+    if not info:
+        return False
+    slot = info.get("slot")
+    if sid == 16:
+        return slot in ("mainhand", "onehand")
+    return slot in ("offhand", "holdable", "onehand")
+
+
+def hand_scenarios(new, cur, current, sc):
+    """Ways a new one-handed weapon could be worn by someone who dual wields,
+    with both hands' points: [{key, text, main, off, total, gain}], best
+    first. new/cur: item infos (cur = {slotID: info}); current = {slotID:
+    points}; sc(info, "main"|"off") scores. Moving the worn weapon to the
+    other hand is how a new weapon can replace the stronger one and still
+    push out the weaker. None when only one way is possible."""
+    if not new or new.get("slot") not in ("mainhand", "onehand", "offhand"):
+        return None
+    mh, oh = cur.get(16), cur.get(17)
+    now = current.get(16, 0) + current.get(17, 0)
+    out = []
+
+    def add(key, text, main, off):
+        out.append({"key": key, "text": text, "main": main, "off": off,
+                    "total": main + off, "gain": main + off - now})
+
+    if fits_hand(new, 16):
+        add("main", "In the main hand, off hand kept", sc(new, "main"),
+            current.get(17, 0))
+        if mh and fits_hand(mh, 17):
+            add("main+move", "In the main hand, worn main hand moved to the off hand",
+                sc(new, "main"), sc(mh, "off"))
+    if fits_hand(new, 17):
+        add("off", "In the off hand, main hand kept", current.get(16, 0),
+            sc(new, "off"))
+        if oh and fits_hand(oh, 16):
+            add("off+move", "In the off hand, worn off hand moved to the main hand",
+                sc(oh, "main"), sc(new, "off"))
+    if len(out) < 2:
+        return None
+    out.sort(key=lambda o: -o["total"])
+    return out
+
+
 def score(info, weights, slot_key, poison_level=0):
     """Points for one item in one equipment slot under these weights.
     poison_level: a rogue's level, to add the poison-per-hit bonus."""
@@ -1217,6 +1263,8 @@ class Planner:
             if not options:
                 continue
             best_slot = max(options, key=lambda o: o[1])[0]
+            hands = hand_scenarios(info, cur, current, sc) if dual and \
+                not two_hand_now and not {16, 17} & unknown and not here else None
             for slot_id, gain, base in options:
                 if gain < min_gain or slot_id in here:
                     continue
@@ -1230,6 +1278,7 @@ class Planner:
                                                      cur[slot_id]["random"]),
                              "best": slot_id == best_slot,
                              "swap_from": SLOT_LABEL.get(min(here)) if here else None,
+                             "hands": hands,
                              "sources": sources})
         rows.sort(key=lambda r: -r["gain"])
 
