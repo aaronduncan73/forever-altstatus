@@ -122,6 +122,60 @@ class Journal:
         self._routes = {}
         self.problems = []           # dungeons whose data could not be read
         self._load()
+        self.chains = {}
+        self.step_details = {}
+        for filename in ("QuestChains.lua", "QuestUpdates.lua"):
+            source = _read(os.path.join(path, "Data", filename))
+            for field, target in (("QUEST_PREREQ_CHAINS", self.chains),
+                                  ("QUEST_PREREQ_DETAILS", self.step_details)):
+                self._read_assignments(source, field, target)
+        self.displays = {}
+        self._read_assignments(_read(os.path.join(path, "Data", "Bosses.lua")),
+                               "STATIC_DISPLAY_IDS", self.displays)
+
+    def _read_assignments(self, source, field, target):
+        # Read table literals only, including individually keyed updates.
+        head = rf"^FDJ\.{field}(?:\[(\d+)\])?\s*=\s*\{{"
+        for match, body in _blocks(source, head):
+            if field == "QUEST_PREREQ_DETAILS" and match[1]:
+                # Some details refer to the separately loaded map. Only the
+                # literal quest fields are needed by this pane.
+                body = re.sub(r"(?m)^[ \t]*map[ \t]*=[ \t]*FDJ\.QUEST_START_MAPS"
+                              r"[ \t]+and[ \t]+FDJ\.QUEST_START_MAPS\[\d+\][ \t]*,"
+                              r"[ \t]*(?:--[^\n]*)?$", "", body)
+            try:
+                value = _table(body)
+            except (ValueError, IndexError, ZeroDivisionError):
+                self.problems.append("%s[%s]: non-literal data" % (field, match[1] or ""))
+                continue
+            if match[1]:
+                target[int(match[1])] = value
+            elif isinstance(value, dict):
+                target.update(value)
+
+    def lead_in(self, quest_id):
+        return [dict(self.step_details.get(step["id"], {}), **step)
+                for step in _list(self.chains.get(quest_id))
+                if isinstance(step, dict) and type(step.get("id")) is int]
+
+    def portrait_path(self, boss):
+        # The numeric filenames identify creature displays, not NPCs.
+        custom = (boss.get("customIcon") or "").replace("\\", "/")
+        prefix = "Interface/AddOns/ForeverDungeonJournal/Media/"
+        if custom.startswith(prefix):
+            filename = custom[len(prefix):]
+            if re.fullmatch(r"[\w -]+\.tga", filename, re.I):
+                path = os.path.join(self.path, "Media", filename)
+                if os.path.isfile(path):
+                    return path
+        display = boss.get("displayID") or self.displays.get(boss.get("portraitNpcID")
+                                                              or boss.get("npc"))
+        if type(display) is int and display > 0:
+            for size in ("128", ""):
+                path = os.path.join(self.path, "Media", "Portraits", size, "%d.tga" % display)
+                if os.path.isfile(path):
+                    return path
+        return None
 
     # ---- reading -----------------------------------------------------------
     def _load(self):
@@ -185,6 +239,8 @@ class Journal:
                              "all_trash": bool(isinstance(it, dict) and it.get("allTrash"))})
             bosses.append({
                 "name": b["name"], "npc": b.get("npcID"),
+                "portraitNpcID": b.get("portraitNpcID"), "displayID": b.get("displayID"),
+                "customIcon": b.get("customIcon"),
                 "level": levels.get(b["name"]),
                 "rare": bool(b.get("rare")), "trash": bool(b.get("trash")),
                 "optional": bool(b.get("optional")),

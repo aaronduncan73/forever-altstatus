@@ -1,5 +1,26 @@
 # What's new
 
+## 1.29.0
+
+A redesigned Dungeons tab:
+
+- **Starts from a character.** A roster of characters (class-coloured, with levels) sits above
+  a searchable dungeon list with a Fit column. It starts on the character picked in the
+  Equipment tab; Everyone shown is still there. The choice survives a refresh.
+- **Level band.** The header shows the recommended levels as a green band with the
+  character's level marked, and the lowest level that can enter when it's known.
+- **Shorter Overview, new Upgrades page.** Overview shows how many upgrades the dungeon has
+  for the character and the top three; the new Upgrades page lists them all in a sortable
+  table (item, source, character, gain, when).
+- **Quest lead-ins step by step.** A quest's chain from the Dungeon Journal is shown as
+  numbered steps with quest IDs, who to talk to, the objective and where to hand in, with the
+  character's progress at each step. Questie's "requires all" and "requires one of" are
+  labelled separately.
+- **Boss portraits** from the Dungeon Journal's own art, above each boss's loot.
+- **Share a dungeon's strategy.** Export strategy writes one dungeon's notes, boss tactics
+  and drawn routes to a file; Import strategy previews what's new and what conflicts, lets you
+  keep yours or take theirs, and skips a route whose floor map doesn't match.
+
 ## 1.28.1
 
 Fixes from a second verification review:

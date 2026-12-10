@@ -180,15 +180,19 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   account's go, what to mail them and from whom (soulbound items never move), what to buy,
   and what's still missing. Materials can be kept for one character so other plans leave
   them alone; plans are saved in profession-plan.json.
-- **Dungeons**: a journal of every dungeon. Pick one from the list (with its level range and
-  who it suits now) and browse it on five pages: **Overview** (entrance, who can go by role,
-  the upgrades in it for each character), **Bosses** (each boss's loot, with which
-  characters a drop is an upgrade for, and your own strategy for the boss), **Quests**
-  (where each starts and ends, its rewards, each character's status and the chain of
-  quests that leads to it), **Map** (the Dungeon Journal's map of each floor with the
-  bosses marked and a suggested route traced along its corridors, or a route of your own)
-  and **Notes** (the way through and trash tactics). **For:** shows one character's view.
-  Your notes and routes are kept in `dungeon-notes.json`.
+- **Dungeons**: a journal of every dungeon. Pick a character from the roster at the top
+  left (or Everyone shown), then a dungeon from the searchable list, with its level range
+  and how well it fits. The header shows the recommended levels as a green band with the
+  character's level marked. Six pages: **Overview** (entrance, who can go by role, and the
+  top three upgrades), **Upgrades** (every drop and quest reward that's an upgrade, sortable),
+  **Bosses** (each boss's portrait and loot, which characters a drop is an upgrade for, and
+  your own strategy for the boss), **Quests** (where each starts and ends, its rewards, each
+  character's status, and the numbered chain of quests that leads to it, with who to talk to
+  at each step), **Map** (the Dungeon Journal's map of each floor with the bosses marked and
+  a suggested route traced along its corridors, or a route of your own) and **Notes** (the
+  way through and trash tactics). Your notes and routes are kept in `dungeon-notes.json`.
+  **Export strategy** saves one dungeon's notes, boss tactics and routes to a file to share
+  with your guild; **Import strategy** shows what's new and what differs before applying it.
 - **Reputation & skills**: reputations, colour-coded by standing, and weapon skills. Pick one
   character in **Show** (or click a name at the top of the grid) for just theirs, with how
   far each faction is from the next standing. Click a character in the skills list for the
