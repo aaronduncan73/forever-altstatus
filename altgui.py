@@ -3816,7 +3816,7 @@ def launch(sv_dir):
     ttk.Label(dj_index, text="Find a dungeon").pack(anchor="w", pady=(5, 0))
     dj_search = tk.StringVar()
     ttk.Entry(dj_index, textvariable=dj_search).pack(fill="x")
-    ttk.Checkbutton(dj_index, text="In range or coming up",
+    ttk.Checkbutton(dj_index, text="In range or can enter",
                     variable=dungeon_only, command=lambda: fill_dungeons(True)).pack(anchor="w")
     dungeon_tab = Table("Dungeons", ("Dungeon", "Levels", "Fit"), (170, 55, 82),
                         set(), parent=dj_index, stretch=("Dungeon",))
@@ -3833,7 +3833,7 @@ def launch(sv_dir):
     dj_sub = tk.Label(dj_head, bg=theme.BG, fg=theme.DIM, anchor="w", justify="left",
                       font=theme.font(0))
     dj_sub.pack(side="top", fill="x")
-    dj_band = tk.Canvas(dj_head, height=px(34), bg=theme.BG, highlightthickness=0)
+    dj_band = tk.Canvas(dj_head, height=px(38), bg=theme.BG, highlightthickness=0)
     dj_band.pack(fill="x", padx=(0, 8))
     dj_pages = ttk.Notebook(dj_right)
     dj_pages.pack(side="top", fill="both", expand=True, padx=(6, 0), pady=(4, 0))
@@ -3965,8 +3965,10 @@ def launch(sv_dir):
               ).pack(side="top", fill="x")
 
     add_help(dungeon_frame, "Dungeons",
-             "Every dungeon, lowest first, with its level range and the shown characters "
-             "it suits now (\"soon\" for those a few levels short). Pick one to see it on "
+             "Every dungeon, lowest first, with its recommended levels and how it fits: "
+             "green when the character is within them, yellow (\"can enter\") when they can "
+             "go in but are below them, grey when above them, red when too low to enter. "
+             "Pick one to see it on "
              "the pages on the right. With the Dungeon Journal addon installed, its "
              "bosses, loot, quests and maps are used (read from your AddOns folder each "
              "time, nothing is copied); without it, AtlasLoot's drops and Questie's "
@@ -4175,19 +4177,30 @@ def launch(sv_dir):
             here = [(w, standing_for(e, w)) for w in people]
             now = sorted((w for w, st in here if st == "in range"),
                          key=lambda w: -by_name[w]["level"])
-            soon = [w for w, st in here if st == "soon"]
+            soon = [w for w, st in here if st == "can enter"]
             if dungeon_only.get() and not now and not soon:
                 continue
             enter, low, high = e["levels"]
             levels = "%d–%d" % (low, high)
-            if len(people) == 1:
-                fit = (here[0][1] or ("below" if can_enter(e, people[0]) else "restricted"))
+            # Colour: green in the recommended levels, yellow able to enter
+            # below them, grey above them, red too low (or barred).
+            if now:
+                colour = "fit-in"
+            elif soon:
+                colour = "fit-enter"
+            elif any(st == "above" for _w, st in here):
+                colour = "fit-above"
             else:
-                fit = "%d ready" % len(now) if now else "%d soon" % len(soon) if soon else "—"
+                colour = "fit-low"
+            if len(people) == 1:
+                fit = (here[0][1] or ("too low" if can_enter(e, people[0]) else "restricted"))
+            else:
+                fit = ("%d in range" % len(now) if now else
+                       "%d can enter" % len(soon) if soon else "—")
             iid = dungeon_tab.add((e["name"], levels, fit),
                                   {"Dungeon": (low, e["name"].lower()),
                                    "Levels": (low, high), "Fit": (len(now), len(soon))},
-                                  tags=("gain",) if now else ())
+                                  tags=(colour,))
             dungeon_rows[iid] = e
             if e["name"] == dungeon_state["picked"]:
                 pick_iid = iid
@@ -4217,7 +4230,10 @@ def launch(sv_dir):
                              "Install ForeverDungeonJournal or enable the AtlasLoot and Questie data.")
             dj_band.delete("all")
 
-    dungeon_tab.tree.tag_configure("gain", foreground=theme.GOOD)
+    dungeon_tab.tree.tag_configure("fit-in", foreground=theme.GOOD)
+    dungeon_tab.tree.tag_configure("fit-enter", foreground=theme.GOLD)
+    dungeon_tab.tree.tag_configure("fit-above", foreground=theme.DIM)
+    dungeon_tab.tree.tag_configure("fit-low", foreground=theme.BAD)
 
     def dungeon_tab_shown(_event=None):
         try:
@@ -4291,26 +4307,51 @@ def launch(sv_dir):
         who = dj_who.get()
         level = by_name.get(who, {}).get("level")
         end = max(60, high, level or 1)
-        left, right, y = px(12), max(px(70), dj_band.winfo_width() - px(14)), px(12)
+        left, right = px(14), max(px(90), dj_band.winfo_width() - px(16))
+        y = px(19)
         def x(n):
             return left + (right - left) * (n - 1) / (end - 1)
         dj_band.create_line(left, y, right, y, fill=theme.BORDER, width=px(3))
-        if enter and enter < low:
+        entry_shown = bool(enter and enter < low)
+        if entry_shown:
             # Can enter from here, but it's below the recommended range.
             dj_band.create_line(x(enter), y, x(low), y, fill=CAN_ENTER, width=px(7))
             dj_band.create_line(x(enter), y - px(5), x(enter), y + px(5),
                                 fill=theme.WARN, width=px(2))
         dj_band.create_line(x(low), y, max(x(low) + 2, x(high)), y,
                             fill=theme.GOOD, width=px(7))
-        marks = [1, end] + ([enter] if enter and enter < low else [])
-        for n in marks:
-            label = "enter %d" % n if n == enter and n not in (1, end) else str(n)
-            dj_band.create_text(x(n), y + px(7), anchor="n", text=label,
-                                fill=theme.WARN if n == enter else theme.DIM,
-                                font=theme.font(-1))
         if level:
-            dj_band.create_line(x(level), y-px(7), x(level), y+px(6),
+            dj_band.create_line(x(level), y - px(7), x(level), y + px(6),
                                 fill=theme.GOLD, width=px(2))
+        # Labels, most important first; one that would overlap a label
+        # already placed tries the other side of the line, else is left out.
+        labels = []
+        if level:
+            labels.append((level, "%s %d" % (who, level), theme.GOLD, "above"))
+        if entry_shown:
+            labels.append((enter, "enter %d" % enter, theme.WARN, "below"))
+        labels.append((low, "min %d" % low, theme.GOOD, "below"))
+        if high != low:
+            labels.append((high, "max %d" % high, theme.GOOD, "below"))
+        labels += [(1, "1", theme.DIM, "below"), (end, str(end), theme.DIM, "below")]
+        placed = []
+        for n, text, colour, side in labels:
+            for where in (side, "below" if side == "above" else "above"):
+                ty, anchor = (y + px(6), "n") if where == "below" else (y - px(6), "s")
+                item = dj_band.create_text(x(n), ty, anchor=anchor, text=text,
+                                           fill=colour, font=theme.font(-1))
+                x1, y1, x2, y2 = dj_band.bbox(item)
+                if x1 < 0:
+                    dj_band.move(item, -x1, 0)
+                elif x2 > dj_band.winfo_width():
+                    dj_band.move(item, dj_band.winfo_width() - x2, 0)
+                x1, y1, x2, y2 = dj_band.bbox(item)
+                if any(x1 < b[2] + px(4) and b[0] < x2 + px(4) and y1 < b[3] and b[1] < y2
+                       for b in placed):
+                    dj_band.delete(item)
+                    continue
+                placed.append((x1, y1, x2, y2))
+                break
     dj_band.bind("<Configure>", draw_level_band)
 
     def dungeon_picked(iid):
@@ -4641,7 +4682,8 @@ def launch(sv_dir):
             parts.append(("No tank among them (set roles on the Equipment tab).\n", "dim"))
         if len(now) > 1 and not groups.get("Healer"):
             parts.append(("No healer among them.\n", "dim"))
-        for label, kind in (("Soon", "soon"), ("Above its levels", "above")):
+        for label, kind in (("Can enter, below its levels", "can enter"),
+                            ("Above its levels", "above")):
             names = [w for w in who_list if here[w] == kind]
             if names:
                 parts.append(("%s: %s\n" % (label, ", ".join(

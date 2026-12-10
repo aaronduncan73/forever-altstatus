@@ -1,5 +1,14 @@
 # What's new
 
+## 1.29.2
+
+- **Dungeon fit by the recommended levels.** "In range" now means the character's level is
+  within the dungeon's recommended levels. Below them but at or above the entry level is
+  "can enter", in yellow; above them is grey; too low to enter (or the other faction's
+  dungeon) is red; in range is green. The list's tick box is now "In range or can enter".
+- **Every point on the level bar is labelled**: the character's name and level above it, and
+  "enter", "min" and "max" below it.
+
 ## 1.29.1
 
 - **Dungeon upgrades compared with what's worn.** Clicking an upgrade on the Dungeons tab

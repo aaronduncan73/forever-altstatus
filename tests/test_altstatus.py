@@ -406,10 +406,13 @@ class BelowVendor(unittest.TestCase):
         self.assertTrue(gearplan.class_weapon_skills("Warrior") <= taught)
 
     def test_dungeon_helpers(self):
-        self.assertEqual(gearplan.in_range((10, 17, 26), 16), "in range")
-        self.assertEqual(gearplan.in_range((10, 17, 26), 12), "soon")
-        self.assertIsNone(gearplan.in_range((10, 17, 26), 8))
-        self.assertEqual(gearplan.in_range((10, 17, 26), 30), "above")
+        self.assertEqual(gearplan.in_range((10, 17, 26), 17), "in range")
+        self.assertEqual(gearplan.in_range((10, 17, 26), 26), "in range")
+        self.assertEqual(gearplan.in_range((10, 17, 26), 16), "can enter")
+        self.assertEqual(gearplan.in_range((10, 17, 26), 10), "can enter")
+        self.assertIsNone(gearplan.in_range((10, 17, 26), 9))
+        self.assertEqual(gearplan.in_range((10, 17, 26), 27), "above")
+        self.assertIsNone(gearplan.in_range((17, 17, 26), 16))       # no earlier entry
         self.assertEqual(gearplan.group_role("Restoration"), "Healer")
         self.assertEqual(gearplan.group_role("Feral"), "Tank")
         self.assertEqual(gearplan.group_role("Fire"), "Damage")

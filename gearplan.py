@@ -2250,14 +2250,16 @@ def group_role(role):
     return "Healer" if role in HEAL_ROLES else "Tank" if role in TANK_ROLES else "Damage"
 
 
-def in_range(levels, level, below=2):
+def in_range(levels, level):
     """Where a character stands for a dungeon's (enter, min, max) levels:
-    "in range", "soon" (within 3 levels of it), "above" or None (too low)."""
+    "in range" (within the recommended levels), "can enter" (at or above the
+    entry level but below the recommended ones), "above" or None (below the
+    entry level)."""
     enter, low, high = levels
-    if level > high + 2:
+    if level > high:
         return "above"
-    if level >= max(enter, low - below):
+    if level >= low:
         return "in range"
-    if level >= low - below - 3:
-        return "soon"
+    if level >= min(enter, low):
+        return "can enter"
     return None
