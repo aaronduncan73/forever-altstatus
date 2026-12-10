@@ -1,5 +1,13 @@
 # What's new
 
+## 1.29.4
+
+- **Dungeon loot opens the same comparison everywhere.** Clicking an item in the Bosses
+  page's loot list, or a quest reward on the Quests page, now shows it beside what the
+  character it suits best is wearing, as the Upgrades page does. In a quest's rewards each
+  "upgrade for" name opens the comparison for that character. Items that aren't an upgrade
+  for anyone shown still open their plain details.
+
 ## 1.29.3
 
 - **Weapons that suit either hand.** In the Dungeons tab, a one-handed weapon that is an

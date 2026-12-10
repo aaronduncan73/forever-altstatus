@@ -4634,8 +4634,23 @@ def launch(sv_dir):
             dungeon_state["boss"] = dj_boss_rows[iid]["name"]
             show_boss()
     dj_clicks.append((dj_boss_tab, boss_picked))
-    dj_clicks.append((dj_loot_tab, lambda iid: iid in dj_loot_rows and open_item(
-        dj_loot_rows[iid])))
+    def open_dj_item(e, item_id, origin, who=None):
+        """A dungeon item as the Upgrades page shows it: compared with what the
+        character it suits best (or `who`) wears; plain details otherwise."""
+        if e and who is None:
+            gains = gains_for(e, item_id)
+            later = later_for(e, item_id)
+            who = gains[0][0] if gains else later[0][0] if later else None
+        if e and who:
+            open_dj_upgrade(item_id, who, e["name"], origin)
+        else:
+            open_item(item_id)
+
+    def loot_picked(iid):
+        if iid in dj_loot_rows:
+            e, b = picked_boss()
+            open_dj_item(e, dj_loot_rows[iid], b["name"] if b else "")
+    dj_clicks.append((dj_loot_tab, loot_picked))
 
     # ---- Overview ---------------------------------------------------------------
     def show_overview(e):
@@ -4998,10 +5013,17 @@ def launch(sv_dir):
                           "sub"))
             for r in q["reward_items"]:
                 parts.append(("   ", ""))
-                parts.append((r["name"] or item_name(r["id"]), "", ("item", r["id"])))
+                origin = "Quest: %s" % q["name"]
+                parts.append((r["name"] or item_name(r["id"]), "",
+                              ("call", lambda i=r["id"], o=origin: open_dj_item(e, i, o))))
                 gains = gains_for(e, r["id"]) if e else []
                 if gains:
-                    parts.append(("  upgrade for %s" % gains_text(gains), "gain"))
+                    parts.append(("  upgrade for ", "gain"))
+                    for n, (w, g) in enumerate(gains):
+                        parts.append((", " if n else "", "gain"))
+                        parts.append(("%s +%.1f" % (w, g), "",
+                                      ("call", lambda i=r["id"], o=origin, w=w:
+                                       open_dj_item(e, i, o, w))))
                 parts.append(("\n", ""))
         elif q["rewards"]:
             parts.append(("\nRewards: %s\n" % q["rewards"].replace("\n", ", "), "dim"))
