@@ -4141,8 +4141,41 @@ def launch(sv_dir):
     dj_reset = ttk.Button(dj_map_bar, text="Clear this floor",
                           command=lambda: reset_route())
     dj_reset.pack(side="left", padx=(8, 0))
+    picture_button = ttk.Button(dj_map_bar, text="Use a picture…", command=lambda: choose_picture())
+    unpicture_button = ttk.Button(dj_map_bar, text="Remove picture",
+                                  command=lambda: choose_picture(remove=True))
     dj_map_note = ttk.Label(dj_map_bar, anchor="w", padding=(10, 0))
     dj_map_note.pack(side="left", fill="x", expand=True)
+
+    def choose_picture(remove=False):
+        """Your own map picture for an instance the Dungeon Journal has no
+        (or no good) map of: copied into dungeon-maps beside this program."""
+        e = picked_entry()
+        j = the_journal()
+        if not e or not j:
+            return
+        name = e["name"]
+        if remove:
+            if not messagebox.askyesno("Remove my picture",
+                                       "Stop using your picture for %s? Routes you drew on it "
+                                       "stay saved." % name, parent=root):
+                return
+            source = None
+        else:
+            source = filedialog.askopenfilename(
+                parent=root, title="Map picture for %s" % name,
+                filetypes=[("Pictures", " ".join("*" + x for x in journal.PICTURE_TYPES)),
+                           ("All files", "*.*")])
+            if not source:
+                return
+        try:
+            journal.set_own_picture(HERE, name, source)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Map picture", str(exc), parent=root)
+            return
+        j.forget_pictures(name)
+        map_state["key"] = None
+        show_map(e)
     dj_map = tk.Canvas(dj_map_page, bg=theme.PANEL, highlightthickness=0)
     dj_map.pack(side="top", fill="both", expand=True)
     dj_legend = tk.Label(dj_map_page, bg=theme.BG, fg=theme.TEXT, anchor="w",
@@ -4234,6 +4267,7 @@ def launch(sv_dir):
             if path:
                 try:
                     dungeon_state["journal"] = journal.Journal(path)
+                    dungeon_state["journal"].pictures = HERE
                 except Exception:
                     errlog.note()
         return dungeon_state["journal"]
@@ -5408,7 +5442,7 @@ def launch(sv_dir):
 
     def show_map(e):
         j = the_journal()
-        floors = j.floors(e["name"]) if j and e["fdj"] else []
+        floors = j.floors(e["name"]) if j else []
         labels = []
         for n, f in enumerate(floors, 1):
             labels.append("Floor %d%s" % (n, ": " + f["label"] if f["label"] else ""))
@@ -5478,7 +5512,18 @@ def launch(sv_dir):
         map_state["markers"] = []
         e = picked_entry()
         j = the_journal()
-        if not e or not j or not e["fdj"]:
+        own_pic = bool(e and journal.own_picture(HERE, e["name"]))
+        addon_map = bool(e and j and (j.maps.get(e["name"]) or {}).get("floors"))
+        if e and j and not addon_map:
+            picture_button.configure(text="Change picture…" if own_pic else "Use a picture…")
+            picture_button.pack(side="right", before=dj_map_note)
+        else:
+            picture_button.pack_forget()
+        if own_pic and not addon_map:
+            unpicture_button.pack(side="right", padx=(0, 4), before=dj_map_note)
+        else:
+            unpicture_button.pack_forget()
+        if not e or not j or (not e["fdj"] and not j.floors(e["name"])):
             for control in (edit_button, dj_reset, route_export):
                 control.state(["disabled"])
             default_source_pick.configure(state="disabled")
@@ -5509,8 +5554,10 @@ def launch(sv_dir):
             dj_map_note.configure(text="Interior floor map unavailable. Use Entrance map to see the outdoor approach.")
             dj_reset.state(["disabled"])
             dj_legend.configure(text="")
-            canvas_text = "The Dungeon Journal has no interior map of this %s." % (
-                "raid" if e.get("raid") else "dungeon")
+            canvas_text = ("The Dungeon Journal has no interior map of this %s. If you have a "
+                           "picture of one (a map from a guide or wiki, saved to your computer), "
+                           "choose Use a picture… to show it here and draw your own routes on it."
+                           % ("raid" if e.get("raid") else "dungeon"))
             itinerary = instanceref.ITINERARIES.get(e["name"], ())
             if itinerary:
                 canvas_text += "\n\n" + "\n\n".join(title + "\n" + guide for title, guide, _ in itinerary)

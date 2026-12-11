@@ -25,6 +25,54 @@ import luasv
 
 FOLDER = "ForeverDungeonJournal"
 NOTES_FILE = "dungeon-notes.json"
+PICTURES_DIR = "dungeon-maps"        # your own map pictures, beside this program
+PICTURE_TYPES = (".png", ".jpg", ".jpeg", ".tga", ".blp", ".webp", ".gif", ".bmp")
+
+
+def picture_slug(name):
+    """A file name for an instance's own picture: "Onyxia's Lair" -> "onyxia-s-lair"."""
+    return re.sub(r"[^a-z0-9]+", "-", str(name).casefold()).strip("-") or "map"
+
+
+def own_picture(folder, name):
+    """The path of your own map picture for an instance, or None."""
+    if not folder:
+        return None
+    base = os.path.join(folder, PICTURES_DIR, picture_slug(name))
+    for ext in PICTURE_TYPES:
+        if os.path.isfile(base + ext):
+            return base + ext
+    return None
+
+
+def set_own_picture(folder, name, source):
+    """Copy a picture to be an instance's own map (replacing any earlier one),
+    or remove it when source is None. Returns the new path or None. Raises
+    ValueError for a file Pillow can't read."""
+    old = own_picture(folder, name)
+    if source is None:
+        if old:
+            os.remove(old)
+        return None
+    ext = os.path.splitext(source)[1].casefold()
+    if ext not in PICTURE_TYPES:
+        raise ValueError("Pick a picture file (%s)." % ", ".join(PICTURE_TYPES))
+    try:
+        from PIL import Image
+        with Image.open(source) as img:
+            img.verify()
+    except ImportError:
+        pass
+    except Exception as exc:
+        raise ValueError("That picture can't be read: %s" % exc)
+    os.makedirs(os.path.join(folder, PICTURES_DIR), exist_ok=True)
+    target = os.path.join(folder, PICTURES_DIR, picture_slug(name) + ext)
+    import shutil
+    if old and os.path.abspath(old) != os.path.abspath(target):
+        os.remove(old)
+    if os.path.abspath(source) != os.path.abspath(target):
+        shutil.copyfile(source, target)
+    return target
 GRID = 240                     # route-finding grid width (cells across the map)
 
 
@@ -359,8 +407,24 @@ class Journal:
         return None
 
     # ---- maps -------------------------------------------------------------
+    pictures = None          # folder holding your own map pictures (set by the app)
+
     def floors(self, name):
-        return (self.maps.get(name) or {}).get("floors") or []
+        """The instance's floors; with no map in the addon, your own picture
+        (see set_own_picture) as a single floor."""
+        found = (self.maps.get(name) or {}).get("floors") or []
+        if found:
+            return found
+        own = own_picture(self.pictures, name)
+        if own:
+            return [{"file": own, "label": "your picture", "right": 1, "bottom": 1, "own": True}]
+        return []
+
+    def forget_pictures(self, name):
+        """Drop cached pictures, grids and routes after an instance's own picture changes."""
+        for cache in (self._images, self._grids, self._routes):
+            for key in [k for k in cache if k[0] == name]:
+                del cache[key]
 
     def floor_image(self, name, floor):
         """The floor's map picture as a Pillow RGB image (cropped to the

@@ -1,5 +1,15 @@
 # What's new
 
+## 1.33.0
+
+- **Your own map picture.** For a dungeon or raid the Dungeon Journal has no interior map of
+  (Onyxia's Lair, Scholomance, Barrow Deeps, Hyjal Summit), the Map page has **Use a
+  picture…**: pick a map you've saved from a guide or wiki and it's shown on the Map page,
+  where you can draw and share routes on it like any other map. The picture is copied into a
+  `dungeon-maps` folder beside the program (kept out of the repository) and is never
+  uploaded. **Change picture…** and **Remove picture** replace or drop it; your drawn routes
+  stay saved.
+
 ## 1.32.0
 
 - **Directions to every entrance.** **Entrance map** now says how to get there for the
