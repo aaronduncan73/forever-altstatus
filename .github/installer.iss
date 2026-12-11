@@ -37,6 +37,7 @@ RestartApplications=no
 LicenseFile=..\LICENSE
 
 [Tasks]
+Name: "startmenuicon"; Description: "Make a Start menu entry"; GroupDescription: "Shortcuts:"
 Name: "desktopicon"; Description: "Make a desktop shortcut"; GroupDescription: "Shortcuts:"
 
 [Files]
@@ -48,8 +49,8 @@ Type: filesandordirs; Name: "{app}\_internal"
 Type: filesandordirs; Name: "{app}\data"
 
 [Icons]
-Name: "{group}\Forever Alt Status"; Filename: "{app}\Forever Alt Status.exe"
-Name: "{group}\Uninstall Forever Alt Status"; Filename: "{uninstallexe}"
+Name: "{group}\Forever Alt Status"; Filename: "{app}\Forever Alt Status.exe"; Tasks: startmenuicon
+Name: "{group}\Uninstall Forever Alt Status"; Filename: "{uninstallexe}"; Tasks: startmenuicon
 Name: "{userdesktop}\Forever Alt Status"; Filename: "{app}\Forever Alt Status.exe"; Tasks: desktopicon
 
 [Run]

@@ -1,5 +1,10 @@
 # What's new
 
+## Unreleased
+
+- The installer asks whether to make a Start menu entry as well as a desktop shortcut
+  (both ticked to start with).
+
 ## 1.37.0
 
 - **Pick the map.** The Map page has a **Map** list for each dungeon and raid: the Dungeon
