@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Entrance and outdoor maps pick their style (Clean or Terrain) from a **Map style** list
+  above the map, like the dungeon Map page's **Map** list, instead of a link.
 - The installer asks whether to make a Start menu entry as well as a desktop shortcut
   (both ticked to start with).
 

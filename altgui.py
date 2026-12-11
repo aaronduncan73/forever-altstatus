@@ -3709,13 +3709,7 @@ def launch(sv_dir):
             terrain = map_style() == "terrain" and terrain_ready(addons)
             parts.append(("Terrain from OpenMap" if terrain else
                           "Drawn from OpenMap's open map data", None))
-            parts.append((" • north up • ", None))
-            if terrain_ready(addons):
-                parts.append(("show the %s map" % ("clean" if terrain else "terrain"), "link",
-                              ("call", lambda: (set_map_style("clean" if terrain else "terrain"),
-                                                nav["stack"].pop() if nav["stack"] else None,
-                                                open_outdoor(zone, instance, who)))))
-                parts.append(("\n", None))
+            parts.append((" • north up\n", None))
             parts.append(("\u25cf", "fp_a"))
             parts.append(("\u25cf", "fp_h"))
             parts.append(("\u25cf", "fp_n"))
@@ -3730,6 +3724,23 @@ def launch(sv_dir):
         text.tag_configure("fp_n", foreground=travel.FACTION_COLOUR[3])
         if image:
             text.configure(state="normal")
+            if terrain_ready(addons):
+                text.insert("end", "Map style  ")
+                styles = (("clean", "Clean (drawn)"), ("terrain", "Terrain (painted)"))
+                pick = ttk.Combobox(text, state="readonly", width=18,
+                                    values=[label for _key, label in styles])
+                pick.current(1 if terrain else 0)
+
+                def restyle(_event=None):
+                    chosen = styles[pick.current()][0]
+                    if chosen != map_style():
+                        set_map_style(chosen)
+                        if nav["stack"]:
+                            nav["stack"].pop()
+                        open_outdoor(zone, instance, who)
+                pick.bind("<<ComboboxSelected>>", restyle)
+                text.window_create("end", window=pick)
+                text.insert("end", "\n")
             text.image_create("end", image=text.outdoor_photo)
             text.configure(state="disabled")
 
