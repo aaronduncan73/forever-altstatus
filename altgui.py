@@ -3740,6 +3740,26 @@ def launch(sv_dir):
         settings["map_style"] = style
         save_settings(settings)
 
+    MAP_PREFER = {"journal": ("journal", "own", "atlas"), "atlas": ("atlas", "journal", "own")}
+
+    def apply_map_prefer(j):
+        """Tell the journal which dungeon map source to show first."""
+        j.prefer = MAP_PREFER.get(settings.get("map_prefer"), MAP_PREFER["journal"])
+
+    def set_map_prefer(value):
+        settings["map_prefer"] = value
+        save_settings(settings)
+        j = dungeon_state.get("journal")
+        if j:
+            apply_map_prefer(j)
+            e = picked_entry()
+            if e:
+                map_state["personal"] = None
+                map_state["key"] = None
+                dj_edit.set(False)
+                dj_floor.set("")
+                show_map(e)
+
     def terrain_ready(addons):
         import outdoor
         return outdoor.terrain_available(addons)
@@ -4122,7 +4142,7 @@ def launch(sv_dir):
         entry = picked_entry()
         if not entry:
             return
-        own = note_entry(entry["name"])
+        own = route_entry(entry["name"])
         names = sorted(dungeonshare.variants(own), key=str.casefold)
         if new:
             name = simpledialog.askstring("New route", "Route name", parent=root)
@@ -4145,13 +4165,35 @@ def launch(sv_dir):
             # An empty, explicitly created My route also needs a saved identity.
             own["active_route"] = name
             save_notes_soon()
-        map_state["personal"] = (entry["name"], name) if name else None
+        map_state["personal"] = (entry["name"], map_source(entry["name"]), name) if name else None
         draw_map()
     ttk.Button(variant_bar, text="New route", command=lambda: choose_variant(True)).pack(side="left")
     variant_pick.bind("<<ComboboxSelected>>", lambda _: choose_variant())
     ttk.Button(variant_bar, text="Import route…", command=lambda: exchange_route(False)).pack(side="left")
     route_export = ttk.Button(variant_bar, text="Export route…", command=lambda: exchange_route(True))
     route_export.pack(side="left")
+    map_source_pick = ttk.Combobox(variant_bar, state="readonly", width=18)
+    map_source_pick.pack(side="right")
+    ttk.Label(variant_bar, text="Map").pack(side="right", padx=(12, 4))
+
+    def choose_map_source(_event=None):
+        """Show another map of this instance (kept per instance in its notes)."""
+        e = picked_entry()
+        j = the_journal()
+        if not e or not j:
+            return
+        have = j.sources(e["name"])
+        index = map_source_pick.current()
+        if not 0 <= index < len(have) or have[index][0] == j.source(e["name"]):
+            return
+        note_entry(e["name"])["map_source"] = have[index][0]
+        save_notes_soon()
+        map_state["personal"] = None
+        map_state["key"] = None
+        dj_edit.set(False)
+        dj_floor.set("")
+        show_map(e)
+    map_source_pick.bind("<<ComboboxSelected>>", choose_map_source)
     route_text = ttk.Label(dj_map_page, wraplength=650)
     route_text.pack(fill="x")
     dj_edit = tk.BooleanVar(value=False)
@@ -4193,13 +4235,21 @@ def launch(sv_dir):
             messagebox.showerror("Map picture", str(exc), parent=root)
             return
         j.forget_pictures(name)
+        if source:
+            note_entry(name)["map_source"] = "own"
+        elif note_entry(name).get("map_source") == "own":
+            note_entry(name).pop("map_source")
+        save_notes_soon()
         map_state["key"] = None
+        map_state["personal"] = None
+        dj_floor.set("")
         show_map(e)
     dj_map = tk.Canvas(dj_map_page, bg=theme.PANEL, highlightthickness=0)
     dj_map.pack(side="top", fill="both", expand=True)
     dj_legend = tk.Label(dj_map_page, bg=theme.BG, fg=theme.TEXT, anchor="w",
                          justify="left", font=theme.font(0))
     dj_legend.pack(side="top", fill="x", padx=4, pady=(2, 2))
+    dj_legend.bind("<Configure>", lambda ev: dj_legend.configure(wraplength=max(100, ev.width - 8)))
 
     # Notes
     dj_notes_page = ttk.Frame(dj_pages)
@@ -4287,6 +4337,8 @@ def launch(sv_dir):
                 try:
                     dungeon_state["journal"] = journal.Journal(path)
                     dungeon_state["journal"].pictures = HERE
+                    dungeon_state["journal"].chosen = _MapPicks()
+                    apply_map_prefer(dungeon_state["journal"])
                 except Exception:
                     errlog.note()
         return dungeon_state["journal"]
@@ -4298,6 +4350,41 @@ def launch(sv_dir):
 
     def note_entry(name):
         return notes().setdefault(name, {})
+
+    def map_source(name):
+        """Which map source the Map page shows for an instance (None without one)."""
+        j = the_journal()
+        return j.source(name) if j else None
+
+    def route_entry(name):
+        """Where an instance's drawn routes live for the map source in use: the
+        notes themselves for its main map, else notes["maps"][source], so a
+        route drawn on one map never shows on another."""
+        j = the_journal()
+        entry = note_entry(name)
+        source = j.source(name) if j else None
+        if not j or not source or source == j.main_source(name):
+            return entry
+        return entry.setdefault("maps", {}).setdefault(source, {})
+
+    def with_route_entry(name, routes):
+        """A copy of all notes with an instance's routes for the map in use replaced."""
+        updated = dict(notes())
+        j = the_journal()
+        source = j.source(name) if j else None
+        if not j or not source or source == j.main_source(name):
+            updated[name] = routes
+        else:
+            entry = dict(updated.get(name) or {})
+            entry["maps"] = dict(entry.get("maps") or {})
+            entry["maps"][source] = routes
+            updated[name] = entry
+        return updated
+
+    class _MapPicks:
+        """The map source picked by hand for each instance, kept in its notes."""
+        def get(self, name, default=None):
+            return (notes().get(name) or {}).get("map_source", default)
 
     def save_notes_soon():
         if dungeon_state.get("saving"):
@@ -5463,6 +5550,15 @@ def launch(sv_dir):
 
     def show_map(e):
         j = the_journal()
+        have = j.sources(e["name"]) if j else []
+        map_source_pick.configure(values=[label for _key, label in have])
+        used = j.source(e["name"]) if j else None
+        keys = [key for key, _label in have]
+        if used in keys:
+            map_source_pick.current(keys.index(used))
+        else:
+            map_source_pick.set("")
+        map_source_pick.configure(state="readonly" if len(have) > 1 else "disabled")
         floors = j.floors(e["name"]) if j else []
         labels = []
         for n, f in enumerate(floors, 1):
@@ -5482,7 +5578,7 @@ def launch(sv_dir):
             return 1
 
     def own_route(name, floor):
-        routes = note_entry(name).get("routes") or {}
+        routes = route_entry(name).get("routes") or {}
         return routes.get(str(floor))
 
     def select_route_step(_event):
@@ -5500,10 +5596,10 @@ def launch(sv_dir):
     trace_jobs = set()
 
     def estimate_route(j, name, floor):
-        key = name, floor
+        key = name, floor, j.source(name)
         if key in j._routes:
             return j._routes[key]
-        job = j, name, floor
+        job = j, name, floor, key[2]
         if job not in trace_jobs:
             trace_jobs.add(job)
             def worker():
@@ -5515,7 +5611,8 @@ def launch(sv_dir):
                 root.after(0, finished)
             def finished():
                 trace_jobs.discard(job)
-                if j is the_journal() and dungeon_state["picked"] == name and current_floor() == floor:
+                if (j is the_journal() and dungeon_state["picked"] == name and
+                        current_floor() == floor and j.source(name) == key[2]):
                     draw_map()
             threading.Thread(target=worker, daemon=True).start()
         return []
@@ -5534,13 +5631,13 @@ def launch(sv_dir):
         e = picked_entry()
         j = the_journal()
         own_pic = bool(e and journal.own_picture(HERE, e["name"]))
-        addon_map = bool(e and j and (j.maps.get(e["name"]) or {}).get("floors"))
-        if e and j and not addon_map:
+        source = j.source(e["name"]) if e and j else None
+        if e and j:
             picture_button.configure(text="Change picture…" if own_pic else "Use a picture…")
             picture_button.pack(side="right", before=dj_map_note)
         else:
             picture_button.pack_forget()
-        if own_pic and not addon_map:
+        if own_pic and source == "own":
             unpicture_button.pack(side="right", padx=(0, 4), before=dj_map_note)
         else:
             unpicture_button.pack_forget()
@@ -5556,15 +5653,16 @@ def launch(sv_dir):
                                if not j else "The Dungeon Journal has no map of this "
                                "dungeon.")
             return
-        entry_notes = note_entry(e["name"])
+        entry_notes = route_entry(e["name"])
         active = entry_notes.get("active_route", "My route")
         names = sorted(dungeonshare.variants(entry_notes), key=str.casefold)
-        personal = map_state.get("personal") == (e["name"], active) and active in names
+        personal = map_state.get("personal") == (e["name"], map_source(e["name"]), active) and active in names
         variant_pick.configure(values=["Default"] + ["Personal: " + n for n in names])
         variant_pick.current(names.index(active) + 1 if personal else 0)
         route_export.state(["!disabled"] if personal and any(entry_notes.get("routes", {}).values()) else ["disabled"])
         edit_button.state(["!disabled"] if personal else ["disabled"])
-        default_source_pick.configure(state="disabled" if personal else "readonly")
+        default_source_pick.configure(state="disabled" if personal or source != "journal"
+                                      else "readonly")
         if not personal:
             dj_edit.set(False)
 
@@ -5608,9 +5706,9 @@ def launch(sv_dir):
         def at(x, y):
             return x0 + x * w, y0 + y * h
 
-        m = j.maps.get(e["name"]) or {}
+        m = (j.maps.get(e["name"]) or {}) if source == "journal" else {}
         own = own_route(e["name"], floor)
-        steps = j.itinerary(e["name"])
+        steps = j.itinerary(e["name"]) if source == "journal" else []
         authored = [s for s in steps if s["floor"] == floor]
         show_own = personal
         use_authored = not personal and default_source.get() != "Estimated" and authored
@@ -5738,7 +5836,7 @@ def launch(sv_dir):
         p = map_point(event)
         if not e or not p or not selected_personal(e):
             return
-        routes = note_entry(e["name"]).setdefault("routes", {})
+        routes = route_entry(e["name"]).setdefault("routes", {})
         routes.setdefault(str(current_floor()), []).append(list(p))
         save_notes_soon()
         draw_map()
@@ -5747,22 +5845,31 @@ def launch(sv_dir):
         e = picked_entry()
         if not e or not dj_edit.get() or not selected_personal(e):
             return
-        routes = note_entry(e["name"]).get("routes") or {}
+        routes = route_entry(e["name"]).get("routes") or {}
         stops = routes.get(str(current_floor()))
         if stops:
             stops.pop()
             save_notes_soon()
             draw_map()
 
+    def main_personal(e):
+        """Is a route of your own picked on the instance's main map (the one
+        strategy files carry routes for)?"""
+        j = the_journal()
+        return bool(j) and map_state.get("personal") == (
+            e["name"], j.main_source(e["name"]),
+            note_entry(e["name"]).get("active_route", "My route"))
+
     def selected_personal(e):
-        return map_state.get("personal") == (e["name"], note_entry(e["name"]).get("active_route", "My route"))
+        return map_state.get("personal") == (e["name"], map_source(e["name"]),
+                                             route_entry(e["name"]).get("active_route", "My route"))
 
     def reset_route():
         e = picked_entry()
         if not e or not selected_personal(e) or not messagebox.askyesno(
                 "Clear this floor", "Remove the drawn stops on this floor of the selected route?", parent=root):
             return
-        routes = note_entry(e["name"]).get("routes") or {}
+        routes = route_entry(e["name"]).get("routes") or {}
         routes.pop(str(current_floor()), None)
         save_notes_soon()
         draw_map()
@@ -5788,15 +5895,16 @@ def launch(sv_dir):
     # ---- Notes ------------------------------------------------------------------
     def strategy_floors(entry):
         j = the_journal()
-        return j.floors(entry["name"]) if j else []
+        return j.floors(entry["name"], j.main_source(entry["name"])) if j else []
 
     def exchange_route(export):
         e = picked_entry()
         if not e:
             return
         name = e["name"]
-        own = note_entry(name)
-        floors = strategy_floors(e)
+        own = route_entry(name)
+        j = the_journal()
+        floors = j.floors(name) if j else []
         filters = [("Map route", "*.route.json"), ("JSON", "*.json")]
         try:
             if export:
@@ -5819,11 +5927,10 @@ def launch(sv_dir):
             if not messagebox.askokcancel("Import map route", "%s: %s (%d floors). Your other routes and notes are kept."
                                           % (name, label, len(doc["routes"])), parent=root):
                 return
-            updated = dict(notes())
-            updated[name] = entry
+            updated = with_route_entry(name, entry)
             journal.save_notes(HERE, updated)
             dungeon_state["notes"] = updated
-            map_state["personal"] = (name, label)
+            map_state["personal"] = (name, map_source(name), label)
             dj_edit.set(False)
             draw_map()
         except (ValueError, OSError) as err:
@@ -5841,9 +5948,9 @@ def launch(sv_dir):
         try:
             floors = strategy_floors(e)
             try:
-                doc = dungeonshare.pack(name, own, floors, include_routes=selected_personal(e))
+                doc = dungeonshare.pack(name, own, floors, include_routes=main_personal(e))
             except ValueError as err:
-                if not selected_personal(e) or not own.get("routes"):
+                if not main_personal(e) or not own.get("routes"):
                     raise
                 if not messagebox.askyesno("Export notes only?", "%s\n\nExport just the written notes?"
                                            % err, parent=root):
@@ -5905,7 +6012,7 @@ def launch(sv_dir):
             floors = strategy_floors(e)
             dest = local
             route_label = None
-            if doc["routes"] and not selected_personal(e):
+            if doc["routes"] and not main_personal(e):
                 from copy import deepcopy
                 dest = deepcopy(local)
                 used = dungeonshare.variants(local)
@@ -5937,7 +6044,8 @@ def launch(sv_dir):
             dungeon_state["notes"] = updated
             dungeon_state["strategy_for"] = None
             if route_label:
-                map_state["personal"] = (name, route_label)
+                j = the_journal()
+                map_state["personal"] = (name, j.main_source(name) if j else None, route_label)
                 dj_edit.set(False)
             load_notes_for(e)
             show_boss()
@@ -9424,6 +9532,16 @@ def launch(sv_dir):
                             ("terrain", "Terrain (OpenMap's painted terrain)")):
             ttk.Radiobutton(styles, text=text, value=value, variable=style_var,
                             command=lambda v=value: set_map_style(v)).pack(side="left", padx=(0, 12))
+        section("Dungeon maps")
+        prefer_var = tk.StringVar(value=settings.get("map_prefer") or "journal")
+        prefers = ttk.Frame(body)
+        prefers.pack(anchor="w")
+        for value, text in (("journal", "Dungeon Journal's maps first"),
+                            ("atlas", "Atlas maps first")):
+            ttk.Radiobutton(prefers, text=text, value=value, variable=prefer_var,
+                            command=lambda v=value: set_map_prefer(v)).pack(side="left", padx=(0, 12))
+        ttk.Label(body, text="Pick another map for one dungeon with Map on its Map page.",
+                  foreground=theme.FAINT, font=theme.font(-1)).pack(anchor="w")
         section("Text size")
         sizes = ttk.Frame(body)
         sizes.pack(anchor="w")

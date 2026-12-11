@@ -100,7 +100,9 @@ def atlas_maps(name, folder=None, entrance=False):
 
 def atlas_floor(key, path, legend):
     """A floor (as Journal.floors gives them) for a bundled Atlas map."""
-    return {"file": path, "label": "Atlas map", "right": 1, "bottom": 1,
+    part = re.search(r"Map([A-Z])$", legend.get("zone") or "")
+    return {"file": path, "label": "Atlas map" + (" " + part.group(1) if part else ""),
+            "right": 1, "bottom": 1,
             "atlas": key, "legend": legend.get("rows") or []}
 
 
@@ -486,16 +488,46 @@ class Journal:
     pictures = None          # folder holding your own map pictures (set by the app)
     atlas = None             # bundled Atlas maps folder (None = data/atlasmaps)
 
-    def floors(self, name):
-        """The instance's floors; with no map in the addon, your own picture
-        (see set_own_picture) as a single floor, else the bundled Atlas maps."""
-        found = (self.maps.get(name) or {}).get("floors") or []
-        if found:
-            return found
-        own = own_picture(self.pictures, name)
-        if own:
-            return [{"file": own, "label": "your picture", "right": 1, "bottom": 1, "own": True}]
-        return [atlas_floor(*found) for found in atlas_maps(name, self.atlas)]
+    # Where an instance's map can come from, in the default order of preference.
+    SOURCES = (("journal", "Dungeon Journal"), ("own", "Your picture"), ("atlas", "Atlas"))
+    prefer = ("journal", "own", "atlas")     # set by the app from the settings
+    chosen = None                            # {instance: source} picked by hand (set by the app)
+
+    def source_floors(self, name, source):
+        """One map source's floors for an instance ([] when it has none)."""
+        if source == "journal":
+            return (self.maps.get(name) or {}).get("floors") or []
+        if source == "own":
+            own = own_picture(self.pictures, name)
+            return ([{"file": own, "label": "your picture", "right": 1, "bottom": 1, "own": True}]
+                    if own else [])
+        if source == "atlas":
+            return [atlas_floor(*found) for found in atlas_maps(name, self.atlas)]
+        return []
+
+    def sources(self, name):
+        """The map sources that have a map of this instance: [(source, label)]."""
+        return [(key, label) for key, label in self.SOURCES if self.source_floors(name, key)]
+
+    def source(self, name):
+        """The source whose map is shown: the one picked for this instance if
+        it still has a map, else the first in the preferred order, or None."""
+        have = [key for key, _label in self.sources(name)]
+        pick = (self.chosen or {}).get(name)
+        if pick in have:
+            return pick
+        order = list(self.prefer) + [key for key, _label in self.SOURCES]
+        return next((key for key in order if key in have), None)
+
+    def main_source(self, name):
+        """The source whose routes live in the instance's own notes (the
+        Journal's map, or your picture where the Journal has none, as before
+        there was a choice); routes on other sources are kept apart."""
+        return "journal" if self.source_floors(name, "journal") else "own"
+
+    def floors(self, name, source=None):
+        """The instance's floors from the map source in use (see source())."""
+        return self.source_floors(name, source or self.source(name))
 
     def forget_pictures(self, name):
         """Drop cached pictures, grids and routes after an instance's own picture changes."""
@@ -506,7 +538,7 @@ class Journal:
     def floor_image(self, name, floor):
         """The floor's map picture as a Pillow RGB image (cropped to the
         part the addon shows), or None."""
-        key = (name, floor)
+        key = (name, floor, self.source(name))
         if key not in self._images:
             img = None
             floors = self.floors(name)
@@ -528,10 +560,13 @@ class Journal:
         entrance, or where the way down/up from the floor before comes out),
         each boss on the floor as the addon lists them, then the way on to
         the next floor. [(x, y, label)] in 0..1 map units."""
-        m = self.maps.get(name) or {}
+        source = self.source(name)
         floors = self.floors(name)
-        if not m.get("floors") and 1 <= floor <= len(floors) and floors[floor - 1].get("atlas"):
+        if source == "atlas" and 1 <= floor <= len(floors):
             return atlas_stops(floors[floor - 1]["legend"])
+        if source != "journal":
+            return []
+        m = self.maps.get(name) or {}
         out = []
         e = m.get("entrance")
         arrive = [t for t in m.get("transitions") or ()
@@ -556,7 +591,7 @@ class Journal:
         Corridors on these maps are drawn lighter than what is around them
         and edged with darker lines: a cell darker than its surroundings
         costs more, and a clearly dark edge can't be crossed."""
-        key = (name, floor)
+        key = (name, floor, self.source(name))
         if key not in self._grids:
             img = self.floor_image(name, floor)
             if img is None:
@@ -585,10 +620,11 @@ class Journal:
         follow the map's corridors when found is True and are just the two
         ends (a straight line) when no way through could be traced."""
         if stops is None:
-            if (name, floor) not in self._routes:
-                self._routes[(name, floor)] = self.route(
+            key = (name, floor, self.source(name))
+            if key not in self._routes:
+                self._routes[key] = self.route(
                     name, floor, [(x, y) for x, y, _label in self.stops(name, floor)])
-            return self._routes[(name, floor)]
+            return self._routes[key]
         grid = self._grid(name, floor)
         legs = []
         for (ax, ay), (bx, by) in zip(stops, stops[1:]):

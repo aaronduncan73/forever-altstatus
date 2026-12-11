@@ -200,9 +200,11 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   a route: the journal's own step-by-step route where it has one, otherwise one traced along
   the map's corridors, or named routes of your own or your guild's) and **Notes** (the
   way through and trash tactics). Your notes and routes are kept in `dungeon-notes.json`.
-  Where the Journal has no map of an instance (Onyxia's Lair), the Atlas Team's map is
-  shown, with its numbered bosses named under it; **Use a picture…** shows a map picture
-  you've saved yourself instead (kept in `dungeon-maps` beside the program). Select **Default** to see the suggested path, or select **New route** to draw a named
+  Each instance can have more than one map: the Journal's, the Atlas Team's (bundled, with
+  its numbered spots named under it) and a picture of your own (**Use a picture…**, kept in
+  `dungeon-maps` beside the program). **Map** on the Map page switches between them for that
+  instance, and **View > Settings > Dungeon maps** picks which comes first everywhere.
+  Routes you draw belong to the map you drew them on. Select **Default** to see the suggested path, or select **New route** to draw a named
   alternative. The Map page's **Export route** and **Import route** share one personal
   route across its floors. **Export notes + route** shares the written notes and the
   selected personal route. Selecting Default shares just the notes. **Import notes + route**

@@ -32,6 +32,23 @@ class AtlasMapsTest(unittest.TestCase):
             open(os.path.join(tmp, journal.PICTURES_DIR, "onyxia-s-lair.png"), "wb").close()
             self.assertTrue(j.floors("Onyxia's Lair")[0]["own"])
 
+    def test_sources_and_choice(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            j = journal.Journal(os.path.join(tmp, "missing"))
+            j.pictures = tmp
+            j.maps = {"Maraudon": {"floors": [{"file": "a.blp", "label": "", "right": 1, "bottom": 1}]}}
+            self.assertEqual([k for k, _ in j.sources("Maraudon")], ["journal", "atlas"])
+            self.assertEqual(j.source("Maraudon"), "journal")
+            self.assertEqual(j.main_source("Maraudon"), "journal")
+            j.chosen = {"Maraudon": "atlas"}
+            self.assertEqual([f["label"] for f in j.floors("Maraudon")], ["Atlas map A", "Atlas map B"])
+            self.assertTrue(j.stops("Maraudon", 1)[0][2].startswith("Entrance"))
+            j.chosen = {"Maraudon": "own"}          # no picture: falls back
+            self.assertEqual(j.source("Maraudon"), "journal")
+            j.chosen, j.prefer = None, ("atlas", "journal", "own")
+            self.assertEqual(j.source("Maraudon"), "atlas")
+            self.assertEqual(j.main_source("Onyxia's Lair"), "own")
+
     def test_entrance_maps_kept_apart(self):
         self.assertEqual([k for k, _p, _l in journal.atlas_maps("The Deadmines")], ["CL_TheDeadmines"])
         self.assertEqual([k for k, _p, _l in journal.atlas_maps("The Deadmines", entrance=True)],

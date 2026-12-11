@@ -1,5 +1,14 @@
 # What's new
 
+## 1.37.0
+
+- **Pick the map.** The Map page has a **Map** list for each dungeon and raid: the Dungeon
+  Journal's map, the Atlas map (now for every dungeon, not just Onyxia's Lair) or your own
+  picture. Your pick is remembered per instance, and **View > Settings > Dungeon maps**
+  chooses which comes first everywhere. Routes you draw are kept with the map you drew
+  them on, so switching never puts a route on the wrong picture. **Use a picture…** is now
+  there for every instance.
+
 ## 1.36.0
 
 - **Onyxia's Lair has a map.** The Dungeon Journal has no map of it, so the Map page now
