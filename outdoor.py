@@ -106,11 +106,22 @@ def render(addons, map_id, max_width=640):
     """Crop the Forever terrain minimap to a zone's full world-yard extent."""
     if map_id not in ZONES:
         return None
+    image = render_bounds(addons, ZONES[map_id][1], None)
+    if image is not None:
+        from PIL import Image
+        image.thumbnail((max_width, max_width), Image.Resampling.LANCZOS)
+    return image
+
+
+def render_bounds(addons, bounds, max_width=640):
+    """Crop the Forever terrain minimap to (continent, south, east, north,
+    west) in world yards, scaled to max_width (wider or narrower than the
+    tiles; None keeps the tiles' own scale), or None without OpenMap's terrain."""
     directory = Path(addons) / "OpenMap/Media/Textures/Forever/MapMiniLOD"
     if not directory.is_dir():
         return None
     from PIL import Image
-    _, (continent, south, east, north, west) = ZONES[map_id]
+    continent, south, east, north, west = bounds
     # OpenMap's Close.lua ShowLOD: map columns run against world Y,
     # rows against world X. Each fine LOD tile covers four 1600/3-yard tiles.
     def pixel(yards):
@@ -127,5 +138,7 @@ def render(addons, map_id, max_width=640):
                     image.paste(tile.convert("RGBA"), (256 * col - left, 256 * row - top))
     if image.getbbox() is None:
         return None
-    image.thumbnail((max_width, max_width), Image.Resampling.LANCZOS)
-    return image
+    if not max_width:
+        return image
+    height = max(1, round(image.height * max_width / image.width))
+    return image.resize((max_width, height), Image.Resampling.LANCZOS)

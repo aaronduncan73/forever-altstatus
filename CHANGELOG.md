@@ -1,5 +1,22 @@
 # What's new
 
+## 1.32.0
+
+- **Directions to every entrance.** **Entrance map** now says how to get there for the
+  character picked on the Dungeons or Raids tab, from where they last logged out or quested:
+  which flight points to fly between, which boat or zeppelin to take, and the walk at the end
+  (with its compass direction, distance and the places it passes). For example, Onyxia's Lair
+  for an Alliance character in Ironforge: fly to Menethil Harbor, take the boat to Theramore,
+  then follow the path south-west. When hearthing first is quicker, both ways are shown.
+  Flights, boats and zeppelins come from the OpenMap addon, the walking path from the Dungeon
+  Journal's walking network; both are read from your AddOns folder. It assumes the character
+  knows every flight point of their faction, and the times are rough.
+- **Maps you can find your way on.** The entrance and outdoor maps now take in the
+  surrounding area and are labelled: the zone and its neighbours (Felwood and Winterspring
+  around Mount Hyjal, say), named places, flight points (coloured by faction), boat and
+  zeppelin docks with where they go, other dungeon and raid entrances, the entrance itself and
+  the walk to it in cyan. Very large zones such as The Barrens zoom in on the entrance.
+
 ## 1.31.0
 
 - **Default route.** The Map page's Route list now starts on **Default**: the Dungeon

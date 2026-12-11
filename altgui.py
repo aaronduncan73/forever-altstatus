@@ -3654,21 +3654,23 @@ def launch(sv_dir):
             zone_tab.tree.focus(first[0])
             show_zone_quests()
 
-    def open_outdoor(zone=None, instance=None):
+    def open_outdoor(zone=None, instance=None, who=None):
         from pathlib import Path
         import outdoor
+        import travel
         addons = Path(sv_dir).resolve().parents[3] / "Interface/AddOns" if sv_dir else None
         spot = None
         source = ""
         if instance:
             map_id, spot, source = outdoor.entrance(the_journal(), addons, instance)
+            who = who or dj_who.get() or None
         else:
             map_id = outdoor.zone_id(zone or "")
         title = instance or zone
         if not title:
             return
-        text = detail_window(("outdoor", zone, instance), title + " — outdoor map",
-                             lambda: open_outdoor(zone, instance))
+        text = detail_window(("outdoor", zone, instance, who), title + " — outdoor map",
+                             lambda: open_outdoor(zone, instance, who))
         if text is None:
             return
         zone_name = outdoor.ZONES.get(map_id, (zone or title, None))[0]
@@ -3678,32 +3680,112 @@ def launch(sv_dir):
                           (instance, spot[0] * 100, spot[1] * 100, source), None))
         elif instance:
             parts.append(("No outdoor entrance coordinates found for this instance.\n", None))
+        om = travel.OpenMap(addons) if addons else travel.OpenMap(None)
+        goal = travel.to_world(map_id, spot[0], spot[1]) if spot else None
+        journey = None
+        side = 3
+        if goal and who and om:
+            try:
+                journey, side = outdoor_journey(om, addons, who, goal, instance, parts)
+            except Exception:
+                errlog.note()
+        elif goal and not om:
+            parts.append(("Install OpenMap for flight points, boats and directions.\n", None))
         parts.append(("Open interactive world map\n", "link", ("url", outdoor.web_map(map_id, spot))))
         image = None
         try:
-            if addons:
+            if addons and map_id in outdoor.ZONES:
                 text.update_idletasks()
-                image = outdoor.render(addons, map_id, min(720, max(240, text.winfo_width() - 35)))
+                width = min(720, max(240, text.winfo_width() - 35))
+                image = travel.draw_map(addons, om, map_id, width, goal, instance or "", journey, side)
             if image:
-                from PIL import ImageDraw, ImageTk
-                if spot:
-                    x, y = round(spot[0] * (image.width - 1)), round(spot[1] * (image.height - 1))
-                    ImageDraw.Draw(image).ellipse((x-5, y-5, x+5, y+5), fill="#ffdc52",
-                                                  outline="black", width=2)
+                from PIL import ImageTk
                 text.outdoor_photo = ImageTk.PhotoImage(image, master=text)
         except (ImportError, OSError, ValueError, tk.TclError):
+            errlog.note()
             image = None
         if image:
-            parts.append(("Outdoor terrain from OpenMap • north up\n", None))
+            parts.append(("Terrain from OpenMap • north up • ", None))
+            parts.append(("\u25cf", "fp_a"))
+            parts.append(("\u25cf", "fp_h"))
+            parts.append(("\u25cf", "fp_n"))
+            parts.append((" flight points (Alliance, Horde, both; grey: the other faction's)  "
+                          "\u25a0 boats and zeppelins  \u25c6 other instances  \u2605 entrance  "
+                          "cyan: the walk in\n", None))
         elif map_id in outdoor.ZONES:
             parts.extend([("Local terrain unavailable. ", None),
                           ("OpenMap for WoW Forever\n", "link",
                            ("url", "https://www.curseforge.com/wow/addons/openmap"))])
         rich_text(text, parts)
+        text.tag_configure("fp_a", foreground=travel.FACTION_COLOUR[1])
+        text.tag_configure("fp_h", foreground=travel.FACTION_COLOUR[2])
+        text.tag_configure("fp_n", foreground=travel.FACTION_COLOUR[3])
         if image:
             text.configure(state="normal")
             text.image_create("end", image=text.outdoor_photo)
             text.configure(state="disabled")
+
+    def outdoor_journey(om, addons, who, goal, instance, parts):
+        """Add the way for `who` to reach goal to parts; returns (journey, side)."""
+        import travel
+        row = by_name.get(who) or {}
+        side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
+        level = row.get("level") or 1
+        nets = travel.walknets(addons)
+        start, start_label = None, ""
+        place = where_is(who)
+        plan = rank_planner()
+        if place and place[1] is not None and plan is not None:
+            map_id = outdoor_zone_id(plan.zones.get(place[0], ""))
+            start = travel.to_world(map_id, place[1] / 100, place[2] / 100) if map_id else None
+            start_label = om.place_name(start) if start else ""
+            if start and not start_label:
+                start_label = outdoor_name(start)
+        if start is None and row.get("zone"):
+            start = om.find(row["zone"])
+            start_label = row["zone"]
+        faction = "Horde" if side == 2 else "Alliance"
+        parts.append(("\nGetting there: %s (%s, level %s)\n" % (who, faction, level), "head"))
+        journey = travel.plan(om, start, goal, side, level, nets, start_label or "where you are")
+        hearth = None
+        bind = om.find(row.get("bind") or "")
+        if bind:
+            hearth = travel.plan(om, bind, goal, side, level, nets, row["bind"])
+            if hearth:
+                hearth["seconds"] += travel.HEARTH
+        if journey is None and hearth is None:
+            parts.append(("No route found from %s.\n" % (start_label or "where they logged out"), None))
+            return None, side
+        if journey is None or (hearth and hearth["seconds"] < journey["seconds"] - 120):
+            if journey is not None:
+                parts.append(("Quickest if your Hearthstone is ready (otherwise see below):\n", None))
+            parts.append(("1. Hearth to %s.\n" % row["bind"], None))
+            for i, line in enumerate(travel.describe(om, hearth, instance), 2):
+                parts.append(("%d. %s\n" % (i, line), None))
+            parts.append(("Total %s.\n" % travel.minutes(hearth["seconds"]), None))
+            shown = hearth
+            if journey is not None:
+                parts.append(("Without the Hearthstone, from %s:\n" % (start_label or "where you are"), None))
+        else:
+            shown = journey
+        if journey is not None:
+            for i, line in enumerate(travel.describe(om, journey, instance), 1):
+                parts.append(("%d. %s\n" % (i, line), None))
+            parts.append(("Total %s.\n" % travel.minutes(journey["seconds"]), None))
+        mount = "mounted" if level >= travel.MOUNT_LEVEL else "on foot"
+        parts.append(("Starts from where %s last logged out or quested. Assumes every %s flight point "
+                      "is known; walking times are %s and rough.\n" % (who, faction, mount), "dim"))
+        return shown, side
+
+    def outdoor_zone_id(name):
+        import outdoor
+        return outdoor.zone_id(name or "")
+
+    def outdoor_name(spot):
+        import outdoor
+        import travel
+        zid = travel.zone_at(*spot)
+        return outdoor.ZONES[zid][0] if zid else ""
 
     def open_selected_zone():
         row = zone_rows.get(zone_tab.tree.focus())
