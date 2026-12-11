@@ -33,6 +33,17 @@ class HandScenarioTests(unittest.TestCase):
         self.assertEqual(out[0]["key"], "main+move")
         self.assertAlmostEqual(out[0]["gain"], 7)
 
+    def test_only_profitable_loadout_moves_the_old_main_hand(self):
+        tips = {i: ["Sword", slot, "Sword", "(%s damage per second)" % dps]
+                for i, slot, dps in [(1, "One-Hand", 10), (2, "One-Hand", 2),
+                                     (3, "Main Hand", 9.9)]}
+        planner = gearplan.Planner.__new__(gearplan.Planner)
+        rows, _, _ = planner.upgrades("Warrior", 60, "Damage", {16: 1, 17: 2},
+                                      tips, {3: []})
+        item, = [r for r in rows if r["item"] == 3]
+        self.assertAlmostEqual(item["gain"], 11.65)
+        self.assertAlmostEqual(item["direct_gain"], -0.35)
+
     def test_not_for_two_handers(self):
         self.assertIsNone(gearplan.hand_scenarios(weapon("twohand", 20), {}, {}, self.sc))
 

@@ -1262,16 +1262,22 @@ class Planner:
                        and not (o[0] == 17 and 16 in unknown)]
             if not options:
                 continue
-            best_slot = max(options, key=lambda o: o[1])[0]
             hands = hand_scenarios(info, cur, current, sc) if dual and \
                 not two_hand_now and not {16, 17} & unknown and not here else None
-            for slot_id, gain, base in options:
+            gains = {sid: delta for sid, delta, _ in options}
+            for scenario in hands or ():
+                sid = 16 if scenario["key"].startswith("main") else 17
+                gains[sid] = max(gains[sid], scenario["gain"])
+            best_slot = max(gains, key=gains.get)
+            for slot_id, direct, base in options:
+                gain = gains[slot_id]
                 if gain < min_gain or slot_id in here:
                     continue
                 replaces = equipped.get(slot_id)
                 rows.append({"item": item_id, "slot_id": slot_id,
                              "slot": SLOT_LABEL.get(slot_id, "?"), "gain": gain,
-                             "pct": (gain / base * 100) if base >= 3 else None,
+                             "direct_gain": direct,
+                             "pct": (gain / base * 100) if base >= 3 and gain == direct else None,
                              "info": info, "replaces": replaces,
                              "base": base, "replaces_info": cur.get(slot_id),
                              "replaces_random": bool(cur.get(slot_id) and

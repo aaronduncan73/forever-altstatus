@@ -129,9 +129,46 @@ class Journal:
             for field, target in (("QUEST_PREREQ_CHAINS", self.chains),
                                   ("QUEST_PREREQ_DETAILS", self.step_details)):
                 self._read_assignments(source, field, target)
+        self.path_notes = self.literal("Systems/MapPath.lua", r"^local PATH_NOTES = \{")
+        self.floor_paths = self.literal("Systems/MapPath.lua", r"^for name, floors in pairs\(\{")
         self.displays = {}
         self._read_assignments(_read(os.path.join(path, "Data", "Bosses.lua")),
                                "STATIC_DISPLAY_IDS", self.displays)
+
+    def literal(self, filename, head):
+        tables = _blocks(_read(os.path.join(self.path, filename)), head)
+        if not tables:
+            return {}
+        try:
+            data = _table(tables[0][1])
+            return data if isinstance(data, dict) else {}
+        except (ValueError, TypeError, IndexError, ZeroDivisionError):
+            self.problems.append("Unsupported table in " + filename)
+            return {}
+
+    def itinerary(self, name):
+        """Follow floor transfers, resuming each floor after its last visited leg."""
+        floors = self.floor_paths.get(name) or {}
+        positions, itinerary, floor = {}, [], 1
+        while floor in floors:
+            legs = _list(floors[floor])
+            index = positions.get(floor, 0)
+            if index >= len(legs):
+                break
+            leg = legs[index]
+            positions[floor] = index + 1
+            if not isinstance(leg, dict):
+                return []
+            pts = _list(leg.get("pts"))
+            if (len(pts) < 4 or len(pts) % 2 or
+                    any(type(v) not in (int, float) or not 0 <= v <= 1 for v in pts)):
+                return []
+            note = self.path_notes.get(leg.get("note"), {})
+            text = (note.get("enUS") or "").replace("%s", str(note.get("questName") or "the quest"))
+            itinerary.append(dict(leg, floor=floor, points=list(zip(pts[::2], pts[1::2])),
+                                  instruction=text))
+            floor = leg.get("to", floor)
+        return itinerary
 
     def _read_assignments(self, source, field, target):
         # Read table literals only, including individually keyed updates.

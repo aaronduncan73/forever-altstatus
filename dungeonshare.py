@@ -10,6 +10,20 @@ FORMAT = "forever-altstatus.dungeon-strategy"
 MAX_BYTES = 2 * 1024 * 1024
 
 
+def select_route_variant(entry, name):
+    """Archive the active routes locally. V1 exchange uses only the active routes."""
+    name = name.strip()
+    if not name or len(name) > 100:
+        raise ValueError("Use a route name of 1 to 100 characters.")
+    old = entry.get("active_route", "My route")
+    if old == name:
+        return
+    variants = entry.setdefault("route_variants", {})
+    variants[old] = entry.get("routes", {})
+    entry["routes"] = variants.pop(name, {})
+    entry["active_route"] = name
+
+
 def floor_signature(floor):
     """Fingerprint the displayed floor coordinate system without exporting artwork."""
     if not floor or not floor.get("file"):

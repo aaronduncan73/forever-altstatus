@@ -1,5 +1,27 @@
 # What's new
 
+## 1.30.0
+
+- **Upgrades that need a weapon moved across.** A weapon is now listed when wearing it
+  only pays off by moving the worn weapon to the other hand (for example a main-hand-only
+  sword with the old main hand moved to the off hand). The Gain is the best way to wear it;
+  the comparison grid still shows the plain slot-for-slot difference.
+- **Quest rewards only for those who can get them.** Dungeon upgrades leave out rewards of
+  quests for the other faction, another class, unavailable quests and quests already done.
+- **Scores follow your settings.** Changing the levels-ahead setting, a role or who's shown
+  re-scores the dungeon instead of keeping old results.
+- **The journal's own routes.** Where the Dungeon Journal has an authored route (Wailing
+  Caverns, Blackrock Depths) the Map page draws it, with a step list that follows floor
+  changes and shows the journal's notes (the escort stop, for one). Automatic, Authored,
+  Estimated and My route pick which line to show. The traced guess is now worked out in the
+  background, so the window doesn't pause the first time a map opens.
+- **Named routes.** New route keeps several drawn routes per dungeon (yours, your guild's);
+  Export strategy shares the one chosen.
+- **Raids tab.** Barrow Deeps, Hyjal Summit and Onyxia's Lair from the Dungeon Journal on
+  the Dungeons tab's pages, with Readiness (level, and the Drakefire Amulet for Onyxia) and
+  short guides with their source. Raid loot shows where AtlasLoot has it.
+- The map's boss list no longer repeats a boss with several spawn points.
+
 ## 1.29.4
 
 - **Dungeon loot opens the same comparison everywhere.** Clicking an item in the Bosses

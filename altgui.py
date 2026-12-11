@@ -42,6 +42,7 @@ import theme                                            # noqa: E402
 import widgets                                          # noqa: E402
 import errlog                                           # noqa: E402
 import journal                                          # noqa: E402
+import instanceref
 import identity                                         # noqa: E402
 import profplan                                         # noqa: E402
 import search as finder                                 # noqa: E402
@@ -1408,7 +1409,7 @@ def launch(sv_dir):
                 label = item_name(r["item"])
                 cached = (art["cache"] or {}).get(str(r["item"])) or {}
                 columns.append((label, r["info"],
-                                r.get("base", 0) + r["gain"], r["gain"],
+                                r.get("base", 0) + r.get("direct_gain", r["gain"]), r.get("direct_gain", r["gain"]),
                                 source_text(sources[0]) if sources else "", sid,
                                 r["item"], cached.get("quality")))
 
@@ -3789,7 +3790,12 @@ def launch(sv_dir):
     EVERYONE = "Everyone shown"
     dungeon_frame = ttk.Frame(notebook)
     notebook.add(dungeon_frame, text="Dungeons")
-    dungeon_bar = ttk.Frame(dungeon_frame)
+    raid_frame = ttk.Frame(notebook)
+    notebook.add(raid_frame, text="Raids")
+    instance_body = ttk.Frame(notebook)
+    instance_body.pack(in_=dungeon_frame, fill="both", expand=True)
+    instance_body.lift()
+    dungeon_bar = ttk.Frame(instance_body)
     dungeon_bar.pack(side="top", fill="x", pady=(4, 2))
     dungeon_only = tk.BooleanVar(value=True)
     from tkinter import filedialog, messagebox
@@ -3798,7 +3804,7 @@ def launch(sv_dir):
     ttk.Button(dungeon_bar, text="Import strategy…", command=lambda: import_strategy()).pack(side="right")
     dungeon_note = ttk.Label(dungeon_bar, anchor="w", padding=(6, 0))
     dungeon_note.pack(side="left", fill="x", expand=True)
-    dungeon_split = ttk.PanedWindow(dungeon_frame, orient="horizontal")
+    dungeon_split = ttk.PanedWindow(instance_body, orient="horizontal")
     dungeon_split.pack(side="top", fill="both", expand=True)
     dj_index = ttk.Frame(dungeon_split)
     dungeon_split.add(dj_index, weight=1)
@@ -3814,11 +3820,13 @@ def launch(sv_dir):
     dj_roster.pack(fill="x", expand=True)
     dj_who = tk.StringVar()
     dj_names = []
-    ttk.Label(dj_index, text="Find a dungeon").pack(anchor="w", pady=(5, 0))
+    index_label = ttk.Label(dj_index, text="Find a dungeon")
+    index_label.pack(anchor="w", pady=(5, 0))
     dj_search = tk.StringVar()
     ttk.Entry(dj_index, textvariable=dj_search).pack(fill="x")
-    ttk.Checkbutton(dj_index, text="In range or can enter",
-                    variable=dungeon_only, command=lambda: fill_dungeons(True)).pack(anchor="w")
+    level_filter = ttk.Checkbutton(dj_index, text="In range or can enter",
+                    variable=dungeon_only, command=lambda: fill_dungeons(True))
+    level_filter.pack(anchor="w")
     dungeon_tab = Table("Dungeons", ("Dungeon", "Levels", "Fit"), (170, 55, 82),
                         set(), parent=dj_index, stretch=("Dungeon",))
     dungeon_tab.frame.pack(fill="both", expand=True)
@@ -3906,6 +3914,8 @@ def launch(sv_dir):
     dj_loot_split.add(dj_loot_tab.frame, weight=3)
     dj_strat_box = ttk.Frame(dj_loot_split)
     dj_loot_split.add(dj_strat_box, weight=2)
+    guide_box, guide_text = dj_text(dj_strat_box, height=3)
+    guide_box.pack(fill="x")
     dj_strat_label = ttk.Label(dj_strat_box, text="Strategy", anchor="w",
                                padding=(2, 4, 0, 2))
     dj_strat_label.pack(side="top", fill="x")
@@ -3935,6 +3945,40 @@ def launch(sv_dir):
     dj_floor_pick = ttk.Combobox(dj_map_bar, textvariable=dj_floor, state="readonly",
                                  width=26)
     dj_floor_pick.pack(side="left")
+    route_mode = tk.StringVar(value="Automatic")
+    route_pick = ttk.Combobox(dj_map_bar, state="readonly", width=12, textvariable=route_mode,
+                              values=("Automatic", "Authored", "Estimated", "My route"))
+    route_pick.pack(side="left")
+    route_pick.bind("<<ComboboxSelected>>", lambda _: draw_map())
+    route_step = ttk.Combobox(dj_map_page, state="readonly")
+    route_step.pack(fill="x")
+    variant_bar = ttk.Frame(dj_map_page)
+    variant_bar.pack(fill="x")
+    ttk.Label(variant_bar, text="Personal or guild route").pack(side="left")
+    variant_pick = ttk.Combobox(variant_bar, state="readonly", width=28)
+    variant_pick.pack(side="left")
+    def choose_variant(new=False):
+        from tkinter import simpledialog
+        entry = picked_entry()
+        if not entry:
+            return
+        own = note_entry(entry["name"])
+        name = (simpledialog.askstring("New route", "Route name", parent=root)
+                if new else variant_pick.get())
+        if name is None:
+            return
+        try:
+            dungeonshare.select_route_variant(own, name)
+        except ValueError as err:
+            messagebox.showerror("Route name", str(err), parent=root)
+            return
+        route_mode.set("My route")
+        save_notes_soon()
+        draw_map()
+    ttk.Button(variant_bar, text="New route", command=lambda: choose_variant(True)).pack(side="left")
+    variant_pick.bind("<<ComboboxSelected>>", lambda _: choose_variant())
+    route_text = ttk.Label(dj_map_page, wraplength=650)
+    route_text.pack(fill="x")
     dj_edit = tk.BooleanVar(value=False)
     ttk.Checkbutton(dj_map_bar, text="Draw my own route", variable=dj_edit,
                     command=lambda: draw_map()).pack(side="left", padx=(12, 0))
@@ -3995,17 +4039,31 @@ def launch(sv_dir):
     add_help(dungeon_frame, "Map",
              "The Dungeon Journal's map of each floor: the entrance in green, bosses "
              "numbered in red (rare spawns in grey), the ways between floors in yellow. "
-             "The cyan line is a suggested route: entrance, then each boss in the "
-             "journal's order, traced along the corridors drawn on the map (a dashed line "
-             "where no way through could be traced). It is a guess from the picture, not "
-             "from the game: tick Draw my own route and click the map to lay out stops of "
-             "your own (right-click takes the last one off); the line goes straight from "
-             "stop to stop, so add a stop at each turn. Your route is saved. Click a boss "
-             "to see its loot.")
+             "The cyan line is the route. Automatic shows your own route if you drew "
+             "one, else the journal's own route where it has one (Wailing Caverns and "
+             "Blackrock Depths: pick a step to follow it, floor changes included, and read "
+             "its note), else a guess traced along the corridors of the picture (dashed "
+             "where no way through could be traced). Choose Authored, Estimated or My "
+             "route to see one in particular. Tick Draw my own route and click the map "
+             "to lay out stops (right-click takes the last one off); the line goes "
+             "straight from stop to stop, so add a stop at each turn. New route keeps "
+             "several named routes (yours, your guild's); Export strategy shares the one "
+             "chosen. Click a boss to see its loot.")
     add_help(dungeon_frame, "Notes",
              "Your own notes for the dungeon: the way through and tactics for the trash. "
              "They're saved as you type. Export strategy shares this dungeon's notes, boss tactics "
              "and drawn routes. Import previews additions, conflicts and incompatible floors.")
+
+    add_help(raid_frame, "Raids",
+             "Forever's raids from the Dungeon Journal (Barrow Deeps, Hyjal Summit, "
+             "Onyxia's Lair), shown with the same pages as the Dungeons tab. Readiness "
+             "lists each character's level and, for Onyxia, whether the Drakefire Amulet "
+             "was seen worn, in the bags or in the bank. A short guide with its source is "
+             "shown where one has been reviewed. Raid loot appears only where AtlasLoot "
+             "has Forever raid loot.")
+    add_help(raid_frame, "Bosses",
+             "Each encounter; a reviewed guide (with its source) or the journal's "
+             "description sits above your own strategy for it.")
 
     dungeon_rows = {}                    # table row -> dungeon entry
     dungeon_state = {"dirty": True, "picked": None, "boss": None, "quest": None,
@@ -4137,12 +4195,13 @@ def launch(sv_dir):
 
     def fill_dungeons(force=False):
         try:
-            showing = notebook.tab(notebook.select(), "text") == "Dungeons"
+            showing = notebook.select() in (str(dungeon_frame), str(raid_frame))
         except tk.TclError:
             showing = False
         if not showing and not force:
             dungeon_state["dirty"] = True
             return
+        sync_dungeon_scores()
         dungeon_state["dirty"] = False
         people_shown = visible()
         names = [EVERYONE] + people_shown
@@ -4169,7 +4228,12 @@ def launch(sv_dir):
         dj_roster.see(idx)
         dungeon_tab.clear()
         dungeon_rows.clear()
-        entries = dungeon_list()
+        raids = dungeon_state.get("raids", False)
+        if raids:
+            plan = quest_planner()
+            entries = instanceref.raid_entries(the_journal(), plan.dungeons if plan else ())
+        else:
+            entries = dungeon_list()
         people = dj_people()
         shown_rows, pick_iid = 0, None
         for e in entries:
@@ -4179,10 +4243,10 @@ def launch(sv_dir):
             now = sorted((w for w, st in here if st == "in range"),
                          key=lambda w: -by_name[w]["level"])
             soon = [w for w, st in here if st == "can enter"]
-            if dungeon_only.get() and not now and not soon:
+            if not raids and dungeon_only.get() and not now and not soon:
                 continue
             enter, low, high = e["levels"]
-            levels = "%d–%d" % (low, high)
+            levels = str(low) if low == high else "%d–%d" % (low, high)
             # Colour: green in the recommended levels, yellow able to enter
             # below them, grey above them, red too low (or barred).
             if now:
@@ -4211,8 +4275,8 @@ def launch(sv_dir):
         else:
             dungeon_tab.resort()
         j = the_journal()
-        dungeon_note.configure(text="%d dungeons%s" % (
-            shown_rows, "" if j else "   ·   install the Dungeon Journal addon for "
+        dungeon_note.configure(text="%d %s%s" % (
+            shown_rows, "raids" if raids else "dungeons", "" if j else "   ·   install the Dungeon Journal addon for "
             "bosses, quests and maps"))
         if pick_iid:
             dungeon_tab.tree.selection_set(pick_iid)
@@ -4238,8 +4302,25 @@ def launch(sv_dir):
 
     def dungeon_tab_shown(_event=None):
         try:
-            if notebook.tab(notebook.select(), "text") == "Dungeons" and \
-                    dungeon_state["dirty"]:
+            selected = notebook.select()
+            if selected not in (str(dungeon_frame), str(raid_frame)):
+                return
+            raids = selected == str(raid_frame)
+            if raids != dungeon_state.get("raids", False):
+                save_strategy()
+                save_page_notes()
+                dungeon_state["raids"] = raids
+                dungeon_state["picked"] = None
+                instance_body.pack_forget()
+                instance_body.pack(in_=raid_frame if raids else dungeon_frame, fill="both", expand=True)
+                instance_body.lift()
+                level_filter.state(["disabled"] if raids else ["!disabled"])
+                dj_pages.tab(dj_over_box, text="Readiness" if raids else "Overview")
+                dj_pages.select(dj_over_box)
+                dj_search.set("")
+                index_label.configure(text="Find a raid" if raids else "Find a dungeon")
+                dungeon_state["dirty"] = True
+            if sync_dungeon_scores() or dungeon_state["dirty"]:
                 fill_dungeons(True)
         except tk.TclError:
             pass
@@ -4276,11 +4357,13 @@ def launch(sv_dir):
         dungeon_state["picked"] = e["name"]
         enter, low, high = e["levels"]
         dj_title.configure(text=e["name"])
-        sub = "Recommended %d–%d" % (low, high)
+        sub = ("Level %d" % low) if low == high else "Recommended %d–%d" % (low, high)
         if enter < low:
             sub += ", can enter from %d" % enter
         if e["fdj"] and e["fdj"]["location"]:
             sub += "   ·   " + e["fdj"]["location"]
+        if e.get("raid"):
+            sub += "   ·   %d players" % e["size"]
         if e["forever"]:
             sub += "   ·   a Forever dungeon"
         who = dj_who.get()
@@ -4378,6 +4461,37 @@ def launch(sv_dir):
             return []
         return [r["id"] for q in e["fdj"]["quests"] for r in q["reward_items"]]
 
+    def dungeon_sources(e, who, completed):
+        drops = defaultdict(list)
+        for boss in bosses_of(e):
+            for item in boss["loot"]:
+                if boss["name"] not in drops[item["id"]]:
+                    drops[item["id"]].append(boss["name"])
+        side = "Horde" if faction_of(who) == "H" else "Alliance"
+        for quest in (e["fdj"] or {}).get("quests", ()):
+            if (quest.get("unavailable") or quest.get("hidden") or quest["id"] in completed
+                    or quest["faction"] not in ("Both", side)
+                    or quest["classes"] and by_name[who]["class"] not in quest["classes"]):
+                continue
+            for item in quest["reward_items"]:
+                drops[item["id"]].append(quest["name"])
+        return drops
+
+    def sync_dungeon_scores():
+        """Forget scores made with another look-ahead, role or roster:
+        True when they were thrown away."""
+        signature = (levels_ahead(), tuple((char_key(w), role_for(w, by_name[w]["class"]))
+                                           for w in visible()))
+        if signature != dungeon_state.get("score_inputs"):
+            dungeon_state["score_inputs"] = signature
+            dungeon_state["epoch"] = dungeon_state.get("epoch", 0) + 1
+            dj_fits.clear()
+            dj_later.clear()
+            dj_scored.clear()
+            loot_gains.clear()
+            return True
+        return False
+
     def score_request(name):
         return dungeon_state.get("epoch", 0), name
 
@@ -4388,6 +4502,7 @@ def launch(sv_dir):
         """Score every drop and quest reward of the dungeon for each shown
         character (as Find upgrades would), in the background."""
         name = e["name"]
+        sync_dungeon_scores()
         if name in dj_fits or not gearplan or checking(name):
             show_fit_note(e)
             return
@@ -4407,6 +4522,7 @@ def launch(sv_dir):
             fetching["busy"] = True
 
         soon = levels_ahead()
+        roles = {w: role_for(w, by_name[w]["class"]) for w in people}
         gear_of = {w: equipment.get(w, {}).get("slots", {}) for w in people}
         worn_ids = sorted({it["item_id"] for g in gear_of.values() for it in g.values()})
 
@@ -4416,6 +4532,10 @@ def launch(sv_dir):
                 plan = quest_planner()
                 if plan is None:
                     raise RuntimeError("Questie's data could not be read")
+                # Each character's own reward pool: quests of the other
+                # faction, another class or already done are left out.
+                sources = {w: dungeon_sources(e, w, plan.completed.get(w, ()))
+                           for w in people}
                 if download:
                     wowhead.prime(ids + worn_ids, with_icons=False)
                 cache = wowhead.load_cache() if wowhead else {}
@@ -4424,9 +4544,9 @@ def launch(sv_dir):
                 tips = {i: (cache.get(str(i)) or {}).get("lines") for i in ids + worn_ids}
                 itemdb = item_db()
                 source = [{"kind": "dungeon", "name": name, "boss": ""}]
-                found = {i: source for i in ids}
                 for who in people:
                     row = by_name[who]
+                    found = {i: source for i in sources[who]}
                     gear = gear_of[who]
                     worn = {sid: it["item_id"] for sid, it in gear.items()}
                     links = {sid: it.get("link") for sid, it in gear.items()}
@@ -4434,13 +4554,14 @@ def launch(sv_dir):
                     # ones they can only wear later (by the dungeon's top level).
                     far = max(soon, e["levels"][2] - row["level"])
                     rows, _places, _cur = plan.upgrades(
-                        row["class"], row["level"], role_for(who, row["class"]), worn,
+                        row["class"], row["level"], roles[who], worn,
                         tips, found, ahead=far, itemdb=itemdb, links=links)
                     best, late = {}, {}
                     kept = rows_of.setdefault(who, {})
                     for r in rows:
                         if r["item"] not in found:
                             continue
+                        r["dungeon_origins"] = sources[who][r["item"]]
                         kept.setdefault(r["item"], {})[r["slot_id"]] = r
                         # Moving the worn weapon to the other hand can beat
                         # either plain swap: count the best way to wear it.
@@ -4584,6 +4705,17 @@ def launch(sv_dir):
         dj_loot_rows.clear()
         e, b = picked_boss()
         show_portrait(b)
+        card = instanceref.GUIDES.get((e["name"], b["name"])) if e and b else None
+        if card:
+            kind, url, summary = card
+            guide_box.pack(before=dj_strat_label, fill="x")
+            rich_text(guide_text, [(kind + "\n", "sub"), (summary + "\n", ""),
+                      ("Source · reviewed " + instanceref.REVIEWED, "", ("url", url))])
+        elif b and b.get("description"):
+            guide_box.pack(before=dj_strat_label, fill="x")
+            rich_text(guide_text, [("Journal description\n", "sub"), (b["description"], "")])
+        else:
+            guide_box.pack_forget()
         dungeon_state["strategy_for"] = None
         dj_strat.delete("1.0", "end")
         if not b:
@@ -4606,9 +4738,7 @@ def launch(sv_dir):
         if dj_loot_tab.last_sort:
             dj_loot_tab.resort()
         text = (note_entry(e["name"]).get("bosses") or {}).get(b["name"], "")
-        dj_strat_label.configure(text="Strategy for %s%s" % (
-            b["name"], "  (the journal says: %s)" % b["description"]
-            if b.get("description") else ""))
+        dj_strat_label.configure(text="My strategy for " + b["name"])
         dj_strat.insert("1.0", text)
         dj_strat.edit_reset()
         dungeon_state["strategy_for"] = (e["name"], b["name"])
@@ -4675,6 +4805,20 @@ def launch(sv_dir):
         parts.append(("\n", ""))
 
         who_list = dj_people()
+        if e.get("raid"):
+            parts.append(("\nReadiness\n", "sub"))
+            plan = planner.get("obj")
+            for who in who_list:
+                parts.append(("%s · level %s\n" % (who, by_name[who]["level"]), ""))
+                if e["raid"] == "ONYXIA":
+                    completed = plan.completed.get(who, ()) if plan else ()
+                    status = instanceref.amulet_status(bags.get(who), equipment.get(who), completed)
+                    parts.append(("Drakefire Amulet: " + status + "\n", "dim"))
+            if not any(b["loot"] for b in bosses):
+                parts.append(("Raid loot data unavailable.\n", "dim"))
+        for title, guide, url in instanceref.ITINERARIES.get(e["name"], ()):
+            parts.extend([("\n" + title + "\n", "sub"), (guide + "\n", ""),
+                          ("Source · reviewed " + instanceref.REVIEWED + "\n", "", ("url", url))])
         here = {w: standing_for(e, w) for w in who_list}
         now = sorted((w for w in who_list if here[w] == "in range"),
                      key=lambda w: -by_name[w]["level"])
@@ -4728,6 +4872,11 @@ def launch(sv_dir):
                 if reward.get("name"):
                     local_names[reward["id"]] = reward["name"]
                 origins[reward["id"]].append(quest["name"])
+        def origin_for(who, iid):
+            slots = dj_scored.get(e["name"], {}).get(who, {}).get(iid, {})
+            row = next(iter(slots.values()), {})
+            return ", ".join(row.get("dungeon_origins", origins[iid]))
+
         ranked = []
         for who in who_list:
             for iid, gain in (fits or {}).get(who, {}).items():
@@ -4737,7 +4886,7 @@ def launch(sv_dir):
         ranked.sort()
         for late, neg, iid, who, when in ranked:
             name = local_names.get(iid) or item_name(iid)
-            origin = ", ".join(origins[iid])
+            origin = origin_for(who, iid)
             row = dj_up.add((name, origin, who, "%.1f" % -neg, when),
                             {"Item": name.lower(), "Source": origin, "Character": who,
                              "Gain": -neg, "When": (late, when)})
@@ -4760,8 +4909,8 @@ def launch(sv_dir):
             for late, neg, iid, who, when in (ranked[:3] if len(who_list) == 1 else []):
                 parts.append((local_names.get(iid) or item_name(iid), "",
                               ("call", lambda iid=iid, who=who: open_dj_upgrade(
-                                  iid, who, e["name"], ", ".join(origins[iid])))))
-                parts.append(("  +%.1f  ·  %s%s\n" % (-neg, ", ".join(origins[iid]),
+                                  iid, who, e["name"], origin_for(who, iid)))))
+                parts.append(("  +%.1f  ·  %s%s\n" % (-neg, origin_for(who, iid),
                               "  ·  " + when if late else ""), "dim"))
             parts.append(("View all upgrades\n", "", ("call", lambda: dj_pages.select(dj_up.frame))))
         own = note_entry(e["name"])
@@ -4797,9 +4946,9 @@ def launch(sv_dir):
                  r.get("base", 0), None, "Worn now", sid,
                  worn["item_id"] if worn else None, worn["quality"] if worn else None))
             columns.append(
-                (item_name(item_id), r.get("info"), r.get("base", 0) + r["gain"], r["gain"],
+                (item_name(item_id), r.get("info"), r.get("base", 0) + r.get("direct_gain", r["gain"]), r.get("direct_gain", r["gain"]),
                  origin, sid, item_id, cached.get("quality")))
-        where = " or ".join("+%.1f in the %s" % (by_slot[sid]["gain"], SLOT_NAMES.get(sid, "?"))
+        where = " or ".join("%+.1f directly in the %s" % (by_slot[sid].get("direct_gain", by_slot[sid]["gain"]), SLOT_NAMES.get(sid, "?"))
                             for sid in slots)
         intro = [("%s for %s\n" % (item_name(item_id), who), "head"),
                  ("%s points, from %s\n" % (where, dungeon), "dim"),
@@ -5109,8 +5258,51 @@ def launch(sv_dir):
         routes = note_entry(name).get("routes") or {}
         return routes.get(str(floor))
 
+    def select_route_step(_event):
+        steps = map_state.get("steps", ())
+        index = route_step.current()
+        if 0 <= index < len(steps):
+            leg = steps[index]
+            map_state["step"] = index
+            if leg["floor"] > len(dj_floor_pick.cget("values")):
+                return
+            dj_floor_pick.current(leg["floor"] - 1)
+            draw_map()
+
+    route_step.bind("<<ComboboxSelected>>", select_route_step)
+    trace_jobs = set()
+
+    def estimate_route(j, name, floor):
+        key = name, floor
+        if key in j._routes:
+            return j._routes[key]
+        job = j, name, floor
+        if job not in trace_jobs:
+            trace_jobs.add(job)
+            def worker():
+                try:
+                    j.route(name, floor)
+                except Exception:
+                    errlog.note()
+                    j._routes[key] = []
+                root.after(0, finished)
+            def finished():
+                trace_jobs.discard(job)
+                if j is the_journal() and dungeon_state["picked"] == name and current_floor() == floor:
+                    draw_map()
+            threading.Thread(target=worker, daemon=True).start()
+        return []
+
     def draw_map(_event=None):
+        if dj_pages.select() != str(dj_map_page) or not dj_map.winfo_ismapped():
+            return
         dj_map.delete("all")
+        variant_pick.set("")
+        variant_pick.configure(values=())
+        map_state["box"] = None
+        route_text.configure(text="")
+        route_step.configure(values=())
+        route_step.set("")
         map_state["markers"] = []
         e = picked_entry()
         j = the_journal()
@@ -5122,7 +5314,23 @@ def launch(sv_dir):
                                if not j else "The Dungeon Journal has no map of this "
                                "dungeon.")
             return
+        entry_notes = note_entry(e["name"])
+        active = entry_notes.get("active_route", "My route")
+        variant_pick.configure(values=[active] + sorted(entry_notes.get("route_variants", {})))
+        variant_pick.set(active)
         floor = current_floor()
+        if not j.floors(e["name"]):
+            dj_map_note.configure(text="Interior floor map unavailable.")
+            dj_reset.state(["disabled"])
+            dj_legend.configure(text="")
+            canvas_text = "The Dungeon Journal has no interior map of this %s." % (
+                "raid" if e.get("raid") else "dungeon")
+            itinerary = instanceref.ITINERARIES.get(e["name"], ())
+            if itinerary:
+                canvas_text += "\n\n" + "\n\n".join(title + "\n" + guide for title, guide, _ in itinerary)
+            dj_map.create_text(12, 12, anchor="nw", fill=theme.TEXT, width=max(150, dj_map.winfo_width()-24),
+                               font=theme.font(1), text=canvas_text)
+            return
         img = j.floor_image(e["name"], floor) if Image else None
         cw, ch = max(50, dj_map.winfo_width()), max(50, dj_map.winfo_height())
         if img is None:
@@ -5140,7 +5348,7 @@ def launch(sv_dir):
             x0, y0 = (cw - w) // 2, (ch - h) // 2
             dj_map.create_image(x0, y0, anchor="nw", image=map_state["photo"])
             box = (x0, y0, w, h)
-        map_state["box"] = box
+        map_state["box"] = box if img else None
         x0, y0, w, h = box
 
         def at(x, y):
@@ -5148,17 +5356,34 @@ def launch(sv_dir):
 
         m = j.maps.get(e["name"]) or {}
         own = own_route(e["name"], floor)
-        stops = [tuple(p) for p in own] if own else None
+        mode = route_mode.get()
+        steps = j.itinerary(e["name"])
+        authored = [s for s in steps if s["floor"] == floor]
+        show_own = dj_edit.get() or mode == "My route" or (mode == "Automatic" and own)
+        use_authored = not show_own and (mode == "Authored" or (mode == "Automatic" and authored))
+        stops = [tuple(p) for p in own] if own and show_own else None
+        if use_authored and steps:
+            labels = ["%d. Floor %d - %s" % (i, s["floor"], s.get("boss") or s.get("spot")
+                      or ("To floor %s" % s["to"] if s.get("to") else "Waypoint"))
+                      for i, s in enumerate(steps, 1)]
+            route_step.configure(values=labels)
+            index = map_state.get("step", 0)
+            if not 0 <= index < len(steps) or steps[index]["floor"] != floor:
+                index = next((i for i, s in enumerate(steps) if s["floor"] == floor), -1)
+            if index >= 0:
+                route_step.current(index)
+                route_text.configure(text=steps[index]["instruction"])
+        map_state["steps"] = steps
         if stops:
             # Your own route goes straight from stop to stop: you place as
             # many as the way needs.
             legs = [([a, b], True) for a, b in zip(stops, stops[1:])]
+        elif show_own:
+            legs = []
+        elif use_authored:
+            legs = [(s["points"], True) for s in authored if not s.get("teleport")]
         else:
-            try:
-                legs = j.route(e["name"], floor)
-            except Exception:
-                errlog.note()
-                legs = []
+            legs = estimate_route(j, e["name"], floor) if img else []
         r = px(3)
         for pts, ok in legs:
             flat = [c for p in pts for c in at(*p)]
@@ -5169,7 +5394,7 @@ def launch(sv_dir):
                                    joinstyle="round", arrow="last",
                                    arrowshape=(px(10), px(12), px(5)),
                                    dash=() if ok else (px(6), px(4)))
-        if own and dj_edit.get():
+        if stops and dj_edit.get():
             for n, (x, y) in enumerate(stops, 1):
                 cx, cy = at(x, y)
                 dj_map.create_oval(cx - r, cy - r, cx + r, cy + r, fill="#38e1ff",
@@ -5216,9 +5441,14 @@ def launch(sv_dir):
                           else []))))
             dj_map.tag_bind(tag, "<Leave>", lambda ev: (dj_map.configure(cursor=""),
                                                         hide_tip()))
-            legend.append("%s %s" % (n or "?", spot.get("name") or "?"))
-        dj_legend.configure(text="   ".join(legend))
-        if own:
+            if "%s %s" % (n or "?", spot.get("name") or "?") not in legend:
+                legend.append("%s %s" % (n or "?", spot.get("name") or "?"))
+        dj_legend.configure(text="   ".join(sorted(legend, key=lambda t: (not t.split()[0].isdigit(), int(t.split()[0]) if t.split()[0].isdigit() else 0))))
+        if use_authored:
+            dj_map_note.configure(text="Journal route" if authored else "No authored path on this floor.")
+        elif show_own and not stops:
+            dj_map_note.configure(text="No drawn stops on this floor.")
+        elif stops:
             dj_map_note.configure(text="Your route (%d stops)." % len(own) +
                                   ("  Click to add a stop, right-click to take the last "
                                    "off." if dj_edit.get() else ""))
@@ -5281,6 +5511,7 @@ def launch(sv_dir):
             show_bosses(e)
         dj_pages.select(dj_boss_page)
 
+    dj_map.bind("<Map>", lambda _: root.after_idle(draw_map))
     dj_map.bind("<Button-1>", map_click, add="+")
     dj_map.bind("<Button-3>", map_undo)
     dj_map.bind("<Configure>", lambda e: (map_state.get("after") and
@@ -8077,6 +8308,7 @@ def launch(sv_dir):
         dungeon_state["epoch"] = dungeon_state.get("epoch", 0) + 1
         dj_fits.clear()
         dj_later.clear()
+        dj_scored.clear()
         loot_gains.clear()
         dungeon_state["journal_tried"] = False
         dungeon_state["journal"] = None
@@ -8857,9 +9089,11 @@ def launch(sv_dir):
         dungeon_only.set(False)
         if dj_search.get():
             dj_search.set("")
+        notebook.select(dungeon_frame)
+        if dungeon_state.get("raids"):
+            dungeon_tab_shown()
         dungeon_state["picked"] = name
         dungeon_state["dirty"] = True
-        notebook.select(dungeon_frame)
         fill_dungeons(True)
 
     def open_search(query=None, _event=None):

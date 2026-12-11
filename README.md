@@ -189,10 +189,15 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   your own strategy for the boss), **Quests** (where each starts and ends, its rewards, each
   character's status, and the numbered chain of quests that leads to it, with who to talk to
   at each step), **Map** (the Dungeon Journal's map of each floor with the bosses marked and
-  a suggested route traced along its corridors, or a route of your own) and **Notes** (the
+  a route: the journal's own step-by-step route where it has one, otherwise one traced along
+  the map's corridors, or named routes of your own or your guild's) and **Notes** (the
   way through and trash tactics). Your notes and routes are kept in `dungeon-notes.json`.
   **Export strategy** saves one dungeon's notes, boss tactics and routes to a file to share
   with your guild; **Import strategy** shows what's new and what differs before applying it.
+- **Raids**: Forever's three raids (Barrow Deeps, Hyjal Summit, Onyxia's Lair) from the
+  Dungeon Journal, on the same pages as Dungeons. **Readiness** shows each character's level
+  and, for Onyxia, whether the Drakefire Amulet was seen worn, in the bags or in the bank.
+  Reviewed short guides (with their source) sit above your own strategy for a boss.
 - **Reputation & skills**: reputations, colour-coded by standing, and weapon skills. Pick one
   character in **Show** (or click a name at the top of the grid) for just theirs, with how
   far each faction is from the next standing. Click a character in the skills list for the
@@ -383,6 +388,9 @@ builds them.
 | `armory.py` | Character pictures from Blizzard's armory. |
 | `ahprice.py`, `Get-AHPrice.ps1` | Auctionator prices. |
 | `luasv.py` | Reads the addons' saved `.lua` files. |
+| `journal.py` | Reads the Dungeon Journal addon (bosses, loot, quests, maps, routes). |
+| `instanceref.py` | The Raids tab's list of raids and the short, sourced encounter guides. |
+| `dungeonshare.py` | Strategy export and import, and named routes. |
 | `addon\ForeverAltStatus\` | The companion addon. |
 
 ## Licence
