@@ -41,7 +41,8 @@ rest still works without it.
 | **Forever Alt Status** | Recommended | Weapon skills, recipes with their reagents, what vendors charge, and what profession trainers teach. It's in the `addon` folder here. |
 | **Questie** | For upgrades and Zones | Which quests each character has done and how long they took, the quest rewards, levels and XP, and where quest givers and monsters are. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances. |
-| **Dungeon Journal** | For the Dungeons tab | Each dungeon's bosses, loot, quests and maps. |
+| **Dungeon Journal** | For the Dungeons and Raids tabs | Each dungeon's bosses, loot, quests and maps, entrance spots, and the walking paths used for directions to an entrance. |
+| **OpenMap** | Optional | Its map data already comes with the program; an installed copy is read instead in case it's newer. |
 | **SkillUp Forever** | Optional | When recipes can be learned (trainer or recipe item) on the Market tab. |
 | **Skillet** | Optional | Which reagents vendors sell. |
 | **AltsForever** | Optional | Another source of weapon skills and recipes. |
@@ -92,9 +93,9 @@ pictures or stats for items it hasn't downloaded before.
   Escape closes the details panel.
 - **View > Settings...** (Ctrl+,) has every setting in one window. On the Market tab, hover
   over an item, a profession or How to learn for a tooltip; Settings turns them off.
-- **Help > Check for updates** tells you when a newer version is out. To update, download
-  the new zip and unzip it over this folder; your settings stay. What changed is in
-  `CHANGELOG.md`.
+- **Help > Check for updates** tells you when a newer version is out. An installed copy
+  updates itself (**Help > Install version X...**); with the portable zip, unzip the new one
+  over this folder. Your settings stay either way. What changed is in `CHANGELOG.md`.
 - If something goes wrong, **Help > Open the error log** shows `altstatus-error.log`, and
   **Help > Report a problem...** opens a problem report on GitHub with your version filled
   in (you need a free GitHub account to send it).
