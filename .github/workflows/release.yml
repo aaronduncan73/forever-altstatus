@@ -56,6 +56,7 @@ jobs:
           # The PDF if it was made, otherwise the Markdown it comes from.
           if (Test-Path "Read Me.pdf") { Copy-Item "Read Me.pdf" release\ } else { Copy-Item README-windows.md release\README.md }
           Copy-Item -Recurse addon release\addon
+          Copy-Item -Recurse data release\data
           Compress-Archive -Path release\* -DestinationPath ForeverAltStatus-windows.zip
 
       - name: Keep the build (Run workflow)

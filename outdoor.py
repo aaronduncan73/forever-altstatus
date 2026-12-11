@@ -1,4 +1,5 @@
-"""Optional OpenMap Forever baked artwork. All pixels are read from the user's AddOns."""
+"""Zones and entrances, and OpenMap's terrain tiles: an installed OpenMap's, else the copies
+bundled in data/terrain."""
 import math
 from pathlib import Path
 from urllib.parse import quote_plus
@@ -52,6 +53,23 @@ ZONES = {
     2548: ('Riverglades', (0, -9700.0, -6741.666, -6466.666, -1891.666)),
     2652: ("Shen'dralas", (1, -3266.666, -25.0, -1900.0, 2025.0)),
 }
+
+
+def _terrain():
+    """data/terrain beside the program (beside the .exe when built): OpenMap's
+    terrain tiles, bundled (tools/make_terrain.py)."""
+    import sys
+    here = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+    return here / "data" / "terrain"
+
+
+TERRAIN = _terrain()
+
+
+def terrain_available(addons=None):
+    """Whether the terrain view has tiles: an installed OpenMap's or the bundled ones."""
+    return TERRAIN.is_dir() or bool(addons) and (
+        Path(addons) / "OpenMap/Media/Textures/Forever/MapMiniLOD").is_dir()
 
 
 def zone_id(name):
@@ -117,9 +135,13 @@ def render_bounds(addons, bounds, max_width=640):
     """Crop the Forever terrain minimap to (continent, south, east, north,
     west) in world yards, scaled to max_width (wider or narrower than the
     tiles; None keeps the tiles' own scale), or None without OpenMap's terrain."""
-    directory = Path(addons) / "OpenMap/Media/Textures/Forever/MapMiniLOD"
-    if not directory.is_dir():
+    sources = [(TERRAIN, "jpg")]
+    if addons:
+        sources.insert(0, (Path(addons) / "OpenMap/Media/Textures/Forever/MapMiniLOD", "tga"))
+    sources = [(d, ext) for d, ext in sources if d.is_dir()]
+    if not sources:
         return None
+    directory, ext = sources[0]
     from PIL import Image
     continent, south, east, north, west = bounds
     # OpenMap's Close.lua ShowLOD: map columns run against world Y,
@@ -130,7 +152,7 @@ def render_bounds(addons, bounds, max_width=640):
     image = Image.new("RGBA", (right - left, bottom - top))
     for row in range(top // 256, math.ceil(bottom / 256)):
         for col in range(left // 256, math.ceil(right / 256)):
-            path = directory / f"{continent}_4_{col}_{row}.tga"
+            path = directory / f"{continent}_4_{col}_{row}.{ext}"
             if path.is_file():
                 with Image.open(path) as tile:
                     if tile.size != (256, 256):

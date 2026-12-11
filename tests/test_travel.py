@@ -76,9 +76,10 @@ class TravelTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
         self.addCleanup(self.dir.cleanup)
-        patcher = patch.dict(outdoor.ZONES, ZONES)
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        for patcher in (patch.dict(outdoor.ZONES, ZONES),
+                        patch.object(outdoor, "TERRAIN", Path(self.dir.name) / "no-terrain")):
+            patcher.start()
+            self.addCleanup(patcher.stop)
         travel._cache.clear()
         base = Path(self.dir.name) / "OpenMap/Data/Forever"
         base.mkdir(parents=True)
@@ -102,7 +103,15 @@ class TravelTest(unittest.TestCase):
         self.assertEqual(self.om.find("old mill"), (0, 2500.0, 0.0))
         self.assertEqual(self.om.find("Capital"), (0, 3000.0, 0.0))
         self.assertEqual(self.om.place_name((0, 50.0, 0.0)), "Harbour")
-        self.assertFalse(travel.OpenMap(None))
+        self.assertFalse(travel.OpenMap(None, bundled=self.dir.name + "/none"))
+
+    def test_bundled_copy_is_used_without_the_addon(self):
+        travel._cache.clear()
+        om = travel.OpenMap(None)
+        self.assertEqual(om.source, travel.BUNDLED)
+        self.assertGreater(len(om.nodes), 50)
+        self.assertGreater(len(om.transports), 10)
+        self.assertTrue(any(name == "Onyxia's Lair" for name, *_ in om.instances))
 
     def test_positions(self):
         self.assertEqual(travel.to_world(9001, 0.5, 0.5), (0, 1000.0, 0.0))
@@ -148,7 +157,8 @@ class TravelTest(unittest.TestCase):
 
     def test_no_way(self):
         self.assertIsNone(travel.plan(self.om, None, (1, 0, 0)))
-        self.assertIsNone(travel.plan(travel.OpenMap(None), (0, 0, 0), (1, 0, 0)))
+        self.assertIsNone(travel.plan(travel.OpenMap(None, bundled=self.dir.name + "/none"),
+                                      (0, 0, 0), (1, 0, 0)))
 
     def test_focus_narrows_big_zones_only(self):
         small = (0, 0, 0, 5000, 5000)
@@ -158,8 +168,38 @@ class TravelTest(unittest.TestCase):
         self.assertEqual((n, w), (10000, 10000))
         self.assertEqual((n - s, w - e), (4500, 4500))
 
-    def test_draw_without_terrain_is_none(self):
-        self.assertIsNone(travel.draw_map(self.dir.name, self.om, 9001, 300))
+    def test_clean_map_needs_no_terrain(self):
+        try:
+            import PIL  # noqa: F401
+        except ImportError:
+            self.skipTest("Pillow unavailable")
+        clean = travel.draw_map(self.dir.name, self.om, 9001, 300)
+        self.assertEqual(clean.size, (300, 450))
+        # Asking for terrain without OpenMap's tiles falls back to the clean map.
+        self.assertEqual(travel.draw_map(self.dir.name, self.om, 9001, 300, style="terrain").size,
+                         (300, 450))
+        empty = travel.OpenMap(None, bundled=self.dir.name + "/none")
+        self.assertIsNone(travel.draw_map(self.dir.name, empty, 9001, 300))
+
+    def test_bundled_terrain(self):
+        try:
+            import PIL  # noqa: F401
+        except ImportError:
+            self.skipTest("Pillow unavailable")
+        with patch.object(outdoor, "TERRAIN", outdoor._terrain()):
+            self.assertTrue(outdoor.terrain_available(None))
+            image = outdoor.render(None, 1445, 200)       # Dustwallow Marsh, no addon
+            self.assertIsNotNone(image)
+            self.assertEqual(image.width, 200)
+
+    def test_outline_decoding(self):
+        loops = travel.outline(9001, "AAAA//// AAAA////")
+        self.assertEqual(len(loops), 0)          # two-point loops are dropped
+        loops = travel.outline(9001, "AAAA//AA////")
+        self.assertEqual(len(loops), 1)
+        (c, X, Y) = loops[0][0]
+        self.assertEqual(c, 0)
+        self.assertAlmostEqual(Y, 2000 - (-0.125) * 4000)   # x = -0.125 of the zone
 
     def test_draw_labels_on_terrain(self):
         try:
@@ -174,7 +214,7 @@ class TravelTest(unittest.TestCase):
         journey = travel.plan(self.om, (0, 3000.0, 0.0), (1, -1500.0, 0.0), side=1,
                               nets=self.nets)
         image = travel.draw_map(self.dir.name, self.om, 9002, 400, (1, -1500.0, 0.0),
-                                "Dragon Den", journey, 1)
+                                "Dragon Den", journey, 1, style="terrain")
         self.assertEqual(image.width, 400)
         colours = {image.getpixel((x, y))[:3] for x in range(0, 400, 3) for y in range(0, image.height, 3)}
         self.assertIn((56, 232, 255), colours)   # the cyan walk

@@ -1,5 +1,16 @@
 # What's new
 
+## 1.34.0
+
+- **No OpenMap addon needed.** The flight points, boats, zeppelins, place names and terrain the
+  entrance and outdoor maps use now come with the app (OpenMap's data, MIT, credited in
+  `data/openmap`), so directions work for friends without installing anything more. An
+  installed OpenMap is still read first, in case it's newer.
+- **Clean maps.** Entrance and outdoor maps are now drawn in a clear, flat style like the
+  game's own maps: land and sea, each zone's places outlined, roads, and dark labels. The
+  painted terrain is still there: switch with the link under the map or in View > Settings >
+  Outdoor maps.
+
 ## 1.33.0
 
 - **Your own map picture.** For a dungeon or raid the Dungeon Journal has no interior map of

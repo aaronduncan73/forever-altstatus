@@ -63,7 +63,6 @@ check** in the window shows which were found.
 | **Skillet** | Optional | Which reagents vendors sell, and recipe names, reagents and colour levels for characters the companion addon hasn't seen yet. |
 | **AltsForever** | Optional | Another source of weapon skills, professions, recipes and reputations, for characters the companion addon hasn't seen. |
 | **Baganator** (includes **Syndicator**) | Optional | Which bag items are soulbound. Where it's installed, its bags, bank and mail are used ahead of Altoholic's. |
-| **OpenMap** | Optional | Terrain, flight points, boats, zeppelins and place names for the Entrance map and Outdoor map views, and the directions to an entrance. Read from your copy; nothing of it is bundled. |
 | **Auctionator** | Optional | Auction house prices: the Market tab, worth on the Items and Bags tabs, and `altstatus-cmdline.exe price`. |
 
 ### Installing the Forever Alt Status addon
@@ -203,7 +202,8 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   selected character from where they last logged out or quested: flights, boats or
   zeppelins, and the walk in, drawn in cyan on a labelled map (zones, places, flight points,
   docks and other entrances). **Outdoor map** on Zones opens the selected zone's labelled
-  map. Terrain, flights and boats come from a local OpenMap install, the walk in from the
+  map. Maps are drawn clean by default; View > Settings switches to the painted terrain. Flight
+  points, boats, place names and terrain come bundled from OpenMap, the walk in from the
   Dungeon Journal's walking network. The panel also links to the interactive world map.
 - **Raids**: Forever's three raids (Barrow Deeps, Hyjal Summit, Onyxia's Lair) from the
   Dungeon Journal, on the same pages as Dungeons. **Readiness** shows each character's level
@@ -401,7 +401,8 @@ builds them.
 | `luasv.py` | Reads the addons' saved `.lua` files. |
 | `journal.py` | Reads the Dungeon Journal addon (bosses, loot, quests, maps, routes). |
 | `instanceref.py` | The Raids tab's list of raids and the short, sourced encounter guides. |
-| `outdoor.py` | Entrance and outdoor maps: zone bounds, entrance pins, and terrain from the OpenMap addon if installed. |
+| `outdoor.py` | Entrance and outdoor maps: zone bounds, entrance pins and terrain tiles. |
+| `data/` | Bundled map data from OpenMap (MIT): flight points, boats and places (`openmap`), terrain tiles (`terrain`) and the coastline (`landmask`). `tools/` rebuilds the last two from an OpenMap copy. |
 | `travel.py` | Directions to an entrance (flights, boats, the walk in over the Dungeon Journal's walking network) and the labelled outdoor map. |
 | `dungeonshare.py` | Strategy export and import, and named routes. |
 | `addon\ForeverAltStatus\` | The companion addon. |
@@ -409,3 +410,7 @@ builds them.
 ## Licence
 
 MIT: use, change and share it freely. See [LICENSE](LICENSE).
+
+The map data in `data/` comes from [OpenMap](https://github.com/openmap-world/openmap)
+(© 2026 OpenMap contributors, MIT; see `data/openmap/LICENSE.txt`). Its authors note that
+the terrain art is Blizzard's.

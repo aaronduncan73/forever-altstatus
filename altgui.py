@@ -3690,14 +3690,15 @@ def launch(sv_dir):
             except Exception:
                 errlog.note()
         elif goal and not om:
-            parts.append(("Install OpenMap for flight points, boats and directions.\n", None))
+            parts.append(("Flight points and boats are missing (data/openmap).\n", None))
         parts.append(("Open interactive world map\n", "link", ("url", outdoor.web_map(map_id, spot))))
         image = None
         try:
             if addons and map_id in outdoor.ZONES:
                 text.update_idletasks()
                 width = min(720, max(240, text.winfo_width() - 35))
-                image = travel.draw_map(addons, om, map_id, width, goal, instance or "", journey, side)
+                image = travel.draw_map(addons, om, map_id, width, goal, instance or "", journey, side,
+                                        style=map_style())
             if image:
                 from PIL import ImageTk
                 text.outdoor_photo = ImageTk.PhotoImage(image, master=text)
@@ -3705,7 +3706,16 @@ def launch(sv_dir):
             errlog.note()
             image = None
         if image:
-            parts.append(("Terrain from OpenMap • north up • ", None))
+            terrain = map_style() == "terrain" and terrain_ready(addons)
+            parts.append(("Terrain from OpenMap" if terrain else
+                          "Drawn from OpenMap's open map data", None))
+            parts.append((" • north up • ", None))
+            if terrain_ready(addons):
+                parts.append(("show the %s map" % ("clean" if terrain else "terrain"), "link",
+                              ("call", lambda: (set_map_style("clean" if terrain else "terrain"),
+                                                nav["stack"].pop() if nav["stack"] else None,
+                                                open_outdoor(zone, instance, who)))))
+                parts.append(("\n", None))
             parts.append(("\u25cf", "fp_a"))
             parts.append(("\u25cf", "fp_h"))
             parts.append(("\u25cf", "fp_n"))
@@ -3713,9 +3723,7 @@ def launch(sv_dir):
                           "\u25a0 boats and zeppelins  \u25c6 other instances  \u2605 entrance  "
                           "cyan: the walk in\n", None))
         elif map_id in outdoor.ZONES:
-            parts.extend([("Local terrain unavailable. ", None),
-                          ("OpenMap for WoW Forever\n", "link",
-                           ("url", "https://www.curseforge.com/wow/addons/openmap"))])
+            parts.append(("No map could be drawn for this zone.\n", "dim"))
         rich_text(text, parts)
         text.tag_configure("fp_a", foreground=travel.FACTION_COLOUR[1])
         text.tag_configure("fp_h", foreground=travel.FACTION_COLOUR[2])
@@ -3724,6 +3732,17 @@ def launch(sv_dir):
             text.configure(state="normal")
             text.image_create("end", image=text.outdoor_photo)
             text.configure(state="disabled")
+
+    def map_style():
+        return settings.get("map_style", "clean")
+
+    def set_map_style(style):
+        settings["map_style"] = style
+        save_settings(settings)
+
+    def terrain_ready(addons):
+        import outdoor
+        return outdoor.terrain_available(addons)
 
     def outdoor_journey(om, addons, who, goal, instance, parts):
         """Add the way for `who` to reach goal to parts; returns (journey, side)."""
@@ -9281,6 +9300,14 @@ def launch(sv_dir):
                         command=save_flip).pack(side="left", padx=6)
             ttk.Label(row, text=unit).pack(side="left")
             variable.trace_add("write", save_flip)
+        section("Outdoor maps")
+        style_var = tk.StringVar(value=map_style())
+        styles = ttk.Frame(body)
+        styles.pack(anchor="w")
+        for value, text in (("clean", "Clean (drawn, easy to read)"),
+                            ("terrain", "Terrain (OpenMap's painted terrain)")):
+            ttk.Radiobutton(styles, text=text, value=value, variable=style_var,
+                            command=lambda v=value: set_map_style(v)).pack(side="left", padx=(0, 12))
         section("Text size")
         sizes = ttk.Frame(body)
         sizes.pack(anchor="w")

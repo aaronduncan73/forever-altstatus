@@ -4,10 +4,12 @@ outdoor map.
 Everything is read at runtime from addons the player already has:
   * OpenMap (MIT): flight points and flight paths (Data/Forever/FlightData.lua),
     boats, zeppelins and instance entrances (Places.lua), and named subzones
-    (Explore.lua).
+    (Explore.lua): an installed addon's copies, else the ones bundled in
+    data/openmap.
   * ForeverDungeonJournal: its walking network (Data/WalkNet.lua), for the
     path from the last flight point or dock to the entrance.
-Nothing from either addon is copied into this repository.
+Only OpenMap's data tables are bundled (MIT); nothing of the Dungeon
+Journal, which has no licence, is copied.
 
 Coordinates are world yards (continent, X, Y) as the game and both addons use
 them: X grows to the north, Y grows to the west.
@@ -133,8 +135,33 @@ def _places(text):
     return transports, instances
 
 
+_B64 = {ch: i for i, ch in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/")}
+
+
+def outline(map_id, code):
+    """OpenMap's outline code -> [[(c, X, Y), ...], ...] world loops. Each
+    point is four base-64 characters: across, then down, each
+    n / 4095 * 1.25 - 0.125 of the zone map; loops are split by spaces."""
+    loops = []
+    for part in code.split():
+        points = []
+        for i in range(0, len(part) - 3, 4):
+            try:
+                a = _B64[part[i]] * 64 + _B64[part[i + 1]]
+                b = _B64[part[i + 2]] * 64 + _B64[part[i + 3]]
+            except KeyError:
+                break
+            spot = to_world(map_id, a / 4095 * 1.25 - 0.125, b / 4095 * 1.25 - 0.125)
+            if spot:
+                points.append(spot)
+        if len(points) >= 3:
+            loops.append(points)
+    return loops
+
+
 def _explore(text):
-    """[(name, map_id, (c, X, Y))] for each named piece of a zone map."""
+    """[(name, map_id, (c, X, Y))] for each named piece of a zone map; the
+    pieces' outlines are kept in _OUTLINES[(map_id, name)]."""
     art_map = {}
     for m in re.finditer(r"\[\d+\] = \{ (\d+), (\d+) \}", text.partition("pieces = {")[0]):
         art_map[int(m[2])] = int(m[1])
@@ -145,19 +172,41 @@ def _explore(text):
         if head:
             art = int(head[1])
             continue
-        m = re.match(r'\s*\["[^"]+"\] = \{ \d+, \{[^}]*\}, %s, %s,.*--\s*(.+?)\s*$' % (_NUM, _NUM), line)
+        m = re.match(r'\s*\["[^"]+"\] = \{ \d+, \{[^}]*\}, %s, %s,(?: "([^"]*)")?.*--\s*(.+?)\s*$'
+                     % (_NUM, _NUM), line)
         if m and art in art_map:
             spot = to_world(art_map[art], float(m[1]), float(m[2]))
             if spot:
-                found.append((m[3], art_map[art], spot))
+                found.append((m[4], art_map[art], spot))
+                if m[3]:
+                    _OUTLINES[(art_map[art], m[4])] = m[3]
     return found
 
 
-class OpenMap:
-    """OpenMap's Forever data, or empty lists when it isn't installed."""
+_OUTLINES = {}
 
-    def __init__(self, addons):
-        base = Path(addons) / "OpenMap/Data/Forever" if addons else Path("/nonexistent")
+
+def _bundled():
+    """data/openmap beside the program (beside the .exe when built)."""
+    import sys
+    here = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+    return here / "data" / "openmap"
+
+
+BUNDLED = _bundled()
+
+
+class OpenMap:
+    """OpenMap's Forever data: an installed OpenMap addon's when there is one
+    (it may be newer), else the copy bundled in data/openmap (MIT)."""
+
+    def __init__(self, addons, bundled=None):
+        installed = Path(addons) / "OpenMap/Data/Forever" if addons else None
+        if installed is not None and (installed / "FlightData.lua").is_file():
+            base = installed
+        else:
+            base = BUNDLED if bundled is None else Path(bundled)
+        self.source = base
         self.nodes, self.paths = _cached(base / "FlightData.lua", _flights) or ({}, [])
         self.transports, self.instances = _cached(base / "Places.lua", _places) or ([], [])
         self.subzones = _cached(base / "Explore.lua", _explore) or []
@@ -589,6 +638,7 @@ def _passing(om, leg):
 # ---------------------------------------------------------------- drawing
 
 FACTION_COLOUR = {1: "#5aa0ff", 2: "#ff5a4a", 3: "#7ddc6a"}
+FACTION_INK = {1: "#1d56b0", 2: "#a8221a", 3: "#2a7a1c"}       # the same on the clean map
 
 
 def _font(size, bold=False):
@@ -641,9 +691,108 @@ def focus(bounds, spots, big=7000, span=4500, margin=0.15):
     return c, s2, e2, n2, w2
 
 
-def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey=None, side=3):
-    """The outdoor terrain around a zone with landmarks and the journey's
-    final walk. Returns a PIL image or None without OpenMap's terrain."""
+SEA = (46, 72, 86)
+LAND = (196, 180, 140)
+LAND_HERE = (222, 208, 170)
+LAND_TONES = ((196, 180, 140), (186, 176, 138), (200, 176, 134), (190, 184, 146))  # tell zones apart
+EDGE = (150, 132, 98)
+ROAD = (122, 98, 62)
+
+
+COAST = (84, 74, 52)
+LAND_ORIGIN = {0: (1280, 1280), 1: (0, 0)}    # see tools/make_landmask.py
+
+
+def land_mask(bounds, W, H):
+    """The bundled coastline (data/landmask) cropped to the view and scaled
+    to W x H: 255 land, 0 sea. None when it isn't there."""
+    c, south, east, north, west = bounds
+    path = BUNDLED.parent / "landmask" / ("land%d.png" % c)
+    if c not in LAND_ORIGIN or not path.is_file():
+        return None
+    from PIL import Image
+    key = ("landmask", c)
+    hit = _cache.get(key)
+    if hit is None:
+        with Image.open(path) as im:
+            hit = _cache[key] = im.convert("L")
+
+    def pixel(yards):
+        return (32 - yards / (1600 / 3)) * 64
+
+    ox, oy = LAND_ORIGIN[c]
+    box = (pixel(west) - ox, pixel(north) - oy, pixel(east) - ox, pixel(south) - oy)
+    part = hit.transform((max(1, W // 2), max(1, H // 2)), Image.Transform.EXTENT, box,
+                         Image.Resampling.BILINEAR)
+    from PIL import ImageFilter
+    part = part.resize((W, H), Image.Resampling.BILINEAR).filter(ImageFilter.GaussianBlur(1.5))
+    return part.point(lambda v: 255 if v > 127 else 0)
+
+
+def clean_base(om, bounds, width, map_id, nets=None):
+    """A clear, flat map of the view drawn from OpenMap's place outlines (no
+    game art): sea, land, the zone's places a shade lighter, thin borders
+    between places, and roads from the walking network when there is one."""
+    from PIL import Image, ImageDraw, ImageFilter
+    c, south, east, north, west = bounds
+    W = int(width)
+    H = max(1, round(W * (north - south) / (west - east)))
+
+    def px(X, Y):
+        return (west - Y) / (west - east) * W, (north - X) / (north - south) * H
+
+    pieces = []
+    for name, zid, spot in om.subzones:
+        code = _OUTLINES.get((zid, name))
+        if spot[0] != c or not code:
+            continue
+        for loop in outline(zid, code):
+            pts = [px(X, Y) for _c, X, Y in loop]
+            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+            if max(xs) < 0 or min(xs) > W or max(ys) < 0 or min(ys) > H:
+                continue
+            pieces.append((zid, pts))
+    mask = land_mask(bounds, W, H)
+    if mask is None:
+        # No coastline: the places, grown a little to close the gaps between them.
+        mask = Image.new("L", (W, H), 0)
+        mdraw = ImageDraw.Draw(mask)
+        for _zid, pts in pieces:
+            mdraw.polygon(pts, fill=255)
+        grow = max(3, (W // 90) | 1)
+        mask = mask.filter(ImageFilter.MaxFilter(grow)).filter(ImageFilter.GaussianBlur(grow / 2))
+        mask = mask.point(lambda v: 255 if v > 110 else 0)
+    land = Image.new("RGBA", (W, H), LAND + (255,))
+    ldraw = ImageDraw.Draw(land)
+    for zid, pts in pieces:
+        fill = LAND_HERE if zid == map_id else LAND_TONES[zid % len(LAND_TONES)]
+        ldraw.polygon(pts, fill=fill, outline=EDGE)
+    image = Image.new("RGBA", (W, H), SEA + (255,))
+    image.paste(land, (0, 0), mask)
+    coast = mask.filter(ImageFilter.FIND_EDGES).point(lambda v: 255 if v > 60 else 0)
+    image.paste(Image.new("RGBA", (W, H), COAST + (255,)), (0, 0), coast)
+    draw = ImageDraw.Draw(image)
+    # Roads.
+    net = (nets or {}).get(c)
+    if net is not None:
+        X, Y = net.X, net.Y
+        for e in range(len(net.A)):
+            if net.C[e] > net.L[e] * 0.85:      # roads cost less than open ground
+                continue
+            a, b = net.A[e], net.B[e]
+            if not (south <= X[a] <= north and east <= Y[a] <= west) and \
+                    not (south <= X[b] <= north and east <= Y[b] <= west):
+                continue
+            draw.line([px(X[a], Y[a]), px(X[b], Y[b])], fill=ROAD, width=2)
+    return image
+
+
+def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey=None, side=3,
+             style="clean"):
+    """The map around a zone with landmarks and the journey's final walk:
+    style "clean" (drawn from OpenMap's data) or "terrain" (OpenMap's terrain
+    tiles, installed or bundled, falling back to clean). None when there
+    is nothing to draw it from."""
     extra = []
     walk = None
     if journey:
@@ -657,9 +806,12 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
     bounds = view_bounds(map_id, extra)
     if entrance and entrance[0] == bounds[0]:
         bounds = focus(bounds, [entrance] + extra)
-    image = outdoor.render_bounds(addons, bounds, width)
+    image = outdoor.render_bounds(addons, bounds, width) if style == "terrain" else None
+    terrain = image is not None
     if image is None:
-        return None
+        if not om.subzones:
+            return None
+        image = clean_base(om, bounds, width, map_id, walknets(addons))
     from PIL import ImageDraw
     c, south, east, north, west = bounds
     W, H = image.size
@@ -673,12 +825,19 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
 
     # Darken a little so labels read on bright terrain.
     from PIL import Image
-    sea = Image.new("RGBA", image.size, (8, 14, 11, 255))
-    image = Image.alpha_composite(sea, image.convert("RGBA"))
-    image = Image.alpha_composite(image, Image.new("RGBA", image.size, (0, 0, 0, 50)))
+    if terrain:
+        sea = Image.new("RGBA", image.size, (8, 14, 11, 255))
+        image = Image.alpha_composite(sea, image.convert("RGBA"))
+        image = Image.alpha_composite(image, Image.new("RGBA", image.size, (0, 0, 0, 50)))
     draw = ImageDraw.Draw(image)
     small, normal, big = _font(11), _font(12, True), _font(15, True)
     taken = [(W - 30, 0, W, 44)]      # the north arrow
+    # Terrain: light text with a dark halo. Clean: dark ink on a light halo, as on the game's maps.
+    halo = "#000000" if terrain else "#f4ecd6"
+    ink = {"zone": "#ffe7a0", "near": "#f3c860", "place": "#ffffff", "dock": "#e8e8e8",
+           "instance": "#d9b8ff", "entrance": "#ffdc52"} if terrain else \
+          {"zone": "#3b2408", "near": "#6b4512", "place": "#2c2414", "dock": "#1d3c52",
+           "instance": "#5b2a86", "entrance": "#8a5a00"}
 
     def free(box):
         return all(box[2] < t[0] or box[0] > t[2] or box[3] < t[1] or box[1] > t[3] for t in taken)
@@ -698,7 +857,7 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
             return False
         taken.append(box)
         draw.text((x, y), text, font=font, fill=fill, anchor=anchor,
-                  stroke_width=stroke, stroke_fill="#000000")
+                  stroke_width=stroke, stroke_fill=halo)
         return True
 
     def beside(x, y, text, font, fill, gap=8, force=False):
@@ -726,7 +885,7 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
             star.append((x + r * math.sin(a), y - r * math.cos(a)))
         draw.polygon(star, fill="#ffdc52", outline="#000000")
         taken.append((x - 9, y - 9, x + 9, y + 9))
-        label(x + 11, y + 4, entrance_name or "Entrance", normal, "#ffdc52", force=True)
+        label(x + 11, y + 4, entrance_name or "Entrance", normal, ink["entrance"], force=True)
     # Flight points, the walk's start first.
     def first(spot):
         return not (walk and yards(spot, walk["start"]) < 80)
@@ -734,9 +893,9 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
         if where[0] != c or not inside(*where[1:]):
             continue
         x, y = px(*where[1:])
-        colour = FACTION_COLOUR.get(f & 3 or 3, "#ffffff")
+        colour = (FACTION_COLOUR if terrain else FACTION_INK).get(f & 3 or 3, "#ffffff")
         if side in (1, 2) and not f & side:
-            colour = "#9a9a9a"
+            colour = "#9a9a9a" if terrain else "#6f6a60"
         draw.ellipse((x - 4, y - 4, x + 4, y + 4), fill=colour, outline="black", width=1)
         taken.append((x - 4, y - 4, x + 4, y + 4))
         beside(x, y, name, small, colour, force=bool(walk) and yards(where, walk["start"]) < 80)
@@ -754,14 +913,14 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
         where = om.place_name(there, 600) or (outdoor.ZONES.get(zone_at(*there), ("",))[0]
                                               if there[0] in (0, 1) else "Zephras Isle")
         text = "%s to %s" % (kind.capitalize(), where) if where else kind.capitalize()
-        beside(x, y, text, small, "#e8e8e8", force=bool(walk) and yards(here, walk["start"]) < 80)
+        beside(x, y, text, small, ink["dock"], force=bool(walk) and yards(here, walk["start"]) < 80)
     # Other instance entrances.
     for name, where, raid, low, high in om.instances:
         if where[0] != c or not inside(*where[1:]) or (entrance and yards(where, entrance) < 120):
             continue
         x, y = px(*where[1:])
         draw.polygon([(x, y - 5), (x + 5, y), (x, y + 5), (x - 5, y)], fill="#c58cff", outline="black")
-        beside(x, y, name, small, "#d9b8ff")
+        beside(x, y, name, small, ink["instance"])
     # Zone names, at the middle of their named places in view (zone maps'
     # rectangles overlap a lot, so their middles mislead): the zone shown first.
     order = sorted(outdoor.ZONES, key=lambda z: z != map_id)
@@ -782,15 +941,16 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
             continue
         x, y = px(X, Y)
         if zid == map_id:
-            label(x, y, zname.upper(), big, "#ffe7a0", anchor="ms", force=True)
+            label(x, y, zname.upper(), big, ink["zone"], anchor="ms", force=True)
         else:
-            label(x, y, zname, normal, "#f3c860", anchor="ms")
+            label(x, y, zname, normal, ink["near"], anchor="ms")
     # Named subzones, where there's room.
     for name, zid, where in om.subzones:
         if where[0] == c and inside(*where[1:], -10):
             x, y = px(*where[1:])
-            label(x, y, name, small, "#ffffff", anchor="ms", stroke=2)
+            label(x, y, name, small, ink["place"], anchor="ms", stroke=2)
     # North arrow.
     draw.polygon([(W - 18, 8), (W - 24, 24), (W - 18, 20), (W - 12, 24)], fill="#ffffff", outline="black")
-    draw.text((W - 18, 38), "N", font=normal, fill="#ffffff", anchor="ms", stroke_width=2, stroke_fill="black")
+    draw.text((W - 18, 38), "N", font=normal, fill="#ffffff", anchor="ms", stroke_width=2,
+              stroke_fill="black")
     return image

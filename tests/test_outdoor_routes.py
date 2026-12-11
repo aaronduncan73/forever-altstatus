@@ -68,7 +68,8 @@ class OutdoorTests(unittest.TestCase):
         self.assertIsNone(outdoor.zone_id("Unknown"))
 
     def test_missing_art(self):
-        with tempfile.TemporaryDirectory() as d:
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d, patch.object(outdoor, "TERRAIN", Path(d) / "none"):
             self.assertIsNone(outdoor.render(d, 1445))
             self.assertIsNone(outdoor.render(d, None))
 
