@@ -19,9 +19,18 @@ def select_route_variant(entry, name):
     if old == name:
         return
     variants = entry.setdefault("route_variants", {})
-    variants[old] = entry.get("routes", {})
+    if "active_route" in entry or entry.get("routes"):
+        variants[old] = entry.get("routes", {})
     entry["routes"] = variants.pop(name, {})
     entry["active_route"] = name
+
+
+def variants(entry):
+    result = dict(entry.get("route_variants", {}))
+    active = entry.get("active_route", "My route")
+    if entry.get("routes") or "active_route" in entry:
+        result[active] = entry.get("routes", {})
+    return result
 
 
 def floor_signature(floor):
@@ -111,8 +120,59 @@ def pack(name, entry, floors, include_routes=True):
     return validate({"format": FORMAT, "version": 1, "dungeon": name, "notes": notes, "routes": routes})
 
 
-def write(path, doc):
-    data = (json.dumps(validate(doc), ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
+ROUTE_FORMAT = "forever-altstatus.map-route"
+
+
+def validate_route(doc):
+    _object(doc, ("format", "version", "dungeon", "name", "routes"))
+    if doc.get("format") != ROUTE_FORMAT or not _text(doc.get("name"), 100).strip():
+        raise ValueError("Choose an exported map route.")
+    validate(dict(format=FORMAT, version=doc.get("version"), dungeon=doc.get("dungeon"),
+                  routes=doc.get("routes"), notes={}))
+    if not doc["routes"]:
+        raise ValueError("The route has no drawn stops.")
+    return doc
+
+
+def pack_route(name, entry, floors):
+    doc = pack(name, {"routes": entry.get("routes", {})}, floors)
+    return validate_route(dict(format=ROUTE_FORMAT, version=1, dungeon=name,
+                               name=entry.get("active_route", "My route"), routes=doc["routes"]))
+
+
+def import_route(name, local, doc, floors):
+    validate_route(doc)
+    if name != doc["dungeon"]:
+        raise ValueError("Select " + doc["dungeon"] + " to import this route.")
+    points = {}
+    for key, route in doc["routes"].items():
+        i = int(key) - 1
+        if i >= len(floors) or floor_signature(floors[i]) != route["map"]:
+            raise ValueError("Floor %s is missing or has different artwork." % key)
+        points[key] = route["points"]
+    entry = deepcopy(local)
+    available = variants(entry)
+    base = doc["name"].strip()
+    if base.casefold() == "default":
+        base = "Imported Default"
+    label = base
+    suffix = 2
+    used = {k.casefold(): k for k in available}
+    while label.casefold() in used:
+        existing = used[label.casefold()]
+        if available[existing] == points:
+            label = existing
+            break
+        tail = " (%d)" % suffix
+        label = base[:100-len(tail)] + tail
+        suffix += 1
+    select_route_variant(entry, label)
+    entry.update(active_route=label, routes=points)
+    return entry, label
+
+
+def write(path, doc, validator=validate):
+    data = (json.dumps(validator(doc), ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
     if len(data) > MAX_BYTES:
         raise ValueError("Strategy file exceeds 2 MiB.")
     temp = None
@@ -126,13 +186,13 @@ def write(path, doc):
             os.unlink(temp)
 
 
-def read(path):
+def read(path, validator=validate):
     with open(path, "rb") as file:
         data = file.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise ValueError("Strategy file exceeds 2 MiB.")
     try:
-        return validate(json.loads(data.decode("utf-8-sig")))
+        return validator(json.loads(data.decode("utf-8-sig")))
     except RecursionError as err:
         raise ValueError("Strategy file is nested too deeply.") from err
 

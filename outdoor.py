@@ -1,0 +1,131 @@
+"""Optional OpenMap Forever baked artwork. All pixels are read from the user's AddOns."""
+import math
+from pathlib import Path
+from urllib.parse import quote_plus
+
+import journal
+
+# Forever UI-map regions (continent, south, east, north, west) in world yards.
+# Source: https://foreverwowmap.com/data/maps.js . Exclude city and indoor maps.
+ZONES = {
+    1411: ('Durotar', (1, -1716.667, -7250.0, 1808.333, -1962.5)),
+    1412: ('Mulgore', (1, -3835.416, -3675.0, 266.666, 2479.167)),
+    1413: ('The Barrens', (1, -5143.75, -7510.417, 1612.5, 2622.917)),
+    1416: ('Alterac Mountains', (0, -366.667, -2016.667, 1500.0, 783.333)),
+    1417: ('Arathi Highlands', (0, -2533.333, -4466.667, -133.333, -866.667)),
+    1418: ('Badlands', (0, -7547.917, -4566.667, -5889.583, -2079.167)),
+    1419: ('Blasted Lands', (0, -12800.0, -4591.667, -10566.666, -1241.667)),
+    1420: ('Tirisfal Glades', (0, 825.0, -1485.417, 3837.5, 3033.333)),
+    1421: ('Silverpine Forest', (0, -1133.333, -750.0, 1666.667, 3450.0)),
+    1422: ('Western Plaguelands', (0, 500.0, -3883.333, 3366.667, 416.667)),
+    1423: ('Eastern Plaguelands', (0, 825.0, -6558.334, 3691.667, -2256.25)),
+    1424: ('Hillsbrad Foothills', (0, -1733.333, -2133.333, 400.0, 1066.667)),
+    1425: ('The Hinterlands', (0, -1100.0, -5425.0, 1466.667, -1575.0)),
+    1426: ('Dun Morogh', (0, -7160.417, -3122.917, -3877.083, 1802.083)),
+    1427: ('Searing Gorge', (0, -7587.5, -2554.167, -6100.0, -322.917)),
+    1428: ('Burning Steppes', (0, -8983.333, -3195.833, -7031.25, -266.667)),
+    1429: ('Elwynn Forest', (0, -10254.166, -1935.417, -7939.583, 1535.417)),
+    1430: ('Deadwind Pass', (0, -11533.333, -3333.333, -9866.666, -833.333)),
+    1431: ('Duskwood', (0, -11516.666, -1866.667, -9716.666, 833.333)),
+    1432: ('Loch Modan', (0, -6327.083, -4752.083, -4487.5, -1993.75)),
+    1433: ('Redridge Mountains', (0, -10022.916, -3852.084, -8575.0, -1681.25)),
+    1434: ('Stranglethorn Vale', (0, -15422.916, -4160.417, -11168.75, 2220.833)),
+    1435: ('Swamp of Sorrows', (0, -11150.0, -4516.667, -9620.833, -2222.917)),
+    1436: ('Westfall', (0, -11733.333, -483.333, -9400.0, 3016.667)),
+    1437: ('Wetlands', (0, -4904.167, -4525.0, -2147.917, -389.583)),
+    1438: ('Teldrassil', (1, 8437.5, -1277.083, 11831.25, 3814.583)),
+    1439: ('Darkshore', (1, 3966.667, -3608.333, 8333.333, 2941.667)),
+    1440: ('Ashenvale', (1, 829.167, -4066.667, 4672.917, 1700.0)),
+    1441: ('Thousand Needles', (1, -6900.0, -4833.333, -3966.667, -433.333)),
+    1442: ('Stonetalon Mountains', (1, -339.583, -1637.5, 2916.667, 3245.833)),
+    1443: ('Desolace', (1, -2545.833, -262.5, 452.083, 4233.333)),
+    1444: ('Feralas', (1, -7000.0, -1508.333, -2366.667, 5441.667)),
+    1445: ('Dustwallow Marsh', (1, -5533.333, -6225.0, -2033.333, -975.0)),
+    1446: ('Tanaris', (1, -10475.0, -7118.75, -5875.0, -218.75)),
+    1447: ('Azshara', (1, 1960.417, -8347.916, 5341.667, -3277.083)),
+    1448: ('Felwood', (1, 3300.0, -4108.333, 7133.333, 1641.667)),
+    1449: ("Un'Goro Crater", (1, -8433.333, -3166.667, -5966.667, 533.333)),
+    1450: ('Moonglade', (1, 6952.083, -3689.583, 8491.666, -1381.25)),
+    1451: ('Silithus', (1, -8281.25, -945.834, -5958.334, 2537.5)),
+    1452: ('Winterspring', (1, 3800.0, -7416.667, 8533.333, -316.667)),
+    2482: ('Mount Hyjal', (1, 3989.583, -4395.834, 6304.166, -922.916)),
+    2548: ('Riverglades', (0, -9700.0, -6741.666, -6466.666, -1891.666)),
+    2652: ("Shen'dralas", (1, -3266.666, -25.0, -1900.0, 2025.0)),
+}
+
+
+def zone_id(name):
+    return next((i for i, (label, _) in ZONES.items() if label.casefold() == name.casefold()), None)
+
+
+def web_map(map_id, spot=None):
+    base = "https://foreverwowmap.com/"
+    if spot:
+        x, y, label = spot
+        return base + "#r=%dg:%.2f,%.2f:%s" % (map_id, x*100, y*100, quote_plus(label))
+    return base + ("#r=%dg:50,50:Zone+centre" % map_id if map_id else "")
+
+
+def entrance(journal_data, addons, name):
+    """Prefer the journal's normalised pins. HandyNotes uses percentages."""
+    def marker(row, label, scale):
+        if not isinstance(row, dict) or type(row.get("mapID")) is not int:
+            return None
+        x, y = row.get("x"), row.get("y")
+        if all(type(v) in (int, float) and 0 <= v <= scale for v in (x, y)):
+            return row["mapID"], (x / scale, y / scale, name), label
+        return None
+
+    if journal_data:
+        for path, pattern in (("Data/DungeonEntrances.lua", r"^local entrances = \{"),
+                              ("Systems/Raids.lua", r"^    local ENTRANCES = \{")):
+            for key, row in journal_data.literal(path, pattern).items():
+                if isinstance(row, dict):
+                    title = str(row.get("label", "")).removesuffix(" Entrance")
+                    if journal.same_place(str(key), name) or journal.same_place(title, name):
+                        result = marker(row, "ForeverDungeonJournal", 1)
+                        if result:
+                            return result
+    if addons:
+        path = addons / "HandyNotes_DungeonRaidLocations-Forever/Data/Entrances.lua"
+        tables = journal._blocks(journal._read(path), r"^ns\.Entrances = \{")
+        if tables:
+            try:
+                rows = journal._list(journal._table(tables[0][1]))
+            except (TypeError, ValueError, IndexError, ZeroDivisionError):
+                rows = []
+            for row in rows:
+                if isinstance(row, dict) and journal.same_place(str(row.get("name") or row.get("key")), name):
+                    result = marker(row, "HandyNotes", 100)
+                    if result:
+                        return result
+    return None, None, ""
+
+
+def render(addons, map_id, max_width=640):
+    """Crop the Forever terrain minimap to a zone's full world-yard extent."""
+    if map_id not in ZONES:
+        return None
+    directory = Path(addons) / "OpenMap/Media/Textures/Forever/MapMiniLOD"
+    if not directory.is_dir():
+        return None
+    from PIL import Image
+    _, (continent, south, east, north, west) = ZONES[map_id]
+    # OpenMap's Close.lua ShowLOD: map columns run against world Y,
+    # rows against world X. Each fine LOD tile covers four 1600/3-yard tiles.
+    def pixel(yards):
+        return round((32 - yards / (1600 / 3)) * 64)
+    left, top, right, bottom = pixel(west), pixel(north), pixel(east), pixel(south)
+    image = Image.new("RGBA", (right - left, bottom - top))
+    for row in range(top // 256, math.ceil(bottom / 256)):
+        for col in range(left // 256, math.ceil(right / 256)):
+            path = directory / f"{continent}_4_{col}_{row}.tga"
+            if path.is_file():
+                with Image.open(path) as tile:
+                    if tile.size != (256, 256):
+                        return None
+                    image.paste(tile.convert("RGBA"), (256 * col - left, 256 * row - top))
+    if image.getbbox() is None:
+        return None
+    image.thumbnail((max_width, max_width), Image.Resampling.LANCZOS)
+    return image

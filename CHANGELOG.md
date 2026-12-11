@@ -1,5 +1,24 @@
 # What's new
 
+## 1.31.0
+
+- **Default route.** The Map page's Route list now starts on **Default**: the Dungeon
+  Journal's route where it has one, otherwise the traced estimate. Your own routes are listed
+  as "Personal: name". Choosing one no longer hides the suggested path when it's empty, and
+  choosing Default never touches your drawn stops. Drawing only works on a personal route.
+- **Clear this floor** replaces "Back to the suggested route", which deleted the floor's
+  drawn stops without asking. It now asks first, and only clears the selected personal route.
+- **Share one route.** **Export route…** and **Import route…** on the Map page share a single
+  named route across its floors. A route with the same name but different stops arrives with
+  a number added; a route for another dungeon or different floor art is refused before
+  anything changes. **Export notes + route…** shares the notes and the selected route (just
+  the notes when Default is selected).
+- **Entrance and outdoor maps** in the details panel: **Entrance map** on Dungeons and Raids,
+  **Outdoor map** on Zones. They show the zone, the entrance coordinates and their source, and
+  a link to the interactive world map at foreverwowmap.com. With the OpenMap addon installed,
+  the zone's terrain is drawn with the entrance marked (read from your AddOns folder; nothing
+  is copied or downloaded).
+
 ## 1.30.1
 
 - **Raid loot names.** Raid loot from AtlasLoot comes without names, so a boss's loot list

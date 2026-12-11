@@ -63,6 +63,7 @@ check** in the window shows which were found.
 | **Skillet** | Optional | Which reagents vendors sell, and recipe names, reagents and colour levels for characters the companion addon hasn't seen yet. |
 | **AltsForever** | Optional | Another source of weapon skills, professions, recipes and reputations, for characters the companion addon hasn't seen. |
 | **Baganator** (includes **Syndicator**) | Optional | Which bag items are soulbound. Where it's installed, its bags, bank and mail are used ahead of Altoholic's. |
+| **OpenMap** | Optional | Terrain for the Entrance map and Outdoor map views. Read from your copy; nothing of it is bundled. |
 | **Auctionator** | Optional | Auction house prices: the Market tab, worth on the Items and Bags tabs, and `altstatus-cmdline.exe price`. |
 
 ### Installing the Forever Alt Status addon
@@ -192,8 +193,14 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   a route: the journal's own step-by-step route where it has one, otherwise one traced along
   the map's corridors, or named routes of your own or your guild's) and **Notes** (the
   way through and trash tactics). Your notes and routes are kept in `dungeon-notes.json`.
-  **Export strategy** saves one dungeon's notes, boss tactics and routes to a file to share
-  with your guild; **Import strategy** shows what's new and what differs before applying it.
+  Select **Default** to see the suggested path, or select **New route** to draw a named
+  alternative. The Map page's **Export route** and **Import route** share one personal
+  route across its floors. **Export notes + route** shares the written notes and the
+  selected personal route. Selecting Default shares just the notes. **Import notes + route**
+  previews changes and reads existing strategy files.
+  **Entrance map** opens the outdoor location in the detail panel. **Outdoor map** on Zones
+  opens the selected zone. A local OpenMap Forever installation supplies terrain imagery.
+  The panel also links to the interactive world map.
 - **Raids**: Forever's three raids (Barrow Deeps, Hyjal Summit, Onyxia's Lair) from the
   Dungeon Journal, on the same pages as Dungeons. **Readiness** shows each character's level
   and, for Onyxia, whether the Drakefire Amulet was seen worn, in the bags or in the bank.
@@ -390,6 +397,7 @@ builds them.
 | `luasv.py` | Reads the addons' saved `.lua` files. |
 | `journal.py` | Reads the Dungeon Journal addon (bosses, loot, quests, maps, routes). |
 | `instanceref.py` | The Raids tab's list of raids and the short, sourced encounter guides. |
+| `outdoor.py` | Entrance and outdoor maps: zone bounds, entrance pins, and terrain from the OpenMap addon if installed. |
 | `dungeonshare.py` | Strategy export and import, and named routes. |
 | `addon\ForeverAltStatus\` | The companion addon. |
 
