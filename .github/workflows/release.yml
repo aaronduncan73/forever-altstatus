@@ -58,7 +58,7 @@ jobs:
           if (Test-Path "Read Me.pdf") { Copy-Item "Read Me.pdf" release\ } else { Copy-Item README-windows.md release\README.md }
           Copy-Item -Recurse addon release\addon
           Copy-Item -Recurse data release\data
-          Compress-Archive -Path release\* -DestinationPath ForeverAltStatus-windows.zip
+          Compress-Archive -Path release\* -DestinationPath ForeverAltStatus-portable.zip
 
       - name: Build the installer
         # A broken installer build still lets the zip be released.
@@ -76,9 +76,9 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
-          name: ForeverAltStatus-windows
+          name: ForeverAltStatus-portable
           path: |
-            ForeverAltStatus-windows.zip
+            ForeverAltStatus-portable.zip
             ForeverAltStatus-Setup.exe
 
       - name: Release notes from CHANGELOG.md
@@ -94,7 +94,7 @@ jobs:
           }
           # Point people at the right download first: GitHub also lists the
           # developer "Source code" zips on every release.
-          $head = "**Download ForeverAltStatus-Setup.exe** below and run it to install or update (no Python or administrator rights needed). Prefer no installer? ForeverAltStatus-windows.zip is the same program to unzip and run. The Source code zips are the developer files.`n`n"
+          $head = "**Download ForeverAltStatus-Setup.exe** below and run it to install or update (no Python or administrator rights needed). Prefer no installer? ForeverAltStatus-portable.zip is the same program to unzip and run. The Source code zips are the developer files.`n`n"
           ($head + ($notes -join "`n").Trim()) | Set-Content notes.md -Encoding utf8
 
       - name: Attach to the release (tags)
@@ -102,7 +102,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            ForeverAltStatus-windows.zip
+            ForeverAltStatus-portable.zip
             ForeverAltStatus-Setup.exe
           body_path: notes.md
           append_body: true

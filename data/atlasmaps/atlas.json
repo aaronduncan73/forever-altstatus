@@ -1,0 +1,5164 @@
+{
+ "CF_AlcazPrison": {
+  "loc": "Alcaz Island, Dustwallow Marsh",
+  "lv": "48-53",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.40625,
+      0.25
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Overseer Wrex",
+    "spots": [
+     [
+      0.7109375,
+      0.44921875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "The Questioner",
+    "spots": [
+     [
+      0.28515625,
+      0.330078125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Tidemistress Ca'zass",
+    "spots": [
+     [
+      0.40234375,
+      0.720703125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Katerina the Cleaner",
+    "spots": [
+     [
+      0.443359375,
+      0.71875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Blazeroar",
+    "spots": [
+     [
+      0.732421875,
+      0.72265625
+     ]
+    ]
+   }
+  ],
+  "zone": "Alcaz Prison"
+ },
+ "CF_CityofDalaranA": {
+  "loc": "Alterac Mountains",
+  "lv": "28-33",
+  "next": "CF_CityofDalaranB",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.044921875,
+      0.80078125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Atrexis the Grave Knight",
+    "spots": [
+     [
+      0.7265625,
+      0.60546875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Lyn the Ignored",
+    "spots": [
+     [
+      0.859375,
+      0.109375
+     ]
+    ]
+   }
+  ],
+  "zone": "City of DalaranMapA"
+ },
+ "CF_CityofDalaranB": {
+  "loc": "Alterac Mountains",
+  "lv": "28-33",
+  "prev": "CF_CityofDalaranA",
+  "rows": [
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Arcane Anomaly",
+    "spots": [
+     [
+      0.697265625,
+      0.740234375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Arcanic Enigma",
+    "spots": [
+     [
+      0.740234375,
+      0.39453125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Unstable Sentinel",
+    "spots": [
+     [
+      0.619140625,
+      0.365234375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Mana Devourer",
+    "spots": [
+     [
+      0.548828125,
+      0.697265625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Fel Ancient",
+    "spots": [
+     [
+      0.5859375,
+      0.51171875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "Shade of the Archmage",
+    "spots": [
+     [
+      0.505859375,
+      0.2578125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "",
+    "name": "Mana Elemental",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "",
+    "name": "Mana Wraith",
+    "spots": []
+   }
+  ],
+  "zone": "City of DalaranMapB"
+ },
+ "CF_DrownedCity": {
+  "loc": "Stranglethorn Vale",
+  "lv": "35-40",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.849609375,
+      0.47265625
+     ]
+    ]
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Connection",
+    "spots": [
+     [
+      0.568359375,
+      0.71875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Zul'Alai",
+    "spots": [
+     [
+      0.671875,
+      0.517578125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Var'Taka",
+    "spots": [
+     [
+      0.46875,
+      0.611328125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Captain Dreadrise",
+    "spots": [
+     [
+      0.521484375,
+      0.365234375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Deathless Marrow",
+    "spots": [
+     [
+      0.283203125,
+      0.4921875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Min'loth the Serpent",
+    "spots": [
+     [
+      0.111328125,
+      0.494140625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Primeval Elemental",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "",
+    "name": "Gill",
+    "spots": []
+   }
+  ],
+  "zone": "The Drowned City"
+ },
+ "CF_ExcavationSiteWetlands": {
+  "loc": "Wetlands",
+  "lv": "26-31",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.923828125,
+      0.39453125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Saltspine",
+    "spots": [
+     [
+      0.54296875,
+      0.5
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Shadetooth",
+    "spots": [
+     [
+      0.466796875,
+      0.529296875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Relic Guardian",
+    "spots": [
+     [
+      0.150390625,
+      0.470703125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Highland Horror",
+    "spots": [
+     [
+      0.384765625,
+      0.6640625
+     ]
+    ]
+   }
+  ],
+  "zone": "Excavation Site: Wetlands"
+ },
+ "CF_Gnomeregan": {
+  "loc": "Dun Morogh",
+  "lv": "26-36",
+  "prev": "CL_GnomereganEnt",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance (Front)",
+    "spots": [
+     [
+      0.69140625,
+      0.1015625
+     ]
+    ]
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Entrance (Back)",
+    "spots": [
+     [
+      0.857421875,
+      0.58984375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Blastmaster Emi Shortfuse",
+    "spots": [
+     [
+      0.958984375,
+      0.431640625
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Grubbis",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Chomper",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "The Clean Zone",
+    "spots": [
+     [
+      0.61328125,
+      0.439453125
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Tink Sprocketwhistle <Engineering Supplies>",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "The Sparklematic 5200",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Mail Box",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Kernobee",
+    "spots": [
+     [
+      0.697265625,
+      0.4765625
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Alarm-a-bomb 2600",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Matrix Punchograph 3005-B",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Viscous Fallout (Wanders)",
+    "spots": [
+     [
+      0.708984375,
+      0.34375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Electrocutioner 6000",
+    "spots": [
+     [
+      0.28515625,
+      0.4765625
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Matrix Punchograph 3005-C",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Crowd Pummeler 9-60",
+    "spots": [
+     [
+      0.4453125,
+      0.7734375
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Matrix Punchograph 3005-D",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Dark Iron Ambassador",
+    "spots": [
+     [
+      0.06640625,
+      0.58984375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "Mekgineer Thermaplugg",
+    "spots": [
+     [
+      0.10546875,
+      0.447265625
+     ]
+    ]
+   }
+  ],
+  "zone": "Gnomeregan"
+ },
+ "CF_HallofThanes": {
+  "loc": "Ironforge, Dun Morogh",
+  "lv": "13-18",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.490234375,
+      0.93359375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Faldrim Anvilmar",
+    "spots": [
+     [
+      0.4921875,
+      0.74609375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Plunder",
+    "spots": [
+     [
+      0.4921875,
+      0.62109375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Magmatus",
+    "spots": [
+     [
+      0.62109375,
+      0.603515625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Durgen Dirgehammer",
+    "spots": [
+     [
+      0.4921875,
+      0.38671875
+     ]
+    ]
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "1') Ghostly Attendant",
+    "spots": [
+     [
+      0.3671875,
+      0.73828125
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Quests: An Ancient Grudge",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "2') Item: Treaty of Understanding",
+    "spots": [
+     [
+      0.52734375,
+      0.35546875
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Quests: The Treaty of Understanding",
+    "spots": []
+   }
+  ],
+  "zone": "Hall of Thanes"
+ },
+ "CF_KroldokStronghold": {
+  "loc": "Riverglades",
+  "lv": "40-45",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.1328125,
+      0.7421875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Slavecrusher Grox",
+    "spots": [
+     [
+      0.314453125,
+      0.646484375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Twilight Commander Zarmok",
+    "spots": [
+     [
+      0.400390625,
+      0.677734375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "War Handler Ashka",
+    "spots": [
+     [
+      0.740234375,
+      0.46875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Nar'gurk",
+    "spots": [
+     [
+      0.37890625,
+      0.46875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Overlord Mugg",
+    "spots": [
+     [
+      0.828125,
+      0.169921875
+     ]
+    ]
+   },
+   {
+    "kind": "o",
+    "label": "1",
+    "name": "Zalfan Moonshadow",
+    "spots": [
+     [
+      0.490234375,
+      0.419921875
+     ]
+    ]
+   },
+   {
+    "kind": "o",
+    "label": "2",
+    "name": "Bossman Toof",
+    "spots": [
+     [
+      0.7265625,
+      0.384765625
+     ]
+    ]
+   },
+   {
+    "kind": "o",
+    "label": "3",
+    "name": "Tunk",
+    "spots": [
+     [
+      0.8359375,
+      0.443359375
+     ]
+    ]
+   }
+  ],
+  "zone": "Krol'dok Stronghold"
+ },
+ "CF_MaraudonA": {
+  "loc": "Desolace",
+  "lv": "42-52",
+  "next": "CF_MaraudonB",
+  "prev": "CL_MaraudonEnt",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance (Orange)",
+    "spots": [
+     [
+      0.62109375,
+      0.2734375
+     ]
+    ]
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Entrance (Purple)",
+    "spots": [
+     [
+      0.7890625,
+      0.544921875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Veng (The Fifth Khan)",
+    "spots": [
+     [
+      0.45703125,
+      0.224609375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Noxxion",
+    "spots": [
+     [
+      0.3671875,
+      0.16796875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Razorlash",
+    "spots": [
+     [
+      0.166015625,
+      0.314453125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Maraudos (The Fourth Khan)",
+    "spots": [
+     [
+      0.515625,
+      0.4609375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Lord Vyletongue",
+    "spots": [
+     [
+      0.388671875,
+      0.5625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Meshlok the Harvester (Rare, Wanders)",
+    "spots": [
+     [
+      0.248046875,
+      0.515625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Celebras the Cursed",
+    "spots": [
+     [
+      0.091796875,
+      0.603515625
+     ]
+    ]
+   }
+  ],
+  "zone": "MaraudonMapA"
+ },
+ "CF_MaraudonB": {
+  "loc": "Desolace",
+  "lv": "42-52",
+  "prev": "CF_MaraudonA",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "C",
+    "name": "Entrance (Portal)",
+    "spots": [
+     [
+      0.359375,
+      0.30078125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "Landslide",
+    "spots": [
+     [
+      0.587890625,
+      0.384765625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "9",
+    "name": "Tinkerer Gizlock",
+    "spots": [
+     [
+      0.76171875,
+      0.595703125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "10",
+    "name": "Rotgrip",
+    "spots": [
+     [
+      0.486328125,
+      0.72265625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "11",
+    "name": "Princess Theradras",
+    "spots": [
+     [
+      0.3046875,
+      0.755859375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "12",
+    "name": "Elder Splitrock (Lunar Festival)",
+    "spots": [
+     [
+      0.779296875,
+      0.9296875
+     ]
+    ]
+   }
+  ],
+  "zone": "MaraudonMapB"
+ },
+ "CF_MoltenCore": {
+  "loc": "Searing Gorge/Burning Steppes",
+  "lv": "60",
+  "rows": [
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Attunement Required",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "reputation : Hydraxian Waterlords",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.181640625,
+      0.27734375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Lucifron",
+    "spots": [
+     [
+      0.689453125,
+      0.41796875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Magmadar",
+    "spots": [
+     [
+      0.75,
+      0.259765625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Gehennas",
+    "spots": [
+     [
+      0.263671875,
+      0.509765625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Garr",
+    "spots": [
+     [
+      0.234375,
+      0.7109375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Shazzrah",
+    "spots": [
+     [
+      0.53125,
+      0.798828125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Baron Geddon",
+    "spots": [
+     [
+      0.587890625,
+      0.716796875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Golemagg the Incinerator",
+    "spots": [
+     [
+      0.720703125,
+      0.611328125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "Sulfuron Harbinger",
+    "spots": [
+     [
+      0.892578125,
+      0.8046875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "9",
+    "name": "Majordomo Executus",
+    "spots": [
+     [
+      0.890625,
+      0.6328125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "10",
+    "name": "Ragnaros",
+    "spots": [
+     [
+      0.548828125,
+      0.564453125
+     ]
+    ]
+   }
+  ],
+  "zone": "Blackrock Mountain: The Molten Core"
+ },
+ "CF_RagefireChasm": {
+  "loc": "Orgrimmar",
+  "lv": "15-25",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.658203125,
+      0.05078125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Oggleflint",
+    "spots": [
+     [
+      0.70703125,
+      0.53125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Taragaman the Hungerer",
+    "spots": [
+     [
+      0.341796875,
+      0.583984375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Jergosh the Invoker",
+    "spots": [
+     [
+      0.25390625,
+      0.853515625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Bazzalan",
+    "spots": [
+     [
+      0.361328125,
+      0.904296875
+     ]
+    ]
+   }
+  ],
+  "zone": "Ragefire Chasm"
+ },
+ "CF_RazorfenDowns": {
+  "loc": "The Barrens",
+  "lv": "33-47",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.046875,
+      0.2890625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Tuten'kash",
+    "spots": [
+     [
+      0.517578125,
+      0.412109375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Henry Stern",
+    "spots": [
+     [
+      0.76171875,
+      0.330078125
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Belnistrasz",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Mordresh Fire Eye",
+    "spots": [
+     [
+      0.865234375,
+      0.529296875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Glutton",
+    "spots": [
+     [
+      0.203125,
+      0.71484375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Ragglesnout (Rare, Varies)",
+    "spots": [
+     [
+      0.220703125,
+      0.578125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Amnennar the Coldbringer",
+    "spots": [
+     [
+      0.400390625,
+      0.748046875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Plaguemaw the Rotting",
+    "spots": [
+     [
+      0.318359375,
+      0.658203125
+     ]
+    ]
+   }
+  ],
+  "zone": "Razorfen Downs"
+ },
+ "CF_RazorfenKraul": {
+  "loc": "The Barrens",
+  "lv": "32-42",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.69921875,
+      0.72265625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Roogug",
+    "spots": [
+     [
+      0.703125,
+      0.45703125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Aggem Thorncurse",
+    "spots": [
+     [
+      0.875,
+      0.517578125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Death Speaker Jargba",
+    "spots": [
+     [
+      0.93359375,
+      0.42578125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Overlord Ramtusk",
+    "spots": [
+     [
+      0.595703125,
+      0.318359375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Agathelos the Raging",
+    "spots": [
+     [
+      0.072265625,
+      0.630859375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Blind Hunter (Rare)",
+    "spots": [
+     [
+      0.08203125,
+      0.3203125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Charlga Razorflank",
+    "spots": [
+     [
+      0.25,
+      0.333984375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "Willix the Importer",
+    "spots": [
+     [
+      0.373046875,
+      0.330078125
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Heralath Fallowbrook",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "9",
+    "name": "Earthcaller Halmgar (Rare)",
+    "spots": [
+     [
+      0.5078125,
+      0.44921875
+     ]
+    ]
+   }
+  ],
+  "zone": "Razorfen Kraul"
+ },
+ "CF_RuinsofLordaeron": {
+  "loc": "Tirisfal Glades",
+  "lv": "15-20",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.6328125,
+      0.169921875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "The Baron",
+    "spots": [
+     [
+      0.595703125,
+      0.64453125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Witherfang",
+    "spots": [
+     [
+      0.736328125,
+      0.365234375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "The Abandoned",
+    "spots": [
+     [
+      0.30078125,
+      0.529296875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Bjork",
+    "spots": [
+     [
+      0.265625,
+      0.412109375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Rath'mael",
+    "spots": [
+     [
+      0.37890625,
+      0.626953125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Viktor the Vile",
+    "spots": [
+     [
+      0.232421875,
+      0.634765625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Lordaeron Captain (Rare)",
+    "spots": [
+     [
+      0.251953125,
+      0.240234375
+     ]
+    ]
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "1') Captain Truman",
+    "spots": [
+     [
+      0.65234375,
+      0.2578125
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Quests: Abominable Creatures",
+    "spots": []
+   }
+  ],
+  "zone": "Ruins of Lordaeron"
+ },
+ "CF_TheStockade": {
+  "loc": "Stormwind City",
+  "lv": "22-32",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.490234375,
+      0.65234375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Targorr the Dread (Varies)",
+    "spots": [
+     [
+      0.4921875,
+      0.283203125
+     ],
+     [
+      0.28515625,
+      0.400390625
+     ],
+     [
+      0.400390625,
+      0.451171875
+     ],
+     [
+      0.58203125,
+      0.525390625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Kam Deepfury",
+    "spots": [
+     [
+      0.720703125,
+      0.314453125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Hamhock",
+    "spots": [
+     [
+      0.828125,
+      0.455078125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Bazil Thredd",
+    "spots": [
+     [
+      0.931640625,
+      0.505859375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Dextren Ward",
+    "spots": [
+     [
+      0.150390625,
+      0.30078125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Bruegal Ironknuckle (Rare)",
+    "spots": []
+   }
+  ],
+  "zone": "Stormwind Stockades"
+ },
+ "CF_Uldaman": {
+  "loc": "Badlands",
+  "lv": "38-53",
+  "prev": "CL_UldamanEnt",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance (Front)",
+    "spots": [
+     [
+      0.765625,
+      0.7265625
+     ]
+    ]
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Entrance (Back)",
+    "spots": [
+     [
+      0.19921875,
+      0.701171875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Baelog",
+    "spots": [
+     [
+      0.62109375,
+      0.90625
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Eric \"The Swift\"",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Olaf",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Baelog's Chest",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Conspicuous Urn",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Remains of a Paladin",
+    "spots": [
+     [
+      0.53125,
+      0.630859375
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Quests: Translating the Journal",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Revelosh",
+    "spots": [
+     [
+      0.53515625,
+      0.724609375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Ironaya",
+    "spots": [
+     [
+      0.29296875,
+      0.736328125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Obsidian Sentinel",
+    "spots": [
+     [
+      0.169921875,
+      0.62890625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Annora <Master Enchanter>",
+    "spots": [
+     [
+      0.45703125,
+      0.615234375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Ancient Stone Keeper",
+    "spots": [
+     [
+      0.451171875,
+      0.435546875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "Galgann Firehammer",
+    "spots": [
+     [
+      0.12890625,
+      0.341796875
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Tablet of Will",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Shadowforge Cache",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "9",
+    "name": "Grimlok",
+    "spots": [
+     [
+      0.080078125,
+      0.212890625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "10",
+    "name": "Archaedas",
+    "spots": [
+     [
+      0.357421875,
+      0.171875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "11",
+    "name": "The Discs of Norgannon",
+    "spots": [
+     [
+      0.3203125,
+      0.08984375
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Ancient Treasure",
+    "spots": []
+   }
+  ],
+  "zone": "Uldaman"
+ },
+ "CF_WailingCaverns": {
+  "loc": "The Barrens",
+  "lv": "17-27",
+  "prev": "CF_WailingCavernsEnt",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.447265625,
+      0.55859375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Disciple of Naralex",
+    "spots": [
+     [
+      0.443359375,
+      0.501953125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Lord Cobrahn",
+    "spots": [
+     [
+      0.134765625,
+      0.53515625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Lady Anacondra",
+    "spots": [
+     [
+      0.37890625,
+      0.349609375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Mutanus the Devourer",
+    "spots": [
+     [
+      0.314453125,
+      0.248046875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Kresh (Varies)",
+    "spots": [
+     [
+      0.453125,
+      0.423828125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Lord Pythas",
+    "spots": [
+     [
+      0.837890625,
+      0.33984375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Skum",
+    "spots": [
+     [
+      0.91015625,
+      0.67578125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "Lord Serpentis (Upper)",
+    "spots": [
+     [
+      0.60546875,
+      0.50390625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "9",
+    "name": "Verdan the Everliving (Upper)",
+    "spots": [
+     [
+      0.55078125,
+      0.47265625
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Naralex",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "10",
+    "name": "Deviate Faerie Dragon (Rare, Varies)",
+    "spots": [
+     [
+      0.619140625,
+      0.416015625
+     ]
+    ]
+   }
+  ],
+  "zone": "Wailing Caverns"
+ },
+ "CF_WailingCavernsEnt": {
+  "loc": "The Barrens",
+  "lv": "17-27",
+  "next": "CF_WailingCaverns",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.091796875,
+      0.79296875
+     ]
+    ]
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Wailing Caverns",
+    "spots": [
+     [
+      0.515625,
+      0.6640625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Mad Magglish (Varies)",
+    "spots": [
+     [
+      0.220703125,
+      0.71484375
+     ],
+     [
+      0.302734375,
+      0.564453125
+     ],
+     [
+      0.05078125,
+      0.408203125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Trigore the Lasher (Rare)",
+    "spots": [
+     [
+      0.56640625,
+      0.45703125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Boahn (Rare)",
+    "spots": [
+     [
+      0.53515625,
+      0.59375
+     ]
+    ]
+   }
+  ],
+  "zone": "Wailing Caverns (Entrance)"
+ },
+ "CL_BlackfathomDeepsA": {
+  "loc": "Ashenvale",
+  "lv": "22-32",
+  "next": "CL_BlackfathomDeepsB",
+  "prev": "CL_BlackfathomDeepsEnt",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.576171875,
+      0.1171875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Ghamoo-ra",
+    "spots": [
+     [
+      0.40625,
+      0.611328125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Lorgalis Manuscript",
+    "spots": [
+     [
+      0.40625,
+      0.404296875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Lady Sarevess",
+    "spots": [
+     [
+      0.072265625,
+      0.404296875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Argent Guard Thaelrid",
+    "spots": [
+     [
+      0.20703125,
+      0.755859375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Gelihast",
+    "spots": [
+     [
+      0.728515625,
+      0.576171875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Lorgus Jett (Varies)",
+    "spots": [
+     [
+      0.83984375,
+      0.662109375
+     ],
+     [
+      0.923828125,
+      0.6953125
+     ]
+    ]
+   }
+  ],
+  "zone": "Blackfathom DeepsMapA"
+ },
+ "CL_BlackfathomDeepsB": {
+  "loc": "Ashenvale",
+  "lv": "22-32",
+  "next": "CL_BlackfathomDeepsC",
+  "prev": "CL_BlackfathomDeepsA",
+  "rows": [
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Lorgus Jett (Varies)",
+    "spots": [
+     [
+      0.107421875,
+      0.37109375
+     ],
+     [
+      0.056640625,
+      0.60546875
+     ],
+     [
+      0.251953125,
+      0.1484375
+     ],
+     [
+      0.171875,
+      0.11328125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Baron Aquanis (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Fathom Core",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "Twilight Lord Kelris",
+    "spots": [
+     [
+      0.369140625,
+      0.720703125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "10",
+    "name": "Aku'mai",
+    "spots": [
+     [
+      0.873046875,
+      0.767578125
+     ]
+    ]
+   }
+  ],
+  "zone": "Blackfathom DeepsMapB"
+ },
+ "CL_BlackfathomDeepsC": {
+  "loc": "Ashenvale",
+  "lv": "22-32",
+  "prev": "CL_BlackfathomDeepsB",
+  "rows": [
+   {
+    "kind": "b",
+    "label": "9",
+    "name": "Old Serra'kis",
+    "spots": [
+     [
+      0.859375,
+      0.470703125
+     ]
+    ]
+   }
+  ],
+  "zone": "Blackfathom DeepsMapC"
+ },
+ "CL_BlackfathomDeepsEnt": {
+  "loc": "Ashenvale",
+  "lv": "22-32",
+  "next": "CL_BlackfathomDeepsA",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.357421875,
+      0.74609375
+     ]
+    ]
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Blackfathom Deeps",
+    "spots": [
+     [
+      0.6953125,
+      0.408203125
+     ]
+    ]
+   }
+  ],
+  "zone": "Blackfathom Deeps (Entrance)"
+ },
+ "CL_BlackrockDepths": {
+  "loc": "Searing Gorge/Burning Steppes",
+  "lv": "52-60",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.234375,
+      0.810546875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Lord Roccor (Wanders)",
+    "spots": [
+     [
+      0.482421875,
+      0.705078125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Kharan Mighthammer",
+    "spots": [
+     [
+      0.513671875,
+      0.802734375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Commander Gor'shak",
+    "spots": [
+     [
+      0.52734375,
+      0.859375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Marshal Windsor",
+    "spots": [
+     [
+      0.53125,
+      0.921875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "High Interrogator Gerstahn",
+    "spots": [
+     [
+      0.37890625,
+      0.9453125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Ring of Law",
+    "spots": [
+     [
+      0.408203125,
+      0.705078125
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Anub'shiah (Random)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Eviscerator (Random)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Gorosh the Dervish (Random)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Grizzle (Random)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Hedrum the Creeper (Random)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Ok'thor the Breaker (Random)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Theldren (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Lefty",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Malgen Longspear",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Gnashjaw",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Rotfang",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Va'jashni",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Houndmaster Grebmar",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Elder Morndeep (Lunar Festival)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "High Justice Grimstone",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Pyromancer Loregrain",
+    "spots": [
+     [
+      0.466796875,
+      0.751953125
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Monument of Franclorn Forgewright",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "Warder Stilgiss",
+    "spots": [
+     [
+      0.54296875,
+      0.53515625
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "The Vault",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Verek",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Watchman Doomgrip",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "9",
+    "name": "Fineous Darkvire (Wanders)",
+    "spots": [
+     [
+      0.552734375,
+      0.423828125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "10",
+    "name": "Lord Incendius",
+    "spots": [
+     [
+      0.466796875,
+      0.4765625
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "The Black Anvil",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "11",
+    "name": "Bael'Gar",
+    "spots": [
+     [
+      0.08984375,
+      0.61328125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "12",
+    "name": "The Shadowforge Lock",
+    "spots": [
+     [
+      0.310546875,
+      0.708984375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "13",
+    "name": "General Angerforge",
+    "spots": [
+     [
+      0.234375,
+      0.640625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "14",
+    "name": "Golem Lord Argelmach",
+    "spots": [
+     [
+      0.216796875,
+      0.490234375
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Schematic: Field Repair Bot 74A",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Blacksmithing Plans",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "15",
+    "name": "Hurley Blackbreath",
+    "spots": [
+     [
+      0.396484375,
+      0.501953125
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Lokhtos Darkbargainer",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Mistress Nagmara",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Phalanx",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Plugger Spazzring",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Private Rocknot",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Ribbly Screwspigot",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "16",
+    "name": "Ambassador Flamelash",
+    "spots": [
+     [
+      0.44140625,
+      0.3828125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "17",
+    "name": "Panzor the Invincible (Rare, Wanders)",
+    "spots": [
+     [
+      0.3828125,
+      0.283203125
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Blacksmithing Plans",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "18",
+    "name": "Summoner's Tomb",
+    "spots": [
+     [
+      0.435546875,
+      0.181640625
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "The Seven (Doom'rel and his brothers)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "19",
+    "name": "The Lyceum",
+    "spots": [
+     [
+      0.58203125,
+      0.095703125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "20",
+    "name": "Magmus",
+    "spots": [
+     [
+      0.744140625,
+      0.095703125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "21",
+    "name": "Emperor Dagran Thaurissan",
+    "spots": [
+     [
+      0.87109375,
+      0.09765625
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Princess Moira Bronzebeard",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "22",
+    "name": "The Black Forge",
+    "spots": [
+     [
+      0.609375,
+      0.208984375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "23",
+    "name": "The Molten Core",
+    "spots": [
+     [
+      0.65234375,
+      0.318359375
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Core Fragment",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "24",
+    "name": "Overmaster Pyron",
+    "spots": [
+     [
+      0.201171875,
+      0.865234375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "25",
+    "name": "Blacksmithing Plans",
+    "spots": [
+     [
+      0.193359375,
+      0.5625
+     ]
+    ]
+   }
+  ],
+  "zone": "Blackrock Mountain: Blackrock Depths"
+ },
+ "CL_BlackrockMountainEnt": {
+  "loc": "Searing Gorge/Burning Steppes",
+  "lv": "52-60",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Searing Gorge",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Burning Steppes",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "C",
+    "name": "Blackrock Depths (BRD)",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "",
+    "name": "Molten Core (MC)",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "D",
+    "name": "Blackrock Spire (Lower, LBRS)",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "",
+    "name": "Blackrock Spire (Upper, UBRS)",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "",
+    "name": "Blackwing Lair (BWL)",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "",
+    "name": "Bodley (Ghost)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Overmaster Pyron (Wanders)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Lothos Riftwaker",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Franclorn Forgewright (Ghost)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Meeting Stone (BRD)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Orb of Command",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Meeting Stone (LBRS, UBRS)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Scarshield Quartermaster <Scarshield Legion>",
+    "spots": []
+   }
+  ],
+  "zone": "Blackrock Mountain (Entrance)"
+ },
+ "CL_BlackrockSpireLower": {
+  "loc": "Searing Gorge/Burning Steppes",
+  "lv": "52-60",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Blackrock Spire (Upper)",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "",
+    "name": "C-F) Connection",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Vaelan",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Warosh",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Elder Stonefort (Lunar Festival)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Roughshod Pike",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Spirestone Butcher (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Highlord Omokk",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Spirestone Battle Lord (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Spirestone Lord Magus (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Shadow Hunter Vosh'gajin",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Fifth Mosh'aru Tablet",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "Bijou",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "9",
+    "name": "War Master Voone",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Sixth Mosh'aru Tablet",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Mor Grayhoof (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "10",
+    "name": "Bijou's Belongings",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "11",
+    "name": "Human Remains",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Unfired Plate Gauntlets (Lower)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "12",
+    "name": "Bannok Grimaxe (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "13",
+    "name": "Mother Smolderweb",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "14",
+    "name": "Crystal Fang (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "15",
+    "name": "Urok's Tribute Pile (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Urok Doomhowl (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "16",
+    "name": "Quartermaster Zigris",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "17",
+    "name": "Halycon",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Gizrul the Slavener",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "18",
+    "name": "Ghok Bashguud (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "19",
+    "name": "Overlord Wyrmthalak",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "1",
+    "name": "Burning Felguard (Rare, Summon)",
+    "spots": []
+   }
+  ],
+  "zone": "Blackrock Mountain: Lower Blackrock Spire"
+ },
+ "CL_BlackrockSpireUpper": {
+  "loc": "Searing Gorge/Burning Steppes",
+  "lv": "56-60",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Blackrock Spire (Lower)",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "",
+    "name": "C-E) Connection",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Pyroguard Emberseer",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Solakar Flamewreath",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Father Flame",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Darkstone Tablet",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Doomrigger's Coffer",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Jed Runewatcher (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Goraluk Anvilcrack",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Warchief Rend Blackhand",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Gyth",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Awbee",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "The Beast",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Lord Valthalak (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Finkle Einhorn",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "9",
+    "name": "General Drakkisath",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Drakkisath's Brand",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "10",
+    "name": "Blackwing Lair",
+    "spots": []
+   }
+  ],
+  "zone": "Blackrock Mountain: Upper Blackrock Spire"
+ },
+ "CL_BlackwingLair": {
+  "loc": "Searing Gorge/Burning Steppes",
+  "lv": "60",
+  "rows": [
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Attunement Required",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "",
+    "name": "B-C) Connection",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Razorgore the Untamed",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Vaelastrasz the Corrupt",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Broodlord Lashlayer",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Firemaw",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Ebonroc",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Flamegor",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Chromaggus",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "Nefarian",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "9",
+    "name": "Master Elemental Shaper Krixix",
+    "spots": []
+   }
+  ],
+  "zone": "Blackrock Mountain: Blackwing Lair"
+ },
+ "CL_DireMaulEast": {
+  "loc": "Feralas",
+  "lv": "44-54",
+  "next": "CL_DireMaulNorth",
+  "prev": "CL_DireMaulEnt",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "",
+    "name": "A-C) Entrance",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "D",
+    "name": "Exit",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Pusillin (Chase Begins)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Pusillin (Chase Ends)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Zevrim Thornhoof (Upper)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Hydrospawn",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Lethtendris",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Pimgib",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Old Ironbark/Ironbark the Redeemed",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Alzzin the Wildshaper",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Isalien (Summon)",
+    "spots": []
+   }
+  ],
+  "zone": "Dire Maul (East)"
+ },
+ "CL_DireMaulEnt": {
+  "loc": "Feralas",
+  "lv": "44-54",
+  "next": "CL_DireMaulEast",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Dire Maul (East)",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "C",
+    "name": "Dire Maul (North)",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "D",
+    "name": "Dire Maul (West)",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "1') Dire Pool",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "2') Dire Maul Arena",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Elder Mistwalker (Lunar Festival)",
+    "spots": []
+   }
+  ],
+  "zone": "Dire Maul (Entrance)"
+ },
+ "CL_DireMaulNorth": {
+  "loc": "Feralas",
+  "lv": "44-54",
+  "next": "CL_DireMaulWest",
+  "prev": "CL_DireMaulEast",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Guard Mol'dar",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Stomper Kreeg",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Guard Fengus",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Knot Thimblejack",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Guard Slip'kik",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Captain Kromcrush",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "King Gordok",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Cho'Rush the Observer",
+    "spots": []
+   }
+  ],
+  "zone": "Dire Maul (North)"
+ },
+ "CL_DireMaulWest": {
+  "loc": "Feralas",
+  "lv": "44-54",
+  "prev": "CL_DireMaulNorth",
+  "rows": [
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Key: J'eevee's Jar (Lord Hel'nurath)",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Pylons",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Shen'dralar Ancient",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Tendris Warpwood",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Ancient Equine Spirit",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Illyanna Ravenoak",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Ferra",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Magister Kalendris",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Tsu'zee (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Immol'thar",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Lord Hel'nurath (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Prince Tortheldrin",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "1') Library",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Falrin Treeshaper",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Lorekeeper Lydros",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Lorekeeper Javon",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Lorekeeper Kildrath",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Lorekeeper Mykos",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Shen'dralar Provisioner",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Skeletal Remains of Kariel Winthalus",
+    "spots": []
+   }
+  ],
+  "zone": "Dire Maul (West)"
+ },
+ "CL_GnomereganEnt": {
+  "loc": "Dun Morogh",
+  "lv": "26-36",
+  "next": "CF_Gnomeregan",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "",
+    "name": "Meeting Stone",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Gnomeregan (Front)",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "C",
+    "name": "Gnomeregan (Back)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Elevator",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Transpolyporter",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Sprok <Away Team>",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Matrix Punchograph 3005-A",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Namdo Bizzfizzle <Engineering Supplies>",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Techbot",
+    "spots": []
+   }
+  ],
+  "zone": "Gnomeregan (Entrance)"
+ },
+ "CL_MaraudonEnt": {
+  "loc": "Desolace",
+  "lv": "42-52",
+  "next": "CF_MaraudonA",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.177734375,
+      0.546875
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "The Nameless Prophet (Lower)",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Maraudon (Purple)",
+    "spots": [
+     [
+      0.400390625,
+      0.119140625
+     ]
+    ]
+   },
+   {
+    "kind": "e",
+    "label": "C",
+    "name": "Maraudon (Orange)",
+    "spots": [
+     [
+      0.80859375,
+      0.708984375
+     ]
+    ]
+   },
+   {
+    "kind": "e",
+    "label": "D",
+    "name": "Maraudon (Portal, Lower)",
+    "spots": [
+     [
+      0.2578125,
+      0.4609375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Kolk <The First Kahn>",
+    "spots": [
+     [
+      0.3203125,
+      0.42578125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Gelk <The Second Kahn>",
+    "spots": [
+     [
+      0.26171875,
+      0.26953125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Magra <The Third Kahn>",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Cavindra",
+    "spots": [
+     [
+      0.484375,
+      0.640625
+     ]
+    ]
+   }
+  ],
+  "zone": "Maraudon (Entrance)"
+ },
+ "CL_OnyxiasLair": {
+  "loc": "Dustwallow Marsh",
+  "lv": "60",
+  "rows": [
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Attunement Required",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Key: Drakefire Amulet",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.177734375,
+      0.1328125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Onyxian Warders",
+    "spots": [
+     [
+      0.513671875,
+      0.748046875
+     ],
+     [
+      0.31640625,
+      0.40234375
+     ],
+     [
+      0.431640625,
+      0.662109375
+     ],
+     [
+      0.376953125,
+      0.583984375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Whelp Eggs",
+    "spots": [
+     [
+      0.8828125,
+      0.392578125
+     ],
+     [
+      0.51953125,
+      0.392578125
+     ],
+     [
+      0.82421875,
+      0.548828125
+     ],
+     [
+      0.578125,
+      0.548828125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Onyxia",
+    "spots": [
+     [
+      0.701171875,
+      0.275390625
+     ]
+    ]
+   }
+  ],
+  "zone": "Onyxia's Lair"
+ },
+ "CL_SMArmory": {
+  "loc": "Tirisfal Glades",
+  "lv": "26-45",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Herod",
+    "spots": []
+   }
+  ],
+  "zone": "Scarlet Monastery: Armory"
+ },
+ "CL_SMCathedral": {
+  "loc": "Tirisfal Glades",
+  "lv": "26-45",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "High Inquisitor Fairbanks",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Scarlet Commander Mograine",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "High Inquisitor Whitemane",
+    "spots": []
+   }
+  ],
+  "zone": "Scarlet Monastery: Cathedral"
+ },
+ "CL_SMGraveyard": {
+  "loc": "Tirisfal Glades",
+  "lv": "29-48",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Interrogator Vishas",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Vorrel Sengutz",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Ironspine (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Azshir the Sleepless (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Fallen Champion (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Bloodmage Thalnos",
+    "spots": []
+   }
+  ],
+  "zone": "Scarlet Monastery: Graveyard"
+ },
+ "CL_SMLibrary": {
+  "loc": "Tirisfal Glades",
+  "lv": "26-45",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Houndmaster Loksey",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Arcanist Doan",
+    "spots": []
+   }
+  ],
+  "zone": "Scarlet Monastery: Library"
+ },
+ "CL_ScarletMonasteryEnt": {
+  "loc": "Tirisfal Glades",
+  "lv": "26-45",
+  "next": "CL_ScarletHalls",
+  "prev": "CL_ScarletMonastery",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Graveyard",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "C",
+    "name": "Cathedral",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "D",
+    "name": "Armory",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "E",
+    "name": "Library",
+    "spots": []
+   }
+  ],
+  "zone": "Scarlet Monastery (Entrance)"
+ },
+ "CL_Scholomance": {
+  "loc": "Western Plaguelands",
+  "lv": "55-60",
+  "rows": [
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Key: Blood of Innocents (Kirtonos the Herald)",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Key: Divination Scryer (Death Knight Darkreaver)",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "",
+    "name": "B-C) Stairs",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Blood Steward of Kirtonos",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "The Deed to Southshore",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Kirtonos the Herald (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Jandice Barov",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "The Deed to Tarren Mill",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Rattlegore (Lower)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Death Knight Darkreaver (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Marduk Blackpool",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Vectus",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Ras Frostwhisper",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "The Deed to Brill",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Kormok (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "Instructor Malicia",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "9",
+    "name": "Doctor Theolen Krastinov",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "10",
+    "name": "Lorekeeper Polkelt",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "11",
+    "name": "The Ravenian",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "12",
+    "name": "Lord Alexei Barov",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "The Deed to Caer Darrow",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "13",
+    "name": "Lady Illucia Barov",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "14",
+    "name": "Darkmaster Gandling",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "1') Torch Lever",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "2') Secret Chest",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "3') Alchemy Lab",
+    "spots": []
+   }
+  ],
+  "zone": "Scholomance"
+ },
+ "CL_ShadowfangKeep": {
+  "loc": "Silverpine Forest",
+  "lv": "22-30",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "",
+    "name": "B-C) Walkway",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "",
+    "name": "Deathsworn Captain (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Deathstalker Adamant",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Sorcerer Ashcrombe",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Rethilgore (Random, Summon)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Razorclaw the Butcher (Random, Summon)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Baron Silverlaine",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Commander Springvale",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Odo the Blindwatcher (Random, Summon)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Fenrus the Devourer",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Wolf Master Nandos (Random, Summon)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "Archmage Arugal",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "9",
+    "name": "Fel Steed",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Jordan's Hammer",
+    "spots": []
+   }
+  ],
+  "zone": "Shadowfang Keep"
+ },
+ "CL_Stratholme": {
+  "loc": "Eastern Plaguelands",
+  "lv": "48-58",
+  "rows": [
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Key: Various Postbox Keys (Postmaster Malown)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "",
+    "name": "Postmaster Malown (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance (Main Gate)",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Entrance (Service Entrance)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Skul (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Stratholme Courier",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Ezra Grimm (Fras Siabi)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Atiesh (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Hearthsinger Forresten (Varies)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "The Unforgiven",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Elder Farwhisper (Lunar Festival)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Timmy the Cruel",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Malor the Zealous",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Medallion of Faith",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "Crimson Hammersmith (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Blacksmithing Plans",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "9",
+    "name": "Cannon Master Willey",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "10",
+    "name": "Archivist Galford",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "11",
+    "name": "Grand Crusader Dathrohan",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Balnazzar",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Sothos (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Jarien (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "12",
+    "name": "Magistrate Barthilas (Varies)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "13",
+    "name": "Aurius",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "14",
+    "name": "Stonespine (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "15",
+    "name": "Baroness Anastari",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Black Guard Swordsmith (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Blacksmithing Plans",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "16",
+    "name": "Nerub'enkan",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "17",
+    "name": "Maleki the Pallid",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "18",
+    "name": "Ramstein the Gorger",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "19",
+    "name": "Baron Rivendare",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Ysida Harmon",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "1') Crusaders' Square Postbox",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "2') Market Row Postbox",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "3') Festival Lane Postbox",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "4') Elders' Square Postbox",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "5') King's Square Postbox",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "6') Fras Siabi's Postbox",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "3rd Box Opened: Postmaster Malown",
+    "spots": []
+   }
+  ],
+  "zone": "Stratholme"
+ },
+ "CL_TheDeadmines": {
+  "loc": "Westfall",
+  "lv": "15-25",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Exit",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Rhahk'Zor",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Miner Johnson (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Sneed",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Sneed's Shredder",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Gilnid",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Defias Gunpowder",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Captain Greenskin",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Mr. Smite",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Cookie",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Edwin VanCleef",
+    "spots": []
+   }
+  ],
+  "zone": "The Deadmines"
+ },
+ "CL_TheDeadminesEnt": {
+  "loc": "Westfall",
+  "lv": "15-25",
+  "next": "CL_TheDeadmines",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "The Deadmines",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Marisa du'Paige (Varies)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Brainwashed Noble (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Foreman Thistlenettle",
+    "spots": []
+   }
+  ],
+  "zone": "The Deadmines (Entrance)"
+ },
+ "CL_TheSunkenTemple": {
+  "loc": "Swamp of Sorrows",
+  "lv": "50-60",
+  "prev": "CL_TheSunkenTempleEnt",
+  "rows": [
+   {
+    "kind": "o",
+    "label": "",
+    "name": "AKA: The Temple of Atal'Hakkar",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Stairs",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "C",
+    "name": "Troll Minibosses (Upper)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Gasher",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Hukku",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Loro",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Mijan",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Zolo",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Zul'Lor",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Altar of Hakkar",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Atal'alarion",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Dreamscythe",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Weaver",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Avatar of Hakkar",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Jammal'an the Prophet",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Ogom the Wretched",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Morphaz (Wanders)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Hazzas",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Shade of Eranikus",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Essence Font",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Spawn of Hakkar (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "Elder Starsong (Lunar Festival)",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "1'-6') Statue Activation Order",
+    "spots": []
+   }
+  ],
+  "zone": "Sunken Temple"
+ },
+ "CL_TheSunkenTempleEnt": {
+  "loc": "Swamp of Sorrows",
+  "lv": "50-60",
+  "next": "CL_TheSunkenTemple",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Meeting Stone",
+    "spots": []
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "Jade (Rare)",
+    "spots": []
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Sunken Temple",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Kazkaz the Unholy (Upper)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Zekkis (Rare, Lower)",
+    "spots": []
+   }
+  ],
+  "zone": "Sunken Temple (Entrance)"
+ },
+ "CL_UldamanEnt": {
+  "loc": "Badlands",
+  "lv": "38-53",
+  "next": "CF_Uldaman",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.970703125,
+      0.333984375
+     ]
+    ]
+   },
+   {
+    "kind": "e",
+    "label": "B",
+    "name": "Uldaman",
+    "spots": [
+     [
+      0.29296875,
+      0.21875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Hammertoe Grez",
+    "spots": [
+     [
+      0.5,
+      0.2265625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Magregan Deepshadow (Wanders)",
+    "spots": [
+     [
+      0.55859375,
+      0.4765625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Tablet of Ryun'Eh",
+    "spots": [
+     [
+      0.578125,
+      0.638671875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Krom Stoutarm's Chest",
+    "spots": [
+     [
+      0.263671875,
+      0.861328125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Garrett Family Chest",
+    "spots": [
+     [
+      0.185546875,
+      0.62890625
+     ]
+    ]
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "1') Digmaster Shovelphlange (Rare)",
+    "spots": [
+     [
+      0.5703125,
+      0.599609375
+     ],
+     [
+      0.197265625,
+      0.587890625
+     ]
+    ]
+   }
+  ],
+  "zone": "Uldaman (Entrance)"
+ },
+ "CL_ZulFarrak": {
+  "loc": "Tanaris",
+  "lv": "46-56",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.77734375,
+      0.8828125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "Antu'sul",
+    "spots": [
+     [
+      0.90625,
+      0.302734375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "Theka the Martyr",
+    "spots": [
+     [
+      0.75390625,
+      0.314453125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Witch Doctor Zum'rah",
+    "spots": [
+     [
+      0.6171875,
+      0.23046875
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Zul'Farrak Dead Hero",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "Nekrum Gutchewer",
+    "spots": [
+     [
+      0.4453125,
+      0.234375
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Shadowpriest Sezz'ziz",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Dustwraith (Rare, Varies)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Sergeant Bly",
+    "spots": [
+     [
+      0.345703125,
+      0.23046875
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Weegli Blastfuse",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Murta Grimgut",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Raven",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Oro Eyegouge",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Sandfury Executioner",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Hydromancer Velratha",
+    "spots": [
+     [
+      0.44921875,
+      0.443359375
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Gahz'rilla (Summon)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Elder Wildmane (Lunar Festival)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Chief Ukorz Sandscalp",
+    "spots": [
+     [
+      0.62109375,
+      0.392578125
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Ruuzlu",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "Zerillis (Rare, Wanders)",
+    "spots": [
+     [
+      0.716796875,
+      0.4453125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "9",
+    "name": "Sandarr Dunereaver (Rare)",
+    "spots": [
+     [
+      0.626953125,
+      0.5546875
+     ]
+    ]
+   }
+  ],
+  "zone": "Zul'Farrak"
+ },
+ "CL_ZulGurub": {
+  "loc": "Stranglethorn Vale",
+  "lv": "56-60",
+  "rows": [
+   {
+    "kind": "e",
+    "label": "A",
+    "name": "Entrance",
+    "spots": [
+     [
+      0.16015625,
+      0.490234375
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "1",
+    "name": "High Priestess Jeklik (Bat)",
+    "spots": [
+     [
+      0.37890625,
+      0.798828125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "2",
+    "name": "High Priest Venoxis (Snake)",
+    "spots": [
+     [
+      0.61328125,
+      0.56640625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "3",
+    "name": "Zanza the Restless",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "4",
+    "name": "High Priestess Mar'li (Spider)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "5",
+    "name": "Bloodlord Mandokir (Raptor, Optional)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Ohgan",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "6",
+    "name": "Edge of Madness (Optional)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Gri'lek (Random)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Hazza'rah (Random)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Renataki (Random)",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Wushoolay (Random)",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "7",
+    "name": "Gahz'ranka (Optional, Summon)",
+    "spots": [
+     [
+      0.73046875,
+      0.29296875
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "8",
+    "name": "High Priest Thekal (Tiger)",
+    "spots": [
+     [
+      0.82421875,
+      0.296875
+     ]
+    ]
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Zealot Zath",
+    "spots": []
+   },
+   {
+    "kind": "i",
+    "label": "",
+    "name": "Zealot Lor'Khan",
+    "spots": []
+   },
+   {
+    "kind": "b",
+    "label": "9",
+    "name": "High Priestess Arlokk (Panther)",
+    "spots": [
+     [
+      0.5390625,
+      0.11328125
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "10",
+    "name": "Jin'do the Hexxer (Undead, Optional)",
+    "spots": [
+     [
+      0.205078125,
+      0.166015625
+     ]
+    ]
+   },
+   {
+    "kind": "b",
+    "label": "11",
+    "name": "Hakkar",
+    "spots": [
+     [
+      0.55859375,
+      0.37109375
+     ]
+    ]
+   },
+   {
+    "kind": "o",
+    "label": "",
+    "name": "1') Muddy Churning Waters",
+    "spots": [
+     [
+      0.40234375,
+      0.44140625
+     ],
+     [
+      0.333984375,
+      0.373046875
+     ],
+     [
+      0.626953125,
+      0.45703125
+     ],
+     [
+      0.67578125,
+      0.2890625
+     ],
+     [
+      0.583984375,
+      0.24609375
+     ]
+    ]
+   }
+  ],
+  "zone": "Zul'Gurub"
+ }
+}

@@ -1,5 +1,14 @@
 # What's new
 
+## 1.36.0
+
+- **Onyxia's Lair has a map.** The Dungeon Journal has no map of it, so the Map page now
+  shows the Atlas Team's map (bundled from VoidMap, credited in `data/atlasmaps`), with a
+  suggested route from the entrance past each numbered spot and the numbers named under
+  the map. Your own picture still wins when you've set one. No addon to install.
+- **Portable download.** The zip on the releases page is now called
+  **ForeverAltStatus-portable.zip**: the same program as the installer, to unzip and run.
+
 ## 1.35.0
 
 - **An installer.** Releases now include **ForeverAltStatus-Setup.exe**: it installs just

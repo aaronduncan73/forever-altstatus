@@ -5696,7 +5696,14 @@ def launch(sv_dir):
                                                         hide_tip()))
             if "%s %s" % (n or "?", spot.get("name") or "?") not in legend:
                 legend.append("%s %s" % (n or "?", spot.get("name") or "?"))
-        dj_legend.configure(text="   ".join(sorted(legend, key=lambda t: (not t.split()[0].isdigit(), int(t.split()[0]) if t.split()[0].isdigit() else 0))))
+        floor_info = j.floors(e["name"])[floor - 1] if 1 <= floor <= len(j.floors(e["name"])) else {}
+        if floor_info.get("atlas"):
+            # The numbers are drawn on the Atlas picture itself: name them.
+            legend = ["%s %s" % (row["label"], row["name"]) if row.get("label") else row["name"]
+                      for row in floor_info.get("legend") or () if row.get("name")]
+            dj_legend.configure(text="   ".join(legend))
+        else:
+            dj_legend.configure(text="   ".join(sorted(legend, key=lambda t: (not t.split()[0].isdigit(), int(t.split()[0]) if t.split()[0].isdigit() else 0))))
         if use_authored:
             dj_map_note.configure(text="Journal route" if authored else "No authored path on this floor.")
         elif show_own and not stops:
@@ -5710,7 +5717,8 @@ def launch(sv_dir):
             dj_map_note.configure(text=(
                 "Click the map to start your own route." if dj_edit.get() else
                 "Suggested route, traced from the picture%s." % (
-                    "; dashed where no way through was found" if missing else "")))
+                    "; dashed where no way through was found" if missing else "")) +
+                ("  Map by the Atlas Team." if floor_info.get("atlas") else ""))
         dj_reset.state(["!disabled"] if personal and own else ["disabled"])
 
     def map_point(event):
@@ -8822,7 +8830,7 @@ def launch(sv_dir):
                     say("Version %s is out (you have %s): Help > Open the download page."
                         % (latest, theme.VERSION),
                         ["Run ForeverAltStatus-Setup.exe from the page to install it, or unzip "
-                         "ForeverAltStatus-windows.zip over this folder (your settings stay)."
+                         "ForeverAltStatus-portable.zip over this folder (your settings stay)."
                          if getattr(sys, "frozen", False) else
                          "On the page: Code > Download ZIP, then copy the files over these."])
                     help_menu.entryconfigure(1, label="Open the download page (%s is out)"

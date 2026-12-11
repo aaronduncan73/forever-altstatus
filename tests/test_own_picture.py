@@ -57,6 +57,7 @@ class OwnPictureTest(unittest.TestCase):
         j.maps = {"Has Map": {"floors": [{"file": "addon.blp", "label": "", "right": 1, "bottom": 1}]}}
         j._images, j._grids, j._routes = {}, {}, {}
         j.pictures = self.folder
+        j.atlas = os.path.join(self.folder, "no-atlas")     # leave the bundled Atlas maps out
         self.assertEqual(j.floors("Onyxia's Lair"), [])
         journal.set_own_picture(self.folder, "Onyxia's Lair", self.picture(size=(50, 20)))
         journal.set_own_picture(self.folder, "Has Map", self.picture())

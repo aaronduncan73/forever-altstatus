@@ -10,7 +10,7 @@ This is the ready-made program: there's no Python or PowerShell to install.
 ## Getting started
 
 1. With **ForeverAltStatus-Setup.exe**, run it: it installs just for you (no administrator
-   rights) and adds a Start menu entry. With the zip, unzip it anywhere you like, for
+   rights) and adds a Start menu entry. With the portable zip, unzip it anywhere you like, for
    example `Documents\Forever Alt Status`, and keep the files together (the `_internal`
    folder is part of the program).
    Either way the program saves its settings and caches beside itself.
@@ -109,3 +109,5 @@ The source code, and the PowerShell and Python version, are at
 [github.com/aaronduncan73/forever-altstatus](https://github.com/aaronduncan73/forever-altstatus)
 
 Forever Alt Status is free to use, change and share under the MIT licence (see the `LICENSE` file).
+The dungeon maps in `data\atlasmaps` are by the Atlas Team, under the GPL (see the
+`LICENSE.txt` and `README.md` beside them).

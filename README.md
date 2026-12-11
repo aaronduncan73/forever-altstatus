@@ -30,7 +30,7 @@ Click a picture to see it full size. (The characters in these pictures are made 
 (`ForeverAltStatus-Setup.exe`, from the
 [releases page](https://github.com/aaronduncan73/forever-altstatus/releases/latest)).
 You don't need Python, administrator rights or anything else. Prefer no installer?
-`ForeverAltStatus-windows.zip` on the same page is the same program to unzip and run.
+`ForeverAltStatus-portable.zip` on the same page is the same program to unzip and run.
 
 1. Run the installer. It installs just for you (in `AppData\Local\Programs\Forever Alt Status`)
    and adds a Start menu entry, and a desktop shortcut if you tick it.
@@ -200,8 +200,9 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   a route: the journal's own step-by-step route where it has one, otherwise one traced along
   the map's corridors, or named routes of your own or your guild's) and **Notes** (the
   way through and trash tactics). Your notes and routes are kept in `dungeon-notes.json`.
-  Where the Journal has no map of an instance, **Use a picture…** shows a map picture you've
-  saved yourself (kept in `dungeon-maps` beside the program). Select **Default** to see the suggested path, or select **New route** to draw a named
+  Where the Journal has no map of an instance (Onyxia's Lair), the Atlas Team's map is
+  shown, with its numbered bosses named under it; **Use a picture…** shows a map picture
+  you've saved yourself instead (kept in `dungeon-maps` beside the program). Select **Default** to see the suggested path, or select **New route** to draw a named
   alternative. The Map page's **Export route** and **Import route** share one personal
   route across its floors. **Export notes + route** shares the written notes and the
   selected personal route. Selecting Default shares just the notes. **Import notes + route**
@@ -412,7 +413,7 @@ builds them.
 | `journal.py` | Reads the Dungeon Journal addon (bosses, loot, quests, maps, routes). |
 | `instanceref.py` | The Raids tab's list of raids and the short, sourced encounter guides. |
 | `outdoor.py` | Entrance and outdoor maps: zone bounds, entrance pins and terrain tiles. |
-| `data/` | Bundled map data from OpenMap (MIT): flight points, boats and places (`openmap`), terrain tiles (`terrain`) and the coastline (`landmask`). `tools/` rebuilds the last two from an OpenMap copy. |
+| `data/` | Bundled map data from OpenMap (MIT): flight points, boats and places (`openmap`), terrain tiles (`terrain`) and the coastline (`landmask`); and the Atlas Team's dungeon maps (`atlasmaps`, GPL). `tools/` rebuilds the terrain, coastline and Atlas maps. |
 | `travel.py` | Directions to an entrance (flights, boats, the walk in over the Dungeon Journal's walking network) and the labelled outdoor map. |
 | `dungeonshare.py` | Strategy export and import, and named routes. |
 | `addon\ForeverAltStatus\` | The companion addon. |
@@ -424,3 +425,9 @@ MIT: use, change and share it freely. See [LICENSE](LICENSE).
 The map data in `data/` comes from [OpenMap](https://github.com/openmap-world/openmap)
 (© 2026 OpenMap contributors, MIT; see `data/openmap/LICENSE.txt`). Its authors note that
 the terrain art is Blizzard's.
+
+The dungeon maps in `data/atlasmaps` are by the Atlas Team, from
+[Atlas Kalimdor & Eastern Kingdoms](https://github.com/arithmandar/Atlas-Kalimdor-and-Eastern-Kingdoms)
+as shipped in [VoidMap](https://github.com/bughatti/voidmap) (GPL-2.0-or-later, passed on
+under the GPL v3; see `data/atlasmaps/LICENSE.txt` and `README.md` there). They are separate
+data files; the program itself stays MIT.

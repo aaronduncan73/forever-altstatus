@@ -45,6 +45,82 @@ def own_picture(folder, name):
     return None
 
 
+def _atlas_dir():
+    """data/atlasmaps beside the program (beside the .exe when built)."""
+    import sys
+    here = os.path.dirname(os.path.abspath(
+        sys.executable if getattr(sys, "frozen", False) else __file__))
+    return os.path.join(here, "data", "atlasmaps")
+
+
+ATLAS = _atlas_dir()
+_ATLAS = {}
+_ATLAS_ALIASES = {"stormwindstockades": "stockade", "stratholmeliving": "stratholme",
+                  "stratholmeundead": "stratholme"}
+
+
+def _atlas_name(zone):
+    """"Dire Maul (East)", "Dire Maul: East" -> "diremauleast"; "Blackfathom
+    DeepsMapA" -> "blackfathomdeeps"; "The Stockade" -> "stockade"."""
+    z = re.sub(r"^Blackrock Mountain: ", "", str(zone))
+    z = re.sub(r"Map[A-Z]$", "", z)
+    z = re.sub(r"[^a-z0-9]+", "", z.casefold())
+    z = re.sub(r"^the", "", z)
+    return _ATLAS_ALIASES.get(z, z)
+
+
+def atlas_legend(folder=None):
+    """The bundled Atlas maps' legends, {key: {zone, loc, lv, prev, next, rows}}."""
+    folder = folder or ATLAS
+    if folder not in _ATLAS:
+        try:
+            with open(os.path.join(folder, "atlas.json"), encoding="utf-8") as f:
+                _ATLAS[folder] = json.load(f)
+        except (OSError, ValueError):
+            _ATLAS[folder] = {}
+    return _ATLAS[folder]
+
+
+def atlas_maps(name, folder=None, entrance=False):
+    """The bundled Atlas maps for an instance, in order: [(key, path, legend)].
+    With entrance=True, its entrance map(s) instead."""
+    folder = folder or ATLAS
+    want = _atlas_name(name)
+    found = []
+    for key, legend in sorted(atlas_legend(folder).items()):
+        zone = legend.get("zone") or ""
+        if ("(Entrance)" in zone) != entrance:
+            continue
+        if _atlas_name(zone.replace(" (Entrance)", "")) == want:
+            path = os.path.join(folder, key + ".jpg")
+            if os.path.isfile(path):
+                found.append((key, path, legend))
+    return found
+
+
+def atlas_floor(key, path, legend):
+    """A floor (as Journal.floors gives them) for a bundled Atlas map."""
+    return {"file": path, "label": "Atlas map", "right": 1, "bottom": 1,
+            "atlas": key, "legend": legend.get("rows") or []}
+
+
+def atlas_stops(rows):
+    """Suggested stops on an Atlas map: the entrance, then each numbered boss
+    (its first spot) in the legend's order. [(x, y, label)] in 0..1."""
+    out = []
+    for kind in ("e", "b"):
+        for row in rows:
+            if row.get("kind") == kind and row.get("spots"):
+                x, y = row["spots"][0]
+                label = row.get("name") or ""
+                if kind == "b" and row.get("label"):
+                    label = "%s %s" % (row["label"], label)
+                out.append((x, y, label))
+                if kind == "e":
+                    break
+    return out
+
+
 def set_own_picture(folder, name, source):
     """Copy a picture to be an instance's own map (replacing any earlier one),
     or remove it when source is None. Returns the new path or None. Raises
@@ -408,17 +484,18 @@ class Journal:
 
     # ---- maps -------------------------------------------------------------
     pictures = None          # folder holding your own map pictures (set by the app)
+    atlas = None             # bundled Atlas maps folder (None = data/atlasmaps)
 
     def floors(self, name):
         """The instance's floors; with no map in the addon, your own picture
-        (see set_own_picture) as a single floor."""
+        (see set_own_picture) as a single floor, else the bundled Atlas maps."""
         found = (self.maps.get(name) or {}).get("floors") or []
         if found:
             return found
         own = own_picture(self.pictures, name)
         if own:
             return [{"file": own, "label": "your picture", "right": 1, "bottom": 1, "own": True}]
-        return []
+        return [atlas_floor(*found) for found in atlas_maps(name, self.atlas)]
 
     def forget_pictures(self, name):
         """Drop cached pictures, grids and routes after an instance's own picture changes."""
@@ -452,6 +529,9 @@ class Journal:
         each boss on the floor as the addon lists them, then the way on to
         the next floor. [(x, y, label)] in 0..1 map units."""
         m = self.maps.get(name) or {}
+        floors = self.floors(name)
+        if not m.get("floors") and 1 <= floor <= len(floors) and floors[floor - 1].get("atlas"):
+            return atlas_stops(floors[floor - 1]["legend"])
         out = []
         e = m.get("entrance")
         arrive = [t for t in m.get("transitions") or ()
