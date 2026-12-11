@@ -5,24 +5,30 @@ professions, reputations, bags and bank) without logging in. It also plans where
 quest next, timed from your own play, finds gear upgrades from quests and dungeons, and
 shows what your characters can craft or sell at a profit.
 
-This download is the ready-made program: there's no Python or PowerShell to install.
+This is the ready-made program: there's no Python or PowerShell to install.
 
 ## Getting started
 
-1. Unzip this folder anywhere you like, for example `Documents\Forever Alt Status`.
-   Keep the files together (the `_internal` folder is part of the program), and the
-   program saves its settings and caches beside itself.
+1. With **ForeverAltStatus-Setup.exe**, run it: it installs just for you (no administrator
+   rights) and adds a Start menu entry. With the zip, unzip it anywhere you like, for
+   example `Documents\Forever Alt Status`, and keep the files together (the `_internal`
+   folder is part of the program).
+   Either way the program saves its settings and caches beside itself.
 2. Install the addons below in WoW Forever, then log each character in and out once.
    The program reads what those addons save at logout, so the game doesn't need to be
    running.
-3. Double-click **Forever Alt Status.exe**.
+3. Open **Forever Alt Status**.
 
 Windows may warn that it "protected your PC", because the program isn't signed.
 Click **More info**, then **Run anyway**. You only need to do this once.
 
-For a Start menu entry, right-click the .exe and choose **Pin to Start** (on Windows 11,
-**Show more options** first). For a desktop icon, right-click it and choose
-**Send to > Desktop (create shortcut)**.
+Moving from an unzipped copy to the installer? **Data > Bring settings from another
+copy...** copies your settings, notes, routes, map pictures and caches across.
+
+**Updates:** the program checks for a new version when it starts (once a day; turn it off
+in **View > Settings**). An installed copy offers **Help > Install version X...**, which
+updates it and opens it again; your settings stay. With the zip, unzip the new one over
+the old folder.
 
 ## Addons
 

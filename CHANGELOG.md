@@ -1,5 +1,20 @@
 # What's new
 
+## 1.35.0
+
+- **An installer.** Releases now include **ForeverAltStatus-Setup.exe**: it installs just
+  for you (no administrator rights, in `AppData\Local\Programs\Forever Alt Status`), adds a
+  Start menu entry (and a desktop shortcut if you like), and appears in Windows' installed
+  apps to uninstall. Settings, notes and caches stay beside the program as before and are
+  kept through updates and uninstalls. The zip is still there for anyone who prefers it.
+- **Bring settings from another copy.** **Data > Bring settings from another copy...**
+  copies settings, notes, routes, map pictures and caches from an older unzipped copy.
+- **Updates.** **Help > Check for updates** now asks for the latest published release
+  (it used to read the code, which can be ahead of a release), and it checks by itself when
+  the program starts, once a day (**View > Settings** turns that off). An installed copy
+  offers **Help > Install version X...**: it downloads the installer, closes, updates and
+  opens again.
+
 ## 1.34.0
 
 - **No OpenMap addon needed.** The flight points, boats, zeppelins, place names and terrain the

@@ -4,7 +4,8 @@
 # single-file build and virus scanners flag it less often.
 #
 # Push a tag such as v0.20.0 and the .exe, zipped with a Read Me PDF (from README-windows.md), licence
-# and the Forever Alt Status addon, is attached to a GitHub release of that name.
+# and the Forever Alt Status addon, is attached to a GitHub release of that name, with
+# ForeverAltStatus-Setup.exe: the same files as a per-user installer (.github/installer.iss).
 # "Run workflow" on the Actions tab builds it without a release, as a
 # downloadable artifact, to try it first.
 name: Windows release
@@ -59,12 +60,24 @@ jobs:
           Copy-Item -Recurse data release\data
           Compress-Archive -Path release\* -DestinationPath ForeverAltStatus-windows.zip
 
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          # Inno Setup is on GitHub's Windows images; install it if it ever isn't.
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
+          $version = (python -c "import theme; print(theme.VERSION)").Trim()
+          & $iscc "/DAppVersion=$version" "/DSource=release" .github\installer.iss
+          Move-Item .github\ForeverAltStatus-Setup.exe .
+
       - name: Keep the build (Run workflow)
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: ForeverAltStatus-windows
-          path: ForeverAltStatus-windows.zip
+          path: |
+            ForeverAltStatus-windows.zip
+            ForeverAltStatus-Setup.exe
 
       - name: Release notes from CHANGELOG.md
         if: startsWith(github.ref, 'refs/tags/v')
@@ -79,13 +92,15 @@ jobs:
           }
           # Point people at the right download first: GitHub also lists the
           # developer "Source code" zips on every release.
-          $head = "**Download ForeverAltStatus-windows.zip** below, unzip it and run Forever Alt Status.exe (no Python needed). The Source code zips are the developer files.`n`n"
+          $head = "**Download ForeverAltStatus-Setup.exe** below and run it to install or update (no Python or administrator rights needed). Prefer no installer? ForeverAltStatus-windows.zip is the same program to unzip and run. The Source code zips are the developer files.`n`n"
           ($head + ($notes -join "`n").Trim()) | Set-Content notes.md -Encoding utf8
 
       - name: Attach to the release (tags)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: ForeverAltStatus-windows.zip
+          files: |
+            ForeverAltStatus-windows.zip
+            ForeverAltStatus-Setup.exe
           body_path: notes.md
           append_body: true

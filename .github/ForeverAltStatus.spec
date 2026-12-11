@@ -9,6 +9,7 @@ import os
 ROOT = os.path.abspath(os.path.join(SPECPATH, os.pardir))
 ICON = os.path.join(ROOT, "ForeverAltStatus.ico")
 HIDDEN = ["altgui", "altdata", "gearplan", "wowhead", "armory", "ahprice", "altstatus",
+          "travel", "outdoor", "carryover",
           "PIL._tkinter_finder"]   # Pillow pictures in tkinter (not found by itself)
 
 

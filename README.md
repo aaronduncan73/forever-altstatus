@@ -26,22 +26,30 @@ Click a picture to see it full size. (The characters in these pictures are made 
 
 ## Download (Windows, nothing else to install)
 
-**[Download the latest version](https://github.com/aaronduncan73/forever-altstatus/releases/latest/download/ForeverAltStatus-windows.zip)**
-(`ForeverAltStatus-windows.zip`, from the
+**[Download the installer](https://github.com/aaronduncan73/forever-altstatus/releases/latest/download/ForeverAltStatus-Setup.exe)**
+(`ForeverAltStatus-Setup.exe`, from the
 [releases page](https://github.com/aaronduncan73/forever-altstatus/releases/latest)).
-You don't need Python or anything else: everything the program needs is in the zip.
+You don't need Python, administrator rights or anything else. Prefer no installer?
+`ForeverAltStatus-windows.zip` on the same page is the same program to unzip and run.
 
-1. Unzip it anywhere you like, for example `Documents\Forever Alt Status`.
-2. Copy its `addon\ForeverAltStatus` folder into your WoW Forever AddOns folder (see
-   [below](#installing-the-forever-alt-status-addon)), and install the other addons you
-   want from the table under [Addons you need in game](#addons-you-need-in-game).
+1. Run the installer. It installs just for you (in `AppData\Local\Programs\Forever Alt Status`)
+   and adds a Start menu entry, and a desktop shortcut if you tick it.
+2. Copy the `addon\ForeverAltStatus` folder from the install folder into your WoW Forever
+   AddOns folder (see [below](#installing-the-forever-alt-status-addon)), and install the
+   other addons you want from the table under [Addons you need in game](#addons-you-need-in-game).
 3. Log each character in and out once, so the addons save their data.
-4. Double-click **Forever Alt Status.exe**. It finds your WoW folder by itself (or asks),
-   and **Help > Setup check** shows which addons and characters it found.
+4. Open **Forever Alt Status**. It finds your WoW folder by itself (or asks), and
+   **Help > Setup check** shows which addons and characters it found.
 
-To update, download the new zip and unzip it over the old folder: your settings stay.
-**Help > Check for updates** tells you when there's a new version. If Windows SmartScreen
-warns about an unrecognised app, choose **More info > Run anyway**.
+Moving from an unzipped copy? **Data > Bring settings from another copy...** copies your
+settings, notes, routes, map pictures and caches across.
+
+**Updates:** it checks for a new version when it starts (once a day; turn that off in
+**View > Settings**), or use **Help > Check for updates**. Installed copies then offer
+**Help > Install version X...**, which downloads the new installer, closes the program, updates
+it and opens it again; your settings and notes stay. With the zip, unzip the new one over the
+old folder. If Windows SmartScreen warns about an unrecognised app, choose
+**More info > Run anyway**.
 
 (On the releases page, ignore the "Source code" zips: they're the developer files
 described under [Running from source](#running-from-source).)
@@ -311,11 +319,13 @@ prices.
 - If the shortcut's window doesn't open, the reason is shown in a message box and saved in
   `altstatus-error.log`. Smaller problems the window works around (an icon that won't
   open, a site that's offline) are written there too; **Help > Open the error log** shows it.
-- **Help > Check for updates** compares your version with the one on GitHub, and
-  **Help > Open the download page** goes there. **Help > Report a problem...** opens a
+- **Help > Check for updates** compares your version with the latest release on GitHub
+  (also checked when it starts, once a day, unless turned off in View > Settings), and
+  **Help > Open the download page** goes there (or installs it, for an installed copy). **Help > Report a problem...** opens a
   new GitHub issue with the version filled in.
 - The files these tools create (`sv-path.txt`, `altstatus-settings.json`, `gear-roles.json`, `wowhead-cache.json`,
-  `foreverbuilds-db.json.gz`, `icons\`, `ForeverAltStatus.ico`, `altstatus-error.log`, `stat-weights.json`) are personal or caches, and `.gitignore` keeps
+  `foreverbuilds-db.json.gz`, `icons\`, `ForeverAltStatus.ico`, `altstatus-error.log`, `stat-weights.json`,
+  `dungeon-notes.json`, `profession-plan.json`, `dungeon-maps\`) are personal or caches, and `.gitignore` keeps
   them out of git.
 
 ## Running from source

@@ -4323,6 +4323,8 @@ def launch(sv_dir):
     def flush_notes():
         """Save a note being typed straight away (closing, Refresh).
         -> False if it couldn't be saved (the edits are still in memory)."""
+        if dungeon_state.get("carried"):
+            return True
         try:
             save_strategy()
             save_page_notes()
@@ -8681,6 +8683,39 @@ def launch(sv_dir):
         switch_to(choose_sv(root, start))
 
     data_menu.add_command(label="Choose WoW folder...", command=choose_folder)
+
+    def bring_settings():
+        """Settings, notes, caches and pictures from another copy (an older
+        unzipped download, say), then open again with them."""
+        import carryover
+        from tkinter import filedialog, messagebox
+        source = filedialog.askdirectory(parent=root, title="The folder of your other copy "
+                                         "(where its Forever Alt Status.exe is)")
+        if not source:
+            return
+        names = carryover.found(source)
+        if not names:
+            messagebox.showinfo("Bring settings", "That folder has none of this program's "
+                                "settings or notes.", parent=root)
+            return
+        if not messagebox.askyesno(
+                "Bring settings",
+                "Copy these into this copy's folder, replacing what's here?\n\n%s\n\n%s then "
+                "opens again with them." % ("\n".join(names), theme.APP_NAME), parent=root):
+            return
+        if not flush_notes():
+            return
+        try:
+            carryover.carry_over(source, HERE)
+        except OSError as err:
+            messagebox.showerror("Bring settings", str(err), parent=root)
+            return
+        dungeon_state["carried"] = True       # don't save this copy's notes over them
+        settings.clear()
+        settings.update(load_settings())
+        on_close(next_sv=settings.get("sv_path") or sv_dir)
+
+    data_menu.add_command(label="Bring settings from another copy...", command=bring_settings)
     accounts = altstatus.account_folders(sv_dir)
     if len(accounts) > 1:
         account_menu = tk.Menu(data_menu, tearoff=False)
@@ -8741,50 +8776,117 @@ def launch(sv_dir):
     def version_tuple(text):
         return tuple(int(x) for x in re.findall(r"\d+", text)[:3])
 
+    INSTALLED = getattr(sys, "frozen", False) and os.path.exists(os.path.join(HERE, "unins000.exe"))
+    update = {"latest": None, "setup": None, "page": None}
+
     def check_updates(quiet=False):
-        """Compare VERSION with theme.py on GitHub's main branch."""
+        """Ask GitHub for the newest published release (not the code on main,
+        which can be ahead of what's released)."""
         if not quiet:
             say("Checking GitHub for a newer version...")
 
         def work():
+            import json as _json
             import urllib.request
             try:
-                url = "https://raw.githubusercontent.com/%s/main/theme.py" % theme.REPO
-                request = urllib.request.Request(url, headers={"User-Agent": theme.APP_NAME})
+                url = "https://api.github.com/repos/%s/releases/latest" % theme.REPO
+                request = urllib.request.Request(url, headers={
+                    "User-Agent": theme.APP_NAME, "Accept": "application/vnd.github+json"})
                 with urllib.request.urlopen(request, timeout=15) as response:
-                    text = response.read().decode("utf-8", "replace")
-                found = re.search(r'^VERSION = "([^"]+)"', text, re.M)
-                latest = found.group(1) if found else None
+                    release = _json.loads(response.read().decode("utf-8", "replace"))
+                latest = str(release.get("tag_name") or "").lstrip("v") or None
+                setup = next((a.get("browser_download_url") for a in release.get("assets") or ()
+                              if a.get("name") == "ForeverAltStatus-Setup.exe"), None)
+                page = release.get("html_url") or REPO_PAGE + "/releases/latest"
             except Exception as err:
                 errlog.note()
                 root.after(0, lambda e=err: quiet or say(
                     "Couldn't check for updates (offline?).", [str(e)]))
                 return
-            root.after(0, lambda: done(latest))
+            root.after(0, lambda: done(latest, setup, page))
 
-        def done(latest):
+        def done(latest, setup, page):
+            settings["last_update_check"] = time.time()
+            save_settings(settings)
             if not latest:
                 if not quiet:
-                    say("Couldn't read the version on GitHub.")
+                    say("Couldn't read the latest version on GitHub.")
                 return
             if version_tuple(latest) > version_tuple(theme.VERSION):
-                say("Version %s is out (you have %s): Help > Open the download page."
-                    % (latest, theme.VERSION),
-                    ["Download ForeverAltStatus-windows.zip and unzip it over this "
-                     "folder (your settings stay)."
-                     if getattr(sys, "frozen", False) else
-                     "On the page: Code > Download ZIP, then copy the files over these."])
-                help_menu.entryconfigure(1, label="Open the download page (%s is out)"
-                                         % latest)
+                update.update(latest=latest, setup=setup, page=page)
+                if INSTALLED and setup:
+                    say("Version %s is out (you have %s): Help > Install version %s."
+                        % (latest, theme.VERSION, latest))
+                    help_menu.entryconfigure(1, label="Install version %s..." % latest)
+                else:
+                    say("Version %s is out (you have %s): Help > Open the download page."
+                        % (latest, theme.VERSION),
+                        ["Run ForeverAltStatus-Setup.exe from the page to install it, or unzip "
+                         "ForeverAltStatus-windows.zip over this folder (your settings stay)."
+                         if getattr(sys, "frozen", False) else
+                         "On the page: Code > Download ZIP, then copy the files over these."])
+                    help_menu.entryconfigure(1, label="Open the download page (%s is out)"
+                                             % latest)
             elif not quiet:
                 say("You have the latest version (%s)." % theme.VERSION)
 
         threading.Thread(target=work, daemon=True).start()
 
+    def install_update():
+        """Download the new installer and run it quietly; the app closes, and
+        the installer starts it again when it's done."""
+        from tkinter import messagebox
+        latest, setup = update["latest"], update["setup"]
+        if not messagebox.askyesno(
+                "Install version %s" % latest,
+                "Download and install version %s now? %s closes while it installs and "
+                "opens again afterwards. Your settings and notes stay." % (latest, theme.APP_NAME),
+                parent=root):
+            return
+        say("Downloading version %s..." % latest)
+
+        def work():
+            import tempfile
+            import urllib.request
+            try:
+                target = os.path.join(tempfile.gettempdir(), "ForeverAltStatus-Setup-%s.exe" % latest)
+                request = urllib.request.Request(setup, headers={"User-Agent": theme.APP_NAME})
+                with urllib.request.urlopen(request, timeout=120) as response, \
+                        open(target, "wb") as out:
+                    out.write(response.read())
+            except Exception as err:
+                errlog.note()
+                root.after(0, lambda e=err: say("Couldn't download the update.", [str(e)]))
+                return
+            root.after(0, lambda: run(target))
+
+        def run(target):
+            import subprocess
+            if not on_close():
+                return
+            subprocess.Popen([target, "/SILENT", "/SP-", "/NOCANCEL", "/CLOSEAPPLICATIONS"],
+                             close_fds=True)
+
+        threading.Thread(target=work, daemon=True).start()
+
     def open_repo():
         import webbrowser
+        if update["latest"] and INSTALLED and update["setup"]:
+            install_update()
+            return
         # The .exe comes from the Releases page; the scripts from the code.
-        webbrowser.open(REPO_PAGE + ("/releases/latest" if getattr(sys, "frozen", False) else ""))
+        webbrowser.open(update["page"] or
+                        REPO_PAGE + ("/releases/latest" if getattr(sys, "frozen", False) else ""))
+
+    def startup_update_check():
+        """Once a day at most, when "Check for updates when it starts" is on."""
+        if not settings.get("check_updates_on_start", True):
+            return
+        if time.time() - float(settings.get("last_update_check") or 0) < 20 * 3600:
+            return
+        check_updates(quiet=True)
+
+    root.after(8000, startup_update_check)
 
     help_menu.add_command(label="Check for updates", command=check_updates)
     help_menu.add_command(label="Open the download page", command=open_repo)
@@ -9264,6 +9366,12 @@ def launch(sv_dir):
 
         section("Data")
         tick("Refresh when the game saves new data", autorefresh_var, toggle_autorefresh)
+        updates_var = tk.BooleanVar(value=bool(settings.get("check_updates_on_start", True)))
+
+        def toggle_updates():
+            settings["check_updates_on_start"] = bool(updates_var.get())
+            save_settings(settings)
+        tick("Check for a new version when it starts (once a day)", updates_var, toggle_updates)
         if wowhead:
             tick("Download icons and names automatically", auto_var, toggle_auto)
         if armory:
