@@ -1,5 +1,11 @@
 # What's new
 
+## 1.30.1
+
+- **Raid loot names.** Raid loot from AtlasLoot comes without names, so a boss's loot list
+  showed "item 278555" until each item was clicked. Opening a boss now looks up the missing
+  names in the background (when automatic downloads are on) and fills them into the list.
+
 ## 1.30.0
 
 - **Upgrades that need a weapon moved across.** A weapon is now listed when wearing it

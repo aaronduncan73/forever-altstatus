@@ -6,7 +6,7 @@ this file, not hunting colours through altgui.py.
 """
 
 APP_NAME = "Forever Alt Status"
-VERSION = "1.30.0"
+VERSION = "1.30.1"
 REPO = "aaronduncan73/forever-altstatus"     # on GitHub: Help > Check for updates
 
 # ---- palette ---------------------------------------------------------------

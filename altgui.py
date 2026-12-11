@@ -4737,6 +4737,7 @@ def launch(sv_dir):
             dj_loot_rows[iid] = it["id"]
         if dj_loot_tab.last_sort:
             dj_loot_tab.resort()
+        name_unknown_loot(it["id"] for it in b["loot"])
         text = (note_entry(e["name"]).get("bosses") or {}).get(b["name"], "")
         dj_strat_label.configure(text="My strategy for " + b["name"])
         dj_strat.insert("1.0", text)
@@ -4775,6 +4776,25 @@ def launch(sv_dir):
             open_dj_upgrade(item_id, who, e["name"], origin)
         else:
             open_item(item_id)
+
+    def name_unknown_loot(ids):
+        """Raid loot from AtlasLoot comes without names: look up the ones no
+        offline source knows (once each, when automatic downloads are on)."""
+        asked = dungeon_state.setdefault("named", set())
+        missing = [i for i in dict.fromkeys(ids)
+                   if i not in asked and item_name(i) == "item %d" % i]
+        if missing and wowhead and auto_var.get():
+            asked.update(missing)
+            run_fetch(missing, False, True)
+
+    def rename_loot_rows():
+        """After a Wowhead lookup: put the new names on the loot list."""
+        for iid, item_id in dj_loot_rows.items():
+            try:
+                if dj_loot_tab.tree.set(iid, "Item").startswith("item "):
+                    dj_loot_tab.tree.set(iid, "Item", item_name(item_id))
+            except tk.TclError:
+                pass
 
     def loot_picked(iid):
         if iid in dj_loot_rows:
@@ -8311,6 +8331,7 @@ def launch(sv_dir):
         dj_scored.clear()
         loot_gains.clear()
         dungeon_state["journal_tried"] = False
+        dungeon_state.pop("named", None)
         dungeon_state["journal"] = None
         flush_notes()                       # your notes aren't game data: kept
         fill_dungeons()
@@ -8747,6 +8768,7 @@ def launch(sv_dir):
             show_recipes()
             fill_market()
             redraw_bag_windows()
+            rename_loot_rows()
 
         threading.Thread(target=work, daemon=True).start()
 
