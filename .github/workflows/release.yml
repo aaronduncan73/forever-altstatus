@@ -61,6 +61,8 @@ jobs:
           Compress-Archive -Path release\* -DestinationPath ForeverAltStatus-windows.zip
 
       - name: Build the installer
+        # A broken installer build still lets the zip be released.
+        continue-on-error: true
         shell: pwsh
         run: |
           # Inno Setup is on GitHub's Windows images; install it if it ever isn't.
