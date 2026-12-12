@@ -1,5 +1,11 @@
 # What's new
 
+## Unreleased
+
+- **Barrow Deeps' Winterspring entrance.** Instances with more than one entrance list them
+  all on the entrance map; directions go to the one the character reaches soonest, and
+  **show this one** switches. Barrow Deeps now has its Winterspring entrance (49.8, 47.1).
+
 ## 1.38.0
 
 - **The app installs and updates the companion addon.** When the game doesn't have the

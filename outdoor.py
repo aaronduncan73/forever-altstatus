@@ -120,6 +120,29 @@ def entrance(journal_data, addons, name):
     return None, None, ""
 
 
+# Entrances the addons don't list yet: name -> [(map ID, x, y in 0..1, where it's from)].
+EXTRA_ENTRANCES = {
+    # Barrow Deeps also opens in Winterspring (Wowhead guide comments, Dec 2026: the
+    # guide's own coordinates are the quartermaster's).
+    "Barrow Deeps": [(1452, 0.498, 0.471, "Winterspring entrance, from Wowhead comments")],
+}
+
+
+def entrances(journal_data, addons, name):
+    """Every known entrance: [(map ID, (x, y, name), source)], the addons' first."""
+    found = []
+    first = entrance(journal_data, addons, name)
+    if first[0] is not None:
+        found.append(first)
+    for key, extra in EXTRA_ENTRANCES.items():
+        if journal.same_place(key, name):
+            for map_id, x, y, source in extra:
+                if not any(m == map_id and abs(s[0] - x) < 0.02 and abs(s[1] - y) < 0.02
+                           for m, s, _src in found):
+                    found.append((map_id, (x, y, name), source))
+    return found
+
+
 def render(addons, map_id, max_width=640):
     """Crop the Forever terrain minimap to a zone's full world-yard extent."""
     if map_id not in ZONES:

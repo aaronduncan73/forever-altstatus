@@ -3689,23 +3689,29 @@ def launch(sv_dir):
             zone_tab.tree.focus(first[0])
             show_zone_quests()
 
-    def open_outdoor(zone=None, instance=None, who=None):
+    def open_outdoor(zone=None, instance=None, who=None, pick=None):
         from pathlib import Path
         import outdoor
         import travel
         addons = Path(sv_dir).resolve().parents[3] / "Interface/AddOns" if sv_dir else None
         spot = None
         source = ""
+        others = []
         if instance:
-            map_id, spot, source = outdoor.entrance(the_journal(), addons, instance)
             who = who or dj_who.get() or None
+            found = outdoor.entrances(the_journal(), addons, instance)
+            if pick is None and len(found) > 1 and who:
+                pick = quickest_entrance(travel.OpenMap(addons), addons, who, found)
+            pick = pick if pick is not None and 0 <= pick < len(found) else 0
+            map_id, spot, source = found[pick] if found else (None, None, "")
+            others = [(i, f) for i, f in enumerate(found) if i != pick]
         else:
             map_id = outdoor.zone_id(zone or "")
         title = instance or zone
         if not title:
             return
-        text = detail_window(("outdoor", zone, instance, who), title + " — outdoor map",
-                             lambda: open_outdoor(zone, instance, who))
+        text = detail_window(("outdoor", zone, instance, who, pick), title + " — outdoor map",
+                             lambda: open_outdoor(zone, instance, who, pick))
         if text is None:
             return
         zone_name = outdoor.ZONES.get(map_id, (zone or title, None))[0]
@@ -3715,6 +3721,13 @@ def launch(sv_dir):
                           (instance, spot[0] * 100, spot[1] * 100, source), None))
         elif instance:
             parts.append(("No outdoor entrance coordinates found for this instance.\n", None))
+        for i, (other_map, other_spot, other_source) in others:
+            parts.append(("Also: %s %.1f, %.1f (%s)  " % (
+                outdoor.ZONES.get(other_map, ("?",))[0], other_spot[0] * 100, other_spot[1] * 100,
+                other_source), "dim"))
+            parts.append(("show this one\n", "link", ("call", lambda i=i: (
+                nav["stack"].pop() if nav["stack"] else None,
+                open_outdoor(zone, instance, who, i)))))
         om = travel.OpenMap(addons) if addons else travel.OpenMap(None)
         goal = travel.to_world(map_id, spot[0], spot[1]) if spot else None
         journey = None
@@ -3810,13 +3823,33 @@ def launch(sv_dir):
         import outdoor
         return outdoor.terrain_available(addons)
 
-    def outdoor_journey(om, addons, who, goal, instance, parts):
-        """Add the way for `who` to reach goal to parts; returns (journey, side)."""
+    def quickest_entrance(om, addons, who, found):
+        """The index of the entrance `who` reaches soonest (0 when unknown)."""
         import travel
+        if not om:
+            return 0
         row = by_name.get(who) or {}
         side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
-        level = row.get("level") or 1
+        start = journey_start(om, who)[0]
+        if start is None:
+            return 0
         nets = travel.walknets(addons)
+        best, best_time = 0, None
+        for i, (map_id, spot, _source) in enumerate(found):
+            try:
+                goal = travel.to_world(map_id, spot[0], spot[1])
+                plan = travel.plan(om, start, goal, side, row.get("level") or 1, nets, "")
+            except Exception:
+                errlog.note()
+                plan = None
+            if plan and (best_time is None or plan["seconds"] < best_time):
+                best, best_time = i, plan["seconds"]
+        return best
+
+    def journey_start(om, who):
+        """(world position, label) where `who` is now, as best known."""
+        import travel
+        row = by_name.get(who) or {}
         start, start_label = None, ""
         place = where_is(who)
         plan = rank_planner()
@@ -3829,6 +3862,16 @@ def launch(sv_dir):
         if start is None and row.get("zone"):
             start = om.find(row["zone"])
             start_label = row["zone"]
+        return start, start_label
+
+    def outdoor_journey(om, addons, who, goal, instance, parts):
+        """Add the way for `who` to reach goal to parts; returns (journey, side)."""
+        import travel
+        row = by_name.get(who) or {}
+        side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
+        level = row.get("level") or 1
+        nets = travel.walknets(addons)
+        start, start_label = journey_start(om, who)
         faction = "Horde" if side == 2 else "Alliance"
         parts.append(("\nGetting there: %s (%s, level %s)\n" % (who, faction, level), "head"))
         journey = travel.plan(om, start, goal, side, level, nets, start_label or "where you are")
