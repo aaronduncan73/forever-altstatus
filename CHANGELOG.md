@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Where to go upgrades compare too.** Clicking an upgrade in a place's details (Equipment
+  tab, Where to go) now shows it beside what's worn with the stat-by-stat comparison, as the
+  Upgrades list does, instead of the item on its own.
 - **Barrow Deeps' Winterspring entrance.** Instances with more than one entrance list them
   all on the entrance map; directions go to the one the character reaches soonest, and
   **show this one** switches. Barrow Deeps now has its Winterspring entrance (49.8, 47.1).

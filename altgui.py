@@ -3191,7 +3191,12 @@ def launch(sv_dir):
             for n, (r, s) in enumerate(hits[:per_slot]):
                 slot = gearplan.SLOT_LABEL.get(sid, r["slot"]) if n == 0 else ""
                 parts.append(("\t%s\t" % slot, ""))
-                parts.append((item_name(r["item"]), "", ("item", r["item"])))
+                # Like the Upgrades list: the upgrade beside what's worn, stat by stat.
+                row_iid = next((i for i, d in upgrade_details.items()
+                                if d[0] is r or (d[0]["item"] == r["item"]
+                                                 and d[0]["slot_id"] == r["slot_id"])), None)
+                parts.append((item_name(r["item"]), "",
+                              ("compare", row_iid) if row_iid else ("item", r["item"])))
                 parts.append(("  +%.1f  " % r["gain"], "gain"))
                 if s["kind"] == "quest" and s.get("id"):
                     parts.append(("%squest " % ("dungeon " if s.get("dungeon") else ""),
