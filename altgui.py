@@ -42,6 +42,7 @@ import theme                                            # noqa: E402
 import widgets                                          # noqa: E402
 import errlog                                           # noqa: E402
 import journal                                          # noqa: E402
+import companion                                        # noqa: E402
 import instanceref
 import identity                                         # noqa: E402
 import profplan                                         # noqa: E402
@@ -595,10 +596,44 @@ def launch(sv_dir):
             out.append(("warn", "rested full", "rested XP is full (150%)"))
         return out
 
+    def install_companion():
+        """Copy the companion addon this program carries into the game."""
+        try:
+            done = companion.install(sv_dir)
+        except (ValueError, OSError) as err:
+            say("Companion addon: %s" % err)
+            return
+        say("Companion addon %s is in the game's AddOns folder. Type /reload in game (or "
+            "log in) to start using it." % done["installed"])
+        fill_alerts(alert_names[0])
+
+    alert_names = [[]]
+
     def fill_alerts(names):
+        alert_names[0] = list(names)
         alert_text.configure(state="normal")
         alert_text.delete("1.0", "end")
         lines = 0
+        try:
+            addon = companion.status(sv_dir)
+        except OSError:
+            addon = {"state": "unknown"}
+        if addon["state"] in ("missing", "older"):
+            alert_text.insert("end", "Companion addon", "who")
+            alert_text.insert("end", ":  ", "dim")
+            alert_text.insert("end", "not installed: " if addon["state"] == "missing" else
+                              "version %s installed: " % addon["installed"], "warn")
+            alert_text.insert("end", ("install it" if addon["state"] == "missing" else
+                                      "update to %s" % addon["bundled"]),
+                              ("who", "companion_link"))
+            alert_text.tag_bind("companion_link", "<Button-1>", lambda e: install_companion())
+            alert_text.tag_bind("companion_link", "<Enter>",
+                                lambda e: alert_text.configure(cursor="hand2"))
+            alert_text.tag_bind("companion_link", "<Leave>",
+                                lambda e: alert_text.configure(cursor="arrow"))
+            alert_text.insert("end", "   (weapon skills, recipes, vendor prices; your "
+                              "recorded data is kept)", "dim")
+            lines += 1
         for name in names:
             found = char_alerts(name)
             if not found:
@@ -8843,6 +8878,7 @@ def launch(sv_dir):
         on_close(next_sv=settings.get("sv_path") or sv_dir)
 
     data_menu.add_command(label="Bring settings from another copy...", command=bring_settings)
+    data_menu.add_command(label="Install companion addon", command=install_companion)
     accounts = altstatus.account_folders(sv_dir)
     if len(accounts) > 1:
         account_menu = tk.Menu(data_menu, tearoff=False)
@@ -9107,6 +9143,18 @@ def launch(sv_dir):
                 line += " (saved %s)" % dt.datetime.fromtimestamp(
                     os.path.getmtime(path)).strftime("%d %b %H:%M")
             text.insert("end", "    %s\n" % line, "dim")
+        addon = companion.status(sv_dir)
+        words = {"missing": "not installed: Data > Install companion addon installs it",
+                 "older": "version %s installed: Data > Install companion addon updates it "
+                          "to %s" % (addon["installed"], addon["bundled"]),
+                 "same": "version %s, up to date" % addon["installed"],
+                 "newer": "version %s installed, newer than this program's %s"
+                          % (addon["installed"], addon["bundled"]),
+                 "linked": "version %s, linked to another copy (left alone)" % addon["installed"],
+                 "no-game": "the game's AddOns folder wasn't found next to your saved data",
+                 "no-bundle": "this copy of the program doesn't carry it"}
+        text.insert("end", "Companion addon: %s\n" % words.get(addon["state"], "?"),
+                    "bad" if addon["state"] in ("missing", "older") else "dim")
         text.insert("end", "Characters\n", "h")
         text.insert("end", "Log each character in and out once after installing an addon, "
                     "and its data appears here.\n\n", "dim")

@@ -1,7 +1,14 @@
 # What's new
 
-## Unreleased
+## 1.38.0
 
+- **The app installs and updates the companion addon.** When the game doesn't have the
+  Forever Alt Status addon, or has an older one than the app carries, a line at the top of
+  the Characters tab says so: click **install it** (or **update to ...**) and it's copied into
+  the game's AddOns folder. It only writes into the WoW folder your characters' data comes
+  from, never over a linked development copy, and what the addon has recorded is kept.
+  **Data > Install companion addon** does the same any time, and **Help > Setup check**
+  shows which version is installed. After an update, type `/reload` in game.
 - Entrance and outdoor maps pick their style (Clean or Terrain) from a **Map style** list
   above the map, like the dungeon Map page's **Map** list, instead of a link.
 - The installer asks whether to make a Start menu entry as well as a desktop shortcut
