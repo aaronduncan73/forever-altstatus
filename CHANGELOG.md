@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.39.0
 
 - **Game maps.** Choose the local Forever artwork for outdoor zones and
   entrances, or for supported dungeon and raid floors. Maps load in the
