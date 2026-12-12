@@ -3,7 +3,7 @@ made-up addon files in OpenMap's and the Dungeon Journal's formats."""
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import outdoor
 import travel
@@ -180,6 +180,25 @@ class TravelTest(unittest.TestCase):
                          (300, 450))
         empty = travel.OpenMap(None, bundled=self.dir.name + "/none")
         self.assertIsNone(travel.draw_map(self.dir.name, empty, 9001, 300))
+
+    def test_game_fallback_and_entrance_position(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow unavailable")
+        maps = Mock()
+        maps.render_bounds.return_value = Image.new("RGBA", (300, 450), "white")
+        goal = travel.to_world(9001, 0.25, 0.6)
+        image = travel.draw_map(self.dir.name, self.om, 9001, 300, goal, "Cave",
+                                style="game", game_maps=maps)
+        self.assertEqual(image.info["map_style"], "game")
+        self.assertEqual(image.getpixel((75, 270))[:3], (255, 220, 82))
+        maps.render_bounds.side_effect = ValueError("Unknown layout")
+        with patch("errlog.note") as note:
+            fallback = travel.draw_map(self.dir.name, self.om, 9001, 300,
+                                       style="game", game_maps=maps)
+        self.assertEqual(fallback.info["map_style"], "clean")
+        note.assert_called_once()
 
     def test_bundled_terrain(self):
         try:

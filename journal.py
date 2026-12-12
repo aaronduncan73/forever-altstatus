@@ -243,6 +243,7 @@ class Journal:
         self.dungeons = {}
         self.order = []
         self.maps = {}
+        self.game_floors = {}     # complete sets prepared by the map worker
         self._images = {}
         self._grids = {}
         self._routes = {}
@@ -489,7 +490,8 @@ class Journal:
     atlas = None             # bundled Atlas maps folder (None = data/atlasmaps)
 
     # Where an instance's map can come from, in the default order of preference.
-    SOURCES = (("journal", "Dungeon Journal"), ("own", "Your picture"), ("atlas", "Atlas"))
+    SOURCES = (("journal", "Dungeon Journal"), ("own", "Your picture"), ("atlas", "Atlas"),
+               ("game", "Game"))
     prefer = ("journal", "own", "atlas")     # set by the app from the settings
     chosen = None                            # {instance: source} picked by hand (set by the app)
 
@@ -501,6 +503,8 @@ class Journal:
             own = own_picture(self.pictures, name)
             return ([{"file": own, "label": "your picture", "right": 1, "bottom": 1, "own": True}]
                     if own else [])
+        if source == "game":
+            return getattr(self, "game_floors", {}).get(name, [])
         if source == "atlas":
             return [atlas_floor(*found) for found in atlas_maps(name, self.atlas)]
         return []

@@ -3694,11 +3694,35 @@ def launch(sv_dir):
             zone_tab.tree.focus(first[0])
             show_zone_quests()
 
+    # One worker owns the CASC index. Poll on Tk so a late response never
+    # touches a destroyed window or a drawer that has moved to another place.
+    from concurrent.futures import ThreadPoolExecutor
+    import gamemaps
+    map_worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ForeverMap")
+    game_addons = companion.addons_dir(sv_dir)
+
+    def request_map(work, finished):
+        def run():
+            try:
+                return work(gamemaps.local(game_addons, HERE))
+            except Exception:
+                errlog.note()
+                return None
+
+        future = map_worker.submit(run)
+
+        def check():
+            if future.done():
+                finished(future.result())
+            else:
+                root.after(25, check)
+        root.after(25, check)
+
     def open_outdoor(zone=None, instance=None, who=None, pick=None):
         from pathlib import Path
         import outdoor
         import travel
-        addons = Path(sv_dir).resolve().parents[3] / "Interface/AddOns" if sv_dir else None
+        addons = Path(game_addons) if game_addons else None
         spot = None
         source = ""
         others = []
@@ -3745,57 +3769,91 @@ def launch(sv_dir):
         elif goal and not om:
             parts.append(("Flight points and boats are missing (data/openmap).\n", None))
         parts.append(("Open interactive world map\n", "link", ("url", outdoor.web_map(map_id, spot))))
-        image = None
-        try:
-            if addons and map_id in outdoor.ZONES:
-                text.update_idletasks()
-                width = min(720, max(240, text.winfo_width() - 35))
-                image = travel.draw_map(addons, om, map_id, width, goal, instance or "", journey, side,
-                                        style=map_style())
-            if image:
-                from PIL import ImageTk
-                text.outdoor_photo = ImageTk.PhotoImage(image, master=text)
-        except (ImportError, OSError, ValueError, tk.TclError):
-            errlog.note()
-            image = None
-        if image:
-            terrain = map_style() == "terrain" and terrain_ready(addons)
-            parts.append(("Terrain from OpenMap" if terrain else
-                          "Drawn from OpenMap's open map data", None))
-            parts.append((" • north up\n", None))
-            parts.append(("\u25cf", "fp_a"))
-            parts.append(("\u25cf", "fp_h"))
-            parts.append(("\u25cf", "fp_n"))
-            parts.append((" flight points (Alliance, Horde, both; grey: the other faction's)  "
-                          "\u25a0 boats and zeppelins  \u25c6 other instances  \u2605 entrance  "
-                          "cyan: the walk in\n", None))
-        elif map_id in outdoor.ZONES:
-            parts.append(("No map could be drawn for this zone.\n", "dim"))
-        rich_text(text, parts)
-        text.tag_configure("fp_a", foreground=travel.FACTION_COLOUR[1])
-        text.tag_configure("fp_h", foreground=travel.FACTION_COLOUR[2])
-        text.tag_configure("fp_n", foreground=travel.FACTION_COLOUR[3])
-        if image:
-            text.configure(state="normal")
-            if terrain_ready(addons):
-                text.insert("end", "Map style  ")
-                styles = (("clean", "Clean (drawn)"), ("terrain", "Terrain (painted)"))
-                pick = ttk.Combobox(text, state="readonly", width=18,
-                                    values=[label for _key, label in styles])
-                pick.current(1 if terrain else 0)
+        key = nav["stack"][-1]
+        text.update_idletasks()
+        style = map_style()
+        width = min(720, max(240, text.winfo_width() - 35))
 
-                def restyle(_event=None):
-                    chosen = styles[pick.current()][0]
-                    if chosen != map_style():
-                        set_map_style(chosen)
-                        if nav["stack"]:
-                            nav["stack"].pop()
-                        open_outdoor(zone, instance, who)
-                pick.bind("<<ComboboxSelected>>", restyle)
-                text.window_create("end", window=pick)
-                text.insert("end", "\n")
+        def render(selected, maps=None):
+            return travel.draw_map(addons, om, map_id, width, goal, instance or "",
+                                   journey, side, style=selected, game_maps=maps)
+
+        def active():
+            return nav["open"] and nav["stack"] and nav["stack"][-1] is key
+
+        def show(image, ready):
+            if not active():
+                return
+            if image is None:
+                rich_text(text, parts + [("No map could be drawn for this zone.\n", "dim")])
+                return
+            from PIL import ImageTk
+            text.outdoor_photo = ImageTk.PhotoImage(image, master=text)
+            actual = image.info.get("map_style", "clean")
+            caption = {"terrain": "Terrain from OpenMap", "game": "Game map from WoW Forever",
+                       "clean": "Drawn from OpenMap's open map data"}[actual]
+            if actual != style and style == "game":
+                caption += " (game map unavailable)"
+            rich_text(text, parts + [(caption + " • north up\n", None),
+                      ("●", "fp_a"), ("●", "fp_h"), ("●", "fp_n"),
+                      (" flight points (Alliance, Horde, both, grey for the other faction)  "
+                       "■ boats and zeppelins  ◆ other instances  ★ entrance  cyan: the walk in\n", None)])
+            text.tag_configure("fp_a", foreground=travel.FACTION_COLOUR[1])
+            text.tag_configure("fp_h", foreground=travel.FACTION_COLOUR[2])
+            text.tag_configure("fp_n", foreground=travel.FACTION_COLOUR[3])
+            text.configure(state="normal")
+            text.insert("end", "Map style  ")
+            styles = [("clean", "Clean (drawn)")]
+            if terrain_ready(addons):
+                styles.append(("terrain", "Terrain (painted)"))
+            picker = ttk.Combobox(text, state="readonly", width=21)
+
+            def update_styles(available):
+                if not active() or not picker.winfo_exists():
+                    return
+                if available:
+                    styles.append(("game", "Game (in-game map)"))
+                picker.configure(values=[label for _, label in styles])
+                picker.current(next((i for i, (value, _) in enumerate(styles) if value == actual), 0))
+
+            def restyle(_event=None):
+                chosen = styles[picker.current()][0]
+                if active() and (chosen != style or chosen != actual):
+                    set_map_style(chosen)
+                    nav["stack"].pop()
+                    open_outdoor(zone, instance, who, pick)
+
+            update_styles(ready)
+            picker.bind("<<ComboboxSelected>>", restyle)
+            text.window_create("end", window=picker)
+            text.insert("end", "\n")
             text.image_create("end", image=text.outdoor_photo)
             text.configure(state="disabled")
+            if style != "game" and game_addons:
+                request_map(lambda maps: maps.available(map_id), update_styles)
+
+        def fallback():
+            try:
+                show(render("clean" if style == "game" else style), False)
+            except (ImportError, OSError, ValueError, tk.TclError):
+                errlog.note()
+                show(None, False)
+
+        if map_id not in outdoor.ZONES:
+            rich_text(text, parts)
+        elif style == "game":
+            rich_text(text, parts + [("Loading game map…\n", "dim")])
+            def loaded(image):
+                if not active():
+                    return
+                if image is None:
+                    fallback()
+                else:
+                    show(image, image.info.get("map_style") == "game")
+
+            request_map(lambda maps: render("game", maps), loaded)
+        else:
+            fallback()
 
     def map_style():
         return settings.get("map_style", "clean")
@@ -5642,6 +5700,26 @@ def launch(sv_dir):
     # ---- Map --------------------------------------------------------------------
     map_state = {"photo": None, "box": None, "floor": 1, "markers": []}
 
+    def request_game_floors(j, name):
+        if not game_addons or name not in gamemaps.FLOORS or name in j.game_floors:
+            return
+        j.game_floors[name] = []    # avoid duplicate requests during resize
+
+        def loaded(floors):
+            if not floors or j is not dungeon_state.get("journal"):
+                return
+            before = j.source(name)
+            j.game_floors[name] = floors
+            e = picked_entry()
+            if e and e["name"] == name:
+                if j.source(name) != before:
+                    map_state["personal"] = None
+                    dj_edit.set(False)
+                    dj_floor.set("")
+                show_map(e)
+
+        request_map(lambda maps: maps.floors(name), loaded)
+
     def show_map(e):
         j = the_journal()
         have = j.sources(e["name"]) if j else []
@@ -5724,6 +5802,8 @@ def launch(sv_dir):
         map_state["markers"] = []
         e = picked_entry()
         j = the_journal()
+        if e and j:
+            request_game_floors(j, e["name"])
         own_pic = bool(e and journal.own_picture(HERE, e["name"]))
         source = j.source(e["name"]) if e and j else None
         if e and j:
@@ -5787,7 +5867,7 @@ def launch(sv_dir):
         else:
             scale = min(cw / img.width, ch / img.height)
             w, h = max(1, int(img.width * scale)), max(1, int(img.height * scale))
-            key = (e["name"], floor, w, h)
+            key = (e["name"], source, floor, w, h)
             if map_state.get("key") != key:
                 map_state["photo"] = ImageTk.PhotoImage(img.resize((w, h), Image.LANCZOS))
                 map_state["key"] = key
@@ -5823,7 +5903,7 @@ def launch(sv_dir):
             # Your own route goes straight from stop to stop: you place as
             # many as the way needs.
             legs = [([a, b], True) for a, b in zip(stops, stops[1:])]
-        elif show_own:
+        elif show_own or source == "game":
             legs = []
         elif use_authored:
             legs = [(s["points"], True) for s in authored if not s.get("teleport")]
@@ -5898,6 +5978,8 @@ def launch(sv_dir):
             dj_legend.configure(text="   ".join(sorted(legend, key=lambda t: (not t.split()[0].isdigit(), int(t.split()[0]) if t.split()[0].isdigit() else 0))))
         if use_authored:
             dj_map_note.configure(text="Journal route" if authored else "No authored path on this floor.")
+        elif source == "game" and not show_own:
+            dj_map_note.configure(text="Game artwork. Choose New route to draw your own path.")
         elif show_own and not stops:
             dj_map_note.configure(text="No drawn stops on this floor.")
         elif stops:
@@ -9639,6 +9721,13 @@ def launch(sv_dir):
                             ("terrain", "Terrain (OpenMap's painted terrain)")):
             ttk.Radiobutton(styles, text=text, value=value, variable=style_var,
                             command=lambda v=value: set_map_style(v)).pack(side="left", padx=(0, 12))
+        def offer_game(ready):
+            if ready and styles.winfo_exists():
+                ttk.Radiobutton(styles, text="Game (in-game map)", value="game", variable=style_var,
+                                command=lambda: set_map_style("game")).pack(side="left", padx=(0, 12))
+
+        if game_addons:
+            request_map(lambda maps: True, offer_game)
         section("Dungeon maps")
         prefer_var = tk.StringVar(value=settings.get("map_prefer") or "journal")
         prefers = ttk.Frame(body)
@@ -9878,7 +9967,10 @@ def launch(sv_dir):
     root.after(4000, watch_files)
     if not settings.get("setup_shown"):
         root.after(1200, lambda: open_setup_check(first=True))
-    root.mainloop()
+    try:
+        root.mainloop()
+    finally:
+        map_worker.shutdown(wait=False, cancel_futures=True)
     return reopen["sv"]
 
 

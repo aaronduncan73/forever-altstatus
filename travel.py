@@ -19,6 +19,7 @@ import math
 import re
 from pathlib import Path
 
+import journal
 import outdoor
 
 RUN = 7.0          # yards a second on foot
@@ -788,10 +789,10 @@ def clean_base(om, bounds, width, map_id, nets=None):
 
 
 def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey=None, side=3,
-             style="clean"):
+             style="clean", game_maps=None):
     """The map around a zone with landmarks and the journey's final walk:
     style "clean" (drawn from OpenMap's data) or "terrain" (OpenMap's terrain
-    tiles, installed or bundled, falling back to clean). None when there
+    tiles) or "game" (local Forever art). Both fall back to clean. None when there
     is nothing to draw it from."""
     extra = []
     walk = None
@@ -808,6 +809,28 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
         bounds = focus(bounds, [entrance] + extra)
     image = outdoor.render_bounds(addons, bounds, width) if style == "terrain" else None
     terrain = image is not None
+    game = False
+    if style == "game":
+        import gamemaps
+        import errlog
+        try:
+            if game_maps is None:
+                import sys
+                home = Path(sys.executable if getattr(sys, "frozen", False) else __file__).parent
+                game_maps = gamemaps.local(addons, home)
+            # The game draws its own border and labels. Preserve the native extent
+            # unless the walk needs extra room or the large-zone focus crops it.
+            native = view_bounds(map_id, extra, margin=0)
+            if entrance and entrance[0] == native[0]:
+                native = focus(native, [entrance] + extra)
+            art = game_maps.render_bounds(map_id, native, width)
+            if art.getextrema()[3][0] < 255:
+                from PIL import Image
+                base = clean_base(om, native, width, map_id, walknets(addons))
+                art = Image.alpha_composite(base.convert("RGBA"), art)
+            bounds, image, game = native, art, True
+        except Exception:
+            errlog.note()
     if image is None:
         if not om.subzones:
             return None
@@ -916,6 +939,8 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
         beside(x, y, text, small, ink["dock"], force=bool(walk) and yards(here, walk["start"]) < 80)
     # Other instance entrances.
     for name, where, raid, low, high in om.instances:
+        if game and entrance and journal.place_key(name) == journal.place_key(entrance_name):
+            continue
         if where[0] != c or not inside(*where[1:]) or (entrance and yards(where, entrance) < 120):
             continue
         x, y = px(*where[1:])
@@ -923,7 +948,7 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
         beside(x, y, name, small, ink["instance"])
     # Zone names, at the middle of their named places in view (zone maps'
     # rectangles overlap a lot, so their middles mislead): the zone shown first.
-    order = sorted(outdoor.ZONES, key=lambda z: z != map_id)
+    order = [] if game else sorted(outdoor.ZONES, key=lambda z: z != map_id)
     for zid in order:
         zname, (zc, zs, ze, zn, zw) = outdoor.ZONES[zid]
         if zc != c:
@@ -944,8 +969,9 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
             label(x, y, zname.upper(), big, ink["zone"], anchor="ms", force=True)
         else:
             label(x, y, zname, normal, ink["near"], anchor="ms")
-    # Named subzones, where there's room.
-    for name, zid, where in om.subzones:
+    # The client's exploration overlays already label these.
+    places = () if game else om.subzones
+    for name, zid, where in places:
         if where[0] == c and inside(*where[1:], -10):
             x, y = px(*where[1:])
             label(x, y, name, small, ink["place"], anchor="ms", stroke=2)
@@ -953,4 +979,5 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
     draw.polygon([(W - 18, 8), (W - 24, 24), (W - 18, 20), (W - 12, 24)], fill="#ffffff", outline="black")
     draw.text((W - 18, 38), "N", font=normal, fill="#ffffff", anchor="ms", stroke_width=2,
               stroke_fill="black")
+    image.info["map_style"] = "game" if game else "terrain" if terrain else "clean"
     return image

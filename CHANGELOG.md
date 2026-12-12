@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Game maps.** Choose the local Forever artwork for outdoor zones and
+  entrances, or for supported dungeon and raid floors. Maps load in the
+  background and use a separate cache for each build and language.
+
 - **Where to go upgrades compare too.** Clicking an upgrade in a place's details (Equipment
   tab, Where to go) now shows it beside what's worn with the stat-by-stat comparison, as the
   Upgrades list does, instead of the item on its own.

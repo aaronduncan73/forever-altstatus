@@ -217,7 +217,7 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   selected character from where they last logged out or quested: flights, boats or
   zeppelins, and the walk in, drawn in cyan on a labelled map (zones, places, flight points,
   docks and other entrances). **Outdoor map** on Zones opens the selected zone's labelled
-  map. Maps are drawn clean by default; View > Settings switches to the painted terrain. Flight
+  map. Maps are drawn clean by default. View > Settings also offers painted terrain. Flight
   points, boats, place names and terrain come bundled from OpenMap, the walk in from the
   Dungeon Journal's walking network. The panel also links to the interactive world map.
 - **Raids**: Forever's three raids (Barrow Deeps, Hyjal Summit, Onyxia's Lair) from the
@@ -307,6 +307,23 @@ Running from source, `.\Get-AltStatus.ps1` takes the same options in PowerShell 
 (`-Table`, `-Sort rest`, `-MinLevel 10`, `-Class Mage, Rogue`, `-Csv`; `Get-Help
 .\Get-AltStatus.ps1 -Full` lists them) and `.\Get-AHPrice.ps1 -Args '--top','25'` does the
 prices.
+
+## In-game maps
+
+Choose **Game (in-game map)** in **View > Settings > Outdoor maps** or in the
+map panel. The option appears after the local Forever files have been checked.
+The picture shows all mapped areas, including places the character has yet to
+explore. The entrance star and cyan approach use the same route as Clean.
+If a zone cannot be read the app draws its Clean map.
+
+On the Dungeon Journal's Map page, **Map > Game** appears for supported
+dungeons and raids when every floor is available. Draw a personal route on
+that picture or switch back to the journal for its boss pins and suggested path.
+The two sources keep their routes separately.
+
+This runs offline. The app reads the local game archives and caches pictures
+beside the program in `cache/gamemaps`, separately for each build and language.
+You can remove this cache with the app closed. Saved routes live in the notes file.
 
 ## Good to know
 
