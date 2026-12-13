@@ -6,6 +6,10 @@
   and taskbar identity. Source windows group separately. Re-pin old shortcuts
   once if Windows still shows a blank or duplicate button.
 
+- **Release builds.** Fixed a game map cache check that failed on Windows when
+  the program folder was reached by a short or linked path. It stopped the
+  1.40.0 and 1.41.0 installers from being built.
+
 ## 1.41.0
 
 - **Outdoor and entrance maps.** Open a map from Zones, Dungeons or Raids
