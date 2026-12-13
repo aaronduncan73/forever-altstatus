@@ -1,5 +1,11 @@
 # What's new
 
+## Unreleased
+
+- **Windows shortcuts.** Start and desktop shortcuts use the executable's crest
+  and taskbar identity. Source windows group separately. Re-pin old shortcuts
+  once if Windows still shows a blank or duplicate button.
+
 ## 1.41.0
 
 - **Outdoor and entrance maps.** Open a map from Zones, Dungeons or Raids

@@ -1,10 +1,14 @@
 ; Inno Setup script for ForeverAltStatus-Setup.exe, built by .github/workflows/release.yml:
-;   iscc /DAppVersion=1.35.0 /DSource=release .github\installer.iss
+;   $id = (python -c "import theme; print(theme.APP_USER_MODEL_ID)").Trim()
+;   iscc "/DAppUserModelID=$id" /DAppVersion=1.41.0 /DSource=release .github\installer.iss
 ; A per-user install (no administrator rights) into
 ; %LOCALAPPDATA%\Programs\Forever Alt Status. That folder is the user's own, so the
 ; program keeps its settings, notes, caches and pictures beside itself as it always has;
 ; an upgrade replaces only the program's files and an uninstall leaves those behind.
 
+#ifndef AppUserModelID
+  #error Pass /DAppUserModelID from theme.APP_USER_MODEL_ID
+#endif
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
@@ -49,9 +53,9 @@ Type: filesandordirs; Name: "{app}\_internal"
 Type: filesandordirs; Name: "{app}\data"
 
 [Icons]
-Name: "{group}\Forever Alt Status"; Filename: "{app}\Forever Alt Status.exe"; Tasks: startmenuicon
+Name: "{group}\Forever Alt Status"; Filename: "{app}\Forever Alt Status.exe"; IconFilename: "{app}\Forever Alt Status.exe"; AppUserModelID: "{#AppUserModelID}"; Tasks: startmenuicon
 Name: "{group}\Uninstall Forever Alt Status"; Filename: "{uninstallexe}"; Tasks: startmenuicon
-Name: "{userdesktop}\Forever Alt Status"; Filename: "{app}\Forever Alt Status.exe"; Tasks: desktopicon
+Name: "{userdesktop}\Forever Alt Status"; Filename: "{app}\Forever Alt Status.exe"; IconFilename: "{app}\Forever Alt Status.exe"; AppUserModelID: "{#AppUserModelID}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\Forever Alt Status.exe"; Description: "Start Forever Alt Status"; Flags: nowait postinstall skipifsilent

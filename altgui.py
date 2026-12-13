@@ -210,10 +210,23 @@ def remember_sv(sv_dir):
     save_settings(settings)
 
 
+def set_windows_app_id():
+    """Identify the process before Tk creates the setup or main window."""
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            app_id = (theme.APP_USER_MODEL_ID if getattr(sys, "frozen", False)
+                      else theme.SOURCE_APP_USER_MODEL_ID)
+            ctypes.OleDLL("shell32").SetCurrentProcessExplicitAppUserModelID(app_id)
+        except OSError:
+            errlog.note()
+
+
 def first_run(sv_dir=None):
     """A small window for when WoW's saved data can't be found. -> folder or None."""
     import tkinter as tk
     from tkinter import ttk
+    set_windows_app_id()
     root = tk.Tk()
     root.title(theme.APP_NAME)
     theme.apply(root, load_settings().get("text_size"))
@@ -353,14 +366,7 @@ def launch(sv_dir):
     def by_key(mine, rest):
         return identity.by_key(by_name, mine, rest)
 
-    if sys.platform == "win32":
-        # Its own taskbar button and icon, not Python's, when run by pythonw.
-        try:
-            import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
-                "ForeverAltStatus.Window")
-        except Exception:
-            pass
+    set_windows_app_id()
     settings = load_settings()
     root = tk.Tk()
     root.title(theme.APP_NAME)

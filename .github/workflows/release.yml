@@ -69,7 +69,10 @@ jobs:
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
           $version = (python -c "import theme; print(theme.VERSION)").Trim()
-          & $iscc "/DAppVersion=$version" "/DSource=release" .github\installer.iss
+          $appId = (python -c "import theme; print(theme.APP_USER_MODEL_ID)").Trim()
+          if (-not $appId) { throw "Missing Windows app ID" }
+          & $iscc "/DAppVersion=$version" "/DAppUserModelID=$appId" "/DSource=release" .github\installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
           Move-Item .github\ForeverAltStatus-Setup.exe .
 
       - name: Keep the build (Run workflow)

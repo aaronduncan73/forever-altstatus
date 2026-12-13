@@ -44,6 +44,12 @@ You don't need Python, administrator rights or anything else. Prefer no installe
 Moving from an unzipped copy? **Data > Bring settings from another copy...** copies your
 settings, notes, routes, map pictures and caches across.
 
+**Blank or duplicate taskbar button after updating?** Close both copies,
+unpin the old button, then open the installed **Forever Alt Status** from its
+Start menu folder and pin it again once. If two entries have the same name,
+use **Open file location** and check the shortcut targets **Forever Alt Status.exe**.
+A shortcut to Python opens the separate source copy.
+
 **Updates:** it checks for a new version when it starts (once a day; turn that off in
 **View > Settings**), or use **Help > Check for updates**. Installed copies then offer
 **Help > Install version X...**, which downloads the new installer, closes the program, updates
@@ -386,10 +392,14 @@ Pillow.
 2. Download this repository (**Code > Download ZIP** on GitHub, or `git clone`) and unzip
    it anywhere.
 3. Open PowerShell in that folder and run `.\Get-AltStatus.ps1`.
-4. Optional: run `.\Install-Shortcut.ps1` once for a **Forever Alt Status** shortcut in
+4. Optional: run `.\Install-Shortcut.ps1` once for a **Forever Alt Status (Source)** shortcut in
    the Start menu and on the desktop. It opens the window straight away, with its own
    icon and no PowerShell window behind it. (`-NoDesktop` for the Start menu only,
-   `-Remove` to take them away; run it again if you move the folder.)
+   `-Remove` to take them away. Run it again if you move the folder.)
+   If you used the older source helper, run it with `-Remove` from that checkout,
+   then run it again without switches. Re-pin **Forever Alt Status (Source)** if
+   needed. The source shortcut has its own taskbar group and a local copy of the
+   crest. Its source folder must still be available to launch the program.
 
 If PowerShell says running scripts is disabled, run this once (it only affects your own
 account):

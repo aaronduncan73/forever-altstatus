@@ -30,6 +30,12 @@ in **View > Settings**). An installed copy offers **Help > Install version X...*
 updates it and opens it again; your settings stay. With the zip, unzip the new one over
 the old folder.
 
+**Blank or duplicate taskbar button after updating?** Close both copies,
+unpin the old button, then open the installed **Forever Alt Status** from its
+Start menu folder and pin it again once. If two entries have the same name,
+use **Open file location** and check the shortcut targets **Forever Alt Status.exe**.
+A shortcut to Python opens the separate source copy.
+
 ## Addons
 
 Only Altoholic is required. Each of the others adds detail to part of the window, and the
