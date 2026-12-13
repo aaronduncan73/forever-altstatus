@@ -50,6 +50,10 @@ class Ledger:
         self.buy = Counter()        # vendor items
         self.short = Counter()      # gathered items there weren't enough of
 
+    def include(self, batch):
+        for key in ("used", "made", "buy", "short"):
+            getattr(self, key).update(getattr(batch, key))
+
 
 class Route:
     """One profession's route, cut at `to`, for a character of class `cls`
@@ -168,52 +172,127 @@ def remaining(entry, skill):
     return max(1, int(math.ceil(entry["crafts"] * frac)))
 
 
-def simulate(route, inv, skill, done=()):
-    """Climb the route from `skill`, crafting from `inv` until a step runs
-    short. -> {"skill", "stopped" (step or None), "short" (what that step
-    lacked), "ledger", "assumed" (manual stretches)}."""
+def simulate(route, inv, skill, done=(), *, trace=None):
+    """Climb until the first required shortfall. If requested, record the
+    actual batches by plan index, including skipped optional crafts."""
     inv = Counter(inv)
     led = Ledger()
     assumed, stopped, short = [], None, Counter()
-    for e in route.plan:
-        if e["kind"] == "manual":
-            if skill < e["to"]:
-                assumed.append("%d-%d by %s" % (e["from"], e["to"], e["craft"].lower()))
-                skill = e["to"]
-            continue
+    for i, e in enumerate(route.plan):
+        before = skill
         if e["kind"] == "extra":
-            if e["makes"] not in done:
-                route.craft(inv, e, route.affordable(inv, e, e["crafts"]), led)
+            if e["makes"] in done:
+                continue
+            left = e["crafts"]
+        elif skill >= e["to"]:
             continue
-        if skill >= e["to"]:
-            continue
-        left = remaining(e, skill)
-        n = route.affordable(inv, e, left)
-        route.craft(inv, e, n, led)
-        if n < left:
-            skill = int(skill + (e["to"] - skill) * n / float(left))
-            stopped, short = e, route.shortfall(inv, e, left - n)
+        elif e["kind"] == "manual":
+            assumed.append("%d-%d by %s" % (e["from"], e["to"], e["craft"].lower()))
+            skill = e["to"]
+            left = 0
+        else:
+            left = remaining(e, skill)
+
+        batch = Ledger() if trace is not None else led
+        n = route.affordable(inv, e, left) if left else 0
+        if left:
+            route.craft(inv, e, n, batch)
+        missing = route.shortfall(inv, e, left - n) if n < left else Counter()
+        if e["kind"] == "step":
+            if n < left:
+                skill = int(skill + (e["to"] - skill) * n / float(left))
+                stopped, short = e, missing
+            else:
+                skill = e["to"]
+        if trace is not None:
+            led.include(batch)
+            trace[i] = dict(before=before, after=skill, crafts=n, batch=batch, short=missing)
+        if stopped:
             break
-        skill = e["to"]
     return {"skill": skill, "stopped": stopped, "short": short, "ledger": led,
             "assumed": assumed}
 
 
-def demand(route, inv, skill, done=()):
-    """The rest of the route from `skill` as if every shortfall were found.
-    -> Ledger: .short is what's missing, .buy the vendor shopping."""
+def demand(route, inv, skill, done=(), *, forecast=None):
+    """Full-route demand assuming each shortfall is filled. Optional per-step
+    ledgers describe future requirements, never extra transfers or purchases."""
     inv = Counter(inv)
     led = Ledger()
-    for e in route.plan:
+    for i, e in enumerate(route.plan):
         if e["kind"] == "manual":
             continue
         if e["kind"] == "extra":
-            if e["makes"] not in done:
-                route.craft(inv, e, e["crafts"], led)
+            if e["makes"] in done:
+                continue
+            count = e["crafts"]
+        elif skill < e["to"]:
+            count = remaining(e, skill)
+        else:
             continue
-        if skill < e["to"]:
-            route.craft(inv, e, remaining(e, skill), led)
+        batch = Ledger() if forecast is not None else led
+        route.craft(inv, e, count, batch)
+        if forecast is not None:
+            led.include(batch)
+            forecast[i] = batch
     return led
+
+
+def _checklist(route, start, trace, forecast, own_places, transfers):
+    """Use the existing account allocation, in order, exactly once. After a
+    blocker only demand is known. Never imply those later crafts are ready."""
+    on_hand = Counter()
+    letters = defaultdict(list)
+    for row in transfers:
+        key = row["key"]
+        if key not in letters:
+            on_hand[key] = sum(own_places.get(p, {}).get(key, 0) for p in ("bags", "bank"))
+        letters[key].append(dict(row))
+    steps = []
+    for i, e in enumerate(route.plan):
+        actual = trace.get(i)
+        if e["kind"] == "manual":
+            if start >= e["to"]:
+                continue
+            count = 0
+        elif i not in forecast:  # passed step or already owns this extra
+            continue
+        else:
+            count = e["crafts"] if e["kind"] == "extra" else remaining(e, start)
+        mail = []
+        if actual:
+            for key, used in actual["batch"].used.items():
+                if key not in letters:
+                    continue
+                here = min(used, on_hand[key])
+                on_hand[key] -= here
+                need = used - here
+                for row in letters[key]:
+                    take = min(need, row["count"])
+                    if take:
+                        mail.append(dict(row, count=take))
+                        row["count"] -= take
+                        need -= take
+                    if not need:
+                        break
+
+        projected = forecast.get(i)
+        short = actual["short"] if actual else (projected.short if projected else Counter())
+        if e["kind"] == "manual":
+            state = "manual"
+        elif actual is None:
+            state = "later"
+        elif short:
+            state = "short"
+        elif mail:
+            state = "mail"
+        elif actual["batch"].buy:
+            state = "buy"
+        else:
+            state = "ready"
+        steps.append(dict(entry=e, count=count, actual=actual, short=short,
+                          current=e["kind"] != "extra" and e["from"] <= start < e["to"],
+                          state=state, mail=mail, forecast=projected))
+    return steps
 
 
 def training(start, reach, max_rank, level):
@@ -345,6 +424,7 @@ def plan(route, who, holdings, start, reserves=None):
     """Everything the planner shows for `who` levelling `route` from `start`.
 
     -> dict:
+      steps      remaining entries, actual account batches and later projections
       own        reach with what `who` holds (minus what's kept for others)
       reserved   reach with own stock plus what's kept for `who` (None if
                  nothing is)
@@ -382,7 +462,8 @@ def plan(route, who, holdings, start, reserves=None):
         pool.update(Holdings._total(places))
 
     sim_own = simulate(route, own, start, done)
-    sim_all = simulate(route, pool, start, done)
+    trace, forecast = {}, {}
+    sim_all = simulate(route, pool, start, done, trace=trace)
     sim_res = None
     if kept_for:
         mine = Counter(own)
@@ -408,8 +489,9 @@ def plan(route, who, holdings, start, reserves=None):
 
     transfers = _transfers(route, who, own_places, sources, sim_all["ledger"].used,
                            kept_for, holdings)
-    rest = demand(route, pool, start, done)
-    return {"route": route, "who": who, "start": start, "own": sim_own,
+    rest = demand(route, pool, start, done, forecast=forecast)
+    steps = _checklist(route, start, trace, forecast, own_places, transfers)
+    return {"route": route, "who": who, "start": start, "own": sim_own, "steps": steps,
             "account": sim_all, "reserved": sim_res, "free_reach": free_reach,
             "transfers": transfers, "held_back": held_back, "kept_for": kept_for,
             "rest": rest, "vendor": sim_all["ledger"].buy + Counter()}

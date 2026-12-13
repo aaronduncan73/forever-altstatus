@@ -1,5 +1,15 @@
 # What's new
 
+## Unreleased
+
+- **Profession plans start with what to craft.** Show plan now opens with a
+  Steps checklist: each remaining skill range with its recipe, how many to
+  make and the reagents for each, marked ready, ready after mail or buying, or
+  short. Intermediate crafts (bolts, smelting) and trainer gates appear in
+  place, the current step is marked, and the material sections (how far the
+  materials go, what to send, vendor, still missing, kept) follow below with
+  links to jump between them.
+
 ## 1.42.1
 
 - **What next leaves dungeon quests out of the route.** Quests in your log that

@@ -755,6 +755,106 @@ class ProfessionPlanner(unittest.TestCase):
         self.assertEqual(linen[0], ("Dorn", "mail", 10))     # collect your own first
         self.assertEqual(linen[1], ("Juno", "bags", 18))     # on hand before mailboxes
 
+    def test_checklist_fresh_alchemy_uses_each_letter_only_once(self):
+        import profplan as P
+        h = P.Holdings([self.row("A", "Silverleaf", 6),
+                        self.row("B", "Silverleaf", 49, "bank"),
+                        self.row("A", "Peacebloom", 45)])
+        result = P.plan(P.Route("alchemy", to=56), "A", h, 1)
+        first, second = result["steps"]
+        self.assertEqual(first["entry"]["craft"], "Elixir of Minor Force")
+        self.assertEqual((first["count"], second["count"]), (10, 45))
+        self.assertTrue(first["current"])
+        self.assertFalse(second["current"])
+        self.assertEqual(first["state"], "mail")
+        self.assertEqual([s["mail"][0]["count"] for s in (first, second)], [4, 45])
+        self.assertEqual(first["mail"][0]["where"], "bank")
+        self.assertEqual(result["transfers"][0]["count"], 49)
+        self.assertEqual(result["vendor"], {"empty vial": 55})
+        self.assertEqual(result["own"]["skill"], 7)
+        self.assertEqual(result["account"]["skill"], 56)
+
+    def test_checklist_mid_step_and_clipped_target(self):
+        import profplan as P
+        h = P.Holdings([self.row("A", k, 20) for k in ("Mageroyal", "Peacebloom", "Empty Vial")])
+        route = P.Route("alchemy", to=66)
+        step, = P.plan(route, "A", h, 63)["steps"]
+        self.assertEqual(step["entry"]["craft"], "Minor Mana Potion")
+        self.assertEqual(step["count"], P.remaining(route.plan[-1], 63))
+        self.assertEqual(step["count"], 4)
+        self.assertEqual(step["state"], "ready")
+        self.assertEqual((step["actual"]["before"], step["actual"]["after"]), (63, 66))
+        self.assertEqual(P.plan(route, "A", h, 66)["steps"], [])
+
+    def test_shortfall_stops_actual_batches_but_keeps_rest_visible(self):
+        import profplan as P
+        h = P.Holdings([self.row("A", "Mageroyal", 9), self.row("A", "Peacebloom", 20)])
+        result = P.plan(P.Route("alchemy", to=90), "A", h, 56)
+        here, later = result["steps"]
+        self.assertEqual(here["state"], "short")
+        self.assertEqual(here["short"], {"mageroyal": 6})
+        self.assertEqual(here["actual"]["crafts"], 9)
+        self.assertEqual(here["actual"]["after"], result["account"]["skill"])
+        self.assertEqual(result["vendor"], {"empty vial": 9})
+        self.assertEqual(here["actual"]["batch"].buy, result["vendor"])
+        self.assertEqual(later["state"], "later")
+        self.assertIsNone(later["actual"])
+        self.assertEqual(later["mail"], [])
+        self.assertEqual(later["short"]["earthroot"], 46)
+
+    def test_checklist_optional_class_already_owned_and_skipped(self):
+        import profplan as P
+        def extras(cls, rows=()):
+            plan = P.plan(P.Route("enchanting", to=150, cls=cls), "A", P.Holdings(rows), 130)
+            return [s for s in plan["steps"] if s["entry"]["kind"] == "extra"]
+        self.assertEqual(extras("Mage"), [])
+        self.assertEqual(extras("Shaman", [self.row("A", "Polished Driftwood Icon", 1)]), [])
+        icon, = extras("Shaman")
+        self.assertEqual(icon["state"], "short")
+        self.assertEqual(icon["actual"]["crafts"], 0)
+        self.assertFalse(icon["current"])
+        self.assertEqual(icon["entry"]["skill"], 130)
+
+    def test_checklist_enchanting_manual_stretch(self):
+        import profplan as P
+        from unittest.mock import patch
+        # The current guide mentions disenchanting in notes only.
+        sample = dict(P.R.ROUTES["enchanting"], steps=[
+            P.R.manual(1, 21, "Disenchanting"), P.R.ROUTES["enchanting"]["steps"][2]])
+        with patch.dict(P.R.ROUTES, enchanting=sample):
+            result = P.plan(P.Route("enchanting", to=70), "A", P.Holdings([]), 8)
+        first, second = result["steps"]
+        self.assertEqual((first["state"], first["count"]), ("manual", 0))
+        self.assertTrue(first["current"])
+        self.assertEqual(first["actual"]["after"], 21)
+        self.assertEqual(second["state"], "short")
+        self.assertEqual(result["account"]["skill"], 21)
+
+    def test_checklist_intermediates_yield_and_carried_output(self):
+        import profplan as P
+        h = P.Holdings([self.row("A", "Bolt of Linen Cloth", 18),
+                        self.row("A", "Linen Cloth", 20)])
+        step, = P.plan(P.Route("tailoring", to=55), "A", h, 30)["steps"]
+        self.assertEqual(step["state"], "buy")
+        self.assertEqual(step["actual"]["batch"].made, {"bolt of linen cloth": 10})
+        self.assertEqual(step["actual"]["batch"].used["linen cloth"], 20)
+        h = P.Holdings([self.row("A", "Firefin Snapper", 40), self.row("A", "Kingsblood", 16)])
+        oil, elixir = P.plan(P.Route("alchemy", to=166), "A", h, 130)["steps"]
+        self.assertEqual(oil["count"] * oil["entry"]["yields"], 40)
+        self.assertFalse(elixir["actual"]["batch"].made)
+        self.assertEqual(elixir["actual"]["batch"].used["fire oil"], 32)
+
+    def test_checklist_collect_mail_and_respect_reservations(self):
+        import profplan as P
+        h = P.Holdings([self.row("A", "Silverleaf", 6, "mail"),
+                        self.row("B", "Silverleaf", 8, "bank")])
+        result = P.plan(P.Route("alchemy", to=11), "A", h, 1, {"C": {"silverleaf": 5}})
+        step, = result["steps"]
+        self.assertEqual(step["state"], "short")
+        self.assertEqual(step["mail"], result["transfers"])
+        self.assertEqual(step["mail"][0]["where"], "mail")
+        self.assertEqual(step["short"], {"silverleaf": 1})
+
     def test_plan_reconciled_with_what_is_learned(self):
         import datetime as dt
         import profplan as P

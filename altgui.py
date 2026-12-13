@@ -6571,13 +6571,14 @@ def launch(sv_dir):
     def plan_holdings():
         return profplan.Holdings(items)
 
-    def item_link(route, key, count=None):
+    def item_link(route, key, count=None, *, label=None):
         """(text, style, link) for an item named in a route."""
-        item_id = plan_holdings_ids.get(key)
-        label = route.show(key) + ("" if count is None else " x%d" % count)
+        item_id = plan_holdings_ids.get(key) or plan_recipe_ids.get(key)
+        label = (label or route.show(key)) + ("" if count is None else " x%d" % count)
         return (label, "", ("item", item_id)) if item_id else (label, "")
 
     plan_holdings_ids = {}
+    plan_recipe_ids = {}
 
     def vendor_each(route, key):
         item_id = plan_holdings_ids.get(key)
@@ -6601,6 +6602,130 @@ def launch(sv_dir):
         save_plan_data()
         open_plan(who, prof, again=True)
 
+    def plan_steps(parts, result, top, level):
+        """One block per remaining craft. Only scheduled batches spend stock."""
+        route, start, who = result["route"], result["start"], result["who"]
+        gates = profplan.training(start, route.target, top, level)
+
+        def ingredients(counts, factor=1):
+            for i, (key, n) in enumerate(counts.items()):
+                if i:
+                    parts.append((", ", "dim"))
+                parts.append(("%d " % (n * factor), ""))
+                parts.append(item_link(route, key))
+
+        def train(gate):
+            rank, cap, need, ready = gate
+            parts.append(("Train %s before %d (level %d)%s\n" % (
+                rank, cap, need, "" if ready else ", %s is %s" % (who, level)),
+                "sub" if ready else "bad"))
+
+        def supplies(row):
+            actual = row["actual"]
+            batch = actual["batch"] if actual else None
+            # The existing sender list counts intermediate outputs as used
+            # stock. Don't imply another character is essential when the
+            # independent own-stock run already finishes this step.
+            independent = (row["entry"]["kind"] == "step" and
+                           result["own"]["skill"] >= row["entry"]["to"] and
+                           any(t["from"] != who for t in row["mail"]))
+            state = row["state"]
+            if state == "short":
+                parts.append(("Short  ·  %d of %d crafts possible" % (
+                    actual["crafts"], row["count"]), "bad"))
+            elif state == "later":
+                parts.append(("Later  ·  earlier materials needed" if row["short"] else
+                              "Later  ·  no further shortage forecast", "dim"))
+            elif state == "mail" and independent:
+                parts.append(("Account plan includes mail", "dim"))
+            elif state == "mail":
+                parts.append(("Ready after mail" + (" and purchase" if batch.buy else ""), ""))
+            elif state == "buy":
+                parts.append(("Ready after buying", ""))
+            else:
+                parts.append(("Ready", "gain"))
+            if row["short"]:
+                parts.append(("\nMissing  ", "bad" if actual else "dim"))
+                ingredients(row["short"])
+            parts.append(("\n", ""))
+            if not batch:
+                return
+            if state == "short" and (row["mail"] or batch.buy):
+                parts.append(("For %d crafts\n" % actual["crafts"], "dim"))
+            if independent:
+                parts.append(("Own stock also reaches %d. Check before requesting mail.\n"
+                              % row["entry"]["to"], "sub"))
+            shipments = defaultdict(list)
+            for transfer in row["mail"]:
+                shipments[transfer["key"]].append(transfer)
+            for key, rows in shipments.items():
+                used = batch.used[key]
+                here = used - sum(t["count"] for t in rows)
+                parts.append(item_link(route, key))
+                if not independent:
+                    parts.append(("  %d of %d here" % (here, used), "dim"))
+                for t in rows:
+                    origin = ("collect %d from your mailbox" % t["count"] if t["from"] == who
+                              else ("offer %d from %s's %s" if independent else "send %d from %s's %s")
+                              % (t["count"], t["from"], t["where"]))
+                    parts.append(("  ·  " + origin + ("*" if t["unknown"] else ""), ""))
+                parts.append(("\n", ""))
+            for key, n in batch.buy.items():
+                each = vendor_each(route, key)
+                note = profplan.R.NOT_VENDOR.get(route.show(key))
+                cost = note or (money(n * each) if each is not None else "price unknown")
+                parts.append(("Get " if note else "Buy ", ""))
+                parts.append(item_link(route, key, n))
+                parts.append(("  ·  %s\n" % cost, "dim"))
+
+        if start >= route.target:
+            parts.append(("Target reached. Choose a higher target to continue.\n"
+                          if start < route.end else "Route complete.\n", "gain"))
+        for row in result["steps"]:
+            e, count = row["entry"], row["count"]
+            extra = e["kind"] == "extra"
+            parts.append(("\n", ""))
+            if not extra:
+                while gates and gates[0][1] <= max(start, e["from"]):
+                    train(gates.pop(0))
+            if row["current"]:
+                parts.append(("CURRENT  ", "gain"))
+            if extra:
+                parts.append(("Optional at %d  " % e["skill"], "dim"))
+            else:
+                parts.append(("%d–%d  " % (max(start, e["from"]), e["to"]), "sub"))
+            if e["kind"] == "manual":
+                parts.append((e["craft"] + "  ·  manual\n", "sub"))
+            else:
+                # A forecast includes any missing ingredients. These preparation
+                # quantities are for the whole remaining step, even if blocked.
+                batch = (row["actual"]["batch"] if row["actual"] and not row["short"]
+                         else row["forecast"])
+                if batch.made:
+                    parts.append(("Prepare for the full step\n", "dim"))
+                    for key, qty in batch.made.items():
+                        rec = route.make[key]
+                        parts.append(("Make ", ""))
+                        parts.append(item_link(route, key, qty))
+                        parts.append(("  (", "dim"))
+                        ingredients(rec["reagents"], qty // rec["yields"])
+                        parts.append((")\n", "dim"))
+                parts.append(item_link(route, e["craft"].lower(), label=e["craft"]))
+                parts.append((" × %d" % count, "sub"))
+                if e["yields"] > 1:
+                    parts.append(("  ·  makes %d" % (count * e["yields"]), "dim"))
+                parts.append(("\nEach  ", "dim"))
+                ingredients(e["reagents"])
+                parts.append(("\n", ""))
+            # Some guide ranges cross a cap, e.g. Alchemy 70–90.
+            if not extra:
+                while gates and gates[0][1] < e["to"]:
+                    train(gates.pop(0))
+            if e["kind"] != "manual":
+                supplies(row)
+                if e.get("source"):
+                    parts.append((e["source"] + "\n", "dim"))
+
     def open_plan(who=None, prof=None, again=False):
         who = who or plan_who.get()
         prof = prof or plan_prof.get()
@@ -6622,6 +6747,13 @@ def launch(sv_dir):
         plan_holdings_ids.update(holdings.ids)
         for item_id, name in item_names.items():
             plan_holdings_ids.setdefault(str(name).lower(), item_id)
+        # Output IDs can be known from a recipe even if no one holds the
+        # item. Keep link lookups independent of the existing price lookup.
+        plan_recipe_ids.clear()
+        for book in recipes.values():
+            for recipe in (book.get(prof) or {}).get("recipes", ()):
+                if recipe.get("item") and recipe.get("name"):
+                    plan_recipe_ids.setdefault(recipe["name"].lower(), recipe["item"])
         reserves = plan_data["data"]["reserves"]
         rank, top = prof_rows.get(who, {}).get(prof, (0, 0))
         level = (by_name.get(who) or {}).get("level")
@@ -6656,7 +6788,9 @@ def launch(sv_dir):
                 "%s %s" % (status_word, when) for when, status_word in entry["history"]),
                 "dim"))
 
-        parts.append(("Plan from %d to %d   " % (start, route.target), ""))
+        target_text = ("Plan from %d to %d" % (start, route.target) if start < route.target
+                       else "Target %d reached" % route.target)
+        parts.append((target_text + "   ", ""))
         for cap in sorted({c for c in (top, 75, 150, 225, 300)
                            if c and c > start and c != route.target}):
             parts.append(("to %d" % cap, "", ("call", lambda c=cap: change_plan(
@@ -6664,13 +6798,28 @@ def launch(sv_dir):
             parts.append(("  ", ""))
         parts.append(("\n", ""))
 
+        def jump(heading):
+            index = text.search("\n" + heading + "\n", "1.0", stopindex="end")
+            if index:
+                text.yview(index + " +1line")
+
+        parts += [("\nSteps\n", "head"),
+                  ("Jump to materials", "", ("call", lambda: jump("How far the materials go"))),
+                  ("  ·  Estimated crafts in route order\n", "dim")]
+        if result["steps"] and not result["steps"][0]["current"] and start < route.target:
+            parts.append(("Jump to current step", "", ("call", lambda: text.yview(
+                text.search("CURRENT  ", "1.0", stopindex="end") or "1.0"))))
+            parts.append(("\n", ""))
+        plan_steps(parts, result, top, level)
+
         def reach(label, sim):
             stop = sim["stopped"]
             why = ("all the way" if not stop else "runs out in %s (%d-%d)"
                    % (stop["craft"], stop["from"], stop["to"]))
             parts.append(("%s: ~%d, %s\n" % (label, sim["skill"], why),
                           "gain" if not stop else ""))
-        parts.append(("\nHow far the materials go\n", "sub"))
+        parts.append(("\nHow far the materials go\n", "head"))
+        parts.append(("Back to steps\n", "", ("call", lambda: jump("Steps"))))
         reach("With %s's own" % who, result["own"])
         if result["reserved"]:
             reach("With what's kept for %s too" % who, result["reserved"])
@@ -6683,17 +6832,11 @@ def launch(sv_dir):
                 for target, c in sorted(result["held_back"].items()))
             parts.append(("Kept for others: %s. Without that: ~%d\n"
                           % (kept, result["free_reach"]), "dim"))
-        for rank_name, cap, need, ready in profplan.training(
-                start, result["account"]["skill"], top, level):
-            parts.append(("Train %s before %d (level %d)%s\n" % (
-                rank_name, cap, need, "" if ready else ", %s is %s" % (who, level)),
-                "" if ready else "bad"))
-
         parts.append(("\nTo send %s\n" % who, "sub"))
         if not result["transfers"]:
             parts.append(("Nothing: %s\n" % (
-                "their own stock is enough" if result["own"]["skill"] >= result[
-                    "account"]["skill"] else "nobody else holds what's needed"), "dim"))
+                "their own stock is enough" if result["own"]["skill"] >= route.target
+                else "no transfers for the reachable steps"), "dim"))
         groups = defaultdict(list)
         for t in result["transfers"]:
             groups[(t["from"], t["where"])].append(t)
@@ -6778,6 +6921,10 @@ def launch(sv_dir):
             parts += [("\n", ""), ("Route from wow-professions.com", "",
                                    ("url", route.source)), ("\n", "")]
         rich_text(text, parts)
+        # The normal two-column hanging indent wastes space on long recipes.
+        text.tag_remove("hang", "1.0", "end")
+        text.tag_configure("plan_wrap", lmargin2="10p")
+        text.tag_add("plan_wrap", "1.0", "end")
 
     def show_recipes():
         recipe_tab.clear()
