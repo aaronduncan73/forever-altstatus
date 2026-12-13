@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.42.1
 
 - **What next leaves dungeon quests out of the route.** Quests in your log that
   are done inside a dungeon or other instance (such as The Fury Runs Deep in
