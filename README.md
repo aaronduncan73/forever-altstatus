@@ -322,6 +322,30 @@ Running from source, `.\Get-AltStatus.ps1` takes the same options in PowerShell 
 .\Get-AltStatus.ps1 -Full` lists them) and `.\Get-AHPrice.ps1 -Args '--top','25'` does the
 prices.
 
+## World map
+
+Select **World map** on Zones or **View > World map**. Choose a continent,
+then click a zone or its label to open the Outdoor map. Use Back (Alt+Left)
+or the links beside the title to go up. Purple diamonds open Dungeons, gold
+diamonds open Raids. A numbered marker highlights a choice of entrances in
+the list below the map.
+
+The browser starts with the Zones character. Choose **Everyone shown** for
+static levels. Ranges estimate the middle 80% of quest levels from QuestieDB,
+filtered by faction where possible. Sparse samples can include high-level
+errands, especially in cities. These are estimates, not entry requirements.
+With no QuestieDB, the map uses built-in estimates and omits personal totals.
+
+Hover over a zone or read the list below the map for eligible quests and XP.
+The same level limit and completion records apply as on Zones. Green covers
+your level, amber means there is still XP outside the band, red means the band
+starts above the limit with no eligible XP, and grey means no other XP is
+available within the limit. A zone may offer more quests later.
+
+Clean uses bundled outlines and coastline. Terrain uses OpenMap tiles where
+they cover the land. Game reads continent art from your local installation
+and shares the existing map cache. Missing artwork falls back to Clean.
+
 ## In-game maps
 
 New installations use **Game** for outdoor maps, entrances, dungeons and raids.

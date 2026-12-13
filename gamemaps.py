@@ -349,6 +349,12 @@ def match_floors(game, journal):
             if (j := _best(row)) and reverse[j - 1] == i}
 
 
+# Full-map UiMapAssignment frames. Do not put these in the list of outdoor
+# neighbours, or the continent artwork would bleed into individual zones.
+CONTINENTS = {1: (1414, -11733.3, -19733.2, 12799.9, 17066.6),
+              0: (1415, -16000., -19199.9, 7466.6, 16000.)}
+
+
 class Maps:
     def __init__(self, install, home):
         self.install = install
@@ -362,11 +368,15 @@ class Maps:
                   if layer == 0 and (tw, th) == (256, 256)}
         self.sizes = {a: styles[s] for a, _, (_, _, s) in tables[1957202] if s in styles}
         self.bounds = {}
+        self.continent_bounds = {}
+        frames = {mid: (c, *box) for c, (mid, *box) in CONTINENTS.items()}
         for _, _, (low, high, region, _, mid, _, continent) in tables[1957219]:
-            if mid not in outdoor.ZONES or low != (0., 0.) or high != (1., 1.):
+            if low != (0., 0.) or high != (1., 1.):
                 continue
             bounds = (continent, region[0], region[1], region[3], region[4])
-            if all(abs(a - b) < 0.5 for a, b in zip(bounds, outdoor.ZONES[mid][1])):
+            if mid in frames and all(abs(a - b) < 0.5 for a, b in zip(bounds, frames[mid])):
+                self.continent_bounds[mid] = bounds
+            elif mid in outdoor.ZONES and all(abs(a - b) < 0.5 for a, b in zip(bounds, outdoor.ZONES[mid][1])):
                 self.bounds[mid] = bounds
         overlays = tile_groups(tables[1957212])
         self.layers = defaultdict(list)
@@ -391,6 +401,23 @@ class Maps:
     def zone(self, mid):
         if mid not in self.bounds:
             raise ValueError("Zone geometry differs from the game")
+        return self._picture(mid)
+
+    def continent(self, c, bounds, width):
+        """Crop a cached native map without rounding the world frame to pixels."""
+        from PIL import Image
+        mid = CONTINENTS[c][0]
+        _, s, e, n, w = self.continent_bounds[mid]
+        where, south, east, north, west = bounds
+        if where != c or not (s <= south < north <= n and e <= east < west <= w and width > 0):
+            raise ValueError("Invalid continent crop")
+        image = self._picture(mid)
+        dx, dy = image.width / (w - e), image.height / (n - s)
+        box = ((w - west) * dx, (n - north) * dy, (w - east) * dx, (n - south) * dy)
+        size = width, max(1, round(width * (north - south) / (west - east)))
+        return image.transform(size, Image.Transform.EXTENT, box, Image.Resampling.BICUBIC)
+
+    def _picture(self, mid):
         art = self.art[mid]
         size = self.sizes[art]
 

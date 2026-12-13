@@ -1,5 +1,13 @@
 # What's new
 
+## Unreleased
+
+- **World map.** A new way to pick a questing zone: World map (Zones tab or
+  View menu) shows both continents, then every zone with its estimated quest
+  levels, coloured by fit for the chosen character, with quests and XP left.
+  Click a zone to open its Outdoor map; dungeon and raid markers open the
+  instance. Works in the Clean, Terrain and Game map styles.
+
 ## 1.43.0
 
 - **Profession plans start with what to craft.** Show plan now opens with a

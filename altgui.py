@@ -2185,8 +2185,31 @@ def launch(sv_dir):
         root.update_idletasks()
         main_split.sashpos(0, max(420, main_split.winfo_width() - DRAWER_WIDTH))
 
+    # Tk discards embedded windows on Text.delete, but Python still owns
+    # their bindings and PhotoImages. Release those before changing pages.
+    atlas_widgets = []
+    atlas_links = {}
+
+    def clear_atlas():
+        atlas_links.clear()
+        while atlas_widgets:
+            atlas_widgets.pop().destroy()
+
+    def atlas_link(event):
+        line = int(drawer_text.index("@%d,%d" % (event.x, event.y)).split(".")[0])
+        action = atlas_links.get(line)
+        if action:
+            action()
+
+    drawer_text.tag_configure("atlas", foreground=theme.LINK, underline=True)
+    drawer_text.tag_bind("atlas", "<Button-1>", atlas_link)
+    drawer_text.tag_bind("atlas", "<Enter>", lambda e: drawer_text.configure(cursor="hand2"))
+    drawer_text.tag_bind("atlas", "<Leave>", lambda e: drawer_text.configure(cursor="arrow"))
+    drawer_text.tag_configure("door_choice", background="#4e4031")
+
     def close_drawer(_event=None):
         hide_tip()
+        clear_atlas()
         if nav["open"]:
             main_split.forget(drawer)
             nav["open"] = False
@@ -2214,6 +2237,7 @@ def launch(sv_dir):
         stack = nav["stack"]
         if nav["open"] and stack and stack[-1][0] == key:
             return None
+        clear_atlas()
         stack.append((key, title, reopen))
         del stack[:-40]
         if len(stack) > 1:
@@ -3544,6 +3568,7 @@ def launch(sv_dir):
         nav["stack"].clear(), open_next(zone_picked()) if zone_picked() else None))
     next_button.pack(side="left", padx=(6, 0))
     ttk.Button(zone_bar, text="Outdoor map", command=lambda: open_selected_zone()).pack(side="left")
+    ttk.Button(zone_bar, text="World map", command=lambda: open_world(who=zone_picked())).pack(side="left")
     zone_note = ttk.Label(zone_box, anchor="w", padding=(2, 4), justify="left")
     zone_note.pack(side="top", fill="x")
     zone_note.bind("<Configure>", lambda e: zone_note.configure(
@@ -3748,6 +3773,196 @@ def launch(sv_dir):
 
     import outdoor
 
+    def up_to(continent, who):
+        stack = nav["stack"]
+        if len(stack) > 1 and stack[-2][0][:2] == ("world", continent):
+            drawer_back()
+        else:
+            open_world(continent, who)
+
+    def open_world(continent=None, who=None):
+        import worldmap
+        players = [EVERYONE] + visible()
+        who = who if who in players else EVERYONE
+        title = worldmap.NAMES.get(continent, "World map")
+        stack = nav["stack"]
+        if stack and stack[-1][0][:2] == ("world", continent):
+            stack.pop()  # changing player or rechecking the level cap replaces this page
+        text = detail_window(("world", continent, who), title, lambda: open_world(continent, who))
+        if text is None:
+            return
+        owner = stack[-1]
+        style = map_style()
+        above = zone_above()
+        row = dict(by_name.get(who) or {})
+        cache = zone_state.setdefault("atlas", {})  # replaced on account refresh
+        heading = [(title, "head")]
+        if continent is not None:
+            heading.append(("   ↑ World map", "link", ("call", lambda: up_to(None, who))))
+        heading.append(("\n", None))
+        rich_text(text, heading + [("Drawing map…", "dim")])
+        text.update_idletasks()
+        width = min(600, max(260, text.winfo_width() - 35))
+
+        def active():
+            return nav["open"] and stack and stack[-1] is owner
+
+        def work():
+            if "reader" not in cache:
+                cache["reader"] = worldmap.Atlas(sv_dir, game_addons)
+            atlas = cache["reader"]
+            zones = atlas.zones(who, row, above)
+            art = None
+            if style == "game" and game_addons:
+                try:
+                    art = gamemaps.local(game_addons, HERE).continent
+                except Exception:
+                    errlog.note()
+            recorded = atlas.plan and who in atlas.plan.completed
+            return worldmap.render(atlas, continent, zones, width, style, art), zones, recorded
+
+        def choose(target):
+            if not active() or not target:
+                return
+            kind, value = target
+            if kind == "continent":
+                open_world(value, who)
+            elif kind == "zone":
+                open_outdoor(zone=outdoor.ZONES[value][0], who=who)
+            elif len(value) == 1:
+                open_dungeon_named(*value[0])
+            else:
+                # Shared entrances (including wings) have individual links below.
+                start = door_lines[tuple(value)]
+                text.tag_remove("door_choice", "1.0", "end")
+                text.tag_add("door_choice", start, f"{start} + {len(value)} lines")
+                text.yview(start)
+
+        def change(_event):
+            if active():
+                chosen = player.get()
+                if mode.get().lower() != style:
+                    set_map_style(mode.get().lower())
+                if continent is not None and len(stack) > 1 and stack[-2][0][:2] == ("world", None):
+                    stack[-2] = (("world", None, chosen), "World map", lambda: open_world(None, chosen))
+                open_world(continent, chosen)
+
+        door_lines = {}
+
+        def show(result):
+            if not active():
+                return
+            if not result:
+                rich_text(text, heading + [("Could not draw this map. Try Clean in Settings.", "dim")])
+                return
+            from PIL import ImageTk
+            nonlocal player, mode
+            page, zones, recorded = result
+            personal = row and any(z.count is not None for z in zones.values())
+            parts = heading + [("\n", None)]  # character and style
+            if page.style != style:
+                note = "partly available" if page.style == "mixed" else "unavailable"
+                parts.append((f"{style.title()} {note} · using Clean where needed\n", "dim"))
+            if personal:
+                for status, colour in worldmap.COLOURS.items():
+                    if status != "All":
+                        text.tag_configure(status, foreground=colour)
+                        parts.append((status + "   ", status))
+                parts.append(("\n", None))
+            elif row:
+                parts.append(("Quest data unavailable · estimated ranges only\n", "dim"))
+            if personal and not recorded:
+                parts.append(("No completion history · counts assume none done\n", "dim"))
+            image_line = 1 + sum(p[0].count("\n") for p in parts)
+            parts.append(("\n", None))
+            if continent is None:
+                parts.append(("Select a continent to see zones and entrances.\n", None))
+                if personal:
+                    parts.append(("\nIn range", "In range"))
+                    parts.append((" covers your level. ", None))
+                    parts.extend([("Can do", "Can do"), (" means you can earn quest XP outside "
+                                  "the estimated range.\n", None), ("Too high", "Too high"),
+                                  (" starts above your quest limit. ", None), ("No XP", "No XP"),
+                                  (" means no eligible XP within that limit.\n", None)])
+            else:
+                parts.extend([("◆ Dungeon   ", "dungeon_door"), ("◆ Raid   ", "raid_door"),
+                              ("Numbered doors offer a choice.\n", "dim")])
+                text.tag_configure("dungeon_door", foreground="#cf99ff")
+                text.tag_configure("raid_door", foreground="#ffbd4a")
+                parts.append(("Estimated quest levels · capital ranges include city errands.\n", "dim"))
+                if personal:
+                    parts.append((f"Remaining quests up to level {row['level'] + above} "
+                                  f"({who} + {above}). Grey means no XP in this window.\n", "dim"))
+                line = 1 + sum(p[0].count("\n") for p in parts)
+                for z in sorted(zones.values(), key=lambda z: z.name):
+                    if outdoor.ZONES[z.mid][1][0] == continent:
+                        atlas_links[line] = lambda mid=z.mid: choose(("zone", mid))
+                        parts.extend([(z.details(), "atlas"),
+                                      ("  " + z.status if personal else "", z.status), ("\n", None)])
+                        line += 1
+                if page.markers:
+                    parts.append(("\nEntrances\n", "sub"))
+                    line += 2
+                for _, _, doors in page.markers:
+                    door_lines[tuple(doors)] = f"{line}.0"
+                    for name, raid in doors:
+                        atlas_links[line] = lambda n=name, r=raid: open_dungeon_named(n, r)
+                        parts.extend([("◆ ", "raid_door" if raid else "dungeon_door"),
+                                      (name + "\n", "atlas")])
+                        line += 1
+                    parts.append(("\n", None))
+                    line += 1
+
+            rich_text(text, parts)
+            text.configure(state="normal")
+            text.tag_remove("hang", "1.0", "end")
+            bar = ttk.Frame(text)
+            player = ttk.Combobox(bar, width=18, values=players, state="readonly")
+            player.set(who)
+            player.pack(side="left", padx=(0, 6))
+            mode = ttk.Combobox(bar, width=9, values=("Clean", "Terrain", "Game"), state="readonly")
+            mode.set(style.title())
+            mode.pack(side="left")
+            if row:
+                ttk.Label(bar, text=f"  Level {row['level']}").pack(side="left")
+            for picker in (player, mode):
+                picker.bind("<<ComboboxSelected>>", change)
+            text.window_create("2.0", window=bar, pady=3)
+            panel = tk.Frame(text, bg=text.cget("bg"))
+            atlas_widgets.extend((bar, panel))
+            photo = ImageTk.PhotoImage(page.image, master=text)
+            picture = tk.Label(panel, image=photo, bd=0, highlightthickness=0)
+            picture.photo = photo
+            hint = "Choose a continent" if continent is None else "Choose a zone or ◆ entrance"
+            info = tk.Label(panel, text=hint, anchor="w", bg=text.cget("bg"), fg=text.cget("fg"))
+            info.place(x=0, y=0, relwidth=1)
+            picture.pack(pady=(info.winfo_reqheight(), 0))
+
+            def hover(event):
+                target = page.hit(event.x, event.y)
+                message = hint
+                if target:
+                    kind, value = target
+                    if kind == "continent":
+                        message = worldmap.NAMES[value]
+                    elif kind == "zone":
+                        message = zones[value].details()
+                    else:
+                        message = " / ".join(n for n, raid in value)
+                picture.configure(cursor="hand2" if target else "arrow")
+                info.configure(text=message)
+
+            picture.bind("<Motion>", hover)
+            picture.bind("<Leave>", lambda e: info.configure(text=hint))
+            picture.bind("<Button-1>", lambda e: choose(page.hit(e.x, e.y)))
+            picture.bind("<MouseWheel>", lambda e: text.yview_scroll(-3 if e.delta > 0 else 3, "units"))
+            text.window_create(f"{image_line}.0", window=panel)
+            text.configure(state="disabled")
+            text.yview_moveto(0)
+
+        player = mode = None
+        map_task(work, show)
+
     def open_outdoor(zone=None, instance=None, who=None, pick=None, *, follow=None):
         from pathlib import Path
         import travel
@@ -3781,7 +3996,13 @@ def launch(sv_dir):
         if text is None:
             return
         zone_name = outdoor.ZONES.get(map_id, (zone or title, None))[0]
-        parts = [(zone_name + "\n", "head")]
+        parts = [(zone_name, "head")]
+        if map_id in outdoor.ZONES:
+            continent = outdoor.ZONES[map_id][1][0]
+            import worldmap
+            parts.append(("   ↑ " + worldmap.NAMES[continent], "link",
+                          ("call", lambda: up_to(continent, who or zone_picked()))))
+        parts.append(("\n", None))
         if spot:
             parts.append(("%s entrance • %.1f, %.1f (%s)\n" %
                           (instance, spot[0] * 100, spot[1] * 100, source), None))
@@ -3873,11 +4094,9 @@ def launch(sv_dir):
                 request_map(lambda maps: maps.available(map_id), update_styles)
 
         def fallback():
-            try:
-                show(render("clean" if style == "game" else style), False)
-            except (ImportError, OSError, ValueError, tk.TclError):
-                errlog.note()
-                show(None, False)
+            rich_text(text, parts + [("Drawing map…\n", "dim")])
+            map_task(lambda: render("clean" if style == "game" else style),
+                     lambda image: show(image, False))
 
         if map_id not in outdoor.ZONES:
             rich_text(text, parts)
@@ -9856,6 +10075,7 @@ def launch(sv_dir):
                                  (150,) + (105,) * len(prof_names), set(prof_names))
         planner["obj"] = None             # completed quests may have changed
         zone_state["obj"] = None
+        zone_state.pop("atlas", None)
         zone_state["pace"] = None
         zone_state["cache"].clear()
         zone_state["tried"].clear()
@@ -9863,6 +10083,8 @@ def launch(sv_dir):
         planner["results"].clear()        # and gear, and levels
         build_picker()
         refresh()
+        if nav["open"] and nav["stack"] and nav["stack"][-1][0][0] == "world":
+            nav["stack"][-1][2]()
         describe_load("Refreshed.")
         fetch_missing_names()
 
@@ -10142,6 +10364,7 @@ def launch(sv_dir):
         win.focus_set()
 
     view_menu.add_separator()
+    view_menu.add_command(label="World map", command=lambda: open_world(who=zone_picked()))
     view_menu.add_command(label="Settings...", accelerator="Ctrl+,", command=open_settings)
     root.bind("<Control-comma>", lambda e: open_settings())
 
@@ -10231,12 +10454,12 @@ def launch(sv_dir):
                     names.setdefault(item_id, entry["name"])
         return names
 
-    def open_dungeon_named(name):
+    def open_dungeon_named(name, raid=False):
         dungeon_only.set(False)
         if dj_search.get():
             dj_search.set("")
-        notebook.select(dungeon_frame)
-        if dungeon_state.get("raids"):
+        notebook.select(raid_frame if raid else dungeon_frame)
+        if raid != dungeon_state.get("raids", False):
             dungeon_tab_shown()
         dungeon_state["picked"] = name
         dungeon_state["dirty"] = True
