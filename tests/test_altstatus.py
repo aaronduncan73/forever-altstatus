@@ -383,10 +383,10 @@ class QuestPace(unittest.TestCase):
 
 class QuestProgress(unittest.TestCase):
     def test_companion_quest_states(self):
-        fas = {"chars": {"Volkl Test": {"quests": {378: 1, 2040: 0, "x": 1}},
+        fas = {"chars": {"Corin Test": {"quests": {378: 1, 2040: 0, "x": 1}},
                          "Other One": {"level": 5}}}
         got = altdata.collect_quest_progress(fas)
-        self.assertEqual(got, {"Volkl": {378: 1, 2040: 0}})
+        self.assertEqual(got, {"Corin": {378: 1, 2040: 0}})
 
 
 class BelowVendor(unittest.TestCase):
