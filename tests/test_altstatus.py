@@ -725,8 +725,82 @@ class ProfessionPlanner(unittest.TestCase):
         self.assertEqual(plan["own"]["skill"], 55)
         self.assertEqual(plan["account"]["skill"], 75)
         self.assertEqual(self.totals(plan["transfers"]),
-                         {"Rough Stone": 28, "Copper Bar": 31,
-                          "Handful of Copper Bolts": 3, "Linen Cloth": 28})
+                         {"Rough Stone": 28, "Copper Bar": 31, "Linen Cloth": 28})
+
+    def test_tailoring_makes_its_own_bolts(self):
+        import profplan as P
+        h = P.Holdings([self.row("Ada", "Linen Cloth", 60),
+                        self.row("Ada", "Coarse Thread", 28),
+                        self.row("Bran", "Bolt of Linen Cloth", 28)])
+        plan = P.plan(P.Route("tailoring", to=75), "Ada", h, 1)
+        self.assertEqual(plan["account"]["skill"], 55)
+        self.assertEqual(plan["account"]["ledger"].used["bolt of linen cloth"], 28)
+        self.assertEqual(plan["account"]["ledger"].drawn, {"linen cloth": 60, "coarse thread": 28})
+        self.assertEqual(plan["rest"].drawn, plan["account"]["ledger"].drawn)
+        self.assertEqual(plan["transfers"], [])
+        self.assertEqual(plan["steps"][1]["state"], "ready")
+        self.assertEqual(plan["steps"][1]["mail"], [])
+        self.assertEqual(plan["rest"].short, {"wool cloth": 90})
+
+    def test_partial_bolts_draw_only_the_balance_and_collect_first(self):
+        import profplan as P
+        h = P.Holdings([self.row("Ada", "Linen Cloth", 30),
+                        self.row("Ada", "Bolt of Linen Cloth", 3, "bank"),
+                        self.row("Ada", "Bolt of Linen Cloth", 4, "mail"),
+                        self.row("Bran", "Bolt of Linen Cloth", 28)])
+        plan = P.plan(P.Route("tailoring", to=55), "Ada", h, 16)
+        first, belts = plan["steps"]
+        self.assertEqual(first["count"], 15)
+        self.assertEqual(belts["actual"]["batch"].drawn["bolt of linen cloth"], 13)
+        self.assertEqual([(x["from"], x["count"]) for x in belts["mail"]],
+                         [("Ada", 4), ("Bran", 6)])
+        self.assertEqual(belts["mail"], plan["transfers"])
+        self.assertEqual(plan["vendor"], {"coarse thread": 28})
+
+    def test_smelting_and_engineering_bolts(self):
+        import profplan as P
+        h = P.Holdings([self.row("Ada", "Rough Stone", 56),
+                        self.row("Ada", "Copper Ore", 62),
+                        self.row("Ada", "Linen Cloth", 28),
+                        self.row("Bran", "Handful of Copper Bolts", 28),
+                        self.row("Bran", "Rough Blasting Powder", 56)])
+        plan = P.plan(P.Route("engineering", to=75), "Ada", h, 1)
+        self.assertEqual(plan["account"]["skill"], 75)
+        self.assertEqual(plan["account"]["ledger"].made["copper bar"], 62)
+        self.assertEqual(plan["account"]["ledger"].drawn["copper ore"], 62)
+        self.assertFalse(plan["transfers"])
+        self.assertFalse(any(s["mail"] for s in plan["steps"]))
+
+    def test_bronze_surplus_carries_into_the_next_batch(self):
+        import profplan as P
+        # 66 bars, then 25. Smelt pairs after using the single bar on hand.
+        h = P.Holdings([self.row("Ada", "Bronze Bar", 1), self.row("Ada", "Copper Ore", 45),
+                        self.row("Ada", "Tin Ore", 45), self.row("Ada", "Coarse Grinding Stone", 10)])
+        plan = P.plan(P.Route("blacksmithing", to=100, extras=False), "Ada", h, 84)
+        self.assertEqual(plan["account"]["skill"], 100)
+        self.assertEqual(plan["account"]["ledger"].made["bronze bar"], 90)
+        self.assertEqual(plan["account"]["ledger"].drawn["bronze bar"], 1)
+        batch = plan["steps"][1]["actual"]["batch"]
+        self.assertEqual((batch.used["bronze bar"], batch.drawn["bronze bar"]), (1, 0))
+        self.assertFalse(plan["transfers"])
+
+    def test_cured_hides_and_runed_rods(self):
+        import profplan as P
+        h = P.Holdings([self.row("Ada", "Light Hide", 10),
+                        self.row("Ada", "Light Leather", 150),
+                        self.row("Bran", "Cured Light Hide", 10)])
+        plan = P.plan(P.Route("leatherworking", to=80), "Ada", h, 30)
+        self.assertEqual(plan["account"]["skill"], 80)
+        self.assertFalse(plan["transfers"])
+        # The runed rod is a tool. The unmodified rod really is a reagent.
+        h = P.Holdings([self.row("Bran", "Runed Silver Rod", 1),
+                        self.row("Bran", "Silver Rod", 1),
+                        self.row("Ada", "Strange Dust", 3),
+                        self.row("Ada", "Lesser Magic Essence", 4),
+                        self.row("Ada", "Shadowgem", 1)])
+        plan = P.plan(P.Route("enchanting", to=110), "Ada", h, 109)
+        self.assertEqual(plan["account"]["skill"], 110)
+        self.assertEqual(self.totals(plan["transfers"]), {"Silver Rod": 1})
 
     def test_bound_goods_never_move(self):
         P, holdings, route = self.frozen()

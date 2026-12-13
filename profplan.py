@@ -32,6 +32,17 @@ PLAN_FILE = "profession-plan.json"
 STATUSES = ("proposed", "confirmed", "superseded")
 
 
+def plan_sync(picked, current=""):
+    """Show the grid pick even without a route. Only an empty grid may
+    retain an explicit choice from the route selector."""
+    prof = picked or (current if route_key(current) else "")
+    if not prof:
+        return "", "Choose a profession."
+    if not route_key(prof):
+        return prof, "No levelling route for %s yet." % prof
+    return prof, ""
+
+
 def route_key(profession):
     """'Engineering' -> 'engineering' when there's a route for it, else None."""
     key = (profession or "").lower()
@@ -46,12 +57,13 @@ class Ledger:
 
     def __init__(self):
         self.used = Counter()       # taken from the inventory
+        self.drawn = Counter()      # of used, units from pre-existing holdings
         self.made = Counter()       # intermediates crafted on demand
         self.buy = Counter()        # vendor items
         self.short = Counter()      # gathered items there weren't enough of
 
     def include(self, batch):
-        for key in ("used", "made", "buy", "short"):
+        for key in ("used", "drawn", "made", "buy", "short"):
             getattr(self, key).update(getattr(batch, key))
 
 
@@ -119,12 +131,19 @@ class Route:
                     seen.setdefault(sub, len(seen))
         return sorted(keys, key=lambda k: (seen.get(k, 999), k))
 
-    def take(self, inv, item, qty, led, depth=0):
+    def take(self, inv, item, qty, led, depth=0, *, crafted=None):
+        # The inventory still drives affordability. Only a committed run
+        # carries output across batches. Trial crafts use a private copy.
         have = inv.get(item, 0)
         use = min(have, qty)
         if use:
             inv[item] = have - use
             led.used[item] += use
+            local = min(use, crafted[item]) if crafted is not None else 0
+            if local:
+                crafted[item] -= local
+            if use > local:
+                led.drawn[item] += use - local
             qty -= use
         if qty <= 0:
             return
@@ -135,17 +154,24 @@ class Route:
         if rec and depth < 8:
             n = -(-qty // rec["yields"])
             for reagent, k in rec["reagents"].items():
-                self.take(inv, reagent, k * n, led, depth + 1)
+                self.take(inv, reagent, k * n, led, depth + 1, crafted=crafted)
             led.made[item] += n * rec["yields"]
-            inv[item] = inv.get(item, 0) + n * rec["yields"] - qty
+            # Only the surplus can be taken later (e.g. a pair of bronze bars).
+            surplus = n * rec["yields"] - qty
+            inv[item] = inv.get(item, 0) + surplus
+            if surplus and crafted is not None:
+                crafted[item] += surplus
             return
         led.short[item] += qty
 
-    def craft(self, inv, entry, n, led):
+    def craft(self, inv, entry, n, led, *, crafted=None):
         for reagent, k in entry["reagents"].items():
-            self.take(inv, reagent, k * n, led)
+            self.take(inv, reagent, k * n, led, crafted=crafted)
         if entry["makes"] and n:
-            inv[entry["makes"]] = inv.get(entry["makes"], 0) + n * entry["yields"]
+            output = n * entry["yields"]
+            inv[entry["makes"]] = inv.get(entry["makes"], 0) + output
+            if crafted is not None:
+                crafted[entry["makes"]] += output
 
     def shortfall(self, inv, entry, n):
         led = Ledger()
@@ -177,6 +203,7 @@ def simulate(route, inv, skill, done=(), *, trace=None):
     actual batches by plan index, including skipped optional crafts."""
     inv = Counter(inv)
     led = Ledger()
+    crafted = Counter()
     assumed, stopped, short = [], None, Counter()
     for i, e in enumerate(route.plan):
         before = skill
@@ -196,7 +223,7 @@ def simulate(route, inv, skill, done=(), *, trace=None):
         batch = Ledger() if trace is not None else led
         n = route.affordable(inv, e, left) if left else 0
         if left:
-            route.craft(inv, e, n, batch)
+            route.craft(inv, e, n, batch, crafted=crafted)
         missing = route.shortfall(inv, e, left - n) if n < left else Counter()
         if e["kind"] == "step":
             if n < left:
@@ -218,6 +245,7 @@ def demand(route, inv, skill, done=(), *, forecast=None):
     ledgers describe future requirements, never extra transfers or purchases."""
     inv = Counter(inv)
     led = Ledger()
+    crafted = Counter()
     for i, e in enumerate(route.plan):
         if e["kind"] == "manual":
             continue
@@ -230,7 +258,7 @@ def demand(route, inv, skill, done=(), *, forecast=None):
         else:
             continue
         batch = Ledger() if forecast is not None else led
-        route.craft(inv, e, count, batch)
+        route.craft(inv, e, count, batch, crafted=crafted)
         if forecast is not None:
             led.include(batch)
             forecast[i] = batch
@@ -260,7 +288,7 @@ def _checklist(route, start, trace, forecast, own_places, transfers):
             count = e["crafts"] if e["kind"] == "extra" else remaining(e, start)
         mail = []
         if actual:
-            for key, used in actual["batch"].used.items():
+            for key, used in actual["batch"].drawn.items():
                 if key not in letters:
                     continue
                 here = min(used, on_hand[key])
@@ -487,7 +515,7 @@ def plan(route, who, holdings, start, reserves=None):
                 free_pool.update(Holdings._total(holdings.sendable(holder)))
         free_reach = simulate(route, free_pool, start, done)["skill"]
 
-    transfers = _transfers(route, who, own_places, sources, sim_all["ledger"].used,
+    transfers = _transfers(route, who, own_places, sources, sim_all["ledger"].drawn,
                            kept_for, holdings)
     rest = demand(route, pool, start, done, forecast=forecast)
     steps = _checklist(route, start, trace, forecast, own_places, transfers)
@@ -497,10 +525,10 @@ def plan(route, who, holdings, start, reserves=None):
             "rest": rest, "vendor": sim_all["ledger"].buy + Counter()}
 
 
-def _transfers(route, who, own_places, sources, used, kept_for, holdings):
+def _transfers(route, who, own_places, sources, drawn, kept_for, holdings):
     rows = []
-    for item in route.order([k for k, v in used.items() if v > 0]):
-        need = used[item]
+    for item in route.order(drawn):
+        need = drawn[item]
         on_hand = sum(own_places.get(p, Counter()).get(item, 0) for p in ("bags", "bank"))
         need -= min(need, on_hand)
         in_mail = min(need, own_places.get("mail", Counter()).get(item, 0))

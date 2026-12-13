@@ -6657,27 +6657,20 @@ def launch(sv_dir):
     recipe_tab.tree.configure(displaycolumns=("Recipe", "Category", "Skill-up", "Can make",
                                               "Vendor cost"))
     add_help(prof_frame, "Ranks",
-             "Each character's rank and cap in every profession they know. A \u25b2 means "
-             "the next rank (Journeyman at 50, Expert at 125, Artisan at 200, with levels "
-             "10, 20 and 35) can be learned now; Cooking, First Aid and Fishing take a "
-             "book or quest for it. Click a cell for that character's recipes.")
+             "▲ means you can train now. Journeyman, Expert and Artisan can be learned "
+             "at 50, 125 and 200 (levels 10, 20 and 35). You need them to go past "
+             "75, 150 and 225 respectively. Secondary skills may need a book or quest.")
     add_help(prof_frame, "Recipes",
-             "Click a recipe for its reagents, what this character has of each, and what "
-             "the vendor ones cost. Skill-up chance: orange always, yellow usually, green "
-             "sometimes, grey never. Can make counts bags and bank (not mail).")
-
+             "Click a profession, then a recipe for reagents. Can make counts bags and "
+             "bank. — means reagents are unknown, 0 means materials are short. "
+             "+ ? means some vendor prices are missing. Orange always gives a skill "
+             "point, yellow usually, green sometimes and grey never.")
     add_help(prof_frame, "Levelling plan",
-             "Pick a character and a profession and press Show plan. The route comes "
-             "from the wow-professions.com Forever guide. The plan starts at the "
-             "character's rank and goes to their cap (or 75 if not learned; the "
-             "'to 150' links change it). It shows how far their own bags, bank and mail "
-             "take them, how far everything the account could send takes them, and the "
-             "letters to send: from whom and from where. Soulbound items never move, and "
-             "items still in someone's mailbox come last. Keep materials for a character "
-             "and every other plan leaves them alone; each plan says what's kept for "
-             "others and how far it would go without that. A profession you mean to "
-             "learn can be marked proposed or confirmed; once the game shows it learned, "
-             "that's what counts. Plans are saved in profession-plan.json.")
+             "Choose a character and profession, then Show plan. It also counts that "
+             "character's mailbox. Follow the Forever guide to your cap or change the "
+             "target. The account estimate lists what others can send, excluding "
+             "soulbound items and materials kept for someone else. Mark future "
+             "professions proposed or confirmed. Learning one supersedes the plan.")
 
     picked_prof = {"who": None, "prof": None}
 
@@ -6697,8 +6690,20 @@ def launch(sv_dir):
         plan_bar, textvariable=plan_prof, state="readonly", width=16,
         values=[profplan.R.ROUTES[k]["name"] for k in sorted(profplan.R.ROUTES)])
     plan_prof_box.pack(side="left", padx=4)
-    ttk.Button(plan_bar, text="Show plan", command=lambda: open_plan()).pack(
-        side="left", padx=8)
+    show_plan = ttk.Button(plan_bar, text="Show plan", command=lambda: open_plan())
+    show_plan.pack(side="left", padx=8)
+    plan_notice = ttk.Label(plan_bar, anchor="w", justify="left")
+    plan_notice.pack(side="left", fill="x", expand=True)
+    plan_notice.bind("<Configure>", lambda e: plan_notice.configure(wraplength=max(100, e.width - 8)))
+
+    def select_route(prof):
+        selected, notice = profplan.plan_sync(prof, plan_prof.get())
+        plan_prof.set(selected)
+        plan_notice.configure(text=notice)
+        show_plan.state(["disabled"] if notice or not plan_who.get() else ["!disabled"])
+
+    plan_prof_box.bind("<<ComboboxSelected>>", lambda e: select_route(plan_prof.get()))
+
     def load_plan_data():
         """profession-plan.json, with its characters (saved by GUID) turned
         into the names shown; the rest is kept to be saved back untouched."""
@@ -6757,10 +6762,7 @@ def launch(sv_dir):
             plan_who.set(who)
         elif plan_who.get() not in names:
             plan_who.set(names[0] if names else "")
-        if prof and profplan.route_key(prof):
-            plan_prof.set(prof)
-        elif not plan_prof.get():
-            plan_prof.set("Engineering")
+        select_route(prof)
 
     def save_plan_data():
         try:
@@ -6842,12 +6844,6 @@ def launch(sv_dir):
         def supplies(row):
             actual = row["actual"]
             batch = actual["batch"] if actual else None
-            # The existing sender list counts intermediate outputs as used
-            # stock. Don't imply another character is essential when the
-            # independent own-stock run already finishes this step.
-            independent = (row["entry"]["kind"] == "step" and
-                           result["own"]["skill"] >= row["entry"]["to"] and
-                           any(t["from"] != who for t in row["mail"]))
             state = row["state"]
             if state == "short":
                 parts.append(("Short  ·  %d of %d crafts possible" % (
@@ -6855,8 +6851,6 @@ def launch(sv_dir):
             elif state == "later":
                 parts.append(("Later  ·  earlier materials needed" if row["short"] else
                               "Later  ·  no further shortage forecast", "dim"))
-            elif state == "mail" and independent:
-                parts.append(("Account plan includes mail", "dim"))
             elif state == "mail":
                 parts.append(("Ready after mail" + (" and purchase" if batch.buy else ""), ""))
             elif state == "buy":
@@ -6871,9 +6865,6 @@ def launch(sv_dir):
                 return
             if state == "short" and (row["mail"] or batch.buy):
                 parts.append(("For %d crafts\n" % actual["crafts"], "dim"))
-            if independent:
-                parts.append(("Own stock also reaches %d. Check before requesting mail.\n"
-                              % row["entry"]["to"], "sub"))
             shipments = defaultdict(list)
             for transfer in row["mail"]:
                 shipments[transfer["key"]].append(transfer)
@@ -6881,11 +6872,10 @@ def launch(sv_dir):
                 used = batch.used[key]
                 here = used - sum(t["count"] for t in rows)
                 parts.append(item_link(route, key))
-                if not independent:
-                    parts.append(("  %d of %d here" % (here, used), "dim"))
+                parts.append(("  %d of %d here" % (here, used), "dim"))
                 for t in rows:
                     origin = ("collect %d from your mailbox" % t["count"] if t["from"] == who
-                              else ("offer %d from %s's %s" if independent else "send %d from %s's %s")
+                              else "send %d from %s's %s"
                               % (t["count"], t["from"], t["where"]))
                     parts.append(("  ·  " + origin + ("*" if t["unknown"] else ""), ""))
                 parts.append(("\n", ""))
@@ -7111,13 +7101,9 @@ def launch(sv_dir):
             parts.append(("%s %d  " % (route.show(k), n), ""))
             parts.append(("release", "", ("call", lambda k=k: change_reserve(who, k, 0, prof))))
             parts.append(("\n", ""))
-        used = result["account"]["ledger"].used
-        held = defaultdict(int)
-        for person in holdings.people():
-            for k, n in holdings.owned(person).items():
-                held[k] += n
-        offer = [(k, min(used[k], held[k])) for k in route.order(list(used))
-                 if used[k] and held[k] and k not in mine and k not in route.bought]
+        drawn = result["account"]["ledger"].drawn
+        offer = [(k, drawn[k]) for k in route.order(drawn)
+                 if k not in mine and k not in route.bought]
         if offer:
             parts.append(("Keep what this plan uses: ", "dim"))
             for n, (k, count) in enumerate(offer):
@@ -7194,12 +7180,10 @@ def launch(sv_dir):
                     gathered.append("%s x%d (%d)" % (name, qty, have))
             if not bought:
                 cost_text, cost_sort = "", -1
-            elif cost_known:
-                cost_text, cost_sort = coin(cost), cost
             else:
-                # Part priced: show what is known, marked as incomplete.
-                cost_text = (coin(cost) + " + ?") if cost else "?"
-                cost_sort = cost + 0.5
+                cost_text = altdata.recipe_vendor_cost(cost, cost_known)
+                cost_sort = cost if cost_known else cost + 0.5
+            capacity, capacity_sort = altdata.recipe_capacity(r["can_make"])
             colour = r["colour"]
             made = " (makes %d)" % r["made"] if r["made"] and r["made"] > 1 else ""
             gathered_text = ", ".join(gathered) or \
@@ -7208,12 +7192,12 @@ def launch(sv_dir):
             recipe_rows[recipe_tab.add(
                 (r["name"] + made, r["category"] or "-",
                  DIFFICULTY.get(colour, "?"),
-                 "" if r["can_make"] is None else r["can_make"],
+                 capacity,
                  gathered_text, bought_text, cost_text),
                 {"Recipe": r["name"].lower(),
                  "Category": (r["category_order"], r["category"].lower(), r["name"].lower()),
                  "Skill-up": (9 if colour is None else colour, r["name"].lower()),
-                 "Can make": -1 if r["can_make"] is None else r["can_make"],
+                 "Can make": capacity_sort,
                  "Gathered / crafted (have)": gathered_text.lower(),
                  "Vendor (have, each)": bought_text.lower(),
                  "Vendor cost": cost_sort},
@@ -9248,8 +9232,8 @@ def launch(sv_dir):
                     parts.append(("   vendor %s each" % coin(each), "dim"))
             parts.append(("\n", ""))
         if any(i in vendor_ids for i, _q, _h in r["reagents"]):
-            parts.append(("\nVendor reagents cost %s%s per craft\n" % (
-                coin(total) if total else "", "" if known else " + ?"), ""))
+            parts.append(("\nVendor reagents cost %s per craft\n" %
+                          altdata.recipe_vendor_cost(total, known), ""))
         if r["item"]:
             parts += [("\n", ""), ("Open what it makes on Wowhead", "",
                                    ("url", WOWHEAD_ITEM_PAGE % r["item"]))]

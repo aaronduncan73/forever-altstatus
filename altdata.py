@@ -1646,6 +1646,18 @@ def coin(copper):
     return " ".join(b for b in bits if b)
 
 
+def recipe_capacity(count):
+    """Display and numeric sort key. Missing reagents give no estimate."""
+    return ("—", None) if count is None else (count, count)
+
+
+def recipe_vendor_cost(total, complete):
+    """Same price notation in the recipe list and its details."""
+    if complete:
+        return coin(total)
+    return coin(total) + " + ?" if total else "?"
+
+
 def load_all(sv_dir):
     """Every collect_* at once. Used at startup and by Refresh. Each saved-
     variables file is parsed once for the whole refresh."""

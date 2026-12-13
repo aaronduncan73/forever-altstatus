@@ -1,5 +1,16 @@
 # What's new
 
+## Unreleased
+
+- **Profession plans no longer ask for mail of items the plan makes itself.**
+  Bolts, bars and hides crafted earlier in the route are used before asking
+  another character to send them; the old warning is gone.
+- **Professions tab tidy-ups.** Picking a profession with no levelling route
+  (Cooking, First Aid, gathering skills) says so and disables Show plan instead
+  of showing another profession's plan. "Can make" shows a dash when reagents
+  weren't recorded (0 means a real shortage), and the help explains training
+  ranks and when mail counts.
+
 ## 1.44.0
 
 - **World map.** A new way to pick a questing zone: World map (Zones tab or

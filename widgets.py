@@ -112,9 +112,13 @@ class Table:
             self.descending[column] = not self.descending.get(column, False)
         down = self.descending.get(column, False)
         self.last_sort = column
-        rows = sorted(self.tree.get_children(""),
-                      key=lambda iid: self.keys[iid].get(column, 0),
-                      reverse=down)
+        # An explicit None means unknown (e.g. unrecorded recipe materials).
+        # Keep those rows below real values, including zero, in either direction.
+        rows, unknown = [], []
+        for iid in self.tree.get_children(""):
+            (unknown if self.keys[iid].get(column, 0) is None else rows).append(iid)
+        rows.sort(key=lambda iid: self.keys[iid].get(column, 0), reverse=down)
+        rows.extend(unknown)
         for position, iid in enumerate(rows):
             self.tree.move(iid, "", position)
         for c in self.columns:          # an arrow on the sorted heading
