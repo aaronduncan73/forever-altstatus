@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.43.0
 
 - **Profession plans start with what to craft.** Show plan now opens with a
   Steps checklist: each remaining skill range with its recipe, how many to
