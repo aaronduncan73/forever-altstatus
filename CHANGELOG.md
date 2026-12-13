@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.42.0
 
 - **Game maps first.** Unset outdoor, dungeon and raid preferences now favour
   the local game. Saved preferences and individual map choices still take priority.
