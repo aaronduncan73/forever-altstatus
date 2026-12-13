@@ -2747,9 +2747,26 @@ def launch(sv_dir):
                               where[1], where[2], who), "dim"))
         else:
             parts.append(("Level %d.\n" % row["level"], "dim"))
+        def dungeon_note():
+            """Log quests done inside an instance: left out of the route."""
+            if not route.get("dungeon"):
+                return
+            parts.append(("\nIn your log, done inside a dungeon or instance\n", "sub"))
+            parts.append(("These are left out of the route above: hand them in once "
+                          "you've done them.\n", "dim"))
+            for qid, name, place in route["dungeon"]:
+                parts.append(("\t", ""))
+                parts.append((name, "", ("quest", qid)))
+                if place:
+                    parts.append((": ", "dim"))
+                    parts.append((place, "dim", ("call", lambda p=place:
+                                                 open_dungeon_named(p))))
+                parts.append(("\n", ""))
+
         if not stops:
             parts.append(("\nNo quests to plan: nothing in the log and nothing to take "
                           "up to level %d.\n" % (row["level"] + zone_above()), ""))
+            dungeon_note()
             rich_text(text, parts)
             return
         minutes = sum(h["minutes"] + h["travel"] for h in stops)
@@ -2792,6 +2809,7 @@ def launch(sv_dir):
                     parts.append((", " if i else "", "dim"))
                     parts.append((name, "", ("quest", qid)))
                 parts.append(("\n", ""))
+        dungeon_note()
         if route["others"]:
             parts.append(("\nOther good places to start\n", "sub"))
             for h in route["others"]:
@@ -3739,6 +3757,8 @@ def launch(sv_dir):
         others = []
         if instance:
             who = who or dj_who.get() or None
+            if who not in by_name:      # "Everyone shown": no one to plan for
+                who = None
             found = outdoor.entrances(the_journal(), addons, instance)
             if pick is None and len(found) > 1 and who:
                 pick = quickest_entrance(travel.OpenMap(addons), addons, who, found)
@@ -3785,6 +3805,9 @@ def launch(sv_dir):
                 errlog.note()
         elif goal and not om:
             parts.append(("Flight points and boats are missing (data/openmap).\n", None))
+        elif goal and instance:
+            parts.append(("\nChoose a character in the Character list for directions.\n",
+                          "dim"))
         parts.append(("Open interactive world map\n", "link", ("url", outdoor.web_map(map_id, spot))))
         key = nav["stack"][-1]
         text.update_idletasks()

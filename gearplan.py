@@ -1450,6 +1450,18 @@ class ZoneXP:
             guard += 1
         return zone
 
+    def instance_of(self, zone):
+        """The instance a zone (or its parent zones) belongs to, or None."""
+        guard = 0
+        while zone and guard < 6:
+            if zone in self.instances:
+                return zone
+            if zone not in self.parent:
+                return None
+            zone = self.parent[zone]
+            guard += 1
+        return None
+
     def quest_places(self, qid):
         """Where a quest happens, each None or (zoneID, x, y), with the NPC's
         or object's name added for "start" (who or what gives it) and "end"
@@ -1547,7 +1559,10 @@ class ZoneXP:
         "minutes", "travel", "xp", "rate", "unlocks": [(questID, name)]};
         entry = {"id", "name", "level", "xp", "minutes", "how", "status"
         ("log" or "take"), "upgrade", "hard", "where" (x, y) or None,
-        "from" and "to" (who gives it and takes it back, or "")}."""
+        "from" and "to" (who gives it and takes it back, or "")}.
+        "dungeon" lists quests in the log whose own zone is an instance, as
+        (questID, name, instance name): they are done inside it, so they stay
+        out of the outdoor route (the app can't tell if they're finished)."""
         self.quests()
         rewards = rewards or {}
         todo, counted = self._open_quests(cls, race, level, done, above)
@@ -1557,6 +1572,15 @@ class ZoneXP:
         used = set()
         route, others, elapsed = [], [], 0.0
         pos = where
+        # Quests done inside an instance (their own zone is one) aren't
+        # outdoor stops, even where the giver or a drop sits outside.
+        inside = {qid for qid in in_log | counted
+                  if self.instance_of(self._all[qid]["zone"])}
+        dungeon = sorted(
+            ((qid, self._all[qid]["name"],
+              self.instance_names.get(self.instance_of(self._all[qid]["zone"]), ""))
+             for qid in inside & in_log), key=lambda t: (t[2], t[1]))
+        used |= inside
         for turn in range(stops):
             entries = []
             for qid in sorted(in_log | counted):
@@ -1637,7 +1661,7 @@ class ZoneXP:
             elapsed += best["minutes"] + best["travel"]
             if elapsed >= budget:
                 break
-        return {"stops": route, "others": others}
+        return {"stops": route, "others": others, "dungeon": dungeon}
 
     STOP_MINUTES = 45        # most quest time in one stop (besides the log)
     HUB_RADIUS = 15          # map percent: quests this close are one stop

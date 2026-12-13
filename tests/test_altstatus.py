@@ -370,6 +370,16 @@ class QuestPace(unittest.TestCase):
         self.assertAlmostEqual(zx._travel((11, 40, 60), hub), 10 * zx.TRAVEL_PER_UNIT)
         self.assertEqual(zx._travel((12, 40, 50), hub), zx.ZONE_CHANGE)
 
+    def test_instance_of_walks_up_to_the_instance(self):
+        zx = gearplan.ZoneXP.__new__(gearplan.ZoneXP)
+        zx.instances = {717}
+        zx.parent = {9001: 717, 9002: 11}
+        self.assertEqual(zx.instance_of(717), 717)
+        self.assertEqual(zx.instance_of(9001), 717)
+        self.assertIsNone(zx.instance_of(9002))
+        self.assertIsNone(zx.instance_of(11))
+        self.assertIsNone(zx.instance_of(0))
+
 
 class BelowVendor(unittest.TestCase):
     def test_sell_price_lines(self):

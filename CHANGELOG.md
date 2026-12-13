@@ -1,5 +1,15 @@
 # What's new
 
+## Unreleased
+
+- **What next leaves dungeon quests out of the route.** Quests in your log that
+  are done inside a dungeon or other instance (such as The Fury Runs Deep in
+  The Stockade) no longer pull the route to their hand-in. They're listed
+  under "In your log, done inside a dungeon or instance", with a link to each
+  dungeon.
+- **Entrance map with "Everyone shown".** Directions no longer plan for a
+  made-up level-1 character: the map asks you to choose a character instead.
+
 ## 1.42.0
 
 - **Game maps first.** Unset outdoor, dungeon and raid preferences now favour
