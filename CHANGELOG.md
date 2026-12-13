@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.45.0
 
 - **Entrance map.** Choose the outdoor approach or a bundled Atlas
   entrance sheet with its legend. Each instance remembers its own choice,
