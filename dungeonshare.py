@@ -6,6 +6,8 @@ from copy import deepcopy
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
+import strategies
+
 FORMAT = "forever-altstatus.dungeon-strategy"
 MAX_BYTES = 2 * 1024 * 1024
 
@@ -62,9 +64,18 @@ def _object(value, keys):
 
 
 def validate(doc):
-    _object(doc, ("format", "version", "dungeon", "notes", "routes"))
-    if doc.get("format") != FORMAT or type(doc.get("version")) is not int or doc["version"] != 1:
+    _object(doc, ("format", "version", "dungeon", "notes", "routes", "set", "source"))
+    version = doc.get("version")
+    if doc.get("format") != FORMAT or type(version) is not int or version not in (1, 2):
         raise ValueError("Unsupported strategy file format or version.")
+    if version == 1:
+        if "set" in doc or "source" in doc:
+            raise ValueError("Unexpected strategy metadata in a version 1 file.")
+    else:
+        if strategies.valid_name(doc.get("set"), allow_default=True) != doc["set"]:
+            raise ValueError("Invalid set name.")
+        source = _object(doc.get("source", {}), ("label", "url"))
+        strategies.source_credit(source.get("label", ""), source.get("url", ""))
     if not _text(doc.get("dungeon"), 240).strip():
         raise ValueError("Missing dungeon name.")
     notes = _object(doc.get("notes"), ("general", "trash", "bosses"))
@@ -101,8 +112,11 @@ def validate(doc):
 
 
 def pack(name, entry, floors, include_routes=True):
-    notes = {k: entry[k] for k in ("general", "trash") if entry.get(k)}
-    bosses = {b: t for b, t in entry.get("bosses", {}).items() if t}
+    # Bare, pre-sets callers (including route-only sharing) retain the v1 contract.
+    named = "strategies" in entry
+    data = strategies.active(name, entry) if named else entry
+    notes = {k: data[k] for k in ("general", "trash") if data.get(k)}
+    bosses = {b: t for b, t in data.get("bosses", {}).items() if t}
     if bosses:
         notes["bosses"] = bosses
     routes = {}
@@ -115,9 +129,12 @@ def pack(name, entry, floors, include_routes=True):
         if not stamp:
             raise ValueError("Map artwork unavailable for floor %s." % key)
         routes[key] = {"map": stamp, "points": points}
-    if not notes and not routes:
+    if not notes and not routes and not (named and data.get("source")):
         raise ValueError("There are no written notes or drawn routes to export.")
-    return validate({"format": FORMAT, "version": 1, "dungeon": name, "notes": notes, "routes": routes})
+    doc = dict(format=FORMAT, version=1, dungeon=name, notes=notes, routes=routes)
+    if named:
+        doc.update(version=2, set=entry["active_strategy"], source=deepcopy(data.get("source", {})))
+    return validate(doc)
 
 
 ROUTE_FORMAT = "forever-altstatus.map-route"
@@ -171,6 +188,50 @@ def import_route(name, local, doc, floors):
     return entry, label
 
 
+def suggested_set(entry, doc):
+    label = doc.get("set", "Imported")
+    if label == strategies.DEFAULT:
+        label = "Imported Default"
+    return strategies.available(entry, label)
+
+
+def matching_routes(doc, floors):
+    return {key: item for key, item in doc["routes"].items()
+            if int(key) <= len(floors) and floor_signature(floors[int(key)-1]) == item["map"]}
+
+
+def import_set(name, local, doc, floors, target, *, replace=False, include_routes=True):
+    """Stage the complete change on a copy. Never overwrite a local route."""
+    validate(doc)
+    if doc["dungeon"] != name:
+        raise ValueError("Select " + doc["dungeon"] + " to import this strategy.")
+    entry = deepcopy(local)
+    strategies.prepare(name, entry)
+    incoming = deepcopy(doc["notes"])
+    if doc.get("source"):
+        incoming["source"] = deepcopy(doc["source"])
+    if any(incoming.get(k) for k in ("general", "trash", "source")) or any(
+            incoming.get("bosses", {}).values()):
+        if replace:
+            strategies.select(name, entry, target)
+            data = strategies.editable(entry)
+            data.clear()
+            data.update(incoming)
+        else:
+            strategies.create(entry, target, incoming)
+    elif replace or not include_routes or not doc["routes"]:
+        raise ValueError("This file contains no strategy to import.")
+    label = None
+    if include_routes and doc["routes"]:
+        matches = matching_routes(doc, floors)
+        if not matches:
+            raise ValueError("No matching floor artwork. Import just the notes instead.")
+        route = dict(format=ROUTE_FORMAT, version=1, dungeon=name,
+                     name="Imported strategy", routes=matches)
+        entry, label = import_route(name, entry, route, floors)
+    return entry, label
+
+
 def write(path, doc, validator=validate):
     data = (json.dumps(validator(doc), ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
     if len(data) > MAX_BYTES:
@@ -198,8 +259,10 @@ def read(path, validator=validate):
 
 
 def merge(name, local, doc, floors, replace=False):
-    """Return a copy, a preview and a conflict count. An omitted field never deletes a note."""
+    """Legacy field merge for unnamed v1 documents only."""
     validate(doc)
+    if doc["version"] == 2 or "strategies" in local:
+        raise ValueError("Use import_set for named strategies.")
     if doc["dungeon"] != name:
         raise ValueError("This file is for %s. Select that dungeon to import it." % doc["dungeon"])
     result, preview, conflicts = deepcopy(local), [], 0

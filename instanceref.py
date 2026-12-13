@@ -18,6 +18,18 @@ GUIDES = {
     ("Onyxia's Lair", "Onyxia"): ("Encounter guide", ONYXIA,
         "Ground: tank facing away from the raid. Air: spread and move out of Deep Breath. Landing: prepare for fear and floor eruptions."),
 }
+
+
+def default_strategy(instance):
+    """A fresh read-only view of the existing editorial cards, grouped by source."""
+    cards = [(boss, card) for (name, boss), card in GUIDES.items() if name == instance]
+    if not cards:
+        return None
+    label, url, _ = cards[0][1]
+    return {"source": {"label": label, "url": url},
+            "bosses": {boss: text for boss, (_, link, text) in cards if link == url}}
+
+
 ITINERARIES = {
     "Hall of Thanes": [
         ("Full clear", "Clear the tomb approach, then Faldrim Anvilmar and Magmatus. Continue into the deeper halls for Plunder and Durgen Dirgehammer.", THANES)],

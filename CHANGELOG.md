@@ -1,5 +1,11 @@
 # What's new
 
+## Unreleased
+
+- **Strategy sets.** Switch between named dungeon and raid notes, credit a source,
+  copy a read-only Default, and share one set at a time. Existing notes open as
+  Personal. Imports still accept v1 files and offer to add a new set first.
+
 ## 1.40.0
 
 - **Game map pictures.** View cache sizes in Settings > Outdoor maps and clear

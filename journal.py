@@ -747,22 +747,34 @@ def same_place(a, b):
 # --------------------------------------------------------------------------
 # The user's own notes
 # --------------------------------------------------------------------------
-def load_notes(folder):
+def load_notes(folder, *, strict=False):
     try:
         with open(os.path.join(folder, NOTES_FILE), encoding="utf-8") as f:
             notes = json.load(f)
-        return notes if isinstance(notes, dict) else {}
-    except (OSError, ValueError):
+        if not isinstance(notes, dict) or any(not isinstance(e, dict) for e in notes.values()):
+            raise ValueError("Expected a dictionary of instance notes.")
+        return notes
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError, RecursionError) as err:
+        if strict:
+            raise OSError("Could not read dungeon-notes.json. Check the file before saving.") from err
         return {}
 
 
 def save_notes(folder, notes):
     """Write the notes, leaving out empty ones."""
+    import strategies
+
     tidy = {}
     for name, entry in notes.items():
         e = {}
         for k, v in (entry or {}).items():
-            if isinstance(v, dict):
+            if "strategies" in entry and k in strategies.FIELDS:
+                continue
+            if k == "strategies":
+                v = strategies.tidy(v)
+            elif isinstance(v, dict) and k != "route_variants":
                 v = {kk: vv for kk, vv in v.items() if vv}
             if v:
                 e[k] = v
@@ -770,6 +782,16 @@ def save_notes(folder, notes):
             tidy[name] = e
     path = os.path.join(folder, NOTES_FILE)
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(tidy, f, indent=1, ensure_ascii=False, sort_keys=True)
-    os.replace(tmp, path)
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(tidy, f, indent=1, ensure_ascii=False, sort_keys=True)
+        os.replace(tmp, path)
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+    for entry in notes.values():
+        if entry and "strategies" in entry:
+            for key in strategies.FIELDS:
+                entry.pop(key, None)

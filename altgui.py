@@ -4134,6 +4134,8 @@ def launch(sv_dir):
     dungeon_only = tk.BooleanVar(value=True)
     from tkinter import filedialog, messagebox
     import dungeonshare
+    import strategies
+    from strategyui import StrategyBar
     ttk.Button(dungeon_bar, text="Export notes + route…", command=lambda: export_strategy()).pack(side="right")
     ttk.Button(dungeon_bar, text="Import notes + route…", command=lambda: import_strategy()).pack(side="right")
     ttk.Button(dungeon_bar, text="Entrance map", command=lambda: open_outdoor(
@@ -4410,17 +4412,18 @@ def launch(sv_dir):
     # Notes
     dj_notes_page = ttk.Frame(dj_pages)
     dj_pages.add(dj_notes_page, text="Notes")
-    ttk.Label(dj_notes_page, text="The way through and general notes", anchor="w",
+    note_fields = ttk.Frame(dj_notes_page)
+    default_box, default_text = dj_text(dj_notes_page)
+    ttk.Label(note_fields, text="The way through and general notes", anchor="w",
               padding=(2, 4, 0, 2)).pack(side="top", fill="x")
-    dj_general_wrap, dj_general = note_text(dj_notes_page, height=8)
+    dj_general_wrap, dj_general = note_text(note_fields, height=8)
     dj_general_wrap.pack(side="top", fill="both", expand=True)
-    ttk.Label(dj_notes_page, text="Trash: the packs between bosses", anchor="w",
+    ttk.Label(note_fields, text="Trash: the packs between bosses", anchor="w",
               padding=(2, 8, 0, 2)).pack(side="top", fill="x")
-    dj_trash_wrap, dj_trash = note_text(dj_notes_page, height=8)
+    dj_trash_wrap, dj_trash = note_text(note_fields, height=8)
     dj_trash_wrap.pack(side="top", fill="both", expand=True)
-    ttk.Label(dj_notes_page, foreground=theme.DIM, anchor="w", padding=(2, 4),
-              text="Saved as you type, in dungeon-notes.json beside this program. Boss "
-                   "strategies are on the Bosses page, under each boss's loot."
+    ttk.Label(note_fields, foreground=theme.DIM, anchor="w", padding=(2, 4),
+              text="Editable notes save as you type. Add individual boss notes on the Bosses page."
               ).pack(side="top", fill="x")
 
     add_help(dungeon_frame, "Dungeons",
@@ -4457,10 +4460,12 @@ def launch(sv_dir):
              "Choose New route to draw named stops. Right-click undoes a stop while editing. "
              "Select Default at any time to return to the suggested path. Import route and "
              "Export route exchange a single named route across all its floors.")
-    add_help(dungeon_frame, "Notes",
-             "Notes save as you type. Export notes + route shares general notes, trash and boss "
-             "tactics, and the currently selected personal route. Choosing Default exports notes "
-             "alone. Import previews additions, conflicts and incompatible floors.")
+    for tab in (dungeon_frame, raid_frame):
+        add_help(tab, "Notes",
+                 "Strategy switches the general, trash and boss notes together. Use New set "
+                 "for an empty set, or copy a read-only Default. Editable notes save as you "
+                 "type. Export shares the active set and any selected personal main-map route. "
+                 "Import offers to add a new set or replace one. Routes remain separate.")
 
     add_help(raid_frame, "Raids",
              "Forever's raids from the Dungeon Journal (Barrow Deeps, Hyjal Summit, "
@@ -4470,8 +4475,8 @@ def launch(sv_dir):
              "shown where one has been reviewed. Raid loot appears only where AtlasLoot "
              "has Forever raid loot.")
     add_help(raid_frame, "Bosses",
-             "Each encounter; a reviewed guide (with its source) or the journal's "
-             "description sits above your own strategy for it.")
+             "Choose a strategy above the tabs. Other sets with notes for the same boss "
+             "are listed beside its name. The journal description stays separate.")
 
     dungeon_rows = {}                    # table row -> dungeon entry
     dungeon_state = {"dirty": True, "picked": None, "boss": None, "quest": None,
@@ -4501,8 +4506,18 @@ def launch(sv_dir):
 
     def notes():
         if dungeon_state["notes"] is None:
-            dungeon_state["notes"] = journal.load_notes(HERE)
+            try:
+                dungeon_state["notes"] = journal.load_notes(HERE, strict=True)
+            except OSError as err:
+                errlog.note()
+                dungeon_state["notes"] = {}
+                dungeon_state["notes_blocked"] = str(err)
         return dungeon_state["notes"]
+
+    def store_notes(data):
+        if dungeon_state.get("notes_blocked"):
+            raise OSError(dungeon_state["notes_blocked"] + " Reopen after repair.")
+        journal.save_notes(HERE, data)
 
     def note_entry(name):
         return notes().setdefault(name, {})
@@ -4550,7 +4565,7 @@ def launch(sv_dir):
     def save_notes_now():
         dungeon_state["saving"] = None
         try:
-            journal.save_notes(HERE, notes())
+            store_notes(notes())
         except OSError as err:
             # The edits stay in memory and are tried again on the next change
             # or when the window closes.
@@ -4737,6 +4752,8 @@ def launch(sv_dir):
             save_strategy()
             save_page_notes()
             dungeon_state.update(picked=None, boss=None, quest=None, notes_for=None, strategy_for=None)
+            strategy_bar.cancel()
+            strategy_bar.pack_forget()
             dj_pages.pack_forget()
             dj_title.configure(text="No matching dungeons" if entries else "Dungeon data unavailable")
             dj_sub.configure(text="Clear the search or widen the level filter." if entries else
@@ -4819,10 +4836,10 @@ def launch(sv_dir):
             sub += "   ·   %s, level %d" % (who, by_name[who]["level"])
         dj_sub.configure(text=sub)
         draw_level_band()
+        load_notes_for(e)
         show_overview(e)
         show_bosses(e)
         show_quests(e)
-        load_notes_for(e)
         if changed:
             map_state["personal"] = None
             dj_edit.set(False)
@@ -5155,21 +5172,17 @@ def launch(sv_dir):
         dj_loot_rows.clear()
         e, b = picked_boss()
         show_portrait(b)
-        card = instanceref.GUIDES.get((e["name"], b["name"])) if e and b else None
-        if card:
-            kind, url, summary = card
-            guide_box.pack(before=dj_strat_label, fill="x")
-            rich_text(guide_text, [(kind + "\n", "sub"), (summary + "\n", ""),
-                      ("Source · reviewed " + instanceref.REVIEWED, "", ("url", url))])
-        elif b and b.get("description"):
+        if b and b.get("description"):
             guide_box.pack(before=dj_strat_label, fill="x")
             rich_text(guide_text, [("Journal description\n", "sub"), (b["description"], "")])
         else:
             guide_box.pack_forget()
         dungeon_state["strategy_for"] = None
+        dj_strat.configure(state="normal")
         dj_strat.delete("1.0", "end")
         if not b:
             dj_strat_label.configure(text="Strategy")
+            dj_strat.configure(state="disabled")
             return
         for it in b["loot"]:
             gains = gains_for(e, it["id"])
@@ -5188,11 +5201,19 @@ def launch(sv_dir):
         if dj_loot_tab.last_sort:
             dj_loot_tab.resort()
         name_unknown_loot(it["id"] for it in b["loot"])
-        text = (note_entry(e["name"]).get("bosses") or {}).get(b["name"], "")
-        dj_strat_label.configure(text="My strategy for " + b["name"])
-        dj_strat.insert("1.0", text)
+        name, boss = e["name"], b["name"]
+        entry = note_entry(name)
+        data = strategies.active(name, entry)
+        key = entry["active_strategy"]
+        others = strategies.also_has(name, entry, boss)
+        hint = "   ·   Also in " + ", ".join(others) if others else ""
+        dj_strat_label.configure(text=f"{key} · {boss}{hint}")
+        dj_strat.insert("1.0", data.get("bosses", {}).get(boss, ""))
         dj_strat.edit_reset()
-        dungeon_state["strategy_for"] = (e["name"], b["name"])
+        if key == strategies.DEFAULT:
+            dj_strat.configure(state="disabled")
+        else:
+            dungeon_state["strategy_for"] = (name, key, boss)
 
     dj_loot_tab.tree.tag_configure("gain", foreground=theme.GOOD)
 
@@ -5200,10 +5221,11 @@ def launch(sv_dir):
         key = dungeon_state.get("strategy_for")
         if not key:
             return
-        text = dj_strat.get("1.0", "end").strip()
-        bosses = note_entry(key[0]).setdefault("bosses", {})
-        if bosses.get(key[1], "") != text:
-            bosses[key[1]] = text
+        text = dj_strat.get("1.0", "end-1c")
+        name, owner, boss = key
+        data = note_entry(name)["strategies"][owner]
+        if data.get("bosses", {}).get(boss, "") != text:
+            data.setdefault("bosses", {})[boss] = text
             save_notes_soon()
 
     dj_strat.bind("<KeyRelease>", save_strategy)
@@ -5383,9 +5405,9 @@ def launch(sv_dir):
                 parts.append(("  +%.1f  ·  %s%s\n" % (-neg, origin_for(who, iid),
                               "  ·  " + when if late else ""), "dim"))
             parts.append(("View all upgrades\n", "", ("call", lambda: dj_pages.select(dj_up.frame))))
-        own = note_entry(e["name"])
+        own = strategies.active(e["name"], note_entry(e["name"]))
         if own.get("general"):
-            parts.append(("\nYour notes\n", "sub"))
+            parts.append(("\nStrategy · " + note_entry(e["name"])["active_strategy"] + "\n", "sub"))
             parts.append((own["general"].strip() + "\n", ""))
         rich_text(dj_over, parts)
 
@@ -6081,6 +6103,11 @@ def launch(sv_dir):
         j = the_journal()
         return j.floors(entry["name"], j.main_source(entry["name"])) if j else []
 
+    def check_export_path(path):
+        from pathlib import Path
+        if Path(path).resolve() == (Path(HERE) / journal.NOTES_FILE).resolve():
+            raise ValueError("Choose an export file other than dungeon-notes.json.")
+
     def exchange_route(export):
         e = picked_entry()
         if not e:
@@ -6098,6 +6125,7 @@ def launch(sv_dir):
                 path = filedialog.asksaveasfilename(parent=root, filetypes=filters, defaultextension=".route.json",
                     initialfile=re.sub(r"[^\w -]", "", name + " " + doc["name"]) + ".route.json")
                 if path:
+                    check_export_path(path)
                     dungeonshare.write(path, doc, dungeonshare.validate_route)
                 return
             path = filedialog.askopenfilename(parent=root, title="Import a named map route", filetypes=filters)
@@ -6112,7 +6140,7 @@ def launch(sv_dir):
                                           % (name, label, len(doc["routes"])), parent=root):
                 return
             updated = with_route_entry(name, entry)
-            journal.save_notes(HERE, updated)
+            store_notes(updated)
             dungeon_state["notes"] = updated
             map_state["personal"] = (name, map_source(name), label)
             dj_edit.set(False)
@@ -6120,144 +6148,133 @@ def launch(sv_dir):
         except (ValueError, OSError) as err:
             messagebox.showerror("Map route", str(err), parent=root)
 
-    def export_strategy():
+    def apply_strategy(name, key, change):
+        """Flush typed edits before staging a set change against the latest instance."""
+        from copy import deepcopy
+        e = picked_entry()
+        if not e or e["name"] != name or note_entry(name)["active_strategy"] != key:
+            raise ValueError("Selection changed. Choose the set again.")
+        if not flush_notes():
+            raise OSError("Could not save current edits. They are still open.")
+        entry = deepcopy(note_entry(name))
+        result = change(entry)
+        route_label = None
+        if result is not None:
+            entry, route_label = result
+        updated = dict(notes())
+        updated[name] = entry
+        try:
+            store_notes(updated)
+        except OSError:
+            errlog.note()
+            raise
+        dungeon_state.update(notes=updated, strategy_for=None, notes_for=None)
+        load_notes_for(e)
+        show_boss()
+        show_overview(e)
+        if route_label:
+            j = the_journal()
+            map_state["personal"] = (name, j.main_source(name) if j else None, route_label)
+            dj_edit.set(False)
+            draw_map()
+            dungeon_note.configure(text="Route added on the main map: " + route_label)
+
+    def export_strategy(notes_only=False):
         e = picked_entry()
         if not e:
-            messagebox.showinfo("Export strategy", "Select a dungeon first.", parent=root)
+            dungeon_note.configure(text="Select a dungeon or raid to export.")
             return
         save_strategy()
         save_page_notes()
         name = e["name"]
         own = note_entry(name)
+        strategy_bar.cancel()
         try:
             floors = strategy_floors(e)
+            include = not notes_only and main_personal(e)
             try:
-                doc = dungeonshare.pack(name, own, floors, include_routes=main_personal(e))
-            except ValueError as err:
-                if not main_personal(e) or not own.get("routes"):
+                doc = dungeonshare.pack(name, own, floors, include_routes=include)
+            except ValueError:
+                if not include or not own.get("routes"):
                     raise
-                if not messagebox.askyesno("Export notes only?", "%s\n\nExport just the written notes?"
-                                           % err, parent=root):
-                    return
-                doc = dungeonshare.pack(name, own, floors, include_routes=False)
-            path = filedialog.asksaveasfilename(parent=root, title="Export " + name,
-                      initialfile=re.sub(r"[^\w -]", "", name) + ".strategy.json",
+                dungeonshare.pack(name, own, floors, include_routes=False)
+                strategy_bar.begin()
+                row = strategy_bar.row()
+                strategy_bar.buttons(row, "Export notes only", lambda: export_strategy(True))
+                ttk.Label(row, text="The selected route cannot be exported.").pack(side="left")
+                return
+            title = name + " - " + doc["set"]
+            path = filedialog.asksaveasfilename(parent=root, title="Export " + title,
+                      initialfile=re.sub(r"[^\w -]", "", title) + ".strategy.json",
                       defaultextension=".json", filetypes=[("Dungeon strategy", "*.json")])
             if path:
+                check_export_path(path)
                 dungeonshare.write(path, doc)
-                dungeon_note.configure(text="Exported " + name)
+                dungeon_note.configure(text="Exported " + title)
         except (OSError, ValueError) as err:
-            messagebox.showerror("Export strategy", str(err), parent=root)
-
-    def preview_strategy(name, changes, conflicts):
-        dialog = tk.Toplevel(root)
-        dialog.title("Import strategy — " + name)
-        dialog.transient(root)
-        dialog.resizable(True, True)
-        box, view = dj_text(dialog, height=14)
-        box.pack(fill="both", expand=True, padx=8, pady=8)
-        view.insert("1.0", "\n".join(changes) if changes else "Already up to date.")
-        view.configure(state="disabled")
-        actions = ttk.Frame(dialog)
-        actions.pack(fill="x", padx=8, pady=(0, 8))
-        choice = []
-        def finish(value):
-            choice.append(value)
-            dialog.destroy()
-        ttk.Button(actions, text="Cancel", command=dialog.destroy).pack(side="right")
-        if conflicts:
-            ttk.Button(actions, text="Use incoming for conflicts",
-                       command=lambda: finish(True)).pack(side="right", padx=4)
-        if changes:
-            ttk.Button(actions, text="Keep mine; add new" if conflicts else "Apply",
-                       command=lambda: finish(False)).pack(side="right", padx=4)
-        dialog.bind("<Escape>", lambda event: dialog.destroy())
-        dialog.grab_set()
-        dialog.wait_window()
-        return choice[0] if choice else None
+            strategy_bar.warn(str(err))
 
     def import_strategy():
         e = picked_entry()
         if not e:
-            messagebox.showinfo("Import strategy", "Select the destination dungeon first.", parent=root)
+            dungeon_note.configure(text="Select a destination dungeon or raid first.")
             return
         path = filedialog.askopenfilename(parent=root, title="Import strategy for " + e["name"],
                                          filetypes=[("Dungeon strategy", "*.json"), ("All files", "*")])
-        if not path:
-            return
-        try:
-            doc = dungeonshare.read(path)
-            if not flush_notes():
-                messagebox.showerror("Import strategy", "Your current edits could not be saved. "
-                                     "They are still open.", parent=root)
-                return
-            name = e["name"]
-            local = notes().get(name, {})
-            floors = strategy_floors(e)
-            dest = local
-            route_label = None
-            if doc["routes"] and not main_personal(e):
-                from copy import deepcopy
-                dest = deepcopy(local)
-                used = dungeonshare.variants(local)
-                route_label = "Imported strategy"
-                i = 2
-                compatible, _, _ = dungeonshare.merge(name, {}, doc, floors)
-                while route_label in used and used[route_label] != compatible.get("routes", {}):
-                    route_label = "Imported strategy (%d)" % i
-                    i += 1
-                dungeonshare.select_route_variant(dest, route_label)
-            merged, changes, conflicts = dungeonshare.merge(name, dest, doc, floors)
-            if route_label and merged.get("routes"):
-                changes.insert(0, "Route destination: " + route_label)
-            elif route_label:
-                route_label = None
-                merged, changes, conflicts = dungeonshare.merge(name, local, doc, floors)
-                dest = local
-            choice = preview_strategy(name, changes, conflicts)
-            if choice is None:
-                return
-            if choice:
-                merged, _, _ = dungeonshare.merge(name, dest, doc, floors, replace=True)
-            if merged == local:
-                dungeon_note.configure(text="No local changes.")
-                return
-            updated = dict(notes())
-            updated[name] = merged
-            journal.save_notes(HERE, updated)
-            dungeon_state["notes"] = updated
-            dungeon_state["strategy_for"] = None
-            if route_label:
-                j = the_journal()
-                map_state["personal"] = (name, j.main_source(name) if j else None, route_label)
-                dj_edit.set(False)
-            load_notes_for(e)
-            show_boss()
-            draw_map()
-            show_overview(e)
-            dungeon_note.configure(text="Imported strategy for " + name)
-        except (OSError, ValueError) as err:
-            messagebox.showerror("Import strategy", str(err), parent=root)
+        if path:
+            strategy_bar.cancel()
+            try:
+                doc = dungeonshare.read(path)
+                if doc["dungeon"] != e["name"]:
+                    raise ValueError("Select " + doc["dungeon"] + " to import this strategy.")
+                strategy_bar.preview(doc, strategy_floors(e))
+            except (OSError, ValueError) as err:
+                strategy_bar.warn(str(err))
 
     def load_notes_for(e):
+        name = e["name"]
+        entry = note_entry(name)
+        key = strategies.prepare(name, entry, settings.get("first_strategy") == "Default")
+        strategy_bar.display(name, entry)
+        if dungeon_state.get("notes_blocked"):
+            strategy_bar.warn(dungeon_state["notes_blocked"] + " Reopen after repair.")
+        if not strategy_bar.winfo_manager():
+            strategy_bar.pack(before=dj_pages, fill="x", padx=8, pady=(4, 0))
         dungeon_state["notes_for"] = None
-        own = note_entry(e["name"])
-        for widget, key in ((dj_general, "general"), (dj_trash, "trash")):
+        own = strategies.active(name, entry)
+        for widget, field in ((dj_general, "general"), (dj_trash, "trash")):
+            widget.configure(state="normal")
             widget.delete("1.0", "end")
-            widget.insert("1.0", own.get(key, ""))
+            widget.insert("1.0", own.get(field, ""))
             widget.edit_reset()
-        dungeon_state["notes_for"] = e["name"]
+            if key == strategies.DEFAULT:
+                widget.configure(state="disabled")
+        if key == strategies.DEFAULT:
+            note_fields.pack_forget()
+            parts = [("Default strategy  ·  Read-only\n", "sub"),
+                     ("Copy to my sets to edit these notes.\n", "dim")]
+            for field, title in (("general", "General"), ("trash", "Trash")):
+                if own.get(field):
+                    parts.extend([("\n" + title + "\n", "sub"), (own[field] + "\n", "")])
+            for boss, text in own.get("bosses", {}).items():
+                parts.extend([("\n" + boss + "\n", "sub"), (text + "\n", "")])
+            rich_text(default_text, parts)
+            default_box.pack(fill="both", expand=True)
+        else:
+            default_box.pack_forget()
+            note_fields.pack(fill="both", expand=True)
+            dungeon_state["notes_for"] = (name, key)
 
     def save_page_notes(_event=None):
-        name = dungeon_state.get("notes_for")
-        if not name:
+        owner = dungeon_state.get("notes_for")
+        if not owner:
             return
-        own = note_entry(name)
+        own = note_entry(owner[0])["strategies"][owner[1]]
         changed = False
-        for widget, key in ((dj_general, "general"), (dj_trash, "trash")):
-            text = widget.get("1.0", "end").strip()
-            if own.get(key, "") != text:
-                own[key] = text
+        for widget, field in ((dj_general, "general"), (dj_trash, "trash")):
+            text = widget.get("1.0", "end-1c")
+            if own.get(field, "") != text:
+                own[field] = text
                 changed = True
         if changed:
             save_notes_soon()
@@ -6265,6 +6282,8 @@ def launch(sv_dir):
     for widget in (dj_general, dj_trash):
         widget.bind("<KeyRelease>", save_page_notes)
         widget.bind("<FocusOut>", save_page_notes)
+
+    strategy_bar = StrategyBar(dj_right, apply_strategy)
 
     # ---- Professions ------------------------------------------------------
     # The rank grid on top; click a profession cell and that character's
@@ -9832,6 +9851,18 @@ def launch(sv_dir):
                             command=lambda v=value: set_map_prefer(v)).pack(side="left", padx=(0, 12))
         ttk.Label(body, text="Pick another map for one dungeon with Map on its Map page.",
                   foreground=theme.FAINT, font=theme.font(-1)).pack(anchor="w")
+        section("Strategy for new dungeons and raids")
+        first = tk.StringVar(value=settings.get("first_strategy", "Personal"))
+        choices = ttk.Frame(body)
+        choices.pack(anchor="w")
+
+        def first_strategy():
+            settings["first_strategy"] = first.get()
+            save_settings(settings)
+
+        for value, label in (("Personal", "Personal"), ("Default", "Default when available")):
+            ttk.Radiobutton(choices, text=label, value=value, variable=first,
+                            command=first_strategy).pack(side="left", padx=(0, 12))
         section("Text size")
         sizes = ttk.Frame(body)
         sizes.pack(anchor="w")

@@ -210,9 +210,18 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   instance, and **View > Settings > Dungeon maps** picks which comes first everywhere.
   Routes you draw belong to the map you drew them on. Select **Default** to see the suggested path, or select **New route** to draw a named
   alternative. The Map page's **Export route** and **Import route** share one personal
-  route across its floors. **Export notes + route** shares the written notes and the
-  selected personal route. Selecting Default shares just the notes. **Import notes + route**
-  previews changes and reads existing strategy files.
+  route across its floors.
+  **Strategy** above the tabs switches the general, trash and individual boss notes
+  together. Existing notes open as **Personal**. Choose **New set…** for a guild plan,
+  **Add source…** for an optional credit and web link, or **Copy to my sets** to edit
+  a read-only **Default**. Choose the starting set for new instances in **View > Settings**.
+  When no Default exists the app starts with Personal.
+  **Export notes + route** shares only the selected strategy and its credit, plus a
+  selected personal route on the main map. Choose the map's **Default** route to
+  share just the notes. **Import notes + route** previews older and current files.
+  Add a new set to keep both versions, or explicitly replace all notes and credit
+  in a chosen set. Compatible routes can be added separately. Changing strategy
+  never switches routes.
   **Entrance map** opens the outdoor location in the detail panel, with directions for the
   selected character from where they last logged out or quested: flights, boats or
   zeppelins, and the walk in, drawn in cyan on a labelled map (zones, places, flight points,
@@ -223,7 +232,7 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
 - **Raids**: Forever's three raids (Barrow Deeps, Hyjal Summit, Onyxia's Lair) from the
   Dungeon Journal, on the same pages as Dungeons. **Readiness** shows each character's level
   and, for Onyxia, whether the Drakefire Amulet was seen worn, in the bags or in the bank.
-  Reviewed short guides (with their source) sit above your own strategy for a boss.
+  Choose a sourced **Default** strategy where available, or write your own boss notes.
 - **Reputation & skills**: reputations, colour-coded by standing, and weapon skills. Pick one
   character in **Show** (or click a name at the top of the grid) for just theirs, with how
   far each faction is from the next standing. Click a character in the skills list for the
@@ -441,6 +450,7 @@ builds them.
 | `data/` | Bundled map data from OpenMap (MIT): flight points, boats and places (`openmap`), terrain tiles (`terrain`) and the coastline (`landmask`); and the Atlas Team's dungeon maps (`atlasmaps`, GPL). `tools/` rebuilds the terrain, coastline and Atlas maps. |
 | `travel.py` | Directions to an entrance (flights, boats, the walk in over the Dungeon Journal's walking network) and the labelled outdoor map. |
 | `dungeonshare.py` | Strategy export and import, and named routes. |
+| `strategies.py`, `strategyui.py` | Named note sets and shared controls for dungeons and raids. |
 | `addon\ForeverAltStatus\` | The companion addon. |
 
 ## Licence
