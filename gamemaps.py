@@ -130,6 +130,10 @@ def _cache_root(home, game):
             continue
         if _linked(info) or not stat.S_ISDIR(info.st_mode):
             raise ValueError("Unexpected map cache directory")
+    # The program folder itself may be reached through a short (8.3) name, a
+    # different letter case or a linked ancestor: compare its real location.
+    home = home.resolve()
+    root = home / "cache" / "gamemaps"
     game = game.resolve()
     if (root.resolve() != root or root.is_relative_to(game) or game.is_relative_to(root)
             or any((parent / ".build.info").is_file() for parent in (root, *root.parents))):

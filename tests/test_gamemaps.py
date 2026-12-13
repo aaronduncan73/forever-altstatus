@@ -41,6 +41,21 @@ class MapTableTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 gamemaps.cache_path(game / "_forever_", (game, "one", "enUS"))
 
+    def test_cache_accepts_program_folder_reached_by_another_name(self):
+        # Windows runners reach TEMP through an 8.3 short name (RUNNER~1); a linked
+        # ancestor stands in for that here.
+        with tempfile.TemporaryDirectory() as directory:
+            real = Path(directory).resolve() / "real"
+            (real / "home").mkdir(parents=True)
+            alias = Path(directory) / "alias"
+            try:
+                alias.symlink_to(real, target_is_directory=True)
+            except OSError:
+                self.skipTest("cannot make links here")
+            game = real / "WoW"
+            path = gamemaps.cache_path(alias / "home", (game, "one", "enUS"))
+            self.assertEqual(path, real / "home" / "cache" / "gamemaps" / "v1" / "one" / "enUS")
+
     def test_incomplete_floor_set_is_never_published(self):
         from unittest.mock import patch
         maps = object.__new__(gamemaps.Maps)
