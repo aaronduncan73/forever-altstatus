@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.46.0
 
 - **Known flight points.** The companion addon (1.5.0) notes which flight
   points each character has learned whenever you open a flight master's map.
