@@ -381,6 +381,14 @@ class QuestPace(unittest.TestCase):
         self.assertIsNone(zx.instance_of(0))
 
 
+class QuestProgress(unittest.TestCase):
+    def test_companion_quest_states(self):
+        fas = {"chars": {"Volkl Test": {"quests": {378: 1, 2040: 0, "x": 1}},
+                         "Other One": {"level": 5}}}
+        got = altdata.collect_quest_progress(fas)
+        self.assertEqual(got, {"Volkl": {378: 1, 2040: 0}})
+
+
 class BelowVendor(unittest.TestCase):
     def test_sell_price_lines(self):
         cache = {"10": {"lines": ["Bread", "Sell Price: 1 64"]},

@@ -1546,7 +1546,7 @@ class ZoneXP:
         return self._needed_by
 
     def plan_route(self, cls, race, level, done, in_log, pace=None, where=None,
-                   rewards=None, above=3, stops=5, budget=240):
+                   rewards=None, above=3, stops=5, budget=240, finished=None):
         """What to do next, as a route of stops: each stop is a cluster of
         quests close together in one zone, picked for the most XP per hour
         (your own quest times from `pace`, travel to it from where the last
@@ -1562,7 +1562,9 @@ class ZoneXP:
         "from" and "to" (who gives it and takes it back, or "")}.
         "dungeon" lists quests in the log whose own zone is an instance, as
         (questID, name, instance name): they are done inside it, so they stay
-        out of the outdoor route (the app can't tell if they're finished)."""
+        out of the outdoor route. `finished` is the log quests whose objectives
+        are done (companion addon): those go to their hand-in, dungeon or not,
+        and their entries carry "ready": True."""
         self.quests()
         rewards = rewards or {}
         todo, counted = self._open_quests(cls, race, level, done, above)
@@ -1574,8 +1576,9 @@ class ZoneXP:
         pos = where
         # Quests done inside an instance (their own zone is one) aren't
         # outdoor stops, even where the giver or a drop sits outside.
+        finished = set(finished or ()) & in_log
         inside = {qid for qid in in_log | counted
-                  if self.instance_of(self._all[qid]["zone"])}
+                  if qid not in finished and self.instance_of(self._all[qid]["zone"])}
         dungeon = sorted(
             ((qid, self._all[qid]["name"],
               self.instance_names.get(self.instance_of(self._all[qid]["zone"]), ""))
@@ -1594,18 +1597,25 @@ class ZoneXP:
                         continue
                     status = "take"
                 places = self.quest_places(qid)
-                spot = (places["do"] or places["end"]) if status == "log" else \
-                    (places["start"] or places["do"])
+                if qid in finished:
+                    spot = places["end"] or places["do"]
+                elif status == "log":
+                    spot = places["do"] or places["end"]
+                else:
+                    spot = places["start"] or places["do"]
                 zone = spot[0] if spot else self.top_zone(q["zone"])
                 if not zone or zone <= 0 or zone in self.instances:
                     continue
                 xp = self.xp_at(qid, level)
                 mins, how = quest_minutes(pace, qid, self.zone_name(zone))
-                hard = q["level"] > level + 2
+                hard = q["level"] > level + 2 and qid not in finished
+                if qid in finished:         # only the hand-in is left
+                    mins, how = 1.0, "hand in"
                 entries.append({
                     "id": qid, "name": q["name"], "level": q["level"], "xp": xp,
                     "minutes": (mins or 5.0) * (1.5 if hard else 1.0), "how": how,
-                    "status": status, "upgrade": rewards.get(qid) or 0, "hard": hard,
+                    "status": status, "ready": qid in finished,
+                    "upgrade": rewards.get(qid) or 0, "hard": hard,
                     "zone_id": zone, "where": (spot[1], spot[2]) if spot else None,
                     "from": (places["start"] or (0, 0, 0, ""))[3],
                     "to": (places["end"] or (0, 0, 0, ""))[3]})

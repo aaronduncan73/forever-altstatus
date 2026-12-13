@@ -344,6 +344,7 @@ def launch(sv_dir):
     skills = loaded["skills"]
     bags = loaded["bags"]
     quest_logs = loaded["quest_logs"]
+    quest_progress = loaded.get("quest_progress") or {}
     journeys = loaded.get("journeys") or {}
     mail = loaded["mail"]
 
@@ -2751,7 +2752,9 @@ def launch(sv_dir):
             where = last_place(who, zx)
             route = zx.plan_route(row["class"], row["race"], row["level"], done,
                                   quest_logs.get(who, set()), zone_pace(), where,
-                                  rewards, above=zone_above())
+                                  rewards, above=zone_above(),
+                                  finished={q for q, v in (quest_progress.get(who) or {})
+                                            .items() if v == 1})
         except Exception as err:
             errlog.note()
             rich_text(text, [("What next for %s\n" % who, "head"),
@@ -2776,8 +2779,9 @@ def launch(sv_dir):
             if not route.get("dungeon"):
                 return
             parts.append(("\nIn your log, done inside a dungeon or instance\n", "sub"))
-            parts.append(("These are left out of the route above: hand them in once "
-                          "you've done them.\n", "dim"))
+            parts.append(("These are left out of the route above until they're done%s.\n"
+                          % ("" if quest_progress.get(who) else " (the companion addon "
+                             "notes when a quest's objectives are done)"), "dim"))
             for qid, name, place in route["dungeon"]:
                 parts.append(("\t", ""))
                 parts.append((name, "", ("quest", qid)))
@@ -2816,7 +2820,9 @@ def launch(sv_dir):
                 parts.append(("\t", ""))
                 parts.append((e["name"], "", ("quest", e["id"])))
                 bits = ["%d" % e["level"]]
-                if e["status"] == "log":
+                if e.get("ready"):
+                    bits.append("done, hand in" + (" to %s" % e["to"] if e["to"] else ""))
+                elif e["status"] == "log":
                     bits.append("in the log" + (", hand in to %s" % e["to"] if e["to"] else ""))
                 elif e["from"]:
                     bits.append("from %s" % e["from"])
@@ -3080,6 +3086,11 @@ def launch(sv_dir):
                     bits.append("hand in to %s" % ends[0])
                 if qid in done:
                     bits.append("done")
+                state = (quest_progress.get(who) or {}).get(qid)
+                if state == 1:
+                    bits.append("objectives done: hand it in")
+                elif state == -1:
+                    bits.append("failed")
                 parts.append(("  " + "  ·  ".join(bits) + "\n", "dim"))
         return parts
 
@@ -10032,6 +10043,7 @@ def launch(sv_dir):
         nonlocal prof_from_skillet, recipes, item_names, vendor_ids, vendor_prices
         nonlocal vendor_seen
         nonlocal factions, reps, faction_groups, skills, bags, quest_logs, mail, market
+        nonlocal quest_progress
         nonlocal catalog, journeys
         old_profs = prof_names
         characters = fresh["characters"]
@@ -10048,6 +10060,7 @@ def launch(sv_dir):
         skills = fresh["skills"]
         bags = fresh["bags"]
         quest_logs = fresh["quest_logs"]
+        quest_progress = fresh.get("quest_progress") or {}
         journeys = fresh.get("journeys") or {}
         mail = fresh["mail"]
         by_name = {short(r["name"]): r for r in characters}

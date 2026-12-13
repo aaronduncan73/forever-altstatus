@@ -1,5 +1,6 @@
 -- Forever Alt Status: the companion addon for the Forever Alt Status window.
 -- Nothing to do in game. It notes, for each character you log in with:
+--   * which quests in the log have their objectives done
 --   * weapon, armour and Defense skills (when you log in and when they change)
 --   * professions and every learned recipe, with its reagents, colour and
 --     what it makes (when you open a profession window)
@@ -24,6 +25,8 @@
 --       skills = { [skillLineID] = { rank, max } },
 --       professions = { [name] = { rank, max, line } },
 --       professionsAt = when professions was last read in full (time()),
+--       quests = { [questID] = 1 objectives done, 0 not yet, -1 failed },
+--       questsAt = when the quest log was last read (time()),
 --       recipes = { [profession] = { at = skill when read, seen,
 --           list = { [recipeID] = { name, colour (0 orange .. 3 grey), category,
 --                                   item, made, reagents = { { itemID, qty }, ... } } } } },
@@ -439,6 +442,68 @@ local function TimePlayed(total, level)
     end
 end
 
+---------------------------------------------------------------------------
+-- Quest log: which quests' objectives are done (ready to hand in)
+---------------------------------------------------------------------------
+-- The game answers per log line; a collapsed header hides its quests, so
+-- then the quests not seen keep what was recorded before.
+local function LogLine(i)
+    if C_QuestLog and C_QuestLog.GetInfo then
+        local ok, info = pcall(C_QuestLog.GetInfo, i)
+        if ok and type(info) == "table" then
+            local id = Num(info.questID)
+            local done
+            if id and id > 0 and C_QuestLog.IsComplete then
+                local fine, v = pcall(C_QuestLog.IsComplete, id)
+                done = fine and v and 1 or nil
+            end
+            if id and id > 0 and C_QuestLog.IsFailed then
+                local fine, v = pcall(C_QuestLog.IsFailed, id)
+                if fine and v then done = -1 end
+            end
+            return info.isHeader, info.isCollapsed, id, done
+        end
+    end
+    if GetQuestLogTitle then
+        local ok, _, _, _, header, collapsed, complete, _, id = pcall(GetQuestLogTitle, i)
+        if ok then
+            complete = Num(complete)
+            return header, collapsed, Num(id), complete == 1 and 1 or complete == -1 and -1 or nil
+        end
+    end
+end
+
+local function ScanQuests()
+    local c = Me()
+    if not c then return end
+    local count
+    if C_QuestLog and C_QuestLog.GetNumQuestLogEntries then
+        local ok, n = pcall(C_QuestLog.GetNumQuestLogEntries)
+        count = ok and Num(n)
+    end
+    if not count and GetNumQuestLogEntries then
+        local ok, n = pcall(GetNumQuestLogEntries)
+        count = ok and Num(n)
+    end
+    if not count then return end
+    local seen, hidden = {}, false
+    for i = 1, count do
+        local header, collapsed, id, done = LogLine(i)
+        if header then
+            if collapsed then hidden = true end
+        elseif id and id > 0 then
+            seen[id] = done or 0
+        end
+    end
+    if hidden then
+        for id, v in pairs(c.quests or {}) do
+            if seen[id] == nil then seen[id] = v end
+        end
+    end
+    c.quests = seen
+    c.questsAt = time()
+end
+
 local pending = {}
 local function Soon(key, fn, delay)
     if pending[key] then return end
@@ -448,6 +513,7 @@ local function Soon(key, fn, delay)
 end
 
 local function SavePlayed()
+    pcall(ScanQuests)
     if not played then return end
     local c = Me()
     if not c then return end
@@ -478,7 +544,9 @@ local handlers = {
     PLAYER_LOGIN = function()
         Soon("skills", ScanSkills, 3)
         Soon("played", AskPlayed, 10)
+        Soon("quests", ScanQuests, 5)
     end,
+    QUEST_LOG_UPDATE = function() Soon("quests", ScanQuests, 3) end,
     TIME_PLAYED_MSG = TimePlayed,
     PLAYER_LEVEL_UP = LevelUp,
     PLAYER_LOGOUT = SavePlayed,

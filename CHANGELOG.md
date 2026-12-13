@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Finished quests in What next.** The companion addon (1.4.0) now notes
+  which quests in your log have their objectives done. What next sends you to
+  hand those in ("done, hand in to ..."), including dungeon quests you've
+  already finished, and keeps unfinished dungeon quests out of the route. The
+  character's quest log marks them too. The app offers the addon update on
+  the Characters tab.
 - **Profession plans no longer ask for mail of items the plan makes itself.**
   Bolts, bars and hides crafted earlier in the route are used before asking
   another character to send them; the old warning is gone.

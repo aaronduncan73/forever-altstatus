@@ -214,6 +214,21 @@ def _companion_chars(fas):
     return {short(k): c for k, c in (fas.get("chars") or {}).items() if isinstance(c, dict)}
 
 
+def collect_quest_progress(fas):
+    """-> {character: {questID: 1 objectives done, 0 not yet, -1 failed}}
+    from the companion addon (1.4.0 on), read whenever the quest log changes."""
+    out = {}
+    for who, c in _companion_chars(fas).items():
+        quests = c.get("quests")
+        if isinstance(quests, list):
+            quests = dict(enumerate(quests, 1))
+        if not isinstance(quests, dict):
+            continue
+        out[who] = {int(k): v for k, v in quests.items()
+                    if isinstance(v, int) and str(k).lstrip("-").isdigit()}
+    return out
+
+
 def load_altsforever(sv_dir):
     """AltsForever's whole saved table, or {} if the addon isn't installed."""
     return _load(sv_dir, "AltsForever.lua").get("AltsForeverDB") or {}
@@ -1694,6 +1709,7 @@ def _load_all(sv_dir):
         "skills": collect_skills(af, fas),
         "bags": bags,
         "quest_logs": collect_quest_logs(sv_dir, questie),
+        "quest_progress": collect_quest_progress(fas),
         "journeys": collect_journeys(sv_dir, questie),
         "mail": collect_mail(sv_dir),
     }
