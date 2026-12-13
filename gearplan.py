@@ -1546,7 +1546,8 @@ class ZoneXP:
         return self._needed_by
 
     def plan_route(self, cls, race, level, done, in_log, pace=None, where=None,
-                   rewards=None, above=3, stops=5, budget=240, finished=None):
+                   rewards=None, above=3, stops=5, budget=240, finished=None,
+                   journey=None):
         """What to do next, as a route of stops: each stop is a cluster of
         quests close together in one zone, picked for the most XP per hour
         (your own quest times from `pace`, travel to it from where the last
@@ -1564,8 +1565,11 @@ class ZoneXP:
         (questID, name, instance name): they are done inside it, so they stay
         out of the outdoor route. `finished` is the log quests whose objectives
         are done (companion addon): those go to their hand-in, dungeon or not,
-        and their entries carry "ready": True."""
+        and their entries carry "ready": True. `journey(pos, hub)` -> minutes
+        or None, when given, times travel between zones (flights, boats and
+        known flight points) instead of a flat ZONE_CHANGE."""
         self.quests()
+        self._journey = journey
         rewards = rewards or {}
         todo, counted = self._open_quests(cls, race, level, done, above)
         done = set(done)
@@ -1714,7 +1718,13 @@ class ZoneXP:
         if not pos:
             return self.ZONE_CHANGE / 2.0
         if pos[0] != hub["zone_id"] or pos[1] is None:
-            return float(self.ZONE_CHANGE)
+            timed = None
+            if getattr(self, "_journey", None) and pos[1] is not None:
+                try:
+                    timed = self._journey(pos, hub)
+                except Exception:
+                    timed = None
+            return float(self.ZONE_CHANGE if timed is None else timed)
         return math.hypot(pos[1] - hub["x"], pos[2] - hub["y"]) * self.TRAVEL_PER_UNIT
 
     def quests(self):

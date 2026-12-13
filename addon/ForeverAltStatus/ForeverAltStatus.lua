@@ -1,6 +1,7 @@
 -- Forever Alt Status: the companion addon for the Forever Alt Status window.
 -- Nothing to do in game. It notes, for each character you log in with:
 --   * which quests in the log have their objectives done
+--   * which flight points it knows (when you open a flight master's map)
 --   * weapon, armour and Defense skills (when you log in and when they change)
 --   * professions and every learned recipe, with its reagents, colour and
 --     what it makes (when you open a profession window)
@@ -27,6 +28,8 @@
 --       professionsAt = when professions was last read in full (time()),
 --       quests = { [questID] = 1 objectives done, 0 not yet, -1 failed },
 --       questsAt = when the quest log was last read (time()),
+--       taxi = { [flight point name] = node ID, or true when the game gives none },
+--       taxiAt = when a flight master's map was last read (time()),
 --       recipes = { [profession] = { at = skill when read, seen,
 --           list = { [recipeID] = { name, colour (0 orange .. 3 grey), category,
 --                                   item, made, reagents = { { itemID, qty }, ... } } } } },
@@ -504,6 +507,45 @@ local function ScanQuests()
     c.questsAt = time()
 end
 
+-- Known flight points. The flight map lists only the points this character
+-- has learned, on the current continent, so new ones are added and none are
+-- forgotten.
+local function ScanTaxi()
+    local c = Me()
+    if not c then return end
+    local known = c.taxi or {}
+    local found = 0
+    if C_TaxiMap and C_TaxiMap.GetAllTaxiNodes and GetTaxiMapID then
+        local okMap, mapID = pcall(GetTaxiMapID)
+        local ok, nodes = pcall(C_TaxiMap.GetAllTaxiNodes, okMap and Num(mapID) or 0)
+        if ok and type(nodes) == "table" then
+            for _, node in ipairs(nodes) do
+                local name = type(node) == "table" and Str(node.name)
+                if name then
+                    known[name] = Num(node.nodeID) or known[name] or true
+                    found = found + 1
+                end
+            end
+        end
+    end
+    if found == 0 and NumTaxiNodes and TaxiNodeName then
+        local ok, n = pcall(NumTaxiNodes)
+        for i = 1, ok and Num(n) or 0 do
+            local okName, name = pcall(TaxiNodeName, i)
+            local okType, kind = pcall(TaxiNodeGetType or error, i)
+            name = okName and Str(name)
+            if name and (not okType or kind ~= "NONE") then
+                known[name] = known[name] or true
+                found = found + 1
+            end
+        end
+    end
+    if found > 0 then
+        c.taxi = known
+        c.taxiAt = time()
+    end
+end
+
 local pending = {}
 local function Soon(key, fn, delay)
     if pending[key] then return end
@@ -547,6 +589,7 @@ local handlers = {
         Soon("quests", ScanQuests, 5)
     end,
     QUEST_LOG_UPDATE = function() Soon("quests", ScanQuests, 3) end,
+    TAXIMAP_OPENED = function() Soon("taxi", function() pcall(ScanTaxi) end, 0.2) end,
     TIME_PLAYED_MSG = TimePlayed,
     PLAYER_LEVEL_UP = LevelUp,
     PLAYER_LOGOUT = SavePlayed,
@@ -612,8 +655,9 @@ SlashCmdList.FOREVERALTSTATUS = function(msg)
     local recipes = 0
     for _, p in pairs(c and c.recipes or {}) do recipes = recipes + Count(p.list) end
     Print(string.format("%d characters, %d vendor prices, %d profession trainers. "
-        .. "This character: %d skills, %d recipes.",
-        Count(db.chars), Count(db.vendor), Count(db.trainers), Count(c and c.skills), recipes))
+        .. "This character: %d skills, %d recipes, %d flight points.",
+        Count(db.chars), Count(db.vendor), Count(db.trainers), Count(c and c.skills), recipes,
+        Count(c and c.taxi)))
     Print("Open each profession window once to record its recipes, and each "
         .. "profession trainer once to record what it teaches. At a trainer, /fas trainer "
         .. "shows what the game reports there.")

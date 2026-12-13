@@ -345,6 +345,7 @@ def launch(sv_dir):
     bags = loaded["bags"]
     quest_logs = loaded["quest_logs"]
     quest_progress = loaded.get("quest_progress") or {}
+    taxi = loaded.get("taxi") or {}
     journeys = loaded.get("journeys") or {}
     mail = loaded["mail"]
 
@@ -2587,6 +2588,40 @@ def launch(sv_dir):
                                 ("url", WOWHEAD_QUEST_PAGE % quest_id))]
         rich_text(text, parts)
 
+    def quest_journey(zx, row, who):
+        """minutes(pos, hub) between quest hubs in different zones, by the
+        flights, boats and walks the outdoor directions use (with `who`'s known
+        flight points), or None when the map data is missing."""
+        from pathlib import Path
+        import travel
+        try:
+            om = travel.OpenMap(Path(game_addons) if game_addons else None)
+        except Exception:
+            errlog.note()
+            return None
+        if not om:
+            return None
+        side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
+        level = row.get("level") or 1
+        known = known_fp(om, who)
+        cache = {}
+
+        def spot(zone_id, x, y):
+            map_id = outdoor_zone_id(zx.zone_name(zone_id))
+            return travel.to_world(map_id, x / 100, y / 100) if map_id else None
+
+        def minutes(pos, hub):
+            # Spots to the nearest 20% of a zone: close enough for travel times.
+            key = (pos[0], round(pos[1] / 20), round(pos[2] / 20), hub["zone_id"],
+                   round(hub["x"] / 20), round(hub["y"] / 20))
+            if key not in cache:
+                a, b = spot(*pos[:3]), spot(hub["zone_id"], hub["x"], hub["y"])
+                plan = travel.plan(om, a, b, side, level, None, "", known=known) \
+                    if a and b else None
+                cache[key] = plan["seconds"] / 60.0 if plan else None
+            return cache[key]
+        return minutes
+
     def last_place(who, zx):
         """(zoneID, x, y, name) where `who` last took or handed in a quest,
         from Questie's journey, or None."""
@@ -2754,7 +2789,8 @@ def launch(sv_dir):
                                   quest_logs.get(who, set()), zone_pace(), where,
                                   rewards, above=zone_above(),
                                   finished={q for q, v in (quest_progress.get(who) or {})
-                                            .items() if v == 1})
+                                            .items() if v == 1},
+                                  journey=quest_journey(zx, row, who))
         except Exception as err:
             errlog.note()
             rich_text(text, [("What next for %s\n" % who, "head"),
@@ -2845,9 +2881,14 @@ def launch(sv_dir):
             for h in route["others"]:
                 head, line = stop_title(0, h)
                 parts.append(("\t%s: %s\n" % (head, line), "dim"))
-        parts.append(("\nTimes are your characters' own (\"Hours\" on the Zones tab); "
-                      "travel is a rough guess (about 6 minutes across a zone, 15 to "
-                      "another zone).\n", "dim"))
+        record = taxi.get(who)
+        flights = ("using the %d flight points %s has learned" % (len(record[0]), who)
+                   if record else "assuming every flight point is known until %s opens a "
+                   "flight master's map with the companion addon" % who)
+        parts.append(("\nTimes are your characters' own (\"Hours\" on the Zones tab). "
+                      "Travel within a zone is a rough guess (about 6 minutes across it); "
+                      "between zones it follows flights, boats and roads, %s.\n" % flights,
+                      "dim"))
         rich_text(text, parts)
 
     def quest_zone_xp():
@@ -4064,14 +4105,19 @@ def launch(sv_dir):
             row = dict(by_name.get(who) or {})
             start = journey_position(who) if instance and who else None
             j = the_journal() if instance else None
+            # Whose flight points to show: the instance's character, else the
+            # one picked in the Zones tab.
+            fp_who = who if instance else zone_picked()
+            fp_row = dict(by_name.get(fp_who) or {})
 
             def prepare():
                 om = travel.OpenMap(addons)
                 found = outdoor.entrances(j, addons, instance) if instance else []
                 index = pick
                 origin = journey_start(om, row, start) if instance and who else (None, "")
+                known = known_fp(om, fp_who)
                 if index is None and len(found) > 1 and who:
-                    index = quickest_entrance(om, addons, row, origin[0], found)
+                    index = quickest_entrance(om, addons, row, origin[0], found, known)
                 index = index if index is not None and 0 <= index < len(found) else 0
                 mid, spot, source = found[index] if found else (outdoor.zone_id(zone), None, "")
                 others = [(i, f) for i, f in enumerate(found) if i != index]
@@ -4089,7 +4135,10 @@ def launch(sv_dir):
                 elif goal:
                     directions.append(("\nChoose a character in the Character list for directions.\n",
                                        "dim"))
-                return om, mid, spot, source, others, goal, directions, journey, side, index
+                if side == 3 and known is not None and fp_row:
+                    side = 2 if fp_row.get("race") in gearplan.HORDE_RACES else 1
+                return (om, mid, spot, source, others, goal, directions, journey, side, index,
+                        known, fp_who)
 
             def prepared(data):
                 if not active():
@@ -4117,7 +4166,8 @@ def launch(sv_dir):
     def show_outdoor(text, zone, instance, who, follow, addons, width, active,
                      display, unavailable, data):
         import travel
-        om, map_id, spot, source, others, goal, directions, journey, side, pick = data
+        (om, map_id, spot, source, others, goal, directions, journey, side, pick,
+         known, fp_who) = data
         zone_name = outdoor.ZONES.get(map_id, (zone or instance, None))[0]
         parent = zone if zone in outdoor.PARENT_MAPS else None
         parts = [(parent or zone_name, "head")]
@@ -4154,7 +4204,7 @@ def launch(sv_dir):
 
         def render(selected, maps=None):
             return travel.draw_map(addons, om, map_id, width, goal, instance or "",
-                                   journey, side, style=selected, game_maps=maps)
+                                   journey, side, style=selected, game_maps=maps, known=known)
 
         def show(image, ready):
             if not active():
@@ -4174,7 +4224,9 @@ def launch(sv_dir):
             display(parts + [(caption + " • north up\n", None),
                       ("●", "fp_a"), ("●", "fp_h"), ("●", "fp_n"),
                       (" flight points (Alliance, Horde, both, grey for the other faction)  "
-                       "■ boats and zeppelins  ◆ other instances  ★ entrance  cyan: the walk in\n", None)])
+                       "■ boats and zeppelins  ◆ other instances  ★ entrance  cyan: the walk in\n", None)]
+                    + ([("○ hollow: flight points %s hasn't learned yet\n" % fp_who, None)]
+                       if image.info.get("unknown_fp") else []))
             text.tag_configure("fp_a", foreground=travel.FACTION_COLOUR[1])
             text.tag_configure("fp_h", foreground=travel.FACTION_COLOUR[2])
             text.tag_configure("fp_n", foreground=travel.FACTION_COLOUR[3])
@@ -4260,7 +4312,13 @@ def launch(sv_dir):
         import outdoor
         return outdoor.terrain_available(addons)
 
-    def quickest_entrance(om, addons, row, start, found):
+    def known_fp(om, who):
+        """The flight point IDs `who` has learned (companion addon), or None
+        when none are recorded, which plans treat as all known."""
+        record = taxi.get(who) if who else None
+        return om.known_ids(record[0]) if record and om else None
+
+    def quickest_entrance(om, addons, row, start, found, known=None):
         """The index of the entrance `who` reaches soonest (0 when unknown)."""
         import travel
         if not om:
@@ -4273,7 +4331,8 @@ def launch(sv_dir):
         for i, (map_id, spot, _source) in enumerate(found):
             try:
                 goal = travel.to_world(map_id, spot[0], spot[1])
-                plan = travel.plan(om, start, goal, side, row.get("level") or 1, nets, "")
+                plan = travel.plan(om, start, goal, side, row.get("level") or 1, nets, "",
+                                   known=known)
             except Exception:
                 errlog.note()
                 plan = None
@@ -4306,11 +4365,13 @@ def launch(sv_dir):
         start, start_label = origin
         faction = "Horde" if side == 2 else "Alliance"
         parts.append(("\nGetting there: %s (%s, level %s)\n" % (who, faction, level), "head"))
-        journey = travel.plan(om, start, goal, side, level, nets, start_label or "where you are")
+        known = known_fp(om, who)
+        journey = travel.plan(om, start, goal, side, level, nets, start_label or "where you are",
+                              known=known)
         hearth = None
         bind = om.find(row.get("bind") or "")
         if bind:
-            hearth = travel.plan(om, bind, goal, side, level, nets, row["bind"])
+            hearth = travel.plan(om, bind, goal, side, level, nets, row["bind"], known=known)
             if hearth:
                 hearth["seconds"] += travel.HEARTH
         if journey is None and hearth is None:
@@ -4333,8 +4394,13 @@ def launch(sv_dir):
                 parts.append(("%d. %s\n" % (i, line), None))
             parts.append(("Total %s.\n" % travel.minutes(journey["seconds"]), None))
         mount = "mounted" if level >= travel.MOUNT_LEVEL else "on foot"
-        parts.append(("Starts from where %s last logged out or quested. Assumes every %s flight point "
-                      "is known; walking times are %s and rough.\n" % (who, faction, mount), "dim"))
+        if known is None:
+            flights = ("Assumes every %s flight point is known (open a flight master's map "
+                       "once with the companion addon to record %s's)" % (faction, who))
+        else:
+            flights = "Uses the %d flight points %s has learned" % (len(known), who)
+        parts.append(("Starts from where %s last logged out or quested. %s; walking times "
+                      "are %s and rough.\n" % (who, flights, mount), "dim"))
         return shown, side
 
     def outdoor_zone_id(name):
@@ -10142,7 +10208,7 @@ def launch(sv_dir):
         nonlocal prof_from_skillet, recipes, item_names, vendor_ids, vendor_prices
         nonlocal vendor_seen
         nonlocal factions, reps, faction_groups, skills, bags, quest_logs, mail, market
-        nonlocal quest_progress
+        nonlocal quest_progress, taxi
         nonlocal catalog, journeys
         old_profs = prof_names
         characters = fresh["characters"]
@@ -10160,6 +10226,7 @@ def launch(sv_dir):
         bags = fresh["bags"]
         quest_logs = fresh["quest_logs"]
         quest_progress = fresh.get("quest_progress") or {}
+        taxi = fresh.get("taxi") or {}
         journeys = fresh.get("journeys") or {}
         mail = fresh["mail"]
         by_name = {short(r["name"]): r for r in characters}

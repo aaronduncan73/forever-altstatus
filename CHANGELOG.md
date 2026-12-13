@@ -1,5 +1,16 @@
 # What's new
 
+## Unreleased
+
+- **Known flight points.** The companion addon (1.5.0) notes which flight
+  points each character has learned whenever you open a flight master's map.
+  Directions then land only at flight points that character knows (you can
+  still learn one on the way and fly on from it), outdoor and entrance maps
+  show the ones not learned yet as hollow rings, and What next times trips
+  between zones by the same flights, boats and roads instead of a flat
+  15 minutes. Until a character has opened a flight map, every flight point
+  of their faction counts as known.
+
 ## 1.45.0
 
 - **Entrance map.** Choose the outdoor approach or a bundled Atlas

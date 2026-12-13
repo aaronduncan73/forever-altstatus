@@ -229,6 +229,18 @@ def collect_quest_progress(fas):
     return out
 
 
+def collect_taxi(fas):
+    """-> {character: ({flight point name: node ID or True}, when read)} from
+    the companion addon (1.5.0 on), read when a flight master's map opens."""
+    out = {}
+    for who, c in _companion_chars(fas).items():
+        taxi = c.get("taxi")
+        if isinstance(taxi, dict) and taxi:
+            out[who] = ({str(k): v for k, v in taxi.items() if isinstance(v, (int, bool))},
+                        c.get("taxiAt"))
+    return out
+
+
 def load_altsforever(sv_dir):
     """AltsForever's whole saved table, or {} if the addon isn't installed."""
     return _load(sv_dir, "AltsForever.lua").get("AltsForeverDB") or {}
@@ -1710,6 +1722,7 @@ def _load_all(sv_dir):
         "bags": bags,
         "quest_logs": collect_quest_logs(sv_dir, questie),
         "quest_progress": collect_quest_progress(fas),
+        "taxi": collect_taxi(fas),
         "journeys": collect_journeys(sv_dir, questie),
         "mail": collect_mail(sv_dir),
     }

@@ -228,6 +228,16 @@ class OpenMap:
         return [(nid, self.short(n[0]), (n[1], n[2], n[3]), n[4]) for nid, n in self.nodes.items()
                 if n[4] & side and n[1] in (0, 1)]
 
+    def known_ids(self, known):
+        """The node IDs a character knows, from the companion addon's
+        {flight point name: node ID or True}; None when nothing is recorded."""
+        if not known:
+            return None
+        names = {str(n).casefold() for n in known}
+        ids = {v for v in known.values() if isinstance(v, int) and not isinstance(v, bool)}
+        return {nid for nid, n in self.nodes.items()
+                if nid in ids or n[0].casefold() in names}
+
     def find(self, name):
         """A world spot for a place name: a subzone or a flight point."""
         if not name:
@@ -452,12 +462,16 @@ def _usable_docks(om, side):
     return [t for t in om.transports if ok(t[2]) and ok(t[3])]
 
 
-def plan(om, start, goal, side=3, level=60, nets=None, start_label="your position"):
+def plan(om, start, goal, side=3, level=60, nets=None, start_label="your position",
+         known=None):
     """The quickest way from start to goal (each (continent, X, Y)), as a dict:
         legs: [{"kind": "walk"|"fly"|"boat"|"zeppelin"|"airship", "from", "to",
                 "seconds", "yards", "path"?, "route"?}]
         seconds: total
-    Assumes every flight point of the faction is known."""
+    known: the flight point (node) IDs the character has learned, or None to
+    assume every flight point of the faction is known. A flight can only land
+    at a known point, but can leave from an unknown one: you learn it when you
+    talk to its flight master (that leg carries "learn": True)."""
     if not start or not goal:
         return None
     speed = RIDE if level >= MOUNT_LEVEL else RUN
@@ -519,6 +533,8 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
                     and yards(points[a], points[b]) < NEAR_STOP:
                 add(a, b, *walk_leg(a, b))
     for frm, to, length, line in om.paths:
+        if known is not None and to not in known:
+            continue
         if ("f", frm) in points and ("f", to) in points:
             add(("f", frm), ("f", to), length / FLY + TAKE_OFF, {"kind": "fly", "yards": length})
     for i, (kind, route, _here, _there) in enumerate(docks):
@@ -573,6 +589,8 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
         if found and found[0] < yards(last["start"], last["end"]) * 4 + 400:
             last["yards"], last["path"] = found[0], found[1]
     for leg in legs:
+        if leg["kind"] == "fly" and known is not None and leg["src"][1] not in known:
+            leg["learn"] = True
         if leg["kind"] == "walk":
             leg["seconds"] = leg["yards"] / speed
         elif leg["kind"] == "fly":
@@ -597,6 +615,8 @@ def describe(om, journey, goal_name):
         if kind == "fly":
             via = " (via %s)" % ", ".join(leg["via"]) if leg.get("via") else ""
             text = "Fly from %s to %s%s." % (leg["from"], leg["to"], via)
+            if leg.get("learn"):
+                text = "Learn the %s flight path, then fly to %s%s." % (leg["from"], leg["to"], via)
         elif kind in ("boat", "zeppelin", "airship"):
             text = "Take the %s from %s to %s (%s)." % (kind, leg["from"], leg["to"], leg["route"])
         else:
@@ -832,11 +852,12 @@ def clean_base(om, bounds, width, map_id, nets=None):
 
 
 def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey=None, side=3,
-             style="clean", game_maps=None):
+             style="clean", game_maps=None, known=None):
     """The map around a zone with landmarks and the journey's final walk:
     style "clean" (drawn from OpenMap's data) or "terrain" (OpenMap's terrain
     tiles) or "game" (local Forever art). Both fall back to clean. None when there
-    is nothing to draw it from."""
+    is nothing to draw it from. known: the character's flight point IDs (or
+    None); their faction's other flight points are drawn as hollow rings."""
     extra = []
     walk = None
     if journey:
@@ -963,7 +984,13 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
         colour = (FACTION_COLOUR if terrain else FACTION_INK).get(f & 3 or 3, "#ffffff")
         if side in (1, 2) and not f & side:
             colour = "#9a9a9a" if terrain else "#6f6a60"
-        draw.ellipse((x - 4, y - 4, x + 4, y + 4), fill=colour, outline="black", width=1)
+        if known is not None and f & side and _nid not in known:
+            # Not learned yet: a hollow ring in the faction's colour.
+            draw.ellipse((x - 5, y - 5, x + 5, y + 5), outline="black", width=4)
+            draw.ellipse((x - 4, y - 4, x + 4, y + 4), outline=colour, width=2)
+            image.info["unknown_fp"] = True
+        else:
+            draw.ellipse((x - 4, y - 4, x + 4, y + 4), fill=colour, outline="black", width=1)
         taken.append((x - 4, y - 4, x + 4, y + 4))
         beside(x, y, name, small, colour, force=bool(walk) and yards(where, walk["start"]) < 80)
     # Boats and zeppelins.
