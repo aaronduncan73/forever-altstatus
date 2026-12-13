@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Entrance map.** Choose the outdoor approach or a bundled Atlas
+  entrance sheet with its legend. Each instance remembers its own choice,
+  including wings that share a sheet. Interior map settings stay separate.
+
+- **Estimated quest levels.** World map labels use the busiest stretch
+  within the full estimate. Hover or read the list for the full band.
+  Cities and small samples have no recommended levelling range.
+
+- **Outdoor maps.** Open Zephras Isle from World map or Zones. Clean shows
+  airship docks on a coordinate grid where coastline data is missing.
+  Stonewrought Dam and Ashenvale Instance open their labelled parent maps.
+
 - **Finished quests in What next.** The companion addon (1.4.0) now notes
   which quests in your log have their objectives done. What next sends you to
   hand those in ("done, hand in to ..."), including dungeon quests you've

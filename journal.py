@@ -69,6 +69,51 @@ def _atlas_name(zone):
     return _ATLAS_ALIASES.get(z, z)
 
 
+# Entrance sheets are shared by wings. Never use these aliases for interiors.
+_ENTRANCE_GROUPS = {
+    "diremaul": ("diremauleast", "diremaulnorth", "diremaulwest"),
+    "scarletmonastery": ("scarletmonasterygraveyard", "scarletmonasterylibrary",
+                         "scarletmonasteryarmory", "scarletmonasteryarmoury",
+                         "scarletmonasterycathedral"),
+    "blackrockmountain": ("blackrockdepths", "lowerblackrockspire", "upperblackrockspire",
+                          "blackrockspirelower", "blackrockspireupper", "blackrockspire",
+                          "moltencore", "blackwinglair", "brd", "lbrs", "ubrs", "mc", "bwl"),
+}
+_ENTRANCE_ALIASES = {wing: group for group, wings in _ENTRANCE_GROUPS.items() for wing in wings}
+ATLAS_CREDIT = "Atlas Team · GPL-2.0-or-later · via VoidMap (GPL-3.0)"
+ENTRANCE_SOURCES = (("outdoor", "Outdoor map"), ("atlas", "Atlas entrance"))
+
+
+def entrance_source(entry, available):
+    """An entrance preference is independent of interior floors and strategies."""
+    return "atlas" if available and entry.get("entrance_source") == "atlas" else "outdoor"
+
+
+def set_entrance_source(entry, source):
+    if source == "atlas":
+        entry["entrance_source"] = source
+    elif source == "outdoor":
+        entry.pop("entrance_source", None)
+    else:
+        raise ValueError("Unknown entrance source")
+
+
+def atlas_rows(rows):
+    """Include unpositioned and lettered legend entries, not just route stops."""
+    return [(row.get("label") or "", row["name"]) for row in rows if row.get("name")]
+
+
+def entrance_sheet(found, width):
+    """Load and scale on the map worker. Return None for unreadable art."""
+    floor = atlas_floor(*found)
+    picture = open_floor(floor)
+    if picture is None:
+        return None
+    from PIL import Image
+    picture.thumbnail((width, width), Image.Resampling.LANCZOS)
+    return picture, atlas_rows(floor["legend"])
+
+
 def atlas_legend(folder=None):
     """The bundled Atlas maps' legends, {key: {zone, loc, lv, prev, next, rows}}."""
     folder = folder or ATLAS
@@ -86,6 +131,8 @@ def atlas_maps(name, folder=None, entrance=False):
     With entrance=True, its entrance map(s) instead."""
     folder = folder or ATLAS
     want = _atlas_name(name)
+    if entrance:
+        want = _ENTRANCE_ALIASES.get(want, want)
     found = []
     for key, legend in sorted(atlas_legend(folder).items()):
         zone = legend.get("zone") or ""

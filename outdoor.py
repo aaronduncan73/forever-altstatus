@@ -52,6 +52,9 @@ ZONES = {
     2482: ('Mount Hyjal', (1, 3989.583, -4395.834, 6304.166, -922.916)),
     2548: ('Riverglades', (0, -9700.0, -6741.666, -6466.666, -1891.666)),
     2652: ("Shen'dralas", (1, -3266.666, -25.0, -1900.0, 2025.0)),
+    # UiMap 2521 is the world-linked Zephras map. 2665 is an unparented
+    # duplicate without a usable zone art layer in the 2026-12-14 client.
+    2521: ("Zephras Isle", (2991, 1247.917, -1331.25, 4956.25, 4231.25)),
     # Capital cities (UiMapAssignment, WoW Forever client 2026-12-13).
     1453: ('Stormwind City', (0, -9154.17, -14.584, -7995.83, 1722.92)),
     1454: ('Orgrimmar', (1, 1338.461, -5083.206, 2273.877, -3680.601)),
@@ -116,8 +119,15 @@ def terrain_available(addons=None):
         Path(addons) / "OpenMap/Media/Textures/Forever/MapMiniLOD").is_dir()
 
 
+# Questie AreaTable IDs 146 and 16169 have no UiMap. Keep both quest
+# buckets distinct and resolve their parent only when choosing a map.
+PARENT_MAPS = {"Stonewrought Dam": 1432, "Ashenvale Instance": 1440}
+_ZONE_IDS = {name.casefold(): mid for mid, (name, _) in ZONES.items()}
+_ZONE_IDS.update({name.casefold(): mid for name, mid in PARENT_MAPS.items()})
+
+
 def zone_id(name):
-    return next((i for i, (label, _) in ZONES.items() if label.casefold() == name.casefold()), None)
+    return _ZONE_IDS.get((name or "").casefold())
 
 
 def web_map(map_id, spot=None):

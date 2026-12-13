@@ -3884,10 +3884,14 @@ def launch(sv_dir):
                 parts.append(("Quest data unavailable · estimated ranges only\n", "dim"))
             if personal and not recorded:
                 parts.append(("No completion history · counts assume none done\n", "dim"))
+            parts.append(("Estimated levels · recommended quest range\n", "sub"))
             image_line = 1 + sum(p[0].count("\n") for p in parts)
             parts.append(("\n", None))
             if continent is None:
-                parts.append(("Select a continent to see zones and entrances.\n", None))
+                island = zones[2521]
+                atlas_links[image_line + 1] = lambda: choose(("zone", island.mid))
+                parts.extend([(island.details(), "atlas"), ("\n", None)])
+                parts.append(("Choose a continent or open the island directly.\n", None))
                 if personal:
                     parts.append(("\nIn range", "In range"))
                     parts.append((" covers your level. ", None))
@@ -3900,7 +3904,7 @@ def launch(sv_dir):
                               ("Numbered doors offer a choice.\n", "dim")])
                 text.tag_configure("dungeon_door", foreground="#cf99ff")
                 text.tag_configure("raid_door", foreground="#ffbd4a")
-                parts.append(("Estimated quest levels · capital ranges include city errands.\n", "dim"))
+                parts.append(("Full estimates appear below. City and Sparse have no recommendation.\n", "dim"))
                 if personal:
                     parts.append((f"Remaining quests up to level {row['level'] + above} "
                                   f"({who} + {above}). Grey means no XP in this window.\n", "dim"))
@@ -3911,6 +3915,11 @@ def launch(sv_dir):
                         parts.extend([(z.details(), "atlas"),
                                       ("  " + z.status if personal else "", z.status), ("\n", None)])
                         line += 1
+                        for area, parent in outdoor.PARENT_MAPS.items():
+                            if z.mid == parent:
+                                atlas_links[line] = lambda name=area: open_outdoor(zone=name, who=who)
+                                parts.append((f"   ↳ {area} · parent map\n", "atlas"))
+                                line += 1
                 if page.markers:
                     parts.append(("\nEntrances\n", "sub"))
                     line += 2
@@ -3978,42 +3987,154 @@ def launch(sv_dir):
         from pathlib import Path
         import travel
         addons = Path(game_addons) if game_addons else None
-        spot = None
-        source = ""
-        others = []
-        if instance:
-            who = who or dj_who.get() or None
-            if who not in by_name:      # "Everyone shown": no one to plan for
-                who = None
-            found = outdoor.entrances(the_journal(), addons, instance)
-            if pick is None and len(found) > 1 and who:
-                pick = quickest_entrance(travel.OpenMap(addons), addons, who, found)
-            pick = pick if pick is not None and 0 <= pick < len(found) else 0
-            map_id, spot, source = found[pick] if found else (None, None, "")
-            others = [(i, f) for i, f in enumerate(found) if i != pick]
-        else:
-            map_id = outdoor.zone_id(zone or "")
         title = instance or zone
         if not title:
             return
+        if instance:
+            who = who or dj_who.get() or None
+            if who not in by_name:
+                who = None
         map_key = ("outdoor", zone, instance, who, pick)
         if follow:
             map_key += (follow,)
             previous = map_follow.top(follow)
             if previous and previous[0] != map_key:
                 nav["stack"].pop()  # the whole list visit occupies one Back step
-        text = detail_window(map_key, title + " — outdoor map",
+        suffix = " — entrance map" if instance else " — outdoor map"
+        text = detail_window(map_key, title + suffix,
                              lambda: open_outdoor(zone, instance, who, pick, follow=follow))
         if text is None:
             return
-        zone_name = outdoor.ZONES.get(map_id, (zone or title, None))[0]
-        parts = [(zone_name, "head")]
+        key = nav["stack"][-1]
+        text.update_idletasks()
+        width = min(720, max(240, text.winfo_width() - 35))
+        preference = (notes().get(instance) or {}).get("entrance_source") if instance else None
+
+        def active():
+            return nav["open"] and nav["stack"] and nav["stack"][-1] is key
+
+        def display(body, available, selected="outdoor"):
+            """Insert the source choice once, below the title, on the Tk thread."""
+            rich_text(text, body)
+            if not available:
+                return
+            options = journal.ENTRANCE_SOURCES
+            picker = ttk.Combobox(text, state="readonly", width=18,
+                                  values=[label for _, label in options])
+            picker.current(next(i for i, (value, _) in enumerate(options) if value == selected))
+
+            def switch(_event):
+                if not active():
+                    return
+                source = options[picker.current()][0]
+                if source == selected and source == (preference or "outdoor"):
+                    return
+                journal.set_entrance_source(note_entry(instance), source)
+                save_notes_soon()
+                nav["stack"].pop()
+                open_outdoor(zone, instance, who, pick, follow=follow)
+
+            picker.bind("<<ComboboxSelected>>", switch)
+            atlas_widgets.append(picker)
+            text.configure(state="normal")
+            text.insert("2.0", "Map source  \n")
+            text.window_create("2.end", window=picker, pady=4)
+            text.configure(state="disabled")
+
+        def ready(result):
+            if not active():
+                return
+            available, sheet = result or (False, None)
+            if sheet:
+                from PIL import ImageTk
+                image, legend = sheet
+                body = [(instance + "\n", "head"), (journal.ATLAS_CREDIT + "\n", "dim"),
+                        ("\n", None), ("Entrance legend\n", "sub")]
+                for label, name in legend:
+                    body.extend([((str(label) if label else "·") + "   ", "sub"), (name + "\n", None)])
+                display(body, True, "atlas")
+                text.tag_remove("hang", "1.0", "end")
+                text.outdoor_photo = ImageTk.PhotoImage(image, master=text)
+                text.configure(state="normal")
+                text.image_create("4.0", image=text.outdoor_photo)
+                text.configure(state="disabled")
+                text.yview_moveto(0)
+                return
+            # Snapshot account state before computing positions on the worker.
+            row = dict(by_name.get(who) or {})
+            start = journey_position(who) if instance and who else None
+            j = the_journal() if instance else None
+
+            def prepare():
+                om = travel.OpenMap(addons)
+                found = outdoor.entrances(j, addons, instance) if instance else []
+                index = pick
+                origin = journey_start(om, row, start) if instance and who else (None, "")
+                if index is None and len(found) > 1 and who:
+                    index = quickest_entrance(om, addons, row, origin[0], found)
+                index = index if index is not None and 0 <= index < len(found) else 0
+                mid, spot, source = found[index] if found else (outdoor.zone_id(zone), None, "")
+                others = [(i, f) for i, f in enumerate(found) if i != index]
+                goal = travel.to_world(mid, spot[0], spot[1]) if spot else None
+                directions = []
+                journey, side = None, 3
+                if goal and who and om:
+                    try:
+                        journey, side = outdoor_journey(om, addons, who, goal, instance,
+                                                        directions, row, origin)
+                    except Exception:
+                        errlog.note()
+                elif goal and not om:
+                    directions.append(("Flight points and boats are missing (data/openmap).\n", None))
+                elif goal:
+                    directions.append(("\nChoose a character in the Character list for directions.\n",
+                                       "dim"))
+                return om, mid, spot, source, others, goal, directions, journey, side, index
+
+            def prepared(data):
+                if not active():
+                    return
+                if not data:
+                    display([(title + "\n", "head"), ("Outdoor map unavailable.\n", "dim")], available)
+                    return
+                show_outdoor(text, zone, instance, who, follow, addons, width, active,
+                             lambda body: display(body, available), preference == "atlas", data)
+
+            map_task(prepare, prepared)
+
+        def lookup():
+            found = journal.atlas_maps(instance, entrance=True)
+            if journal.entrance_source({"entrance_source": preference}, found) == "atlas":
+                return True, journal.entrance_sheet(found[0], width)
+            return bool(found), None
+
+        rich_text(text, [(title + "\n", "head"), ("Loading map…", "dim")])
+        if instance:
+            map_task(lookup, ready)
+        else:
+            ready(None)
+
+    def show_outdoor(text, zone, instance, who, follow, addons, width, active,
+                     display, unavailable, data):
+        import travel
+        om, map_id, spot, source, others, goal, directions, journey, side, pick = data
+        zone_name = outdoor.ZONES.get(map_id, (zone or instance, None))[0]
+        parent = zone if zone in outdoor.PARENT_MAPS else None
+        parts = [(parent or zone_name, "head")]
         if map_id in outdoor.ZONES:
             continent = outdoor.ZONES[map_id][1][0]
             import worldmap
-            parts.append(("   ↑ " + worldmap.NAMES[continent], "link",
+            if continent not in worldmap.NAMES:
+                continent = None
+            parts.append(("   ↑ " + worldmap.NAMES.get(continent, "World map"), "link",
                           ("call", lambda: up_to(continent, who or zone_picked()))))
         parts.append(("\n", None))
+        if unavailable:
+            parts.append(("Atlas entrance unavailable. Showing the outdoor view.\n", "dim"))
+        if parent:
+            parts.append((f"Showing {zone_name}. This quest area has no separate map.\n", "dim"))
+        elif map_id not in outdoor.ZONES and (zone or spot):
+            parts.append(("No outdoor map available for this location.\n", "dim"))
         if spot:
             parts.append(("%s entrance • %.1f, %.1f (%s)\n" %
                           (instance, spot[0] * 100, spot[1] * 100, source), None))
@@ -4026,47 +4147,31 @@ def launch(sv_dir):
             parts.append(("show this one\n", "link", ("call", lambda i=i: (
                 nav["stack"].pop() if nav["stack"] else None,
                 open_outdoor(zone, instance, who, i, follow=follow)))))
-        om = travel.OpenMap(addons) if addons else travel.OpenMap(None)
-        goal = travel.to_world(map_id, spot[0], spot[1]) if spot else None
-        journey = None
-        side = 3
-        if goal and who and om:
-            try:
-                journey, side = outdoor_journey(om, addons, who, goal, instance, parts)
-            except Exception:
-                errlog.note()
-        elif goal and not om:
-            parts.append(("Flight points and boats are missing (data/openmap).\n", None))
-        elif goal and instance:
-            parts.append(("\nChoose a character in the Character list for directions.\n",
-                          "dim"))
-        parts.append(("Open interactive world map\n", "link", ("url", outdoor.web_map(map_id, spot))))
-        key = nav["stack"][-1]
-        text.update_idletasks()
+        parts.extend(directions)
+        if map_id in outdoor.ZONES:
+            parts.append(("Open interactive world map\n", "link", ("url", outdoor.web_map(map_id, spot))))
         style = map_style()
-        width = min(720, max(240, text.winfo_width() - 35))
 
         def render(selected, maps=None):
             return travel.draw_map(addons, om, map_id, width, goal, instance or "",
                                    journey, side, style=selected, game_maps=maps)
 
-        def active():
-            return nav["open"] and nav["stack"] and nav["stack"][-1] is key
-
         def show(image, ready):
             if not active():
                 return
             if image is None:
-                rich_text(text, parts + [("No map could be drawn for this zone.\n", "dim")])
+                display(parts + [("No map could be drawn for this zone.\n", "dim")])
                 return
             from PIL import ImageTk
             text.outdoor_photo = ImageTk.PhotoImage(image, master=text)
             actual = image.info.get("map_style", "clean")
             caption = {"terrain": "Terrain from OpenMap", "game": "Game map from WoW Forever",
                        "clean": "Drawn from OpenMap's open map data"}[actual]
-            if actual != style and style == "game":
-                caption += " (Game unavailable, showing Clean)"
-            rich_text(text, parts + [(caption + " • north up\n", None),
+            if image.info.get("schematic"):
+                caption = "Airship docks · zone coordinates (%) · no coastline data"
+            if actual != style:
+                caption += f" ({style.title()} unavailable, showing Clean)"
+            display(parts + [(caption + " • north up\n", None),
                       ("●", "fp_a"), ("●", "fp_h"), ("●", "fp_n"),
                       (" flight points (Alliance, Horde, both, grey for the other faction)  "
                        "■ boats and zeppelins  ◆ other instances  ★ entrance  cyan: the walk in\n", None)])
@@ -4110,7 +4215,7 @@ def launch(sv_dir):
                      lambda image: show(image, False))
 
         if map_id not in outdoor.ZONES:
-            rich_text(text, parts)
+            display(parts)
         elif style == "game" and game_addons:
             rich_text(text, parts + [("Loading game map…\n", "dim")])
             def loaded(image):
@@ -4155,14 +4260,12 @@ def launch(sv_dir):
         import outdoor
         return outdoor.terrain_available(addons)
 
-    def quickest_entrance(om, addons, who, found):
+    def quickest_entrance(om, addons, row, start, found):
         """The index of the entrance `who` reaches soonest (0 when unknown)."""
         import travel
         if not om:
             return 0
-        row = by_name.get(who) or {}
         side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
-        start = journey_start(om, who)[0]
         if start is None:
             return 0
         nets = travel.walknets(addons)
@@ -4178,32 +4281,29 @@ def launch(sv_dir):
                 best, best_time = i, plan["seconds"]
         return best
 
-    def journey_start(om, who):
-        """(world position, label) where `who` is now, as best known."""
+    def journey_position(who):
         import travel
-        row = by_name.get(who) or {}
-        start, start_label = None, ""
         place = where_is(who)
         plan = rank_planner()
         if place and place[1] is not None and plan is not None:
             map_id = outdoor_zone_id(plan.zones.get(place[0], ""))
-            start = travel.to_world(map_id, place[1] / 100, place[2] / 100) if map_id else None
-            start_label = om.place_name(start) if start else ""
-            if start and not start_label:
-                start_label = outdoor_name(start)
+            return travel.to_world(map_id, place[1] / 100, place[2] / 100) if map_id else None
+        return None
+
+    def journey_start(om, row, start):
+        start_label = (om.place_name(start) or outdoor_name(start)) if start else ""
         if start is None and row.get("zone"):
             start = om.find(row["zone"])
             start_label = row["zone"]
         return start, start_label
 
-    def outdoor_journey(om, addons, who, goal, instance, parts):
+    def outdoor_journey(om, addons, who, goal, instance, parts, row, origin):
         """Add the way for `who` to reach goal to parts; returns (journey, side)."""
         import travel
-        row = by_name.get(who) or {}
         side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
         level = row.get("level") or 1
         nets = travel.walknets(addons)
-        start, start_label = journey_start(om, who)
+        start, start_label = origin
         faction = "Horde" if side == 2 else "Alliance"
         parts.append(("\nGetting there: %s (%s, level %s)\n" % (who, faction, level), "head"))
         journey = travel.plan(om, start, goal, side, level, nets, start_label or "where you are")
@@ -6339,9 +6439,9 @@ def launch(sv_dir):
         floor_info = j.floors(e["name"])[floor - 1] if 1 <= floor <= len(j.floors(e["name"])) else {}
         if floor_info.get("atlas"):
             # The numbers are drawn on the Atlas picture itself: name them.
-            legend = ["%s %s" % (row["label"], row["name"]) if row.get("label") else row["name"]
-                      for row in floor_info.get("legend") or () if row.get("name")]
-            dj_legend.configure(text="   ".join(legend))
+            legend = [f"{label} {name}".strip() for label, name in
+                      journal.atlas_rows(floor_info.get("legend") or [])]
+            dj_legend.configure(text=journal.ATLAS_CREDIT + "\n" + "   ".join(legend))
         else:
             dj_legend.configure(text="   ".join(sorted(legend, key=lambda t: (not t.split()[0].isdigit(), int(t.split()[0]) if t.split()[0].isdigit() else 0))))
         if use_authored:
@@ -6365,8 +6465,7 @@ def launch(sv_dir):
                 "Tracing suggested route…" if img and not legs and (e["name"], floor, source) not in j._routes else
                 "No suggested route on this floor." if not legs else
                 "Suggested route, traced from the picture%s." % (
-                    ". Dashed lines mark untraced legs" if missing else "")) +
-                ("  Map by the Atlas Team." if floor_info.get("atlas") else ""))
+                    ". Dashed lines mark untraced legs" if missing else "")))
         dj_reset.state(["!disabled"] if personal and own else ["disabled"])
 
     def map_point(event):

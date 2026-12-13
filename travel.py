@@ -240,7 +240,7 @@ class OpenMap:
             if self.short(n[0]).casefold() == key:
                 return n[1], n[2], n[3]
         map_id = outdoor.zone_id(name)
-        if map_id:
+        if map_id and name.casefold() == outdoor.ZONES[map_id][0].casefold():
             return to_world(map_id, 0.5, 0.5)
         return None
 
@@ -440,8 +440,10 @@ def _usable_docks(om, side):
                if side in (1, 2) and not f & side]
     friendly = [where for _nid, _name, where, f in om.flight_points(side)]
 
+    mapped = {box[0] for _, box in outdoor.ZONES.values()}
+
     def ok(spot):
-        if spot[0] not in (0, 1):
+        if spot[0] not in mapped:
             return False
         near_bad = min((yards(spot, h) for h in hostile if h[0] == spot[0]), default=1e9)
         near_good = min((yards(spot, g) for g in friendly if g[0] == spot[0]), default=1e9)
@@ -464,7 +466,10 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
     for nid, name, where, _f in om.flight_points(side):
         points[("f", nid)] = where
         labels[("f", nid)] = name
-    docks = _usable_docks(om, side)
+    # Allow journeys to and from the island without treating a starter
+    # area as an unrestricted shortcut between the two main continents.
+    allowed = {0, 1, start[0], goal[0]}
+    docks = [t for t in _usable_docks(om, side) if {t[2][0], t[3][0]} <= allowed]
     for i, (kind, route, here, there) in enumerate(docks):
         points[("d", i)] = here
         points[("a", i)] = there
@@ -774,6 +779,24 @@ def clean_base(om, bounds, width, map_id, nets=None):
                 continue
             pieces.append((zid, pts))
     mask = land_mask(bounds, W, H)
+    if mask is None and not pieces:
+        # OpenMap supplies docks but no coastline or exploration polygons
+        # on Zephras. Draw a coordinate chart, never an invented shoreline.
+        image = Image.new("RGBA", (W, H), "#203946")
+        draw = ImageDraw.Draw(image)
+        _, s, e, n, w = outdoor.ZONES[map_id][1]
+        l, t = px(n, w)
+        r, b = px(s, e)
+        font = _font(10)
+        for i in range(0, 101, 20):
+            x, y = l + (r-l)*i/100, t + (b-t)*i/100
+            draw.line((x, t, x, b), fill="#416071")
+            draw.line((l, y, r, y), fill="#416071")
+            draw.text((x, t-2), str(i), font=font, fill="#c1d4d7", anchor="ms")
+            draw.text((l-4, y), str(i), font=font, fill="#c1d4d7", anchor="rm")
+        draw.rectangle((l, t, r, b), outline="#89a8ad")
+        image.info["schematic"] = True
+        return image
     if mask is None:
         # No coastline: the places, grown a little to close the gaps between them.
         mask = Image.new("L", (W, H), 0)
@@ -954,8 +977,15 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
         shown.add(key)
         x, y = px(*here[1:])
         draw.rectangle((x - 3, y - 3, x + 3, y + 3), fill="#e8e8e8", outline="black")
-        where = om.place_name(there, 600) or (outdoor.ZONES.get(zone_at(*there), ("",))[0]
-                                              if there[0] in (0, 1) else "Zephras Isle")
+        where = om.place_name(there, 600) or outdoor.ZONES.get(zone_at(*there), ("",))[0]
+        if kind == "airship" and " - " in route:
+            # A nearby flight master may be in a different zone. Use the
+            # published route's opposite endpoint when one side is known.
+            ends = route.split(" - ", 1)
+            for index, end in enumerate(ends):
+                if outdoor.zone_id(end) == zone_at(*here):
+                    where = ends[1-index]
+                    break
         text = "%s to %s" % (kind.capitalize(), where) if where else kind.capitalize()
         beside(x, y, text, small, ink["dock"], force=bool(walk) and yards(here, walk["start"]) < 80)
     # Other instance entrances.

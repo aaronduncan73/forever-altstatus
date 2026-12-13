@@ -26,6 +26,31 @@ class QuestBands(unittest.TestCase):
         self.assertEqual(wm.percentiles(reversed(range(1, 21))), (2, 18))
         self.assertEqual(wm.percentiles([1] + [35] * 18 + [60]), (35, 35))
 
+    def test_small_or_invalid_sample_has_no_recommendation(self):
+        self.assertIsNone(wm.recommended([]))
+        self.assertIsNone(wm.recommended([-1, 0, 61] + [19]*9))
+        self.assertEqual(wm.recommended([19]*10), (19, 19))
+        self.assertEqual(wm.recommended(range(10, 21)), (11, 19))
+
+    def test_dense_window_ignores_high_tail_and_is_deterministic(self):
+        sample = [35]*10 + [38]*8 + [45]*6 + [53]*3 + [60]*5
+        self.assertEqual(wm.percentiles(sample), (35, 60))
+        self.assertEqual(wm.recommended(reversed(sample)), (35, 45))
+        self.assertEqual(wm.recommended([15]*9 + [45]*9), (15, 15))
+
+    def test_offline_full_and_recommended_bands(self):
+        zones = atlas().zones(None, {}, 3)
+        self.assertEqual(set(wm.OFFLINE), set(outdoor.ZONES))
+        self.assertEqual(zones[1445].span, "35–45")
+        self.assertIn("full 35–60", zones[1445].details())
+        self.assertEqual(zones[1453].span, "City")
+        self.assertEqual(zones[1450].span, "Sparse")
+        for mid, (band, rec) in wm.OFFLINE.items():
+            if rec:
+                self.assertNotIn(mid, wm.CITIES)
+                self.assertLessEqual(rec[1] - rec[0], 10)
+                self.assertTrue(band[0] <= rec[0] <= rec[1] <= band[1])
+
     def test_faction_duplicates_and_exclusions(self):
         def quest(level, **kw):
             return dict(dict(name=str(level), level=level, zone=7, races=0,

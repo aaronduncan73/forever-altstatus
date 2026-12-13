@@ -17,28 +17,42 @@ CITIES = range(1453, 1459)
 BY_NAME = {journal.place_key(name): mid for mid, (name, _) in outdoor.ZONES.items()}
 COLOURS = {"In range": "#7ee8a4", "Can do": "#ffd276", "Too high": "#ff8982",
            "No XP": "#b3b6bb", "All": "#f6e8bd"}
-# Numeric estimates only, calculated by ranges() from QuestieDB on 2026-12-14.
-# Deadwind Pass lacks a sample, so use ZoneInfoForever 1.11.3's 55–60 band.
+# Generated 2026-12-14 by tools/make_world_bands.py from QuestieDB (both factions).
+# (Full estimate, recommendation). Deadwind Pass uses ZoneInfoForever 1.11.3.
 OFFLINE = {
-    1411: (3, 12), 1412: (4, 14), 1413: (10, 25), 1416: (33, 40),
-    1417: (33, 42), 1418: (37, 50), 1419: (50, 60), 1420: (4, 12),
-    1421: (10, 22), 1422: (53, 60), 1423: (55, 60), 1424: (24, 40),
-    1425: (43, 51), 1426: (4, 13), 1427: (47, 52), 1428: (52, 60),
-    1429: (2, 10), 1430: (55, 60), 1431: (22, 35), 1432: (10, 20),
-    1433: (15, 26), 1434: (34, 47), 1435: (35, 55), 1436: (10, 19),
-    1437: (21, 31), 1438: (4, 12), 1439: (12, 21), 1440: (20, 30),
-    1441: (27, 43), 1442: (18, 28), 1443: (33, 40), 1444: (43, 50),
-    1445: (35, 60), 1446: (45, 60), 1447: (48, 58), 1448: (52, 57),
-    1449: (52, 55), 1450: (55, 60), 1451: (57, 60), 1452: (54, 60),
-    1453: (15, 60), 1454: (15, 60), 1455: (30, 60), 1456: (15, 60),
-    1457: (10, 60), 1458: (15, 60), 2482: (56, 60), 2548: (38, 44),
-    2652: (42, 45),
+    1411: ((3, 12), (3, 12)), 1412: ((4, 14), (4, 14)),
+    1413: ((10, 25), (10, 20)), 1416: ((33, 40), (33, 40)),
+    1417: ((33, 42), (33, 42)), 1418: ((37, 50), (37, 45)),
+    1419: ((50, 60), (50, 60)), 1420: ((4, 12), (4, 12)),
+    1421: ((10, 22), (10, 20)), 1422: ((53, 60), (53, 60)),
+    1423: ((55, 60), (55, 60)), 1424: ((24, 40), (24, 34)),
+    1425: ((43, 51), (43, 51)), 1426: ((4, 13), (4, 13)),
+    1427: ((47, 52), (47, 52)), 1428: ((52, 60), (52, 60)),
+    1429: ((2, 10), (2, 10)), 1430: ((55, 60), None),
+    1431: ((22, 35), (22, 32)), 1432: ((10, 20), (10, 20)),
+    1433: ((15, 26), (15, 25)), 1434: ((34, 47), (35, 45)),
+    1435: ((35, 55), (35, 45)), 1436: ((10, 19), (10, 19)),
+    1437: ((21, 31), (21, 31)), 1438: ((4, 12), (4, 12)),
+    1439: ((12, 21), (12, 21)), 1440: ((20, 30), (20, 30)),
+    1441: ((27, 43), (28, 38)), 1442: ((18, 28), (18, 28)),
+    1443: ((33, 40), (33, 40)), 1444: ((43, 50), (43, 50)),
+    1445: ((35, 60), (35, 45)), 1446: ((45, 60), (45, 54)),
+    1447: ((48, 58), (48, 58)), 1448: ((52, 57), (52, 57)),
+    1449: ((52, 55), (52, 55)), 1450: ((55, 60), None),
+    1451: ((57, 60), (57, 60)), 1452: ((54, 60), (54, 60)),
+    1453: ((15, 60), None), 1454: ((15, 60), None),
+    1455: ((30, 60), None), 1456: ((15, 60), None),
+    1457: ((10, 60), None), 1458: ((15, 60), None),
+    2482: ((56, 60), (56, 60)), 2521: ((4, 12), (4, 12)),
+    2548: ((38, 44), (38, 44)), 2652: ((42, 45), (42, 45)),
 }
 
 
 def extent(continent):
     """Union of the UI rectangles in world yards, without the continent's ocean."""
     boxes = [b for _, b in outdoor.ZONES.values() if b[0] == continent]
+    if not boxes:
+        raise ValueError("No outdoor maps on this continent")
     return (continent, min(b[1] for b in boxes), min(b[2] for b in boxes),
             max(b[3] for b in boxes), max(b[4] for b in boxes))
 
@@ -54,8 +68,35 @@ def percentiles(levels):
     return values[(n - 1) // 10], values[(9 * n - 1) // 10]
 
 
-def ranges(zx, horde=None):
-    """A stable band independent of the character's level or completion history."""
+def recommended(levels):
+    """Densest span of at most ten levels apart inside the full estimate.
+
+    Prefer the centre nearest the sample median on ties, then lower levels.
+    Never stretch either endpoint beyond a level that actually occurs.
+    """
+    values = sorted(v for v in levels if 0 < v <= gearplan.MAX_LEVEL)
+    if len(values) < 10:
+        return None
+    low, high = percentiles(values)
+    if high - low <= 10:
+        return low, high
+    centre = values[(len(values)-1)//2] + values[len(values)//2]
+    best = None
+    start = 0
+    for end, last in enumerate(values):
+        if last < low or last > high:
+            continue
+        while values[start] < low or last - values[start] > 10:
+            start += 1
+        first = values[start]
+        score = (start - end, abs(first + last - centre), first, last)
+        if best is None or score < best:
+            best = score
+    return best[2:]
+
+
+def samples(zx, horde=None):
+    """Distinct eligible quest title/level pairs grouped by outdoor map."""
     levels = defaultdict(dict)
     mask = sum(bit for race, bit in gearplan.RACE_BIT.items()
                if (race in gearplan.HORDE_RACES) == horde)
@@ -73,7 +114,22 @@ def ranges(zx, horde=None):
             continue
         # Same-title chain steps at one level (e.g. Sweet Amber) count once.
         levels[mid][q["name"], q["level"]] = q["level"]
-    return {mid: band for mid, rows in levels.items() if (band := percentiles(rows.values()))}
+    return {mid: list(rows.values()) for mid, rows in levels.items()}
+
+
+def profiles(zx, horde=None):
+    return {mid: (band, None if mid in CITIES else recommended(values))
+            for mid, values in samples(zx, horde).items() if (band := percentiles(values))}
+
+
+def ranges(zx, horde=None):
+    """The original full estimates remain available to callers."""
+    return {mid: pair[0] for mid, pair in profiles(zx, horde).items()}
+
+
+def span(band):
+    low, high = band
+    return str(low) if low == high else f"{low}–{high}"
 
 
 def fit(band, level, left, above=3):
@@ -94,6 +150,7 @@ class Zone:
     status: str
     count: int | None
     xp: int
+    recommended: tuple | None = None
 
     @property
     def name(self):
@@ -101,13 +158,14 @@ class Zone:
 
     @property
     def span(self):
-        if not self.band:
-            return "City" if self.mid in CITIES else "?"
-        low, high = self.band
-        return str(low) if low == high else f"{low}–{high}"
+        if self.mid in CITIES:
+            return "City"
+        return span(self.recommended) if self.recommended else "Sparse"
 
     def details(self):
         label = f"{self.name}  {self.span}"
+        if self.band and self.band != self.recommended:
+            label += f" · full {span(self.band)}"
         if self.count is not None:
             noun = "quest" if self.count == 1 else "quests"
             label += f"  ·  {self.count} {noun}  ·  {self.xp:,} XP"
@@ -140,7 +198,7 @@ class Atlas:
         if zx:
             for faction in (None, side):
                 if faction not in self.bands:
-                    self.bands[faction] = ranges(zx, faction)
+                    self.bands[faction] = profiles(zx, faction)
             if row:
                 done = self.plan.completed.get(who, set())
                 found = zx.for_character(row["class"], race, row["level"], row.get("xp") or 0,
@@ -149,11 +207,14 @@ class Atlas:
                              if gearplan._place_key(z["zone"]) not in self.plan.instance_zones}
         result = {}
         for mid in outdoor.ZONES:
-            band = (self.bands.get(side, {}).get(mid) or self.bands.get(None, {}).get(mid)
-                    or OFFLINE.get(mid))
+            band, pick = (self.bands.get(side, {}).get(mid) or self.bands.get(None, {}).get(mid)
+                          or OFFLINE.get(mid, (None, None)))
             z = (remaining or {}).get(mid, {})
             count = len(z.get("quests", ())) if remaining is not None else None
-            result[mid] = Zone(mid, band, fit(band, row.get("level"), count, above), count, z.get("xp", 0))
+            status = fit(pick or band, row.get("level"), count, above)
+            if not pick and status in ("In range", "Too high"):
+                status = "Can do" if count else "No XP"
+            result[mid] = Zone(mid, band, status, count, z.get("xp", 0), pick)
         return result
 
     def entrances(self):
