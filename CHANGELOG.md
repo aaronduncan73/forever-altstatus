@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.41.1
 
 - **Windows shortcuts.** Start and desktop shortcuts use the executable's crest
   and taskbar identity. Source windows group separately. Re-pin old shortcuts
