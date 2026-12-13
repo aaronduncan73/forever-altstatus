@@ -11,6 +11,11 @@
   15 minutes. Until a character has opened a flight map, every flight point
   of their faction counts as known.
 
+- **Read me.** New pictures of the Dungeons tab, a dungeon map, an entrance
+  map with directions, the World map and a profession levelling plan, and the
+  descriptions now cover finished quests, known flight points, recommended
+  zone levels and Atlas entrance maps.
+
 ## 1.45.0
 
 - **Entrance map.** Choose the outdoor approach or a bundled Atlas

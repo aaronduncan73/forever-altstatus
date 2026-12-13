@@ -14,8 +14,12 @@ the addons below, and they'll show up.
 | Equipment: gear and upgrades | Zones: where to quest next, with the What next? route |
 |---|---|
 | ![Equipment tab](docs/equipment.png) | ![Zones tab with the What next? route](docs/zones-what-next.png) |
-| **Professions and recipes** | **Reputation & skills** |
-| ![Professions tab](docs/professions.png) | ![Reputation & skills tab](docs/reputation.png) |
+| **Professions: a levelling plan, step by step** | **Reputation & skills** |
+| ![Professions tab with a levelling plan](docs/professions.png) | ![Reputation & skills tab](docs/reputation.png) |
+| **Dungeons: a journal of every dungeon** | **A dungeon's map with a suggested route** |
+| ![Dungeons tab](docs/dungeons.png) | ![Dungeon map page with a route](docs/dungeon-map.png) |
+| **Entrance map with directions** | **World map: continents and zone levels** |
+| ![Entrance map with directions for a character](docs/entrance-map.png) | ![World map](docs/world-map.png) |
 | **Bags and bank** | **Items: everything, everywhere** |
 | ![Bags tab](docs/bags.png) | ![Items tab](docs/items.png) |
 | **Market: crafting profit and prices** | **A character's summary and quest log** |
@@ -69,7 +73,7 @@ check** in the window shows which were found.
 | Addon | Required? | What it gives the tools |
 |---|---|---|
 | **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, where each character is parked (`DataStore_Characters`); equipped gear (`DataStore_Inventory`); professions, ranks and known recipes (`DataStore_Crafts`); reputations (`DataStore_Reputations`); bags and bank (`DataStore_Containers`); mail (`DataStore_Mails`); the quest log (`DataStore_Quests`). |
-| **Forever Alt Status** | Recommended | The companion addon, in the `addon` folder of the download (and of this repository), see below. Weapon and Defense skills, every learned recipe with its reagents, colour and what it makes, what vendors charge, what profession trainers teach, and time played up to the moment you log out (DataStore keeps it only from the last `/played`). Its professions and recipes are used ahead of every other addon's. |
+| **Forever Alt Status** | Recommended | The companion addon, in the `addon` folder of the download (and of this repository), see below. Weapon and Defense skills, every learned recipe with its reagents, colour and what it makes, what vendors charge, what profession trainers teach, which quests in the log are ready to hand in, which flight points each character has learned, and time played up to the moment you log out (DataStore keeps it only from the last `/played`). Its professions and recipes are used ahead of every other addon's. |
 | **Questie** | For upgrades and Zones | Which quests each character has already done, when each quest was taken and handed in (its journey, for quest times), and the quest database (`QuestieDB`) with quest rewards, levels, zones, quest XP and where every quest giver, monster and quest object is. Also where recipe items are sold or drop, for the Market tab. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances (`AtlasLootClassic_DungeonsAndRaids`). |
 | **Dungeon Journal** (ForeverDungeonJournal) | For the Dungeons tab | Each dungeon's bosses, loot, quests (where they start and end) and maps with boss positions, and the walking paths to entrances. Read from your copy each time; nothing of it is copied or bundled. Without it the Dungeons tab uses AtlasLoot and Questie, with no maps. |
@@ -89,7 +93,8 @@ comes from and never over a linked folder. By hand: copy `addon\ForeverAltStatus
 `<WoW>\_forever_\Interface\AddOns\` so that you end up with
 `...\Interface\AddOns\ForeverAltStatus\ForeverAltStatus.toc`. In game there's little to
 do: log each character in once (for weapon skills), open each of their profession windows
-once (for recipes), and visit vendors as you normally would (for prices). `/fas` says what
+once (for recipes), open a flight master's map once on each continent (for the flight
+points they know), and visit vendors as you normally would (for prices). `/fas` says what
 it has recorded. It replaces the older VendorPrices addon, whose saved prices are still
 read, so VendorPrices can be removed.
 
@@ -177,7 +182,11 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
     Stops are picked for the most XP per hour including travel, with extra credit for
     quests that lead on to more and for rewards that beat their gear. Each quest says
     who gives it or who to hand it in to, and quests more than 2 levels up are marked
-    harder. A few other good places to start are listed at the end.
+    harder. Quests whose objectives are done (seen by the companion addon) send you to
+    hand them in. Quests done inside a dungeon are listed separately, not routed.
+    Travel between zones follows the same flights, boats and roads as the entrance
+    directions, using only the flight points the character has learned. A few other
+    good places to start are listed at the end.
   - **Check upgrades** adds the quest rewards in each zone that beat their gear.
   - Click a zone to list its quests, and click a quest for its details: who gives it,
     objectives, rewards (hover one for its stats) and reputation. If the quest is part of
@@ -194,9 +203,11 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   and click a recipe for its reagents (what they have of each, and vendor prices) and what
   it makes. **Levelling plan** walks a profession's route (Alchemy, Blacksmithing,
   Enchanting, Engineering, Leatherworking, Tailoring, from the wow-professions.com Forever
-  guides) from a character's rank: how far their own materials go, how far the whole
-  account's go, what to mail them and from whom (soulbound items never move), what to buy,
-  and what's still missing. Materials can be kept for one character so other plans leave
+  guides) from a character's rank. **Steps** comes first: for each skill range, what to
+  craft and how many, the reagents for each, and what's short. Below that: how far their
+  own materials go, how far the whole account's go, what to mail them and from whom
+  (soulbound items and what the route crafts itself never move), what to buy, and what's
+  still missing. Materials can be kept for one character so other plans leave
   them alone; plans are saved in profession-plan.json.
 - **Dungeons**: a journal of every dungeon. Pick a character from the roster at the top
   left (or Everyone shown), then a dungeon from the searchable list, with its level range
@@ -230,8 +241,14 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   **Entrance map** opens the outdoor location in the detail panel, with directions for the
   selected character from where they last logged out or quested: flights, boats or
   zeppelins, and the walk in, drawn in cyan on a labelled map (zones, places, flight points,
-  docks and other entrances). **Outdoor map** on Zones opens the selected zone's labelled
-  map. Game is the default. View > Settings also offers Clean and painted terrain. Flight
+  docks and other entrances). Directions land only at flight points the character has
+  learned (the companion addon records them when a flight master's map opens; until then
+  every flight point of their faction counts as known), and the map draws the ones they
+  haven't learned as hollow rings. Where Atlas has an entrance map (Blackrock Mountain,
+  Dire Maul, Scarlet Monastery and seven more), **Map source** switches to it, with its
+  numbered legend, and each instance remembers the choice. **Outdoor map** on Zones opens
+  the selected zone's labelled map (Stonewrought Dam and Ashenvale Instance open their
+  surrounding zone). Game is the default. View > Settings also offers Clean and painted terrain. Flight
   points, boats, place names and terrain come bundled from OpenMap, the walk in from the
   Dungeon Journal's walking network. The panel also links to the interactive world map.
 - **Raids**: Forever's three raids (Barrow Deeps, Hyjal Summit, Onyxia's Lair) from the
@@ -331,10 +348,13 @@ diamonds open Raids. A numbered marker highlights a choice of entrances in
 the list below the map.
 
 The browser starts with the Zones character. Choose **Everyone shown** for
-static levels. Ranges estimate the middle 80% of quest levels from QuestieDB,
-filtered by faction where possible. Sparse samples can include high-level
-errands, especially in cities. These are estimates, not entry requirements.
-With no QuestieDB, the map uses built-in estimates and omits personal totals.
+static levels. Each zone's label shows its busiest quest levels (at most ten
+levels wide); hover over it, or read the list, for the full estimate (the middle
+80% of its quest levels from QuestieDB, filtered by faction where possible).
+Cities show **City**, and zones with under ten quests show **Sparse**. These are
+estimates, not entry requirements. Zephras Isle opens from the link under the
+continents. With no QuestieDB, the map uses built-in estimates and omits
+personal totals.
 
 Hover over a zone or read the list below the map for eligible quests and XP.
 The same level limit and completion records apply as on Zones. Green covers

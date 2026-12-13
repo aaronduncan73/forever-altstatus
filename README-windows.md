@@ -44,7 +44,7 @@ rest still works without it.
 | Addon | Required? | What it adds |
 |---|---|---|
 | **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, gear, professions and recipes, reputations, bags, bank, mail and quests. |
-| **Forever Alt Status** | Recommended | Weapon skills, recipes with their reagents, what vendors charge, and what profession trainers teach. It's in the `addon` folder here. |
+| **Forever Alt Status** | Recommended | Weapon skills, recipes with their reagents, what vendors charge, what profession trainers teach, quests ready to hand in, and the flight points each character knows. It's in the `addon` folder here. |
 | **Questie** | For upgrades and Zones | Which quests each character has done and how long they took, the quest rewards, levels and XP, and where quest givers and monsters are. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances. |
 | **Dungeon Journal** | For the Dungeons and Raids tabs | Each dungeon's bosses, loot, quests and maps, entrance spots, and the walking paths used for directions to an entrance. |
