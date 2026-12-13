@@ -55,6 +55,43 @@ ZONES = {
 }
 
 
+class MapFollower:
+    """Debounce list picks only for the visible, list-owned drawer entry."""
+
+    def __init__(self, timer, nav, redraw):
+        self.timer = timer
+        self.nav = nav
+        self.redraw = redraw
+        self.pending = None
+
+    def top(self, source):
+        stack = self.nav["stack"]
+        if source and self.nav["open"] and stack:
+            key = stack[-1][0]
+            if len(key) == 6 and key[0] == "outdoor" and key[-1] == source:
+                return stack[-1]
+        return None
+
+    def select(self, source, name):
+        owner = self.top(source)
+        if owner is None:
+            return
+        if self.pending is not None:
+            self.timer.after_cancel(self.pending)
+            self.pending = None
+        _, zone, instance, who, _pick, _source = owner[0]
+        if not name or name == (zone if source == "zone" else instance):
+            return
+
+        def latest():
+            self.pending = None
+            # Back or close/reopen may have rebuilt even an identical map.
+            if self.top(source) is owner:
+                self.redraw(**{source: name}, who=who, follow=source)
+
+        self.pending = self.timer.after(150, latest)
+
+
 def _terrain():
     """data/terrain beside the program (beside the .exe when built): OpenMap's
     terrain tiles, bundled (tools/make_terrain.py)."""

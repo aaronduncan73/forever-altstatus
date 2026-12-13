@@ -3722,9 +3722,10 @@ def launch(sv_dir):
     def request_map(work, finished):
         map_task(lambda: work(gamemaps.local(game_addons, HERE)), finished)
 
-    def open_outdoor(zone=None, instance=None, who=None, pick=None):
+    import outdoor
+
+    def open_outdoor(zone=None, instance=None, who=None, pick=None, *, follow=None):
         from pathlib import Path
-        import outdoor
         import travel
         addons = Path(game_addons) if game_addons else None
         spot = None
@@ -3743,8 +3744,14 @@ def launch(sv_dir):
         title = instance or zone
         if not title:
             return
-        text = detail_window(("outdoor", zone, instance, who, pick), title + " — outdoor map",
-                             lambda: open_outdoor(zone, instance, who, pick))
+        map_key = ("outdoor", zone, instance, who, pick)
+        if follow:
+            map_key += (follow,)
+            previous = map_follow.top(follow)
+            if previous and previous[0] != map_key:
+                nav["stack"].pop()  # the whole list visit occupies one Back step
+        text = detail_window(map_key, title + " — outdoor map",
+                             lambda: open_outdoor(zone, instance, who, pick, follow=follow))
         if text is None:
             return
         zone_name = outdoor.ZONES.get(map_id, (zone or title, None))[0]
@@ -3760,7 +3767,7 @@ def launch(sv_dir):
                 other_source), "dim"))
             parts.append(("show this one\n", "link", ("call", lambda i=i: (
                 nav["stack"].pop() if nav["stack"] else None,
-                open_outdoor(zone, instance, who, i)))))
+                open_outdoor(zone, instance, who, i, follow=follow)))))
         om = travel.OpenMap(addons) if addons else travel.OpenMap(None)
         goal = travel.to_world(map_id, spot[0], spot[1]) if spot else None
         journey = None
@@ -3825,7 +3832,7 @@ def launch(sv_dir):
                 if active() and (chosen != style or chosen != actual):
                     set_map_style(chosen)
                     nav["stack"].pop()
-                    open_outdoor(zone, instance, who, pick)
+                    open_outdoor(zone, instance, who, pick, follow=follow)
 
             update_styles(ready)
             picker.bind("<<ComboboxSelected>>", restyle)
@@ -3982,18 +3989,25 @@ def launch(sv_dir):
         zid = travel.zone_at(*spot)
         return outdoor.ZONES[zid][0] if zid else ""
 
+    map_follow = outdoor.MapFollower(root, nav, open_outdoor)
+
+    def selected_zone_row():
+        picked = zone_tab.tree.selection()
+        return zone_rows.get(picked[0]) if picked else None
+
     def open_selected_zone():
-        row = zone_rows.get(zone_tab.tree.focus())
+        row = selected_zone_row()
         if row:
-            open_outdoor(zone=row[0]["zone"])
+            open_outdoor(zone=row[0]["zone"], follow="zone")
 
     def show_zone_quests(_event=None):
         zone_quests.clear()
         quest_rows.clear()
-        picked = zone_tab.tree.focus()
-        if picked not in zone_rows:
+        row = selected_zone_row()
+        map_follow.select("zone", row[0]["zone"] if row else None)
+        if not row:
             return
-        z, u = zone_rows[picked]
+        z, u = row
         listed = set()
         for qid, name, level, xp in z["quests"]:
             gives = u["quests"].get(qid) or []
@@ -4139,7 +4153,7 @@ def launch(sv_dir):
     ttk.Button(dungeon_bar, text="Export notes + route…", command=lambda: export_strategy()).pack(side="right")
     ttk.Button(dungeon_bar, text="Import notes + route…", command=lambda: import_strategy()).pack(side="right")
     ttk.Button(dungeon_bar, text="Entrance map", command=lambda: open_outdoor(
-        instance=(picked_entry() or {}).get("name"))).pack(side="right")
+        instance=(picked_entry() or {}).get("name"), follow="instance")).pack(side="right")
     dungeon_note = ttk.Label(dungeon_bar, anchor="w", padding=(6, 0))
     dungeon_note.pack(side="left", fill="x", expand=True)
     dungeon_split = ttk.PanedWindow(instance_body, orient="horizontal")
@@ -4751,6 +4765,7 @@ def launch(sv_dir):
         else:
             save_strategy()
             save_page_notes()
+            map_follow.select("instance", None)
             dungeon_state.update(picked=None, boss=None, quest=None, notes_for=None, strategy_for=None)
             strategy_bar.cancel()
             strategy_bar.pack_forget()
@@ -4820,6 +4835,7 @@ def launch(sv_dir):
             dj_pages.pack(side="top", fill="both", expand=True, padx=(6, 0), pady=(4, 0))
         changed = dungeon_state["picked"] != e["name"]
         dungeon_state["picked"] = e["name"]
+        map_follow.select("instance", e["name"])
         enter, low, high = e["levels"]
         dj_title.configure(text=e["name"])
         sub = ("Level %d" % low) if low == high else "Recommended %d–%d" % (low, high)
@@ -4905,11 +4921,17 @@ def launch(sv_dir):
                 break
     dj_band.bind("<Configure>", draw_level_band)
 
-    def dungeon_picked(iid):
-        if iid in dungeon_rows:
-            dungeon_tab.tree.selection_set(iid)
-            show_dungeon(dungeon_rows[iid])
-    dj_clicks.append((dungeon_tab, dungeon_picked))
+    def dungeon_picked(_event):
+        selected = dungeon_tab.tree.selection()
+        entry = dungeon_rows.get(selected[0]) if selected else None
+        if not entry:
+            map_follow.select("instance", None)
+        elif entry["name"] != dungeon_state["picked"]:
+            show_dungeon(entry)
+
+    # Mouse, keyboard and programmatic selection share one path. Unlike a
+    # detail link, picking an instance must not clear the drawer history.
+    dungeon_tab.tree.bind("<<TreeviewSelect>>", dungeon_picked)
 
     # ---- the bosses and what they drop ----------------------------------------
     def bosses_of(e):
@@ -8657,9 +8679,9 @@ def launch(sv_dir):
     notebook.bind("<<NotebookTabChanged>>", on_tab_changed, add="+")
 
     # ---- single click opens the details panel ------------------------------
-    def on_click(table, show):
+    def on_click(table, show, *, new_trail=True):
         """Clicking a row (or moving onto one with the arrow keys while the
-        panel is open) shows it in the details panel, starting a new trail."""
+        panel is open) starts a new trail unless the selection stays in the tab."""
         tree = table.tree
 
         def clicked(event):
@@ -8667,13 +8689,15 @@ def launch(sv_dir):
                 return
             iid = tree.identify_row(event.y)
             if iid:
-                nav["stack"].clear()
+                if new_trail:
+                    nav["stack"].clear()
                 show(iid)
 
         def keyed(_event):
             iid = tree.focus()
             if iid and nav["open"]:
-                nav["stack"].clear()
+                if new_trail:
+                    nav["stack"].clear()
                 show(iid)
         tree.bind("<ButtonRelease-1>", clicked, add="+")
         for key in ("<KeyRelease-Up>", "<KeyRelease-Down>", "<KeyRelease-Prior>",
@@ -8775,8 +8799,9 @@ def launch(sv_dir):
     on_click(zone_quests, lambda iid: quest_rows.get(iid) and open_quest(quest_rows[iid]))
     on_click(items_tab, lambda iid: item_rows.get(iid) and open_item(item_rows[iid]))
     for table, show in dj_clicks:
-        on_click(table, show)
-        if table in (dungeon_tab, dj_boss_tab, dj_quest_tab):
+        local = table in (dj_boss_tab, dj_quest_tab)
+        on_click(table, show, new_trail=not local)
+        if local:
             for key in ("Up", "Down", "Prior", "Next"):
                 table.tree.bind("<KeyRelease-%s>" % key,
                                 lambda ev, t=table, cb=show: cb(t.tree.focus())
