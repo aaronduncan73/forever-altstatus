@@ -206,11 +206,10 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   **Bosses** (each boss's portrait and loot, which characters a drop is an upgrade for, and
   your own strategy for the boss), **Quests** (where each starts and ends, its rewards, each
   character's status, and the numbered chain of quests that leads to it, with who to talk to
-  at each step), **Map** (the Dungeon Journal's map of each floor with the bosses marked and
-  a route: the journal's own step-by-step route where it has one, otherwise one traced along
-  the map's corridors, or named routes of your own or your guild's) and **Notes** (the
+  at each step), **Map** (floor pictures, suggested routes where the stops are known,
+  and personal or guild routes) and **Notes** (the
   way through and trash tactics). Your notes and routes are kept in `dungeon-notes.json`.
-  Each instance can have more than one map: the Journal's, the Atlas Team's (bundled, with
+  Each instance can have several maps including Game, the Journal, Atlas (bundled, with
   its numbered spots named under it) and a picture of your own (**Use a picture…**, kept in
   `dungeon-maps` beside the program). **Map** on the Map page switches between them for that
   instance, and **View > Settings > Dungeon maps** picks which comes first everywhere.
@@ -232,7 +231,7 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   selected character from where they last logged out or quested: flights, boats or
   zeppelins, and the walk in, drawn in cyan on a labelled map (zones, places, flight points,
   docks and other entrances). **Outdoor map** on Zones opens the selected zone's labelled
-  map. Maps are drawn clean by default. View > Settings also offers painted terrain. Flight
+  map. Game is the default. View > Settings also offers Clean and painted terrain. Flight
   points, boats, place names and terrain come bundled from OpenMap, the walk in from the
   Dungeon Journal's walking network. The panel also links to the interactive world map.
 - **Raids**: Forever's three raids (Barrow Deeps, Hyjal Summit, Onyxia's Lair) from the
@@ -325,16 +324,27 @@ prices.
 
 ## In-game maps
 
-Choose **Game (in-game map)** in **View > Settings > Outdoor maps** or in the
-map panel. The option appears after the local Forever files have been checked.
-The picture shows all mapped areas, including places the character has yet to
-explore. The entrance star and cyan approach use the same route as Clean.
-If a zone cannot be read the app draws its Clean map.
+New installations use **Game** for outdoor maps, entrances, dungeons and raids.
+Existing choices stay in effect. Change **Outdoor maps** and **Dungeon maps**
+independently in **View > Settings**. The Map selector on an instance overrides
+the general preference, even when you select the picture shown while Game loads.
 
-On the Dungeon Journal's Map page, **Map > Game** appears for supported
-dungeons and raids when every floor is available. Draw a personal route on
-that picture or switch back to the journal for its boss pins and suggested path.
-The two sources keep their routes separately.
+Outdoor maps include unexplored areas. A walk beyond the zone adds room around
+the start, bends and entrance. Neighbouring game maps sit behind the destination.
+The maps have their own printed borders, so joins can be visible. Clean fills gaps
+and takes over if the destination cannot be read.
+
+With **Game maps first**, the next choices are Dungeon Journal, Atlas and your
+picture, in that order. While the local files are checked, the next available map
+opens. Game appears once every floor is ready. A short message explains a fallback.
+
+On a matching Game floor the app reads the Journal's entrance, boss and transition
+positions and estimates a path from the Game picture. This is a guide. Dashed
+lines join stops where the app could not trace a path. Switch to Dungeon Journal
+for authored steps. When there is no reliable match or fewer than two stops, use
+**New route** to draw. On an empty personal picture, tick **Draw my own route**
+to start **My route** directly. Each source keeps its own routes. Switching
+pictures never copies points from one to another.
 
 This runs offline. The app reads the local game archives and caches pictures
 beside the program in `cache/gamemaps`, separately for each build and language.

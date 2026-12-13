@@ -669,6 +669,26 @@ def view_bounds(map_id, extra=(), margin=0.12):
     return c, south - dx, east - dy, north + dx, west + dy
 
 
+def game_bounds(map_id, extra, width):
+    """Preserve the full native frame for local walks. For a crossing,
+    reserve 10% of the final view (at least 24 px) around the walk."""
+    native = outdoor.ZONES[map_id][1]
+    spots = [p for p in extra if p and p[0] == native[0]]
+    c, south, east, north, west = view_bounds(map_id, spots, margin=0)
+    if (c, south, east, north, west) == tuple(native):
+        return native
+    # Allow for padding at both ends, including the change of scale as
+    # the view grows wider. Labels can sit on either side of their marker.
+    fraction = min(0.25, max(0.10, 24 / max(1, width)))
+    dx = (west - east) * fraction / (1 - 2 * fraction)
+    east = min(east, min(p[2] for p in spots) - dx)
+    west = max(west, max(p[2] for p in spots) + dx)
+    dy = max((north - south) / 8, 24 * (west - east) / max(1, width))
+    south = min(south, min(p[1] for p in spots) - dy)
+    north = max(north, max(p[1] for p in spots) + dy)
+    return c, south, east, north, west
+
+
 def focus(bounds, spots, big=7000, span=4500, margin=0.15):
     """A big zone's view narrowed to the spots that matter (the entrance and
     the walk to it), at least span yards across, kept inside bounds."""
@@ -800,7 +820,7 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
         last = journey["legs"][-1]
         if last["kind"] == "walk" and last["end"][0] == outdoor.ZONES[map_id][1][0]:
             walk = last
-            extra.append(last["start"])
+            extra.extend((last["start"], last["end"]))
             extra += [(last["end"][0], x, y) for x, y in last.get("path", [])]
     if entrance:
         extra.append(entrance)
@@ -818,11 +838,7 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
                 import sys
                 home = Path(sys.executable if getattr(sys, "frozen", False) else __file__).parent
                 game_maps = gamemaps.local(addons, home)
-            # The game draws its own border and labels. Preserve the native extent
-            # unless the walk needs extra room or the large-zone focus crops it.
-            native = view_bounds(map_id, extra, margin=0)
-            if entrance and entrance[0] == native[0]:
-                native = focus(native, [entrance] + extra)
+            native = game_bounds(map_id, extra, width)
             art = game_maps.render_bounds(map_id, native, width)
             if art.getextrema()[3][0] < 255:
                 from PIL import Image
@@ -908,7 +924,12 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
             star.append((x + r * math.sin(a), y - r * math.cos(a)))
         draw.polygon(star, fill="#ffdc52", outline="#000000")
         taken.append((x - 9, y - 9, x + 9, y + 9))
-        label(x + 11, y + 4, entrance_name or "Entrance", normal, ink["entrance"], force=True)
+        title = entrance_name or "Entrance"
+        # Keep the title off the star when it would be clamped at the right edge.
+        if game and x + 15 + draw.textlength(title, font=normal) > W:
+            label(x - 12, y + 4, title, normal, ink["entrance"], anchor="rs", force=True)
+        else:
+            label(x + 12, y + 4, title, normal, ink["entrance"], force=True)
     # Flight points, the walk's start first.
     def first(spot):
         return not (walk and yards(spot, walk["start"]) < 80)

@@ -237,6 +237,19 @@ def _levels(text):
 # --------------------------------------------------------------------------
 # The journal
 # --------------------------------------------------------------------------
+def open_floor(f):
+    """Read just the rectangle used for normalised addon coordinates."""
+    if f.get("file"):
+        try:
+            from PIL import Image
+            with Image.open(f["file"]) as src:
+                return src.convert("RGB").crop((0, 0, max(1, round(src.width * f["right"])),
+                                                max(1, round(src.height * f["bottom"]))))
+        except Exception:  # missing Pillow or unreadable optional picture
+            pass
+    return None
+
+
 class Journal:
     def __init__(self, path):
         self.path = path
@@ -490,10 +503,11 @@ class Journal:
     pictures = None          # folder holding your own map pictures (set by the app)
     atlas = None             # bundled Atlas maps folder (None = data/atlasmaps)
 
-    # Where an instance's map can come from, in the default order of preference.
-    SOURCES = (("journal", "Dungeon Journal"), ("own", "Your picture"), ("atlas", "Atlas"),
-               ("game", "Game"))
-    prefer = ("journal", "own", "atlas")     # set by the app from the settings
+    SOURCES = (("game", "Game"), ("journal", "Dungeon Journal"), ("atlas", "Atlas"),
+               ("own", "Your picture"))
+    # The GUI sets the complete preference order. Keep standalone readers'
+    # historical own-picture fallback when no preferences have been supplied.
+    prefer = ("game", "journal", "own", "atlas")
     chosen = None                            # {instance: source} picked by hand (set by the app)
 
     def source_floors(self, name, source):
@@ -524,6 +538,10 @@ class Journal:
         order = list(self.prefer) + [key for key, _label in self.SOURCES]
         return next((key for key in order if key in have), None)
 
+    def wants_game(self, name):
+        pick = (self.chosen or {}).get(name)
+        return pick == "game" or (not pick and self.prefer[0] == "game")
+
     def main_source(self, name):
         """The source whose routes live in the instance's own notes (the
         Journal's map, or your picture where the Journal has none, as before
@@ -537,9 +555,11 @@ class Journal:
     def replace_game_floors(self, name, floors):
         """Publish a new set after a cache rebuild, leaving other sources alone."""
         self.game_floors[name] = floors
-        for key in list(self._images):
-            if key[0] == name and key[2] == "game":
-                del self._images[key]
+        for attr in ("_images", "_grids", "_routes"):
+            cache = getattr(self, attr, {})
+            for key in list(cache):
+                if key[0] == name and key[2] == "game":
+                    del cache[key]
 
     def forget_pictures(self, name):
         """Drop cached pictures, grids and routes after an instance's own picture changes."""
@@ -552,20 +572,36 @@ class Journal:
         part the addon shows), or None."""
         key = (name, floor, self.source(name))
         if key not in self._images:
-            img = None
             floors = self.floors(name)
-            if 1 <= floor <= len(floors) and floors[floor - 1]["file"]:
-                f = floors[floor - 1]
-                try:
-                    from PIL import Image
-                    with Image.open(f["file"]) as src:
-                        src = src.convert("RGB")
-                        img = src.crop((0, 0, max(1, round(src.width * f["right"])),
-                                        max(1, round(src.height * f["bottom"]))))
-                except Exception:          # no Pillow, or a picture it can't read
-                    img = None
-            self._images[key] = img
+            self._images[key] = open_floor(floors[floor - 1]) if 1 <= floor <= len(floors) else None
         return self._images[key]
+
+    def markers(self, name, floor):
+        """Project only suggested pins. Keep transition direction in Journal
+        visit order even when Game numbers its floors differently."""
+        source = self.source(name)
+        m = self.maps.get(name) or {}
+        if source == "journal":
+            return m
+        floors = self.source_floors(name, "game")
+        if source != "game" or not 1 <= floor <= len(floors):
+            return {}
+        origin = floors[floor - 1].get("journal_floor")
+        if not origin:
+            return {}
+        target = {f["journal_floor"]: i for i, f in enumerate(floors, 1) if f.get("journal_floor")}
+
+        def valid(p):
+            return p and p.get("floor") == origin and all(
+                type(p.get(k)) in (int, float) and 0 <= p[k] <= 1 for k in ("x", "y"))
+
+        entrance = m.get("entrance")
+        return {
+            "entrance": dict(entrance, floor=floor) if valid(entrance) else None,
+            "bosses": [dict(b, floor=floor) for b in m.get("bosses", ()) if valid(b)],
+            "transitions": [dict(t, floor=floor, to=target[t["to"]], order=t["to"] - origin)
+                            for t in m.get("transitions", ()) if valid(t) and t["to"] in target],
+        }
 
     def stops(self, name, floor):
         """The suggested stops on a floor, in order: where you arrive (the
@@ -576,13 +612,11 @@ class Journal:
         floors = self.floors(name)
         if source == "atlas" and 1 <= floor <= len(floors):
             return atlas_stops(floors[floor - 1]["legend"])
-        if source != "journal":
-            return []
-        m = self.maps.get(name) or {}
+        m = self.markers(name, floor)
         out = []
         e = m.get("entrance")
         arrive = [t for t in m.get("transitions") or ()
-                  if t["floor"] == floor and t["to"] < floor]
+                  if t["floor"] == floor and t.get("order", t["to"] - floor) < 0]
         if e and e["floor"] == floor:
             out.append((e["x"], e["y"], "Entrance"))
         elif arrive:
@@ -592,9 +626,9 @@ class Journal:
             if b["floor"] == floor:
                 out.append((b["x"], b["y"], b.get("name") or "Boss"))
         onward = [t for t in m.get("transitions") or ()
-                  if t["floor"] == floor and t["to"] > floor]
-        if onward and floor < len(self.floors(name)):
-            t = min(onward, key=lambda t: t["to"])
+                  if t["floor"] == floor and t.get("order", t["to"] - floor) > 0]
+        if onward and (source == "game" or floor < len(floors)):
+            t = min(onward, key=lambda t: t.get("order", t["to"]))
             out.append((t["x"], t["y"], "To floor %d" % t["to"]))
         return out
 
@@ -606,24 +640,7 @@ class Journal:
         key = (name, floor, self.source(name))
         if key not in self._grids:
             img = self.floor_image(name, floor)
-            if img is None:
-                self._grids[key] = None
-            else:
-                from PIL import Image, ImageFilter
-                w = GRID
-                h = max(1, round(w * img.height / img.width))
-                grey = img.convert("L").filter(ImageFilter.MinFilter(3)).resize(
-                    (w, h), Image.BILINEAR)
-                around = grey.filter(ImageFilter.BoxBlur(12))
-                getter = getattr(grey, "get_flattened_data", None) or grey.getdata
-                cells = list(getter())
-                means = list((getattr(around, "get_flattened_data", None)
-                              or around.getdata)())
-                cost = []
-                for v, mean in zip(cells, means):
-                    d = mean - v
-                    cost.append(None if d > 28 else 1 + max(0, d + 12) ** 2 / 8.0)
-                self._grids[key] = (w, h, cost)
+            self._grids[key] = build_grid(img) if img else None
         return self._grids[key]
 
     def route(self, name, floor, stops=None):
@@ -637,21 +654,42 @@ class Journal:
                 self._routes[key] = self.route(
                     name, floor, [(x, y) for x, y, _label in self.stops(name, floor)])
             return self._routes[key]
-        grid = self._grid(name, floor)
-        legs = []
-        for (ax, ay), (bx, by) in zip(stops, stops[1:]):
-            path = None
-            if grid:
-                w, h, cost = grid
-                path = _astar(cost, w, h, _cell(ax, ay, w, h), _cell(bx, by, w, h))
-            if path and len(path) > 1:
-                pts = [((x + 0.5) / grid[0], (y + 0.5) / grid[1])
-                       for x, y in _simplify(path, 1.2)]
-                pts[0], pts[-1] = (ax, ay), (bx, by)
-                legs.append((pts, True))
-            else:
-                legs.append(([(ax, ay), (bx, by)], False))
-        return legs
+        return trace(self._grid(name, floor), stops)
+
+
+def build_grid(img):
+    from PIL import Image, ImageFilter
+    w = GRID
+    h = max(1, round(w * img.height / img.width))
+    grey = img.convert("L").filter(ImageFilter.MinFilter(3)).resize(
+        (w, h), Image.BILINEAR)
+    around = grey.filter(ImageFilter.BoxBlur(12))
+    getter = getattr(grey, "get_flattened_data", None) or grey.getdata
+    cells = list(getter())
+    means = list((getattr(around, "get_flattened_data", None)
+                  or around.getdata)())
+    cost = []
+    for v, mean in zip(cells, means):
+        d = mean - v
+        cost.append(None if d > 28 else 1 + max(0, d + 12) ** 2 / 8.0)
+    return w, h, cost
+
+
+def trace(grid, stops):
+    legs = []
+    for (ax, ay), (bx, by) in zip(stops, stops[1:]):
+        path = None
+        if grid:
+            w, h, cost = grid
+            path = _astar(cost, w, h, _cell(ax, ay, w, h), _cell(bx, by, w, h))
+        if path and len(path) > 1:
+            pts = [((x + 0.5) / grid[0], (y + 0.5) / grid[1])
+                   for x, y in _simplify(path, 1.2)]
+            pts[0], pts[-1] = (ax, ay), (bx, by)
+            legs.append((pts, True))
+        else:
+            legs.append(([(ax, ay), (bx, by)], False))
+    return legs
 
 
 def _cell(x, y, w, h):

@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import stat
 import struct
+import zlib
 from tempfile import NamedTemporaryFile
 
 import errlog
@@ -48,6 +49,21 @@ FLOORS = {
     "Scholomance": (448178, 448190, 448202, 448214),
     "Onyxia's Lair": (448070,),
 }
+
+
+PREFERENCES = {
+    "game": ("game", "journal", "atlas", "own"),
+    "journal": ("journal", "own", "atlas", "game"),
+    "atlas": ("atlas", "journal", "own", "game"),
+}
+
+
+def outdoor_style(settings):
+    return settings.get("map_style", "game")
+
+
+def preference(settings):
+    return settings.get("map_prefer", "game")
 
 
 def floor_tiles(first):
@@ -293,6 +309,46 @@ def tile_groups(records):
     return tiles
 
 
+def _detail(image):
+    """Compare corridor outlines in normalised space. Ignore the shared frame,
+    broad shading and differences in texture compression."""
+    from PIL import ImageChops, ImageFilter, ImageStat
+    if abs(image.width / image.height - 1.5) > 0.01:
+        return None
+    grey = image.convert("L").resize((192, 128)).crop((10, 7, 182, 121))
+    detail = ImageChops.subtract(grey, grey.filter(ImageFilter.GaussianBlur(3)), offset=128)
+    energy = ImageStat.Stat(detail).var[0]
+    return (detail, energy) if energy > 4 else None
+
+
+def _similarity(a, b):
+    """Normalised correlation using Var(A-B) = Var(A)+Var(B)-2Cov(A,B)."""
+    from PIL import ImageChops, ImageStat
+    if a is None or b is None:
+        return 0
+    x, vx = a
+    y, vy = b
+    # Halve before subtraction so the signed difference fits in one byte.
+    diff = ImageChops.subtract(x, y, scale=2, offset=128)
+    return (vx + vy - 4 * ImageStat.Stat(diff).var[0]) / (2 * (vx * vy) ** 0.5)
+
+
+def _best(scores):
+    """Require both strong alignment and a clear lead over similar floors."""
+    ranked = sorted(enumerate(scores, 1), key=lambda pair: -pair[1])
+    if ranked and ranked[0][1] >= 0.75 and (len(ranked) == 1 or ranked[0][1] - ranked[1][1] >= 0.08):
+        return ranked[0][0]
+    return None
+
+
+def match_floors(game, journal):
+    """Game -> Journal, 1-based. Only accept unique matches in both directions."""
+    scores = [[_similarity(a, b) for b in journal] for a in game]
+    reverse = [_best(column) for column in zip(*scores)]
+    return {i: j for i, row in enumerate(scores, 1)
+            if (j := _best(row)) and reverse[j - 1] == i}
+
+
 class Maps:
     def __init__(self, install, home):
         self.install = install
@@ -346,28 +402,69 @@ class Maps:
 
         return cached(self.cache / f"zone-{mid}.png", size, compose)
 
-    def floors(self, name):
+    def floors(self, name, journal_floors=()):
         """Publish complete floor sets only. A missing floor must never renumber routes."""
-        result = []
+        result, details = [], []
         for first in FLOORS.get(name, ()):
             path = self.cache / f"floor-{first}.png"
             size = (1002, 668)
-            cached(path, size, lambda: stitch(self.store, floor_tiles(first), *size))
+            image = cached(path, size, lambda: stitch(self.store, floor_tiles(first), *size))
+            if journal_floors:
+                details.append(_detail(image))
             result.append({"file": str(path), "label": "", "right": 1, "bottom": 1})
+        if journal_floors:
+            from journal import open_floor
+            addon = [_detail(img) if (img := open_floor(f)) else None for f in journal_floors]
+            for i, origin in match_floors(details, addon).items():
+                result[i - 1]["journal_floor"] = origin
         return result
 
-    def render_bounds(self, mid, bounds, width):
-        """Project a specific zone into the same yard box as the walk and markers."""
-        from PIL import Image
-        image = self.zone(mid)
+    def neighbours(self, mid, bounds):
+        """Paint edge slivers first, then zones with more of their area visible."""
         c, south, east, north, west = bounds
-        continent, s, e, n, w = self.bounds[mid]
-        if continent != c or north <= south or west <= east:
+        visible = []
+        for other, (continent, s, e, n, w) in self.bounds.items():
+            if other == mid or continent != c:
+                continue
+            height = min(north, n) - max(south, s)
+            width = min(west, w) - max(east, e)
+            if height > 0 and width > 0:
+                visible.append((height * width / ((n - s) * (w - e)), other))
+        return [other for _, other in sorted(visible)]
+
+    def render_bounds(self, mid, bounds, width):
+        """Project all overlapping zones into the walk's yard box. Cache only zones."""
+        from PIL import Image
+        c, south, east, north, west = bounds
+        if self.bounds[mid][0] != c or north <= south or west <= east or width <= 0:
             raise ValueError("Invalid map extent")
         height = max(1, round(width * (north - south) / (west - east)))
-        extent = ((w - west) * image.width / (w - e), (n - north) * image.height / (n - s),
-                  (w - east) * image.width / (w - e), (n - south) * image.height / (n - s))
-        return image.transform((width, height), Image.Transform.EXTENT, extent, Image.Resampling.BICUBIC)
+        view = Image.new("RGBA", (width, height))
+        dx, dy = (west - east) / width, (north - south) / height
+
+        def paint(zone, image):
+            _, s, e, n, w = self.bounds[zone]
+            # Clip in output pixels before resampling. Adjacent edges round
+            # identically, and a small sliver needs only a small allocation.
+            left, right = max(0, round((west - w) / dx)), min(width, round((west - e) / dx))
+            top, bottom = max(0, round((north - n) / dy)), min(height, round((north - s) / dy))
+            if left >= right or top >= bottom:
+                return
+            sx, sy = image.width / (w - e), image.height / (n - s)
+            extent = ((w - west + left * dx) * sx, (n - north + top * dy) * sy,
+                      (w - west + right * dx) * sx, (n - north + bottom * dy) * sy)
+            layer = image.transform((right - left, bottom - top), Image.Transform.EXTENT,
+                                    extent, Image.Resampling.BICUBIC)
+            view.alpha_composite(layer, (left, top))
+
+        target = self.zone(mid)  # target failure uses the existing Clean fallback
+        for other in self.neighbours(mid, bounds):
+            try:
+                paint(other, self.zone(other))
+            except (KeyError, OSError, ValueError, IndexError, struct.error, zlib.error):
+                errlog.note()  # one missing neighbour need not hide a readable target
+        paint(mid, target)
+        return view
 
 
 def local(addons, home):

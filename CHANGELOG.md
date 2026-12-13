@@ -1,5 +1,16 @@
 # What's new
 
+## Unreleased
+
+- **Game maps first.** Unset outdoor, dungeon and raid preferences now favour
+  the local game. Saved preferences and individual map choices still take priority.
+  The panel explains when it uses another map.
+- **Routes on Game floors.** Matching Journal floors supply suggested stops.
+  Draw on personal pictures directly. A late Game load keeps route edits and
+  imports on the picture you selected.
+- **Outdoor approaches.** Neighbouring game maps show behind the destination.
+  Cross-zone walks leave space beyond the start, bends and entrance.
+
 ## 1.41.1
 
 - **Windows shortcuts.** Start and desktop shortcuts use the executable's crest
