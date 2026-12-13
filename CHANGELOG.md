@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.44.0
 
 - **World map.** A new way to pick a questing zone: World map (Zones tab or
   View menu) shows both continents, then every zone with its estimated quest
