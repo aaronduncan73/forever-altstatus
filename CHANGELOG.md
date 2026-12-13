@@ -7,6 +7,9 @@
   The Stockade) no longer pull the route to their hand-in. They're listed
   under "In your log, done inside a dungeon or instance", with a link to each
   dungeon.
+- **City dungeon entrances.** Stormwind City, Orgrimmar, Ironforge, Thunder
+  Bluff, Darnassus and Undercity now have outdoor maps, so The Stockade and
+  Ragefire Chasm show their entrance map and directions.
 - **Entrance map with "Everyone shown".** Directions no longer plan for a
   made-up level-1 character: the map asks you to choose a character instead.
 
