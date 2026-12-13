@@ -3701,10 +3701,11 @@ def launch(sv_dir):
     map_worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ForeverMap")
     game_addons = companion.addons_dir(sv_dir)
 
-    def request_map(work, finished):
+    def map_task(work, finished):
+        """Serialise cache maintenance with picture reads and writes."""
         def run():
             try:
-                return work(gamemaps.local(game_addons, HERE))
+                return work()
             except Exception:
                 errlog.note()
                 return None
@@ -3717,6 +3718,9 @@ def launch(sv_dir):
             else:
                 root.after(25, check)
         root.after(25, check)
+
+    def request_map(work, finished):
+        map_task(lambda: work(gamemaps.local(game_addons, HERE)), finished)
 
     def open_outdoor(zone=None, instance=None, who=None, pick=None):
         from pathlib import Path
@@ -5701,15 +5705,19 @@ def launch(sv_dir):
     map_state = {"photo": None, "box": None, "floor": 1, "markers": []}
 
     def request_game_floors(j, name):
-        if not game_addons or name not in gamemaps.FLOORS or name in j.game_floors:
+        requests = j.game_requests
+        if not game_addons or name not in gamemaps.FLOORS or name in requests:
             return
-        j.game_floors[name] = []    # avoid duplicate requests during resize
+        requests.add(name)    # avoid duplicate requests during resize
 
         def loaded(floors):
-            if not floors or j is not dungeon_state.get("journal"):
+            if j is not dungeon_state.get("journal") or requests is not j.game_requests:
+                return
+            if not floors and not j.game_floors.get(name):
                 return
             before = j.source(name)
-            j.game_floors[name] = floors
+            j.replace_game_floors(name, floors or [])
+            map_state["key"] = None
             e = picked_entry()
             if e and e["name"] == name:
                 if j.source(name) != before:
@@ -9655,6 +9663,91 @@ def launch(sv_dir):
         save_settings(settings)
         market_leave()
 
+    def map_cache_controls(parent):
+        from pathlib import Path
+
+        summary = ttk.Label(parent, text="Measuring game map pictures…")
+        summary.pack(anchor="w", pady=(5, 2))
+        actions = ttk.Frame(parent)
+        actions.pack(anchor="w")
+
+        def size(n):
+            if n < 1024:
+                return f"{n} B"
+            if n < 1024 ** 2:
+                return f"{n / 1024:.1f} KiB"
+            return f"{n / 1024 ** 2:.1f} MiB"
+
+        def reset():
+            for child in actions.winfo_children():
+                child.destroy()
+
+        def button(label, command):
+            b = ttk.Button(actions, text=label, command=command)
+            b.pack(side="left", padx=(0, 6))
+            return b
+
+        def confirm(info):
+            reset()
+            ttk.Label(actions, text="Clear all game map pictures? They rebuild on next view.").pack(
+                side="left", padx=(0, 8))
+            button("Clear all", lambda: start("all"))
+            button("Cancel", lambda: show(info)).focus_set()
+
+        def show(info):
+            if not actions.winfo_exists():
+                return
+            reset()
+            if info is None:
+                summary.configure(text="Could not check or clear game map pictures. See the log.")
+                button("Retry", start)
+                return
+            total = sum(f.size for f in info.folders)
+            current = sum(f.size for f in info.folders if f.current)
+            if info.active:
+                detail = (f"{size(current)} current ({info.active.name})   ·   "
+                          f"{size(total - current)} other builds or languages")
+            else:
+                detail = f"{size(total)} total   ·   Current game version unavailable"
+            summary.configure(text="Game map pictures   " + detail)
+            if info.active and any(not f.current for f in info.folders):
+                button("Clear old versions", lambda: start("old"))
+            clear = button("Clear all…", lambda: confirm(info))
+            if not info.folders:
+                clear.state(["disabled"])
+            if info.incomplete:
+                ttk.Label(actions, text="Some items were skipped. See the log.").pack(side="left")
+            elif info.removed:
+                ttk.Label(actions, text=f"Removed {size(info.removed)}.").pack(side="left")
+
+        def start(mode=None):
+            def work():
+                if game_addons:
+                    game = Path(game_addons).resolve().parents[2]
+                elif sv_dir:
+                    game = Path(sv_dir).resolve().parents[4]
+                else:
+                    raise ValueError("Cannot locate the game directory")
+                if mode is None:
+                    return gamemaps.cache_info(HERE, game)
+                return gamemaps.clear_cache(HERE, game, all_versions=mode == "all")
+
+            def done(info):
+                if mode:
+                    # Even if Settings closed or only part of the cache was cleared,
+                    # retry on the next view. Keep any displayed source and route.
+                    j = dungeon_state.get("journal")
+                    if j:
+                        j.game_requests = set()
+                show(info)
+
+            reset()
+            if mode:
+                ttk.Label(actions, text="Clearing game map pictures…").pack(side="left")
+            map_task(work, done)
+
+        start()
+
     def open_settings():
         win = child_window("Settings")
         win.resizable(False, False)
@@ -9726,6 +9819,7 @@ def launch(sv_dir):
                 ttk.Radiobutton(styles, text="Game (in-game map)", value="game", variable=style_var,
                                 command=lambda: set_map_style("game")).pack(side="left", padx=(0, 12))
 
+        map_cache_controls(body)
         if game_addons:
             request_map(lambda maps: True, offer_game)
         section("Dungeon maps")

@@ -243,6 +243,7 @@ class Journal:
         self.dungeons = {}
         self.order = []
         self.maps = {}
+        self.game_requests = set()
         self.game_floors = {}     # complete sets prepared by the map worker
         self._images = {}
         self._grids = {}
@@ -532,6 +533,13 @@ class Journal:
     def floors(self, name, source=None):
         """The instance's floors from the map source in use (see source())."""
         return self.source_floors(name, source or self.source(name))
+
+    def replace_game_floors(self, name, floors):
+        """Publish a new set after a cache rebuild, leaving other sources alone."""
+        self.game_floors[name] = floors
+        for key in list(self._images):
+            if key[0] == name and key[2] == "game":
+                del self._images[key]
 
     def forget_pictures(self, name):
         """Drop cached pictures, grids and routes after an instance's own picture changes."""

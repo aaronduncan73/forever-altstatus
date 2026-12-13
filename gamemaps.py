@@ -1,9 +1,12 @@
 """Offline game artwork. Build and use Maps on the map worker only."""
 from collections import defaultdict
+from dataclasses import dataclass
 from functools import lru_cache
 from io import BytesIO
 import os
 from pathlib import Path
+import re
+import stat
 import struct
 from tempfile import NamedTemporaryFile
 
@@ -89,12 +92,168 @@ def stitch(reader, tiles, width, height):
     return picture
 
 
+CACHE_VERSION = "v1"
+
+
+@dataclass
+class CacheFolder:
+    folder: Path
+    build: str
+    locale: str
+    current: bool
+    count: int = 0
+    size: int = 0
+
+
+@dataclass
+class CacheInfo:
+    folders: list
+    active: Path | None
+    incomplete: bool = False
+    removed: int = 0
+
+
+def _linked(info):
+    # Junctions and other Windows reparse points need not be symlinks.
+    return stat.S_ISLNK(info.st_mode) or bool(
+        getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+
+
+def _cache_root(home, game):
+    home = Path(os.path.abspath(home))
+    root = home / "cache" / "gamemaps"
+    # Do not accept a redirect of the whole cache, including through its parents.
+    for part in (home, root.parent, root):
+        try:
+            info = part.lstat()
+        except FileNotFoundError:
+            continue
+        if _linked(info) or not stat.S_ISDIR(info.st_mode):
+            raise ValueError("Unexpected map cache directory")
+    game = game.resolve()
+    if (root.resolve() != root or root.is_relative_to(game) or game.is_relative_to(root)
+            or any((parent / ".build.info").is_file() for parent in (root, *root.parents))):
+        raise ValueError("Unsafe game map cache location")
+    return root
+
+
 def cache_path(home, install):
     game, build, locale = install
-    path = (Path(home) / "cache/gamemaps/v1" / build / locale).resolve()
-    if path.is_relative_to(game.resolve()):
-        raise ValueError("Game artwork cache must be outside the game")
+    root = _cache_root(home, game)
+    path = root / CACHE_VERSION / build / locale
+    if not path.is_relative_to(root) or path.resolve() != path or ".." in path.parts:
+        raise ValueError("Game map cache path leaves its folder")
     return path
+
+
+def _inspect(home, game, clear=None):
+    """Walk only the known picture layout. Run on the same worker as Maps.
+
+    Resolve the active build again on the worker for each operation. An
+    unrecognised installation must never turn every folder into an old one.
+    """
+    game = Path(game).resolve()
+    root = _cache_root(home, game)
+    try:
+        current = cache_path(home, gamecasc.installation(game))
+    except (OSError, ValueError, KeyError, IndexError):
+        errlog.note()
+        current = None
+    result = CacheInfo([], current)
+    if clear == "old" and current is None:
+        raise ValueError("Cannot identify the game version to keep")
+
+    def children(folder, pattern, files=False):
+        try:
+            with os.scandir(folder) as entries:
+                for entry in entries:
+                    try:
+                        path = folder / entry.name
+                        info = entry.stat(follow_symlinks=False)
+                        # Windows directory enumeration can report zero links even
+                        # for hard-linked files. Recheck before any destructive work.
+                        if files and clear and not info.st_nlink:
+                            info = path.lstat()
+                        if _linked(info) or not re.fullmatch(pattern, entry.name):
+                            raise ValueError("Unexpected map cache entry: " + entry.name)
+                        if files:
+                            if not stat.S_ISREG(info.st_mode) or info.st_nlink > 1:
+                                raise ValueError("Unexpected map cache file")
+                        elif not stat.S_ISDIR(info.st_mode):
+                            raise ValueError("Expected map cache folder")
+                        # For measurement, a plain file under an already verified
+                        # directory needs only its directory entry's metadata.
+                        if not files or clear:
+                            if path.resolve(strict=True) != path or path.is_relative_to(game):
+                                raise ValueError("Unsafe map cache entry")
+                        yield path, info.st_size
+                    except FileNotFoundError:
+                        continue
+                    except (OSError, ValueError, RuntimeError):
+                        result.incomplete = True
+                        errlog.note()
+        except FileNotFoundError:
+            return
+        except OSError:
+            result.incomplete = True
+            errlog.note()
+
+    def remove_empty(folder):
+        try:
+            if folder.resolve(strict=True) != folder or _linked(folder.lstat()):
+                raise ValueError("Unsafe map cache folder")
+            folder.rmdir()
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, RuntimeError):
+            result.incomplete = True
+            errlog.note()
+
+    for version, _ in children(root, CACHE_VERSION):
+        for build, _ in children(version, r"[a-fA-F0-9]{32}"):
+            for folder, _ in children(build, r"[a-zA-Z]{4}"):
+                row = CacheFolder(folder, build.name, folder.name, folder == current)
+                result.folders.append(row)
+                deleting = clear == "all" or (clear == "old" and not row.current)
+                if (deleting and clear == "old"
+                        and cache_path(home, gamecasc.installation(game)) != current):
+                    raise ValueError("Active game build changed during clean-up")
+                for picture, size in children(folder, r"(?:zone|floor)-[0-9]+\.png", files=True):
+                    if deleting:
+                        try:
+                            picture.unlink()
+                            result.removed += size
+                            continue
+                        except FileNotFoundError:
+                            continue
+                        except OSError:  # A picture may be open in another process.
+                            result.incomplete = True
+                            errlog.note()
+                    row.count += 1
+                    row.size += size
+                if deleting and not row.count:
+                    remove_empty(folder)
+            if clear and (clear == "all" or build != current.parent):
+                remove_empty(build)
+        if clear == "all":
+            remove_empty(version)
+    if clear == "all":
+        remove_empty(root)
+    return result
+
+
+def cache_info(home, game):
+    """Count managed pictures and their bytes by build and locale, without opening CASC."""
+    return _inspect(home, game)
+
+
+def clear_cache(home, game, *, all_versions=False):
+    """Clear obsolete pictures, or all pictures after the caller confirms."""
+    operation = _inspect(home, game, "all" if all_versions else "old")
+    result = cache_info(home, game)
+    result.incomplete |= operation.incomplete
+    result.removed = operation.removed
+    return result
 
 
 def save_image(image, path):

@@ -323,7 +323,9 @@ The two sources keep their routes separately.
 
 This runs offline. The app reads the local game archives and caches pictures
 beside the program in `cache/gamemaps`, separately for each build and language.
-You can remove this cache with the app closed. Saved routes live in the notes file.
+In **View > Settings > Outdoor maps**, **Clear old versions** keeps only the current
+build and language, while **Clear all** asks first and rebuilds pictures on next view.
+Saved routes live in the notes file.
 
 ## Good to know
 

@@ -1,5 +1,10 @@
 # What's new
 
+## Unreleased
+
+- **Game map pictures.** View cache sizes in Settings > Outdoor maps and clear
+  other builds and languages or confirm clearing all cached game pictures.
+
 ## 1.39.0
 
 - **Game maps.** Choose the local Forever artwork for outdoor zones and
