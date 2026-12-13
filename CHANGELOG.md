@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.41.0
 
 - **Outdoor and entrance maps.** Open a map from Zones, Dungeons or Raids
   and it follows your selection. Back returns to the previous detail in one step.
