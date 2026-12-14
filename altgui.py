@@ -405,6 +405,8 @@ def launch(sv_dir):
     loaded_label.pack(side="left")
     refresh_button = ttk.Button(toolbar, text="Refresh (F5)")
     refresh_button.pack(side="right")
+    # "Version X is available" line, shown under the toolbar when an update is found.
+    update_bar = ttk.Frame(root)
 
     # The status line is packed first, at the bottom, so a tall tab can
     # never push it out of the window.
@@ -10214,36 +10216,70 @@ def launch(sv_dir):
                 return
             if version_tuple(latest) > version_tuple(theme.VERSION):
                 update.update(latest=latest, setup=setup, page=page)
-                if INSTALLED and setup:
-                    say("Version %s is out (you have %s): Help > Install version %s."
-                        % (latest, theme.VERSION, latest))
-                    help_menu.entryconfigure(1, label="Install version %s..." % latest)
-                else:
-                    say("Version %s is out (you have %s): Help > Open the download page."
-                        % (latest, theme.VERSION),
-                        ["Run ForeverAltStatus-Setup.exe from the page to install it, or unzip "
-                         "ForeverAltStatus-portable.zip over this folder (your settings stay)."
-                         if getattr(sys, "frozen", False) else
-                         "On the page: Code > Download ZIP, then copy the files over these."])
-                    help_menu.entryconfigure(1, label="Open the download page (%s is out)"
-                                             % latest)
+                help_menu.entryconfigure(1, label="Update to version %s" % latest
+                                         if INSTALLED and setup else
+                                         "Open the download page (%s is out)" % latest)
+                # A version skipped from the bar stays quiet at startup;
+                # asking from the Help menu always shows it.
+                if quiet and settings.get("skip_version") == latest:
+                    return
+                show_update_bar()
             elif not quiet:
                 say("You have the latest version (%s)." % theme.VERSION)
 
         threading.Thread(target=work, daemon=True).start()
 
+    def hide_update_bar():
+        update_bar.pack_forget()
+        for child in update_bar.winfo_children():
+            child.destroy()
+
+    def show_update_bar():
+        hide_update_bar()
+        latest = update["latest"]
+        one_step = INSTALLED and update["setup"]
+        ttk.Label(update_bar, text="Version %s is available (you have %s)." % (latest, theme.VERSION),
+                  foreground=theme.GOLD).pack(side="left")
+
+        def now():
+            hide_update_bar()
+            if one_step:
+                install_update()
+            else:
+                open_download_page()
+
+        def later():
+            hide_update_bar()
+
+        def skip():
+            settings["skip_version"] = latest
+            save_settings(settings)
+            hide_update_bar()
+            say("Version %s skipped. Help > Check for updates still offers it." % latest)
+
+        ttk.Button(update_bar, text="Update now" if one_step else "Open the download page",
+                   command=now).pack(side="left", padx=(12, 4))
+        ttk.Button(update_bar, text="Not now", command=later).pack(side="left", padx=4)
+        ttk.Button(update_bar, text="Skip this version", command=skip).pack(side="left", padx=4)
+        if update["page"]:
+            link = ttk.Label(update_bar, text="What's new", foreground=theme.LINK, cursor="hand2")
+            link.pack(side="left", padx=8)
+            link.bind("<Button-1>", lambda _e: __import__("webbrowser").open(update["page"]))
+        if not one_step:
+            ttk.Label(update_bar, foreground=theme.DIM, text=(
+                "Run ForeverAltStatus-Setup.exe from the page, or unzip the portable zip over "
+                "this folder (your settings stay)." if getattr(sys, "frozen", False) else
+                "On the page: Code > Download ZIP, then copy the files over these.")
+                      ).pack(side="left", padx=8)
+        update_bar.pack(fill="x", padx=12, pady=(6, 0), after=toolbar)
+
     def install_update():
         """Download the new installer and run it quietly; the app closes, and
-        the installer starts it again when it's done."""
-        from tkinter import messagebox
+        the installer starts it again when it's done. Pressing Update now is
+        the go-ahead, so there's no extra question."""
         latest, setup = update["latest"], update["setup"]
-        if not messagebox.askyesno(
-                "Install version %s" % latest,
-                "Download and install version %s now? %s closes while it installs and "
-                "opens again afterwards. Your settings and notes stay." % (latest, theme.APP_NAME),
-                parent=root):
-            return
-        say("Downloading version %s..." % latest)
+        say("Downloading version %s... %s closes to install it and opens again afterwards. "
+            "Your settings and notes stay." % (latest, theme.APP_NAME))
 
         def work():
             import tempfile
@@ -10256,7 +10292,8 @@ def launch(sv_dir):
                     out.write(response.read())
             except Exception as err:
                 errlog.note()
-                root.after(0, lambda e=err: say("Couldn't download the update.", [str(e)]))
+                root.after(0, lambda e=err: (say("Couldn't download the update.", [str(e)]),
+                                             show_update_bar()))
                 return
             root.after(0, lambda: run(target))
 
@@ -10269,14 +10306,18 @@ def launch(sv_dir):
 
         threading.Thread(target=work, daemon=True).start()
 
-    def open_repo():
+    def open_download_page():
         import webbrowser
+        webbrowser.open(update["page"] or
+                        REPO_PAGE + ("/releases/latest" if getattr(sys, "frozen", False) else ""))
+
+    def open_repo():
         if update["latest"] and INSTALLED and update["setup"]:
+            hide_update_bar()
             install_update()
             return
         # The .exe comes from the Releases page; the scripts from the code.
-        webbrowser.open(update["page"] or
-                        REPO_PAGE + ("/releases/latest" if getattr(sys, "frozen", False) else ""))
+        open_download_page()
 
     def startup_update_check():
         """Once a day at most, when "Check for updates when it starts" is on."""

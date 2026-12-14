@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- When a new version is out, a line under the toolbar offers Update now,
+  Not now or Skip this version. Update now downloads and installs it in one
+  step (installed copy) or opens the download page (portable copy).
 - Select a faction in Reputation & skills to see vendor items by standing,
   what you have unlocked and how far away the next rewards are.
 - Open Spells to train from a character to see available spells, the next
