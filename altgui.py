@@ -4572,6 +4572,7 @@ def launch(sv_dir):
     from tkinter import filedialog, messagebox
     import dungeonshare
     import strategies
+    import routeorder
     from strategyui import BossCard, StrategyBar
     ttk.Button(dungeon_bar, text="Export notes + route…", command=lambda: export_strategy()).pack(side="right")
     ttk.Button(dungeon_bar, text="Import notes + route…", command=lambda: import_strategy()).pack(side="right")
@@ -4802,8 +4803,10 @@ def launch(sv_dir):
     variant_bar = ttk.Frame(dj_map_page)
     variant_bar.pack(fill="x")
     ttk.Label(variant_bar, text="Route").pack(side="left")
-    variant_pick = ttk.Combobox(variant_bar, state="readonly", width=28)
+    variant_pick = ttk.Combobox(variant_bar, state="readonly", width=35)
     variant_pick.pack(side="left")
+    bind_tip(variant_pick, ["Estimated routes use a reviewed order where available.",
+                            "Otherwise they follow list order and may double back."])
     def choose_variant(new=False):
         from tkinter import simpledialog
         entry = picked_entry()
@@ -5181,7 +5184,7 @@ def launch(sv_dir):
         zone, x, y = doors[0]
         return "%s %.1f, %.1f" % (zx.zones.get(zone) or "zone %d" % zone, x, y)
 
-    def fill_dungeons(force=False):
+    def fill_dungeons(force=False, requested=None):
         try:
             showing = notebook.select() in (str(dungeon_frame), str(raid_frame))
         except tk.TclError:
@@ -5255,7 +5258,7 @@ def launch(sv_dir):
                                    "Levels": (low, high), "Fit": (len(now), len(soon))},
                                   tags=(colour,))
             dungeon_rows[iid] = e
-            if e["name"] == dungeon_state["picked"]:
+            if e["name"] == (requested or dungeon_state["picked"]):
                 pick_iid = iid
             shown_rows += 1
         if not dungeon_tab.last_sort:
@@ -6373,7 +6376,12 @@ def launch(sv_dir):
         img = j.floor_image(name, floor)
         job = j, key, id(img)
         if job not in trace_jobs:
-            points = [(x, y) for x, y, _ in j.stops(name, floor)]
+            suggested = j.stops(name, floor)
+            recorded = routeorder.recorded(name, key[2], floor, suggested)
+            if recorded:
+                j._routes[key] = recorded
+                return recorded
+            points = [(x, y) for x, y, _ in suggested]
             if len(points) < 2:
                 j._routes[key] = []
                 return []
@@ -6459,13 +6467,18 @@ def launch(sv_dir):
         active = entry_notes.get("active_route", "My route")
         names = sorted(dungeonshare.variants(entry_notes), key=str.casefold)
         personal = map_state.get("personal") == (e["name"], map_source(e["name"]), active) and active in names
+        floor = current_floor()
+        steps = j.itinerary(e["name"]) if source == "journal" else []
+        authored = [s for s in steps if s["floor"] == floor]
+        forced = default_source.get() == "Estimated"
+        default_label = routeorder.label(authored, forced)
         if planning:
             label = dict(j.SOURCES).get(source, "No interior map")
-            route = active if personal else "Default"
+            route = active if personal else default_label
             credit = "  ·  " + journal.ATLAS_CREDIT if source == "atlas" else ""
             strategy_source.configure(text=f"{label}  ·  {route}{credit}", wraplength=max(150, floor_bar.winfo_width() - 340))
         empty_picture = source == "own" and not names
-        variant_pick.configure(values=["Draw your route" if empty_picture else "Default"]
+        variant_pick.configure(values=["Draw your route" if empty_picture else default_label]
                                + ["Personal: " + n for n in names],
                                state="disabled" if empty_picture else "readonly")
         variant_pick.current(names.index(active) + 1 if personal else 0)
@@ -6476,7 +6489,6 @@ def launch(sv_dir):
         if not personal:
             dj_edit.set(False)
 
-        floor = current_floor()
         if not j.floors(e["name"]):
             edit_button.state(["disabled"])
             dj_edit.set(False)
@@ -6518,10 +6530,8 @@ def launch(sv_dir):
 
         m = j.markers(e["name"], floor)
         own = own_route(e["name"], floor)
-        steps = j.itinerary(e["name"]) if source == "journal" else []
-        authored = [s for s in steps if s["floor"] == floor]
         show_own = personal
-        use_authored = not personal and default_source.get() != "Estimated" and authored
+        use_authored = not personal and not forced and authored
         stops = [tuple(p) for p in own] if own and show_own else None
         if use_authored and steps:
             labels = ["%d. Floor %d - %s" % (i, s["floor"], s.get("boss") or s.get("spot")
@@ -6574,7 +6584,12 @@ def launch(sv_dir):
             cx, cy = at(ent["x"], ent["y"])
             canvas.create_oval(cx - px(8), cy - px(8), cx + px(8), cy + px(8),
                                fill="#2fbf3a", outline="#000000", width=2)
-        bosses = ordered if planning else {b["name"]: (n, b) for n, b in enumerate(encounters(e).values(), 1)}
+        if planning:
+            bosses = ordered
+        else:
+            cards = encounters(e)
+            order = cards if personal else strategies.boss_order(j, e["name"], cards, estimated=forced)
+            bosses = {name: (i, cards[name]) for i, name in enumerate(order, 1)}
         pins = strategies.map_bosses(j, e["name"], floor) if planning else m.get("bosses")
         for spot in pins or ():
             if spot["floor"] != floor:
@@ -6637,6 +6652,8 @@ def launch(sv_dir):
             dj_map_note.configure(text=(
                 "Tracing suggested route…" if img and not legs and (e["name"], floor, source) not in j._routes else
                 "No suggested route on this floor." if not legs else
+                "Estimated loop using recorded turns." if e["name"] == routeorder.SITE and
+                routeorder.recorded(e["name"], source, floor, j.stops(e["name"], floor)) else
                 "Suggested route, traced from the picture%s." % (
                     ". Dashed lines mark untraced legs" if missing else "")))
         dj_reset.state(["!disabled"] if personal and own else ["disabled"])
@@ -10739,9 +10756,9 @@ def launch(sv_dir):
         notebook.select(raid_frame if raid else dungeon_frame)
         if raid != dungeon_state.get("raids", False):
             dungeon_tab_shown()
-        dungeon_state["picked"] = name
+        # Let show_dungeon detect the change and reset the floor and route.
         dungeon_state["dirty"] = True
-        fill_dungeons(True)
+        fill_dungeons(True, requested=name)
 
     def open_search(query=None, _event=None):
         query = search_var.get() if query is None else query

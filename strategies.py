@@ -3,6 +3,7 @@ from copy import deepcopy
 from urllib.parse import urlsplit
 
 import instanceref
+import routeorder
 
 
 DEFAULT = "Default"
@@ -167,7 +168,8 @@ def boss_order(journal, name, listed, routes=None, estimated=False):
         mapped.extend(pin["name"] for pin in pins)
         if routes is None:
             if not any(s["floor"] == floor for s in steps):
-                visits.extend(pin["name"] for pin in pins)
+                key = routeorder.floor_key(journal.source(name), floor, journal.floors(name)[floor - 1])
+                visits.extend(routeorder.arrange(name, key, [p["name"] for p in pins], str))
             continue
         for x, y in routes.get(str(floor), ()):
             distance, boss = min((((x - pin["x"])**2 + (y - pin["y"])**2, pin["name"])

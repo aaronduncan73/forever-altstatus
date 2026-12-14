@@ -1,5 +1,13 @@
 # What's new
 
+## Unreleased
+
+- Estimated routes follow reviewed visiting orders on Journal, matched Game
+  and Atlas floors. Authored paths and saved route variants keep their order.
+- Map and Strategy identify Journal-authored and estimated Defaults. The
+  Excavation Site loop visits Highland Horror before Relic Guardian and
+  returns to the entrance. Personal routes are unchanged.
+
 ## 1.48.0
 
 - **World map.** In Game style the app no longer draws its own zone outlines

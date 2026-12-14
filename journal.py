@@ -22,6 +22,7 @@ import os
 import re
 
 import luasv
+import routeorder
 
 FOLDER = "ForeverDungeonJournal"
 NOTES_FILE = "dungeon-notes.json"
@@ -653,12 +654,15 @@ class Journal:
     def stops(self, name, floor):
         """The suggested stops on a floor, in order: where you arrive (the
         entrance, or where the way down/up from the floor before comes out),
-        each boss on the floor as the addon lists them, then the way on to
-        the next floor. [(x, y, label)] in 0..1 map units."""
+        the floor's bosses in visiting order, then the way on or back. [(x, y, label)] in 0..1 map units."""
         source = self.source(name)
         floors = self.floors(name)
         if source == "atlas" and 1 <= floor <= len(floors):
-            return atlas_stops(floors[floor - 1]["legend"])
+            rows = floors[floor - 1]["legend"]
+            stops = atlas_stops(rows)
+            split = int(any(r.get("kind") == "e" and r.get("spots") for r in rows))
+            return routeorder.visits(name, routeorder.floor_key(source, floor, floors[floor - 1]),
+                                     stops[:split], stops[split:])
         m = self.markers(name, floor)
         out = []
         e = m.get("entrance")
@@ -669,15 +673,17 @@ class Journal:
         elif arrive:
             t = arrive[0]
             out.append((t["x"], t["y"], "From floor %d" % t["to"]))
-        for b in m.get("bosses") or ():
-            if b["floor"] == floor:
-                out.append((b["x"], b["y"], b.get("name") or "Boss"))
+        bosses = [(b["x"], b["y"], b.get("name") or "Boss")
+                  for b in m.get("bosses") or () if b["floor"] == floor]
+        info = floors[floor - 1] if 1 <= floor <= len(floors) else {}
+        key = routeorder.floor_key(source, floor, info)
+        end = []
         onward = [t for t in m.get("transitions") or ()
                   if t["floor"] == floor and t.get("order", t["to"] - floor) > 0]
         if onward and (source == "game" or floor < len(floors)):
             t = min(onward, key=lambda t: t.get("order", t["to"]))
-            out.append((t["x"], t["y"], "To floor %d" % t["to"]))
-        return out
+            end.append((t["x"], t["y"], "To floor %d" % t["to"]))
+        return routeorder.visits(name, key, out, bosses, end)
 
     def _grid(self, name, floor):
         """(width, height, cost per cell or None for a wall) for route finding.
@@ -698,8 +704,9 @@ class Journal:
         if stops is None:
             key = (name, floor, self.source(name))
             if key not in self._routes:
-                self._routes[key] = self.route(
-                    name, floor, [(x, y) for x, y, _label in self.stops(name, floor)])
+                suggested = self.stops(name, floor)
+                self._routes[key] = routeorder.recorded(name, key[2], floor, suggested) or self.route(
+                    name, floor, [(x, y) for x, y, _label in suggested])
             return self._routes[key]
         return trace(self._grid(name, floor), stops)
 

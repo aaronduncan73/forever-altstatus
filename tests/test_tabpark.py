@@ -22,7 +22,10 @@ class FakeUser32:
 @unittest.skipUnless(os.environ.get("DISPLAY") or os.name == "nt", "needs a display")
 class TabParkTest(unittest.TestCase):
     def setUp(self):
-        self.root = tk.Tk()
+        try:
+            self.root = tk.Tk()
+        except tk.TclError:
+            self.skipTest("no display")
         self.nb = ttk.Notebook(self.root)
         self.nb.pack()
         self.pages = []
