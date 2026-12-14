@@ -137,6 +137,325 @@ STRATEGIES = {
 }
 
 
+BARROW_SOURCES = (
+    ("Method", "https://www.method.gg/wow-forever/raids"),
+    ("ConquestCapped", "https://conquestcapped.com/guides/wow-forever/khalith-the-dreadspinner/"),
+    ("Kami Labs", "https://kami-labs.fr/en/wow-forever/profondeurs-des-saisons-wow-forever-guide-5-boss/"),
+    ("Warcraft Tavern", "https://www.warcrafttavern.com/forever/guides/barrow-deeps/"),
+)
+
+HYJAL_SOURCES = (
+    ("Method", "https://www.method.gg/wow-forever/raids"),
+    ("ConquestCapped", "https://conquestcapped.com/guides/wow-forever/the-wild-king/"),
+    ("Warcraft Tavern", "https://www.warcrafttavern.com/forever/guides/hyjal-summit/"),
+    ("Dving", "https://dving.net/guides/wow-forever-hyjal-summit-raid-guide"),
+)
+
+STRATEGIES.update({
+    "Barrow Deeps": {
+        "sources": BARROW_SOURCES,
+        "general": (
+            "A 10-player raid: about 2 tanks, 2 to 3 healers and 5 to 6 DPS. Entrances are in Mount Hyjal "
+            "(around 70, 62), Winterspring at the Ruins of Kel'Theril (around 51, 47) and a portal behind the "
+            "last boss of Blackmaw Hold.\n"
+            "Entering from Winterspring puts the easiest boss first; the Hyjal side leads to a harder fight "
+            "first.\n"
+            "The first five bosses are open. Del'lynar Songwood, Ravus and Darlissa, and Sonya Darkhallow sit "
+            "behind a door that needs the Brooch of the Wardens, built from shards those five bosses drop plus "
+            "pieces that need Honored with The Watchers. Tactics for those three aren't published yet."),
+        "trash": (
+            "The packs outside the raid hit harder than those inside. Pull carefully on the way in.\n"
+            "A December hotfix cut enemy melee damage here by a quarter."),
+        "bosses": {
+            "Chillhowl": {
+                "summary": "Stay spread 5 yards apart, swap tanks on Bitter Cold stacks, and be 20 yards out when the Blizzard ends.",
+                "abilities": (
+                    "Rime Slam: a heavy tank hit that stacks Bitter Cold (more damage from later slams).\n"
+                    "Snowlder Toss: a snowball that knocks back and hurts everyone within 5 yards of the target.\n"
+                    "Stalagmite Upheaval: two stalagmites travel under the ground to players and erupt (5 yards).\n"
+                    "Blizzard and Frigid Squall: damage over a wide area, then a 10-second pull inward.\n"
+                    "Furious Smash: when the Squall ends, hits everyone within 20 yards and leaves a frost puddle."),
+                "tank": "Swap when your Bitter Cold stacks get high and use defensives on later slams. After each Furious Smash, move him so the puddles stay near the room's edge.",
+                "melee": "Spread 5 yards apart. Run 20 yards out before the Squall ends.",
+                "ranged": "Spread 5 yards apart and be 20 yards from him as the Squall ends.",
+                "healer": "Spot-heal each Rime Slam; top up anyone a stalagmite is heading for; heal the raid through the Blizzard.",
+                "positioning": "Spread out; keep the boss near the walls so puddles don't fill the middle.",
+            },
+            "Elder Tangleclaw": {
+                "summary": "Kill his totems in priority order and save cooldowns for 30%, when all four totems appear.",
+                "abilities": (
+                    "Chain Lightning: bounces up to 5 times. Stand 5 yards apart.\n"
+                    "Earth Totem: brings small adds; they die with the totem.\n"
+                    "Fire Totem: pulses Flame Nova, which stacks more damage each time.\n"
+                    "Water Totem: traps a player in a bubble that hurts until broken.\n"
+                    "Wind Totem: his attacks speed up while it stands.\n"
+                    "At 30%: all four totems at once (an existing one heals to full)."),
+                "tank": "Pick up the Earth adds. Use defensives when the Wind Totem has him attacking fast.",
+                "melee": "Break bubbles on melee and healers, then the Fire Totem, then the Wind Totem, then the rest. Totems take only single-target damage.",
+                "ranged": "Hit each totem as it appears, in the same order. Stand 5 yards apart for Chain Lightning.",
+                "healer": "Keep the raid topped up against Flame Nova and the tank up against the Wind Totem. Save cooldowns for 30%.",
+                "notes": "One tank can be enough, which frees a DPS for totems.",
+            },
+            "Khalith the Dreadspinner": {
+                "summary": "Two spiders: tank Arrax in place, kite a slowed Khalith around him, cleave both down together.",
+                "abilities": (
+                    "Fixate: Khalith chases one player. Keep it slowed.\n"
+                    "Coiled Gallows: leaves web traps. Walk around them and free webbed players at once.\n"
+                    "Dreadful Pierce (Arrax): a big tank hit about every 15 seconds.\n"
+                    "Ruinous Blight (Arrax): raid damage, then a poison. Cleanse it.\n"
+                    "Berserk: if the fight runs long, Arrax hits much harder."),
+                "tank": "Hold Arrax still. Use a defensive or shield for each Dreadful Pierce, especially when Blight lands too. Don't chase Khalith.",
+                "melee": "Keep Khalith slowed (Hamstring, Crippling Poison, Frost Shock, Earthbind). Break webs, then return to Arrax and let cleave hit both.",
+                "ranged": "Keep the slow on Khalith, free webbed players, and focus Arrax.",
+                "healer": "Keep the tank high for Pierce. Split the poison cleansing so one healer stays on the tank. Nature resistance helps.",
+                "positioning": "Arrax in one spot; the fixated player walks circles around him so cleave catches both.",
+            },
+            "Well of Sorrow": {
+                "summary": "A damage race with a 4-minute enrage; keep someone in melee range and clear stacks in the green puddles.",
+                "abilities": (
+                    "Power Overwhelming: three players get free spells and haste, but growing damage that splashes 8 yards. Clear it in a green puddle when it gets high.\n"
+                    "Summon Tears: three elite adds. Dead Tears leave the green puddles.\n"
+                    "Merciless Flood: raid-wide frost damage.\n"
+                    "Hydraulic Press: an instant heavy hit on the tank.\n"
+                    "Violent Swell: rapid raid damage if nobody is in melee range."),
+                "phases": "No phases. At 4 minutes he enrages, which is almost always a wipe.",
+                "tank": "Pick up the Tears fast and always stay in melee range. Use a potion if a Press leaves you low.",
+                "melee": "Cleave the Tears near the boss, spreading the kills so puddles don't overlap. Stay 8 yards from others when you carry Power Overwhelming.",
+                "ranged": "Push damage hard, especially while empowered; hold the buff as long as you safely can.",
+                "healer": "Top the raid before each Flood and spot-heal the tank after Press. Frost resistance helps.",
+            },
+            "Amethrax": {
+                "summary": "Two tanks swap on every Crystal Breaker against a wall; the raid stays behind him and moves clockwise away from each amethyst.",
+                "abilities": (
+                    "Crystal Breaker (3 per cycle): a frontal cone, knockback and threat reset, with a stacking wound.\n"
+                    "Geode Pulse (2 in a row): arcane raid damage, then a short damage over time.\n"
+                    "Amethyst Attunement and Expulsion: each leaves an Unstable Amethyst that hurts anyone nearby."),
+                "phases": "One repeating cycle. The room slowly fills with amethysts, so the fight is a soft damage check.",
+                "tank": "Back to the wall. Swap after every Crystal Breaker (taunt straight after the cast); the first tank takes the 1st and 3rd. Defensives on the 3rd.",
+                "melee": "Stay behind him and move with the raid.",
+                "ranged": "Stay behind him and move clockwise with the raid after each amethyst.",
+                "healer": "Top the raid before each pair of pulses and spot-heal the tank on each Breaker.",
+                "positioning": "Tank at the room's edge; everyone else behind him, moving clockwise away from each new amethyst.",
+            },
+        },
+    },
+    "Hyjal Summit": {
+        "sources": HYJAL_SOURCES,
+        "general": (
+            "A 20-player raid. Bandalar guards the way up; after him the raid splits into three wings, and all "
+            "three must be cleared before the final run to Nythus the Dreambound and The Wild King.\n"
+            "Before you go: get the Shroud of the Winter Wilds potion from Evie Whirlbrew's quest in Everlook "
+            "for Darkwhisper Gorge, learn both Mount Hyjal flight points, and bring mana and healing potions, "
+            "nature and shadow protection, and food. Agree dispel and decurse assignments before Kathris and "
+            "Elder Minderel."),
+        "trash": (
+            "The Darkwhisper Gorge elites on the approach overwhelm lone travellers. Use the Shroud potion, and "
+            "have Hunters and Warlocks dismiss pets first.\n"
+            "A December hotfix cut enemy melee damage here by a quarter."),
+        "bosses": {
+            "Bandalar": {
+                "summary": "Face him away, tank his treants near him for cleave, dispel roots before Heaven's Wrath lands.",
+                "abilities": (
+                    "Force of Nature: seven treants at about 20 seconds, then every minute.\n"
+                    "Wild Slash: a frontal tank hit about every 20 seconds.\n"
+                    "Entangling Roots: roots a player shortly before Heaven's Wrath. Dispel at once.\n"
+                    "Heaven's Wrath: three players take heavy damage that splashes 10 yards. Spread within 5 seconds.\n"
+                    "Thorns Aura: melee take damage for hitting him."),
+                "tank": "Main tank faces him away and uses a cooldown for Wild Slash. Two add tanks gather the treants next to him.",
+                "melee": "Stay behind him. If you get Heaven's Wrath, move away within 5 seconds. Watch your health against Thorns.",
+                "ranged": "Spread 10 yards apart. Switch to treants once the tanks have them.",
+                "healer": "Two to three on the main tank, two on the add tanks. Dispel roots fast. Treants may come for you at first, so be ready with Blessing of Protection.",
+            },
+            "Time-Lost Battalion": {
+                "summary": "Three bosses in turn (Vaelorian, Basaltus, Astraea); the next wakes at 50% of the current one, twice round.",
+                "abilities": (
+                    "Vaelorian, Chaos Brand: the tank leaves fire under them for 8 seconds. Keep moving.\n"
+                    "Vaelorian, Fel Kindling: four players burn. Dispel quickly.\n"
+                    "Vaelorian, Metamorphosis: random hits that splash 10 yards for 10 seconds; taunt him back after.\n"
+                    "Basaltus, Boulder Toss: often lethal in the line he faces.\n"
+                    "Basaltus, Curse of the Mountain: roots and hurts a player before a Boulder Toss. Decurse at once.\n"
+                    "Astraea, Phasic Rend: tank damage that bursts on the raid when it ends.\n"
+                    "Astraea, Prismatic Aegis: a big shield that pulses raid damage. Break it fast; avoid the orbs.\n"
+                    "Astraea, Arcane Bloom: explodes and knocks back when dispelled. Move away first."),
+                "phases": "The next boss activates at 50% of the current one, and the current one goes idle at 40%. In the second round the next wakes at 10%. All three must reach 0.",
+                "tank": "The spare tank grabs adds and the next boss. Put your strongest tank on Basaltus both times.",
+                "melee": "Cleave adds at the boss once tanks have them. Don't switch to a new boss until the old one is idle.",
+                "ranged": "Kill adds quickly. Spread 10 yards during Metamorphosis. Get out of Boulder Toss lines.",
+                "healer": "Dispel Fel Kindling, decurse Curse of the Mountain, move Bloom targets out before dispelling, and heal through Aegis pulses.",
+            },
+            "Old Gloomlurker": {
+                "summary": "In thick mist, hunt down and kill each Mist-Forgotten Horror fast, away from the boss.",
+                "abilities": (
+                    "Unnerving Mist: you can't see beyond about 23 yards for the whole fight.\n"
+                    "Beseech the Mists: a Horror appears within 50 yards at about 30 seconds, then about every 45. It heals near the boss and damages the raid while alive.\n"
+                    "Gruesome Wail: physical damage to everyone within 30 yards every 15 to 20 seconds.\n"
+                    "Mournful Blow: knocks the tank back and wipes their threat."),
+                "tank": "Tank him in the middle and drag him away from each Horror. The off tank taunts after every Mournful Blow.",
+                "melee": "Help find and kill each Horror.",
+                "ranged": "Find the Horror and focus it completely.",
+                "healer": "Two go with the Horror hunters, two stay on the tanks. Heal through each Wail.",
+                "positioning": "Place raid markers round the edge before the pull to find your way in the mist.",
+            },
+            "Kathris the Haunted": {
+                "summary": "Interrupt Shriek, decurse seven players in time, and kill every ghost before it reaches her at 30, 20 and 10%.",
+                "abilities": (
+                    "Haunt: pulsing shadow damage on the raid.\n"
+                    "Shriek: must be interrupted, or the raid takes heavy damage and a 6-second silence.\n"
+                    "Tortured Mind: seven players cursed. Decurse within 12 seconds or they are mind-controlled.\n"
+                    "Shrouding Bolt: a heavy tank hit that makes the next one stronger. Swap after each.\n"
+                    "Soul Tether (30, 20, 10%): Soul Rip on 5, 8, then 10 players; each leaves a ghost that walks to her.\n"
+                    "Aura of Fear: anyone standing on her during Soul Tether is feared."),
+                "phases": "Intermissions at 30%, 20% and 10%. Each ghost spawned makes her shadow damage stronger, and each ghost that reaches her hurts the raid more.",
+                "tank": "Swap after every Shrouding Bolt. The off tank helps kill ghosts.",
+                "melee": "Interrupt Shriek. In intermissions, run far out with Soul Rip, stun ghosts and kill them.",
+                "ranged": "With Soul Rip, run far from her and loosely stack with other targets so the ghosts can be cleaved. Ghosts can be stunned but not slowed.",
+                "healer": "Decurse all seven Tortured Mind targets inside 12 seconds. Heal through Haunt and Soul Rip.",
+                "notes": "At 10% (10 ghosts) some raids prefer to burn her with the ghosts placed far away.",
+            },
+            "Elder Minderel": {
+                "summary": "Heal Ala'ro to full first, then dodge Cyclone, cleanse Bloom and burst him while Crystallized.",
+                "abilities": (
+                    "Phase 1, Thorns Aura: he takes almost no damage and reflects it until Ala'ro is healed.\n"
+                    "Cyclone: goes out in the direction he faces and back; stuns and cuts healing taken.\n"
+                    "Moonfire: arcane damage spread across the raid.\n"
+                    "Faerie Fire: cuts the tank's armour and resistances. Swap tanks.\n"
+                    "Enfeeble: a curse that hits after 10 seconds. Remove it.\n"
+                    "Bloom: a heavy nature poison. Cure it immediately.\n"
+                    "Wither: a disease that slows. Cure it.\n"
+                    "Crystallize: he is stunned for 10 seconds and takes more fire damage."),
+                "phases": "Phase 1: heal Ala'ro while adds keep arriving. Phase 2 starts when Ala'ro is full and Minderel's Thorns Aura drops.",
+                "tank": "One tank on each Huntress, kept apart; a third gathers the Sentinels and Talon druids. Swap on Faerie Fire and turn him so Cyclone misses the raid.",
+                "melee": "Kill Druids of the Claw first. Step away from a Huntress while she channels Lunar Rage. Save cooldowns for Crystallize.",
+                "ranged": "Handle adds on the ice platforms. Fire casters hold cooldowns for Crystallize.",
+                "healer": "Heal Ala'ro first. Then remove Enfeeble, cure Bloom and Wither, and top up before each Cyclone.",
+                "positioning": "Fight on the snow in the middle; keep adds out of the water or they reset.",
+            },
+            "Council of Thorns": {
+                "summary": "Four druids share one health pool: one tank each, kept 20 yards apart, interrupt Tranquility and switch off Barkskin.",
+                "abilities": (
+                    "Hurricane (Sendariel): nature damage and a slow within 40 yards. Leave it at once.\n"
+                    "Enfeeble: a curse; remove it within 10 seconds.\n"
+                    "Bloom: a nature poison; cure it quickly.\n"
+                    "Barkskin: that druid takes 75% less damage. Hit another.\n"
+                    "Berserk (melee druid): attacks much faster and harder until removed.\n"
+                    "Tranquility (healer druid): heals the council. Interrupt every cast.\n"
+                    "Shared buffs: druids within 20 yards of each other strengthen each other.\n"
+                    "Treants: keep coming throughout."),
+                "phases": "No phases. All four die together when the shared bar empties.",
+                "tank": "Four tanks, one per druid, kept over 20 yards apart. Cooldowns on the melee druid's Berserk. Spare tanks collect treants.",
+                "melee": "Interrupt Tranquility and leave Hurricane right away. Stay out of 20 yards of Starsong.",
+                "ranged": "Hit the skull-marked druid; spread damage over time on the others; switch off Barkskin. Hunters can Tranquilizing Shot the Berserk.",
+                "healer": "Split by tank, one or two on the raid; send the strongest single-target healer with Sendariel. Cure Bloom and remove Enfeeble in time.",
+                "positioning": "Sendariel and his tank far from the raid; the other three up the ramp, more than 20 yards apart.",
+            },
+            "The Wild King": {
+                "summary": "The last boss: break tombs, kill Wild Spirits before they arrive, swap tanks on each bleed, and stay out of green pools.",
+                "abilities": (
+                    "Dire Laceration: a bleed that halves the tank's healing. Swap each time.\n"
+                    "Dreamfall: damage over time on the raid. Top up first.\n"
+                    "Silken Tomb (spider): webs about five players. Stack and break them together.\n"
+                    "Charge (thunder lizard): charges a player and slams. Don't clump at the boss.\n"
+                    "Fear (raven): fears four or five players. Tremor Totem helps.\n"
+                    "Convoke the Spirits: spirits fixate players and explode on arrival (20 yards).\n"
+                    "Assimilation: green pools that hurt players and heal him.\n"
+                    "Chain Lightning (Wild Form): from the tank to nearby players."),
+                "phases": "Phase 1: animal forms. Phase 2: Wild Spirits join. Phase 3 at about 45%: Wild Form with pools, Chain Lightning and a poison to dispel.",
+                "tank": "Swap on every Dire Laceration. In Wild Form, hold him far from the raid and out of pools; a Grounding Totem helps.",
+                "melee": "Break tombs first; kill spirits; avoid pools. Save cooldowns for Wild Form.",
+                "ranged": "Kill spirits before they reach their target; break tombs; don't stand close together during charges.",
+                "healer": "Top up before Dreamfall, heavy heals on the bleeding tank, dispel the poison fast in the last phase.",
+                "notes": "Shamans: Tremor, Grounding and Nature Resistance totems all help here.",
+            },
+            "Ancient of Decay": {
+                "summary": "Face the breath away and swap at 2 stacks; dispel Mycosis only in the agreed spot, and stay off mushroom patches.",
+                "abilities": (
+                    "Rotting Breath: a frontal cone that cuts healing taken; it stacks.\n"
+                    "Putrid Strike: a tank hit, dangerous with high Breath stacks.\n"
+                    "Mycosis: two players take nature damage until dispelled; dispelling leaves a mushroom patch.\n"
+                    "Spore-Scarred: standing on a patch stacks nature damage taken and re-applies Mycosis.\n"
+                    "Putrefaction: every 30 to 40 seconds, exploding mushrooms grow under players."),
+                "tank": "Two or three tanks; swap every 1 or 2 Breath stacks. Move him away from the dispel side as patches build up.",
+                "melee": "Stack behind him. Move as little as possible during Putrefaction.",
+                "ranged": "Stack as agreed. With Mycosis, go to the dispel side first.",
+                "healer": "Dispel Mycosis only in the agreed spot. Expect lower healing on high-stack tanks.",
+            },
+            "Sylvestris Dusksong": {
+                "summary": "She and her Stormwraith share health; spread for Ricochet, dodge arrows, switch to the bird during Elune's Grace.",
+                "abilities": (
+                    "Charged Shot: a big hit on her target. Shield or cooldown.\n"
+                    "Ricochet: an arrow that bounces to up to 20 players. Ranged spread out.\n"
+                    "Rain of Arrows: damage where arrows fall. Move out.\n"
+                    "Elune's Grace: she takes almost no damage. Hit the Stormwraith.\n"
+                    "Stormwraith charges: debuffs on random players. Dispel what you can."),
+                "phases": "To about 75%: her alone. About 75%: the Stormwraith lands. About 50%: she mounts it; one target to burn.",
+                "tank": "Main tank holds her through Charged Shot. Off tank takes the bird when it lands and keeps it beside her.",
+                "melee": "Stack on the target and cleave once she mounts. Switch to the bird during Elune's Grace.",
+                "ranged": "Spread for Ricochet, leave Rain of Arrows, damage the bird during Elune's Grace.",
+                "healer": "Pre-heal the tank before Charged Shot; group heals for Ricochet and the lightning; dispel charge debuffs.",
+            },
+            "Gharalis the Abyssal": {
+                "summary": "Collect four Pearls of Elune underwater to start; swap tanks on Vicious Bite and clear Miasma in the water.",
+                "abilities": (
+                    "Vicious Bite: a huge tank hit and bleed about every 20 seconds. Swap each time.\n"
+                    "Boiling Scream: raid damage and a 30-second damage over time; heal through it.\n"
+                    "Rotting Spit: three players leave acid pools. Spread and move out.\n"
+                    "Reeking Miasma: three players get a damage over time and a slow; step into the water to clear it."),
+                "phases": "One guide describes a second enemy rising for 30 seconds when he dies; if it isn't pushed to 40% in time he returns at full health and stronger. Check this on the night.",
+                "tank": "Swap on every Vicious Bite. Keep him near the water so Miasma is easy to clear.",
+                "melee": "Stay near the water and don't stack Rotting Spit pools.",
+                "ranged": "Stay near the water and spread for Rotting Spit.",
+                "healer": "Heal through Boiling Scream; prioritise players with Miasma.",
+                "notes": "Water Breathing, Unending Breath or Aquatic Form help with the pearls. Avoid the packs guarding them.",
+            },
+            "Anara Chillwind": {
+                "summary": "Take marks behind the raid before dispelling, move as a clockwise stack for Starfall, and kill her before Singularity.",
+                "abilities": (
+                    "Lunar Mark: six players take arcane damage until dispelled; dispel them behind the raid, which leaves a slowing star.\n"
+                    "Starfall: stars land where players stood. Move a little clockwise together.\n"
+                    "Lunar and Umbral Fire: tank debuffs that hurt nearby players when dispelled. Swap, run across the ring, then dispel.\n"
+                    "Lunar Cascade (about 50%): three knockback waves; heal through or stand under the bridge.\n"
+                    "Umbral Mark: like Lunar Mark, but dispelling leaves a mass that pulls players and stars in.\n"
+                    "Singularity (about 2:30 into phase 2): a 15-second pull that kills anyone dragged in."),
+                "phases": "Phase 1: arcane, to about 50%. Phase 2: shadow, until she dies. Many raids kill her before Singularity.",
+                "tank": "Hold her outside the inner ring, right of the bridge. Swap on Lunar or Umbral Fire and run across the ring before it's dispelled.",
+                "melee": "Stay loosely stacked behind her; move with the raid for Starfall.",
+                "ranged": "Stack loosely behind her; with a mark, step to the back edge before the dispel. Spread far out before Singularity.",
+                "healer": "Dispel marks once the target is clear of the raid, not later. Heal through the Cascade.",
+            },
+            "Tracker Stillwind": {
+                "summary": "Tank him in the middle of the plateau; walk away from new traps, stand close to narrow Multi-Shot, and stop for Howling Wind.",
+                "abilities": (
+                    "Multi-Shot: a 4-second cone at a player. Step out; standing close keeps it narrow.\n"
+                    "Freezing Arrow: traps arm after 3 seconds and last all fight. Walk away from yours and never step on one.\n"
+                    "Howling Wind: pushes the raid; being blown off the plateau kills. He's immune while it blows.\n"
+                    "Serrated Barb: a heavy bleed on a random player.\n"
+                    "Pierce Armor: cuts the tank's armour. Swap.\n"
+                    "Biting Chill: light frost damage and a slow."),
+                "phases": "No phases. The last 20% is a damage check once traps cover most of the plateau; save cooldowns and potions.",
+                "tank": "Hold him mid-plateau, far from edges and the entrance. Swap on every Pierce Armor and don't drag him onto traps.",
+                "melee": "Stay at his side and step out of Multi-Shot with the group.",
+                "ranged": "Stand closer than usual. Stop attacking and walk into the wind during Howling Wind.",
+                "healer": "Keep the Barb target up and top up frozen players before the next Multi-Shot.",
+            },
+            "Nythus the Dreambound": {
+                "summary": "Spread in small groups for Emerald Lightning, kill brambles fast, and burn him in the stun after Unstable Dream.",
+                "abilities": (
+                    "Breath of Decay: a stacking frontal breath on the tank. Face it away; swap at two stacks.\n"
+                    "Emerald Lightning: a chain that grows with each jump. Spread in small groups with wide gaps.\n"
+                    "Crushing Brambles: brambles trap players and kill them if the cast finishes. Kill or stun them.\n"
+                    "Unstable Dream: heavy raid damage, but healers get haste and mana.\n"
+                    "After the Dream: he is stunned for about 10 seconds and takes double damage."),
+                "phases": "Phase 1: lightning and brambles while his energy fills. Phase 2 at full energy: the Dream, then the stun. Usually once per kill.",
+                "tank": "Hold him at the side of the room, facing away. Swap every two Breath stacks.",
+                "melee": "Kill or stun brambles first. Save cooldowns for the stun window. Don't stand between two groups.",
+                "ranged": "Kill brambles first, then the boss. Use cooldowns and potions in the stun window.",
+                "healer": "Keep everyone topped before each Emerald Lightning. Spend freely during the Dream.",
+            },
+        },
+    },
+})
+
+
 def strategy(instance):
     """A fresh Default strategy set for the instance, or None."""
     data = STRATEGIES.get(instance)
