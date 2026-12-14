@@ -2,10 +2,10 @@
 
 ## Unreleased
 
-- **Default strategies.** Excavation Site: Wetlands, Onyxia's Lair, Barrow
-  Deeps (first five bosses), Hyjal Summit (all 13) and the dungeons up to
-  Uldaman have a full Default set: the way through, trash and a card for each boss, written
-  as short summaries from several guides, credited and linked.
+- **Default strategies.** Every dungeon and raid now has a full Default set:
+  the way through, trash and a card for each boss, written as short summaries
+  from several guides, credited and linked. Barrow Deeps covers its first five
+  bosses; the three gated ones have no published tactics yet.
 
 - **Learn, Lead and Brief.** Share assignment slots with a strategy, keep
   five nights of names locally and copy chat lines for a boss or the run.
