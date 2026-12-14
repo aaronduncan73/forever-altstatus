@@ -918,6 +918,170 @@ STRATEGIES.update({
 })
 
 
+_TROLL = "One of the six altar trolls; all must die before Jammal'an. Low health and stunnable: tank and spank, interrupt casts."
+
+STRATEGIES.update({
+    "Zul'Farrak": {
+        "sources": _w("zulfarrak"),
+        "general": ("North-west Tanaris (about 39, 20). Rough order: Zerillis (rare), Theka the Martyr, Antu'sul through "
+                    "the cracked wall, Witch Doctor Zum'rah, Dustwraith (rare), the stairs event with Nekrum and "
+                    "Sezz'ziz, Sergeant Bly, Chief Ukorz Sandscalp behind the door Weegli blasts, Hydromancer "
+                    "Velratha, Gahz'rilla (ring the gong with the Mallet of Zul'Farrak), Sandarr Dunereaver on the "
+                    "way out. Talk to Weegli Blastfuse before Bly, or you lose the way to Ukorz."),
+        "trash": ("Patrolling elites round Antu'sul's cave: clear them first.\n"
+                  "Shadowpriests circle the altar near Zerillis."),
+        "bosses": {
+            "Theka the Martyr": _c("Dispel Fevered Plague; stun him near 30% to stop his transform.",
+                                   "Theka Transform: immune to physical and shadow damage for 30 seconds."),
+            "Antu'sul": _c("Pull him out of his cave; interrupt his heals and kill the adds and totems.",
+                           "Summons broodlings and servants; two heals; totems."),
+            "Witch Doctor Zum'rah": _c("Kill zombies first, a physical DPS on the totems, interrupt Shadow Bolt.",
+                                       healer="Stay at the top of the stairs."),
+            "Nekrum Gutchewer": _c("Kill him first; interrupt Sezz'ziz's heals on him."),
+            "Shadowpriest Sezz'ziz": _c("Switch to him after Nekrum; stun and interrupt his heals.",
+                                        "Psychic Scream.", healer="Stay at maximum range."),
+            "Sergeant Bly": _c("Talk to Weegli first. Kill Murta (healer), then Oro (caster), then Raven, then Bly."),
+            "Hydromancer Velratha": _c("Clear the area, interrupt her and kill totems as they appear."),
+            "Gahz'rilla": _c("Ring the gong; tank in the pool or wedge the group under the ruin so the slam can't throw you far.",
+                             "Gahz'rilla Slam: knocks everyone back (fall damage).",
+                             healer="Keep everyone topped up; he has lots of health."),
+            "Zerillis": _c("A rare: pull him round a corner to a safe spot."),
+            "Sandarr Dunereaver": _c("Pull him alone; tank and spank."),
+            "Dustwraith": _c("A rare: control his adds and focus him."),
+            "Ruuzlu": _c("Kill him before Ukorz."),
+            "Chief Ukorz Sandscalp": _c("Tank him facing a wall; melee stay out of the front, healers out of melee.",
+                                        "Cleave."),
+        },
+    },
+    "Alcaz Prison": {
+        "sources": _w("alcaz-island-prison"),
+        "general": ("The basement of a large building on Alcaz Island (about 75, 15); take the hill path left from the "
+                    "dock. Order: Tidemistress Ca'zass straight ahead; Overseer Wrex to the left (his keyring opens "
+                    "the right side); Katerina the Cleaner down the lower corridor; Zarla Ober (Blazeroar) in the big "
+                    "chamber; The Questioner behind the barred door on the way out."),
+        "trash": ("Strashaz Soldiers charge distant players.\n"
+                  "Strashaz Enchantresses Polymorph: interrupt.\n"
+                  "Slavering Hounds stack a disease: bring a dispel."),
+        "bosses": {
+            "Tidemistress Ca'zass": _c("Kill her two Enchantresses first, interrupt Frostbolt Volley and Polymorph, move out of Blizzard."),
+            "Overseer Wrex": _c("Let him patrol away, clear the cells round him, then pull him alone.",
+                                notes="He drops the keyring for the right side."),
+            "Katerina the Cleaner": _c("Kill her two Chaplain priests first; she backstabs random players but hits lightly."),
+            "Blazeroar": _c("Zarla Ober casts fire, then becomes Blazeroar: face the breath away and bring fear protection.",
+                            "Fireball and Flamestrike, then fire breath and fear.",
+                            tank="Turn the breath away from the group."),
+            "The Questioner": _c("Kill the adds round him; interrupt Drain Life."),
+        },
+    },
+    "Maraudon": {
+        "sources": _w("maraudon"),
+        "general": ("Through the Stone Door in the Valley of Spears, Desolace (about 38, 58). Purple wing (left, "
+                    "crystals purple): Tinkerer Gizlock, Lord Vyletongue. Orange wing (right): Noxxion, Razorlash. "
+                    "Poison Falls: Celebras the Cursed, Meshlok (rare). Earth Song Falls (the Scepter of Celebras "
+                    "teleports you): Landslide, Rotgrip, Princess Theradras."),
+        "trash": ("Level 40+ elites in the outer caves.\n"
+                  "Clear the hydras in Rotgrip's pool first."),
+        "bosses": {
+            "Noxxion": _c("Pull it onto land; kill each split one at a time, then the boss."),
+            "Razorlash": _c("Face it away; healers watch the Puncture bleed.", "Puncture and Cleave."),
+            "Lord Vyletongue": _c("Stack on the tank, kill him first, control his two adds; restack after Blink.",
+                                  "Smoke Bomb (stun), Blink, Multi-Shot."),
+            "Meshlok the Harvester": _c("A rare: face it away; ranged spread at maximum range.", "War Stomp."),
+            "Celebras the Cursed": _c("Focus Celebras (killing adds brings more) and interrupt.",
+                                      "Summons adds; Entangling Roots; Twisted Tranquility."),
+            "Landslide": _c("Tank against a wall and focus Landslide; his Shardlings vanish when he dies.",
+                            "Heavy hits, knockback, stuns; summons Shardlings.",
+                            healer="Heal from maximum range."),
+            "Tinkerer Gizlock": _c("Face him away; healers and melee stand in melee range so he can't Shoot.",
+                                   "Shoot, Goblin Dragon Gun, Bomb."),
+            "Rotgrip": _c("Pull him to the surface; tank uses cooldowns on Fatal Bite; nobody pulls threat.",
+                          "Fatal Bite: a bleed; heavy melee.",
+                          notes="Unending Breath or Water Breathing help."),
+            "Princess Theradras": _c("Tank at the back of the platform; break her fear; healers and ranged at maximum range.",
+                                     "Repulsive Gaze (fear), Dust Field (push back), Boulder."),
+        },
+    },
+    "Sunken Temple": {
+        "sources": _w("sunken-temple"),
+        "general": ("In the lake in the Swamp of Sorrows. Through the Broken Hall, Hall of Masks, Den of the Caller, Hall "
+                    "of Ritual and Hall of Bones to the portal. Inside: summon Atal'alarion at the six shrines; kill the "
+                    "six altar trolls to open Jammal'an and Ogom; then Dreamscythe and Weaver, Morphaz and Hazzas, and "
+                    "the Shade of Eranikus. Avatar of Hakkar needs the Ancient Egg quest chain."),
+        "trash": ("Dragonkin and Atal'ai Deathwalkers: clear the dragonkin before Jammal'an and the Shade, or they join.\n"
+                  "Don't jump into the Pit of Refuse from above: the fall can kill."),
+        "bosses": {
+            "Altar Bosses": _c("Six trolls on the top ring must die before Jammal'an; all low health and stunnable."),
+            "Gasher": _c(_TROLL, "Dual wield, fast attacks."),
+            "Hukku": _c(_TROLL, "Shadow Bolt; summons pets."),
+            "Loro": _c(_TROLL, "Shield Spike."),
+            "Mijan": _c(_TROLL, "Healing Ward totem: kill it."),
+            "Zolo": _c(_TROLL, "Chain Lightning; skeleton totems."),
+            "Zul'Lor": _c(_TROLL, "Frailty lowers your stats."),
+            "Atal'alarion": _c("Click the shrines South, North, South-west, South-east, North-west, North-east; tank him facing a wall.",
+                               "Sweeping Slam: a frontal cone with knockback (fall damage).",
+                               ranged="Stay far back."),
+            "Morphaz & Hazzas": _c("They come together after Weaver and Dreamscythe: tank against a wall and stay out of the front."),
+            "Jammal'an the Prophet": _c("Kill Ogom first; spread for Flamestrike and the Hex; dispel and decurse.",
+                                        "Flamestrike; Hex of Jammal'an turns a player berserk; Shadow Word: Pain; Curse of Weakness."),
+            "Ogom the Wretched": _c("Kill him before Jammal'an; a strong physical DPS or off tank on him."),
+            "Dreamscythe & Weaver": _c("They patrol together after Jammal'an: pull one at a time, tank against a wall facing away."),
+            "Shade of Eranikus": _c("Clear all dragonkin; face him away; Deep Slumber hits the top-threat player.",
+                                    "Corrosive Acid Breath (frontal), Deep Slumber, War Stomp.",
+                                    tank="Let a pet or second tank take the first Slumber; Grounding Totem blocks it."),
+            "Avatar of Hakkar": _c("Kill four Bloodkeepers and use their blood on the braziers; stack on the wall before the last one; control mind-controlled players.",
+                                   "Cause Insanity (mind control); Shadow Word: Pain; Curse of Tongues.",
+                                   healer="Dispel and decurse."),
+        },
+    },
+    "Blackmaw Hold": {
+        "sources": _w("blackmaw-hold"),
+        "general": ("A furbolg tunnel in Azshara (about 39, 33); the portal is deep inside. Outside: Impaan at Defiled "
+                    "Peak (Mopes may follow), Withermaw in Festering Grotto (Tunnelweb Matriarch may lurk), Bonesnout "
+                    "in his thicket (Moontouched Wanderer may be south-east). Inside: Unbound Spirit, Elder Shaman "
+                    "Bloodmane, Gortek (possible), Blackmaw Behemoth with Clawbert, then Varrox Bleakhoof in the pool "
+                    "behind. A Barrow Deeps portal is behind Varrox."),
+        "trash": ("Nets root and fears break positioning; expect diseases and damage over time.\n"
+                  "Bloated Grizzlies explode with disease: kill them away from the group.\n"
+                  "Legashi Plaguebringers summon rat swarms that can't be interrupted: kill fast or hard-control."),
+        "bosses": {
+            "Impaan the Imprisoner": _c("Kill his imps as they appear."),
+            "Bonesnout the Unbroken": _c("Kill the four Ritualists first (each gives him 25% resistance); his stomp stuns everyone close."),
+            "Withermaw": _c("The tank grabs the Flesh Maggots; bring fear and disease counters.",
+                            "Flesh Maggots; Fear; diseases."),
+            "Elder Shaman Bloodmane": _c("Kill the Devotees first; interrupt Chain Lightning.",
+                                         "Two Feral Spirits; Chain Lightning; Purge."),
+            "Blackmaw Behemoth": _c("Kill Clawbert first (he heals the Behemoth); interrupt Bestial Roar and Thunder Roar.",
+                                    "Spins Clawbert for area damage; Thunder Roar stuns."),
+            "Unbound Spirit": _c("Talk to Elder Bramblesnap; kill the spiders, wolves and bears while breaking the three totems, then the boss."),
+            "Varrox Bleakhoof": _c("Crimson Wrest pulls a player in to explode: the tank places him so the blast and void zone hit few.",
+                                   "Crimson Wrest: the pulled player explodes and leaves a void zone."),
+        },
+    },
+    "Shaper's Terrace": {
+        "sources": _w("shapers-terrace"),
+        "general": ("Un'Goro Crater, on the hill above Marshal's Refuge (about 48, 6). One clockwise loop from the pond: "
+                    "Cinder, Titanosaur, Snowtalon, Tor'Rel and Izha'Rel, Vitrix, Direhorn Matriarch, Thunderhoof, "
+                    "Venomridge, Bolt, then Nanaya at the Pillar of Assimilation."),
+        "trash": ("Fire elementals on the path to Cinder; raptors on the way to the twins.\n"
+                  "A narrow ledge by the lake: falling off exits the dungeon.\n"
+                  "Stone Guardians at the Pillar."),
+        "bosses": {
+            "Titanosaur": _c("Clear the arena first; Tremor Totem makes its fear easy.", "Periodic fear."),
+            "Venomridge": _c("Poison Cleansing Totem, dispels, or heal through it.", "Poisons the whole party."),
+            "Thunderhoof": _c("Interrupt its lightning; nature resistance helps otherwise."),
+            "Direhorn Matriarch": _c("Clear adds; group near her but never behind her.", "Tail sweep behind; charges random players."),
+            "Cinder": _c("Clear the fire elementals; fire resistance helps."),
+            "Bolt": _c("Ranged and healers spread so Chain Lightning can't jump.", "Instant Chain Lightning."),
+            "Snowtalon": _c("Pull it out of the panel cave and face it away.", "Frost Nova and Cone of Cold."),
+            "Vitrix": _c("Can one-shot groups early on; placing the crystals is enough to go on, so it can be skipped."),
+            "Izha'Rel and Tor'Rel": _c("Kill Tor'Rel (fire) first; Izha'Rel has Frost Armor. Raptor adds come at low health."),
+            "Nanaya": _c("She takes on crystal powers: Blizzard from blue, Chain Lightning from yellow; stuns around her.",
+                         "Energize: changes damage type; area stun."),
+        },
+    },
+})
+
+
 def strategy(instance):
     """A fresh Default strategy set for the instance, or None."""
     data = STRATEGIES.get(instance)
