@@ -37,6 +37,18 @@ def owner(roster, saved):
     return None
 
 
+def shared_pick(roster, saved, visible, current=None, everyone=None):
+    """Resolve an explicit choice without displacing a local group view.
+
+    Return None when the tab should keep its pick. Resolve against the whole
+    roster before filtering, so a hidden namesake cannot change ownership.
+    """
+    if everyone is not None and current == everyone:
+        return None
+    who = owner(roster, saved) if saved else None
+    return who if who in visible else None
+
+
 def by_label(roster, mapping):
     """{saved key: v} -> ({name shown: v}, {key: v} for entries that aren't
     one of the roster's characters)."""

@@ -1565,11 +1565,10 @@ class ZoneXP:
         (questID, name, instance name): they are done inside it, so they stay
         out of the outdoor route. `finished` is the log quests whose objectives
         are done (companion addon): those go to their hand-in, dungeon or not,
-        and their entries carry "ready": True. `journey(pos, hub)` -> minutes
-        or None, when given, times travel between zones (flights, boats and
-        known flight points) instead of a flat ZONE_CHANGE."""
+        and their entries carry "ready": True. `journey(pos, hub)` may
+        return a travel plan, legacy minutes or None. Only an actual plan
+        is attached to the hub as "journey" for directions."""
         self.quests()
-        self._journey = journey
         rewards = rewards or {}
         todo, counted = self._open_quests(cls, race, level, done, above)
         done = set(done)
@@ -1645,7 +1644,7 @@ class ZoneXP:
                                   and self.ready(self._all[f], after)})
                 extra = sum(self.xp_at(f, level) for f in unlocks
                             if self.top_zone(self._all[f]["zone"]) == hub["zone_id"])
-                travel = self._travel(pos, hub)
+                travel = self._travel(pos, hub, journey)
                 minutes = sum(e["minutes"] for e in hub["quests"]) + 5
                 xp = sum(e["xp"] for e in hub["quests"])
                 if not xp:
@@ -1714,17 +1713,28 @@ class ZoneXP:
                              "quests": [e]})
         return hubs
 
-    def _travel(self, pos, hub):
+    def _travel(self, pos, hub, journey=None):
+        hub.pop("journey", None)
         if not pos:
             return self.ZONE_CHANGE / 2.0
-        if pos[0] != hub["zone_id"] or pos[1] is None:
-            timed = None
-            if getattr(self, "_journey", None) and pos[1] is not None:
+        if None in pos[1:3]:
+            return self.ZONE_CHANGE
+        if pos[0] != hub["zone_id"]:
+            # Do not retain a panel's cache on the long-lived ZoneXP reader.
+            planner = journey or getattr(self, "_journey", None)
+            if planner:
                 try:
-                    timed = self._journey(pos, hub)
+                    result = planner(pos, hub)
+                    if isinstance(result, dict):
+                        minutes = result["seconds"] / 60.0
+                        if result.get("legs"):
+                            hub["journey"] = result
+                        return minutes
+                    if result is not None:
+                        return float(result)
                 except Exception:
-                    timed = None
-            return float(self.ZONE_CHANGE if timed is None else timed)
+                    pass  # optional map data unavailable
+            return self.ZONE_CHANGE
         return math.hypot(pos[1] - hub["x"], pos[2] - hub["y"]) * self.TRAVEL_PER_UNIT
 
     def quests(self):

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Pick a character once for Characters, Equipment, Zones, Dungeons, Raids,
+  Professions, Reputation and Bags. Everyone views stay local. The app
+  remembers your character when it closes.
+- What next shows the walks, flights and crossings behind travel times.
+  Open a planned stop on its outdoor map to see the route.
 - Every boss card in the Default strategies now has abilities to watch and
   advice for Tank, Melee, Ranged and Healer. Brooch-gated Barrow Deeps
   bosses are marked untested.

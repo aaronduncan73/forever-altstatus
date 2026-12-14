@@ -515,9 +515,26 @@ def launch(sv_dir):
                     pass
         return out
 
-    # One character is "picked" across the Equipment and Zones tabs: choose
-    # someone on either and the other follows.
-    focus = {"who": None, "equip": None}
+    # Only user choices publish a key. Rebuilding a hidden tab must not
+    # turn its temporary first-row fallback into a new shared selection.
+    focus = {"key": settings.get("current_character"), "equip": None, "zones": None}
+
+    def choose_character(who):
+        if who in visible():
+            focus["key"] = char_key(who)
+
+    def current_character(current=None, everyone=None):
+        return identity.shared_pick(by_name, focus["key"], visible(), current, everyone)
+
+    def select_row(table, who):
+        tree = table.tree
+        for iid in tree.get_children():
+            if tree.set(iid, "Character") == who:
+                if tree.selection() != (iid,):
+                    tree.selection_set(iid)
+                    tree.focus(iid)
+                    tree.see(iid)
+                break
 
     def select_in(listbox, name):
         names = listbox.get(0, "end")
@@ -1009,7 +1026,7 @@ def launch(sv_dir):
     doll_shown = {"name": None, "fetched": set()}
 
     def show_character(name):
-        focus["who"] = focus["equip"] = name
+        focus["equip"] = name
         draw_doll(name)
         if by_name.get(name):
             show_upgrades(name)
@@ -1132,14 +1149,16 @@ def launch(sv_dir):
     def on_pick(_event=None):
         picked = chooser.curselection()
         if picked:
-            show_character(chooser.get(picked[0]))
-            select_in(zone_chooser, focus["who"])
+            name = chooser.get(picked[0])
+            choose_character(name)
+            if focus["equip"] != name:
+                show_character(name)
 
     chooser.bind("<<ListboxSelect>>", on_pick)
 
     def fill_equipment():
         picked = chooser.curselection()
-        current = chooser.get(picked[0]) if picked else None
+        current = current_character() or (chooser.get(picked[0]) if picked else None)
         chooser.delete(0, "end")
         names = visible()
         for name in names:
@@ -2121,9 +2140,9 @@ def launch(sv_dir):
         whichever of the Equipment or Zones tabs is showing."""
         if notebook.select() == str(zone_frame):
             return zone_picked() or picked_character()
-        if notebook.select() != str(equip_frame) and focus["who"] in by_name:
-            return focus["who"]               # Characters, Bags and the rest
-        return picked_character() or zone_picked()
+        if notebook.select() == str(equip_frame):
+            return picked_character() or zone_picked()
+        return current_character() or picked_character() or zone_picked()
 
     # ---- details panel ------------------------------------------------------
     # Items, quests and places open here, docked on the right of the main
@@ -2157,6 +2176,7 @@ def launch(sv_dir):
     drawer_text.pack(side="left", fill="both", expand=True)
     style_text(drawer_text)
     drawer_text.tag_configure("hang", lmargin2="80p")    # wrapped lines stay in column
+    drawer_text.tag_configure("directions", foreground=theme.DIM, lmargin2=0)
     nav = {"stack": [], "open": False}   # stack of (key, title, reopen)
 
     def wm_geometry():
@@ -2590,9 +2610,7 @@ def launch(sv_dir):
         rich_text(text, parts)
 
     def quest_journey(zx, row, who):
-        """minutes(pos, hub) between quest hubs in different zones, by the
-        flights, boats and walks the outdoor directions use (with `who`'s known
-        flight points), or None when the map data is missing."""
+        """Plan inter-zone journeys using this character's known flight points."""
         from pathlib import Path
         import travel
         try:
@@ -2604,24 +2622,7 @@ def launch(sv_dir):
             return None
         side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
         level = row.get("level") or 1
-        known = known_fp(om, who)
-        cache = {}
-
-        def spot(zone_id, x, y):
-            map_id = outdoor_zone_id(zx.zone_name(zone_id))
-            return travel.to_world(map_id, x / 100, y / 100) if map_id else None
-
-        def minutes(pos, hub):
-            # Spots to the nearest 20% of a zone: close enough for travel times.
-            key = (pos[0], round(pos[1] / 20), round(pos[2] / 20), hub["zone_id"],
-                   round(hub["x"] / 20), round(hub["y"] / 20))
-            if key not in cache:
-                a, b = spot(*pos[:3]), spot(hub["zone_id"], hub["x"], hub["y"])
-                plan = travel.plan(om, a, b, side, level, None, "", known=known) \
-                    if a and b else None
-                cache[key] = plan["seconds"] / 60.0 if plan else None
-            return cache[key]
-        return minutes
+        return travel.QuestJourneys(om, zx.zone_name, side, level, known_fp(om, who))
 
     def last_place(who, zx):
         """(zoneID, x, y, name) where `who` last took or handed in a quest,
@@ -2785,13 +2786,14 @@ def launch(sv_dir):
         done = plan.completed.get(who, set())
         try:
             zx.quests()
-            where = last_place(who, zx)
+            where = where_is(who)
+            journeys_for_route = quest_journey(zx, row, who)
             route = zx.plan_route(row["class"], row["race"], row["level"], done,
                                   quest_logs.get(who, set()), zone_pace(), where,
                                   rewards, above=zone_above(),
                                   finished={q for q, v in (quest_progress.get(who) or {})
                                             .items() if v == 1},
-                                  journey=quest_journey(zx, row, who))
+                                  journey=journeys_for_route)
         except Exception as err:
             errlog.note()
             rich_text(text, [("What next for %s\n" % who, "head"),
@@ -2805,12 +2807,15 @@ def launch(sv_dir):
             return
         stops = route["stops"]
         if where:
-            parts.append(("Level %d. Starting from %s, %s %.0f,%.0f, where %s last took "
-                          "or handed in a quest.\n" % (
-                              row["level"], where[3] or "there", zx.zone_name(where[0]),
-                              where[1], where[2], who), "dim"))
+            origin = zx.zone_name(where[0])
+            if None not in where[1:3]:
+                origin += " %.0f,%.0f (last quest location)" % (where[1], where[2])
+            else:
+                origin += " (exact position unknown)"
+            parts.append(("Level %d. Starting from %s.\n" % (row["level"], origin), "dim"))
         else:
             parts.append(("Level %d.\n" % row["level"], "dim"))
+
         def dungeon_note():
             """Log quests done inside an instance: left out of the route."""
             if not route.get("dungeon"):
@@ -2851,8 +2856,20 @@ def launch(sv_dir):
 
         for n, h in enumerate(stops, 1):
             head, line = stop_title(n, h)
-            parts.append(("\n" + head + "\n", "sub"))
-            parts.append((line + "\n", "dim"))
+            parts.append(("\n" + head, "sub"))
+            how = []
+            if h.get("journey"):
+                try:
+                    how = journeys_for_route.directions(h)
+                except Exception:
+                    errlog.note()  # a missing landmark must not hide the route
+                if how:
+                    stop = (h["x"], h["y"], h["journey"])
+                    parts.append(("  Map", "link", ("call", lambda zone=h["zone"], s=stop:
+                                  open_outdoor(zone, who=who, stop=s))))
+            parts.append(("\n" + line + "\n", "dim"))
+            if how:
+                parts.append((" ".join(how) + "\n", "directions"))
             for e in h["quests"]:
                 parts.append(("\t", ""))
                 parts.append((e["name"], "", ("quest", e["id"])))
@@ -2888,7 +2905,8 @@ def launch(sv_dir):
                    "flight master's map with the companion addon" % who)
         parts.append(("\nTimes are your characters' own (\"Hours\" on the Zones tab). "
                       "Travel within a zone is a rough guess (about 6 minutes across it); "
-                      "between zones it follows flights, boats and roads, %s.\n" % flights,
+                      "between zones the directions use approximate positions, %s. "
+                      "Without a route, travel time is an estimate.\n" % flights,
                       "dim"))
         rich_text(text, parts)
 
@@ -3141,7 +3159,7 @@ def launch(sv_dir):
         row = by_name.get(name)
         if not row:
             return
-        focus["who"] = name
+        choose_character(name)
         text = detail_window(("char", name), name, lambda: open_character(name))
         if text is None:
             return
@@ -3715,6 +3733,7 @@ def launch(sv_dir):
 
     def show_zones(who=None):
         who = who or zone_picked()
+        focus["zones"] = who
         zone_tab.clear()
         zone_quests.clear()
         zone_rows.clear()
@@ -4025,7 +4044,7 @@ def launch(sv_dir):
         player = mode = None
         map_task(work, show)
 
-    def open_outdoor(zone=None, instance=None, who=None, pick=None, *, follow=None):
+    def open_outdoor(zone=None, instance=None, who=None, pick=None, *, follow=None, stop=None):
         from pathlib import Path
         import travel
         addons = Path(game_addons) if game_addons else None
@@ -4037,6 +4056,8 @@ def launch(sv_dir):
             if who not in by_name:
                 who = None
         map_key = ("outdoor", zone, instance, who, pick)
+        if stop:
+            map_key += ("quest", *stop[:2])
         if follow:
             map_key += (follow,)
             previous = map_follow.top(follow)
@@ -4044,7 +4065,7 @@ def launch(sv_dir):
                 nav["stack"].pop()  # the whole list visit occupies one Back step
         suffix = " — entrance map" if instance else " — outdoor map"
         text = detail_window(map_key, title + suffix,
-                             lambda: open_outdoor(zone, instance, who, pick, follow=follow))
+                             lambda: open_outdoor(zone, instance, who, pick, follow=follow, stop=stop))
         if text is None:
             return
         key = nav["stack"][-1]
@@ -4108,7 +4129,7 @@ def launch(sv_dir):
             j = the_journal() if instance else None
             # Whose flight points to show: the instance's character, else the
             # one picked in the Zones tab.
-            fp_who = who if instance else zone_picked()
+            fp_who = who if instance or stop else zone_picked()
             fp_row = dict(by_name.get(fp_who) or {})
 
             def prepare():
@@ -4125,7 +4146,14 @@ def launch(sv_dir):
                 goal = travel.to_world(mid, spot[0], spot[1]) if spot else None
                 directions = []
                 journey, side = None, 3
-                if goal and who and om:
+                if stop and mid:
+                    x, y, journey = stop
+                    spot = (x / 100, y / 100, "Quest stop")
+                    goal = travel.to_world(mid, spot[0], spot[1])
+                    side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
+                    directions = [(line + "\n", "directions")
+                                  for line in travel.describe(om, journey, zone)]
+                elif goal and who and om:
                     try:
                         journey, side = outdoor_journey(om, addons, who, goal, instance,
                                                         directions, row, origin)
@@ -4148,7 +4176,7 @@ def launch(sv_dir):
                     display([(title + "\n", "head"), ("Outdoor map unavailable.\n", "dim")], available)
                     return
                 show_outdoor(text, zone, instance, who, follow, addons, width, active,
-                             lambda body: display(body, available), preference == "atlas", data)
+                             lambda body: display(body, available), preference == "atlas", data, stop)
 
             map_task(prepare, prepared)
 
@@ -4165,7 +4193,7 @@ def launch(sv_dir):
             ready(None)
 
     def show_outdoor(text, zone, instance, who, follow, addons, width, active,
-                     display, unavailable, data):
+                     display, unavailable, data, stop=None):
         import travel
         (om, map_id, spot, source, others, goal, directions, journey, side, pick,
          known, fp_who) = data
@@ -4186,7 +4214,9 @@ def launch(sv_dir):
             parts.append((f"Showing {zone_name}. This quest area has no separate map.\n", "dim"))
         elif map_id not in outdoor.ZONES and (zone or spot):
             parts.append(("No outdoor map available for this location.\n", "dim"))
-        if spot:
+        if stop and spot:
+            parts.append(("Quest stop • %.1f, %.1f (approximate approach)\n" % stop[:2], "dim"))
+        elif spot:
             parts.append(("%s entrance • %.1f, %.1f (%s)\n" %
                           (instance, spot[0] * 100, spot[1] * 100, source), None))
         elif instance:
@@ -4204,7 +4234,7 @@ def launch(sv_dir):
         style = map_style()
 
         def render(selected, maps=None):
-            return travel.draw_map(addons, om, map_id, width, goal, instance or "",
+            return travel.draw_map(addons, om, map_id, width, goal, "Quest stop" if stop else instance or "",
                                    journey, side, style=selected, game_maps=maps, known=known)
 
         def show(image, ready):
@@ -4225,7 +4255,8 @@ def launch(sv_dir):
             display(parts + [(caption + " • north up\n", None),
                       ("●", "fp_a"), ("●", "fp_h"), ("●", "fp_n"),
                       (" flight points (Alliance, Horde, both, grey for the other faction)  "
-                       "■ boats and zeppelins  ◆ other instances  ★ entrance  cyan: the walk in\n", None)]
+                       "■ boats and zeppelins  ◆ other instances  ★ %s  cyan: the walk in\n" %
+                       ("quest stop" if stop else "entrance"), None)]
                     + ([("○ hollow: flight points %s hasn't learned yet\n" % fp_who, None)]
                        if image.info.get("unknown_fp") else []))
             text.tag_configure("fp_a", foreground=travel.FACTION_COLOUR[1])
@@ -4251,7 +4282,7 @@ def launch(sv_dir):
                 if active() and (chosen != style or chosen != actual):
                     set_map_style(chosen)
                     nav["stack"].pop()
-                    open_outdoor(zone, instance, who, pick, follow=follow)
+                    open_outdoor(zone, instance, who, pick, follow=follow, stop=stop)
 
             update_styles(ready)
             picker.bind("<<ComboboxSelected>>", restyle)
@@ -4499,7 +4530,8 @@ def launch(sv_dir):
         threading.Thread(target=work, daemon=True).start()
 
     def fill_zones():
-        current = zone_picked()
+        current = current_character() or zone_picked()
+        focus["zones"] = None
         zone_chooser.delete(0, "end")
         names = visible()
         for name in names:
@@ -4510,8 +4542,8 @@ def launch(sv_dir):
             at = names.index(current) if current in names else 0
             zone_chooser.selection_set(at)
             zone_chooser.see(at)
-            if notebook.select() == str(zone_frame):
-                show_zones(names[at])
+        if notebook.select() == str(zone_frame):
+            show_zones()
 
     def check_zone_upgrades(auto=False):
         who = zone_picked()
@@ -4532,9 +4564,9 @@ def launch(sv_dir):
     def on_zone_pick(_event=None):
         who = zone_picked()
         if who:
-            focus["who"] = who
-            select_in(chooser, who)
-            show_zones(who)
+            choose_character(who)
+            if who != focus["zones"]:
+                show_zones(who)
 
     zone_chooser.bind("<<ListboxSelect>>", on_zone_pick)
     zone_tab.tree.bind("<<TreeviewSelect>>", show_zone_quests)
@@ -4548,9 +4580,6 @@ def launch(sv_dir):
     above_pick.configure(command=lambda: show_zones())
     above_pick.bind("<Return>", lambda _e: show_zones())
     zone_button.configure(command=lambda: check_zone_upgrades())
-    notebook.bind("<<NotebookTabChanged>>",
-                  lambda _e: notebook.select() == str(zone_frame) and show_zones(),
-                  add="+")
 
     # ---- Dungeons: a journal of every dungeon --------------------------------
     # Pick a dungeon on the left; the pages on the right show it: Overview
@@ -5197,10 +5226,10 @@ def launch(sv_dir):
         people_shown = visible()
         names = [EVERYONE] + people_shown
         key = dungeon_state.get("person_key")
-        who = next((w for w in people_shown if char_key(w) == key), None)
+        who = current_character(key, EVERYONE) or owner_of(key)
         if key == EVERYONE or not people_shown:
             who = EVERYONE
-        elif not who:
+        elif who not in people_shown:
             selected = picked_character()
             who = selected if selected in people_shown else people_shown[0]
         dj_who.set(who)
@@ -5315,7 +5344,8 @@ def launch(sv_dir):
                 dj_search.set("")
                 index_label.configure(text="Find a raid" if raids else "Find a dungeon")
                 dungeon_state["dirty"] = True
-            if sync_dungeon_scores() or dungeon_state["dirty"]:
+            who = current_character(dungeon_state.get("person_key"), EVERYONE)
+            if sync_dungeon_scores() or dungeon_state["dirty"] or (who and who != dj_who.get()):
                 fill_dungeons(True)
         except tk.TclError:
             pass
@@ -5331,6 +5361,8 @@ def launch(sv_dir):
         if selection and selection[0] < len(dj_names):
             who = dj_names[selection[0]]
             key = EVERYONE if who == EVERYONE else char_key(who)
+            if who != EVERYONE:
+                choose_character(who)
             if key != dungeon_state.get("person_key"):
                 dungeon_state["person_key"] = key
                 fill_dungeons(True)
@@ -7061,6 +7093,23 @@ def launch(sv_dir):
     migrate_saved()
     plan_data = {"data": load_plan_data()}
 
+    def follow_profession(who):
+        # Keep the chosen profession, including an unlearned levelling plan.
+        if who != picked_prof["who"]:
+            picked_prof["who"] = who
+            show_recipes()
+        if who != plan_who.get():
+            plan_who.set(who)
+        select_row(prof_tab, who)
+
+    def on_plan_pick(_event):
+        who = plan_who.get()
+        if who in visible():
+            choose_character(who)
+            follow_profession(who)
+
+    plan_who_box.bind("<<ComboboxSelected>>", on_plan_pick)
+
     def plan_sync():
         """Follow the character and profession picked in the grid."""
         names = list(visible())
@@ -7547,10 +7596,9 @@ def launch(sv_dir):
             known = recipes.get(who, {})
             prof = next((p for p in prof_names if p in known), None) \
                 or next(iter(prof_rows.get(who, {})), None)
-            if not prof:
-                return
         else:
             prof = prof_tab.columns[index]
+        choose_character(who)
         picked_prof.update(who=who, prof=prof)
         show_recipes()
         plan_sync()
@@ -7585,6 +7633,10 @@ def launch(sv_dir):
         else:
             prof_tab.footer.pack_forget()
         prof_tab.resort()
+        who = current_character()
+        if who:
+            picked_prof["who"] = who
+            select_row(prof_tab, who)
         show_recipes()
         plan_sync()
 
@@ -7677,13 +7729,18 @@ def launch(sv_dir):
                                   (len(ordered) + 2) * row_h))
 
     def on_rep_pick(_event=None):
+        if rep_who.get() != "Everyone":
+            choose_character(rep_who.get())
         fill_reputation()
     rep_pick.bind("<<ComboboxSelected>>", on_rep_pick)
 
     def fill_reputation():
         who_list = [w for w in visible()]
         rep_pick.configure(values=["Everyone"] + who_list)
-        if rep_who.get() not in who_list:
+        who = current_character(rep_who.get(), "Everyone")
+        if who:
+            rep_who.set(who)
+        elif rep_who.get() not in who_list:
             rep_who.set("Everyone")
         c = rep_canvas
         c.delete("all")
@@ -7703,7 +7760,7 @@ def launch(sv_dir):
                           fill=theme.class_colour(by_name.get(w, {}).get("class")),
                           font=bold, tags=head)
             c.tag_bind(head, "<Button-1>",
-                       lambda e, w=w: (rep_who.set(w), fill_reputation()))
+                       lambda e, w=w: (rep_who.set(w), on_rep_pick()))
             c.tag_bind(head, "<Enter>", lambda e: c.configure(cursor="hand2"))
             c.tag_bind(head, "<Leave>", lambda e: c.configure(cursor=""))
         ids = {f for w in who_list for f in reps.get(w, {})}
@@ -7896,9 +7953,11 @@ def launch(sv_dir):
         c.delete("all")
         hide_tip()
         names = visible()
-        if bag_state["who"] not in names:
-            bag_state["who"] = focus["who"] if focus["who"] in names else \
-                (names[0] if names else None)
+        who = current_character()
+        if who:
+            bag_state["who"] = who
+        elif bag_state["who"] not in names:
+            bag_state["who"] = names[0] if names else None
         fg, dim, bold = theme.TEXT, theme.DIM, theme.font(-1, True)
         row_h, box_w = max(40, px(30) + 10), 34
         x_lvl, x_bags = px(104), px(140)
@@ -7962,7 +8021,8 @@ def launch(sv_dir):
 
     def show_bags(who):
         """Pick a character on the Bags tab (and for the other tabs)."""
-        bag_state["who"] = focus["who"] = who
+        choose_character(who)
+        bag_state["who"] = who
         fill_bags()
 
     def open_baganator(who):
@@ -9415,21 +9475,32 @@ def launch(sv_dir):
     # ---- going from one tab to another ------------------------------------
     def go_to(frame, who):
         """Show `who` on the Equipment or Zones tab."""
-        focus["who"] = who
-        select_in(chooser, who)
-        select_in(zone_chooser, who)
-        notebook.select(frame)
+        choose_character(who)
+        if notebook.select() == str(frame):
+            on_tab_changed()
+        else:
+            notebook.select(frame)
 
     def on_tab_changed(_event=None):
-        who = focus["who"]
-        if notebook.select() == str(equip_frame) and who and who != focus["equip"] \
-                and who in visible():
+        tab = notebook.select()
+        who = current_character()
+        if tab == str(zone_frame):
+            if who and who != zone_picked():
+                select_in(zone_chooser, who)
+            if zone_picked() != focus["zones"]:
+                show_zones()
+        elif who and tab == str(equip_frame) and who != focus["equip"]:
             select_in(chooser, who)
             show_character(who)
-        if notebook.select() == str(bag_frame) and who and who != bag_state["who"] \
-                and who in visible():
-            show_bags(who)
-        if notebook.select() == str(bag_frame) and bag_state.get("widen"):
+        elif who and tab == str(bag_frame) and who != bag_state["who"]:
+            fill_bags()
+        elif who and tab == str(chars_tab.frame):
+            select_row(chars_tab, who)
+        elif who and tab == str(prof_frame):
+            follow_profession(who)
+        elif tab == str(rep_frame) and who and rep_who.get() not in ("Everyone", who):
+            fill_reputation()
+        if tab == str(bag_frame) and bag_state.get("widen"):
             root.after(250, bag_state["widen"])     # after the saved divider is put back
 
     notebook.bind("<<NotebookTabChanged>>", on_tab_changed, add="+")
@@ -9583,6 +9654,14 @@ def launch(sv_dir):
                 ("Bags and bank", lambda: open_baganator(who))]
     chars_tab.context_menu(char_menu)
     on_click(chars_tab, lambda iid: open_character(chars_tab.tree.set(iid, "Character")))
+
+    def character_keyed(_event):
+        iid = chars_tab.tree.focus()
+        if iid and iid in chars_tab.tree.selection():
+            choose_character(chars_tab.tree.set(iid, "Character"))
+
+    for key in ("Up", "Down", "Prior", "Next", "Home", "End", "space"):
+        chars_tab.tree.bind("<KeyRelease-%s>" % key, character_keyed, add="+")
     chars_tab.tree.bind("<Double-1>", lambda e: chars_tab.tree.identify_row(e.y) and go_to(
         equip_frame, chars_tab.tree.set(chars_tab.tree.identify_row(e.y), "Character")))
 
@@ -9719,7 +9798,12 @@ def launch(sv_dir):
         show_empty(market_tab.body, None if market else "market")
 
     def refresh():
+        who = current_character()
+        if who:
+            focus["key"] = char_key(who)  # upgrade a provisional name after Refresh
         fill_characters()
+        if who:
+            select_row(chars_tab, who)
         fill_equipment()
         fill_zones()
         planner.pop("dungeon_quests", None)
@@ -10703,6 +10787,10 @@ def launch(sv_dir):
             pass
         saved["sashes"] = sash_positions()
         settings["window"] = saved
+        if next_sv is None and focus["key"]:
+            settings["current_character"] = focus["key"]
+        elif next_sv is not None:
+            settings.pop("current_character", None)
         save_settings(settings)
         root.destroy()
         return True

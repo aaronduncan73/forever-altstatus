@@ -1,0 +1,100 @@
+"""What next uses the very same journey for scoring and directions."""
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+import altdata
+import gearplan
+import travel
+
+
+SAMPLE = str(Path(__file__).parent / "sample-sv")
+
+
+class WhatNext(unittest.TestCase):
+    def setUp(self):
+        self.om = travel.OpenMap(None)
+        self.zx = gearplan.ZoneXP.__new__(gearplan.ZoneXP)
+        self.zx.zones = {1: "Elwynn Forest", 2: "Westfall", 3: "Loch Modan"}
+        self.level = altdata.load_companion(SAMPLE)["chars"]["Ada Lovelace"]["level"]
+        self.pos = (1, 42, 62)
+        self.hub = dict(zone_id=2, zone="Westfall", x=42, y=50)
+        self.plan = travel.QuestJourneys(self.om, self.zx.zone_name, 1, self.level, None)
+
+    def test_selected_leg_uses_the_original_time_and_flight(self):
+        minutes = self.zx._travel(self.pos, self.hub, self.plan)
+        route = self.hub["journey"]
+        self.assertAlmostEqual(minutes, sum(leg["seconds"] for leg in route["legs"]) / 60)
+        lines = self.plan.directions(self.hub)
+        self.assertEqual(lines, travel.describe(self.om, route, "Westfall", compact=True))
+        self.assertIn("Head north-west.", lines)
+        self.assertIn("Head west.", lines)
+        self.assertIn("Fly from Stormwind", " ".join(lines))
+
+    def test_learn_is_retained(self):
+        known = {node for node, name, _, _ in self.om.flight_points(1) if name == "Sentinel Hill"}
+        plan = travel.QuestJourneys(self.om, self.zx.zone_name, 1, self.level, known)
+        self.zx._travel(self.pos, self.hub, plan)
+        self.assertIn("Learn the Stormwind flight path", " ".join(plan.directions(self.hub)))
+
+    def test_no_directions_for_rough_or_legacy_estimates(self):
+        self.zx._travel(self.pos, self.hub, self.plan)
+        for pos, fn, expected in [
+                (None, self.plan, self.zx.ZONE_CHANGE / 2),
+                ((1, None, None), self.plan, self.zx.ZONE_CHANGE),
+                ((2, 42, 60), self.plan, 10 * self.zx.TRAVEL_PER_UNIT),
+                (self.pos, lambda *_: None, self.zx.ZONE_CHANGE),
+                (self.pos, lambda *_: 4.5, 4.5)]:
+            self.assertAlmostEqual(self.zx._travel(pos, self.hub, fn), expected)
+            self.assertEqual(self.plan.directions(self.hub), [])
+
+    def test_grid_caches_both_plans_and_misses(self):
+        with patch.object(travel, "plan", wraps=travel.plan) as search:
+            first = self.plan(self.pos, self.hub)
+            self.assertIs(first, self.plan((1, 43, 63), dict(self.hub, x=43)))
+            self.assertEqual(search.call_count, 1)
+        with patch.object(travel, "plan", return_value=None) as search:
+            for _ in range(2):
+                self.assertIsNone(self.plan((3, 21, 22), self.hub))
+            self.assertEqual(search.call_count, 1)
+
+    def test_bram_starts_at_origin_then_previous_stop(self):
+        log = {event["Quest"] for event in altdata.collect_journeys(SAMPLE)["Bram"]
+               if event.get("SubType") == "Accept"}
+        self.assertEqual(log, {7, 33})
+        zx = self.zx
+        zx.instances, zx.parent, zx._needed_by = set(), {}, {}
+        zx._all = {qid: dict(zone=z, name=str(qid), level=10) for qid, z in [(7, 2), (33, 3)]}
+        zx.quests = lambda: []
+        zx._open_quests = lambda *_: ({}, set())
+        zx.xp_at = lambda qid, _: 2000 if qid == 7 else 500
+        zx.quest_places = lambda qid: {"do": (zx._all[qid]["zone"], 42, 50, ""),
+                                       "end": None, "start": None}
+        args = ("Mage", "Human", self.level, set(), log)
+        stops = zx.plan_route(*args, where=self.pos, journey=self.plan)["stops"]
+        self.assertEqual([h["zone_id"] for h in stops], [2, 3])
+        self.assertIs(stops[0]["journey"], self.plan(self.pos, stops[0]))
+        self.assertIs(stops[1]["journey"], self.plan((2, 42, 50), stops[1]))
+        self.assertTrue(all(self.plan.directions(h) for h in stops))
+        fallback = zx.plan_route(*args, where=self.pos)["stops"]
+        self.assertTrue(all("journey" not in h for h in fallback))
+
+    def test_crossing_and_full_map_keep_the_same_transport(self):
+        self.zx.zones[4] = "Darkshore"
+        h = dict(self.hub, zone_id=4, zone="Darkshore")
+        self.zx._travel(self.pos, h, self.plan)
+        brief = " ".join(self.plan.directions(h))
+        full = " ".join(travel.describe(self.om, h["journey"], h["zone"]))
+        self.assertIn("Take the boat", brief)
+        self.assertIn("Auberdine", brief)
+        self.assertIn("Auberdine", full)
+        self.assertIn("yards", full)
+        self.assertNotIn("yards", brief)
+
+    def test_unmapped_zone_never_claims_a_planned_walk(self):
+        self.zx.zones[4] = "Unknown"
+        h = dict(self.hub, zone_id=4, zone="Unknown")
+        with patch.object(travel, "plan") as search:
+            self.assertEqual(self.zx._travel(self.pos, h, self.plan), self.zx.ZONE_CHANGE)
+            self.assertFalse(self.plan.directions(h))
+            search.assert_not_called()
