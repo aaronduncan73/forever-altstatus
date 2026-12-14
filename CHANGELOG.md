@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.50.0
 
 - Pick a character once for Characters, Equipment, Zones, Dungeons, Raids,
   Professions, Reputation and Bags. Everyone views stay local. The app
