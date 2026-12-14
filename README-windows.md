@@ -26,9 +26,10 @@ Moving from an unzipped copy to the installer? **Data > Bring settings from anot
 copy...** copies your settings, notes, routes, map pictures and caches across.
 
 **Updates:** the program checks for a new version when it starts (once a day; turn it off
-in **View > Settings**). An installed copy offers **Help > Install version X...**, which
-updates it and opens it again; your settings stay. With the zip, unzip the new one over
-the old folder.
+in **View > Settings**). When one is out, a line under the toolbar offers **Update now**,
+**Not now** or **Skip this version**. In an installed copy, **Update now** updates it and
+opens it again; your settings stay. The portable copy opens the download page: unzip the
+new one over the old folder.
 
 **Blank or duplicate taskbar button after updating?** Close both copies,
 unpin the old button, then open the installed **Forever Alt Status** from its
@@ -85,7 +86,7 @@ pictures or stats for items it hasn't downloaded before.
 - **worldofwarcraft.blizzard.com**: character pictures on the Equipment tab, from each
   character's armory page. The armory only lists characters from level 10. Untick
   **Data > Show character pictures from the armory** to turn this off.
-- **wowhead.com**: item icons, names and tooltips. Untick
+- **wowhead.com**: item icons, names and tooltips, and spell names for Spells to train. Untick
   **Data > Download icons and names automatically** to fetch them only when you ask.
 
 ## Good to know
@@ -101,9 +102,9 @@ pictures or stats for items it hasn't downloaded before.
   Escape closes the details panel.
 - **View > Settings...** (Ctrl+,) has every setting in one window. On the Market tab, hover
   over an item, a profession or How to learn for a tooltip; Settings turns them off.
-- **Help > Check for updates** tells you when a newer version is out. An installed copy
-  updates itself (**Help > Install version X...**); with the portable zip, unzip the new one
-  over this folder. Your settings stay either way. What changed is in `CHANGELOG.md`.
+- **Help > Check for updates** tells you when a newer version is out and shows the update
+  line under the toolbar. An installed copy updates itself with **Update now**; with the
+  portable zip, unzip the new one over this folder. Your settings stay either way. What changed is in `CHANGELOG.md`.
 - If something goes wrong, **Help > Open the error log** shows `altstatus-error.log`, and
   **Help > Report a problem...** opens a problem report on GitHub with your version filled
   in (you need a free GitHub account to send it).

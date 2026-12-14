@@ -38,12 +38,12 @@ You don't need Python, administrator rights or anything else. Prefer no installe
 
 1. Run the installer. It installs just for you (in `AppData\Local\Programs\Forever Alt Status`)
    and adds a Start menu entry, and a desktop shortcut if you tick it.
-2. Copy the `addon\ForeverAltStatus` folder from the install folder into your WoW Forever
-   AddOns folder (see [below](#installing-the-forever-alt-status-addon)), and install the
-   other addons you want from the table under [Addons you need in game](#addons-you-need-in-game).
-3. Log each character in and out once, so the addons save their data.
-4. Open **Forever Alt Status**. It finds your WoW folder by itself (or asks), and
-   **Help > Setup check** shows which addons and characters it found.
+2. Install the addons you want from the table under
+   [Addons you need in game](#addons-you-need-in-game), and log each character in and
+   out once, so the addons save their data.
+3. Open **Forever Alt Status**. It finds your WoW folder by itself (or asks), offers to
+   install its companion addon there (see [below](#installing-the-forever-alt-status-addon)),
+   and **Help > Setup check** shows which addons and characters it found.
 
 Moving from an unzipped copy? **Data > Bring settings from another copy...** copies your
 settings, notes, routes, map pictures and caches across.
@@ -55,10 +55,11 @@ use **Open file location** and check the shortcut targets **Forever Alt Status.e
 A shortcut to Python opens the separate source copy.
 
 **Updates:** it checks for a new version when it starts (once a day; turn that off in
-**View > Settings**), or use **Help > Check for updates**. Installed copies then offer
-**Help > Install version X...**, which downloads the new installer, closes the program, updates
-it and opens it again; your settings and notes stay. With the zip, unzip the new one over the
-old folder. If Windows SmartScreen warns about an unrecognised app, choose
+**View > Settings**), or use **Help > Check for updates**. When one is out, a line under the
+toolbar offers **Update now**, **Not now** or **Skip this version**, with a **What's new**
+link. In an installed copy, **Update now** downloads the new installer, closes the program,
+updates it and opens it again; your settings and notes stay. The portable copy opens the
+download page instead: unzip the new one over the old folder. If Windows SmartScreen warns about an unrecognised app, choose
 **More info > Run anyway**.
 
 (On the releases page, ignore the "Source code" zips: they're the developer files
@@ -105,7 +106,7 @@ read, so VendorPrices can be removed.
 | `foreverbuilds.io` | WoW Forever item stats for the upgrade finder | Downloaded once into `foreverbuilds-db.json.gz` the first time you press **Find upgrades**, refreshed every 14 days. |
 | `worldofwarcraft.blizzard.com`, `render.worldofwarcraft.com` | The character pictures on the Equipment tab, from each character's public armory page | Downloaded when you pick a character, saved in `portraits\`, and downloaded again only after that character has logged out. Untick **Data > Show character pictures from the armory** to turn them off. |
 | `wow-forever.gg` | Where an item or its recipe comes from, on **WoW Forever (wow-forever.gg)** | Only opened in your browser when you click **Look it up on wow-forever.gg** on the Market tab. The window never downloads from it. |
-| `nether.wowhead.com`, `wow.zamimg.com` | Item tooltips, names of reagents nobody carries, and icons | Fetched in the background and cached in `wowhead-cache.json` and `icons\`. **Data > Fetch icons and tooltips** fills the cache in one go. |
+| `nether.wowhead.com`, `wow.zamimg.com` | Item tooltips, names of reagents nobody carries, spell names for Spells to train, and icons | Fetched in the background and cached in `wowhead-cache.json`, `wowhead-spells-cache.json` and `icons\`. **Data > Fetch icons and tooltips** fills the cache in one go. |
 
 Icons and item names download automatically: when you pick a character on the Bags tab, pick a
 character on the Equipment tab, or start the window. To stop that, untick
@@ -148,8 +149,10 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   strip on top lists mail running out within 3 days, bags with 3 or fewer free slots, a
   profession rank ready to learn (with the nearest trainer who teaches it, or for
   Cooking, First Aid and Fishing the book's vendors and auction price, or the quest),
-  and full rested XP. Click a character for a summary in the
-  details panel: XP, professions and their next rank, bags, mail with days left, and their
+  class spells ready to train, and full rested XP. Click a character for a summary in the
+  details panel: XP, professions and their next rank, **Spells to train** (the spells
+  they can learn now and over the next ten levels, with a map to the nearest class
+  trainer), bags, mail with days left, and their
   **quest log** by zone with each quest's step in its chain and who to hand it in to (the
   Zones tab's **Quest log** button opens the same).
 - **Equipment**: a paper doll for any character, with the character's picture from
@@ -185,8 +188,9 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
     harder. Quests whose objectives are done (seen by the companion addon) send you to
     hand them in. Quests done inside a dungeon are listed separately, not routed.
     Travel between zones follows the same flights, boats and roads as the entrance
-    directions, using only the flight points the character has learned. A few other
-    good places to start are listed at the end.
+    directions, using only the flight points the character has learned, and each stop
+    shows the walks, flights and crossings behind its travel time, with a **Map** link
+    to see the route. A few other good places to start are listed at the end.
   - **Check upgrades** adds the quest rewards in each zone that beat their gear.
   - Click a zone to list its quests, and click a quest for its details: who gives it,
     objectives, rewards (hover one for its stats) and reputation. If the quest is part of
@@ -227,16 +231,18 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   alternative. The Map page's **Export route** and **Import route** share one personal
   route across its floors.
   **Strategy** switches the general, trash and individual boss notes
-  together. Existing notes open as **Personal**. Choose **New set…** for a guild plan,
-  **Add source…** for an optional credit and web link, or **Copy to a new set** to edit
-  a read-only **Default**. Choose the starting set for new instances in **View > Settings**.
-  When no Default exists the app starts with Personal.
-  **Run notes** shows The way through and Trash in one reader. Long plans
-  offer **Jump to Trash**. Choose a boss link in route order to open **Learn**
-  on its floor, or choose **Map & bosses** for the route and cards. An empty
-  plan starts there with **Add run notes**. Use **Edit notes** to change an
-  existing plan. Notes save as you type. **Source** opens the credited link.
-  Choose a boss on the Strategy map or list. **Learn** opens on your role.
+  together. Every dungeon and raid has a read-only **Default** set, written from several
+  credited guides, with a card for each boss: abilities to watch and advice for Tank,
+  Melee, Ranged and Healer. Existing notes of your own open as **Personal**. Choose
+  **New set…** for a guild plan, **Add source…** for an optional credit and web link, or
+  **Copy to a new set** to edit a copy of Default. Choose the starting set for new
+  instances in **View > Settings**.
+  The page has two views. **Run notes** gives The way through and Trash a full page,
+  with **Jump to Trash** when the notes are long and a link to each boss in route
+  order. **Map & bosses** shows the map with the route, the boss list and the chosen
+  boss's card. An empty plan starts there with **Add run notes**. Use **Edit notes** to
+  change an existing plan. Notes save as you type. **Source** opens the credited link.
+  Choose a boss on the map or list. **Learn** opens on your role.
   **Lead** shows all four roles and shared assignment slots. The last five nights
   of names stay local to the instance, separated by set. **Brief** includes names
   when you copy the selected boss or the whole run. Paste one line at a time.
@@ -264,10 +270,12 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
 - **Raids**: Forever's three raids (Barrow Deeps, Hyjal Summit, Onyxia's Lair) from the
   Dungeon Journal, on the same pages as Dungeons. **Readiness** shows each character's level
   and, for Onyxia, whether the Drakefire Amulet was seen worn, in the bags or in the bank.
-  Choose a sourced **Default** strategy where available, or write your own boss notes.
+  Each raid has a sourced **Default** strategy; write your own boss notes in another set.
 - **Reputation & skills**: reputations, colour-coded by standing, and weapon skills. Pick one
   character in **Show** (or click a name at the top of the grid) for just theirs, with how
-  far each faction is from the next standing. Click a character in the skills list for the
+  far each faction is from the next standing. Select a faction to see what its vendors
+  sell at each standing, what the character has unlocked and how far away the next
+  rewards are. Click a character in the skills list for the
   weapon skills they can still learn and the nearest weapon master who teaches each.
 - **Bags**: each character's bag sizes and free space at a glance on the left (a gold
   corner means soulbound). Click a character to see their bags and bank Baganator-style on
@@ -309,9 +317,10 @@ Click an upgrade, a place, a quest or an item and its details open in a panel on
 right of the window. Follow
 the links in it, use **‹** to go back, and **✕** or Escape to close it. Right-click a row
 in any table for what you can do with it (and to copy it), and hover the gold **?** beside
-Refresh for how the tab you're on works. Picking a character on Equipment also picks them
-on Zones, and the other way round; double-click a character on the Characters tab to jump
-to their equipment.
+Refresh for how the tab you're on works. Picking a character on one tab also picks them
+on every other tab that shows one character (Everyone shown stays on its own tab), and the
+program remembers who you picked when it closes; double-click a character on the Characters
+tab to jump to their equipment.
 
 The window opens where you left it, at the same size, on the same tab and with the dividers inside each tab where you left them (saved in
 `altstatus-settings.json`). If that spot is no longer on a screen, it opens centred instead.
@@ -425,11 +434,12 @@ Saved routes live in the notes file.
   `altstatus-error.log`. Smaller problems the window works around (an icon that won't
   open, a site that's offline) are written there too; **Help > Open the error log** shows it.
 - **Help > Check for updates** compares your version with the latest release on GitHub
-  (also checked when it starts, once a day, unless turned off in View > Settings), and
-  **Help > Open the download page** goes there (or installs it, for an installed copy). **Help > Report a problem...** opens a
+  (also checked when it starts, once a day, unless turned off in View > Settings) and
+  shows the update line under the toolbar, and **Help > Open the download page** goes
+  there. **Skip this version** only quietens the startup check. **Help > Report a problem...** opens a
   new GitHub issue with the version filled in.
 - The files these tools create (`sv-path.txt`, `altstatus-settings.json`, `gear-roles.json`, `wowhead-cache.json`,
-  `foreverbuilds-db.json.gz`, `icons\`, `ForeverAltStatus.ico`, `altstatus-error.log`, `stat-weights.json`,
+  `foreverbuilds-db.json.gz`, `wowhead-spells-cache.json`, `icons\`, `ForeverAltStatus.ico`, `altstatus-error.log`, `stat-weights.json`,
   `dungeon-notes.json`, `profession-plan.json`, `dungeon-maps\`) are personal or caches, and `.gitignore` keeps
   them out of git.
 
@@ -521,10 +531,18 @@ builds them.
 | `journal.py` | Reads the Dungeon Journal addon (bosses, loot, quests, maps, routes). |
 | `instanceref.py` | The Raids tab's list of raids and the short, sourced encounter guides. |
 | `outdoor.py` | Entrance and outdoor maps: zone bounds, entrance pins and terrain tiles. |
-| `data/` | Bundled map data from OpenMap (MIT): flight points, boats and places (`openmap`), terrain tiles (`terrain`) and the coastline (`landmask`); and the Atlas Team's dungeon maps (`atlasmaps`, GPL). `tools/` rebuilds the terrain, coastline and Atlas maps. |
+| `data/` | Bundled map data from OpenMap (MIT): flight points, boats and places (`openmap`), terrain tiles (`terrain`) and the coastline (`landmask`); the Atlas Team's dungeon maps (`atlasmaps`, GPL); and reputation rewards and class trainers from VoidQuest (`voidquest`, GPL). `tools/` rebuilds them. |
 | `travel.py` | Directions to an entrance (flights, boats, the walk in over the Dungeon Journal's walking network) and the labelled outdoor map. |
 | `dungeonshare.py` | Strategy export and import, and named routes. |
-| `strategies.py`, `strategyui.py` | Named note sets and shared controls for dungeons and raids. |
+| `strategies.py`, `strategyui.py` | Named note sets, boss cards, Run notes and Map & bosses views for dungeons and raids. |
+| `defaultstrategies.py` | The Default strategy for every dungeon and raid, in our own words with credits. |
+| `routeorder.py` | The boss order behind each Default route. |
+| `gamecasc.py`, `mapdb.py`, `gamemaps.py` | Game maps: read the local game archives and map tables, and build the cached pictures. |
+| `worldmap.py` | The World map. |
+| `voidquest.py` | Reputation unlocks and Spells to train, from the bundled VoidQuest data. |
+| `companion.py` | Installs and updates the companion addon. |
+| `identity.py`, `inventory.py`, `search.py`, `profplan.py`, `profroutes.py`, `carryover.py` | Character keys, bags and bank, search, the profession planner and its routes, and Bring settings from another copy. |
+| `tabpark.py` | Keeps dragging the window smooth on Windows. |
 | `addon\ForeverAltStatus\` | The companion addon. |
 
 ## Licence
@@ -538,5 +556,10 @@ the terrain art is Blizzard's.
 The dungeon maps in `data/atlasmaps` are by the Atlas Team, from
 [Atlas Kalimdor & Eastern Kingdoms](https://github.com/arithmandar/Atlas-Kalimdor-and-Eastern-Kingdoms)
 as shipped in [VoidMap](https://github.com/bughatti/voidmap) (GPL-2.0-or-later, passed on
-under the GPL v3; see `data/atlasmaps/LICENSE.txt` and `README.md` there). They are separate
-data files; the program itself stays MIT.
+under the GPL v3; see `data/atlasmaps/LICENSE.txt` and `README.md` there).
+
+The reputation rewards and class trainer data in `data/voidquest` come from VoidQuest's
+VoidDB (GPL-3.0; see `data/voidquest/LICENSE` and `NOTICE.txt` for its own sources and
+credits).
+
+These are separate data files; the program itself stays MIT.
