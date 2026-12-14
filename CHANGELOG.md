@@ -1,5 +1,11 @@
 # What's new
 
+## Unreleased
+
+- **World map.** In Game style the app no longer draws its own zone outlines
+  over the game's art. The two-continent overview now names zones and cities,
+  with level ranges when the side panel is wide enough.
+
 ## 1.47.0
 
 - **Default strategies.** Every dungeon and raid now has a full Default set:

@@ -370,6 +370,46 @@ def _place(size, anchor, width, height, taken):
     return None
 
 
+def _names(page, zones, anchors):
+    """Overview: zone and city names with their levels, like a poster map.
+    Names that would overlap are left out; the continent page shows them all."""
+    from PIL import ImageDraw
+    draw = ImageDraw.Draw(page.image)
+    size = max(10, min(13, page.image.width // 24))
+    big, small = travel._font(size, True), travel._font(size - 1)
+    show_levels = page.image.width >= 240  # too cramped below that: the hover has them
+    taken = []
+    order = sorted(anchors, key=lambda m: (m not in CITIES, -outdoor_area(m, page)))
+    for mid in order:
+        z = zones[mid]
+        name = z.name.removesuffix(" City")
+        levels = "" if mid in CITIES or not show_levels else z.span
+        width = round(max(draw.textlength(name, font=big),
+                          draw.textlength(levels, font=small) if levels else 0)) + 4
+        height = big.size + (small.size + 1 if levels else 0) + 2
+        x, y = anchors[mid]
+        box = (x - width // 2, y - height // 2, x + width // 2, y + height // 2)
+        l, t, r, b = box
+        if (l < 1 or t < 1 or r >= page.image.width or b >= page.image.height
+                or any(not (r + 2 < a or l > c + 2 or b + 2 < q or t > v + 2)
+                       for a, q, c, v in taken)):
+            continue
+        taken.append(box)
+        fill = "#ffd56a" if mid in CITIES else "#fff1cf"
+        draw.text((x, t + 1), name, anchor="mt", font=big, fill=fill,
+                  stroke_width=2, stroke_fill="#1a1208")
+        if levels:
+            draw.text((x, t + 2 + big.size), levels, anchor="mt", font=small,
+                      fill=COLOURS[z.status] if z.status != "All" else "#e9d9b0",
+                      stroke_width=2, stroke_fill="#1a1208")
+
+
+def outdoor_area(mid, page):
+    """Bigger zones claim their label space first."""
+    _, (_, s, e, n, w) = outdoor.ZONES[mid]
+    return abs((n - s) * (w - e))
+
+
 def _annotate(page, zones, anchors):
     from PIL import ImageDraw
     draw = ImageDraw.Draw(page.image)
@@ -452,8 +492,7 @@ def _continent(atlas, c, zones, width, style, art, preview=False):
         if box[0] != c:
             continue
         mask = coverage.point([255 if i == ids[mid] else 0 for i in range(256)])
-        if not preview:
-            anchors[mid] = _anchor(mask, bounds, mid)
+        anchors[mid] = _anchor(mask, bounds, mid)
         rect = mask.getbbox()
         if not rect:
             continue
@@ -466,6 +505,8 @@ def _continent(atlas, c, zones, width, style, art, preview=False):
             colour = travel.LAND_TONES[mid % len(travel.LAND_TONES)] if z.status == "All" else COLOURS[z.status]
             alpha = (205 if z.status == "All" else 155) if actual == "clean" else 52
             base.paste(colour, rect, mask.point(lambda x: alpha if x else 0))
+        if actual == "game":
+            continue  # the game's own art already draws its borders
         edge = ImageChops.subtract(mask, mask.filter(ImageFilter.MinFilter(thickness)))
         base.paste("#5d4936" if actual == "clean" else "#554331", rect, edge)
     if land and actual == "clean":
@@ -475,6 +516,8 @@ def _continent(atlas, c, zones, width, style, art, preview=False):
     if not preview:
         page.markers = _markers(atlas.entrances(), bounds, width, height)
         _annotate(page, zones, anchors)
+    else:
+        _names(page, zones, anchors)
     return page
 
 
