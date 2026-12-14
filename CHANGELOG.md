@@ -1,5 +1,10 @@
 # What's new
 
+## Unreleased
+
+- Dungeons and Raids now give Run notes a full page. Jump to Trash on long
+  plans or choose a boss to see its map, route and tactics.
+
 ## 1.51.0
 
 - When a new version is out, a line under the toolbar offers Update now,

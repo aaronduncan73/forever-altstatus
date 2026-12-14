@@ -231,6 +231,11 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   **Add source…** for an optional credit and web link, or **Copy to a new set** to edit
   a read-only **Default**. Choose the starting set for new instances in **View > Settings**.
   When no Default exists the app starts with Personal.
+  **Run notes** shows The way through and Trash in one reader. Long plans
+  offer **Jump to Trash**. Choose a boss link in route order to open **Learn**
+  on its floor, or choose **Map & bosses** for the route and cards. An empty
+  plan starts there with **Add run notes**. Use **Edit notes** to change an
+  existing plan. Notes save as you type. **Source** opens the credited link.
   Choose a boss on the Strategy map or list. **Learn** opens on your role.
   **Lead** shows all four roles and shared assignment slots. The last five nights
   of names stay local to the instance, separated by set. **Brief** includes names

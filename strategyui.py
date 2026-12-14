@@ -11,6 +11,249 @@ import strategies
 import theme
 
 
+class RunNotes(ttk.Frame):
+    """In-page reader and editor. The sibling split owns the one map and BossCard."""
+
+    def __init__(self, parent, split, order, pick, save_card, changed):
+        super().__init__(parent)
+        self.split, self.order, self.pick = split, order, pick
+        self.save_card, self.changed = save_card, changed
+        self.owner = self.reader = self.editor = self.pending = None
+        self.readonly = True
+        self.refresh_order = False
+        self.fields = {}
+        self.mode = "map"
+        self.choice = tk.StringVar(value="map")
+        self.bar = ttk.Frame(self)
+        self.bar.pack(fill="x", pady=(4, 3))
+        for key, label in (("read", "Run notes"), ("map", "Map & bosses")):
+            button = tk.Radiobutton(
+                self.bar, text=label, indicatoron=False, variable=self.choice, value=key,
+                command=lambda k=key: self.switch(k), font=theme.font(0, True),
+                bg=theme.HEAD, fg=theme.TEXT, selectcolor=theme.SELECT,
+                activebackground=theme.HOVER, activeforeground=theme.GOLD,
+                relief="flat", offrelief="flat", overrelief="flat", borderwidth=0,
+                highlightbackground=theme.BG, highlightcolor=theme.LINK, padx=10, pady=4)
+            button.pack(side="left", padx=(0, 2))
+            if key == "read":
+                self.notes_button = button
+        self.edit = ttk.Button(self.bar, command=self.toggle_edit)
+        self.jump = ttk.Label(self.bar, text="Jump to Trash", foreground=theme.LINK,
+                              cursor="hand2", takefocus=True)
+        for event in ("<Button-1>", "<Return>", "<space>"):
+            self.jump.bind(event, self.jump_to_trash)
+        self.bind("<Map>", self.schedule)
+
+    def load(self, owner, data, readonly, credit):
+        # A score or font refresh must not throw away an edit or reset the view.
+        if owner == self.owner and readonly == self.readonly and data is self.data:
+            self.schedule()
+            return
+        same = owner == self.owner
+        self.save()
+        self.owner, self.data, self.readonly, self.credit = owner, data, readonly, credit
+        self.snapshot = None
+        mode = self.mode if same else ("read" if self.has_notes() else "map")
+        self.show("read" if mode == "edit" else mode)
+
+    def has_notes(self):
+        return any(self.data.get(k, "").strip() for k in ("general", "trash"))
+
+    def save(self, _event=None):
+        if self.mode != "edit" or self.readonly:
+            return
+        dirty = False
+        for key, widget in self.fields.items():
+            value = widget.get("1.0", "end-1c")
+            if value != self.data.get(key, ""):
+                self.data[key] = value
+                dirty = True
+            if widget.edit_modified():
+                widget.edit_modified(False)
+        if dirty:
+            self.changed()
+
+    def toggle_edit(self):
+        self.switch("read" if self.mode == "edit" else "edit")
+
+    def switch(self, mode):
+        self.save()
+        self.save_card()
+        if mode == "read" and self.mode == "map" and not self.readonly and not self.has_notes():
+            mode = "edit"
+        self.show(mode)
+
+    def show(self, mode):
+        if mode == "edit" and self.readonly:
+            mode = "read"
+        self.mode = mode
+        self.choice.set("map" if mode == "map" else "read")
+        empty = mode == "map" and not self.readonly and not self.has_notes()
+        self.notes_button.configure(text="Add run notes" if empty else "Run notes")
+        self.jump.pack_forget()
+        self.edit.pack_forget()
+        if self.reader:
+            self.reader.master.pack_forget()
+        if self.editor:
+            self.editor.pack_forget()
+        self.pack_configure(expand=mode != "map")
+        if mode == "map":
+            self.split.pack(fill="both", expand=True, padx=6, pady=3)
+            return
+        self.split.pack_forget()
+        if not self.readonly:
+            self.edit.configure(text="Done" if mode == "edit" else "Edit notes")
+            self.edit.pack(side="right")
+        if mode == "edit":
+            self.start_editor()
+        else:
+            if not self.reader:
+                self.make_reader()
+            self.reader.master.pack(fill="both", expand=True)
+            self.schedule()
+
+    def schedule(self, _event=None):
+        # The new instance's floor and route are established after load().
+        if _event is None or _event.type == tk.EventType.Map:
+            self.refresh_order = True
+        if self.mode == "read" and self.pending is None and self.winfo_ismapped():
+            self.pending = self.after_idle(self.render)
+
+    def make_reader(self):
+        box = ttk.Frame(self)
+        text = self.reader = tk.Text(box, width=1, height=1, wrap="word", takefocus=True,
+                                    bg=theme.PANEL, fg=theme.TEXT, relief="flat",
+                                    padx=14, pady=8, spacing1=1, spacing3=2,
+                                    font=theme.font(1), selectbackground=theme.SELECT)
+        scroll = ttk.Scrollbar(box, command=text.yview)
+        text.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        text.pack(fill="both", expand=True)
+        text.tag_configure("heading", foreground=theme.GOLD, font=theme.font(1, True), spacing3=3)
+        text.tag_configure("dim", foreground=theme.DIM, font=theme.font(-1))
+        text.tag_configure("link", foreground=theme.LINK, underline=True)
+        text.tag_configure("picked", background=theme.SELECT)
+        text.tag_bind("link", "<Enter>", lambda _: text.configure(cursor="hand2"))
+        text.tag_bind("link", "<Leave>", lambda _: text.configure(cursor="arrow"))
+        text.tag_bind("link", "<Button-1>", self.follow)
+        text.bind("<Return>", self.follow)
+        text.bind("<Tab>", lambda e: self.cycle(1))
+        text.bind("<Shift-Tab>", lambda e: self.cycle(-1))
+        text.bind("<Configure>", self.schedule)
+
+    def render(self):
+        self.pending = None
+        if self.mode != "read" or not self.winfo_ismapped():
+            return
+        general, trash = (self.data.get(k, "") for k in ("general", "trash"))
+        # Width changes only need a new overflow check, not a route traversal.
+        if self.refresh_order or self.snapshot is None:
+            self.ordered = tuple(self.order())
+            self.refresh_order = False
+        order = self.ordered
+        snapshot = general, trash, order
+        text = self.reader
+        if snapshot != self.snapshot:
+            self.snapshot = snapshot
+            text.configure(state="normal")
+            text.delete("1.0", "end")
+            for title, value in (("The way through", general), ("Trash", trash)):
+                if title == "Trash":
+                    text.insert("end", "\n")
+                    text.mark_set("trash", "end-1c")
+                    text.mark_gravity("trash", "left")
+                text.insert("end", title + "\n", "heading")
+                text.insert("end", (value.strip() or "No notes yet.") + "\n",
+                            "" if value.strip() else "dim")
+            text.mark_set("notes_end", "end-1c")
+            text.mark_gravity("notes_end", "left")
+            self.links = {}
+            if order:
+                text.insert("end", "\nBosses in route order\n", "heading")
+                for index, boss in enumerate(order, 1):
+                    tag = f"boss{index}"
+                    self.links[tag] = boss
+                    # Wrap between links, keeping the number with its boss.
+                    text.insert("end", f"{index}  {boss}".replace(" ", "\u00a0"), ("link", tag))
+                    text.insert("end", "     ")
+                text.insert("end", "\n")
+            if self.credit:
+                text.insert("end", "\nSource · " + self.credit, "dim")
+            text.configure(state="disabled")
+            text.yview_moveto(0)
+        # Count only the two note sections. A long boss list alone needs no shortcut.
+        height = int(text.tk.call(text, "count", "-update", "-ypixels", "1.0", "notes_end"))
+        if trash.strip() and height + 2 * int(text.cget("pady")) > text.winfo_height():
+            self.jump.pack(side="right", padx=8)
+        else:
+            self.jump.pack_forget()
+
+    def jump_to_trash(self, _event):
+        self.reader.yview("trash")
+        self.reader.focus_set()
+        return "break"
+
+    def cycle(self, step):
+        text = self.reader
+        selected = text.tag_ranges("picked")
+        if selected:
+            start = selected[1] if step > 0 else selected[0]
+        else:
+            start = "1.0" if step > 0 else "end"
+        text.tag_remove("picked", "1.0", "end")
+        find = text.tag_nextrange if step > 0 else text.tag_prevrange
+        target = find("link", start)
+        if target:
+            text.tag_add("picked", *target)
+            text.see(target[0])
+        else:
+            (text.tk_focusNext() if step > 0 else text.tk_focusPrev()).focus_set()
+        return "break"
+
+    def follow(self, event):
+        text = self.reader
+        if event.keysym == "Return":
+            selected = text.tag_ranges("picked")
+            if not selected:
+                return "break"
+            index = selected[0]
+        else:
+            index = f"@{event.x},{event.y}"
+        for tag in text.tag_names(index):
+            if tag in self.links:
+                self.switch("map")
+                self.pick(self.links[tag])
+                break
+        return "break"
+
+    def start_editor(self):
+        if not self.editor:
+            self.editor = ttk.Frame(self)
+            self.editor.columnconfigure(0, weight=1)
+            for n, (key, label) in enumerate((("general", "The way through"), ("trash", "Trash"))):
+                ttk.Label(self.editor, text=label, foreground=theme.GOLD).grid(
+                    row=2*n, column=0, sticky="w", pady=3)
+                row = 2*n + 1
+                self.editor.rowconfigure(row, weight=1, uniform="notes")
+                field = self.fields[key] = tk.Text(
+                    self.editor, width=1, height=1, wrap="word", undo=True, padx=8, pady=6,
+                    font=theme.font(1), relief="flat", bg=theme.PANEL, fg=theme.TEXT,
+                    insertbackground=theme.TEXT, selectbackground=theme.SELECT)
+                scroll = ttk.Scrollbar(self.editor, command=field.yview)
+                scroll.grid(row=row, column=1, sticky="ns")
+                field.configure(yscrollcommand=scroll.set)
+                field.grid(row=row, column=0, sticky="nsew")
+                field.bind("<<Modified>>", self.save)
+                field.bind("<FocusOut>", self.save)
+        for key, field in self.fields.items():
+            field.delete("1.0", "end")
+            field.insert("1.0", self.data.get(key, ""))
+            field.edit_reset()
+            field.edit_modified(False)
+        self.editor.pack(fill="both", expand=True)
+        self.fields["general"].focus_set()
+
+
 class StrategyBar(ttk.Frame):
     def __init__(self, parent, apply):
         super().__init__(parent)
@@ -19,21 +262,28 @@ class StrategyBar(ttk.Frame):
         bar = ttk.Frame(self)
         bar.pack(fill="x")
         ttk.Label(bar, text="Strategy", font=theme.font(0, True)).pack(side="left")
-        self.pick = ttk.Combobox(bar, state="readonly", width=27, height=12)
-        self.pick.pack(side="left", padx=8)
+        self.pick = ttk.Combobox(bar, state="readonly", width=1, height=12)
         self.pick.bind("<<ComboboxSelected>>", self.choose)
         self.action = ttk.Button(bar)
         self.action.pack(side="right")
         self.credit = ttk.Label(bar, anchor="w")
-        self.credit.pack(side="left", fill="x", expand=True, padx=(0, 6))
+        # Reserve the short source link and action before the flexible set picker.
+        self.credit.pack(side="right", padx=(0, 10))
+        self.pick.pack(side="left", padx=8, fill="x", expand=True)
         self.credit.bind("<Button-1>", self.open_credit)
         self.credit.bind("<Return>", self.open_credit)
+        self.credit.bind("<space>", self.open_credit)
         self.panel = ttk.Frame(self)
         self.error = ttk.Label(self, foreground=theme.BAD, wraplength=600)
 
     def open_credit(self, _event):
         if self.url:
             webbrowser.open(self.url)
+        elif self.attribution:
+            self.begin()
+            row = self.row()
+            ttk.Button(row, text="Close", command=self.cancel).pack(side="right")
+            ttk.Label(row, text=self.attribution, wraplength=max(100, self.winfo_width() - 150)).pack(side="left")
 
     def cancel(self):
         for item in self.panel.winfo_children():
@@ -59,7 +309,7 @@ class StrategyBar(ttk.Frame):
         labels = self.keys.copy()
         if default:
             self.keys.insert(0, strategies.DEFAULT)
-            labels.insert(0, "Default (" + default["source"]["label"] + ")")
+            labels.insert(0, strategies.DEFAULT)
         self.pick.configure(values=labels + list(strategies.ACTIONS))
         self.pick.current(self.keys.index(self.key))
         source = strategies.active(instance, entry).get("source", {})
@@ -71,11 +321,10 @@ class StrategyBar(ttk.Frame):
         self.url = credit.get("url")
         host = urlsplit(self.url).hostname if self.url else ""
         label = credit.get("label", host)
-        title = "Strategy from " + label if label else ""
-        if host and host != label:
-            title += "  ·  " + host
-        self.credit.configure(text=title, foreground=theme.LINK if self.url else theme.DIM,
-                              cursor="hand2" if self.url else "", takefocus=bool(self.url))
+        self.attribution = label + (" · " + host if host and host != label else "")
+        self.credit.configure(text="Source" if self.url else "Credit" if label else "",
+                              foreground=theme.LINK, cursor="hand2" if credit else "",
+                              takefocus=bool(credit))
         if self.key == strategies.DEFAULT:
             self.action.configure(text="Copy to a new set", command=lambda: self.prompt("Copy"))
         else:

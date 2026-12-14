@@ -4728,7 +4728,7 @@ def launch(sv_dir):
     import dungeonshare
     import strategies
     import routeorder
-    from strategyui import BossCard, StrategyBar
+    from strategyui import BossCard, RunNotes, StrategyBar
     ttk.Button(dungeon_bar, text="Export notes + route…", command=lambda: export_strategy()).pack(side="right")
     ttk.Button(dungeon_bar, text="Import notes + route…", command=lambda: import_strategy()).pack(side="right")
     ttk.Button(dungeon_bar, text="Entrance map", command=lambda: open_outdoor(
@@ -4790,18 +4790,6 @@ def launch(sv_dir):
         style_text(text)
         return box, text
 
-    def note_text(parent, height=6):
-        """An editable Text for the user's own notes."""
-        box = ttk.Frame(parent)
-        text = tk.Text(box, height=height, wrap="word", relief="flat", padx=8, pady=6,
-                       font=theme.font(1), undo=True, bg=theme.PANEL, fg=theme.TEXT,
-                       insertbackground=theme.TEXT, selectbackground=theme.SELECT)
-        bar = ttk.Scrollbar(box, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=bar.set)
-        bar.pack(side="right", fill="y")
-        text.pack(side="left", fill="both", expand=True)
-        return box, text
-
     # Overview
     dj_over_box, dj_over = dj_text(dj_pages)
     dj_pages.add(dj_over_box, text="Overview")
@@ -4816,23 +4804,7 @@ def launch(sv_dir):
     # Strategy owns a read-only view of the same floor and route as Map.
     strategy_page = ttk.Frame(dj_pages)
     dj_pages.add(strategy_page, text="Strategy")
-    plan_fields = ttk.Frame(strategy_page)
-    plan_fields.pack(fill="x", padx=6, pady=(2, 4))
-
-    def plan_field(title, column):
-        plan_fields.columnconfigure(column, weight=1, uniform="plan")
-        box = ttk.Frame(plan_fields)
-        box.grid(row=0, column=column, sticky="ew", padx=3)
-        ttk.Label(box, text=title, foreground=theme.GOLD).pack(anchor="w")
-        wrap, widget = note_text(box, height=2)
-        widget.configure(width=1)
-        wrap.pack(fill="x")
-        return widget
-
-    dj_general = plan_field("The way through", 0)
-    dj_trash = plan_field("Trash", 1)
     strategy_split = ttk.PanedWindow(strategy_page, orient="vertical")
-    strategy_split.pack(fill="both", expand=True, padx=6, pady=3)
     upper = ttk.Frame(strategy_split)
     strategy_split.add(upper, weight=1)
     floor_bar = ttk.Frame(upper)
@@ -4895,6 +4867,17 @@ def launch(sv_dir):
     boss_card = BossCard(card_box, card_changed, remember_role, rich_text,
                          lambda: sorted(visible(), key=str.casefold), briefing_order)
     boss_card.pack(fill="both", expand=True)
+
+    def read_boss(name):
+        # The current boss might already be open in Brief. switch() saved its draft.
+        boss_card.clear()
+        boss_card.view.set("Learn")
+        pick_boss_from_map(name, strategy=True)
+        boss_list.focus_set()
+
+    run_notes = RunNotes(strategy_page, strategy_split, briefing_order, read_boss,
+                         boss_card.save, lambda: save_notes_soon())
+    run_notes.pack(fill="both", padx=6, pady=(0, 3))
 
     # Loot keeps the journal order, portrait, scoring and item links.
     dj_boss_page = ttk.Frame(dj_pages)
@@ -5142,7 +5125,9 @@ def launch(sv_dir):
              "Export route exchange a single named route across all its floors.")
     for tab in (dungeon_frame, raid_frame):
         add_help(tab, "Strategy",
-                 "Pick a marker or a boss in visit order to read or write tactics. "
+                 "Run notes shows The way through and Trash. Jump to Trash appears on long plans. "
+                 "Choose a boss link for Learn, or Map & bosses for the route and cards. "
+                 "Add run notes starts an empty plan. Edit notes changes an existing one. "
                  "Gold names have notes. Change the route on Map. Choose a role to see its tasks. "
                  "Edit card shows all fields. A card source takes priority over the set source. "
                  "Lead shows the four roles and assignments. Slots travel with the set. "
@@ -5268,7 +5253,7 @@ def launch(sv_dir):
             return True
         try:
             save_strategy()
-            save_page_notes()
+            run_notes.save()
         except tk.TclError:
             pass
         pending = dungeon_state.get("saving")
@@ -5433,10 +5418,10 @@ def launch(sv_dir):
             show_dungeon(dungeon_rows[first])
         else:
             save_strategy()
-            save_page_notes()
+            run_notes.save()
             map_follow.select("instance", None)
             boss_card.clear()
-            dungeon_state.update(picked=None, boss=None, quest=None, notes_for=None)
+            dungeon_state.update(picked=None, boss=None, quest=None)
             strategy_bar.cancel()
             strategy_bar.pack_forget()
             dj_pages.pack_forget()
@@ -5458,7 +5443,7 @@ def launch(sv_dir):
             raids = selected == str(raid_frame)
             if raids != dungeon_state.get("raids", False):
                 save_strategy()
-                save_page_notes()
+                run_notes.save()
                 dungeon_state["raids"] = raids
                 dungeon_state["picked"] = None
                 instance_body.pack_forget()
@@ -5503,7 +5488,7 @@ def launch(sv_dir):
         """Fill every page for dungeon entry `e`."""
         if not keep or dungeon_state["picked"] != e["name"]:
             dungeon_state["boss"] = dungeon_state["quest"] = None
-        save_page_notes()
+        run_notes.save()
         if not dj_pages.winfo_manager():
             dj_pages.pack(side="top", fill="both", expand=True, padx=(6, 0), pady=(4, 0))
         changed = dungeon_state["picked"] != e["name"]
@@ -6976,7 +6961,7 @@ def launch(sv_dir):
             errlog.note()
             raise
         boss_card.clear()
-        dungeon_state.update(notes=updated, notes_for=None)
+        dungeon_state.update(notes=updated)
         load_notes_for(e)
         show_bosses(e)
         draw_map()
@@ -6994,7 +6979,7 @@ def launch(sv_dir):
             dungeon_note.configure(text="Select a dungeon or raid to export.")
             return
         save_strategy()
-        save_page_notes()
+        run_notes.save()
         name = e["name"]
         own = note_entry(name)
         dj_pages.select(strategy_page)
@@ -7019,7 +7004,7 @@ def launch(sv_dir):
             def write_file(path):
                 check_export_path(path)
                 save_strategy()
-                save_page_notes()
+                run_notes.save()
                 current = picked_entry()
                 if (not current or current["name"] != name or own is not note_entry(name)
                         or own["active_strategy"] != doc["set"]):
@@ -7057,36 +7042,10 @@ def launch(sv_dir):
         if dungeon_state.get("notes_blocked"):
             strategy_bar.warn(dungeon_state["notes_blocked"] + " Reopen after repair.")
         if not strategy_bar.winfo_manager():
-            strategy_bar.pack(before=plan_fields, fill="x", padx=8, pady=(4, 0))
-        dungeon_state["notes_for"] = None
-        own = strategies.active(name, entry)
-        for widget, field in ((dj_general, "general"), (dj_trash, "trash")):
-            widget.configure(state="normal")
-            widget.delete("1.0", "end")
-            widget.insert("1.0", own.get(field, ""))
-            widget.edit_reset()
-            if key == strategies.DEFAULT or dungeon_state.get("notes_blocked"):
-                widget.configure(state="disabled")
-        if key != strategies.DEFAULT and not dungeon_state.get("notes_blocked"):
-            dungeon_state["notes_for"] = (name, key)
-
-    def save_page_notes(_event=None):
-        owner = dungeon_state.get("notes_for")
-        if not owner:
-            return
-        own = note_entry(owner[0])["strategies"][owner[1]]
-        changed = False
-        for widget, field in ((dj_general, "general"), (dj_trash, "trash")):
-            text = widget.get("1.0", "end-1c")
-            if own.get(field, "") != text:
-                own[field] = text
-                changed = True
-        if changed:
-            save_notes_soon()
-
-    for widget in (dj_general, dj_trash):
-        widget.bind("<KeyRelease>", save_page_notes)
-        widget.bind("<FocusOut>", save_page_notes)
+            strategy_bar.pack(before=run_notes, fill="x", padx=8, pady=(4, 0))
+        run_notes.load((name, key), strategies.active(name, entry),
+                       key == strategies.DEFAULT or bool(dungeon_state.get("notes_blocked")),
+                       strategy_bar.attribution)
 
     strategy_bar = StrategyBar(strategy_page, apply_strategy)
 
