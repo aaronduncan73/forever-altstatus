@@ -4,8 +4,8 @@
 
 - **Default strategies.** Every dungeon and raid now has a full Default set:
   the way through, trash and a card for each boss, written as short summaries
-  from several guides, credited and linked. Barrow Deeps covers its first five
-  bosses; the three gated ones have no published tactics yet.
+  from several guides, credited and linked. The three gated Barrow Deeps bosses
+  list abilities only, as nobody has beaten them yet.
 
 - **Learn, Lead and Brief.** Share assignment slots with a strategy, keep
   five nights of names locally and copy chat lines for a boss or the run.

@@ -142,6 +142,7 @@ BARROW_SOURCES = (
     ("ConquestCapped", "https://conquestcapped.com/guides/wow-forever/khalith-the-dreadspinner/"),
     ("Kami Labs", "https://kami-labs.fr/en/wow-forever/profondeurs-des-saisons-wow-forever-guide-5-boss/"),
     ("Warcraft Tavern", "https://www.warcrafttavern.com/forever/guides/barrow-deeps/"),
+    ("Icy Veins", "https://www.icy-veins.com/wow-forever/dellynar-songwood-boss-guide"),
 )
 
 HYJAL_SOURCES = (
@@ -162,7 +163,8 @@ STRATEGIES.update({
             "first.\n"
             "The first five bosses are open. Del'lynar Songwood, Ravus and Darlissa, and Sonya Darkhallow sit "
             "behind a door that needs the Brooch of the Wardens, built from shards those five bosses drop plus "
-            "pieces that need Honored with The Watchers. Tactics for those three aren't published yet."),
+            "pieces that need Honored with The Watchers. Nobody has beaten those three yet, so their cards list "
+            "abilities only."),
         "trash": (
             "The packs outside the raid hit harder than those inside. Pull carefully on the way in.\n"
             "A December hotfix cut enemy melee damage here by a quarter."),
@@ -236,6 +238,42 @@ STRATEGIES.update({
                 "ranged": "Stay behind him and move clockwise with the raid after each amethyst.",
                 "healer": "Top the raid before each pair of pulses and spot-heal the tank on each Breaker.",
                 "positioning": "Tank at the room's edge; everyone else behind him, moving clockwise away from each new amethyst.",
+            },
+            # The three Brooch-gated bosses: abilities only (no published tactics yet).
+            "Del'lynar Songwood": {
+                "summary": "Unbeaten so far: abilities only. Spread out, never get hit twice by the orb, and stay out of arcane pools.",
+                "abilities": (
+                    "Runic Tempest: marks a player; arcane damage to everyone within 5 yards of them for 12 seconds.\n"
+                    "Arcane Orb: a homing orb with 4 charges. Each player it touches gets Arcane Vulnerability (500% more "
+                    "orb damage for 30 seconds) and removes a charge; it explodes on its target for each charge left.\n"
+                    "Inexorable Advance: damage-immune images flank him, then he teleports across the room; blasts hit "
+                    "within 10 yards of him and each image and leave Overflowing Mana pools for 6 seconds.\n"
+                    "Time Stop: stuns everyone for 12 seconds.\n"
+                    "Open Portal: no details yet."),
+                "positioning": (
+                    "Our reading, untested: spread more than 5 yards apart; plan who soaks the orb so no one is hit "
+                    "twice within 30 seconds; keep 10 yards from him and his images during Inexorable Advance."),
+                "healer": "Our reading, untested: top everyone before Time Stop, since nobody can act for 12 seconds.",
+            },
+            "Ravus and Darlissa": {
+                "summary": "Unbeaten so far: abilities only. Two linked bosses who share health; keep either from reaching 7 followers.",
+                "abilities": (
+                    "Primal Attraction: players are pulled towards their soulmate until it's cancelled; meeting them "
+                    "makes both Love Crazed.\n"
+                    "Ravus Reverer / Darlissa Devotee: players become followers of one boss, who grows stronger with each.\n"
+                    "Subjects: at 7 followers that boss enrages.\n"
+                    "Eternal Bondage: the two share health."),
+                "positioning": "Our reading, untested: keep paired players apart and stop the pull before they meet.",
+            },
+            "Sonya Darkhallow": {
+                "summary": "Unbeaten so far: abilities only. Heavy area damage around her and lasting shadow pools.",
+                "abilities": (
+                    "Fan of Knives: 4 seconds of physical damage to everyone around her.\n"
+                    "Enveloping Shadows: shadow damage every second to everyone; she ambushes a player's spot with knives.\n"
+                    "Shadow Barrage: shadow damage around her that leaves a pool until it's cancelled.\n"
+                    "Shadow Wave: a shadow channel; no details yet."),
+                "positioning": "Our reading, untested: move off an ambushed spot and keep fighting away from old pools.",
+                "healer": "Our reading, untested: expect steady raid damage during Enveloping Shadows.",
             },
         },
     },
