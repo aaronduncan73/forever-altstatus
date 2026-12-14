@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.51.0
 
 - When a new version is out, a line under the toolbar offers Update now,
   Not now or Skip this version. Update now downloads and installs it in one
