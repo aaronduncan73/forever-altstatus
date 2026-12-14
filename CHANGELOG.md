@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.48.0
 
 - **World map.** In Game style the app no longer draws its own zone outlines
   over the game's art. The two-continent overview now names zones and cities,
