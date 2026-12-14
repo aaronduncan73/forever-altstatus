@@ -66,7 +66,7 @@ def _object(value, keys):
 def validate(doc):
     _object(doc, ("format", "version", "dungeon", "notes", "routes", "set", "source"))
     version = doc.get("version")
-    if doc.get("format") != FORMAT or type(version) is not int or version not in (1, 2):
+    if doc.get("format") != FORMAT or type(version) is not int or version not in (1, 2, 3):
         raise ValueError("Unsupported strategy file format or version.")
     if version == 1:
         if "set" in doc or "source" in doc:
@@ -88,7 +88,20 @@ def validate(doc):
     for boss, note in bosses.items():
         if not _text(boss, 240).strip():
             raise ValueError("Empty boss name.")
-        _text(note, 65536)
+        if isinstance(note, dict) and version == 3:
+            _object(note, (*strategies.SECTIONS, "source", "slots"))
+            for field, value in note.items():
+                if field == "slots":
+                    strategies.validate_slots(value)
+                elif field == "source":
+                    source = _object(value, ("label", "url"))
+                    strategies.source_credit(source.get("label", ""), source.get("url", ""))
+                else:
+                    _text(value, 65536)
+                    if field == "summary" and value and not value.isprintable():
+                        raise ValueError("The summary must fit on one line.")
+        else:
+            _text(note, 65536)
     routes = doc.get("routes")
     if not isinstance(routes, dict) or len(routes) > 128:
         raise ValueError("Invalid floor routes.")
@@ -116,7 +129,7 @@ def pack(name, entry, floors, include_routes=True):
     named = "strategies" in entry
     data = strategies.active(name, entry) if named else entry
     notes = {k: data[k] for k in ("general", "trash") if data.get(k)}
-    bosses = {b: t for b, t in data.get("bosses", {}).items() if t}
+    bosses = {b: deepcopy(t) for b, t in data.get("bosses", {}).items() if t}
     if bosses:
         notes["bosses"] = bosses
     routes = {}
@@ -132,8 +145,10 @@ def pack(name, entry, floors, include_routes=True):
     if not notes and not routes and not (named and data.get("source")):
         raise ValueError("There are no written notes or drawn routes to export.")
     doc = dict(format=FORMAT, version=1, dungeon=name, notes=notes, routes=routes)
-    if named:
-        doc.update(version=2, set=entry["active_strategy"], source=deepcopy(data.get("source", {})))
+    structured = any(isinstance(note, dict) for note in bosses.values())
+    if named or structured:
+        doc.update(version=3 if structured else 2, set=entry.get("active_strategy", strategies.PERSONAL),
+                   source=deepcopy(data.get("source", {})))
     return validate(doc)
 
 
@@ -215,6 +230,7 @@ def import_set(name, local, doc, floors, target, *, replace=False, include_route
         if replace:
             strategies.select(name, entry, target)
             data = strategies.editable(entry)
+            strategies.roster_set(entry, target)
             data.clear()
             data.update(incoming)
         else:
@@ -261,7 +277,7 @@ def read(path, validator=validate):
 def merge(name, local, doc, floors, replace=False):
     """Legacy field merge for unnamed v1 documents only."""
     validate(doc)
-    if doc["version"] == 2 or "strategies" in local:
+    if doc["version"] >= 2 or "strategies" in local:
         raise ValueError("Use import_set for named strategies.")
     if doc["dungeon"] != name:
         raise ValueError("This file is for %s. Select that dungeon to import it." % doc["dungeon"])

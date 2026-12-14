@@ -214,12 +214,11 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   and how well it fits. The header shows the recommended levels as a green band with the
   character's level marked. Six pages: **Overview** (entrance, who can go by role, and the
   top three upgrades), **Upgrades** (every drop and quest reward that's an upgrade, sortable),
-  **Bosses** (each boss's portrait and loot, which characters a drop is an upgrade for, and
-  your own strategy for the boss), **Quests** (where each starts and ends, its rewards, each
+  **Strategy** (the plan, route, boss cards and assignments), **Loot** (portraits,
+  drops and upgrade scores), **Quests** (where each starts and ends, its rewards, each
   character's status, and the numbered chain of quests that leads to it, with who to talk to
   at each step), **Map** (floor pictures, suggested routes where the stops are known,
-  and personal or guild routes) and **Notes** (the
-  way through and trash tactics). Your notes and routes are kept in `dungeon-notes.json`.
+  and personal or guild routes). Your notes and routes are kept in `dungeon-notes.json`.
   Each instance can have several maps including Game, the Journal, Atlas (bundled, with
   its numbered spots named under it) and a picture of your own (**Use a picture…**, kept in
   `dungeon-maps` beside the program). **Map** on the Map page switches between them for that
@@ -227,12 +226,18 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   Routes you draw belong to the map you drew them on. Select **Default** to see the suggested path, or select **New route** to draw a named
   alternative. The Map page's **Export route** and **Import route** share one personal
   route across its floors.
-  **Strategy** above the tabs switches the general, trash and individual boss notes
+  **Strategy** switches the general, trash and individual boss notes
   together. Existing notes open as **Personal**. Choose **New set…** for a guild plan,
-  **Add source…** for an optional credit and web link, or **Copy to my sets** to edit
+  **Add source…** for an optional credit and web link, or **Copy to a new set** to edit
   a read-only **Default**. Choose the starting set for new instances in **View > Settings**.
   When no Default exists the app starts with Personal.
-  **Export notes + route** shares only the selected strategy and its credit, plus a
+  Choose a boss on the Strategy map or list. **Learn** opens on your role.
+  **Lead** shows all four roles and shared assignment slots. The last five nights
+  of names stay local to the instance, separated by set. **Brief** includes names
+  when you copy the selected boss or the whole run. Paste one line at a time.
+  Legacy text stays under **Other notes**. Structured cards use version 3 exports.
+  Enter a file path inline to import or export. **Export notes + route** shares
+  only the selected strategy, slots and credit, plus a
   selected personal route on the main map. Choose the map's **Default** route to
   share just the notes. **Import notes + route** previews older and current files.
   Add a new set to keep both versions, or explicitly replace all notes and credit

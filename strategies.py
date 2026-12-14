@@ -103,6 +103,7 @@ def rename(entry, name):
     name = valid_name(name)
     if name.casefold() != old.casefold() and available(entry, name) != name:
         raise ValueError("That set already exists. Choose another name.")
+    roster_set(entry, old, name)
     del entry["strategies"][old]
     entry["strategies"][name] = data
     entry["active_strategy"] = name
@@ -111,6 +112,7 @@ def rename(entry, name):
 def delete(entry):
     editable(entry)
     sets = entry["strategies"]
+    roster_set(entry, entry["active_strategy"])
     del sets[entry["active_strategy"]]
     if not sets:
         sets[PERSONAL] = {}
@@ -124,12 +126,197 @@ def also_has(instance, entry, boss):
             and data.get("bosses", {}).get(boss)]
 
 
+
+def map_bosses(journal, name, floor):
+    """Clickable bosses on this floor, including the numbered Atlas legend."""
+    info = journal.floors(name)[floor - 1]
+    if info.get("atlas"):
+        # Atlas also numbers objects and appends location hints. When a
+        # Journal index exists, attach only matched pins to canonical cards.
+        known = {b["name"] for b in journal.maps.get(name, {}).get("bosses", ()) if b.get("name")}
+        known.update(b["name"] for b in getattr(journal, "dungeons", {}).get(name, {}).get("bosses", ()))
+        pins = []
+        for row in info.get("legend", ()):
+            boss = row.get("name")
+            if row.get("kind") != "b" or not boss:
+                continue
+            if known and boss not in known:
+                boss = boss.partition(" (")[0]
+                if boss not in known:
+                    continue
+            pins.extend(dict(name=boss, x=x, y=y, floor=floor) for x, y in row.get("spots", ()))
+        return pins
+    return [pin for pin in journal.markers(name, floor).get("bosses", ())
+            if pin.get("floor") == floor and pin.get("name")]
+
+
+def boss_order(journal, name, listed, routes=None, estimated=False):
+    """Visit order, followed by unvisited Journal, map-only and saved bosses.
+
+    None means the suggested route. A personal route stores only coordinates,
+    so recognise a visit only near a known pin on that same floor.
+    """
+    if not journal:
+        return list(dict.fromkeys(listed))
+    mapped = [b["name"] for b in journal.maps.get(name, {}).get("bosses", ()) if b.get("name")]
+    steps = (journal.itinerary(name) if routes is None and not estimated
+             and journal.source(name) == "journal" else [])
+    visits = [s["boss"] for s in steps if s.get("boss")]
+    for floor in range(1, len(journal.floors(name)) + 1):
+        pins = map_bosses(journal, name, floor)
+        mapped.extend(pin["name"] for pin in pins)
+        if routes is None:
+            if not any(s["floor"] == floor for s in steps):
+                visits.extend(pin["name"] for pin in pins)
+            continue
+        for x, y in routes.get(str(floor), ()):
+            distance, boss = min((((x - pin["x"])**2 + (y - pin["y"])**2, pin["name"])
+                                  for pin in pins), default=(1, None))
+            if distance <= 0.045**2:
+                visits.append(boss)
+    return list(dict.fromkeys([*visits, *listed, *mapped]))
+
+
+SECTIONS = {
+    "summary": "One line", "abilities": "Abilities to watch",
+    "tank": "Tank", "melee": "Melee", "ranged": "Ranged", "healer": "Healer",
+    "phases": "Phases", "positioning": "Positioning", "notes": "Other notes",
+}
+ROLES = ("tank", "melee", "ranged", "healer")
+
+
+def as_card(value):
+    """Always return an independent view, including for the read-only Default."""
+    if isinstance(value, str):
+        return {"notes": value} if value else {}
+    return deepcopy(value or {})
+
+
+def compact_card(value):
+    """Keep old notes readable by older clients until structure is needed."""
+    card = as_card(value)
+    if "slots" in card:
+        card["slots"] = {slot: task for slot, task in card["slots"].items() if slot and task}
+    if "source" in card:
+        card["source"] = {k: v for k, v in card["source"].items() if v}
+    card = {k: v for k, v in card.items() if v and (not isinstance(v, str) or v.strip())}
+    return card if set(card) - {"notes"} else card.get("notes", "")
+
+
+def preview(value):
+    card = as_card(value)
+    return next((card[k] for k in SECTIONS if card.get(k)), "")
+
+
+def validate_slots(slots):
+    if not isinstance(slots, dict) or len(slots) > 64:
+        raise ValueError("Use up to 64 assignments per boss.")
+    seen = set()
+    for slot, task in slots.items():
+        if (not isinstance(slot, str) or not slot or slot != slot.strip()
+                or not slot.isprintable() or len(slot) > 64 or slot.casefold() in seen):
+            raise ValueError("Choose a unique slot name of 1 to 64 printable characters.")
+        if not isinstance(task, str) or not task.strip() or len(task) > 512 or not task.isprintable():
+            raise ValueError("Use one line of 1 to 512 characters for the task.")
+        seen.add(slot.casefold())
+
+
+def roster_set(entry, old, new=None):
+    """Rename or retire a set's local assignments without touching other sets."""
+    for night in entry.get("roster", {}).values():
+        if old in night:
+            people = night.pop(old)
+            if new is not None:
+                night[new] = people
+
+
+def names_for(entry, day, key, boss):
+    return entry.get("roster", {}).get(day, {}).get(key, {}).get(boss, {})
+
+
+def assign(entry, day, key, boss, slot, name):
+    """Keep names local, separate even for identical slots in two sets."""
+    if slot not in as_card(entry["strategies"][key]["bosses"][boss]).get("slots", {}):
+        raise ValueError("Unknown assignment.")
+    roster = entry.setdefault("roster", {})
+    night = roster.setdefault(day, {})
+    group = night.setdefault(key, {})
+    slots = group.setdefault(boss, {})
+    if name.strip():
+        slots[slot] = name.strip()
+    else:
+        slots.pop(slot, None)
+        if not slots:
+            group.pop(boss)
+        if not group:
+            night.pop(key)
+        if not night:
+            roster.pop(day)
+    for old in sorted(roster)[:-5]:
+        del roster[old]
+
+
+def chat_lines(text):
+    """Wrap at words, then code points. Bound UTF-8 bytes as well as characters."""
+    line = ""
+    for word in text.split():
+        candidate = (line + " " + word).strip()
+        if len(candidate.encode()) <= 254:
+            line = candidate
+            continue
+        if line:
+            yield line
+        line = ""
+        for letter in word:
+            if len((line + letter).encode()) > 254:
+                yield line
+                line = ""
+            line += letter
+    if line:
+        yield line
+
+
+def brief(entry, day, key, bosses, values):
+    """Build the only deliberately named output. Exchange never uses this."""
+    lines = []
+    for boss in bosses:
+        card = as_card(values.get(boss))
+        summary = card.get("summary", "")
+        abilities = [s.strip() for s in card.get("abilities", "").splitlines() if s.strip()]
+        slots = card.get("slots", {})
+        if not (summary or abilities or slots):
+            continue
+        lines.extend(chat_lines(f"[{boss}] {summary}"))
+        for ability in abilities[:3]:
+            lines.extend(chat_lines("• " + ability))
+        names = names_for(entry, day, key, boss)
+        for slot, task in slots.items():
+            lines.extend(chat_lines(f"{slot} — {names.get(slot, 'Unassigned')} — {task}"))
+    return "\n".join(lines)
+
+
+def viewer_role(cls, role):
+    """Follow the same tank and healer spec conventions as the group planner."""
+    if role in ("Protection", "Tank", "Feral"):
+        return "tank"
+    if role in ("Restoration", "Holy", "Healer"):
+        return "healer"
+    if role in ("Melee", "Enhancement", "Retribution") or cls in ("Warrior", "Rogue"):
+        return "melee"
+    if role in ("Ranged", "Elemental", "Shadow", "Balance") or cls in (
+            "Mage", "Hunter", "Warlock", "Priest"):
+        return "ranged"
+    return None
+
+
 def tidy(sets):
     """Empty named sets are intentional. Only prune empty fields inside each set."""
     result = {}
     for name, data in sets.items():
         clean = {}
         for k, value in data.items():
+            if k == "bosses":
+                value = {boss: compact_card(note) for boss, note in value.items()}
             if isinstance(value, dict):
                 value = {key: text for key, text in value.items() if text}
             if value:

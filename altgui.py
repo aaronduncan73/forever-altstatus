@@ -4553,10 +4553,8 @@ def launch(sv_dir):
 
     # ---- Dungeons: a journal of every dungeon --------------------------------
     # Pick a dungeon on the left; the pages on the right show it: Overview
-    # (levels, entrance, who can go), Bosses (each boss's loot and which
-    # characters a drop is an upgrade for), Quests (with the quests that lead
-    # to them), Map (the Dungeon Journal addon's map with a route) and Notes
-    # (strategies of your own, kept in dungeon-notes.json). The bosses, loot,
+    # (levels, entrance, who can go), Strategy, Loot, Quests and Map.
+    # The bosses, loot,
     # quests and maps come from the Dungeon Journal addon when it is
     # installed, read from it each time; without it, from AtlasLoot and Questie.
     EVERYONE = "Everyone shown"
@@ -4573,7 +4571,7 @@ def launch(sv_dir):
     from tkinter import filedialog, messagebox
     import dungeonshare
     import strategies
-    from strategyui import StrategyBar
+    from strategyui import BossCard, StrategyBar
     ttk.Button(dungeon_bar, text="Export notes + route…", command=lambda: export_strategy()).pack(side="right")
     ttk.Button(dungeon_bar, text="Import notes + route…", command=lambda: import_strategy()).pack(side="right")
     ttk.Button(dungeon_bar, text="Entrance map", command=lambda: open_outdoor(
@@ -4658,9 +4656,92 @@ def launch(sv_dir):
     dj_up.footer.pack_forget()
     dj_up_rows = {}
 
-    # Bosses: the list of bosses, the picked boss's loot, its strategy
+    # Strategy owns a read-only view of the same floor and route as Map.
+    strategy_page = ttk.Frame(dj_pages)
+    dj_pages.add(strategy_page, text="Strategy")
+    plan_fields = ttk.Frame(strategy_page)
+    plan_fields.pack(fill="x", padx=6, pady=(2, 4))
+
+    def plan_field(title, column):
+        plan_fields.columnconfigure(column, weight=1, uniform="plan")
+        box = ttk.Frame(plan_fields)
+        box.grid(row=0, column=column, sticky="ew", padx=3)
+        ttk.Label(box, text=title, foreground=theme.GOLD).pack(anchor="w")
+        wrap, widget = note_text(box, height=2)
+        widget.configure(width=1)
+        wrap.pack(fill="x")
+        return widget
+
+    dj_general = plan_field("The way through", 0)
+    dj_trash = plan_field("Trash", 1)
+    strategy_split = ttk.PanedWindow(strategy_page, orient="vertical")
+    strategy_split.pack(fill="both", expand=True, padx=6, pady=3)
+    upper = ttk.Frame(strategy_split)
+    strategy_split.add(upper, weight=1)
+    floor_bar = ttk.Frame(upper)
+    floor_bar.pack(fill="x", pady=(0, 3))
+    strategy_floor = ttk.Combobox(floor_bar, width=21, state="readonly")
+    strategy_floor.pack(side="left")
+    ttk.Button(floor_bar, text="Edit on the Map page",
+               command=lambda: dj_pages.select(dj_map_page)).pack(side="right")
+    strategy_source = ttk.Label(floor_bar, foreground=theme.DIM)
+    strategy_source.pack(side="left", fill="x", expand=True, padx=8)
+    strategy_columns = ttk.PanedWindow(upper, orient="horizontal")
+    strategy_columns.pack(fill="both", expand=True)
+    strategy_map = tk.Canvas(strategy_columns, bg=theme.PANEL, highlightthickness=0,
+                             width=240, height=140)
+    strategy_columns.add(strategy_map, weight=3)
+    list_box = ttk.Frame(strategy_columns)
+    strategy_columns.add(list_box, weight=2)
+    boss_list = ttk.Treeview(list_box, columns=("number", "boss", "summary"), show="headings",
+                             selectmode="browse", height=5)
+    boss_list.heading("number", text="#")
+    boss_list.heading("boss", text="Boss", anchor="w")
+    boss_list.column("number", width=36, minwidth=28, stretch=False, anchor="center")
+    boss_list.column("boss", width=165, minwidth=90)
+    boss_list.heading("summary", text="One line", anchor="w")
+    boss_list.column("summary", width=154, minwidth=65)
+    list_scroll = ttk.Scrollbar(list_box, orient="vertical", command=boss_list.yview)
+    boss_list.configure(yscrollcommand=list_scroll.set)
+    list_scroll.pack(side="right", fill="y")
+    boss_list.pack(fill="both", expand=True)
+    boss_list.tag_configure("noted", foreground=theme.GOLD)
+    card_box = ttk.Frame(strategy_split)
+    strategy_split.add(card_box, weight=1)
+    def card_changed(owner):
+        save_notes_soon()
+        e = picked_entry()
+        if e and e["name"] == owner[0]:
+            # Keep typing independent of route length. Only the active row changes.
+            for i, (name, values, _) in enumerate(dungeon_state.get("strategy_rows", ())):
+                if name == owner[2]:
+                    note = boss_card.data.get("bosses", {}).get(name)
+                    summary = note.get("summary", "") if isinstance(note, dict) else ""
+                    cells = (*values[:2], summary)
+                    tags = ("noted",) if note else ()
+                    boss_list.item(str(i), values=cells, tags=tags)
+                    dungeon_state["strategy_rows"][i] = name, cells, tags
+                    break
+
+    def remember_role(role):
+        settings["strategy_role"] = role
+        save_settings(settings)
+
+    def briefing_order():
+        e = picked_entry()
+        if not e:
+            return []
+        routes = route_entry(e["name"]).get("routes", {}) if selected_personal(e) else None
+        return strategies.boss_order(the_journal(), e["name"], encounters(e), routes,
+                                      default_source.get() == "Estimated")
+
+    boss_card = BossCard(card_box, card_changed, remember_role, rich_text,
+                         lambda: sorted(visible(), key=str.casefold), briefing_order)
+    boss_card.pack(fill="both", expand=True)
+
+    # Loot keeps the journal order, portrait, scoring and item links.
     dj_boss_page = ttk.Frame(dj_pages)
-    dj_pages.add(dj_boss_page, text="Bosses")
+    dj_pages.add(dj_boss_page, text="Loot")
     dj_boss_split = ttk.PanedWindow(dj_boss_page, orient="horizontal")
     dj_boss_split.pack(fill="both", expand=True)
     dj_boss_tab = Table("Bosses", ("#", "Boss", "Level"), (30, 190, 50), {"#", "Level"},
@@ -4682,23 +4763,12 @@ def launch(sv_dir):
                     variable=dj_useful_only, command=lambda: show_boss()).pack(side="left")
     dj_loot_note = ttk.Label(dj_loot_bar, anchor="w", padding=(10, 0))
     dj_loot_note.pack(side="left", fill="x", expand=True)
-    dj_loot_split = ttk.PanedWindow(dj_loot_box, orient="vertical")
-    dj_loot_split.pack(side="top", fill="both", expand=True)
     dj_loot_tab = Table("Loot", ("Item", "Slot", "Upgrade for"), (200, 130, 220),
-                        set(), parent=dj_loot_split, stretch=("Item", "Upgrade for"))
+                        set(), parent=dj_loot_box, stretch=("Item", "Upgrade for"))
     dj_loot_tab.footer.pack_forget()
-    dj_loot_split.add(dj_loot_tab.frame, weight=3)
-    dj_strat_box = ttk.Frame(dj_loot_split)
-    dj_loot_split.add(dj_strat_box, weight=2)
-    guide_box, guide_text = dj_text(dj_strat_box, height=3)
-    guide_box.pack(fill="x")
-    dj_strat_label = ttk.Label(dj_strat_box, text="Strategy", anchor="w",
-                               padding=(2, 4, 0, 2))
-    dj_strat_label.pack(side="top", fill="x")
-    dj_strat_wrap, dj_strat = note_text(dj_strat_box, height=5)
-    dj_strat_wrap.pack(side="top", fill="both", expand=True)
+    dj_loot_tab.frame.pack(fill="both", expand=True)
 
-    # Quests: the dungeon's quests, then the picked one with its lead-in
+    # Quests
     dj_quest_page = ttk.Frame(dj_pages)
     dj_pages.add(dj_quest_page, text="Quests")
     dj_quest_split = ttk.PanedWindow(dj_quest_page, orient="vertical")
@@ -4874,22 +4944,8 @@ def launch(sv_dir):
     dj_legend.pack(side="top", fill="x", padx=4, pady=(2, 2))
     dj_legend.bind("<Configure>", lambda ev: dj_legend.configure(wraplength=max(100, ev.width - 8)))
 
-    # Notes
-    dj_notes_page = ttk.Frame(dj_pages)
-    dj_pages.add(dj_notes_page, text="Notes")
-    note_fields = ttk.Frame(dj_notes_page)
-    default_box, default_text = dj_text(dj_notes_page)
-    ttk.Label(note_fields, text="The way through and general notes", anchor="w",
-              padding=(2, 4, 0, 2)).pack(side="top", fill="x")
-    dj_general_wrap, dj_general = note_text(note_fields, height=8)
-    dj_general_wrap.pack(side="top", fill="both", expand=True)
-    ttk.Label(note_fields, text="Trash: the packs between bosses", anchor="w",
-              padding=(2, 8, 0, 2)).pack(side="top", fill="x")
-    dj_trash_wrap, dj_trash = note_text(note_fields, height=8)
-    dj_trash_wrap.pack(side="top", fill="both", expand=True)
-    ttk.Label(note_fields, foreground=theme.DIM, anchor="w", padding=(2, 4),
-              text="Editable notes save as you type. Add individual boss notes on the Bosses page."
-              ).pack(side="top", fill="x")
+    strategy_floor.configure(textvariable=dj_floor)
+    strategy_floor.bind("<<ComboboxSelected>>", lambda _: draw_map())
 
     add_help(dungeon_frame, "Dungeons",
              "Every dungeon, lowest first, with its recommended levels and how it fits: "
@@ -4905,7 +4961,7 @@ def launch(sv_dir):
              "Every drop and quest reward in the dungeon that would be an upgrade, for the "
              "selected character or everyone shown, scored as Find upgrades does. Sort by "
              "any column; click a row for the item's details.")
-    add_help(dungeon_frame, "Bosses",
+    add_help(dungeon_frame, "Loot",
              "Each boss in the order the journal lists them, with its loot. Upgrade for "
              "names the characters a drop would be an upgrade for, scored as Find "
              "upgrades does (each one's role and stat weights), with the gain in points; "
@@ -4913,7 +4969,7 @@ def launch(sv_dir):
              "the levels-ahead setting on the Equipment tab). "
              "The first time a dungeon is opened its drops are checked (item stats come "
              "from the Wowhead cache, fetched if automatic downloads are on). Click a drop "
-             "for its details. Write your own tactics for the boss under Strategy.")
+             "for its details. Switch to Strategy to plan for the same boss.")
     add_help(dungeon_frame, "Quests",
              "The dungeon's quests, with where each is picked up and handed in. Status is "
              "for the selected character or group. Choose a quest to see the journal lead-in, "
@@ -4926,7 +4982,12 @@ def launch(sv_dir):
              "Select Default at any time to return to the suggested path. Import route and "
              "Export route exchange a single named route across all its floors.")
     for tab in (dungeon_frame, raid_frame):
-        add_help(tab, "Notes",
+        add_help(tab, "Strategy",
+                 "Pick a marker or a boss in visit order to read or write tactics. "
+                 "Gold names have notes. Change the route on Map. Choose a role to see its tasks. "
+                 "Edit card shows all fields. A card source takes priority over the set source. "
+                 "Lead shows the four roles and assignments. Slots travel with the set. "
+                 "Names stay local for five nights but are included when you copy a Brief. "
                  "Strategy switches the general, trash and boss notes together. Use New set "
                  "for an empty set, or copy a read-only Default. Editable notes save as you "
                  "type. Export shares the active set and any selected personal main-map route. "
@@ -4939,9 +5000,8 @@ def launch(sv_dir):
              "was seen worn, in the bags or in the bank. A short guide with its source is "
              "shown where one has been reviewed. Raid loot appears only where AtlasLoot "
              "has Forever raid loot.")
-    add_help(raid_frame, "Bosses",
-             "Choose a strategy above the tabs. Other sets with notes for the same boss "
-             "are listed beside its name. The journal description stays separate.")
+    add_help(raid_frame, "Loot",
+             "Choose a boss for its drops and upgrade scores. Strategy keeps the same selection.")
 
     dungeon_rows = {}                    # table row -> dungeon entry
     dungeon_state = {"dirty": True, "picked": None, "boss": None, "quest": None,
@@ -5216,7 +5276,8 @@ def launch(sv_dir):
             save_strategy()
             save_page_notes()
             map_follow.select("instance", None)
-            dungeon_state.update(picked=None, boss=None, quest=None, notes_for=None, strategy_for=None)
+            boss_card.clear()
+            dungeon_state.update(picked=None, boss=None, quest=None, notes_for=None)
             strategy_bar.cancel()
             strategy_bar.pack_forget()
             dj_pages.pack_forget()
@@ -5581,10 +5642,59 @@ def launch(sv_dir):
     def later_text(rows):
         return ", ".join("%s at %d (+%.1f)" % (w, lvl, g) for w, g, lvl in rows)
 
+    def encounter_names(e):
+        name = e["name"]
+        listed = [b["name"] for b in bosses_of(e)]
+        entry = note_entry(name)
+        for data in entry.get("strategies", {}).values():
+            listed.extend(data.get("bosses", {}))
+        listed.extend((instanceref.default_strategy(name) or {}).get("bosses", {}))
+        return strategies.boss_order(the_journal(), name, listed, {})
+
+    def encounters(e):
+        rows = {b["name"]: b for b in bosses_of(e)}
+        for name in encounter_names(e):
+            rows.setdefault(name, dict(name=name, level=None, rare=False, trash=False,
+                                       description="", loot=[]))
+        return rows
+
+    def refresh_strategy_list(e, personal=False):
+        name = e["name"]
+        bosses = encounters(e)
+        data = strategies.active(name, note_entry(name))
+        routes = route_entry(name).get("routes", {}) if personal else None
+        order = strategies.boss_order(the_journal(), name, bosses, routes,
+                                      default_source.get() == "Estimated")
+        values = []
+        for i, boss in enumerate(order, 1):
+            note = data.get("bosses", {}).get(boss)
+            summary = note.get("summary", "") if isinstance(note, dict) else ""
+            values.append((boss, (i, boss, summary), ("noted",) if note else ()))
+        if values != dungeon_state.get("strategy_rows"):
+            dungeon_state["strategy_rows"] = values
+            boss_list.delete(*boss_list.get_children())
+            for i, (_, cells, tags) in enumerate(values):
+                boss_list.insert("", "end", iid=str(i), values=cells, tags=tags)
+        for i, (boss, _, _) in enumerate(values):
+            if boss == dungeon_state["boss"] and boss_list.selection() != (str(i),):
+                boss_list.selection_set(str(i))
+                boss_list.focus(str(i))
+                boss_list.see(str(i))
+        return {boss: (i, bosses[boss]) for i, boss in enumerate(order, 1)}
+
+    def strategy_picked(_event):
+        selected = boss_list.selection()
+        if selected:
+            name = dungeon_state["strategy_rows"][int(selected[0])][0]
+            if name != dungeon_state["boss"]:
+                pick_boss_from_map(name, strategy=True)
+
+    boss_list.bind("<<TreeviewSelect>>", strategy_picked)
+
     def show_bosses(e):
         dj_boss_tab.clear()
         dj_boss_rows.clear()
-        bosses = bosses_of(e)
+        bosses = list(encounters(e).values())
         keep = None
         for n, b in enumerate(bosses, 1):
             useful = any(gains_for(e, it["id"]) for it in b["loot"])
@@ -5613,7 +5723,7 @@ def launch(sv_dir):
         e = picked_entry()
         if not e:
             return None, None
-        b = next((b for b in bosses_of(e) if b["name"] == dungeon_state["boss"]), None)
+        b = encounters(e).get(dungeon_state["boss"])
         return e, b
 
     def show_portrait(boss):
@@ -5644,17 +5754,8 @@ def launch(sv_dir):
         dj_loot_rows.clear()
         e, b = picked_boss()
         show_portrait(b)
-        if b and b.get("description"):
-            guide_box.pack(before=dj_strat_label, fill="x")
-            rich_text(guide_text, [("Journal description\n", "sub"), (b["description"], "")])
-        else:
-            guide_box.pack_forget()
-        dungeon_state["strategy_for"] = None
-        dj_strat.configure(state="normal")
-        dj_strat.delete("1.0", "end")
         if not b:
-            dj_strat_label.configure(text="Strategy")
-            dj_strat.configure(state="disabled")
+            boss_card.clear()
             return
         for it in b["loot"]:
             gains = gains_for(e, it["id"])
@@ -5679,29 +5780,18 @@ def launch(sv_dir):
         key = entry["active_strategy"]
         others = strategies.also_has(name, entry, boss)
         hint = "   ·   Also in " + ", ".join(others) if others else ""
-        dj_strat_label.configure(text=f"{key} · {boss}{hint}")
-        dj_strat.insert("1.0", data.get("bosses", {}).get(boss, ""))
-        dj_strat.edit_reset()
-        if key == strategies.DEFAULT:
-            dj_strat.configure(state="disabled")
-        else:
-            dungeon_state["strategy_for"] = (name, key, boss)
+        cls = by_name.get(dj_who.get(), {}).get("class")
+        role = strategies.viewer_role(cls, role_for(dj_who.get(), cls)) if cls else None
+        fallback = settings.get("strategy_role")
+        boss_card.show((name, key, boss), entry, data,
+                       key == strategies.DEFAULT or bool(dungeon_state.get("notes_blocked")),
+                       role, fallback if fallback in strategies.ROLES else "",
+                       b.get("description"), hint)
 
     dj_loot_tab.tree.tag_configure("gain", foreground=theme.GOOD)
 
-    def save_strategy(_event=None):
-        key = dungeon_state.get("strategy_for")
-        if not key:
-            return
-        text = dj_strat.get("1.0", "end-1c")
-        name, owner, boss = key
-        data = note_entry(name)["strategies"][owner]
-        if data.get("bosses", {}).get(boss, "") != text:
-            data.setdefault("bosses", {})[boss] = text
-            save_notes_soon()
-
-    dj_strat.bind("<KeyRelease>", save_strategy)
-    dj_strat.bind("<FocusOut>", save_strategy)
+    def save_strategy():
+        boss_card.save()
 
     def boss_picked(iid):
         if iid in dj_boss_rows:
@@ -5878,8 +5968,9 @@ def launch(sv_dir):
                               "  ·  " + when if late else ""), "dim"))
             parts.append(("View all upgrades\n", "", ("call", lambda: dj_pages.select(dj_up.frame))))
         own = strategies.active(e["name"], note_entry(e["name"]))
+        parts.append(("\nStrategy · " + note_entry(e["name"])["active_strategy"] + "\n",
+                      "link", ("call", lambda: dj_pages.select(strategy_page))))
         if own.get("general"):
-            parts.append(("\nStrategy · " + note_entry(e["name"])["active_strategy"] + "\n", "sub"))
             parts.append((own["general"].strip() + "\n", ""))
         rich_text(dj_over, parts)
 
@@ -6240,6 +6331,7 @@ def launch(sv_dir):
         for n, f in enumerate(floors, 1):
             labels.append("Floor %d%s" % (n, ": " + f["label"] if f["label"] else ""))
         dj_floor_pick.configure(values=labels)
+        strategy_floor.configure(values=labels, state="readonly" if labels else "disabled")
         if labels and dj_floor.get() not in labels:
             dj_floor.set(labels[0])
         if not labels:
@@ -6307,9 +6399,11 @@ def launch(sv_dir):
         return []
 
     def draw_map(_event=None):
-        if dj_pages.select() != str(dj_map_page) or not dj_map.winfo_ismapped():
+        planning = dj_pages.select() == str(strategy_page)
+        canvas = strategy_map if planning else dj_map
+        if (not planning and dj_pages.select() != str(dj_map_page)) or not canvas.winfo_ismapped():
             return
-        dj_map.delete("all")
+        canvas.delete("all")
         variant_pick.set("")
         variant_pick.configure(values=())
         map_state["box"] = None
@@ -6345,6 +6439,9 @@ def launch(sv_dir):
             unpicture_button.pack(side="right", padx=(0, 4))
         else:
             unpicture_button.pack_forget()
+        if planning and e:
+            ordered = refresh_strategy_list(e, selected_personal(e))
+            strategy_source.configure(text="No interior map")
         if not e or not j or (not e["fdj"] and not j.floors(e["name"])):
             for control in (edit_button, dj_reset, route_export):
                 control.state(["disabled"])
@@ -6352,7 +6449,7 @@ def launch(sv_dir):
             dj_edit.set(False)
             dj_legend.configure(text="")
             dj_map_note.configure(text="")
-            dj_map.create_text(20, 20, anchor="nw", fill=theme.DIM, font=theme.font(1),
+            canvas.create_text(20, 20, anchor="nw", fill=theme.DIM, font=theme.font(1),
                                text="Maps come from the Dungeon Journal addon."
                                if not j else "The Dungeon Journal has no map of this "
                                "dungeon.")
@@ -6361,6 +6458,11 @@ def launch(sv_dir):
         active = entry_notes.get("active_route", "My route")
         names = sorted(dungeonshare.variants(entry_notes), key=str.casefold)
         personal = map_state.get("personal") == (e["name"], map_source(e["name"]), active) and active in names
+        if planning:
+            label = dict(j.SOURCES).get(source, "No interior map")
+            route = active if personal else "Default"
+            credit = "  ·  " + journal.ATLAS_CREDIT if source == "atlas" else ""
+            strategy_source.configure(text=f"{label}  ·  {route}{credit}", wraplength=max(150, floor_bar.winfo_width() - 340))
         empty_picture = source == "own" and not names
         variant_pick.configure(values=["Draw your route" if empty_picture else "Default"]
                                + ["Personal: " + n for n in names],
@@ -6387,13 +6489,13 @@ def launch(sv_dir):
             itinerary = instanceref.ITINERARIES.get(e["name"], ())
             if itinerary:
                 canvas_text += "\n\n" + "\n\n".join(title + "\n" + guide for title, guide, _ in itinerary)
-            dj_map.create_text(12, 12, anchor="nw", fill=theme.TEXT, width=max(150, dj_map.winfo_width()-24),
+            canvas.create_text(12, 12, anchor="nw", fill=theme.TEXT, width=max(150, canvas.winfo_width()-24),
                                font=theme.font(1), text=canvas_text)
             return
         img = j.floor_image(e["name"], floor) if Image else None
-        cw, ch = max(50, dj_map.winfo_width()), max(50, dj_map.winfo_height())
+        cw, ch = max(50, canvas.winfo_width()), max(50, canvas.winfo_height())
         if img is None:
-            dj_map.create_text(20, 20, anchor="nw", fill=theme.DIM, font=theme.font(1),
+            canvas.create_text(20, 20, anchor="nw", fill=theme.DIM, font=theme.font(1),
                                text="No picture of this floor%s." % (
                                    "" if Image else " (needs Pillow)"))
             box = (0, 0, cw, ch)
@@ -6405,7 +6507,7 @@ def launch(sv_dir):
                 map_state["photo"] = ImageTk.PhotoImage(img.resize((w, h), Image.LANCZOS))
                 map_state["key"] = key
             x0, y0 = (cw - w) // 2, (ch - h) // 2
-            dj_map.create_image(x0, y0, anchor="nw", image=map_state["photo"])
+            canvas.create_image(x0, y0, anchor="nw", image=map_state["photo"])
             box = (x0, y0, w, h)
         map_state["box"] = box if img else None
         x0, y0, w, h = box
@@ -6447,58 +6549,62 @@ def launch(sv_dir):
         for pts, ok in legs:
             flat = [c for p in pts for c in at(*p)]
             if len(flat) >= 4:
-                dj_map.create_line(*flat, fill="#000000", width=px(6), capstyle="round",
+                canvas.create_line(*flat, fill="#000000", width=px(6), capstyle="round",
                                    joinstyle="round")
-                dj_map.create_line(*flat, fill="#38e1ff", width=px(3), capstyle="round",
+                canvas.create_line(*flat, fill="#38e1ff", width=px(3), capstyle="round",
                                    joinstyle="round", arrow="last",
                                    arrowshape=(px(10), px(12), px(5)),
                                    dash=() if ok else (px(6), px(4)))
-        if stops and dj_edit.get():
+        if stops and not planning and dj_edit.get():
             for n, (x, y) in enumerate(stops, 1):
                 cx, cy = at(x, y)
-                dj_map.create_oval(cx - r, cy - r, cx + r, cy + r, fill="#38e1ff",
+                canvas.create_oval(cx - r, cy - r, cx + r, cy + r, fill="#38e1ff",
                                    outline="#000000")
         legend = []
         for t in m.get("transitions") or ():
             if t["floor"] == floor:
                 cx, cy = at(t["x"], t["y"])
-                dj_map.create_rectangle(cx - px(7), cy - px(7), cx + px(7), cy + px(7),
+                canvas.create_rectangle(cx - px(7), cy - px(7), cx + px(7), cy + px(7),
                                         fill="#e0b000", outline="#000000")
-                dj_map.create_text(cx, cy, text=str(t["to"]), fill="#000000",
+                canvas.create_text(cx, cy, text=str(t["to"]), fill="#000000",
                                    font=theme.font(-1, True))
         ent = m.get("entrance")
         if ent and ent["floor"] == floor:
             cx, cy = at(ent["x"], ent["y"])
-            dj_map.create_oval(cx - px(8), cy - px(8), cx + px(8), cy + px(8),
+            canvas.create_oval(cx - px(8), cy - px(8), cx + px(8), cy + px(8),
                                fill="#2fbf3a", outline="#000000", width=2)
-        bosses = {b["name"]: (n, b) for n, b in enumerate(bosses_of(e), 1)}
-        for spot in m.get("bosses") or ():
+        bosses = ordered if planning else {b["name"]: (n, b) for n, b in enumerate(encounters(e).values(), 1)}
+        pins = strategies.map_bosses(j, e["name"], floor) if planning else m.get("bosses")
+        for spot in pins or ():
             if spot["floor"] != floor:
                 continue
             n, b = bosses.get(spot.get("name"), (None, None))
             cx, cy = at(spot["x"], spot["y"])
             rare = bool(b and b["rare"])
             useful = bool(b and any(gains_for(e, it["id"]) for it in b["loot"]))
-            size = px(10)
+            selected = planning and spot.get("name") == dungeon_state["boss"]
+            size = px(12 if selected else 10)
+            if planning:
+                size = min(size, max(6, int(h / 28)) + (2 if selected else 0))
             tag = "boss%d" % len(map_state["markers"])
-            dj_map.create_oval(cx - size, cy - size, cx + size, cy + size,
+            canvas.create_oval(cx - size, cy - size, cx + size, cy + size,
                                fill="#7a7a7a" if rare else "#c4271f",
-                               outline="#3fd04a" if useful else "#000000",
-                               width=3 if useful else 2, tags=(tag,))
-            dj_map.create_text(cx, cy, text=str(n or "?"), fill="#ffffff",
+                               outline=theme.GOLD if selected else theme.GOOD if useful else "#000000",
+                               width=3 if useful or selected else 2, tags=(tag,))
+            canvas.create_text(cx, cy, text=str(n or "?"), fill="#ffffff",
                                font=theme.font(-1, True), tags=(tag,))
             map_state["markers"].append(spot.get("name"))
-            dj_map.tag_bind(tag, "<Button-1>",
-                            lambda ev, name=spot.get("name"): pick_boss_from_map(name))
-            dj_map.tag_bind(tag, "<Enter>", lambda ev, name=spot.get("name"), b=b: (
-                dj_map.configure(cursor="hand2"),
+            canvas.tag_bind(tag, "<Button-1>",
+                            lambda ev, name=spot.get("name"): pick_boss_from_map(name, planning))
+            canvas.tag_bind(tag, "<Enter>", lambda ev, name=spot.get("name"), b=b: (
+                canvas.configure(cursor="hand2"),
                 show_tip(ev, [name or "?"] + ([b["level"] and "Level %s" % b["level"]]
                                               if b and b.get("level") else []) +
                          (["Upgrades here for " + ", ".join(sorted({
                              w for it in b["loot"] for w, _g in gains_for(e, it["id"])}))]
                           if b and any(gains_for(e, it["id"]) for it in b["loot"])
                           else []))))
-            dj_map.tag_bind(tag, "<Leave>", lambda ev: (dj_map.configure(cursor=""),
+            canvas.tag_bind(tag, "<Leave>", lambda ev: (canvas.configure(cursor=""),
                                                         hide_tip()))
             if "%s %s" % (n or "?", spot.get("name") or "?") not in legend:
                 legend.append("%s %s" % (n or "?", spot.get("name") or "?"))
@@ -6589,15 +6695,25 @@ def launch(sv_dir):
         save_notes_soon()
         draw_map()
 
-    def pick_boss_from_map(name):
-        if dj_edit.get():
+    def pick_boss_from_map(name, strategy=False):
+        e = picked_entry()
+        if not e or not name or (not strategy and dj_edit.get()):
             return
         dungeon_state["boss"] = name
-        e = picked_entry()
-        if e:
-            show_bosses(e)
-        dj_pages.select(dj_boss_page)
+        show_bosses(e)
+        if strategy:
+            j = the_journal()
+            if j:
+                floors = [i for i in range(1, len(j.floors(e["name"])) + 1)
+                          if any(p["name"] == name for p in strategies.map_bosses(j, e["name"], i))]
+                if floors and current_floor() not in floors:
+                    strategy_floor.current(floors[0] - 1)
+            draw_map()
+        else:
+            dj_pages.select(dj_boss_page)
 
+    strategy_map.bind("<Map>", lambda _: root.after_idle(draw_map))
+    strategy_map.bind("<Configure>", lambda _: root.after_idle(draw_map))
     dj_map.bind("<Map>", lambda _: root.after_idle(draw_map))
     dj_map.bind("<Button-1>", map_click, add="+")
     dj_map.bind("<Button-3>", map_undo)
@@ -6683,9 +6799,11 @@ def launch(sv_dir):
         except OSError:
             errlog.note()
             raise
-        dungeon_state.update(notes=updated, strategy_for=None, notes_for=None)
+        boss_card.clear()
+        dungeon_state.update(notes=updated, notes_for=None)
         load_notes_for(e)
-        show_boss()
+        show_bosses(e)
+        draw_map()
         show_overview(e)
         if route_label:
             j = the_journal()
@@ -6703,6 +6821,7 @@ def launch(sv_dir):
         save_page_notes()
         name = e["name"]
         own = note_entry(name)
+        dj_pages.select(strategy_page)
         strategy_bar.cancel()
         try:
             floors = strategy_floors(e)
@@ -6719,13 +6838,23 @@ def launch(sv_dir):
                 ttk.Label(row, text="The selected route cannot be exported.").pack(side="left")
                 return
             title = name + " - " + doc["set"]
-            path = filedialog.asksaveasfilename(parent=root, title="Export " + title,
-                      initialfile=re.sub(r"[^\w -]", "", title) + ".strategy.json",
-                      defaultextension=".json", filetypes=[("Dungeon strategy", "*.json")])
-            if path:
+            filename = re.sub(r"[^\w -]", "", title) + ".strategy.json"
+
+            def write_file(path):
                 check_export_path(path)
-                dungeonshare.write(path, doc)
+                save_strategy()
+                save_page_notes()
+                current = picked_entry()
+                if (not current or current["name"] != name or own is not note_entry(name)
+                        or own["active_strategy"] != doc["set"]):
+                    raise ValueError("Strategy changed. Start the export again.")
+                current_doc = dungeonshare.pack(name, own, strategy_floors(current),
+                                                include_routes=include and main_personal(current))
+                dungeonshare.write(path, current_doc)
+                strategy_bar.cancel()
                 dungeon_note.configure(text="Exported " + title)
+
+            strategy_bar.file_row(os.path.join(HERE, filename), write_file, export=True)
         except (OSError, ValueError) as err:
             strategy_bar.warn(str(err))
 
@@ -6734,17 +6863,15 @@ def launch(sv_dir):
         if not e:
             dungeon_note.configure(text="Select a destination dungeon or raid first.")
             return
-        path = filedialog.askopenfilename(parent=root, title="Import strategy for " + e["name"],
-                                         filetypes=[("Dungeon strategy", "*.json"), ("All files", "*")])
-        if path:
-            strategy_bar.cancel()
-            try:
-                doc = dungeonshare.read(path)
-                if doc["dungeon"] != e["name"]:
-                    raise ValueError("Select " + doc["dungeon"] + " to import this strategy.")
-                strategy_bar.preview(doc, strategy_floors(e))
-            except (OSError, ValueError) as err:
-                strategy_bar.warn(str(err))
+        dj_pages.select(strategy_page)
+
+        def preview(path):
+            doc = dungeonshare.read(path)
+            if doc["dungeon"] != e["name"]:
+                raise ValueError("Select " + doc["dungeon"] + " to import this strategy.")
+            strategy_bar.preview(doc, strategy_floors(e))
+
+        strategy_bar.file_row("", preview)
 
     def load_notes_for(e):
         name = e["name"]
@@ -6754,7 +6881,7 @@ def launch(sv_dir):
         if dungeon_state.get("notes_blocked"):
             strategy_bar.warn(dungeon_state["notes_blocked"] + " Reopen after repair.")
         if not strategy_bar.winfo_manager():
-            strategy_bar.pack(before=dj_pages, fill="x", padx=8, pady=(4, 0))
+            strategy_bar.pack(before=plan_fields, fill="x", padx=8, pady=(4, 0))
         dungeon_state["notes_for"] = None
         own = strategies.active(name, entry)
         for widget, field in ((dj_general, "general"), (dj_trash, "trash")):
@@ -6762,22 +6889,9 @@ def launch(sv_dir):
             widget.delete("1.0", "end")
             widget.insert("1.0", own.get(field, ""))
             widget.edit_reset()
-            if key == strategies.DEFAULT:
+            if key == strategies.DEFAULT or dungeon_state.get("notes_blocked"):
                 widget.configure(state="disabled")
-        if key == strategies.DEFAULT:
-            note_fields.pack_forget()
-            parts = [("Default strategy  ·  Read-only\n", "sub"),
-                     ("Copy to my sets to edit these notes.\n", "dim")]
-            for field, title in (("general", "General"), ("trash", "Trash")):
-                if own.get(field):
-                    parts.extend([("\n" + title + "\n", "sub"), (own[field] + "\n", "")])
-            for boss, text in own.get("bosses", {}).items():
-                parts.extend([("\n" + boss + "\n", "sub"), (text + "\n", "")])
-            rich_text(default_text, parts)
-            default_box.pack(fill="both", expand=True)
-        else:
-            default_box.pack_forget()
-            note_fields.pack(fill="both", expand=True)
+        if key != strategies.DEFAULT and not dungeon_state.get("notes_blocked"):
             dungeon_state["notes_for"] = (name, key)
 
     def save_page_notes(_event=None):
@@ -6798,7 +6912,7 @@ def launch(sv_dir):
         widget.bind("<KeyRelease>", save_page_notes)
         widget.bind("<FocusOut>", save_page_notes)
 
-    strategy_bar = StrategyBar(dj_right, apply_strategy)
+    strategy_bar = StrategyBar(strategy_page, apply_strategy)
 
     # ---- Professions ------------------------------------------------------
     # The rank grid on top; click a profession cell and that character's

@@ -1,5 +1,18 @@
 # What's new
 
+## Unreleased
+
+- **Learn, Lead and Brief.** Share assignment slots with a strategy, keep
+  five nights of names locally and copy chat lines for a boss or the run.
+
+- **Boss cards.** Open tactics for your role first or switch roles. Existing
+  text stays under Other notes. Structured exports use version 3 and older
+  strategy files still import. Each card can credit a separate source.
+
+- **Strategy and Loot.** Plan in route order beside a read-only map in
+  Dungeons and Raids. Loot keeps the selected boss, portrait and upgrade
+  filter. Edit routes on Map and general or trash notes on Strategy.
+
 ## 1.46.0
 
 - **Known flight points.** The companion addon (1.5.0) notes which flight
