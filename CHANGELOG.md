@@ -7,8 +7,10 @@
   with level ranges when the side panel is wide enough. Each zone's clickable
   area now covers the whole zone, not only its explored patches.
 - **Quicker window dragging on Windows.** Moving the window no longer lags.
-  The tabs you aren't looking at are set aside until you open them, because
-  Windows slowed every move by each control they hold.
+  While you drag, the app sets its contents aside and Windows slides the
+  window's last picture; everything comes back the moment you let go. The
+  tabs you aren't looking at are also kept aside until you open them, because
+  Windows slowed every move by each control the window holds.
 
 ## 1.47.0
 

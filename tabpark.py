@@ -107,6 +107,11 @@ def install(root, user32=None):
         return None
     for nb in notebooks(root):
         keeper.watch(nb)
+    if user32 is None:
+        try:
+            keeper.shield = MoveShield(root, keeper.park_hwnd)
+        except Exception:
+            keeper.shield = None
     destroy = root.destroy
 
     def destroy_released():
@@ -114,3 +119,84 @@ def install(root, user32=None):
         destroy()
     root.destroy = destroy_released
     return keeper
+
+
+class MoveShield:
+    """While the window is being dragged, set its whole contents aside so
+    Windows only slides the picture it already has; put them back the moment
+    the drag ends. Only for moves: resizing still lays the controls out live.
+
+    Works by listening to the window's own Windows messages (a subclass of
+    Tk's frame window): SC_MOVE starts a move, WM_ENTERSIZEMOVE and
+    WM_EXITSIZEMOVE bracket it."""
+
+    WM_SYSCOMMAND = 0x0112
+    WM_ENTERSIZEMOVE = 0x0231
+    WM_EXITSIZEMOVE = 0x0232
+    WM_NCDESTROY = 0x0082
+    SC_MOVE = 0xF010
+
+    def __init__(self, root, park_hwnd):
+        import ctypes
+        from ctypes import wintypes
+        u = ctypes.windll.user32
+        self.u = u
+        LRESULT = ctypes.c_ssize_t
+        self.WNDPROC = ctypes.WINFUNCTYPE(LRESULT, wintypes.HWND, ctypes.c_uint,
+                                          wintypes.WPARAM, wintypes.LPARAM)
+        u.SetWindowLongPtrW.restype = ctypes.c_void_p
+        u.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_void_p]
+        u.CallWindowProcW.restype = LRESULT
+        u.CallWindowProcW.argtypes = [ctypes.c_void_p, wintypes.HWND, ctypes.c_uint,
+                                      wintypes.WPARAM, wintypes.LPARAM]
+        u.GetWindow.restype = wintypes.HWND
+        u.GetWindow.argtypes = [wintypes.HWND, ctypes.c_uint]
+        u.GetParent.restype = wintypes.HWND
+        u.GetParent.argtypes = [wintypes.HWND]
+        u.SetParent.restype = wintypes.HWND
+        u.SetParent.argtypes = [wintypes.HWND, wintypes.HWND]
+        u.RedrawWindow.argtypes = [wintypes.HWND, ctypes.c_void_p, ctypes.c_void_p,
+                                   ctypes.c_uint]
+        self.park = park_hwnd
+        self.frame = u.GetParent(root.winfo_id()) or root.winfo_id()
+        self.moving = False
+        self.away = []
+        self.proc = self.WNDPROC(self.handle)       # keep it alive
+        self.prev = u.SetWindowLongPtrW(self.frame, -4, ctypes.cast(self.proc, ctypes.c_void_p))
+
+    def handle(self, hwnd, msg, wparam, lparam):
+        try:
+            if msg == self.WM_SYSCOMMAND and (wparam & 0xFFF0) == self.SC_MOVE:
+                self.moving = True
+                try:
+                    return self.u.CallWindowProcW(self.prev, hwnd, msg, wparam, lparam)
+                finally:
+                    self.moving = False
+                    self.shield(False)
+            if msg == self.WM_ENTERSIZEMOVE and self.moving:
+                self.shield(True)
+            elif msg == self.WM_EXITSIZEMOVE:
+                self.shield(False)
+            elif msg == self.WM_NCDESTROY:
+                self.shield(False)
+                self.u.SetWindowLongPtrW(hwnd, -4, self.prev)
+        except Exception:
+            pass
+        return self.u.CallWindowProcW(self.prev, hwnd, msg, wparam, lparam)
+
+    def shield(self, on):
+        if on and not self.away:
+            child = self.u.GetWindow(self.frame, 5)          # GW_CHILD
+            kids = []
+            while child:
+                kids.append(child)
+                child = self.u.GetWindow(child, 2)           # GW_HWNDNEXT
+            for kid in kids:
+                self.u.SetParent(kid, self.park)
+            self.away = kids
+        elif not on and self.away:
+            kids, self.away = self.away, []
+            for kid in reversed(kids):
+                self.u.SetParent(kid, self.frame)
+            # RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW | RDW_FRAME
+            self.u.RedrawWindow(self.frame, None, None, 0x1 | 0x4 | 0x80 | 0x100 | 0x400)
