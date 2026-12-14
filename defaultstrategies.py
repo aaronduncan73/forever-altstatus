@@ -707,6 +707,217 @@ STRATEGIES.update({
 })
 
 
+def _w(slug):
+    return (("Warcraft Tavern", "https://www.warcrafttavern.com/forever/guides/" + slug + "/"),)
+
+
+STRATEGIES.update({
+    "Gnomeregan": {
+        "sources": _w("gnomeregan"),
+        "general": ("North-west Dun Morogh (about 24, 40): Alliance by the elevator from Ironforge; Horde through "
+                    "the Booty Bay transponder. A back door needs the Workshop Key from Electrocutioner 6000. Order: "
+                    "Grubbis, Viscous Fallout, Electrocutioner 6000, Crowd Pummeler 9-60, Dark Iron Ambassador "
+                    "(rare), Mekgineer Thermaplugg."),
+        "trash": ("Narrow halls over several levels: don't jump down if the group goes the other way.\n"
+                  "Mobs on lower paths can be pulled from above, which means a long run round."),
+        "bosses": {
+            "Grubbis": _c("Tank him and his pet Chomper; kill the pet first.", tank="Hold both Grubbis and Chomper."),
+            "Viscous Fallout": _c("Tank and spank; immune to frost."),
+            "Electrocutioner 6000": _c("Tank at the edge of melee range and spread out so Chain Bolt doesn't jump.",
+                                       "Megavolt and Chain Bolt: can't be interrupted.",
+                                       healer="Top everyone up after each Chain Bolt."),
+            "Crowd Pummeler 9-60": _c("Tank against a wall, away from the healer; casters at maximum range.",
+                                      "Arcing Smash: hits and tramples anyone close."),
+            "Dark Iron Ambassador": _c("A rare: tank him away, kill each Burning Servant as it appears, interrupt Fireball."),
+            "Mekgineer Thermaplugg": _c("Kill walking bombs, re-taunt after each Knock Away, and have a ranged player press the pillar buttons.",
+                                        "Walking Bombs: more often at 50% and 20%.\nKnock Away: resets his threat.",
+                                        tank="Taunt straight after each knockback and pull him back to the middle.",
+                                        ranged="One player presses the pillar buttons to pause bomb spawns."),
+        },
+    },
+    "Razorfen Kraul": {
+        "sources": _w("razorfen-kraul"),
+        "general": ("South-west Barrens (about 43, 90). A bramble maze with paths over and under each other. Order: "
+                    "Roogug, Aggem Thorncurse, Death Speaker Jargba, Overlord Ramtusk, Earthcaller Halmgar (rare), "
+                    "Agathelos the Raging (behind a seal held by a Seer and two Ward Guardians), Blind Hunter (rare), "
+                    "Charlga Razorflank."),
+        "trash": ("Death's Head Seers and Acolytes are priority targets in several fights.\n"
+                  "Razorfen Spearhides spin with Whirling Barrage: melee step away."),
+        "bosses": {
+            "Roogug": _c("Kill the skull-marked Seer first; healers wait a moment before healing.", "Summons a Stone Rumbler."),
+            "Aggem Thorncurse": _c("Switch to his boar spirits as they appear; the tank taunts them off healers.",
+                                   "Summons low-health boar spirits again and again."),
+            "Death Speaker Jargba": _c("Kill the Acolyte, then the Groundshaker, then Jargba; stay in melee and dispel Dominate Mind.",
+                                       "Shadow Bolt (harder if no one is in melee), Dominate Mind, Mana Burn; the Groundshaker stuns around it.",
+                                       tank="Stay in melee so Shadow Bolt stays weak.",
+                                       healer="Keep away from Jargba and the Groundshaker."),
+            "Overlord Ramtusk": _c("Skull Ramtusk; pull his two Spearhides away from casters and step out when they spin.",
+                                   "Spearhides: Whirling Barrage."),
+            "Earthcaller Halmgar": _c("A rare: interrupt Lightning Bolt, kill totems fast, banish the Rumbler.",
+                                      "Lightning Bolt, totems, a Stone Rumbler."),
+            "Agathelos the Raging": _c("Kill the seal guards first; stay in melee range and keep hitting him when he feigns death.",
+                                       "Rushing Charge; feigns death.",
+                                       healer="Focus the tank; he hits very hard."),
+            "Blind Hunter": _c("A rare: kill nearby bats first; casters stay away from his silence.",
+                               "Sonic Burst: silences for about 10 seconds; stuns the tank.",
+                               healer="Stay far back and dispel silences."),
+            "Charlga Razorflank": _c("Tank her mid-ramp outside her hut, spread for Chain Bolt, and don't waste damage over time.",
+                                     "Chain Bolt; teleports back to her hut; Purity removes debuffs and makes her immune briefly.",
+                                     tank="Be ready to pick her up again after a teleport."),
+        },
+    },
+    "Scarlet Monastery: Graveyard": {
+        "sources": _w("scarlet-monastery-graveyard"),
+        "general": ("Scarlet Monastery is in north-east Tirisfal Glades; the Graveyard is the far-left wing. Interrogator "
+                    "Vishas in the torture room, then the graveyard, then the crypt with Bloodmage Thalnos at the "
+                    "bottom. Of the three rares, only some appear each run."),
+        "trash": "The graveyard is crowded with undead: don't get feared into extra packs.",
+        "bosses": {
+            "Interrogator Vishas": _c("Kill his Crusaders first, then him."),
+            "Ironspine": _c("A rare: pull him away from his poison clouds; decurse Curse of Weakness."),
+            "Fallen Champion": _c("A rare: face him away so Cleave only hits the tank."),
+            "Azshir the Sleepless": _c("A rare: clear adds first; interrupt Soul Siphon and watch Call of the Grave.",
+                                       "Fear; Call of the Grave hurts when it ends; Soul Siphon."),
+            "Bloodmage Thalnos": _c("Clear the crypt; everyone but the tank stays back and runs from Flame Spike.",
+                                    "Shadow Bolt, Flame Shock, Flame Spike; can't be interrupted.",
+                                    melee="Step away when he starts Flame Spike."),
+        },
+    },
+    "Scarlet Monastery: Library": {
+        "sources": _w("scarlet-monastery-library"),
+        "general": ("The far-right wing. Hallway, courtyard, then Houndmaster Loksey in a small south courtyard; "
+                    "halls lead to Arcanist Doan's round room, with the Scarlet Key chest behind him."),
+        "trash": "Side rooms off the halls hold extra enemies and chests.",
+        "bosses": {
+            "Houndmaster Loksey": _c("Kill his three hounds first; purge or dispel Bloodlust.",
+                                     "Bloodlust on him and the hounds.",
+                                     healer="A long fight: watch your mana."),
+            "Arcanist Doan": _c("Leave the room and hug the walls when he starts Detonation; stay 30 yards out to avoid Polymorph.",
+                                "Detonation: big damage around him.\nSilence; Polymorph; casts can't be interrupted.",
+                                notes="Mana drain can stop him casting."),
+        },
+    },
+    "Scarlet Monastery: Armory": {
+        "sources": _w("scarlet-monastery-armory"),
+        "general": ("Behind the door on the right of the main hall; needs the Scarlet Key from the Library. Hallways "
+                    "full of Crusaders lead to Herod's round chamber."),
+        "trash": "Every hall is packed with Crusaders; a full clear is needed.",
+        "bosses": {
+            "Herod": _c("Step back during Whirlwind; after he dies, gather at the entrance for the flood of acolytes.",
+                        "Whirlwind: immune and hitting everyone nearby.\nAfter death: dozens of Scarlet acolytes rush in.",
+                        tank="Gather the acolytes at the entrance and hold them with area threat.",
+                        healer="Give the tank a moment on the acolytes before healing."),
+        },
+    },
+    "Scarlet Monastery: Cathedral": {
+        "sources": _w("scarlet-monastery-cathedral"),
+        "general": ("Behind the left door of the main hall; needs the Scarlet Key. Clear one side of the courtyard "
+                    "(watch the walkways) to the cathedral. Fairbanks is in a hidden room on the right; Mograine and "
+                    "Whitemane are at the altar."),
+        "trash": "Extra groups on the outer walkways and dense packs inside the cathedral: pull carefully.",
+        "bosses": {
+            "High Inquisitor Fairbanks": _c("Interrupt his heal and other casts; all of them can be interrupted.",
+                                            "A self-heal when low; frequent Dispel Magic on the tank."),
+            "Scarlet Commander Mograine": _c("He fights alone first; Whitemane joins and raises him, so save mana for phase two."),
+            "High Inquisitor Whitemane": _c("She joins after Mograine falls; be ready to grab threat fast.",
+                                            healer="Two phases: pace your mana."),
+        },
+    },
+    "Razorfen Downs": {
+        "sources": _w("razorfen-downs"),
+        "general": ("South-east Barrens (about 49, 95), through a bramble maze with elite quilboars. Order: Tuten'kash, "
+                    "Plaguemaw the Rotting (the Belnistrasz escort), Mordresh Fire Eye, Ragglesnout (rare), Glutton, "
+                    "Amnennar the Coldbringer."),
+        "trash": "Elite quilboars outside and in the maze; waves of Scourge inside. Glutton patrols below the Spiral of Thorns.",
+        "bosses": {
+            "Tuten'kash": _c("Ring the gong three times (two spider waves, then him); face him away for Web Spray.",
+                             "Web Spray; Curse of Tuten'kash; Virulent Poison."),
+            "Plaguemaw the Rotting": _c("End of the Belnistrasz escort: keep adds off the NPC (he can't be healed), then burn Plaguemaw."),
+            "Mordresh Fire Eye": _c("Gather his skeletons with area damage, then focus him and interrupt Fireball.",
+                                    "Fireball; Fire Nova.", healer="Wait until the tank has threat."),
+            "Ragglesnout": _c("A rare: interrupt Heal and Shadow Bolt; control anyone he mind-controls.",
+                              "Shadow Bolt, Heal, Dominate Mind."),
+            "Glutton": _c("Tank and spank facing away; stay out of Disease Cloud.", "Disease Cloud; enrages.",
+                          healer="Focus the tank when he enrages."),
+            "Amnennar the Coldbringer": _c("Face him toward his tent, stack behind him, and let ranged kill the Frost Spectres.",
+                                           "Frost spells, Frost Nova, a knockback, Amnennar's Wrath; Frost Spectres."),
+        },
+    },
+    "The Drowned City": {
+        "sources": _w("the-drowned-city"),
+        "general": ("Underwater off Stranglethorn Vale (about 21, 28), in the Sunken Hollow near the water-elemental "
+                    "island. Zul'Alai opens the dungeon; then left to the naga and Var'Taka (a Glowing Pearl), "
+                    "clockwise round the pool to Captain Dreadrise (a second pearl under his ship). Both pearls open "
+                    "the western barrier to Deathless Marrow and Min'loth the Serpent."),
+        "trash": ("Fears and fleeing mobs pull extra packs: bring Tremor Totem or other fear protection.\n"
+                  "Unstable Crystals explode and knock back when hit.\n"
+                  "Don't fall into the shark pool."),
+        "bosses": {
+            "Zul'Alai": _c("Move out when Monstrous Slam is cast, dispel Rotted Strike, and burn him from 30%.",
+                           "Monstrous Slam: stuns nearby for 3 seconds.\nRotted Strike: slows.\nUndying Oath at 30%: regeneration and faster attacks."),
+            "Var'Taka": _c("Interrupt or control his two Priestesses; only the tank in front.",
+                           "Cleave; Harpoon pulls a player to him (run out of the cleave)."),
+            "Captain Dreadrise": _c("Break the bubble on trapped players; interrupt Waterbolt Volley.",
+                                    "Embrine: drowns a player in a bubble.\nWaterbolt Volley."),
+            "Deathless Marrow": _c("Each add killed raises your damage to it by 20%: kill several adds (Guardians first), then burn it.",
+                                   "Waves of three naga adds; Bloodbolt.",
+                                   melee="Kill Guardians first; they stun."),
+            "Gill": _c("A rare: spread out for his dynamite."),
+            "Umbra": _c("A rare with five murlocs that cause bleeds."),
+            "Min'loth the Serpent": _c("Burn the troll form; in serpent form, cleanse or heal through the poison volley and expect fear.",
+                                       "Phase 2 (serpent): Poison Bolt Volley and Fear."),
+        },
+    },
+    "Krol'dok Stronghold": {
+        "sources": _w("kroldok-stronghold"),
+        "general": ("A cave west of the fortress gates (about 37, 37) in Riverglades. Follow the cobbled road; you can "
+                    "ride inside. Order: Slavecrusher Grox, Twilight Commander Zarmok, War Handler Ashka, Nar'gurk, "
+                    "Bossman Toof, Overlord Mugg."),
+        "trash": ("Twilight Grunts Bladestorm: melee keep away.\n"
+                  "Outriders root; Lieutenants disarm; Centurions' Mortal Strike cuts healing.\n"
+                  "Peons run for help: slow and kill them."),
+        "bosses": {
+            "Slavecrusher Grox": _c("Clear the area first; he calls prisoners and sometimes stuns the tank."),
+            "Twilight Commander Zarmok": _c("Pull him when he's apart from others; watch Rending Whirl and random charges.",
+                                            "Rending Whirl: physical damage over time around him."),
+            "War Handler Ashka": _c("Clear the peons, kill her wolves Snarlfang and Terrorhowl first, and be ready for fear.",
+                                    "Command: Kill! sends wolves at random players; Fear."),
+            "Nar'gurk": _c("Kill or control his casters first; break Convert on charmed players.",
+                           "Area damage; Convert charms a player."),
+            "Bossman Toof": _c("An endurance run from the first bridge: brutes keep arriving; move quickly and save mana."),
+            "Overlord Mugg": _c("Control or kill his two Centurions; spread for his jumps and kill him fast.",
+                                "Leaps onto random players; stronger weapons as his health drops."),
+        },
+    },
+    "Uldaman": {
+        "sources": _w("uldaman"),
+        "general": ("Northern Badlands (about 44, 12) through tunnels of elites; a back door is in Dustwind Gulch "
+                    "(about 66, 43). Ironaya needs the Shaft of Tsol (from Revelosh) and the Gni'kiv Medallion (from "
+                    "the Lost Dwarves' chest) combined. Archaedas is last."),
+        "trash": "Troggs and stone guardians throughout.",
+        "bosses": {
+            "Revelosh": _c("Kill his two adds, interrupt Chain Lightning, then him; healers spread.",
+                           notes="Drops the Shaft of Tsol."),
+            "The Lost Dwarves": _c("Kill Eric, then Olaf, then Baelog; control Baelog.",
+                                   "Baelog shoots; Eric charges; Olaf Shield Slams.",
+                                   notes="Their chest holds the Gni'kiv Medallion."),
+            "Ironaya": _c("Combine the Shaft and Medallion to summon her; face her away and don't bother with damage over time.",
+                          "Arcing Smash; knockback; immune to damage over time."),
+            "Obsidian Sentinel": _c("Kill the shards it summons at 66% and 33%, then return to it.", "Immune to damage over time."),
+            "Ancient Stone Keeper": _c("Healers and ranged at maximum range to avoid the silence.",
+                                       "Sand Storms: slow and silence; immune to damage over time."),
+            "Galgann Firehammer": _c("A second tank takes a Geologist away; kill the adds first; dispel Amplify Flames.",
+                                     "Amplify Flames; two Geologists."),
+            "Grimlok": _c("Control his adds (or kill the Basilisk first) and tank him against a wall.",
+                          "Basilisk stun is a danger to healers."),
+            "Archaedas": _c("Kite him up the ramps; kill his guardians before him; at 20% four elites appear that die with him.",
+                            "Ground Tremor: stuns nearby; summons Earthen Guardians and Vault Warders.",
+                            healer="Use cooldowns and potions to save mana."),
+        },
+    },
+})
+
+
 def strategy(instance):
     """A fresh Default strategy set for the instance, or None."""
     data = STRATEGIES.get(instance)
