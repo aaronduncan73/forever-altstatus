@@ -4,7 +4,8 @@
 
 - **World map.** In Game style the app no longer draws its own zone outlines
   over the game's art. The two-continent overview now names zones and cities,
-  with level ranges when the side panel is wide enough.
+  with level ranges when the side panel is wide enough. Each zone's clickable
+  area now covers the whole zone, not only its explored patches.
 
 ## 1.47.0
 

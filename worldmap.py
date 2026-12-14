@@ -296,6 +296,26 @@ def geometry(om, bounds, width, height):
     return ownership((width, height), shapes, areas)
 
 
+def fill_gaps(regions, land, reach=0.04):
+    """Explore's subzone shapes leave unexplored land between them. Let the
+    nearest zone claim that land (within a short reach), so clicks and tints
+    cover the whole zone, and clear the sea."""
+    from PIL import ImageChops, ImageFilter
+    sea = ImageChops.invert(land)
+    regions = regions.copy()
+    regions.paste(0, (0, 0, *regions.size), sea)
+    steps = max(1, round(max(regions.size) * reach / 2))
+    for _ in range(steps):
+        # Mode "I" point() only scales; clip to 8 bits first (zone ids are > 0).
+        empty = regions.convert("L").point(lambda v: 255 if v == 0 else 0)
+        empty = ImageChops.multiply(empty, land)
+        if not empty.getbbox():
+            break
+        grown = regions.filter(ImageFilter.MaxFilter(5))
+        regions.paste(grown, (0, 0), empty)
+    return regions
+
+
 @dataclass
 class Page:
     image: object
@@ -481,7 +501,7 @@ def _continent(atlas, c, zones, width, style, art, preview=False):
         errlog.note()
     regions = geometry(atlas.om, bounds, width, height)
     if land:
-        regions.paste(0, (0, 0, width, height), ImageChops.invert(land))
+        regions = fill_gaps(regions, land)
     ids = {mid: i for i, mid in enumerate(outdoor.ZONES, 1)}
     coverage = Image.new("L", size)
     coverage.putdata([ids.get(mid, 0) for mid in (getattr(regions, "get_flattened_data", None)
