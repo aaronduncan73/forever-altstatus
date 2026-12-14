@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.49.0
 
 - Estimated routes follow reviewed visiting orders on Journal, matched Game
   and Atlas floors. Authored paths and saved route variants keep their order.
