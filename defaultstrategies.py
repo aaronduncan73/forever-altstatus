@@ -1425,3 +1425,1461 @@ def strategy(instance):
         bosses[boss] = card
     return {"source": {"label": label + " guides (summarised)", "url": sources[0][1]},
             "general": data["general"], "trash": data["trash"], "bosses": bosses}
+
+
+# Role advice per boss, in our own words from the listed abilities and the
+# credited guides. Fills only fields a card above leaves empty.
+def _r(tank="", melee="", ranged="", healer="", abilities=""):
+    return {k: v for k, v in (("tank", tank), ("melee", melee), ("ranged", ranged),
+                              ("healer", healer), ("abilities", abilities)) if v}
+
+
+
+ROLE_TIPS = {
+    "Excavation Site: Wetlands": {
+        "Highland Horror": _r(
+            tank="Pull it away from the hut so nothing else joins; keep it facing you.",
+            ranged="Save an interrupt or stun for Wild Regeneration if melee are rooted.",
+            healer="Light damage; heal the tank through roots and watch for the heal being missed."),
+    },
+    "Barrow Deeps": {
+        "Del'lynar Songwood": _r(
+            tank="Untested: keep him still between Inexorable Advance jumps and pick him up quickly after each teleport.",
+            melee="Untested: leave him at once when you're marked by Runic Tempest, and step out of every mana pool.",
+            ranged="Untested: spread at least 5 yards apart; one player soaks each orb charge, never the same player twice."),
+        "Ravus and Darlissa": _r(
+            tank="Untested: each tank holds one boss; damage is shared, so keep them apart and even.",
+            melee="Untested: split evenly between bosses so neither gains 7 followers; cancel Primal Attraction by moving away.",
+            ranged="Untested: watch your follower count and swap targets to keep both sides under 7.",
+            healer="Untested: healers split across both sides; Love Crazed players will need extra healing."),
+        "Sonya Darkhallow": _r(
+            tank="Untested: move her out of Shadow Barrage pools so the floor stays clear.",
+            melee="Untested: step back during Fan of Knives and return after.",
+            ranged="Untested: stay spread and away from her; move out of ambush spots."),
+    },
+    "Ragefire Chasm": {
+        "Oggleflint": _r(
+            melee="Stand behind him, never beside the tank.",
+            ranged="Easy fight; kill any troggs that join first.",
+            healer="Only the tank takes damage; watch anyone caught by Cleave."),
+        "Jergosh the Invoker": _r(
+            tank="Pull his two adds to you too; dispel or ignore his curse.",
+            melee="Focus Jergosh first, then the adds.",
+            ranged="Focus Jergosh; casters may need to remove Curse of Weakness from the tank."),
+        "Bazzalan": _r(
+            tank="Grab both adds early so they don't run to the healer.",
+            melee="All damage on Bazzalan, then clean up the adds.",
+            ranged="All damage on Bazzalan; cure poison if you can."),
+    },
+    "Hall of Thanes": {
+        "Faldrim Anvilmar": _r(
+            tank="Wait for his patrol to come to the cleared spot, then pull him alone.",
+            melee="Interrupt Mind Blast when you can.",
+            ranged="Interrupt Mind Blast; remove the curse if you can.",
+            healer="Mind Blast hits hard on whoever has threat; keep the tank high."),
+        "Plunder": _r(
+            melee="Stay behind it so you're never the one knocked back.",
+            ranged="Keep your distance and keep damage steady.",
+            healer="Knock Away resets the tank; watch threat on yourself after each knock."),
+    },
+    "Wailing Caverns": {
+        "Lady Anacondra": _r(
+            tank="Take her away from her patrol; Lightning Bolt hits you, so use defensive cooldowns early.",
+            melee="Stop attacking while Thorns Aura is up, or take the damage only if you're healthy.",
+            ranged="You do most of the damage; interrupt Healing Touch and Sleep.",
+            healer="Sleep can hit you: stand well back and keep the tank topped up."),
+        "Kresh": _r(
+            tank="Keep him facing away; Bite is his only threat.",
+            melee="Spells and nature damage work better than physical hits on his armour.",
+            ranged="Easy fight: just keep damage up.",
+            healer="Steady healing on the tank only."),
+        "Lord Cobrahn": _r(
+            tank="Pick up the pythons as they arrive; he hits harder in serpent form.",
+            melee="Interrupt Druid's Slumber first, then Healing Touch.",
+            ranged="Kill the pythons, then back on Cobrahn; interrupt casts.",
+            ),
+        "Lord Pythas": _r(
+            tank="Pick up the Druid and Shambler adds; move away from the group when he uses Thunderclap.",
+            melee="Kill or stun the Druid, then Pythas.",
+            ranged="Kill the Druid first; interrupt Healing Touch on the adds.",
+            healer="Thunderclap slows everyone nearby; stand out of it."),
+        "Skum": _r(
+            tank="Tank him on the shore if you can so ranged aren't standing in water.",
+            melee="Spread out round him; Chained Bolt jumps between players close together.",
+            ranged="Stay spread at least 10 yards apart.",
+            healer="Spread out yourself; Chained Bolt hurts everyone it touches."),
+        "Lord Serpentis": _r(
+            tank="Pick up both Druid adds as they come.",
+            melee="Kill the Druids first, then Serpentis; interrupt Healing Touch.",
+            ranged="Druids first; keep interrupts ready for heals.",
+            healer="Lightning Bolt and Sleep can hit you; stand back and out of line of sight between casts."),
+        "Verdan the Everliving": _r(
+            tank="Use your defensive cooldowns; he hits very hard.",
+            melee="Stand behind him; you can't dodge Grasping Vines.",
+            ranged="Stay back; the vines root and damage everyone.",
+            ),
+        "Mutanus the Devourer": _r(
+            tank="Face him away; get back to him quickly after his fear.",
+            melee="Spread out so Thundercrack doesn't stun everyone.",
+            ranged="Stay spread; break anyone controlled by Naralex's Nightmare.",
+            healer="Fear and sleep can stop you healing: stand back, and use fear-immunity if you have it."),
+        "Deviate Faerie Dragon": _r(
+            abilities="Arcane Explosion around itself; a sleep on a nearby player.",
+            tank="Hold it still; nearby Druids join, so pull it alone.",
+            melee="Expect arcane damage around it; back off if you're low.",
+            ranged="Kill the Druids first; interrupt Druid's Slumber.",
+            healer="Sleep can target you; stand back from the dragon."),
+    },
+    "Ruins of Lordaeron": {
+        "Witherfang": _r(
+            tank="Wait until his patrol is clear before pulling; pick up his two adds.",
+            melee="Witherfang first, then his adds.",
+            ranged="Witherfang first; cure poison on the tank if you can.",
+            healer="Leech Poison drains the tank; cure it or heal through it."),
+        "Viktor the Vile": _r(
+            tank="Gather each wave on you; you have little time between waves.",
+            melee="Kill each wave fast before the next one comes.",
+            ranged="Use area damage on the waves; save cooldowns for Viktor.",
+            ),
+        "The Abandoned": _r(
+            tank="Keep him still; break free of Frost Nova and pick him back up.",
+            ranged="Stun or interrupt Life Drain; stay out of Frost Nova range.",
+            healer="Life Drain on the tank hurts: be ready for big heals."),
+        "Bjork": _r(
+            tank="Pull him well away from the ghouls.",
+            melee="Easy fight; keep hitting through his shield.",
+            ranged="Pause spells for 3 seconds while Anti-Magic Shield is up.",
+            healer="Light damage; easy fight."),
+        "Rath'mael": _r(
+            tank="Move him out of Flamestrike every time; never tank in fire.",
+            melee="Stun his casts; leave any fire on the floor.",
+            ranged="Interrupt or stun Flamestrike when you can.",
+            healer="Fire damage on everyone standing in it; call it out."),
+    },
+    "The Deadmines": {
+        "Rhahk'Zor": _r(
+            tank="Pull him to the corridor so his Watchmen come one at a time.",
+            melee="Focus Rhahk'Zor; Slam stuns, so don't stand in front.",
+            ranged="Crowd-control a Watchman if you can, then help on the boss.",
+            healer="Slam stuns the tank; heal through the stun."),
+        "Miner Johnson": _r(
+            tank="Pull him and keep the miners on you.",
+            melee="Kill Johnson first, then the miners.",
+            ranged="Kill Johnson first; he's a quick fight.",
+            healer="Pierce Armor makes the tank take more damage; heal ahead of it."),
+        "Sneed's Shredder": _r(
+            tank="Clear the room first; keep the Shredder facing away and stay close after its fear.",
+            melee="Use a fear ward or tremor totem if you have one.",
+            ranged="Keep steady damage; kill the Shredder to bring Sneed out.",
+            healer="Terrify scatters people; don't fear into other packs."),
+        "Sneed": _r(
+            tank="Pick Sneed up the moment he jumps out of the Shredder.",
+            melee="Expect a disarm if you get top threat; keep hitting with what you have.",
+            ranged="Easy kill; finish him fast.",
+            healer="Light damage; easy fight."),
+        "Gilnid": _r(
+            tank="Pick up the goblin workers that come in.",
+            melee="Gilnid first; Blessing of Freedom clears his slow.",
+            ranged="Gilnid first, then the workers.",
+            healer="Molten Metal slows and burns; heal the tank and anyone slowed."),
+        "Mr. Smite": _r(
+            tank="Pick up both Blackguards; expect stuns as he swaps weapons.",
+            melee="Kill both Blackguards before him.",
+            ranged="Blackguards first, then Smite.",
+            healer="Save mana for his weapon swaps: the stun lets the Blackguards hit hard."),
+        "Captain Greenskin": _r(
+            tank="Pull Greenskin and his adds to you; face him away from the group for Cleave.",
+            melee="Stand behind him; kill the Companion first.",
+            ranged="Kill the low-health Companion, then Greenskin.",
+            healer="Poisoned Harpoon stacks on the tank; cure or heal through it."),
+        "Edwin VanCleef": _r(
+            tank="Grab both Blackguards; at 50% expect two more.",
+            melee="Kill the first two Blackguards fast; save a stun for 50%.",
+            ranged="Blackguards first, then VanCleef.",
+            healer="Thrash spikes the tank; keep them topped up."),
+        "Cookie": _r(
+            tank="Clear the trash first; pull Cookie alone.",
+            melee="Interrupt Cookie's Cooking.",
+            ranged="Interrupt Cookie's Cooking.",
+            healer="Acid Splash ticks on the tank; heal or cure it."),
+    },
+}
+
+
+def _apply_role_tips():
+    for instance, bosses in ROLE_TIPS.items():
+        cards = STRATEGIES.get(instance, {}).get("bosses", {})
+        for boss, tips in bosses.items():
+            card = cards.get(boss)
+            if card is None:
+                continue
+            if isinstance(card, str):
+                card = cards[boss] = {"summary": card}
+            for field, text in tips.items():
+                if not card.get(field):
+                    card[field] = text
+
+
+ROLE_TIPS.update({
+    "Shadowfang Keep": {
+        "Rethilgore": _r(
+            tank="Pick up the adds with him; Soul Drain stuns you, so the healer must keep up.",
+            melee="Adds first, then Rethilgore; stun him when you can.",
+            ranged="Adds first, then the boss.",
+            healer="Soul Drain stuns and drains the tank; heal through it."),
+        "Razorclaw the Butcher": _r(
+            tank="Gather his adds; Butcher Drain takes your rage or mana.",
+            melee="Adds first, then Razorclaw.",
+            ranged="Adds first, then the boss.",
+            healer="A short fight; keep the tank topped up."),
+        "Baron Silverlaine": _r(
+            tank="Pull him in his room so no extra adds join; use cooldowns during Veil of Shadow.",
+            melee="Burn him; dispel Veil of Shadow if you can.",
+            ranged="Dispel Veil of Shadow if you can; otherwise just burn him."),
+        "Commander Springvale": _r(
+            tank="Pick up the Wailing Guardsman; expect a Hammer of Justice stun.",
+            melee="Kill the Guardsman first, then interrupt Holy Light every time.",
+            ranged="Interrupt Holy Light; wait out his Divine Shield.",
+            healer="Hammer of Justice stuns the tank; heal through it."),
+        "Odo the Blindwatcher": _r(
+            melee="Kill the two bats first; they disarm and cleave.",
+            ranged="Bats first, then burn Odo before Howling Rage builds up.",
+            healer="Damage rises the longer he lives; spend mana freely near the end."),
+        "Deathsworn Captain": _r(
+            tank="Face him away for Cleave; pull him alone.",
+            melee="Stand behind him; Hamstring only slows you.",
+            ranged="Easy for ranged; keep damage up.",
+            healer="Steady damage on the tank; watch anyone caught by Cleave."),
+        "Fenrus the Devourer": _r(
+            tank="Keep him facing away; cure Toxic Saliva or call for it.",
+            melee="Easy fight; keep hitting.",
+            ranged="Cure poison if you can.",
+            healer="Toxic Saliva is a poison; cure it if you can."),
+        "Wolf Master Nandos": _r(
+            tank="Pick up each summoned worg or horror as it comes.",
+            melee="Kill his summons first, then Nandos.",
+            ranged="Summons first, then Nandos.",
+            healer="Short fight; adds can turn to you, so stand near the tank."),
+        "Archmage Arugal": _r(
+            melee="Crowd-control or slow the player he mind-controls; don't kill them.",
+            ranged="Stay in line of sight of the tank after each Shadow Port; spread out of Thundershock.",
+            healer="Void Bolt hits the tank very hard; break line of sight to it if you can."),
+    },
+    "Blackfathom Deeps": {
+        "Ghamoo-ra": _r(
+            tank="Use Sunder Armor or Faerie Fire; keep him still.",
+            melee="Stand behind him; Trample hits around him.",
+            ranged="Spells do better than physical hits on his armour.",
+            healer="Light damage; heal melee hit by Trample."),
+        "Lady Sarevess": _r(
+            melee="Crowd-control or kill her adds first; stay behind her.",
+            ranged="Stay out of her front; Frost Nova and Slow hit close players.",
+            healer="Forked Lightning hits everyone in front of her; stand to the side."),
+        "Gelihast": _r(
+            tank="Clear the murlocs in small pulls first; Net roots you, so taunt after.",
+            melee="Netted players can still hit; keep damage up.",
+            ranged="Easy fight once the murlocs are gone.",
+            healer="Light damage; keep the tank topped up."),
+        "Old Serra'kis": _r(
+            abilities="Nothing special; a melee hitter you fight underwater.",
+            tank="Pull it to where your group can breathe or has water breathing.",
+            melee="Watch your breath bar.",
+            ranged="Watch your breath bar.",
+            healer="Easy fight; watch everyone's breath."),
+        "Twilight Lord Kelris": _r(
+            tank="Clear the room, then pull him to you; Mind Blast hits hard.",
+            melee="Interrupt Mind Blast.",
+            ranged="Interrupt Mind Blast; break Sleep on the healer if you can.",
+            healer="Sleep often targets you; stand back and have someone ready to wake you."),
+        "Aku'mai": _r(
+            tank="Move her out of Poison Cloud; use cooldowns during Frenzied Rage.",
+            melee="Move out of Poison Cloud at once.",
+            ranged="Light the braziers one at a time; stay out of Poison Cloud."),
+    },
+    "The Stockade": {
+        "Targorr the Dread": _r(
+            tank="Use a cooldown when he enrages at 20%.",
+            melee="Save burst for the last 20%.",
+            ranged="Save burst for the last 20%.",
+            healer="Big damage after 20%; save mana for it."),
+        "Dextren Ward": _r(
+            tank="Pull him to a spot with no other cells nearby; Tremor Totem helps.",
+            melee="Fear can run you into other cells; stand back when he shouts.",
+            ranged="Stay out of his fear range.",
+            healer="Stand well back so you aren't feared."),
+        "Kam Deepfury": _r(
+            tank="Expect Shield Slam stuns; he blocks a lot.",
+            melee="Keep steady damage; he blocks hits from the front.",
+            ranged="Easy for ranged; keep damage up.",
+            healer="Heal through his stuns on the tank."),
+        "Hamhock": _r(
+            tank="Gather his adds; stun and slow him.",
+            melee="Spread out for Chain Lightning; dispel Bloodlust if you can.",
+            ranged="Spread out; interrupt Chain Lightning.",
+            healer="Chain Lightning hits several players; stay spread."),
+        "Bazil Thredd": _r(
+            tank="If Smoke Bomb stuns you, taunt him back at once.",
+            melee="Expect to be stunned; keep threat low.",
+            ranged="Stay back from Smoke Bomb.",
+            healer="Stay back; he turns on the next player when the tank is stunned."),
+        "Bruegal Ironknuckle": _r(
+            abilities="Nothing special; a hard-hitting melee rare.",
+            tank="Pull him alone.",
+            melee="Easy fight.",
+            ranged="Easy fight.",
+            healer="Steady healing on the tank."),
+    },
+    "City of Dalaran": {
+        "Atrexis the Grave Knight": _r(
+            tank="Clear the necromancers first; pick up his raised dead.",
+            melee="Kill his first adds, then Atrexis.",
+            ranged="Adds first, then the boss.",
+            healer="Thrash spikes the tank; Disarm lowers their threat."),
+        "Arcane Anomaly": _r(
+            tank="Hold it still; Arcane Bolt hits you.",
+            melee="Watch the Focal Blast beam and step out of its path.",
+            ranged="Watch the beam's sweep and keep moving out of it.",
+            healer="The beam can catch the whole group; heal anyone it hits."),
+        "Fel Ancient": _r(
+            tank="Move it out of Fel Timbers pools.",
+            melee="Leave pools; free rooted players if you can.",
+            ranged="Leave pools; dispel Entangle.",
+            healer="Rooted players in pools take heavy damage; heal them first."),
+        "Unstable Sentinel": _r(
+            tank="Face it away from the group for Arcing Smash.",
+            melee="Stun its casts; step out before Malfunction.",
+            ranged="Stay 25 yards away for Malfunction."),
+        "Mana Devourer": _r(
+            tank="Clear the room first; Drain Vitality drains you.",
+            melee="Burn it fast.",
+            ranged="Burn it fast; Debilitate drains your mana.",
+            healer="Debilitate drains your mana; drink before the pull."),
+        "Arcanic Enigma": _r(
+            tank="Pick up the Manalings as they appear.",
+            melee="Kill or stun Mana Phantoms at once.",
+            ranged="Dispel Polymorph; stay out of its silence.",
+            healer="Dispel Polymorph quickly; stay out of the silence."),
+        "Lyn the Ignored": _r(
+            tank="Pick up her raised dead.",
+            melee="Interrupt Shadow Bolt Volley.",
+            ranged="Interrupt the volley; decurse Curse of Thorns.",
+            healer="The volley hits everyone; decurse the tank."),
+        "Shade of the Archmage": _r(
+            tank="Arcane Bolt hits you; move off the Bounding Mana spot.",
+            melee="Step back out of Arcane Explosion; burn him during Evocation.",
+            ranged="Watch for the sphere; burn during Evocation.",
+            healer="Mass Polymorph stops you healing; top everyone up before he runs dry."),
+    },
+    "Gnomeregan": {
+        "Grubbis": _r(
+            abilities="Grubbis hits the tank; his pet Chomper attacks alongside him.",
+            melee="Kill Chomper first.",
+            ranged="Chomper first, then Grubbis.",
+            healer="Steady damage on the tank; heal anyone the pet bites."),
+        "Viscous Fallout": _r(
+            abilities="Nothing special; a radiation ooze that doesn't take frost damage.",
+            tank="Tank and spank.",
+            melee="Easy fight.",
+            ranged="Frost does nothing; use other schools.",
+            healer="Easy fight."),
+        "Electrocutioner 6000": _r(
+            tank="Tank at the edge of melee range.",
+            melee="Spread out so Chain Bolt can't jump.",
+            ranged="Stay spread 10 yards apart."),
+        "Crowd Pummeler 9-60": _r(
+            tank="Tank against a wall, away from the healer.",
+            melee="Stay behind it; Arcing Smash hits anyone close.",
+            ranged="Stay at maximum range.",
+            healer="Stand far back from it."),
+        "Dark Iron Ambassador": _r(
+            abilities="Fireball on the tank; summons Burning Servants.",
+            tank="Tank him away from the servants' spawn.",
+            melee="Kill each Burning Servant as it appears.",
+            ranged="Interrupt Fireball; kill the servants.",
+            healer="Fire damage spikes; heal through it."),
+    },
+    "Razorfen Kraul": {
+        "Roogug": _r(
+            tank="Gather the adds; pick up the Stone Rumbler.",
+            melee="Kill the skull-marked Seer first.",
+            ranged="Seer first, then Roogug.",
+            healer="Wait a moment before your first heal so the tank builds threat."),
+        "Aggem Thorncurse": _r(
+            tank="Taunt the boar spirits off the healers.",
+            melee="Switch to each boar spirit as it appears.",
+            ranged="Kill the boar spirits; they have low health.",
+            healer="Boar spirits go for healers; stand near the tank."),
+        "Overlord Ramtusk": _r(
+            tank="Pull his two Spearhides away from casters.",
+            melee="Skull Ramtusk; step out when the Spearhides spin.",
+            ranged="Stay back from the Spearhides' Whirling Barrage.",
+            healer="Stand away from the Spearhides."),
+        "Earthcaller Halmgar": _r(
+            tank="Banish or pick up the Rumbler.",
+            melee="Kill totems fast.",
+            ranged="Interrupt Lightning Bolt.",
+            healer="Light damage; heal the tank through Lightning Bolt."),
+        "Agathelos the Raging": _r(
+            tank="Kill the seal guards first; stay in melee range for Rushing Charge.",
+            melee="Keep hitting him when he feigns death.",
+            ranged="Stay close enough so his charge doesn't target you."),
+        "Blind Hunter": _r(
+            tank="Kill nearby bats first; expect stuns.",
+            melee="Easy fight; kill the bats first.",
+            ranged="Stay away from his Sonic Burst silence."),
+        "Charlga Razorflank": _r(
+            melee="Stand behind her; her Purity removes your debuffs.",
+            ranged="Spread for Chain Bolt; don't waste damage over time.",
+            healer="Chain Bolt hits several players; stay spread."),
+    },
+})
+
+
+ROLE_TIPS.update({
+    "Scarlet Monastery: Graveyard": {
+        "Interrogator Vishas": _r(
+            abilities="Shadow Word: Pain on his target; Crusaders with him.",
+            tank="Pick up his Crusaders as he calls them.",
+            melee="Crusaders first, then Vishas.",
+            ranged="Crusaders first; dispel Shadow Word: Pain.",
+            healer="Dispel Shadow Word: Pain if you can."),
+        "Ironspine": _r(
+            abilities="Poison Cloud on the ground; Curse of Weakness.",
+            tank="Drag him out of his poison clouds.",
+            melee="Follow him out of the clouds.",
+            ranged="Decurse Curse of Weakness.",
+            healer="Heal anyone standing in a cloud; decurse the tank."),
+        "Fallen Champion": _r(
+            abilities="Cleave on whoever stands in front.",
+            tank="Face him away from the group.",
+            melee="Stand behind him.",
+            ranged="Easy fight.",
+            healer="Steady damage on the tank only."),
+        "Azshir the Sleepless": _r(
+            tank="Clear the adds first; be ready to regain him after his fear.",
+            melee="Interrupt Soul Siphon.",
+            ranged="Interrupt Soul Siphon; heal or dispel Call of the Grave before it ends.",
+            healer="Call of the Grave hurts when it ends; top up whoever has it."),
+        "Bloodmage Thalnos": _r(
+            tank="Hold him in place; the others stay back.",
+            ranged="Stay back and run out of Flame Spike.",
+            healer="Flame Shock and Shadow Bolt hit hard; stay back from Flame Spike."),
+    },
+    "Scarlet Monastery: Library": {
+        "Houndmaster Loksey": _r(
+            tank="Gather all three hounds on you.",
+            melee="Hounds first, then Loksey.",
+            ranged="Purge or dispel Bloodlust."),
+        "Arcanist Doan": _r(
+            tank="Keep him in the middle; when he starts Detonation, run to a wall.",
+            melee="Leave him as soon as he starts Detonation.",
+            ranged="Stay 30 yards out so his Polymorph can't reach you.",
+            healer="Detonation can kill; get everyone away, then heal up."),
+    },
+    "Scarlet Monastery: Cathedral": {
+        "High Inquisitor Fairbanks": _r(
+            tank="He dispels your buffs often; re-buff between casts.",
+            melee="Interrupt his self-heal when he's low.",
+            ranged="Interrupt his casts.",
+            healer="Short fight; watch the tank after each Dispel Magic."),
+        "Scarlet Commander Mograine": _r(
+            abilities="Crusader Strike, Hammer of Justice, Divine Shield and Lay on Hands; Whitemane raises him.",
+            tank="Pick him up again the moment Whitemane raises him.",
+            melee="Burn him in phase one; interrupt Whitemane after.",
+            ranged="Save cooldowns for phase two.",
+            healer="Save mana: phase two with both bosses is the hard part."),
+        "High Inquisitor Whitemane": _r(
+            abilities="Holy Smite, Heal, Power Word: Shield, Deep Sleep (sleeps everyone) and a resurrection of Mograine.",
+            tank="Grab threat on her fast as she joins.",
+            melee="Interrupt Heal; burn her after Mograine is down again.",
+            ranged="Interrupt her heals; dispel her shield."),
+    },
+    "Razorfen Downs": {
+        "Tuten'kash": _r(
+            tank="Face him away so Web Spray hits only you.",
+            melee="Stand behind him.",
+            ranged="Decurse the tank.",
+            healer="Cure Virulent Poison; decurse Curse of Tuten'kash."),
+        "Plaguemaw the Rotting": _r(
+            abilities="A melee boss at the end of the escort; nature damage around him.",
+            tank="Keep adds off Belnistrasz; he can't be healed.",
+            melee="Kill adds hitting Belnistrasz, then Plaguemaw.",
+            ranged="Watch the NPC's health; switch to anything attacking him.",
+            healer="Heal the group; Belnistrasz can't be healed."),
+        "Mordresh Fire Eye": _r(
+            tank="Gather his skeletons; then pick up Mordresh.",
+            melee="Use area damage on skeletons, then interrupt Fireball.",
+            ranged="Interrupt Fireball; step out of Fire Nova."),
+        "Ragglesnout": _r(
+            tank="Pull him alone.",
+            melee="Interrupt Heal and Shadow Bolt.",
+            ranged="Interrupt Heal; control any player under Dominate Mind.",
+            healer="Shadow Bolt hits hard; heal the tank."),
+        "Glutton": _r(
+            tank="Face him away; move him out of Disease Cloud.",
+            melee="Stay out of Disease Cloud.",
+            ranged="Easy fight; save burst for the enrage."),
+        "Amnennar the Coldbringer": _r(
+            tank="Face him toward his tent.",
+            melee="Stack behind him so the knockback doesn't throw you.",
+            ranged="Kill the Frost Spectres when they spawn.",
+            healer="Frost Nova roots; heal through Amnennar's Wrath."),
+    },
+    "The Drowned City": {
+        "Zul'Alai": _r(
+            tank="Move him out after Monstrous Slam; use cooldowns from 30%.",
+            melee="Step out before Monstrous Slam.",
+            ranged="Dispel Rotted Strike; burn him from 30%.",
+            healer="Undying Oath at 30% makes him hit faster; save mana."),
+        "Var'Taka": _r(
+            tank="Keep him facing away so only you take Cleave.",
+            melee="If Harpoon pulls you in, run out of the cleave.",
+            ranged="Interrupt or control his two Priestesses.",
+            healer="Harpooned players can be cleaved; heal them first."),
+        "Captain Dreadrise": _r(
+            tank="Keep him steady; the group breaks bubbles.",
+            melee="Break Embrine bubbles on trapped players.",
+            ranged="Interrupt Waterbolt Volley; break bubbles.",
+            healer="Trapped players drown; heal them as the bubble breaks."),
+        "Deathless Marrow": _r(
+            tank="Pick up each wave of naga adds, Guardians first.",
+            ranged="Kill several adds to build your damage bonus, then burn it.",
+            healer="Bloodbolt hits hard; save mana for the burn."),
+        "Gill": _r(
+            abilities="Throws dynamite at the group.",
+            tank="Keep him in place.",
+            melee="Spread out round him.",
+            ranged="Stay spread.",
+            healer="Dynamite hits clumped players; stay spread."),
+        "Umbra": _r(
+            abilities="Comes with five murlocs whose hits cause bleeds.",
+            tank="Gather the murlocs on you.",
+            melee="Use area damage on the murlocs.",
+            ranged="Murlocs first, then Umbra.",
+            healer="Bleeds stack on the tank; heal through them."),
+        "Min'loth the Serpent": _r(
+            tank="In serpent form, keep him still and ready for fear.",
+            melee="Burn the troll form fast.",
+            ranged="Cleanse the poison volley in serpent form.",
+            healer="Poison Bolt Volley hits everyone; cleanse or heal through it."),
+    },
+    "Krol'dok Stronghold": {
+        "Slavecrusher Grox": _r(
+            abilities="Calls prisoners to fight; sometimes stuns the tank.",
+            tank="Clear the area first; pick up the prisoners.",
+            melee="Prisoners first, then Grox.",
+            ranged="Prisoners first, then Grox.",
+            healer="Heal the tank through stuns."),
+        "Twilight Commander Zarmok": _r(
+            tank="Pull him alone; Rending Whirl hurts everyone near him.",
+            melee="Step out during Rending Whirl.",
+            ranged="Watch for his random charges.",
+            healer="Rending Whirl damage builds over time; heal melee."),
+        "War Handler Ashka": _r(
+            tank="Clear the peons; pick up the wolves when they go for others.",
+            melee="Kill Snarlfang and Terrorhowl first.",
+            ranged="Wolves first; slow them if they chase you.",
+            healer="Command: Kill! sends wolves at random players; be ready for fear."),
+        "Nar'gurk": _r(
+            tank="Pick up his casters if you can.",
+            melee="Kill or control his casters first.",
+            ranged="Break Convert on charmed players.",
+            healer="Area damage hits everyone; heal charmed players once freed."),
+        "Bossman Toof": _r(
+            abilities="Brutes keep arriving from the first bridge onward.",
+            tank="Keep moving and gather brutes as they come.",
+            melee="Area damage on brutes; keep moving.",
+            ranged="Area damage on brutes.",
+            healer="Save mana: this is an endurance run."),
+        "Overlord Mugg": _r(
+            tank="Control or kill his two Centurions; pick him up after each leap.",
+            melee="Centurions first, then burn Mugg.",
+            ranged="Spread out for his leaps.",
+            healer="He hits harder as his health drops; save mana for the end."),
+    },
+})
+
+
+ROLE_TIPS.update({
+    "Uldaman": {
+        "Revelosh": _r(
+            abilities="Chain Lightning and Lightning Bolt; two adds.",
+            tank="Pick up both adds.",
+            melee="Adds first, then interrupt Revelosh.",
+            ranged="Interrupt Chain Lightning; spread out.",
+            healer="Spread out from other healers so the lightning can't jump."),
+        "The Lost Dwarves": _r(
+            tank="Gather all three; keep Olaf's Shield Slam stun in mind.",
+            melee="Kill Eric, then Olaf, then Baelog.",
+            ranged="Crowd-control Baelog until last.",
+            healer="Eric charges at random; heal whoever he hits."),
+        "Ironaya": _r(
+            tank="Face her away; Arcing Smash knocks you back, so keep a wall behind you.",
+            melee="Stand behind her.",
+            ranged="Don't use damage over time; she's immune.",
+            healer="Expect knockbacks; stand clear of her front."),
+        "Obsidian Sentinel": _r(
+            tank="Pick up the shards it summons at 66% and 33%.",
+            melee="Kill the shards, then go back to it.",
+            ranged="Shards first; damage over time does nothing to it.",
+            healer="Shards add damage on the tank; heal through them."),
+        "Ancient Stone Keeper": _r(
+            tank="Keep it in place; Sand Storms slow and silence.",
+            melee="Step out of Sand Storms.",
+            ranged="Stay at maximum range; no damage over time.",
+            healer="Stay at maximum range to avoid the silence."),
+        "Galgann Firehammer": _r(
+            tank="A second tank takes one Geologist away.",
+            melee="Kill the Geologists first.",
+            ranged="Dispel Amplify Flames.",
+            healer="Amplify Flames raises fire damage; dispel it."),
+        "Grimlok": _r(
+            tank="Tank him against a wall.",
+            melee="Kill the Basilisk first, or control it.",
+            ranged="Control his adds.",
+            healer="The Basilisk can stun you; stand back."),
+        "Archaedas": _r(
+            tank="Kite him up the ramps; pick up guardians as they wake.",
+            melee="Kill the guardians before him; step out of Ground Tremor.",
+            ranged="At 20% the four elites die with him: burn him."),
+    },
+    "Zul'Farrak": {
+        "Theka the Martyr": _r(
+            tank="Keep him still; stun him near 30%.",
+            melee="Stop attacking during the transform unless you deal magic damage.",
+            ranged="Only spells hurt him while transformed (not shadow).",
+            healer="Dispel Fevered Plague."),
+        "Antu'sul": _r(
+            tank="Pull him out of his cave; pick up the broodlings.",
+            melee="Kill totems and adds, then interrupt his heals.",
+            ranged="Interrupt his heals.",
+            healer="Adds can hit you; stay near the tank."),
+        "Witch Doctor Zum'rah": _r(
+            abilities="Shadow Bolt, Shadow Bolt Volley, healing totems; raises zombies.",
+            tank="Gather the zombies first.",
+            melee="One physical damage dealer kills the totems.",
+            ranged="Interrupt Shadow Bolt."),
+        "Nekrum Gutchewer": _r(
+            abilities="A melee hitter; Sezz'ziz heals him.",
+            tank="Tank both bosses.",
+            melee="Kill Nekrum first.",
+            ranged="Interrupt Sezz'ziz's heals on Nekrum.",
+            healer="Short burst of damage; keep the tank up."),
+        "Shadowpriest Sezz'ziz": _r(
+            tank="Pick him up after Nekrum; Psychic Scream fears.",
+            melee="Stun and interrupt his heals.",
+            ranged="Interrupt his heals."),
+        "Sergeant Bly": _r(
+            abilities="Bly and his crew: Murta heals, Oro casts, Raven stealths and stabs.",
+            tank="Gather the crew on you.",
+            melee="Kill Murta, then Oro, then Raven, then Bly.",
+            ranged="Interrupt Murta's heals.",
+            healer="Many enemies at once; save mana."),
+        "Hydromancer Velratha": _r(
+            abilities="Frost spells and healing totems.",
+            tank="Clear the area first.",
+            melee="Kill totems as they appear.",
+            ranged="Interrupt her.",
+            healer="Frost damage on the tank; easy fight."),
+        "Gahz'rilla": _r(
+            tank="Tank in the pool or with the group wedged under the ruin.",
+            melee="Stand where the slam can't throw you far.",
+            ranged="Stand under the ruin to avoid fall damage."),
+        "Zerillis": _r(
+            abilities="A melee rare with a few adds.",
+            tank="Pull him round a corner to a safe spot.",
+            melee="Easy fight.",
+            ranged="Easy fight.",
+            healer="Steady damage on the tank."),
+        "Sandarr Dunereaver": _r(
+            abilities="A melee rare with a few adds.",
+            tank="Pull him alone.",
+            melee="Easy fight.",
+            ranged="Easy fight.",
+            healer="Steady damage on the tank."),
+        "Dustwraith": _r(
+            abilities="A rare with adds.",
+            tank="Pick up his adds.",
+            melee="Focus Dustwraith.",
+            ranged="Control his adds.",
+            healer="Steady damage on the tank."),
+        "Ruuzlu": _r(
+            abilities="Ukorz's guard; a melee hitter.",
+            tank="Pick up Ruuzlu and Ukorz together.",
+            melee="Kill Ruuzlu first.",
+            ranged="Ruuzlu first.",
+            healer="Two bosses on the tank; heal steadily."),
+        "Chief Ukorz Sandscalp": _r(
+            tank="Face him toward a wall.",
+            melee="Stay out of his front.",
+            ranged="Easy fight once Ruuzlu is down.",
+            healer="Stay out of melee range."),
+    },
+    "Alcaz Prison": {
+        "Tidemistress Ca'zass": _r(
+            abilities="Frostbolt Volley, Polymorph and Blizzard; two Enchantresses.",
+            tank="Pick up both Enchantresses.",
+            melee="Enchantresses first; interrupt Frostbolt Volley.",
+            ranged="Interrupt Polymorph; move out of Blizzard.",
+            healer="Frostbolt Volley hits everyone; dispel Polymorph."),
+        "Overseer Wrex": _r(
+            abilities="A melee hitter who patrols.",
+            tank="Let him patrol away, clear the cells, then pull him alone.",
+            melee="Easy fight once alone.",
+            ranged="Easy fight once alone.",
+            healer="Steady damage on the tank."),
+        "Katerina the Cleaner": _r(
+            abilities="Backstabs random players; two Chaplain priests.",
+            tank="Pick up her Chaplains.",
+            melee="Kill both Chaplains first.",
+            ranged="Chaplains first; interrupt their heals.",
+            healer="She backstabs random players lightly; heal them up."),
+        "Blazeroar": _r(
+            melee="Stay behind him once he becomes Blazeroar.",
+            ranged="Interrupt Fireball; move out of Flamestrike.",
+            healer="Bring fear protection; heal through the breath."),
+        "The Questioner": _r(
+            abilities="Drain Life; adds round him.",
+            tank="Pick up the adds round him.",
+            melee="Kill the adds, then interrupt Drain Life.",
+            ranged="Interrupt Drain Life.",
+            healer="Drain Life heals him; get it interrupted."),
+    },
+    "Maraudon": {
+        "Noxxion": _r(
+            abilities="Splits into smaller copies; poison.",
+            tank="Pull it onto land; pick up the splits.",
+            melee="Kill each split one at a time.",
+            ranged="Splits first, then Noxxion.",
+            healer="Cure poison if you can."),
+        "Razorlash": _r(
+            tank="Face it away.",
+            melee="Stand behind it.",
+            ranged="Easy fight.",
+            healer="Puncture bleeds the tank; heal through it."),
+        "Lord Vyletongue": _r(
+            tank="Gather the group back on you after his Blink.",
+            melee="Stack on the tank; kill Vyletongue first.",
+            ranged="Control his two adds; restack after Blink.",
+            healer="Smoke Bomb stuns; Multi-Shot hits several players."),
+        "Meshlok the Harvester": _r(
+            tank="Face it away.",
+            melee="Expect War Stomp stuns.",
+            ranged="Spread at maximum range.",
+            healer="Stay at maximum range."),
+        "Celebras the Cursed": _r(
+            tank="Keep him in place; killing adds brings more.",
+            melee="Focus Celebras.",
+            ranged="Interrupt Twisted Tranquility.",
+            healer="Entangling Roots holds players; heal them."),
+        "Landslide": _r(
+            tank="Tank against a wall for the knockback.",
+            melee="Focus Landslide; Shardlings vanish when he dies.",
+            ranged="Ignore the Shardlings."),
+        "Tinkerer Gizlock": _r(
+            tank="Face him away.",
+            melee="Stand in melee range so he can't Shoot.",
+            ranged="Stand in melee range when you can.",
+            healer="Stand in melee range too; he shoots players at range."),
+        "Rotgrip": _r(
+            tank="Pull him to the surface; use cooldowns on Fatal Bite.",
+            melee="Never pull threat off the tank.",
+            ranged="Keep your threat low.",
+            healer="Fatal Bite bleeds hard; keep heals going."),
+        "Princess Theradras": _r(
+            tank="Tank at the back of the platform; break her fear.",
+            melee="Expect Dust Field to push you back.",
+            ranged="Stay at maximum range.",
+            healer="Stay at maximum range; fear protection helps."),
+    },
+})
+
+
+_ALTAR = dict(
+    tank="Pick each troll up quickly; they have low health and can be stunned.",
+    melee="Stun and interrupt; they die fast.",
+    ranged="Interrupt casts; each troll dies fast.",
+    healer="Light damage; save mana for Jammal'an.")
+
+ROLE_TIPS.update({
+    "Sunken Temple": {
+        "Altar Bosses": _r(abilities="Six trolls on the top ring, each with one trick (see each card).", **_ALTAR),
+        "Gasher": _r(**_ALTAR),
+        "Hukku": _r(**dict(_ALTAR, melee="Kill his pets, then him.")),
+        "Loro": _r(**_ALTAR),
+        "Mijan": _r(**dict(_ALTAR, melee="Kill the Healing Ward totem at once.")),
+        "Zolo": _r(**dict(_ALTAR, ranged="Spread for Chain Lightning; kill the skeleton totems.")),
+        "Zul'Lor": _r(**_ALTAR),
+        "Atal'alarion": _r(
+            tank="Tank him facing a wall so Sweeping Slam can't throw anyone off.",
+            melee="Stay behind him; never in front.",
+            healer="Heal through falls if someone is knocked off."),
+        "Morphaz & Hazzas": _r(
+            abilities="Two dragons: acid breath in front, tail sweep behind.",
+            tank="Tank both against a wall, facing away.",
+            melee="Stand at their sides.",
+            ranged="Stay out of the front and back.",
+            healer="Heal through the breath on the tank."),
+        "Jammal'an the Prophet": _r(
+            tank="Pick up Jammal'an after Ogom; Hex makes players berserk.",
+            melee="Kill Ogom first; spread for Flamestrike.",
+            ranged="Spread out; dispel Hex and Shadow Word: Pain.",
+            healer="Dispel and decurse; heal anyone hexed."),
+        "Ogom the Wretched": _r(
+            abilities="Shadow Bolt, Shadow Word: Pain and Curse of Weakness.",
+            tank="An off tank or strong damage dealer takes Ogom.",
+            melee="Kill Ogom before Jammal'an.",
+            ranged="Ogom first; dispel Shadow Word: Pain.",
+            healer="Decurse Curse of Weakness."),
+        "Dreamscythe & Weaver": _r(
+            abilities="Two dragons: acid breath in front and a wing flap.",
+            tank="Pull one at a time; tank against a wall facing away.",
+            melee="Stand at its side.",
+            ranged="Stay out of the front.",
+            healer="Heal through the breath."),
+        "Shade of Eranikus": _r(
+            melee="Stand behind him; War Stomp stuns nearby.",
+            ranged="Keep threat low; Deep Slumber hits the top-threat player.",
+            healer="Stay back; heal the tank through Acid Breath."),
+        "Avatar of Hakkar": _r(
+            tank="Stack on the wall before the last brazier; pick him up as he spawns.",
+            melee="Control mind-controlled players without killing them.",
+            ranged="Dispel Shadow Word: Pain; decurse Curse of Tongues."),
+    },
+    "Blackmaw Hold": {
+        "Impaan the Imprisoner": _r(
+            abilities="Summons imps through the fight.",
+            tank="Pick up imps as they appear.",
+            melee="Kill imps as they appear.",
+            ranged="Use area damage on imps.",
+            healer="Imps add steady damage; heal through it."),
+        "Bonesnout the Unbroken": _r(
+            abilities="Four Ritualists each give him 25% resistance; a stomp stuns everyone close.",
+            tank="Hold him while the group kills the Ritualists.",
+            melee="Kill the Ritualists first; step out before his stomp.",
+            ranged="Ritualists first.",
+            healer="Stay away from his stomp."),
+        "Withermaw": _r(
+            tank="Grab the Flesh Maggots.",
+            melee="Cure diseases if you can.",
+            ranged="Maggots first.",
+            healer="Bring fear and disease counters."),
+        "Elder Shaman Bloodmane": _r(
+            tank="Pick up both Feral Spirits.",
+            melee="Kill the Devotees first.",
+            ranged="Interrupt Chain Lightning.",
+            healer="Purge strips your buffs; re-buff the tank."),
+        "Blackmaw Behemoth": _r(
+            tank="Pick up Clawbert and keep the Behemoth facing away.",
+            melee="Kill Clawbert first.",
+            ranged="Interrupt Bestial Roar and Thunder Roar.",
+            healer="Thunder Roar stuns; heal through the spin."),
+        "Unbound Spirit": _r(
+            abilities="Spiders, wolves and bears come while you break three totems.",
+            tank="Gather the beasts while totems are broken.",
+            melee="Break the totems, then the spirit.",
+            ranged="Area damage on the beasts.",
+            healer="Long fight; save mana."),
+        "Varrox Bleakhoof": _r(
+            tank="Place him so the explosion and void zone hit few players.",
+            melee="Spread out round him.",
+            ranged="Stay spread.",
+            healer="Heal the pulled player before it explodes."),
+    },
+    "Shaper's Terrace": {
+        "Titanosaur": _r(
+            tank="Clear the arena first; drop Tremor Totem if you can.",
+            melee="Expect fear; come back after.",
+            ranged="Expect fear; don't run into other packs.",
+            healer="Fear protection makes this easy."),
+        "Venomridge": _r(
+            tank="Keep it still; heal through the poison.",
+            melee="Cure poison if you can.",
+            ranged="Cure poison if you can.",
+            healer="Poison hits the whole party; cleanse or heal."),
+        "Thunderhoof": _r(
+            abilities="Lightning casts.",
+            tank="Hold it in place.",
+            melee="Interrupt its lightning.",
+            ranged="Interrupt its lightning.",
+            healer="Nature resistance helps."),
+        "Direhorn Matriarch": _r(
+            tank="Clear adds; hold her still.",
+            melee="Stand at her side, never behind.",
+            ranged="Spread out for her charges.",
+            healer="Charges hit random players; heal them."),
+        "Cinder": _r(
+            abilities="Fire damage; fire elementals.",
+            tank="Clear the fire elementals first.",
+            melee="Easy fight once the elementals are dead.",
+            ranged="Easy fight.",
+            healer="Fire resistance helps."),
+        "Bolt": _r(
+            tank="Hold it in place.",
+            melee="Stay spread.",
+            ranged="Spread out so Chain Lightning can't jump.",
+            healer="Stay spread from other healers."),
+        "Snowtalon": _r(
+            tank="Pull it out of the panel cave; face it away.",
+            melee="Stand behind it; break out of Frost Nova.",
+            ranged="Stay out of the front for Cone of Cold.",
+            healer="Easy fight."),
+        "Vitrix": _r(
+            abilities="Very hard hits that can kill a group early on.",
+            tank="Skip it if your group isn't geared.",
+            melee="Placing the crystals is enough to go on.",
+            ranged="Placing the crystals is enough to go on.",
+            healer="Skip unless your group is geared."),
+        "Izha'Rel and Tor'Rel": _r(
+            abilities="Tor'Rel casts fire; Izha'Rel casts frost with Frost Armor; raptors come at low health.",
+            tank="Pick up both; raptors join at low health.",
+            melee="Kill Tor'Rel first.",
+            ranged="Tor'Rel first, then Izha'Rel.",
+            healer="Save mana for the raptors."),
+        "Nanaya": _r(
+            tank="Keep her still; she stuns around her.",
+            melee="Step out before her area stun.",
+            ranged="Move out of Blizzard; spread for Chain Lightning.",
+            healer="Damage changes with each crystal; watch which."),
+    },
+    "Scholomance": {
+        "Jandice Barov": _r(
+            tank="Pick up the real Jandice after each illusion.",
+            melee="Hit only the marked real one.",
+            ranged="Decurse Curse of Blood; hit only the real one."),
+        "Doctor Theolen Krastinov": _r(
+            abilities="Rend and Backhand; enrages at half health.",
+            melee="Save cooldowns for the enrage.",
+            ranged="Burn him fast; cloth wearers stay out of melee.",
+            healer="He can one-shot cloth: keep threat on the tank."),
+        "Lorekeeper Polkelt": _r(
+            abilities="Volatile Infection and Corrosive Acid; zombies that explode when they die.",
+            tank="Gather the zombies away from the group.",
+            melee="Back away from dying zombies.",
+            ranged="Back away from dying adds.",
+            healer="Cure disease; heal through acid."),
+        "The Ravenian": _r(
+            abilities="Trample, Cleave, Sunder Armor and Knock Away.",
+            tank="Clear the room first; tank him against a wall.",
+            melee="Stand behind him.",
+            ranged="Easy fight.",
+            healer="Knock Away can throw the tank into packs; clear first."),
+        "Lord Alexei Barov": _r(
+            tank="Hold him still; pick up his two adds.",
+            melee="Burn Barov first, then his adds.",
+            ranged="Burn Barov; decurse Veil of Shadow."),
+        "Lady Illucia Barov": _r(
+            tank="Hold her still.",
+            melee="Crowd-control the controlled player.",
+            ranged="Interrupt her.",
+            healer="Easy fight apart from mind control."),
+        "Instructor Malicia": _r(
+            abilities="Corruption, Call of the Grave and heals.",
+            tank="Clear her adds first.",
+            melee="Interrupt her heals.",
+            ranged="Interrupt her heals.",
+            healer="She hits lightly; easy fight."),
+        "Death Knight Darkreaver": _r(
+            abilities="Four kinds of spirit, then Darkreaver himself: melee hits.",
+            tank="Pick up each spirit, then Darkreaver.",
+            melee="Help kill spirits once the paladin has judged them.",
+            ranged="Tank and spank once the spirits are done.",
+            healer="Keep the paladin alive."),
+        "Kormok": _r(
+            tank="Tank him in the middle; pick up the skeletons.",
+            ranged="Area damage on the skeletons.",
+            healer="Bone Shield reflects damage to melee; heal them."),
+    },
+    "Dire Maul: East": {
+        "Pusillin": _r(
+            tank="Pick up his four imps.",
+            ranged="Watch for spell reflect.",
+            healer="Blast Wave hits everyone close; stand back."),
+        "Hydrospawn": _r(
+            abilities="Massive Geyser, Riptide; Hydrolings that hit hard.",
+            tank="Clear the pool area first.",
+            melee="Area-kill Hydrolings or burn the boss.",
+            ranged="Watch for Massive Geyser."),
+        "Alzzin the Wildshaper": _r(
+            abilities="Shifts between satyr, wolf and treant forms; Wither and Mangle.",
+            ranged="Keep threat low after each form change.",
+            healer="Adds join at 35%; save mana."),
+        "Isalien": _r(
+            abilities="Heals and starfall; a hippogryph pet.",
+            tank="Pick up the hippogryph when it appears.",
+            melee="Kill the hippogryph, then interrupt her heals.",
+            ranged="Interrupt her heals.",
+            healer="Easy fight; heal the tank."),
+    },
+    "Dire Maul: West": {
+        "Tendris Warpwood": _r(
+            melee="Stand behind him for Trample.",
+            ranged="Clear the Ancients first.",
+            healer="Entangle can't be dispelled; heal rooted players."),
+        "Tsu'zee": _r(
+            tank="Gouge can swap her target; taunt back quickly.",
+            melee="Expect Blind; stay behind her.",
+            ranged="Easy for ranged.",
+            healer="She hits hard; keep the tank topped up."),
+        "Illyanna Ravenoak": _r(
+            tank="Pick up her bear Ferra.",
+            melee="Stand in melee range to stop her ranged attacks.",
+            ranged="Kill Illyanna, then the bear.",
+            healer="Volley hits everyone at range; stand in melee if you can."),
+        "Immol'thar": _r(
+            melee="Stop attacking when he teleports the tank.",
+            ranged="Kill the Eyes as they spawn.",
+            healer="Infected Bite hurts; heal through the 50% enrage."),
+        "Prince Tortheldrin": _r(
+            tank="Tank him in a corner; retake threat after each Arcane Blast.",
+            ranged="Stay away from his Whirlwind; watch Counterspell.",
+            healer="Expect knockbacks on the tank."),
+        "Lord Hel'nurath": _r(
+            abilities="Demon waves, then Hel'nurath; fear.",
+            tank="Gather the demon waves.",
+            melee="Area damage on the adds.",
+            ranged="Keep the warlock alive."),
+    },
+    "Dire Maul: North": {
+        "Stomper Kreeg": _r(
+            tank="Face him away; expect War Stomp.",
+            melee="Step out before Whirlwind.",
+            healer="Booze Spit hits the front; stand to the side."),
+        "Guard Fengus": _r(
+            melee="Stand to the side for Shield Charge.",
+            ranged="Easy fight.",
+            healer="Knock Away throws the tank; watch threat."),
+        "Guard Slip'kik": _r(
+            melee="Freeze him with the trap if this is a tribute run.",
+            ranged="Easy fight.",
+            healer="Knock Away throws the tank; watch threat."),
+        "Captain Kromcrush": _r(
+            tank="Pick up the Reavers that join at half health.",
+            ranged="Stay out of his fear.",
+            healer="Mortal Cleave cuts healing on the tank; heal ahead."),
+        "Cho'Rush the Observer": _r(
+            tank="Pick him up with Gordok.",
+            melee="Normal run: kill him first and interrupt his Healing Wave.",
+            ranged="Interrupt Healing Wave.",
+            healer="Psychic Scream fears; Mind Blast hurts."),
+        "King Gordok": _r(
+            tank="Use your cooldowns; he hits very hard.",
+            melee="Expect War Stomp; burn him fast.",
+            ranged="Burn him fast."),
+    },
+})
+
+
+_RING = dict(
+    tank="Pick it up as it enters the Ring of Law.",
+    melee="Stay behind it.",
+    ranged="Easy for ranged; keep damage up.",
+    healer="One elite at a time; easy to heal.")
+
+ROLE_TIPS.update({
+    "Stratholme: Living": {
+        "Skul": _r(
+            abilities="Frostbolt and Arcane Bolt.",
+            tank="Pull him to you near the gates.",
+            melee="Interrupt his casts.",
+            ranged="Interrupt him.",
+            healer="Short fight."),
+        "Hearthsinger Forresten": _r(
+            tank="Tank him away from patrols.",
+            melee="Expect Lullaby; spread out.",
+            ranged="Spread out for Multi-Shot.",
+            healer="Lullaby can sleep you; stand back."),
+        "The Unforgiven": _r(
+            abilities="Frost Nova and Cone of Cold; ghost adds.",
+            tank="Pick up his ghost adds.",
+            melee="Adds first, then him.",
+            ranged="Stay out of his front.",
+            healer="Easy fight once the adds are dead."),
+        "Timmy the Cruel": _r(
+            abilities="Ravenous Claw; enrages.",
+            tank="Clear the courtyard; use cooldowns for the enrage.",
+            melee="Save burst for the enrage.",
+            ranged="Easy fight.",
+            healer="Heal through the enrage."),
+        "Postmaster Malown": _r(
+            abilities="Shadow Shock, Curse of Weakness and a slam; three postmen.",
+            tank="Gather the postmen.",
+            melee="Adds first, then Malown.",
+            ranged="Turn or Shackle Undead the postmen."),
+        "Crimson Hammersmith": _r(
+            abilities="A melee elite; may call for help.",
+            tank="Be ready before someone clicks the pattern.",
+            melee="Easy fight.",
+            ranged="Easy fight.",
+            healer="Steady damage on the tank."),
+        "Cannon Master Willey": _r(
+            abilities="Knock Away and Pummel; summons riflemen.",
+            tank="Pick up the riflemen.",
+            melee="Use cannonballs on the adds.",
+            healer="Riflemen shoot at random players; heal them."),
+        "Archivist Galford": _r(
+            abilities="Burning Winds, Pyroblast and Fire Nova.",
+            tank="Retake threat after Burning Winds.",
+            melee="Step out of Fire Nova.",
+            ranged="Spread out.",
+            healer="Pyroblast hits hard; fire resistance helps."),
+        "Balnazzar": _r(
+            tank="Tank in the middle.",
+            melee="Spread out; break Deep Sleep on others.",
+            ranged="Spread out; dispel Psychic Scream if you can."),
+        "Jarien and Sothos": _r(
+            abilities="Two linked fighters; Mortal Strike and Shield Bash.",
+            tank="Pick up both.",
+            melee="Kill them close together.",
+            ranged="Easy fight.",
+            healer="Mortal Strike cuts healing on the tank."),
+    },
+    "Stratholme: Undead": {
+        "Stonespine": _r(
+            tank="Pull him away from other patrols.",
+            melee="Easy fight.",
+            ranged="Easy fight.",
+            healer="Vicious Rend bleeds the tank; heal through it."),
+        "Nerub'enkan": _r(
+            tank="Tank him at the top of the ramp.",
+            melee="Area damage on the scarabs.",
+            ranged="Area damage on the scarabs.",
+            healer="Encasing Webs slows the group; heal steadily."),
+        "Baroness Anastari": _r(
+            tank="Hold her still; she can possess you.",
+            melee="Damage a possessed player to half to break it.",
+            ranged="Decurse Banshee Curse."),
+        "Black Guard Swordsmith": _r(
+            abilities="A melee elite.",
+            tank="Be ready before someone clicks the pattern.",
+            melee="Easy fight.",
+            ranged="Easy fight.",
+            healer="Steady damage on the tank."),
+        "Maleki the Pallid": _r(
+            tank="When you're Ice Tombed, the second on threat takes him.",
+            ranged="Interrupt Frostbolt and Drain Life.",
+            healer="He hits hard; heal the stand-in tank."),
+        "Magistrate Barthilas": _r(
+            tank="Face him to a wall.",
+            melee="Stand behind him.",
+            ranged="Easy fight.",
+            healer="Crowd Pummel hits nearby players."),
+        "Ramstein the Gorger": _r(
+            abilities="Trample and Knockout.",
+            melee="A plate player stands second on threat.",
+            ranged="Keep threat below the tank and the second.",
+            healer="Knockout swaps him to the second; heal them."),
+    },
+    "Blackrock Depths": {
+        "High Interrogator Gerstahn": _r(
+            tank="Pull into a cleared hallway.",
+            melee="Interrupt Mana Burn.",
+            ranged="Dispel Shadow Word: Pain."),
+        "Lord Roccor": _r(
+            tank="Catch him on his patrol.",
+            melee="A damage race; physical damage is weak on him.",
+            ranged="Use spells.",
+            healer="Ground Tremor silences briefly; heal ahead."),
+        "Houndmaster Grebmar": _r(
+            abilities="Demoralizing Shout and Bloodlust.",
+            tank="Clear both dog packs first.",
+            melee="Easy fight.",
+            ranged="Dispel Bloodlust.",
+            healer="Easy fight."),
+        "Hedrum the Creeper": _r(
+            **dict(_RING, ranged="Cure Baneful Poison.")),
+        "Gorosh the Dervish": _r(
+            **dict(_RING, melee="Step out during Whirlwind.")),
+        "Grizzle": _r(
+            **dict(_RING, melee="Ground Tremor stuns nearby.")),
+        "Eviscerator": _r(
+            **dict(_RING, melee="Physical damage gets through Anti-Magic Shield.")),
+        "Ok'thor the Breaker": _r(
+            **dict(_RING, ranged="Dispel Polymorph; step out of Arcane Explosion.")),
+        "Anub'shiah": _r(
+            **dict(_RING, ranged="Decurse Curse of Tongues.")),
+        "Theldren": _r(
+            abilities="Four gladiators fight with him.",
+            tank="Gather the gladiators.",
+            melee="Follow the marked kill order.",
+            ranged="Follow the kill order; interrupt healers.",
+            healer="Many enemies at once; save mana."),
+        "Pyromancer Loregrain": _r(
+            tank="Hold him still.",
+            melee="Kill the Scorching Totem.",
+            healer="Fire damage on the tank; easy fight."),
+        "Fineous Darkvire": _r(
+            abilities="Holy Light, Holy Strike and Cleave.",
+            tank="Clear adds and pull him down the ramps.",
+            melee="Interrupt Holy Light.",
+            ranged="Interrupt Holy Light.",
+            healer="Steady damage on the tank."),
+        "Warder Stilgiss": _r(
+            tank="Pick up Verek too.",
+            melee="Kill Stilgiss first.",
+            healer="Frost Nova roots; stand back."),
+        "Lord Incendius": _r(
+            tank="Tank him in the centre.",
+            melee="Stay away from the edges.",
+            ranged="Decurse Curse of the Elemental Lord."),
+        "Bael'Gar": _r(
+            tank="Face him to the wall.",
+            ranged="Kill his adds first.",
+            healer="Magma Splash stacks on the tank."),
+        "General Angerforge": _r(
+            tank="Pull from the top of the ramp.",
+            melee="Area damage on his adds near the end.",
+            ranged="Area damage on his adds near the end.",
+            healer="Sunder Armor stacks; heal ahead."),
+        "Golem Lord Argelmach": _r(
+            tank="Gather his constructs.",
+            melee="Stop melee while Lightning Shield is up.",
+            ranged="Constructs first.",
+            healer="Lightning Shield hurts melee; heal them."),
+        "Hurley Blackbreath": _r(
+            abilities="Drunken Rage and Flame Breath; four adds.",
+            tank="Face him away.",
+            melee="Control his adds.",
+            ranged="Don't hit neutral patrons.",
+            healer="Flame Breath hits the front; stand to the side."),
+        "Ribbly Screwspigot": _r(
+            abilities="Gouge and Hamstring; three cronies.",
+            tank="Area threat on his cronies.",
+            melee="Easy fight.",
+            ranged="Easy fight.",
+            healer="Easy fight."),
+        "Plugger Spazzring": _r(
+            tank="Attacking him turns the bar hostile.",
+            melee="He can't be interrupted or stunned.",
+            ranged="Decurse Curse of Tongues.",
+            healer="Immolate burns; heal the tank."),
+        "Phalanx": _r(
+            tank="Use cooldowns for Mighty Blow.",
+            melee="Step out of Thunderclap.",
+            ranged="Fireball Volley hits everyone.",
+            healer="Group damage from the volley."),
+        "Ambassador Flamelash": _r(
+            abilities="Fire blasts; Burning Spirits from the corners empower him.",
+            tank="Hold him in the middle.",
+            melee="Kill spirits before they reach him.",
+            ranged="Kill spirits before they reach him.",
+            healer="Fire damage on the tank."),
+        "Panzor the Invincible": _r(
+            abilities="Hits hard; reflects spells at times.",
+            tank="Hold him still.",
+            melee="Easy for melee.",
+            ranged="Stop casting during Spell Reflection.",
+            healer="Steady damage on the tank."),
+        "The Seven": _r(
+            abilities="Seven dwarf spirits, each with its own school; Doom'rel summons demons.",
+            tank="Pick up each spirit as it comes.",
+            melee="Interrupt and stun.",
+            ranged="Interrupt casts.",
+            healer="A long fight; save mana."),
+        "Magmus": _r(
+            tank="Tank in a corner.",
+            melee="Stack behind him.",
+            ranged="Stack behind him.",
+            healer="Expect War Stomp."),
+        "Princess Moira Bronzebeard": _r(
+            abilities="Heal, Mind Blast and Shadow Word: Pain.",
+            tank="Pick her up too.",
+            ranged="Interrupt her heals on Thaurissan.",
+            healer="Dispel Shadow Word: Pain."),
+        "Emperor Dagran Thaurissan": _r(
+            abilities="Hand of Thaurissan stuns; Avatar of Flame.",
+            tank="Use cooldowns; he stuns.",
+            melee="Burn him once Moira is dead.",
+            ranged="Burn him.",
+            healer="Avatar of Flame hits everyone close."),
+    },
+    "Lower Blackrock Spire": {
+        "Spirestone Butcher": _r(
+            abilities="A hard-hitting melee rare.",
+            tank="Pull him with his pack.",
+            melee="Control the rest; focus him.",
+            ranged="Focus him.",
+            healer="Steady damage on the tank."),
+        "Spirestone Battle Lord": _r(
+            abilities="A melee rare with caster adds.",
+            tank="Hold him while casters are controlled.",
+            melee="Control the casters, then focus him.",
+            ranged="Control the casters.",
+            healer="Steady damage on the tank."),
+        "Spirestone Lord Magus": _r(
+            abilities="Fireball, Polymorph and Frost Nova.",
+            tank="Hold him still.",
+            melee="Interrupt him.",
+            ranged="Dispel Polymorph.",
+            healer="Stay back from Frost Nova."),
+        "Shadow Hunter Vosh'gajin": _r(
+            tank="Hold her still.",
+            melee="Control both priests; focus her.",
+            ranged="Decurse Curse of Blood; dispel Hex."),
+        "War Master Voone": _r(
+            tank="Tank against a wall, away from the group.",
+            ranged="Stay back.",
+            healer="He hits very hard; use cooldowns early."),
+        "Mor Grayhoof": _r(
+            tank="Hold him in each form.",
+            melee="Interrupt Healing Touch.",
+            ranged="Stop casting in faerie dragon form.",
+            healer="Stay out of Hurricane."),
+        "Bannok Grimaxe": _r(
+            abilities="A melee rare.",
+            tank="Pull him in the orc tents.",
+            melee="Easy fight.",
+            ranged="Easy fight.",
+            healer="Steady damage on the tank."),
+        "Mother Smolderweb": _r(
+            tank="Face her away.",
+            melee="Stand behind her.",
+            ranged="Stay out of her front."),
+        "Crystal Fang": _r(
+            abilities="Webs players; four small adds when it dies.",
+            tank="Pick up the adds when it dies.",
+            melee="Area damage on the adds.",
+            ranged="Easy fight.",
+            healer="Easy fight."),
+        "Urok Doomhowl": _r(
+            tank="Take Urok when he comes.",
+            melee="Use the pike every 30 seconds.",
+            ranged="Area damage on the waves.",
+            healer="Intimidating Roar fears; save mana."),
+        "Quartermaster Zigris": _r(
+            abilities="Stun Bomb, Shoot and healing potions.",
+            tank="Pull him to you.",
+            melee="Spread out for Stun Bomb.",
+            ranged="Spread out.",
+            healer="Easy fight."),
+        "Halycon": _r(
+            abilities="Rend and Thrash; pups.",
+            tank="Gather the pups.",
+            melee="Kill the pups first.",
+            ranged="Pups first.",
+            healer="Gizrul comes next; drink if you can."),
+        "Gizrul the Slavener": _r(
+            melee="Burn him fast before the enrage.",
+            ranged="Burn him fast.",
+            healer="Infected Bite stacks; heal through the enrage."),
+        "Ghok Bashguud": _r(
+            abilities="A melee rare with two adds.",
+            tank="Hold him while adds are controlled.",
+            melee="Control his two adds; burn him.",
+            ranged="Burn him.",
+            healer="Steady damage on the tank."),
+        "Burning Felguard": _r(
+            abilities="Cleave and fire damage.",
+            tank="Face it away.",
+            melee="Stand behind it.",
+            ranged="Easy fight.",
+            healer="Steady damage on the tank."),
+        "Overlord Wyrmthalak": _r(
+            tank="Tank him against the wall behind his spot.",
+            ranged="Control or taunt his adds at 50%.",
+            healer="Cleave and Sweeping Slam hit near him."),
+    },
+    "Upper Blackrock Spire": {
+        "Pyroguard Emberseer": _r(
+            tank="Gather the Incarcerators, then him.",
+            melee="Step out of Fire Nova.",
+            healer="Fire Nova hits everyone close; stand back."),
+        "Solakar Flamewreath": _r(
+            melee="Kill the adds, then him; War Stomp stuns.",
+            ranged="Area damage on the adds.",
+            healer="Save mana for the waves."),
+        "Jed Runewatcher": _r(
+            abilities="A melee rare.",
+            tank="Tank him against a wall.",
+            melee="Easy fight.",
+            ranged="Easy fight.",
+            healer="Steady damage on the tank."),
+        "Goraluk Anvilcrack": _r(
+            abilities="Backhand stuns the tank.",
+            tank="An off-tank taunts during Backhand.",
+            melee="Easy fight.",
+            ranged="Easy fight.",
+            healer="Heal the off-tank when he swaps."),
+        "Gyth": _r(
+            tank="Main tank holds Gyth.",
+            ranged="Kill Gyth first.",
+            healer="Breaths hit the front; stand to the side."),
+        "Warchief Rend Blackhand": _r(
+            tank="Off-tank holds him until Gyth dies.",
+            melee="Step out of Whirlwind.",
+            ranged="Easy once Gyth is down.",
+            healer="Thunderclap slows; heal the off-tank."),
+        "The Beast": _r(
+            tank="Back to a wall.",
+            melee="Stay behind it.",
+            healer="Heal whoever it charges; fear protection helps."),
+        "Lord Valthalak": _r(
+            melee="Kill the channeling adds at once.",
+            ranged="Shadow Bolt Volley from 40%.",
+            healer="Group damage from 40%; save mana."),
+        "General Drakkisath": _r(
+            tank="One tank per guard; taunt after Conflagration.",
+            melee="Stand behind him.",
+            healer="Fire resistance helps; save mana."),
+    },
+})
+
+
+_GAPS = {
+    ("Ragefire Chasm", "Taragaman the Hungerer"): _r(
+        ranged="Easy for ranged; keep damage up.",
+        healer="Stand away from him; heal melee after Fire Nova."),
+    ("Hall of Thanes", "Magmatus"): _r(
+        ranged="Kill the Summoner, then help on Magmatus at range.",
+        healer="Combust hits random players; heal them first."),
+    ("Hall of Thanes", "Durgen Dirgehammer"): _r(
+        melee="Burn Durgen before his golems.",
+        ranged="Burn Durgen; then the golems."),
+    ("Ruins of Lordaeron", "The Baron"): _r(
+        tank="Use cooldowns; Knockout takes about half your health.",
+        ranged="Easy for ranged; keep damage up."),
+    ("Gnomeregan", "Mekgineer Thermaplugg"): _r(
+        melee="Kill walking bombs before they reach anyone.",
+        healer="Bombs hit whoever they reach; heal through the explosions."),
+    ("Razorfen Kraul", "Death Speaker Jargba"): _r(
+        melee="Kill the Acolyte, then the Groundshaker, then Jargba.",
+        ranged="Dispel Dominate Mind; interrupt Mana Burn."),
+    ("Scarlet Monastery: Armory", "Herod"): _r(
+        melee="Step back during Whirlwind.",
+        ranged="Use area damage on the acolytes after he dies."),
+    ("Scholomance", "Kirtonos the Herald"): _r(
+        ranged="Decurse in human form; stay back in gargoyle form."),
+    ("Scholomance", "Rattlegore"): _r(
+        melee="Kill his add first; War Stomp stuns.",
+        healer="Knock Away throws the tank; watch threat."),
+    ("Scholomance", "Marduk Blackpool"): _r(
+        tank="Face him away for Cleave.",
+        healer="Shadow Bolt Volley hits everyone; save mana."),
+    ("Scholomance", "Vectus"): _r(
+        tank="Move him out of Flamestrike.",
+        melee="Step out of Blast Wave and fire on the ground."),
+    ("Scholomance", "Darkmaster Gandling"): _r(
+        melee="If teleported, kill the small mobs and rejoin.",
+        healer="Teleported players need heals in the side rooms."),
+    ("Dire Maul: East", "Lethtendris"): _r(
+        ranged="Kill Plimgib, then interrupt Void Bolt."),
+    ("Dire Maul: East", "Zevrim Thornhoof"): _r(
+        tank="Keep him facing away; expect a sacrificed player.",
+        melee="Burn him quickly while a player is sacrificed."),
+    ("Dire Maul: West", "Magister Kalendris"): _r(
+        melee="Interrupt Mind Blast.",
+        ranged="Interrupt his casts; dispel Shadow Word: Pain."),
+    ("Dire Maul: North", "Guard Mol'dar"): _r(
+        melee="Stand to the side for Shield Charge.",
+        healer="Knock Away throws the tank; watch threat."),
+    ("Stratholme: Undead", "Baron Rivendare"): _r(
+        tank="Tank him in the back-right corner; pick up the skeletons."),
+    ("Lower Blackrock Spire", "Highlord Omokk"): _r(
+        ranged="Control one or both adds.",
+        healer="Knock Away resets threat; save mana for the enrage."),
+}
+for (_i, _b), _t in _GAPS.items():
+    ROLE_TIPS.setdefault(_i, {}).setdefault(_b, {}).update(_t)
+
+
+_apply_role_tips()

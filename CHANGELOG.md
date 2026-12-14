@@ -1,5 +1,11 @@
 # What's new
 
+## Unreleased
+
+- Every boss card in the Default strategies now has abilities to watch and
+  advice for Tank, Melee, Ranged and Healer. Brooch-gated Barrow Deeps
+  bosses are marked untested.
+
 ## 1.49.0
 
 - Estimated routes follow reviewed visiting orders on Journal, matched Game
