@@ -1,4 +1,5 @@
 """Forever raid catalogue and editorial reference cards (reviewed 2026-12-11)."""
+import defaultstrategies
 import journal
 
 REVIEWED = "2026-12-11"
@@ -21,7 +22,10 @@ GUIDES = {
 
 
 def default_strategy(instance):
-    """A fresh read-only view of the existing editorial cards, grouped by source."""
+    """A fresh read-only Default set: written strategies first, else the editorial cards."""
+    written = defaultstrategies.strategy(instance)
+    if written:
+        return written
     cards = [(boss, card) for (name, boss), card in GUIDES.items() if name == instance]
     if not cards:
         return None

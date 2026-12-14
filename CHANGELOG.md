@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Default strategies.** Excavation Site: Wetlands and Onyxia's Lair have a
+  full Default set: the way through, trash and a card for each boss, written
+  as short summaries from several guides, credited and linked.
+
 - **Learn, Lead and Brief.** Share assignment slots with a strategy, keep
   five nights of names locally and copy chat lines for a boss or the run.
 
