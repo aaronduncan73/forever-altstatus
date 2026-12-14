@@ -16,14 +16,16 @@ the addons below, and they'll show up.
 | ![Equipment tab](docs/equipment.png) | ![Zones tab with the What next? route](docs/zones-what-next.png) |
 | **Professions: a levelling plan, step by step** | **Reputation & skills** |
 | ![Professions tab with a levelling plan](docs/professions.png) | ![Reputation & skills tab](docs/reputation.png) |
-| **Dungeons: a journal of every dungeon** | **A dungeon's map with a suggested route** |
-| ![Dungeons tab](docs/dungeons.png) | ![Dungeon map page with a route](docs/dungeon-map.png) |
-| **Entrance map with directions** | **World map: continents and zone levels** |
-| ![Entrance map with directions for a character](docs/entrance-map.png) | ![World map](docs/world-map.png) |
-| **Bags and bank** | **Items: everything, everywhere** |
-| ![Bags tab](docs/bags.png) | ![Items tab](docs/items.png) |
-| **Market: crafting profit and prices** | **A character's summary and quest log** |
-| ![Market tab](docs/market.png) | ![Character summary with the quest log](docs/quest-log.png) |
+| **Dungeons: strategy with map, bosses and boss cards** | **Raids: run notes for the whole raid** |
+| ![Dungeons tab, Strategy page with map and boss cards](docs/dungeons.png) | ![Raids tab, Strategy run notes](docs/raid-notes.png) |
+| **A dungeon's map with a suggested route** | **Entrance map with directions** |
+| ![Dungeon map page with a route](docs/dungeon-map.png) | ![Entrance map with directions for a character](docs/entrance-map.png) |
+| **World map: continents and zone levels** | **Bags and bank** |
+| ![World map](docs/world-map.png) | ![Bags tab](docs/bags.png) |
+| **Items: everything, everywhere** | **Market: crafting profit and prices** |
+| ![Items tab](docs/items.png) | ![Market tab](docs/market.png) |
+| **A character's summary and quest log** | |
+| ![Character summary with the quest log](docs/quest-log.png) | |
 
 Click a picture to see it full size. (The characters in these pictures are made up.) What changed in each version is in
 [CHANGELOG.md](CHANGELOG.md).
