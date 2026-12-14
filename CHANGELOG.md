@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.47.0
 
 - **Default strategies.** Every dungeon and raid now has a full Default set:
   the way through, trash and a card for each boss, written as short summaries
