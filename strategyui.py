@@ -491,10 +491,11 @@ class BossCard(ttk.Frame):
 
         button = ttk.Button(self.tools, text="Copy", command=copy)
         button.pack(side="right")
-        if value:
-            select()
-        else:
+        pick = ttk.Button(self.tools, text="Select All", command=select)
+        pick.pack(side="right", padx=(0, 6))
+        if not value:
             button.state(["disabled"])
+            pick.state(["disabled"])
 
     def reader(self):
         text = tk.Text(self.body, width=1, height=5, wrap="word", font=theme.font(1),

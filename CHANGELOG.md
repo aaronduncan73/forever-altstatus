@@ -1,5 +1,10 @@
 # What's new
 
+## Unreleased
+
+- Brief no longer selects its text when you pick a boss. Use the new
+  Select All button, or Copy.
+
 ## 1.50.0
 
 - Pick a character once for Characters, Equipment, Zones, Dungeons, Raids,
