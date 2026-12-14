@@ -24,8 +24,8 @@ the addons below, and they'll show up.
 | ![World map](docs/world-map.png) | ![Bags tab](docs/bags.png) |
 | **Items: everything, everywhere** | **Market: crafting profit and prices** |
 | ![Items tab](docs/items.png) | ![Market tab](docs/market.png) |
-| **A character's summary and quest log** | |
-| ![Character summary with the quest log](docs/quest-log.png) | |
+| **A character's summary: alerts, professions and mail** | |
+| ![Character summary with alerts and mail](docs/quest-log.png) | |
 
 Click a picture to see it full size. (The characters in these pictures are made up.) What changed in each version is in
 [CHANGELOG.md](CHANGELOG.md).
