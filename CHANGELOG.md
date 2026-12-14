@@ -6,6 +6,9 @@
   over the game's art. The two-continent overview now names zones and cities,
   with level ranges when the side panel is wide enough. Each zone's clickable
   area now covers the whole zone, not only its explored patches.
+- **Quicker window dragging on Windows.** Moving the window no longer lags.
+  The tabs you aren't looking at are set aside until you open them, because
+  Windows slowed every move by each control they hold.
 
 ## 1.47.0
 

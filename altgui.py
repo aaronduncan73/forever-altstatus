@@ -45,6 +45,7 @@ import journal                                          # noqa: E402
 import companion                                        # noqa: E402
 import instanceref
 import identity                                         # noqa: E402
+import tabpark                                          # noqa: E402
 import profplan                                         # noqa: E402
 import search as finder                                 # noqa: E402
 from altdata import (                                  # noqa: E402
@@ -10855,6 +10856,7 @@ def launch(sv_dir):
     describe_load("Read the saved files.")
     root.after(500, fetch_missing_names)
     root.after(4000, watch_files)
+    tabpark.install(root)       # hidden tabs out of the way: quick window drags
     if not settings.get("setup_shown"):
         root.after(1200, lambda: open_setup_check(first=True))
     try:
