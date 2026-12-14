@@ -347,7 +347,41 @@ def _guids(sv_dir):
     return {k: v for k, v in raw.items() if isinstance(v, str) and v.startswith("Player-")}
 
 
-def read(sv_dir):
+def _spellbooks(sv_dir):
+    """DataStore character number -> learned spell IDs, absent if unobserved."""
+    try:
+        raw = _sv_table(sv_dir, "DataStore_Spells.lua").get("DataStore_Spells_Characters")
+    except (OSError, ValueError):
+        return {}
+    if isinstance(raw, list):
+        raw = dict(enumerate(raw, 1))
+    books = {}
+    for number, record in (raw.items() if isinstance(raw, dict) else ()):
+        tabs = record.get("Spells") if isinstance(record, dict) else None
+        if not isinstance(tabs, dict) or not tabs.keys() - {"General"}:
+            continue
+        known = set()
+        for tab, entries in tabs.items():
+            if isinstance(entries, dict):
+                entries = entries.values()
+            elif not isinstance(entries, list):
+                break
+            # DataStore_Spells saves spellID << 8, with the required level
+            # in the low byte for spells not learned yet. Reject mixed formats.
+            if any(type(p) is not int or p < 256 for p in entries):
+                break
+            if tab != "General":
+                known.update(p >> 8 for p in entries if not (p & 255))
+        else:
+            if known:
+                general = tabs.get("General", {})
+                values = general.values() if isinstance(general, dict) else general
+                known.update(p >> 8 for p in values if not (p & 255))
+                books[number] = frozenset(known)
+    return books
+
+
+def read(sv_dir, *, with_spells=False):
     path = os.path.join(sv_dir, "DataStore_Characters.lua")
     if not os.path.exists(path):
         raise SystemExit("Not found: %s\nPass --sv with your SavedVariables folder." % path)
@@ -362,6 +396,7 @@ def read(sv_dir):
         keys = list(range(1, len(info) + 1))
         rows = list(info)
     guids = _guids(sv_dir)
+    books = _spellbooks(sv_dir) if with_spells else {}
 
     set_roster(c.get("name", "?") for c in rows)
     played = _companion_played(sv_dir)
@@ -422,6 +457,8 @@ def read(sv_dir):
             "logout": int(logout),
             "offline_seconds": int(offline),
         })
+        if with_spells:
+            out[-1]["known_spells"] = books.get(number)
     return out
 
 

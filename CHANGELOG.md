@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Select a faction in Reputation & skills to see vendor items by standing,
+  what you have unlocked and how far away the next rewards are.
+- Open Spells to train from a character to see available spells, the next
+  ten levels and a map to a class trainer. Alerts count ready spells.
 - Brief no longer selects its text when you pick a boss. Use the new
   Select All button, or Copy.
 

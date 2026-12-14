@@ -2,6 +2,7 @@
 made-up addon files in OpenMap's and the Dungeon Journal's formats."""
 import tempfile
 import unittest
+from importlib import import_module
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -170,7 +171,7 @@ class TravelTest(unittest.TestCase):
 
     def test_clean_map_needs_no_terrain(self):
         try:
-            import PIL  # noqa: F401
+            import_module("PIL")
         except ImportError:
             self.skipTest("Pillow unavailable")
         clean = travel.draw_map(self.dir.name, self.om, 9001, 300)
@@ -202,7 +203,7 @@ class TravelTest(unittest.TestCase):
 
     def test_bundled_terrain(self):
         try:
-            import PIL  # noqa: F401
+            import_module("PIL")
         except ImportError:
             self.skipTest("Pillow unavailable")
         with patch.object(outdoor, "TERRAIN", outdoor._terrain()):

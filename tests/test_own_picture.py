@@ -2,6 +2,7 @@
 import os
 import tempfile
 import unittest
+from importlib import import_module
 
 import journal
 
@@ -46,7 +47,7 @@ class OwnPictureTest(unittest.TestCase):
         with open(fake, "w") as f:
             f.write("not a picture")
         try:
-            import PIL  # noqa: F401
+            import_module("PIL")
         except ImportError:
             return
         with self.assertRaises(ValueError):

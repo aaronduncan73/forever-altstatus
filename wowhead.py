@@ -29,6 +29,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(
     sys.executable if getattr(sys, "frozen", False) else __file__))
 CACHE_FILE = os.path.join(HERE, "wowhead-cache.json")
+SPELL_CACHE = os.path.join(HERE, "wowhead-spells-cache.json")
 ICON_DIR = os.path.join(HERE, "icons")
 
 TOOLTIP_URL = "https://nether.wowhead.com/forever/tooltip/item/%d?locale=0"
@@ -47,19 +48,20 @@ TAG = re.compile(r"<[^>]+>")
 # --------------------------------------------------------------------------
 # Cache
 # --------------------------------------------------------------------------
-def load_cache():
+def load_cache(path=None):
     try:
-        with open(CACHE_FILE, encoding="utf-8") as fh:
+        with open(path or CACHE_FILE, encoding="utf-8") as fh:
             return json.load(fh)
     except (OSError, ValueError):
         return {}
 
 
-def save_cache(cache):
-    tmp = CACHE_FILE + ".tmp"
+def save_cache(cache, path=None):
+    path = path or CACHE_FILE
+    tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(cache, fh, indent=1, sort_keys=True)
-    os.replace(tmp, CACHE_FILE)      # atomic, so a crash can't shred the cache
+    os.replace(tmp, path)      # atomic, so a crash can't shred the cache
 
 
 # --------------------------------------------------------------------------
@@ -106,6 +108,14 @@ def fetch(item_id):
     }
 
 
+def fetch_spell(spell_id):
+    url = TOOLTIP_URL.replace("/item/", "/spell/") % int(spell_id)
+    name = json.loads(_get(url)).get("name")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("No spell name returned")
+    return {"name": name}
+
+
 def ensure_icon(icon_name):
     """Download one icon if it isn't already on disk. -> path, or None."""
     if not icon_name:
@@ -138,7 +148,7 @@ def icon_file(item_id, cache=None):
     return path if os.path.exists(path) else None
 
 
-def prime(item_ids, progress=None, with_icons=True, on_item=None):
+def prime(item_ids, progress=None, with_icons=True, on_item=None, *, spells=False):
     """Fetch everything not already cached. -> (fetched, failed, skipped).
 
     A few downloads run at once, and each item's icon is fetched straight
@@ -151,7 +161,10 @@ def prime(item_ids, progress=None, with_icons=True, on_item=None):
     from concurrent.futures import ThreadPoolExecutor
     import threading
 
-    cache = load_cache()
+    path = SPELL_CACHE if spells else CACHE_FILE
+    if spells:
+        with_icons = False
+    cache = load_cache(path)
     wanted = [int(i) for i in dict.fromkeys(item_ids)]
     todo = [i for i in wanted if str(i) not in cache]
     # Cached tooltips whose icon file never came down still need the icon.
@@ -166,7 +179,7 @@ def prime(item_ids, progress=None, with_icons=True, on_item=None):
         info = cache.get(str(item_id))
         if info is None:
             try:
-                info = fetch(item_id)
+                info = fetch_spell(item_id) if spells else fetch(item_id)
             except Exception:                   # 404, rate limit, no network
                 with lock:
                     counts["failed"] += 1
@@ -192,9 +205,9 @@ def prime(item_ids, progress=None, with_icons=True, on_item=None):
             if n % 25 == 0:
                 with lock:
                     snapshot = dict(cache)
-                save_cache(snapshot)            # checkpoint a long first run
+                save_cache(snapshot, path)            # checkpoint a long first run
 
-    save_cache(cache)
+    save_cache(cache, path)
     return counts["fetched"], counts["failed"], len(wanted) - len(todo)
 
 

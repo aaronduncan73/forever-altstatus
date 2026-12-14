@@ -139,7 +139,7 @@ altstatus.LOAD = _load        # altstatus.read and friends share the cache
 
 def collect_characters(sv_dir):
     """The altstatus table, already computed - reuse it rather than re-derive."""
-    return altstatus.read(sv_dir)
+    return altstatus.read(sv_dir, with_spells=True)
 
 
 def collect_equipment(sv_dir):

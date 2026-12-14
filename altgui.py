@@ -36,6 +36,7 @@ HERE = os.path.dirname(os.path.abspath(
     sys.executable if getattr(sys, "frozen", False) else __file__))
 sys.path.insert(0, HERE)
 
+import voidquest                                        # noqa: E402
 import altdata                                          # noqa: E402
 import altstatus                                        # noqa: E402
 import theme                                            # noqa: E402
@@ -593,6 +594,10 @@ def launch(sv_dir):
         soon, "warn" is worth knowing."""
         row = by_name.get(name) or {}
         out = []
+        count = len(voidquest.training(row)["now"])
+        if count:
+            out.append(("warn", f"{count} to train",
+                        f"Spells to train now · {count} (VoidQuest)"))
         letters = mail.get(name) or []
         soon = [l for l in letters if l["left"] <= MAIL_WARN_DAYS]
         if soon:
@@ -3154,6 +3159,118 @@ def launch(sv_dir):
                 parts.append(("  " + "  ·  ".join(bits) + "\n", "dim"))
         return parts
 
+    def open_training(who):
+        from pathlib import Path
+        import travel
+        row = by_name.get(who)
+        if not row:
+            return
+        text = detail_window(("training", who), "Spells to train", lambda: open_training(who))
+        if text is None:
+            return
+        visit = nav["stack"][-1]
+        cls, level = row["class"], row["level"]
+        groups = voidquest.training(row)
+        side = 2 if gearplan and row["race"] in gearplan.HORDE_RACES else 1
+        required_at = {spell: at for spell, at, _, _ in voidquest.SPELLS.get(cls.upper(), ())}
+        trainers = voidquest.candidates(cls, side)
+        start = journey_position(who) if trainers else None
+        addons = Path(game_addons) if game_addons else None
+        route = None
+        pending = bool(start)
+        flights = taxi.get(who)
+        headings = [("now", "Train now"), ("later", "Next 10 levels"),
+                    ("blocked", "Earlier rank needed")]
+        if not row.get("known_spells"):
+            headings = [("later", "Next 10 levels")]
+        wanted = {i for group, _ in headings for spell, _, prev in groups[group]
+                  for i in (spell, prev) if i}
+
+        def location(parts, trainer, journey):
+            name, mid, x, y, _ = trainer
+            zone = outdoor.ZONES.get(mid, ("",))[0]
+            parts.extend([(name + "  ", "sub"),
+                          (f"{zone or mid}  {x*100:.1f}, {y*100:.1f}  ", "")])
+            if zone:
+                stop = (x * 100, y * 100, journey, name)
+                parts.append(("Map", "link", ("call", lambda: open_outdoor(
+                    zone=zone, who=who, stop=stop))))
+            parts.append(("\n", ""))
+
+        def render():
+            if not nav["open"] or not nav["stack"] or nav["stack"][-1] is not visit:
+                return
+            top = text.yview()[0]
+            cache = wowhead.load_cache(wowhead.SPELL_CACHE) if wowhead else {}
+
+            def spell_name(i):
+                return (cache.get(str(i)) or {}).get("name") or f"spell {i}"
+
+            parts = [(f"{who}  ·  {cls} {level}\n", "head"),
+                     ("Spells to train   ·   " + voidquest.CREDIT + "\n", "dim")]
+            if cls.upper() not in voidquest.SPELLS:
+                parts.append(("\nNo training data for this class.\n", "dim"))
+                rich_text(text, parts)
+                return
+            if route:
+                trainer, journey = route
+                parts.append(("\nQuickest trainer  ·  " + travel.minutes(journey["seconds"])
+                              + " from last quest position\n", "gain"))
+                location(parts, trainer, journey)
+                if not flights:
+                    parts.append(("Assumes all flight points are known.\n", "dim"))
+            elif pending:
+                parts.append(("\nChecking routes…\n", "dim"))
+            elif trainers:
+                parts.append(("\nNo route estimate. See trainer locations below.\n", "dim"))
+            if not row.get("known_spells"):
+                parts.append(("\nNo usable DataStore spellbook. Log in with DataStore_Spells "
+                              "enabled and log out before refreshing.\n", "dim"))
+            else:
+                parts.append((f"\n{len(groups['known'])} known trainer spells hidden\n", "dim"))
+            for group, title in headings:
+                entries = groups[group]
+                if not entries and group == "blocked":
+                    continue
+                parts.append((f"\n{title}  ·  {len(entries)}\n", "sub"))
+                for spell, at, prev in entries:
+                    parts.extend([(f"Lv {at}    ", "dim"),
+                                  (spell_name(spell), "", ("url",
+                                   f"https://www.wowhead.com/forever/spell={spell}"))])
+                    if prev and row.get("known_spells"):
+                        prerequisite = spell_name(prev)
+                        if prerequisite == spell_name(spell):
+                            prerequisite = (f"Lv {required_at[prev]} rank" if prev in required_at
+                                            else f"earlier rank (spell {prev})")
+                        parts.append(("   needs " + prerequisite, "dim"))
+                    parts.append(("\n", ""))
+            if not route and not pending:
+                parts.append(("\nClass trainers\n", "sub"))
+                for trainer in trainers:
+                    location(parts, trainer, None)
+            rich_text(text, parts)
+            text.yview_moveto(top)
+
+        def compare():
+            om = travel.OpenMap(addons)
+            known = om.known_ids(flights[0]) if flights and om else None
+            return voidquest.quickest(om, trainers, start, outdoor_name(start) or "last position",
+                                      side, level, known)
+
+        def found(result):
+            nonlocal pending, route
+            pending, route = False, result
+            render()
+
+        render()
+        if pending:
+            map_task(compare, found)
+        if wanted and wowhead and auto_var.get():
+            cache = wowhead.load_cache(wowhead.SPELL_CACHE)
+            missing = [i for i in sorted(wanted) if str(i) not in cache]
+            if missing:
+                run_fetch(missing, False, True, refresh=render, spells=True)
+
     def open_character(name):
         """A character at a glance in the details panel."""
         row = by_name.get(name)
@@ -3191,6 +3308,8 @@ def launch(sv_dir):
             parts.append(("   ·   item level %.1f" % gear["ail"], ""))
         parts.append(("\n", ""))
 
+        parts.append(("Spells to train", "link", ("call", lambda: open_training(name))))
+        parts.append(("   ·   " + voidquest.CREDIT + "\n", "dim"))
         alerts = char_alerts(name)
         if alerts:
             parts.append(("\nAlerts\n", "sub"))
@@ -4057,7 +4176,7 @@ def launch(sv_dir):
                 who = None
         map_key = ("outdoor", zone, instance, who, pick)
         if stop:
-            map_key += ("quest", *stop[:2])
+            map_key += (stop[3] if len(stop) > 3 else "quest", *stop[:2])
         if follow:
             map_key += (follow,)
             previous = map_follow.top(follow)
@@ -4147,12 +4266,14 @@ def launch(sv_dir):
                 directions = []
                 journey, side = None, 3
                 if stop and mid:
-                    x, y, journey = stop
-                    spot = (x / 100, y / 100, "Quest stop")
+                    x, y, journey = stop[:3]
+                    spot = (x / 100, y / 100, stop[3] if len(stop) > 3 else "Quest stop")
                     goal = travel.to_world(mid, spot[0], spot[1])
                     side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
-                    directions = [(line + "\n", "directions")
-                                  for line in travel.describe(om, journey, zone)]
+                    if journey:
+                        dest = spot[2] if len(stop) > 3 else zone
+                        directions = [(line + "\n", "directions")
+                                      for line in travel.describe(om, journey, dest)]
                 elif goal and who and om:
                     try:
                         journey, side = outdoor_journey(om, addons, who, goal, instance,
@@ -4215,7 +4336,10 @@ def launch(sv_dir):
         elif map_id not in outdoor.ZONES and (zone or spot):
             parts.append(("No outdoor map available for this location.\n", "dim"))
         if stop and spot:
-            parts.append(("Quest stop • %.1f, %.1f (approximate approach)\n" % stop[:2], "dim"))
+            parts.append(("%s • %.1f, %.1f (approximate approach)\n" %
+                          (spot[2], *stop[:2]), "dim"))
+            if len(stop) > 3:
+                parts.append(("Class trainer  ·  " + voidquest.CREDIT + "\n", "dim"))
         elif spot:
             parts.append(("%s entrance • %.1f, %.1f (%s)\n" %
                           (instance, spot[0] * 100, spot[1] * 100, source), None))
@@ -4234,7 +4358,7 @@ def launch(sv_dir):
         style = map_style()
 
         def render(selected, maps=None):
-            return travel.draw_map(addons, om, map_id, width, goal, "Quest stop" if stop else instance or "",
+            return travel.draw_map(addons, om, map_id, width, goal, spot[2] if stop and spot else instance or "",
                                    journey, side, style=selected, game_maps=maps, known=known)
 
         def show(image, ready):
@@ -4256,7 +4380,7 @@ def launch(sv_dir):
                       ("●", "fp_a"), ("●", "fp_h"), ("●", "fp_n"),
                       (" flight points (Alliance, Horde, both, grey for the other faction)  "
                        "■ boats and zeppelins  ◆ other instances  ★ %s  cyan: the walk in\n" %
-                       ("quest stop" if stop else "entrance"), None)]
+                       (spot[2] if stop and spot else "entrance"), None)]
                     + ([("○ hollow: flight points %s hasn't learned yet\n" % fp_who, None)]
                        if image.info.get("unknown_fp") else []))
             text.tag_configure("fp_a", foreground=travel.FACTION_COLOUR[1])
@@ -7656,6 +7780,8 @@ def launch(sv_dir):
     rep_who = tk.StringVar(value="Everyone")
     rep_pick = ttk.Combobox(rep_bar, textvariable=rep_who, state="readonly", width=18)
     rep_pick.pack(side="left", padx=4)
+    ttk.Label(rep_bar, text="Select a faction for vendor unlocks  ·  " +
+              voidquest.CREDIT).pack(side="left", padx=6)
     rep_body = ttk.Frame(rep_box)
     rep_body.pack(side="top", fill="both", expand=True)
     rep_canvas = tk.Canvas(rep_body, bg=DOLL_BG, highlightthickness=0)
@@ -7685,6 +7811,95 @@ def launch(sv_dir):
     def rep_text(value):
         name, into, size = standing(value)
         return name if name == "Exalted" else "%s %d/%d" % (name, into, size)
+
+    def open_reputation(name, who, fid):
+        key = ("reputation", name, who, fid)
+        text = detail_window(key, name, lambda: open_reputation(name, who, fid))
+        if text is None:
+            return
+
+        visit = nav["stack"][-1]
+
+        def render():
+            if not nav["open"] or not nav["stack"] or nav["stack"][-1] is not visit:
+                return
+            top = text.yview()[0]
+            parts = [(name + "\n", "head")]
+            people = [who] if who else list(visible())
+            for person in people:
+                value = reps.get(person, {}).get(fid)
+                progress = voidquest.progress(name, value)
+                label = rep_text(value) + "  ·  " if value is not None else ""
+                parts.extend([(person, "sub"), ("   " + label + progress + "\n", "")])
+            if not voidquest.REP:
+                parts.append(("\nVendor data unavailable.\n", "dim"))
+            else:
+                parts.append(("Vendor scan " + voidquest.REP["scanned"] + "  ·  "
+                              + voidquest.CREDIT + "\n", "dim"))
+            if name not in voidquest.VENDORS and voidquest.REP:
+                parts.append(("\nNo items listed for this faction.\n", "dim"))
+            value = reps.get(who, {}).get(fid)
+            for label, gap, items in voidquest.standings(name, value):
+                parts.append(("\n" + label, "sub"))
+                if who:
+                    mark = "Reached" if gap == 0 else "Locked" if gap else "Unknown"
+                    parts.append(("   " + mark, "gain" if gap == 0 else "dim"))
+                else:
+                    met = [w for w in people if any(
+                        rank == label and left == 0
+                        for rank, left, _ in voidquest.standings(name, reps.get(w, {}).get(fid)))]
+                    if met:
+                        parts.append(("   " + ", ".join(met), "gain"))
+                parts.append(("\n" if items else "   ·   No items\n", "dim"))
+                for item in items:
+                    colour = item_colour(item)
+                    tag = "vendor" + colour
+                    text.tag_configure(tag, foreground=colour)
+                    parts.extend([("    ", ""), (item_name(item), tag, ("item", item)), ("\n", "")])
+            rich_text(text, parts)
+            text.yview_moveto(top)
+
+        render()
+        if wowhead and auto_var.get():
+            missing = [i for items in voidquest.VENDORS.get(name, {}).values()
+                       for i in items if not (art["cache"] or {}).get(str(i))]
+            if missing:
+                run_fetch(missing, False, True, refresh=render)
+
+    def faction_links(ordered, who, width, row_h):
+        """Use canvas coordinates so the entire row works after scrolling."""
+        c = rep_canvas
+        targets = {r: (factions.get(f) or "faction %d" % f, who, f)
+                   for r, f in enumerate(ordered, 1)}
+        extra = voidquest.unmet(factions, reps)
+        row = len(ordered) + (1 if ordered or not who else 2)
+        if extra:
+            c.create_text(6, (row + .5) * row_h, anchor="w", fill=theme.GOLD,
+                          font=theme.font(-1, True), text="Not met yet")
+            for name in extra:
+                row += 1
+                targets[row] = (name, who, None)
+                c.create_text(6, (row + .5) * row_h, anchor="w", fill=theme.LINK,
+                              font=theme.font(-1), text=name)
+            row += 1
+
+        def target(event):
+            if who or c.canvasx(event.x) < width:
+                return targets.get(int(c.canvasy(event.y) // row_h))
+
+        def click(event):
+            args = target(event)
+            if args:
+                open_reputation(*args)
+
+        def hover(event):
+            header = not who and c.canvasy(event.y) < row_h and c.find_withtag("current")
+            if not header:
+                c.configure(cursor="hand2" if target(event) else "")
+
+        c.bind("<Button-1>", click)
+        c.bind("<Motion>", hover)
+        return row * row_h
 
     def fill_one_reputation(who):
         """One character's reputations, a wide bar each, best first in each group."""
@@ -7726,7 +7941,7 @@ def launch(sv_dir):
                           text="No reputations saved for %s yet: log in once with "
                                "Altoholic on." % who)
         c.configure(scrollregion=(0, 0, name_w + group_w + bar_w + px(200),
-                                  (len(ordered) + 2) * row_h))
+                                  faction_links(ordered, who, name_w, row_h)))
 
     def on_rep_pick(_event=None):
         if rep_who.get() != "Everyone":
@@ -7794,7 +8009,7 @@ def launch(sv_dir):
                                        y + row_h - pad - 2, fill=colour, width=0)
                 c.create_text((left + right) / 2, y + row_h / 2 - 3, fill=colour,
                               font=font, text=rep_text(value))
-        height = (len(ordered) + 1) * row_h
+        height = faction_links(ordered, None, name_w, row_h)
         c.configure(scrollregion=(0, 0, x0 + len(who_list) * cell_w, height))
         fill_skills(who_list)
 
@@ -9791,7 +10006,7 @@ def launch(sv_dir):
     def mark_empty_tabs():
         show_empty(prof_tab.body, None if prof_rows else "professions")
         show_empty(recipe_tab.body, None if any(recipes.values()) else "recipes")
-        show_empty(rep_canvas, None if reps else "reputation")
+        show_empty(rep_canvas, None if reps or voidquest.VENDORS else "reputation")
         show_empty(skill_tab.body, None if skills else "skills")
         show_empty(bag_canvas, None if bags else "bags")
         show_empty(items_tab.body, None if items else "items")
@@ -10304,16 +10519,19 @@ def launch(sv_dir):
         if fetching.get("queue") and not fetching["busy"]:
             run_fetch(*fetching["queue"].pop(0))
 
-    def run_fetch(ids, with_icons, quiet):
+    def run_fetch(ids, with_icons, quiet, refresh=None, spells=False):
         """Fill the Wowhead cache for `ids` on a worker thread so the window
         stays responsive. Every Tk call goes back through root.after, because
         Tk is not thread-safe. One fetch at a time, since both write the cache.
         `quiet` (the automatic name lookup) keeps failures out of the way: no
         network just leaves the "item 1234" fallback showing."""
+        if refresh and not auto_var.get():
+            root.after(0, drain_fetch_queue)
+            return
         if not ids:
             return
         if fetching["busy"]:
-            fetching.setdefault("queue", []).append((ids, with_icons, quiet))
+            fetching.setdefault("queue", []).append((ids, with_icons, quiet, refresh, spells))
             return
         fetching["busy"] = True
         show_recipes()                  # the hint says a lookup is running
@@ -10325,9 +10543,9 @@ def launch(sv_dir):
             def progress(done, total, item_id):
                 say_later("Wowhead: item %d of %d..." % (done, total))
             try:
-                got, bad, had = wowhead.prime(ids, progress=progress,
-                                              with_icons=with_icons,
-                                              on_item=icon_arrived)
+                got, bad, had = wowhead.prime(ids, progress=None if spells else progress,
+                                              with_icons=with_icons, spells=spells,
+                                              on_item=None if spells else icon_arrived)
             except Exception as err:
                 errlog.note()
                 root.after(0, lambda e=err: finish(None, e))
@@ -10337,6 +10555,11 @@ def launch(sv_dir):
         def finish(counts, err):
             fetching["busy"] = False
             root.after(0, drain_fetch_queue)
+            if spells:
+                show_recipes()
+                if refresh:
+                    refresh()
+                return
             if err is not None:
                 say("Wowhead fetch failed (offline?).", [str(err)])
                 show_recipes()
@@ -10364,6 +10587,8 @@ def launch(sv_dir):
             fill_market()
             redraw_bag_windows()
             rename_loot_rows()
+            if refresh:
+                refresh()
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -10462,8 +10687,18 @@ def launch(sv_dir):
         planner["results"].clear()        # and gear, and levels
         build_picker()
         refresh()
-        if nav["open"] and nav["stack"] and nav["stack"][-1][0][0] == "world":
-            nav["stack"][-1][2]()
+        if nav["open"] and nav["stack"]:
+            key, _, reopen = nav["stack"][-1]
+            if key[0] == "world":
+                reopen()
+            elif key[0] in ("char", "training", "reputation"):
+                # A logout may change both standings and learned ranks.
+                person = key[2] if key[0] == "reputation" else key[1]
+                if person and person not in by_name:
+                    close_drawer()
+                else:
+                    nav["stack"].pop()
+                    reopen()
         describe_load("Refreshed.")
         fetch_missing_names()
 

@@ -58,6 +58,9 @@ jobs:
           if (Test-Path "Read Me.pdf") { Copy-Item "Read Me.pdf" release\ } else { Copy-Item README-windows.md release\README.md }
           Copy-Item -Recurse addon release\addon
           Copy-Item -Recurse data release\data
+          foreach ($file in 'reputation.json', 'trainers.json', 'README.md', 'LICENSE', 'NOTICE.txt') {
+            if (!(Test-Path "release\data\voidquest\$file")) { throw "Missing VoidQuest $file" }
+          }
           Compress-Archive -Path release\* -DestinationPath ForeverAltStatus-portable.zip
 
       - name: Build the installer
