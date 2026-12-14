@@ -456,6 +456,257 @@ STRATEGIES.update({
 })
 
 
+def _m(slug):
+    return (("Method", "https://www.method.gg/wow-forever/dungeons/" + slug),)
+
+
+def _c(summary, abilities="", **roles):
+    card = {"summary": summary}
+    if abilities:
+        card["abilities"] = abilities
+    card.update({k: v for k, v in roles.items() if v})
+    return card
+
+
+STRATEGIES.update({
+    "Ragefire Chasm": {
+        "sources": _m("ragefire-chasm"),
+        "general": ("Horde only: the Cleft of Shadow in Orgrimmar. One short map with four bosses in order: "
+                    "Oggleflint, Taragaman the Hungerer, Jergosh the Invoker, Bazzalan."),
+        "trash": ("Trogg shamans: pull them round a corner, interrupt or stun Healing Wave.\n"
+                  "Molten Elementals reflect fire damage.\n"
+                  "Searing Blade Enforcers stun with Shield Slam and several chain-stun: don't pull too many.\n"
+                  "Searing Blade Warlocks spam Shadow Bolt and bring a Voidwalker; pull them out of line of sight."),
+        "bosses": {
+            "Oggleflint": _c("A simple cleaving trogg; pull a few troggs first and face him away.",
+                             "Cleave: hits the tank and anyone beside them.",
+                             tank="Face him away from the group."),
+            "Taragaman the Hungerer": _c("Tank him in the middle of the platform, away from the lava; melee watch Fire Nova.",
+                                         "Fire Nova: instant fire damage around him.\nUppercut: knocks the tank up and back.",
+                                         tank="Clear the patrols first and keep him mid-platform so Uppercut can't throw you into lava.",
+                                         melee="Back off when health is low; Fire Nova hits everyone in melee."),
+            "Jergosh the Invoker": _c("Kill him before his two adds; he is the strongest of the three.",
+                                      "Curse of Weakness and Immolate on his target.",
+                                      healer="Decurse if you can; heal through Immolate."),
+            "Bazzalan": _c("Burn him down quickly, then his two adds.",
+                           "Poison on his target and Sinister Strike.",
+                           healer="Cure the poison on the tank."),
+        },
+    },
+    "Hall of Thanes": {
+        "sources": _m("hall-of-thanes"),
+        "general": ("Old Ironforge, beneath the High Seat in Dun Morogh; Horde must cross Alliance land to reach it. "
+                    "Linear, four bosses in order: Faldrim Anvilmar, Magmatus, Plunder, Durgen Dirgehammer."),
+        "trash": ("Dark Iron Engineers throw bombs where the tank stood when the cast began: step out.\n"
+                  "Dark Iron Looters hit hard with poisoned daggers.\n"
+                  "Dark Iron Summoners cast strong fireballs and call a fire elemental: interrupt, stun or crowd-control, and pull them round corners.\n"
+                  "Lesser Stone Golems hit hard and fast. The last pack before Durgen has a golem, a Looter and a Summoner: Polymorph the Summoner."),
+        "bosses": {
+            "Faldrim Anvilmar": _c("He patrols his tomb with undead; clear a safe spot and pull him alone.",
+                                   "Mind Blast and Anvilmar's Curse."),
+            "Magmatus": _c("Kill the patrolling Summoner first; the tank kites Magmatus away while the group kills any Summoner left.",
+                           "Fire Nova: instant fire damage to everyone close.\nCombust: fire on a random player.",
+                           tank="Drag him away from the group so Fire Nova only hits you.",
+                           melee="Stay off him while he's being kited; kill the Summoner."),
+            "Plunder": _c("Pull it into a corner away from other packs so Knock Away can't throw anyone into trash.",
+                          "Knock Away: throws its target back.",
+                          tank="Back into a corner, clear of other packs."),
+            "Durgen Dirgehammer": _c("Clear the Looters first, then kill Durgen quickly before his two golems.",
+                                     "Fear: 8 seconds.\nRend: a bleed on the tank.",
+                                     tank="Expect heavy damage from the boss and golems together.",
+                                     healer="Keep the tank up through Rend and the golems; Fear Ward or Tremor Totem help."),
+        },
+    },
+    "Wailing Caverns": {
+        "sources": _m("wailing-caverns"),
+        "general": ("The cave at the Forgotten Pools in The Barrens. Not linear: clear the four Fang lords "
+                    "(Anacondra, Cobrahn, Pythas, Serpentis) and the others, then escort the Disciple of Naralex "
+                    "to summon Mutanus the Devourer. Clearing first makes the escort easier."),
+        "trash": ("Druids of the Fang cast Lightning Bolt, Healing Touch and Druid's Slumber, and turn into serpents when low.\n"
+                  "Deviate Vipers apply a poison that can be dispelled.\n"
+                  "Deviate Shamblers cast Wild Regeneration: interrupt.\n"
+                  "Deviate Dreadfangs fear with Terrify."),
+        "bosses": {
+            "Lady Anacondra": _c("Pull her away from her patrol; interrupt heals and sleep, and stop melee when Thorns is up.",
+                                 "Lightning Bolt on the tank, Healing Touch, Sleep, Thorns Aura."),
+            "Kresh": _c("Tank and spank; his armour is high, so physical damage is lower.",
+                        "Bite: a hard hit on the tank."),
+            "Lord Cobrahn": _c("Interrupt Druid's Slumber before Healing Touch; he turns into a serpent when low.",
+                               "Druid's Slumber (can target the healer), Healing Touch, Lightning Bolt; python adds.",
+                               healer="Expect to be slept; others interrupt it."),
+            "Lord Pythas": _c("Kill or stun his Druid and Shambler adds first.",
+                              "Thunderclap: slows movement and attack speed nearby."),
+            "Skum": _c("Spread out against his chained bolt.", "Chained Bolt: jumps between players."),
+            "Lord Serpentis": _c("Kill his two Druid adds, then him.",
+                                 "Lightning Bolt, Healing Touch and Druid's Slumber."),
+            "Verdan the Everliving": _c("Hits very hard; healers keep the tank topped up.",
+                                        "Grasping Vines: damage to everyone and a root.",
+                                        healer="Focus the tank."),
+            "Mutanus the Devourer": _c("After the Naralex escort and two add waves; spread for his stun and be ready for fear and sleep.",
+                                       "Thundercrack: stuns nearby.\nTerrify: fear.\nNaralex's Nightmare: sleeps or controls a player."),
+            "Deviate Faerie Dragon": _c("A rare; kill the Druids with it first and watch for Druid's Slumber."),
+        },
+    },
+    "Ruins of Lordaeron": {
+        "sources": _m("ruins-of-lordaeron"),
+        "general": ("Above the Undercity in Tirisfal Glades; Alliance travel from Southshore. Order: Witherfang, "
+                    "The Baron, Viktor the Vile and The Abandoned (optional wave events), Bjork, Rath'mael."),
+        "trash": ("Spider packs in Kings Alley patrol fast: pull back to avoid extra packs.\n"
+                  "Flesh Golems hit hard and knock back: don't get thrown into other packs.\n"
+                  "Living Monstrosities hit hard: kill quickly and alone.\n"
+                  "Ghoul packs sit close together: kill Ragged Ghouls first."),
+        "bosses": {
+            "Witherfang": _c("Clear his patrol path, pull him alone, and kill him before his two adds.",
+                             "Leech Poison on the tank."),
+            "The Baron": _c("Keep the tank near full health; Knockout takes about half and stuns.",
+                            "Knockout: a huge hit and stun on the tank.",
+                            healer="Keep the tank topped up at all times.", melee="Stun him when you can."),
+            "Viktor the Vile": _c("Optional: click the chimney south-west of Lordamere Overlook; five add waves, then Viktor.",
+                                  "Leech Poison; little time between waves.",
+                                  healer="Pace your mana across six waves."),
+            "The Abandoned": _c("Optional: starts when the Market Square statue quakes; three waves, then him. Stun Life Drain.",
+                                "Frost Nova, a chill on melee attackers, Life Drain on the tank.",
+                                melee="Stun at the start of Life Drain."),
+            "Bjork": _c("Easy, but don't pull him with the nearby ghouls.",
+                        "Anti-Magic Shield: 3 seconds of magic immunity."),
+            "Rath'mael": _c("The last boss; move out of Flamestrike and stun his casts.",
+                            "Flamestrike: fire on the ground."),
+        },
+    },
+    "The Deadmines": {
+        "sources": _m("the-deadmines"),
+        "general": ("A hidden cave in Moonbrook, Westfall. Order: Rhahk'Zor, Miner Johnson (rare), Sneed's "
+                    "Shredder and Sneed, Gilnid, Mr. Smite, Captain Greenskin, Edwin VanCleef; Cookie patrols the "
+                    "ship and is often left until after VanCleef."),
+        "trash": ("Packs are tight and numerous.\n"
+                  "Defias Evokers cast Flamestrike on the tank: interrupt or move.\n"
+                  "Goblin Woodcarvers stun with Axe Toss and cleave.\n"
+                  "Goblin Engineers summon golems; Squallshapers chill and Fire Blast the tank."),
+        "bosses": {
+            "Rhahk'Zor": _c("Pull him alone or crowd-control his two Watchmen.", "Slam: a 3-second stun."),
+            "Miner Johnson": _c("A rare; kill him before the miners around him.", "Pierce Armor on the tank."),
+            "Sneed's Shredder": _c("Clear the room first; kill the Shredder to bring Sneed out.",
+                                   "Terrify (fear) and Distracting Pain."),
+            "Sneed": _c("Comes out of the Shredder; expect a disarm on the top-threat player.", "Disarm."),
+            "Gilnid": _c("Kill him first, then the goblin workers; Blessing of Freedom clears his slow.",
+                         "Molten Metal: fire damage and a 50% slow."),
+            "Mr. Smite": _c("Kill his two Blackguards first; a stun while they live can be lethal.",
+                            "Smite Stomp: stuns as he swaps weapons (twice).\nThrash."),
+            "Captain Greenskin": _c("Kill the low-health Companion, then Greenskin, then the other adds.",
+                                    "Cleave and Poisoned Harpoon on the tank."),
+            "Edwin VanCleef": _c("Kill his first two Blackguards fast; stun him as he drops below 50% to stop two more.",
+                                 "Thrash; more adds at 50%.",
+                                 notes="Loot An Unsent Letter to start the Stockade quests."),
+            "Cookie": _c("Don't pull him unprepared or with trash.",
+                         "Acid Splash: nature damage over time on the tank.\nCookie's Cooking: heals himself."),
+        },
+    },
+    "Shadowfang Keep": {
+        "sources": _m("shadowfang-keep"),
+        "general": ("In Silverpine Forest. Order: Rethilgore, Razorclaw the Butcher, Baron Silverlaine, Commander "
+                    "Springvale, Odo the Blindwatcher, Deathsworn Captain (rare), Fenrus the Devourer, Wolf Master "
+                    "Nandos, Archmage Arugal."),
+        "trash": ("Fel Steeds stun nearby players.\n"
+                  "Wailing Guardsmen silence everyone in melee range: kill early.\n"
+                  "Lupine Horrors summon delusions: kill fast.\n"
+                  "Shadowfang Moonwalkers become immune to magic for 10 seconds."),
+        "bosses": {
+            "Rethilgore": _c("Kill the adds, then him; use stuns.", "Soul Drain: stuns and drains health."),
+            "Razorclaw the Butcher": _c("Kill the adds, then him.", "Butcher Drain: drains resources."),
+            "Baron Silverlaine": _c("Avoid extra adds; healers cover the tank through Veil of Shadow.",
+                                    "Veil of Shadow: cuts healing on the tank by 75% for 15 seconds.",
+                                    healer="Keep the tank high before each Veil."),
+            "Commander Springvale": _c("Kill the Wailing Guardsman first; interrupt Holy Light.",
+                                       "Hammer of Justice, Holy Light, Divine Shield (10 seconds immune)."),
+            "Odo the Blindwatcher": _c("Kill his two bats first and don't let the fight drag on.",
+                                       "Bats disarm and cleave.\nHowling Rage: grows stronger over time.",
+                                       tank="Face the bats away from the group."),
+            "Deathsworn Captain": _c("A rare after Odo; don't pull him with trash.", "Cleave and Hamstring."),
+            "Fenrus the Devourer": _c("Easy; cleanse the poison.", "Toxic Saliva: a damaging poison."),
+            "Wolf Master Nandos": _c("Killing his four wolves brings him; kill his summons, then him.",
+                                     "Summons a Bleak Worg or Lupine Horror."),
+            "Archmage Arugal": _c("Break line of sight on Void Bolt; control the player he mind-controls.",
+                                  "Void Bolt: a big tank hit.\nArugal's Curse: mind-controls a player for 10 seconds.\nShadow Port: teleports.\nThundershock: damage around him.",
+                                  tank="Use line of sight against Void Bolt."),
+        },
+    },
+    "Blackfathom Deeps": {
+        "sources": _m("blackfathom-deeps"),
+        "general": ("Northern Zoram Strand, Ashenvale. Linear: Ghamoo-ra, Lady Sarevess, Gelihast, Old Serra'kis, "
+                    "Twilight Lord Kelris, then Aku'mai behind Kelris. About 25 to 35 minutes."),
+        "trash": ("Fallenroot Hellcallers Mana Burn: interrupt or stun.\n"
+                  "Twilight Shadowmages Dominate Mind players: kill first.\n"
+                  "Twilight Acolytes heal: interrupt.\n"
+                  "Shadowstalkers are stealthed until they attack."),
+        "bosses": {
+            "Ghamoo-ra": _c("High armour; use Sunder Armor or Faerie Fire.", "Trample: damage around him."),
+            "Lady Sarevess": _c("Crowd-control or kill her two adds first; face her away from the group.",
+                                "Forked Lightning: hits everyone in front.\nFrost Nova, Slow, Shoot.",
+                                tank="Face her away from the group."),
+            "Gelihast": _c("Clear the murlocs in small pulls before the boss.", "Net: roots for 10 seconds."),
+            "Old Serra'kis": _c("No special abilities; watch your breath underwater."),
+            "Twilight Lord Kelris": _c("Clear the room; use the entrance wall to pull casters; expect Sleep on the healer.",
+                                       "Mind Blast on the tank; Sleep on random players."),
+            "Aku'mai": _c("Light the braziers one at a time; move out of Poison Cloud and heal the tank through Frenzied Rage.",
+                          "Poison Cloud: heavy damage over time on the ground.\nFrenzied Rage: 75% faster attacks.",
+                          healer="Focus the tank during Frenzied Rage."),
+        },
+    },
+    "The Stockade": {
+        "sources": _m("the-stockade"),
+        "general": ("Alliance only: the Mage Quarter of Stormwind. Bosses: Targorr the Dread in the first hall; "
+                    "Dextren Ward and Bruegal Ironknuckle (rare) to the left; Kam Deepfury and Hamhock to the right; "
+                    "Bazil Thredd last."),
+        "trash": ("Inmates and captives wound and bleed the tank, and the two stack.\n"
+                  "Convicts stun with Backhand.\n"
+                  "Insurgents buff nearby Defias and lower your attack power."),
+        "bosses": {
+            "Targorr the Dread": _c("May come with prisoners; he enrages at 20%.", "Thrash; Enrage at 20%."),
+            "Dextren Ward": _c("Pull him where a fear won't run you into other cells; Tremor Totem helps.",
+                               "Intimidating Shout: fear around him."),
+            "Kam Deepfury": _c("A tough prisoner; expect the tank to be stunned.",
+                               "Shield Slam (2-second stun) and Improved Blocking."),
+            "Hamhock": _c("Stun and slow him; Bloodlust speeds him and his adds.",
+                          "Chain Lightning; Bloodlust (+30% attack and cast speed)."),
+            "Bazil Thredd": _c("Ranged stay back from Smoke Bomb; if the tank is stunned he turns to the next player.",
+                               "Smoke Bomb: stuns everyone nearby for 4 seconds."),
+            "Bruegal Ironknuckle": _c("A rare with no special abilities."),
+        },
+    },
+    "City of Dalaran": {
+        "sources": _m("city-of-dalaran"),
+        "general": ("North-west of the city in the Alterac Mountains; you need the Dalaran Sewers Key (Alliance: a "
+                    "quest in Southshore; Horde: a chain from Tarren Mill). Sewers first, then the city. Most damage "
+                    "is arcane, so shields block little. Shade of the Archmage is last: speak to Archmage Modela for "
+                    "the portal."),
+        "trash": ("Mana Phantoms Mana Burn: interrupt; casters bring water.\n"
+                  "Fallen Mages: pull them round corners.\n"
+                  "Kirin Tor Necromancers raise skeletons.\n"
+                  "Seeking Remnants see through stealth; Phantasms reflect spells."),
+        "bosses": {
+            "Atrexis the Grave Knight": _c("Clear the nearby necromancers, kill his first adds, then him.",
+                                           "Disarm, Raise Dead, Thrash, Strike."),
+            "Arcane Anomaly": _c("Survive the sweeping beam and keep damaging it.",
+                                 "Arcane Bolt on the tank.\nFocal Blast: a beam that sweeps round the room."),
+            "Fel Ancient": _c("Talk to Grindle Firespark to drop the barriers; leave pools and free rooted players.",
+                              "Entangle: roots for 10 seconds.\nFel Timbers: damaging pools.",
+                              notes="Blessing of Freedom breaks the root."),
+            "Unstable Sentinel": _c("Face it away, ranged stay 25 yards out of Malfunction, stun its casts.",
+                                    "Arcing Smash: a frontal cleave.\nMalfunction: hits everyone within 25 yards.",
+                                    healer="Expect heavy tank damage."),
+            "Mana Devourer": _c("Clear the room near the Violet Hold first; kill it quickly.",
+                                "Drain Vitality on the tank; Debilitate hits everyone and drains mana."),
+            "Arcanic Enigma": _c("Kill or stun the Mana Phantoms at once; dispel Polymorph.",
+                                 "Manamorph: polymorphs players (dispellable).\nSilence around it; Manalings."),
+            "Lyn the Ignored": _c("A secret boss needing the Tome of Dalaran; decurse Curse of Thorns.",
+                                  "Raise Dead, Shadow Bolt Volley, Curse of Thorns on the tank."),
+            "Shade of the Archmage": _c("Move off the Bounding Mana spot; when he runs out of mana he polymorphs everyone and restarts.",
+                                        "Arcane Bolt on the tank.\nBounding Mana: a sphere that travels outward.\nArcane Explosion: 20 yards.\nAt 0 mana: Mass Polymorph, then Evocation."),
+        },
+    },
+})
+
+
 def strategy(instance):
     """A fresh Default strategy set for the instance, or None."""
     data = STRATEGIES.get(instance)
