@@ -3,12 +3,215 @@ from datetime import date
 import tkinter as tk
 from tkinter import ttk
 from urllib.parse import urlsplit
+import textwrap
 import webbrowser
 
 import dungeonshare
 import instanceref
+import notemarkup
 import strategies
 import theme
+import widgets
+
+
+class NoteWriter:
+    """Render only explicitly identified strategy text, never arbitrary UI labels."""
+
+    def __init__(self, text, size=1):
+        self.text = text
+        self.size = size
+        self.urls = {}
+        self.tip = widgets.Tooltip(text)
+        self.hovered = None
+        self.fonts = set()
+        text.tag_configure("note_heading", foreground=theme.GOLD)
+        text.tag_configure("note_small", foreground=theme.DIM)
+        text.tag_configure("note_underline", underline=True)
+        text.tag_configure("note_bullet", lmargin2="14p")
+        text.tag_configure("note_web", foreground=theme.LINK, underline=True)
+        text.tag_bind("note_web", "<Enter>", self.hover)
+        text.tag_bind("note_web", "<Motion>", self.hover)
+        text.tag_bind("note_web", "<Leave>", self.leave)
+        text.tag_bind("note_web", "<Button-1>", self.open)
+        text.bind("<Unmap>", self.leave, add="+")
+
+    def address(self, index):
+        return next((self.urls[t] for t in self.text.tag_names(index) if t in self.urls), None)
+
+    def hover(self, event):
+        url = self.address(f"@{event.x},{event.y}")
+        if url and url != self.hovered:
+            self.hovered = url
+            self.text.configure(cursor="hand2")
+            self.tip.show(event, textwrap.wrap(url, 68), theme.LINK)
+
+    def leave(self, _event=None):
+        self.hovered = None
+        self.tip.hide()
+        self.text.configure(cursor="arrow")
+
+    def open(self, event):
+        url = self.address(f"@{event.x},{event.y}")
+        if url:
+            self.leave()
+            webbrowser.open(url)
+        return "break"
+
+    def insert(self, value, head=False):
+        self.runs(notemarkup.parse(value), head)
+
+    def runs(self, chunks, head=False):
+        previous = None
+        for chunk, styles, url in chunks:
+            tags = ["head"] if head else []
+            tags.extend("note_" + style for style in styles)
+            if styles:
+                # Tk picks just one font per character. Resolve its attributes
+                # together, using named fonts that follow View > Text size.
+                bold = head or "bold" in styles or "heading" in styles
+                italic = "italic" in styles
+                size = self.size + int(head)
+                if "heading" in styles:
+                    size = self.size + 2
+                if "small" in styles:
+                    size = self.size - 2
+                font = f"note_font_{size}_{int(bold)}_{int(italic)}"
+                if font not in self.fonts:
+                    self.text.tag_configure(font, font=theme.font(size, bold, italic))
+                    self.fonts.add(font)
+                tags.append(font)
+            if url:
+                if url != previous:
+                    target = "note_url_%d" % len(self.urls)
+                    self.urls[target] = url
+                tags.extend(("note_web", target))
+            previous = url
+            self.text.insert("end", chunk, tuple(tags))
+
+
+def note_writer(text, size=1):
+    """Start a redraw, reusing the widget's bindings for all URLs."""
+    if not hasattr(text, "notes"):
+        text.notes = NoteWriter(text, size)
+    else:
+        text.notes.leave()
+        text.notes.urls.clear()
+    return text.notes
+
+
+def format_selection(field, marker, save):
+    """Edit the raw text as one operation, including in the One line Entry."""
+    single = isinstance(field, ttk.Entry)
+    if single:
+        start, end = ((field.index("sel.first"), field.index("sel.last"))
+                      if field.selection_present() else (field.index("insert"),) * 2)
+        if marker == "#":
+            start = 0
+        selected = field.get()[start:end]
+    else:
+        start, end = field.tag_ranges("sel") or (field.index("insert"),) * 2
+        if marker == "#":
+            start = field.index(f"{start} linestart")
+        selected = field.get(start, end)
+
+    def wrap(line):
+        core = line.strip()
+        if not core:
+            return line
+        offset = line.index(core)
+        if marker == "#":
+            return "# " + line
+        if marker == "link":
+            return line[:offset] + f"[{core}](https://)" + line[offset + len(core):]
+        return line[:offset] + marker + core + marker + line[offset + len(core):]
+
+    if marker == "link":
+        if selected.strip():
+            value = "\n".join(wrap(line) for line in selected.split("\n"))
+        else:
+            value = selected + "[label](https://)"
+        offset = value.index("](https://)") + len("](https://")
+    elif not selected:
+        value = "# " if marker == "#" else marker * 2
+        offset = 2 if marker == "#" else len(marker)
+    else:
+        value = "\n".join(wrap(line) for line in selected.split("\n"))
+        offset = len(value)
+
+    field.focus_set()
+    if single:
+        field.selection_clear()
+        field.delete(start, end)
+        field.insert(start, value)
+        field.icursor(start + offset)
+    else:
+        field.edit_separator()
+        field.replace(start, end, value)
+        field.edit_separator()
+        field.tag_remove("sel", "1.0", "end")
+        field.mark_set("insert", f"{start}+{offset}c")
+        field.see("insert")
+    save()
+    return "break"
+
+
+def toolbar(parent, field, save):
+    bar = ttk.Frame(parent)
+    for label, marker in (("B", "**"), ("I", "*"), ("U", "__"), ("Heading", "#"),
+                          ("Small", "~"), ("Link", "link")):
+        def apply(event=None, mark=marker):
+            return format_selection(field, mark, save)
+        ttk.Button(bar, text=label, width=max(2, len(label)), padding=(5, 3),
+                   command=apply).pack(side="left", padx=(0, 2))
+        if len(label) == 1:
+            field.bind(f"<Control-{label.lower()}>", apply)
+    return bar
+
+
+def formatting_hint(parent):
+    hint = ttk.Label(parent, text="Formatting: **bold**, *italic*, __underline__, # heading, "
+                     "~small~, [label](https://…), - bullet", foreground=theme.DIM,
+                     font=theme.font(-1), anchor="w")
+    hint.bind("<Configure>", lambda e: hint.configure(wraplength=max(60, e.width - 6)))
+    return hint
+
+
+class StrategyPage(ttk.Frame):
+    """Allow short windows to reach both editors and the lower map pane."""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.canvas = tk.Canvas(self, width=1, height=1, bg=theme.BG, highlightthickness=0)
+        self.scroll = ttk.Scrollbar(self, command=self.canvas.yview)
+        self.canvas.configure(yscrollcommand=self.scroll.set)
+        self.canvas.pack(fill="both", expand=True)
+        self.content = ttk.Frame(self.canvas)
+        self.window = self.canvas.create_window(0, 0, anchor="nw", window=self.content)
+
+    def track(self, notes):
+        self.notes = notes
+        self.mode = None
+        self.canvas.bind("<Configure>", self.fit)
+        notes.bar.bind("<Configure>", self.fit, add="+")
+        notes.bind("<<StrategyViewChanged>>", self.fit)
+
+    def fit(self, _event=None):
+        # The reader must keep its real height for Jump to Trash. The map
+        # needs space for two panes, and the editor for two sets of tools.
+        mode = self.notes.mode
+        rows = {"map": 20, "edit": 14}.get(mode, 0)
+        line = int(self.tk.call("font", "metrics", theme.font(1), "-linespace"))
+        width, available = self.canvas.winfo_width(), self.canvas.winfo_height()
+        height = max(available, rows * line)
+        if height > available:
+            self.scroll.pack(before=self.canvas, side="right", fill="y")
+        else:
+            self.scroll.pack_forget()
+        self.canvas.itemconfigure(self.window, width=width, height=height)
+        self.canvas.configure(scrollregion=(0, 0, width, height))
+        if self.mode != mode:
+            self.mode = mode
+            self.canvas.yview_moveto(0)
 
 
 class RunNotes(ttk.Frame):
@@ -87,6 +290,7 @@ class RunNotes(ttk.Frame):
         if mode == "edit" and self.readonly:
             mode = "read"
         self.mode = mode
+        self.event_generate("<<StrategyViewChanged>>", when="tail")
         self.choice.set("map" if mode == "map" else "read")
         empty = mode == "map" and not self.readonly and not self.has_notes()
         self.notes_button.configure(text="Add run notes" if empty else "Run notes")
@@ -157,14 +361,17 @@ class RunNotes(ttk.Frame):
             self.snapshot = snapshot
             text.configure(state="normal")
             text.delete("1.0", "end")
+            writer = note_writer(text)
             for title, value in (("The way through", general), ("Trash", trash)):
                 if title == "Trash":
                     text.insert("end", "\n")
                     text.mark_set("trash", "end-1c")
                     text.mark_gravity("trash", "left")
                 text.insert("end", title + "\n", "heading")
-                text.insert("end", (value.strip() or "No notes yet.") + "\n",
-                            "" if value.strip() else "dim")
+                if value.strip():
+                    writer.insert(value.strip() + "\n")
+                else:
+                    text.insert("end", "No notes yet.\n", "dim")
             text.mark_set("notes_end", "end-1c")
             text.mark_gravity("notes_end", "left")
             self.links = {}
@@ -196,16 +403,18 @@ class RunNotes(ttk.Frame):
     def cycle(self, step):
         text = self.reader
         selected = text.tag_ranges("picked")
-        if selected:
-            start = selected[1] if step > 0 else selected[0]
-        else:
-            start = "1.0" if step > 0 else "end"
+        # Keep the numbered boss shortcuts first, then visit web links.
+        if self.snapshot is None:
+            return "break"
+        targets = [*self.links, *text.notes.urls]
+        current = text.tag_names(selected[0]) if selected else ()
+        index = next((i for i, tag in enumerate(targets) if tag in current),
+                     -1 if step > 0 else len(targets)) + step
         text.tag_remove("picked", "1.0", "end")
-        find = text.tag_nextrange if step > 0 else text.tag_prevrange
-        target = find("link", start)
-        if target:
-            text.tag_add("picked", *target)
-            text.see(target[0])
+        if 0 <= index < len(targets):
+            start, end = text.tag_ranges(targets[index])
+            text.tag_add("picked", start, end)
+            text.see(start)
         else:
             (text.tk_focusNext() if step > 0 else text.tk_focusPrev()).focus_set()
         return "break"
@@ -217,6 +426,10 @@ class RunNotes(ttk.Frame):
             if not selected:
                 return "break"
             index = selected[0]
+            url = text.notes.address(index)
+            if url:
+                webbrowser.open(url)
+                return "break"
         else:
             index = f"@{event.x},{event.y}"
         for tag in text.tag_names(index):
@@ -231,20 +444,23 @@ class RunNotes(ttk.Frame):
             self.editor = ttk.Frame(self)
             self.editor.columnconfigure(0, weight=1)
             for n, (key, label) in enumerate((("general", "The way through"), ("trash", "Trash"))):
-                ttk.Label(self.editor, text=label, foreground=theme.GOLD).grid(
-                    row=2*n, column=0, sticky="w", pady=3)
+                header = ttk.Frame(self.editor)
+                header.grid(row=2*n, column=0, columnspan=2, sticky="ew", pady=3)
+                ttk.Label(header, text=label, foreground=theme.GOLD).pack(side="left")
                 row = 2*n + 1
                 self.editor.rowconfigure(row, weight=1, uniform="notes")
                 field = self.fields[key] = tk.Text(
                     self.editor, width=1, height=1, wrap="word", undo=True, padx=8, pady=6,
                     font=theme.font(1), relief="flat", bg=theme.PANEL, fg=theme.TEXT,
                     insertbackground=theme.TEXT, selectbackground=theme.SELECT)
+                toolbar(header, field, self.save).pack(side="right")
                 scroll = ttk.Scrollbar(self.editor, command=field.yview)
                 scroll.grid(row=row, column=1, sticky="ns")
                 field.configure(yscrollcommand=scroll.set)
                 field.grid(row=row, column=0, sticky="nsew")
                 field.bind("<<Modified>>", self.save)
                 field.bind("<FocusOut>", self.save)
+            formatting_hint(self.editor).grid(row=4, column=0, columnspan=2, sticky="ew")
         for key, field in self.fields.items():
             field.delete("1.0", "end")
             field.insert("1.0", self.data.get(key, ""))
@@ -458,7 +674,7 @@ class StrategyBar(ttk.Frame):
             details.append(source.get("label") or source.get("url", ""))
         ttk.Label(self.row(), text="Import   ·   " + "   ·   ".join(details),
                   foreground=theme.GOLD, wraplength=640).pack(anchor="w")
-        sample = notes.get("general") or notes.get("trash") or next(
+        sample = notemarkup.strip(notes.get("general") or notes.get("trash") or "") or next(
             (strategies.preview(s) for s in notes.get("bosses", {}).values() if s), "")
         if sample:
             ttk.Label(self.row(), text=" ".join(sample.split())[:120], wraplength=640).pack(anchor="w")
@@ -583,11 +799,11 @@ class BossCard(ttk.Frame):
         text = self.reader()
         parts = []
         if self.card.get("summary"):
-            parts.append((self.card["summary"] + "\n", "head"))
+            parts.append((self.card["summary"] + "\n", "note_head"))
         for key in (self.role.get(), "abilities", "phases", "positioning", "notes"):
             if self.card.get(key):
                 parts.extend([("\n" + strategies.SECTIONS[key] + "\n", "sub"),
-                              (self.card[key] + "\n", "")])
+                              (self.card[key] + "\n", "note")])
         if not parts:
             parts.append(("No tactics recorded for this role yet.\n", "dim"))
         if self.description:
@@ -607,6 +823,30 @@ class BossCard(ttk.Frame):
             return [("\nSource · " + (label + " · " if label else "") + host, "link", ("url", link))]
         return [("\nSource · " + label, "dim")] if label else []
 
+    def role_text(self, form, value):
+        """Keep the original label for plain roles. Rich roles grow inside the scrolled form."""
+        chunks = notemarkup.parse(value)
+        if not any(tags or url for _, tags, url in chunks):
+            label = tk.Label(form, text=value, bg=theme.PANEL, fg=theme.TEXT, anchor="nw",
+                             justify="left", padx=6, pady=5, width=1, font=theme.font(0))
+            label.bind("<Configure>", lambda e: label.configure(wraplength=max(64, e.width - 14)))
+            return label
+        text = tk.Text(form, width=1, height=1, wrap="word", relief="flat", padx=6,
+                       pady=5, bg=theme.PANEL, fg=theme.TEXT, font=theme.font(),
+                       cursor="arrow", selectbackground=theme.SELECT)
+        note_writer(text, size=0).runs(chunks)
+        text.configure(state="disabled")
+
+        def fit(_event):
+            pixels = int(text.tk.call(text, "count", "-update", "-ypixels", "1.0", "end"))
+            line = int(text.tk.call("font", "metrics", theme.font(), "-linespace"))
+            rows = max(1, (pixels + line - 1) // line)
+            if rows != int(text.cget("height")):
+                text.configure(height=rows)
+        text.bind("<Configure>", fit)
+        text.bind("<MouseWheel>", lambda e: self.canvas.yview_scroll(-1 if e.delta > 0 else 1, "units"))
+        return text
+
     def lead(self):
         day = date.today().isoformat()
         _, key, boss = self.owner
@@ -622,11 +862,8 @@ class BossCard(ttk.Frame):
             form.columnconfigure(i, weight=1, uniform="role")
             ttk.Label(form, text=strategies.SECTIONS[role], foreground=theme.GOLD,
                       font=theme.font(0, True)).grid(row=0, column=i, sticky="w", padx=6)
-            label = tk.Label(form, text=self.card.get(role) or "—", bg=theme.PANEL,
-                             fg=theme.TEXT, anchor="nw", justify="left", padx=6, pady=5,
-                             width=1, font=theme.font(0))
+            label = self.role_text(form, self.card.get(role) or "—")
             label.grid(row=1, column=i, sticky="nsew", padx=2)
-            label.bind("<Configure>", lambda e: e.widget.configure(wraplength=max(64, e.width - 14)))
         table = ttk.Frame(form)
         table.grid(row=2, column=0, columnspan=4, sticky="ew", pady=(6, 0))
         table.columnconfigure(1, weight=1)
@@ -635,7 +872,7 @@ class BossCard(ttk.Frame):
                 row=0, column=i, sticky="w", padx=5)
         for row, (slot, task) in enumerate(slots.items(), 1):
             ttk.Label(table, text=slot, wraplength=135).grid(row=row, column=0, sticky="w", padx=5)
-            label = ttk.Label(table, text=task, width=1)
+            label = ttk.Label(table, text=notemarkup.strip(task), width=1)
             label.grid(row=row, column=1, sticky="ew", padx=5)
             label.bind("<Configure>", lambda e: e.widget.configure(wraplength=max(60, e.width-4)))
             var = tk.StringVar(value=names.get(slot, ""))
@@ -776,9 +1013,11 @@ class BossCard(ttk.Frame):
 
     def reveal(self, event):
         widget = event.widget
-        top, height = widget.winfo_y(), self.canvas.winfo_height()
+        row = int(widget.grid_info()["row"])
+        top = widget.master.grid_bbox(0, row - 1)[1]
+        height = self.canvas.winfo_height()
         start = self.canvas.canvasy(0)
-        if top < start or top + widget.winfo_height() > start + height:
+        if top < start or widget.winfo_y() + widget.winfo_height() > start + height:
             self.canvas.yview_moveto(top / max(1, widget.master.winfo_height()))
 
     def edit(self):
@@ -791,7 +1030,8 @@ class BossCard(ttk.Frame):
         form = self.form()
         form.columnconfigure(1, weight=1)
         for i, (key, title) in enumerate(strategies.SECTIONS.items()):
-            ttk.Label(form, text=title, foreground=theme.GOLD).grid(row=i, column=0, sticky="nw", padx=6, pady=5)
+            ttk.Label(form, text=title, foreground=theme.GOLD).grid(
+                row=2*i, column=0, sticky="nw", padx=6, pady=5)
             if key == "summary":
                 field = ttk.Entry(form)
                 field.insert(0, self.card.get(key, ""))
@@ -803,12 +1043,14 @@ class BossCard(ttk.Frame):
                 field.edit_reset()
                 field.bind("<Control-Tab>", lambda e: (e.widget.tk_focusNext().focus_set(), "break")[1])
             self.fields[key] = field
-            field.grid(row=i, column=1, sticky="ew", pady=2, padx=4)
+            toolbar(form, field, self.save).grid(row=2*i, column=1, sticky="w", pady=(3, 0), padx=4)
+            field.grid(row=2*i+1, column=0, columnspan=2, sticky="ew", pady=2, padx=4)
             field.bind("<FocusIn>", self.reveal)
             field.bind("<KeyRelease>", self.save)
             field.bind("<FocusOut>", self.save)
             for action in ("<<Paste>>", "<<Cut>>", "<<Undo>>", "<<Redo>>"):
                 field.bind(action, lambda _: self.after_idle(self.save))
+        formatting_hint(form).grid(row=2*len(self.fields), column=0, columnspan=2, sticky="ew")
         self.fields["summary"].focus_set()
 
     def save(self, _event=None):

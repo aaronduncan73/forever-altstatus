@@ -244,6 +244,12 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   order. **Map & bosses** shows the map with the route, the boss list and the chosen
   boss's card. An empty plan starts there with **Add run notes**. Use **Edit notes** to
   change an existing plan. Notes save as you type. **Source** opens the credited link.
+  Select text in a run note or boss card and use the toolbar or Ctrl+B/I/U.
+  You can also type `**bold**`, `*italic*` or `_italic_`, `__underline__`, `~small~`,
+  a line starting with `# ` for a heading or `- ` for a bullet, and
+  `[plan](https://example.org)` or a bare web address. Formatting stays on one line.
+  Hover over a link to check its address. Brief removes formatting and includes a
+  labelled link's address when it fits. Exports keep the original text.
   Choose a boss on the map or list. **Learn** opens on your role.
   **Lead** shows all four roles and shared assignment slots. The last five nights
   of names stay local to the instance, separated by set. **Brief** includes names
@@ -541,7 +547,7 @@ builds them.
 | `data/` | Bundled map data from OpenMap (MIT): flight points, boats and places (`openmap`), terrain tiles (`terrain`) and the coastline (`landmask`); the Atlas Team's dungeon maps (`atlasmaps`, GPL); and reputation rewards and class trainers from VoidQuest (`voidquest`, GPL). `tools/` rebuilds them. |
 | `travel.py` | Directions to an entrance (flights, boats, the walk in over the Dungeon Journal's walking network) and the labelled outdoor map. |
 | `dungeonshare.py` | Strategy export and import, and named routes. |
-| `strategies.py`, `strategyui.py` | Named note sets, boss cards, Run notes and Map & bosses views for dungeons and raids. |
+| `strategies.py`, `strategyui.py`, `notemarkup.py` | Named note sets, boss cards, Run notes and Map & bosses views for dungeons and raids. |
 | `defaultstrategies.py` | The Default strategy for every dungeon and raid, in our own words with credits. |
 | `routeorder.py` | The boss order behind each Default route. |
 | `gamecasc.py`, `mapdb.py`, `gamemaps.py` | Game maps: read the local game archives and map tables, and build the cached pictures. |

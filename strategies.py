@@ -3,6 +3,7 @@ from copy import deepcopy
 from urllib.parse import urlsplit
 
 import instanceref
+import notemarkup
 import routeorder
 
 
@@ -207,7 +208,12 @@ def compact_card(value):
 
 def preview(value):
     card = as_card(value)
-    return next((card[k] for k in SECTIONS if card.get(k)), "")
+    return notemarkup.strip(next((card[k] for k in SECTIONS if card.get(k)), ""))
+
+
+def summary(value):
+    """The boss list shows only the One line field, never other card details."""
+    return notemarkup.strip(value.get("summary", "")) if isinstance(value, dict) else ""
 
 
 def validate_slots(slots):
@@ -258,8 +264,12 @@ def assign(entry, day, key, boss, slot, name):
         del roster[old]
 
 
-def chat_lines(text):
-    """Wrap at words, then code points. Bound UTF-8 bytes as well as characters."""
+def chat_lines(text, prefix=""):
+    """Strip before wrapping. Prefixes and player names are literal."""
+    if prefix == "• " and text.startswith(("- ", "• ")):
+        prefix = ""
+    text = notemarkup.strip(text, chat_bytes=254 - len(prefix.encode()))
+    text = prefix + text
     line = ""
     for word in text.split():
         candidate = (line + " " + word).strip()
@@ -288,12 +298,12 @@ def brief(entry, day, key, bosses, values):
         slots = card.get("slots", {})
         if not (summary or abilities or slots):
             continue
-        lines.extend(chat_lines(f"[{boss}] {summary}"))
+        lines.extend(chat_lines(summary, f"[{boss}] "))
         for ability in abilities[:3]:
-            lines.extend(chat_lines("• " + ability))
+            lines.extend(chat_lines(ability, "• "))
         names = names_for(entry, day, key, boss)
         for slot, task in slots.items():
-            lines.extend(chat_lines(f"{slot} — {names.get(slot, 'Unassigned')} — {task}"))
+            lines.extend(chat_lines(task, f"{slot} — {names.get(slot, 'Unassigned')} — "))
     return "\n".join(lines)
 
 

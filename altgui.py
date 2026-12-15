@@ -2078,8 +2078,14 @@ def launch(sv_dir):
         its tooltip, click any link to open it."""
         widget.configure(state="normal", cursor="arrow")
         widget.delete("1.0", "end")
+        writer = None
         for n, part in enumerate(parts):
             text, style = part[0], part[1]
+            if style in ("note", "note_head"):
+                if writer is None:
+                    writer = note_writer(widget)
+                writer.insert(text, head=style == "note_head")
+                continue
             link = part[2] if len(part) > 2 else None
             tags = (style,) if style else ()
             if link:
@@ -4898,7 +4904,7 @@ def launch(sv_dir):
     import dungeonshare
     import strategies
     import routeorder
-    from strategyui import BossCard, RunNotes, StrategyBar
+    from strategyui import BossCard, RunNotes, StrategyBar, StrategyPage, note_writer
     ttk.Button(dungeon_bar, text="Export notes + route…", command=lambda: export_strategy()).pack(side="right")
     ttk.Button(dungeon_bar, text="Import notes + route…", command=lambda: import_strategy()).pack(side="right")
     ttk.Button(dungeon_bar, text="Entrance map", command=lambda: open_outdoor(
@@ -4972,9 +4978,9 @@ def launch(sv_dir):
     dj_up_rows = {}
 
     # Strategy owns a read-only view of the same floor and route as Map.
-    strategy_page = ttk.Frame(dj_pages)
+    strategy_page = StrategyPage(dj_pages)
     dj_pages.add(strategy_page, text="Strategy")
-    strategy_split = ttk.PanedWindow(strategy_page, orient="vertical")
+    strategy_split = ttk.PanedWindow(strategy_page.content, orient="vertical")
     upper = ttk.Frame(strategy_split)
     strategy_split.add(upper, weight=1)
     floor_bar = ttk.Frame(upper)
@@ -5015,7 +5021,7 @@ def launch(sv_dir):
             for i, (name, values, _) in enumerate(dungeon_state.get("strategy_rows", ())):
                 if name == owner[2]:
                     note = boss_card.data.get("bosses", {}).get(name)
-                    summary = note.get("summary", "") if isinstance(note, dict) else ""
+                    summary = strategies.summary(note)
                     cells = (*values[:2], summary)
                     tags = ("noted",) if note else ()
                     boss_list.item(str(i), values=cells, tags=tags)
@@ -5045,9 +5051,10 @@ def launch(sv_dir):
         pick_boss_from_map(name, strategy=True)
         boss_list.focus_set()
 
-    run_notes = RunNotes(strategy_page, strategy_split, briefing_order, read_boss,
+    run_notes = RunNotes(strategy_page.content, strategy_split, briefing_order, read_boss,
                          boss_card.save, lambda: save_notes_soon())
     run_notes.pack(fill="both", padx=6, pady=(0, 3))
+    strategy_page.track(run_notes)
 
     # Loot keeps the journal order, portrait, scoring and item links.
     dj_boss_page = ttk.Frame(dj_pages)
@@ -5985,7 +5992,7 @@ def launch(sv_dir):
         values = []
         for i, boss in enumerate(order, 1):
             note = data.get("bosses", {}).get(boss)
-            summary = note.get("summary", "") if isinstance(note, dict) else ""
+            summary = strategies.summary(note)
             values.append((boss, (i, boss, summary), ("noted",) if note else ()))
         if values != dungeon_state.get("strategy_rows"):
             dungeon_state["strategy_rows"] = values
@@ -6288,7 +6295,7 @@ def launch(sv_dir):
         parts.append(("\nStrategy · " + note_entry(e["name"])["active_strategy"] + "\n",
                       "link", ("call", lambda: dj_pages.select(strategy_page))))
         if own.get("general"):
-            parts.append((own["general"].strip() + "\n", ""))
+            parts.append((own["general"].strip() + "\n", "note"))
         rich_text(dj_over, parts)
 
     dj_up.footer.pack(fill="x")
@@ -7217,7 +7224,7 @@ def launch(sv_dir):
                        key == strategies.DEFAULT or bool(dungeon_state.get("notes_blocked")),
                        strategy_bar.attribution)
 
-    strategy_bar = StrategyBar(strategy_page, apply_strategy)
+    strategy_bar = StrategyBar(strategy_page.content, apply_strategy)
 
     # ---- Professions ------------------------------------------------------
     # The rank grid on top; click a profession cell and that character's

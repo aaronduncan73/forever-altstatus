@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Dungeons and Raids now support formatted run notes and boss cards
+  (bold, italics, underline, headings, small text, bullets and clickable web
+  links), with editing buttons and Ctrl+B/I/U. Brief strips the formatting
+  for game chat, shared strategies keep it, and editors stay reachable in
+  short windows.
 - Click an alert on Characters or in a character summary to see spells,
   mail, bags or the next profession rank. Open a trainer's map from the
   rank details and use Back to return.
