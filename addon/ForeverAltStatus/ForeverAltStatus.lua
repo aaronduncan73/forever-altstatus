@@ -1,5 +1,6 @@
 -- Forever Alt Status: the companion addon for the Forever Alt Status window.
 -- Nothing to do in game. It notes, for each character you log in with:
+--   * observed Legacy progress, profession highs and readable Legacy allocations
 --   * which quests in the log have their objectives done
 --   * which flight points it knows (when you open a flight master's map)
 --   * weapon, armour and Defense skills (when you log in and when they change)
@@ -167,6 +168,13 @@ function ScanProfessions(c, complete)
     end
     if unreadable then return end            -- not ready: keep what was known
     if next(profs) or complete then
+        -- Retain ranks only, separately from the current recipe/profession list.
+        c.professionHigh = c.professionHigh or {}
+        for _, snapshot in ipairs({c.professions or {}, profs}) do
+            for name, p in pairs(snapshot) do
+                c.professionHigh[name] = math.max(c.professionHigh[name] or 0, Num(p.rank) or 0)
+            end
+        end
         c.professionsAt = time()
         -- Recipes of a profession that was unlearned go with it.
         if c.recipes then
@@ -602,7 +610,93 @@ local function ListedRewards()
     return listed
 end
 
-local function ReadReward(id, records, visible)
+-- The account maximum is the baseline, never the last value on this alt.
+-- First observation is history. A lower or partial read cannot earn it again.
+local function Observe(state, who, id, i, amount, previous)
+    local seen = state.seen[who]
+    seen[id] = seen[id] or {}
+    seen[id][i] = amount
+    if not previous or amount <= previous then return end
+    local credit = state.credit
+    credit[id] = credit[id] or {}
+    local by = credit[id][i] or {}
+    by[who] = (by[who] or 0) + (amount - previous)
+    credit[id][i] = by
+end
+
+-- Names and quoted node costs are optional. A quote is not a receipt.
+local function NodeDetails(api, config, id, node)
+    local meta = {}
+    local entry = node.activeEntry and Num(node.activeEntry.entryID)
+    local info = entry and Safe(api.GetEntryInfo, config, entry)
+    local def = info and info.definitionID and Safe(api.GetDefinitionInfo, info.definitionID)
+    if def then
+        meta.name = Str(def.overrideName) or (C_Spell and def.spellID
+            and Str(Safe(C_Spell.GetSpellName, def.spellID)))
+    end
+    for _, cost in ipairs(Safe(api.GetNodeCost, config, id) or {}) do
+        if Num(cost.ID) == 4225 then meta.cost = Num(cost.amount) end
+    end
+    return meta
+end
+
+local function Allocation(api, trees)
+    local ranks, details, points = {}, {}, nil
+    for _, tree in ipairs(trees) do
+        local config = Num(Safe(api.GetConfigIDByTreeID, tree))
+        if not config or Safe(api.ConfigHasStagedChanges, config) ~= false then return end
+        local currencies = Safe(api.GetTreeCurrencyInfo, config, tree, true)
+        local matched
+        for _, currency in ipairs(currencies or {}) do
+            if Num(currency.traitCurrencyID) == 4225 then
+                matched = true
+                local spent = Num(currency.spent)
+                -- Shared currency total: never add the same balance across trees.
+                if points and spent ~= points then return end
+                points = spent
+            end
+        end
+        if not matched then return end
+        local nodes = Safe(api.GetTreeNodes, tree)
+        if type(nodes) ~= "table" or not next(nodes) then return end
+        for _, id in ipairs(nodes) do
+            local node = Safe(api.GetNodeInfo, config, id)
+            local n = node and Num(node.ranksPurchased)
+            if not n or n < 0 then return end
+            if n > 0 then
+                ranks[id] = n
+                details[id] = NodeDetails(api, config, id, node)
+                details[id].tree = tree
+            end
+        end
+    end
+    if points and points > 0 and not next(ranks) then return end
+    return ranks, details, points
+end
+
+local function ScanAllocation()
+    if not C_Traits or not C_Traits.GetConfigIDByTreeID then return end
+    local c = Me()
+    if not c then return end
+    local ids = Constants and Constants.LegacyConsts or {}
+    local trees = {ids.LEGACY_TREE_PROFESSIONS_ID or 1187,
+                   ids.LEGACY_TREE_ADVENTURE_ID or 1188,
+                   ids.LEGACY_TREE_PROGRESSION_ID or 1189}
+    -- Some builds use one Legacy config. Never replace a partial three-tree
+    -- read with a different view, or accept any tree without currency 4225.
+    local split = false
+    for _, tree in ipairs(trees) do
+        if Num(Safe(C_Traits.GetConfigIDByTreeID, tree)) then split = true end
+    end
+    local ranks, details, points = Allocation(C_Traits, split and trees or {1118})
+    if ranks then
+        c.legacySpent, c.legacyNodes = ranks, details
+        c.legacyPoints, c.legacySpentAt = points, time()
+    end
+end
+
+local function ReadReward(id, state, who)
+    local records = state.achievements
     local ok, key, name, ordinary, done, month, day, year, description = pcall(GetAchievementInfo, id)
     if not ok or Num(key) ~= id or not Str(name) then return false end
     local row = records[id] or {}
@@ -636,7 +730,10 @@ local function ReadReward(id, records, visible)
             if not secret(complete) and type(complete) == "boolean" then
                 c.done = c.done or complete
             end
-            if Num(amount) then c.quantity = math.max(c.quantity or 0, amount) end
+            if Num(amount) and amount >= 0 then
+                Observe(state, who, id, i, amount, Num(c.quantity))
+                c.quantity = math.max(c.quantity or 0, amount)
+            end
             if Num(required) and required > 0 then c.required = required end
             row.criteria[i] = c
         end
@@ -644,7 +741,12 @@ local function ReadReward(id, records, visible)
     return true
 end
 
+local retryAllocation
 local function ScanLegacy()
+    if retryAllocation then
+        retryAllocation = nil
+        pcall(ScanAllocation)  -- single delayed retry after login
+    end
     if not legacyIDs or not legacyIDs.rewards or not GetAchievementInfo then return end
     local ok, first, last = pcall(UnitName, "player")
     local stamp = Num(Safe(time))
@@ -654,10 +756,12 @@ local function ScanLegacy()
     local state = type(db.legacy) == "table" and db.legacy or {}
     state.achievements = state.achievements or {}
     state.explored = state.explored or {}
+    state.seen, state.credit = state.seen or {}, state.credit or {}
+    state.seen[who] = state.seen[who] or {}
     local visible = ListedRewards()
     local found = false
     for _, id in ipairs(legacyIDs.rewards) do
-        if ReadReward(id, state.achievements, visible) then found = true end
+        if ReadReward(id, state, who) then found = true end
     end
     if not found then return end
     -- Supporting exploration is character evidence, not account credit.
@@ -732,8 +836,11 @@ end
 local handlers = {
     ACHIEVEMENT_EARNED = QueueLegacy,
     CRITERIA_UPDATE = QueueLegacy,
+    TRAIT_CONFIG_UPDATED = function() pcall(ScanAllocation) end,
     PLAYER_LOGIN = function()
+        retryAllocation = true
         QueueLegacy()
+        pcall(ScanAllocation)
         Soon("skills", ScanSkills, 3)
         Soon("played", AskPlayed, 10)
         Soon("quests", ScanQuests, 5)

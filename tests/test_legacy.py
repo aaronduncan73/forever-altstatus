@@ -163,7 +163,7 @@ class CatalogueTests(unittest.TestCase):
         people = {"Ada": {"level": 48, "class": "Mage"}, "Bram": {"level": 59, "class": "Warrior"}}
         ranks = {"Ada": {"Alchemy": (240, 300)}, "Bram": {"Alchemy": (275, 300)}}
         rows = legacy.challenges(data, state, people, ranks, {72: "Stormwind"})
-        self.assertEqual(tuple(r.group for r in rows), legacy.GROUPS)
+        self.assertEqual(tuple(r.group for r in rows), (*legacy.GROUPS[:7], "Other"))
         self.assertIn("Bram", rows[4].best)
         self.assertIn("Ada", rows[5].best)
         self.assertEqual(rows[6].links[0][1], ("reputation", "Stormwind", 72))
@@ -179,6 +179,64 @@ class CatalogueTests(unittest.TestCase):
         self.assertIn(("Durotar", ("zone", "Durotar")), rows[0].links)
         self.assertIn(("Barrow Deeps", ("instance", "Barrow Deeps", True)), rows[2].links)
         self.assertFalse(any(t[0] == "instance" for _, t in rows[1].links))
+
+
+class Contributions(unittest.TestCase):
+    def setUp(self):
+        self.data, self.state = state_for(("Artisan Alchemist", 7, 5, 3))
+        self.record = self.state["achievements"][1]
+        self.record["criteria"] = {1: dict(kind=7, quantity=121, required=300, done=False,
+                                           text="300 Alchemy Skill", asset=2937)}
+        self.people = {"Ada": {"level": 35, "class": "Mage"},
+                       "Bram": {"level": 34, "class": "Warrior"}}
+
+    def row(self):
+        return legacy.challenges(self.data, self.state, self.people,
+                                 {"Bram": {"Alchemy": (104, 150)}, "Ada": {"Enchanting": (85, 150)}})[0]
+
+    def test_dropped_profession_is_evidence_but_not_best_to_finish(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "ForeverAltStatus.lua.bak"
+            path.write_text('ForeverAltStatusDB = { chars={Ada={professions={Alchemy={rank=131}}}}}')
+            self.state["backups"] = altdata.legacy_backups(folder)
+        row = self.row()
+        self.assertEqual(row.criteria[0]["evidence"], "probably Ada")
+        self.assertEqual(row.contributors, {"Ada"})
+        self.assertEqual(row.candidate, "Bram")
+
+    def test_unknown_then_recorded_beats_inference(self):
+        self.assertEqual(self.row().criteria[0]["evidence"], "unknown")
+        self.state.update(ranks={"Ada": {"Alchemy": 131}}, credit={1: {1: {"Bram": 5}}})
+        row = self.row()
+        self.assertEqual(row.criteria[0]["evidence"], "Recorded · Bram +5, 116 unknown")
+        self.assertEqual(row.contributors, {"Bram"})
+
+    def test_exploration_requires_the_matching_criterion(self):
+        self.record.update(name="Explore", criteria={1: dict(kind=43, id=822, done=True)})
+        self.state["explored"] = {"Ada": {823: True}, "Bram": {822: True}}
+        self.assertEqual(self.row().contributors, {"Bram"})
+
+    def test_level_without_criteria_requires_completion_and_the_right_class(self):
+        self.record.update(name="Novice Warrior", description="Reach level 25 as a Warrior.", criteria={})
+        self.assertFalse(self.row().contributors)
+        self.record["done"] = True
+        self.assertEqual(self.row().evidence, "probably Bram")
+
+    def test_latest_allocation_distinguishes_unread_from_zero(self):
+        self.assertIn("No allocation", legacy.allocation({}, "Ada")[0])
+        state = {"allocations": {"Ada": {"legacySpent": {}, "legacyPoints": 0},
+                                 "Bram": {"legacySpent": {12: 2}, "legacyNodes": {12: {"cost": 3}}}}}
+        self.assertEqual(legacy.allocation(state, "Ada"), ["0 Legacy points spent"])
+        self.assertIn("Node 12 · rank 2 · listed cost 3", legacy.allocation(state, "Bram"))
+        self.assertNotIn("6", "".join(legacy.allocation(state, "Bram")))
+
+    def test_cold_catalogue_and_unknown_future_id(self):
+        data, _ = legacydata.catalogue(None)
+        known = legacy.challenges(data, {})
+        self.assertTrue(all(r.group != "Other" for r in known if r.id in legacy.BY_ID))
+        self.assertTrue(all(r.points is None for r in known))
+        self.assertEqual(next(r.group for r in known if r.id == 62034), "Dungeons and raids")
+        self.assertEqual(legacy.challenges(dict(data, rewards=[999999]), {})[0].group, "Other")
 
 
 class PageTests(unittest.TestCase):
@@ -217,6 +275,23 @@ class PageTests(unittest.TestCase):
         self.settle()
         self.assertFalse(page.tree.item("Dungeons and raids", "open"))
         self.assertFalse(page.tree.exists("1"))
+
+    def test_character_filter_keeps_account_total_and_allocation(self):
+        data, state = state_for(("Alchemy", 7, 10, 1), ("Raid", 165, 20, 1))
+        state["credit"] = {1: {1: {"Ada": 3}}, 2: {1: {"Bram": 4}}}
+        state["allocations"] = {"Ada": {"legacySpent": {3: 1}, "legacyPoints": 2}}
+        page = self.page
+        page.load(legacy.challenges(data, state), state, "Bundled")
+        total = page.score.cget("text")
+        page.character.set("Ada")
+        self.settle()
+        self.assertTrue(page.tree.exists("1"))
+        self.assertFalse(page.tree.exists("2"))
+        self.assertIn("2 Legacy points spent", page.detail.get("1.0", "end"))
+        self.assertEqual(page.score.cget("text"), total)
+        page.character.set("Bram")
+        self.assertFalse(page.tree.exists("1"))
+        self.assertTrue(page.tree.exists("2"))
 
     def test_quick_links_and_filtered_rows(self):
         page = self.page

@@ -327,16 +327,16 @@ FACTION_GROUPS = {
 }
 
 
-def _datastore_names(sv_dir, label=short):
+def _datastore_names(sv_dir, label=short, suffix=""):
     """{DataStore character number: short name}."""
-    ids = (_load(sv_dir, "DataStore.lua").get("DataStore_CharacterIDs") or {}).get("Set") or {}
+    ids = (_load(sv_dir, "DataStore.lua" + suffix).get("DataStore_CharacterIDs") or {}).get("Set") or {}
     return {number: label(key.split("..", 1)[-1]) for key, number in ids.items()}
 
 
-def _datastore_records(sv_dir, filename, table, label=short):
+def _datastore_records(sv_dir, filename, table, label=short, suffix=""):
     """[(short name, record)] from one of DataStore's per-character arrays."""
-    names = _datastore_names(sv_dir, label)
-    records = _load(sv_dir, filename).get(table) or {}
+    names = _datastore_names(sv_dir, label, suffix)
+    records = _load(sv_dir, filename + suffix).get(table) or {}
     if not isinstance(records, dict):
         records = dict(enumerate(_as_list(records), 1))
     return [(names[n], r) for n, r in records.items()
@@ -399,11 +399,11 @@ def collect_skills(af, fas=None):
     return out
 
 
-def _skillet_professions(sv_dir):
+def _skillet_professions(sv_dir, suffix=""):
     """{character: {profession: (rank, max)}} from Skillet. Skillet keeps the
     ranks of professions a character has since unlearned, so this is only a
     fallback for characters AltsForever has no record of."""
-    data = _load(sv_dir, "Skillet.lua")
+    data = _load(sv_dir, "Skillet.lua" + suffix)
 
     def find(node):
         if isinstance(node, dict):
@@ -425,12 +425,12 @@ def _skillet_professions(sv_dir):
     return by_char
 
 
-def _datastore_professions(sv_dir):
+def _datastore_professions(sv_dir, suffix=""):
     """{character: {profession: (rank, max)}} from Altoholic's DataStore_Crafts.
     Each profession's rank is packed as max * 65536 + rank."""
     out = {}
     for who, record in _datastore_records(sv_dir, "DataStore_Crafts.lua",
-                                          "DataStore_Crafts_Characters"):
+                                          "DataStore_Crafts_Characters", suffix=suffix):
         professions = record.get("Professions") or {}
         ranks = record.get("Ranks") or {}
         if not isinstance(professions, dict):
@@ -1687,6 +1687,65 @@ def recipe_vendor_cost(total, complete):
     return coin(total) + " + ?" if total else "?"
 
 
+def legacy_snapshot(sv_dir, fas, af):
+    """Keep historical evidence out of the live profession and recipe readers."""
+    state = fas.get("legacy")
+    if not isinstance(state, dict):
+        return {}
+    result = dict(state)
+    result["ranks"] = _legacy_ranks(sv_dir, fas, af)
+    result["allocations"] = {
+        who: {k: c[k] for k in ("legacySpent", "legacySpentAt", "legacyNodes", "legacyPoints") if k in c}
+        for who, c in _companion_chars(fas).items() if isinstance(c.get("legacySpent"), dict)}
+    return result
+
+
+def _legacy_ranks(sv_dir, fas, af, suffix=""):
+    high = {}
+
+    def keep(who, prof, rank):
+        if isinstance(prof, str) and type(rank) is int and rank > 0:
+            values = high.setdefault(short(who), {})
+            values[prof] = max(values.get(prof, 0), rank)
+
+    def pairs(value):
+        return value.items() if isinstance(value, dict) else ()
+
+    for who, c in pairs(fas.get("chars")):
+        if not isinstance(c, dict):
+            continue
+        for prof, data in pairs(c.get("professions")):
+            if isinstance(data, dict):
+                keep(who, prof, data.get("rank"))
+        for prof, rank in pairs(c.get("professionHigh")):
+            keep(who, prof, rank)
+    for who, c in pairs(af.get("chars")):
+        if isinstance(c, dict):
+            for prof, rank in pairs(c.get("profs")):
+                keep(who, prof, rank)
+    for reader in (_skillet_professions, _datastore_professions):
+        try:
+            for who, values in reader(sv_dir, suffix).items():
+                for prof, (rank, _) in values.items():
+                    keep(who, prof, rank)
+        except (ValueError, TypeError, AttributeError, OSError, IndexError):
+            continue  # A damaged optional backup must not hide the other evidence.
+    return high
+
+
+def legacy_backups(sv_dir):
+    """Read standard WoW backups only when Legacy is opened. Match DataStore IDs by snapshot."""
+    def backup(file, key):
+        try:
+            data = _load(sv_dir, file + ".lua.bak").get(key)
+            return data if isinstance(data, dict) else {}
+        except (ValueError, TypeError, AttributeError, OSError, IndexError):
+            return {}
+
+    return _legacy_ranks(sv_dir, backup("ForeverAltStatus", "ForeverAltStatusDB"),
+                         backup("AltsForever", "AltsForeverDB"), ".bak")
+
+
 def load_all(sv_dir):
     """Every collect_* at once. Used at startup and by Refresh. Each saved-
     variables file is parsed once for the whole refresh."""
@@ -1725,7 +1784,7 @@ def _load_all(sv_dir):
         "quest_logs": collect_quest_logs(sv_dir, questie),
         "quest_progress": collect_quest_progress(fas),
         "taxi": collect_taxi(fas),
-        "legacy": fas["legacy"] if isinstance(fas.get("legacy"), dict) else {},
+        "legacy": legacy_snapshot(sv_dir, fas, af),
         "journeys": collect_journeys(sv_dir, questie),
         "mail": collect_mail(sv_dir),
     }

@@ -6,17 +6,22 @@ from dataclasses import dataclass, field
 from datetime import datetime
 import re
 
+from altdata import short
 import outdoor
 import profplan
 
 
 GROUPS = ("Exploration", "Dungeons and raids", "Kills and rares", "Quests",
-          "Professions", "Levels, classes and ranks", "Reputations", "Other")
+          "Professions", "Levels, classes and ranks", "Reputations", "PvP",
+          "Achievements", "Events", "Collections", "Gold and vendors", "Other")
 # Forever Criteria.Type, matching Legacy Forever tools/db2.py.
-TYPES = {43: 0, 165: 1, 0: 2, 78: 2, 27: 3, 7: 4, 5: 5, 261: 5, 46: 6, 243: 6}
+TYPES = {43: 0, 165: 1, 0: 2, 78: 2, 27: 3, 7: 4, 5: 5, 261: 5, 46: 6, 243: 6,
+         8: 8}
 WORDS = (r"explor\w*", r"dungeons?|raids?|spelunker|onyxia|barrow deeps|hyjal summit",
          r"kills?|slay|rares?", r"quests?|questline", r"professions?|artisan|skill",
-         r"levels?|ranks?|classes", r"reputation|exalted|revered|honou?red")
+         r"levels?|ranks?|classes", r"reputation|exalted|revered|honou?red",
+         r"pvp|battlegrounds?|honou?r kills?", r"achievements?", r"holidays?|festivals?|events?",
+         r"collect(?:ion|ions)?|mounts?|pets?", r"gold|vendors?|merchants?")
 ALIASES = {"The Temple of Atal'Hakkar": "Sunken Temple", "The Shaper's Terrace": "Shaper's Terrace",
            "Stratholme: Live": "Stratholme: Living", "Stratholme: Dead": "Stratholme: Undead"}
 
@@ -57,6 +62,9 @@ class Challenge:
     group: str = "Other"
     links: list = field(default_factory=list)
     best: str = ""
+    contributors: set = field(default_factory=set)
+    evidence: str = ""
+    candidate: str = ""
 
     @property
     def known(self):
@@ -111,18 +119,111 @@ def quantity(c):
     return f"{amount if amount is not None else '?'}/{c['required']}" if c.get("required") else ""
 
 
+# These IDs were checked against both 65-entry reward sets in the Forever
+# catalogue. Use them only as a fallback, never for names, points or progress.
+CATALOGUE_GROUPS = {
+    "Levels, classes and ranks": (*range(61499, 61505), 61989, *range(61992, 62012),
+                                  *range(63969, 63996)),
+    "Professions": (*range(62012, 62027), 62028, 62029, 62030, *range(63996, 64014)),
+    "Reputations": (*range(62046, 62050), *range(64026, 64030)),
+    "PvP": (*range(62041, 62046), *range(64021, 64026)),
+    "Quests": (*range(63340, 63343), *range(64031, 64034)),
+    "Dungeons and raids": (62034, 62035, 64019, 64020),
+}
+BY_ID = {aid: group for group, ids in CATALOGUE_GROUPS.items() for aid in ids}
+SKILL = {2937: "Alchemy", 2938: "Blacksmithing", 2940: "Enchanting", 2941: "Engineering",
+         2945: "Leatherworking", 2948: "Tailoring"}
+TRADES = {"Alchemist": "Alchemy", "Blacksmith": "Blacksmithing", "Enchanter": "Enchanting",
+          "Engineer": "Engineering", "Leatherworker": "Leatherworking", "Tailor": "Tailoring"}
+
+
+def trade_text(text):
+    return text + " " + " ".join(skill for title, skill in TRADES.items() if mentions(title, text))
+
+
+def attribution(row, criterion, state, people, professions):
+    """Return a display label and the names supported by this criterion alone."""
+    records = table(table(state.get("credit")).get(row.id))
+    credit = table(records.get(criterion.get("index")))
+    by = {short(w): n for w, n in credit.items() if string(w) and number(n)}
+    amount = number(criterion.get("quantity"))
+    if by:
+        pieces = [f"{w} +{n}" for w, n in sorted(by.items())]
+        if amount and amount > sum(by.values()):
+            pieces.append(f"{amount - sum(by.values())} unknown")
+        return "Recorded · " + ", ".join(pieces), set(by)
+
+    text = " ".join((row.name, row.description, string(criterion.get("text"))))
+    kind = criterion.get("kind")
+    matches = set()
+    if kind == 43 or row.group == "Exploration":
+        cid = criterion.get("id")
+        matches = {short(w) for w, ids in table(state.get("explored")).items()
+                   if string(w) and cid and table(ids).get(cid) is True and
+                   (amount or criterion.get("done"))}
+    elif kind == 7 or row.group == "Professions":
+        threshold = amount or (criterion.get("required") if criterion.get("done") else None)
+        if threshold:
+            skill = SKILL.get(criterion.get("asset"))
+            label = skill or trade_text(text)
+            for who in people:
+                ranks = {p: r for p, (r, _) in professions.get(who, {}).items()}
+                for key in ("ranks", "backups"):
+                    for p, rank in table(table(state.get(key)).get(who)).items():
+                        ranks[p] = max(ranks.get(p, 0), number(rank) or 0)
+                if any(rank >= threshold and mentions(p, label) for p, rank in ranks.items()):
+                    matches.add(who)
+    elif kind == 5 or row.group == "Levels, classes and ranks":
+        level = amount
+        if not level and (criterion.get("done") or row.done):
+            match = re.search(r"\blevel\s+(\d+)\b", text, re.I)
+            level = criterion.get("required") if kind == 5 else None
+            level = level or (int(match[1]) if match else None)
+        if level:
+            matches = {w for w, person in people.items() if (person.get("level") or 0) >= level
+                       and mentions(person.get("class"), text)}
+    return ("probably " + " or ".join(sorted(matches)) if matches else "unknown"), matches
+
+
+def allocation(state, who):
+    """A snapshot, never a fabricated sum of ranks times the current node cost."""
+    row = table(table(state.get("allocations")).get(who))
+    if not isinstance(row.get("legacySpent"), dict):
+        return ["No allocation recorded. Log in with companion 1.8.0 and reload or log out."]
+    points = number(row.get("legacyPoints"))
+    lines = [f"{points} Legacy points spent" if points is not None else "Purchased ranks"]
+    for node, rank in sorted(row["legacySpent"].items(), key=lambda pair: str(pair[0])):
+        if not number(node) or not number(rank):
+            continue
+        info = table(table(row.get("legacyNodes")).get(node))
+        name = string(info.get("name")) or f"Node {node}"
+        cost = number(info.get("cost"))
+        quote = f" · listed cost {cost}" if cost is not None else ""
+        lines.append(f"{name} · rank {rank}{quote}")
+    if row.get("legacySpentAt"):
+        lines.append("Last read " + recorded({"updated": row["legacySpentAt"], "who": who}))
+    return lines
+
+
 def classify(row, text):
     kinds = {p["kind"] for p in row.places}
     for kind, group in (("explore", 0), ("quest", 3), ("instance", 1), ("kill", 2)):
         if kind in kinds:
             return GROUPS[group]
+    if re.search(r"\b(pvp|player vs\.? player|battlegrounds?)\b", text, re.I) and not any(
+            c.get("kind") in (46, 243) for c in row.criteria):
+        return "PvP"
+    if any(c.get("kind") == 261 for c in row.criteria) and BY_ID.get(row.id) == "PvP":
+        return "PvP"
+    if re.search(r"\b(Barrow Deeps|Hyjal Summit|raid bosses)\b", text, re.I):
+        return "Dungeons and raids"
     for c in row.criteria:
         if c.get("kind") in TYPES:
             return GROUPS[TYPES[c["kind"]]]
     for i, pattern in enumerate(WORDS):
         if re.search(r"\b(" + pattern + r")\b", text, re.I):
             return GROUPS[i]
-    return GROUPS[-1]
+    return BY_ID.get(row.id, GROUPS[-1])
 
 
 def mentions(name, text):
@@ -134,6 +235,7 @@ def suggest(row, text, people, professions, factions):
         candidates = [(c["level"], who) for who, c in people.items() if mentions(c.get("class"), text)]
         if candidates:
             level, who = max(candidates)
+            row.candidate = who
             row.best = f"{who} · level {level}"
             row.links.append((row.best, ("character", who)))
     if row.group == GROUPS[4]:
@@ -141,6 +243,7 @@ def suggest(row, text, people, professions, factions):
                       for prof, (rank, _) in values.items() if mentions(prof, text)]
         if candidates:
             rank, who, prof = max(candidates)
+            row.candidate = who
             row.best = f"{who} · {prof} {rank}"
             if profplan.route_key(prof):
                 row.links.append((row.best, ("plan", who, prof)))
@@ -180,7 +283,20 @@ def challenges(data, state, people=None, professions=None, factions=None, instan
         row.group = classify(row, text)
         if not row.name:
             row.name = (row.group if row.group != "Other" else "Challenge") + f" #{aid}"
-        suggest(row, text, people or {}, professions or {}, factions)
+        suggest(row, trade_text(text), people or {}, professions or {}, factions)
+        for criterion in criteria or [{}]:
+            label, names = attribution(row, criterion, state, people or {}, professions or {})
+            if criterion:
+                criterion["evidence"] = label
+            else:
+                row.evidence = label
+            row.contributors.update(names)
+        if row.group == "Exploration":
+            # A supporting sighting belongs in the filter, but never proves
+            # completion of a different, account-wide parent criterion.
+            areas = {p["id"] for p in row.places if p["kind"] == "explore"}
+            row.contributors.update(short(w) for w, ids in table(state.get("explored")).items()
+                                    if string(w) and any(table(ids).get(cid) is True for cid in areas))
         if instances:
             for name, raid in instances.items():
                 if mentions(name, text) or any(destination(p) == name for p in row.places):

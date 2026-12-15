@@ -1,5 +1,16 @@
 # What's new
 
+## Unreleased
+
+- Legacy shows recorded and probable contributors, filters challenges by
+  character and groups known objectives before names load. Companion addon
+  1.8.0 keeps profession highs and records readable Legacy allocations per
+  character.
+- What next and the quest log follow character changes without adding extra
+  Back entries.
+- Search, Equipment filters and Zones controls stay readable at larger text
+  sizes, wrapping as the window narrows.
+
 ## 1.56.0
 
 - Fixed quest chain links that left the previous quest on screen when its

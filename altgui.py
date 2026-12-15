@@ -399,6 +399,27 @@ def summary_alerts(name, alerts, follow):
     return parts
 
 
+def follow_character(nav, who, text, open_next, open_character):
+    """Replace only a visible character-dependent page, preserving prior history."""
+    stack = nav["stack"]
+    if not nav["open"] or not stack:
+        return
+    key = stack[-1][0]
+    if key[0] not in ("next", "char") or key[1] == who:
+        return
+    log = key[0] == "char" and "quest_log" in text.mark_names() and (
+        nav.get("show_log", False) or
+        text.compare("@0,0", ">=", "quest_log") or
+        (text.yview()[0] > 0 and text.dlineinfo("quest_log") is not None))
+    stack.pop()
+    if stack and stack[-1][0] == (key[0], who):
+        stack.pop()  # Repaint even if the entry below already points there.
+    if key[0] == "next":
+        open_next(who)
+    else:
+        open_character(who, show_log=log)
+
+
 class RichLinks:
     """Bind each Text link slot once. Redrawing replaces only its destination."""
 
@@ -659,7 +680,7 @@ def launch(sv_dir, session=None):
     picker = tk.Menu(menubar, tearoff=False)
     menubar.add_cascade(label="Characters", menu=picker)
 
-    toolbar = ttk.Frame(root)
+    toolbar = ttk.Frame(root, name="toolbar")
     toolbar.pack(fill="x", padx=12, pady=(10, 0))
     ttk.Label(toolbar, text=theme.APP_NAME, style="Title.TLabel").pack(side="left")
     loaded_label = ttk.Label(toolbar, padding=(14, 4, 0, 0), style="Dim.TLabel")
@@ -807,9 +828,11 @@ def launch(sv_dir, session=None):
     # turn its temporary first-row fallback into a new shared selection.
     focus = {"key": settings.get("current_character"), "equip": None, "zones": None}
 
-    def choose_character(who):
+    def choose_character(who, *, follow=True):
         if who in visible():
             focus["key"] = char_key(who)
+            if follow:
+                follow_character(nav, who, drawer_text, open_next, open_character)
 
     def current_character(current=None, everyone=None):
         return identity.shared_pick(by_name, focus["key"], visible(), current, everyone)
@@ -993,12 +1016,11 @@ def launch(sv_dir, session=None):
     equip_split.add(upgrade_box, weight=1)
 
     def place_divider(total):
-        """Give the doll what it asks for, but leave the upgrade lists at
-        least 600 pixels, once the tab first has a real size."""
-        want = doll.winfo_reqwidth()
-        equip_split.sashpos(0, max(360, min(want, total - 600)))
+        """Give larger text more space without overriding a saved sash."""
+        room = max(600, min(800, theme.SIZE * 56))
+        equip_split.sashpos(0, max(360, min(doll.winfo_reqwidth(), total - room)))
     remember_split("equipment", equip_split, place_divider)
-    upgrade_bar = ttk.Frame(upgrade_box)
+    upgrade_bar = ttk.Frame(upgrade_box, name="upgrade_bar")
     upgrade_bar.pack(side="top", fill="x", pady=(4, 2))
     ttk.Label(upgrade_bar, text="Upgrades for role:").pack(side="left")
     role_var = tk.StringVar()
@@ -1016,7 +1038,7 @@ def launch(sv_dir, session=None):
     weights_button = ttk.Button(upgrade_bar, text="Weights...")
     weights_button.pack(side="left", padx=(6, 0))
     # A second row, so the Equipment tab fits a narrower window.
-    upgrade_bar2 = ttk.Frame(upgrade_box)
+    upgrade_bar2 = ttk.Frame(upgrade_box, name="upgrade_bar2")
     upgrade_bar2.pack(side="top", fill="x", pady=(2, 2))
     ttk.Label(upgrade_bar2, text="Slot:").pack(side="left")
     UPGRADE_SLOTS = ["All slots", "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist",
@@ -1030,7 +1052,7 @@ def launch(sv_dir, session=None):
     ahead_var = tk.IntVar(value=5)
     ahead_pick = ttk.Spinbox(upgrade_bar2, from_=0, to=15, width=4, textvariable=ahead_var)
     ahead_pick.pack(side="left", padx=(6, 0))
-    ttk.Label(upgrade_bar2, text="Source:").pack(side="left", padx=(14, 0))
+    ttk.Label(upgrade_bar2, text="Source:").pack(side="left", padx=(8, 0))
     SOURCE_KINDS = {"All sources": None, "Quests (outdoors)": "quest",
                     "Dungeon quests": "dquest", "Dungeons": "dungeon",
                     "Raids": "raid", "Crafted by my alts": "crafted",
@@ -1043,6 +1065,8 @@ def launch(sv_dir, session=None):
     ttk.Checkbutton(upgrade_bar, text="By zone", variable=by_zone_var,
                     command=lambda: picked_character() and show_upgrades(picked_character())
                     ).pack(side="left", padx=(14, 0))
+    wrap_roles = widgets.wrap_controls(upgrade_bar, 2, 2, 1, 1, 1, 1)
+    wrap_sources = widgets.wrap_controls(upgrade_bar2, 2, 2, 2)
     upgrade_note = ttk.Label(upgrade_box, anchor="w", padding=(2, 4), wraplength=480,
                              justify="left")
     upgrade_note.pack(side="top", fill="x")
@@ -3091,12 +3115,14 @@ def launch(sv_dir, session=None):
         row = by_name.get(who)
         zx = quest_zone_xp()
         plan = planner.get("obj")
-        if not row or zx is None or plan is None:
-            say("What next? needs Questie's quest data: open the Zones tab first.")
-            return
         text = detail_window(("next", who), "What next for %s" % who,
                              lambda: open_next(who))
         if text is None:
+            return
+        if not row or zx is None or plan is None:
+            message = "What next? needs Questie's quest data: open the Zones tab first."
+            rich_text(text, [("What next for %s\n" % who, "head"), (message, "dim")])
+            say(message)
             return
         rewards = {}
         ups, _note = zone_upgrades(who)
@@ -3667,14 +3693,16 @@ def launch(sv_dir, session=None):
             if missing:
                 run_fetch(missing, False, True, refresh=render, spells=True)
 
-    def open_character(name):
+    def open_character(name, *, show_log=False):
         """A character at a glance in the details panel."""
         row = by_name.get(name)
         if not row:
             return
-        choose_character(name)
-        text = detail_window(("char", name), name, lambda: open_character(name))
+        choose_character(name, follow=False)
+        text = detail_window(("char", name), name, lambda: open_character(name, show_log=show_log))
         if text is None:
+            if show_log:
+                drawer_text.yview("quest_log")
             return
         text.tag_configure("cls", foreground=theme.class_colour(row["class"]),
                            font=theme.font(4, True))
@@ -3779,6 +3807,10 @@ def launch(sv_dir, session=None):
                   ("Zones", "", ("zones", name)), ("   ·   ", "dim"),
                   (bag_label, "", ("bags", name))]
         rich_text(text, parts)
+        nav["show_log"] = show_log
+        text.mark_set("quest_log", text.search("\nQuest log (", "1.0") + " + 1c")
+        if show_log:
+            text.yview("quest_log")
 
     def hit_where(s, with_zone=False):
         """Where one upgrade comes from, for the details pane."""
@@ -4151,13 +4183,14 @@ def launch(sv_dir, session=None):
     zone_button = ttk.Button(zone_bar, text="Check upgrades")
     zone_button.pack(side="left", padx=(14, 0))
     quest_log_button = ttk.Button(zone_bar, text="Quest log", command=lambda: (
-        nav["stack"].clear(), open_character(zone_picked()) if zone_picked() else None))
+        nav["stack"].clear(), open_character(zone_picked(), show_log=True) if zone_picked() else None))
     quest_log_button.pack(side="left", padx=(6, 0))
     next_button = ttk.Button(zone_bar, text="What next?", command=lambda: (
         nav["stack"].clear(), open_next(zone_picked()) if zone_picked() else None))
     next_button.pack(side="left", padx=(6, 0))
     ttk.Button(zone_bar, text="Outdoor map", command=lambda: open_selected_zone()).pack(side="left")
     ttk.Button(zone_bar, text="World map", command=lambda: open_world(who=zone_picked())).pack(side="left")
+    wrap_zones = widgets.wrap_controls(zone_bar, 3, 1, 1, 1, 1, 1)
     zone_note = ttk.Label(zone_box, anchor="w", padding=(2, 4), justify="left")
     zone_note.pack(side="top", fill="x")
     zone_note.bind("<Configure>", lambda e: zone_note.configure(
@@ -10311,8 +10344,10 @@ def launch(sv_dir, session=None):
         instances = {e["name"]: False for e in dungeon_list()}
         instances.update({r[0]: True for r in instanceref.RAIDS.values()})
         people = {name: by_name[name] for name in visible()}
+        if legacy_state and "backups" not in legacy_state:
+            legacy_state["backups"] = altdata.legacy_backups(sv_dir)
         rows = legacy.challenges(data, legacy_state, people, prof_rows, factions, instances)
-        legacy_page.load(rows, legacy_state, f"{source} {data['snapshot']}")
+        legacy_page.load(rows, legacy_state, f"{source} {data['snapshot']}", people)
         legacy_dirty = False
 
     def go_to(frame, who):
@@ -10774,6 +10809,8 @@ def launch(sv_dir, session=None):
         old = theme.SIZE
         theme.set_size(root, size)
         fit_tabs()
+        for reflow in (wrap_roles, wrap_sources, wrap_zones):
+            root.after_idle(reflow)
         for table in all_tables:
             table.rescale(size / float(old))
         settings["text_size"] = size
@@ -11705,9 +11742,12 @@ def launch(sv_dir, session=None):
     search_box.pack(side="right", padx=(0, 12))
     search_var = tk.StringVar()
     search_entry = ttk.Entry(search_box, textvariable=search_var, width=26)
-    search_entry.pack(side="right")
-    ttk.Label(search_box, text="Search (Ctrl+K):", style="Dim.TLabel",
-              padding=(0, 0, 6, 0)).pack(side="right")
+    search_label = ttk.Label(search_box, text="Search", style="Dim.TLabel",
+                             padding=(0, 0, 6, 0))
+    search_label.pack(side="left")
+    search_entry.pack(side="left", fill="x", expand=True)
+    for control in (search_label, search_entry):
+        bind_tip(control, ["Search items, quests and recipes (Ctrl+K)"])
     search_state = {"quests": None}
 
     def quest_names():

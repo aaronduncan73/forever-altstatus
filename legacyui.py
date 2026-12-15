@@ -27,6 +27,9 @@ class LegacyPage(ttk.Frame):
             label.bind("<Configure>", lambda e: e.widget.configure(wraplength=max(180, e.width - 8)))
         filters = ttk.Frame(self)
         filters.pack(fill="x", pady=(0, 6))
+        self.character = tk.StringVar(value="All characters")
+        self.choice = ttk.Combobox(filters, textvariable=self.character, state="readonly", width=16)
+        self.choice.pack(side="left", padx=(0, 10))
         ttk.Label(filters, text="Find").pack(side="left")
         ttk.Checkbutton(filters, text="Hide done", variable=self.hide).pack(side="right", padx=5)
         self.only = ttk.Checkbutton(filters, text="Listed only", variable=self.listed)
@@ -89,19 +92,24 @@ class LegacyPage(ttk.Frame):
         self.detail.bind("<Shift-Tab>", lambda e: self.step(-1))
         self.detail.tag_configure("picked", background=theme.SELECT)
         self.targets = {}
-        for var in (self.search, self.kind, self.hide, self.listed):
+        for var in (self.search, self.kind, self.hide, self.listed, self.character):
             var.trace_add("write", self.redraw)
 
-    def load(self, rows, state, source):
+    def load(self, rows, state, source, people=()):
         self.rows = {str(row.id): row for row in rows}
         self.state = state
+        names = sorted(set(people) | {who for row in rows for who in row.contributors}
+                       | set(legacy.table(state.get("allocations"))))
+        self.choice.configure(values=["All characters", *names])
+        if self.character.get() not in names and self.character.get() != "All characters":
+            self.character.set("All characters")
         self.score.configure(text=legacy.totals(rows))
         if state.get("listed"):
             self.only.pack(side="right", padx=4)
         else:
             self.only.pack_forget()
         if not state.get("achievements"):
-            line = "Install or update ForeverAltStatus to 1.6.0, log in, then log out or /reload and refresh here."
+            line = "Install or update ForeverAltStatus to 1.8.0, log in, then log out or /reload and refresh here."
         else:
             line = "Last recorded " + legacy.recorded(state)
             hidden = sum(not r.listed for r in rows)
@@ -136,7 +144,9 @@ class LegacyPage(ttk.Frame):
             tree.heading(key, text=title + arrow, command=lambda k=key: self.sort_by(k))
         tree.heading("status", text="Status")
         query = self.search.get().strip()
+        who = self.character.get()
         rows = [r for r in self.rows.values() if (not self.hide.get() or not r.done)
+                and (who == "All characters" or who in r.contributors)
                 and (not self.listed.get() or r.listed)
                 and self.kind.get() in ("All kinds", r.group) and (not query or r.matches(query))]
         self.picks = legacy.quickest(rows)
@@ -232,6 +242,12 @@ class LegacyPage(ttk.Frame):
             text.insert("end", label, ("link", tag))
 
         self.quick.configure(text=("▾  " if self.expanded else "▸  ") + "Quickest points next")
+        who = self.character.get()
+        if who != "All characters":
+            put(f"{who} · Legacy allocation\n", "head")
+            for line in legacy.allocation(self.state, who):
+                put(line + "\n")
+            put("Includes probable contributions and area sightings. Totals are account-wide.\n\n", "dim")
         if self.expanded:
             put("Fewest criteria left, then most points.\n", "dim")
             for r in self.picks:
@@ -252,9 +268,12 @@ class LegacyPage(ttk.Frame):
             put(f"\n{row.group}  ·  #{row.id}\n", "dim")
             if row.description:
                 put("\n" + row.description + "\n")
-            if row.best and not row.links:
-                put("\nClosest character   " + row.best + "\n")
-            targets = [(label, target) for label, target in row.links if target[0] != "zone"]
+            if row.candidate and not row.done:
+                put("\nBest placed   ", "head")
+                link(row.best, ("character", row.candidate))
+                put("\n")
+            targets = [(label if target[0] != "plan" else "Profession plan", target)
+                       for label, target in row.links if target[0] not in ("zone", "character")]
             if targets:
                 put("\nWhere to go\n", "head")
                 for i, (label, target) in enumerate(targets):
@@ -269,8 +288,14 @@ class LegacyPage(ttk.Frame):
                 put(label + "    ", "done" if done is True else "dim")
                 put(legacy.string(c.get("text")) or f"Criterion {c['index']}")
                 put("  " + legacy.quantity(c) + "\n", "dim")
+                if c.get("quantity") != 0 or done or c.get("evidence") != "unknown":
+                    put("      " + c.get("evidence", "unknown") + "\n",
+                        "done" if c.get("evidence", "").startswith("Recorded") else "dim")
             if not row.criteria or row.total > len(row.criteria):
-                put("No further criteria recorded.\n", "dim")
+                if not row.criteria and row.done:
+                    put("Completed · " + row.evidence + "\n", "done")
+                else:
+                    put("No further criteria recorded.\n", "dim")
             if row.group == "Exploration" and row.places:
                 put("\nExplore by zone\n", "head")
                 put("Area sightings are per character. Only the game awards account credit.\n", "dim")
@@ -289,7 +314,7 @@ class LegacyPage(ttk.Frame):
                 if "x" in p and "y" in p:
                     put("  %.1f, %.1f" % (100*p["x"], 100*p["y"]), "dim")
                 if p["kind"] == "explore":
-                    seen = [name for name, ids in legacy.table(self.state.get("explored")).items()
+                    seen = [legacy.short(name) for name, ids in legacy.table(self.state.get("explored")).items()
                             if isinstance(name, str) and legacy.table(ids).get(p["id"]) is True]
                     if seen:
                         put("   Seen by " + ", ".join(sorted(seen)), "done")

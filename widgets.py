@@ -7,6 +7,58 @@ from tkinter import ttk
 import theme
 
 
+def wrap_controls(bar, *groups):
+    """Wrap left-packed controls at group boundaries, keeping labels with their inputs."""
+    controls = bar.pack_slaves()
+    assert sum(groups) == len(controls)
+    blocks = []
+    for count in groups:
+        frame = ttk.Frame(bar)
+        frame.lower()  # Controls belong to the bar, above their layout frames.
+        for child in controls[:count]:
+            opts = child.pack_info()
+            child.pack_forget()
+            child.pack(in_=frame, side="left", padx=opts["padx"])
+        del controls[:count]
+        blocks.append(frame)
+
+    rows = []
+    layout = None
+
+    def reflow(_event=None):
+        nonlocal layout
+        width = bar.winfo_width()
+        if width <= 1:
+            return
+        used = 0
+        starts = [0]
+        for i, block in enumerate(blocks):
+            need = block.winfo_reqwidth()
+            if used and used + need > width:
+                starts.append(i)
+                used = 0
+            used += need
+        if starts == layout:
+            return
+        layout = starts
+        for block in blocks:
+            block.pack_forget()
+        while len(rows) < len(starts):
+            rows.append(ttk.Frame(bar))
+            rows[-1].lower()
+        for row in rows:
+            row.pack_forget()
+        for index, first in enumerate(starts):
+            row = rows[index]
+            row.pack(fill="x", pady=(2 if index else 0, 0))
+            for block in blocks[first:starts[index + 1] if index + 1 < len(starts) else None]:
+                block.pack(in_=row, side="left")
+
+    bar.bind("<Configure>", reflow, add="+")
+    bar.bind("<Map>", lambda e: bar.after_idle(reflow), add="+")
+    return reflow
+
+
 class UpdateBar(ttk.Frame):
     """One toolbar neighbour. Each update owns only its numbered row."""
 
