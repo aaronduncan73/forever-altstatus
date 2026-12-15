@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.56.0
 
 - Fixed quest chain links that left the previous quest on screen when its
   reputation rewards included fractions. Chains now mark the current step,
