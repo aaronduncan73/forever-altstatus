@@ -1725,6 +1725,7 @@ def _load_all(sv_dir):
         "quest_logs": collect_quest_logs(sv_dir, questie),
         "quest_progress": collect_quest_progress(fas),
         "taxi": collect_taxi(fas),
+        "legacy": fas["legacy"] if isinstance(fas.get("legacy"), dict) else {},
         "journeys": collect_journeys(sv_dir, questie),
         "mail": collect_mail(sv_dir),
     }

@@ -1,0 +1,237 @@
+"""Legacy catalogue, SavedVariables, suggestions and real Tk controls."""
+import json
+import shutil
+from pathlib import Path
+import tempfile
+import tkinter as tk
+import unittest
+from unittest.mock import Mock
+
+import altdata
+import companion
+import legacy
+import legacydata
+from legacyui import LegacyPage
+from tools import make_legacy
+
+
+SOURCE = """-- Source snapshot: 2026-12-15
+local _, ns = ...
+ns.Data = {
+    build = "1.60.1.71427",
+    rewards = { [1] = true, [2] = true, [3] = true },
+    feeds = { [99] = { 1 } },
+    zones = {
+        [1411] = {
+            { achievement = 99, criteria = 55, key = "area", kind = "explore", x = 0.4, y = 0.7 },
+            { achievement = 99, criteria = 56, kind = "explore" },
+        },
+    },
+    completion = {
+        [1411] = {
+            areas = { { key = "area", name = "Razor Hill" },
+                      { achievement = 99, criteria = 56, name = "Town" } },
+            dungeons = { { name = "Ragefire Chasm", refs = { { 2, 21 } } } },
+            raids = { { name = "Barrow Deeps", bosses = {
+                { name = "Chillhowl", refs = { { 3, 31 } } },
+            } } },
+        },
+    },
+}
+"""
+
+SAVED = """ForeverAltStatusDB = {
+    legacy = {
+        who = "Ada", updated = 1797296400,
+        listed = { [1] = true, [2] = true },
+        achievements = {
+            [1] = { name = "Explore", points = 20, done = false, count = 2,
+                    criteria = { { text = "Area", done = true, quantity = 1, required = 1 } } },
+            [2] = { name = "Dungeon", done = true, date = "2026-12-15", points = 5 },
+            [3] = { name = "Raid", done = false, points = 90 },
+        },
+    },
+}
+"""
+
+
+def state_for(*items):
+    records = {}
+    for i, (name, kind, points, left) in enumerate(items, 1):
+        criteria = {j: {"done": j > left, "kind": kind, "text": name} for j in range(1, 4)}
+        records[i] = dict(name=name, done=not left, points=points, criteria=criteria)
+    data = dict(rewards=list(records), feeds={}, places=[], factions={})
+    return data, dict(achievements=records, who="Ada", updated=1797296400)
+
+
+class CatalogueTests(unittest.TestCase):
+    def test_references_and_coordinates_survive_conversion(self):
+        data = legacydata.parse(SOURCE)
+        self.assertEqual(data["rewards"], [1, 2, 3])
+        self.assertEqual(data["feeds"], {"99": [1]})
+        self.assertIn("addon.rewards = {", make_legacy.ids(data))
+        self.assertIn("    99,", make_legacy.ids(data))
+        rows = legacy.challenges(data, {})
+        self.assertEqual(rows[0].places[0]["name"], "Razor Hill")
+        self.assertEqual(rows[0].places[1]["name"], "Town")
+        self.assertTrue(rows[0].matches("razor hill"))
+        self.assertEqual(rows[0].places[0]["x"], 0.4)
+        self.assertEqual(rows[1].places[0]["dungeon"], "Ragefire Chasm")
+        self.assertTrue(rows[2].places[0]["raid"])
+        self.assertTrue(all(r.status == "Unknown" for r in rows))
+
+    def test_newer_wrapped_addon_and_safe_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "LegacyForever/Data/Legacy.lua"
+            path.parent.mkdir(parents=True)
+            bundle = Path(tmp) / "legacy.json"
+            bundle.write_text(json.dumps(legacydata.parse(SOURCE)), encoding="utf-8")
+            for version, expected in (("71426", "Bundled"), ("71428", "Legacy Forever")):
+                path.write_text("local wrapper = function(...)\n" + SOURCE.replace("71427", version)
+                                + "\nend wrapper(...)", encoding="utf-8")
+                self.assertEqual(legacydata.catalogue(tmp, bundle)[1], expected)
+            path.write_text(SOURCE.replace("true", "run()"), encoding="utf-8")
+            self.assertEqual(legacydata.catalogue(tmp, bundle)[1], "Bundled")
+
+    def test_shipped_ids_and_licence(self):
+        data, source = legacydata.catalogue()
+        self.assertEqual(source, "Bundled")
+        self.assertGreaterEqual(len(data["rewards"]), 130)
+        self.assertGreaterEqual(len(data["feeds"]), 46)
+        addon = Path(companion.bundled_dir())
+        self.assertEqual((addon / "LegacyIDs.lua").read_text(encoding="utf-8"), make_legacy.ids(data))
+        for name in ("LICENSE", "NOTICE.txt"):
+            self.assertTrue((legacydata.BUNDLE.parent / name).is_file())
+
+    def test_installer_offers_upgrade_in_sandbox(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            sv = Path(tmp) / "_forever_/WTF/Account/Ada/SavedVariables"
+            sv.mkdir(parents=True)
+            target = Path(tmp) / "_forever_/Interface/AddOns/ForeverAltStatus"
+            target.mkdir(parents=True)
+            (target / "ForeverAltStatus.toc").write_text("## Version: 1.5.0\n", encoding="utf-8")
+            self.assertEqual(companion.status(sv)["state"], "older")
+            self.assertEqual(companion.install(sv)["installed"], companion.version(companion.bundled_dir()))
+            self.assertTrue((target / "LegacyIDs.lua").is_file())
+            self.assertEqual(list(sv.iterdir()), [])
+
+    def test_partial_saved_record_and_missing_section(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copytree(Path(__file__).parent / "sample-sv", tmp, dirs_exist_ok=True)
+            (Path(tmp) / "DataStore_Characters.lua").write_text(
+                'DataStore_Characters_Info = {{name="Ada",BaseInfo=3117},{name="Bram",BaseInfo=2236}}',
+                encoding="utf-8")
+            self.assertEqual(altdata.load_all(tmp)["legacy"], {})
+            (Path(tmp) / "ForeverAltStatus.lua").write_text(SAVED, encoding="utf-8")
+            state = altdata.load_all(tmp)["legacy"]
+        rows = legacy.challenges(legacydata.parse(SOURCE), state)
+        self.assertIn("Ada", legacy.recorded(state))
+        self.assertEqual(rows[0].progress, "1/2 +")
+        self.assertEqual(rows[1].date, "2026-12-15")
+        self.assertEqual(rows[2].status, "Unlisted")
+        self.assertIn("5 / 25 Legacy points", legacy.totals(rows))
+        self.assertFalse(legacy.quickest(rows))
+
+    def test_unconfirmed_scope_never_adds_two_reward_sets(self):
+        data, state = state_for(("Ada", 7, 20, 1), ("Bram", 7, 20, 1))
+        state["scopeKnown"] = False
+        rows = legacy.challenges(data, state)
+        self.assertFalse(legacy.quickest(rows))
+        self.assertNotIn("40", legacy.totals(rows))
+
+    def test_missing_criteria_and_variant_scope(self):
+        data = legacydata.parse(SOURCE)
+        state = {"achievements": {1: {"done": False, "count": 1, "points": 20},
+                                  2: {"criteria": {1: None}}, 3: False}}
+        rows = legacy.challenges(data, state)
+        self.assertEqual(rows[0].progress, "0/1 +")
+        self.assertEqual(rows[2].status, "Unknown")
+        self.assertFalse(legacy.quickest(rows))
+        state["scopeKnown"] = False
+        self.assertIn("pending", legacy.totals(legacy.challenges(data, state)))
+
+    def test_ranking_uses_remaining_then_points_and_caps_five(self):
+        data, state = state_for(("First", 0, 20, 2), ("Second", 7, 5, 1), ("Third", 5, 10, 1),
+                                ("Done", 43, 100, 0), ("Unknown", 27, None, 1),
+                                ("Fourth", 27, 8, 2), ("Fifth", 27, 6, 2), ("Sixth", 27, 2, 2))
+        self.assertEqual([r.id for r in legacy.quickest(legacy.challenges(data, state))], [3, 2, 1, 6, 7])
+
+    def test_all_groups_and_best_eligible_character(self):
+        data, state = state_for(("Explore", 43, 5, 2), ("Dungeon", 165, 5, 2), ("Rare", 0, 5, 1),
+                                ("Quest", 27, 5, 1), ("Alchemy", 7, 10, 1), ("Mage", 5, 5, 2),
+                                ("Stormwind", 46, 5, 1), ("Unknown", 99, 5, 2))
+        people = {"Ada": {"level": 48, "class": "Mage"}, "Bram": {"level": 59, "class": "Warrior"}}
+        ranks = {"Ada": {"Alchemy": (240, 300)}, "Bram": {"Alchemy": (275, 300)}}
+        rows = legacy.challenges(data, state, people, ranks, {72: "Stormwind"})
+        self.assertEqual(tuple(r.group for r in rows), legacy.GROUPS)
+        self.assertIn("Bram", rows[4].best)
+        self.assertIn("Ada", rows[5].best)
+        self.assertEqual(rows[6].links[0][1], ("reputation", "Stormwind", 72))
+
+    def test_gathering_without_a_route_names_the_alt_without_a_dead_link(self):
+        data, state = state_for(("Mining", 7, 5, 1))
+        rows = legacy.challenges(data, state, {"Bram": {}}, {"Bram": {"Mining": (274, 300)}})
+        self.assertIn("Bram", rows[0].best)
+        self.assertFalse(rows[0].links)
+
+    def test_links_resolve_only_available_instances(self):
+        rows = legacy.challenges(legacydata.parse(SOURCE), {}, instances={"Barrow Deeps": True})
+        self.assertIn(("Durotar", ("zone", "Durotar")), rows[0].links)
+        self.assertIn(("Barrow Deeps", ("instance", "Barrow Deeps", True)), rows[2].links)
+        self.assertFalse(any(t[0] == "instance" for _, t in rows[1].links))
+
+
+class PageTests(unittest.TestCase):
+    def setUp(self):
+        try:
+            self.root = tk.Tk()
+        except tk.TclError:
+            self.skipTest("Needs a display")
+        self.addCleanup(self.root.destroy)
+        self.errors = []
+        self.root.report_callback_exception = lambda typ, exc, tb: self.errors.append(exc)
+        self.root.geometry("900x430")
+        self.follow = Mock()
+        self.page = LegacyPage(self.root, self.follow)
+        self.page.pack(fill="both", expand=True)
+
+    def settle(self):
+        self.root.update()
+        if self.errors:
+            raise self.errors[0]
+
+    def test_no_data_filter_sort_collapse_and_keyboard_link(self):
+        page = self.page
+        page.load(legacy.challenges(legacydata.parse(SOURCE), {}), {}, "Bundled")
+        self.settle()
+        self.assertIn("log in", page.info.cget("text"))
+        self.assertEqual(len(page.rows), 3)
+        self.assertGreater(page.detail.winfo_width(), 200)
+        page.step(1)
+        page.activate(Mock(keysym="Return"))
+        self.follow.assert_called_once_with(("zone", "Durotar"))
+        page.kind.set("Dungeons and raids")
+        page.tree.focus("Dungeons and raids")
+        page.toggle_group(None)
+        page.sort_by("points")
+        self.settle()
+        self.assertFalse(page.tree.item("Dungeons and raids", "open"))
+        self.assertFalse(page.tree.exists("1"))
+
+    def test_quick_links_and_filtered_rows(self):
+        page = self.page
+        data, state = state_for(("Ada", 7, 5, 2), ("Bram", 7, 10, 1), ("Finished", 7, 20, 0))
+        page.load(legacy.challenges(data, state), state, "Bundled")
+        page.hide.set(True)
+        page.sort_by("points")
+        self.settle()
+        self.assertEqual(page.tree.get_children("Professions"), ("2", "1"))
+        page.sort_by("progress")
+        self.assertEqual(page.tree.get_children("Professions"), ("2", "1"))
+        page.search.set("Ada")
+        self.settle()
+        self.assertEqual([r.id for r in page.picks], [1])
+        self.assertEqual(page.selected, "1")
+        page.search.set("no matches")
+        self.settle()
+        self.assertIn("No matches", page.detail.get("1.0", "end"))

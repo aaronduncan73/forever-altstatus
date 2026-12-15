@@ -429,6 +429,7 @@ def launch(sv_dir):
     quest_logs = loaded["quest_logs"]
     quest_progress = loaded.get("quest_progress") or {}
     taxi = loaded.get("taxi") or {}
+    legacy_state = loaded.get("legacy") or {}
     journeys = loaded.get("journeys") or {}
     mail = loaded["mail"]
 
@@ -518,11 +519,15 @@ def launch(sv_dir):
         if not labels:
             return
         width = notebook.winfo_width() - 16
-        used = sum(measure(label, 0, True) for label in labels)
+        offset = 0
+        used = sum(measure(label, offset, True) for label in labels)
+        while used + 8 * len(labels) > width and theme.SIZE + offset > 9:
+            offset -= 1
+            used = sum(measure(label, offset, True) for label in labels)
         padding = max(1, min(16, (width - used) // (2 * len(labels)) - 3))
-        if padding != tab_padding:
-            tab_padding = padding
-            tab_style.configure("Main.TNotebook.Tab", padding=(padding, 6))
+        if (padding, offset) != tab_padding:
+            tab_padding = padding, offset
+            tab_style.configure("Main.TNotebook.Tab", padding=(padding, 6), font=theme.font(offset, True))
 
     notebook.bind("<Configure>", fit_tabs)
     main_split.add(notebook, weight=1)
@@ -3467,6 +3472,9 @@ def launch(sv_dir):
         if gear.get("guild"):
             line += "  <%s>" % gear["guild"]
         parts.append((line + "\n", "dim"))
+        if legacy_state.get("achievements"):
+            parts.append(("Account Legacy · " + legacy.recorded(legacy_state) + "\n",
+                          "link", ("call", return_to_legacy)))
         parts.append(("%s\n" % ("Online now" if row.get("online") else
                                  "Logged out %s ago, at %s" % (
                                      altstatus.dur(row["offline_seconds"]),
@@ -10026,8 +10034,70 @@ def launch(sv_dir):
     market_tab.tree.bind("<ButtonRelease-1>", market_column_resized, add="+")
 
     # ---- going from one tab to another ------------------------------------
+    # ---- Account Legacy ---------------------------------------------------
+    import legacy
+    import legacydata
+    from legacyui import LegacyPage
+
+    def return_to_legacy():
+        clear_alert_return()
+        close_drawer()
+        notebook.select(legacy_page)
+        legacy_page.tree.focus_set()
+
+    def follow_legacy(target):
+        kind, value = target[:2]
+        close_drawer()
+        clear_alert_return()
+        nav["stack"].append((("legacy",), "Legacy", return_to_legacy))
+        if kind == "zone":
+            open_outdoor(zone=value, who=current_character())
+        elif kind == "instance":
+            open_dungeon_named(value, target[2])
+        elif kind == "reputation":
+            open_reputation(value, None, target[2])
+        elif kind == "plan":
+            open_plan(value, target[2])
+        elif kind == "character":
+            go_to(chars_tab.frame, value)
+            select_row(chars_tab, value)
+        if notebook.select() != str(legacy_page):
+            nav["stack"].clear()
+            nav["alert_tab"] = notebook.select(), return_to_legacy
+            alert_back.configure(text="‹  Back to Legacy")
+            alert_back.pack(before=main_split, anchor="w", padx=8)
+
+    legacy_page = LegacyPage(notebook, follow_legacy)
+    notebook.add(legacy_page, text="Legacy")
+    add_help(legacy_page, "Account Legacy",
+             "Update ForeverAltStatus to 1.6.0, log in and log out or /reload, then press F5. "
+             "The client lists one reward set. Listed only hides other variants. A plus means "
+             "the record is incomplete. Missing points are never treated as zero.")
+    add_help(legacy_page, "Quickest points next",
+             "Click a heading to sort within groups. The shortlist follows your filters. "
+             "It compares remaining criteria, not play time. The suggested character is the "
+             "highest matching level or profession rank among the characters in view. "
+             "Choose a link for details and use Back or Alt+Left to return.")
+    legacy_dirty = True
+
+    def fill_legacy():
+        nonlocal legacy_dirty
+        if not legacy_dirty or notebook.select() != str(legacy_page):
+            return
+        try:
+            data, source = legacydata.catalogue(game_addons)
+        except (OSError, ValueError):
+            legacy_page.info.configure(text="Legacy catalogue unavailable. Restore data/legacy and refresh.")
+            return
+        instances = {e["name"]: False for e in dungeon_list()}
+        instances.update({r[0]: True for r in instanceref.RAIDS.values()})
+        people = {name: by_name[name] for name in visible()}
+        rows = legacy.challenges(data, legacy_state, people, prof_rows, factions, instances)
+        legacy_page.load(rows, legacy_state, f"{source} {data['snapshot']}")
+        legacy_dirty = False
+
     def go_to(frame, who):
-        """Show `who` on the Equipment or Zones tab."""
+        """Show `who` on a character-aware tab."""
         choose_character(who)
         if notebook.select() == str(frame):
             on_tab_changed()
@@ -10039,7 +10109,9 @@ def launch(sv_dir):
         if nav.get("alert_tab") and nav["alert_tab"][0] != tab:
             clear_alert_return()
         who = current_character()
-        if tab == str(zone_frame):
+        if tab == str(legacy_page):
+            fill_legacy()
+        elif tab == str(zone_frame):
             if who and who != zone_picked():
                 select_in(zone_chooser, who)
             if zone_picked() != focus["zones"]:
@@ -10353,6 +10425,8 @@ def launch(sv_dir):
         show_empty(market_tab.body, None if market else "market")
 
     def refresh():
+        nonlocal legacy_dirty
+        legacy_dirty = True
         who = current_character()
         if who:
             focus["key"] = char_key(who)  # upgrade a provisional name after Refresh
@@ -10377,6 +10451,7 @@ def launch(sv_dir):
         fill_bags()
         fill_items()
         fill_market()
+        fill_legacy()
         mark_empty_tabs()
 
     def set_all(value):
@@ -11027,7 +11102,7 @@ def launch(sv_dir):
         nonlocal prof_from_skillet, recipes, item_names, vendor_ids, vendor_prices
         nonlocal vendor_seen
         nonlocal factions, reps, faction_groups, skills, bags, quest_logs, mail, market
-        nonlocal quest_progress, taxi
+        nonlocal quest_progress, taxi, legacy_state
         nonlocal catalog, journeys
         old_profs = prof_names
         characters = fresh["characters"]
@@ -11046,6 +11121,7 @@ def launch(sv_dir):
         quest_logs = fresh["quest_logs"]
         quest_progress = fresh.get("quest_progress") or {}
         taxi = fresh.get("taxi") or {}
+        legacy_state = fresh.get("legacy") or {}
         journeys = fresh.get("journeys") or {}
         mail = fresh["mail"]
         by_name = {short(r["name"]): r for r in characters}

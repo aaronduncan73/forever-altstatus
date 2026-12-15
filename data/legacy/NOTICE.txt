@@ -1,0 +1,11 @@
+Legacy Forever by cjber and contributors · GPL-3.0-or-later
+Source https://github.com/cjber/legacy-forever/tree/21fe42e95efe531a8463f737667b49602401ae5e
+Client build 1.60.1.71427 · snapshot 2026-12-15
+Blizzard Entertainment game data via https://wago.tools/db2/
+Legacy Forever's own reviewed location facts are included in its data.
+See upstream THIRD_PARTY.md. No other addons or terrain artwork included.
+
+Derived files are legacy.json and addon/ForeverAltStatus/LegacyIDs.lua.
+Regenerate from that commit with python tools/make_legacy.py ../legacy-forever
+The converter selects reward and supporting IDs, joins area and instance
+names to objectives and retains known zone coordinates and faction names.

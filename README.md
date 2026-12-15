@@ -80,6 +80,7 @@ check** in the window shows which were found.
 | **Questie** | For upgrades and Zones | Which quests each character has already done, when each quest was taken and handed in (its journey, for quest times), and the quest database (`QuestieDB`) with quest rewards, levels, zones, quest XP and where every quest giver, monster and quest object is. Also where recipe items are sold or drop, for the Market tab. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances (`AtlasLootClassic_DungeonsAndRaids`). |
 | **Dungeon Journal** (ForeverDungeonJournal) | For the Dungeons tab | Each dungeon's bosses, loot, quests (where they start and end) and maps with boss positions, and the walking paths to entrances. Read from your copy each time; nothing of it is copied or bundled. Without it the Dungeons tab uses AtlasLoot and Questie, with no maps. |
+| **Legacy Forever** | Optional | Reward IDs and locations are bundled. A newer compatible snapshot can replace them at runtime. ForeverAltStatus 1.6.0 records progress. |
 | **OpenMap** | Optional | Flight points, boats, place names and terrain for entrance and outdoor maps. Its data comes with the program (`data/openmap`); an installed copy is read instead in case it's newer. |
 | **SkillUp Forever** | Optional | When each recipe can be learned (trainer and fee, or recipe item) and its skill-up colours, from Forever's own game data. Read from your copy; nothing of it is bundled. |
 | **Skillet** | Optional | Which reagents vendors sell, and recipe names, reagents and colour levels for characters the companion addon hasn't seen yet. |
@@ -146,6 +147,15 @@ from a command prompt, `--sv "D:\...\SavedVariables"` reads another folder.
 
 Double-click **Forever Alt Status.exe** for the window. The window has these tabs:
 
+- **Legacy** shows account challenges. Update the companion to 1.6.0, log in,
+  log out or `/reload`, then press F5. Until a scan, the catalogue uses IDs
+  for missing titles. The client supplies names, criteria and Legacy currency.
+  **Listed only** hides variants outside the game's list. The account totals
+  exclude those variants regardless of the filters. A plus indicates an incomplete
+  read. Sort within a group by clicking a heading. **Quickest points next**
+  ranks open challenges with complete criteria by fewest left, then most points.
+  A criterion can still take a long time. Character hints use visible alts.
+  Follow a link, then use Back or Alt+Left to return.
 - **Characters**: level, XP and XP to the next level, rested (stored, estimated now, and how
   long until it is full), gold, played, where they're parked, in class colours. An **alerts**
   strip on top lists mail running out within 3 days, bags with 3 or fewer free slots, a
@@ -552,6 +562,8 @@ builds them.
 | `routeorder.py` | The boss order behind each Default route. |
 | `gamecasc.py`, `mapdb.py`, `gamemaps.py` | Game maps: read the local game archives and map tables, and build the cached pictures. |
 | `worldmap.py` | The World map. |
+| `legacy.py`, `legacyui.py`, `legacydata.py` | Account Legacy, suggestions, display and offline catalogue reader. |
+| `tools/make_legacy.py`, `data/legacy/` | Generates the reward catalogue and companion ID lists. See NOTICE.txt for the pinned source. |
 | `voidquest.py` | Reputation unlocks and Spells to train, from the bundled VoidQuest data. |
 | `companion.py` | Installs and updates the companion addon. |
 | `identity.py`, `inventory.py`, `search.py`, `profplan.py`, `profroutes.py`, `carryover.py` | Character keys, bags and bank, search, the profession planner and its routes, and Bring settings from another copy. |
@@ -575,4 +587,9 @@ The reputation rewards and class trainer data in `data/voidquest` come from Void
 VoidDB (GPL-3.0; see `data/voidquest/LICENSE` and `NOTICE.txt` for its own sources and
 credits).
 
-These are separate data files; the program itself stays MIT.
+The catalogue in `data/legacy` and `addon/ForeverAltStatus/LegacyIDs.lua` are derived
+from [Legacy Forever](https://github.com/cjber/legacy-forever) by cjber and contributors
+(GPL-3.0-or-later). The client tables come from Blizzard Entertainment via
+[wago.tools](https://wago.tools/). See `data/legacy/LICENSE` and `NOTICE.txt`.
+
+These are separate data files. The program itself stays MIT.

@@ -13,6 +13,7 @@
 --
 -- Saved as ForeverAltStatusDB = {
 --   v = 1,
+--   legacy = { updated, who, achievements = { [id] = { name, points, done, date, criteria } }, explored },
 --   vendor = { [itemID] = { name, price (copper per purchase), stack, vendor, zone, seen } },
 --            (the cheapest quote below, kept here for older readers)
 --   quotes = { [itemID] = { [vendor key] = { name, price, stack, vendor, zone, seen } } },
@@ -554,7 +555,120 @@ local function Soon(key, fn, delay)
     if C_Timer and C_Timer.After then C_Timer.After(delay or 0.5, run) else run() end
 end
 
+---------------------------------------------------------------------------
+-- Legacy. The client lists one of two reward sets. Never add the hidden
+-- variant to the balance, or use ordinary achievement points as Legacy points.
+---------------------------------------------------------------------------
+local _, legacyIDs = ...
+local listed
+local function Safe(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, value = pcall(fn, ...)
+    if ok and not secret(value) then return value end
+end
+
+local function ListedRewards()
+    if listed then return listed end
+    local categories = Safe(GetCategoryList)
+    if type(categories) ~= "table" then return end
+    local found, wanted = {}, {}
+    for _, id in ipairs(legacyIDs.rewards) do wanted[id] = true end
+    for _, category in ipairs(categories) do
+        local n = Num(Safe(GetCategoryNumAchievements, category))
+        if not n then return end
+        for index = 1, n do
+            local id = Num(Safe(GetAchievementInfo, category, index))
+            if not id then return end
+            if wanted[id] then found[id] = true end
+        end
+    end
+    if next(found) then listed = found end
+    return listed
+end
+
+local function ReadReward(id, records, visible)
+    local ok, key, name, ordinary, done, month, day, year, description = pcall(GetAchievementInfo, id)
+    if not ok or Num(key) ~= id or not Str(name) then return false end
+    local row = records[id] or {}
+    records[id] = row
+    row.name = name
+    row.description = Str(description) or row.description
+    row.achievementPoints = Num(ordinary) or row.achievementPoints
+    if C_Traits then
+        local points = Num(Safe(C_Traits.GetTraitCurrencyForAchievement, 4225, id))
+        if points and points > 0 then row.points = points end
+    end
+    if not secret(done) and type(done) == "boolean" then
+        row.done = row.done or done
+        if done and Num(year) and Num(month) and Num(day) and month > 0 and day > 0 then
+            row.date = string.format("%04d-%02d-%02d", year < 100 and year + 2000 or year, month, day)
+        end
+    end
+    local n = Num(Safe(GetAchievementNumCriteria, id))
+    if not n then return true end
+    row.count = math.max(row.count or 0, n)
+    row.criteria = row.criteria or {}
+    for i = 1, n do
+        local got, text, kind, complete, amount, required, _, _, asset, _, cid =
+            pcall(GetAchievementCriteriaInfo, id, i)
+        if got and (Str(text) or Num(cid) or Num(kind)) then
+            local c = row.criteria[i] or {}
+            c.id = Num(cid) or c.id
+            c.text = Str(text) or c.text
+            c.kind = Num(kind) or c.kind
+            c.asset = Num(asset) or c.asset
+            if not secret(complete) and type(complete) == "boolean" then
+                c.done = c.done or complete
+            end
+            if Num(amount) then c.quantity = math.max(c.quantity or 0, amount) end
+            if Num(required) and required > 0 then c.required = required end
+            row.criteria[i] = c
+        end
+    end
+    return true
+end
+
+local function ScanLegacy()
+    if not legacyIDs or not legacyIDs.rewards or not GetAchievementInfo then return end
+    local ok, first, last = pcall(UnitName, "player")
+    local stamp = Num(Safe(time))
+    if not ok or not Str(first) or not stamp then return end
+    local who = Str(last) and first .. " " .. last or first
+    local db = DB()
+    local state = type(db.legacy) == "table" and db.legacy or {}
+    state.achievements = state.achievements or {}
+    state.explored = state.explored or {}
+    local visible = ListedRewards()
+    local found = false
+    for _, id in ipairs(legacyIDs.rewards) do
+        if ReadReward(id, state.achievements, visible) then found = true end
+    end
+    if not found then return end
+    -- Supporting exploration is character evidence, not account credit.
+    local seen = state.explored[who] or {}
+    for _, id in ipairs(legacyIDs.support) do
+        local n = Num(Safe(GetAchievementNumCriteria, id)) or 0
+        for index = 1, n do
+            local got, _, kind, done, _, _, _, _, _, _, cid = pcall(GetAchievementCriteriaInfo, id, index)
+            if got and Num(kind) == 43 and not secret(done) and done and Num(cid) then seen[cid] = true end
+        end
+    end
+    state.explored[who] = seen
+    -- Keep all historical records, but total only a complete client listing.
+    if visible then state.listed = visible end
+    state.scopeKnown = state.listed ~= nil
+    state.updated, state.who = stamp, who
+    db.legacy = state
+end
+
+local function QueueLegacy()
+    if not pcall(Soon, "legacy", function() pcall(ScanLegacy) end, 5) then
+        pending.legacy = nil
+    end
+end
+
 local function SavePlayed()
+    if pending.legacy then pcall(ScanLegacy) end
     pcall(ScanQuests)
     if not played then return end
     local c = Me()
@@ -583,7 +697,10 @@ end
 -- Events
 ---------------------------------------------------------------------------
 local handlers = {
+    ACHIEVEMENT_EARNED = QueueLegacy,
+    CRITERIA_UPDATE = QueueLegacy,
     PLAYER_LOGIN = function()
+        QueueLegacy()
         Soon("skills", ScanSkills, 3)
         Soon("played", AskPlayed, 10)
         Soon("quests", ScanQuests, 5)

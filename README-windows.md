@@ -89,6 +89,15 @@ pictures or stats for items it hasn't downloaded before.
 - **wowhead.com**: item icons, names and tooltips, and spell names for Spells to train. Untick
   **Data > Download icons and names automatically** to fetch them only when you ask.
 
+## Legacy
+
+Update the companion addon to 1.6.0, log in and then log out or use `/reload`.
+Press F5 in the app. The Legacy tab lists account rewards and shows which
+ones have the fewest criteria left. Select **Listed only** to hide alternate
+versions. Click a destination and use Back to return. Without a scan the
+catalogue still shows challenge IDs. The bundled catalogue comes from
+Legacy Forever by cjber and contributors (see `data/legacy/NOTICE.txt`).
+
 ## Good to know
 
 - Each tab has a **?** button beside Refresh that explains it. If a tab is empty, it
