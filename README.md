@@ -56,7 +56,7 @@ Start menu folder and pin it again once. If two entries have the same name,
 use **Open file location** and check the shortcut targets **Forever Alt Status.exe**.
 A shortcut to Python opens the separate source copy.
 
-**Updates:** it checks for a new version when it starts (once a day; turn that off in
+**Updates:** it checks for a new version when it starts (turn that off in
 **View > Settings**), or use **Help > Check for updates**. When one is out, a line under the
 toolbar offers **Update now**, **Not now** or **Skip this version**, with a **What's new**
 link. In an installed copy, **Update now** downloads the new installer, closes the program,
@@ -441,7 +441,7 @@ Saved routes live in the notes file.
   `altstatus-error.log`. Smaller problems the window works around (an icon that won't
   open, a site that's offline) are written there too; **Help > Open the error log** shows it.
 - **Help > Check for updates** compares your version with the latest release on GitHub
-  (also checked when it starts, once a day, unless turned off in View > Settings) and
+  (also checked each time it starts, unless turned off in View > Settings) and
   shows the update line under the toolbar, and **Help > Open the download page** goes
   there. **Skip this version** only quietens the startup check. **Help > Report a problem...** opens a
   new GitHub issue with the version filled in.

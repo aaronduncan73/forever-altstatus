@@ -10514,10 +10514,8 @@ def launch(sv_dir):
         open_download_page()
 
     def startup_update_check():
-        """Once a day at most, when "Check for updates when it starts" is on."""
+        """Every start, when "Check for updates when it starts" is on."""
         if not settings.get("check_updates_on_start", True):
-            return
-        if time.time() - float(settings.get("last_update_check") or 0) < 20 * 3600:
             return
         check_updates(quiet=True)
 
@@ -11129,7 +11127,7 @@ def launch(sv_dir):
         def toggle_updates():
             settings["check_updates_on_start"] = bool(updates_var.get())
             save_settings(settings)
-        tick("Check for a new version when it starts (once a day)", updates_var, toggle_updates)
+        tick("Check for a new version when it starts", updates_var, toggle_updates)
         if wowhead:
             tick("Download icons and names automatically", auto_var, toggle_auto)
         if armory:

@@ -25,7 +25,7 @@ Click **More info**, then **Run anyway**. You only need to do this once.
 Moving from an unzipped copy to the installer? **Data > Bring settings from another
 copy...** copies your settings, notes, routes, map pictures and caches across.
 
-**Updates:** the program checks for a new version when it starts (once a day; turn it off
+**Updates:** the program checks for a new version when it starts (turn it off
 in **View > Settings**). When one is out, a line under the toolbar offers **Update now**,
 **Not now** or **Skip this version**. In an installed copy, **Update now** updates it and
 opens it again; your settings stay. The portable copy opens the download page: unzip the

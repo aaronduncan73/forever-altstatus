@@ -1,5 +1,10 @@
 # What's new
 
+## Unreleased
+
+- The update check now runs every time the app starts (it was at most once
+  a day), so a new version shows the Update now bar straight away.
+
 ## 1.53.0
 
 - Bags & Mail shows letters and attachments alongside bags and bank.
