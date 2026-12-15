@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.53.0
 
 - Bags & Mail shows letters and attachments alongside bags and bank.
   Click a mail alert, the Mail heading in a character summary or a mail
