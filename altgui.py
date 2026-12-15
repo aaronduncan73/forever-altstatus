@@ -48,6 +48,7 @@ import companion                                        # noqa: E402
 import instanceref
 import identity                                         # noqa: E402
 import tabpark                                          # noqa: E402
+import skillup                                          # noqa: E402
 import profplan                                         # noqa: E402
 import search as finder                                 # noqa: E402
 from altdata import (                                  # noqa: E402
@@ -7669,9 +7670,8 @@ def launch(sv_dir, session=None):
     plan_holdings_ids = {}
     plan_recipe_ids = {}
 
-    def vendor_each(route, key):
-        item_id = plan_holdings_ids.get(key)
-        each = vendor_prices.get(item_id) if item_id else None
+    def vendor_each(route, key, data):
+        each = skillup.vendor(data, key, plan_holdings_ids, vendor_prices)
         return each if each is not None else profplan.R.VENDOR_PRICES.get(route.show(key))
 
     def change_plan(who, prof, status=None, target=None):
@@ -7691,10 +7691,53 @@ def launch(sv_dir, session=None):
         save_plan_data()
         open_plan(who, prof, again=True)
 
-    def plan_steps(parts, result, top, level):
+    def drop_hint(data, item):
+        def npc_name(npc):
+            db, _ = questie_db()
+            return db.npc(npc).get(1) if db else None
+        return skillup.drop_source(data.get("sources", {}).get(str(item), {}), npc_name)
+
+    def plan_steps(parts, result, top, level, data):
         """One block per remaining craft. Only scheduled batches spend stock."""
         route, start, who = result["route"], result["start"], result["who"]
         gates = profplan.training(start, route.target, top, level)
+        known = [r.get("name") for r in (recipes.get(who, {}).get(route.name) or {}).get("recipes", ())]
+        estimate = skillup.estimate(result, gates, data, plan_holdings_ids, vendor_prices, market, known)
+
+        def price(value):
+            return "no price" if value is None else altdata.coin(value) if value else "0c"
+
+        if estimate["points"]:
+            partial = estimate["partial"]
+            heading = "Known subtotal" if partial else "Estimated total"
+            average = "per skill-up unavailable" if partial else price(estimate["average"]) + " per skill-up"
+            parts.append((f"{heading}  {price(estimate['total'])}  ·  {average}\n", "sub"))
+            ranks = price(estimate["training"])
+            if None in estimate["ranks"].values():
+                ranks += " + unknown"
+            parts.append((f"Rank training {ranks}  ·  Possible lessons {price(estimate['lessons'])}\n", ""))
+            origin = "installed" if data.get("installed") else "bundled" if data else "unavailable"
+            parts.append((f"SkillUp Forever ({origin}). Includes held materials and listed extras. "
+                          "Base fees assume unrecorded lessons are needed. Books, tools and "
+                          "unlisted fees excluded.\n", "dim"))
+
+        def cost_lines(costs, missing, sources):
+            breakdown = [f"{kind} {price(value)}" for kind, value in costs.items()]
+            if missing:
+                breakdown.append("no price for " + ", ".join(missing))
+            parts.append(("Batch  " + (" · ".join(breakdown) or "inputs counted earlier") + "\n", "dim"))
+            for craft, lesson in sources:
+                if "fee" in lesson:
+                    parts.append((f"Learn {craft}  ·  {price(lesson['fee'])}\n", "dim"))
+                item = lesson.get("item")
+                if item:
+                    label = item_name(item)
+                    if label == f"item {item}":
+                        label = f"Recipe for {craft} (#{item})"
+                    hint = drop_hint(data, item)
+                    parts.append(("Or use " if "fee" in lesson else "Learn from ", "dim"))
+                    parts.append((label, "", ("item", item)))
+                    parts.append(((" · " + hint if hint else "") + "\n", "dim"))
 
         def ingredients(counts, factor=1):
             for i, (key, n) in enumerate(counts.items()):
@@ -7705,8 +7748,9 @@ def launch(sv_dir, session=None):
 
         def train(gate):
             rank, cap, need, ready = gate
-            parts.append(("Train %s before %d (level %d)%s\n" % (
-                rank, cap, need, "" if ready else ", %s is %s" % (who, level)),
+            parts.append(("Train %s before %d (level %d)%s · %s\n" % (
+                rank, cap, need, "" if ready else ", %s is %s" % (who, level),
+                price(estimate["ranks"][cap])),
                 "sub" if ready else "bad"))
             trainer = nearby(who)[0].get((route.name, rank))
             if trainer:
@@ -7751,7 +7795,7 @@ def launch(sv_dir, session=None):
                     parts.append(("  ·  " + origin + ("*" if t["unknown"] else ""), ""))
                 parts.append(("\n", ""))
             for key, n in batch.buy.items():
-                each = vendor_each(route, key)
+                each = vendor_each(route, key, data)
                 note = profplan.R.NOT_VENDOR.get(route.show(key))
                 cost = note or (money(n * each) if each is not None else "price unknown")
                 parts.append(("Get " if note else "Buy ", ""))
@@ -7761,7 +7805,7 @@ def launch(sv_dir, session=None):
         if start >= route.target:
             parts.append(("Target reached. Choose a higher target to continue.\n"
                           if start < route.end else "Route complete.\n", "gain"))
-        for row in result["steps"]:
+        for row, costs in zip(result["steps"], estimate["rows"]):
             e, count = row["entry"], row["count"]
             extra = e["kind"] == "extra"
             parts.append(("\n", ""))
@@ -7797,6 +7841,7 @@ def launch(sv_dir, session=None):
                 parts.append(("\nEach  ", "dim"))
                 ingredients(e["reagents"])
                 parts.append(("\n", ""))
+                cost_lines(*costs)
             # Some guide ranges cross a cap, e.g. Alchemy 70–90.
             if not extra:
                 while gates and gates[0][1] < e["to"]:
@@ -7825,6 +7870,9 @@ def launch(sv_dir, session=None):
         holdings = plan_holdings()
         plan_holdings_ids.clear()
         plan_holdings_ids.update(holdings.ids)
+        plan_prices = skillup.load(game_addons)
+        for key, (item, _price) in plan_prices.get("vendors", {}).items():
+            plan_holdings_ids.setdefault(key, item)
         for item_id, name in item_names.items():
             plan_holdings_ids.setdefault(str(name).lower(), item_id)
         # Output IDs can be known from a recipe even if no one holds the
@@ -7898,7 +7946,7 @@ def launch(sv_dir, session=None):
             parts.append(("Jump to current step", "", ("call", lambda: text.yview(
                 text.search("CURRENT  ", "1.0", stopindex="end") or "1.0"))))
             parts.append(("\n", ""))
-        plan_steps(parts, result, top, level)
+        plan_steps(parts, result, top, level, plan_prices)
 
         def reach(label, sim):
             stop = sim["stopped"]
@@ -7953,7 +8001,7 @@ def launch(sv_dir, session=None):
             total, unknown = 0, False
             for k in route.order(list(result["vendor"])):
                 n = result["vendor"][k]
-                each = vendor_each(route, k)
+                each = vendor_each(route, k, plan_prices)
                 parts.append(item_link(route, k, n))
                 if each is None:
                     unknown = True
@@ -9932,6 +9980,9 @@ def launch(sv_dir, session=None):
                     where = item_where(craft["recipe_item"])[1]
                     bits = [where[0][0].lower() + where[0][1:]] if where else \
                         [how] if named and how != "a recipe item" else []
+                    hint = drop_hint(skillup.load(game_addons), craft["recipe_item"])
+                    if hint:
+                        bits.append(hint)
                     if vendor_prices.get(craft["recipe_item"]):
                         bits.append("%s from the vendor" %
                                     money(vendor_prices[craft["recipe_item"]]))

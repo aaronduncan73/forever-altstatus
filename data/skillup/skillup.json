@@ -1,0 +1,4109 @@
+{
+ "build": [
+  1,
+  60,
+  1,
+  71346
+ ],
+ "format": 1,
+ "ranks": {
+  "Alchemy": {
+   "150": 450,
+   "225": 5000,
+   "300": 45000
+  },
+  "Blacksmithing": {
+   "150": 450,
+   "225": 4500,
+   "300": 50000
+  },
+  "Enchanting": {
+   "150": 500,
+   "225": 5000,
+   "300": 50000
+  },
+  "Engineering": {
+   "150": 450,
+   "225": 4500,
+   "300": 45000
+  },
+  "Leatherworking": {
+   "150": 500,
+   "225": 5000,
+   "300": 50000
+  },
+  "Tailoring": {
+   "150": 450,
+   "225": 4500,
+   "300": 50000
+  }
+ },
+ "recipes": {
+  "Alchemy": {
+   "elixir of fire power": {
+    "fee": 2700
+   },
+   "elixir of greater defense": {
+    "item": 13478
+   },
+   "elixir of greater intellect": {
+    "fee": 18000
+   },
+   "elixir of minor fortitude": {
+    "fee": 225
+   },
+   "elixir of wisdom": {
+    "fee": 450
+   },
+   "fire oil": {
+    "fee": 900
+   },
+   "lesser mana potion": {
+    "fee": 1350
+   },
+   "mana potion": {
+    "fee": 4500
+   },
+   "minor mana potion": {
+    "fee": 100
+   },
+   "nature protection potion": {
+    "item": 6057
+   },
+   "stonescale oil": {
+    "fee": 13500
+   }
+  },
+  "Blacksmithing": {
+   "big black mace": {
+    "fee": 15000
+   },
+   "coarse grinding stone": {
+    "fee": 225
+   },
+   "dense sharpening stone": {
+    "fee": 10000
+   },
+   "golden scale bracers": {
+    "fee": 900
+   },
+   "green iron bracers": {
+    "fee": 900
+   },
+   "guard's boots": {
+    "item": 251356
+   },
+   "guard's chain belt": {
+    "item": 251366
+   },
+   "guard's gloves": {
+    "item": 251361
+   },
+   "guard's silvered chain helm": {
+    "item": 251381
+   },
+   "guard's silvered chain leggings": {
+    "item": 251376
+   },
+   "guard's silvered chain shirt": {
+    "item": 251371
+   },
+   "heavy grinding stone": {
+    "fee": 900
+   },
+   "heavy mithril axe": {
+    "fee": 9000
+   },
+   "imperial plate belt": {
+    "item": 12688
+   },
+   "imperial plate boots": {
+    "item": 12700
+   },
+   "imperial plate bracers": {
+    "item": 12690
+   },
+   "imperial plate leggings": {
+    "item": 12715
+   },
+   "mithril coif": {
+    "fee": 15000
+   },
+   "mithril plate pants": {
+    "fee": 4500
+   },
+   "patterned bronze bracers": {
+    "fee": 450
+   },
+   "rough bronze leggings": {
+    "fee": 270
+   },
+   "rough grinding stone": {
+    "fee": 90
+   },
+   "silvered bronze boots": {
+    "fee": 450
+   },
+   "silvered bronze gauntlets": {
+    "fee": 900
+   },
+   "solid grinding stone": {
+    "fee": 2250
+   },
+   "solid sharpening stone": {
+    "fee": 2250
+   }
+  },
+  "Enchanting": {
+   "enchant boots - lesser agility": {
+    "fee": 2800
+   },
+   "enchant boots - minor stamina": {
+    "fee": 1260
+   },
+   "enchant bracer - minor stamina": {
+    "fee": 250
+   },
+   "enchant chest - inferior stamina": {
+    "fee": 50
+   },
+   "enchant cloak - greater defense": {
+    "fee": 3780
+   },
+   "enchant cloak - minor protection": {
+    "fee": 200
+   },
+   "enchant gloves - agility": {
+    "fee": 3960
+   },
+   "enchant shield - greater stamina": {
+    "item": 16217
+   },
+   "lesser mana oil": {
+    "item": 20754
+   },
+   "lesser wizard oil": {
+    "item": 20753
+   },
+   "minor mana oil": {
+    "item": 20752
+   },
+   "polished driftwood icon": {
+    "item": 249478
+   },
+   "runed arcanite rod": {
+    "item": 16243
+   },
+   "runed golden rod": {
+    "fee": 2250
+   },
+   "runed silver rod": {
+    "fee": 900
+   },
+   "runed truesilver rod": {
+    "fee": 3600
+   },
+   "wizard oil": {
+    "item": 20755
+   }
+  },
+  "Engineering": {
+   "arclight spanner": {
+    "fee": 150
+   },
+   "bronze framework": {
+    "fee": 540
+   },
+   "bronze tube": {
+    "fee": 405
+   },
+   "coarse blasting powder": {
+    "fee": 250
+   },
+   "coarse dynamite": {
+    "fee": 250
+   },
+   "dense blasting powder": {
+    "fee": 4000
+   },
+   "explosive sheep": {
+    "fee": 675
+   },
+   "gyromatic micro-adjustor": {
+    "fee": 900
+   },
+   "handful of copper bolts": {
+    "fee": 115
+   },
+   "heavy blasting powder": {
+    "fee": 450
+   },
+   "hi-explosive bomb": {
+    "fee": 2160
+   },
+   "iron grenade": {
+    "fee": 900
+   },
+   "mithril casing": {
+    "fee": 1620
+   },
+   "mithril tube": {
+    "fee": 1170
+   },
+   "rough copper bomb": {
+    "fee": 130
+   },
+   "silver contact": {
+    "fee": 270
+   },
+   "solid blasting powder": {
+    "fee": 900
+   },
+   "standard scope": {
+    "fee": 427
+   },
+   "thorium tube": {
+    "item": 16047
+   },
+   "thorium widget": {
+    "fee": 4500,
+    "item": 16042
+   },
+   "unstable trigger": {
+    "fee": 1350
+   },
+   "whirring bronze gizmo": {
+    "fee": 450
+   }
+  },
+  "Leatherworking": {
+   "barbaric harness": {
+    "fee": 2800
+   },
+   "barbaric shoulders": {
+    "fee": 2500
+   },
+   "cured heavy hide": {
+    "fee": 1800
+   },
+   "cured light hide": {
+    "fee": 50
+   },
+   "cured medium hide": {
+    "fee": 650
+   },
+   "dark leather belt": {
+    "fee": 1500
+   },
+   "embossed leather gloves": {
+    "fee": 150
+   },
+   "embossed leather pants": {
+    "fee": 500
+   },
+   "fine leather belt": {
+    "fee": 500
+   },
+   "guardian gloves": {
+    "fee": 2800
+   },
+   "heavy leather": {
+    "fee": 1800
+   },
+   "hillman's leather gloves": {
+    "fee": 1800
+   },
+   "nightscape headband": {
+    "fee": 3500
+   },
+   "nightscape pants": {
+    "fee": 4600
+   },
+   "runic leather headband": {
+    "item": 15756
+   },
+   "wicked leather gauntlets": {
+    "item": 15725
+   }
+  },
+  "Tailoring": {
+   "azure silk hood": {
+    "fee": 540
+   },
+   "black mageweave shoulders": {
+    "fee": 2400
+   },
+   "bolt of mageweave": {
+    "fee": 900
+   },
+   "bolt of runecloth": {
+    "fee": 10000
+   },
+   "bolt of silk cloth": {
+    "fee": 450
+   },
+   "bolt of woolen cloth": {
+    "fee": 90
+   },
+   "crimson silk pantaloons": {
+    "fee": 2700
+   },
+   "crimson silk vest": {
+    "fee": 2250
+   },
+   "double-stitched woolen shoulders": {
+    "fee": 450
+   },
+   "linen belt": {
+    "fee": 45
+   },
+   "red mageweave bag": {
+    "fee": 5850
+   },
+   "runecloth belt": {
+    "fee": 10000
+   },
+   "runecloth cuffs": {
+    "item": 254124
+   },
+   "runecloth gloves": {
+    "item": 14481
+   },
+   "runecloth shoulders": {
+    "item": 14504
+   },
+   "small silk pack": {
+    "fee": 720
+   },
+   "woolen cape": {
+    "fee": 225
+   }
+  }
+ },
+ "sources": {
+  "10300": {
+   "world": true
+  },
+  "10301": {
+   "world": true
+  },
+  "10302": {
+   "world": true
+  },
+  "10312": {
+   "world": true
+  },
+  "10315": {
+   "world": true
+  },
+  "10316": {
+   "world": true
+  },
+  "10320": {
+   "world": true
+  },
+  "10424": {
+   "world": true
+  },
+  "10601": {
+   "world": true
+  },
+  "10603": {
+   "world": true
+  },
+  "10604": {
+   "world": true
+  },
+  "10605": {
+   "world": true
+  },
+  "10606": {
+   "world": true
+  },
+  "10608": {
+   "world": true
+  },
+  "11038": {
+   "world": true
+  },
+  "11039": {
+   "world": true
+  },
+  "11081": {
+   "world": true
+  },
+  "11098": {
+   "world": true
+  },
+  "11150": {
+   "drops": [
+    [
+     1052,
+     2.5
+    ],
+    [
+     1053,
+     2.44
+    ],
+    [
+     1051,
+     2.34
+    ]
+   ]
+  },
+  "11151": {
+   "drops": [
+    [
+     4029,
+     2.44
+    ],
+    [
+     3919,
+     2.16
+    ],
+    [
+     3834,
+     1.86
+    ]
+   ]
+  },
+  "11152": {
+   "drops": [
+    [
+     2374,
+     2.18
+    ],
+    [
+     2376,
+     2.04
+    ],
+    [
+     2377,
+     2
+    ]
+   ]
+  },
+  "11164": {
+   "world": true
+  },
+  "11165": {
+   "world": true
+  },
+  "11166": {
+   "drops": [
+    [
+     2556,
+     2.12
+    ],
+    [
+     2557,
+     2.06
+    ],
+    [
+     2605,
+     2
+    ]
+   ]
+  },
+  "11167": {
+   "world": true
+  },
+  "11168": {
+   "drops": [
+    [
+     595,
+     0.02
+    ],
+    [
+     684,
+     0.02
+    ],
+    [
+     765,
+     0.02
+    ]
+   ]
+  },
+  "11202": {
+   "world": true
+  },
+  "11203": {
+   "drops": [
+    [
+     674,
+     4
+    ]
+   ]
+  },
+  "11204": {
+   "world": true
+  },
+  "11205": {
+   "drops": [
+    [
+     764,
+     2.08
+    ],
+    [
+     14448,
+     1.9
+    ],
+    [
+     765,
+     1.84
+    ]
+   ]
+  },
+  "11206": {
+   "drops": [
+    [
+     7805,
+     3.2
+    ],
+    [
+     2246,
+     2
+    ],
+    [
+     5623,
+     1.98
+    ]
+   ]
+  },
+  "11207": {
+   "drops": [
+    [
+     9024,
+     40
+    ]
+   ]
+  },
+  "11208": {
+   "world": true
+  },
+  "11224": {
+   "world": true
+  },
+  "11225": {
+   "world": true
+  },
+  "11226": {
+   "world": true
+  },
+  "11610": {
+   "drops": [
+    [
+     9028,
+     100
+    ]
+   ]
+  },
+  "11611": {
+   "drops": [
+    [
+     10043,
+     9.24
+    ],
+    [
+     9554,
+     7.76
+    ]
+   ]
+  },
+  "11612": {
+   "drops": [
+    [
+     9543,
+     34
+    ]
+   ]
+  },
+  "11813": {
+   "drops": [
+    [
+     9025,
+     15
+    ]
+   ]
+  },
+  "11827": {
+   "drops": [
+    [
+     6229,
+     2
+    ]
+   ]
+  },
+  "11828": {
+   "drops": [
+    [
+     7800,
+     15
+    ]
+   ]
+  },
+  "12261": {
+   "drops": [
+    [
+     667,
+     0.02
+    ],
+    [
+     740,
+     0.02
+    ],
+    [
+     2377,
+     0.02
+    ]
+   ]
+  },
+  "12682": {
+   "world": true
+  },
+  "12683": {
+   "world": true
+  },
+  "12684": {
+   "world": true
+  },
+  "12685": {
+   "world": true
+  },
+  "12689": {
+   "world": true
+  },
+  "12691": {
+   "world": true
+  },
+  "12692": {
+   "world": true
+  },
+  "12693": {
+   "world": true
+  },
+  "12694": {
+   "world": true
+  },
+  "12695": {
+   "world": true
+  },
+  "12697": {
+   "world": true
+  },
+  "12698": {
+   "drops": [
+    [
+     6109,
+     3.75
+    ],
+    [
+     11502,
+     3.75
+    ],
+    [
+     12397,
+     3.75
+    ]
+   ]
+  },
+  "12702": {
+   "world": true
+  },
+  "12703": {
+   "world": true
+  },
+  "12704": {
+   "world": true
+  },
+  "12706": {
+   "drops": [
+    [
+     4366,
+     9.21
+    ]
+   ]
+  },
+  "12707": {
+   "drops": [
+    [
+     1836,
+     10.02
+    ]
+   ]
+  },
+  "12711": {
+   "world": true
+  },
+  "12713": {
+   "world": true
+  },
+  "12714": {
+   "drops": [
+    [
+     4364,
+     5.52
+    ]
+   ]
+  },
+  "12716": {
+   "drops": [
+    [
+     10417,
+     0.02
+    ],
+    [
+     11659,
+     0.02
+    ],
+    [
+     11668,
+     0.02
+    ]
+   ]
+  },
+  "12717": {
+   "drops": [
+    [
+     6109,
+     3.75
+    ],
+    [
+     11502,
+     3.75
+    ],
+    [
+     12397,
+     3.75
+    ]
+   ]
+  },
+  "12718": {
+   "drops": [
+    [
+     4368,
+     11.44
+    ]
+   ]
+  },
+  "12719": {
+   "drops": [
+    [
+     1885,
+     100
+    ]
+   ]
+  },
+  "12720": {
+   "drops": [
+    [
+     6109,
+     3.75
+    ],
+    [
+     11502,
+     3.75
+    ],
+    [
+     12397,
+     3.75
+    ]
+   ]
+  },
+  "12728": {
+   "drops": [
+    [
+     10899,
+     14.29
+    ],
+    [
+     6109,
+     3.75
+    ],
+    [
+     11502,
+     3.75
+    ]
+   ]
+  },
+  "12828": {
+   "drops": [
+    [
+     10119,
+     100
+    ]
+   ]
+  },
+  "12833": {
+   "drops": [
+    [
+     10438,
+     6
+    ]
+   ]
+  },
+  "12834": {
+   "drops": [
+    [
+     10899,
+     14.29
+    ]
+   ]
+  },
+  "12835": {
+   "drops": [
+    [
+     9736,
+     10
+    ]
+   ]
+  },
+  "12836": {
+   "drops": [
+    [
+     1844,
+     100
+    ]
+   ]
+  },
+  "12837": {
+   "drops": [
+    [
+     10899,
+     14.29
+    ]
+   ]
+  },
+  "12838": {
+   "drops": [
+    [
+     9596,
+     5
+    ]
+   ]
+  },
+  "12839": {
+   "drops": [
+    [
+     10997,
+     6
+    ]
+   ]
+  },
+  "13476": {
+   "drops": [
+    [
+     7027,
+     3.78
+    ]
+   ]
+  },
+  "13479": {
+   "drops": [
+    [
+     9450,
+     2.44
+    ],
+    [
+     9452,
+     2.14
+    ],
+    [
+     9449,
+     2.12
+    ]
+   ]
+  },
+  "13486": {
+   "world": true
+  },
+  "13487": {
+   "world": true
+  },
+  "13488": {
+   "world": true
+  },
+  "13489": {
+   "world": true
+  },
+  "13490": {
+   "world": true
+  },
+  "13491": {
+   "drops": [
+    [
+     7106,
+     4
+    ],
+    [
+     6201,
+     3.64
+    ]
+   ]
+  },
+  "13492": {
+   "world": true
+  },
+  "13493": {
+   "world": true
+  },
+  "13494": {
+   "drops": [
+    [
+     9262,
+     4.36
+    ],
+    [
+     9264,
+     4.24
+    ]
+   ]
+  },
+  "13495": {
+   "drops": [
+    [
+     7428,
+     4.04
+    ]
+   ]
+  },
+  "13496": {
+   "drops": [
+    [
+     1812,
+     1.9
+    ],
+    [
+     1813,
+     0.98
+    ]
+   ]
+  },
+  "13497": {
+   "drops": [
+    [
+     7437,
+     3.46
+    ]
+   ]
+  },
+  "13499": {
+   "drops": [
+    [
+     8550,
+     1.9
+    ],
+    [
+     8546,
+     1.88
+    ]
+   ]
+  },
+  "13501": {
+   "drops": [
+    [
+     1853,
+     10
+    ]
+   ]
+  },
+  "13518": {
+   "world": true
+  },
+  "13519": {
+   "drops": [
+    [
+     10363,
+     3
+    ]
+   ]
+  },
+  "13520": {
+   "drops": [
+    [
+     10813,
+     3
+    ]
+   ]
+  },
+  "13521": {
+   "drops": [
+    [
+     10508,
+     4
+    ]
+   ]
+  },
+  "13522": {
+   "drops": [
+    [
+     10339,
+     3
+    ]
+   ]
+  },
+  "14466": {
+   "world": true
+  },
+  "14467": {
+   "world": true
+  },
+  "14470": {
+   "world": true
+  },
+  "14471": {
+   "drops": [
+    [
+     5861,
+     2.04
+    ]
+   ]
+  },
+  "14473": {
+   "drops": [
+    [
+     7864,
+     1.88
+    ]
+   ]
+  },
+  "14474": {
+   "world": true
+  },
+  "14476": {
+   "drops": [
+    [
+     5861,
+     2.06
+    ]
+   ]
+  },
+  "14477": {
+   "drops": [
+    [
+     7864,
+     2.4
+    ],
+    [
+     8538,
+     2.1
+    ]
+   ]
+  },
+  "14478": {
+   "world": true
+  },
+  "14479": {
+   "world": true
+  },
+  "14480": {
+   "drops": [
+    [
+     8538,
+     1.96
+    ]
+   ]
+  },
+  "14482": {
+   "drops": [
+    [
+     7037,
+     1.78
+    ]
+   ]
+  },
+  "14484": {
+   "world": true
+  },
+  "14485": {
+   "drops": [
+    [
+     8551,
+     2.1
+    ]
+   ]
+  },
+  "14486": {
+   "drops": [
+    [
+     9026,
+     25
+    ]
+   ]
+  },
+  "14489": {
+   "world": true
+  },
+  "14490": {
+   "drops": [
+    [
+     7037,
+     1.96
+    ]
+   ]
+  },
+  "14491": {
+   "world": true
+  },
+  "14492": {
+   "world": true
+  },
+  "14493": {
+   "drops": [
+    [
+     7437,
+     3
+    ]
+   ]
+  },
+  "14494": {
+   "world": true
+  },
+  "14495": {
+   "drops": [
+    [
+     10384,
+     2.13
+    ]
+   ]
+  },
+  "14496": {
+   "world": true
+  },
+  "14497": {
+   "world": true
+  },
+  "14498": {
+   "world": true
+  },
+  "14499": {
+   "world": true
+  },
+  "14500": {
+   "drops": [
+    [
+     8526,
+     2.26
+    ]
+   ]
+  },
+  "14501": {
+   "world": true
+  },
+  "14504": {
+   "world": true
+  },
+  "14505": {
+   "drops": [
+    [
+     8526,
+     2.12
+    ]
+   ]
+  },
+  "14506": {
+   "world": true
+  },
+  "14507": {
+   "world": true
+  },
+  "14508": {
+   "world": true
+  },
+  "14509": {
+   "drops": [
+    [
+     6109,
+     3.75
+    ],
+    [
+     11502,
+     3.75
+    ],
+    [
+     12397,
+     3.75
+    ]
+   ]
+  },
+  "14510": {
+   "drops": [
+    [
+     12497,
+     0.1
+    ],
+    [
+     10319,
+     0.02
+    ],
+    [
+     11352,
+     0.02
+    ]
+   ]
+  },
+  "14511": {
+   "drops": [
+    [
+     6109,
+     3.75
+    ],
+    [
+     11502,
+     3.75
+    ],
+    [
+     12397,
+     3.75
+    ]
+   ]
+  },
+  "14512": {
+   "drops": [
+    [
+     10813,
+     6
+    ]
+   ]
+  },
+  "14513": {
+   "drops": [
+    [
+     9264,
+     17.98
+    ]
+   ]
+  },
+  "14514": {
+   "drops": [
+    [
+     1853,
+     7
+    ]
+   ]
+  },
+  "15727": {
+   "drops": [
+    [
+     5981,
+     10.77
+    ],
+    [
+     6005,
+     1
+    ]
+   ]
+  },
+  "15728": {
+   "drops": [
+    [
+     6201,
+     3.86
+    ]
+   ]
+  },
+  "15730": {
+   "drops": [
+    [
+     10363,
+     4
+    ]
+   ]
+  },
+  "15731": {
+   "world": true
+  },
+  "15732": {
+   "drops": [
+    [
+     7035,
+     3.9
+    ]
+   ]
+  },
+  "15733": {
+   "drops": [
+    [
+     5226,
+     2
+    ]
+   ]
+  },
+  "15737": {
+   "world": true
+  },
+  "15738": {
+   "drops": [
+    [
+     7025,
+     3.74
+    ]
+   ]
+  },
+  "15739": {
+   "drops": [
+    [
+     7112,
+     4.2
+    ]
+   ]
+  },
+  "15742": {
+   "world": true
+  },
+  "15743": {
+   "world": true
+  },
+  "15744": {
+   "drops": [
+    [
+     7107,
+     1.94
+    ]
+   ]
+  },
+  "15745": {
+   "world": true
+  },
+  "15746": {
+   "world": true
+  },
+  "15747": {
+   "drops": [
+    [
+     7440,
+     3.84
+    ]
+   ]
+  },
+  "15748": {
+   "drops": [
+    [
+     7027,
+     3.84
+    ]
+   ]
+  },
+  "15749": {
+   "drops": [
+    [
+     9259,
+     4.94
+    ]
+   ]
+  },
+  "15752": {
+   "drops": [
+    [
+     7158,
+     2.2
+    ]
+   ]
+  },
+  "15753": {
+   "drops": [
+    [
+     6138,
+     2.06
+    ]
+   ]
+  },
+  "15754": {
+   "drops": [
+    [
+     7158,
+     0.06
+    ],
+    [
+     7156,
+     0.04
+    ],
+    [
+     11663,
+     0.02
+    ]
+   ]
+  },
+  "15755": {
+   "world": true
+  },
+  "15757": {
+   "world": true
+  },
+  "15760": {
+   "drops": [
+    [
+     2644,
+     4.96
+    ]
+   ]
+  },
+  "15761": {
+   "drops": [
+    [
+     7441,
+     4
+    ]
+   ]
+  },
+  "15763": {
+   "drops": [
+    [
+     6146,
+     12.18
+    ]
+   ]
+  },
+  "15764": {
+   "drops": [
+    [
+     6144,
+     5.09
+    ]
+   ]
+  },
+  "15765": {
+   "world": true
+  },
+  "15768": {
+   "drops": [
+    [
+     10406,
+     2.1
+    ]
+   ]
+  },
+  "15770": {
+   "drops": [
+    [
+     8898,
+     3.9
+    ]
+   ]
+  },
+  "15771": {
+   "drops": [
+    [
+     1813,
+     1.16
+    ]
+   ]
+  },
+  "15772": {
+   "drops": [
+    [
+     6559,
+     1.08
+    ],
+    [
+     6557,
+     1.02
+    ],
+    [
+     9477,
+     1.02
+    ]
+   ]
+  },
+  "15773": {
+   "drops": [
+    [
+     10499,
+     7.2
+    ]
+   ]
+  },
+  "15774": {
+   "drops": [
+    [
+     7029,
+     0.97
+    ]
+   ]
+  },
+  "15775": {
+   "drops": [
+    [
+     9260,
+     22.82
+    ]
+   ]
+  },
+  "15776": {
+   "drops": [
+    [
+     11582,
+     3.72
+    ]
+   ]
+  },
+  "15777": {
+   "drops": [
+    [
+     10425,
+     0.99
+    ]
+   ]
+  },
+  "15779": {
+   "drops": [
+    [
+     7438,
+     2.04
+    ]
+   ]
+  },
+  "15781": {
+   "drops": [
+    [
+     8903,
+     3.78
+    ]
+   ]
+  },
+  "16043": {
+   "world": true
+  },
+  "16044": {
+   "world": true
+  },
+  "16045": {
+   "drops": [
+    [
+     6195,
+     0.8
+    ]
+   ]
+  },
+  "16048": {
+   "drops": [
+    [
+     8897,
+     1.8
+    ]
+   ]
+  },
+  "16049": {
+   "drops": [
+    [
+     8920,
+     1.03
+    ]
+   ]
+  },
+  "16051": {
+   "world": true
+  },
+  "16052": {
+   "drops": [
+    [
+     10426,
+     4.64
+    ]
+   ]
+  },
+  "16053": {
+   "drops": [
+    [
+     8900,
+     0.7
+    ]
+   ]
+  },
+  "16054": {
+   "drops": [
+    [
+     7437,
+     0.78
+    ]
+   ]
+  },
+  "16055": {
+   "world": true
+  },
+  "16056": {
+   "drops": [
+    [
+     8561,
+     1
+    ]
+   ]
+  },
+  "16214": {
+   "drops": [
+    [
+     2642,
+     1.96
+    ]
+   ]
+  },
+  "16215": {
+   "world": true
+  },
+  "16216": {
+   "drops": [
+    [
+     5259,
+     1.48
+    ]
+   ]
+  },
+  "16218": {
+   "world": true
+  },
+  "16219": {
+   "drops": [
+    [
+     6201,
+     0.9
+    ]
+   ]
+  },
+  "16220": {
+   "world": true
+  },
+  "16222": {
+   "drops": [
+    [
+     9447,
+     0.44
+    ]
+   ]
+  },
+  "16223": {
+   "drops": [
+    [
+     7524,
+     0.92
+    ]
+   ]
+  },
+  "16242": {
+   "drops": [
+    [
+     9452,
+     1.02
+    ]
+   ]
+  },
+  "16244": {
+   "drops": [
+    [
+     9198,
+     10.14
+    ]
+   ]
+  },
+  "16245": {
+   "world": true
+  },
+  "16246": {
+   "drops": [
+    [
+     7372,
+     0.9
+    ]
+   ]
+  },
+  "16247": {
+   "drops": [
+    [
+     10317,
+     3.48
+    ]
+   ]
+  },
+  "16248": {
+   "drops": [
+    [
+     10398,
+     0.88
+    ]
+   ]
+  },
+  "16249": {
+   "drops": [
+    [
+     10422,
+     2.26
+    ]
+   ]
+  },
+  "16250": {
+   "drops": [
+    [
+     9196,
+     2
+    ],
+    [
+     9219,
+     2
+    ],
+    [
+     9236,
+     2
+    ]
+   ]
+  },
+  "16251": {
+   "world": true
+  },
+  "16252": {
+   "drops": [
+    [
+     4494,
+     0.75
+    ]
+   ]
+  },
+  "16253": {
+   "drops": [
+    [
+     6109,
+     1.65
+    ],
+    [
+     12397,
+     1.65
+    ],
+    [
+     10184,
+     0.83
+    ]
+   ]
+  },
+  "16254": {
+   "drops": [
+    [
+     10499,
+     0.88
+    ]
+   ]
+  },
+  "16255": {
+   "drops": [
+    [
+     10469,
+     2.24
+    ]
+   ]
+  },
+  "17706": {
+   "drops": [
+    [
+     445,
+     0.02
+    ]
+   ]
+  },
+  "17709": {
+   "drops": [
+    [
+     8598,
+     0.02
+    ]
+   ]
+  },
+  "17722": {
+   "drops": [
+    [
+     7856,
+     0.02
+    ]
+   ]
+  },
+  "18252": {
+   "drops": [
+    [
+     11982,
+     1.4
+    ],
+    [
+     11988,
+     1.4
+    ],
+    [
+     12056,
+     1.4
+    ]
+   ]
+  },
+  "18257": {
+   "drops": [
+    [
+     11982,
+     1.4
+    ],
+    [
+     11988,
+     1.4
+    ],
+    [
+     12056,
+     1.4
+    ]
+   ]
+  },
+  "18259": {
+   "drops": [
+    [
+     11982,
+     1.4
+    ],
+    [
+     11988,
+     1.4
+    ],
+    [
+     12056,
+     1.4
+    ]
+   ]
+  },
+  "18260": {
+   "drops": [
+    [
+     11982,
+     1.4
+    ],
+    [
+     11988,
+     1.4
+    ],
+    [
+     12056,
+     1.4
+    ]
+   ]
+  },
+  "18264": {
+   "drops": [
+    [
+     11982,
+     1.4
+    ],
+    [
+     11988,
+     1.4
+    ],
+    [
+     12056,
+     1.4
+    ]
+   ]
+  },
+  "18265": {
+   "drops": [
+    [
+     11982,
+     1.4
+    ],
+    [
+     11988,
+     1.4
+    ],
+    [
+     12056,
+     1.4
+    ]
+   ]
+  },
+  "18267": {
+   "drops": [
+    [
+     14354,
+     100
+    ]
+   ]
+  },
+  "18290": {
+   "drops": [
+    [
+     11982,
+     1.4
+    ],
+    [
+     11988,
+     1.4
+    ],
+    [
+     12056,
+     1.4
+    ]
+   ]
+  },
+  "18291": {
+   "drops": [
+    [
+     11982,
+     1.4
+    ],
+    [
+     11988,
+     1.4
+    ],
+    [
+     12056,
+     1.4
+    ]
+   ]
+  },
+  "18292": {
+   "drops": [
+    [
+     11982,
+     1.4
+    ],
+    [
+     11988,
+     1.4
+    ],
+    [
+     12056,
+     1.4
+    ]
+   ]
+  },
+  "18414": {
+   "drops": [
+    [
+     11448,
+     0.02
+    ],
+    [
+     11450,
+     0.02
+    ]
+   ]
+  },
+  "18415": {
+   "drops": [
+    [
+     11450,
+     0.02
+    ]
+   ]
+  },
+  "18416": {
+   "drops": [
+    [
+     11448,
+     0.02
+    ],
+    [
+     11450,
+     0.02
+    ]
+   ]
+  },
+  "18417": {
+   "drops": [
+    [
+     14351,
+     0.07
+    ]
+   ]
+  },
+  "18418": {
+   "drops": [
+    [
+     11448,
+     0.02
+    ],
+    [
+     11450,
+     0.02
+    ]
+   ]
+  },
+  "18514": {
+   "drops": [
+    [
+     11448,
+     0.02
+    ]
+   ]
+  },
+  "18516": {
+   "drops": [
+    [
+     14351,
+     0.12
+    ],
+    [
+     11448,
+     0.02
+    ],
+    [
+     11450,
+     0.02
+    ]
+   ]
+  },
+  "18518": {
+   "drops": [
+    [
+     11448,
+     0.02
+    ]
+   ]
+  },
+  "18653": {
+   "drops": [
+    [
+     9499,
+     33.33
+    ]
+   ]
+  },
+  "18654": {
+   "drops": [
+    [
+     8920,
+     1.89
+    ]
+   ]
+  },
+  "18655": {
+   "world": true
+  },
+  "18657": {
+   "drops": [
+    [
+     10264,
+     6
+    ]
+   ]
+  },
+  "18658": {
+   "drops": [
+    [
+     10426,
+     3.8
+    ]
+   ]
+  },
+  "18661": {
+   "drops": [
+    [
+     8920,
+     1.99
+    ]
+   ]
+  },
+  "20546": {
+   "drops": [
+    [
+     11881,
+     0.02
+    ]
+   ]
+  },
+  "20726": {
+   "drops": [
+    [
+     15275,
+     10
+    ]
+   ]
+  },
+  "20727": {
+   "drops": [
+    [
+     15263,
+     1.43
+    ],
+    [
+     15299,
+     1.43
+    ],
+    [
+     15509,
+     1.43
+    ]
+   ]
+  },
+  "20728": {
+   "drops": [
+    [
+     15263,
+     1.43
+    ],
+    [
+     15299,
+     1.43
+    ],
+    [
+     15509,
+     1.43
+    ]
+   ]
+  },
+  "20729": {
+   "drops": [
+    [
+     15263,
+     1.43
+    ],
+    [
+     15299,
+     1.43
+    ],
+    [
+     15509,
+     1.43
+    ]
+   ]
+  },
+  "20730": {
+   "drops": [
+    [
+     15263,
+     1.43
+    ],
+    [
+     15299,
+     1.43
+    ],
+    [
+     15509,
+     1.43
+    ]
+   ]
+  },
+  "20731": {
+   "drops": [
+    [
+     15263,
+     1.43
+    ],
+    [
+     15299,
+     1.43
+    ],
+    [
+     15509,
+     1.43
+    ]
+   ]
+  },
+  "20734": {
+   "drops": [
+    [
+     15263,
+     1.43
+    ],
+    [
+     15299,
+     1.43
+    ],
+    [
+     15509,
+     1.43
+    ]
+   ]
+  },
+  "20735": {
+   "drops": [
+    [
+     15276,
+     10
+    ]
+   ]
+  },
+  "20736": {
+   "drops": [
+    [
+     15263,
+     1.43
+    ],
+    [
+     15299,
+     1.43
+    ],
+    [
+     15509,
+     1.43
+    ]
+   ]
+  },
+  "21302": {
+   "drops": [
+    [
+     15339,
+     10.7
+    ],
+    [
+     15340,
+     7.27
+    ],
+    [
+     15341,
+     7.27
+    ]
+   ]
+  },
+  "21371": {
+   "drops": [
+    [
+     11982,
+     1.4
+    ],
+    [
+     11988,
+     1.4
+    ],
+    [
+     12056,
+     1.4
+    ]
+   ]
+  },
+  "21547": {
+   "drops": [
+    [
+     8637,
+     1.2
+    ],
+    [
+     5844,
+     1.1
+    ],
+    [
+     5846,
+     1
+    ]
+   ]
+  },
+  "21548": {
+   "drops": [
+    [
+     14454,
+     30.56
+    ],
+    [
+     14457,
+     20.42
+    ]
+   ]
+  },
+  "22220": {
+   "drops": [
+    [
+     15340,
+     15
+    ]
+   ]
+  },
+  "22222": {
+   "drops": [
+    [
+     15263,
+     15
+    ]
+   ]
+  },
+  "22309": {
+   "drops": [
+    [
+     11487,
+     15
+    ]
+   ]
+  },
+  "22388": {
+   "drops": [
+    [
+     6109,
+     3.75
+    ],
+    [
+     11502,
+     3.75
+    ],
+    [
+     12397,
+     3.75
+    ]
+   ]
+  },
+  "22389": {
+   "drops": [
+    [
+     6109,
+     3.75
+    ],
+    [
+     11502,
+     3.75
+    ],
+    [
+     12397,
+     3.75
+    ]
+   ]
+  },
+  "22390": {
+   "drops": [
+    [
+     6109,
+     3.75
+    ],
+    [
+     11502,
+     3.75
+    ],
+    [
+     12397,
+     3.75
+    ]
+   ]
+  },
+  "2406": {
+   "world": true
+  },
+  "2407": {
+   "world": true
+  },
+  "2408": {
+   "world": true
+  },
+  "2409": {
+   "world": true
+  },
+  "2553": {
+   "world": true
+  },
+  "2555": {
+   "world": true
+  },
+  "2598": {
+   "world": true
+  },
+  "2601": {
+   "world": true
+  },
+  "2698": {
+   "world": true
+  },
+  "2700": {
+   "drops": [
+    [
+     14266,
+     0.84
+    ],
+    [
+     14268,
+     0.78
+    ],
+    [
+     14272,
+     0.54
+    ]
+   ]
+  },
+  "2881": {
+   "world": true
+  },
+  "2882": {
+   "world": true
+  },
+  "2883": {
+   "world": true
+  },
+  "3393": {
+   "world": true
+  },
+  "3394": {
+   "world": true
+  },
+  "3395": {
+   "world": true
+  },
+  "3396": {
+   "world": true
+  },
+  "3608": {
+   "world": true
+  },
+  "3609": {
+   "world": true
+  },
+  "3610": {
+   "world": true
+  },
+  "3611": {
+   "world": true
+  },
+  "3612": {
+   "world": true
+  },
+  "3830": {
+   "world": true
+  },
+  "3831": {
+   "world": true
+  },
+  "3832": {
+   "world": true
+  },
+  "3866": {
+   "world": true
+  },
+  "3867": {
+   "world": true
+  },
+  "3868": {
+   "world": true
+  },
+  "3869": {
+   "world": true
+  },
+  "3870": {
+   "world": true
+  },
+  "3871": {
+   "world": true
+  },
+  "3872": {
+   "world": true
+  },
+  "3873": {
+   "world": true
+  },
+  "3874": {
+   "world": true
+  },
+  "3875": {
+   "drops": [
+    [
+     2600,
+     0.11
+    ],
+    [
+     597,
+     0.02
+    ],
+    [
+     769,
+     0.02
+    ]
+   ]
+  },
+  "4292": {
+   "world": true
+  },
+  "4293": {
+   "world": true
+  },
+  "4294": {
+   "world": true
+  },
+  "4296": {
+   "world": true
+  },
+  "4297": {
+   "world": true
+  },
+  "4298": {
+   "world": true
+  },
+  "4299": {
+   "world": true
+  },
+  "4300": {
+   "world": true
+  },
+  "4301": {
+   "drops": [
+    [
+     7351,
+     0.04
+    ],
+    [
+     684,
+     0.02
+    ],
+    [
+     689,
+     0.02
+    ]
+   ]
+  },
+  "4345": {
+   "world": true
+  },
+  "4346": {
+   "world": true
+  },
+  "4347": {
+   "world": true
+  },
+  "4348": {
+   "world": true
+  },
+  "4349": {
+   "world": true
+  },
+  "4350": {
+   "world": true
+  },
+  "4351": {
+   "world": true
+  },
+  "4352": {
+   "world": true
+  },
+  "4353": {
+   "world": true
+  },
+  "4354": {
+   "drops": [
+    [
+     7345,
+     0.08
+    ],
+    [
+     92,
+     0.02
+    ],
+    [
+     674,
+     0.02
+    ]
+   ]
+  },
+  "4356": {
+   "drops": [
+    [
+     2541,
+     0.12
+    ],
+    [
+     667,
+     0.02
+    ],
+    [
+     685,
+     0.02
+    ]
+   ]
+  },
+  "4408": {
+   "world": true
+  },
+  "4409": {
+   "world": true
+  },
+  "4410": {
+   "world": true
+  },
+  "4411": {
+   "drops": [
+    [
+     7800,
+     2
+    ]
+   ]
+  },
+  "4412": {
+   "world": true
+  },
+  "4413": {
+   "drops": [
+    [
+     7800,
+     2
+    ]
+   ]
+  },
+  "4414": {
+   "world": true
+  },
+  "4415": {
+   "drops": [
+    [
+     7800,
+     2
+    ],
+    [
+     861,
+     0.04
+    ],
+    [
+     11578,
+     0.04
+    ]
+   ]
+  },
+  "4416": {
+   "world": true
+  },
+  "4417": {
+   "world": true
+  },
+  "5543": {
+   "world": true
+  },
+  "5578": {
+   "world": true
+  },
+  "5771": {
+   "drops": [
+    [
+     590,
+     1.94
+    ],
+    [
+     3531,
+     1.12
+    ],
+    [
+     3530,
+     1.1
+    ]
+   ]
+  },
+  "5772": {
+   "drops": [
+    [
+     450,
+     2.56
+    ],
+    [
+     2264,
+     1.8
+    ]
+   ]
+  },
+  "5773": {
+   "drops": [
+    [
+     2337,
+     1.88
+    ],
+    [
+     910,
+     1.78
+    ],
+    [
+     10760,
+     0.3
+    ]
+   ]
+  },
+  "5774": {
+   "world": true
+  },
+  "5775": {
+   "drops": [
+    [
+     2242,
+     2.16
+    ],
+    [
+     2434,
+     1.82
+    ],
+    [
+     4834,
+     0.92
+    ]
+   ]
+  },
+  "5786": {
+   "drops": [
+    [
+     3385,
+     2.06
+    ],
+    [
+     1732,
+     1.03
+    ]
+   ]
+  },
+  "5787": {
+   "drops": [
+    [
+     657,
+     2.1
+    ],
+    [
+     3386,
+     1.94
+    ]
+   ]
+  },
+  "5788": {
+   "drops": [
+    [
+     938,
+     2.22
+    ],
+    [
+     1160,
+     1
+    ]
+   ]
+  },
+  "5789": {
+   "drops": [
+    [
+     1561,
+     1.98
+    ],
+    [
+     2636,
+     1.68
+    ]
+   ]
+  },
+  "5972": {
+   "world": true
+  },
+  "5974": {
+   "world": true
+  },
+  "6044": {
+   "world": true
+  },
+  "6045": {
+   "world": true
+  },
+  "6046": {
+   "drops": [
+    [
+     7076,
+     0.03
+    ],
+    [
+     741,
+     0.02
+    ],
+    [
+     2556,
+     0.02
+    ]
+   ]
+  },
+  "6211": {
+   "world": true
+  },
+  "6271": {
+   "world": true
+  },
+  "6342": {
+   "world": true
+  },
+  "6344": {
+   "world": true
+  },
+  "6347": {
+   "world": true
+  },
+  "6348": {
+   "world": true
+  },
+  "6375": {
+   "world": true
+  },
+  "6390": {
+   "world": true
+  },
+  "6391": {
+   "world": true
+  },
+  "6454": {
+   "world": true
+  },
+  "6661": {
+   "world": true
+  },
+  "6663": {
+   "world": true
+  },
+  "6716": {
+   "world": true
+  },
+  "7084": {
+   "world": true
+  },
+  "7085": {
+   "world": true
+  },
+  "7086": {
+   "world": true
+  },
+  "7090": {
+   "world": true
+  },
+  "7091": {
+   "world": true
+  },
+  "7092": {
+   "world": true
+  },
+  "7288": {
+   "world": true
+  },
+  "7360": {
+   "world": true
+  },
+  "7363": {
+   "world": true
+  },
+  "7364": {
+   "world": true
+  },
+  "7449": {
+   "world": true
+  },
+  "7450": {
+   "world": true
+  },
+  "7452": {
+   "drops": [
+    [
+     5601,
+     0.06
+    ],
+    [
+     728,
+     0.04
+    ],
+    [
+     92,
+     0.02
+    ]
+   ]
+  },
+  "7453": {
+   "world": true
+  },
+  "7742": {
+   "drops": [
+    [
+     7800,
+     2
+    ]
+   ]
+  },
+  "7975": {
+   "world": true
+  },
+  "7976": {
+   "world": true
+  },
+  "7989": {
+   "world": true
+  },
+  "7990": {
+   "world": true
+  },
+  "7991": {
+   "world": true
+  },
+  "7992": {
+   "world": true
+  },
+  "7993": {
+   "world": true
+  },
+  "8028": {
+   "world": true
+  },
+  "8029": {
+   "world": true
+  },
+  "8384": {
+   "drops": [
+    [
+     2577,
+     0.05
+    ],
+    [
+     4351,
+     0.02
+    ],
+    [
+     767,
+     0.02
+    ]
+   ]
+  },
+  "8385": {
+   "world": true
+  },
+  "8386": {
+   "world": true
+  },
+  "8387": {
+   "world": true
+  },
+  "8389": {
+   "world": true
+  },
+  "8390": {
+   "world": true
+  },
+  "8395": {
+   "drops": [
+    [
+     5618,
+     5.92
+    ]
+   ]
+  },
+  "8397": {
+   "drops": [
+    [
+     5617,
+     5.9
+    ]
+   ]
+  },
+  "8398": {
+   "drops": [
+    [
+     5616,
+     6.1
+    ]
+   ]
+  },
+  "8399": {
+   "drops": [
+    [
+     5615,
+     6.18
+    ]
+   ]
+  },
+  "8400": {
+   "drops": [
+    [
+     7805,
+     8.08
+    ],
+    [
+     5623,
+     6.26
+    ],
+    [
+     7883,
+     1.94
+    ]
+   ]
+  },
+  "8401": {
+   "drops": [
+    [
+     5615,
+     6.26
+    ]
+   ]
+  },
+  "8402": {
+   "drops": [
+    [
+     7805,
+     6.72
+    ],
+    [
+     5623,
+     6.16
+    ],
+    [
+     7883,
+     1.64
+    ]
+   ]
+  },
+  "9293": {
+   "world": true
+  },
+  "9294": {
+   "drops": [
+    [
+     2605,
+     2
+    ],
+    [
+     8217,
+     1.24
+    ],
+    [
+     2530,
+     1.06
+    ]
+   ]
+  },
+  "9295": {
+   "world": true
+  },
+  "9296": {
+   "drops": [
+    [
+     1791,
+     0.92
+    ],
+    [
+     1783,
+     0.9
+    ]
+   ]
+  },
+  "9297": {
+   "world": true
+  },
+  "9298": {
+   "world": true
+  }
+ },
+ "vendors": {
+  "alterac heavy runecloth bandage": [
+   19307,
+   400
+  ],
+  "aquadynamic fish attractor": [
+   6533,
+   250
+  ],
+  "arcane powder": [
+   17020,
+   1000
+  ],
+  "black dye": [
+   2325,
+   1000
+  ],
+  "blank parchment": [
+   10648,
+   500
+  ],
+  "bleach": [
+   2324,
+   25
+  ],
+  "blue dye": [
+   6260,
+   50
+  ],
+  "bright baubles": [
+   6532,
+   250
+  ],
+  "coal": [
+   3857,
+   500
+  ],
+  "coarse thread": [
+   2320,
+   10
+  ],
+  "crystal vial": [
+   8925,
+   500
+  ],
+  "deathweed": [
+   5173,
+   100
+  ],
+  "dust of decay": [
+   2928,
+   20
+  ],
+  "dust of deterioration": [
+   8924,
+   100
+  ],
+  "elemental flux": [
+   18567,
+   150000
+  ],
+  "empty vial": [
+   3371,
+   4
+  ],
+  "engineer's ink": [
+   10647,
+   2000
+  ],
+  "essence of agony": [
+   8923,
+   200
+  ],
+  "essence of pain": [
+   2930,
+   50
+  ],
+  "expert cookbook": [
+   16072,
+   10000
+  ],
+  "expert first aid - under wraps": [
+   16084,
+   10000
+  ],
+  "expert fishing - the bass and you": [
+   16083,
+   10000
+  ],
+  "explosive sheep": [
+   4384,
+   4000
+  ],
+  "fine thread": [
+   2321,
+   100
+  ],
+  "formula: enchant 2h weapon - lesser intellect": [
+   6349,
+   500
+  ],
+  "formula: enchant boots - minor agility": [
+   6377,
+   1000
+  ],
+  "formula: enchant bracer - deflection": [
+   11223,
+   5800
+  ],
+  "formula: enchant bracer - lesser deflection": [
+   11163,
+   3000
+  ],
+  "formula: enchant bracer - lesser strength": [
+   11101,
+   2500
+  ],
+  "formula: enchant chest - lesser intellect": [
+   6346,
+   400
+  ],
+  "formula: enchant chest - major stamina": [
+   16221,
+   16000
+  ],
+  "formula: enchant chest - minor intellect": [
+   6342,
+   300
+  ],
+  "formula: enchant cloak - minor agility": [
+   11039,
+   800
+  ],
+  "formula: enchant cloak - superior defense": [
+   16224,
+   20000
+  ],
+  "formula: enchant shield - greater stamina": [
+   16217,
+   12000
+  ],
+  "formula: lesser mana oil": [
+   20754,
+   10000
+  ],
+  "formula: lesser wizard oil": [
+   20753,
+   4000
+  ],
+  "formula: minor mana oil": [
+   20752,
+   3000
+  ],
+  "formula: minor wizard oil": [
+   20758,
+   500
+  ],
+  "formula: runed arcanite rod": [
+   16243,
+   22000
+  ],
+  "formula: wizard oil": [
+   20755,
+   20000
+  ],
+  "gray dye": [
+   4340,
+   350
+  ],
+  "green dye": [
+   2605,
+   100
+  ],
+  "heavy dynamite": [
+   4378,
+   1400
+  ],
+  "heavy silken thread": [
+   8343,
+   2000
+  ],
+  "heavy stock": [
+   4400,
+   2000
+  ],
+  "holiday spices": [
+   17194,
+   2
+  ],
+  "holiday spirits": [
+   17196,
+   50
+  ],
+  "hot spices": [
+   2692,
+   40
+  ],
+  "ice cold milk": [
+   1179,
+   25
+  ],
+  "imbued vial": [
+   18256,
+   6000
+  ],
+  "leaded vial": [
+   3372,
+   40
+  ],
+  "manual: heavy silk bandage": [
+   16112,
+   2200
+  ],
+  "manual: mageweave bandage": [
+   16113,
+   5000
+  ],
+  "maple seed": [
+   17034,
+   200
+  ],
+  "mild spices": [
+   2678,
+   2
+  ],
+  "nightcrawlers": [
+   6530,
+   100
+  ],
+  "orange dye": [
+   6261,
+   1000
+  ],
+  "pattern: admiral's hat": [
+   10318,
+   7000
+  ],
+  "pattern: azure silk cloak": [
+   7089,
+   1500
+  ],
+  "pattern: azure silk gloves": [
+   7114,
+   1000
+  ],
+  "pattern: barbaric bracers": [
+   18949,
+   2000
+  ],
+  "pattern: barbaric leggings": [
+   5973,
+   650
+  ],
+  "pattern: black dragonscale breastplate": [
+   15759,
+   22000
+  ],
+  "pattern: black swashbuckler's shirt": [
+   10728,
+   1500
+  ],
+  "pattern: black whelp cloak": [
+   7289,
+   650
+  ],
+  "pattern: black whelp tunic": [
+   20576,
+   1400
+  ],
+  "pattern: blue dragonscale breastplate": [
+   15751,
+   20000
+  ],
+  "pattern: blue linen robe": [
+   6272,
+   300
+  ],
+  "pattern: blue linen vest": [
+   6270,
+   200
+  ],
+  "pattern: blue overalls": [
+   6274,
+   400
+  ],
+  "pattern: bright yellow shirt": [
+   14627,
+   800
+  ],
+  "pattern: chimeric gloves": [
+   15729,
+   12000
+  ],
+  "pattern: crimson silk cloak": [
+   7087,
+   1200
+  ],
+  "pattern: crimson silk robe": [
+   7088,
+   5000
+  ],
+  "pattern: dark silk shirt": [
+   6401,
+   1100
+  ],
+  "pattern: deviate scale cloak": [
+   6474,
+   550
+  ],
+  "pattern: deviate scale gloves": [
+   6475,
+   1500
+  ],
+  "pattern: devilsaur gauntlets": [
+   15758,
+   22000
+  ],
+  "pattern: earthen leather shoulders": [
+   7362,
+   2000
+  ],
+  "pattern: enchanted mageweave pouch": [
+   22307,
+   6000
+  ],
+  "pattern: enchanted runecloth bag": [
+   22308,
+   20000
+  ],
+  "pattern: enchanter's cowl": [
+   14630,
+   1000
+  ],
+  "pattern: felcloth pants": [
+   14483,
+   16000
+  ],
+  "pattern: frostsaber boots": [
+   15740,
+   16000
+  ],
+  "pattern: gem-studded leather belt": [
+   14635,
+   3000
+  ],
+  "pattern: greater adept's robe": [
+   6275,
+   800
+  ],
+  "pattern: green dragonscale breastplate": [
+   15726,
+   12000
+  ],
+  "pattern: green leather armor": [
+   7613,
+   2000
+  ],
+  "pattern: green whelp bracers": [
+   7451,
+   2800
+  ],
+  "pattern: heavy leather ball": [
+   18731,
+   2000
+  ],
+  "pattern: heavy scorpid bracers": [
+   15724,
+   12000
+  ],
+  "pattern: heavy scorpid helm": [
+   15762,
+   25000
+  ],
+  "pattern: herbalist's gloves": [
+   7361,
+   1800
+  ],
+  "pattern: icy cloak": [
+   4355,
+   1500
+  ],
+  "pattern: ironfeather shoulders": [
+   15735,
+   14000
+  ],
+  "pattern: lavender mageweave shirt": [
+   10314,
+   4000
+  ],
+  "pattern: living shoulders": [
+   15734,
+   14000
+  ],
+  "pattern: mooncloth": [
+   14526,
+   20000
+  ],
+  "pattern: mooncloth robe": [
+   18487,
+   40000
+  ],
+  "pattern: murloc scale belt": [
+   5786,
+   550
+  ],
+  "pattern: murloc scale bracers": [
+   5789,
+   2800
+  ],
+  "pattern: murloc scale breastplate": [
+   5787,
+   600
+  ],
+  "pattern: nightscape shoulders": [
+   8409,
+   4000
+  ],
+  "pattern: orange martial shirt": [
+   10311,
+   3000
+  ],
+  "pattern: pink mageweave shirt": [
+   10317,
+   4000
+  ],
+  "pattern: raptor hide belt": [
+   13288,
+   2500
+  ],
+  "pattern: raptor hide harness": [
+   13287,
+   2500
+  ],
+  "pattern: red linen bag": [
+   5771,
+   200
+  ],
+  "pattern: red whelp gloves": [
+   7290,
+   1600
+  ],
+  "pattern: red woolen bag": [
+   5772,
+   500
+  ],
+  "pattern: runecloth bag": [
+   14468,
+   12000
+  ],
+  "pattern: runecloth boots": [
+   14488,
+   20000
+  ],
+  "pattern: runecloth cloak": [
+   14472,
+   12000
+  ],
+  "pattern: runecloth gloves": [
+   14481,
+   16000
+  ],
+  "pattern: runecloth robe": [
+   14469,
+   12000
+  ],
+  "pattern: runic leather headband": [
+   15756,
+   22000
+  ],
+  "pattern: shadowskin gloves": [
+   18239,
+   3500
+  ],
+  "pattern: soul pouch": [
+   21358,
+   12000
+  ],
+  "pattern: storm gauntlets": [
+   12703,
+   40000
+  ],
+  "pattern: stormshroud pants": [
+   15741,
+   16000
+  ],
+  "pattern: thick murloc armor": [
+   5788,
+   650
+  ],
+  "pattern: turtle scale gloves": [
+   8385,
+   3500
+  ],
+  "pattern: tuxedo jacket": [
+   10326,
+   5000
+  ],
+  "pattern: tuxedo pants": [
+   10323,
+   4500
+  ],
+  "pattern: tuxedo shirt": [
+   10321,
+   4500
+  ],
+  "pattern: white wedding dress": [
+   10325,
+   10000
+  ],
+  "pattern: wicked leather gauntlets": [
+   15725,
+   12000
+  ],
+  "pink dye": [
+   10290,
+   2500
+  ],
+  "plans: ebon shiv": [
+   8030,
+   10000
+  ],
+  "plans: golden scale coif": [
+   6047,
+   4400
+  ],
+  "plans: hardened iron shortsword": [
+   12162,
+   3000
+  ],
+  "plans: huge thorium battleaxe": [
+   12823,
+   20000
+  ],
+  "plans: massive iron axe": [
+   12164,
+   4400
+  ],
+  "plans: mithril plate bracers": [
+   7995,
+   6000
+  ],
+  "plans: moonsteel broadsword": [
+   12163,
+   4400
+  ],
+  "plans: ornate thorium handaxe": [
+   12819,
+   16000
+  ],
+  "plans: solid iron maul": [
+   10858,
+   3000
+  ],
+  "purple dye": [
+   4342,
+   2500
+  ],
+  "recipe: baked salmon": [
+   13949,
+   20000
+  ],
+  "recipe: barbecued buzzard wing": [
+   4609,
+   1000
+  ],
+  "recipe: beer basted boar ribs": [
+   2889,
+   240
+  ],
+  "recipe: big bear steak": [
+   3734,
+   1600
+  ],
+  "recipe: blood sausage": [
+   3679,
+   400
+  ],
+  "recipe: brilliant smallfish": [
+   6325,
+   40
+  ],
+  "recipe: bristle whisker catfish": [
+   6330,
+   1200
+  ],
+  "recipe: carrion surprise": [
+   12232,
+   5000
+  ],
+  "recipe: clam chowder": [
+   5528,
+   800
+  ],
+  "recipe: cooked crab claw": [
+   2698,
+   400
+  ],
+  "recipe: cooked glossy mightfish": [
+   13940,
+   16000
+  ],
+  "recipe: crispy bat wing": [
+   12226,
+   25
+  ],
+  "recipe: crispy lizard tail": [
+   5488,
+   400
+  ],
+  "recipe: crocolisk gumbo": [
+   3681,
+   1600
+  ],
+  "recipe: crocolisk steak": [
+   3678,
+   400
+  ],
+  "recipe: curiously tasty omelet": [
+   3682,
+   1600
+  ],
+  "recipe: dragonbreath chili": [
+   12239,
+   7000
+  ],
+  "recipe: egg nog": [
+   17201,
+   240
+  ],
+  "recipe: elixir of shadow power": [
+   9301,
+   10000
+  ],
+  "recipe: elixir of superior defense": [
+   13478,
+   13000
+  ],
+  "recipe: filet of redgill": [
+   13941,
+   16000
+  ],
+  "recipe: fillet of frenzy": [
+   5485,
+   400
+  ],
+  "recipe: fire protection potion": [
+   6055,
+   1500
+  ],
+  "recipe: free action potion": [
+   5642,
+   1800
+  ],
+  "recipe: frost oil": [
+   14634,
+   2500
+  ],
+  "recipe: frost protection potion": [
+   6056,
+   2000
+  ],
+  "recipe: ghost dye": [
+   9302,
+   9000
+  ],
+  "recipe: giant clam scorcho": [
+   6039,
+   5000
+  ],
+  "recipe: gingerbread cookie": [
+   17200,
+   25
+  ],
+  "recipe: gooey spider cake": [
+   3683,
+   1600
+  ],
+  "recipe: goretusk liver pie": [
+   2697,
+   400
+  ],
+  "recipe: great rage potion": [
+   5643,
+   2000
+  ],
+  "recipe: grilled squid": [
+   13942,
+   16000
+  ],
+  "recipe: heavy crocolisk stew": [
+   20075,
+   2000
+  ],
+  "recipe: heavy kodo stew": [
+   12240,
+   7000
+  ],
+  "recipe: holy protection potion": [
+   6053,
+   800
+  ],
+  "recipe: hot lion chops": [
+   3735,
+   1800
+  ],
+  "recipe: hot smoked bass": [
+   13943,
+   16000
+  ],
+  "recipe: hot wolf ribs": [
+   12229,
+   5000
+  ],
+  "recipe: jungle stew": [
+   12231,
+   3000
+  ],
+  "recipe: lean venison": [
+   5489,
+   1200
+  ],
+  "recipe: lobster stew": [
+   13947,
+   20000
+  ],
+  "recipe: loch frenzy delight": [
+   6329,
+   400
+  ],
+  "recipe: longjaw mud snapper": [
+   6328,
+   400
+  ],
+  "recipe: major mana potion": [
+   13501,
+   30000
+  ],
+  "recipe: mightfish steak": [
+   13948,
+   20000
+  ],
+  "recipe: mithril head trout": [
+   17062,
+   2200
+  ],
+  "recipe: monster omelet": [
+   16110,
+   12000
+  ],
+  "recipe: murloc fin soup": [
+   3680,
+   1600
+  ],
+  "recipe: mystery stew": [
+   12233,
+   3000
+  ],
+  "recipe: nature protection potion": [
+   6057,
+   2000
+  ],
+  "recipe: nightfin soup": [
+   13945,
+   20000
+  ],
+  "recipe: philosopher's stone": [
+   9303,
+   8000
+  ],
+  "recipe: poached sunscale salmon": [
+   13946,
+   20000
+  ],
+  "recipe: potion of demon slaying": [
+   9300,
+   10000
+  ],
+  "recipe: rage potion": [
+   5640,
+   100
+  ],
+  "recipe: rainbow fin albacore": [
+   6368,
+   400
+  ],
+  "recipe: redridge goulash": [
+   2699,
+   800
+  ],
+  "recipe: roast raptor": [
+   12228,
+   5000
+  ],
+  "recipe: roasted kodo meat": [
+   5484,
+   240
+  ],
+  "recipe: rockscale cod": [
+   6369,
+   2200
+  ],
+  "recipe: sagefish delight": [
+   21219,
+   5000
+  ],
+  "recipe: scorpid surprise": [
+   5483,
+   140
+  ],
+  "recipe: seasoned wolf kabob": [
+   2701,
+   1600
+  ],
+  "recipe: shadow oil": [
+   6068,
+   1500
+  ],
+  "recipe: shadow protection potion": [
+   6054,
+   900
+  ],
+  "recipe: slitherskin mackerel": [
+   6326,
+   40
+  ],
+  "recipe: smoked bear meat": [
+   6892,
+   250
+  ],
+  "recipe: smoked sagefish": [
+   21099,
+   500
+  ],
+  "recipe: spiced chili crab": [
+   16111,
+   12000
+  ],
+  "recipe: spotted yellowtail": [
+   13939,
+   16000
+  ],
+  "recipe: strider stew": [
+   5486,
+   440
+  ],
+  "recipe: succulent pork ribs": [
+   2700,
+   400
+  ],
+  "recipe: superior mana potion": [
+   13477,
+   12000
+  ],
+  "recipe: tender wolf steak": [
+   18046,
+   12000
+  ],
+  "recipe: thistle tea": [
+   18160,
+   200
+  ],
+  "recipe: transmute arcanite": [
+   12958,
+   50000
+  ],
+  "recipe: transmute fire to earth": [
+   13483,
+   15000
+  ],
+  "recipe: transmute iron to gold": [
+   9304,
+   8000
+  ],
+  "recipe: transmute mithril to truesilver": [
+   9305,
+   8000
+  ],
+  "recipe: transmute water to air": [
+   13485,
+   15000
+  ],
+  "recipe: undermine clam chowder": [
+   16767,
+   3000
+  ],
+  "recipe: westfall stew": [
+   728,
+   200
+  ],
+  "red dye": [
+   2604,
+   50
+  ],
+  "refreshing spring water": [
+   159,
+   5
+  ],
+  "rhapsody malt": [
+   2894,
+   50
+  ],
+  "rune thread": [
+   14341,
+   5000
+  ],
+  "salt": [
+   4289,
+   50
+  ],
+  "schematic: accurate scope": [
+   13310,
+   2000
+  ],
+  "schematic: blue firework": [
+   18649,
+   1800
+  ],
+  "schematic: deadly scope": [
+   10602,
+   3000
+  ],
+  "schematic: deepdive helmet": [
+   10607,
+   3600
+  ],
+  "schematic: delicate arcanite converter": [
+   16050,
+   20000
+  ],
+  "schematic: ez-thro dynamite ii": [
+   18650,
+   5000
+  ],
+  "schematic: gnomish cloaking device": [
+   7742,
+   2400
+  ],
+  "schematic: gnomish universal remote": [
+   7560,
+   1200
+  ],
+  "schematic: goblin jumper cables": [
+   7561,
+   2000
+  ],
+  "schematic: green firework": [
+   18648,
+   1800
+  ],
+  "schematic: gyrofreeze ice reflector": [
+   18652,
+   12000
+  ],
+  "schematic: ice deflector": [
+   13308,
+   1800
+  ],
+  "schematic: lovingly crafted boomstick": [
+   13309,
+   1000
+  ],
+  "schematic: masterwork target dummy": [
+   16046,
+   16000
+  ],
+  "schematic: mechanical dragonling": [
+   13311,
+   10000
+  ],
+  "schematic: minor recombobulator": [
+   14639,
+   1500
+  ],
+  "schematic: mithril mechanical dragonling": [
+   10609,
+   4000
+  ],
+  "schematic: powerful seaforium charge": [
+   18656,
+   16000
+  ],
+  "schematic: red firework": [
+   18647,
+   1800
+  ],
+  "schematic: snake burst firework": [
+   19027,
+   5000
+  ],
+  "schematic: thorium grenade": [
+   16041,
+   12000
+  ],
+  "schematic: thorium tube": [
+   16047,
+   16000
+  ],
+  "schematic: thorium widget": [
+   16042,
+   12000
+  ],
+  "schematic: truesilver transformer": [
+   18651,
+   12000
+  ],
+  "shiny red apple": [
+   4536,
+   5
+  ],
+  "silken thread": [
+   4291,
+   500
+  ],
+  "simple wood": [
+   4470,
+   38
+  ],
+  "skin of dwarven stout": [
+   2596,
+   120
+  ],
+  "soothing spices": [
+   3713,
+   160
+  ],
+  "star wood": [
+   11291,
+   4500
+  ],
+  "stranglethorn seed": [
+   17035,
+   400
+  ],
+  "strong flux": [
+   3466,
+   2000
+  ],
+  "weak flux": [
+   2880,
+   100
+  ],
+  "yellow dye": [
+   4341,
+   500
+  ]
+ }
+}

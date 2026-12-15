@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Profession plans show rank and recipe training fees, reagent estimates and
+  cost per skill-up, with SkillUp Forever data as an offline fallback for
+  prices and recipe sources. Incomplete prices show a subtotal.
 - Legacy shows recorded and probable contributors, filters challenges by
   character and groups known objectives before names load. Companion addon
   1.8.0 keeps profession highs and records readable Legacy allocations per
