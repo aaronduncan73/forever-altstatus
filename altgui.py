@@ -30,6 +30,7 @@ import sys
 import threading
 import time
 from collections import defaultdict
+from functools import partial
 
 # Beside the scripts, or beside the .exe when built with PyInstaller.
 HERE = os.path.dirname(os.path.abspath(
@@ -318,6 +319,85 @@ def restore_window(root, saved):
             pass
 
 
+def char_alerts(name, row, letters, bag, professions, rank_hint, open_training, open_rank):
+    """-> [(style, short, long[, link])] for one character: "bad" needs doing
+    soon, "warn" is worth knowing."""
+    out = []
+    count = len(voidquest.training(row)["now"])
+    if count:
+        out.append(("warn", f"{count} to train", f"Spells to train now · {count} (VoidQuest)",
+                    ("call", partial(open_training, name))))
+    soon = [l for l in letters if l["left"] <= MAIL_WARN_DAYS]
+    if soon:
+        first = soon[0]["left"]
+        gone = first <= 0
+        out.append(("bad", "mail %s" % ("expired?" if gone else
+                                        altstatus.dur(first * 86400)),
+                    "%d mail item%s %s (soonest: %s)" % (
+                        len(soon), "" if len(soon) == 1 else "s",
+                        "may already have run out" if gone else
+                        "run out within %d days" % MAIL_WARN_DAYS,
+                        soon[0]["name"]), ("mail", name)))
+    if bag:
+        free = sum(g["free"] for g in bag["bags"])
+        if free <= BAGS_WARN_FREE:
+            out.append(("bad" if free == 0 else "warn", "bags %d free" % free,
+                        "only %d free bag slot%s" % (free, "" if free == 1 else "s"),
+                        ("bags", name)))
+    for profession, (rank, maximum) in sorted(professions.items()):
+        step = next_rank(profession, rank, maximum, row.get("level") or 0)
+        if step and step[0] == "ready":
+            hint = rank_hint(name, profession, maximum)
+            text = step[1].split(" (")[0] + (" - " + hint[0] if hint else
+                                              " (" + step[1].split(" (", 1)[1])
+            out.append(("warn", "train %s" % profession, text,
+                        ("call", partial(open_rank, name, profession))))
+    if row.get("rest_full_seconds") == 0 and (row.get("level") or 0) < 60:
+        out.append(("warn", "rested full", "rested XP is full (150%)", ("char", name)))
+    return out
+
+class AlertLinks:
+    """Recycle one tag per position, but always dispatch the current action."""
+
+    def __init__(self, text):
+        self.text = text
+        self.actions = {}
+        self.bound = set()
+        text.tag_configure("action", underline=True)
+        # A refresh can replace the action under a stationary pointer.
+        for event in ("<Enter>", "<Motion>"):
+            text.tag_bind("action", event, lambda e: text.configure(cursor="hand2"))
+        text.tag_bind("action", "<Leave>", lambda e: text.configure(cursor="arrow"))
+
+    def reset(self):
+        self.actions.clear()
+        self.text.configure(cursor="arrow")
+
+    def insert(self, label, style, action):
+        if not action:
+            self.text.insert("end", label, style)
+            return
+        tag = "alert_%d" % len(self.actions)
+        self.actions[tag] = action
+        if tag not in self.bound:
+            self.text.tag_bind(tag, "<Button-1>", lambda event: self.actions[tag]())
+            self.bound.add(tag)
+        self.text.insert("end", label, (style, "action", tag))
+
+
+def summary_alerts(name, alerts, follow):
+    """Link just the alert text. A summary is already the rested XP target."""
+    parts = []
+    for style, _short, label, *link in alerts:
+        parts.append(("\t", ""))
+        if link and link[0] != ("char", name):
+            parts.append((label, style, ("call", partial(follow, name, link[0], summary=True))))
+        else:
+            parts.append((label, style))
+        parts.append(("\n", ""))
+    return parts
+
+
 def launch(sv_dir):
     try:
         import tkinter as tk
@@ -598,7 +678,8 @@ def launch(sv_dir):
              "until it reaches the 150%% cap. iLvl is the average item level of what they "
              "wear. Parked is where they logged out (or their hearthstone). Alerts: mail "
              "running out within %d days, %d or fewer free bag slots, a profession rank "
-             "ready to learn, and rested XP that is full. Double-click a character for "
+             "ready to learn, and rested XP that is full. Click an underlined alert to see "
+             "its details. Use Back or Alt+Left to return. Double-click a character for "
              "their equipment, or right-click for more. Characters greyed out haven't "
              "logged out for over a week." % (MAIL_WARN_DAYS, BAGS_WARN_FREE))
     for cls, colour in theme.CLASS.items():
@@ -611,45 +692,23 @@ def launch(sv_dir):
     alert_text.tag_configure("warn", foreground=theme.WARN)
     alert_text.tag_configure("bad", foreground=theme.BAD)
     alert_text.tag_configure("dim", foreground=theme.DIM)
-    alert_text.tag_configure("who", font=theme.font(-1, True), underline=True)
+    alert_text.tag_configure("who", font=theme.font(-1, True))
+    alert_links = AlertLinks(alert_text)
 
-    def char_alerts(name):
-        """-> [(style, short, long[, link])] for one character: "bad" needs doing
-        soon, "warn" is worth knowing."""
-        row = by_name.get(name) or {}
-        out = []
-        count = len(voidquest.training(row)["now"])
-        if count:
-            out.append(("warn", f"{count} to train",
-                        f"Spells to train now · {count} (VoidQuest)"))
-        letters = mail.get(name) or []
-        soon = [l for l in letters if l["left"] <= MAIL_WARN_DAYS]
-        if soon:
-            first = soon[0]["left"]
-            gone = first <= 0
-            out.append(("bad", "mail %s" % ("expired?" if gone else
-                                            altstatus.dur(first * 86400)),
-                        "%d mail item%s %s (soonest: %s)" % (
-                            len(soon), "" if len(soon) == 1 else "s",
-                            "may already have run out" if gone else
-                            "run out within %d days" % MAIL_WARN_DAYS,
-                            soon[0]["name"]), ("mail", name)))
-        b = bags.get(name)
-        if b:
-            free = sum(g["free"] for g in b["bags"])
-            if free <= BAGS_WARN_FREE:
-                out.append(("bad" if free == 0 else "warn", "bags %d free" % free,
-                            "only %d free bag slot%s" % (free, "" if free == 1 else "s")))
-        for profession, (rank, maximum) in sorted((prof_rows.get(name) or {}).items()):
-            step = next_rank(profession, rank, maximum, row.get("level") or 0)
-            if step and step[0] == "ready":
-                hint = rank_hint(name, profession, maximum)
-                text = step[1].split(" (")[0] + (" - " + hint[0] if hint else
-                                                  " (" + step[1].split(" (", 1)[1])
-                out.append(("warn", "train %s" % profession, text))
-        if row.get("rest_full_seconds") == 0 and (row.get("level") or 0) < 60:
-            out.append(("warn", "rested full", "rested XP is full (150%)"))
-        return out
+    def fit_alerts(_event=None):
+        # One character can have several lines of wrapped alerts.
+        if alert_text.winfo_ismapped():
+            rows = alert_text.count("1.0", "end", "displaylines")
+            height = max(1, min(6, rows[0] if rows else 1))
+            if height != int(alert_text.cget("height")):
+                alert_text.configure(height=height)
+
+    alert_text.bind("<Configure>", fit_alerts)
+
+    def alerts_for(name):
+        return char_alerts(name, by_name.get(name) or {}, mail.get(name) or (),
+                           bags.get(name), prof_rows.get(name) or {}, rank_hint,
+                           open_training, open_rank)
 
     def install_companion():
         """Copy the companion addon this program carries into the game."""
@@ -668,6 +727,7 @@ def launch(sv_dir):
         alert_names[0] = list(names)
         alert_text.configure(state="normal")
         alert_text.delete("1.0", "end")
+        alert_links.reset()
         lines = 0
         try:
             addon = companion.status(sv_dir)
@@ -678,48 +738,29 @@ def launch(sv_dir):
             alert_text.insert("end", ":  ", "dim")
             alert_text.insert("end", "not installed: " if addon["state"] == "missing" else
                               "version %s installed: " % addon["installed"], "warn")
-            alert_text.insert("end", ("install it" if addon["state"] == "missing" else
-                                      "update to %s" % addon["bundled"]),
-                              ("who", "companion_link"))
-            alert_text.tag_bind("companion_link", "<Button-1>", lambda e: install_companion())
-            alert_text.tag_bind("companion_link", "<Enter>",
-                                lambda e: alert_text.configure(cursor="hand2"))
-            alert_text.tag_bind("companion_link", "<Leave>",
-                                lambda e: alert_text.configure(cursor="arrow"))
+            label = ("install it" if addon["state"] == "missing" else
+                     "update to %s" % addon["bundled"])
+            alert_links.insert(label, "who", install_companion)
             alert_text.insert("end", "   (weapon skills, recipes, vendor prices; your "
                               "recorded data is kept)", "dim")
             lines += 1
         for name in names:
-            found = char_alerts(name)
+            found = alerts_for(name)
             if not found:
                 continue
             if lines:
                 alert_text.insert("end", "\n")
-            tag = "alert_" + name
-            alert_text.insert("end", name, ("who", tag))
-            alert_text.tag_bind(tag, "<Button-1>",
-                                lambda e, n=name: (nav["stack"].clear(), open_character(n)))
-            alert_text.tag_bind(tag, "<Enter>",
-                                lambda e: alert_text.configure(cursor="hand2"))
-            alert_text.tag_bind(tag, "<Leave>",
-                                lambda e: alert_text.configure(cursor="arrow"))
+            alert_links.insert(name, "who", partial(follow_alert, name, ("char", name)))
             alert_text.insert("end", ":  ", "dim")
             for n, (style, _short, text, *link) in enumerate(found):
                 alert_text.insert("end", ("   ·   " if n else ""), "dim")
-                if link:
-                    action = "mail_" + name
-                    if action not in alert_text.tag_names():
-                        alert_text.tag_configure(action, underline=True)
-                        alert_text.tag_bind(action, "<Button-1>", lambda e, l=link[0]: open_link(l))
-                        alert_text.tag_bind(action, "<Enter>", lambda e: alert_text.configure(cursor="hand2"))
-                        alert_text.tag_bind(action, "<Leave>", lambda e: alert_text.configure(cursor="arrow"))
-                    alert_text.insert("end", text, (style, action))
-                else:
-                    alert_text.insert("end", text, style)
+                action = partial(follow_alert, name, link[0]) if link else None
+                alert_links.insert(text, style, action)
             lines += 1
         alert_text.configure(state="disabled", height=min(max(lines, 1), 6))
         if lines:
             alert_text.pack(side="top", fill="x", before=chars_tab.body, pady=(0, 4))
+            root.after_idle(fit_alerts)
         else:
             alert_text.pack_forget()
 
@@ -732,7 +773,7 @@ def launch(sv_dir):
             stale = not row.get("online") and row["offline_seconds"] > STALE_SECONDS
             to_level = (row["max_xp"] - row["xp"]) if row.get("max_xp") else None
             full = row.get("rest_full_seconds")
-            alerts = char_alerts(name)
+            alerts = alerts_for(name)
             chars_tab.add(
                 (name, row["level"], row["class"], row["race"],
                  "%.1f" % gear["ail"] if gear.get("ail") else "-",
@@ -2035,7 +2076,7 @@ def launch(sv_dir):
         """Fill a Text with (text, style[, link]) parts. A link is
         ("item", id), ("quest", id) or ("url", address): hover an item for
         its tooltip, click any link to open it."""
-        widget.configure(state="normal")
+        widget.configure(state="normal", cursor="arrow")
         widget.delete("1.0", "end")
         for n, part in enumerate(parts):
             text, style = part[0], part[1]
@@ -2281,9 +2322,62 @@ def launch(sv_dir):
             nav["grown"] = 0
         nav["stack"].clear()
 
+    def return_to_alerts(source, who, history, top):
+        """Return from a details panel or a tab, including the original summary."""
+        clear_alert_return()
+        notebook.select(source)
+        if who in visible():
+            choose_character(who)
+            select_row(chars_tab, who)
+            if history:
+                nav["stack"][:] = history[:-1]
+                open_character(who)
+                drawer_text.yview_moveto(top)
+                return
+        close_drawer()
+        alert_text.yview_moveto(top)
+
+    def clear_alert_return():
+        nav.pop("alert_tab", None)
+        alert_back.pack_forget()
+
+    def follow_alert(who, link, summary=False):
+        if who not in visible():
+            return
+        choose_character(who)
+        select_row(chars_tab, who)
+        source = notebook.select()
+        history = nav["stack"][:] if summary else []
+        top = (drawer_text if summary else alert_text).yview()[0]
+        restore = partial(return_to_alerts, source, who, history, top)
+        if history:
+            # Preserve the summary's scroll position as well as its earlier trail.
+            nav["stack"][-1] = (("char", who), who, restore)
+        else:
+            nav["stack"][:] = [(("alerts", who), "Alerts", restore)]
+        open_link(link)
+        fallback = not nav["open"] and notebook.select() == str(prof_frame)
+        if link[0] in ("bags", "mail") or fallback:
+            # Tab targets need a way back even after the drawer has closed.
+            close_drawer()
+            nav["alert_tab"] = notebook.select(), restore
+            alert_back.configure(text="‹  Back to " + (who if summary else "Alerts"))
+            alert_back.pack(before=main_split, anchor="w", padx=8)
+
+    def back_from_tab():
+        if nav.get("alert_tab"):
+            nav["alert_tab"][1]()
+
+    alert_back = ttk.Button(root, command=back_from_tab)
+
     def drawer_back():
         stack = nav["stack"]
         if len(stack) < 2:
+            if nav.get("alert_tab"):
+                if nav["open"]:
+                    close_drawer()
+                else:
+                    back_from_tab()
             return
         stack.pop()
         _key, _title, reopen = stack.pop()
@@ -2739,7 +2833,7 @@ def launch(sv_dir):
             "".join(" or " + place(p) for p in places[1:]), cost,
             ", from level %d" % need if need else "")
 
-    def rank_hint(who, profession, maximum):
+    def rank_hint(who, profession, maximum, *, details=False):
         """How `who` learns the next rank of `profession`: (short text for
         the alerts strip, parts for the details panel), or None."""
         step = altdata.NEXT_RANK.get(maximum)
@@ -2762,7 +2856,7 @@ def launch(sv_dir):
             return None
 
         def place(p):
-            spot = (" %.1f, %.1f" % (p["x"], p["y"])) if p["x"] is not None else ""
+            spot = (" %.1f, %.1f" % (p["x"], p["y"])) if None not in (p["x"], p["y"]) else ""
             far = " (on the other continent)" if p["near"] == "far" and \
                 gearplan.continent(p["zone"]) else ""
             return "%s (%s), %s%s%s" % (p["name"], p["title"], plan.zones.get(p["zone"])
@@ -2773,9 +2867,19 @@ def launch(sv_dir):
             if not places:
                 return None
             short_text = "nearest trainer: " + place(places[0])
-            parts.append(("\t\tTrainer: %s" % place(places[0]), "dim"))
-            for p in places[1:]:
-                parts.append(("; or %s" % place(p), "dim"))
+            for i, p in enumerate(places):
+                if not details:
+                    parts.append((("; or " if i else "\t\tTrainer: ") + place(p), "dim"))
+                    continue
+                parts.append(("\n\nAnother trainer\n" if i else "Nearest trainer\n", "sub"))
+                parts.append((place(p), ""))
+                zone = plan.zones.get(p["zone"])
+                if outdoor_zone_id(zone):
+                    stop = None
+                    if p["x"] is not None and p["y"] is not None:
+                        stop = (p["x"], p["y"], None, p["name"], "Profession trainer  ·  Questie")
+                    parts.append(("  Map", "link", ("call", partial(
+                        open_outdoor, zone=zone, who=who, stop=stop))))
             parts.append(("\n", ""))
             return short_text, parts
         if found["kind"] == "book":
@@ -2792,20 +2896,52 @@ def launch(sv_dir):
             if not bits:
                 return None
             short_text = "buy %s %s" % (book, "; or ".join(bits))
-            parts.append(("\t\tBuy ", "dim"))
+            parts.append(("Buy the book\n", "sub") if details else ("\t\tBuy ", "dim"))
             parts.append((book, "", ("item", item)))
-            parts.append((" %s\n" % "; or ".join(bits), "dim"))
+            if details:
+                for bit in bits:
+                    parts.append(("\n" + bit[0].upper() + bit[1:] + "\n", ""))
+            else:
+                parts.append((" %s\n" % "; or ".join(bits), "dim"))
             return short_text, parts
         quest = found["quest"]
         info = plan.db.quest_details(quest, plan.zones) or {}
         title = info.get("name") or "quest %d" % quest
         short_text = "quest \"%s\"%s" % (
             title, " from " + place(places[0]) if places else "")
-        parts.append(("\t\tQuest: ", "dim"))
+        parts.append(("Start the quest\n", "sub") if details else ("\t\tQuest: ", "dim"))
         parts.append((title, "", ("quest", quest)))
         parts.append(((" from %s" % place(places[0]) if places else "") +
                       ", the start of a short chain\n", "dim"))
         return short_text, parts
+
+    def open_rank(who, profession):
+        """Re-read the rank on click or Back. A refresh may have changed it."""
+        if who not in by_name:
+            close_drawer()
+            return
+        choose_character(who)
+        rank, maximum = prof_rows.get(who, {}).get(profession, (0, 0))
+        step = next_rank(profession, rank, maximum, by_name[who].get("level") or 0)
+        hint = rank_hint(who, profession, maximum, details=True) if step else None
+        if not hint:
+            close_drawer()
+            picked_prof.update(who=who, prof=profession if profession in prof_names else None)
+            go_to(prof_frame, who)
+            show_recipes()
+            plan_sync()
+            return
+        text = detail_window(("rank", who, profession), profession,
+                             partial(open_rank, who, profession))
+        if text is None:
+            return
+        rank_name = altdata.NEXT_RANK[maximum][0]
+        status = "Ready to learn" if step[0] == "ready" else step[1].split(": ", 1)[-1]
+        parts = [(f"{who}  \u00b7  {profession} {rank}/{maximum}\n", "dim"),
+                 (f"Next rank  \u00b7  {rank_name}\n", "head"),
+                 (status + "\n\n", "gain" if step[0] == "ready" else "")]
+        rich_text(text, parts + hint[1])
+        text.tag_remove("hang", "1.0", "end")
 
     def open_next(who):
         """A route of quest stops for `who`'s next couple of hours."""
@@ -3346,11 +3482,10 @@ def launch(sv_dir):
 
         parts.append(("Spells to train", "link", ("call", lambda: open_training(name))))
         parts.append(("   ·   " + voidquest.CREDIT + "\n", "dim"))
-        alerts = char_alerts(name)
+        alerts = alerts_for(name)
         if alerts:
             parts.append(("\nAlerts\n", "sub"))
-            for style, _short, long_text, *link in alerts:
-                parts.append(("\t%s\n" % long_text, style, *link))
+            parts.extend(summary_alerts(name, alerts, follow_alert))
 
         profs = prof_rows.get(name) or {}
         if profs:
@@ -4375,7 +4510,8 @@ def launch(sv_dir):
             parts.append(("%s • %.1f, %.1f (approximate approach)\n" %
                           (spot[2], *stop[:2]), "dim"))
             if len(stop) > 3:
-                parts.append(("Class trainer  ·  " + voidquest.CREDIT + "\n", "dim"))
+                credit = stop[4] if len(stop) > 4 else "Class trainer  ·  " + voidquest.CREDIT
+                parts.append((credit + "\n", "dim"))
         elif spot:
             parts.append(("%s entrance • %.1f, %.1f (%s)\n" %
                           (instance, spot[0] * 100, spot[1] * 100, source), None))
@@ -9893,6 +10029,8 @@ def launch(sv_dir):
 
     def on_tab_changed(_event=None):
         tab = notebook.select()
+        if nav.get("alert_tab") and nav["alert_tab"][0] != tab:
+            clear_alert_return()
         who = current_character()
         if tab == str(zone_frame):
             if who and who != zone_picked():
@@ -10911,6 +11049,7 @@ def launch(sv_dir):
             prof_tab.set_columns(("Character",) + tuple(prof_names),
                                  (150,) + (105,) * len(prof_names), set(prof_names))
         planner["obj"] = None             # completed quests may have changed
+        planner.pop("rank_hints", None)   # trainer distances depend on the last position
         zone_state["obj"] = None
         zone_state.pop("atlas", None)
         zone_state["pace"] = None
@@ -10924,7 +11063,7 @@ def launch(sv_dir):
             key, _, reopen = nav["stack"][-1]
             if key[0] == "world":
                 reopen()
-            elif key[0] in ("char", "training", "reputation"):
+            elif key[0] in ("char", "training", "rank", "reputation"):
                 # A logout may change both standings and learned ranks.
                 person = key[2] if key[0] == "reputation" else key[1]
                 if person and person not in by_name:

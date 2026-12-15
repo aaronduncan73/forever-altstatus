@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Click an alert on Characters or in a character summary to see spells,
+  mail, bags or the next profession rank. Open a trainer's map from the
+  rank details and use Back to return.
 - The update check now runs every time the app starts (it was at most once
   a day), so a new version shows the Update now bar straight away.
 
