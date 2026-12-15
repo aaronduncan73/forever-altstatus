@@ -55,8 +55,10 @@ class LargeText(unittest.TestCase):
                 self.assertTrue(label.winfo_viewable())
                 self.assertGreaterEqual(label.winfo_width(), label.winfo_reqwidth())
             finally:
+                # Cancel in Tcl only: after_cancel() on the root would delete
+                # callbacks a child widget registered, and destroy() then fails.
                 for event in root.tk.call("after", "info"):
-                    root.after_cancel(event)
+                    root.tk.call("after", "cancel", event)
                 root.destroy()
 
         with tempfile.TemporaryDirectory() as folder, patch.object(tk.Tk, "mainloop", check), \
