@@ -130,3 +130,15 @@ The source code, and the PowerShell and Python version, are at
 Forever Alt Status is free to use, change and share under the MIT licence (see the `LICENSE` file).
 The dungeon maps in `data\atlasmaps` are by the Atlas Team, under the GPL (see the
 `LICENSE.txt` and `README.md` beside them).
+
+## Travel and nearest services
+
+Open a character and choose **Nearest services**, then **Map** for directions.
+Estimates use the last quest position or an approximate logout location, known
+flights, scheduled crossings with an average wait, and recorded movement spells.
+A known teleport needs its reagent in that character's bags. Check cooldowns
+in game. The local app cannot see live departures or changes since logout.
+
+The optional Shortest Path Forever snapshot and its credits are in
+`data/shortestpath`. Routes keep using the existing walking maps. Class and
+profession trainers also appear under **Spells to train** and **Show plan**.

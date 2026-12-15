@@ -2798,6 +2798,12 @@ def launch(sv_dir, session=None):
                                 ("url", WOWHEAD_QUEST_PAGE % quest_id))]
         rich_text(text, parts)
 
+    def traveller(who, row):
+        """Snapshot carried items only. Neither bank nor mail can pay a cast."""
+        return dict(row, bags={i["id"]: i["count"] for i in items
+                               if i["character"] == who and i["where"] == "bags"},
+                    engineering=prof_rows.get(who, {}).get("Engineering", (0, 0))[0])
+
     def quest_journey(zx, row, who):
         """Plan inter-zone journeys using this character's known flight points."""
         from pathlib import Path
@@ -2811,7 +2817,7 @@ def launch(sv_dir, session=None):
             return None
         side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
         level = row.get("level") or 1
-        return travel.QuestJourneys(om, zx.zone_name, side, level, known_fp(om, who))
+        return travel.QuestJourneys(om, zx.zone_name, side, level, known_fp(om, who), traveller(who, row))
 
     def last_place(who, zx):
         """(zoneID, x, y, name) where `who` last took or handed in a quest,
@@ -2893,6 +2899,12 @@ def launch(sv_dir, session=None):
         step = altdata.NEXT_RANK.get(maximum)
         plan = rank_planner()
         row = by_name.get(who) or {}
+        if details and step:
+            place = nearby(who)[0].get((profession, step[0]))
+            if place:
+                parts = [("Quickest trainer\n", "sub")]
+                service_line(parts, who, place)
+                return place["name"], parts
         if not step or plan is None:
             return None
         faction = "H" if row.get("race") in gearplan.HORDE_RACES else "A"
@@ -3385,6 +3397,69 @@ def launch(sv_dir, session=None):
                 parts.append(("  " + "  ·  ".join(bits) + "\n", "dim"))
         return parts
 
+    def nearby(who):
+        """One shared result for character details, training and profession plans."""
+        import services
+        import travel
+        row = by_name.get(who)
+        if not row or not gearplan:
+            return {}, ""
+        cache = planner.setdefault("nearby", {})
+        if who not in cache:
+            om = travel.OpenMap(game_addons)
+            pos = journey_position(who)
+            start, label = journey_start(om, row, pos)
+            side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
+            found = services.nearest(om, start, side, traveller(who, row), known_fp(om, who),
+                                     planner.get("obj"))
+            origin = ("last quest position" if pos else "approximate position in " + label) if start else ""
+            cache[who] = found, origin
+        return cache[who]
+
+    def service_line(parts, who, place):
+        import travel
+        x, y = place["x"] * 100, place["y"] * 100
+        dest = (x, y, place["journey"], place["name"], place["source"])
+        seconds = place["journey"]["seconds"]
+        duration = travel.minutes(seconds) if seconds >= 60 else "under 1 min"
+        for leg in place["journey"]["legs"]:
+            if leg["kind"] == "teleport":
+                duration += " via " + leg["action"].removeprefix("Teleport to ")
+                if leg["reagents"]:
+                    duration += " (1 rune)"
+                if leg["cooldown"]:
+                    duration += " if ready"
+        parts.extend([(place["name"] + "   ", ""),
+                      ("Map", "link", ("call", lambda: open_outdoor(
+                          zone=place["zone"], who=who, stop=dest))),
+                      (f"\n{place['zone']}  {x:.1f}, {y:.1f}   ·   {duration}\n", "dim")])
+
+    def open_services(who):
+        import services
+        row = by_name.get(who)
+        if not row:
+            return
+        text = detail_window(("services", who), "Nearest services", lambda: open_services(who))
+        if text is None:
+            return
+        found, origin = nearby(who)
+        parts = [(who + "  ·  Nearest services\n", "head")]
+        if not found:
+            parts.append(("No reachable services from the recorded position. Check the logout zone "
+                          "and travel data.\n", "dim"))
+        else:
+            parts.append(("Travel from " + origin + ". Select Map for directions.\n", "dim"))
+            if not taxi.get(who):
+                parts.append(("Assumes all friendly flight points are known.\n", "dim"))
+            parts.append((next(iter(found.values()))["source"] + "\n", "dim"))
+            for kind in (*services.COMMON, row["class"], *sorted(services.PROFESSIONS.values())):
+                if kind in found:
+                    title = kind if kind in services.COMMON else kind + " trainer"
+                    parts.append(("\n" + title + "\n", "sub"))
+                    service_line(parts, who, found[kind])
+        rich_text(text, parts)
+        text.tag_remove("hang", "1.0", "end")
+
     def open_training(who):
         from pathlib import Path
         import travel
@@ -3400,7 +3475,9 @@ def launch(sv_dir, session=None):
         side = 2 if gearplan and row["race"] in gearplan.HORDE_RACES else 1
         required_at = {spell: at for spell, at, _, _ in voidquest.SPELLS.get(cls.upper(), ())}
         trainers = voidquest.candidates(cls, side)
-        start = journey_position(who) if trainers else None
+        places, origin = nearby(who)
+        closest = places.get(cls)
+        start = journey_position(who) if trainers and not closest else None
         addons = Path(game_addons) if game_addons else None
         route = None
         pending = bool(start)
@@ -3438,7 +3515,13 @@ def launch(sv_dir, session=None):
                 parts.append(("\nNo training data for this class.\n", "dim"))
                 rich_text(text, parts)
                 return
-            if route:
+            if closest:
+                parts.append(("\nQuickest trainer from " + origin + "\n", "gain"))
+                service_line(parts, who, closest)
+                parts.append((closest["source"] + "\n", "dim"))
+                if not flights:
+                    parts.append(("Assumes all friendly flight points are known.\n", "dim"))
+            elif route:
                 trainer, journey = route
                 parts.append(("\nQuickest trainer  ·  " + travel.minutes(journey["seconds"])
                               + " from last quest position\n", "gain"))
@@ -3539,6 +3622,7 @@ def launch(sv_dir, session=None):
 
         parts.append(("Spells to train", "link", ("call", lambda: open_training(name))))
         parts.append(("   ·   " + voidquest.CREDIT + "\n", "dim"))
+        parts.append(("Nearest services\n", "link", ("call", lambda: open_services(name))))
         alerts = alerts_for(name)
         if alerts:
             parts.append(("\nAlerts\n", "sub"))
@@ -4471,7 +4555,7 @@ def launch(sv_dir, session=None):
                 text.yview_moveto(0)
                 return
             # Snapshot account state before computing positions on the worker.
-            row = dict(by_name.get(who) or {})
+            row = traveller(who, by_name.get(who) or {})
             start = journey_position(who) if instance and who else None
             j = the_journal() if instance else None
             # Whose flight points to show: the instance's character, else the
@@ -4717,7 +4801,7 @@ def launch(sv_dir, session=None):
             try:
                 goal = travel.to_world(map_id, spot[0], spot[1])
                 plan = travel.plan(om, start, goal, side, row.get("level") or 1, nets, "",
-                                   known=known)
+                                   known=known, character=row)
             except Exception:
                 errlog.note()
                 plan = None
@@ -4752,40 +4836,34 @@ def launch(sv_dir, session=None):
         parts.append(("\nGetting there: %s (%s, level %s)\n" % (who, faction, level), "head"))
         known = known_fp(om, who)
         journey = travel.plan(om, start, goal, side, level, nets, start_label or "where you are",
-                              known=known)
-        hearth = None
-        bind = om.find(row.get("bind") or "")
-        if bind:
-            hearth = travel.plan(om, bind, goal, side, level, nets, row["bind"], known=known)
-            if hearth:
-                hearth["seconds"] += travel.HEARTH
-        if journey is None and hearth is None:
+                              known=known, character=row)
+        if journey is None:
             parts.append(("No route found from %s.\n" % (start_label or "where they logged out"), None))
             return None, side
-        if journey is None or (hearth and hearth["seconds"] < journey["seconds"] - 120):
-            if journey is not None:
-                parts.append(("Quickest if your Hearthstone is ready (otherwise see below):\n", None))
-            parts.append(("1. Hearth to %s.\n" % row["bind"], None))
-            for i, line in enumerate(travel.describe(om, hearth, instance), 2):
-                parts.append(("%d. %s\n" % (i, line), None))
-            parts.append(("Total %s.\n" % travel.minutes(hearth["seconds"]), None))
-            shown = hearth
-            if journey is not None:
-                parts.append(("Without the Hearthstone, from %s:\n" % (start_label or "where you are"), None))
+        shown = journey
+        if any(leg.get("cooldown") for leg in journey["legs"]):
+            # No live cooldown information. Keep a usable alternative.
+            alternative = travel.plan(om, start, goal, side, level, nets, start_label or "where you are",
+                                      known=known, character=dict(row, used={8690, 556, 23442, 23453}))
         else:
-            shown = journey
-        if journey is not None:
-            for i, line in enumerate(travel.describe(om, journey, instance), 1):
+            alternative = None
+        for route in (journey, alternative):
+            if route is None:
+                continue
+            if route is alternative:
+                parts.append(("If that is on cooldown:\n", "sub"))
+            for i, line in enumerate(travel.describe(om, route, instance), 1):
                 parts.append(("%d. %s\n" % (i, line), None))
-            parts.append(("Total %s.\n" % travel.minutes(journey["seconds"]), None))
-        mount = "mounted" if level >= travel.MOUNT_LEVEL else "on foot"
+            parts.append(("Total %s.\n" % travel.minutes(route["seconds"]), None))
+        source = "recorded abilities" if row.get("known_spells") is not None and om.travel else "level estimate"
+        mount = "%.1f yd/s (%s)" % (journey["speed"], source)
         if known is None:
             flights = ("Assumes every %s flight point is known (open a flight master's map "
                        "once with the companion addon to record %s's)" % (faction, who))
         else:
             flights = "Uses the %d flight points %s has learned" % (len(known), who)
-        parts.append(("Starts from where %s last logged out or quested. %s; walking times "
-                      "are %s and rough.\n" % (who, flights, mount), "dim"))
+        parts.append(("Starts from where %s last logged out or quested. %s; ground speed "
+                      "is %s. Times are approximate.\n" % (who, flights, mount), "dim"))
         return shown, side
 
     def outdoor_zone_id(name):
@@ -7510,6 +7588,9 @@ def launch(sv_dir, session=None):
             parts.append(("Train %s before %d (level %d)%s\n" % (
                 rank, cap, need, "" if ready else ", %s is %s" % (who, level)),
                 "sub" if ready else "bad"))
+            trainer = nearby(who)[0].get((route.name, rank))
+            if trainer:
+                service_line(parts, who, trainer)
 
         def supplies(row):
             actual = row["actual"]
@@ -7639,6 +7720,14 @@ def launch(sv_dir, session=None):
         start = max(rank, 1)
         result = profplan.plan(route, who, holdings, start, reserves)
         parts = [("%s - %s\n" % (who, prof), "sub")]
+
+        places, origin = nearby(who)
+        if prof in places:
+            parts.append(("Nearest " + prof + " trainer from " + origin + "\n", "sub"))
+            service_line(parts, who, places[prof])
+            parts.append(("Check rank requirements below before travelling.\n\n", "dim"))
+        else:
+            parts.append(("Nearest services\n", "link", ("call", lambda: open_services(who))))
 
         # Plan status next to what the game shows.
         entry = (plan_data["data"]["plans"].get(who) or {}).get(prof) or {}
@@ -11162,6 +11251,7 @@ def launch(sv_dir, session=None):
             prof_tab.set_columns(("Character",) + tuple(prof_names),
                                  (150,) + (105,) * len(prof_names), set(prof_names))
         planner["obj"] = None             # completed quests may have changed
+        planner.pop("nearby", None)
         planner.pop("rank_hints", None)   # trainer distances depend on the last position
         zone_state["obj"] = None
         zone_state.pop("atlas", None)

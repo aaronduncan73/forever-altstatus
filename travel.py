@@ -1,15 +1,15 @@
 """Getting to a dungeon or raid entrance, and the landmarks to draw on the
 outdoor map.
 
-Everything is read at runtime from addons the player already has:
+Data sources:
   * OpenMap (MIT): flight points and flight paths (Data/Forever/FlightData.lua),
     boats, zeppelins and instance entrances (Places.lua), and named subzones
     (Explore.lua): an installed addon's copies, else the ones bundled in
     data/openmap.
   * ForeverDungeonJournal: its walking network (Data/WalkNet.lua), for the
     path from the last flight point or dock to the entrance.
-Only OpenMap's data tables are bundled (MIT); nothing of the Dungeon
-Journal, which has no licence, is copied.
+  * Shortest Path Forever (optional): see data/shortestpath/NOTICE.txt.
+Nothing of the Dungeon Journal is copied.
 
 Coordinates are world yards (continent, X, Y) as the game and both addons use
 them: X grows to the north, Y grows to the west.
@@ -21,6 +21,7 @@ from pathlib import Path
 
 import journal
 import outdoor
+import shortestpath
 
 RUN = 7.0          # yards a second on foot
 RIDE = 11.2        # on a 60% mount
@@ -208,9 +209,19 @@ class OpenMap:
         else:
             base = BUNDLED if bundled is None else Path(bundled)
         self.source = base
+        self.travel = shortestpath.load(addons)
+        self.times = {(a, b): (seconds, estimate)
+                      for a, b, seconds, estimate in self.travel.get("taxi", ())}
         self.nodes, self.paths = _cached(base / "FlightData.lua", _flights) or ({}, [])
         self.transports, self.instances = _cached(base / "Places.lua", _places) or ([], [])
         self.subzones = _cached(base / "Explore.lua", _explore) or []
+        # Only overlay Forever stops on a compatible OpenMap network.
+        # A missing or unrelated map must not gain phantom connections.
+        if not any((a, b) in self.times for a, b, _, _ in self.paths):
+            self.travel, self.times = {}, {}
+        self.schedule = _timetable(self)
+        self.transports = _stops(self, self.transports)
+        self.docks = {}
 
     def __bool__(self):
         return bool(self.nodes)
@@ -443,6 +454,43 @@ def walknets(addons):
 
 # ---------------------------------------------------------------- journeys
 
+def _timetable(om):
+    """Use the next arrival after departure, including wrap and intermediate stops."""
+    scheduled = {}
+    for number, kind, side, period, stops in om.travel.get("routes", ()):
+        names = [om.place_name(p, 600) or outdoor.ZONES.get(zone_at(*p), ("",))[0]
+                 for p, _, _ in stops]
+        if number in (11398, 11457):
+            kind = "airship"
+            names = ["Alterac Mountains" if side == 1 else "Mulgore", "Zephras Isle"]
+        if number == 11616:
+            names[1] = "Stormwind"
+        for i, (here, _, depart) in enumerate(stops):
+            for j, (there, arrive, _) in enumerate(stops):
+                if i == j:
+                    continue
+                crossing = (arrive - depart) % period / 1000
+                wait = period / 2000
+                route = "Deeprun Tram" if kind == "tram" else " - ".join(names)
+                key = tuple(here), tuple(there)
+                # Parallel services use the quicker expected arrival. A rider
+                # staying aboard at Southshore pays only one average wait.
+                if key not in scheduled or crossing + wait < scheduled[key]["seconds"]:
+                    scheduled[key] = dict(kind=kind, route=route, side=side, wait=wait,
+                                          crossing=crossing, seconds=crossing + wait,
+                                          origin=names[i], destination=names[j])
+    return scheduled
+
+
+def _stops(om, original):
+    stops = [(info["kind"], info["route"], a, b) for (a, b), info in om.schedule.items()]
+    for kind, name, a, b in original:
+        if not any(a[0] == x[0] and b[0] == y[0] and yards(a, x) < 50 and yards(b, y) < 50
+                   for x, y in om.schedule):
+            stops.append((kind, name, a, b))
+    return stops
+
+
 def _usable_docks(om, side):
     """Transports a faction can sensibly take: not from or to a town whose
     flight point belongs only to the other faction."""
@@ -459,13 +507,78 @@ def _usable_docks(om, side):
         near_good = min((yards(spot, g) for g in friendly if g[0] == spot[0]), default=1e9)
         return not (near_bad < 600 and near_bad < near_good)
 
-    return [t for t in om.transports if ok(t[2]) and ok(t[3])]
+    usable = []
+    for t in om.transports:
+        info = om.schedule.get(t[2:])
+        if info:
+            if info["side"] & side and t[2][0] in mapped and t[3][0] in mapped:
+                usable.append(t)
+        elif ok(t[2]) and ok(t[3]):
+            usable.append(t)
+    return usable
+
+
+# Minimum levels match the bundled VoidQuest trainer spells. Restrict this
+# list deliberately: an unknown spell from a newer addon isn't a free ride.
+SPELLS = {
+    3561: ("Mage", 20, 1, "Stormwind"), 3562: ("Mage", 20, 1, "Ironforge"),
+    3563: ("Mage", 20, 2, "Undercity"), 3567: ("Mage", 20, 2, "Orgrimmar"),
+    3565: ("Mage", 30, 1, "Darnassus"), 3566: ("Mage", 30, 2, "Thunder Bluff"),
+    18960: ("Druid", 10, 3, "Moonglade"), 556: ("Shaman", 30, 3, "Astral Recall"),
+}
+DEVICES = {23442: ("Everlook", 20222), 23453: ("Gadgetzan", 20219)}
+
+
+def teleports(om, character, side, level):
+    """Available from the origin only. Unknown spellbooks cannot confirm a spell."""
+    if not character:
+        return
+    bags = character.get("bags", {})
+    learned = character.get("known_spells") or ()
+    # With no optional data keep the original ten-second bound-inn estimate,
+    # but require a carried Hearthstone just as the normal path does.
+    casts = om.travel.get("teleports", [(8690, 6948, None, HEARTH, (), False)])
+    for spell, item, dest, seconds, reagents, equip in casts:
+        if spell in character.get("used", ()) or (item and bags.get(item, 0) < 1):
+            continue
+        if any(bags.get(i, 0) < count for i, count in reagents):
+            continue
+        bind = character.get("bind")
+        if spell in SPELLS:
+            cls, minimum, faction, city = SPELLS[spell]
+            if (character.get("class", "").casefold() != cls.casefold() or level < minimum
+                    or spell not in learned or side & faction != side):
+                continue
+            name = "Teleport to " + city if dest else "Cast Astral Recall to " + (bind or "")
+        elif spell == 8690 and item == 6948:
+            name = "Hearth to " + (bind or "")
+        elif spell in DEVICES and item:
+            city, specialisation = DEVICES[spell]
+            if character.get("engineering", 0) < 260 or specialisation not in learned:
+                continue
+            name = ("Equip and use" if equip else "Use") + " the transporter to " + city
+        else:
+            continue
+        landing = tuple(dest) if dest else om.find(bind)
+        if landing:
+            yield landing, dict(kind="teleport", seconds=seconds, action=name, spell=spell,
+                                reagents=reagents, cooldown=bool(item or not dest))
+
+
+def ground_speed(om, character, level):
+    """The recorded General tab includes passive riding skill spells."""
+    known = (character or {}).get("known_spells")
+    speeds = om.travel.get("speeds")
+    if known is None or not speeds:
+        return RIDE if level >= MOUNT_LEVEL else RUN
+    bonus = max((pct for spell, pct in speeds if spell in known), default=0)
+    return RUN * (100 + bonus) / 100
 
 
 def plan(om, start, goal, side=3, level=60, nets=None, start_label="your position",
-         known=None):
+         known=None, character=None, *, reach=None):
     """The quickest way from start to goal (each (continent, X, Y)), as a dict:
-        legs: [{"kind": "walk"|"fly"|"boat"|"zeppelin"|"airship", "from", "to",
+        legs: [{"kind": walk/fly/boat/zeppelin/airship/tram/portal/teleport, "from", "to",
                 "seconds", "yards", "path"?, "route"?}]
         seconds: total
     known: the flight point (node) IDs the character has learned, or None to
@@ -474,7 +587,7 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
     talk to its flight master (that leg carries "learn": True)."""
     if not start or not goal:
         return None
-    speed = RIDE if level >= MOUNT_LEVEL else RUN
+    speed = ground_speed(om, character, level)
     points = {"S": start, "G": goal}
     labels = {"S": start_label, "G": "the entrance"}
     for nid, name, where, _f in om.flight_points(side):
@@ -483,12 +596,18 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
     # Allow journeys to and from the island without treating a starter
     # area as an unrestricted shortcut between the two main continents.
     allowed = {0, 1, start[0], goal[0]}
-    docks = [t for t in _usable_docks(om, side) if {t[2][0], t[3][0]} <= allowed]
+    if side not in om.docks:
+        om.docks[side] = _usable_docks(om, side)
+    docks = [t for t in om.docks[side] if {t[2][0], t[3][0]} <= allowed]
+    for name, a, b, seconds, faction in om.travel.get("portals", ()):
+        if side & faction == side and {a[0], b[0]} <= allowed:
+            docks.append(("portal", name, tuple(a), tuple(b)))
     for i, (kind, route, here, there) in enumerate(docks):
         points[("d", i)] = here
         points[("a", i)] = there
-        labels[("d", i)] = om.place_name(here) or route
-        labels[("a", i)] = om.place_name(there) or route
+        info = om.schedule.get((here, there), {})
+        labels[("d", i)] = info.get("origin") or om.place_name(here) or route
+        labels[("a", i)] = info.get("destination") or om.place_name(there) or route
     graph = {}
 
     def add(a, b, seconds, leg):
@@ -515,6 +634,13 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
                 d = straight * OFF_NETWORK     # mountains and water the network avoids
         return d / speed, {"kind": "walk", "yards": d}
 
+    # A spell or item can be used immediately. Never walk to its landing
+    # point to "cast" it, or chain a second use in the same journey.
+    for i, (landing, cast) in enumerate(teleports(om, character, side, level)):
+        k = ("a", len(docks) + i)
+        points[k] = landing
+        labels[k] = om.place_name(landing) or outdoor.ZONES.get(zone_at(*landing), ("arrival",))[0]
+        add("S", k, cast["seconds"], cast)
     keys = list(points)
     for k in keys:
         if k in ("S", "G"):
@@ -536,16 +662,24 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
         if known is not None and to not in known:
             continue
         if ("f", frm) in points and ("f", to) in points:
-            add(("f", frm), ("f", to), length / FLY + TAKE_OFF, {"kind": "fly", "yards": length})
+            duration, estimate = om.times.get((frm, to), (length / FLY, True))
+            add(("f", frm), ("f", to), duration + TAKE_OFF,
+                {"kind": "fly", "yards": length, "seconds": duration + TAKE_OFF, "estimated": estimate})
     for i, (kind, route, _here, _there) in enumerate(docks):
-        add(("d", i), ("a", i), SAIL, {"kind": kind, "route": route})
+        if kind == "portal":
+            # Public portals are free. Include only the upstream loading time.
+            load = next(p[3] for p in om.travel["portals"] if p[0] == route)
+            leg = dict(kind=kind, route=route, seconds=load)
+        else:
+            leg = om.schedule.get((_here, _there), dict(kind=kind, route=route, seconds=SAIL))
+        add(("d", i), ("a", i), leg["seconds"], leg)
     best = {"S": 0.0}
     back = {}
     heap = [(0.0, 0, "S")]
     order = 1
     while heap:
         cost, _o, u = heapq.heappop(heap)
-        if u == "G":
+        if u == "G" and reach is None:
             break
         if cost > best.get(u, 1e18):
             continue
@@ -558,6 +692,14 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
                 best[v], back[v] = to, (u, leg)
                 heapq.heappush(heap, (to, order, v))
                 order += 1
+    if reach is not None:
+        # A final walk can leave the origin, a flight master or an arrival.
+        # Reuse settled distances instead of rebuilding the graph per NPC.
+        for node, cost in best.items():
+            if node == "S" or node[0] in ("a", "f"):
+                spot = points[node]
+                reach.setdefault(spot[0], []).append((spot, cost))
+        return None
     if "G" not in back:
         return None
     steps = []
@@ -572,6 +714,8 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
     legs = []
     for leg in steps:
         if legs and leg["kind"] == "fly" and legs[-1]["kind"] == "fly":
+            legs[-1]["seconds"] += leg["seconds"] - TAKE_OFF
+            legs[-1]["estimated"] |= leg["estimated"]
             legs[-1]["via"] = legs[-1].get("via", []) + [legs[-1]["to"]]
             legs[-1]["to"], legs[-1]["end"], legs[-1]["dst"] = leg["to"], leg["end"], leg["dst"]
             legs[-1]["yards"] += leg["yards"]
@@ -580,8 +724,9 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
             legs[-1]["yards"] += leg["yards"]
         else:
             legs.append(leg)
-    legs = [leg for leg in legs if not (leg["kind"] == "walk" and leg["yards"] < 80
-                                         and leg["dst"] != "G" and len(legs) > 1)]
+    if len(legs) > 1:
+        legs = [leg for leg in legs if leg["kind"] != "walk"
+                or leg["yards"] >= (1 if leg["dst"] == "G" else 80)]
     # The last walk follows the journal's walking network where it can.
     last = legs[-1]
     if last["kind"] == "walk" and fields.get("G"):
@@ -593,10 +738,6 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
             leg["learn"] = True
         if leg["kind"] == "walk":
             leg["seconds"] = leg["yards"] / speed
-        elif leg["kind"] == "fly":
-            leg["seconds"] = leg["yards"] / FLY + TAKE_OFF
-        else:
-            leg["seconds"] = SAIL
     kinds = {("d", i): kind for i, (kind, *_rest) in enumerate(docks)}
     return {"legs": legs, "seconds": sum(leg["seconds"] for leg in legs), "speed": speed,
             "kinds": kinds}
@@ -610,7 +751,9 @@ def minutes(seconds):
 class QuestJourneys:
     """One What next calculation, including negative results for missing routes."""
 
-    def __init__(self, om, zone_name, side, level, known):
+    def __init__(self, om, zone_name, side, level, known, character=None):
+        self.character = dict(character or {})
+        self.character.update(bags=dict(self.character.get("bags", {})), used=set())
         self.om, self.zone_name = om, zone_name
         self.side, self.level, self.known = side, level, known
         self.cache = {}
@@ -630,8 +773,19 @@ class QuestJourneys:
             a = self._spot(*pos[:3])
             b = self._spot(hub["zone_id"], hub["x"], hub["y"])
             self.cache[key] = plan(self.om, a, b, self.side, self.level, None,
-                                   self.zone_name(pos[0]), known=self.known) if a and b else None
+                                   self.zone_name(pos[0]), known=self.known,
+                                   character=self.character) if a and b else None
         return self.cache[key]
+
+    def accept(self, hub):
+        """Spend reagents only for the selected stop, never for competing hubs."""
+        for leg in (hub.get("journey") or {}).get("legs", ()):
+            if leg["kind"] == "teleport":
+                for item, count in leg["reagents"]:
+                    self.character["bags"][item] -= count
+                if leg["cooldown"]:
+                    self.character["used"].add(leg["spell"])
+                self.cache.clear()
 
     def directions(self, hub):
         """Only format the few selected stops, not every scored candidate."""
@@ -649,10 +803,23 @@ def describe(om, journey, goal_name, *, compact=False):
             text = "Fly from %s to %s%s." % (leg["from"], leg["to"], via)
             if leg.get("learn"):
                 text = "Learn the %s flight path, then fly to %s%s." % (leg["from"], leg["to"], via)
-        elif kind in ("boat", "zeppelin", "airship"):
+        elif kind == "portal":
+            text = "Take the " + leg["route"] + "."
+        elif kind == "teleport":
+            text = leg["action"]
+            if leg["reagents"]:
+                text += " (uses a Rune of Teleportation)"
+            if leg["cooldown"]:
+                text += " if ready"
+            text += "."
+        elif kind in ("boat", "zeppelin", "airship", "tram"):
             text = "Take the %s from %s to %s." % (kind, leg["from"], leg["to"])
             if not compact:
-                text = text[:-1] + " (%s)." % leg["route"]
+                if "wait" in leg:
+                    text = text[:-1] + " (%.0f s crossing + %.0f s average wait)." % (
+                        leg["crossing"], leg["wait"])
+                else:
+                    text = text[:-1] + " (%s)." % leg["route"]
         else:
             towards = compass(leg["start"], leg["end"])
             if compact:
@@ -663,7 +830,9 @@ def describe(om, journey, goal_name, *, compact=False):
             if leg["dst"] == "G":
                 dest = goal_name
             elif leg["dst"][0] == "d":
-                dest = "the %s dock" % journey["kinds"].get(leg["dst"], "boat")
+                vehicle = journey["kinds"].get(leg["dst"], "boat")
+                dest = {"tram": "the Deeprun Tram station", "portal": "the portal at " + leg["to"]}.get(
+                    vehicle, "the %s dock" % vehicle)
             elif leg["dst"][0] == "f":
                 dest = "the %s flight master" % leg["to"]
             else:
@@ -677,7 +846,8 @@ def describe(om, journey, goal_name, *, compact=False):
                 text = "At %s, %s %s to %s" % (src, how.lower(), towards, dest)
             text += " (about %s yards" % format(int(round(leg["yards"], -1)), ",")
             text += ", passing %s)." % " and ".join(passing) if passing else ")."
-        lines.append(text if compact else "%s — %s" % (text, minutes(leg["seconds"])))
+        duration = "%.0f s" % leg["seconds"] if leg["seconds"] < 60 else minutes(leg["seconds"])
+        lines.append(text if compact else "%s — %s" % (text, duration))
     return lines
 
 

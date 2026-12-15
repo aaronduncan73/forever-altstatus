@@ -1665,6 +1665,8 @@ class ZoneXP:
                 others = scored[1:4]
             best["quests"].sort(key=lambda e: (e["status"] != "log", -e["xp"]))
             route.append(best)
+            if hasattr(journey, "accept"):
+                journey.accept(best)
             ids = {e["id"] for e in best["quests"]}
             used |= ids
             done |= ids

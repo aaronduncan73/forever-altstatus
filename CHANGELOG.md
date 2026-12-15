@@ -1,5 +1,13 @@
 # What's new
 
+## Unreleased
+
+- Directions and What next use recorded flight times, boat, zeppelin and
+  Deeprun Tram schedules, public portals, and the teleports a character can
+  use. Character details gain Nearest services (inn, bank, trainers, vendors)
+  ranked by travel time with a Map link. Travel data from Shortest Path
+  Forever (GPL-3), CMaNGOS classic-db and InFlight (MIT).
+
 ## 1.55.0
 
 - The update bar now offers to install or update the companion addon on every

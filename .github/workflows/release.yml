@@ -58,6 +58,9 @@ jobs:
           if (Test-Path "Read Me.pdf") { Copy-Item "Read Me.pdf" release\ } else { Copy-Item README-windows.md release\README.md }
           Copy-Item -Recurse addon release\addon
           Copy-Item -Recurse data release\data
+          foreach ($file in 'travel.json', 'LICENSE', 'NOTICE.txt') {
+            if (!(Test-Path "release\data\shortestpath\$file")) { throw "Missing travel data $file" }
+          }
           foreach ($file in 'legacy.json', 'LICENSE', 'NOTICE.txt') {
             if (!(Test-Path "release\data\legacy\$file")) { throw "Missing Legacy $file" }
           }

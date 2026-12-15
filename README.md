@@ -597,3 +597,11 @@ from [Legacy Forever](https://github.com/cjber/legacy-forever) by cjber and cont
 [wago.tools](https://wago.tools/). See `data/legacy/LICENSE` and `NOTICE.txt`.
 
 These are separate data files. The program itself stays MIT.
+
+## Travel data
+
+[Shortest Path Forever v1.59.4](https://github.com/cjber/shortest-path-forever/tree/8748362)
+by cjber supplies optional travel data. See [data/shortestpath/NOTICE.txt](data/shortestpath/NOTICE.txt)
+for sources, the GPL licence and regeneration inputs. A newer installed release
+overrides the snapshot's compatible tables. NPC locations remain pinned to classic-db.
+The walking network is unchanged.

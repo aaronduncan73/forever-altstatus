@@ -1,0 +1,114 @@
+"""Nearest reachable service stops, using one search for all categories."""
+import altdata
+import altstatus
+import gearplan
+import outdoor
+import travel
+
+PROFESSIONS = {**altdata.SKILLUP_PROFESSIONS, 182: "Herbalism", 393: "Skinning", 356: "Fishing"}
+COMMON = ("Innkeeper", "Banker", "Auctioneer", "Flight master", "Food", "Drink")
+
+
+def roles(flags, title, name):
+    # Several mount merchants also carry the innkeeper flag in classic-db.
+    if flags & 128 and "Innkeeper" in (title + name):
+        yield "Innkeeper"
+    if flags & 256:
+        yield "Banker"
+    if flags & 4096:
+        yield "Auctioneer"
+    if flags & 8:
+        yield "Flight master"
+
+
+def candidates(data, side, cls, level):
+    trainers = {n: (altstatus.CLASSES.get(c), cap) for n, c, cap in data.get("trainers", ())}
+    professions = dict(data.get("professions", ()))
+    food, drink = set(data.get("food", ())), set(data.get("drink", ()))
+    for npc, name, title, faction, spot, flags, stock in data.get("services", ()):
+        if faction & side != side:
+            continue
+        kinds = list(roles(flags, title, name))
+        if food.intersection(stock):
+            kinds.append("Food")
+        if drink.intersection(stock):
+            kinds.append("Drink")
+        trained, cap = trainers.get(npc, (None, 0))
+        if cls and trained == cls and (not cap or cap >= level):
+            kinds.append(cls)
+        if professions.get(npc) in PROFESSIONS:
+            kinds.append(PROFESSIONS[professions[npc]])
+        if kinds:
+            yield name, title, tuple(spot), kinds
+
+
+def questie(plan, side, cls):
+    """Conservative fallback where only Questie NPC flags and titles are available."""
+    db = plan.db
+    faction = "H" if side == 2 else "A"
+    for key in db.npc_meta:
+        if not key.startswith("Npc-") or not key.endswith("-S"):
+            continue
+        npc = int(key[4:-2])
+        row = db.npc(npc)
+        if faction not in (row.get(13) or ""):
+            continue
+        name, title, flags = row.get(1) or "", row.get(14) or "", row.get(15) or 0
+        kinds = list(roles(flags, title, name))
+        if flags & 4:
+            kinds.extend(k for k in ("Food", "Drink") if k in title)
+        if flags & 16:
+            if cls and cls + " Trainer" in title:
+                kinds.append(cls)
+            kinds.extend(p for p, words in gearplan.TRAINER_WORDS.items() if any(w in title for w in words))
+        if kinds:
+            for zone, x, y in db.npc_places(npc, most=3):
+                if None not in (x, y):
+                    mid = outdoor.zone_id(plan.zones.get(zone, ""))
+                    spot = travel.to_world(mid, x / 100, y / 100)
+                    if spot:
+                        yield name, title, spot, kinds
+
+
+def nearest(om, start, side, character, known=None, fallback=None):
+    """Same network and final walking estimate as What next. Only expand winning routes."""
+    if not om or not start or side not in (1, 2):
+        return {}
+    cls, level = character.get("class"), character.get("level") or 1
+    params = dict(side=side, level=level, character=character, known=known)
+    reach = {}
+    travel.plan(om, start, start, reach=reach, **params)
+    speed = travel.ground_speed(om, character, level)
+    best = {}
+
+    def consider(rows, source):
+        for name, title, spot, kinds in rows:
+            mid = travel.zone_at(*spot)
+            if not mid or spot[0] not in reach:
+                continue
+            cost = min(t + travel.yards(p, spot) * travel.DETOUR / speed for p, t in reach[spot[0]])
+            ranks = []
+            for skill in kinds:
+                if skill not in gearplan.TRAINER_WORDS:
+                    continue
+                cap = gearplan.TRAINER_CAP.get(title.partition(" ")[0], 3)
+                for rank, step in gearplan.RANK_STEP.items():
+                    key = skill, rank
+                    if step <= cap and key not in gearplan.RANK_BOOKS and key not in gearplan.RANK_QUESTS:
+                        ranks.append(key)
+            for kind in kinds + ranks:
+                if kind not in best or cost < best[kind][0]:
+                    best[kind] = cost, name, title, mid, spot, source
+
+    consider(candidates(om.travel, side, cls, level), "Shortest Path Forever + classic-db")
+    if not best and fallback:
+        consider(questie(fallback, side, cls), "Questie")
+    found, trips = {}, {}
+    for kind, (_, name, title, mid, spot, source) in best.items():
+        if spot not in trips:
+            trips[spot] = travel.plan(om, start, spot, **params)
+        if trips[spot]:
+            x, y = travel.to_zone(mid, *spot)
+            found[kind] = dict(name=name, title=title, zone=outdoor.ZONES[mid][0], mid=mid,
+                               x=x, y=y, journey=trips[spot], source=source)
+    return found
