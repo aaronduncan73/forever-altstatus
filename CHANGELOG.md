@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.55.0
 
 - The update bar now offers to install or update the companion addon on every
   tab. Not now hides it until the next start; after installing, the bar reminds
