@@ -1,7 +1,10 @@
 # What's new
 
-## Unreleased
+## 1.54.0
 
+- Companion addon 1.7.0 keeps a permanent level history for each character:
+  when each level was reached, total played time then, and time spent on the
+  level before. Nothing shows it yet; it starts collecting now for a later view.
 - Legacy tab: every account Legacy challenge with its points and remaining
   objectives, a shortlist of the quickest points next, and links to the right
   character, map or plan. Update the companion addon to 1.6.0 and log in to

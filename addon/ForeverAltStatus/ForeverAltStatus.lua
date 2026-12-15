@@ -436,9 +436,25 @@ end
 ---------------------------------------------------------------------------
 local played = nil        -- { total, level, at = GetTime() } from the last report
 
+-- Level history: chars[..].levels[N] = {at = when level N was reached,
+-- played = total /played seconds then, took = seconds spent on level N-1}.
+-- Kept for good: entries are only ever added or filled in, never removed.
+local waitingLevel        -- level reached before the game had told us /played
+
+local function FillLevel(total, level)
+    if not waitingLevel then return end
+    local c = Me()
+    local entry = c and c.levels and c.levels[waitingLevel]
+    waitingLevel = nil
+    if entry and not entry.played then
+        entry.played = math.max(0, total - (level or 0))
+    end
+end
+
 local function TimePlayed(total, level)
     total, level = Num(total), Num(level)
     if not total then return end
+    FillLevel(total, level)
     played = { total = total, level = level, at = GetTime() }
     local c = Me()
     if c then
@@ -680,9 +696,26 @@ local function SavePlayed()
 end
 
 -- A new level starts its own count: forget the old one until the game says.
-local function LevelUp()
-    if played then played.level = nil end
+local function LevelUp(newLevel)
     local c = Me()
+    newLevel = Num(newLevel) or (c and c.level)
+    if c and newLevel then
+        c.levels = c.levels or {}
+        local entry = c.levels[newLevel]
+        if not entry then
+            entry = { at = time() }
+            if played then
+                local since = math.floor(GetTime() - played.at)
+                entry.played = played.total + since
+                if played.level then entry.took = played.level + since end
+            else
+                waitingLevel = newLevel
+            end
+            c.levels[newLevel] = entry
+        end
+        c.level = newLevel
+    end
+    if played then played.level = nil end
     if c then c.playedLevel = nil end
     if RequestTimePlayed then Soon("played-level", RequestTimePlayed, 2) end
 end
