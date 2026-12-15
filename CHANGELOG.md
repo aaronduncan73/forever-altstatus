@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Legacy tab: every account Legacy challenge with its points and remaining
+  objectives, a shortlist of the quickest points next, and links to the right
+  character, map or plan. Update the companion addon to 1.6.0 and log in to
+  record progress. Challenge list from Legacy Forever (GPL-3).
 - Dungeons and Raids now support formatted run notes and boss cards
   (bold, italics, underline, headings, small text, bullets and clickable web
   links), with editing buttons and Ctrl+B/I/U. Brief strips the formatting
