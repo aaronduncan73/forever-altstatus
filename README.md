@@ -1,7 +1,7 @@
 # Forever Alt Status
 
 See every WoW Forever character on your account (levels, rested XP, gold, gear,
-professions, reputations, bags and bank) without logging in. It also plans where to
+professions, reputations, bags, bank and mail) without logging in. It also plans where to
 quest next, timed from your own play, finds gear upgrades from quests and dungeons, and
 shows what your characters can craft or sell at a profit.
 
@@ -20,8 +20,8 @@ the addons below, and they'll show up.
 | ![Dungeons tab, Strategy page with map and boss cards](docs/dungeons.png) | ![Raids tab, Strategy run notes](docs/raid-notes.png) |
 | **A dungeon's map with a suggested route** | **Entrance map with directions** |
 | ![Dungeon map page with a route](docs/dungeon-map.png) | ![Entrance map with directions for a character](docs/entrance-map.png) |
-| **World map: continents and zone levels** | **Bags and bank** |
-| ![World map](docs/world-map.png) | ![Bags tab](docs/bags.png) |
+| **World map: continents and zone levels** | **Bags, bank and mail** |
+| ![World map](docs/world-map.png) | ![Bags & Mail tab](docs/bags.png) |
 | **Items: everything, everywhere** | **Market: crafting profit and prices** |
 | ![Items tab](docs/items.png) | ![Market tab](docs/market.png) |
 | **A character's summary: alerts, professions and mail** | |
@@ -85,7 +85,7 @@ check** in the window shows which were found.
 | **Skillet** | Optional | Which reagents vendors sell, and recipe names, reagents and colour levels for characters the companion addon hasn't seen yet. |
 | **AltsForever** | Optional | Another source of weapon skills, professions, recipes and reputations, for characters the companion addon hasn't seen. |
 | **Baganator** (includes **Syndicator**) | Optional | Which bag items are soulbound. Where it's installed, its bags, bank and mail are used ahead of Altoholic's. |
-| **Auctionator** | Optional | Auction house prices: the Market tab, worth on the Items and Bags tabs, and `altstatus-cmdline.exe price`. |
+| **Auctionator** | Optional | Auction house prices: the Market tab, worth on the Items and Bags & Mail tabs, and `altstatus-cmdline.exe price`. |
 
 ### Installing the Forever Alt Status addon
 
@@ -110,7 +110,7 @@ read, so VendorPrices can be removed.
 | `wow-forever.gg` | Where an item or its recipe comes from, on **WoW Forever (wow-forever.gg)** | Only opened in your browser when you click **Look it up on wow-forever.gg** on the Market tab. The window never downloads from it. |
 | `nether.wowhead.com`, `wow.zamimg.com` | Item tooltips, names of reagents nobody carries, spell names for Spells to train, and icons | Fetched in the background and cached in `wowhead-cache.json`, `wowhead-spells-cache.json` and `icons\`. **Data > Fetch icons and tooltips** fills the cache in one go. |
 
-Icons and item names download automatically: when you pick a character on the Bags tab, pick a
+Icons and item names download automatically: when you pick a character on the Bags & Mail tab, pick a
 character on the Equipment tab, or start the window. To stop that, untick
 **Data > Download icons and names automatically**, or put
 `{"auto_download": false}` in `altstatus-settings.json` beside the scripts. Downloads then
@@ -279,12 +279,17 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   sell at each standing, what the character has unlocked and how far away the next
   rewards are. Click a character in the skills list for the
   weapon skills they can still learn and the nearest weapon master who teaches each.
-- **Bags**: each character's bag sizes and free space at a glance on the left (a gold
-  corner means soulbound). Click a character to see their bags and bank Baganator-style on
-  the right, with a search box that fades what doesn't match. **Highlight** picks out junk,
-  green-or-better, rare-or-better, tradeable or soulbound items, and **Sort by quality and
-  name** packs them together. What each character's bags and bank are worth at the last
-  Auctionator scan is in the Worth column. Click an item for its details in the details panel.
+- **Bags & Mail** shows each character's bags, bank free space, mail count and item
+  worth at the last Auctionator scan. Click a character to see their inventory.
+  Click a mail count, an expiring mail alert or the **Mail** heading in a character's
+  summary to jump to their mailbox. Open it in game with Altoholic loaded and log
+  out to update the estimates. Each letter or attachment has a cell, soonest first.
+  Red means less than 3 days, amber less than 7. Hover for the sender and details.
+  **R** marks returned mail, which is deleted at expiry. Letter money is shown
+  separately and excluded from item worth.
+  Search by item or sender. **Highlight** fades other slots. A gold corner means
+  soulbound. **Sort by quality and name** applies to all three panels. Click an
+  item for its details or right-click for Wowhead.
 - **Items**: search every bag, bank and mailbox at once. Pick Bags, Bank or Mail to see one
   place, tick **Group by item** for one row per item with totals across characters, and see
   how many days each piece of mail has left (red under 3).
@@ -457,7 +462,7 @@ it.
 |---|---|---|
 | **Windows PowerShell 5.1** or PowerShell 7 | runs `Get-AltStatus.ps1` | Built into Windows 10 and 11. |
 | **Python 3.9 or newer** | the scripts themselves | Install from [python.org](https://www.python.org/downloads/windows/). Leave **tcl/tk and IDLE** ticked (it's on by default), because the window needs `tkinter`. The Microsoft Store "python" shortcut doesn't count; the script skips it. |
-| **Pillow** (optional) | item icons on the Equipment and Bags tabs | `py -m pip install pillow`. Without it you get lettered boxes instead of icons; everything else works. |
+| **Pillow** (optional) | item icons on the Equipment and Bags & Mail tabs | `py -m pip install pillow`. Without it you get lettered boxes instead of icons; everything else works. |
 
 Nothing else needs installing: the scripts use only Python's standard library, apart from
 Pillow.

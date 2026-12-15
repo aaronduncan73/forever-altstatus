@@ -1,7 +1,7 @@
 # Forever Alt Status for Windows
 
 See every WoW Forever character on your account (levels, rested XP, gold, gear,
-professions, reputations, bags and bank) without logging in. It also plans where to
+professions, reputations, bags, bank and mail) without logging in. It also plans where to
 quest next, timed from your own play, finds gear upgrades from quests and dungeons, and
 shows what your characters can craft or sell at a profit.
 
@@ -54,7 +54,7 @@ rest still works without it.
 | **Skillet** | Optional | Which reagents vendors sell. |
 | **AltsForever** | Optional | Another source of weapon skills and recipes. |
 | **Baganator** | Optional | Which bag items are soulbound. |
-| **Auctionator** | Optional | Auction house prices: the Market tab (crafting profit, what to sell, items listed below what a vendor pays or charges, vendor items that sell for much more, price history), and worth on the Items and Bags tabs. |
+| **Auctionator** | Optional | Auction house prices: the Market tab (crafting profit, what to sell, items listed below what a vendor pays or charges, vendor items that sell for much more, price history), and worth on the Items and Bags & Mail tabs. |
 
 The program installs the Forever Alt Status addon for you: when it's missing or older than
 the one the program carries, the top of the Characters tab says so, and **install it** (or

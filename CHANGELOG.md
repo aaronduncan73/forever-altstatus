@@ -1,5 +1,12 @@
 # What's new
 
+## Unreleased
+
+- Bags & Mail shows letters and attachments alongside bags and bank.
+  Click a mail alert, the Mail heading in a character summary or a mail
+  count to jump to that mailbox. Item worth includes attachments and
+  keeps money in letters separate.
+
 ## 1.52.0
 
 - Dungeons and Raids now give Run notes a full page. Jump to Trash on long
