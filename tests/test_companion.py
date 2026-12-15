@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import companion
 
@@ -45,6 +46,24 @@ class CompanionTest(unittest.TestCase):
         open(os.path.join(target, "extra.txt"), "w").close()
         companion.install(self.sv, self.bundle)
         self.assertTrue(os.path.exists(os.path.join(target, "extra.txt")))
+
+    def test_failed_lua_copy_leaves_update_available(self):
+        target = os.path.join(self.addons, companion.NAME)
+        toc(target, "1.0.0")
+        with open(os.path.join(self.bundle, "LegacyIDs.lua"), "w") as f:
+            f.write("-- data")
+        copy = companion.shutil.copy2
+
+        def fail_last(source, destination):
+            if source.endswith("LegacyIDs.lua"):
+                raise PermissionError("Access denied")
+            return copy(source, destination)
+
+        with patch.object(companion.shutil, "copy2", side_effect=fail_last):
+            with self.assertRaises(PermissionError):
+                companion.install(self.sv, self.bundle)
+        self.assertEqual(companion.status(self.sv, self.bundle)["state"], "older")
+        self.assertEqual(companion.install(self.sv, self.bundle)["state"], "same")
 
     def test_no_game_folder(self):
         os.rmdir(self.addons)

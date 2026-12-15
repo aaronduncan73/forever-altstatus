@@ -56,13 +56,13 @@ rest still works without it.
 | **Baganator** | Optional | Which bag items are soulbound. |
 | **Auctionator** | Optional | Auction house prices: the Market tab (crafting profit, what to sell, items listed below what a vendor pays or charges, vendor items that sell for much more, price history), and worth on the Items and Bags & Mail tabs. |
 
-The program installs the Forever Alt Status addon for you: when it's missing or older than
-the one the program carries, the top of the Characters tab says so, and **install it** (or
-**update to ...**) copies it into `<WoW>\_forever_\Interface\AddOns\ForeverAltStatus`
-(**Data > Install companion addon** does the same). After updating the program, it offers
-the matching addon update too. Then, in game, log each
-character in once, open each of their profession windows once, and visit vendors as you
-normally would. Type `/fas` to see what it has recorded. If you have the older VendorPrices
+The bar above the tabs offers **Install addon** or **Update addon** when needed.
+Click to install the bundled copy. Your recorded data stays in place.
+**Not now** hides the offer until you next start the program. You can also use
+**Data > Install companion addon**. Type `/reload` in game or log in to use the
+new version. Log each character in once, open each of their profession windows
+once, and visit vendors as you normally would.
+Type `/fas` to see what it has recorded. If you have the older VendorPrices
 addon, you can remove it: its prices are still read.
 
 ## If it can't find your characters

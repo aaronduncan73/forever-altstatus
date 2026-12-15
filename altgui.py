@@ -274,6 +274,7 @@ def first_run(sv_dir=None):
 def run(sv_dir=None):
     """Open the window, asking for the WoW folder first if it can't be found,
     and reopen it when another folder or account is chosen in it."""
+    session = {}  # Shared by windows reopened for another folder or account.
     sv_dir = sv_dir or altstatus.DEFAULT_SV
     while True:
         if not sv_usable(sv_dir):
@@ -281,7 +282,7 @@ def run(sv_dir=None):
             if not sv_dir:
                 return
             remember_sv(sv_dir)
-        sv_dir = launch(sv_dir)
+        sv_dir = launch(sv_dir, session)
         if not sv_dir:
             return
 
@@ -398,7 +399,74 @@ def summary_alerts(name, alerts, follow):
     return parts
 
 
-def launch(sv_dir):
+class CompanionNotice:
+    """The local addon check is independent of GitHub and the app's skip setting."""
+
+    def __init__(self, bar, sv_dir, say, session):
+        self.bar, self.sv_dir, self.say, self.session = bar, sv_dir, say, session
+        self.installed = None
+
+    def close(self):
+        self.installed = None
+        self.bar.clear(self.bar.ADDON)
+
+    def later(self):
+        self.session["addon_later"] = True
+        self.close()
+
+    def refresh(self):
+        if self.session.get("addon_later"):
+            return
+        try:
+            info = companion.status(self.sv_dir)
+        except (OSError, ValueError):
+            self.close()
+            return
+        state = info["state"]
+        if state == "same" and self.installed and self.installed == info["installed"]:
+            return  # Leave the /reload reminder until Close.
+        self.installed = None
+        if state == "missing":
+            message = ("The companion addon isn't installed. It records weapon skills, recipes, "
+                       "vendor prices, quest progress and Legacy.")
+            action = "Install addon"
+        elif state == "older":
+            message = "Companion addon %s is ready (you have %s)." % (info["bundled"], info["installed"])
+            action = "Update addon"
+        else:
+            self.close()
+            return
+        self.bar.show(self.bar.ADDON, message, [(action, self.install), ("Not now", self.later)])
+
+    def install(self, *, menu=False):
+        """Only a button or the existing Data menu command can copy files."""
+        try:
+            # The user might have updated the addon elsewhere since startup.
+            if not menu and companion.status(self.sv_dir)["state"] not in ("older", "missing"):
+                self.refresh()
+                return
+            done = companion.install(self.sv_dir)
+            if done["state"] != "same":
+                raise ValueError("Couldn't verify the installed version. Check the AddOns folder.")
+        except (ValueError, OSError) as err:
+            message = "Companion addon: %s" % err
+            if menu:
+                self.say(message)
+            else:
+                self.bar.show(self.bar.ADDON, message, [("Retry", self.install), ("Not now", self.later)],
+                              colour=theme.WARN)
+            return
+        self.installed = done["installed"]
+        message = ("Companion addon %s installed. Type /reload in game, or log in, to start using it."
+                   % self.installed)
+        if menu:
+            self.say(message)
+            self.close()
+        else:
+            self.bar.show(self.bar.ADDON, message, [("Close", self.close)], colour=theme.GOOD)
+
+
+def launch(sv_dir, session=None):
     try:
         import tkinter as tk
         from tkinter import ttk
@@ -487,8 +555,7 @@ def launch(sv_dir):
     loaded_label.pack(side="left")
     refresh_button = ttk.Button(toolbar, text="Refresh (F5)")
     refresh_button.pack(side="right")
-    # "Version X is available" line, shown under the toolbar when an update is found.
-    update_bar = ttk.Frame(root)
+    update_bar = widgets.UpdateBar(root, toolbar)
 
     # The status line is packed first, at the bottom, so a tall tab can
     # never push it out of the window.
@@ -715,40 +782,16 @@ def launch(sv_dir):
                            bags.get(name), prof_rows.get(name) or {}, rank_hint,
                            open_training, open_rank)
 
-    def install_companion():
-        """Copy the companion addon this program carries into the game."""
-        try:
-            done = companion.install(sv_dir)
-        except (ValueError, OSError) as err:
-            say("Companion addon: %s" % err)
-            return
-        say("Companion addon %s is in the game's AddOns folder. Type /reload in game (or "
-            "log in) to start using it." % done["installed"])
-        fill_alerts(alert_names[0])
+    addon_notice = CompanionNotice(update_bar, sv_dir, say, session if session is not None else {})
 
-    alert_names = [[]]
+    def install_companion():
+        addon_notice.install(menu=True)
 
     def fill_alerts(names):
-        alert_names[0] = list(names)
         alert_text.configure(state="normal")
         alert_text.delete("1.0", "end")
         alert_links.reset()
         lines = 0
-        try:
-            addon = companion.status(sv_dir)
-        except OSError:
-            addon = {"state": "unknown"}
-        if addon["state"] in ("missing", "older"):
-            alert_text.insert("end", "Companion addon", "who")
-            alert_text.insert("end", ":  ", "dim")
-            alert_text.insert("end", "not installed: " if addon["state"] == "missing" else
-                              "version %s installed: " % addon["installed"], "warn")
-            label = ("install it" if addon["state"] == "missing" else
-                     "update to %s" % addon["bundled"])
-            alert_links.insert(label, "who", install_companion)
-            alert_text.insert("end", "   (weapon skills, recipes, vendor prices; your "
-                              "recorded data is kept)", "dim")
-            lines += 1
         for name in names:
             found = alerts_for(name)
             if not found:
@@ -10644,16 +10687,11 @@ def launch(sv_dir):
         threading.Thread(target=work, daemon=True).start()
 
     def hide_update_bar():
-        update_bar.pack_forget()
-        for child in update_bar.winfo_children():
-            child.destroy()
+        update_bar.clear(update_bar.APP)
 
     def show_update_bar():
-        hide_update_bar()
         latest = update["latest"]
         one_step = INSTALLED and update["setup"]
-        ttk.Label(update_bar, text="Version %s is available (you have %s)." % (latest, theme.VERSION),
-                  foreground=theme.GOLD).pack(side="left")
 
         def now():
             hide_update_bar()
@@ -10662,30 +10700,22 @@ def launch(sv_dir):
             else:
                 open_download_page()
 
-        def later():
-            hide_update_bar()
-
         def skip():
             settings["skip_version"] = latest
             save_settings(settings)
             hide_update_bar()
             say("Version %s skipped. Help > Check for updates still offers it." % latest)
 
-        ttk.Button(update_bar, text="Update now" if one_step else "Open the download page",
-                   command=now).pack(side="left", padx=(12, 4))
-        ttk.Button(update_bar, text="Not now", command=later).pack(side="left", padx=4)
-        ttk.Button(update_bar, text="Skip this version", command=skip).pack(side="left", padx=4)
-        if update["page"]:
-            link = ttk.Label(update_bar, text="What's new", foreground=theme.LINK, cursor="hand2")
-            link.pack(side="left", padx=8)
-            link.bind("<Button-1>", lambda _e: __import__("webbrowser").open(update["page"]))
+        message = "Version %s is available (you have %s)." % (latest, theme.VERSION)
+        actions = [("Update now" if one_step else "Open the download page", now),
+                   ("Not now", hide_update_bar), ("Skip this version", skip)]
+        hint = None
         if not one_step:
-            ttk.Label(update_bar, foreground=theme.DIM, text=(
-                "Run ForeverAltStatus-Setup.exe from the page, or unzip the portable zip over "
-                "this folder (your settings stay)." if getattr(sys, "frozen", False) else
-                "On the page: Code > Download ZIP, then copy the files over these.")
-                      ).pack(side="left", padx=8)
-        update_bar.pack(fill="x", padx=12, pady=(6, 0), after=toolbar)
+            hint = ("Run ForeverAltStatus-Setup.exe from the page, or unzip the portable zip over "
+                    "this folder (your settings stay)." if getattr(sys, "frozen", False) else
+                    "On the page: Code > Download ZIP, then copy the files over these.")
+        link = ("What's new", open_download_page) if update["page"] else None
+        update_bar.show(update_bar.APP, message, actions, link=link, hint=hint)
 
     def install_update():
         """Download the new installer and run it quietly; the app closes, and
@@ -10739,7 +10769,7 @@ def launch(sv_dir):
             return
         check_updates(quiet=True)
 
-    root.after(8000, startup_update_check)
+    startup_jobs = [root.after(8000, startup_update_check)]
 
     help_menu.add_command(label="Check for updates", command=check_updates)
     help_menu.add_command(label="Open the download page", command=open_repo)
@@ -11189,7 +11219,7 @@ def launch(sv_dir):
                     mark_new_data(True)
                     say("The game saved new data: press Refresh to see it.")
             watch["seen"] = stamp
-        root.after(4000, watch_files)
+        watch["job"] = root.after(4000, watch_files)
 
     def toggle_autorefresh():
         settings["auto_refresh"] = bool(autorefresh_var.get())
@@ -11221,6 +11251,7 @@ def launch(sv_dir):
             refresh_button.state(["!disabled"])
             watch["loaded"] = stamp          # a broken file isn't retried until it changes
             mark_new_data(bool(error))
+            addon_notice.refresh()
             if error:
                 say("Refresh failed; still showing the previous data.",
                     [str(error), "A file the game was still saving? Try again."])
@@ -11483,6 +11514,10 @@ def launch(sv_dir):
         elif next_sv is not None:
             settings.pop("current_character", None)
         save_settings(settings)
+        # Another account reopens Tk in this process. Its event loop must
+        # not try to run scheduled callbacks from the destroyed window.
+        for job in startup_jobs + [watch["job"]]:
+            root.after_cancel(job)
         root.destroy()
         return True
 
@@ -11649,12 +11684,13 @@ def launch(sv_dir):
     root.bind("<Control-F>", find_items)
 
     refresh()
+    addon_notice.refresh()
     describe_load("Read the saved files.")
-    root.after(500, fetch_missing_names)
-    root.after(4000, watch_files)
+    startup_jobs.append(root.after(500, fetch_missing_names))
+    watch["job"] = root.after(4000, watch_files)
     tabpark.install(root)       # hidden tabs out of the way: quick window drags
     if not settings.get("setup_shown"):
-        root.after(1200, lambda: open_setup_check(first=True))
+        startup_jobs.append(root.after(1200, lambda: open_setup_check(first=True)))
     try:
         root.mainloop()
     finally:

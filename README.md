@@ -90,10 +90,14 @@ check** in the window shows which were found.
 
 ### Installing the Forever Alt Status addon
 
-The window does it: when the game has no copy, or an older one than the program carries,
-the top of the Characters tab offers **install it** / **update to ...** (also **Data >
-Install companion addon**; `companion.py`). It writes only into the WoW folder the saved data
-comes from and never over a linked folder. By hand: copy `addon\ForeverAltStatus` into
+When the companion is missing or out of date, the bar above the tabs offers
+**Install addon** or **Update addon**. Click to copy the bundled files to the
+game folder this account uses. The program leaves linked folders and saved
+character data alone. Type `/reload` in game or log in after installation.
+**Not now** hides the offer until the next start. **Data > Install companion
+addon** stays available.
+
+To install it by hand, copy `addon\ForeverAltStatus` into
 `<WoW>\_forever_\Interface\AddOns\` so that you end up with
 `...\Interface\AddOns\ForeverAltStatus\ForeverAltStatus.toc`. In game there's little to
 do: log each character in once (for weapon skills), open each of their profession windows

@@ -99,7 +99,9 @@ def install(sv_dir, bundled=None):
                       "it was left alone.",
         }[now["state"]])
     os.makedirs(now["target"], exist_ok=True)
-    for name in sorted(os.listdir(bundled)):
+    # Publish the version last. If a Lua copy fails, Refresh must still
+    # offer the update instead of reporting a partially installed version.
+    for name in sorted(os.listdir(bundled), key=lambda n: (n == NAME + ".toc", n)):
         source = os.path.join(bundled, name)
         if os.path.isfile(source):
             shutil.copy2(source, os.path.join(now["target"], name))

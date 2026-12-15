@@ -1,5 +1,11 @@
 # What's new
 
+## Unreleased
+
+- The update bar now offers to install or update the companion addon on every
+  tab. Not now hides it until the next start; after installing, the bar reminds
+  you to type /reload in game or log in.
+
 ## 1.54.0
 
 - Companion addon 1.7.0 keeps a permanent level history for each character:

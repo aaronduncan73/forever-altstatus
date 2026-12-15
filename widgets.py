@@ -7,6 +7,52 @@ from tkinter import ttk
 import theme
 
 
+class UpdateBar(ttk.Frame):
+    """One toolbar neighbour. Each update owns only its numbered row."""
+
+    APP, ADDON = range(2)
+
+    def __init__(self, root, toolbar):
+        super().__init__(root)
+        self.toolbar = toolbar
+        self.columnconfigure(0, weight=1)
+
+    def clear(self, slot):
+        for row in self.grid_slaves(row=slot):
+            row.destroy()
+        if not self.grid_slaves():
+            self.pack_forget()
+
+    def show(self, slot, message, actions, *, colour=theme.GOLD, link=None, hint=None):
+        self.clear(slot)
+        row = ttk.Frame(self)
+        row.grid(row=slot, column=0, sticky="ew", pady=(4, 0))
+        row.columnconfigure(0, weight=1)
+
+        def label(text, foreground, line, span):
+            # Give the actions their requested width and wrap the message
+            # into the remaining space at large text sizes.
+            widget = ttk.Label(row, text=text, foreground=foreground, width=1)
+            widget.grid(row=line, column=0, columnspan=span, sticky="ew")
+            widget.bind("<Configure>", lambda e: widget.configure(wraplength=max(1, e.width - 4)))
+
+        controls = ttk.Frame(row)
+        controls.grid(row=0, column=1, sticky="e")
+        label(message, colour, 0, 1)
+        for title, command in actions:
+            ttk.Button(controls, text=title, width=0, command=command).pack(side="left", padx=(8, 0))
+        if link:
+            title, command = link
+            more = ttk.Label(controls, text=title, foreground=theme.LINK, cursor="hand2", takefocus=True)
+            more.pack(side="left", padx=(12, 0))
+            for event in ("<Button-1>", "<Return>", "<space>"):
+                more.bind(event, lambda _e: command())
+        if hint:
+            label(hint, theme.DIM, 1, 2)
+        if not self.winfo_manager():
+            self.pack(fill="x", padx=12, pady=(2, 0), after=self.toolbar)
+
+
 class Table:
     """One sortable table. Each row carries its own sort values, so the
     ordering never has to be guessed back out of the formatted text.
