@@ -74,6 +74,8 @@ def _cbor(data, pos=0):
     elif info == 24:
         value = data[pos]; pos += 1
     elif info == 25:
+        if major == 7:  # Binary16, e.g. Questie's fractional reputation gains.
+            return struct.unpack(">e", data[pos:pos + 2])[0], pos + 2
         value = struct.unpack(">H", data[pos:pos + 2])[0]; pos += 2
     elif info == 26:
         if major == 7:
@@ -305,7 +307,8 @@ class QuestieDB:
             "targets": targets,
             "rewards": self.rewards_of(quest_id),
             "rep": [tuple(x) for x in (self._safe("Quest-%d-26" % quest_id) or [])
-                    if isinstance(x, list) and len(x) == 2],
+                    if isinstance(x, list) and len(x) == 2 and type(x[0]) is int
+                    and type(x[1]) in (int, float) and math.isfinite(x[1])],
             "pre": names((self._safe("Quest-%d-12" % quest_id) or []) +
                          (self._safe("Quest-%d-13" % quest_id) or [])),
             "next": names([nxt]),

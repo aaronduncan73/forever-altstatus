@@ -399,6 +399,117 @@ def summary_alerts(name, alerts, follow):
     return parts
 
 
+class RichLinks:
+    """Bind each Text link slot once. Redrawing replaces only its destination."""
+
+    def __init__(self, widget, open_link, hide_tip, item_tip):
+        self.widget = widget
+        self.open_link, self.hide_tip, self.item_tip = open_link, hide_tip, item_tip
+        self.bound = set()
+        self.targets = {}
+
+    def enter(self, tag, event):
+        target = self.targets.get(tag)
+        if target:
+            self.widget.configure(cursor="hand2")
+            if target[0] == "item":
+                self.item_tip(event, target[1])
+
+    def leave(self, _event):
+        self.widget.configure(cursor="arrow")
+        self.hide_tip()
+
+    def click(self, tag, _event):
+        target = self.targets.get(tag)
+        if target:
+            self.hide_tip()
+            self.open_link(target)
+
+    def fill(self, parts, note_writer=None):
+        widget = self.widget
+        widget.configure(state="normal", cursor="arrow")
+        widget.delete("1.0", "end")
+        self.targets.clear()
+        writer = None
+        for part in parts:
+            text, style = part[:2]
+            if style in ("note", "note_head"):
+                if writer is None:
+                    writer = note_writer(widget)
+                writer.insert(text, head=style == "note_head")
+                continue
+            tags = (style,) if style else ()
+            if len(part) > 2 and part[2]:
+                tag = "L%d" % len(self.targets)
+                self.targets[tag] = part[2]
+                if tag not in self.bound:
+                    widget.tag_bind(tag, "<Button-1>", partial(self.click, tag))
+                    widget.tag_bind(tag, "<Enter>", partial(self.enter, tag))
+                    widget.tag_bind(tag, "<Leave>", self.leave)
+                    self.bound.add(tag)
+                tags += ("link", tag)
+            widget.insert("end", text, tags)
+        widget.tag_add("hang", "1.0", "end")
+        widget.configure(state="disabled")
+
+
+def chain_rewards(upgrades, steps, states, current_step, item_name):
+    """Use the same character/role results as Zones. Never rescore items on a click."""
+    gains = {qid: {} for qid, _ in steps}
+    for zone in (upgrades or {}).values():
+        for qid, rows in zone["quests"].items():
+            if qid in gains:
+                for item, gain, _source in rows:
+                    if gain > gains[qid].get(item, 0):
+                        gains[qid][item] = gain
+
+    inline, best = {}, None
+    for qid, step in steps:
+        if not gains[qid]:
+            continue
+        parts = [("      ", "")]
+        for index, (item, gain) in enumerate(sorted(gains[qid].items(), key=lambda pair: -pair[1])[:3]):
+            if index:
+                parts.append((", ", "dim"))
+            link = ("%s (+%.1f)" % (item_name(item), gain), "", ("item", item))
+            parts.append(link)
+            if states[qid] not in ("done", "skipped") and (best is None or gain > best[0]):
+                best = gain, step, link
+        parts.append(("\n", ""))
+        inline[qid] = parts
+    if best and current_step and best[1] > current_step:
+        return inline, [("\nBest reward: step %d, " % best[1], "gain"), best[2], (".\n", "")]
+    return inline, []
+
+
+def quest_record(quest_id, plan, zx):
+    """Full details or a short record using the independently indexed chain and rewards."""
+    if plan:
+        try:
+            details = plan.db.quest_details(quest_id, plan.zones)
+            if details:
+                return details
+        except Exception:
+            errlog.note()
+    info, zone, rewards = {}, "", []
+    if zx:
+        try:
+            info = zx.info(quest_id) or {}
+            if (info.get("zone") or 0) > 0:
+                zone = zx.zone_name(info["zone"])
+        except Exception:
+            errlog.note()
+    db = plan.db if plan else getattr(zx, "db", None)
+    if db:
+        try:
+            rewards = db.rewards_of(quest_id)
+        except Exception:
+            errlog.note()
+    return dict(name=info.get("name") or "Quest %d" % quest_id, level=info.get("level") or 0,
+                req=info.get("req") or 0, zone=zone, rewards=rewards, partial=True,
+                starts=[], ends=[], text=[], targets=[], rep=[], pre=[], next=[])
+
+
 class CompanionNotice:
     """The local addon check is independent of GitHub and the app's skip setting."""
 
@@ -2121,38 +2232,11 @@ def launch(sv_dir, session=None):
         widget.tag_configure("bad", foreground=theme.BAD if dark else "#b02020")
 
     def rich_text(widget, parts):
-        """Fill a Text with (text, style[, link]) parts. A link is
-        ("item", id), ("quest", id) or ("url", address): hover an item for
-        its tooltip, click any link to open it."""
-        widget.configure(state="normal", cursor="arrow")
-        widget.delete("1.0", "end")
-        writer = None
-        for n, part in enumerate(parts):
-            text, style = part[0], part[1]
-            if style in ("note", "note_head"):
-                if writer is None:
-                    writer = note_writer(widget)
-                writer.insert(text, head=style == "note_head")
-                continue
-            link = part[2] if len(part) > 2 else None
-            tags = (style,) if style else ()
-            if link:
-                name = "L%d" % n
-                tags = (style, "link", name) if style else ("link", name)
-                widget.tag_bind(name, "<Button-1>",
-                                lambda e, l=link: (hide_tip(), open_link(l)))
-                if link[0] == "item":
-                    widget.tag_bind(name, "<Enter>", lambda e, i=link[1]: (
-                        widget.configure(cursor="hand2"),
-                        show_tip(e, item_lines(i), item_colour(i))))
-                else:
-                    widget.tag_bind(name, "<Enter>",
-                                    lambda e: widget.configure(cursor="hand2"))
-                widget.tag_bind(name, "<Leave>", lambda e: (
-                    widget.configure(cursor="arrow"), hide_tip()))
-            widget.insert("end", text, tags)
-        widget.tag_add("hang", "1.0", "end")
-        widget.configure(state="disabled")
+        """Fill a Text with (text, style[, link]) parts and item tooltips."""
+        if not hasattr(widget, "rich_links"):
+            widget.rich_links = RichLinks(widget, open_link, hide_tip, lambda e, i:
+                                          show_tip(e, item_lines(i), item_colour(i)))
+        widget.rich_links.fill(parts, note_writer)
 
     style_text(place_text)
 
@@ -2693,23 +2777,12 @@ def launch(sv_dir, session=None):
         add_item_picture(text, item_id, key)
 
     def open_quest(quest_id):
-        """A window with everything Questie knows about a quest."""
-        if planner.get("obj") is None:
+        """Prepare the panel before committing its key to the Back stack."""
+        key = ("quest", quest_id)
+        if nav["open"] and nav["stack"] and nav["stack"][-1][0] == key:
             return
-        plan = planner["obj"]
-        try:
-            q = plan.db.quest_details(quest_id, plan.zones)
-        except Exception as err:
-            errlog.note()
-            q, problem = None, err
-        else:
-            problem = "not in Questie's data"
-        if not q:
-            say("Quest %d: %s" % (quest_id, problem))
-            return
-        text = detail_window(("quest", quest_id), q["name"], lambda: open_quest(quest_id))
-        if text is None:
-            return
+        plan = planner.get("obj")
+        q = quest_record(quest_id, plan, quest_zone_xp())
         who = detail_who()
         row = by_name.get(who) or {}
         parts = [(q["name"] + "\n", "head")]
@@ -2719,11 +2792,13 @@ def launch(sv_dir, session=None):
         if q["zone"]:
             where += "  -  %s" % q["zone"]
         parts.append((where + "\n", "dim"))
-        done = plan.completed.get(who, set()) if who else set()
+        if q.get("partial"):
+            parts.append(("Full Questie details unavailable for quest %d.\n" % quest_id, "dim"))
+        done = plan.completed.get(who, set()) if who and plan else set()
         in_log = quest_logs.get(who, set()) if who else set()
         if who and quest_id in done:
             parts.append(("%s has done this quest.\n" % who, "gain"))
-        elif who and who not in plan.completed:
+        elif who and (not plan or who not in plan.completed):
             parts.append(("Questie has no quest history for %s, so whether it's done "
                           "isn't known.\n" % who, "dim"))
         elif who and quest_id in in_log:
@@ -2781,7 +2856,7 @@ def launch(sv_dir, session=None):
         if q["rep"]:
             parts.append(("\nReputation\n", "sub"))
             for faction, value in q["rep"]:
-                parts.append(("\t%+d %s\n" % (value, factions.get(faction)
+                parts.append(("\t%+g %s\n" % (value, factions.get(faction)
                                                or "faction %d" % faction),
                               "gain" if value > 0 else "bad"))
         for label, quests in (() if chain else
@@ -2796,7 +2871,9 @@ def launch(sv_dir, session=None):
                 parts.append(("\n", ""))
         parts += [("\n", ""), ("Open on Wowhead", "",
                                 ("url", WOWHEAD_QUEST_PAGE % quest_id))]
-        rich_text(text, parts)
+        text = detail_window(key, q["name"], lambda: open_quest(quest_id))
+        if text is not None:
+            rich_text(text, parts)
 
     def traveller(who, row):
         """Snapshot carried items only. Neither bank nor mail can pay a cast."""
@@ -3219,7 +3296,12 @@ def launch(sv_dir, session=None):
                  "skipped": "not needed: another choice was taken"}
         states = {qid: state(qid) for qid, _step in steps}
         count = len({step for _q, step in steps})
-        parts = [("\nQuest chain (%d steps)" % count, "sub")]
+        current_step = dict(steps).get(quest_id)
+        upgrades = zone_upgrades(who)[0] if row else None
+        inline, payoff = chain_rewards(upgrades, steps, states, current_step, item_name)
+        parts = [("\nQuest chain", "sub")]
+        if current_step:
+            parts.append(("  \u00b7  Step %d of %d" % (current_step, count), "gain"))
         if who:
             parts.append(("  for %s" % who, "dim"))
         parts.append(("\n", ""))
@@ -3244,6 +3326,7 @@ def launch(sv_dir, session=None):
                     info.get("level") or 0,
                     (zx.info(target) or {}).get("name") or "the next step",
                     ", " + notes["done"] if states[qid] == "done" else ""), "dim"))
+                parts.extend(inline.get(qid, ()))
                 continue
             parts.append(("%s  %s" % (mark, indent or "%d. " % step), style))
             parts.append((info.get("name") or "quest %d" % qid,
@@ -3256,6 +3339,8 @@ def launch(sv_dir, session=None):
             if states[qid] == "skipped" and kind == "any":
                 note = "not needed: another one was done"
             parts.append(("  [%d]  %s\n" % (info.get("level") or 0, note), "dim"))
+            parts.extend(inline.get(qid, ()))
+        parts.extend(payoff)
         if others:
             parts.append(("The same start also leads to ", "dim"))
             for n, qid in enumerate(others[:4]):
@@ -3293,6 +3378,8 @@ def launch(sv_dir, session=None):
             return ", ".join(bits) if bits else "someone Questie doesn't know"
 
         def details(qid):
+            if not plan:
+                return zx.info(qid) or {}
             try:
                 return plan.db.quest_details(qid, plan.zones) or {}
             except Exception:

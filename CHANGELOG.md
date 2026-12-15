@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed quest chain links that left the previous quest on screen when its
+  reputation rewards included fractions. Chains now mark the current step,
+  show up to three linked upgrades per step and the best reward ahead, and a
+  quest without full details opens a short summary.
 - Directions and What next use recorded flight times, boat, zeppelin and
   Deeprun Tram schedules, public portals, and the teleports a character can
   use. Character details gain Nearest services (inn, bank, trainers, vendors)
