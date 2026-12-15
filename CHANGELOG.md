@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.57.0
 
 - Profession plans show rank and recipe training fees, reagent estimates and
   cost per skill-up, with SkillUp Forever data as an offline fallback for
