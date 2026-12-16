@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.58.0
 
 - Click an alert in the Characters table to open its details. Hover to read the full message.
 - Companion addon 1.9.0 saves your logout position. What next and directions use it when fresh, or start at the entrance when you log out in an instance.
