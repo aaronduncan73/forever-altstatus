@@ -524,7 +524,14 @@ class RichLinks:
         self.widget.configure(cursor="arrow")
         self.hide_tip()
 
-    def click(self, tag, _event):
+    def click(self, tag, event):
+        # Tk picks the tag from its "current" mark, which can lag a line
+        # behind the pointer. Trust the text under the click instead.
+        try:
+            here = self.widget.tag_names("@%d,%d" % (event.x, event.y))
+        except Exception:
+            here = ()
+        tag = next((t for t in here if t in self.targets), tag)
         target = self.targets.get(tag)
         if target:
             self.hide_tip()

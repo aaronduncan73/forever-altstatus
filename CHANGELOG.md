@@ -1,8 +1,8 @@
 # What's new
 
-## 1.60.2
+## 1.60.3
 
-- Re-release of 1.60.1: the 1.60.1 build stopped on an unreliable test, so it had no installer. Same features as 1.60.1.
+- Re-release of 1.60.1, which had no installer because its build stopped on a test. Clicking a link in the details panel now always opens the link under the pointer.
 
 ## 1.60.1
 
