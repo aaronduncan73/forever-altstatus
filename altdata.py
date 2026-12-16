@@ -1895,6 +1895,7 @@ def _load_all(sv_dir):
         "reputation": collect_reputation(sv_dir, af),
         "skills": collect_skills(af, fas),
         "bags": bags,
+        "completed": altstatus.quest_completions(questie),
         "quest_logs": collect_quest_logs(sv_dir, questie),
         "quest_progress": collect_quest_progress(fas),
         "quest_spots": collect_quest_spots(fas),

@@ -174,14 +174,14 @@ class Zone:
 
 class Atlas:
     """One per account refresh. Never touch Tk from this object."""
-    def __init__(self, sv_dir, addons):
+    def __init__(self, sv_dir, addons, completed=None):
         self.addons = Path(addons) if addons else None
         self.om = travel.OpenMap(self.addons)
         self.zx = self.plan = None
         self.bands = {}
         self.doors = None
         try:
-            self.plan = gearplan.Planner(sv_dir)
+            self.plan = gearplan.Planner(sv_dir, completed=completed)
             reader = gearplan.ZoneXP(sv_dir, self.plan.db, self.plan.zones)
             if reader.quests():
                 self.zx = reader

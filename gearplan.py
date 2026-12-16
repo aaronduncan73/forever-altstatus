@@ -1076,7 +1076,7 @@ INSTANCE_ZONES = {"blackrockspire", "diremaul", "scarletmonastery", "ahnqiraj",
 class Planner:
     """Loads the addon data once; then .candidates() and .upgrades() per character."""
 
-    def __init__(self, sv_dir):
+    def __init__(self, sv_dir, completed=None):
         self.sv_dir = sv_dir
         self.db = QuestieDB(sv_dir)
         self.zones = zone_names(sv_dir)
@@ -1092,7 +1092,7 @@ class Planner:
         self.instance_zones = INSTANCE_ZONES | {
             _place_key(d["name"]) for d in self.dungeons
             if d["name"] not in ("World Bosses",) and not d["name"].startswith("Quest Rewards")}
-        self.completed = completed_quests(sv_dir)
+        self.completed = completed_quests(sv_dir) if completed is None else completed
         self._reward_ids = None
 
     def _gear(self, item_id):
@@ -2163,14 +2163,7 @@ def completed_quests(sv_dir):
             data = luasv.load(fh.read())
     except (OSError, ValueError):
         return out
-    chars = ((data.get("QuestieConfig") or {}).get("char")) or {}
-    for key, c in chars.items():
-        if not isinstance(c, dict) or not isinstance(c.get("complete"), dict):
-            continue
-        who = altstatus.label(str(key).split(" - ")[0])
-        out[who] = {int(q) for q, v in c["complete"].items()
-                    if v and str(q).lstrip("-").isdigit()}
-    return out
+    return altstatus.quest_completions(data)
 
 
 # --------------------------------------------------------------------------

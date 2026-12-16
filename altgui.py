@@ -40,6 +40,7 @@ sys.path.insert(0, HERE)
 import whatstraining                                    # noqa: E402
 import questnotes                                       # noqa: E402
 import voidquest                                        # noqa: E402
+import accounts                                     # noqa: E402
 import altdata                                          # noqa: E402
 import altstatus                                        # noqa: E402
 import theme                                            # noqa: E402
@@ -58,7 +59,7 @@ from altdata import (                                  # noqa: E402
     DOLL_DIM, DUNGEON_HUBS, LEFT_SLOTS, MAIL_WARN_DAYS, QUALITY, RIGHT_SLOTS,
     SECONDARY, SKILL_NAMES, SKILL_ORDER, SLOT_NAMES, STANDING_COLOUR, WEAPON_SKILL,
     _game_dir, coin, inventory_worth, load_all, mail_cells, mail_time, money, newest_logout,
-    next_rank, short, slots_worth, standing)
+    next_rank, slots_worth, standing)
 
 # Both optional. Without them the paper doll still works, just with coloured
 # boxes instead of icons and no stat lines.
@@ -142,7 +143,7 @@ def save_settings(settings):
         pass
 
 def pick_account(parent, folders):
-    """Ask which account to show when a folder holds several. -> path or None."""
+    """Choose one folder, a Combined anchor or cancellation."""
     import tkinter as tk
     from tkinter import ttk
     win = tk.Toplevel(parent)
@@ -167,8 +168,14 @@ def pick_account(parent, folders):
         if sel:
             picked["path"] = folders[sel[0]]
         win.destroy()
+    def combined():
+        picked["path"] = accounts.Combined(folders[0])
+        win.destroy()
+
     buttons = ttk.Frame(win, padding=(16, 10))
     buttons.pack(fill="x")
+    if len(folders) > 1 and len(accounts.siblings(folders[0])) > 1:
+        ttk.Button(buttons, text="Combined", command=combined).pack(side="left", padx=(0, 10))
     ttk.Button(buttons, text="Show this account", command=ok).pack(side="right")
     ttk.Button(buttons, text="Cancel", command=win.destroy).pack(side="right", padx=8)
     chooser.bind("<Double-Button-1>", ok)
@@ -213,8 +220,9 @@ def sv_usable(sv_dir):
 def remember_sv(sv_dir):
     """Keep the chosen folder for next time (altstatus-settings.json)."""
     settings = load_settings()
-    settings["sv_path"] = sv_dir
+    path = accounts.remember(settings, sv_dir)
     save_settings(settings)
+    return path
 
 
 def set_windows_app_id():
@@ -284,7 +292,7 @@ def run(sv_dir=None):
             sv_dir = first_run(sv_dir)
             if not sv_dir:
                 return
-            remember_sv(sv_dir)
+            sv_dir = remember_sv(sv_dir)
         sv_dir = launch(sv_dir, session)
         if not sv_dir:
             return
@@ -688,7 +696,10 @@ def launch(sv_dir, session=None):
 
     # Everything read from disk lives in these names. Refresh rebinds them
     # (nonlocal), and the fill_* functions look them up each time they run.
-    loaded = load_all(sv_dir)
+    settings = load_settings()
+    folders = accounts.folders_for(sv_dir, settings)
+    combined = len(folders) > 1
+    loaded = accounts.load(folders, load_all)
     characters = loaded["characters"]
     equipment = loaded["equipment"]
     prof_names, prof_rows = loaded["prof_names"], loaded["prof_rows"]
@@ -714,7 +725,7 @@ def launch(sv_dir, session=None):
     def ordered_names():
         return sorted(by_name, key=lambda n: (-by_name[n]["level"], n.lower()))
 
-    by_name = {short(r["name"]): r for r in characters}
+    by_name = {accounts.display(r): r for r in characters}
     order = ordered_names()
 
     # ---- who a saved setting belongs to (identity.py) -------------------
@@ -731,9 +742,9 @@ def launch(sv_dir, session=None):
         return identity.by_key(by_name, mine, rest)
 
     set_windows_app_id()
-    settings = load_settings()
     root = tk.Tk()
-    root.title(theme.APP_NAME)
+    scope = "Combined" if combined else accounts.account(sv_dir)
+    root.title(f"{theme.APP_NAME}  ·  {scope}")
     theme.apply(root, settings.get("text_size"))
     try:
         root.app_icon = theme.icon_image(root)
@@ -947,11 +958,13 @@ def launch(sv_dir, session=None):
     all_tables = []
 
     # ---- Characters -------------------------------------------------------
+    account_columns = ("Account",) if combined else ()
+    account_widths = (105,) if combined else ()
     chars_tab = Table("Characters",
-                      ("Character", "Lvl", "Class", "Race", "iLvl", "XP", "To level",
+                      ("Character",) + account_columns + ("Lvl", "Class", "Race", "iLvl", "XP", "To level",
                        "Rested", "Full in", "Gold", "Played", "Offline", "Parked",
                        "Alerts"),
-                      (120, 40, 75, 80, 45, 50, 75, 60, 70, 105, 70, 70, 150, 150),
+                      (120,) + account_widths + (40, 75, 80, 45, 50, 75, 60, 70, 105, 70, 70, 150, 150),
                       {"Lvl", "iLvl", "XP", "To level", "Rested", "Full in", "Gold",
                        "Played", "Offline"},
                       stretch=("Parked", "Alerts"))
@@ -968,6 +981,17 @@ def launch(sv_dir, session=None):
              "logged out for over a week." % (MAIL_WARN_DAYS, BAGS_WARN_FREE))
     for cls, colour in theme.CLASS.items():
         chars_tab.tree.tag_configure("cls_" + cls, foreground=colour)
+
+    account_filter = tk.StringVar(value="All accounts")
+    if combined:
+        filters = ttk.Frame(chars_tab.frame)
+        filters.pack(fill="x", before=chars_tab.body, pady=(0, 5))
+        ttk.Label(filters, text="Account").pack(side="left", padx=(0, 7))
+        account_box = ttk.Combobox(filters, state="readonly", textvariable=account_filter,
+                                   values=["All accounts", *(n for n, _ in folders)], width=20)
+        account_box.pack(side="left")
+        account_box.bind("<<ComboboxSelected>>", lambda e: fill_characters())
+        ttk.Label(filters, text="Characters tab only", foreground=theme.DIM).pack(side="left", padx=10)
 
     # The alerts for every shown character, in a strip above the table.
     alert_text = tk.Text(chars_tab.frame, height=1, bg=theme.PANEL, fg=theme.TEXT,
@@ -1032,8 +1056,14 @@ def launch(sv_dir, session=None):
         # Keep every alert reachable via the table's existing horizontal scrollbar.
         widths = {col: chars_tab._heading_width(col + " ▲") for col in ("Parked", "Alerts")}
         rows = [by_name[n] for n in visible()]
+        if combined:
+            if account_filter.get() != "All accounts":
+                rows = [r for r in rows if r["account"] == account_filter.get()]
+            for col, labels in (("Character", order), ("Account", [n for n, _ in folders])):
+                widths[col] = max([chars_tab._heading_width(col + " ▲")] + [
+                    int(chars_tab.tree.tk.call("font", "measure", theme.font(), v)) + 16 for v in labels])
         for row in rows:
-            name = short(row["name"])
+            name = accounts.display(row)
             gear = equipment.get(name) or {}
             stale = not row.get("online") and row["offline_seconds"] > STALE_SECONDS
             to_level = (row["max_xp"] - row["xp"]) if row.get("max_xp") else None
@@ -1046,7 +1076,8 @@ def launch(sv_dir, session=None):
                 width = int(chars_tab.tree.tk.call("font", "measure", theme.font(), label))
                 widths[col] = max(widths[col], width + 12)
             chars_tab.add(
-                (name, row["level"], row["class"], row["race"],
+                (name,) + ((row["account"],) if combined else ()) + (
+                 row["level"], row["class"], row["race"],
                  "%.1f" % gear["ail"] if gear.get("ail") else "-",
                  "%.0f%%" % row["xp_pct"] if row["xp_pct"] is not None else "-",
                  format(to_level, ",") if to_level is not None else "-",
@@ -1055,7 +1086,7 @@ def launch(sv_dir, session=None):
                  money(row["copper"]), altstatus.dur(row["played"]),
                  "online" if row.get("online") else altstatus.dur(row["offline_seconds"]),
                  parked, short_alerts),
-                {"Character": name.lower(), "Lvl": row["level"],
+                {"Character": name.lower(), "Account": row["account"].lower(), "Lvl": row["level"],
                  "Class": row["class"].lower(), "Race": row["race"].lower(),
                  "iLvl": gear.get("ail") or 0,
                  "XP": row["xp_pct"] or 0, "To level": to_level or 0,
@@ -1074,7 +1105,7 @@ def launch(sv_dir, session=None):
                     theme.money(sum(r["copper"] for r in rows)),
                     altstatus.dur(sum(r["played"] for r in rows))))
         chars_tab.resort()
-        fill_alerts([short(r["name"]) for r in rows])
+        fill_alerts([accounts.display(r) for r in rows])
 
     # ---- Equipment --------------------------------------------------------
     equip_frame = ttk.Frame(notebook)
@@ -3080,7 +3111,7 @@ def launch(sv_dir, session=None):
         """Questie's data for where to train, loaded on first use."""
         if planner.get("obj") is None and gearplan:
             try:
-                planner["obj"] = gearplan.Planner(sv_dir)
+                planner["obj"] = gearplan.Planner(sv_dir, completed=loaded.get("completed"))
             except Exception:
                 errlog.note()
                 return None
@@ -3579,7 +3610,7 @@ def launch(sv_dir, session=None):
         """Questie's data (gearplan.Planner), read on first use."""
         if planner.get("obj") is None and gearplan:
             try:
-                planner["obj"] = gearplan.Planner(sv_dir)
+                planner["obj"] = gearplan.Planner(sv_dir, completed=loaded.get("completed"))
             except Exception:
                 errlog.note()
                 return None
@@ -3891,9 +3922,10 @@ def launch(sv_dir, session=None):
         if gear.get("guild"):
             line += "  <%s>" % gear["guild"]
         parts.append((line + "\n", "dim"))
-        if legacy_state.get("achievements"):
-            parts.append(("Account Legacy · " + legacy.recorded(legacy_state) + "\n",
-                          "link", ("call", return_to_legacy)))
+        snapshot = loaded["legacies"][row["account"]] if combined else legacy_state
+        if snapshot.get("achievements"):
+            parts.append(("Account Legacy · " + legacy.recorded(snapshot) + "\n",
+                          "link", ("call", lambda: return_to_legacy(row["account"]))))
         parts.append(("%s\n" % ("Online now" if row.get("online") else
                                  "Logged out %s ago, at %s" % (
                                      altstatus.dur(row["offline_seconds"]),
@@ -4216,7 +4248,7 @@ def launch(sv_dir, session=None):
             try:
                 if planner["obj"] is None:
                     say("Reading AtlasLoot and Questie data...")
-                    planner["obj"] = gearplan.Planner(sv_dir)
+                    planner["obj"] = gearplan.Planner(sv_dir, completed=loaded.get("completed"))
                 plan = planner["obj"]
                 if planner.get("itemdb") is None:
                     say("Checking the foreverbuilds item database...")
@@ -4611,7 +4643,7 @@ def launch(sv_dir, session=None):
 
         def work():
             if "reader" not in cache:
-                cache["reader"] = worldmap.Atlas(sv_dir, game_addons)
+                cache["reader"] = worldmap.Atlas(sv_dir, game_addons, completed=loaded.get("completed"))
             atlas = cache["reader"]
             zones = atlas.zones(who, row, above)
             art = None
@@ -5244,7 +5276,7 @@ def launch(sv_dir, session=None):
             err = None
             try:
                 if planner["obj"] is None:
-                    planner["obj"] = gearplan.Planner(sv_dir)
+                    planner["obj"] = gearplan.Planner(sv_dir, completed=loaded.get("completed"))
                 if zone_state["obj"] is None:
                     zone_state["obj"] = gearplan.ZoneXP(sv_dir, db=planner["obj"].db,
                                                         zones=planner["obj"].zones, notes=quest_book)
@@ -8151,6 +8183,9 @@ def launch(sv_dir, session=None):
         if result["reserved"]:
             reach("With what's kept for %s too" % who, result["reserved"])
         reach("With what everyone can send", result["account"])
+        if combined:
+            parts.append(("Between accounts, send tradeable items by mail. Account bank tools "
+                          "only work within one account.\n", "dim"))
         for line in result["account"]["assumed"]:
             parts.append(("(assumes %s first)\n" % line, "dim"))
         if result["held_back"]:
@@ -8159,7 +8194,13 @@ def launch(sv_dir, session=None):
                 for target, c in sorted(result["held_back"].items()))
             parts.append(("Kept for others: %s. Without that: ~%d\n"
                           % (kept, result["free_reach"]), "dim"))
-        parts.append(("\nTo send %s\n" % who, "sub"))
+        def transfer_label(name):
+            account = by_name.get(name, {}).get("account")
+            if combined and account and not name.endswith(f" ({account})"):
+                return f"{name} ({account})"
+            return name
+
+        parts.append(("\nTo send %s\n" % transfer_label(who), "sub"))
         if not result["transfers"]:
             parts.append(("Nothing: %s\n" % (
                 "their own stock is enough" if result["own"]["skill"] >= route.target
@@ -8172,9 +8213,9 @@ def launch(sv_dir, session=None):
             if sender == who:
                 head = "Waiting in %s's mailbox (collect it first): " % who
             elif where == "mail":
-                head = "%s, still in their mailbox: " % sender
+                head = "%s, still in their mailbox: " % transfer_label(sender)
             else:
-                head = "From %s's %s: " % (sender, where)
+                head = "From %s's %s: " % (transfer_label(sender), where)
             parts.append((head, ""))
             for n, t in enumerate(rows):
                 if n:
@@ -10533,7 +10574,10 @@ def launch(sv_dir, session=None):
     import legacydata
     from legacyui import LegacyPage
 
-    def return_to_legacy():
+    def return_to_legacy(account=None):
+        if combined and account:
+            legacy_account.set(account)
+            change_legacy()
         clear_alert_return()
         close_drawer()
         notebook.select(legacy_page)
@@ -10573,6 +10617,26 @@ def launch(sv_dir, session=None):
              "highest matching level or profession rank among the characters in view. "
              "Choose a link for details and use Back or Alt+Left to return.")
     legacy_dirty = True
+    anchor_name = next((n for n, p in folders if os.path.normcase(os.path.abspath(p))
+                        == os.path.normcase(os.path.abspath(sv_dir))), folders[0][0])
+    legacy_account = tk.StringVar(value=anchor_name)
+
+    def change_legacy(_event=None):
+        nonlocal legacy_dirty
+        legacy_dirty = True
+        legacy_page.character.set("All characters")
+        fill_legacy()
+
+    if combined:
+        legacy_bar = ttk.Frame(legacy_page)
+        legacy_bar.pack(before=legacy_page.score, fill="x", pady=(0, 5))
+        ttk.Label(legacy_bar, text="Account").pack(side="left", padx=(0, 7))
+        legacy_box = ttk.Combobox(legacy_bar, state="readonly", textvariable=legacy_account,
+                                  values=[n for n, _ in folders], width=20)
+        legacy_box.pack(side="left")
+        legacy_box.bind("<<ComboboxSelected>>", change_legacy)
+        ttk.Label(legacy_bar, text="Legacy progress belongs to this account.",
+                  foreground=theme.DIM).pack(side="left", padx=10)
 
     def fill_legacy():
         nonlocal legacy_dirty
@@ -10585,11 +10649,17 @@ def launch(sv_dir, session=None):
             return
         instances = {e["name"]: False for e in dungeon_list()}
         instances.update({r[0]: True for r in instanceref.RAIDS.values()})
-        people = {name: by_name[name] for name in visible()}
-        if legacy_state and "backups" not in legacy_state:
-            legacy_state["backups"] = altdata.legacy_backups(sv_dir)
-        rows = legacy.challenges(data, legacy_state, people, prof_rows, factions, instances)
-        legacy_page.load(rows, legacy_state, f"{source} {data['snapshot']}", people)
+        account = legacy_account.get()
+        people = {name: by_name[name] for name in visible() if by_name[name]["account"] == account}
+        state = loaded["legacies"][account] if combined else legacy_state
+        if state and "backups" not in state:
+            if combined:
+                roster = [r for r in characters if r["account"] == account]
+                state["backups"] = accounts.backups(dict(folders)[account], roster, loaded["labels"][account])
+            else:
+                state["backups"] = altdata.legacy_backups(sv_dir)
+        rows = legacy.challenges(data, state, people, prof_rows, factions, instances)
+        legacy_page.load(rows, state, f"{source} {data['snapshot']}", people)
         legacy_dirty = False
 
     def go_to(frame, who):
@@ -10983,10 +11053,15 @@ def launch(sv_dir, session=None):
     def switch_to(new_sv):
         """Close and reopen on another folder, unless closing was called off
         (dungeon notes that couldn't be saved)."""
-        if not new_sv or os.path.normcase(new_sv) == os.path.normcase(sv_dir):
+        if not new_sv:
+            return
+        if isinstance(new_sv, accounts.Combined):
+            if combined and new_sv.anchor in dict(folders).values():
+                return
+        elif not combined and os.path.normcase(new_sv) == os.path.normcase(sv_dir):
             return
         if not on_close(next_sv=new_sv) and account_var is not None:
-            account_var.set(os.path.normcase(sv_dir))
+            account_var.set(active_account)
 
     def choose_folder():
         start = os.path.normpath(os.path.join(sv_dir, *[os.pardir] * 5))
@@ -11023,18 +11098,22 @@ def launch(sv_dir, session=None):
         dungeon_state["carried"] = True       # don't save this copy's notes over them
         settings.clear()
         settings.update(load_settings())
-        on_close(next_sv=settings.get("sv_path") or sv_dir)
+        on_close(next_sv=accounts.restored(settings, settings.get("sv_path") or sv_dir))
 
     data_menu.add_command(label="Bring settings from another copy...", command=bring_settings)
     data_menu.add_command(label="Install companion addon", command=install_companion)
-    accounts = altstatus.account_folders(sv_dir)
-    if len(accounts) > 1:
+    available = accounts.siblings(sv_dir)
+    active_account = accounts.COMBINED if combined else os.path.normcase(sv_dir)
+    if len(available) > 1:
         account_menu = tk.Menu(data_menu, tearoff=False)
-        account_var = tk.StringVar(value=os.path.normcase(sv_dir))
-        for account, folder in accounts:
+        account_var = tk.StringVar(value=active_account)
+        for account, folder in available:
             account_menu.add_radiobutton(
                 label=account, value=os.path.normcase(folder), variable=account_var,
                 command=lambda f=folder: switch_to(f))
+        account_menu.add_separator()
+        account_menu.add_radiobutton(label=accounts.ALL, value=accounts.COMBINED, variable=account_var,
+                                     command=lambda: switch_to(accounts.Combined(sv_dir)))
         data_menu.add_cascade(label="Account", menu=account_menu)
     data_menu.add_separator()
 
@@ -11047,7 +11126,7 @@ def launch(sv_dir, session=None):
         rich_text(text, [(title + "\n", "head")])
         if sharing:
             try:
-                folders = list(accounts)
+                folders = list(available)
                 if sv_dir and not any(p == sv_dir for _, p in folders):
                     folders.append((os.path.basename(os.path.dirname(sv_dir)), sv_dir))
                 names = questnotes.aliases(folders, by_name)
@@ -11367,8 +11446,9 @@ def launch(sv_dir, session=None):
             installed = os.path.isdir(os.path.join(game, "Interface", "AddOns", folder))
             if need == "Older" and not installed:
                 continue
-            path = os.path.join(sv_dir, saved) if saved else None
-            has_data = bool(path) and os.path.exists(path)
+            files = [(n, os.path.join(p, saved)) for n, p in folders
+                     if saved and os.path.isfile(os.path.join(p, saved))]
+            has_data = bool(files)
             if has_data or (installed and not saved):
                 mark, tag = "\u2713 found", "ok"
             elif installed:
@@ -11380,8 +11460,10 @@ def launch(sv_dir, session=None):
             text.insert("end", mark + "\n", (tag, "addon"))
             line = what
             if has_data:
-                line += " (saved %s)" % dt.datetime.fromtimestamp(
-                    os.path.getmtime(path)).strftime("%d %b %H:%M")
+                stamps = [(n + " " if combined else "") +
+                          dt.datetime.fromtimestamp(os.path.getmtime(path)).strftime("%d %b %H:%M")
+                          for n, path in files]
+                line += " (saved %s)" % ", ".join(stamps)
             text.insert("end", "    %s\n" % line, "dim")
         addon = companion.status(sv_dir)
         words = {"missing": "not installed: Data > Install companion addon installs it",
@@ -11432,7 +11514,8 @@ def launch(sv_dir, session=None):
                         % newest.strftime("%d %b %Y"),
                         "dim")
         text.insert("end", "\nReading from\n", "h")
-        text.insert("end", sv_dir + "\n", "dim")
+        for _, path in folders:
+            text.insert("end", path + "\n", "dim")
         text.insert("end", "Wrong place? Data > Choose WoW folder...\n", "dim")
         text.configure(state="disabled")
         if first:
@@ -11443,8 +11526,7 @@ def launch(sv_dir, session=None):
     def open_about():
         win, text = text_window("About", width=72, height=14)
         text.insert("end", "%s %s\n" % (theme.APP_NAME, theme.VERSION), "h")
-        account = os.path.basename(os.path.dirname(os.path.normpath(sv_dir)))
-        for label, value in (("Account", account), ("Saved data", sv_dir),
+        for label, value in (("Account", scope), ("Saved data", "\n    ".join(p for _, p in folders)),
                              ("Settings", SETTINGS_FILE), ("Error log", errlog.LOG_FILE),
                              ("Home page", REPO_PAGE)):
             text.insert("end", "%s\n" % label, "b")
@@ -11645,10 +11727,10 @@ def launch(sv_dir, session=None):
                 "%a %d %b %H:%M")
         say(text, ["Everything here comes from the game's saved files,",
                    "so the game doesn't need to be running.",
-                   "Reading %s" % sv_dir])
+                   *("Reading %s" % path for _, path in folders)])
 
     def apply(fresh):
-        nonlocal trainer_data
+        nonlocal trainer_data, loaded
         nonlocal characters, equipment, prof_names, prof_rows, items, by_name, order
         nonlocal prof_from_skillet, recipes, item_names, vendor_ids, vendor_prices
         nonlocal vendor_seen
@@ -11656,7 +11738,9 @@ def launch(sv_dir, session=None):
         nonlocal quest_progress, taxi, legacy_state, positions, quest_spots
         nonlocal catalog, journeys
         old_profs = prof_names
+        loaded = fresh
         characters = fresh["characters"]
+        altstatus.set_roster(r["name"] for r in characters)
         equipment = fresh["equipment"]
         prof_names, prof_rows = fresh["prof_names"], fresh["prof_rows"]
         prof_from_skillet = fresh["prof_from_skillet"]
@@ -11678,7 +11762,7 @@ def launch(sv_dir, session=None):
         legacy_state = fresh.get("legacy") or {}
         journeys = fresh.get("journeys") or {}
         mail = fresh["mail"]
-        by_name = {short(r["name"]): r for r in characters}
+        by_name = {accounts.display(r): r for r in characters}
         migrate_saved()
         plan_data["data"] = load_plan_data()     # names shown may have changed
         order = ordered_names()
@@ -11716,16 +11800,7 @@ def launch(sv_dir, session=None):
         fetch_missing_names()
 
     def sv_stamp():
-        """The newest .lua change in SavedVariables (the game writes them all
-        at logout and /reload). Cheap enough to check every few seconds."""
-        newest = 0.0
-        try:
-            for entry in os.scandir(sv_dir):
-                if entry.name.endswith(".lua"):
-                    newest = max(newest, entry.stat().st_mtime)
-        except OSError:
-            pass
-        return newest
+        return accounts.stamp(folders)
 
     watch = {"loaded": sv_stamp(), "seen": None, "new": False}
     autorefresh_var = tk.BooleanVar(value=bool(settings.get("auto_refresh", True)))
@@ -11739,7 +11814,7 @@ def launch(sv_dir, session=None):
         """When the saved files change and then sit still for a few seconds
         (the game has finished writing), refresh, or light up the button."""
         stamp = sv_stamp()
-        if stamp > watch["loaded"] and not busy["loading"]:
+        if stamp != watch["loaded"] and not busy["loading"]:
             if stamp == watch["seen"]:
                 if autorefresh_var.get():
                     reload()
@@ -11767,7 +11842,7 @@ def launch(sv_dir, session=None):
 
         def work():
             try:
-                fresh = load_all(sv_dir)
+                fresh = accounts.load(folders, load_all)
             except (Exception, SystemExit) as err:  # incl. a missing file
                 errlog.note()
                 root.after(0, lambda e=err: done(None, e))
@@ -12016,8 +12091,7 @@ def launch(sv_dir, session=None):
                     default="no", parent=root):
                 return False
         if next_sv is not None:
-            settings["sv_path"] = next_sv
-            reopen["sv"] = next_sv
+            reopen["sv"] = accounts.remember(settings, next_sv)
         saved = dict(settings.get("window") or {})
         try:
             zoomed = root.state() == "zoomed"
@@ -12037,10 +12111,12 @@ def launch(sv_dir, session=None):
             pass
         saved["sashes"] = sash_positions()
         settings["window"] = saved
-        if next_sv is None and focus["key"]:
-            settings["current_character"] = focus["key"]
-        elif next_sv is not None:
-            settings.pop("current_character", None)
+        if not dungeon_state.get("carried"):
+            keep = next_sv is None or combined or isinstance(next_sv, accounts.Combined)
+            if keep and focus["key"]:
+                settings["current_character"] = focus["key"]
+            elif next_sv is not None:
+                settings.pop("current_character", None)
         save_settings(settings)
         # Another account reopens Tk in this process. Its event loop must
         # not try to run scheduled callbacks from the destroyed window.

@@ -16,7 +16,7 @@ def key(roster, who):
     row = roster.get(who)
     if not row:
         return who
-    return row.get("guid") or "name:%s" % row["name"]
+    return row.get("owner_key") or row.get("guid") or "name:%s" % row["name"]
 
 
 def owner(roster, saved):
@@ -27,7 +27,9 @@ def owner(roster, saved):
             return who
     if isinstance(saved, str) and saved.startswith("name:"):
         # Saved before DataStore had this character's GUID.
-        hits = {w for w, row in roster.items() if row["name"] == saved[5:]}
+        hits = {w for w, row in roster.items() if row["name"] == saved[5:]
+                or (row.get("account") and row.get("guid") and
+                    saved[5:] == "%s (%s)" % (row["name"], row["account"]))}
         return hits.pop() if len(hits) == 1 else None
     if isinstance(saved, str) and not saved.startswith(("Player-", "name:", "_")):
         hits = {w for w, row in roster.items()

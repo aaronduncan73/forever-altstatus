@@ -1,0 +1,222 @@
+"""Offline account fixtures. No game installation required."""
+from datetime import date
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+from unittest.mock import Mock
+
+import accounts
+import altdata
+import altstatus
+import carryover
+import identity
+
+
+def fixture(home):
+    parent = Path(home) / "_forever_" / "WTF" / "Account"
+    for number, (account, surname) in enumerate((("BANK", "North"), ("MAIN", "South")), 1):
+        sv = parent / account / "SavedVariables"
+        shutil.copytree(Path(__file__).parent / "sample-sv", sv)
+        (sv / "DataStore_Characters.lua").write_text(
+            'DataStore_Characters_Info = {{name="Ada %s",BaseInfo=3117,zone="Elwynn Forest"},'
+            '{name="Bram",BaseInfo=2236,zone="Westfall"}}' % surname)
+        (sv / "DataStore.lua").write_text(
+            'DataStore_CharacterIDs = { Set={["Default..Ada %s"]=1,["Default..Bram"]=2} }\n'
+            'DataStore_CharacterGUIDs = {"Player-%d-1","Player-%d-2"}' % (surname, number, number))
+        (sv / "Questie.lua").write_text('QuestieConfig = {char={["Bram - Default"]={'
+                                       'complete={[%d]=true}}}}' % number)
+        (sv / "ForeverAltStatus.lua").write_text(
+            'ForeverAltStatusDB = {legacy={updated=%d,who="Bram"},'
+            'questSpots={[17]={{kind="start",map=1434,x=0.%d,y=.5,at=100}}},'
+            'chars={Bram={pos={map=1434,x=0.%d,y=.5,at=100}}}}' % (number, number, number))
+    return str(parent / "MAIN" / "SavedVariables")
+
+
+def snapshot(folders):
+    return {p: p.read_bytes() for _, folder in folders for p in Path(folder).rglob("*") if p.is_file()}
+
+
+class Accounts(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        self.anchor = fixture(self.home)
+        self.folders = accounts.siblings(self.anchor)
+        old = altstatus._SHARED_FIRST.copy()
+        self.addCleanup(lambda: altstatus._SHARED_FIRST.update(old))
+        self.addCleanup(altstatus._SHARED_FIRST.clear)
+
+    def test_two_reads_separate_owners_and_no_writes(self):
+        before = snapshot(self.folders)
+        reader = Mock(wraps=altdata.load_all)
+        data = accounts.load(self.folders, reader)
+        self.assertEqual([c.args[0] for c in reader.call_args_list], [p for _, p in self.folders])
+        rows = {accounts.display(r): r for r in data["characters"]}
+        self.assertEqual(set(rows), {"Ada North", "Ada South", "Bram (MAIN)", "Bram (BANK)"})
+        self.assertEqual(altstatus.label("Ada North"), "Ada North")
+        self.assertEqual(rows["Ada South"]["account"], "MAIN")
+        self.assertEqual(data["completed"], {"Bram (BANK)": {1}, "Bram (MAIN)": {2}})
+        self.assertEqual(len(data["quest_spots"][17]), 2)
+        self.assertEqual(data["positions"]["Bram (BANK)"]["x"], .1)
+        self.assertEqual(data["legacies"]["MAIN"]["updated"], 2)
+        self.assertEqual(data["legacies"]["BANK"]["updated"], 1)
+        self.assertEqual(set(data["bags"]), {"Ada North", "Ada South"})
+        self.assertIn("Bram (BANK)", data["mail"])
+        self.assertEqual({row["character"] for row in data["items"] if row["id"] == 2589},
+                         {"Ada North", "Ada South"})
+        self.assertEqual(identity.owner(rows, "Player-1-2"), "Bram (BANK)")
+        self.assertIsNone(identity.owner(rows, "Bram"))
+        self.assertEqual(snapshot(self.folders), before)
+
+    def test_no_guid_collision_and_market_revaluation(self):
+        parts = [(n, altdata.load_all(p)) for n, p in self.folders]
+        for _, data in parts:
+            data["characters"][1]["guid"] = None
+        day = date(2026, 12, 15)
+        later = date(2026, 12, 16)
+        old = dict(days=[(day, 5, 5, 1)], m=5, today=day)
+        new = dict(days=[(later, 7, 7, 1)], m=7, today=later)
+        parts[0][1]["market"] = {2589: new, 1: old, 2: old}
+        parts[1][1]["market"] = {2589: old, 1: dict(old, m=10), 2: dict(m=9, days=[])}
+        data = accounts.merge(parts, {"MAIN": 200, "BANK": 100})
+        self.assertEqual({k: r["m"] for k, r in data["market"].items()}, {2589: 7, 1: 10, 2: 5})
+        self.assertEqual(data["market"][1]["today"], later)
+        self.assertEqual(old["today"], day)
+        self.assertTrue(all(r["value"] == 7*r["count"] for r in data["items"] if r["id"] == 2589))
+        rows = {accounts.display(r): r for r in data["characters"]}
+        keys = {identity.key(rows, w) for w in rows}
+        self.assertEqual(len(keys), 4)
+        self.assertEqual({identity.owner(rows, k) for k in keys}, set(rows))
+
+    def test_settings_single_combined_and_carryover(self):
+        settings = {}
+        accounts.remember(settings, accounts.Combined(self.anchor))
+        source, dest = self.home / "old", self.home / "new"
+        source.mkdir()
+        dest.mkdir()
+        filename = "altstatus-settings.json"
+        (source / filename).write_text(json.dumps(settings))
+        carryover.carry_over(str(source), str(dest))
+        copied = json.loads((dest / filename).read_text())
+        self.assertEqual(accounts.folders_for(self.anchor, copied), self.folders)
+        accounts.remember(copied, self.anchor)
+        self.assertNotIn("accounts", copied)
+        single = accounts.folders_for(self.anchor, copied)
+        self.assertEqual(single, [("MAIN", self.anchor)])
+        self.assertEqual([accounts.display(r) for r in accounts.load(single)["characters"]], ["Ada", "Bram"])
+        other = fixture(self.home / "another")
+        self.assertEqual(accounts.folders_for(other, settings), [("MAIN", other)])
+
+    def test_failed_reload_does_not_change_the_visible_roster(self):
+        def read(path):
+            if path == self.anchor:
+                raise OSError("unavailable")
+            return altdata.load_all(path)
+
+        reader = Mock(side_effect=read)
+        altstatus.set_roster(["Ada North", "Ada South"])
+        with self.assertRaises(OSError):
+            accounts.load(self.folders, reader)
+        self.assertEqual(altstatus.label("Ada North"), "Ada North")
+
+    def test_character_specific_tables_and_legacy_credit(self):
+        from types import SimpleNamespace
+        import legacy
+        parts = [(n, altdata.load_all(p)) for n, p in self.folders]
+        for name, data in parts:
+            for table in accounts.PERSONAL:
+                data[table]["Bram"] = name
+            data["reputation"][1]["Bram"] = {72: name}
+            data["legacy"].update(credit={1: {2: {"Bram": 7}}}, allocations={"Bram": {}})
+            data["catalog"] = {1: {"profession": "Cooking"}}
+        merged = accounts.merge(parts, {"BANK": 0, "MAIN": 0})
+        for account, _ in parts:
+            key = f"Bram ({account})"
+            for field in accounts.PERSONAL:
+                self.assertEqual(merged[field][key], account)
+            self.assertEqual(merged["reputation"][1][key], {72: account})
+            state = merged["legacies"][account]
+            self.assertEqual(set(state["allocations"]), {key})
+            _, credit = legacy.attribution(SimpleNamespace(id=1), {"index": 2}, state, {}, {})
+            self.assertEqual(credit, {key})
+        self.assertEqual(merged["catalog"][1]["profession"], "Cooking")
+        roster = {accounts.display(r): r for r in merged["characters"]}
+        self.assertEqual(identity.owner(roster, "name:Bram (MAIN)"), "Bram (MAIN)")
+        self.assertIsNone(identity.owner(roster, "name:Bram"))
+
+    def test_stamp_tracks_each_account_independently(self):
+        import os
+        for index, (_, folder) in enumerate(self.folders):
+            for f in Path(folder).glob("*.lua"):
+                os.utime(f, (1000 + index, 1000 + index))
+        before = accounts.stamp(self.folders)
+        os.utime(Path(self.folders[0][1]) / "Questie.lua", (1001, 1001))
+        self.assertNotEqual(accounts.stamp(self.folders), before)
+
+    def test_combined_window_filter_legacy_and_anchor_switch(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from unittest.mock import patch
+        import altgui
+        import theme
+
+        try:
+            tk.Tk().destroy()
+        except tk.TclError:
+            self.skipTest("Needs a display")
+
+        def children(widget):
+            for child in widget.winfo_children():
+                yield child
+                yield from children(child)
+
+        settings = dict(sv_path=self.anchor, accounts="combined", setup_shown=True,
+                        auto_download=False, check_updates_on_start=False, portraits=False)
+
+        def check(root):
+            try:
+                root.update_idletasks()
+                self.assertIn("Combined", root.title())
+                tabs = next(w for w in children(root) if isinstance(w, ttk.Notebook))
+                pages = {tabs.tab(i, "text"): root.nametowidget(i) for i in tabs.tabs()}
+                chars = pages["Characters"]
+                tree = next(w for w in children(chars) if isinstance(w, ttk.Treeview))
+                self.assertEqual(len(tree.get_children()), 4)
+                self.assertIn("Account", tree["columns"])
+                picker = next(w for w in children(chars) if isinstance(w, ttk.Combobox))
+                picker.set("BANK")
+                picker.event_generate("<<ComboboxSelected>>")
+                self.assertEqual([tree.set(i, "Account") for i in tree.get_children()], ["BANK"] * 2)
+                legacy = pages["Legacy"]
+                tabs.select(legacy)
+                root.update()
+                selector = next(w for w in children(legacy)
+                                if isinstance(w, ttk.Combobox) and tuple(w["values"]) == ("BANK", "MAIN"))
+                for index, account in enumerate(("BANK", "MAIN"), 1):
+                    selector.set(account)
+                    selector.event_generate("<<ComboboxSelected>>")
+                    self.assertEqual(legacy.state["updated"], index)
+                    self.assertIn(f"Bram ({account})", legacy.choice["values"])
+                menu = next(w for w in children(root) if isinstance(w, tk.Menu)
+                            and w.index("end") == 3 and w.type(3) == "radiobutton"
+                            and w.entrycget(3, "label") == accounts.ALL)
+                self.assertEqual(menu.type(2), "separator")
+                menu.invoke(1)  # choose MAIN, the current anchor
+            finally:
+                try:
+                    root.destroy()
+                except tk.TclError:
+                    pass
+
+        original = snapshot(self.folders)
+        with patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
+                patch.object(tk.Tk, "mainloop", check), \
+                patch.multiple(altgui, HERE=str(self.home), SETTINGS_FILE=str(self.home / "settings.json"),
+                               ROLES_FILE=str(self.home / "roles.json"),
+                               load_settings=lambda: settings, save_settings=lambda _: None):
+            self.assertEqual(altgui.launch(self.anchor), self.anchor)
+        self.assertNotIn("accounts", settings)
+        self.assertEqual(snapshot(self.folders), original)

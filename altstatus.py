@@ -29,6 +29,8 @@ is a DataStore quirk and the estimate is clamped to the real cap.
 Percentages are of the current level, the way the game counts rested: a full
 level of rest is 100%, the cap is 150%.
 """
+from contextlib import contextmanager
+from contextvars import ContextVar
 import argparse
 import datetime as dt
 import fnmatch
@@ -276,6 +278,17 @@ def pct(part, whole):
 # their full name ("Ada North" and "Ada South"), so neither overwrites the
 # other. read() sets which first names are shared.
 _SHARED_FIRST = set()
+_LOCAL_FIRST = ContextVar("account_roster", default=None)
+
+
+@contextmanager
+def local_roster(names=()):
+    """Give a single-account reader private short names, including on the F5 worker."""
+    token = _LOCAL_FIRST.set(shared_first_names(names))
+    try:
+        yield
+    finally:
+        _LOCAL_FIRST.reset(token)
 
 
 def shared_first_names(full_names):
@@ -289,16 +302,34 @@ def shared_first_names(full_names):
 
 def set_roster(full_names):
     """Note which first names more than one character has."""
-    _SHARED_FIRST.clear()
-    _SHARED_FIRST.update(shared_first_names(full_names))
+    local = _LOCAL_FIRST.get()
+    roster = _SHARED_FIRST if local is None else local
+    roster.clear()
+    roster.update(shared_first_names(full_names))
 
 
 def label(name, shared=None):
     """Use the full name where two characters share a first name."""
     base = str(name).split("-")[0].strip()
     first = base.split(" ")[0]
-    shared = _SHARED_FIRST if shared is None else shared
+    if shared is None:
+        shared = _LOCAL_FIRST.get()
+    if shared is None:
+        shared = _SHARED_FIRST
     return base if first in shared and " " in base else first
+
+
+def quest_completions(data):
+    """Completed quests in the current reader's character namespace."""
+    out = {}
+    chars = ((data.get("QuestieConfig") or {}).get("char")) or {}
+    for key, c in chars.items():
+        if not isinstance(c, dict) or not isinstance(c.get("complete"), dict):
+            continue
+        who = label(str(key).split(" - ")[0])
+        out[who] = {int(q) for q, v in c["complete"].items()
+                    if v and str(q).lstrip("-").isdigit()}
+    return out
 
 
 # altdata points this at its own reader, which parses each file once per

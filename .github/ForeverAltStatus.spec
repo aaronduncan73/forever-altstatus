@@ -8,7 +8,7 @@ import os
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, os.pardir))
 ICON = os.path.join(ROOT, "ForeverAltStatus.ico")
-HIDDEN = ["altgui", "altdata", "gearplan", "wowhead", "armory", "ahprice", "altstatus",
+HIDDEN = ["accounts", "altgui", "altdata", "gearplan", "wowhead", "armory", "ahprice", "altstatus",
           "voidquest", "travel", "outdoor", "carryover", "companion", "gamecasc", "mapdb", "gamemaps",
           "strategies", "strategyui", "worldmap", "defaultstrategies", "tabpark", "routeorder", "notemarkup",
           "legacy", "legacydata", "legacyui", "shortestpath", "services", "skillup", "whatstraining", "questnotes", "questnotesui",

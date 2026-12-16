@@ -1,5 +1,10 @@
 # What's new
 
+## Unreleased
+
+- Data > Account now offers Combined (all accounts), which shows every account on this WoW install in one window. The Characters tab gets an Account column and filter, and characters with the same name in two accounts are labelled with their account.
+- In Combined, the Legacy tab shows one account at a time, Auctionator prices use the newest scan from any account, and Refresh reloads every account.
+
 ## 1.59.0
 
 - Directions no longer suggest hearthing or recalling to the inn a character is already standing in.
