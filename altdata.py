@@ -315,7 +315,9 @@ def collect_taxi(fas):
     for who, c in _companion_chars(fas).items():
         taxi = c.get("taxi")
         if isinstance(taxi, dict) and taxi:
-            out[who] = ({str(k): v for k, v in taxi.items() if isinstance(v, (int, bool))},
+            # "zz..." names are retired nodes the client still lists.
+            out[who] = ({str(k): v for k, v in taxi.items() if isinstance(v, (int, bool))
+                         and not str(k).startswith("zz")},
                         c.get("taxiAt"))
     return out
 

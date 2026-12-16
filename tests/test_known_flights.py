@@ -62,7 +62,7 @@ class KnownFlightsTest(unittest.TestCase):
 
     def test_collect_taxi(self):
         fas = {"chars": {"Corin": {"taxi": {"Capital, Westland": 2, "Harbour, Westland": True,
-                                            "bad": "x"}, "taxiAt": 1000},
+                                            "bad": "x", "zzOLDHarbour, Westland": 9}, "taxiAt": 1000},
                          "Ada": {"level": 3}}}
         with patch.object(altdata, "_companion_chars", lambda f: f["chars"]):
             found = altdata.collect_taxi(fas)

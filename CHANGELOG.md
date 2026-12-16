@@ -1,5 +1,9 @@
 # What's new
 
+## Unreleased
+
+- Companion addon 1.9.1: known flight points now keep only the ones a character has learned. Earlier versions saved every flight point on the flight master's map; talk to a flight master on each continent to correct the list.
+
 ## 1.58.0
 
 - Click an alert in the Characters table to open its details. Hover to read the full message.

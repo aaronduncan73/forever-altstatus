@@ -533,9 +533,17 @@ local function ScanQuests()
     c.questsAt = time()
 end
 
--- Known flight points. The flight map lists only the points this character
--- has learned, on the current continent, so new ones are added and none are
--- forgotten.
+-- Known flight points. The flight map lists every point on the continent,
+-- each with a state: learned (current or reachable) or not learned yet
+-- (unreachable). Learned ones are added; a point the map says is not learned
+-- is removed, which also clears wrong entries saved by 1.5.0-1.9.0.
+local UNREACHABLE = (Enum and Enum.FlightPathState and Enum.FlightPathState.Unreachable) or 2
+
+local function Learned(state)
+    state = Num(state)
+    return state == nil or state ~= UNREACHABLE
+end
+
 local function ScanTaxi()
     local c = Me()
     if not c then return end
@@ -547,9 +555,15 @@ local function ScanTaxi()
         if ok and type(nodes) == "table" then
             for _, node in ipairs(nodes) do
                 local name = type(node) == "table" and Str(node.name)
-                if name then
-                    known[name] = Num(node.nodeID) or known[name] or true
+                if name and name:sub(1, 2) ~= "zz" then
+                    if Learned(node.state) then
+                        known[name] = Num(node.nodeID) or known[name] or true
+                    else
+                        known[name] = nil
+                    end
                     found = found + 1
+                elseif name then
+                    known[name] = nil
                 end
             end
         end
@@ -560,8 +574,12 @@ local function ScanTaxi()
             local okName, name = pcall(TaxiNodeName, i)
             local okType, kind = pcall(TaxiNodeGetType or error, i)
             name = okName and Str(name)
-            if name and (not okType or kind ~= "NONE") then
-                known[name] = known[name] or true
+            if name and name:sub(1, 2) ~= "zz" then
+                if not okType or (kind ~= "NONE" and kind ~= "DISTANT") then
+                    known[name] = known[name] or true
+                else
+                    known[name] = nil
+                end
                 found = found + 1
             end
         end
