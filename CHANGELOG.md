@@ -1,5 +1,9 @@
 # What's new
 
+## Unreleased
+
+- New setting: show the account even when there is only one (View > Settings). It adds the Account column and filter on the Characters tab and the Data > Account menu.
+
 ## 1.60.0
 
 - Data > Account now offers Combined (all accounts), which shows every account on this WoW install in one window. The Characters tab gets an Account column and filter, and characters with the same name in two accounts are labelled with their account.

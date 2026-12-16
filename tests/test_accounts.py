@@ -220,3 +220,64 @@ class Accounts(unittest.TestCase):
             self.assertEqual(altgui.launch(self.anchor), self.anchor)
         self.assertNotIn("accounts", settings)
         self.assertEqual(snapshot(self.folders), original)
+
+
+class ShowAccountSetting(unittest.TestCase):
+    """One account: the Account column appears only when the setting asks for it."""
+
+    def columns(self, show):
+        import tkinter as tk
+        from tkinter import ttk
+        from unittest.mock import patch
+        import altgui
+        import theme
+
+        try:
+            tk.Tk().destroy()
+        except tk.TclError:
+            self.skipTest("Needs a display")
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        home = Path(temp.name)
+        anchor = fixture(home)
+        shutil.rmtree(Path(anchor).parents[1] / "BANK")
+        settings = dict(sv_path=anchor, setup_shown=True, auto_download=False,
+                        check_updates_on_start=False, portraits=False, show_account=show)
+        seen = {}
+
+        def children(widget):
+            for child in widget.winfo_children():
+                yield child
+                yield from children(child)
+
+        def check(root):
+            try:
+                root.update_idletasks()
+                tree = next(w for w in children(root) if isinstance(w, ttk.Treeview))
+                seen["columns"] = tuple(tree["columns"])
+                seen["menu"] = any(isinstance(w, tk.Menu) and w.index("end") is not None
+                                   and w.type(0) == "radiobutton" and w.entrycget(0, "label") == "MAIN"
+                                   for w in children(root))
+            finally:
+                root.destroy()
+
+        old = altstatus._SHARED_FIRST.copy()
+        self.addCleanup(lambda: altstatus._SHARED_FIRST.update(old))
+        self.addCleanup(altstatus._SHARED_FIRST.clear)
+        with patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
+                patch.object(tk.Tk, "mainloop", check), \
+                patch.multiple(altgui, HERE=str(home), SETTINGS_FILE=str(home / "settings.json"),
+                               ROLES_FILE=str(home / "roles.json"),
+                               load_settings=lambda: settings, save_settings=lambda _: None):
+            altgui.launch(anchor)
+        return seen
+
+    def test_hidden_by_default(self):
+        seen = self.columns(False)
+        self.assertNotIn("Account", seen["columns"])
+        self.assertFalse(seen["menu"])
+
+    def test_shown_when_asked(self):
+        seen = self.columns(True)
+        self.assertIn("Account", seen["columns"])
+        self.assertTrue(seen["menu"])

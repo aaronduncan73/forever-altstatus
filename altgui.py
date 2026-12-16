@@ -699,6 +699,8 @@ def launch(sv_dir, session=None):
     settings = load_settings()
     folders = accounts.folders_for(sv_dir, settings)
     combined = len(folders) > 1
+    # Settings can show the account even when this install has only one.
+    show_account = combined or bool(settings.get("show_account"))
     loaded = accounts.load(folders, load_all)
     characters = loaded["characters"]
     equipment = loaded["equipment"]
@@ -958,8 +960,8 @@ def launch(sv_dir, session=None):
     all_tables = []
 
     # ---- Characters -------------------------------------------------------
-    account_columns = ("Account",) if combined else ()
-    account_widths = (105,) if combined else ()
+    account_columns = ("Account",) if show_account else ()
+    account_widths = (105,) if show_account else ()
     chars_tab = Table("Characters",
                       ("Character",) + account_columns + ("Lvl", "Class", "Race", "iLvl", "XP", "To level",
                        "Rested", "Full in", "Gold", "Played", "Offline", "Parked",
@@ -983,7 +985,7 @@ def launch(sv_dir, session=None):
         chars_tab.tree.tag_configure("cls_" + cls, foreground=colour)
 
     account_filter = tk.StringVar(value="All accounts")
-    if combined:
+    if show_account:
         filters = ttk.Frame(chars_tab.frame)
         filters.pack(fill="x", before=chars_tab.body, pady=(0, 5))
         ttk.Label(filters, text="Account").pack(side="left", padx=(0, 7))
@@ -1056,7 +1058,7 @@ def launch(sv_dir, session=None):
         # Keep every alert reachable via the table's existing horizontal scrollbar.
         widths = {col: chars_tab._heading_width(col + " ▲") for col in ("Parked", "Alerts")}
         rows = [by_name[n] for n in visible()]
-        if combined:
+        if show_account:
             if account_filter.get() != "All accounts":
                 rows = [r for r in rows if r["account"] == account_filter.get()]
             for col, labels in (("Character", order), ("Account", [n for n, _ in folders])):
@@ -1076,7 +1078,7 @@ def launch(sv_dir, session=None):
                 width = int(chars_tab.tree.tk.call("font", "measure", theme.font(), label))
                 widths[col] = max(widths[col], width + 12)
             chars_tab.add(
-                (name,) + ((row["account"],) if combined else ()) + (
+                (name,) + ((row["account"],) if show_account else ()) + (
                  row["level"], row["class"], row["race"],
                  "%.1f" % gear["ail"] if gear.get("ail") else "-",
                  "%.0f%%" % row["xp_pct"] if row["xp_pct"] is not None else "-",
@@ -11104,16 +11106,17 @@ def launch(sv_dir, session=None):
     data_menu.add_command(label="Install companion addon", command=install_companion)
     available = accounts.siblings(sv_dir)
     active_account = accounts.COMBINED if combined else os.path.normcase(sv_dir)
-    if len(available) > 1:
+    if len(available) > 1 or (show_account and available):
         account_menu = tk.Menu(data_menu, tearoff=False)
         account_var = tk.StringVar(value=active_account)
         for account, folder in available:
             account_menu.add_radiobutton(
                 label=account, value=os.path.normcase(folder), variable=account_var,
                 command=lambda f=folder: switch_to(f))
-        account_menu.add_separator()
-        account_menu.add_radiobutton(label=accounts.ALL, value=accounts.COMBINED, variable=account_var,
-                                     command=lambda: switch_to(accounts.Combined(sv_dir)))
+        if len(available) > 1:
+            account_menu.add_separator()
+            account_menu.add_radiobutton(label=accounts.ALL, value=accounts.COMBINED, variable=account_var,
+                                         command=lambda: switch_to(accounts.Combined(sv_dir)))
         data_menu.add_cascade(label="Account", menu=account_menu)
     data_menu.add_separator()
 
@@ -11984,6 +11987,16 @@ def launch(sv_dir, session=None):
             settings["check_updates_on_start"] = bool(updates_var.get())
             save_settings(settings)
         tick("Check for a new version when it starts", updates_var, toggle_updates)
+        account_show_var = tk.BooleanVar(value=bool(settings.get("show_account")))
+
+        def toggle_show_account():
+            settings["show_account"] = bool(account_show_var.get())
+            save_settings(settings)
+            if not combined:
+                # The Characters columns are built when the window opens.
+                on_close(next_sv=accounts.restored(settings, sv_dir))
+        tick("Show the account even when there is only one (reopens the window)",
+             account_show_var, toggle_show_account)
         if wowhead:
             tick("Download icons, names and quest notes automatically", auto_var, toggle_auto)
         if armory:
