@@ -74,6 +74,10 @@ def convert(folder):
         wanted = {e["craft"].lower() for e in route["steps"] + route.get("extras", [])}
         wanted.update(key.lower() for key in route.get("make", {}))
         for name, spell in names[line].items():
+            # This name is ambiguous in Recipes.lua. Only one candidate is taught.
+            if (not spell and prof == "Tailoring" and name == "Black Mageweave Leggings"
+                    and 12049 in fees and 439088 not in fees):
+                spell = 12049
             if not spell or name.lower() not in wanted:
                 continue
             lesson = {}
@@ -197,7 +201,7 @@ def estimate(result, gates, data, ids, observed, market, known):
         partial |= bool(missing)
         sources = []
         for craft in [*row["forecast"].made, entry["craft"].lower()]:
-            if craft in seen:
+            if craft in seen or route.make.get(craft, {}).get("split"):
                 continue
             seen.add(craft)
             lesson = recipes.get(craft)

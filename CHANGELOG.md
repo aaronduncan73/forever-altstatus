@@ -1,5 +1,12 @@
 # What's new
 
+## Unreleased
+
+- Click an alert in the Characters table to open its details. Hover to read the full message.
+- Companion addon 1.9.0 saves your logout position. What next and directions use it when fresh, or start at the entrance when you log out in an instance.
+- Spells to train shows each lesson's cost and the total, with reputation discounts, pet lessons and warlock tomes listed separately (What's Training data, MIT).
+- Corrected Engineering stack sizes, moved Nightscape Pants to 210, resolved the trainer price for Black Mageweave Leggings and labelled essence splitting explicitly.
+
 ## 1.57.0
 
 - Profession plans show rank and recipe training fees, reagent estimates and

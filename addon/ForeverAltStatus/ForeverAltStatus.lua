@@ -1,5 +1,6 @@
 -- Forever Alt Status: the companion addon for the Forever Alt Status window.
 -- Nothing to do in game. It notes, for each character you log in with:
+--   * position at logout, zone changes and once a minute
 --   * observed Legacy progress, profession highs and readable Legacy allocations
 --   * which quests in the log have their objectives done
 --   * which flight points it knows (when you open a flight master's map)
@@ -22,7 +23,7 @@
 --   categories = { [categoryID] = { name, order } },
 --   trainers = { [profession] = { [recipe name] = { item, skill, cost, seen } } },
 --   chars = { ["First Last"] = {
---       class, level, seen,
+--       class, level, seen, pos = { map, x, y, at, instance }, posOutside,
 --       played = seconds played in all, playedLevel = at this level,
 --       playedAt = when played was true (time()),
 --       skills = { [skillLineID] = { rank, max } },
@@ -833,6 +834,42 @@ end
 ---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
+-- Normalised UiMap coordinates. Never interpret a missing vector as (0,0).
+local function SavePosition()
+    if not C_Map or not C_Map.GetBestMapForUnit then return end
+    local inside = IsInInstance and IsInInstance()
+    local id = Num(C_Map.GetBestMapForUnit("player"))
+    local now = time()
+    if inside then
+        local name = GetInstanceInfo and Str(GetInstanceInfo())
+        if not name then return end
+        local c = Me()
+        if c then c.pos = { map = id, instance = name, at = now } end
+        return
+    end
+    if not id or not C_Map.GetPlayerMapPosition then return end
+    local point = C_Map.GetPlayerMapPosition(id, "player")
+    if not point then return end
+    local x, y
+    if point.GetXY then x, y = point:GetXY() else x, y = point.x, point.y end
+    x, y = Num(x), Num(y)
+    if not (x and y and x >= 0 and y >= 0 and x <= 1 and y <= 1) then return end
+    if x == 0 and y == 0 then return end
+    local c = Me()
+    if c then
+        c.pos = { map = id, x = x, y = y, at = now }
+        c.posOutside = { map = id, x = x, y = y, at = now }
+    end
+end
+
+local ticker
+local function EnterWorld()
+    pcall(SavePosition)
+    if not ticker and C_Timer and C_Timer.NewTicker then
+        ticker = C_Timer.NewTicker(60, function() pcall(SavePosition) end)
+    end
+end
+
 local handlers = {
     ACHIEVEMENT_EARNED = QueueLegacy,
     CRITERIA_UPDATE = QueueLegacy,
@@ -849,7 +886,12 @@ local handlers = {
     TAXIMAP_OPENED = function() Soon("taxi", function() pcall(ScanTaxi) end, 0.2) end,
     TIME_PLAYED_MSG = TimePlayed,
     PLAYER_LEVEL_UP = LevelUp,
-    PLAYER_LOGOUT = SavePlayed,
+    PLAYER_ENTERING_WORLD = EnterWorld,
+    ZONE_CHANGED_NEW_AREA = function() pcall(SavePosition) end,
+    PLAYER_LOGOUT = function()
+        pcall(SavePosition)
+        SavePlayed()
+    end,
     SKILL_LINES_CHANGED = function() Soon("skills", ScanSkills, 1) end,
     TRADE_SKILL_SHOW = function() Soon("recipes", ScanRecipes) end,
     TRADE_SKILL_LIST_UPDATE = function() Soon("recipes", ScanRecipes) end,

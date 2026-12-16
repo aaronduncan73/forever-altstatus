@@ -37,6 +37,7 @@ HERE = os.path.dirname(os.path.abspath(
     sys.executable if getattr(sys, "frozen", False) else __file__))
 sys.path.insert(0, HERE)
 
+import whatstraining                                    # noqa: E402
 import voidquest                                        # noqa: E402
 import altdata                                          # noqa: E402
 import altstatus                                        # noqa: E402
@@ -321,13 +322,14 @@ def restore_window(root, saved):
             pass
 
 
-def char_alerts(name, row, letters, bag, professions, rank_hint, open_training, open_rank):
+def char_alerts(name, row, letters, bag, professions, rank_hint, open_training, open_rank,
+                catalogue=None):
     """-> [(style, short, long[, link])] for one character: "bad" needs doing
     soon, "warn" is worth knowing."""
     out = []
-    count = len(voidquest.training(row)["now"])
+    count = len(voidquest.training(row, catalogue)["now"])
     if count:
-        out.append(("warn", f"{count} to train", f"Spells to train now · {count} (VoidQuest)",
+        out.append(("warn", f"{count} to train", f"Spells to train now · {count}",
                     ("call", partial(open_training, name))))
     soon = [l for l in letters if l["left"] <= MAIL_WARN_DAYS]
     if soon:
@@ -357,6 +359,78 @@ def char_alerts(name, row, letters, bag, professions, rank_hint, open_training, 
     if row.get("rest_full_seconds") == 0 and (row.get("level") or 0) < 60:
         out.append(("warn", "rested full", "rested XP is full (150%)", ("char", name)))
     return out
+
+class AlertCells:
+    """Hit-test the displayed row using its current font and scrolled cell bounds."""
+
+    def __init__(self, tree, tooltip, follow):
+        self.tree, self.tooltip, self.follow = tree, tooltip, follow
+        self.rows = {}
+        self.current = None
+        tree.bind("<Motion>", self.hover, add="+")
+        tree.bind("<Leave>", self.leave, add="+")
+        tree.bind("<ButtonRelease-1>", self.click, add="+")
+        tree.bind("<Double-1>", self.double, add="+")
+
+    def clear(self):
+        self.leave()
+        self.rows.clear()
+
+    def hit(self, event):
+        tree = self.tree
+        if tree.identify_region(event.x, event.y) != "cell":
+            return None
+        column = tree.identify_column(event.x)
+        if not column or tree.column(column, "id") != "Alerts":
+            return None
+        iid = tree.identify_row(event.y)
+        box = tree.bbox(iid, column) if iid else None
+        if not box or not box[0] <= event.x < box[0] + box[2]:
+            return None
+        who = tree.set(iid, "Character")
+        alerts = self.rows.get(who, ())
+        # The strip has a character shortcut for rested XP. In this column it
+        # is informational, as is any alert without an explicit destination.
+        links = [a for a in alerts if len(a) > 3 and a[3] and a[3][0] != "char"]
+        offset = event.x - box[0] - 2
+        prefix = ""
+        for alert in alerts:
+            prefix += alert[1]
+            if offset < int(tree.tk.call("font", "measure", theme.font(), prefix)):
+                return alert[2], (who, alert[3]) if alert in links else None
+            prefix += ", "
+        if len(links) == 1:
+            return links[0][2], (who, links[0][3])
+        return "", None
+
+    def leave(self, event=None):
+        if self.current:
+            self.tooltip.hide()
+            self.tree.configure(cursor="")
+            self.current = None
+
+    def hover(self, event):
+        hit = self.hit(event)
+        if hit == self.current:
+            return
+        self.leave()
+        if hit and hit[0]:
+            self.current = hit
+            self.tree.configure(cursor="hand2" if hit[1] else "")
+            self.tooltip.show(event, [hit[0]])
+
+    def click(self, event):
+        hit = self.hit(event)
+        self.leave()
+        if hit is not None:
+            if hit[1]:
+                self.follow(*hit[1])
+            return "break"  # do not also open the character summary
+
+    def double(self, event):
+        if self.hit(event) is not None:
+            return "break"
+
 
 class AlertLinks:
     """Recycle one tag per position, but always dispatch the current action."""
@@ -629,6 +703,7 @@ def launch(sv_dir, session=None):
     bags = loaded["bags"]
     quest_logs = loaded["quest_logs"]
     quest_progress = loaded.get("quest_progress") or {}
+    positions = loaded.get("positions") or {}
     taxi = loaded.get("taxi") or {}
     legacy_state = loaded.get("legacy") or {}
     journeys = loaded.get("journeys") or {}
@@ -885,7 +960,7 @@ def launch(sv_dir, session=None):
              "until it reaches the 150%% cap. iLvl is the average item level of what they "
              "wear. Parked is where they logged out (or their hearthstone). Alerts: mail "
              "running out within %d days, %d or fewer free bag slots, a profession rank "
-             "ready to learn, and rested XP that is full. Click an underlined alert to see "
+             "ready to learn, and rested XP that is full. Click an alert in the strip or Alerts column to see "
              "its details. Use Back or Alt+Left to return. Double-click a character for "
              "their equipment, or right-click for more. Characters greyed out haven't "
              "logged out for over a week." % (MAIL_WARN_DAYS, BAGS_WARN_FREE))
@@ -915,7 +990,7 @@ def launch(sv_dir, session=None):
     def alerts_for(name):
         return char_alerts(name, by_name.get(name) or {}, mail.get(name) or (),
                            bags.get(name), prof_rows.get(name) or {}, rank_hint,
-                           open_training, open_rank)
+                           open_training, open_rank, trainer_data)
 
     addon_notice = CompanionNotice(update_bar, sv_dir, say, session if session is not None else {})
 
@@ -947,8 +1022,13 @@ def launch(sv_dir, session=None):
         else:
             alert_text.pack_forget()
 
+    alert_cells = AlertCells(chars_tab.tree, tooltip, lambda who, link: follow_alert(who, link))
+
     def fill_characters():
+        alert_cells.clear()
         chars_tab.clear()
+        # Keep every alert reachable via the table's existing horizontal scrollbar.
+        widths = {col: chars_tab._heading_width(col + " ▲") for col in ("Parked", "Alerts")}
         rows = [by_name[n] for n in visible()]
         for row in rows:
             name = short(row["name"])
@@ -957,6 +1037,12 @@ def launch(sv_dir, session=None):
             to_level = (row["max_xp"] - row["xp"]) if row.get("max_xp") else None
             full = row.get("rest_full_seconds")
             alerts = alerts_for(name)
+            alert_cells.rows[name] = alerts
+            short_alerts = ", ".join(a[1] for a in alerts)
+            parked = row["zone"] or row["bind"] or ""
+            for col, label in (("Parked", parked), ("Alerts", short_alerts)):
+                width = int(chars_tab.tree.tk.call("font", "measure", theme.font(), label))
+                widths[col] = max(widths[col], width + 12)
             chars_tab.add(
                 (name, row["level"], row["class"], row["race"],
                  "%.1f" % gear["ail"] if gear.get("ail") else "-",
@@ -966,8 +1052,7 @@ def launch(sv_dir, session=None):
                  "-" if full is None else "full" if full == 0 else altstatus.dur(full),
                  money(row["copper"]), altstatus.dur(row["played"]),
                  "online" if row.get("online") else altstatus.dur(row["offline_seconds"]),
-                 row["zone"] or row["bind"] or "",
-                 ", ".join(a[1] for a in alerts)),
+                 parked, short_alerts),
                 {"Character": name.lower(), "Lvl": row["level"],
                  "Class": row["class"].lower(), "Race": row["race"].lower(),
                  "iLvl": gear.get("ail") or 0,
@@ -979,6 +1064,8 @@ def launch(sv_dir, session=None):
                  "Parked": (row["zone"] or row["bind"] or "").lower(),
                  "Alerts": -len(alerts)},
                 tags=("dim",) if stale else ("cls_" + row["class"],))
+        for col, width in widths.items():
+            chars_tab.tree.column(col, minwidth=width)
         chars_tab.footer.configure(
             text="%d of %d characters   ·   %s in total   ·   %s played"
                  % (len(rows), len(characters),
@@ -2930,15 +3017,31 @@ def launch(sv_dir, session=None):
                 return places["end"] if e.get("SubType") == "Complete" else places["start"]
         return None
 
+    def recorded_origin(who):
+        pos = positions.get(who)
+        if not pos:
+            return None
+        plan = rank_planner()
+        if not plan:
+            return None
+        names = planner.setdefault("zone_ids", {v: k for k, v in plan.zones.items()})
+        return altdata.saved_origin(pos, journeys.get(who) or (), names,
+                                    quest_zone_xp() if pos.get("instance") else None)
+
+    def origin_label(who, fallback):
+        saved = recorded_origin(who)
+        return f"where {who} logged out ({saved[1]})" if saved else fallback
+
     def where_is(who):
-        """(zoneID, x, y) for where `who` is, x and y None when unknown: the
-        zone they logged out in (when it's a whole zone's name) with the spot
-        of their last quest there, or else the spot of their last quest."""
+        """Prefer a fresh map fix, then the previous zone and quest estimates."""
         plan = rank_planner()
         if plan is None:
             return None
         row = by_name.get(who) or {}
         names = planner.setdefault("zone_ids", {v: k for k, v in plan.zones.items()})
+        saved = recorded_origin(who)
+        if saved:
+            return saved[0]
         zone = names.get(row.get("zone"))
         spot = None
         zx = quest_zone_xp()
@@ -2947,11 +3050,7 @@ def launch(sv_dir, session=None):
                 spot = last_place(who, zx)
             except Exception:
                 errlog.note()
-        if zone and spot and spot[0] == zone:
-            return spot[:3]
-        if zone:
-            return (zone, None, None)
-        return spot[:3] if spot else None
+        return altdata.estimated_origin(positions.get(who), journeys.get(who) or (), zone, spot)
 
     def rank_planner():
         """Questie's data for where to train, loaded on first use."""
@@ -3155,7 +3254,9 @@ def launch(sv_dir, session=None):
         stops = route["stops"]
         if where:
             origin = zx.zone_name(where[0])
-            if None not in where[1:3]:
+            if recorded_origin(who):
+                origin = origin_label(who, origin) + " %.1f,%.1f" % where[1:3]
+            elif None not in where[1:3]:
                 origin += " %.0f,%.0f (last quest location)" % (where[1], where[2])
             else:
                 origin += " (exact position unknown)"
@@ -3526,7 +3627,7 @@ def launch(sv_dir, session=None):
             side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
             found = services.nearest(om, start, side, traveller(who, row), known_fp(om, who),
                                      planner.get("obj"))
-            origin = ("last quest position" if pos else "approximate position in " + label) if start else ""
+            origin = (origin_label(who, "last quest position") if pos else "approximate position in " + label) if start else ""
             cache[who] = found, origin
         return cache[who]
 
@@ -3585,9 +3686,12 @@ def launch(sv_dir, session=None):
             return
         visit = nav["stack"][-1]
         cls, level = row["class"], row["level"]
-        groups = voidquest.training(row)
+        catalogue = trainer_data
+        groups = voidquest.training(row, catalogue)
+        lessons = groups["lessons"]
         side = 2 if gearplan and row["race"] in gearplan.HORDE_RACES else 1
-        required_at = {spell: at for spell, at, _, _ in voidquest.SPELLS.get(cls.upper(), ())}
+        faction = "Horde" if side == 2 else "Alliance"
+        required_at = {spell: s["level"] for spell, s in lessons.items()}
         trainers = voidquest.candidates(cls, side)
         places, origin = nearby(who)
         closest = places.get(cls)
@@ -3600,8 +3704,13 @@ def launch(sv_dir, session=None):
                     ("blocked", "Earlier rank needed")]
         if not row.get("known_spells"):
             headings = [("later", "Next 10 levels")]
+        headings.extend([("conditional", "Check skill or talent"),
+                         ("pet", "Pet abilities · check Beast Training"),
+                         ("extra", "Other spells · trainer availability unconfirmed")])
         wanted = {i for group, _ in headings for spell, _, prev in groups[group]
                   for i in (spell, prev) if i}
+
+        wanted.update(t["spell"] for t in groups["tomes"])
 
         def location(parts, trainer, journey):
             name, mid, x, y, _ = trainer
@@ -3624,8 +3733,9 @@ def launch(sv_dir, session=None):
                 return (cache.get(str(i)) or {}).get("name") or f"spell {i}"
 
             parts = [(f"{who}  ·  {cls} {level}\n", "head"),
-                     ("Spells to train   ·   " + voidquest.CREDIT + "\n", "dim")]
-            if cls.upper() not in voidquest.SPELLS:
+                     (voidquest.CREDIT +
+                      ("   ·   What's Training? (MIT)" if catalogue else "") + "\n", "dim")]
+            if not lessons:
                 parts.append(("\nNo training data for this class.\n", "dim"))
                 rich_text(text, parts)
                 return
@@ -3638,7 +3748,7 @@ def launch(sv_dir, session=None):
             elif route:
                 trainer, journey = route
                 parts.append(("\nQuickest trainer  ·  " + travel.minutes(journey["seconds"])
-                              + " from last quest position\n", "gain"))
+                              + " from " + origin_label(who, "last quest position") + "\n", "gain"))
                 location(parts, trainer, journey)
                 if not flights:
                     parts.append(("Assumes all flight points are known.\n", "dim"))
@@ -3651,15 +3761,50 @@ def launch(sv_dir, session=None):
                               "enabled and log out before refreshing.\n", "dim"))
             else:
                 parts.append((f"\n{len(groups['known'])} known trainer spells hidden\n", "dim"))
+            def amount(cost, pct):
+                if cost is None:
+                    return "no price"
+                return altdata.coin(whatstraining.price(cost, pct)) if cost else "0c"
+
+            def rate(role):
+                fid = whatstraining.discount(catalogue, role, faction, reps.get(who, {}))
+                if not fid:
+                    return 0
+                name = factions.get(fid) or f"Faction {fid}"
+                standing = altdata.standing(reps[who][fid])[0]
+                parts.append((f"10% off at {name} trainers ({standing}).\n", "gain"))
+                return 10
+
+            pct = rate(cls.upper())
+            if groups["pet"]:
+                parts.append(("Check learned pet abilities separately. ", "dim"))
+                pet_pct = rate("PET")
+                if not pet_pct:
+                    parts.append(("Base prices.\n", "dim"))
             for group, title in headings:
                 entries = groups[group]
-                if not entries and group == "blocked":
+                if not entries and group not in ("now", "later"):
                     continue
-                parts.append((f"\n{title}  ·  {len(entries)}\n", "sub"))
+                header = f"\n{title}  ·  {len(entries)}"
+                if group == "now":
+                    cost, missing = whatstraining.total(entries, lessons, pct)
+                    header += ("  ·  Subtotal " if missing else "  ·  Total ") + amount(cost, 0)
+                    if missing:
+                        header += f" + {missing} unpriced"
+                parts.append((header + "\n", "sub"))
                 for spell, at, prev in entries:
+                    lesson = lessons[spell]
+                    cost = amount(lesson.get("cost"), pet_pct if group == "pet" else pct)
                     parts.extend([(f"Lv {at}    ", "dim"),
                                   (spell_name(spell), "", ("url",
-                                   f"https://www.wowhead.com/forever/spell={spell}"))])
+                                   f"https://www.wowhead.com/forever/spell={spell}")),
+                                  ("   " + cost, "gain" if "cost" in lesson else "dim")])
+                    if lesson.get("skills"):
+                        for skill, rank in lesson["skills"]:
+                            label = "Poisons" if skill == 40 else f"skill {skill}"
+                            parts.append((f"   needs {label} {rank}", "dim"))
+                    if lesson.get("talent") and group == "conditional":
+                        parts.append(("   talent " + spell_name(lesson["talent"]), "dim"))
                     if prev and row.get("known_spells"):
                         prerequisite = spell_name(prev)
                         if prerequisite == spell_name(spell):
@@ -3667,6 +3812,14 @@ def launch(sv_dir, session=None):
                                             else f"earlier rank (spell {prev})")
                         parts.append(("   needs " + prerequisite, "dim"))
                     parts.append(("\n", ""))
+            if groups["tomes"]:
+                parts.append(("\nPet tomes by family · full price, separate purchases\n", "sub"))
+                parts.append(("Check your demon’s abilities before buying.\n", "dim"))
+                for tome in sorted(groups["tomes"], key=lambda t: (t["family"], t["level"])):
+                    item = tome["item"]
+                    parts.extend([(f"Lv {tome['level']}   {tome['family']}   ", "dim"),
+                                  (spell_name(tome["spell"]), "", ("item", item)),
+                                  ("   " + amount(tome["cost"], 0) + "\n", "gain")])
             if not route and not pending:
                 parts.append(("\nClass trainers\n", "sub"))
                 for trainer in trainers:
@@ -4373,6 +4526,7 @@ def launch(sv_dir, session=None):
     import gamemaps
     map_worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ForeverMap")
     game_addons = companion.addons_dir(sv_dir)
+    trainer_data = whatstraining.load(game_addons)
 
     def map_task(work, finished):
         """Serialise cache maintenance with picture reads and writes."""
@@ -4983,8 +5137,9 @@ def launch(sv_dir, session=None):
                        "once with the companion addon to record %s's)" % (faction, who))
         else:
             flights = "Uses the %d flight points %s has learned" % (len(known), who)
-        parts.append(("Starts from where %s last logged out or quested. %s; ground speed "
-                      "is %s. Times are approximate.\n" % (who, flights, mount), "dim"))
+        parts.append(("Starts from %s. %s; ground speed "
+                      "is %s. Times are approximate.\n" % (origin_label(who, f"where {who} last logged out or quested"),
+                                                   flights, mount), "dim"))
         return shown, side
 
     def outdoor_zone_id(name):
@@ -7829,6 +7984,13 @@ def launch(sv_dir, session=None):
                     parts.append(("Prepare for the full step\n", "dim"))
                     for key, qty in batch.made.items():
                         rec = route.make[key]
+                        if rec["split"]:
+                            parts.append(("Split ", ""))
+                            ingredients(rec["reagents"], qty // rec["yields"])
+                            parts.append((" into ", "dim"))
+                            parts.append(item_link(route, key, qty))
+                            parts.append(("\n", ""))
+                            continue
                         parts.append(("Make ", ""))
                         parts.append(item_link(route, key, qty))
                         parts.append(("  (", "dim"))
@@ -10595,7 +10757,7 @@ def launch(sv_dir, session=None):
     for key in ("Up", "Down", "Prior", "Next", "Home", "End", "space"):
         chars_tab.tree.bind("<KeyRelease-%s>" % key, character_keyed, add="+")
     chars_tab.tree.bind("<Double-1>", lambda e: chars_tab.tree.identify_row(e.y) and go_to(
-        equip_frame, chars_tab.tree.set(chars_tab.tree.identify_row(e.y), "Character")))
+        equip_frame, chars_tab.tree.set(chars_tab.tree.identify_row(e.y), "Character")), add="+")
 
     def upgrade_menu(iid):
         if iid not in upgrade_details:
@@ -11392,11 +11554,12 @@ def launch(sv_dir, session=None):
                    "Reading %s" % sv_dir])
 
     def apply(fresh):
+        nonlocal trainer_data
         nonlocal characters, equipment, prof_names, prof_rows, items, by_name, order
         nonlocal prof_from_skillet, recipes, item_names, vendor_ids, vendor_prices
         nonlocal vendor_seen
         nonlocal factions, reps, faction_groups, skills, bags, quest_logs, mail, market
-        nonlocal quest_progress, taxi, legacy_state
+        nonlocal quest_progress, taxi, legacy_state, positions
         nonlocal catalog, journeys
         old_profs = prof_names
         characters = fresh["characters"]
@@ -11409,11 +11572,13 @@ def launch(sv_dir, session=None):
         market = fresh["market"]
         catalog = fresh["catalog"]
         items = fresh["items"]
+        trainer_data = whatstraining.load(game_addons)
         factions, reps, faction_groups = fresh["reputation"]
         skills = fresh["skills"]
         bags = fresh["bags"]
         quest_logs = fresh["quest_logs"]
         quest_progress = fresh.get("quest_progress") or {}
+        positions = fresh.get("positions") or {}
         taxi = fresh.get("taxi") or {}
         legacy_state = fresh.get("legacy") or {}
         journeys = fresh.get("journeys") or {}

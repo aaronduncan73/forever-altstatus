@@ -1,0 +1,6 @@
+What's Training? by Sveng (fusionpit), MIT
+https://github.com/fusionpit/WhatsTraining/tree/11abb23383f87fc6b7434418ca735630fb6baa28
+12.1.0-beta1, interface 16001, Classes/Camelot only.
+Converted to JSON by tools/make_whatstraining.py for Forever Alt Status.
+Only class lessons, prerequisites, quest spell IDs, pet abilities, tomes
+and role factions are retained. Reputation arithmetic follows Pricing.lua.

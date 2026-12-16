@@ -81,7 +81,7 @@ class Route:
         self.display = {}
         self.bought = {self._k(i) for i in data.get("bought", [])}
         self.make = {self._k(item): {"reagents": self._lower(rec["reagents"]),
-                                     "yields": rec["yields"]}
+                                     "yields": rec["yields"], "split": rec.get("split", False)}
                      for item, rec in data.get("make", {}).items()}
         steps = [self._entry(s) for s in data["steps"]]
         self.end = steps[-1]["to"]

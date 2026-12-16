@@ -64,6 +64,9 @@ jobs:
           foreach ($file in 'skillup.json', 'LICENSE', 'NOTICE') {
             if (!(Test-Path "release\data\skillup\$file")) { throw "Missing SkillUp data $file" }
           }
+          foreach ($file in 'whatstraining.json', 'LICENSE', 'NOTICE') {
+            if (!(Test-Path "release\data\whatstraining\$file")) { throw "Missing trainer data $file" }
+          }
           foreach ($file in 'legacy.json', 'LICENSE', 'NOTICE.txt') {
             if (!(Test-Path "release\data\legacy\$file")) { throw "Missing Legacy $file" }
           }

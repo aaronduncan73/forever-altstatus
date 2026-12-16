@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 
 import altstatus
+import whatstraining
 from altdata import STANDINGS
 
 DATA = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
@@ -60,34 +61,12 @@ def eligible(mask, race_id):
     return mask == 0 or bool(race_id and race_id > 0 and mask & (1 << (race_id - 1)))
 
 
-def training(row):
-    """Keep blocked ranks out of the count. A higher rank implies earlier ones."""
+def training(row, catalogue=None):
+    """Keep the original standalone VoidQuest view when no catalogue is passed."""
     cls = row.get("class", "").upper()
-    level = row.get("level") or 0
     race = RACE_IDS.get(row.get("race"))
-    known = set(row.get("known_spells") or ())
-    result = {"now": [], "later": [], "blocked": [], "known": [], "unknown": []}
-    ranks = [s for s in SPELLS.get(cls, ()) if eligible(s[3], race)]
-    previous = {spell: prev for spell, _, prev, _ in ranks if prev}
-    for spell in tuple(known):
-        while spell in previous and previous[spell] not in known:
-            spell = previous[spell]
-            known.add(spell)
-    for spell, required, prev, _ in ranks:
-        if spell in known:
-            group = "known"
-        elif required > level + 10:
-            continue
-        elif required > level:
-            group = "later"
-        elif not known:
-            group = "unknown"
-        elif prev and prev not in known:
-            group = "blocked"
-        else:
-            group = "now"
-        result[group].append((spell, required, prev if prev not in known else 0))
-    return result
+    side = "Horde" if race in (2, 5, 6, 8, 96) else "Alliance"
+    return whatstraining.groups(catalogue or {}, row, SPELLS.get(cls, ()), race, side, eligible)
 
 
 def candidates(cls, side):

@@ -25,7 +25,7 @@ class Alerts(unittest.TestCase):
         self.assertEqual([row[1] for row in alerts],
                          ["2 to train", "mail 2d 0h", "bags 3 free",
                           "train Cooking", "train Tailoring", "rested full"])
-        self.assertEqual(alerts[0][2], "Spells to train now · 2 (VoidQuest)")
+        self.assertEqual(alerts[0][2], "Spells to train now · 2")
         self.assertEqual(alerts[2][2], "only 3 free bag slots")
         self.assertEqual(alerts[1][3], ("mail", "Ada"))
         self.assertEqual(alerts[2][3], ("bags", "Ada"))

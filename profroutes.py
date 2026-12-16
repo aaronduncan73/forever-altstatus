@@ -57,8 +57,8 @@ def manual(frm, to, how):
             "crafts": 0, "reagents": {}, "makes": None, "yields": 1}
 
 
-def recipe(reagents, yields=1):
-    return {"reagents": reagents, "yields": yields}
+def recipe(reagents, yields=1, split=False):
+    return {"reagents": reagents, "yields": yields, "split": split}
 
 
 # Standard trainer ranks: to go past `skill` you need `rank`, at `level`.
@@ -300,7 +300,7 @@ ROUTES["enchanting"] = {
     ],
     # One Greater Magic Essence splits into three Lesser.
     "make": {"Lesser Magic Essence": recipe({"Greater Magic Essence": 1},
-                                            yields=3)},
+                                            yields=3, split=True)},
     "bought": ["Simple Wood", "Copper Rod", "Maple Seed", "Stranglethorn Seed",
                "Leaded Vial", "Crystal Vial"],
     "tools": [],
@@ -328,11 +328,11 @@ ROUTES["engineering"] = {
         step(55, 56, "Arclight Spanner", 1, {"Copper Bar": 6}),
         step(56, 75, "Rough Copper Bomb", 28,
              {"Copper Bar": 1, "Handful of Copper Bolts": 1,
-              "Rough Blasting Powder": 2, "Linen Cloth": 1}),
+              "Rough Blasting Powder": 2, "Linen Cloth": 1}, yields=2),
         step(75, 93, "Coarse Blasting Powder", 27, {"Coarse Stone": 1}),
         step(93, 97, "Coarse Dynamite", 9,
-             {"Coarse Blasting Powder": 3, "Linen Cloth": 1}),
-        step(97, 105, "Silver Contact", 8, {"Silver Bar": 1}),
+             {"Coarse Blasting Powder": 3, "Linen Cloth": 1}, yields=2),
+        step(97, 105, "Silver Contact", 8, {"Silver Bar": 1}, yields=5),
         step(105, 125, "Bronze Tube", 25, {"Bronze Bar": 2, "Weak Flux": 1}),
         step(125, 135, "Standard Scope", 10,
              {"Bronze Tube": 1, "Moss Agate": 1}),
@@ -347,7 +347,7 @@ ROUTES["engineering"] = {
         step(175, 193, "Solid Blasting Powder", 61, {"Solid Stone": 2}),
         step(193, 194, "Gyromatic Micro-Adjustor", 1, {"Steel Bar": 4}),
         step(194, 195, "Iron Grenade", 3,
-             {"Iron Bar": 1, "Heavy Blasting Powder": 1, "Silk Cloth": 1}),
+             {"Iron Bar": 1, "Heavy Blasting Powder": 1, "Silk Cloth": 1}, yields=3),
         step(195, 200, "Mithril Tube", 6, {"Mithril Bar": 3}),
         step(200, 215, "Unstable Trigger", 21,
              {"Mithril Bar": 1, "Mageweave Cloth": 1,
@@ -355,7 +355,7 @@ ROUTES["engineering"] = {
         step(215, 238, "Mithril Casing", 40, {"Mithril Bar": 3}),
         step(238, 250, "Hi-Explosive Bomb", 20,
              {"Mithril Casing": 2, "Unstable Trigger": 1,
-              "Solid Blasting Powder": 2}),
+              "Solid Blasting Powder": 2}, yields=4),
         step(250, 260, "Dense Blasting Powder", 44, {"Dense Stone": 2}),
         step(260, 286, "Thorium Widget", 28,
              {"Thorium Bar": 3, "Runecloth": 1},
@@ -408,9 +408,10 @@ ROUTES["leatherworking"] = {
              {"Heavy Leather": 4, "Cured Heavy Hide": 1, "Silken Thread": 1}),
         step(175, 185, "Barbaric Harness", 10,
              {"Heavy Leather": 14, "Fine Thread": 2, "Iron Buckle": 1}),
-        step(185, 205, "Nightscape Headband", 22,
+        # Yellow at 200. Allow two attempts per point for the last ten.
+        step(185, 210, "Nightscape Headband", 30,
              {"Thick Leather": 5, "Silken Thread": 2}),
-        step(205, 235, "Nightscape Pants", 36,
+        step(210, 235, "Nightscape Pants", 30,
              {"Thick Leather": 14, "Silken Thread": 4}),
         step(235, 265, "Wicked Leather Gauntlets", 36,
              {"Rugged Leather": 8, "Black Dye": 1, "Rune Thread": 1},
@@ -461,8 +462,10 @@ ROUTES["tailoring"] = {
              {"Bolt of Silk Cloth": 4, "Red Dye": 2, "Fine Thread": 2}),
         step(171, 185, "Crimson Silk Pantaloons", 16,
              {"Bolt of Silk Cloth": 4, "Red Dye": 2, "Silken Thread": 2}),
+        # SkillUp TrainerFees and RecipeTrainerSets identify 12049, not 439088.
         step(185, 200, "Black Mageweave Leggings", 22,
-             {"Bolt of Mageweave": 2, "Silken Thread": 3}),
+             {"Bolt of Mageweave": 2, "Silken Thread": 3},
+             source="Trainer · spell 12049 · yellow 185, green 200, grey 215"),
         step(200, 205, "Black Mageweave Shoulders", 5,
              {"Bolt of Mageweave": 3, "Heavy Silken Thread": 2},
              source="Artisan trainer"),
