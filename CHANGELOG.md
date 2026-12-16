@@ -1,5 +1,9 @@
 # What's new
 
+## 1.60.2
+
+- Re-release of 1.60.1: the 1.60.1 build stopped on an unreliable test, so it had no installer. Same features as 1.60.1.
+
 ## 1.60.1
 
 - New setting: show the account even when there is only one (View > Settings). It adds the Account column and filter on the Characters tab and the Data > Account menu.

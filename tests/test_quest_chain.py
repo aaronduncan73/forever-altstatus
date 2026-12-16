@@ -96,13 +96,18 @@ class DrawerLinks(unittest.TestCase):
             self.open_quest(link[1])
 
     def point(self, index, click=True):
-        self.root.update()
-        x, y, w, h = self.text.bbox(index)
         events = ["<Motion>"]
         if click:
             events += ["<Button-1>", "<ButtonRelease-1>"]
         for event in events:
-            self.text.event_generate(event, x=x + w // 2, y=y + h // 2)
+            # Measure again before every event: hovering can restyle a link,
+            # and on Windows that can move the lines below it.
+            self.text.see(index)
+            self.root.update()
+            x, y, w, h = self.text.bbox(index)
+            x, y = x + w // 2, y + h // 2
+            self.assertEqual(self.text.index(f"@{x},{y}").split(".")[0], index.split(".")[0])
+            self.text.event_generate(event, x=x, y=y)
             self.root.update()
         self.assertFalse(self.errors)
 
