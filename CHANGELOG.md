@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.59.0
 
 - Directions no longer suggest hearthing or recalling to the inn a character is already standing in.
 - Quest details now show shared tips, checked dates, sources and map links. Personal and shared coordinates improve route planning, starting with Anything of Value.
