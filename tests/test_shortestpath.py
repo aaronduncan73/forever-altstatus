@@ -130,6 +130,17 @@ class Journeys(unittest.TestCase):
         trip = travel.plan(self.om, self.om.node_spot(6), self.om.find("Stormwind"), 1, character=row)
         self.assertEqual(trip["legs"][0]["spell"], 8690)
 
+    def test_no_teleport_to_where_you_already_are(self):
+        row = dict(bind="Stormwind", bags={6948: 1})
+        inn = self.om.find("Stormwind")
+        # 100 yards behind the landing point: hearthing would save a few
+        # seconds of walking, but the character is already at the inn.
+        behind = (inn[0], inn[1] - 100, inn[2])
+        trip = travel.plan(self.om, behind, (inn[0], inn[1] + 2000, inn[2]), 1, character=row)
+        self.assertNotIn("teleport", [leg["kind"] for leg in trip["legs"]])
+        trip = travel.plan(self.om, self.om.node_spot(6), inn, 1, character=row)
+        self.assertEqual(trip["legs"][0]["spell"], 8690)
+
     def test_fastest_learned_ability_not_stacked(self):
         for spells, speed in [(None, 11.2), (set(), 7), ({5118}, 9.1), ({2645}, 9.8),
                               ({86457}, 11.2), ({86458, 86457, 5118}, 14)]:

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Directions no longer suggest hearthing or recalling to the inn a character is already standing in.
 - Quest details now show shared tips, checked dates, sources and map links. Personal and shared coordinates improve route planning, starting with Anything of Value.
 - Add, edit and remove personal notes and spots in quest details. Use typed coordinates or your last outdoor position.
 - Companion addon 1.10.0 records outdoor quest observations for review. Accept individual suggestions into personal notes.

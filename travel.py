@@ -32,6 +32,7 @@ SAIL = 240         # seconds for a boat or zeppelin, waiting included
 HEARTH = 10        # seconds to cast Hearthstone
 DETOUR = 1.25      # roads and hills: walking is longer than a straight line
 NEAR_STOP = 700    # a dock and a flight point this close are one stop
+ALREADY_THERE = 250  # a teleport landing this close to the start is no journey
 OFF_NETWORK = 2.5  # a long walk the walking network can't find: mountains or sea
 
 _cache = {}
@@ -637,6 +638,10 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
     # A spell or item can be used immediately. Never walk to its landing
     # point to "cast" it, or chain a second use in the same journey.
     for i, (landing, cast) in enumerate(teleports(om, character, side, level)):
+        # Hearthing to the inn you're standing in only looks quicker because
+        # the landing point sits a little nearer the road.
+        if landing[0] == start[0] and yards(landing, start) < ALREADY_THERE:
+            continue
         k = ("a", len(docks) + i)
         points[k] = landing
         labels[k] = om.place_name(landing) or outdoor.ZONES.get(zone_at(*landing), ("arrival",))[0]
