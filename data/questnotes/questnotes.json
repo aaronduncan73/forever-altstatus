@@ -1,0 +1,22 @@
+{
+  "format": "forever-altstatus.quest-notes",
+  "version": 1,
+  "updated": "2026-12-16",
+  "notes": {
+    "97328": {
+      "spots": [
+        {
+          "kind": "start",
+          "zone": 1434,
+          "x": 31.5,
+          "y": 12.8,
+          "label": "Thoroughly Scavenged Supplies"
+        }
+      ],
+      "tip": "Crates are dotted around the Zul'Kunda ruins.",
+      "source": "https://www.wowhead.com/forever/quest=97328",
+      "checked": "2026-12-16",
+      "by": ""
+    }
+  }
+}

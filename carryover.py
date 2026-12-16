@@ -5,7 +5,7 @@ import shutil
 
 # What the program keeps beside itself that's yours (files, then folders).
 USER_FILES = ("altstatus-settings.json", "sv-path.txt", "gear-roles.json", "stat-weights.json",
-              "dungeon-notes.json", "profession-plan.json", "wowhead-cache.json",
+              "quest-notes-personal.json", "dungeon-notes.json", "profession-plan.json", "wowhead-cache.json",
               "foreverbuilds-db.json.gz")
 USER_FOLDERS = ("icons", "portraits", "dungeon-maps")
 

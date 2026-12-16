@@ -229,6 +229,39 @@ def collect_quest_progress(fas):
     return out
 
 
+def collect_quest_spots(fas):
+    """Return bounded outdoor observations in percent, with no owner metadata."""
+    out, count = {}, 0
+    groups = fas.get("questSpots")
+    if not isinstance(groups, dict):
+        return out
+    for qid, rows in groups.items():
+        if type(qid) is not int or not 0 < qid <= 2147483647:
+            continue
+        if isinstance(rows, dict):
+            rows = [rows.get(i) for i in range(1, 21)]
+        if not isinstance(rows, list):
+            continue
+        for row in rows[:20]:
+            if not isinstance(row, dict) or row.get("kind") not in ("start", "end", "object"):
+                continue
+            mid, stamp, item = row.get("map"), row.get("at"), row.get("item")
+            if type(mid) is not int or mid <= 0 or type(stamp) is not int or not 0 < stamp < 10**11:
+                continue
+            if item is not None and (type(item) is not int or item <= 0 or row["kind"] != "object"):
+                continue
+            if not all(type(row.get(k)) in (int, float) and 0 <= row[k] <= 1 for k in ("x", "y")):
+                continue
+            if not (row["x"] or row["y"]):
+                continue
+            s = dict(kind=row["kind"], zone=mid, x=round(row["x"] * 100, 3), y=round(row["y"] * 100, 3))
+            out.setdefault(qid, []).append((s, item))
+            count += 1
+            if count >= 2000:
+                return out
+    return out
+
+
 def collect_positions(fas):
     """Read independent inside/outside observations, keyed like the taxi reader."""
     import math
@@ -1864,6 +1897,7 @@ def _load_all(sv_dir):
         "bags": bags,
         "quest_logs": collect_quest_logs(sv_dir, questie),
         "quest_progress": collect_quest_progress(fas),
+        "quest_spots": collect_quest_spots(fas),
         "positions": collect_positions(fas),
         "taxi": collect_taxi(fas),
         "legacy": legacy_snapshot(sv_dir, fas, af),

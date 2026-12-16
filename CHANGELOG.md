@@ -1,5 +1,12 @@
 # What's new
 
+## Unreleased
+
+- Quest details now show shared tips, checked dates, sources and map links. Personal and shared coordinates improve route planning, starting with Anything of Value.
+- Add, edit and remove personal notes and spots in quest details. Use typed coordinates or your last outdoor position.
+- Companion addon 1.10.0 records outdoor quest observations for review. Accept individual suggestions into personal notes.
+- Share selected notes and review incoming files side by side. Shared notes refresh during update checks when automatic downloads are enabled.
+
 ## 1.58.1
 
 - Companion addon 1.9.1: known flight points now keep only the ones a character has learned. Earlier versions saved every flight point on the flight master's map; talk to a flight master on each continent to correct the list.

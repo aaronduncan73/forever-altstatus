@@ -28,6 +28,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Check shared quest notes
+        run: python tools/make_questnotes.py --check
+
       - name: Install PyInstaller and Pillow
         run: python -m pip install pyinstaller pillow
 
@@ -66,6 +69,9 @@ jobs:
           }
           foreach ($file in 'whatstraining.json', 'LICENSE', 'NOTICE') {
             if (!(Test-Path "release\data\whatstraining\$file")) { throw "Missing trainer data $file" }
+          }
+          foreach ($file in 'questnotes.json', 'delivery.json', 'LICENSE', 'NOTICE') {
+            if (!(Test-Path "release\data\questnotes\$file")) { throw "Missing quest notes $file" }
           }
           foreach ($file in 'legacy.json', 'LICENSE', 'NOTICE.txt') {
             if (!(Test-Path "release\data\legacy\$file")) { throw "Missing Legacy $file" }

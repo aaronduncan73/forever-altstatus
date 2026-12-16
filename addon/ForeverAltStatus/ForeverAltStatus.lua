@@ -1,5 +1,6 @@
 -- Forever Alt Status: the companion addon for the Forever Alt Status window.
 -- Nothing to do in game. It notes, for each character you log in with:
+--   * outdoor quest starts, hand-ins and identifiable quest-object loot
 --   * position at logout, zone changes and once a minute
 --   * observed Legacy progress, profession highs and readable Legacy allocations
 --   * which quests in the log have their objectives done
@@ -853,6 +854,18 @@ end
 -- Events
 ---------------------------------------------------------------------------
 -- Normalised UiMap coordinates. Never interpret a missing vector as (0,0).
+local function MapXY(id)
+    if not id or not C_Map.GetPlayerMapPosition then return end
+    local point = C_Map.GetPlayerMapPosition(id, "player")
+    if not point then return end
+    local x, y
+    if point.GetXY then x, y = point:GetXY() else x, y = point.x, point.y end
+    x, y = Num(x), Num(y)
+    if not (x and y and x >= 0 and y >= 0 and x <= 1 and y <= 1) then return end
+    if x == 0 and y == 0 then return end
+    return x, y
+end
+
 local function SavePosition()
     if not C_Map or not C_Map.GetBestMapForUnit then return end
     local inside = IsInInstance and IsInInstance()
@@ -865,18 +878,69 @@ local function SavePosition()
         if c then c.pos = { map = id, instance = name, at = now } end
         return
     end
-    if not id or not C_Map.GetPlayerMapPosition then return end
-    local point = C_Map.GetPlayerMapPosition(id, "player")
-    if not point then return end
-    local x, y
-    if point.GetXY then x, y = point:GetXY() else x, y = point.x, point.y end
-    x, y = Num(x), Num(y)
-    if not (x and y and x >= 0 and y >= 0 and x <= 1 and y <= 1) then return end
-    if x == 0 and y == 0 then return end
+    local x, y = MapXY(id)
+    if not x then return end
     local c = Me()
     if c then
         c.pos = { map = id, x = x, y = y, at = now }
         c.posOutside = { map = id, x = x, y = y, at = now }
+    end
+end
+
+-- Player observations, never authoritative locations. SavedVariables are
+-- one-way, so a full store stops accepting new points instead of evicting.
+local spotCount
+local function RecordSpot(kind, qid, item)
+    qid = Num(qid)
+    if not qid or qid <= 0 or qid % 1 ~= 0 then return end
+    if not C_Map or not C_Map.GetBestMapForUnit or (IsInInstance and IsInInstance()) then return end
+    local id = Num(C_Map.GetBestMapForUnit("player"))
+    if not id or id <= 0 then return end
+    local x, y = MapXY(id)
+    if not x then return end
+    local db = DB()
+    db.questSpots = db.questSpots or {}
+    if not spotCount then
+        spotCount = 0
+        for _, rows in pairs(db.questSpots) do spotCount = spotCount + #rows end
+    end
+    local rows = db.questSpots[qid] or {}
+    if spotCount >= 2000 or #rows >= 20 then return end
+    for _, s in ipairs(rows) do
+        if s.kind == kind and s.map == id and s.item == item
+            and (s.x-x)^2 + (s.y-y)^2 <= 0.000100000001 then return end
+    end
+    rows[#rows+1] = { kind = kind, map = id, x = x, y = y, at = time(), item = item }
+    db.questSpots[qid] = rows
+    spotCount = spotCount + 1
+end
+
+local function ObjectLoot()
+    if not (GetNumLootItems and GetLootSlotInfo and GetLootSourceInfo) then return end
+    local open
+    for slot = 1, Num(GetNumLootItems()) or 0 do
+        local _, _, _, _, _, _, questItem, quest = GetLootSlotInfo(slot)
+        local guid, _, other = GetLootSourceInfo(slot)
+        if not secret(questItem) and questItem == true and Str(guid)
+            and guid:match("^GameObject%-") and other == nil then
+            quest = Num(quest)
+            if quest and quest > 0 then
+                RecordSpot("object", quest)
+            elseif GetLootSlotLink then
+                -- Without an explicit ID keep the association with open quests.
+                -- The desktop requires a matching item objective before offering it.
+                local link = Str(GetLootSlotLink(slot))
+                local item = link and tonumber(link:match("item:(%d+)"))
+                if item then
+                    if not open then
+                        ScanQuests()
+                        local c = Me()
+                        open = c and c.quests or {}
+                    end
+                    for id in pairs(open) do RecordSpot("object", id, item) end
+                end
+            end
+        end
     end
 end
 
@@ -900,6 +964,10 @@ local handlers = {
         Soon("played", AskPlayed, 10)
         Soon("quests", ScanQuests, 5)
     end,
+    -- Forever sends only the ID. Other clients can prepend a log index.
+    QUEST_ACCEPTED = function(first, second) pcall(RecordSpot, "start", Num(second) or first) end,
+    QUEST_TURNED_IN = function(id) pcall(RecordSpot, "end", id) end,
+    LOOT_OPENED = function() pcall(ObjectLoot) end,
     QUEST_LOG_UPDATE = function() Soon("quests", ScanQuests, 3) end,
     TAXIMAP_OPENED = function() Soon("taxi", function() pcall(ScanTaxi) end, 0.2) end,
     TIME_PLAYED_MSG = TimePlayed,

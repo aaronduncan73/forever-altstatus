@@ -38,6 +38,7 @@ HERE = os.path.dirname(os.path.abspath(
 sys.path.insert(0, HERE)
 
 import whatstraining                                    # noqa: E402
+import questnotes                                       # noqa: E402
 import voidquest                                        # noqa: E402
 import altdata                                          # noqa: E402
 import altstatus                                        # noqa: E402
@@ -703,6 +704,7 @@ def launch(sv_dir, session=None):
     bags = loaded["bags"]
     quest_logs = loaded["quest_logs"]
     quest_progress = loaded.get("quest_progress") or {}
+    quest_spots = loaded.get("quest_spots") or {}
     positions = loaded.get("positions") or {}
     taxi = loaded.get("taxi") or {}
     legacy_state = loaded.get("legacy") or {}
@@ -2888,6 +2890,8 @@ def launch(sv_dir, session=None):
         rich_text(text, parts)
         add_item_picture(text, item_id, key)
 
+    quest_book = questnotes.Book(os.path.dirname(SETTINGS_FILE))
+
     def open_quest(quest_id):
         """Prepare the panel before committing its key to the Back stack."""
         key = ("quest", quest_id)
@@ -2923,6 +2927,14 @@ def launch(sv_dir, session=None):
                 if xp:
                     parts.append(("Worth %s XP to %s at level %d\n"
                                   % (format(xp, ","), who, row["level"]), ""))
+
+        def show_spot(zone, spot):
+            label = spot.get("label") or q["name"]
+            open_outdoor(zone=zone, who=who, stop=(spot["x"], spot["y"], None, label, "Quest notes"))
+
+        parts.extend(quest_book.details(quest_id, show_spot))
+        editor_index = "%d.0" % (1 + sum(p[0].count("\n") for p in parts))
+        parts.append(("\n", ""))
 
         def people(label, givers):
             if not givers:
@@ -2986,6 +2998,18 @@ def launch(sv_dir, session=None):
         text = detail_window(key, q["name"], lambda: open_quest(quest_id))
         if text is not None:
             rich_text(text, parts)
+            from questnotesui import Editor, embed
+
+            def redraw():
+                planner.pop("nearby", None)
+                nav["stack"].pop()
+                open_quest(quest_id)
+
+            candidates = quest_book.suggestions(quest_id, quest_spots.get(quest_id),
+                                                quest_zone_xp(), q["targets"])
+            editor = Editor(text, quest_book, quest_id, positions.get(who), redraw, candidates)
+            atlas_widgets.append(editor)
+            embed(text, editor, editor_index)
 
     def traveller(who, row):
         """Snapshot carried items only. Neither bank nor mail can pay a cast."""
@@ -3363,7 +3387,7 @@ def launch(sv_dir, session=None):
         if zone_state.get("obj") is None and planner.get("obj") is not None:
             try:
                 zone_state["obj"] = gearplan.ZoneXP(sv_dir, db=planner["obj"].db,
-                                                    zones=planner["obj"].zones)
+                                                    zones=planner["obj"].zones, notes=quest_book)
             except Exception:
                 errlog.note()
                 return None
@@ -4101,7 +4125,7 @@ def launch(sv_dir, session=None):
                 return None
             try:
                 zone_state["obj"] = gearplan.ZoneXP(sv_dir, db=planner["obj"].db,
-                                                    zones=planner["obj"].zones)
+                                                    zones=planner["obj"].zones, notes=quest_book)
             except Exception:
                 errlog.note()
                 return None
@@ -4831,7 +4855,9 @@ def launch(sv_dir, session=None):
                 return
             # Snapshot account state before computing positions on the worker.
             row = traveller(who, by_name.get(who) or {})
-            start = journey_position(who) if instance and who else None
+            note_spot = stop and len(stop) > 4 and stop[4] == "Quest notes"
+            route_to = who and (instance or note_spot)
+            start = journey_position(who) if route_to else None
             j = the_journal() if instance else None
             # Whose flight points to show: the instance's character, else the
             # one picked in the Zones tab.
@@ -4842,7 +4868,7 @@ def launch(sv_dir, session=None):
                 om = travel.OpenMap(addons)
                 found = outdoor.entrances(j, addons, instance) if instance else []
                 index = pick
-                origin = journey_start(om, row, start) if instance and who else (None, "")
+                origin = journey_start(om, row, start) if route_to else (None, "")
                 known = known_fp(om, fp_who)
                 if index is None and len(found) > 1 and who:
                     index = quickest_entrance(om, addons, row, origin[0], found, known)
@@ -4857,7 +4883,10 @@ def launch(sv_dir, session=None):
                     spot = (x / 100, y / 100, stop[3] if len(stop) > 3 else "Quest stop")
                     goal = travel.to_world(mid, spot[0], spot[1])
                     side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
-                    if journey:
+                    if note_spot and who and om and goal:
+                        journey, side = outdoor_journey(om, addons, who, goal, spot[2],
+                                                        directions, row, origin)
+                    elif journey:
                         dest = spot[2] if len(stop) > 3 else zone
                         directions = [(line + "\n", "directions")
                                       for line in travel.describe(om, journey, dest)]
@@ -5218,7 +5247,7 @@ def launch(sv_dir, session=None):
                     planner["obj"] = gearplan.Planner(sv_dir)
                 if zone_state["obj"] is None:
                     zone_state["obj"] = gearplan.ZoneXP(sv_dir, db=planner["obj"].db,
-                                                        zones=planner["obj"].zones)
+                                                        zones=planner["obj"].zones, notes=quest_book)
                     zone_state["obj"].quests()
             except Exception as e:        # Questie not installed, unreadable file
                 errlog.note()
@@ -11009,6 +11038,44 @@ def launch(sv_dir, session=None):
         data_menu.add_cascade(label="Account", menu=account_menu)
     data_menu.add_separator()
 
+    def notes_sheet(sharing=True):
+        from questnotesui import Share, Review, embed
+        title = "Share my notes" if sharing else "Import notes"
+        text = detail_window(("quest-notes", sharing), title, lambda: notes_sheet(sharing))
+        if text is None:
+            return
+        rich_text(text, [(title + "\n", "head")])
+        if sharing:
+            try:
+                folders = list(accounts)
+                if sv_dir and not any(p == sv_dir for _, p in folders):
+                    folders.append((os.path.basename(os.path.dirname(sv_dir)), sv_dir))
+                names = questnotes.aliases(folders, by_name)
+            except (OSError, ValueError, TypeError, AttributeError):
+                rich_text(text, [(title + "\n", "head"),
+                                 ("Cannot check local names. Check access to SavedVariables.", "dim")])
+                return
+            options = []
+            plan = rank_planner()
+            zx = quest_zone_xp()
+            personal = quest_book.personal["notes"]
+            for qid in sorted(set(map(int, personal)) | quest_spots.keys()):
+                info = quest_record(qid, plan, zx)
+                label = f"#{qid} · {info['name']}"
+                if str(qid) in personal:
+                    options.append(("Personal · " + label, qid, None))
+                for spot in quest_book.suggestions(qid, quest_spots.get(qid), zx, info["targets"]):
+                    options.append((spot["kind"].title() + " · " + label, qid, spot))
+            sheet = Share(text, quest_book, names, options)
+        else:
+            sheet = Review(text, quest_book)
+        atlas_widgets.append(sheet)
+        embed(text, sheet)
+
+    data_menu.add_command(label="Share my notes…", command=notes_sheet)
+    data_menu.add_command(label="Import notes…", command=lambda: notes_sheet(False))
+    data_menu.add_separator()
+
     # ---- View menu: text size ----------------------------------------------
     view_menu = tk.Menu(menubar, tearoff=False)
     menubar.add_cascade(label="View", menu=view_menu)
@@ -11064,9 +11131,36 @@ def launch(sv_dir, session=None):
     INSTALLED = getattr(sys, "frozen", False) and os.path.exists(os.path.join(HERE, "unins000.exe"))
     update = {"latest": None, "setup": None, "page": None}
 
+    notes_check = {"active": False}
+
+    def check_notes():
+        if not auto_var.get() or notes_check["active"]:
+            return
+        notes_check["active"] = True
+
+        def apply_notes(data):
+            notes_check["active"] = False
+            if not data or not auto_var.get() or data["version"] <= quest_book.shared["version"]:
+                return
+            quest_book.shared = data
+            planner.pop("nearby", None)
+            if nav["open"] and nav["stack"] and nav["stack"][-1][0][0] == "quest":
+                if not any(getattr(w, "form", None) is not None for w in atlas_widgets):
+                    nav["stack"].pop()[2]()
+
+        def worker():
+            data = None
+            try:
+                data = questnotes.refresh(quest_book.folder, True)
+            finally:
+                root.after(0, apply_notes, data)
+
+        threading.Thread(target=worker, daemon=True).start()
+
     def check_updates(quiet=False):
         """Ask GitHub for the newest published release (not the code on main,
         which can be ahead of what's released)."""
+        check_notes()
         if not quiet:
             say("Checking GitHub for a newer version...")
 
@@ -11527,7 +11621,7 @@ def launch(sv_dir, session=None):
             save_settings(settings)
             say("Automatic downloads %s." % ("on" if auto_var.get() else "off"),
                 ["Saved in %s" % os.path.basename(SETTINGS_FILE)])
-        data_menu.add_checkbutton(label="Download icons and names automatically",
+        data_menu.add_checkbutton(label="Download icons, names and quest notes automatically",
                                   variable=auto_var, command=toggle_auto)
     else:
         data_menu.add_command(label="wowhead.py not found", state="disabled")
@@ -11559,7 +11653,7 @@ def launch(sv_dir, session=None):
         nonlocal prof_from_skillet, recipes, item_names, vendor_ids, vendor_prices
         nonlocal vendor_seen
         nonlocal factions, reps, faction_groups, skills, bags, quest_logs, mail, market
-        nonlocal quest_progress, taxi, legacy_state, positions
+        nonlocal quest_progress, taxi, legacy_state, positions, quest_spots
         nonlocal catalog, journeys
         old_profs = prof_names
         characters = fresh["characters"]
@@ -11578,6 +11672,7 @@ def launch(sv_dir, session=None):
         bags = fresh["bags"]
         quest_logs = fresh["quest_logs"]
         quest_progress = fresh.get("quest_progress") or {}
+        quest_spots = fresh.get("quest_spots") or {}
         positions = fresh.get("positions") or {}
         taxi = fresh.get("taxi") or {}
         legacy_state = fresh.get("legacy") or {}
@@ -11604,7 +11699,10 @@ def launch(sv_dir, session=None):
         refresh()
         if nav["open"] and nav["stack"]:
             key, _, reopen = nav["stack"][-1]
-            if key[0] == "world":
+            if key[0] == "quest" and not any(getattr(w, "form", None) is not None for w in atlas_widgets):
+                nav["stack"].pop()
+                reopen()
+            elif key[0] == "world":
                 reopen()
             elif key[0] in ("char", "training", "rank", "reputation"):
                 # A logout may change both standings and learned ranks.
@@ -11812,7 +11910,7 @@ def launch(sv_dir, session=None):
             save_settings(settings)
         tick("Check for a new version when it starts", updates_var, toggle_updates)
         if wowhead:
-            tick("Download icons and names automatically", auto_var, toggle_auto)
+            tick("Download icons, names and quest notes automatically", auto_var, toggle_auto)
         if armory:
             tick("Show character pictures from the armory", portrait_var,
                  toggle_portraits)

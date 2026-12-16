@@ -19,3 +19,8 @@ dungeon-notes.json
 profession-plan.json
 dungeon-maps/
 /cache/gamemaps/
+/quest-notes-personal.json
+/quest-notes-cache.json
+/quest-notes-delivery.json
+/*.questnotes.json
+/questnotes-review.json

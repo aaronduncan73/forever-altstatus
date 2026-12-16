@@ -1411,7 +1411,11 @@ def _lua_pairs(path, pattern):
 class ZoneXP:
     """Quest XP still available per zone for one character."""
 
-    def __init__(self, sv_dir, db=None, zones=None):
+    def __init__(self, sv_dir, db=None, zones=None, notes=None):
+        if notes is None:
+            import questnotes
+            notes = questnotes.Book()
+        self.notes = notes
         self.db = db or QuestieDB(sv_dir)
         self.zones = zones if zones is not None else zone_names(sv_dir)
         support = addon_file(sv_dir, "QuestieDB", "support", "Forever")
@@ -1471,6 +1475,11 @@ class ZoneXP:
         (who takes it back); "do" is the
         middle of the monsters, objects and drops it asks for, in the
         quest's own zone where it has some)."""
+        notes = getattr(self, "notes", None)
+        guesses = self._questie_places(qid)
+        return notes.places(qid, guesses, self.zones) if notes else guesses
+
+    def _questie_places(self, qid):
         cache = self.__dict__.setdefault("_place_cache", {})
         if qid in cache:
             return cache[qid]
