@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.60.1
 
 - New setting: show the account even when there is only one (View > Settings). It adds the Account column and filter on the Characters tab and the Data > Account menu.
 
