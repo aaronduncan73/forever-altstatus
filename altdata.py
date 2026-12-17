@@ -262,6 +262,26 @@ def collect_quest_spots(fas):
     return out
 
 
+def collect_levels(fas):
+    """Keep partial level-ups, without inventing elapsed or total play time."""
+    def seconds(v):
+        if type(v) in (int, float) and 0 <= v < 10**10:
+            return int(v)
+
+    result = {}
+    for who, c in _companion_chars(fas).items():
+        levels = c.get("levels")
+        if not isinstance(levels, dict):
+            continue
+        rows = {n: {key: seconds(row.get(key)) for key in ("at", "played", "took")}
+                for n, row in levels.items() if type(n) is int and 1 <= n <= 60
+                and isinstance(row, dict) and any(seconds(row.get(k)) is not None
+                                                  for k in ("at", "played", "took"))}
+        if rows:
+            result[who] = dict(rows=rows, level=c.get("level"), elapsed=seconds(c.get("playedLevel")))
+    return result
+
+
 def collect_positions(fas):
     """Read independent inside/outside observations, keyed like the taxi reader."""
     import math
@@ -1872,6 +1892,7 @@ def load_all(sv_dir):
 
 
 def _load_all(sv_dir):
+    import gathering
     characters = collect_characters(sv_dir)       # first: it sets how names read
     af = load_altsforever(sv_dir)
     fas = load_companion(sv_dir)
@@ -1899,6 +1920,8 @@ def _load_all(sv_dir):
         "quest_logs": collect_quest_logs(sv_dir, questie),
         "quest_progress": collect_quest_progress(fas),
         "quest_spots": collect_quest_spots(fas),
+        "gathering": gathering.observations(_load(sv_dir, "VoidGather.lua").get("VoidGatherDB")),
+        "levels": collect_levels(fas),
         "positions": collect_positions(fas),
         "taxi": collect_taxi(fas),
         "legacy": legacy_snapshot(sv_dir, fas, af),

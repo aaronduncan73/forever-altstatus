@@ -558,7 +558,7 @@ builds them.
 | `journal.py` | Reads the Dungeon Journal addon (bosses, loot, quests, maps, routes). |
 | `instanceref.py` | The Raids tab's list of raids and the short, sourced encounter guides. |
 | `outdoor.py` | Entrance and outdoor maps: zone bounds, entrance pins and terrain tiles. |
-| `data/` | Bundled map data from OpenMap (MIT): flight points, boats and places (`openmap`), terrain tiles (`terrain`) and the coastline (`landmask`); the Atlas Team's dungeon maps (`atlasmaps`, GPL); and reputation rewards and class trainers from VoidQuest (`voidquest`, GPL). `tools/` rebuilds them. |
+| `data/` | Bundled map data from OpenMap (MIT): flight points, boats and places (`openmap`), terrain tiles (`terrain`) and the coastline (`landmask`); the Atlas Team's dungeon maps (`atlasmaps`, GPL); and reputation rewards and class trainers from VoidQuest (`voidquest`, GPL); and herb and ore spots from VoidGather (`voidgather`, MIT). `tools/` rebuilds them. |
 | `travel.py` | Directions to an entrance (flights, boats, the walk in over the Dungeon Journal's walking network) and the labelled outdoor map. |
 | `dungeonshare.py` | Strategy export and import, and named routes. |
 | `strategies.py`, `strategyui.py`, `notemarkup.py` | Named note sets, boss cards, Run notes and Map & bosses views for dungeons and raids. |
@@ -595,6 +595,10 @@ The catalogue in `data/legacy` and `addon/ForeverAltStatus/LegacyIDs.lua` are de
 from [Legacy Forever](https://github.com/cjber/legacy-forever) by cjber and contributors
 (GPL-3.0-or-later). The client tables come from Blizzard Entertainment via
 [wago.tools](https://wago.tools/). See `data/legacy/LICENSE` and `NOTICE.txt`.
+
+The herb and ore spots in `data/voidgather` come from
+[VoidGather](https://github.com/bughatti/voidgather) by Vede (MIT; see
+`data/voidgather/LICENSE` and `NOTICE.txt`).
 
 These are separate data files. The program itself stays MIT.
 

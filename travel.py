@@ -199,6 +199,40 @@ def _bundled():
 BUNDLED = _bundled()
 
 
+def parked(row, position, subzones):
+    """Return a readable location and a separate parent-first sort key."""
+    place = (row.get("zone") or row.get("bind") or "").strip()
+    key = place.casefold().replace("’", "'")
+    known = {"lion's pride inn": (1429, "Goldshire"), "trade district": (1453, "")}
+    hint, town = known.get(key, (None, ""))
+    candidates = {mid for name, mid, _ in subzones if name.casefold().replace("’", "'") == key}
+    if hint:
+        candidates.add(hint)
+    pos = position or {}
+    mid = pos.get("map") if not pos.get("instance") else None
+    recorded = outdoor.zone_id(row.get("parent_zone"))
+    if mid in outdoor.ZONES and pos.get("at", 0) > row.get("zone_at", row.get("logout", 0)):
+        parent = mid
+        if (candidates and mid not in candidates) or (not row.get("zone") or
+                (not row.get("subzone") and recorded and recorded != mid)):
+            place = ""
+    elif recorded in candidates or not candidates and recorded:
+        parent = recorded
+    elif mid in candidates:
+        parent = mid
+    else:
+        parent = next(iter(candidates)) if len(candidates) == 1 else None
+    zone = "Stormwind" if parent == 1453 else outdoor.ZONES.get(parent, ("",))[0]
+    if parent == 1453 and key == "stormwind city":
+        place = zone
+    parts = [place]
+    if town and parent == hint:
+        parts.append(town)
+    if zone and zone.casefold() != place.casefold():
+        parts.append(zone)
+    return ", ".join(filter(None, parts)), ((zone or place).casefold(), place.casefold())
+
+
 class OpenMap:
     """OpenMap's Forever data: an installed OpenMap addon's when there is one
     (it may be newer), else the copy bundled in data/openmap (MIT)."""
@@ -1066,7 +1100,7 @@ def clean_base(om, bounds, width, map_id, nets=None):
 
 
 def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey=None, side=3,
-             style="clean", game_maps=None, known=None):
+             style="clean", game_maps=None, known=None, pins=(), enabled=None, features=(), target_layer=None):
     """The map around a zone with landmarks and the journey's final walk:
     style "clean" (drawn from OpenMap's data) or "terrain" (OpenMap's terrain
     tiles) or "game" (local Forever art). Both fall back to clean. None when there
@@ -1164,6 +1198,14 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
                 return True
         return force and label(x + gap, y + 4, text, font, fill, force=True)
 
+    import maplayers
+    import worldmap
+    if enabled is None:
+        enabled = maplayers.layers({}, "outdoor")
+    if target_layer and target_layer not in enabled:
+        entrance = None
+    if "route" not in enabled:
+        walk = None
     # The walk to the entrance.
     if walk:
         line = walk.get("path") or [walk["start"][1:], walk["end"][1:]]
@@ -1191,7 +1233,7 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
     # Flight points, the walk's start first.
     def first(spot):
         return not (walk and yards(spot, walk["start"]) < 80)
-    for _nid, name, where, f in sorted(om.flight_points(), key=lambda p: first(p[2])):
+    for _nid, name, where, f in sorted(om.flight_points() if "flights" in enabled else (), key=lambda p: first(p[2])):
         if where[0] != c or not inside(*where[1:]):
             continue
         x, y = px(*where[1:])
@@ -1209,7 +1251,7 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
         beside(x, y, name, small, colour, force=bool(walk) and yards(where, walk["start"]) < 80)
     # Boats and zeppelins.
     shown = set()
-    for kind, route, here, there in sorted(om.transports, key=lambda t: first(t[2])):
+    for kind, route, here, there in sorted(om.transports if "boats" in enabled else (), key=lambda t: first(t[2])):
         if here[0] != c or not inside(*here[1:]):
             continue
         key = (round(here[1], -1), round(here[2], -1))
@@ -1231,6 +1273,8 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
         beside(x, y, text, small, ink["dock"], force=bool(walk) and yards(here, walk["start"]) < 80)
     # Other instance entrances.
     for name, where, raid, low, high in om.instances:
+        if ("raids" if raid else "dungeons") not in enabled:
+            continue
         if game and entrance and journal.place_key(name) == journal.place_key(entrance_name):
             continue
         if where[0] != c or not inside(*where[1:]) or (entrance and yards(where, entrance) < 120):
@@ -1243,6 +1287,15 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
     order = [] if game else sorted(outdoor.ZONES, key=lambda z: z != map_id)
     for zid in order:
         zname, (zc, zs, ze, zn, zw) = outdoor.ZONES[zid]
+        if zid in worldmap.CITIES:
+            if "cities" not in enabled:
+                continue
+        else:
+            levels = worldmap.OFFLINE.get(zid, (None, None))[1]
+            zname = "  ".join(filter(None, (zname if "zones" in enabled else "",
+                                           worldmap.span(levels) if levels and "levels" in enabled else "")))
+            if not zname:
+                continue
         if zc != c:
             continue
         spots = [where for _n, sub_map, where in om.subzones
@@ -1250,7 +1303,7 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
         if spots:
             X = sum(w[1] for w in spots) / len(spots)
             Y = sum(w[2] for w in spots) / len(spots)
-        elif zid == map_id:
+        elif zid == map_id or zid in worldmap.CITIES:
             X, Y = (zs + zn) / 2, (ze + zw) / 2
         else:
             continue
@@ -1262,7 +1315,7 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
         else:
             label(x, y, zname, normal, ink["near"], anchor="ms")
     # The client's exploration overlays already label these.
-    places = () if game else om.subzones
+    places = () if game or "zones" not in enabled else om.subzones
     for name, zid, where in places:
         if where[0] == c and inside(*where[1:], -10):
             x, y = px(*where[1:])
@@ -1271,5 +1324,7 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
     draw.polygon([(W - 18, 8), (W - 24, 24), (W - 18, 20), (W - 12, 24)], fill="#ffffff", outline="black")
     draw.text((W - 18, 38), "N", font=normal, fill="#ffffff", anchor="ms", stroke_width=2,
               stroke_fill="black")
+    maplayers.features(image, bounds, features, enabled)
+    maplayers.draw(image, bounds, pins, enabled, taken)
     image.info["map_style"] = "game" if game else "terrain" if terrain else "clean"
     return image

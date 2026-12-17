@@ -1,0 +1,4 @@
+VoidGather v0.4.43 by Vede (MIT, see LICENSE)
+https://github.com/bughatti/voidgather/tree/aa9ef99c03576f1f2a147f7001ee63cee24a6798
+Forever Seed.lua and Skill.lua tables converted to JSON by tools/make_voidgather.py.
+Coordinates are integers in ten-thousandths. No player identities are included.

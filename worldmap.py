@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import errlog
+import maplayers
 import gearplan
 import instanceref
 import journal
@@ -151,6 +152,7 @@ class Zone:
     count: int | None
     xp: int
     recommended: tuple | None = None
+    skills: str = ""
 
     @property
     def name(self):
@@ -164,6 +166,8 @@ class Zone:
 
     def details(self):
         label = f"{self.name}  {self.span}"
+        if self.skills:
+            label += " · " + self.skills
         if self.band and self.band != self.recommended:
             label += f" · full {span(self.band)}"
         if self.count is not None:
@@ -327,6 +331,9 @@ class Page:
     def hit(self, x, y):
         if not (0 <= x < self.image.width and 0 <= y < self.image.height):
             return None
+        pin = maplayers.hit(self.image, x, y)
+        if pin:
+            return ("character", pin)
         for cx, cy, doors in self.markers:
             if (cx - x) ** 2 + (cy - y) ** 2 <= 8 ** 2:
                 return ("doors", doors)
@@ -390,7 +397,16 @@ def _place(size, anchor, width, height, taken):
     return None
 
 
-def _names(page, zones, anchors):
+def _caption(z, enabled):
+    if z.mid in CITIES:
+        return (z.name.removesuffix(" City"), "City") if "cities" in enabled else ("", "")
+    levels = z.span if "levels" in enabled else ""
+    if "gathering" in enabled and z.skills:
+        levels = (levels + "  " + z.skills).strip()
+    return z.name if "zones" in enabled else "", levels
+
+
+def _names(page, zones, anchors, enabled):
     """Overview: zone and city names with their levels, like a poster map.
     Names that would overlap are left out; the continent page shows them all."""
     from PIL import ImageDraw
@@ -402,8 +418,13 @@ def _names(page, zones, anchors):
     order = sorted(anchors, key=lambda m: (m not in CITIES, -outdoor_area(m, page)))
     for mid in order:
         z = zones[mid]
-        name = z.name.removesuffix(" City")
-        levels = "" if mid in CITIES or not show_levels else z.span
+        name, levels = _caption(z, enabled)
+        if not name and not levels:
+            continue
+        if mid in CITIES or (name and not show_levels):
+            levels = ""
+        if not name:
+            name, levels = levels, ""
         width = round(max(draw.textlength(name, font=big),
                           draw.textlength(levels, font=small) if levels else 0)) + 4
         height = big.size + (small.size + 1 if levels else 0) + 2
@@ -422,6 +443,7 @@ def _names(page, zones, anchors):
             draw.text((x, t + 2 + big.size), levels, anchor="mt", font=small,
                       fill=COLOURS[z.status] if z.status != "All" else "#e9d9b0",
                       stroke_width=2, stroke_fill="#1a1208")
+    return taken
 
 
 def outdoor_area(mid, page):
@@ -430,7 +452,7 @@ def outdoor_area(mid, page):
     return abs((n - s) * (w - e))
 
 
-def _annotate(page, zones, anchors):
+def _annotate(page, zones, anchors, enabled):
     from PIL import ImageDraw
     draw = ImageDraw.Draw(page.image)
     font = travel._font(min(15, max(10, page.image.width // 32)), True)
@@ -439,8 +461,9 @@ def _annotate(page, zones, anchors):
     for mid in sorted(anchors, key=lambda m: (m not in CITIES, -len(zones[m].name))):
         z = zones[mid]
         x, y = anchors[mid]
-        name = z.name.removesuffix(" City")
-        title = f"{name}  {z.span}"
+        title = "  ".join(filter(None, _caption(z, enabled)))
+        if not title:
+            continue
         box = _place(page.image.size, (x, y), round(draw.textlength(title, font=font)) + 10,
                      font.size + 6, taken)
         if not box:
@@ -470,7 +493,7 @@ def _annotate(page, zones, anchors):
                          outline="#211138", width=2)
 
 
-def _continent(atlas, c, zones, width, style, art, preview=False):
+def _continent(atlas, c, zones, width, style, art, preview=False, pins=(), enabled=None):
     from PIL import Image, ImageChops, ImageFilter
     bounds = extent(c)
     _, s, e, n, w = bounds
@@ -533,21 +556,26 @@ def _continent(atlas, c, zones, width, style, art, preview=False):
         coast = land.filter(ImageFilter.FIND_EDGES)
         base.paste("#544939", (0, 0, width, height), coast)
     page = Page(base, actual, regions, {}, [])
+    if enabled is None:
+        enabled = maplayers.layers({}, "world")
     if not preview:
-        page.markers = _markers(atlas.entrances(), bounds, width, height)
-        _annotate(page, zones, anchors)
+        doors = (d for d in atlas.entrances() if ("raids" if d[2] else "dungeons") in enabled)
+        page.markers = _markers(doors, bounds, width, height)
+        _annotate(page, zones, anchors, enabled)
+        taken = list(page.labels.values())
     else:
-        _names(page, zones, anchors)
+        taken = _names(page, zones, anchors, enabled)
+    maplayers.draw(base, bounds, pins, enabled, taken)
     return page
 
 
-def render(atlas, continent, zones, width, style="clean", art=None):
+def render(atlas, continent, zones, width, style="clean", art=None, pins=(), enabled=None):
     """Return only Pillow data. Tk widgets live on the caller's UI thread."""
     from PIL import Image, ImageDraw
     if continent is not None:
-        return _continent(atlas, continent, zones, width, style, art)
+        return _continent(atlas, continent, zones, width, style, art, False, pins, enabled)
     half = (width - 8) // 2
-    pages = [_continent(atlas, c, zones, half, style, art, True) for c in NAMES]
+    pages = [_continent(atlas, c, zones, half, style, art, True, pins, enabled) for c in NAMES]
     height = max(p.image.height for p in pages) + 42
     image = Image.new("RGBA", (width, height), "#171e27")
     draw = ImageDraw.Draw(image)
@@ -556,7 +584,10 @@ def render(atlas, continent, zones, width, style="clean", art=None):
         left = i * (half + 8)
         if page.style != "game":
             draw.rectangle((left, 0, left + half - 1, height - 37), fill="#234456")
-        image.alpha_composite(page.image, (left, (height - 36 - page.image.height) // 2))
+        top = (height - 36 - page.image.height) // 2
+        image.alpha_composite(page.image, (left, top))
+        for (x, y, r, b), pin in page.image.info.get("pin_hits", ()):
+            image.info.setdefault("pin_hits", []).append(((x+left, y+top, r+left, b+top), pin))
         rect = left, 0, left + half - 1, height - 1
         draw.rectangle(rect, outline="#84704c")
         draw.text((left + half // 2, height - 18), NAMES[c], anchor="mm",

@@ -5,6 +5,7 @@ from tkinter import ttk
 import legacy
 import outdoor
 import theme
+import widgets
 
 
 class LegacyPage(ttk.Frame):
@@ -18,7 +19,7 @@ class LegacyPage(ttk.Frame):
         self.search = tk.StringVar()
         self.kind = tk.StringVar(value="All kinds")
         self.hide = tk.BooleanVar()
-        self.listed = tk.BooleanVar()
+        self.show_unlisted = tk.BooleanVar()
         self.score = ttk.Label(self, foreground=theme.GOLD, font=theme.font(2, True))
         self.score.pack(fill="x")
         self.info = ttk.Label(self, foreground=theme.DIM, font=theme.font(-1))
@@ -32,7 +33,7 @@ class LegacyPage(ttk.Frame):
         self.choice.pack(side="left", padx=(0, 10))
         ttk.Label(filters, text="Find").pack(side="left")
         ttk.Checkbutton(filters, text="Hide done", variable=self.hide).pack(side="right", padx=5)
-        self.only = ttk.Checkbutton(filters, text="Listed only", variable=self.listed)
+        self.only = ttk.Checkbutton(filters, text="Show unlisted", variable=self.show_unlisted)
         ttk.Combobox(filters, textvariable=self.kind, state="readonly", width=23,
                      values=("All kinds", *legacy.GROUPS)).pack(side="right", padx=5)
         ttk.Entry(filters, textvariable=self.search, width=8).pack(side="left", padx=6, fill="x", expand=True)
@@ -91,8 +92,12 @@ class LegacyPage(ttk.Frame):
         self.detail.bind("<Tab>", lambda e: self.step(1))
         self.detail.bind("<Shift-Tab>", lambda e: self.step(-1))
         self.detail.tag_configure("picked", background=theme.SELECT)
+        self.tip = widgets.Tooltip(self.winfo_toplevel())
+        self.reasons = {}
+        self.detail.tag_bind("estimate", "<Enter>", self.explain)
+        self.detail.tag_bind("estimate", "<Leave>", lambda e: self.tip.hide())
         self.targets = {}
-        for var in (self.search, self.kind, self.hide, self.listed, self.character):
+        for var in (self.search, self.kind, self.hide, self.show_unlisted, self.character):
             var.trace_add("write", self.redraw)
 
     def load(self, rows, state, source, people=()):
@@ -114,7 +119,7 @@ class LegacyPage(ttk.Frame):
             line = "Last recorded " + legacy.recorded(state)
             hidden = sum(not r.listed for r in rows)
             if hidden:
-                line += f"   ·   {hidden} unlisted IDs excluded"
+                line += f"   ·   {hidden} unlisted IDs excluded from totals"
             if any(r.listed and (r.points is None or r.done is None or r.known < r.total) for r in rows):
                 line += "   ·   + means incomplete"
         self.info.configure(text=line + "   ·   " + source)
@@ -147,7 +152,7 @@ class LegacyPage(ttk.Frame):
         who = self.character.get()
         rows = [r for r in self.rows.values() if (not self.hide.get() or not r.done)
                 and (who == "All characters" or who in r.contributors)
-                and (not self.listed.get() or r.listed)
+                and (self.show_unlisted.get() or r.listed)
                 and self.kind.get() in ("All kinds", r.group) and (not query or r.matches(query))]
         self.picks = legacy.quickest(rows)
 
@@ -227,14 +232,30 @@ class LegacyPage(ttk.Frame):
                 break
         return "break"
 
+    def explain(self, event):
+        for tag in self.detail.tag_names(f"@{event.x},{event.y}"):
+            if tag in self.reasons:
+                self.tip.show(event, self.reasons[tag])
+                break
+
     def render(self, show_detail=False):
         text = self.detail
         self.targets.clear()
+        self.tip.hide()
+        self.reasons.clear()
         text.configure(state="normal", cursor="arrow")
         text.delete("1.0", "end")
 
         def put(message, style=""):
             text.insert("end", message, (style,) if style else ())
+
+        def evidence(label, reason):
+            if reason:
+                tag = f"why{len(self.reasons)}"
+                self.reasons[tag] = reason
+                text.insert("end", label + "\n", ("dim", "estimate", tag))
+            else:
+                put(label + "\n", "done" if label.strip().startswith("Recorded") else "dim")
 
         def link(label, target):
             tag = f"target{len(self.targets)}"
@@ -289,11 +310,11 @@ class LegacyPage(ttk.Frame):
                 put(legacy.string(c.get("text")) or f"Criterion {c['index']}")
                 put("  " + legacy.quantity(c) + "\n", "dim")
                 if c.get("quantity") != 0 or done or c.get("evidence") != "unknown":
-                    put("      " + c.get("evidence", "unknown") + "\n",
-                        "done" if c.get("evidence", "").startswith("Recorded") else "dim")
+                    evidence("      " + c.get("evidence", "unknown"), c.get("guess"))
             if not row.criteria or row.total > len(row.criteria):
                 if not row.criteria and row.done:
-                    put("Completed · " + row.evidence + "\n", "done")
+                    put("Completed · ", "done")
+                    evidence(row.evidence, row.guess)
                 else:
                     put("No further criteria recorded.\n", "dim")
             if row.group == "Exploration" and row.places:

@@ -96,7 +96,7 @@ def market(scans):
 
 
 PERSONAL = ("equipment", "prof_rows", "recipes", "skills", "bags", "quest_logs", "quest_progress",
-            "positions", "taxi", "journeys", "mail", "completed")
+            "levels", "positions", "taxi", "journeys", "mail", "completed")
 
 
 def _names(parts):
@@ -145,8 +145,11 @@ def merge(parts, mtimes):
     out.update(characters=[], items=[], prof_names=[], prof_from_skillet=[], item_names={},
                vendor=(set(), {}), vendor_seen={}, catalog={}, reputation=({}, {}, {}),
                quest_spots={}, legacy={}, legacies={}, labels=labels)
+    out["gathering"] = {}
     out["market"] = market((mtimes[name], data["market"]) for name, data in parts)
     for name, data in parts:
+        for mid, spots in data.get("gathering", {}).items():
+            out["gathering"].setdefault(mid, set()).update(spots)
         names = labels[name]
         local = altstatus.shared_first_names(r["name"] for r in data["characters"])
         for row in data["characters"]:

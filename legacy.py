@@ -65,6 +65,7 @@ class Challenge:
     contributors: set = field(default_factory=set)
     evidence: str = ""
     candidate: str = ""
+    guess: list = field(default_factory=list)
 
     @property
     def known(self):
@@ -280,7 +281,7 @@ def challenges(data, state, people=None, professions=None, factions=None, instan
         criteria.sort(key=lambda c: c["index"])
         count = max(number(r.get("count")) or 0, len(criteria))
         done = r.get("done") if type(r.get("done")) is bool else None
-        listed = not scope or scope.get(aid) is True
+        listed = scope.get(aid) is True if scope else r.get("listed") is not False
         row = Challenge(aid, string(r.get("name")), string(r.get("description")),
                         number(r.get("points")), done, string(r.get("date")), listed,
                         criteria, count, places[aid], state.get("scopeKnown") is not False)
@@ -313,7 +314,63 @@ def challenges(data, state, people=None, professions=None, factions=None, instan
                 name = outdoor.ZONES[zone][0]
                 row.links.append((name, ("zone", name)))
         rows.append(row)
-    return rows
+    return rows if scope else unique(rows)
+
+
+def unique(rows):
+    """Without a client list, prefer a visible variant with known progress."""
+    best = {}
+    for row in rows:
+        key = " ".join(row.name.casefold().split())
+        rank = (row.listed, row.done is True, row.done is not None, row.known)
+        if key not in best or rank > best[key][0]:
+            best[key] = rank, row
+    return [row for _, row in best.values()]
+
+
+def dungeon_evidence(rows, people, completed, zone_of, ranges):
+    """Only positive progress with a unique instance and no stronger evidence."""
+    import journal
+    counts = defaultdict(lambda: defaultdict(int))
+    for who in people:
+        for quest in completed.get(who, ()):
+            zone = zone_of(quest)
+            if zone:
+                counts[journal.place_key(ALIASES.get(zone, zone))][who] += 1
+    for row in rows:
+        doors = [p for p in row.places if destination(p)]
+        for c in row.criteria or [None]:
+            if c is None:
+                if not row.done or row.evidence != "unknown":
+                    continue
+            elif (c.get("evidence") != "unknown" or
+                  not (c.get("done") or number(c.get("quantity")) or row.done)):
+                continue
+            exact = [p for p in doors if c and c.get("id") and p.get("id") == c["id"]]
+            names = {destination(p) for p in exact or doors}
+            if not names:
+                names = {name for name, link in row.links if link[0] == "instance"}
+            if len(names) != 1:
+                continue
+            name = names.pop()
+            scores = counts.get(journal.place_key(name))
+            if not scores:
+                continue
+            low, high = ranges.get(name, (0, 100))
+
+            def rank(who):
+                return scores[who], low <= (people[who].get("level") or 0) <= high
+
+            best = max(map(rank, scores))
+            winners = sorted(w for w in scores if rank(w) == best)
+            guess = "probably " + " or ".join(winners)
+            reason = [name, f"Most completed quests here in Questie: {best[0]}",
+                      "Current level in range breaks ties. This is an estimate."]
+            if c is not None:
+                c.update(evidence=guess, guess=reason)
+            else:
+                row.evidence, row.guess = guess, reason
+            row.contributors.update(winners)
 
 
 def destination(p):
@@ -330,7 +387,7 @@ def quickest(rows):
 
 
 def totals(rows):
-    active = [r for r in rows if r.listed]
+    active = unique(r for r in rows if r.listed)
     if any(not r.verified for r in active):
         return "Account totals pending · log in again to record the visible challenge set"
     earned = [r for r in active if r.done is True]
@@ -344,7 +401,7 @@ def totals(rows):
         return str(value) + ("+" if any(r.points is None for r in group) else "")
 
     if unknown == len(active):
-        return f"Legacy points unknown   ·   {len(rows)} challenges"
+        return f"Legacy points unknown   ·   {len(active)} challenges"
     score = points(earned)
     if unknown and score.isdecimal():
         score += "+"

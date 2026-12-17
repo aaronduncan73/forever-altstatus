@@ -122,6 +122,17 @@ class Accounts(unittest.TestCase):
             accounts.load(self.folders, reader)
         self.assertEqual(altstatus.label("Ada North"), "Ada North")
 
+    def test_combined_level_owners_and_shared_gathering(self):
+        for i, (_, folder) in enumerate(self.folders, 1):
+            (Path(folder) / "VoidGather.lua").write_text(
+                'VoidGatherDB={nodes={[1429]={{k="herb",n="Earthroot",x=0.%d,y=.5}}}}' % i)
+            (Path(folder) / "ForeverAltStatus.lua").write_text(
+                'ForeverAltStatusDB={chars={Bram={levels={[20]={played=%d}}}}}' % i)
+        data = accounts.load(self.folders)
+        self.assertEqual(len(data["gathering"][1429]), 2)
+        for i, (account, _) in enumerate(self.folders, 1):
+            self.assertEqual(data["levels"][f"Bram ({account})"]["rows"][20]["played"], i)
+
     def test_character_specific_tables_and_legacy_credit(self):
         from types import SimpleNamespace
         import legacy

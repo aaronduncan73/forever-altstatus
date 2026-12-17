@@ -480,6 +480,9 @@ def read(sv_dir, *, with_spells=False):
             "rested_logout": resting,
             "copper": c.get("money") or 0,
             "zone": c.get("subZone") or c.get("zone") or "",     # the GUI's Parked
+            "parent_zone": c.get("zone") or "",
+            "subzone": c.get("subZone") or "",
+            "zone_at": c.get("lastUpdate") or 0 if online else int(logout),
             "parked": parked(c.get("subZone"), c.get("zone")),
             "bind": c.get("bindLocation") or "",
             "played": max(c.get("played") or 0,

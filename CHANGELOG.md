@@ -1,5 +1,19 @@
 # What's new
 
+## Unreleased
+
+- Characters: Parked shows the zone (and town when known), e.g. "Lion's Pride Inn, Goldshire,
+  Elwynn Forest"; sorts by zone; hover shows the full place when the column is clipped.
+- Legacy: unlisted copies of each challenge are hidden by default ("Show unlisted" brings them back);
+  dungeon progress with no recorded credit shows "probably <character>" from dungeon quests, with a reason on hover.
+- Maps: your characters appear at their last recorded position on the World map and outdoor maps
+  (estimates drawn hollow, "approx."); click a name to select that character.
+- Maps: a Layers menu under every map to show or hide labels, level bands, flight points, entrances,
+  boats, routes, characters, quest notes and gathering, remembered per map kind.
+- Gathering layer: herb and ore spots from VoidGather (MIT), coloured for the selected character's
+  Herbalism/Mining, plus your own VoidGather spots if it's installed.
+- Levelling history per character: time per level, an estimate to the next level, and Compare alts.
+
 ## 1.60.3
 
 - Re-release of 1.60.1, which had no installer because its build stopped on a test. Clicking a link in the details panel now always opens the link under the pointer.

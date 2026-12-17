@@ -40,6 +40,9 @@ sys.path.insert(0, HERE)
 import whatstraining                                    # noqa: E402
 import questnotes                                       # noqa: E402
 import voidquest                                        # noqa: E402
+import gathering                                        # noqa: E402
+import levelling                                   # noqa: E402
+import maplayers                                    # noqa: E402
 import accounts                                     # noqa: E402
 import altdata                                          # noqa: E402
 import altstatus                                        # noqa: E402
@@ -420,6 +423,16 @@ class AlertCells:
 
     def hover(self, event):
         hit = self.hit(event)
+        tree = self.tree
+        if not hit and tree.identify_region(event.x, event.y) == "cell":
+            col = tree.identify_column(event.x)
+            iid = tree.identify_row(event.y)
+            if iid and col and tree.column(col, "id") == "Parked":
+                label = tree.set(iid, "Parked")
+                box = tree.bbox(iid, col)
+                if box and (box[0] < 0 or box[0] + box[2] > tree.winfo_width()
+                            or int(tree.tk.call("font", "measure", theme.font(), label)) + 10 > box[2]):
+                    hit = label, None
         if hit == self.current:
             return
         self.leave()
@@ -1059,6 +1072,9 @@ def launch(sv_dir, session=None):
 
     alert_cells = AlertCells(chars_tab.tree, tooltip, lambda who, link: follow_alert(who, link))
 
+    import travel
+    parked_places = travel.OpenMap(companion.addons_dir(sv_dir)).subzones
+
     def fill_characters():
         alert_cells.clear()
         chars_tab.clear()
@@ -1080,7 +1096,7 @@ def launch(sv_dir, session=None):
             alerts = alerts_for(name)
             alert_cells.rows[name] = alerts
             short_alerts = ", ".join(a[1] for a in alerts)
-            parked = row["zone"] or row["bind"] or ""
+            parked, parked_key = travel.parked(row, positions.get(name), parked_places)
             for col, label in (("Parked", parked), ("Alerts", short_alerts)):
                 width = int(chars_tab.tree.tk.call("font", "measure", theme.font(), label))
                 widths[col] = max(widths[col], width + 12)
@@ -1103,9 +1119,10 @@ def launch(sv_dir, session=None):
                  "Full in": -1 if full is None else full,
                  "Gold": row["copper"], "Played": row["played"],
                  "Offline": row["offline_seconds"],
-                 "Parked": (row["zone"] or row["bind"] or "").lower(),
+                 "Parked": parked_key,
                  "Alerts": -len(alerts)},
                 tags=("dim",) if stale else ("cls_" + row["class"],))
+        widths["Parked"] = min(widths["Parked"], px(250))
         for col, width in widths.items():
             chars_tab.tree.column(col, minwidth=width)
         chars_tab.footer.configure(
@@ -3911,6 +3928,22 @@ def launch(sv_dir, session=None):
             if missing:
                 run_fetch(missing, False, True, refresh=render, spells=True)
 
+    def histories():
+        levels = loaded.get("levels", {})
+        return {n: levels[n] for n in visible() if levels.get(n)}
+
+    def compare_levels():
+        text = detail_window(("levelling",), "Compare levelling", compare_levels)
+        if text is None:
+            return
+        series = histories()
+        if len(series) < 2:
+            rich_text(text, [("Two visible characters with level-ups are needed.", "dim")])
+            return
+        rich_text(text, [("Total /played at each level  ·  h:mm:ss\n\n\n", "head"),
+                         ("A dash means no time was recorded.", "dim")])
+        atlas_widgets.append(levelling.grid(text, "2.0", levelling.compare(series), 15))
+
     def open_character(name, *, show_log=False):
         """A character at a glance in the details panel."""
         row = by_name.get(name)
@@ -3954,6 +3987,15 @@ def launch(sv_dir, session=None):
             parts.append(("   ·   item level %.1f" % gear["ail"], ""))
         parts.append(("\n", ""))
 
+        history = loaded.get("levels", {}).get(name)
+        parts.append(("\nLevelling", "head"))
+        if len(histories()) >= 2:
+            parts.append(("    Compare alts", "link", ("call", compare_levels)))
+        parts.append(("\n" + levelling.summary(history, row["level"]) + "\n", "dim"))
+        if history:
+            table_line = 1 + sum(part[0].count("\n") for part in parts)
+            parts.append(("\n", ""))
+        parts.append(("\n", ""))
         parts.append(("Spells to train", "link", ("call", lambda: open_training(name))))
         parts.append(("   ·   " + voidquest.CREDIT + "\n", "dim"))
         parts.append(("Nearest services\n", "link", ("call", lambda: open_services(name))))
@@ -4026,6 +4068,8 @@ def launch(sv_dir, session=None):
                   ("Zones", "", ("zones", name)), ("   ·   ", "dim"),
                   (bag_label, "", ("bags", name))]
         rich_text(text, parts)
+        if history:
+            atlas_widgets.append(levelling.grid(text, f"{table_line}.0", levelling.detail(history)))
         nav["show_log"] = show_log
         text.mark_set("quest_log", text.search("\nQuest log (", "1.0") + " + 1c")
         if show_log:
@@ -4623,6 +4667,70 @@ def launch(sv_dir, session=None):
         else:
             open_world(continent, who)
 
+    def chart_characters(enabled):
+        if "characters" not in enabled:
+            return ()
+        from pathlib import Path
+        addons = Path(game_addons) if game_addons else None
+        om = travel.OpenMap(addons)
+        pins = []
+        for name in visible():
+            row = by_name[name]
+
+            def estimate():
+                place = where_is(name)
+                if place:
+                    zone, x, y = place[:3]
+                    mid = outdoor.zone_id(planner["obj"].zones.get(zone))
+                    if mid and x is not None and y is not None:
+                        return travel.to_world(mid, x / 100, y / 100)
+                return om.find(row["zone"]) or om.find(row.get("parent_zone") or row.get("bind"))
+
+            def entrance(instance):
+                doors = outdoor.entrances(the_journal(), addons, instance)
+                if doors:
+                    mid, (x, y, _), _source = doors[0]
+                    return travel.to_world(mid, x, y)
+                origin = recorded_origin(name)
+                if origin:
+                    zone, x, y = origin[0]
+                    mid = outdoor.zone_id(planner["obj"].zones.get(zone))
+                    return travel.to_world(mid, x / 100, y / 100)
+                return next((spot for title, spot, *_ in om.instances
+                             if journal.same_place(title, instance)), None)
+
+            pin = maplayers.character(name, row, positions.get(name), entrance, estimate)
+            if pin:
+                pins.append(pin)
+        return tuple(pins)
+
+    def map_controls(parent, kind, redraw):
+        button = ttk.Menubutton(parent, text="Layers")
+        menu = tk.Menu(button, tearoff=False)
+        button.configure(menu=menu)
+        options = button.options = {}
+
+        def toggle(key):
+            value = options[key].get()
+            maplayers.set_layer(settings, kind, key, value)
+            if kind == "instance" and key == "route" and not value:
+                dj_edit.set(False)
+            save_settings(settings)
+            redraw()
+
+        def sync():
+            enabled = maplayers.layers(settings, kind)
+            for key, var in options.items():
+                var.set(key in enabled)
+
+        menu.configure(postcommand=sync)
+        for key in maplayers.KINDS[kind]:
+            options[key] = tk.BooleanVar(master=button)
+            menu.add_checkbutton(label=maplayers.LABELS[key], variable=options[key],
+                                 command=lambda k=key: toggle(k))
+        sync()
+        button.pack(anchor="w", pady=2)
+
     def open_world(continent=None, who=None):
         import worldmap
         players = [EVERYONE] + visible()
@@ -4638,6 +4746,9 @@ def launch(sv_dir, session=None):
         style = map_style()
         above = zone_above()
         row = dict(by_name.get(who) or {})
+        enabled = maplayers.layers(settings, "world")
+        saved_nodes = loaded.get("gathering", {})
+        pins = chart_characters(enabled)
         cache = zone_state.setdefault("atlas", {})  # replaced on account refresh
         heading = [(title, "head")]
         if continent is not None:
@@ -4655,6 +4766,10 @@ def launch(sv_dir, session=None):
                 cache["reader"] = worldmap.Atlas(sv_dir, game_addons, completed=loaded.get("completed"))
             atlas = cache["reader"]
             zones = atlas.zones(who, row, above)
+            if "gathering" in enabled:
+                from dataclasses import replace
+                zones = {mid: replace(z, skills=gathering.ranges(mid, saved_nodes, short=True))
+                         for mid, z in zones.items()}
             art = None
             if style == "game" and game_addons:
                 try:
@@ -4662,13 +4777,17 @@ def launch(sv_dir, session=None):
                 except Exception:
                     errlog.note()
             recorded = atlas.plan and who in atlas.plan.completed
-            return worldmap.render(atlas, continent, zones, width, style, art), zones, recorded
+            return worldmap.render(atlas, continent, zones, width, style, art, pins, enabled), zones, recorded
 
         def choose(target):
             if not active() or not target:
                 return
             kind, value = target
-            if kind == "continent":
+            if kind == "character":
+                choose_character(value.name, follow=False)
+                select_row(chars_tab, value.name)
+                open_world(continent, value.name)
+            elif kind == "continent":
                 open_world(value, who)
             elif kind == "zone":
                 open_outdoor(zone=outdoor.ZONES[value][0], who=who)
@@ -4717,6 +4836,8 @@ def launch(sv_dir, session=None):
             if personal and not recorded:
                 parts.append(("No completion history · counts assume none done\n", "dim"))
             parts.append(("Estimated levels · recommended quest range\n", "sub"))
+            if "gathering" in enabled:
+                parts.append(("VoidGather · H Herbalism · M Mining · required skills\n", "dim"))
             image_line = 1 + sum(p[0].count("\n") for p in parts)
             parts.append(("\n", None))
             if continent is None:
@@ -4795,7 +4916,9 @@ def launch(sv_dir, session=None):
                 message = hint
                 if target:
                     kind, value = target
-                    if kind == "continent":
+                    if kind == "character":
+                        message = value.hint()
+                    elif kind == "continent":
                         message = worldmap.NAMES[value]
                     elif kind == "zone":
                         message = zones[value].details()
@@ -4808,6 +4931,7 @@ def launch(sv_dir, session=None):
             picture.bind("<Leave>", lambda e: info.configure(text=hint))
             picture.bind("<Button-1>", lambda e: choose(page.hit(e.x, e.y)))
             picture.bind("<MouseWheel>", lambda e: text.yview_scroll(-3 if e.delta > 0 else 3, "units"))
+            map_controls(panel, "world", lambda: open_world(continent, who))
             text.window_create(f"{image_line}.0", window=panel)
             text.configure(state="disabled")
             text.yview_moveto(0)
@@ -4902,7 +5026,7 @@ def launch(sv_dir, session=None):
             j = the_journal() if instance else None
             # Whose flight points to show: the instance's character, else the
             # one picked in the Zones tab.
-            fp_who = who if instance or stop else zone_picked()
+            fp_who = who if who in by_name else (current_character() or zone_picked())
             fp_row = dict(by_name.get(fp_who) or {})
 
             def prepare():
@@ -5015,9 +5139,33 @@ def launch(sv_dir, session=None):
             parts.append(("Open interactive world map\n", "link", ("url", outdoor.web_map(map_id, spot))))
         style = map_style()
 
+        enabled = maplayers.layers(settings, "outdoor")
+        pins = chart_characters(enabled)
+        features = maplayers.notes(quest_book, map_id) if "notes" in enabled else ()
+        if "gathering" in enabled:
+            saved = loaded.get("gathering", {})
+            skills = prof_rows.get(fp_who) if fp_who in by_name else None
+            nodes = tuple(gathering.features(map_id, saved, skills))
+            features += nodes
+            span = gathering.ranges(map_id, saved)
+            parts.append((f"VoidGather · {len(nodes)} spots · {span or 'no known requirements'}\n", "sub"))
+            if nodes:
+                parts.append(((fp_who if fp_who in by_name else "No character") + "   ", None))
+                for key, label in (("red", "too low"), ("orange", "orange"), ("yellow", "yellow"),
+                                   ("green", "green"), ("grey", "grey"), ("unknown", "unknown")):
+                    text.tag_configure("g_" + key, foreground=gathering.COLOURS[key])
+                    parts.append(("● " + label + "  ", "g_" + key))
+                parts.append(("\n", None))
+        target = None
+        if stop and len(stop) > 4 and stop[4] == "Quest notes":
+            target = "notes"
+        elif instance:
+            target = "raids" if any(r[0] == instance for r in instanceref.RAIDS.values()) else "dungeons"
+
         def render(selected, maps=None):
             return travel.draw_map(addons, om, map_id, width, goal, spot[2] if stop and spot else instance or "",
-                                   journey, side, style=selected, game_maps=maps, known=known)
+                                   journey, side, style=selected, game_maps=maps, known=known,
+                                   pins=pins, enabled=enabled, features=features, target_layer=target)
 
         def show(image, ready):
             if not active():
@@ -5034,13 +5182,22 @@ def launch(sv_dir, session=None):
                 caption = "Airship docks · zone coordinates (%) · no coastline data"
             if actual != style:
                 caption += f" ({style.title()} unavailable, showing Clean)"
-            display(parts + [(caption + " • north up\n", None),
-                      ("●", "fp_a"), ("●", "fp_h"), ("●", "fp_n"),
-                      (" flight points (Alliance, Horde, both, grey for the other faction)  "
-                       "■ boats and zeppelins  ◆ other instances  ★ %s  cyan: the walk in\n" %
-                       (spot[2] if stop and spot else "entrance"), None)]
-                    + ([("○ hollow: flight points %s hasn't learned yet\n" % fp_who, None)]
-                       if image.info.get("unknown_fp") else []))
+            legend = []
+            if "flights" in enabled:
+                legend += [("●", "fp_a"), ("●", "fp_h"), ("●", "fp_n"),
+                           (" flight points (Alliance, Horde, both)  ", None)]
+            for key, label in (("boats", "■ boats and zeppelins"), ("notes", "■ quest notes")):
+                if key in enabled and (key != "notes" or any(f.quest for f in features)):
+                    legend.append((label + "  ", "fp_a" if key == "notes" else None))
+            if {"dungeons", "raids"} & enabled:
+                legend.append(("◆ instances  ", None))
+            if goal and (not target or target in enabled):
+                legend.append(("★ " + (spot[2] if stop and spot else "entrance") + "  ", None))
+            if journey and "route" in enabled:
+                legend.append(("cyan walk  ", None))
+            if image.info.get("unknown_fp"):
+                legend.append((f"○ unlearned by {fp_who}", None))
+            display(parts + [(caption + " • north up\n", None)] + legend + [("\n", None)])
             text.tag_configure("fp_a", foreground=travel.FACTION_COLOUR[1])
             text.tag_configure("fp_h", foreground=travel.FACTION_COLOUR[2])
             text.tag_configure("fp_n", foreground=travel.FACTION_COLOUR[3])
@@ -5070,7 +5227,42 @@ def launch(sv_dir, session=None):
             picker.bind("<<ComboboxSelected>>", restyle)
             text.window_create("end", window=picker)
             text.insert("end", "\n")
-            text.image_create("end", image=text.outdoor_photo)
+            panel = ttk.Frame(text)
+            atlas_widgets.extend((picker, panel))
+            picture = tk.Label(panel, image=text.outdoor_photo, bd=0, highlightthickness=0)
+            picture.pack()
+
+            def redraw(person=who):
+                if active():
+                    hide_tip()
+                    nav["stack"].pop()
+                    open_outdoor(zone, instance, person, pick, follow=follow, stop=stop)
+
+            def point(event, click=False):
+                pin = maplayers.hit(image, event.x, event.y)
+                nearby = maplayers.nearby(image, event.x, event.y)
+                quest = next((item.quest for item in nearby if item.quest), None)
+                picture.configure(cursor="hand2" if pin or quest else "arrow")
+                if pin and click:
+                    choose_character(pin.name, follow=False)
+                    select_row(chars_tab, pin.name)
+                    redraw(pin.name)
+                elif pin:
+                    show_tip(event, [pin.hint()])
+                elif quest and click:
+                    hide_tip()
+                    open_quest(quest)
+                elif nearby:
+                    show_tip(event, list(dict.fromkeys(item.label for item in nearby)))
+                else:
+                    hide_tip()
+
+            picture.bind("<Motion>", point)
+            picture.bind("<Leave>", lambda e: hide_tip())
+            picture.bind("<Button-1>", lambda e: point(e, True))
+            picture.bind("<MouseWheel>", lambda e: text.yview_scroll(-3 if e.delta > 0 else 3, "units"))
+            map_controls(panel, "outdoor", redraw)
+            text.window_create("end", window=panel)
             text.configure(state="disabled")
             if style != "game" and game_addons:
                 request_map(lambda maps: maps.available(map_id), update_styles)
@@ -5084,7 +5276,7 @@ def launch(sv_dir, session=None):
             display(parts)
         elif style == "game" and game_addons:
             rich_text(text, parts + [("Loading game map…\n", "dim")])
-            def loaded(image):
+            def map_loaded(image):
                 if not active():
                     return
                 if image is None:
@@ -5092,7 +5284,7 @@ def launch(sv_dir, session=None):
                 else:
                     show(image, image.info.get("map_style") == "game")
 
-            request_map(lambda maps: render("game", maps), loaded)
+            request_map(lambda maps: render("game", maps), map_loaded)
         else:
             fallback()
 
@@ -5468,9 +5660,12 @@ def launch(sv_dir, session=None):
     strategy_source.pack(side="left", fill="x", expand=True, padx=8)
     strategy_columns = ttk.PanedWindow(upper, orient="horizontal")
     strategy_columns.pack(fill="both", expand=True)
-    strategy_map = tk.Canvas(strategy_columns, bg=theme.PANEL, highlightthickness=0,
+    strategy_chart = ttk.Frame(strategy_columns)
+    strategy_map = tk.Canvas(strategy_chart, bg=theme.PANEL, highlightthickness=0,
                              width=240, height=140)
-    strategy_columns.add(strategy_map, weight=3)
+    strategy_columns.add(strategy_chart, weight=3)
+    strategy_map.pack(fill="both", expand=True)
+    map_controls(strategy_chart, "instance", lambda: draw_map())
     list_box = ttk.Frame(strategy_columns)
     strategy_columns.add(list_box, weight=2)
     boss_list = ttk.Treeview(list_box, columns=("number", "boss", "summary"), show="headings",
@@ -5675,6 +5870,9 @@ def launch(sv_dir, session=None):
     route_text.pack(fill="x")
     dj_edit = tk.BooleanVar(value=False)
     def toggle_drawing():
+        if dj_edit.get() and "route" not in maplayers.layers(settings, "instance"):
+            maplayers.set_layer(settings, "instance", "route", True)
+            save_settings(settings)
         entry = picked_entry()
         if entry and dj_edit.get() and map_source(entry["name"]) == "own":
             own = route_entry(entry["name"])
@@ -5733,6 +5931,7 @@ def launch(sv_dir, session=None):
         show_map(e)
     dj_map = tk.Canvas(dj_map_page, bg=theme.PANEL, highlightthickness=0)
     dj_map.pack(side="top", fill="both", expand=True)
+    map_controls(dj_map_page, "instance", lambda: draw_map())
     dj_legend = tk.Label(dj_map_page, bg=theme.BG, fg=theme.TEXT, anchor="w",
                          justify="left", font=theme.font(0))
     dj_legend.pack(side="top", fill="x", padx=4, pady=(2, 2))
@@ -7352,6 +7551,9 @@ def launch(sv_dir, session=None):
         else:
             legs = estimate_route(j, e["name"], floor) if img else []
         r = px(3)
+        enabled = maplayers.layers(settings, "instance")
+        pins = strategies.map_bosses(j, e["name"], floor) if planning else m.get("bosses")
+        legs, transitions, ent, pins = maplayers.floor_layers(enabled, m, legs, pins)
         for pts, ok in legs:
             flat = [c for p in pts for c in at(*p)]
             if len(flat) >= 4:
@@ -7361,20 +7563,19 @@ def launch(sv_dir, session=None):
                                    joinstyle="round", arrow="last",
                                    arrowshape=(px(10), px(12), px(5)),
                                    dash=() if ok else (px(6), px(4)))
-        if stops and not planning and dj_edit.get():
+        if "route" in enabled and stops and not planning and dj_edit.get():
             for n, (x, y) in enumerate(stops, 1):
                 cx, cy = at(x, y)
                 canvas.create_oval(cx - r, cy - r, cx + r, cy + r, fill="#38e1ff",
                                    outline="#000000")
         legend = []
-        for t in m.get("transitions") or ():
+        for t in transitions:
             if t["floor"] == floor:
                 cx, cy = at(t["x"], t["y"])
                 canvas.create_rectangle(cx - px(7), cy - px(7), cx + px(7), cy + px(7),
                                         fill="#e0b000", outline="#000000")
                 canvas.create_text(cx, cy, text=str(t["to"]), fill="#000000",
                                    font=theme.font(-1, True))
-        ent = m.get("entrance")
         if ent and ent["floor"] == floor:
             cx, cy = at(ent["x"], ent["y"])
             canvas.create_oval(cx - px(8), cy - px(8), cx + px(8), cy + px(8),
@@ -7385,8 +7586,7 @@ def launch(sv_dir, session=None):
             cards = encounters(e)
             order = cards if personal else strategies.boss_order(j, e["name"], cards, estimated=forced)
             bosses = {name: (i, cards[name]) for i, name in enumerate(order, 1)}
-        pins = strategies.map_bosses(j, e["name"], floor) if planning else m.get("bosses")
-        for spot in pins or ():
+        for spot in pins:
             if spot["floor"] != floor:
                 continue
             n, b = bosses.get(spot.get("name"), (None, None))
@@ -7427,7 +7627,9 @@ def launch(sv_dir, session=None):
             dj_legend.configure(text=journal.ATLAS_CREDIT + "\n" + "   ".join(legend))
         else:
             dj_legend.configure(text="   ".join(sorted(legend, key=lambda t: (not t.split()[0].isdigit(), int(t.split()[0]) if t.split()[0].isdigit() else 0))))
-        if use_authored:
+        if "route" not in enabled:
+            dj_map_note.configure(text="Route hidden · enable it in Layers.")
+        elif use_authored:
             dj_map_note.configure(text="Journal route" if authored else "No authored path on this floor.")
         elif source == "own" and not personal:
             dj_map_note.configure(text="Draw your route. Tick Draw my own route." if empty_picture else
@@ -10615,10 +10817,17 @@ def launch(sv_dir, session=None):
             alert_back.pack(before=main_split, anchor="w", padx=8)
 
     legacy_page = LegacyPage(notebook, follow_legacy)
+    legacy_page.show_unlisted.set(bool(settings.get("legacy_show_unlisted", False)))
+
+    def remember_unlisted(*_args):
+        settings["legacy_show_unlisted"] = legacy_page.show_unlisted.get()
+        save_settings(settings)
+
+    legacy_page.show_unlisted.trace_add("write", remember_unlisted)
     notebook.add(legacy_page, text="Legacy")
     add_help(legacy_page, "Account Legacy",
              "Update ForeverAltStatus to 1.6.0, log in and log out or /reload, then press F5. "
-             "The client lists one reward set. Listed only hides other variants. A plus means "
+             "The client lists one reward set. Show unlisted reveals the other variants. A plus means "
              "the record is incomplete. Missing points are never treated as zero.")
     add_help(legacy_page, "Quickest points next",
              "Click a heading to sort within groups. The shortlist follows your filters. "
@@ -10656,7 +10865,8 @@ def launch(sv_dir, session=None):
         except (OSError, ValueError):
             legacy_page.info.configure(text="Legacy catalogue unavailable. Restore data/legacy and refresh.")
             return
-        instances = {e["name"]: False for e in dungeon_list()}
+        dungeons = dungeon_list()
+        instances = {e["name"]: False for e in dungeons}
         instances.update({r[0]: True for r in instanceref.RAIDS.values()})
         account = legacy_account.get()
         people = {name: by_name[name] for name in visible() if by_name[name]["account"] == account}
@@ -10668,6 +10878,14 @@ def launch(sv_dir, session=None):
             else:
                 state["backups"] = altdata.legacy_backups(sv_dir)
         rows = legacy.challenges(data, state, people, prof_rows, factions, instances)
+        plan = quest_planner() if state.get("achievements") else None
+        if plan:
+            def quest_zone(qid):
+                quest = plan.db._safe("Quest-%d-S" % qid)
+                return plan.zones.get(quest.get(17)) if isinstance(quest, dict) else None
+
+            ranges = {e["name"]: e["levels"][1:] for e in dungeons}
+            legacy.dungeon_evidence(rows, people, plan.completed, quest_zone, ranges)
         legacy_page.load(rows, state, f"{source} {data['snapshot']}", people)
         legacy_dirty = False
 
@@ -11794,6 +12012,9 @@ def launch(sv_dir, session=None):
         if nav["open"] and nav["stack"]:
             key, _, reopen = nav["stack"][-1]
             if key[0] == "quest" and not any(getattr(w, "form", None) is not None for w in atlas_widgets):
+                nav["stack"].pop()
+                reopen()
+            elif key[0] in ("levelling", "outdoor"):
                 nav["stack"].pop()
                 reopen()
             elif key[0] == "world":

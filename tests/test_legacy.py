@@ -258,6 +258,20 @@ class PageTests(unittest.TestCase):
         if self.errors:
             raise self.errors[0]
 
+    def test_unlisted_opt_in(self):
+        data = legacydata.parse(SOURCE)
+        state = {"listed": {1: True}, "achievements": {
+            1: {"name": "Dungeon", "points": 5, "done": True},
+            2: {"name": "Dungeon", "points": 5, "done": True}}}
+        self.page.load(legacy.challenges(data, state), state, "Sample")
+        self.settle()
+        self.assertTrue(self.page.tree.exists("1"))
+        self.assertFalse(self.page.tree.exists("2"))
+        self.page.only.invoke()
+        self.settle()
+        self.assertTrue(self.page.tree.exists("2"))
+        self.assertIn("5 / 5", self.page.score.cget("text"))
+
     def test_no_data_filter_sort_collapse_and_keyboard_link(self):
         page = self.page
         page.load(legacy.challenges(legacydata.parse(SOURCE), {}), {}, "Bundled")
