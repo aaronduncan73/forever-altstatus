@@ -4,7 +4,7 @@
 
 - Gathering data can grow: tools/make_voidgather.py reviews your own VoidGather gathers and
   guildmates' exported spots, and adds approved ones to the bundled map data
-  (docs/voidgather-maintainer.md). Guildmates use tools/export_voidgather.py (docs/voidgather-export.md).
+  (docs/voidgather-maintainer.md). Guildmates use the kit in kits/Forever-Gather-Exporter.zip (docs/voidgather-export.md).
 - Characters: Parked shows the zone (and town when known), e.g. "Lion's Pride Inn, Goldshire,
   Elwynn Forest"; sorts by zone; hover shows the full place when the column is clipped.
 - Legacy: unlisted copies of each challenge are hidden by default ("Show unlisted" brings them back);

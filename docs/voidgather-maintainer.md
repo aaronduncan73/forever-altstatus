@@ -37,8 +37,8 @@ When changing the upstream pin, review licence and attribution, update the cover
 
 # Make a contributor kit
 
-After committing, create a source-only ZIP using the files from the same revision. The included project and upstream licences travel with it.
+The current kit is `kits/Forever-Gather-Exporter.zip`; guildmates can download it from GitHub. Rebuild it whenever the exporter, its docs or `data/voidgather` change. After committing, create a source-only ZIP using the files from the same revision. The included project and upstream licences travel with it.
 
 ```powershell
-git archive --format=zip --output=../Forever-Gather-Exporter.zip HEAD LICENSE docs/voidgather-export.md tools/export_voidgather.py luasv.py outdoor.py journal.py routeorder.py data/voidgather
+git archive --format=zip --output=kits/Forever-Gather-Exporter.zip HEAD LICENSE docs/voidgather-export.md tools/export_voidgather.py luasv.py outdoor.py journal.py routeorder.py data/voidgather
 ```

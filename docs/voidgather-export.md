@@ -1,5 +1,7 @@
 # Contribute gathering locations
 
+Download `kits/Forever-Gather-Exporter.zip` from the forever-altstatus repository and extract it.
+
 Use Python 3.12 and the files in this kit or the Forever Alt Status source tree. After logging out of WoW Forever, open PowerShell in the extracted folder and replace the sample path with your own. The input is the account **SavedVariables** file from the Forever client.
 
 ```powershell
