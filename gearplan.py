@@ -1419,6 +1419,8 @@ class ZoneXP:
         self.db = db or QuestieDB(sv_dir)
         self.zones = zones if zones is not None else zone_names(sv_dir)
         support = addon_file(sv_dir, "QuestieDB", "support", "Forever")
+        import voidquest
+        self.rules = voidquest.rules(addon_file(sv_dir, "VoidQuest", "ForeverRules.lua"))
         self.base_xp = {}
         for name in ("xpDB-classic.lua", "xpDB-traces.lua"):     # traces win
             for qid, lvl, xp in _lua_pairs(os.path.join(support, "QuestXP", name),
@@ -1559,7 +1561,7 @@ class ZoneXP:
 
     def plan_route(self, cls, race, level, done, in_log, pace=None, where=None,
                    rewards=None, above=3, stops=5, budget=240, finished=None,
-                   journey=None):
+                   journey=None, skills=None, reputations=None, spells=None, factions=None):
         """What to do next, as a route of stops: each stop is a cluster of
         quests close together in one zone, picked for the most XP per hour
         (your own quest times from `pace`, travel to it from where the last
@@ -1582,7 +1584,10 @@ class ZoneXP:
         is attached to the hub as "journey" for directions."""
         self.quests()
         rewards = rewards or {}
+        if getattr(self, "rules", None):
+            self = self.route_view(in_log, skills, reputations, spells, factions)
         todo, counted = self._open_quests(cls, race, level, done, above)
+        blocked = self.blocked(todo, level, done, in_log, rewards, where, cls, race)
         done = set(done)
         in_log = {q for q in in_log if q not in done and q in self._all}
         follow = self.needed_by()
@@ -1644,6 +1649,9 @@ class ZoneXP:
                                                   -e["xp"] / e["minutes"]))
                 kept, total = [], 0.0
                 for e in hub["quests"]:
+                    if e["status"] != "log" and any(
+                            self.conflict(e["id"], other["id"]) for other in kept):
+                        continue
                     if e["status"] == "log" or total + e["minutes"] <= self.STOP_MINUTES:
                         kept.append(e)
                         total += e["minutes"]
@@ -1695,7 +1703,7 @@ class ZoneXP:
             elapsed += best["minutes"] + best["travel"]
             if elapsed >= budget:
                 break
-        return {"stops": route, "others": others, "dungeon": dungeon}
+        return {"stops": route, "others": others, "dungeon": dungeon, "blocked": blocked}
 
     STOP_MINUTES = 45        # most quest time in one stop (besides the log)
     HUB_RADIUS = 15          # map percent: quests this close are one stop
@@ -2026,8 +2034,67 @@ class ZoneXP:
         xp_level, base = self.base_xp.get(qid, (q["level"], 0))
         return quest_xp(base, xp_level or q["level"], max(level, q["req"]))
 
+    def route_view(self, active, skills=None, reps=None, spells=None, names=None):
+        """Keep the character's snapshot out of shared zone and dungeon caches."""
+        from copy import copy
+        import voidquest
+        self.quests()
+        view = copy(self)
+        view._all = self._all.copy()
+        view._needed_by = view._followers = None
+        view._active = set(active)
+        for qid, rule in self.rules.items():
+            if qid in self._all:
+                entry = voidquest.merge_rule(self._all[qid], rule)
+                entry["gate"] = voidquest.requirements(
+                    rule, skills or {}, reps or {}, spells or (), names or {})
+                view._all[qid] = entry
+        view._quests = {qid: view._all[qid] for qid in self._quests}
+        return view
+
+    def conflict(self, a, b):
+        def excludes(i, j):
+            q = self._all[i]
+            return j in (q.get("exclusive") or ()) or j == q.get("breadcrumb_for")
+        return excludes(a, b) or excludes(b, a)
+
+    def blocked(self, todo, level, done, active, rewards, where, cls, race):
+        """A few useful future stops. Each reason is (label, optional quest ID)."""
+        if not todo:
+            return []
+        fits = self._fits(cls, race)
+        rows = []
+        for qid, q in todo.items():
+            if qid in active or (q["req"] <= level and self.ready(q, done)):
+                continue
+            reasons = []
+            if q["req"] > level:
+                reasons.append((f"level {q['req']}", None))
+            if q.get("gate"):
+                reasons.append((q["gate"], None))
+            required = [*(q["pre_all"] or ()), q["parent"], q["start_with"]]
+            alternatives = q["pre_any"] or ()
+            if alternatives and not any(i in done for i in alternatives):
+                choices = [i for i in alternatives if i in active or fits(i) or i not in self._all]
+                if not choices:
+                    continue
+                required.append(min(choices, key=lambda i: i not in active))
+            for pre in dict.fromkeys(required):
+                if pre and pre not in done:
+                    reasons.append((self._all.get(pre, {}).get("name") or f"quest {pre}", pre))
+            if not reasons:
+                continue
+            local = bool(where and self.top_zone(q["zone"]) == where[0])
+            score = (not local, -rewards.get(qid, 0), abs(q["level"] - level), len(reasons), qid)
+            rows.append((score, (qid, q["name"], reasons)))
+        return [row for _, row in sorted(rows)[:3]]
+
     def ready(self, q, done):
         """True when a quest's prerequisites are all handed in."""
+        if q.get("gate") or q.get("until") in done or q.get("breadcrumb_for") in done:
+            return False
+        if any(x in done for x in q.get("exclusive") or ()):
+            return False
         if q["pre_all"] and not all(x in done for x in q["pre_all"]):
             return False
         if q["pre_any"] and not any(x in done for x in q["pre_any"]):
@@ -2059,7 +2126,10 @@ class ZoneXP:
                 continue
             if self.db.other_faction(qid, horde):
                 continue
-            if any(x in done for x in (q["exclusive"] or ())):
+            active = getattr(self, "_active", ())
+            if q.get("gate") is False or q["breadcrumb_for"] in active:
+                continue
+            if any(x in done or x in active for x in (q["exclusive"] or ())):
                 continue
             if any(x and x in done for x in (q["next"], q["until"], q["breadcrumb_for"])):
                 continue
@@ -2071,6 +2141,8 @@ class ZoneXP:
             changed = False
             for qid, q in todo.items():
                 if qid in counted:
+                    continue
+                if q.get("gate"):
                     continue
                 if q["pre_all"] and not all(x in reach for x in q["pre_all"]):
                     continue

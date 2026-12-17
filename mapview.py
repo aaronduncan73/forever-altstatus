@@ -1,0 +1,233 @@
+"""An in-window map lens. Only zoom changes the raster, panning moves canvas items."""
+from collections import OrderedDict
+import tkinter as tk
+from tkinter import ttk
+
+import theme
+
+
+def zone_box(bounds, zone):
+    """Zone rectangle in fractions of the rendered frame, including its margins."""
+    c, s, e, n, w = bounds
+    continent, south, east, north, west = zone
+    if continent != c or w <= e or n <= s:
+        raise ValueError("Invalid zone frame")
+    return (w - west) / (w - e), (n - north) / (n - s), (west - east) / (w - e), (north - south) / (n - s)
+
+
+def coordinates(x, y, box, zone=(0, 0, 1, 1)):
+    """Game percentages, or image-relative percentages for a floor or diagram."""
+    if not box:
+        return ""
+    left, top, width, height = box
+    if width <= 0 or height <= 0:
+        return ""
+    u, v = (x - left) / width, (y - top) / height
+    a, b, w, h = zone
+    if not (0 <= u <= 1 and 0 <= v <= 1 and w > 0 and h > 0):
+        return ""
+    x, y = (u - a) / w, (v - b) / h
+    if not (-1e-9 <= x <= 1.000000001 and -1e-9 <= y <= 1.000000001):
+        return ""
+    return f"{max(0, x) * 100:.1f}, {max(0, y) * 100:.1f}"
+
+
+class Latest:
+    """One pending timer, no trailing coordinate after Leave or widget destruction."""
+
+    def __init__(self, widget, callback):
+        self.widget, self.callback = widget, callback
+        self.job = None
+
+    def put(self, event):
+        self.event = event
+        if self.job is None:
+            self.job = self.widget.after(33, self.flush)
+
+    def flush(self):
+        self.job = None
+        self.callback(self.event)
+
+    def cancel(self, _=None):
+        if self.job is not None:
+            self.widget.after_cancel(self.job)
+            self.job = None
+
+
+def track(widget, label, locate, hover=None):
+    def update(event):
+        value = locate(event.x, event.y)
+        if value != label.cget("text"):
+            label.configure(text=value)
+        if hover:
+            hover(event)
+
+    latest = Latest(widget, update)
+
+    def leave(event):
+        latest.cancel()
+        label.configure(text="")
+
+    widget.bind("<Motion>", latest.put, add="+")
+    widget.bind("<Leave>", leave, add="+")
+    widget.bind("<Destroy>", latest.cancel, add="+")
+    return latest
+
+
+def floor_scene(canvas, box):
+    """Freeze only the visible vectors, including personalised routes and boss numbers."""
+    left, top, w, h = box
+    scene = []
+    for item in canvas.find_all():
+        kind = canvas.type(item)
+        if kind not in ("oval", "rectangle", "text", "line", "polygon"):
+            continue
+        xy = canvas.coords(item)
+        points = [(x-left)/w if i % 2 == 0 else (x-top)/h for i, x in enumerate(xy)]
+        options = {key: canvas.itemcget(item, key) for key in canvas.itemconfigure(item)
+                   if key in ("fill", "outline", "width", "font", "text", "arrow", "arrowshape",
+                              "capstyle", "joinstyle", "dash", "anchor")}
+        scene.append((kind, points, options))
+    return scene
+
+
+def close(root):
+    view = getattr(root, "_large_map", None)
+    if view is not None:
+        view.close()
+        return True
+    return False
+
+
+class LargeMap(ttk.Frame):
+    def __init__(self, root, title, load, scene=(), unit="Zone"):
+        close(root)
+        super().__init__(root, padding=8)
+        root._large_map = self
+        self.previous = root.focus_get()
+        self.place(relwidth=1, relheight=1)
+        self.lift()
+        controls = ttk.Frame(self)
+        controls.pack(fill="x", pady=(0, 6))
+        ttk.Button(controls, text="‹ Back", command=self.close).pack(side="left")
+        self.fit = ttk.Button(controls, text="Fit", command=lambda: self.zoom(0))
+        self.fit.pack(side="right")
+        self.readout = ttk.Label(controls, width=15, foreground=theme.GOLD)
+        self.readout.pack(side="right")
+        ttk.Label(controls, text=unit + "  ").pack(side="right")
+        ttk.Label(controls, text=title, font=theme.font(1, True)).pack(side="left", padx=12)
+        self.help = ttk.Label(self, text="Loading map…")
+        self.help.pack(side="bottom", fill="x", pady=(6, 0))
+        self.canvas = tk.Canvas(self, bg=theme.PANEL, highlightthickness=0, cursor="crosshair")
+        self.canvas.pack(fill="both", expand=True)
+        self.canvas.focus_set()
+        self.box = self.pin = self.press = self.image = None
+        self.scene, self.cache, self.step = scene, OrderedDict(), 0
+        self.latest = track(self.canvas, self.readout, self.locate)
+        self.canvas.bind("<MouseWheel>", self.wheel)
+        self.canvas.bind("<Button-4>", self.wheel)
+        self.canvas.bind("<Button-5>", self.wheel)
+        self.canvas.bind("<Button-1>", self.start)
+        self.canvas.bind("<B1-Motion>", self.drag)
+        self.canvas.bind("<ButtonRelease-1>", self.release)
+        self.canvas.bind("<Button-3>", self.drop)
+        self.canvas.bind("<Escape>", lambda _: (self.close(), "break")[1])
+        self.canvas.bind("<Configure>", self.resize)
+        load(self.loaded)
+
+    def close(self):
+        self.master._large_map = None
+        self.cache.clear()
+        self.destroy()
+        if self.previous and self.previous.winfo_exists():
+            self.previous.focus_set()
+
+    def loaded(self, result):
+        if not self.winfo_exists():
+            return
+        if not result:
+            self.help.configure(text="Map unavailable. Use Back to return.")
+            return
+        self.image, self.zone = result
+        self.help.configure(text="Wheel to zoom   ·   Drag to pan   ·   Click to copy   ·   Right-click to pin   ·   Esc to return")
+        self.update_idletasks()
+        self.zoom(0)
+
+    def locate(self, x, y):
+        return coordinates(x, y, self.box, self.zone) if self.box else ""
+
+    def resize(self, event):
+        if self.box and self.step == 0:
+            self.zoom(0)
+
+    def wheel(self, event):
+        if self.box:
+            delta = 1 if event.delta > 0 or event.num == 4 else -1
+            self.zoom(max(0, min(7, self.step + delta)), event.x, event.y)
+            self.latest.put(event)
+        return "break"
+
+    def zoom(self, step, x=None, y=None):
+        from PIL import Image, ImageTk
+        if self.image is None:
+            return
+        cw, ch = self.canvas.winfo_width(), self.canvas.winfo_height()
+        iw, ih = self.image.size
+        scale = min(min(cw/iw, ch/ih) * 1.35**step, (12_000_000 / (iw*ih))**.5)
+        w, h = max(1, round(iw * scale)), max(1, round(ih * scale))
+        if self.box and x is not None:
+            a, b, old_w, old_h = self.box
+            if (old_w, old_h) == (w, h):
+                return
+            left, top = x - (x-a)*w/old_w, y - (y-b)*h/old_h
+        else:
+            left, top = (cw-w)/2, (ch-h)/2
+        self.box, self.step = (left, top, w, h), step
+        key = w, h
+        if key not in self.cache:
+            if len(self.cache) >= 3:
+                self.cache.popitem(last=False)
+            self.cache[key] = ImageTk.PhotoImage(self.image.resize(key, Image.Resampling.LANCZOS),
+                                                 master=self.canvas)
+        self.cache.move_to_end(key)
+        self.canvas.delete("all")
+        self.canvas.create_image(left, top, anchor="nw", image=self.cache[key])
+        for kind, points, options in self.scene:
+            coords = [left + p*w if i % 2 == 0 else top + p*h for i, p in enumerate(points)]
+            getattr(self.canvas, "create_" + kind)(*coords, **options)
+        self.draw_pin()
+
+    def start(self, event):
+        if self.box:
+            self.press = event.x, event.y, self.box
+
+    def drag(self, event):
+        if not self.press:
+            return
+        x, y, (left, top, w, h) = self.press
+        a, b = left + event.x-x, top + event.y-y
+        self.canvas.move("all", a-self.box[0], b-self.box[1])
+        self.box = a, b, w, h
+        self.latest.put(event)
+
+    def release(self, event):
+        if self.press and abs(event.x-self.press[0]) + abs(event.y-self.press[1]) < 4:
+            value = self.locate(event.x, event.y)
+            if value:
+                self.clipboard_clear()
+                self.clipboard_append(value)
+                self.help.configure(text="Copied " + value + "   ·   Wheel to zoom   ·   Drag to pan   ·   Right-click to pin")
+        self.press = None
+
+    def drop(self, event):
+        if self.locate(event.x, event.y):
+            a, b, w, h = self.box
+            self.pin = (event.x-a)/w, (event.y-b)/h
+            self.draw_pin()
+
+    def draw_pin(self):
+        self.canvas.delete("pin")
+        if self.pin:
+            left, top, w, h = self.box
+            x, y = left + self.pin[0]*w, top + self.pin[1]*h
+            self.canvas.create_oval(x-7, y-7, x+7, y+7, fill="#ffbf31", outline="#241900", width=2, tags="pin")

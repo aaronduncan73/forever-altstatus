@@ -50,6 +50,7 @@ import theme                                            # noqa: E402
 import widgets                                          # noqa: E402
 import errlog                                           # noqa: E402
 import journal                                          # noqa: E402
+import gearsets                                         # noqa: E402
 import companion                                        # noqa: E402
 import instanceref
 import identity                                         # noqa: E402
@@ -189,7 +190,7 @@ def pick_account(parent, folders):
     return picked["path"]
 
 
-def choose_sv(parent, start=None):
+def choose_sv(parent, start=None, missing=None):
     """Folder picker for the WoW install. Any folder from the WoW folder down
     to SavedVariables works. -> SavedVariables folder, or None if cancelled.
     Says so (and returns None) when the folder has no Altoholic data."""
@@ -200,11 +201,14 @@ def choose_sv(parent, start=None):
             title="Choose your World of Warcraft folder")
         if not folder:
             return None
-        found = altstatus.resolve_sv(folder)
+        found = [p for p in altstatus.resolve_sv(folder) if sv_usable(p)]
         if len(found) == 1:
             return found[0]
         if found:
             return pick_account(parent, found)
+        if missing:
+            missing(folder)
+            return None
         again = messagebox.askretrycancel(
             "No WoW Forever data there", parent=parent,
             message="There's no Altoholic data in\n%s\n\n"
@@ -217,7 +221,12 @@ def choose_sv(parent, start=None):
 
 
 def sv_usable(sv_dir):
-    return bool(sv_dir) and os.path.exists(os.path.join(sv_dir, "DataStore_Characters.lua"))
+    if not sv_dir:
+        return False
+    try:
+        return os.path.getsize(os.path.join(sv_dir, "DataStore_Characters.lua")) > 0
+    except OSError:
+        return False
 
 
 def remember_sv(sv_dir):
@@ -238,6 +247,11 @@ def set_windows_app_id():
             ctypes.OleDLL("shell32").SetCurrentProcessExplicitAppUserModelID(app_id)
         except OSError:
             errlog.note()
+
+
+def altoholic_page():
+    import webbrowser
+    webbrowser.open(companion.ALTOHOLIC_PAGE)
 
 
 def first_run(sv_dir=None):
@@ -270,12 +284,48 @@ def first_run(sv_dir=None):
     picked = {"path": None}
 
     def choose():
-        found = choose_sv(root)
+        found = choose_sv(root, missing=show_install)
         if found:
             picked["path"] = found
             root.destroy()
+    guidance = ttk.Label(frame, wraplength=540, justify="left")
+    guidance.pack(anchor="w", pady=6)
+    location = [sv_dir]
+
+    def show_install(folder):
+        game = os.path.join(folder, "_forever_")
+        if not os.path.isdir(game):
+            game = folder
+            # The chooser also accepts WTF, Account and a SavedVariables path.
+            for _ in range(4):
+                if os.path.basename(game).casefold() == "_forever_" or os.path.isdir(os.path.join(game, "Interface")):
+                    break
+                game = os.path.dirname(game)
+            else:
+                game = folder
+        location[0] = os.path.join(game, "WTF", "Account", "*", "SavedVariables")
+        check()
+
+    def check(event=None):
+        path = location[0]
+        if path:
+            found = [p for p in altstatus.resolve_sv(os.path.dirname(os.path.dirname(path))) if sv_usable(p)]
+            if found:
+                picked["path"] = found[0] if len(found) == 1 else pick_account(root, found)
+                if picked["path"]:
+                    root.destroy()
+                return
+        info = companion.altoholic(path)
+        guidance.configure(text=info["message"] + "\n" + info["hint"])
+
+    if sv_dir:
+        info = companion.altoholic(sv_dir)
+        guidance.configure(text=info["message"] + "\n" + info["hint"])
+    root.bind("<F5>", check)
     buttons = ttk.Frame(frame)
     buttons.pack(fill="x")
+    ttk.Button(buttons, text="Open download page", command=altoholic_page).pack(side="left", padx=4)
+    ttk.Button(buttons, text="Check again", command=check).pack(side="left", padx=4)
     ttk.Button(buttons, text="Choose folder...", command=choose).pack(side="left")
     ttk.Button(buttons, text="Quit", command=root.destroy).pack(side="right")
     root.update_idletasks()
@@ -713,6 +763,7 @@ def launch(sv_dir, session=None):
             "Everything else in altstatus.py works without it.")
 
     import datetime as dt
+    import mapview
 
     # Everything read from disk lives in these names. Refresh rebinds them
     # (nonlocal), and the fill_* functions look them up each time they run.
@@ -1040,7 +1091,28 @@ def launch(sv_dir, session=None):
                            bags.get(name), prof_rows.get(name) or {}, rank_hint,
                            open_training, open_rank, trainer_data)
 
-    addon_notice = CompanionNotice(update_bar, sv_dir, say, session if session is not None else {})
+    if session is None:
+        session = {}
+    addon_notice = CompanionNotice(update_bar, sv_dir, say, session)
+
+    def defer_required():
+        session["altoholic_later"] = True
+        update_bar.clear(update_bar.REQUIRED)
+
+    def check_required(manual=False):
+        if manual:
+            session.pop("altoholic_later", None)
+        elif session.get("altoholic_later"):
+            return
+        info = companion.altoholic(sv_dir)
+        if info["state"] == "installed":
+            update_bar.clear(update_bar.REQUIRED)
+            if manual:
+                say(info["message"])
+            return
+        actions = [("Open download page", altoholic_page), ("Check again", partial(check_required, True)),
+                   ("Not now", defer_required)]
+        update_bar.show(update_bar.REQUIRED, info["message"], actions, hint=info["hint"])
 
     def install_companion():
         addon_notice.install(menu=True)
@@ -1144,9 +1216,13 @@ def launch(sv_dir, session=None):
              "ahead you choose, for the role picked for this character.")
     notebook.add(equip_frame, text="Equipment")
 
-    chooser = tk.Listbox(equip_frame, width=18, exportselection=False,
+    gear_people = ttk.Frame(equip_frame)
+    gear_people.pack(side="left", fill="y", padx=(0, 10), pady=4)
+    ttk.Button(gear_people, text="Gear sets", command=lambda: open_sets(picked_character())).pack(
+        fill="x", pady=(0, 4))
+    chooser = tk.Listbox(gear_people, width=18, exportselection=False,
                          activestyle="none")
-    chooser.pack(side="left", fill="y", padx=(0, 10), pady=4)
+    chooser.pack(fill="y", expand=True)
 
     # The paper doll gets a dark backdrop, like the armory: Blizzard's quality
     # colours are chosen for a dark background, and common (white) items are
@@ -1562,6 +1638,8 @@ def launch(sv_dir, session=None):
             choose_character(name)
             if focus["equip"] != name:
                 show_character(name)
+                if nav["open"] and nav["stack"] and nav["stack"][-1][0][0] == "sets":
+                    open_sets(name, replace=True)
 
     chooser.bind("<<ListboxSelect>>", on_pick)
 
@@ -2692,7 +2770,7 @@ def launch(sv_dir, session=None):
         _key, _title, reopen = stack.pop()
         reopen()
 
-    root.bind("<Escape>", close_drawer)
+    root.bind("<Escape>", lambda _: mapview.close(root) or close_drawer())
     root.bind("<Alt-Left>", lambda e: drawer_back())
 
     def detail_window(key, title, reopen):
@@ -2790,6 +2868,130 @@ def launch(sv_dir, session=None):
         text.insert("1.0 + 1 chars", "  ")
         text.configure(state="disabled")
 
+    def set_summary(who, item):
+        found = [s for s in gearsets.catalogue() if any(p[0] == item for p in s[6])]
+        if not found or who not in by_name:
+            return []
+        stock = gearsets.holdings(who, equipment, items)
+        parts = [("\nGear sets · " + who + "\n", "sub")]
+        for row in found:
+            parts.append((gearsets.label(row), "link", ("call", partial(open_sets, who, gearsets.label(row)))))
+            parts.append(("  ·  " + gearsets.progress(row, stock) + "\n", "dim"))
+            for piece in row[6]:
+                if stock.get(piece[0]):
+                    parts.append((piece[2] + " · " + stock[piece[0]] + "\n", "gain"))
+        return parts
+
+    def set_boss(place, boss):
+        plan = quest_planner()
+        raids = instanceref.raid_entries(the_journal(), plan.dungeons if plan else ())
+        matches = [e for e in dungeon_list() + raids if journal.same_place(e["name"], place)]
+        if not matches:
+            say("No journal entry for " + place)
+            return
+        entry = next((e for e in matches if any(b["name"] == boss for b in bosses_of(e))), matches[0])
+        close_drawer()
+        open_dungeon_named(entry["name"], bool(entry.get("raid")))
+        if picked_entry():
+            names = [b["name"] for b in bosses_of(picked_entry())]
+            dungeon_state["boss"] = boss if boss in names else next(
+                (n for n in names if boss in n or n in boss), None)
+            if dungeon_state["boss"]:
+                show_bosses(picked_entry())
+                dj_pages.select(dj_boss_page)
+                if dj_boss_tab.tree.selection():
+                    dj_boss_tab.tree.see(dj_boss_tab.tree.selection()[0])
+            else:
+                dj_pages.select(dj_over_box)
+                say(f"{boss} is not listed separately in {entry['name']}.")
+
+    def set_vendor(who, name):
+        db, zones = questie_db()
+        if not db:
+            say("Install QuestieDB to locate " + name)
+            return
+        cache = planner.setdefault("nearby", {})
+        if "set_npcs" not in cache:
+            names = defaultdict(list)
+            for key in db.npc_meta:
+                if key.startswith("Npc-") and key.endswith("-S") and key[4:-2].isdigit():
+                    npc = int(key[4:-2])
+                    names[db.npc(npc).get(1)].append(npc)
+            cache["set_npcs"] = names
+        access = access_for(who)
+        places = access.vendors(db, zones, cache["set_npcs"].get(name, ()))
+        if not places:
+            say("No reachable location recorded for " + name)
+            return
+        place = access.visit(places[0])
+        stop = place["x"] * 100, place["y"] * 100, place["journey"], name, "Gear sets"
+        open_outdoor(zone=place["zone"], who=who, stop=stop)
+
+    def open_sets(who, selected=None, all_classes=False, replace=False):
+        if who not in by_name:
+            close_drawer()
+            return
+        cls = by_name[who]["class"]
+        choices = gearsets.choices(None if all_classes else cls)
+        if selected and not replace and not any(gearsets.label(s) == selected for s in choices):
+            choices, all_classes = gearsets.choices(None), True
+        stock = gearsets.holdings(who, equipment, items)
+        choices.sort(key=lambda s: not any(stock.get(p[0]) for p in s[6]))
+        row = next((s for s in choices if gearsets.label(s) == selected), choices[0] if choices else None)
+        selected = gearsets.label(row) if row else ""
+        key = ("sets", who, selected, all_classes)
+        if replace and nav["stack"] and nav["stack"][-1][0][0] == "sets":
+            nav["stack"].pop()
+        text = detail_window(key, "Gear sets · " + who, partial(open_sets, *key[1:]))
+        if text is None:
+            return
+        if not row:
+            rich_text(text, [("Gear set catalogue unavailable.\n", "dim")])
+            return
+        parts = [(f"Gear sets  ·  {who}\n", "head"), ("\n", ""),
+                 (selected + "\n", "sub"), (gearsets.progress(row, stock) + "  ·  ", "gain"),
+                 (row[5] or "All classes", "dim"), ("\n", "")]
+        db, _ = questie_db()
+        for item, slot, name, quality, *codes in row[6]:
+            slot = slot.removeprefix("INVTYPE_").replace("WEAPONMAINHAND", "Main hand").replace(
+                "WEAPONOFFHAND", "Off hand").title()
+            parts.extend([("\n" + slot + "  ·  ", "dim"), (name, "", ("item", item)),
+                          ("  ·  " + stock.get(item, "missing") + "\n", "gain" if stock.get(item) else "warn")])
+            count = 0
+            for code in codes:
+                source = gearsets.source(code, faction_of(who))
+                if not source:
+                    continue
+                count += 1
+                label, target = source
+                if not target:
+                    parts.append((label + "\n", "dim"))
+                    continue
+                if target[0] == "boss":
+                    target = ("call", partial(set_boss, *target[1:]))
+                elif target[0] == "npc":
+                    target = ("call", partial(set_vendor, who, target[1]))
+                elif target[0] == "quest" and db:
+                    title = db._small(f"Quest-{target[1]}-S").get(1)
+                    if title:
+                        label += " · " + title
+                parts.append((label, "link", target))
+                parts.append(("\n", ""))
+            if not count:
+                parts.append(("No source recorded for this faction.\n", "dim"))
+        parts.append(("\n" + voidquest.CREDIT + "  ·  ForeverGearSets\n", "dim"))
+        rich_text(text, parts)
+        controls = ttk.Frame(text)
+        pick = ttk.Combobox(controls, width=28, values=list(map(gearsets.label, choices)), state="readonly")
+        pick.set(selected)
+        pick.pack(anchor="w")
+        pick.bind("<<ComboboxSelected>>", lambda _: open_sets(who, pick.get(), all_classes, True))
+        ttk.Button(controls, text="Only " + cls if all_classes else "All classes",
+                   command=partial(open_sets, who, selected, not all_classes, True)).pack(anchor="w", pady=3)
+        text.configure(state="normal")
+        text.window_create("2.0", window=controls)
+        text.configure(state="disabled")
+
     def open_item(item_id):
         """A window with an item's full details; Wowhead link at the foot."""
         text = detail_window(("item", item_id), item_name(item_id),
@@ -2801,6 +3003,7 @@ def launch(sv_dir, session=None):
         lines = item_lines(item_id)
         parts = [(lines[0] + "\n", "q")]
         parts += [(line + "\n", "") for line in lines[1:]]
+        parts += set_summary(detail_who(), item_id)
         parts += item_research(item_id)
         parts += [("\n", ""), ("Open on Wowhead", "", ("url", WOWHEAD_ITEM_PAGE % item_id)),
                   ("  (its View in 3D button shows what it looks like)", "dim")]
@@ -2923,6 +3126,8 @@ def launch(sv_dir, session=None):
             parts.append(("Enchanted: %s\n" % (item["enchant_name"]
                                                or "enchant %d" % item["enchant"]), "ench"))
         parts.append(("\nWorn by %s in the %s slot.\n" % (who, SLOT_NAMES[slot_id]), "dim"))
+
+        parts += set_summary(who, item_id)
 
         # The best upgrades already found for this slot, if Find upgrades ran.
         row = by_name.get(who) or {}
@@ -3325,7 +3530,9 @@ def launch(sv_dir, session=None):
                                   rewards, above=zone_above(),
                                   finished={q for q, v in (quest_progress.get(who) or {})
                                             .items() if v == 1},
-                                  journey=journeys_for_route)
+                                  journey=journeys_for_route, skills=prof_rows.get(who),
+                                  reputations=reps.get(who), spells=row.get("known_spells"),
+                                  factions=factions)
         except Exception as err:
             errlog.note()
             rich_text(text, [("What next for %s\n" % who, "head"),
@@ -3349,6 +3556,17 @@ def launch(sv_dir, session=None):
             parts.append(("Level %d. Starting from %s.\n" % (row["level"], origin), "dim"))
         else:
             parts.append(("Level %d.\n" % row["level"], "dim"))
+
+        if route.get("blocked"):
+            parts.append(("\nComing up  ·  quest requirements\n", "sub"))
+            for qid, name, reasons in route["blocked"]:
+                parts.append((name, "", ("quest", qid)))
+                parts.append(("\nUnlocks after ", "dim"))
+                for index, (label, pre) in enumerate(reasons):
+                    if index:
+                        parts.append((", ", "dim"))
+                    parts.append((label, "", ("quest", pre)) if pre else (label, ""))
+                parts.append(("\n", ""))
 
         def dungeon_note():
             """Log quests done inside an instance: left out of the route."""
@@ -4898,6 +5116,32 @@ def launch(sv_dir, session=None):
                 pins.append(pin)
         return tuple(pins)
 
+    def map_bar(parent, action):
+        bar = ttk.Frame(parent)
+        bar.pack(fill="x", pady=2)
+        button = ttk.Button(bar, text="Large map", width=0, command=action)
+        button.pack(side="left")
+        label = ttk.Label(bar, text="", foreground=theme.GOLD, width=14, anchor="e")
+        label.pack(side="right")
+        label.button = button
+        return label
+
+    def floor_bar_controls(parent, canvas):
+        def enlarge():
+            image = canvas.floor_image
+            if image is None or not canvas.floor_box:
+                return
+            hide_tip()
+            scene = mapview.floor_scene(canvas, canvas.floor_box)
+            mapview.LargeMap(root, canvas.floor_title, lambda done: done((image, (0, 0, 1, 1))),
+                             scene, "Floor %")
+
+        canvas.floor_box = canvas.floor_image = None
+        canvas.coords_label = map_bar(parent, enlarge)
+        canvas.coords_label.button.state(["disabled"])
+        mapview.track(canvas, canvas.coords_label,
+                      lambda x, y: mapview.coordinates(x, y, canvas.floor_box))
+
     def map_controls(parent, kind, redraw, resources=None):
         button = ttk.Menubutton(parent, text="Layers")
         menu = tk.Menu(button, tearoff=False)
@@ -5229,7 +5473,21 @@ def launch(sv_dir, session=None):
                 text.tag_remove("hang", "1.0", "end")
                 text.outdoor_photo = ImageTk.PhotoImage(image, master=text)
                 text.configure(state="normal")
-                text.image_create("4.0", image=text.outdoor_photo)
+                panel = ttk.Frame(text)
+                atlas_widgets.append(panel)
+                picture = tk.Label(panel, image=text.outdoor_photo, bd=0, highlightthickness=0)
+                picture.pack()
+
+                def load(done):
+                    def original():
+                        found = journal.atlas_maps(instance, entrance=True)[0]
+                        return journal.open_floor(journal.atlas_floor(*found))
+                    map_task(original, lambda img: done((img, (0, 0, 1, 1)) if img else None))
+
+                coords = map_bar(panel, lambda: mapview.LargeMap(root, instance, load, unit="Diagram %"))
+                mapview.track(picture, coords, lambda x, y: mapview.coordinates(
+                    x, y, (0, 0, image.width, image.height)))
+                text.window_create("4.0", window=panel)
                 text.configure(state="disabled")
                 text.yview_moveto(0)
                 return
@@ -5380,8 +5638,8 @@ def launch(sv_dir, session=None):
         elif instance:
             target = "raids" if any(r[0] == instance for r in instanceref.RAIDS.values()) else "dungeons"
 
-        def render(selected, maps=None):
-            return travel.draw_map(addons, om, map_id, width, goal, spot[2] if stop and spot else instance or "",
+        def render(selected, maps=None, size=width):
+            return travel.draw_map(addons, om, map_id, size, goal, spot[2] if stop and spot else instance or "",
                                    journey, side, style=selected, game_maps=maps, known=known,
                                    pins=pins, enabled=enabled, features=features, target_layer=target)
 
@@ -5475,7 +5733,27 @@ def launch(sv_dir, session=None):
                 else:
                     hide_tip()
 
-            picture.bind("<Motion>", point)
+            zone_bounds = outdoor.ZONES[map_id][1]
+
+            def large():
+                hide_tip()
+
+                def load(done):
+                    def build():
+                        maps = gamemaps.local(addons, HERE) if actual == "game" else None
+                        # Redraw the original layers at source scale, not a stretched drawer bitmap.
+                        bounds = image.info["bounds"]
+                        span = (bounds[4] - bounds[2]) / (zone_bounds[4] - zone_bounds[2])
+                        wide = min(3600, max(1800, round(1024 * span)))
+                        result = render(actual, maps, wide)
+                        return (result, mapview.zone_box(result.info["bounds"], zone_bounds)) if result else None
+                    map_task(build, done)
+                mapview.LargeMap(root, zone_name, load)
+
+            coords = map_bar(panel, large)
+            normalised = mapview.zone_box(image.info["bounds"], zone_bounds)
+            mapview.track(picture, coords, lambda x, y: mapview.coordinates(
+                x, y, (0, 0, image.width, image.height), normalised), point)
             picture.bind("<Leave>", lambda e: hide_tip())
             picture.bind("<Button-1>", lambda e: point(e, True))
             picture.bind("<MouseWheel>", lambda e: text.yview_scroll(-3 if e.delta > 0 else 3, "units"))
@@ -5883,6 +6161,7 @@ def launch(sv_dir, session=None):
                              width=240, height=140)
     strategy_columns.add(strategy_chart, weight=3)
     strategy_map.pack(fill="both", expand=True)
+    floor_bar_controls(strategy_chart, strategy_map)
     map_controls(strategy_chart, "instance", lambda: draw_map())
     list_box = ttk.Frame(strategy_columns)
     strategy_columns.add(list_box, weight=2)
@@ -6149,6 +6428,7 @@ def launch(sv_dir, session=None):
         show_map(e)
     dj_map = tk.Canvas(dj_map_page, bg=theme.PANEL, highlightthickness=0)
     dj_map.pack(side="top", fill="both", expand=True)
+    floor_bar_controls(dj_map_page, dj_map)
     map_controls(dj_map_page, "instance", lambda: draw_map())
     dj_legend = tk.Label(dj_map_page, bg=theme.BG, fg=theme.TEXT, anchor="w",
                          justify="left", font=theme.font(0))
@@ -7625,6 +7905,9 @@ def launch(sv_dir, session=None):
         if (not planning and dj_pages.select() != str(dj_map_page)) or not canvas.winfo_ismapped():
             return
         canvas.delete("all")
+        canvas.floor_box = canvas.floor_image = None
+        canvas.coords_label.configure(text="")
+        canvas.coords_label.button.state(["disabled"])
         variant_pick.set("")
         variant_pick.configure(values=())
         map_state["box"] = None
@@ -7735,6 +8018,13 @@ def launch(sv_dir, session=None):
             canvas.create_image(x0, y0, anchor="nw", image=map_state["photo"])
             box = (x0, y0, w, h)
         map_state["box"] = box if img else None
+        if Image:
+            # Some Journal floors supply positions without artwork. Preserve
+            # that vector view without enabling route editing on a blank floor.
+            canvas.floor_box = box
+            canvas.floor_image = img or Image.new("RGB", box[2:], theme.PANEL)
+            canvas.floor_title = f"{e['name']}  ·  Floor {floor}"
+            canvas.coords_label.button.state(["!disabled"])
         x0, y0, w, h = box
 
         def at(x, y):
@@ -11577,6 +11867,7 @@ def launch(sv_dir, session=None):
         on_close(next_sv=accounts.restored(settings, settings.get("sv_path") or sv_dir))
 
     data_menu.add_command(label="Bring settings from another copy...", command=bring_settings)
+    data_menu.add_command(label="Check Altoholic installation", command=partial(check_required, True))
     data_menu.add_command(label="Install companion addon", command=install_companion)
     available = accounts.siblings(sv_dir)
     active_account = accounts.COMBINED if combined else os.path.normcase(sv_dir)
@@ -11909,7 +12200,15 @@ def launch(sv_dir, session=None):
         """Which addons the window can use, which were found, and which
         characters have saved data for each part of the window."""
         game = _game_dir(sv_dir)
-        win, text = text_window("Setup check", width=100, height=44)
+        text = detail_window(("setup",), "Setup check", open_setup_check)
+        if text is None:
+            text = drawer_text
+        rich_text(text, [])
+        text.configure(state="normal")
+        text.tag_configure("h", font=theme.font(2, True), foreground=theme.GOLD, spacing1=10)
+        text.tag_configure("ok", foreground=theme.GOOD)
+        text.tag_configure("b", font=theme.font(0, True))
+        required = companion.altoholic(sv_dir)
         text.tag_configure("addon", tabs=(px(170), px(330)))
         text.tag_configure("chars", tabs=(px(170), px(290), px(390), px(470),
                                           px(570), px(640)))
@@ -11926,7 +12225,10 @@ def launch(sv_dir, session=None):
             files = [(n, os.path.join(p, saved)) for n, p in folders
                      if saved and os.path.isfile(os.path.join(p, saved))]
             has_data = bool(files)
-            if has_data or (installed and not saved):
+            if name == "Altoholic":
+                mark = required["message"].split(" · ", 1)[-1]
+                tag = "ok" if required["state"] == "installed" else "bad"
+            elif has_data or (installed and not saved):
                 mark, tag = "\u2713 found", "ok"
             elif installed:
                 mark, tag = "installed, nothing saved yet", "dim"
@@ -11936,6 +12238,8 @@ def launch(sv_dir, session=None):
             text.insert("end", "\t%s\t" % need, ("dim", "addon"))
             text.insert("end", mark + "\n", (tag, "addon"))
             line = what
+            if name == "Altoholic" and tag == "bad":
+                line += "\n" + required["hint"] + "\nUse Data > Check Altoholic installation."
             if has_data:
                 stamps = [(n + " " if combined else "") +
                           dt.datetime.fromtimestamp(os.path.getmtime(path)).strftime("%d %b %H:%M")
@@ -11998,7 +12302,7 @@ def launch(sv_dir, session=None):
         if first:
             settings["setup_shown"] = True
             save_settings(settings)
-        win.focus_set()
+        text.focus_set()
 
     def open_about():
         win, text = text_window("About", width=72, height=14)
@@ -12268,7 +12572,7 @@ def launch(sv_dir, session=None):
                 reopen()
             elif key[0] == "world":
                 reopen()
-            elif key[0] in ("char", "training", "trainer", "recipe_source", "rank", "reputation"):
+            elif key[0] in ("sets", "char", "training", "trainer", "recipe_source", "rank", "reputation"):
                 # A logout may change both standings and learned ranks.
                 person = key[2] if key[0] == "reputation" else key[1]
                 if person and person not in by_name:
@@ -12335,6 +12639,7 @@ def launch(sv_dir, session=None):
             watch["loaded"] = stamp          # a broken file isn't retried until it changes
             mark_new_data(bool(error))
             addon_notice.refresh()
+            check_required()
             if error:
                 say("Refresh failed; still showing the previous data.",
                     [str(error), "A file the game was still saving? Try again."])
@@ -12782,6 +13087,7 @@ def launch(sv_dir, session=None):
 
     refresh()
     addon_notice.refresh()
+    check_required()
     describe_load("Read the saved files.")
     startup_jobs.append(root.after(500, fetch_missing_names))
     watch["job"] = root.after(4000, watch_files)

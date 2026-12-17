@@ -1,3 +1,5 @@
+ForeverGearSets.lua converted from aaronduncan73/voidquest 2990f8c (GPL-3.0). VoidDev membership, VoidDB, VoidHonor, VoidQuest and VoidProf.
+
 VoidDB - the game data this addon ships
 =======================================
 
@@ -16,3 +18,5 @@ VoidDB is built by the Void addons' own tools from:
 
 Because of these, this addon is free software under the GNU General Public License v3.0 (see LICENSE).
 Thank you to all of them.
+
+ForeverRules.lua converted from aaronduncan73/voidquest 2990f8c (GPL-3.0). Rules generated from VoidDB by vq-rules.

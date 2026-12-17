@@ -1161,7 +1161,8 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
         image = Image.alpha_composite(sea, image.convert("RGBA"))
         image = Image.alpha_composite(image, Image.new("RGBA", image.size, (0, 0, 0, 50)))
     draw = ImageDraw.Draw(image)
-    small, normal, big = _font(11), _font(12, True), _font(15, True)
+    label_scale = min(2, max(1, W / 950))
+    small, normal, big = (_font(round(n * label_scale), n > 11) for n in (11, 12, 15))
     taken = [(W - 30, 0, W, 44)]      # the north arrow
     # Terrain: light text with a dark halo. Clean: dark ink on a light halo, as on the game's maps.
     halo = "#000000" if terrain else "#f4ecd6"
@@ -1326,5 +1327,6 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
               stroke_fill="black")
     maplayers.features(image, bounds, features, enabled)
     maplayers.draw(image, bounds, pins, enabled, taken)
+    image.info["bounds"] = bounds
     image.info["map_style"] = "game" if game else "terrain" if terrain else "clean"
     return image

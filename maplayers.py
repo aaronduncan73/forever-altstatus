@@ -138,22 +138,25 @@ def draw(image, bounds, pins, enabled, taken):
     """Reserve non-overlapping text boxes, retaining a hit target at the actual position."""
     from PIL import ImageDraw
     pen = ImageDraw.Draw(image)
-    font = travel._font(12, True)
     width, height = image.size
+    font_size = round(12 * min(2, max(1, width / 950)))
+    font = travel._font(font_size, True)
+    line = font_size + 6
+    half = (line - 2) // 2
     hits = []
     for x, y, pin in project(tuple(bounds), image.size, tuple(pins), enabled):
         text = pin.name + (" approx." if not pin.at else "")
         length = min(width - 4, round(pen.textlength(text, font=font)) + 10)
         colour = "#69f4e1"
         box = None
-        for step in range(height // 18 + 1):
-            for dy in (step * 18, -step * 18):
-                top = max(1, min(height-18, y-8+dy))
+        for step in range(height // line + 1):
+            for dy in (step * line, -step * line):
+                top = max(1, min(height-line, y-half+dy))
                 for left in (x+8, x-8-length):
                     left = max(1, min(width-length-1, left))
-                    if all(left+length < a or left > r or top+16 < b or top > d
+                    if all(left+length < a or left > r or top+line-2 < b or top > d
                            for a, b, r, d in taken):
-                        box = left, top, left+length, top+16
+                        box = left, top, left+length, top+line-2
                         break
                 if box:
                     break
@@ -161,7 +164,7 @@ def draw(image, bounds, pins, enabled, taken):
                 break
         if box:
             taken.append(box)
-            end = max(left, min(x, left+length)), top+8
+            end = max(left, min(x, left+length)), top+half
             if pin.at:
                 pen.line((x, y, *end), fill="#22615b", width=2)
             else:
@@ -171,7 +174,7 @@ def draw(image, bounds, pins, enabled, taken):
                 scale = 5 / max(5, hypot(dx, dy))
                 pen.line((x+dx*scale, y+dy*scale, *end), fill="#22615b", width=2)
             pen.rounded_rectangle(box, radius=4, fill="#102b32", outline=colour)
-            pen.text((left+5, top+8), text, font=font, fill="#ffffff", anchor="lm")
+            pen.text((left+5, top+half), text, font=font, fill="#ffffff", anchor="lm")
             hits.append((box, pin))
         pen.ellipse((x-5, y-5, x+5, y+5), fill=colour if pin.at else None, outline="#0d2530", width=2)
         if not pin.at:

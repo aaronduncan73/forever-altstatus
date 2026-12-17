@@ -7,4 +7,6 @@ See LICENSE (GPL-3.0) and NOTICE.txt for upstream credits.
 
 From the project root run `python tools/make_voidquest.py path/to/voidquest`
 with that revision checked out. Review changes and update the revision and
-scan date here when refreshing. The app reads only the generated JSON.
+scan date here when refreshing. What next reads the generated rules.json from ForeverRules.lua. An installed
+VoidQuest literal rule table takes priority per quest. See ForeverZone.lua
+F:Rule and undonePrev for eligibility (pa requires all, py requires one).

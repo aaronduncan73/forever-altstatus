@@ -22,7 +22,7 @@ def bundled_dir():
     return os.path.join(here, "addon", NAME)
 
 
-def addons_dir(sv_dir):
+def addons_dir(sv_dir, *, existing=True):
     """The game's Interface/AddOns folder for a SavedVariables folder, or None."""
     if not sv_dir:
         return None
@@ -30,19 +30,20 @@ def addons_dir(sv_dir):
     for _ in range(4):                    # SavedVariables, <account>, Account, WTF
         parts = os.path.dirname(parts)
     folder = os.path.join(parts, "Interface", "AddOns")
-    return folder if os.path.isdir(folder) else None
+    return folder if not existing or os.path.isdir(folder) else None
 
 
-def version(folder):
+def version(folder, name=NAME, *, strict=False):
     """The "## Version:" of an addon folder's .toc, or None."""
     try:
-        with open(os.path.join(folder, NAME + ".toc"), encoding="utf-8-sig") as f:
+        with open(os.path.join(folder, name + ".toc"), encoding="utf-8-sig") as f:
             for line in f:
                 m = re.match(r"##\s*Version:\s*(\S+)", line)
                 if m:
                     return m.group(1)
-    except OSError:
-        pass
+    except (OSError, UnicodeError):
+        if strict:
+            raise
     return None
 
 
@@ -106,3 +107,67 @@ def install(sv_dir, bundled=None):
         if os.path.isfile(source):
             shutil.copy2(source, os.path.join(now["target"], name))
     return status(sv_dir, bundled)
+
+
+ALTOHOLIC_PAGE = "https://www.curseforge.com/wow/addons/altoholic/files/all"
+REQUIRED = ("Altoholic", "DataStore") + tuple(
+    "DataStore_" + module for module in
+    ("Characters", "Inventory", "Crafts", "Reputations", "Containers", "Mails", "Quests"))
+
+
+def altoholic(sv_dir):
+    """Local inspection only. Never descend through links or unpack an archive."""
+    from pathlib import Path
+    target = addons_dir(sv_dir, existing=False)
+    hint = (f"Download the Forever build. Unzip the folders directly into {target or 'Interface/AddOns'}. "
+            "Enable them at character selection, then log in and out once.")
+
+    def result(state, message):
+        return dict(state=state, message="Altoholic · " + message, hint=hint, target=target)
+
+    if not target:
+        return result("missing", "choose your WoW folder")
+    folder = Path(target)
+    try:
+        if _linked(folder.parent) or _linked(folder):
+            return result("linked", "linked AddOns path left alone")
+        try:
+            entries = {p.name.casefold(): p for p in folder.iterdir()}
+        except FileNotFoundError:
+            return result("missing", "AddOns folder missing")
+        missing = []
+        for name in REQUIRED:
+            path = entries.get(name.casefold())
+            if path is None:
+                missing.append(name)
+                continue
+            if _linked(path) or _linked(path / (name + ".toc")):
+                return result("linked", f"linked {name} left alone")
+            try:
+                version(path, name, strict=True)
+            except (FileNotFoundError, NotADirectoryError):
+                missing.append(name)
+        if missing:
+            state = "missing" if "Altoholic" in missing else "partial"
+            issues = []
+            for key, path in entries.items():
+                if not key.startswith(("altoholic", "datastore")) or _linked(path):
+                    continue
+                if key.endswith(".zip"):
+                    issues.append(f"unextracted ZIP {path.name}")
+                elif (path / "Altoholic").is_dir():
+                    issues.append(f"nested folder {path.name}/Altoholic")
+                elif any(re.match(re.escape(n.casefold()) + r"[-_ .](?:v?\d|main|master)", key)
+                         for n in missing):
+                    issues.append(f"folder with suffix {path.name}")
+            if not issues or state == "partial":
+                issues.append("missing " + (", ".join(missing) if state == "partial" else "Altoholic"))
+            return result(state, " · ".join(issues))
+        try:
+            if (Path(sv_dir) / "DataStore_Characters.lua").stat().st_size:
+                return result("installed", "installed with saved data")
+        except FileNotFoundError:
+            pass
+        return result("empty", "installed but no character data saved yet")
+    except (OSError, UnicodeError):
+        return result("unreadable", "cannot read the addon folders or saved data")

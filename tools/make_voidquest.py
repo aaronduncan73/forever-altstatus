@@ -29,6 +29,27 @@ def array(table):
     return [table[i] for i in range(1, len(table) + 1)]
 
 
+def gearsets(path):
+    from gearsets import source
+    text = path.read_text(encoding="utf-8-sig")
+    match = re.search(r"(?ms)^VoidQuest\.ForeverGearSets\s*=\s*(\{.*?^\})", text)
+    if not match:
+        raise ValueError("Expected ForeverGearSets")
+    sets = []
+    for item in array(luasv.load("data = " + match[1])["data"]):
+        row = array(item)
+        if len(row) != 7 or type(row[0]) is not int:
+            raise ValueError("Invalid gear set")
+        row[6] = [array(piece) for piece in array(row[6])]
+        for piece in row[6]:
+            if len(piece) < 4 or type(piece[0]) is not int or type(piece[3]) is not int:
+                raise ValueError("Invalid piece")
+            for code in piece[4:]:
+                source(code)
+        sets.append(row)
+    return {"sets": sets}
+
+
 def reputation(source):
     data = tables(source / "ForeverRep.lua")
     factions = {}
@@ -70,14 +91,45 @@ def trainers(source):
 
 
 def convert(source, output=OUTPUT):
+    # Validate all literals first. Avoid dirtying an unchanged Windows checkout
+    # just because Git materialised its text files with CRLF.
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        staged = Path(tmp)
+        _build(source, staged)
+        output.mkdir(parents=True, exist_ok=True)
+        for path in staged.iterdir():
+            dest = output / path.name
+            data = path.read_bytes().replace(b"\r\n", b"\n")
+            if not dest.exists() or dest.read_bytes().replace(b"\r\n", b"\n") != data:
+                dest.write_bytes(data)
+
+
+def _build(source, output):
     datasets = {"reputation": reputation(source), "trainers": trainers(source)}
+    rules = source / "ForeverRules.lua"
+    if rules.exists():
+        from voidquest import rule_table
+        datasets["rules"] = rule_table(rules.read_text(encoding="utf-8-sig"))
     output.mkdir(parents=True, exist_ok=True)
+    sets = source / "ForeverGearSets.lua"
+    if sets.exists():
+        datasets["gearsets"] = gearsets(sets)
     for name, data in datasets.items():
         (output / (name + ".json")).write_text(
             json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2) + "\n",
-            encoding="utf-8")
+            encoding="utf-8", newline="\n")
     for filename in ("LICENSE", "NOTICE.txt"):
+        if filename == "NOTICE.txt" and sets.exists():
+            header = (b"ForeverGearSets.lua converted from aaronduncan73/voidquest 2990f8c "
+                      b"(GPL-3.0). VoidDev membership, VoidDB, VoidHonor, VoidQuest and VoidProf.\n\n")
+            (output / filename).write_bytes(header + (source / filename).read_bytes())
+            continue
         shutil.copyfile(source / filename, output / filename)
+    if rules.exists():
+        with (output / "NOTICE.txt").open("ab") as notice:
+            notice.write(b"\nForeverRules.lua converted from aaronduncan73/voidquest 2990f8c "
+                         b"(GPL-3.0). Rules generated from VoidDB by vq-rules.\n")
 
 
 if __name__ == "__main__":
