@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.62.0
 
 - The app checks the Altoholic install (Altoholic, DataStore and its modules) on
   start and F5, names common mistakes such as nested folders or unextracted zips,
