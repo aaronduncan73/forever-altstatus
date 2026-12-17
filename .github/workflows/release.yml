@@ -122,7 +122,14 @@ jobs:
           }
           # Point people at the right download first: GitHub also lists the
           # developer "Source code" zips on every release.
-          $head = "**Download ForeverAltStatus-Setup.exe** below and run it to install or update (no Python or administrator rights needed). Prefer no installer? ForeverAltStatus-portable.zip is the same program to unzip and run. The Source code zips are the developer files.`n`n"
+          # One sentence per paragraph, then an Updates heading before the changes.
+          $head = @(
+            "**Download ForeverAltStatus-Setup.exe** below and run it to install or update (no Python or administrator rights needed).",
+            "Prefer no installer? ForeverAltStatus-portable.zip is the same program to unzip and run.",
+            "The Source code zips are the developer files.",
+            "### Updates"
+          ) -join "`n`n"
+          $head += "`n`n"
           ($head + ($notes -join "`n").Trim()) | Set-Content notes.md -Encoding utf8
 
       - name: Attach to the release (tags)
