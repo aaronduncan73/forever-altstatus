@@ -2,9 +2,27 @@
 
 ## 1.62.1
 
-- Re-release of 1.62.0 (its installer build stopped on a test). Links in the
-  details drawer now open from the text under the click, so the first click
-  after opening a drawer always works.
+- Re-release of 1.62.0, whose installer build stopped on a test, with all of
+  its changes:
+- The app checks the Altoholic install (Altoholic, DataStore and its modules) on
+  start and F5, names common mistakes such as nested folders or unextracted zips,
+  and offers to open the download page (Data > Check Altoholic installation).
+- What next uses Forever's own quest rules from VoidQuest, drops quests that
+  can't be taken yet or compete with ones already taken, and links upcoming
+  quests to what unlocks them.
+- Equipment > Gear sets lists each set's pieces, which ones the character owns
+  (equipped, bags, bank or mail) and where the rest come from.
+- Maps show live cursor coordinates, and a Large map button opens a zoomable,
+  pannable view in the window (right-click drops a pin, click copies coordinates).
+- Profession plan steps show each batch's full ingredient needs, use what the
+  crafter has in bags, bank and mail first, then say what to mail from alts and
+  what to buy, with the nearest seller and cost for vendor items.
+- "Learn" lines in profession plans open the trainer (location, Map, fee and
+  what they teach) or the recipe's sellers, drops and quests.
+- The Gathering map layer can be filtered by Herbs, Ore, Skinning and Lumber,
+  following the character's gathering professions by default.
+- Links in the details drawer now open from the text under the click, so the
+  first click after opening a drawer always works.
 
 ## 1.62.0
 
