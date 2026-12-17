@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.61.0
 
 - Gathering data can grow: tools/make_voidgather.py reviews your own VoidGather gathers and
   guildmates' exported spots, and adds approved ones to the bundled map data
