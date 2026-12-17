@@ -79,6 +79,27 @@ class WhatNext(unittest.TestCase):
         fallback = zx.plan_route(*args, where=self.pos)["stops"]
         self.assertTrue(all("journey" not in h for h in fallback))
 
+    def test_ready_hand_in_next_to_you_comes_first(self):
+        # Ada stands at the giver of a finished quest worth modest XP, while
+        # a richer stop waits in another zone: the hand-in still goes first.
+        zx = self.zx
+        zx.instances, zx.parent, zx._needed_by = set(), {}, {}
+        zx._all = {qid: dict(zone=z, name=str(qid), level=10, req=1)
+                   for qid, z in [(11, 1), (21, 2), (22, 2), (23, 2)]}
+        zx.quests = lambda: []
+        zx._open_quests = lambda *_: ({}, set())
+        zx.xp_at = lambda qid, _: 400 if qid == 11 else 3000
+        spots = {11: (1, 42.1, 62.1, "Ada's giver"), 21: (2, 40, 40, ""),
+                 22: (2, 41, 41, ""), 23: (2, 42, 42, "")}
+        zx.quest_places = lambda qid: {"do": spots[qid], "end": spots[qid],
+                                       "start": spots[qid]}
+        stops = zx.plan_route("Mage", "Human", self.level, set(), {11, 21, 22, 23},
+                              where=self.pos, finished={11})["stops"]
+        self.assertEqual(stops[0]["zone_id"], 1)
+        self.assertEqual([e["id"] for e in stops[0]["quests"]], [11])
+        self.assertTrue(stops[0]["quests"][0]["ready"])
+        self.assertLessEqual(stops[0]["minutes"], 2)
+
     def test_crossing_and_full_map_keep_the_same_transport(self):
         self.zx.zones[4] = "Darkshore"
         h = dict(self.hub, zone_id=4, zone="Darkshore")

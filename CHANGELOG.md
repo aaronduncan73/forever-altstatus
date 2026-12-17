@@ -1,5 +1,10 @@
 # What's new
 
+## 1.61.1
+
+- What next puts finished quests first when their hand-in is a few minutes
+  away, instead of leaving them out behind richer stops elsewhere.
+
 ## 1.61.0
 
 - Gathering data can grow: tools/make_voidgather.py reviews your own VoidGather gathers and

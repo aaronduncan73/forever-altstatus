@@ -1657,7 +1657,10 @@ class ZoneXP:
                 extra = sum(self.xp_at(f, level) for f in unlocks
                             if self.top_zone(self._all[f]["zone"]) == hub["zone_id"])
                 travel = self._travel(pos, hub, journey)
-                minutes = sum(e["minutes"] for e in hub["quests"]) + 5
+                # Handing in only takes a moment: no stop overhead.
+                hand_in_only = all(e.get("ready") for e in hub["quests"])
+                minutes = sum(e["minutes"] for e in hub["quests"]) \
+                    + (1 if hand_in_only else 5)
                 xp = sum(e["xp"] for e in hub["quests"])
                 if not xp:
                     continue
@@ -1671,7 +1674,11 @@ class ZoneXP:
                 scored.append(hub)
             if not scored:
                 break
-            scored.sort(key=lambda h: -h["score"])
+            # Finished quests whose giver is a few minutes away go first,
+            # nearest first, whatever the XP rate of richer stops.
+            scored.sort(key=lambda h: (
+                (0, h["travel"]) if h["travel"] <= self.NEAR_HAND_IN
+                and any(e.get("ready") for e in h["quests"]) else (1, -h["score"])))
             best = scored[0]
             if turn == 0:
                 others = scored[1:4]
@@ -1694,6 +1701,7 @@ class ZoneXP:
     HUB_RADIUS = 15          # map percent: quests this close are one stop
     TRAVEL_PER_UNIT = 0.06   # minutes per map percent (about 6 across a zone)
     ZONE_CHANGE = 15         # minutes to get to another zone
+    NEAR_HAND_IN = 5         # minutes: ready hand-ins this close go first
 
     def _hubs(self, entries):
         """Group quests into stops: per zone, each within HUB_RADIUS of the
