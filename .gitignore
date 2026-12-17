@@ -24,3 +24,7 @@ dungeon-maps/
 /quest-notes-delivery.json
 /*.questnotes.json
 /questnotes-review.json
+
+# Local gathering submissions and reviews
+*.vg.json
+VoidGather.lua

@@ -596,9 +596,11 @@ from [Legacy Forever](https://github.com/cjber/legacy-forever) by cjber and cont
 (GPL-3.0-or-later). The client tables come from Blizzard Entertainment via
 [wago.tools](https://wago.tools/). See `data/legacy/LICENSE` and `NOTICE.txt`.
 
-The herb and ore spots in `data/voidgather` come from
+The base gathering locations and skill requirements in `data/voidgather` come from
 [VoidGather](https://github.com/bughatti/voidgather) by Vede (MIT; see
 `data/voidgather/LICENSE` and `NOTICE.txt`).
+Players can [export their own gathers](docs/voidgather-export.md) without sharing account files.
+[Maintainer instructions](docs/voidgather-maintainer.md) cover review, approval and offline regeneration.
 
 These are separate data files. The program itself stays MIT.
 

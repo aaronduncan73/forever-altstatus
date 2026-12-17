@@ -1,10 +1,12 @@
+import hashlib
 import json
 import unittest
+from unittest.mock import patch
 
 import gathering as vg
 import luasv
 import maplayers
-from tools.make_voidgather import parse
+from tools.make_voidgather import LEDGER, SOURCES, parse
 
 
 class Gathering(unittest.TestCase):
@@ -31,14 +33,27 @@ end'''
         with self.assertRaises(ValueError):
             parse(fixture.replace("9999", "10000"), skills)
         maps, req = vg.bundled()
-        self.assertEqual((len(maps), sum(map(len, maps.values()))), (24, 1147))
+        # Future approvals must be present without changing a single pinned seed record.
+        ledger = json.loads(LEDGER.read_text(encoding="utf-8"))
+        additions = [(mid, *row) for key in SOURCES for mid, *row in ledger[key]]
+        rows = [(mid, *row) for mid, items in maps.items() for row in items]
+        added = set(additions)
+        self.assertEqual(len(added), len(additions))
+        self.assertTrue(added.issubset(rows))
+        seed = sorted(row for row in rows if row not in added)
+        self.assertEqual((len({r[0] for r in seed}), len(seed)), (24, 1147))
+        self.assertEqual(hashlib.sha256(json.dumps(seed).encode()).hexdigest(),
+                         "acdf148a2b548a133e405edcda769c91f9b8465f5717cb0620ddcd513d75ca69")
         self.assertEqual((len(req["h"]), len(req["m"])), (28, 12))
 
     def test_world_skill_range(self):
         from dataclasses import replace
         import worldmap
         zone = worldmap.Zone(1424, None, "All", None, 0)
-        zone = replace(zone, skills=vg.ranges(1424, {}, short=True))
+        with patch.object(vg, "bundled", return_value=({}, vg.bundled()[1])):
+            saved = {1424: [("h", 1, 2, "Mageroyal"), ("h", 2, 3, "Liferoot"),
+                            ("m", 3, 4, "Copper Vein"), ("m", 4, 5, "Truesilver Deposit")]}
+            zone = replace(zone, skills=vg.ranges(1424, saved, short=True))
         self.assertEqual(worldmap._caption(zone, {"gathering"}), ("", "H50–150  M1–230"))
         self.assertEqual(worldmap._caption(zone, set()), ("", ""))
 
@@ -48,7 +63,8 @@ end'''
             shared = {[1411] = {{k="herb", n="Earthroot", x=.1,y=.5},
                                {k="mining",n="Iron Deposit", x=.9,y=.8,f="Bram"}}}}''')
         saved = vg.observations(db["VoidGatherDB"])
-        self.assertEqual(len(vg.nodes(1411, saved)), len(vg.nodes(1411, {})) + 2)
+        with patch.object(vg, "bundled", return_value=({1411: [("h", 1, 2, "Peacebloom")]}, {})):
+            self.assertEqual(len(vg.nodes(1411, saved)), 3)
         self.assertNotIn("Bram", str(saved))
         self.assertEqual(vg.observations(None), {})
 
@@ -59,8 +75,9 @@ end'''
         skills = {"Herbalism": (60, 75), "Mining": (120, 150)}
         saved = {1429: {("h", 1000, 2000, "Earthroot"), ("m", 3000, 4000, "Iron Deposit"),
                         ("m", 5100, 5100, "Tin Vein"), ("s", 5200, 5200, "Unknown")}}
-        features = list(vg.features(1429, saved, skills))
-        self.assertEqual(vg.ranges(1429, saved), "Herbalism 15  Mining 65–125")
+        with patch.object(vg, "bundled", return_value=({}, vg.bundled()[1])):
+            features = list(vg.features(1429, saved, skills))
+            self.assertEqual(vg.ranges(1429, saved), "Herbalism 15  Mining 65–125")
         self.assertEqual([item.colour for item in features],
                          [vg.COLOURS[n] for n in ("yellow", "red", "green", "unknown")])
         self.assertIn("Iron Deposit · Mining 125", features[1].label)
