@@ -1,5 +1,11 @@
 # What's new
 
+## 1.62.1
+
+- Re-release of 1.62.0 (its installer build stopped on a test). Links in the
+  details drawer now open from the text under the click, so the first click
+  after opening a drawer always works.
+
 ## 1.62.0
 
 - The app checks the Altoholic install (Altoholic, DataStore and its modules) on

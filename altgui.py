@@ -575,6 +575,10 @@ class RichLinks:
         self.open_link, self.hide_tip, self.item_tip = open_link, hide_tip, item_tip
         self.bound = set()
         self.targets = {}
+        # Clicks go through the widget, not the tags: a tag binding only fires
+        # once Tk's "current" mark is on that tag, which can lag behind the
+        # pointer (or be unset before the first Enter) on Windows.
+        widget.bind("<Button-1>", self.click_at, add="+")
 
     def enter(self, tag, event):
         target = self.targets.get(tag)
@@ -587,15 +591,13 @@ class RichLinks:
         self.widget.configure(cursor="arrow")
         self.hide_tip()
 
-    def click(self, tag, event):
-        # Tk picks the tag from its "current" mark, which can lag a line
-        # behind the pointer. Trust the text under the click instead.
+    def click_at(self, event):
+        """Open the link under the click, if any."""
         try:
             here = self.widget.tag_names("@%d,%d" % (event.x, event.y))
         except Exception:
-            here = ()
-        tag = next((t for t in here if t in self.targets), tag)
-        target = self.targets.get(tag)
+            return
+        target = next((self.targets[t] for t in here if t in self.targets), None)
         if target:
             self.hide_tip()
             self.open_link(target)
@@ -618,7 +620,6 @@ class RichLinks:
                 tag = "L%d" % len(self.targets)
                 self.targets[tag] = part[2]
                 if tag not in self.bound:
-                    widget.tag_bind(tag, "<Button-1>", partial(self.click, tag))
                     widget.tag_bind(tag, "<Enter>", partial(self.enter, tag))
                     widget.tag_bind(tag, "<Leave>", self.leave)
                     self.bound.add(tag)
