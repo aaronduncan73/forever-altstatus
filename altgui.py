@@ -3271,6 +3271,11 @@ def launch(sv_dir, session=None):
         choose_character(who)
         rank, maximum = prof_rows.get(who, {}).get(profession, (0, 0))
         step = next_rank(profession, rank, maximum, by_name[who].get("level") or 0)
+        if step:
+            rank_name = altdata.NEXT_RANK[maximum][0]
+            if profession_trainers(who, profession, rank_name):
+                open_trainer(who, profession, rank=rank_name)
+                return
         hint = rank_hint(who, profession, maximum, details=True) if step else None
         if not hint:
             close_drawer()
@@ -3712,23 +3717,207 @@ def launch(sv_dir, session=None):
             cache[who] = found, origin
         return cache[who]
 
-    def service_line(parts, who, place):
+    def access_for(who):
+        import services
+        import travel
+        cache = planner.setdefault("nearby", {})
+        key = ("access", who)
+        if key not in cache:
+            row = by_name[who]
+            om = travel.OpenMap(game_addons)
+            start, _ = journey_start(om, row, journey_position(who))
+            if not start:
+                pos = positions.get(who) or {}
+                start = travel.to_world(pos.get("map"), pos.get("x"), pos.get("y"))
+            side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
+            cache[key] = services.Access(om, start, side, traveller(who, row), known_fp(om, who))
+        return cache[key]
+
+    def item_sources(item):
+        db, _ = questie_db()
+        if not item or not db:
+            return {}
+        cache = planner.setdefault("nearby", {})
+        key = ("sources", item)
+        if key not in cache:
+            cache[key] = db.item_sources(item)
+        return cache[key]
+
+    def vendor_places(who, item):
+        sellers = item_sources(item).get("vendors")
+        if not sellers:
+            return []
+        cache = planner.setdefault("nearby", {})
+        key = ("vendors", who, item)
+        if key not in cache:
+            db, zones = questie_db()
+            cache[key] = access_for(who).vendors(db, zones, sellers)
+        return cache[key]
+
+    def service_line(parts, who, place, details=None):
         import travel
         x, y = place["x"] * 100, place["y"] * 100
         dest = (x, y, place["journey"], place["name"], place["source"])
-        seconds = place["journey"]["seconds"]
-        duration = travel.minutes(seconds) if seconds >= 60 else "under 1 min"
-        for leg in place["journey"]["legs"]:
+        trip = place["journey"] or {}
+        seconds = trip.get("seconds")
+        duration = ("travel time unknown" if seconds is None else
+                    travel.minutes(seconds) if seconds >= 60 else "under 1 min")
+        for leg in trip.get("legs", ()):
             if leg["kind"] == "teleport":
                 duration += " via " + leg["action"].removeprefix("Teleport to ")
                 if leg["reagents"]:
                     duration += " (1 rune)"
                 if leg["cooldown"]:
                     duration += " if ready"
-        parts.extend([(place["name"] + "   ", ""),
+        name = (place["name"] + "   ", "link", ("call", details)) if details else (place["name"] + "   ", "")
+        parts.extend([name,
                       ("Map", "link", ("call", lambda: open_outdoor(
                           zone=place["zone"], who=who, stop=dest))),
                       (f"\n{place['zone']}  {x:.1f}, {y:.1f}   ·   {duration}\n", "dim")])
+
+    def profession_trainers(who, profession, rank=None, teachers=()):
+        key = ("teachers", who, profession, rank, tuple(teachers))
+        cache = planner.setdefault("nearby", {})
+        if key not in cache:
+            db, zones = questie_db()
+            cache[key] = access_for(who).trainers(profession, db, zones, rank=rank, teachers=teachers)
+        return cache[key]
+
+    def trainer_line(parts, who, profession, rank=None):
+        places = profession_trainers(who, profession, rank)
+        if places:
+            service_line(parts, who, access_for(who).visit(places[0]),
+                         partial(open_trainer, who, profession, rank=rank))
+        return bool(places)
+
+    def fee_text(value):
+        return "price unknown" if value is None else altdata.coin(value) if value else "0c"
+
+    def open_trainer(who, profession, craft=None, rank=None, npc=None):
+        import services
+        if who not in by_name:
+            close_drawer()
+            return
+        data = skillup.load(game_addons)
+        lesson = data.get("recipes", {}).get(profession, {}).get((craft or "").lower(), {})
+        teachers = skillup.teachers(data, lesson)
+        # An old or incomplete catalogue cannot identify a specific recipe teacher.
+        places = [] if craft and not teachers else profession_trainers(who, profession, rank, teachers)
+        chosen = next((p for p in places if p["npc"] == npc), places[0] if places else None)
+        key = ("trainer", who, profession, craft, rank, npc)
+        text = detail_window(key, profession + " trainer", partial(open_trainer, *key[1:]))
+        if text is None:
+            return
+        current, maximum = prof_rows.get(who, {}).get(profession, (0, 0))
+        parts = [(f"{who}  ·  {profession} {current}/{maximum}\n", "dim")]
+        if craft:
+            parts.append((f"Learn {craft}  ·  {fee_text(lesson.get('fee'))}\n", "head"))
+            if "skill" in lesson:
+                need = lesson["skill"]
+                parts.append((f"Requires {profession} {need}\n", "gain" if current >= need else "warn"))
+        if rank:
+            parts.append((f"Next rank  ·  {rank}\n", "head"))
+            step = next_rank(profession, current, maximum, by_name[who]["level"])
+            if step and altdata.NEXT_RANK[maximum][0] == rank:
+                parts.append((("Ready to learn" if step[0] == "ready" else step[1]) + "\n", "dim"))
+        if not chosen:
+            parts.append(("No suitable trainer located for this character.\n", "dim"))
+            rich_text(text, parts)
+            return
+        title = chosen["title"] or profession + " trainer"
+        parts.append(("\n" + title + "\n", "sub"))
+        service_line(parts, who, access_for(who).visit(chosen))
+        side = "Horde" if access_for(who).side == 2 else "Alliance"
+        parts.append((f"For {side}  ·  {chosen['source']}\n", "dim"))
+        if not taxi.get(who):
+            parts.append(("Travel assumes friendly flight points are known.\n", "dim"))
+        parts.append(("SkillUp base fees · personal discount unknown\n", "dim"))
+        alternatives = [p for p in places if p != chosen]
+        if alternatives:
+            parts.append(("\nAlso  ", "dim"))
+            for i, other in enumerate(alternatives):
+                if i:
+                    parts.append(("  ·  ", "dim"))
+                parts.append((other["name"], "link", ("call", partial(
+                    open_trainer, who, profession, craft, rank, other["npc"]))))
+            parts.append(("\n", ""))
+        parts.append(("\nRank training  ·  estimated from title\n", "sub"))
+        cap = services.trainer_cap(title)
+        for old, (name, need, level) in altdata.NEXT_RANK.items():
+            if (gearplan.RANK_STEP[name] > cap or (profession, name) in gearplan.RANK_BOOKS
+                    or (profession, name) in gearplan.RANK_QUESTS):
+                continue
+            fee = skillup.rank_fee(data, profession, old)
+            tag = "  ·  known" if maximum > old else ""
+            parts.append((f"{name}  ·  skill {need}, level {level}  ·  {fee_text(fee)}{tag}\n",
+                          "gain" if tag else ""))
+        known = [r.get("name") for r in (recipes.get(who, {}).get(profession) or {}).get("recipes", ())]
+        lessons = skillup.syllabus(data, profession, chosen["npc"], known)
+        parts.append(("\nRecipes taught here  ·  skill and base fee\n", "sub"))
+        if not lessons:
+            parts.append(("No recipe list recorded for this trainer.\n", "dim"))
+        for required, name, fee, level, learned in lessons:
+            tag = "  ·  known" if learned else ""
+            level_text = f", level {level}" if level else ""
+            parts.append((f"{required}{level_text}   {name}  ·  {fee_text(fee)}{tag}\n",
+                          "gain" if learned else "sub" if name.lower() == (craft or "").lower() else ""))
+        rich_text(text, parts)
+        text.tag_remove("hang", "1.0", "end")
+
+    def open_recipe_source(who, craft, item):
+        if who not in by_name:
+            close_drawer()
+            return
+        key = ("recipe_source", who, craft, item)
+        text = detail_window(key, "Recipe sources", partial(open_recipe_source, *key[1:]))
+        if text is None:
+            return
+        data = skillup.load(game_addons)
+        db, zones = questie_db()
+        info = item_sources(item)
+        label = (db.item(item) or {}).get("name") if db else None
+        label = label or item_name(item)
+        parts = [(f"Learn {craft}\n", "head"), (label + "\n", "", ("item", item))]
+        if label.startswith(("Recipe:", "Formula:", "Plans:", "Pattern:")) and craft.lower() not in label.lower():
+            parts.append(("Source names differ. Verify the recipe before buying.\n", "warn"))
+        sellers = vendor_places(who, item)
+        base = next((fee for i, fee in data.get("vendors", {}).values() if i == item), None)
+        cost = vendor_prices.get(item, base)
+        if sellers or cost is not None or info.get("vendors"):
+            basis = "observed" if item in vendor_prices else "base"
+            parts.append((f"\nVendors  ·  {fee_text(cost)} ({basis})\n", "sub"))
+            if not sellers:
+                parts.append(("No suitable vendor located.\n", "dim"))
+            for seller in sellers[:3]:
+                service_line(parts, who, access_for(who).visit(seller))
+            parts.append(("Stock and personal discounts may vary.\n", "dim"))
+        source = data.get("sources", {}).get(str(item), {})
+        rates = dict(source.get("drops", ()))
+        drops = list(dict.fromkeys([*rates, *info.get("drops", ())]))
+        if drops or source.get("world"):
+            parts.append(("\nDrops\n", "sub"))
+            if source.get("world"):
+                parts.append(("World drop · chance unknown\n", "dim"))
+            for enemy in drops:
+                name = (db.npc(enemy).get(1) if db else None) or f"NPC {enemy}"
+                place = ""
+                if db:
+                    spots = db.npc_places(enemy, most=1)
+                    if spots and zones.get(spots[0][0]):
+                        place = "  ·  " + zones[spots[0][0]]
+                rate = f"  ·  {rates[enemy]:g}%" if enemy in rates else ""
+                parts.append((name + place + rate + "\n", ""))
+        if info.get("quests"):
+            parts.append(("\nQuest rewards\n", "sub"))
+            for qid in info["quests"]:
+                title = (db.quest_details(qid, zones) or {}).get("name") or f"Quest {qid}"
+                parts.append((f"{title}\n", "link", ("quest", qid)))
+        for obj in info.get("objects", ()):
+            parts.append((f"Object · {db.object_name(obj) or obj}\n", ""))
+        if not (sellers or cost is not None or any(info.values()) or source):
+            parts.append(("No source recorded. Check QuestieDB and SkillUp data.\n", "dim"))
+        rich_text(text, parts)
+        text.tag_remove("hang", "1.0", "end")
 
     def open_services(who):
         import services
@@ -3752,7 +3941,10 @@ def launch(sv_dir, session=None):
                 if kind in found:
                     title = kind if kind in services.COMMON else kind + " trainer"
                     parts.append(("\n" + title + "\n", "sub"))
-                    service_line(parts, who, found[kind])
+                    if kind == row["class"]:
+                        service_line(parts, who, found[kind], partial(open_training, who))
+                    elif kind in services.COMMON or not trainer_line(parts, who, kind):
+                        service_line(parts, who, found[kind])
         rich_text(text, parts)
         text.tag_remove("hang", "1.0", "end")
 
@@ -3822,6 +4014,8 @@ def launch(sv_dir, session=None):
                 return
             if closest:
                 parts.append(("\nQuickest trainer from " + origin + "\n", "gain"))
+                if closest.get("title"):
+                    parts.append((closest["title"] + "\n", "sub"))
                 service_line(parts, who, closest)
                 parts.append((closest["source"] + "\n", "dim"))
                 if not flights:
@@ -4704,7 +4898,7 @@ def launch(sv_dir, session=None):
                 pins.append(pin)
         return tuple(pins)
 
-    def map_controls(parent, kind, redraw):
+    def map_controls(parent, kind, redraw, resources=None):
         button = ttk.Menubutton(parent, text="Layers")
         menu = tk.Menu(button, tearoff=False)
         button.configure(menu=menu)
@@ -4723,11 +4917,31 @@ def launch(sv_dir, session=None):
             for key, var in options.items():
                 var.set(key in enabled)
 
+        def filter_menu():
+            sub = tk.Menu(menu, tearoff=False)
+            button.filters = {}
+
+            def apply(auto=False):
+                selected = None if auto else [k for k, var in button.filters.items() if var.get()]
+                gathering.choose(settings, kind, selected)
+                maplayers.set_layer(settings, kind, "gathering", True)
+                save_settings(settings)
+                redraw()
+
+            for k in gathering.available(loaded.get("gathering", {})):
+                var = button.filters[k] = tk.BooleanVar(master=button, value=k in resources)
+                sub.add_checkbutton(label=gathering.FILTERS[k], variable=var, command=apply)
+            sub.add_separator()
+            sub.add_command(label="Use character professions", command=lambda: apply(True))
+            menu.add_cascade(label="    Gathering types", menu=sub)
+
         menu.configure(postcommand=sync)
         for key in maplayers.KINDS[kind]:
             options[key] = tk.BooleanVar(master=button)
             menu.add_checkbutton(label=maplayers.LABELS[key], variable=options[key],
                                  command=lambda k=key: toggle(k))
+            if key == "gathering" and resources is not None:
+                filter_menu()
         sync()
         button.pack(anchor="w", pady=2)
 
@@ -4746,8 +4960,9 @@ def launch(sv_dir, session=None):
         style = map_style()
         above = zone_above()
         row = dict(by_name.get(who) or {})
-        enabled = maplayers.layers(settings, "world")
         saved_nodes = loaded.get("gathering", {})
+        kinds = gathering.selection(settings, "world", prof_rows.get(who), gathering.available(saved_nodes))
+        enabled = maplayers.layers(settings, "world", kinds)
         pins = chart_characters(enabled)
         cache = zone_state.setdefault("atlas", {})  # replaced on account refresh
         heading = [(title, "head")]
@@ -4768,7 +4983,7 @@ def launch(sv_dir, session=None):
             zones = atlas.zones(who, row, above)
             if "gathering" in enabled:
                 from dataclasses import replace
-                zones = {mid: replace(z, skills=gathering.ranges(mid, saved_nodes, short=True))
+                zones = {mid: replace(z, skills=gathering.ranges(mid, saved_nodes, short=True, kinds=kinds))
                          for mid, z in zones.items()}
             art = None
             if style == "game" and game_addons:
@@ -4931,7 +5146,7 @@ def launch(sv_dir, session=None):
             picture.bind("<Leave>", lambda e: info.configure(text=hint))
             picture.bind("<Button-1>", lambda e: choose(page.hit(e.x, e.y)))
             picture.bind("<MouseWheel>", lambda e: text.yview_scroll(-3 if e.delta > 0 else 3, "units"))
-            map_controls(panel, "world", lambda: open_world(continent, who))
+            map_controls(panel, "world", lambda: open_world(continent, who), kinds)
             text.window_create(f"{image_line}.0", window=panel)
             text.configure(state="disabled")
             text.yview_moveto(0)
@@ -5139,15 +5354,18 @@ def launch(sv_dir, session=None):
             parts.append(("Open interactive world map\n", "link", ("url", outdoor.web_map(map_id, spot))))
         style = map_style()
 
-        enabled = maplayers.layers(settings, "outdoor")
+        saved = loaded.get("gathering", {})
+        skills = prof_rows.get(fp_who) if fp_who in by_name else None
+        kinds = gathering.selection(settings, "outdoor", skills, gathering.available(saved))
+        enabled = maplayers.layers(settings, "outdoor", kinds)
         pins = chart_characters(enabled)
         features = maplayers.notes(quest_book, map_id) if "notes" in enabled else ()
         if "gathering" in enabled:
-            saved = loaded.get("gathering", {})
-            skills = prof_rows.get(fp_who) if fp_who in by_name else None
-            nodes = tuple(gathering.features(map_id, saved, skills))
+            nodes = tuple(gathering.features(map_id, saved, skills, kinds))
             features += nodes
-            span = gathering.ranges(map_id, saved)
+            span = gathering.ranges(map_id, saved, kinds=kinds)
+            labels = ", ".join(label for key, label in gathering.FILTERS.items() if key in kinds)
+            parts.append(((labels or "No types selected") + "\n", "dim"))
             parts.append((f"VoidGather · {len(nodes)} spots · {span or 'no known requirements'}\n", "sub"))
             if nodes:
                 parts.append(((fp_who if fp_who in by_name else "No character") + "   ", None))
@@ -5261,7 +5479,7 @@ def launch(sv_dir, session=None):
             picture.bind("<Leave>", lambda e: hide_tip())
             picture.bind("<Button-1>", lambda e: point(e, True))
             picture.bind("<MouseWheel>", lambda e: text.yview_scroll(-3 if e.delta > 0 else 3, "units"))
-            map_controls(panel, "outdoor", redraw)
+            map_controls(panel, "outdoor", redraw, kinds)
             text.window_create("end", window=panel)
             text.configure(state="disabled")
             if style != "game" and game_addons:
@@ -8135,9 +8353,9 @@ def launch(sv_dir, session=None):
             return "no price" if value is None else altdata.coin(value) if value else "0c"
 
         if estimate["points"]:
-            partial = estimate["partial"]
-            heading = "Known subtotal" if partial else "Estimated total"
-            average = "per skill-up unavailable" if partial else price(estimate["average"]) + " per skill-up"
+            incomplete = estimate["partial"]
+            heading = "Known subtotal" if incomplete else "Estimated total"
+            average = "per skill-up unavailable" if incomplete else price(estimate["average"]) + " per skill-up"
             parts.append((f"{heading}  {price(estimate['total'])}  ·  {average}\n", "sub"))
             ranks = price(estimate["training"])
             if None in estimate["ranks"].values():
@@ -8155,15 +8373,18 @@ def launch(sv_dir, session=None):
             parts.append(("Batch  " + (" · ".join(breakdown) or "inputs counted earlier") + "\n", "dim"))
             for craft, lesson in sources:
                 if "fee" in lesson:
-                    parts.append((f"Learn {craft}  ·  {price(lesson['fee'])}\n", "dim"))
+                    parts.append((f"Learn {craft}", "link", ("call", partial(
+                        open_trainer, who, route.name, craft))))
+                    parts.append((f"  ·  {price(lesson['fee'])}\n", "dim"))
                 item = lesson.get("item")
                 if item:
                     label = item_name(item)
                     if label == f"item {item}":
                         label = f"Recipe for {craft} (#{item})"
                     hint = drop_hint(data, item)
-                    parts.append(("Or use " if "fee" in lesson else "Learn from ", "dim"))
-                    parts.append((label, "", ("item", item)))
+                    prompt = "Or use " if "fee" in lesson else "Learn from "
+                    parts.append((prompt + label, "link", ("call", partial(
+                        open_recipe_source, who, craft, item))))
                     parts.append(((" · " + hint if hint else "") + "\n", "dim"))
 
         def ingredients(counts, factor=1):
@@ -8179,9 +8400,7 @@ def launch(sv_dir, session=None):
                 rank, cap, need, "" if ready else ", %s is %s" % (who, level),
                 price(estimate["ranks"][cap])),
                 "sub" if ready else "bad"))
-            trainer = nearby(who)[0].get((route.name, rank))
-            if trainer:
-                service_line(parts, who, trainer)
+            trainer_line(parts, who, route.name, rank)
 
         def supplies(row):
             actual = row["actual"]
@@ -8203,31 +8422,61 @@ def launch(sv_dir, session=None):
                 parts.append(("\nMissing  ", "bad" if actual else "dim"))
                 ingredients(row["short"])
             parts.append(("\n", ""))
-            if not batch:
-                return
-            if state == "short" and (row["mail"] or batch.buy):
-                parts.append(("For %d crafts\n" % actual["crafts"], "dim"))
-            shipments = defaultdict(list)
-            for transfer in row["mail"]:
-                shipments[transfer["key"]].append(transfer)
-            for key, rows in shipments.items():
-                used = batch.used[key]
-                here = used - sum(t["count"] for t in rows)
+            totals = row["totals"]
+            parts.append(("Ingredients  ·  full step\n", "sub"))
+            if not actual:
+                parts.append(("Forecast only · stock not allocated\n", "dim"))
+            elif actual["crafts"] < row["count"]:
+                parts.append((f"Sources below cover {actual['crafts']} crafts now.\n", "dim"))
+
+            def allocation(key, total):
                 parts.append(item_link(route, key))
-                parts.append(("  %d of %d here" % (here, used), "dim"))
-                for t in rows:
-                    origin = ("collect %d from your mailbox" % t["count"] if t["from"] == who
-                              else "send %d from %s's %s"
-                              % (t["count"], t["from"], t["where"]))
-                    parts.append(("  ·  " + origin + ("*" if t["unknown"] else ""), ""))
+                parts.append((f"  {total}", "sub"))
+                use = row["allocations"].get(key)
+                if use:
+                    sources = [f"{n} in " + ("mailbox" if loc == "mail" else loc)
+                               for loc, n in use["used"].items()]
+                    here = sum(use["before"].values())
+                    if here > sum(use["used"].values()):
+                        sources.append(f"{here} held before this step")
+                    if use["crafted"]:
+                        sources.append(f"{use['crafted']} from crafting")
+                    for transfer in use["send"]:
+                        loc = transfer["where"] if transfer["where"] != "mail" else "mailbox"
+                        sources.append(f"send {transfer['count']} from {transfer['from']}'s {loc}"
+                                       + ("*" if transfer["unknown"] else ""))
+                    if sources:
+                        parts.append(("  ·  " + ", ".join(sources), ""))
+                if key in row["short"]:
+                    parts.append((f"  ·  short {row['short'][key]}", "bad"))
                 parts.append(("\n", ""))
-            for key, n in batch.buy.items():
-                each = vendor_each(route, key, data)
+                if not use or not use["buy"]:
+                    return
+                n = use["buy"]
                 note = profplan.R.NOT_VENDOR.get(route.show(key))
-                cost = note or (money(n * each) if each is not None else "price unknown")
-                parts.append(("Get " if note else "Buy ", ""))
-                parts.append(item_link(route, key, n))
-                parts.append(("  ·  %s\n" % cost, "dim"))
+                if note:
+                    parts.append((f"Get {n} · {note}\n", "dim"))
+                    return
+                each = vendor_each(route, key, data)
+                cost = price(n * each if each is not None else None)
+                parts.append((f"Buy {n} {route.show(key)}  ·  {cost}\n", "gain"))
+                places = vendor_places(who, plan_holdings_ids.get(key))
+                if places:
+                    service_line(parts, who, access_for(who).visit(places[0]))
+                else:
+                    parts.append(("No suitable vendor located.\n", "dim"))
+
+            for key, total in totals.items():
+                allocation(key, total)
+            planned = row["forecast"].needed
+            indirect = {k: n for k, n in planned.items() if k not in totals}
+            for key in row["allocations"]:
+                if key not in totals:
+                    indirect.setdefault(key, batch.needed[key])
+            if indirect:
+                parts.append(("For preparation\n", "dim"))
+                for key, total in indirect.items():
+                    allocation(key, total)
 
         if start >= route.target:
             parts.append(("Target reached. Choose a higher target to continue.\n"
@@ -8272,8 +8521,6 @@ def launch(sv_dir, session=None):
                 parts.append((" × %d" % count, "sub"))
                 if e["yields"] > 1:
                     parts.append(("  ·  makes %d" % (count * e["yields"]), "dim"))
-                parts.append(("\nEach  ", "dim"))
-                ingredients(e["reagents"])
                 parts.append(("\n", ""))
                 cost_lines(*costs)
             # Some guide ranges cross a cap, e.g. Alchemy 70–90.
@@ -8320,13 +8567,15 @@ def launch(sv_dir, session=None):
         rank, top = prof_rows.get(who, {}).get(prof, (0, 0))
         level = (by_name.get(who) or {}).get("level")
         start = max(rank, 1)
+        route.vendors(plan_holdings_ids, vendor_ids, lambda item: item_sources(item).get("vendors"))
         result = profplan.plan(route, who, holdings, start, reserves)
         parts = [("%s - %s\n" % (who, prof), "sub")]
 
         places, origin = nearby(who)
         if prof in places:
             parts.append(("Nearest " + prof + " trainer from " + origin + "\n", "sub"))
-            service_line(parts, who, places[prof])
+            if not trainer_line(parts, who, prof):
+                service_line(parts, who, places[prof])
             parts.append(("Check rank requirements below before travelling.\n\n", "dim"))
         else:
             parts.append(("Nearest services\n", "link", ("call", lambda: open_services(who))))
@@ -12019,7 +12268,7 @@ def launch(sv_dir, session=None):
                 reopen()
             elif key[0] == "world":
                 reopen()
-            elif key[0] in ("char", "training", "rank", "reputation"):
+            elif key[0] in ("char", "training", "trainer", "recipe_source", "rank", "reputation"):
                 # A logout may change both standings and learned ranks.
                 person = key[2] if key[0] == "reputation" else key[1]
                 if person and person not in by_name:

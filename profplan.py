@@ -56,6 +56,7 @@ class Ledger:
     """What a run through the route took, made, bought and couldn't find."""
 
     def __init__(self):
+        self.needed = Counter()     # direct plus intermediate requirements
         self.used = Counter()       # taken from the inventory
         self.drawn = Counter()      # of used, units from pre-existing holdings
         self.made = Counter()       # intermediates crafted on demand
@@ -63,7 +64,7 @@ class Ledger:
         self.short = Counter()      # gathered items there weren't enough of
 
     def include(self, batch):
-        for key in ("used", "drawn", "made", "buy", "short"):
+        for key in ("needed", "used", "drawn", "made", "buy", "short"):
             getattr(self, key).update(getattr(batch, key))
 
 
@@ -121,6 +122,14 @@ class Route:
     def show(self, key):
         return self.display.get(key, key)
 
+    def vendors(self, ids, vendor_ids, sellers):
+        """Augment this route only. Keep explicit non-vendor exceptions."""
+        inputs = {k for e in [*self.plan, *self.make.values()] for k in e["reagents"]}
+        for key in inputs:
+            item = ids.get(key)
+            if item and self.show(key) not in R.NOT_VENDOR and (item in vendor_ids or sellers(item)):
+                self.bought.add(key)
+
     def order(self, keys):
         """Item keys sorted by where they first appear in the route."""
         seen = {}
@@ -134,6 +143,8 @@ class Route:
     def take(self, inv, item, qty, led, depth=0, *, crafted=None):
         # The inventory still drives affordability. Only a committed run
         # carries output across batches. Trial crafts use a private copy.
+        if qty:
+            led.needed[item] += qty
         have = inv.get(item, 0)
         use = min(have, qty)
         if use:
@@ -265,16 +276,13 @@ def demand(route, inv, skill, done=(), *, forecast=None):
     return led
 
 
-def _checklist(route, start, trace, forecast, own_places, transfers):
+def _checklist(route, start, trace, forecast, own_places, transfers, who):
     """Use the existing account allocation, in order, exactly once. After a
     blocker only demand is known. Never imply those later crafts are ready."""
-    on_hand = Counter()
+    stock = {p: Counter(own_places.get(p, {})) for p in PLACES}
     letters = defaultdict(list)
     for row in transfers:
-        key = row["key"]
-        if key not in letters:
-            on_hand[key] = sum(own_places.get(p, {}).get(key, 0) for p in ("bags", "bank"))
-        letters[key].append(dict(row))
+        letters[row["key"]].append(dict(row))
     steps = []
     for i, e in enumerate(route.plan):
         actual = trace.get(i)
@@ -286,23 +294,35 @@ def _checklist(route, start, trace, forecast, own_places, transfers):
             continue
         else:
             count = e["crafts"] if e["kind"] == "extra" else remaining(e, start)
-        mail = []
+        mail, allocations = [], {}
         if actual:
-            for key, used in actual["batch"].drawn.items():
-                if key not in letters:
-                    continue
-                here = min(used, on_hand[key])
-                on_hand[key] -= here
-                need = used - here
-                for row in letters[key]:
-                    take = min(need, row["count"])
+            batch = actual["batch"]
+            for key, required in batch.needed.items():
+                before = {p: stock[p][key] for p in PLACES}
+                used = {}
+                need = batch.drawn[key]
+                for place in PLACES:
+                    take = min(need, stock[place][key])
                     if take:
-                        mail.append(dict(row, count=take))
-                        row["count"] -= take
+                        used[place] = take
+                        stock[place][key] -= take
                         need -= take
-                    if not need:
+                # Keep the account's existing transfer order, including mailbox collection.
+                remaining_draw = need + used.get("mail", 0)
+                sends = []
+                for row in letters[key]:
+                    take = min(remaining_draw, row["count"])
+                    if take:
+                        part = dict(row, count=take)
+                        mail.append(part)
+                        if row["from"] != who:
+                            sends.append(part)
+                        row["count"] -= take
+                        remaining_draw -= take
+                    if not remaining_draw:
                         break
-
+                allocations[key] = dict(before=before, used=used, send=sends, buy=batch.buy[key],
+                                        crafted=required - batch.drawn[key] - batch.buy[key])
         projected = forecast.get(i)
         short = actual["short"] if actual else (projected.short if projected else Counter())
         if e["kind"] == "manual":
@@ -317,9 +337,10 @@ def _checklist(route, start, trace, forecast, own_places, transfers):
             state = "buy"
         else:
             state = "ready"
-        steps.append(dict(entry=e, count=count, actual=actual, short=short,
+        totals = {k: n * count for k, n in e["reagents"].items()}
+        steps.append(dict(entry=e, count=count, totals=totals, actual=actual, short=short,
                           current=e["kind"] != "extra" and e["from"] <= start < e["to"],
-                          state=state, mail=mail, forecast=projected))
+                          state=state, mail=mail, forecast=projected, allocations=allocations))
     return steps
 
 
@@ -479,11 +500,17 @@ def plan(route, who, holdings, start, reserves=None):
     own_places = _minus(dict(holdings.at.get(who, {})), held_from(who))
     own = Holdings._total(own_places)
     done = done_extras(route, holdings.owned(who))
+    vendors = {k for k in route.bought if route.show(k) not in R.NOT_VENDOR}
+
+    def transferable(counts):
+        return Counter({k: v for k, v in counts.items() if k not in vendors})
+
     sources = {}
     for holder in holdings.people():
         if holder == who:
             continue
-        sources[holder] = _minus(holdings.sendable(holder), held_from(holder))
+        places = _minus(holdings.sendable(holder), held_from(holder))
+        sources[holder] = {place: transferable(counts) for place, counts in places.items()}
 
     pool = Counter(own)
     for places in sources.values():
@@ -497,7 +524,7 @@ def plan(route, who, holdings, start, reserves=None):
         mine = Counter(own)
         for holder, c in kept_for.items():
             if holder != who:
-                mine.update(c)
+                mine.update(transferable(c))
         sim_res = simulate(route, mine, start, done)
 
     free_reach = None
@@ -512,13 +539,13 @@ def plan(route, who, holdings, start, reserves=None):
         free_pool = holdings.owned(who)
         for holder in holdings.people():
             if holder != who:
-                free_pool.update(Holdings._total(holdings.sendable(holder)))
+                free_pool.update(transferable(Holdings._total(holdings.sendable(holder))))
         free_reach = simulate(route, free_pool, start, done)["skill"]
 
     transfers = _transfers(route, who, own_places, sources, sim_all["ledger"].drawn,
                            kept_for, holdings)
     rest = demand(route, pool, start, done, forecast=forecast)
-    steps = _checklist(route, start, trace, forecast, own_places, transfers)
+    steps = _checklist(route, start, trace, forecast, own_places, transfers, who)
     return {"route": route, "who": who, "start": start, "own": sim_own, "steps": steps,
             "account": sim_all, "reserved": sim_res, "free_reach": free_reach,
             "transfers": transfers, "held_back": held_back, "kept_for": kept_for,

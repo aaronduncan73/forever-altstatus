@@ -90,3 +90,33 @@ end'''
         for enabled, count in ((set(), 0), ({"gathering"}, 4)):
             maplayers.features(image, outdoor.ZONES[1429][1], features, enabled)
             self.assertEqual(len(image.info["features"]), count)
+
+    def test_filter_defaults_persistence_and_cache(self):
+        saved = {1429: {("l", 1, 1, "Lumber")}}
+        options = vg.available(saved)
+        self.assertIn("l", options)
+        settings = {}
+        herbs = vg.selection(settings, "world", {"Herbalism": (60, 75)}, options)
+        ore = vg.selection(settings, "world", {"Mining": (120, 150)}, options)
+        self.assertEqual(herbs, {"h"})
+        self.assertEqual(vg.selection({}, "world", {"Alchemy": (100, 150)}, options), set(options))
+        maplayers.set_layer(settings, "world", "gathering", True)
+        self.assertNotEqual(maplayers.layers(settings, "world", herbs), maplayers.layers(settings, "world", ore))
+        vg.choose(settings, "world", ore)
+        restored = json.loads(json.dumps(settings))
+        self.assertEqual(vg.selection(restored, "world", {}, options), ore)
+        self.assertEqual(vg.selection(restored, "outdoor", {}, options), set(options))
+        vg.choose(settings, "world", [])
+        self.assertFalse(vg.selection(settings, "world", {}, options))
+        vg.choose(settings, "world", None)
+        self.assertEqual(vg.selection(settings, "world", {"Skinning": (30, 75)}, options), {"s"})
+
+    def test_one_filter_for_world_and_outdoor(self):
+        saved = {1429: [("h", 1, 2, "Earthroot"), ("m", 3, 4, "Copper Vein"), ("s", 5, 6, "Beast")]}
+        with patch.object(vg, "bundled", return_value=({}, vg.bundled()[1])):
+            self.assertNotIn("l", vg.available(saved))
+            all_pins = list(vg.features(1429, saved, {}))
+            self.assertEqual(list(vg.features(1429, saved, {}, {"h"})), all_pins[:1])
+            self.assertEqual(vg.ranges(1429, saved, kinds={"h"}), "Herbalism 15")
+            self.assertEqual(vg.ranges(1429, saved, short=True, kinds={"m"}), "M1")
+            self.assertEqual(vg.ranges(1429, saved, kinds={"s"}), "")

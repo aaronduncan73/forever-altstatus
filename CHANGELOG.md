@@ -1,5 +1,15 @@
 # What's new
 
+## Unreleased
+
+- Profession plan steps show each batch's full ingredient needs, use what the
+  crafter has in bags, bank and mail first, then say what to mail from alts and
+  what to buy, with the nearest seller and cost for vendor items.
+- "Learn" lines in profession plans open the trainer (location, Map, fee and
+  what they teach) or the recipe's sellers, drops and quests.
+- The Gathering map layer can be filtered by Herbs, Ore, Skinning and Lumber,
+  following the character's gathering professions by default.
+
 ## 1.61.1
 
 - What next puts finished quests first when their hand-in is a few minutes

@@ -43,6 +43,11 @@ def convert(folder):
     scrolls = literal(files["Recipes"], "RecipeScrolls")
     training = literal(files["Trainer"], "TrainerRanks")
     fees = literal(files["Trainer"], "TrainerFees")
+    sets = literal(files["Trainer"], "TrainerSets")
+    taught = literal(files["Trainer"], "RecipeTrainerSets")
+    levels = literal(files["Trainer"], "TrainerLevels")
+    teachers = {str(group): sorted(integer(n, 1) for n in values.values())
+                for group, values in sets.items()}
     # Deliberate allowlist. No gathering tables or node names.
     drops = literal(files["Sources"], "ScrollDrops")
     world = literal(files["Sources"], "WorldDrops")
@@ -64,11 +69,13 @@ def convert(folder):
         sources[str(integer(item, 1))] = {"drops": pairs}
     for item in world:
         sources.setdefault(str(integer(item, 1)), {"world": True})
-    for route in profroutes.ROUTES.values():
-        prof = route["name"]
-        line = lines[prof]
+    routes = {r["name"]: r for r in profroutes.ROUTES.values()}
+    for prof, line in lines.items():
+        if line not in training:
+            continue
+        route = routes.get(prof, {"steps": []})
         ranks[prof] = {str(integer(row[1], 1)): integer(row[2]) for row in training[line].values()}
-        if not {"150", "225", "300"} <= ranks[prof].keys():
+        if prof in routes and not {"150", "225", "300"} <= ranks[prof].keys():
             raise ValueError("Incomplete trainer ranks")
         book = recipes[prof] = {}
         wanted = {e["craft"].lower() for e in route["steps"] + route.get("extras", [])}
@@ -78,19 +85,23 @@ def convert(folder):
             if (not spell and prof == "Tailoring" and name == "Black Mageweave Leggings"
                     and 12049 in fees and 439088 not in fees):
                 spell = 12049
-            if not spell or name.lower() not in wanted:
+            if not spell or (spell not in fees and name.lower() not in wanted):
                 continue
             lesson = {}
             if spell in fees:
-                lesson["fee"] = integer(fees[spell][1])
+                lesson.update(fee=integer(fees[spell][1]), skill=integer(fees[spell][2]),
+                              level=integer(levels.get(spell, 0)), name=name,
+                              group=str(integer(taught[spell], 1)))
+                if lesson["group"] not in teachers:
+                    raise ValueError("Missing trainer list")
             if spell in scrolls:
                 lesson["item"] = integer(scrolls[spell][1], 1)
             if lesson:
                 book[name.lower()] = lesson
-        if not book:
+        if not book and prof in routes:
             raise ValueError("Missing recipe sources")
     return dict(format=1, build=list(builds.pop()), ranks=ranks, vendors=vendors,
-                recipes=recipes, sources=sources)
+                recipes=recipes, sources=sources, teachers=teachers)
 
 
 def stamp(path):
@@ -135,6 +146,20 @@ def _load(bundle, bundle_stamp, folder, stamps):
                 OverflowError, RecursionError):
             pass
     return data
+
+
+def teachers(data, lesson):
+    return data.get("teachers", {}).get(lesson.get("group"), ())
+
+
+def syllabus(data, profession, npc, known):
+    """Only show lessons explicitly assigned to this trainer."""
+    learned = {name.casefold() for name in known if name}
+    rows = [(lesson["skill"], lesson["name"], lesson["fee"], lesson["level"],
+             key.casefold() in learned)
+            for key, lesson in data.get("recipes", {}).get(profession, {}).items()
+            if npc in teachers(data, lesson)]
+    return sorted(rows)
 
 
 def rank_fee(data, profession, cap):

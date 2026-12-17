@@ -46,12 +46,14 @@ KINDS = {
 }
 
 
-def layers(settings, kind):
+def layers(settings, kind, resources=()):
     choices = settings.get("map_layers", {}).get(kind, {})
     active = {k for k in KINDS[kind] if choices.get(
         k, k != "gathering" and (kind, k) != ("outdoor", "levels"))}
     if not settings.get("map_characters", {}).get(kind, True):
         active.discard("characters")
+    if "gathering" in active:
+        active.update("resource:" + k for k in resources)
     return frozenset(active)
 
 

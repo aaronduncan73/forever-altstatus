@@ -112,3 +112,99 @@ def nearest(om, start, side, character, known=None, fallback=None):
             found[kind] = dict(name=name, title=title, zone=outdoor.ZONES[mid][0], mid=mid,
                                x=x, y=y, journey=trips[spot], source=source)
     return found
+
+
+class Access:
+    """One reach search per character. Expand paths only for displayed destinations."""
+
+    def __init__(self, om, start, side, character, known=None):
+        self.om, self.start, self.side = om, start, side
+        self.params = dict(side=side, character=character, level=character.get("level") or 1, known=known)
+        self.reach, self.trips = {}, {}
+        if start:
+            travel.plan(om, start, start, reach=self.reach, **self.params)
+            self.speed = travel.ground_speed(om, character, self.params["level"])
+
+    def ranked(self, locations):
+        found = []
+        for npc, name, title, mid, spot, source in locations:
+            if not mid or not spot or (self.start and spot[0] not in self.reach):
+                continue
+            cost = min((t + travel.yards(p, spot) * travel.DETOUR / self.speed
+                        for p, t in self.reach.get(spot[0], ())), default=float("inf"))
+            x, y = travel.to_zone(mid, *spot)
+            if 0 <= x <= 1 and 0 <= y <= 1:
+                found.append(dict(npc=npc, name=name, title=title, zone=outdoor.ZONES[mid][0], mid=mid,
+                                  x=x, y=y, source=source, spot=spot, estimate=cost))
+        return sorted(found, key=lambda p: (p["estimate"], p["name"], p["spot"]))
+
+    def visit(self, place):
+        spot = place["spot"]
+        if spot not in self.trips:
+            self.trips[spot] = travel.plan(self.om, self.start, spot, **self.params) if self.start else None
+        return dict(place, journey=self.trips[spot])
+
+    def vendors(self, db, zones, npc_ids):
+        def locations():
+            faction = {1: "A", 2: "H"}.get(self.side)
+            for npc in npc_ids:
+                if not faction or faction not in (db.npc_faction(npc) or ""):
+                    continue
+                info = db.npc(npc)
+                for zone, x, y in db.npc_places(npc, most=10):
+                    mid = outdoor.zone_id(zones.get(zone))
+                    if mid and None not in (x, y) and 0 <= x <= 100 and 0 <= y <= 100:
+                        spot = travel.to_world(mid, x / 100, y / 100)
+                        yield npc, info.get(1) or f"NPC {npc}", info.get(14) or "", mid, spot, "Vendor · Questie"
+        return self.ranked(locations())
+
+    def trainers(self, profession, db=None, zones=None, *, rank=None, teachers=()):
+        """Match explicit recipe instructors, or use profession and rank for promotion."""
+        if (profession, rank) in gearplan.RANK_BOOKS or (profession, rank) in gearplan.RANK_QUESTS:
+            return []
+        if self.side not in (1, 2):
+            return []
+        need = gearplan.RANK_STEP.get(rank, 0)
+        roles = dict(self.om.travel.get("professions", ()))
+        candidates = {}
+        roster = set()
+        for npc, name, title, mask, spot, _, _ in self.om.travel.get("services", ()):
+            roster.add(npc)
+            if not mask & self.side:
+                continue
+            if PROFESSIONS.get(roles.get(npc)) != profession and npc not in teachers:
+                continue
+            if teachers and npc not in teachers:
+                continue
+            candidates[npc] = (name, title, tuple(spot))
+        if db:
+            for npc in teachers:
+                if npc not in roster:
+                    row = db.npc(npc)
+                    if row.get(1):
+                        candidates[npc] = row[1], row.get(14) or "", None
+
+        def locations():
+            for npc, (name, title, spot) in candidates.items():
+                if trainer_cap(title) < need:
+                    continue
+                # Explicit quest zones avoid city rectangles overlapping neighbouring towns.
+                if db:
+                    flag = db.npc_faction(npc)
+                    if (flag or spot is None) and ("H" if self.side == 2 else "A") not in (flag or ""):
+                        continue
+                    for zone, x, y in db.npc_places(npc, most=5):
+                        mid = outdoor.zone_id((zones or {}).get(zone))
+                        if mid and None not in (x, y) and 0 <= x <= 100 and 0 <= y <= 100:
+                            yield npc, name, title, mid, travel.to_world(mid, x / 100, y / 100), "Trainer · Questie"
+                            break
+                    else:
+                        if spot:
+                            yield npc, name, title, travel.zone_at(*spot), spot, "Trainer · Shortest Path"
+                elif spot:
+                    yield npc, name, title, travel.zone_at(*spot), spot, "Trainer · Shortest Path"
+        return self.ranked(locations())
+
+
+def trainer_cap(title):
+    return gearplan.TRAINER_CAP.get(title.partition(" ")[0], 3)

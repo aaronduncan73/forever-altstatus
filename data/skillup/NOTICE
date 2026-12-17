@@ -1,11 +1,11 @@
 SkillUp Forever by cjber, GPL-3.0-or-later
 https://github.com/cjber/skillup-forever/tree/ad2a9e40aded54cd4496d71566d4062d3f8b6dcf
 Forever 1.60.1.71346, Classic Era 1.15.9.71313. Reduced and converted to JSON
-for Forever Alt Status on 16 December 2026 by tools/make_skillup.py.
+for Forever Alt Status on 17 December 2026 by tools/make_skillup.py.
 Generated data under GPL-3.0. See LICENSE. The application code has its own licence.
 
 Trainer.lua and Sources.lua
-CMaNGOS classic-db, GPL-3.0. Base trainer fees, trainer rank fees, loot
+CMaNGOS classic-db, GPL-3.0. Trainer sets, requirements, recipe and rank fees, loot
 probabilities and vendor filtering. Fees are before personal discounts.
 https://github.com/cmangos/classic-db/tree/22b51464f1625f6ef6275771de1f5466c6f5d19e
 

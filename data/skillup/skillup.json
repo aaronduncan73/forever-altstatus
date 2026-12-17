@@ -17,6 +17,9 @@
    "225": 4500,
    "300": 50000
   },
+  "Cooking": {
+   "150": 500
+  },
   "Enchanting": {
    "150": 500,
    "225": 5000,
@@ -27,7 +30,29 @@
    "225": 4500,
    "300": 45000
   },
+  "First Aid": {
+   "150": 500
+  },
+  "Fishing": {
+   "150": 500,
+   "300": 10000
+  },
+  "Herbalism": {
+   "150": 500,
+   "225": 5000,
+   "300": 50000
+  },
   "Leatherworking": {
+   "150": 500,
+   "225": 5000,
+   "300": 50000
+  },
+  "Mining": {
+   "150": 500,
+   "225": 4500,
+   "300": 50000
+  },
+  "Skinning": {
    "150": 500,
    "225": 5000,
    "300": 50000
@@ -40,55 +65,447 @@
  },
  "recipes": {
   "Alchemy": {
+   "arcane elixir": {
+    "fee": 9000,
+    "group": "41",
+    "level": 0,
+    "name": "Arcane Elixir",
+    "skill": 235
+   },
+   "blackmouth oil": {
+    "fee": 225,
+    "group": "5",
+    "level": 0,
+    "name": "Blackmouth Oil",
+    "skill": 80
+   },
+   "catseye draught": {
+    "fee": 7200,
+    "group": "17",
+    "level": 0,
+    "name": "Catseye Draught",
+    "skill": 200
+   },
+   "draught of detect demon": {
+    "fee": 12600,
+    "group": "41",
+    "level": 0,
+    "name": "Draught of Detect Demon",
+    "skill": 250
+   },
+   "draught of detect undead": {
+    "fee": 4500,
+    "group": "41",
+    "level": 0,
+    "name": "Draught of Detect Undead",
+    "skill": 230
+   },
+   "draught of greater water breathing": {
+    "fee": 9000,
+    "group": "41",
+    "level": 0,
+    "name": "Draught of Greater Water Breathing",
+    "skill": 215
+   },
+   "draught of water breathing": {
+    "fee": 405,
+    "group": "5",
+    "level": 0,
+    "name": "Draught of Water Breathing",
+    "skill": 90
+   },
+   "dreamless sleep potion": {
+    "fee": 9000,
+    "group": "41",
+    "level": 0,
+    "name": "Dreamless Sleep Potion",
+    "skill": 230
+   },
+   "elixir of agility": {
+    "fee": 5850,
+    "group": "17",
+    "level": 0,
+    "name": "Elixir of Agility",
+    "skill": 185
+   },
+   "elixir of defense": {
+    "fee": 6750,
+    "group": "17",
+    "level": 0,
+    "name": "Elixir of Defense",
+    "skill": 195
+   },
    "elixir of fire power": {
-    "fee": 2700
+    "fee": 2700,
+    "group": "5",
+    "level": 0,
+    "name": "Elixir of Fire Power",
+    "skill": 140
+   },
+   "elixir of greater agility": {
+    "fee": 18000,
+    "group": "41",
+    "level": 0,
+    "name": "Elixir of Greater Agility",
+    "skill": 240
    },
    "elixir of greater defense": {
     "item": 13478
    },
    "elixir of greater intellect": {
-    "fee": 18000
+    "fee": 18000,
+    "group": "41",
+    "level": 0,
+    "name": "Elixir of Greater Intellect",
+    "skill": 235
+   },
+   "elixir of lesser defense": {
+    "fee": 1800,
+    "group": "5",
+    "level": 0,
+    "name": "Elixir of Lesser Defense",
+    "skill": 130
    },
    "elixir of minor fortitude": {
-    "fee": 225
+    "fee": 225,
+    "group": "5",
+    "level": 0,
+    "name": "Elixir of Minor Fortitude",
+    "skill": 50
    },
    "elixir of wisdom": {
-    "fee": 450
+    "fee": 450,
+    "group": "5",
+    "level": 0,
+    "name": "Elixir of Wisdom",
+    "skill": 90
    },
    "fire oil": {
-    "fee": 900
+    "fee": 900,
+    "group": "5",
+    "level": 0,
+    "name": "Fire Oil",
+    "skill": 130
+   },
+   "greater mana potion": {
+    "fee": 8100,
+    "group": "41",
+    "level": 0,
+    "name": "Greater Mana Potion",
+    "skill": 205
+   },
+   "lesser invisibility potion": {
+    "fee": 4500,
+    "group": "17",
+    "level": 0,
+    "name": "Lesser Invisibility Potion",
+    "skill": 165
    },
    "lesser mana potion": {
-    "fee": 1350
+    "fee": 1350,
+    "group": "5",
+    "level": 0,
+    "name": "Lesser Mana Potion",
+    "skill": 120
+   },
+   "lesser troll's blood elixir": {
+    "fee": 1350,
+    "group": "5",
+    "level": 0,
+    "name": "Lesser Troll's Blood Elixir",
+    "skill": 125
    },
    "mana potion": {
-    "fee": 4500
+    "fee": 4500,
+    "group": "17",
+    "level": 0,
+    "name": "Mana Potion",
+    "skill": 160
    },
    "minor mana potion": {
-    "fee": 100
+    "fee": 100,
+    "group": "5",
+    "level": 0,
+    "name": "Minor Mana Potion",
+    "skill": 25
+   },
+   "minor rejuvenation potion": {
+    "fee": 135,
+    "group": "5",
+    "level": 0,
+    "name": "Minor Rejuvenation Potion",
+    "skill": 40
+   },
+   "minor troll's blood elixir": {
+    "fee": 50,
+    "group": "5",
+    "level": 0,
+    "name": "Minor Troll's Blood Elixir",
+    "skill": 15
    },
    "nature protection potion": {
     "item": 6057
    },
+   "oil of immolation": {
+    "fee": 7200,
+    "group": "41",
+    "level": 0,
+    "name": "Oil of Immolation",
+    "skill": 205
+   },
    "stonescale oil": {
-    "fee": 13500
+    "fee": 13500,
+    "group": "41",
+    "level": 0,
+    "name": "Stonescale Oil",
+    "skill": 250
+   },
+   "swim speed potion": {
+    "fee": 900,
+    "group": "5",
+    "level": 0,
+    "name": "Swim Speed Potion",
+    "skill": 100
    }
   },
   "Blacksmithing": {
+   "arcanite rod": {
+    "fee": 10000,
+    "group": "32",
+    "level": 0,
+    "name": "Arcanite Rod",
+    "skill": 250
+   },
+   "arcanite skeleton key": {
+    "fee": 10000,
+    "group": "32",
+    "level": 0,
+    "name": "Arcanite Skeleton Key",
+    "skill": 250
+   },
    "big black mace": {
-    "fee": 15000
+    "fee": 15000,
+    "group": "18",
+    "level": 0,
+    "name": "Big Black Mace",
+    "skill": 205
+   },
+   "big bronze knife": {
+    "fee": 600,
+    "group": "16",
+    "level": 0,
+    "name": "Big Bronze Knife",
+    "skill": 75
+   },
+   "blight": {
+    "fee": 10000,
+    "group": "33",
+    "level": 0,
+    "name": "Blight",
+    "skill": 225
+   },
+   "bronze axe": {
+    "fee": 180,
+    "group": "13",
+    "level": 0,
+    "name": "Bronze Axe",
+    "skill": 90
+   },
+   "bronze battle axe": {
+    "fee": 450,
+    "group": "13",
+    "level": 0,
+    "name": "Bronze Battle Axe",
+    "skill": 110
+   },
+   "bronze greatsword": {
+    "fee": 450,
+    "group": "13",
+    "level": 0,
+    "name": "Bronze Greatsword",
+    "skill": 105
+   },
+   "bronze mace": {
+    "fee": 180,
+    "group": "13",
+    "level": 0,
+    "name": "Bronze Mace",
+    "skill": 85
+   },
+   "bronze shortsword": {
+    "fee": 180,
+    "group": "13",
+    "level": 0,
+    "name": "Bronze Shortsword",
+    "skill": 95
+   },
+   "bronze warhammer": {
+    "fee": 225,
+    "group": "13",
+    "level": 0,
+    "name": "Bronze Warhammer",
+    "skill": 110
    },
    "coarse grinding stone": {
-    "fee": 225
+    "fee": 225,
+    "group": "11",
+    "level": 0,
+    "name": "Coarse Grinding Stone",
+    "skill": 50
+   },
+   "coarse sharpening stone": {
+    "fee": 90,
+    "group": "11",
+    "level": 0,
+    "name": "Coarse Sharpening Stone",
+    "skill": 40
+   },
+   "coarse weightstone": {
+    "fee": 90,
+    "group": "11",
+    "level": 0,
+    "name": "Coarse Weightstone",
+    "skill": 40
+   },
+   "copper axe": {
+    "fee": 45,
+    "group": "11",
+    "level": 0,
+    "name": "Copper Axe",
+    "skill": 20
+   },
+   "copper battle axe": {
+    "fee": 225,
+    "group": "11",
+    "level": 0,
+    "name": "Copper Battle Axe",
+    "skill": 30
+   },
+   "copper chain belt": {
+    "fee": 90,
+    "group": "11",
+    "level": 0,
+    "name": "Copper Chain Belt",
+    "skill": 30
+   },
+   "copper chain boots": {
+    "fee": 45,
+    "group": "11",
+    "level": 0,
+    "name": "Copper Chain Boots",
+    "skill": 20
+   },
+   "copper chain pants": {
+    "fee": 50,
+    "group": "12",
+    "level": 0,
+    "name": "Copper Chain Pants",
+    "skill": 15
+   },
+   "copper claymore": {
+    "fee": 90,
+    "group": "11",
+    "level": 0,
+    "name": "Copper Claymore",
+    "skill": 25
+   },
+   "copper dagger": {
+    "fee": 90,
+    "group": "11",
+    "level": 0,
+    "name": "Copper Dagger",
+    "skill": 25
+   },
+   "copper mace": {
+    "fee": 45,
+    "group": "11",
+    "level": 0,
+    "name": "Copper Mace",
+    "skill": 15
+   },
+   "copper shortsword": {
+    "fee": 45,
+    "group": "11",
+    "level": 0,
+    "name": "Copper Shortsword",
+    "skill": 25
+   },
+   "dense grinding stone": {
+    "fee": 10000,
+    "group": "32",
+    "level": 0,
+    "name": "Dense Grinding Stone",
+    "skill": 225
    },
    "dense sharpening stone": {
-    "fee": 10000
+    "fee": 10000,
+    "group": "32",
+    "level": 0,
+    "name": "Dense Sharpening Stone",
+    "skill": 225
+   },
+   "dense weightstone": {
+    "fee": 10000,
+    "group": "32",
+    "level": 0,
+    "name": "Dense Weightstone",
+    "skill": 225
+   },
+   "glinting steel dagger": {
+    "fee": 6750,
+    "group": "18",
+    "level": 0,
+    "name": "Glinting Steel Dagger",
+    "skill": 155
+   },
+   "golden rod": {
+    "fee": 225,
+    "group": "13",
+    "level": 0,
+    "name": "Golden Rod",
+    "skill": 125
    },
    "golden scale bracers": {
-    "fee": 900
+    "fee": 900,
+    "group": "18",
+    "level": 0,
+    "name": "Golden Scale Bracers",
+    "skill": 160
+   },
+   "golden skeleton key": {
+    "fee": 225,
+    "group": "13",
+    "level": 0,
+    "name": "Golden Skeleton Key",
+    "skill": 125
    },
    "green iron bracers": {
-    "fee": 900
+    "fee": 900,
+    "group": "18",
+    "level": 0,
+    "name": "Green Iron Bracers",
+    "skill": 140
+   },
+   "green iron hauberk": {
+    "fee": 6750,
+    "group": "18",
+    "level": 0,
+    "name": "Green Iron Hauberk",
+    "skill": 155
+   },
+   "green iron helm": {
+    "fee": 1125,
+    "group": "18",
+    "level": 0,
+    "name": "Green Iron Helm",
+    "skill": 145
+   },
+   "green iron leggings": {
+    "fee": 900,
+    "group": "18",
+    "level": 0,
+    "name": "Green Iron Leggings",
+    "skill": 130
    },
    "guard's boots": {
     "item": 251356
@@ -108,11 +525,82 @@
    "guard's silvered chain shirt": {
     "item": 251371
    },
+   "heavy bronze mace": {
+    "fee": 900,
+    "group": "13",
+    "level": 0,
+    "name": "Heavy Bronze Mace",
+    "skill": 105
+   },
+   "heavy copper broadsword": {
+    "fee": 450,
+    "group": "13",
+    "level": 0,
+    "name": "Heavy Copper Broadsword",
+    "skill": 65
+   },
+   "heavy copper maul": {
+    "fee": 270,
+    "group": "11",
+    "level": 0,
+    "name": "Heavy Copper Maul",
+    "skill": 40
+   },
    "heavy grinding stone": {
-    "fee": 900
+    "fee": 900,
+    "group": "13",
+    "level": 0,
+    "name": "Heavy Grinding Stone",
+    "skill": 100
    },
    "heavy mithril axe": {
-    "fee": 9000
+    "fee": 9000,
+    "group": "18",
+    "level": 0,
+    "name": "Heavy Mithril Axe",
+    "skill": 185
+   },
+   "heavy mithril boots": {
+    "fee": 20000,
+    "group": "32",
+    "level": 0,
+    "name": "Heavy Mithril Boots",
+    "skill": 210
+   },
+   "heavy mithril breastplate": {
+    "fee": 15000,
+    "group": "18",
+    "level": 0,
+    "name": "Heavy Mithril Breastplate",
+    "skill": 205
+   },
+   "heavy mithril gauntlet": {
+    "fee": 4500,
+    "group": "18",
+    "level": 0,
+    "name": "Heavy Mithril Gauntlet",
+    "skill": 180
+   },
+   "heavy mithril shoulder": {
+    "fee": 4500,
+    "group": "18",
+    "level": 0,
+    "name": "Heavy Mithril Shoulder",
+    "skill": 180
+   },
+   "heavy sharpening stone": {
+    "fee": 900,
+    "group": "13",
+    "level": 0,
+    "name": "Heavy Sharpening Stone",
+    "skill": 100
+   },
+   "heavy weightstone": {
+    "fee": 900,
+    "group": "13",
+    "level": 0,
+    "name": "Heavy Weightstone",
+    "skill": 100
    },
    "imperial plate belt": {
     "item": 12688
@@ -126,61 +614,709 @@
    "imperial plate leggings": {
     "item": 12715
    },
+   "iron buckle": {
+    "fee": 225,
+    "group": "13",
+    "level": 0,
+    "name": "Iron Buckle",
+    "skill": 125
+   },
    "mithril coif": {
-    "fee": 15000
+    "fee": 15000,
+    "group": "32",
+    "level": 0,
+    "name": "Mithril Coif",
+    "skill": 205
    },
    "mithril plate pants": {
-    "fee": 4500
+    "fee": 4500,
+    "group": "18",
+    "level": 0,
+    "name": "Mithril Plate Pants",
+    "skill": 180
    },
    "patterned bronze bracers": {
-    "fee": 450
+    "fee": 450,
+    "group": "13",
+    "level": 0,
+    "name": "Patterned Bronze Bracers",
+    "skill": 95
+   },
+   "pearl-handled dagger": {
+    "fee": 720,
+    "group": "13",
+    "level": 0,
+    "name": "Pearl-handled Dagger",
+    "skill": 85
+   },
+   "phantom blade": {
+    "fee": 15000,
+    "group": "33",
+    "level": 0,
+    "name": "Phantom Blade",
+    "skill": 220
+   },
+   "rough bronze boots": {
+    "fee": 180,
+    "group": "13",
+    "level": 0,
+    "name": "Rough Bronze Boots",
+    "skill": 70
+   },
+   "rough bronze cuirass": {
+    "fee": 450,
+    "group": "13",
+    "level": 0,
+    "name": "Rough Bronze Cuirass",
+    "skill": 80
    },
    "rough bronze leggings": {
-    "fee": 270
+    "fee": 270,
+    "group": "13",
+    "level": 0,
+    "name": "Rough Bronze Leggings",
+    "skill": 80
+   },
+   "rough bronze shoulders": {
+    "fee": 1000,
+    "group": "16",
+    "level": 0,
+    "name": "Rough Bronze Shoulders",
+    "skill": 85
    },
    "rough grinding stone": {
-    "fee": 90
+    "fee": 90,
+    "group": "11",
+    "level": 0,
+    "name": "Rough Grinding Stone",
+    "skill": 25
+   },
+   "runed copper belt": {
+    "fee": 180,
+    "group": "11",
+    "level": 0,
+    "name": "Runed Copper Belt",
+    "skill": 45
+   },
+   "runed copper bracers": {
+    "fee": 450,
+    "group": "13",
+    "level": 0,
+    "name": "Runed Copper Bracers",
+    "skill": 65
+   },
+   "runed copper gauntlets": {
+    "fee": 90,
+    "group": "11",
+    "level": 0,
+    "name": "Runed Copper Gauntlets",
+    "skill": 35
+   },
+   "runed copper pants": {
+    "fee": 180,
+    "group": "11",
+    "level": 0,
+    "name": "Runed Copper Pants",
+    "skill": 35
+   },
+   "shining silver breastplate": {
+    "fee": 900,
+    "group": "13",
+    "level": 0,
+    "name": "Shining Silver Breastplate",
+    "skill": 120
+   },
+   "silver rod": {
+    "fee": 90,
+    "group": "13",
+    "level": 0,
+    "name": "Silver Rod",
+    "skill": 75
+   },
+   "silver skeleton key": {
+    "fee": 600,
+    "group": "16",
+    "level": 0,
+    "name": "Silver Skeleton Key",
+    "skill": 75
    },
    "silvered bronze boots": {
-    "fee": 450
+    "fee": 450,
+    "group": "13",
+    "level": 0,
+    "name": "Silvered Bronze Boots",
+    "skill": 105
    },
    "silvered bronze gauntlets": {
-    "fee": 900
+    "fee": 900,
+    "group": "13",
+    "level": 0,
+    "name": "Silvered Bronze Gauntlets",
+    "skill": 110
    },
    "solid grinding stone": {
-    "fee": 2250
+    "fee": 2250,
+    "group": "18",
+    "level": 0,
+    "name": "Solid Grinding Stone",
+    "skill": 175
    },
    "solid sharpening stone": {
-    "fee": 2250
+    "fee": 2250,
+    "group": "18",
+    "level": 0,
+    "name": "Solid Sharpening Stone",
+    "skill": 175
+   },
+   "solid weightstone": {
+    "fee": 2250,
+    "group": "18",
+    "level": 0,
+    "name": "Solid Weightstone",
+    "skill": 175
+   },
+   "steel breastplate": {
+    "fee": 2250,
+    "group": "18",
+    "level": 0,
+    "name": "Steel Breastplate",
+    "skill": 175
+   },
+   "steel plate helm": {
+    "fee": 4500,
+    "group": "18",
+    "level": 0,
+    "name": "Steel Plate Helm",
+    "skill": 190
+   },
+   "the shatterer": {
+    "fee": 15000,
+    "group": "33",
+    "level": 0,
+    "name": "The Shatterer",
+    "skill": 210
+   },
+   "thick war axe": {
+    "fee": 450,
+    "group": "11",
+    "level": 0,
+    "name": "Thick War Axe",
+    "skill": 45
+   },
+   "truesilver breastplate": {
+    "fee": 10000,
+    "group": "31",
+    "level": 0,
+    "name": "Truesilver Breastplate",
+    "skill": 220
+   },
+   "truesilver champion": {
+    "fee": 10000,
+    "group": "33",
+    "level": 0,
+    "name": "Truesilver Champion",
+    "skill": 235
+   },
+   "truesilver gauntlets": {
+    "fee": 10000,
+    "group": "31",
+    "level": 0,
+    "name": "Truesilver Gauntlets",
+    "skill": 200
+   },
+   "truesilver rod": {
+    "fee": 2250,
+    "group": "18",
+    "level": 0,
+    "name": "Truesilver Rod",
+    "skill": 175
+   },
+   "truesilver skeleton key": {
+    "fee": 2250,
+    "group": "18",
+    "level": 0,
+    "name": "Truesilver Skeleton Key",
+    "skill": 175
+   }
+  },
+  "Cooking": {
+   "barbecued buzzard wing": {
+    "fee": 500,
+    "group": "26",
+    "item": 4609,
+    "level": 1,
+    "name": "Barbecued Buzzard Wing",
+    "skill": 175
+   },
+   "boiled clams": {
+    "fee": 100,
+    "group": "9",
+    "level": 0,
+    "name": "Boiled Clams",
+    "skill": 50
+   },
+   "coyote steak": {
+    "fee": 100,
+    "group": "9",
+    "level": 0,
+    "name": "Coyote Steak",
+    "skill": 50
+   },
+   "crab cake": {
+    "fee": 200,
+    "group": "9",
+    "level": 0,
+    "name": "Crab Cake",
+    "skill": 75
+   },
+   "dry pork ribs": {
+    "fee": 150,
+    "group": "9",
+    "level": 0,
+    "name": "Dry Pork Ribs",
+    "skill": 80
+   },
+   "goblin deviled clams": {
+    "fee": 300,
+    "group": "9",
+    "level": 0,
+    "name": "Goblin Deviled Clams",
+    "skill": 125
+   },
+   "goldthorn tea": {
+    "fee": 0,
+    "group": "48",
+    "level": 0,
+    "name": "Goldthorn Tea",
+    "skill": 175
+   },
+   "spiced wolf meat": {
+    "fee": 50,
+    "group": "9",
+    "level": 0,
+    "name": "Spiced Wolf Meat",
+    "skill": 10
+   },
+   "spider sausage": {
+    "fee": 4000,
+    "group": "9",
+    "level": 0,
+    "name": "Spider Sausage",
+    "skill": 200
    }
   },
   "Enchanting": {
+   "enchant 2h weapon - greater impact": {
+    "fee": 6200,
+    "group": "51",
+    "level": 0,
+    "name": "Enchant 2H Weapon - Greater Impact",
+    "skill": 240
+   },
+   "enchant 2h weapon - impact": {
+    "fee": 3600,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant 2H Weapon - Impact",
+    "skill": 200
+   },
+   "enchant 2h weapon - lesser impact": {
+    "fee": 2160,
+    "group": "29",
+    "level": 0,
+    "name": "Enchant 2H Weapon - Lesser Impact",
+    "skill": 145
+   },
+   "enchant 2h weapon - minor impact": {
+    "fee": 450,
+    "group": "29",
+    "level": 0,
+    "name": "Enchant 2H Weapon - Minor Impact",
+    "skill": 100
+   },
+   "enchant boots - agility": {
+    "fee": 5800,
+    "group": "51",
+    "level": 0,
+    "name": "Enchant Boots - Agility",
+    "skill": 235
+   },
    "enchant boots - lesser agility": {
-    "fee": 2800
+    "fee": 2800,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Boots - Lesser Agility",
+    "skill": 160
+   },
+   "enchant boots - lesser stamina": {
+    "fee": 2800,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Boots - Lesser Stamina",
+    "skill": 170
+   },
+   "enchant boots - minor speed": {
+    "fee": 4500,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Boots - Minor Speed",
+    "skill": 225
    },
    "enchant boots - minor stamina": {
-    "fee": 1260
+    "fee": 1260,
+    "group": "29",
+    "level": 0,
+    "name": "Enchant Boots - Minor Stamina",
+    "skill": 125
+   },
+   "enchant boots - stamina": {
+    "fee": 4140,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Boots - Stamina",
+    "skill": 215
+   },
+   "enchant bracer - greater strength": {
+    "fee": 6200,
+    "group": "51",
+    "level": 0,
+    "name": "Enchant Bracer - Greater Strength",
+    "skill": 240
+   },
+   "enchant bracer - intellect": {
+    "fee": 3960,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Bracer - Intellect",
+    "skill": 210
+   },
+   "enchant bracer - lesser intellect": {
+    "fee": 2250,
+    "group": "49",
+    "level": 0,
+    "name": "Enchant Bracer - Lesser Intellect",
+    "skill": 150
+   },
+   "enchant bracer - lesser stamina": {
+    "fee": 1350,
+    "group": "29",
+    "level": 0,
+    "name": "Enchant Bracer - Lesser Stamina",
+    "skill": 130
+   },
+   "enchant bracer - minor agility": {
+    "fee": 360,
+    "group": "29",
+    "level": 0,
+    "name": "Enchant Bracer - Minor Agility",
+    "skill": 80
+   },
+   "enchant bracer - minor deflect": {
+    "fee": 100,
+    "group": "28",
+    "level": 0,
+    "name": "Enchant Bracer - Minor Deflect",
+    "skill": 20
    },
    "enchant bracer - minor stamina": {
-    "fee": 250
+    "fee": 250,
+    "group": "27",
+    "level": 0,
+    "name": "Enchant Bracer - Minor Stamina",
+    "skill": 50
+   },
+   "enchant bracer - spirit": {
+    "fee": 2520,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Bracer - Spirit",
+    "skill": 165
+   },
+   "enchant bracer - stamina": {
+    "fee": 2520,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Bracer - Stamina",
+    "skill": 170
+   },
+   "enchant bracer - strength": {
+    "fee": 3240,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Bracer - Strength",
+    "skill": 180
+   },
+   "enchant chest - greater intellect": {
+    "fee": 3420,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Chest - Greater Intellect",
+    "skill": 185
+   },
+   "enchant chest - greater stamina": {
+    "fee": 2800,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Chest - Greater Stamina",
+    "skill": 160
    },
    "enchant chest - inferior stamina": {
-    "fee": 50
+    "fee": 50,
+    "group": "27",
+    "level": 0,
+    "name": "Enchant Chest - Inferior Stamina",
+    "skill": 15
+   },
+   "enchant chest - intellect": {
+    "fee": 2160,
+    "group": "29",
+    "level": 0,
+    "name": "Enchant Chest - Intellect",
+    "skill": 145
+   },
+   "enchant chest - lesser absorption": {
+    "fee": 2250,
+    "group": "29",
+    "level": 0,
+    "name": "Enchant Chest - Lesser Absorption",
+    "skill": 140
+   },
+   "enchant chest - lesser stamina": {
+    "fee": 250,
+    "group": "27",
+    "level": 0,
+    "name": "Enchant Chest - Lesser Stamina",
+    "skill": 60
+   },
+   "enchant chest - lesser stats": {
+    "fee": 3600,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Chest - Lesser Stats",
+    "skill": 200
+   },
+   "enchant chest - minor absorption": {
+    "fee": 100,
+    "group": "27",
+    "level": 0,
+    "name": "Enchant Chest - Minor Absorption",
+    "skill": 40
+   },
+   "enchant chest - minor stats": {
+    "fee": 2250,
+    "group": "29",
+    "level": 0,
+    "name": "Enchant Chest - Minor Stats",
+    "skill": 150
+   },
+   "enchant chest - stamina": {
+    "fee": 900,
+    "group": "29",
+    "level": 0,
+    "name": "Enchant Chest - Stamina",
+    "skill": 120
+   },
+   "enchant chest - stats": {
+    "fee": 6200,
+    "group": "51",
+    "level": 0,
+    "name": "Enchant Chest - Stats",
+    "skill": 245
+   },
+   "enchant chest - superior intellect": {
+    "fee": 5400,
+    "group": "51",
+    "level": 0,
+    "name": "Enchant Chest - Superior Intellect",
+    "skill": 230
+   },
+   "enchant chest - superior stamina": {
+    "fee": 4320,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Chest - Superior Stamina",
+    "skill": 220
+   },
+   "enchant cloak - defense": {
+    "fee": 2600,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Cloak - Defense",
+    "skill": 155
+   },
+   "enchant cloak - fire resistance": {
+    "fee": 2700,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Cloak - Fire Resistance",
+    "skill": 175
    },
    "enchant cloak - greater defense": {
-    "fee": 3780
+    "fee": 3780,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Cloak - Greater Defense",
+    "skill": 205
+   },
+   "enchant cloak - lesser fire resistance": {
+    "fee": 1125,
+    "group": "29",
+    "level": 0,
+    "name": "Enchant Cloak - Lesser Fire Resistance",
+    "skill": 125
+   },
+   "enchant cloak - lesser protection": {
+    "fee": 720,
+    "group": "29",
+    "level": 0,
+    "name": "Enchant Cloak - Lesser Protection",
+    "skill": 115
    },
    "enchant cloak - minor protection": {
-    "fee": 200
+    "fee": 200,
+    "group": "27",
+    "level": 0,
+    "name": "Enchant Cloak - Minor Protection",
+    "skill": 70
+   },
+   "enchant cloak - minor resistance": {
+    "fee": 100,
+    "group": "27",
+    "level": 0,
+    "name": "Enchant Cloak - Minor Resistance",
+    "skill": 45
+   },
+   "enchant cloak - resistance": {
+    "fee": 3780,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Cloak - Resistance",
+    "skill": 205
    },
    "enchant gloves - agility": {
-    "fee": 3960
+    "fee": 3960,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Gloves - Agility",
+    "skill": 210
+   },
+   "enchant gloves - minor haste": {
+    "fee": 6500,
+    "group": "51",
+    "level": 0,
+    "name": "Enchant Gloves - Minor Haste",
+    "skill": 250
+   },
+   "enchant gloves - strength": {
+    "fee": 4500,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Gloves - Strength",
+    "skill": 225
+   },
+   "enchant shield - greater spirit": {
+    "fee": 5400,
+    "group": "51",
+    "level": 0,
+    "name": "Enchant Shield - Greater Spirit",
+    "skill": 230
    },
    "enchant shield - greater stamina": {
     "item": 16217
    },
+   "enchant shield - lesser spirit": {
+    "fee": 1350,
+    "group": "29",
+    "level": 0,
+    "name": "Enchant Shield - Lesser Spirit",
+    "skill": 130
+   },
+   "enchant shield - lesser stamina": {
+    "fee": 2600,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Shield - Lesser Stamina",
+    "skill": 155
+   },
+   "enchant shield - minor stamina": {
+    "fee": 540,
+    "group": "29",
+    "level": 0,
+    "name": "Enchant Shield - Minor Stamina",
+    "skill": 105
+   },
+   "enchant shield - spirit": {
+    "fee": 2880,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Shield - Spirit",
+    "skill": 180
+   },
+   "enchant weapon - greater striking": {
+    "fee": 6200,
+    "group": "51",
+    "level": 0,
+    "name": "Enchant Weapon - Greater Striking",
+    "skill": 245
+   },
+   "enchant weapon - lesser striking": {
+    "fee": 1800,
+    "group": "29",
+    "level": 0,
+    "name": "Enchant Weapon - Lesser Striking",
+    "skill": 140
+   },
+   "enchant weapon - minor striking": {
+    "fee": 450,
+    "group": "29",
+    "level": 0,
+    "name": "Enchant Weapon - Minor Striking",
+    "skill": 90
+   },
+   "enchant weapon - striking": {
+    "fee": 3600,
+    "group": "50",
+    "level": 0,
+    "name": "Enchant Weapon - Striking",
+    "skill": 195
+   },
+   "enchanted leather": {
+    "fee": 10000,
+    "group": "51",
+    "level": 0,
+    "name": "Enchanted Leather",
+    "skill": 250
+   },
+   "enchanted thorium": {
+    "fee": 10000,
+    "group": "51",
+    "level": 0,
+    "name": "Enchanted Thorium",
+    "skill": 250
+   },
+   "greater magic wand": {
+    "fee": 200,
+    "group": "27",
+    "level": 0,
+    "name": "Greater Magic Wand",
+    "skill": 70
+   },
+   "lesser magic wand": {
+    "fee": 50,
+    "group": "27",
+    "level": 0,
+    "name": "Lesser Magic Wand",
+    "skill": 10
+   },
    "lesser mana oil": {
     "item": 20754
+   },
+   "lesser mystic wand": {
+    "fee": 2600,
+    "group": "50",
+    "level": 0,
+    "name": "Lesser Mystic Wand",
+    "skill": 155
    },
    "lesser wizard oil": {
     "item": 20753
@@ -195,176 +1331,1537 @@
     "item": 16243
    },
    "runed golden rod": {
-    "fee": 2250
+    "fee": 2250,
+    "group": "29",
+    "level": 0,
+    "name": "Runed Golden Rod",
+    "skill": 150
    },
    "runed silver rod": {
-    "fee": 900
+    "fee": 900,
+    "group": "29",
+    "level": 0,
+    "name": "Runed Silver Rod",
+    "skill": 100
    },
    "runed truesilver rod": {
-    "fee": 3600
+    "fee": 3600,
+    "group": "50",
+    "level": 0,
+    "name": "Runed Truesilver Rod",
+    "skill": 200
    },
    "wizard oil": {
     "item": 20755
    }
   },
   "Engineering": {
+   "advanced target dummy": {
+    "fee": 1080,
+    "group": "25",
+    "level": 0,
+    "name": "Advanced Target Dummy",
+    "skill": 185
+   },
+   "aquadynamic fish attractor": {
+    "fee": 450,
+    "group": "24",
+    "level": 0,
+    "name": "Aquadynamic Fish Attractor",
+    "skill": 150
+   },
    "arclight spanner": {
-    "fee": 150
+    "fee": 150,
+    "group": "22",
+    "level": 0,
+    "name": "Arclight Spanner",
+    "skill": 50
+   },
+   "big bronze bomb": {
+    "fee": 540,
+    "group": "24",
+    "level": 0,
+    "name": "Big Bronze Bomb",
+    "skill": 140
+   },
+   "big iron bomb": {
+    "fee": 1260,
+    "group": "25",
+    "level": 0,
+    "name": "Big Iron Bomb",
+    "skill": 190
    },
    "bronze framework": {
-    "fee": 540
+    "fee": 540,
+    "group": "24",
+    "level": 0,
+    "name": "Bronze Framework",
+    "skill": 145
    },
    "bronze tube": {
-    "fee": 405
+    "fee": 405,
+    "group": "24",
+    "level": 0,
+    "name": "Bronze Tube",
+    "skill": 105
    },
    "coarse blasting powder": {
-    "fee": 250
+    "fee": 250,
+    "group": "22",
+    "level": 0,
+    "name": "Coarse Blasting Powder",
+    "skill": 75
    },
    "coarse dynamite": {
-    "fee": 250
+    "fee": 250,
+    "group": "23",
+    "level": 0,
+    "name": "Coarse Dynamite",
+    "skill": 75
+   },
+   "compact harvest reaper kit": {
+    "fee": 900,
+    "group": "25",
+    "level": 0,
+    "name": "Compact Harvest Reaper Kit",
+    "skill": 175
+   },
+   "copper modulator": {
+    "fee": 225,
+    "group": "22",
+    "level": 0,
+    "name": "Copper Modulator",
+    "skill": 65
+   },
+   "copper tube": {
+    "fee": 150,
+    "group": "22",
+    "level": 0,
+    "name": "Copper Tube",
+    "skill": 50
+   },
+   "crafted heavy shot": {
+    "fee": 250,
+    "group": "23",
+    "level": 0,
+    "name": "Crafted Heavy Shot",
+    "skill": 75
+   },
+   "crafted solid shot": {
+    "fee": 270,
+    "group": "24",
+    "level": 0,
+    "name": "Crafted Solid Shot",
+    "skill": 125
+   },
+   "crude scope": {
+    "fee": 200,
+    "group": "22",
+    "level": 0,
+    "name": "Crude Scope",
+    "skill": 60
+   },
+   "deadly blunderbuss": {
+    "fee": 378,
+    "group": "24",
+    "level": 0,
+    "name": "Deadly Blunderbuss",
+    "skill": 105
    },
    "dense blasting powder": {
-    "fee": 4000
+    "fee": 4000,
+    "group": "45",
+    "level": 0,
+    "name": "Dense Blasting Powder",
+    "skill": 250
+   },
+   "dense dynamite": {
+    "fee": 5000,
+    "group": "45",
+    "level": 0,
+    "name": "Dense Dynamite",
+    "skill": 250
    },
    "explosive sheep": {
-    "fee": 675
+    "fee": 675,
+    "group": "24",
+    "level": 0,
+    "name": "Explosive Sheep",
+    "skill": 150
+   },
+   "fire goggles": {
+    "fee": 1440,
+    "group": "25",
+    "level": 0,
+    "name": "Fire Goggles",
+    "skill": 205
+   },
+   "flying tiger goggles": {
+    "fee": 360,
+    "group": "24",
+    "level": 0,
+    "name": "Flying Tiger Goggles",
+    "skill": 100
+   },
+   "gnomish battle chicken": {
+    "fee": 2400,
+    "group": "46",
+    "level": 0,
+    "name": "Gnomish Battle Chicken",
+    "skill": 230
+   },
+   "gnomish death ray": {
+    "fee": 2800,
+    "group": "46",
+    "level": 0,
+    "name": "Gnomish Death Ray",
+    "skill": 240
+   },
+   "gnomish goggles": {
+    "fee": 1500,
+    "group": "46",
+    "level": 0,
+    "name": "Gnomish Goggles",
+    "skill": 210
+   },
+   "gnomish harm prevention belt": {
+    "fee": 2000,
+    "group": "46",
+    "level": 0,
+    "name": "Gnomish Harm Prevention Belt",
+    "skill": 215
+   },
+   "gnomish mind control cap": {
+    "fee": 2600,
+    "group": "46",
+    "level": 0,
+    "name": "Gnomish Mind Control Cap",
+    "skill": 235
+   },
+   "gnomish net-o-matic projector": {
+    "fee": 1800,
+    "group": "46",
+    "level": 0,
+    "name": "Gnomish Net-o-Matic Projector",
+    "skill": 210
+   },
+   "gnomish rocket boots": {
+    "fee": 2200,
+    "group": "46",
+    "level": 0,
+    "name": "Gnomish Rocket Boots",
+    "skill": 225
+   },
+   "gnomish shrink ray": {
+    "fee": 1500,
+    "group": "46",
+    "level": 0,
+    "name": "Gnomish Shrink Ray",
+    "skill": 205
+   },
+   "goblin bomb dispenser": {
+    "fee": 2400,
+    "group": "30",
+    "level": 0,
+    "name": "Goblin Bomb Dispenser",
+    "skill": 230
+   },
+   "goblin construction helmet": {
+    "fee": 1500,
+    "group": "30",
+    "level": 0,
+    "name": "Goblin Construction Helmet",
+    "skill": 205
+   },
+   "goblin dragon gun": {
+    "fee": 2800,
+    "group": "30",
+    "level": 0,
+    "name": "Goblin Dragon Gun",
+    "skill": 240
+   },
+   "goblin mining helmet": {
+    "fee": 1500,
+    "group": "30",
+    "item": 221336,
+    "level": 0,
+    "name": "Goblin Mining Helmet",
+    "skill": 205
+   },
+   "goblin mortar": {
+    "fee": 1500,
+    "group": "30",
+    "level": 0,
+    "name": "Goblin Mortar",
+    "skill": 205
+   },
+   "goblin rocket boots": {
+    "fee": 2200,
+    "group": "30",
+    "level": 0,
+    "name": "Goblin Rocket Boots",
+    "skill": 225
+   },
+   "goblin rocket fuel recipe": {
+    "fee": 1000,
+    "group": "30",
+    "level": 0,
+    "name": "Goblin Rocket Fuel Recipe",
+    "skill": 205
+   },
+   "goblin rocket helmet": {
+    "fee": 3000,
+    "group": "30",
+    "level": 0,
+    "name": "Goblin Rocket Helmet",
+    "skill": 245
+   },
+   "goblin sapper charge": {
+    "fee": 1500,
+    "group": "30",
+    "level": 0,
+    "name": "Goblin Sapper Charge",
+    "skill": 205
+   },
+   "gold power core": {
+    "fee": 900,
+    "group": "24",
+    "level": 0,
+    "name": "Gold Power Core",
+    "skill": 150
+   },
+   "green lens": {
+    "fee": 2800,
+    "group": "45",
+    "level": 0,
+    "name": "Green Lens",
+    "skill": 245
+   },
+   "green tinted goggles": {
+    "fee": 675,
+    "group": "24",
+    "level": 0,
+    "name": "Green Tinted Goggles",
+    "skill": 150
+   },
+   "gyrochronatom": {
+    "fee": 810,
+    "group": "25",
+    "level": 0,
+    "name": "Gyrochronatom",
+    "skill": 170
    },
    "gyromatic micro-adjustor": {
-    "fee": 900
+    "fee": 900,
+    "group": "25",
+    "level": 0,
+    "name": "Gyromatic Micro-Adjustor",
+    "skill": 175
    },
    "handful of copper bolts": {
-    "fee": 115
+    "fee": 115,
+    "group": "22",
+    "level": 0,
+    "name": "Handful of Copper Bolts",
+    "skill": 30
    },
    "heavy blasting powder": {
-    "fee": 450
+    "fee": 450,
+    "group": "24",
+    "level": 0,
+    "name": "Heavy Blasting Powder",
+    "skill": 125
+   },
+   "heavy dynamite": {
+    "fee": 450,
+    "group": "24",
+    "level": 0,
+    "name": "Heavy Dynamite",
+    "skill": 125
    },
    "hi-explosive bomb": {
-    "fee": 2160
+    "fee": 2160,
+    "group": "45",
+    "level": 0,
+    "name": "Hi-Explosive Bomb",
+    "skill": 235
+   },
+   "hi-impact mithril slugs": {
+    "fee": 1530,
+    "group": "25",
+    "level": 0,
+    "name": "Hi-Impact Mithril Slugs",
+    "skill": 210
+   },
+   "inlaid mithril cylinder plans": {
+    "fee": 1350,
+    "group": "47",
+    "level": 0,
+    "name": "Inlaid Mithril Cylinder Plans",
+    "skill": 200
    },
    "iron grenade": {
-    "fee": 900
+    "fee": 900,
+    "group": "25",
+    "level": 0,
+    "name": "Iron Grenade",
+    "skill": 175
+   },
+   "iron strut": {
+    "fee": 720,
+    "group": "25",
+    "level": 0,
+    "name": "Iron Strut",
+    "skill": 160
+   },
+   "large copper bomb": {
+    "fee": 405,
+    "group": "24",
+    "level": 0,
+    "name": "Large Copper Bomb",
+    "skill": 105
+   },
+   "mechanical repair kit": {
+    "fee": 1350,
+    "group": "25",
+    "level": 0,
+    "name": "Mechanical Repair Kit",
+    "skill": 200
+   },
+   "mithril blunderbuss": {
+    "fee": 1440,
+    "group": "25",
+    "level": 0,
+    "name": "Mithril Blunderbuss",
+    "skill": 205
    },
    "mithril casing": {
-    "fee": 1620
+    "fee": 1620,
+    "group": "25",
+    "level": 0,
+    "name": "Mithril Casing",
+    "skill": 215
+   },
+   "mithril frag bomb": {
+    "fee": 1620,
+    "group": "25",
+    "level": 0,
+    "name": "Mithril Frag Bomb",
+    "skill": 215
+   },
+   "mithril gyro-shot": {
+    "fee": 2800,
+    "group": "45",
+    "level": 0,
+    "name": "Mithril Gyro-Shot",
+    "skill": 245
    },
    "mithril tube": {
-    "fee": 1170
+    "fee": 1170,
+    "group": "25",
+    "level": 0,
+    "name": "Mithril Tube",
+    "skill": 195
+   },
+   "ornate spyglass": {
+    "fee": 360,
+    "group": "24",
+    "level": 0,
+    "name": "Ornate Spyglass",
+    "skill": 135
+   },
+   "practice lock": {
+    "fee": 270,
+    "group": "24",
+    "level": 0,
+    "name": "Practice Lock",
+    "skill": 100
+   },
+   "rose colored goggles": {
+    "fee": 1980,
+    "group": "45",
+    "level": 0,
+    "name": "Rose Colored Goggles",
+    "skill": 230
+   },
+   "rough boomstick": {
+    "fee": 150,
+    "group": "22",
+    "level": 0,
+    "name": "Rough Boomstick",
+    "skill": 50
    },
    "rough copper bomb": {
-    "fee": 130
+    "fee": 130,
+    "group": "22",
+    "level": 0,
+    "name": "Rough Copper Bomb",
+    "skill": 30
+   },
+   "salt shaker": {
+    "fee": 4000,
+    "group": "45",
+    "level": 0,
+    "name": "Salt Shaker",
+    "skill": 250
    },
    "silver contact": {
-    "fee": 270
+    "fee": 270,
+    "group": "24",
+    "level": 0,
+    "name": "Silver Contact",
+    "skill": 90
+   },
+   "silver-plated shotgun": {
+    "fee": 495,
+    "group": "24",
+    "level": 0,
+    "name": "Silver-plated Shotgun",
+    "skill": 130
+   },
+   "small bronze bomb": {
+    "fee": 450,
+    "group": "24",
+    "level": 0,
+    "name": "Small Bronze Bomb",
+    "skill": 120
    },
    "solid blasting powder": {
-    "fee": 900
+    "fee": 900,
+    "group": "25",
+    "level": 0,
+    "name": "Solid Blasting Powder",
+    "skill": 175
+   },
+   "solid dynamite": {
+    "fee": 900,
+    "group": "25",
+    "level": 0,
+    "name": "Solid Dynamite",
+    "skill": 175
    },
    "standard scope": {
-    "fee": 427
+    "fee": 427,
+    "group": "24",
+    "level": 0,
+    "name": "Standard Scope",
+    "skill": 110
+   },
+   "target dummy": {
+    "fee": 270,
+    "group": "24",
+    "level": 0,
+    "name": "Target Dummy",
+    "skill": 85
+   },
+   "the big one": {
+    "fee": 2600,
+    "group": "30",
+    "level": 0,
+    "name": "The Big One",
+    "skill": 235
+   },
+   "thorium grenade": {
+    "fee": 9000,
+    "group": "45",
+    "item": 16041,
+    "level": 0,
+    "name": "Thorium Grenade",
+    "skill": 260
    },
    "thorium tube": {
     "item": 16047
    },
    "thorium widget": {
     "fee": 4500,
-    "item": 16042
+    "group": "45",
+    "item": 16042,
+    "level": 0,
+    "name": "Thorium Widget",
+    "skill": 260
    },
    "unstable trigger": {
-    "fee": 1350
+    "fee": 1350,
+    "group": "25",
+    "level": 0,
+    "name": "Unstable Trigger",
+    "skill": 200
    },
    "whirring bronze gizmo": {
-    "fee": 450
+    "fee": 450,
+    "group": "24",
+    "level": 0,
+    "name": "Whirring Bronze Gizmo",
+    "skill": 125
    }
   },
+  "First Aid": {
+   "anti-venom": {
+    "fee": 250,
+    "group": "15",
+    "level": 0,
+    "name": "Anti-Venom",
+    "skill": 80
+   },
+   "heavy linen bandage": {
+    "fee": 100,
+    "group": "15",
+    "level": 0,
+    "name": "Heavy Linen Bandage",
+    "skill": 40
+   },
+   "heavy mageweave bandage": {
+    "fee": 100000,
+    "group": "40",
+    "level": 0,
+    "name": "Heavy Mageweave Bandage",
+    "skill": 240
+   },
+   "heavy runecloth bandage": {
+    "fee": 150000,
+    "group": "40",
+    "level": 35,
+    "name": "Heavy Runecloth Bandage",
+    "skill": 290
+   },
+   "heavy wool bandage": {
+    "fee": 1000,
+    "group": "15",
+    "level": 0,
+    "name": "Heavy Wool Bandage",
+    "skill": 115
+   },
+   "runecloth bandage": {
+    "fee": 125000,
+    "group": "40",
+    "level": 35,
+    "name": "Runecloth Bandage",
+    "skill": 260
+   },
+   "silk bandage": {
+    "fee": 5000,
+    "group": "15",
+    "level": 0,
+    "name": "Silk Bandage",
+    "skill": 150
+   },
+   "wool bandage": {
+    "fee": 250,
+    "group": "15",
+    "level": 0,
+    "name": "Wool Bandage",
+    "skill": 80
+   }
+  },
+  "Fishing": {},
+  "Herbalism": {},
   "Leatherworking": {
    "barbaric harness": {
-    "fee": 2800
+    "fee": 2800,
+    "group": "19",
+    "level": 0,
+    "name": "Barbaric Harness",
+    "skill": 165
    },
    "barbaric shoulders": {
-    "fee": 2500
+    "fee": 2500,
+    "group": "19",
+    "level": 0,
+    "name": "Barbaric Shoulders",
+    "skill": 150
+   },
+   "blue dragonscale leggings": {
+    "fee": 50000,
+    "group": "36",
+    "level": 0,
+    "name": "Blue Dragonscale Leggings",
+    "skill": 290
    },
    "cured heavy hide": {
-    "fee": 1800
+    "fee": 1800,
+    "group": "19",
+    "level": 0,
+    "name": "Cured Heavy Hide",
+    "skill": 125
    },
    "cured light hide": {
-    "fee": 50
+    "fee": 50,
+    "group": "1",
+    "level": 0,
+    "name": "Cured Light Hide",
+    "skill": 30
    },
    "cured medium hide": {
-    "fee": 650
+    "fee": 650,
+    "group": "4",
+    "level": 0,
+    "name": "Cured Medium Hide",
+    "skill": 75
+   },
+   "cured rugged hide": {
+    "fee": 4300,
+    "group": "35",
+    "level": 0,
+    "name": "Cured Rugged Hide",
+    "skill": 225
+   },
+   "cured thick hide": {
+    "fee": 2800,
+    "group": "19",
+    "level": 0,
+    "name": "Cured Thick Hide",
+    "skill": 175
    },
    "dark leather belt": {
-    "fee": 1500
+    "fee": 1500,
+    "group": "19",
+    "level": 0,
+    "name": "Dark Leather Belt",
+    "skill": 100
+   },
+   "dark leather cloak": {
+    "fee": 1000,
+    "group": "4",
+    "level": 0,
+    "name": "Dark Leather Cloak",
+    "skill": 85
+   },
+   "dark leather pants": {
+    "fee": 1000,
+    "group": "4",
+    "level": 0,
+    "name": "Dark Leather Pants",
+    "skill": 90
+   },
+   "dragonscale breastplate": {
+    "fee": 12000,
+    "group": "36",
+    "level": 0,
+    "name": "Dragonscale Breastplate",
+    "skill": 230
+   },
+   "dragonscale gauntlets": {
+    "fee": 4000,
+    "group": "36",
+    "level": 0,
+    "name": "Dragonscale Gauntlets",
+    "skill": 200
+   },
+   "dusky belt": {
+    "fee": 2800,
+    "group": "19",
+    "level": 0,
+    "name": "Dusky Belt",
+    "skill": 170
+   },
+   "dusky bracers": {
+    "fee": 2800,
+    "group": "19",
+    "level": 0,
+    "name": "Dusky Bracers",
+    "skill": 155
+   },
+   "dusky leather armor": {
+    "fee": 2500,
+    "group": "19",
+    "level": 0,
+    "name": "Dusky Leather Armor",
+    "skill": 150
+   },
+   "embossed leather boots": {
+    "fee": 100,
+    "group": "1",
+    "level": 0,
+    "name": "Embossed Leather Boots",
+    "skill": 50
+   },
+   "embossed leather cloak": {
+    "fee": 100,
+    "group": "3",
+    "level": 0,
+    "name": "Embossed Leather Cloak",
+    "skill": 40
    },
    "embossed leather gloves": {
-    "fee": 150
+    "fee": 150,
+    "group": "3",
+    "level": 0,
+    "name": "Embossed Leather Gloves",
+    "skill": 40
    },
    "embossed leather pants": {
-    "fee": 500
+    "fee": 500,
+    "group": "4",
+    "level": 0,
+    "name": "Embossed Leather Pants",
+    "skill": 50
+   },
+   "embossed leather vest": {
+    "fee": 100,
+    "group": "1",
+    "level": 0,
+    "name": "Embossed Leather Vest",
+    "skill": 35
+   },
+   "feathered breastplate": {
+    "fee": 5500,
+    "group": "39",
+    "level": 0,
+    "name": "Feathered Breastplate",
+    "skill": 225
    },
    "fine leather belt": {
-    "fee": 500
+    "fee": 500,
+    "group": "4",
+    "level": 0,
+    "name": "Fine Leather Belt",
+    "skill": 55
+   },
+   "fine leather cloak": {
+    "fee": 550,
+    "group": "2",
+    "level": 0,
+    "name": "Fine Leather Cloak",
+    "skill": 50
+   },
+   "fine leather tunic": {
+    "fee": 550,
+    "group": "4",
+    "level": 0,
+    "name": "Fine Leather Tunic",
+    "skill": 60
+   },
+   "fletcher's gloves": {
+    "fee": 1500,
+    "group": "19",
+    "level": 0,
+    "name": "Fletcher's Gloves",
+    "skill": 100
+   },
+   "frost leather cloak": {
+    "fee": 2800,
+    "group": "19",
+    "level": 0,
+    "name": "Frost Leather Cloak",
+    "skill": 155
+   },
+   "gauntlets of the sea": {
+    "fee": 4300,
+    "group": "38",
+    "level": 0,
+    "name": "Gauntlets of the Sea",
+    "skill": 205
+   },
+   "gray leather boots": {
+    "fee": 650,
+    "group": "2",
+    "level": 0,
+    "name": "Gray Leather Boots",
+    "skill": 35
+   },
+   "green dragonscale gauntlets": {
+    "fee": 30000,
+    "group": "36",
+    "level": 0,
+    "name": "Green Dragonscale Gauntlets",
+    "skill": 255
+   },
+   "green leather belt": {
+    "fee": 2500,
+    "group": "19",
+    "level": 0,
+    "name": "Green Leather Belt",
+    "skill": 135
+   },
+   "green leather bracers": {
+    "fee": 2800,
+    "group": "19",
+    "level": 0,
+    "name": "Green Leather Bracers",
+    "skill": 155
    },
    "guardian gloves": {
-    "fee": 2800
+    "fee": 2800,
+    "group": "19",
+    "level": 0,
+    "name": "Guardian Gloves",
+    "skill": 165
+   },
+   "handstitched leather belt": {
+    "fee": 75,
+    "group": "1",
+    "level": 0,
+    "name": "Handstitched Leather Belt",
+    "skill": 25
+   },
+   "handstitched leather pants": {
+    "fee": 50,
+    "group": "1",
+    "level": 0,
+    "name": "Handstitched Leather Pants",
+    "skill": 15
+   },
+   "heavy armor kit": {
+    "fee": 2000,
+    "group": "19",
+    "level": 0,
+    "name": "Heavy Armor Kit",
+    "skill": 125
    },
    "heavy leather": {
-    "fee": 1800
+    "fee": 1800,
+    "group": "19",
+    "level": 0,
+    "name": "Heavy Leather",
+    "skill": 125
+   },
+   "heavy leather ammo pouch": {
+    "fee": 2000,
+    "group": "19",
+    "level": 0,
+    "name": "Heavy Leather Ammo Pouch",
+    "skill": 125
+   },
+   "heavy quiver": {
+    "fee": 2000,
+    "group": "19",
+    "level": 0,
+    "name": "Heavy Quiver",
+    "skill": 125
+   },
+   "helm of fire": {
+    "fee": 5500,
+    "group": "38",
+    "level": 0,
+    "name": "Helm of Fire",
+    "skill": 225
+   },
+   "hillman's cloak": {
+    "fee": 2000,
+    "group": "19",
+    "level": 0,
+    "name": "Hillman's Cloak",
+    "skill": 125
    },
    "hillman's leather gloves": {
-    "fee": 1800
+    "fee": 1800,
+    "group": "19",
+    "level": 0,
+    "name": "Hillman's Leather Gloves",
+    "skill": 120
+   },
+   "hillman's shoulders": {
+    "fee": 1200,
+    "group": "19",
+    "level": 0,
+    "name": "Hillman's Shoulders",
+    "skill": 105
+   },
+   "light leather bracers": {
+    "fee": 450,
+    "group": "2",
+    "level": 0,
+    "name": "Light Leather Bracers",
+    "skill": 45
+   },
+   "light leather pants": {
+    "fee": 600,
+    "group": "2",
+    "level": 0,
+    "name": "Light Leather Pants",
+    "skill": 70
+   },
+   "light leather quiver": {
+    "fee": 100,
+    "group": "1",
+    "level": 0,
+    "name": "Light Leather Quiver",
+    "skill": 25
+   },
+   "medium armor kit": {
+    "fee": 650,
+    "group": "4",
+    "level": 0,
+    "name": "Medium Armor Kit",
+    "skill": 75
+   },
+   "medium leather": {
+    "fee": 500,
+    "group": "4",
+    "level": 0,
+    "name": "Medium Leather",
+    "skill": 75
+   },
+   "nightscape boots": {
+    "fee": 4600,
+    "group": "35",
+    "level": 0,
+    "name": "Nightscape Boots",
+    "skill": 210
    },
    "nightscape headband": {
-    "fee": 3500
+    "fee": 3500,
+    "group": "34",
+    "level": 0,
+    "name": "Nightscape Headband",
+    "skill": 180
    },
    "nightscape pants": {
-    "fee": 4600
+    "fee": 4600,
+    "group": "35",
+    "level": 0,
+    "name": "Nightscape Pants",
+    "skill": 210
+   },
+   "nightscape tunic": {
+    "fee": 3500,
+    "group": "34",
+    "level": 0,
+    "name": "Nightscape Tunic",
+    "skill": 180
+   },
+   "nimble leather gloves": {
+    "fee": 1400,
+    "group": "4",
+    "level": 0,
+    "name": "Nimble Leather Gloves",
+    "skill": 95
+   },
+   "quickdraw quiver": {
+    "fee": 4000,
+    "group": "35",
+    "level": 0,
+    "name": "Quickdraw Quiver",
+    "skill": 200
+   },
+   "rugged armor kit": {
+    "fee": 4300,
+    "group": "35",
+    "level": 0,
+    "name": "Rugged Armor Kit",
+    "skill": 225
+   },
+   "rugged leather": {
+    "fee": 4300,
+    "group": "34",
+    "level": 0,
+    "name": "Rugged Leather",
+    "skill": 225
    },
    "runic leather headband": {
     "item": 15756
    },
+   "small leather ammo pouch": {
+    "fee": 100,
+    "group": "3",
+    "level": 0,
+    "name": "Small Leather Ammo Pouch",
+    "skill": 25
+   },
+   "thick armor kit": {
+    "fee": 3500,
+    "group": "19",
+    "level": 0,
+    "name": "Thick Armor Kit",
+    "skill": 175
+   },
+   "thick leather": {
+    "fee": 2800,
+    "group": "19",
+    "level": 0,
+    "name": "Thick Leather",
+    "skill": 175
+   },
+   "thick leather ammo pouch": {
+    "fee": 4000,
+    "group": "35",
+    "level": 0,
+    "name": "Thick Leather Ammo Pouch",
+    "skill": 200
+   },
+   "toughened leather armor": {
+    "fee": 1400,
+    "group": "2",
+    "level": 0,
+    "name": "Toughened Leather Armor",
+    "skill": 95
+   },
+   "toughened leather gloves": {
+    "fee": 1500,
+    "group": "19",
+    "level": 0,
+    "name": "Toughened Leather Gloves",
+    "skill": 110
+   },
+   "turtle scale bracers": {
+    "fee": 4000,
+    "group": "35",
+    "level": 0,
+    "name": "Turtle Scale Bracers",
+    "skill": 185
+   },
+   "turtle scale helm": {
+    "fee": 4300,
+    "group": "35",
+    "level": 0,
+    "name": "Turtle Scale Helm",
+    "skill": 205
+   },
+   "turtle scale leggings": {
+    "fee": 4600,
+    "group": "35",
+    "level": 0,
+    "name": "Turtle Scale Leggings",
+    "skill": 210
+   },
    "wicked leather gauntlets": {
     "item": 15725
+   },
+   "wolfshead helm": {
+    "fee": 4000,
+    "group": "37",
+    "level": 0,
+    "name": "Wolfshead Helm",
+    "skill": 200
    }
   },
+  "Mining": {
+   "smelt bronze": {
+    "fee": 200,
+    "group": "10",
+    "level": 0,
+    "name": "Smelt Bronze",
+    "skill": 65
+   },
+   "smelt gold": {
+    "fee": 2250,
+    "group": "10",
+    "level": 0,
+    "name": "Smelt Gold",
+    "skill": 155
+   },
+   "smelt iron": {
+    "fee": 450,
+    "group": "10",
+    "level": 0,
+    "name": "Smelt Iron",
+    "skill": 125
+   },
+   "smelt mithril": {
+    "fee": 4500,
+    "group": "10",
+    "level": 0,
+    "name": "Smelt Mithril",
+    "skill": 175
+   },
+   "smelt silver": {
+    "fee": 180,
+    "group": "10",
+    "level": 0,
+    "name": "Smelt Silver",
+    "skill": 75
+   },
+   "smelt steel": {
+    "fee": 2250,
+    "group": "10",
+    "level": 0,
+    "name": "Smelt Steel",
+    "skill": 165
+   },
+   "smelt thorium": {
+    "fee": 18000,
+    "group": "10",
+    "level": 0,
+    "name": "Smelt Thorium",
+    "skill": 250
+   },
+   "smelt tin": {
+    "fee": 50,
+    "group": "10",
+    "level": 0,
+    "name": "Smelt Tin",
+    "skill": 65
+   },
+   "smelt truesilver": {
+    "fee": 9000,
+    "group": "10",
+    "level": 0,
+    "name": "Smelt Truesilver",
+    "skill": 230
+   }
+  },
+  "Skinning": {},
   "Tailoring": {
+   "azure silk belt": {
+    "fee": 900,
+    "group": "20",
+    "level": 0,
+    "name": "Azure Silk Belt",
+    "skill": 140
+   },
    "azure silk hood": {
-    "fee": 540
+    "fee": 540,
+    "group": "8",
+    "level": 0,
+    "name": "Azure Silk Hood",
+    "skill": 120
+   },
+   "azure silk pants": {
+    "fee": 540,
+    "group": "8",
+    "level": 0,
+    "name": "Azure Silk Pants",
+    "skill": 115
+   },
+   "azure silk vest": {
+    "fee": 675,
+    "group": "8",
+    "level": 0,
+    "name": "Azure Silk Vest",
+    "skill": 125
+   },
+   "barbaric linen vest": {
+    "fee": 270,
+    "group": "7",
+    "level": 0,
+    "name": "Barbaric Linen Vest",
+    "skill": 40
+   },
+   "black mageweave boots": {
+    "fee": 5400,
+    "group": "43",
+    "level": 0,
+    "name": "Black Mageweave Boots",
+    "skill": 190
+   },
+   "black mageweave gloves": {
+    "fee": 4500,
+    "group": "20",
+    "level": 0,
+    "name": "Black Mageweave Gloves",
+    "skill": 180
+   },
+   "black mageweave headband": {
+    "fee": 6000,
+    "group": "43",
+    "level": 0,
+    "name": "Black Mageweave Headband",
+    "skill": 200
    },
    "black mageweave leggings": {
-    "fee": 3600
+    "fee": 3600,
+    "group": "20",
+    "level": 0,
+    "name": "Black Mageweave Leggings",
+    "skill": 170
+   },
+   "black mageweave robe": {
+    "fee": 3600,
+    "group": "20",
+    "level": 0,
+    "name": "Black Mageweave Robe",
+    "skill": 175
    },
    "black mageweave shoulders": {
-    "fee": 2400
+    "fee": 2400,
+    "group": "44",
+    "level": 0,
+    "name": "Black Mageweave Shoulders",
+    "skill": 190
+   },
+   "blue linen shirt": {
+    "fee": 45,
+    "group": "7",
+    "level": 0,
+    "name": "Blue Linen Shirt",
+    "skill": 25
    },
    "bolt of mageweave": {
-    "fee": 900
+    "fee": 900,
+    "group": "20",
+    "level": 0,
+    "name": "Bolt of Mageweave",
+    "skill": 140
    },
    "bolt of runecloth": {
-    "fee": 10000
+    "fee": 10000,
+    "group": "43",
+    "level": 0,
+    "name": "Bolt of Runecloth",
+    "skill": 205
    },
    "bolt of silk cloth": {
-    "fee": 450
+    "fee": 450,
+    "group": "8",
+    "level": 0,
+    "name": "Bolt of Silk Cloth",
+    "skill": 100
    },
    "bolt of woolen cloth": {
-    "fee": 90
+    "fee": 90,
+    "group": "7",
+    "level": 0,
+    "name": "Bolt of Woolen Cloth",
+    "skill": 55
+   },
+   "brown linen pants": {
+    "fee": 45,
+    "group": "7",
+    "level": 0,
+    "name": "Brown Linen Pants",
+    "skill": 25
+   },
+   "brown linen robe": {
+    "fee": 45,
+    "group": "7",
+    "level": 0,
+    "name": "Brown Linen Robe",
+    "skill": 25
+   },
+   "brown linen shirt": {
+    "fee": 25,
+    "group": "21",
+    "level": 0,
+    "name": "Brown Linen Shirt",
+    "skill": 1
+   },
+   "brown linen vest": {
+    "fee": 45,
+    "group": "7",
+    "level": 0,
+    "name": "Brown Linen Vest",
+    "skill": 10
+   },
+   "cindercloth boots": {
+    "fee": 6750,
+    "group": "43",
+    "level": 0,
+    "name": "Cindercloth Boots",
+    "skill": 200
+   },
+   "cindercloth robe": {
+    "fee": 4500,
+    "group": "20",
+    "level": 0,
+    "name": "Cindercloth Robe",
+    "skill": 190
+   },
+   "crimson silk gloves": {
+    "fee": 4500,
+    "group": "20",
+    "level": 0,
+    "name": "Crimson Silk Gloves",
+    "skill": 175
    },
    "crimson silk pantaloons": {
-    "fee": 2700
+    "fee": 2700,
+    "group": "20",
+    "level": 0,
+    "name": "Crimson Silk Pantaloons",
+    "skill": 160
    },
    "crimson silk vest": {
-    "fee": 2250
+    "fee": 2250,
+    "group": "20",
+    "level": 0,
+    "name": "Crimson Silk Vest",
+    "skill": 150
    },
    "double-stitched woolen shoulders": {
-    "fee": 450
+    "fee": 450,
+    "group": "8",
+    "level": 0,
+    "name": "Double-stitched Woolen Shoulders",
+    "skill": 85
+   },
+   "dreamweave circlet": {
+    "fee": 6750,
+    "group": "43",
+    "level": 0,
+    "name": "Dreamweave Circlet",
+    "skill": 205
+   },
+   "dreamweave gloves": {
+    "fee": 4500,
+    "group": "20",
+    "level": 0,
+    "name": "Dreamweave Gloves",
+    "skill": 190
+   },
+   "dreamweave vest": {
+    "fee": 4500,
+    "group": "20",
+    "level": 0,
+    "name": "Dreamweave Vest",
+    "skill": 190
+   },
+   "formal white shirt": {
+    "fee": 450,
+    "group": "20",
+    "level": 0,
+    "name": "Formal White Shirt",
+    "skill": 135
+   },
+   "gloves of meditation": {
+    "fee": 675,
+    "group": "8",
+    "level": 0,
+    "name": "Gloves of Meditation",
+    "skill": 105
+   },
+   "gray woolen shirt": {
+    "fee": 180,
+    "group": "8",
+    "level": 0,
+    "name": "Gray Woolen Shirt",
+    "skill": 80
+   },
+   "green linen bracers": {
+    "fee": 180,
+    "group": "7",
+    "level": 0,
+    "name": "Green Linen Bracers",
+    "skill": 35
+   },
+   "green linen shirt": {
+    "fee": 180,
+    "group": "7",
+    "level": 0,
+    "name": "Green Linen Shirt",
+    "skill": 40
+   },
+   "green silken shoulders": {
+    "fee": 900,
+    "group": "20",
+    "level": 0,
+    "name": "Green Silken Shoulders",
+    "skill": 145
+   },
+   "green woolen vest": {
+    "fee": 270,
+    "group": "8",
+    "level": 0,
+    "name": "Green Woolen Vest",
+    "skill": 60
+   },
+   "handstitched linen britches": {
+    "fee": 270,
+    "group": "7",
+    "level": 0,
+    "name": "Handstitched Linen Britches",
+    "skill": 45
+   },
+   "heavy linen gloves": {
+    "fee": 90,
+    "group": "7",
+    "level": 0,
+    "name": "Heavy Linen Gloves",
+    "skill": 25
+   },
+   "heavy woolen gloves": {
+    "fee": 360,
+    "group": "8",
+    "level": 0,
+    "name": "Heavy Woolen Gloves",
+    "skill": 60
+   },
+   "heavy woolen pants": {
+    "fee": 450,
+    "group": "8",
+    "level": 0,
+    "name": "Heavy Woolen Pants",
+    "skill": 85
+   },
+   "lesser wizard's robe": {
+    "fee": 900,
+    "group": "8",
+    "level": 0,
+    "name": "Lesser Wizard's Robe",
+    "skill": 110
+   },
+   "linen bag": {
+    "fee": 90,
+    "group": "7",
+    "level": 0,
+    "name": "Linen Bag",
+    "skill": 5
    },
    "linen belt": {
-    "fee": 45
+    "fee": 45,
+    "group": "7",
+    "level": 0,
+    "name": "Linen Belt",
+    "skill": 10
+   },
+   "linen boots": {
+    "fee": 180,
+    "group": "7",
+    "level": 0,
+    "name": "Linen Boots",
+    "skill": 40
+   },
+   "mageweave bag": {
+    "fee": 4500,
+    "group": "20",
+    "level": 0,
+    "name": "Mageweave Bag",
+    "skill": 190
+   },
+   "orange mageweave shirt": {
+    "fee": 2250,
+    "group": "20",
+    "level": 0,
+    "name": "Orange Mageweave Shirt",
+    "skill": 180
+   },
+   "pearl-clasped cloak": {
+    "fee": 360,
+    "group": "8",
+    "level": 0,
+    "name": "Pearl-clasped Cloak",
+    "skill": 70
+   },
+   "red linen shirt": {
+    "fee": 45,
+    "group": "7",
+    "level": 0,
+    "name": "Red Linen Shirt",
+    "skill": 25
    },
    "red mageweave bag": {
-    "fee": 5850
+    "fee": 5850,
+    "group": "43",
+    "level": 0,
+    "name": "Red Mageweave Bag",
+    "skill": 195
+   },
+   "red swashbuckler's shirt": {
+    "fee": 675,
+    "group": "20",
+    "level": 0,
+    "name": "Red Swashbuckler's Shirt",
+    "skill": 140
+   },
+   "reinforced linen cape": {
+    "fee": 180,
+    "group": "7",
+    "level": 0,
+    "name": "Reinforced Linen Cape",
+    "skill": 35
+   },
+   "robe of power": {
+    "fee": 900,
+    "group": "20",
+    "level": 0,
+    "name": "Robe of Power",
+    "skill": 155
    },
    "runecloth belt": {
-    "fee": 10000
+    "fee": 10000,
+    "group": "43",
+    "level": 0,
+    "name": "Runecloth Belt",
+    "skill": 210
    },
    "runecloth cuffs": {
     "item": 254124
@@ -375,11 +2872,159 @@
    "runecloth shoulders": {
     "item": 14504
    },
+   "shadoweave boots": {
+    "fee": 6300,
+    "group": "42",
+    "level": 0,
+    "name": "Shadoweave Boots",
+    "skill": 200
+   },
+   "shadoweave gloves": {
+    "fee": 5400,
+    "group": "42",
+    "level": 0,
+    "name": "Shadoweave Gloves",
+    "skill": 190
+   },
+   "shadoweave pants": {
+    "fee": 4500,
+    "group": "42",
+    "level": 0,
+    "name": "Shadoweave Pants",
+    "skill": 175
+   },
+   "shadoweave robe": {
+    "fee": 4950,
+    "group": "42",
+    "level": 0,
+    "name": "Shadoweave Robe",
+    "skill": 180
+   },
+   "shadoweave shoulders": {
+    "fee": 5850,
+    "group": "42",
+    "level": 0,
+    "name": "Shadoweave Shoulders",
+    "skill": 195
+   },
+   "silk headband": {
+    "fee": 675,
+    "group": "20",
+    "level": 0,
+    "name": "Silk Headband",
+    "skill": 125
+   },
+   "simple black dress": {
+    "fee": 4500,
+    "group": "43",
+    "level": 0,
+    "name": "Simple Black Dress",
+    "skill": 195
+   },
+   "simple dress": {
+    "fee": 45,
+    "group": "7",
+    "level": 0,
+    "name": "Simple Dress",
+    "skill": 25
+   },
+   "simple kilt": {
+    "fee": 270,
+    "group": "7",
+    "level": 0,
+    "name": "Simple Kilt",
+    "skill": 50
+   },
+   "simple linen boots": {
+    "fee": 45,
+    "group": "7",
+    "level": 0,
+    "name": "Simple Linen Boots",
+    "skill": 20
+   },
+   "simple linen pants": {
+    "fee": 30,
+    "group": "21",
+    "level": 0,
+    "name": "Simple Linen Pants",
+    "skill": 1
+   },
    "small silk pack": {
-    "fee": 720
+    "fee": 720,
+    "group": "8",
+    "level": 0,
+    "name": "Small Silk Pack",
+    "skill": 125
+   },
+   "soft-soled linen boots": {
+    "fee": 270,
+    "group": "8",
+    "level": 0,
+    "name": "Soft-soled Linen Boots",
+    "skill": 55
+   },
+   "spidersilk boots": {
+    "fee": 675,
+    "group": "8",
+    "level": 0,
+    "name": "Spidersilk Boots",
+    "skill": 100
+   },
+   "stylish red shirt": {
+    "fee": 225,
+    "group": "8",
+    "level": 0,
+    "name": "Stylish Red Shirt",
+    "skill": 85
+   },
+   "white linen robe": {
+    "fee": 45,
+    "group": "7",
+    "level": 0,
+    "name": "White Linen Robe",
+    "skill": 25
+   },
+   "white linen shirt": {
+    "fee": 22,
+    "group": "7",
+    "level": 0,
+    "name": "White Linen Shirt",
+    "skill": 1
+   },
+   "white swashbuckler's shirt": {
+    "fee": 450,
+    "group": "20",
+    "level": 0,
+    "name": "White Swashbuckler's Shirt",
+    "skill": 125
+   },
+   "white woolen dress": {
+    "fee": 225,
+    "group": "8",
+    "level": 0,
+    "name": "White Woolen Dress",
+    "skill": 85
+   },
+   "woolen bag": {
+    "fee": 180,
+    "group": "8",
+    "level": 0,
+    "name": "Woolen Bag",
+    "skill": 50
+   },
+   "woolen boots": {
+    "fee": 270,
+    "group": "8",
+    "level": 0,
+    "name": "Woolen Boots",
+    "skill": 70
    },
    "woolen cape": {
-    "fee": 225
+    "fee": 225,
+    "group": "7",
+    "level": 0,
+    "name": "Woolen Cape",
+    "skill": 55
    }
   }
  },
@@ -3062,6 +5707,506 @@
   "9298": {
    "world": true
   }
+ },
+ "teachers": {
+  "1": [
+   223,
+   1466,
+   1632,
+   3008,
+   3069,
+   3549,
+   3605,
+   5784,
+   5811,
+   7866,
+   7867,
+   7868,
+   7869,
+   11083,
+   11096
+  ],
+  "10": [
+   1681,
+   1701,
+   3001,
+   3137,
+   3175,
+   3357,
+   3555,
+   4254,
+   4598,
+   5392,
+   5513,
+   6297,
+   8128
+  ],
+  "11": [
+   514,
+   957,
+   1241,
+   1383,
+   2836,
+   2998,
+   3136,
+   3174,
+   3355,
+   3478,
+   3557,
+   4258,
+   4605,
+   5511,
+   6299,
+   10266,
+   10276,
+   10277,
+   10278
+  ],
+  "12": [
+   514,
+   957,
+   1241,
+   3174,
+   3557,
+   4605,
+   6299,
+   10266,
+   10277,
+   10278
+  ],
+  "13": [
+   1383,
+   2836,
+   2998,
+   3136,
+   3355,
+   3478,
+   4258,
+   4596,
+   5511,
+   10276
+  ],
+  "14": [
+   917,
+   918,
+   1234,
+   1411,
+   2130,
+   3170,
+   3327,
+   3328,
+   3401,
+   3599,
+   4163,
+   4214,
+   4215,
+   4582,
+   4583,
+   4584,
+   5165,
+   5166,
+   5167,
+   6707,
+   13283
+  ],
+  "15": [
+   2326,
+   2327,
+   2329,
+   2798,
+   3181,
+   3373,
+   4211,
+   4591,
+   5150,
+   5759,
+   5939,
+   5943,
+   6094
+  ],
+  "16": [
+   1383,
+   2998,
+   3136,
+   3478,
+   4596,
+   5511,
+   10276
+  ],
+  "17": [
+   1386,
+   4160,
+   4611,
+   7948
+  ],
+  "18": [
+   2836,
+   3355,
+   4258
+  ],
+  "19": [
+   3007,
+   4212
+  ],
+  "2": [
+   1385,
+   3365,
+   3703,
+   3967,
+   4588,
+   5127,
+   5564,
+   7866,
+   7867,
+   7868,
+   7869,
+   8153,
+   11081,
+   11084
+  ],
+  "20": [
+   1346,
+   2399,
+   4576,
+   11052,
+   11557
+  ],
+  "21": [
+   1103,
+   1300,
+   1703,
+   2264,
+   2855,
+   3484,
+   3523,
+   3530,
+   3531,
+   4193,
+   11048,
+   11050,
+   11051
+  ],
+  "22": [
+   1702,
+   2857,
+   3290,
+   3412,
+   3494,
+   4586,
+   5174,
+   5518,
+   8736,
+   10993,
+   11017,
+   11025,
+   11026,
+   11028,
+   11029,
+   11031,
+   11037
+  ],
+  "23": [
+   1676,
+   1702,
+   2857,
+   3290,
+   3412,
+   3494,
+   4586,
+   5174,
+   5518,
+   8736,
+   10993,
+   11017,
+   11025,
+   11026,
+   11028,
+   11029,
+   11031,
+   11037
+  ],
+  "24": [
+   1676,
+   3412,
+   5174,
+   5518,
+   8736,
+   11017,
+   11029,
+   11031
+  ],
+  "25": [
+   5174,
+   8736,
+   11017
+  ],
+  "26": [
+   2818
+  ],
+  "27": [
+   1317,
+   3011,
+   3345,
+   3606,
+   4213,
+   4616,
+   5157,
+   5695,
+   7949,
+   11065,
+   11066,
+   11067,
+   11068,
+   11070,
+   11071,
+   11072,
+   11073,
+   11074
+  ],
+  "28": [
+   3011,
+   3345,
+   4213,
+   4616,
+   5157,
+   7949
+  ],
+  "29": [
+   1317,
+   3011,
+   3345,
+   4213,
+   4616,
+   5157,
+   7949,
+   11072,
+   11073,
+   11074
+  ],
+  "3": [
+   223,
+   1466,
+   1632,
+   3008,
+   3069,
+   3549,
+   3605,
+   5784,
+   5811,
+   11083,
+   11096
+  ],
+  "30": [
+   8126,
+   8738
+  ],
+  "31": [
+   5164,
+   7230,
+   11177
+  ],
+  "32": [
+   2836
+  ],
+  "33": [
+   7231,
+   7232,
+   11146,
+   11178
+  ],
+  "34": [
+   11097,
+   11098
+  ],
+  "35": [
+   7870,
+   11097,
+   11098
+  ],
+  "36": [
+   7866,
+   7867
+  ],
+  "37": [
+   7870,
+   7871
+  ],
+  "38": [
+   7868,
+   7869
+  ],
+  "39": [
+   7870,
+   7871,
+   11097,
+   11098
+  ],
+  "4": [
+   1385,
+   3365,
+   3703,
+   3967,
+   4588,
+   5127,
+   5564,
+   8153,
+   11081,
+   11084
+  ],
+  "40": [
+   12920,
+   12939
+  ],
+  "41": [
+   1386,
+   7948
+  ],
+  "42": [
+   4578,
+   9584
+  ],
+  "43": [
+   2399,
+   11052,
+   11557
+  ],
+  "44": [
+   2399,
+   11052
+  ],
+  "45": [
+   8736
+  ],
+  "46": [
+   7406,
+   7944
+  ],
+  "47": [
+   7406,
+   7944,
+   8738
+  ],
+  "48": [
+   8696
+  ],
+  "49": [
+   1317,
+   11072,
+   11074
+  ],
+  "5": [
+   1215,
+   1246,
+   1386,
+   1470,
+   2132,
+   2391,
+   2837,
+   3184,
+   3347,
+   3603,
+   3964,
+   4160,
+   4609,
+   4611,
+   4900,
+   5177,
+   5499,
+   5500,
+   7948,
+   11041,
+   11042,
+   11044,
+   11046,
+   11047
+  ],
+  "50": [
+   11072,
+   11073,
+   11074
+  ],
+  "51": [
+   11073
+  ],
+  "6": [
+   1215,
+   1246,
+   1470,
+   2132,
+   2391,
+   2837,
+   3009,
+   3184,
+   3347,
+   3603,
+   3964,
+   4609,
+   4900,
+   5177,
+   5499,
+   5500,
+   11041,
+   11042,
+   11044,
+   11046,
+   11047
+  ],
+  "7": [
+   1103,
+   1300,
+   1346,
+   1703,
+   2399,
+   2627,
+   2855,
+   3004,
+   3363,
+   3484,
+   3523,
+   3704,
+   4159,
+   4193,
+   4576,
+   5153,
+   5567,
+   11048,
+   11049,
+   11050,
+   11051,
+   11052,
+   11557
+  ],
+  "8": [
+   1346,
+   2399,
+   2627,
+   3004,
+   3363,
+   3704,
+   4159,
+   4576,
+   5153,
+   5567,
+   11049,
+   11052,
+   11557
+  ],
+  "9": [
+   1355,
+   1382,
+   1430,
+   1699,
+   3026,
+   3067,
+   3087,
+   3399,
+   4210,
+   4552,
+   5159,
+   5482,
+   6286,
+   8306
+  ]
  },
  "vendors": {
   "alterac heavy runecloth bandage": [

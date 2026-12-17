@@ -64,10 +64,36 @@ def band(skill, need):
     return "grey"
 
 
-def ranges(mid, saved, short=False):
+FILTERS = {"h": "Herbs", "m": "Ore", "s": "Skinning", "l": "Lumber"}
+
+
+def available(saved):
+    seed, _ = bundled()
+    lumber = any(row[0] == "l" for source in (seed, saved) for rows in source.values() for row in rows)
+    return tuple(k for k in FILTERS if k != "l" or lumber)
+
+
+def selection(settings, kind, skills, options):
+    choice = settings.get("map_layers", {}).get(kind, {}).get("resources")
+    if isinstance(choice, list):
+        return frozenset(k for k in options if k in choice)
+    return frozenset(k for k in options if SKILLS[k] in (skills or {})) or frozenset(options)
+
+
+def choose(settings, kind, choice):
+    target = settings.setdefault("map_layers", {}).setdefault(kind, {})
+    if choice is None:
+        target.pop("resources", None)
+    else:
+        target["resources"] = sorted(choice)
+
+
+def ranges(mid, saved, short=False, kinds=None):
     _, req = bundled()
     groups = {}
     for k, x, y, name in nodes(mid, saved):
+        if kinds is not None and k not in kinds:
+            continue
         need = req.get(k, {}).get(name)
         if need:
             groups.setdefault(k, set()).add(need)
@@ -79,9 +105,11 @@ def ranges(mid, saved, short=False):
     return "  ".join(spans)
 
 
-def features(mid, saved, professions):
+def features(mid, saved, professions, kinds=None):
     _, req = bundled()
     for kind, x, y, name in nodes(mid, saved):
+        if kinds is not None and kind not in kinds:
+            continue
         point = travel.to_world(mid, x/10000, y/10000)
         if not point:
             continue
