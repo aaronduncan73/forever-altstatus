@@ -49,6 +49,16 @@ class Accounts(unittest.TestCase):
         self.addCleanup(lambda: altstatus._SHARED_FIRST.update(old))
         self.addCleanup(altstatus._SHARED_FIRST.clear)
 
+    def test_completion_union_is_local_to_each_account(self):
+        for name, path in self.folders:
+            ids = "1, 1, 3" if name == "BANK" else "4"
+            (Path(path) / "ForeverAltStatus.lua").write_text(
+                'ForeverAltStatusDB = {chars={Bram={completed={%s}}}}' % ids)
+        data = accounts.load(self.folders)
+        self.assertEqual(data["completed"], {"Bram (BANK)": {1, 3}, "Bram (MAIN)": {2, 4}})
+        self.assertEqual(data["completion_sources"]["Bram (BANK)"], {"Companion": 2, "Questie": 1})
+        self.assertEqual(data["completion_sources"]["Bram (MAIN)"], {"Companion": 1, "Questie": 1})
+
     def test_two_reads_separate_owners_and_no_writes(self):
         before = snapshot(self.folders)
         reader = Mock(wraps=altdata.load_all)
@@ -292,3 +302,24 @@ class ShowAccountSetting(unittest.TestCase):
         seen = self.columns(True)
         self.assertIn("Account", seen["columns"])
         self.assertTrue(seen["menu"])
+
+
+class RosterIsolation(unittest.TestCase):
+    def test_single_reader_failure_preserves_published_names(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        def failing_reader(path):
+            altstatus.set_roster(["Ada Sky", "Ada Moon"])
+            self.assertEqual(altstatus.label("Ada Sky"), "Ada Sky")
+            raise ValueError("late failure")
+
+        self.addCleanup(altstatus.set_roster, [])
+        altstatus.set_roster(["Ada Sky"])
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            job = pool.submit(accounts.load, [("A", ".")], failing_reader)
+            with self.assertRaisesRegex(ValueError, "late failure"):
+                job.result()
+        self.assertEqual(altstatus.label("Ada Sky"), "Ada")
+        with self.assertRaisesRegex(ValueError, "late failure"):
+            accounts.load([("A", ".")], failing_reader)
+        self.assertEqual(altstatus.label("Ada Sky"), "Ada")

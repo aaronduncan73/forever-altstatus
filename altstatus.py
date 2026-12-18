@@ -31,6 +31,7 @@ level of rest is 100%, the cap is 150%.
 """
 from contextlib import contextmanager
 from contextvars import ContextVar
+import safefile
 import argparse
 import datetime as dt
 import fnmatch
@@ -123,8 +124,7 @@ def resolve_sv(path):
 def _saved_choice():
     """The folder picked in the window (Data > Choose WoW folder), or None."""
     try:
-        with open(SETTINGS_FILE, encoding="utf-8") as fh:
-            value = json.load(fh).get("sv_path")
+        value = safefile.load(SETTINGS_FILE).get("sv_path")
     except (OSError, ValueError, AttributeError):
         return None
     return value if isinstance(value, str) and value.strip() else None
@@ -330,6 +330,25 @@ def quest_completions(data):
         out[who] = {int(q) for q, v in c["complete"].items()
                     if v and str(q).lstrip("-").isdigit()}
     return out
+
+
+def completion_history(questie, companion):
+    """Per-character union and source counts. Missing means no evidence."""
+    done = quest_completions(questie)
+    counts = {name: {"Questie": len(ids)} for name, ids in done.items()}
+    chars = companion.get("chars") or {}
+    for key, row in (chars.items() if isinstance(chars, dict) else ()):
+        values = row.get("completed") if isinstance(row, dict) else None
+        if isinstance(values, dict):  # luasv decodes dense Lua arrays as 1-based maps
+            values = [k if v is True else v for k, v in values.items()]
+        if not isinstance(values, list):
+            continue
+        ids = {q for q in values if type(q) is int and 0 < q <= 2147483647}
+        if ids:
+            who = label(key)
+            counts.setdefault(who, {})["Companion"] = len(ids)
+            done.setdefault(who, set()).update(ids)
+    return done, counts
 
 
 # altdata points this at its own reader, which parses each file once per

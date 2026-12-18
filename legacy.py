@@ -364,7 +364,7 @@ def dungeon_evidence(rows, people, completed, zone_of, ranges):
             best = max(map(rank, scores))
             winners = sorted(w for w in scores if rank(w) == best)
             guess = "probably " + " or ".join(winners)
-            reason = [name, f"Most completed quests here in Questie: {best[0]}",
+            reason = [name, f"Most completed quests here: {best[0]}",
                       "Current level in range breaks ties. This is an estimate."]
             if c is not None:
                 c.update(evidence=guess, guess=reason)

@@ -76,8 +76,8 @@ check** in the window shows which were found.
 | Addon | Required? | What it gives the tools |
 |---|---|---|
 | **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, where each character is parked (`DataStore_Characters`); equipped gear (`DataStore_Inventory`); professions, ranks and known recipes (`DataStore_Crafts`); reputations (`DataStore_Reputations`); bags and bank (`DataStore_Containers`); mail (`DataStore_Mails`); the quest log (`DataStore_Quests`). |
-| **Forever Alt Status** | Recommended | The companion addon, in the `addon` folder of the download (and of this repository), see below. Weapon and Defense skills, every learned recipe with its reagents, colour and what it makes, what vendors charge, what profession trainers teach, which quests in the log are ready to hand in, which flight points each character has learned, and time played up to the moment you log out (DataStore keeps it only from the last `/played`). Its professions and recipes are used ahead of every other addon's. |
-| **Questie** | For upgrades and Zones | Which quests each character has already done, when each quest was taken and handed in (its journey, for quest times), and the quest database (`QuestieDB`) with quest rewards, levels, zones, quest XP and where every quest giver, monster and quest object is. Also where recipe items are sold or drop, for the Market tab. |
+| **Forever Alt Status** | Recommended | The companion addon, in the `addon` folder of the download (and of this repository), see below. Completed quests from the game (1.11.0), weapon and Defense skills, every learned recipe with its reagents, colour and what it makes, what vendors charge, what profession trainers teach, which quests in the log are ready to hand in, which flight points each character has learned, and time played up to the moment you log out (DataStore keeps it only from the last `/played`). Its professions and recipes are used ahead of every other addon's. |
+| **Questie** | For upgrades and Zones | Fallback completion history, when each quest was taken and handed in (its journey, for quest times), and the quest database (`QuestieDB`) with quest rewards, levels, zones, quest XP and where every quest giver, monster and quest object is. Also where recipe items are sold or drop, for the Market tab. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances (`AtlasLootClassic_DungeonsAndRaids`). |
 | **Dungeon Journal** (ForeverDungeonJournal) | For the Dungeons tab | Each dungeon's bosses, loot, quests (where they start and end) and maps with boss positions, and the walking paths to entrances. Read from your copy each time; nothing of it is copied or bundled. Without it the Dungeons tab uses AtlasLoot and Questie, with no maps. |
 | **Legacy Forever** | Optional | Reward IDs and locations are bundled. A newer compatible snapshot can replace them at runtime. ForeverAltStatus 1.6.0 records progress. |
@@ -87,6 +87,11 @@ check** in the window shows which were found.
 | **AltsForever** | Optional | Another source of weapon skills, professions, recipes and reputations, for characters the companion addon hasn't seen. |
 | **Baganator** (includes **Syndicator**) | Optional | Which bag items are soulbound. Where it's installed, its bags, bank and mail are used ahead of Altoholic's. |
 | **Auctionator** | Optional | Auction house prices: the Market tab, worth on the Items and Bags & Mail tabs, and `altstatus-cmdline.exe price`. |
+
+**Help > Setup check** lists each character’s completed quest count and sources.
+The companion and Questie histories are combined without counting a quest twice.
+QuestieDB still supplies quest definitions. If a log scan is incomplete, What next
+labels ready quests as “probably done” until the next clean scan.
 
 ### Installing the Forever Alt Status addon
 

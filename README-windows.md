@@ -45,8 +45,8 @@ rest still works without it.
 | Addon | Required? | What it adds |
 |---|---|---|
 | **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, gear, professions and recipes, reputations, bags, bank, mail and quests. |
-| **Forever Alt Status** | Recommended | Weapon skills, recipes with their reagents, what vendors charge, what profession trainers teach, quests ready to hand in, and the flight points each character knows. It's in the `addon` folder here. |
-| **Questie** | For upgrades and Zones | Which quests each character has done and how long they took, the quest rewards, levels and XP, and where quest givers and monsters are. |
+| **Forever Alt Status** | Recommended | Completed quests from the game (1.11.0), weapon skills, recipes with their reagents, what vendors charge, what profession trainers teach, quests ready to hand in, and the flight points each character knows. It's in the `addon` folder here. |
+| **Questie** | For upgrades and Zones | Fallback completion history and quest times, the quest rewards, levels and XP, and where quest givers and monsters are. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances. |
 | **Dungeon Journal** | For the Dungeons and Raids tabs | Each dungeon's bosses, loot, quests and maps, entrance spots, and the walking paths used for directions to an entrance. |
 | **OpenMap** | Optional | Its map data already comes with the program; an installed copy is read instead in case it's newer. |
@@ -55,6 +55,11 @@ rest still works without it.
 | **AltsForever** | Optional | Another source of weapon skills and recipes. |
 | **Baganator** | Optional | Which bag items are soulbound. |
 | **Auctionator** | Optional | Auction house prices: the Market tab (crafting profit, what to sell, items listed below what a vendor pays or charges, vendor items that sell for much more, price history), and worth on the Items and Bags & Mail tabs. |
+
+**Help > Setup check** lists each character’s completed quest count and sources.
+The companion and Questie histories are combined without counting a quest twice.
+QuestieDB still supplies quest definitions. If a log scan is incomplete, What next
+labels ready quests as “probably done” until the next clean scan.
 
 The bar above the tabs offers **Install addon** or **Update addon** when needed.
 Click to install the bundled copy. Your recorded data stays in place.

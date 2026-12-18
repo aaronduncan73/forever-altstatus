@@ -31,7 +31,8 @@
 --       professions = { [name] = { rank, max, line } },
 --       professionsAt = when professions was last read in full (time()),
 --       quests = { [questID] = 1 objectives done, 0 not yet, -1 failed },
---       questsAt = when the quest log was last read (time()),
+--       completed = sorted unique quest IDs, completedAt = last non-empty history scan,
+--       questsAt = last complete log scan, questsPartial = last incomplete attempt, if any,
 --       taxi = { [flight point name] = node ID, or true when the game gives none },
 --       taxiAt = when a flight master's map was last read (time()),
 --       recipes = { [profession] = { at = skill when read, seen,
@@ -477,61 +478,125 @@ end
 ---------------------------------------------------------------------------
 -- The game answers per log line; a collapsed header hides its quests, so
 -- then the quests not seen keep what was recorded before.
+-- Return validity separately from membership. A visible ID can still help
+-- identify quest loot when its completion status is temporarily unavailable.
 local function LogLine(i)
     if C_QuestLog and C_QuestLog.GetInfo then
         local ok, info = pcall(C_QuestLog.GetInfo, i)
-        if ok and type(info) == "table" then
-            local id = Num(info.questID)
-            local done
-            if id and id > 0 and C_QuestLog.IsComplete then
-                local fine, v = pcall(C_QuestLog.IsComplete, id)
-                done = fine and v and 1 or nil
-            end
-            if id and id > 0 and C_QuestLog.IsFailed then
-                local fine, v = pcall(C_QuestLog.IsFailed, id)
-                if fine and v then done = -1 end
-            end
-            return info.isHeader, info.isCollapsed, id, done
+        if not ok or type(info) ~= "table" or secret(info.isHeader) then return false end
+        if info.isHeader then return not secret(info.isCollapsed) and not info.isCollapsed end
+        local id = Num(info.questID)
+        if not id or id <= 0 then return false end
+        if C_QuestLog.IsFailed then
+            local fine, failed = pcall(C_QuestLog.IsFailed, id)
+            if not fine or secret(failed) then return false, id end
+            if failed then return true, id, -1 end
         end
+        local fine, ready = pcall(C_QuestLog.IsComplete, id)
+        if not fine or secret(ready) or type(ready) ~= "boolean" then return false, id end
+        return true, id, ready and 1 or 0
     end
     if GetQuestLogTitle then
         local ok, _, _, _, header, collapsed, complete, _, id = pcall(GetQuestLogTitle, i)
-        if ok then
-            complete = Num(complete)
-            return header, collapsed, Num(id), complete == 1 and 1 or complete == -1 and -1 or nil
-        end
+        if not ok or secret(header) then return false end
+        if header then return not secret(collapsed) and not collapsed end
+        id = Num(id)
+        if not id or id <= 0 or secret(complete) then return false end
+        return true, id, complete == 1 and 1 or complete == -1 and -1 or 0
     end
+    return false
 end
 
-local function ScanQuests()
+local function ScanQuests(visible)
     local c = Me()
     if not c then return end
     local count
     if C_QuestLog and C_QuestLog.GetNumQuestLogEntries then
         local ok, n = pcall(C_QuestLog.GetNumQuestLogEntries)
         count = ok and Num(n)
-    end
-    if not count and GetNumQuestLogEntries then
+    elseif GetNumQuestLogEntries then
         local ok, n = pcall(GetNumQuestLogEntries)
         count = ok and Num(n)
+    else
+        return
     end
-    if not count then return end
-    local seen, hidden = {}, false
+    if not count or count < 0 or count % 1 ~= 0 then
+        c.questsPartial = time()
+        return
+    end
+    local seen, clean = {}, true
     for i = 1, count do
-        local header, collapsed, id, done = LogLine(i)
-        if header then
-            if collapsed then hidden = true end
-        elseif id and id > 0 then
-            seen[id] = done or 0
+        local valid, id, done = LogLine(i)
+        if visible and id then visible[id] = true end
+        if not valid then
+            clean = false
+        elseif id then
+            seen[id] = done
         end
     end
-    if hidden then
-        for id, v in pairs(c.quests or {}) do
-            if seen[id] == nil then seen[id] = v end
+    if clean then
+        c.quests, c.questsAt, c.questsPartial = seen, time(), nil
+    else
+        c.quests = c.quests or {}
+        for id, state in pairs(seen) do c.quests[id] = state end
+        c.questsPartial = time()
+    end
+end
+
+-- Completion history is distinct from objective progress. Keep just one
+-- dense, sorted array on disk. The temporary lookup exists only during a scan.
+local function QuestID(value)
+    local id = Num(value)
+    if id and id > 0 and id <= 2147483647 and id % 1 == 0 then return id end
+end
+
+local function ScanCompleted()
+    local api = C_QuestLog and C_QuestLog.GetAllCompletedQuestIDs
+    local ok, data
+    if api then
+        ok, data = pcall(api)
+    elseif GetQuestsCompleted then
+        local into = {}
+        ok, data = pcall(GetQuestsCompleted, into)
+        if ok and type(data) ~= "table" then data = into end
+    end
+    if not ok or type(data) ~= "table" or secret(data) then return end
+    local ids, seen = {}, {}
+    local function add(id)
+        if id and not seen[id] then
+            seen[id] = true
+            ids[#ids + 1] = id
         end
     end
-    c.quests = seen
-    c.questsAt = time()
+    for key, value in pairs(data) do
+        if not secret(value) then
+            if api then add(QuestID(value))
+            elseif value == true or value == 1 then add(QuestID(key)) end
+        end
+    end
+    if #ids == 0 then return end
+    local c = Me()
+    if not c then return end
+    -- A turn-in may precede the client's history update.
+    for _, id in ipairs(c.completed or {}) do add(QuestID(id)) end
+    table.sort(ids)
+    c.completed, c.completedAt = ids, time()
+end
+
+local function TurnedIn(value)
+    local id = QuestID(value)
+    if not id then return end
+    local c = Me()
+    if not c then return end
+    local ids = c.completed or {}
+    local lo, hi = 1, #ids
+    while lo <= hi do
+        local mid = math.floor((lo + hi) / 2)
+        if ids[mid] == id then return end
+        if ids[mid] < id then lo = mid + 1 else hi = mid - 1 end
+    end
+    table.insert(ids, lo, id)
+    c.completed = ids
 end
 
 -- Known flight points. The flight map lists every point on the continent,
@@ -933,9 +998,8 @@ local function ObjectLoot()
                 local item = link and tonumber(link:match("item:(%d+)"))
                 if item then
                     if not open then
-                        ScanQuests()
-                        local c = Me()
-                        open = c and c.quests or {}
+                        open = {}
+                        ScanQuests(open)
                     end
                     for id in pairs(open) do RecordSpot("object", id, item) end
                 end
@@ -947,6 +1011,9 @@ end
 local ticker
 local function EnterWorld()
     pcall(SavePosition)
+    if (C_QuestLog and C_QuestLog.GetAllCompletedQuestIDs) or GetQuestsCompleted then
+        Soon("completed", function() pcall(ScanCompleted) end, 3)
+    end
     if not ticker and C_Timer and C_Timer.NewTicker then
         ticker = C_Timer.NewTicker(60, function() pcall(SavePosition) end)
     end
@@ -966,7 +1033,10 @@ local handlers = {
     end,
     -- Forever sends only the ID. Other clients can prepend a log index.
     QUEST_ACCEPTED = function(first, second) pcall(RecordSpot, "start", Num(second) or first) end,
-    QUEST_TURNED_IN = function(id) pcall(RecordSpot, "end", id) end,
+    QUEST_TURNED_IN = function(id)
+        pcall(TurnedIn, id)
+        pcall(RecordSpot, "end", id)
+    end,
     LOOT_OPENED = function() pcall(ObjectLoot) end,
     QUEST_LOG_UPDATE = function() Soon("quests", ScanQuests, 3) end,
     TAXIMAP_OPENED = function() Soon("taxi", function() pcall(ScanTaxi) end, 0.2) end,
@@ -974,6 +1044,15 @@ local handlers = {
     PLAYER_LEVEL_UP = LevelUp,
     PLAYER_ENTERING_WORLD = EnterWorld,
     ZONE_CHANGED_NEW_AREA = function() pcall(SavePosition) end,
+    ZONE_CHANGED = function() pcall(SavePosition) end,
+    ZONE_CHANGED_INDOORS = function() pcall(SavePosition) end,
+    PLAYER_CAMPING = function() pcall(SavePosition) end,
+    UNIT_SPELLCAST_SUCCEEDED = function(unit)
+        -- Let same-zone hearths settle even when there was no area event.
+        if not secret(unit) and unit == "player" then
+            Soon("position", function() pcall(SavePosition) end, 2)
+        end
+    end,
     PLAYER_LOGOUT = function()
         pcall(SavePosition)
         SavePlayed()

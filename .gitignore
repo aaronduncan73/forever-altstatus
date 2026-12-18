@@ -1,6 +1,8 @@
 # Personal settings and caches the tools write beside themselves
 sv-path.txt
 altstatus-settings.json
+/*.json.bak
+/*.json.*.tmp
 gear-roles.json
 wowhead-cache.json
 wowhead-spells-cache.json

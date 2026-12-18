@@ -20,7 +20,7 @@ Plans: a character's intended profession is "proposed" or "confirmed", or
 learned is offered for confirming, and every change keeps its history.
 """
 import datetime as dt
-import json
+import safefile
 import math
 import os
 from collections import Counter, defaultdict
@@ -614,13 +614,7 @@ def reserve_effect(route_for, holdings, reserves, ranks):
 def load_plans(folder):
     """-> {"reserves": {who: {item: n}}, "plans": {who: {profession:
     {"status", "target", "history": [[date, status], ...]}}}}"""
-    try:
-        with open(os.path.join(folder, PLAN_FILE), encoding="utf-8") as fh:
-            data = json.load(fh)
-    except (OSError, ValueError):
-        data = {}
-    if not isinstance(data, dict):
-        data = {}
+    data = safefile.load(os.path.join(folder, PLAN_FILE))
     data.setdefault("reserves", {})
     data.setdefault("plans", {})
     return data
@@ -634,10 +628,7 @@ def save_plans(folder, data):
         "plans": {w: p for w, p in data.get("plans", {}).items() if p},
     }
     path = os.path.join(folder, PLAN_FILE)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(clean, fh, indent=1, sort_keys=True)
-    os.replace(tmp, path)
+    return safefile.write_json(path, clean)
 
 
 def set_status(data, who, profession, status, target=None, today=None):

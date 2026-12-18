@@ -42,6 +42,7 @@ only (which suffix you get is random); enchants on worn items; quest chains and 
 are not checked, only whether a quest itself is done; "Use:" and "Chance on
 hit:" effects score nothing.
 """
+import safefile
 import base64
 import math
 import os
@@ -826,14 +827,12 @@ WEIGHTS_FILE = "stat-weights.json"
 def load_custom_weights(tools_dir):
     """Lay stat-weights.json over the defaults in ROLE_WEIGHTS.
     -> {class: {role: {stat: weight}}}, the changes as saved."""
-    import json
-    try:
-        with open(os.path.join(tools_dir, WEIGHTS_FILE), encoding="utf-8") as fh:
-            custom = json.load(fh)
-        if not isinstance(custom, dict):
-            custom = {}
-    except (OSError, ValueError):
-        custom = {}
+    custom = safefile.load(os.path.join(tools_dir, WEIGHTS_FILE))
+    apply_weights(custom)
+    return custom
+
+
+def apply_weights(custom):
     for cls, roles in DEFAULT_WEIGHTS.items():
         for role, weights in roles.items():
             merged = dict(weights)
@@ -842,12 +841,10 @@ def load_custom_weights(tools_dir):
                 merged.update({k: float(v) for k, v in changes.items()
                                if isinstance(v, (int, float))})
             ROLE_WEIGHTS[cls][role] = {k: v for k, v in merged.items() if v}
-    return custom
 
 
 def save_custom_weights(tools_dir, custom):
     """Save just the changes from the defaults, then apply them."""
-    import json
     tidy = {}
     for cls, roles in custom.items():
         for role, changes in (roles or {}).items():
@@ -856,13 +853,17 @@ def save_custom_weights(tools_dir, custom):
             if diff:
                 tidy.setdefault(cls, {})[role] = diff
     path = os.path.join(tools_dir, WEIGHTS_FILE)
+    apply_weights(tidy)
     if tidy:
-        with open(path + ".part", "w", encoding="utf-8") as fh:
-            json.dump(tidy, fh, indent=1, sort_keys=True)
-        os.replace(path + ".part", path)
-    elif os.path.exists(path):
-        os.remove(path)
-    return load_custom_weights(tools_dir)
+        if not safefile.write_json(path, tidy):
+            return False
+    else:
+        # Explicit reset. A remaining backup would revive the old overrides.
+        safefile.backup(path).unlink(missing_ok=True)
+        if os.path.exists(path):
+            os.remove(path)
+    return tidy
+
 
 # Vanilla proficiencies. (type, minimum level) - an ASSUMPTION about Forever,
 # apart from Forever's own changes: rogues use one-handed axes and druids
@@ -2231,19 +2232,19 @@ def quest_minutes(pace, qid, zone):
 
 
 def completed_quests(sv_dir):
-    """{short name: {questID}} from Questie's saved variables (read as Lua,
-    so the layout and order of the file don't matter). A character Questie
-    has no "complete" list for is left out: unknown, not "none done"."""
-    import altstatus                  # here, so gearplan loads on its own
-    import luasv
-    path = os.path.join(sv_dir, "Questie.lua")
-    out = {}
-    try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            data = luasv.load(fh.read())
-    except (OSError, ValueError):
-        return out
-    return altstatus.quest_completions(data)
+    """Standalone planners use the same history as the desktop snapshot."""
+    import altstatus
+
+    def saved(name):
+        try:
+            return altstatus._sv_table(sv_dir, name)
+        except (OSError, ValueError):
+            return {}
+
+    companion = saved("ForeverAltStatus.lua").get("ForeverAltStatusDB")
+    if not isinstance(companion, dict):
+        companion = {}
+    return altstatus.completion_history(saved("Questie.lua"), companion)[0]
 
 
 # --------------------------------------------------------------------------

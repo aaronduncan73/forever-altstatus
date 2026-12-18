@@ -1,0 +1,69 @@
+-- Lua 5.1. Exercise event coalescing and partial log reads without the client.
+local frame, now, rows = {}, 100, {{questID=111}}
+function CreateFrame() return frame end
+function frame:RegisterEvent(event) self[event] = true end
+function frame:SetScript(_, handler) self.send = handler end
+function UnitName() return "Ada" end
+function UnitClass() return "Mage", "MAGE" end
+function UnitLevel() return 20 end
+function time() return now end
+SlashCmdList = {}
+C_QuestLog = {
+    GetNumQuestLogEntries = function() return #rows end,
+    GetInfo = function(i) return rows[i] or nil end,
+    IsComplete = function(id) return id == 111 end,
+    IsFailed = function(id) return id == 333 end,
+}
+assert(loadfile("addon/ForeverAltStatus/ForeverAltStatus.lua"))("ForeverAltStatus", {})
+local function scan(stamp)
+    now = stamp
+    frame:send("QUEST_LOG_UPDATE")
+end
+scan(100)
+local c = ForeverAltStatusDB.chars.Ada
+assert(c.quests[111] == 1 and c.questsAt == 100 and not c.questsPartial)
+rows = {false, {questID=222}}
+scan(110)
+assert(c.quests[111] == 1 and c.quests[222] == 0 and c.questsAt == 100 and c.questsPartial == 110)
+rows = {{questID=111}}
+local complete = C_QuestLog.IsComplete
+C_QuestLog.IsComplete = function() error("busy") end
+scan(120)
+assert(c.quests[111] == 1 and c.questsAt == 100 and c.questsPartial == 120)
+C_QuestLog.IsComplete = complete
+rows = {{isHeader=true, isCollapsed=true}, {questID=333}}
+scan(121)
+assert(c.quests[111] == 1 and c.quests[333] == -1 and c.questsAt == 100)
+rows = {{isHeader=true}, {questID=222}}
+scan(130)
+assert(not c.quests[111] and not c.quests[333] and c.quests[222] == 0)
+assert(not c.questsPartial and c.questsAt == 130)
+local count = C_QuestLog.GetNumQuestLogEntries
+C_QuestLog.GetNumQuestLogEntries = function() return nil end
+scan(131)
+assert(c.questsAt == 130 and c.questsPartial == 131 and c.quests[222] == 0)
+C_QuestLog.GetNumQuestLogEntries = count
+rows = {}
+scan(140)
+scan(141)
+assert(not next(c.quests) and c.questsAt == 141 and not c.questsPartial)
+local queued, calls = nil, 0
+C_Timer = {After=function(seconds, cb)
+    assert(seconds == 3)
+    queued, calls = cb, calls + 1
+end}
+rows = {{questID=111}}
+scan(150)
+scan(151)
+assert(calls == 1 and c.questsAt == 141)
+frame:send("PLAYER_LOGOUT")
+assert(c.quests[111] == 1 and c.questsAt == 151)
+now = 153
+queued()
+assert(c.questsAt == 153 and not c.questsPartial)
+C_QuestLog, C_Timer = nil, nil
+function GetNumQuestLogEntries() return 1 end
+function GetQuestLogTitle() return "Test", 12, nil, false, false, -1, nil, 444 end
+scan(160)
+assert(c.quests[444] == -1 and not c.quests[111])
+print("Quest log staging, recovery, abandonment, coalescing and logout passed")

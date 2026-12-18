@@ -96,7 +96,8 @@ def market(scans):
 
 
 PERSONAL = ("equipment", "prof_rows", "recipes", "skills", "bags", "quest_logs", "quest_progress",
-            "levels", "positions", "taxi", "journeys", "mail", "completed")
+            "quest_partial", "levels", "positions", "taxi", "journeys", "mail", "completed",
+            "completion_sources")
 
 
 def _names(parts):
@@ -206,9 +207,13 @@ def load(folders, reader=altdata.load_all):
     """Read each folder once. Publish nothing until all reads have succeeded."""
     if len(folders) == 1:
         name, path = folders[0]
-        data = reader(path)
-        for row in data["characters"]:
-            row["account"] = name
+        with altstatus.local_roster():
+            data = reader(path)
+            for row in data["characters"]:
+                row["account"] = name
+        # Background reads publish only when Tk accepts the whole snapshot.
+        if threading.current_thread() is threading.main_thread():
+            altstatus.set_roster(r["name"] for r in data["characters"])
         return data
     parts, mtimes = [], {}
     for name, path in folders:

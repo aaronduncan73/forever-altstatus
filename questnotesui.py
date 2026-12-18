@@ -128,7 +128,9 @@ class Editor(ttk.Frame):
 
     def persist(self, note):
         try:
-            self.book.save(self.qid, note)
+            if not self.book.save(self.qid, note, keep_edit=True):
+                self.status.configure(text="Couldn’t save. Edit kept in memory. Try Save again.")
+                return
         except (OSError, ValueError) as error:
             self.status.configure(text=str(error))
             return

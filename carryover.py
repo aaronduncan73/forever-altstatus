@@ -1,5 +1,6 @@
 """Bring your settings, notes and caches over from another copy of the program
 (an older unzipped download, say) into this one's folder."""
+import safefile
 import os
 import shutil
 
@@ -10,9 +11,13 @@ USER_FILES = ("altstatus-settings.json", "sv-path.txt", "gear-roles.json", "stat
 USER_FOLDERS = ("icons", "portraits", "dungeon-maps")
 
 
+PERSONAL = {name for name in USER_FILES if name.endswith(".json") and name != "wowhead-cache.json"}
+
+
 def found(source):
     """The names of USER_FILES and USER_FOLDERS that source has."""
-    return [n for n in USER_FILES if os.path.isfile(os.path.join(source, n))] + \
+    return [n for n in USER_FILES if os.path.isfile(os.path.join(source, n))
+            or (n in PERSONAL and safefile.backup(os.path.join(source, n)).is_file())] + \
         [n for n in USER_FOLDERS if os.path.isdir(os.path.join(source, n))]
 
 
@@ -21,10 +26,23 @@ def carry_over(source, target):
     (folders are merged). Returns the names copied."""
     if os.path.normcase(os.path.abspath(source)) == os.path.normcase(os.path.abspath(target)):
         return []
+    names = found(source)
+    # Check all incoming personal documents before replacing anything.
+    import journal
+    import questnotes
+    readers = {journal.NOTES_FILE: journal._read_notes, questnotes.PERSONAL: questnotes.read}
+    documents = {}
+    for name in names:
+        if name in PERSONAL:
+            reader = readers.get(name, safefile.read_object)
+            documents[name] = safefile.read_json(os.path.join(source, name), reader), reader
     done = []
-    for name in found(source):
+    for name in names:
         src, dst = os.path.join(source, name), os.path.join(target, name)
-        if os.path.isdir(src):
+        if name in documents:
+            data, reader = documents[name]
+            safefile.replace_json(dst, data, reader)
+        elif os.path.isdir(src):
             shutil.copytree(src, dst, dirs_exist_ok=True)
         else:
             shutil.copy2(src, dst)

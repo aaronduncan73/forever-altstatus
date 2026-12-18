@@ -229,6 +229,16 @@ def collect_quest_progress(fas):
     return out
 
 
+def partial_quest_logs(fas):
+    """A clean scan clears the marker, including after same-second retries."""
+    result = {}
+    for who, record in _companion_chars(fas).items():
+        stamp, clean = record.get("questsPartial"), record.get("questsAt")
+        if type(stamp) is int and stamp > 0 and (type(clean) is not int or stamp >= clean):
+            result[who] = stamp
+    return result
+
+
 def collect_quest_spots(fas):
     """Return bounded outdoor observations in percent, with no owner metadata."""
     out, count = {}, 0
@@ -1900,6 +1910,7 @@ def _load_all(sv_dir):
     recipes, item_names = collect_recipes(sv_dir, af, fas)
     questie = _load(sv_dir, "Questie.lua")
     bags = collect_bags(sv_dir)
+    completed, sources = altstatus.completion_history(questie, fas)
     return {
         "characters": characters,
         "equipment": collect_equipment(sv_dir),
@@ -1916,9 +1927,11 @@ def _load_all(sv_dir):
         "reputation": collect_reputation(sv_dir, af),
         "skills": collect_skills(af, fas),
         "bags": bags,
-        "completed": altstatus.quest_completions(questie),
+        "completed": completed,
+        "completion_sources": sources,
         "quest_logs": collect_quest_logs(sv_dir, questie),
         "quest_progress": collect_quest_progress(fas),
+        "quest_partial": partial_quest_logs(fas),
         "quest_spots": collect_quest_spots(fas),
         "gathering": gathering.observations(_load(sv_dir, "VoidGather.lua").get("VoidGatherDB")),
         "levels": collect_levels(fas),

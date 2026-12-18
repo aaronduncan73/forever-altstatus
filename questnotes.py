@@ -1,11 +1,13 @@
 """Strict, data-only quest notes. All coordinates are percentages on a UiMap."""
 from datetime import date
+import safefile
 import json
 from pathlib import Path
 import re
 import sys
 from urllib.parse import urlsplit
 
+import errlog
 import notemarkup
 
 FORMAT = "forever-altstatus.quest-notes"
@@ -181,14 +183,16 @@ class Book:
         self.problem = ""
         self.path = self.folder / PERSONAL
         self.on_disk = None
+        self.dirty = False
+        self.notify = None
         try:
-            self.personal = self.on_disk = read(self.path)
+            self.personal = self.on_disk = safefile.read_json(self.path, read)
         except FileNotFoundError:
             pass
         except (ValueError, OSError) as error:
             self.problem = f"Cannot read {PERSONAL}. Repair it before saving. {error}"
 
-    def save(self, qid, note):
+    def save(self, qid, note, *, keep_edit=False):
         if self.problem:
             raise ValueError(self.problem)
         notes = dict(self.personal["notes"])
@@ -197,14 +201,33 @@ class Book:
         else:
             notes[str(qid)] = entry(note)
         updated = validate(document(notes, self.personal["version"] + 1))
+        if keep_edit:
+            self.personal = updated
+            self.dirty = True
+            return self.retry()
+        self._commit(updated)
+
+    def _commit(self, updated):
         try:
-            current = read(self.path)
+            current = safefile.read_json(self.path, read)
         except FileNotFoundError:
             current = None
         if current != self.on_disk:
             raise ValueError("Personal notes changed on disk. Copy this edit before reopening the app.")
-        atomic_write(self.path, encode(updated))
+        safefile.replace_json(self.path, updated, read)
         self.personal = self.on_disk = updated
+        self.dirty = False
+
+    def retry(self):
+        if self.dirty:
+            try:
+                self._commit(self.personal)
+            except OSError:
+                errlog.note()
+            finally:
+                if self.notify:
+                    self.notify(self.dirty)
+        return not self.dirty
 
     def layers(self, qid):
         for title, doc in (("Personal", self.personal), ("Shared", self.shared)):

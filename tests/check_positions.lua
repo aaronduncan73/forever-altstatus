@@ -26,9 +26,9 @@ local ns = {}
 for _, name in ipairs({"LegacyIDs", "ForeverAltStatus"}) do
     assert(loadfile("addon/ForeverAltStatus/" .. name .. ".lua"))("ForeverAltStatus", ns)
 end
-local function fire(event)
+local function fire(event, ...)
     assert(frame[event])
-    frame.send(frame, event)
+    frame.send(frame, event, ...)
 end
 fire("PLAYER_ENTERING_WORLD")
 fire("PLAYER_ENTERING_WORLD")
@@ -48,4 +48,31 @@ assert(c.posOutside.map == 1453 and c.posOutside.at == 165 and c.posOutside.x ==
 C_Map.GetBestMapForUnit = function() error("unavailable") end
 fire("PLAYER_LOGOUT")
 assert(c.pos.instance == "Wailing Caverns")
-print("position checks passed")
+inside = false
+local x, delayed, queued = .19, nil, 0
+C_Map.GetBestMapForUnit = function() return 1431 end
+C_Map.GetPlayerMapPosition = function() return x and {x=x, y=.44} end
+C_Timer.After = function(delay, run)
+    assert(delay == 2)
+    queued, delayed = queued + 1, run
+end
+fire("ZONE_CHANGED")
+assert(c.pos.map == 1431 and c.pos.x == .19)
+x = .21
+fire("ZONE_CHANGED_INDOORS")
+assert(c.pos.x == .21)
+fire("UNIT_SPELLCAST_SUCCEEDED", "party1")
+assert(queued == 0)
+fire("UNIT_SPELLCAST_SUCCEEDED", "player")
+fire("UNIT_SPELLCAST_SUCCEEDED", "player")
+assert(queued == 1 and c.pos.x == .21)
+x, now = .74, 172
+delayed()
+assert(c.pos.x == .74 and c.pos.at == 172)
+x, now = .75, 173
+fire("PLAYER_CAMPING")
+assert(c.pos.x == .75 and c.pos.at == 173)
+x, now = nil, 174
+fire("PLAYER_LOGOUT")
+assert(c.pos.x == .75 and c.pos.at == 173 and c.posOutside.x == .75)
+print("Position, hearth delay, subzones, camping and nil logout passed")

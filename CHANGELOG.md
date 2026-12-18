@@ -1,5 +1,15 @@
 # What's new
 
+## Unreleased
+
+- Settings, roles, profession plans, stat weights and personal notes now save safely. A failed save no longer wipes the file: your change stays in the window with a warning and a Retry save button, and closing asks before discarding it. A damaged settings file falls back to its last good copy.
+- Pressing F5 with What next open now refreshes it with the new data (for example a new level).
+- A failed read of one account no longer leaves wrong character names behind.
+- Companion addon 1.11.0:
+  - An incomplete quest log read no longer clears "done, hand in"; What next says "probably done" until the next full read.
+  - Saves your position after a hearth or teleport, when you move between subzones, and when the logout countdown starts, so What next starts where you logged out.
+  - Records each character's full completed-quest history from the game, plus each hand-in as it happens. The app uses it alongside Questie's history, so finished quests stay hidden even without Questie's saved file.
+
 ## 1.62.1
 
 - Re-release of 1.62.0, whose installer build stopped on a test, with all of

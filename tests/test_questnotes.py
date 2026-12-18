@@ -100,6 +100,8 @@ class Documents(unittest.TestCase):
         self.assertEqual(next(book.layers(97328))[1]["tip"], "Downstairs")
         book.save(97328, None)
         self.assertEqual(next(q.Book(self.home).layers(97328))[0], "Shared")
+        # A damaged primary with no usable backup still blocks saving.
+        book.path.with_name(book.path.name + ".bak").unlink()
         book.path.write_bytes(b"{")
         with self.assertRaises(ValueError):
             q.Book(self.home).save(97328, note)

@@ -37,6 +37,7 @@ HERE = os.path.dirname(os.path.abspath(
     sys.executable if getattr(sys, "frozen", False) else __file__))
 sys.path.insert(0, HERE)
 
+import safefile  # noqa: E402
 import whatstraining                                    # noqa: E402
 import questnotes                                       # noqa: E402
 import voidquest                                        # noqa: E402
@@ -102,10 +103,10 @@ ADDONS = (
     ("Altoholic", "Altoholic", "DataStore_Characters.lua", "Required",
      "Characters, gear, quests, mail, professions, reputations, bags and bank"),
     ("Forever Alt Status", "ForeverAltStatus", "ForeverAltStatus.lua", "Recommended",
-     "Weapon skills, recipe names and reagents, and what vendors charge "
+     "Completed quests, weapon skills, recipe names and reagents, and what vendors charge "
      "(the addon folder of this download)"),
     ("Questie", "Questie", "Questie.lua", "For upgrades and Zones",
-     "Quests done, quest rewards and quest XP"),
+     "QuestieDB quest details and rewards, journey times and fallback completion history"),
     ("AtlasLoot Classic", "AtlasLootClassic", None, "For upgrades",
      "Dungeon and raid drops"),
     ("Dungeon Journal", "ForeverDungeonJournal", None, "For Dungeons",
@@ -128,23 +129,12 @@ ADDONS = (
 
 
 def load_settings():
-    settings = dict(DEFAULT_SETTINGS)
-    try:
-        with open(SETTINGS_FILE, encoding="utf-8") as fh:
-            saved = json.load(fh)
-        if isinstance(saved, dict):
-            settings.update(saved)
-    except (OSError, ValueError):
-        pass
-    return settings
+    return {**DEFAULT_SETTINGS, **safefile.load(SETTINGS_FILE)}
 
 
 def save_settings(settings):
-    try:
-        with open(SETTINGS_FILE, "w", encoding="utf-8") as fh:
-            json.dump(settings, fh, indent=1, sort_keys=True)
-    except OSError:
-        pass
+    return safefile.write_json(SETTINGS_FILE, settings)
+
 
 def pick_account(parent, folders):
     """Choose one folder, a Combined anchor or cancellation."""
@@ -862,6 +852,47 @@ def launch(sv_dir, session=None):
         """One short line at the bottom; anything longer shows on hover."""
         status.configure(text=text)
         status_detail["lines"] = detail
+    # Pending values use disk keys (GUIDs), so F5 can relabel them safely.
+    pending_writes = {}
+    save_bar = ttk.Frame(root)
+    save_warning = ttk.Label(save_bar, foreground=theme.BAD, padding=(12, 3))
+    save_warning.pack(side="left")
+    discard_button = ttk.Button(save_bar, text="Discard and close",
+                                command=lambda: on_close(discard=True))
+    ttk.Button(save_bar, text="Retry save", command=lambda: retry_writes()).pack(side="right")
+
+    def track_save(label, data, writer, ok):
+        if ok is False:
+            pending_writes[label] = (data, writer)
+        else:
+            pending_writes.pop(label, None)
+        if pending_writes:
+            save_warning.configure(text="Couldn’t save " + ", ".join(pending_writes) +
+                                   ". Changes kept until you close the app.")
+            save_bar.pack(side="bottom", fill="x", before=main_split)
+        else:
+            discard_button.pack_forget()
+            save_bar.pack_forget()
+        return ok is not False
+
+    def persist(label, data, writer):
+        try:
+            result = writer(data)
+        except OSError:
+            errlog.note()
+            result = False
+        return track_save(label, data, writer, result)
+
+    def retry_writes(*, closing=False):
+        for label, (data, writer) in list(pending_writes.items()):
+            if closing and label == "dungeon notes":  # already flushed
+                continue
+            persist(label, data, writer)
+        return not pending_writes
+
+    def persist_settings():
+        return persist("settings", settings, save_settings)
+
     # The tabs on the left; the details panel (items, quests, places) opens
     # on the right of the same window rather than in windows of its own.
     main_split = ttk.PanedWindow(root, orient="horizontal")
@@ -1505,7 +1536,7 @@ def launch(sv_dir, session=None):
 
     def toggle_portraits():
         settings["portraits"] = bool(portrait_var.get())
-        save_settings(settings)
+        persist_settings()
         if doll_shown["name"]:
             show_character(doll_shown["name"])
 
@@ -1709,12 +1740,12 @@ def launch(sv_dir, session=None):
     planner = {"obj": None, "results": {}}      # results[(who, role)] = (rows, places)
 
     def load_raw_roles():
-        try:
-            with open(ROLES_FILE, encoding="utf-8") as fh:
-                data = json.load(fh)
-        except (OSError, ValueError):
-            return {}
-        return data if isinstance(data, dict) else {}
+        if "roles" in pending_writes:
+            return pending_writes["roles"][0]
+        return safefile.load(ROLES_FILE)
+
+    def write_roles(data):
+        return persist("roles", data, lambda raw: safefile.write_json(ROLES_FILE, raw))
 
     def load_roles():
         """{name shown: role, "_second": {name shown: role}} from the file,
@@ -1740,11 +1771,7 @@ def launch(sv_dir, session=None):
             firsts[who] = role
         roles = by_key(firsts, rest)
         roles["_second"] = by_key(seconds, rest2)
-        try:
-            with open(ROLES_FILE, "w", encoding="utf-8") as fh:
-                json.dump(roles, fh, indent=1, sort_keys=True)
-        except OSError:
-            pass
+        return write_roles(roles)
 
     def picked_character():
         picked = chooser.curselection()
@@ -2151,6 +2178,13 @@ def launch(sv_dir, session=None):
                     "school": "School Spell Power"}
     custom_weights = {"saved": gearplan.load_custom_weights(HERE) if gearplan else {}}
 
+    def write_weights(saved):
+        result = gearplan.save_custom_weights(HERE, saved)
+        if result is False:
+            return False
+        custom_weights["saved"] = result
+        return True
+
     def open_weights(_event=None):
         if not gearplan:
             return
@@ -2234,8 +2268,8 @@ def launch(sv_dir, session=None):
                     return
             saved = custom_weights["saved"]
             saved.setdefault(c, {})[r] = values
-            custom_weights["saved"] = gearplan.save_custom_weights(HERE, saved)
-            say("Saved the %s %s weights." % (r, c))
+            if persist("weights", saved, write_weights):
+                say("Saved the %s %s weights." % (r, c))
             rescore_all()
             draw()
 
@@ -2243,8 +2277,8 @@ def launch(sv_dir, session=None):
             c, r = cls_var.get(), role_box_var.get()
             saved = custom_weights["saved"]
             (saved.get(c) or {}).pop(r, None)
-            custom_weights["saved"] = gearplan.save_custom_weights(HERE, saved)
-            say("%s %s weights back to the defaults." % (r, c))
+            if persist("weights", saved, write_weights):
+                say("%s %s weights back to the defaults." % (r, c))
             rescore_all()
             draw()
 
@@ -2454,7 +2488,7 @@ def launch(sv_dir, session=None):
         note = ("%d upgrades for %s as %s up to level %d (showing %s), checked %s. "
                 % (len({r["item"] for r in all_rows}), who, role, row["level"] + ahead, shown, stamp))
         if planner.get("obj") is not None and who not in planner["obj"].completed:
-            note += ("Questie has no quest history for %s, so quests already done may "
+            note += ("No quest history recorded for %s, so quests already done may "
                      "be listed. " % who)
         if role2:
             note += ("2nd role is the gain as %s; rows with Gain - are upgrades for %s "
@@ -3075,7 +3109,7 @@ def launch(sv_dir, session=None):
             goals.append({"char": key, "who": who, "item": item_id,
                           "added": dt.date.today().strftime("%d %b %Y")})
         settings["goals"] = goals
-        save_settings(settings)
+        persist_settings()
         if nav["stack"] and nav["stack"][-1][0] == ("item", item_id):
             nav["stack"].pop()
         open_item(item_id)
@@ -3155,6 +3189,15 @@ def launch(sv_dir, session=None):
 
     quest_book = questnotes.Book(os.path.dirname(SETTINGS_FILE))
 
+    def retry_personal(book):
+        try:
+            return book.retry()
+        except ValueError as error:
+            say(str(error))
+            return False
+
+    quest_book.notify = lambda dirty: track_save("quest notes", quest_book, retry_personal, not dirty)
+
     def open_quest(quest_id):
         """Prepare the panel before committing its key to the Back stack."""
         key = ("quest", quest_id)
@@ -3178,7 +3221,7 @@ def launch(sv_dir, session=None):
         if who and quest_id in done:
             parts.append(("%s has done this quest.\n" % who, "gain"))
         elif who and (not plan or who not in plan.completed):
-            parts.append(("Questie has no quest history for %s, so whether it's done "
+            parts.append(("No quest history recorded for %s, so whether it's done "
                           "isn't known.\n" % who, "dim"))
         elif who and quest_id in in_log:
             parts.append(("In %s's quest log.\n" % who, "gain"))
@@ -3505,8 +3548,8 @@ def launch(sv_dir, session=None):
     def open_next(who):
         """A route of quest stops for `who`'s next couple of hours."""
         row = by_name.get(who)
+        plan = quest_planner()  # F5 invalidates the old planner, even outside Zones.
         zx = quest_zone_xp()
-        plan = planner.get("obj")
         text = detail_window(("next", who), "What next for %s" % who,
                              lambda: open_next(who))
         if text is None:
@@ -3546,6 +3589,7 @@ def launch(sv_dir, session=None):
             rich_text(text, parts)
             return
         stops = route["stops"]
+        uncertain = who in loaded.get("quest_partial", {})
         if where:
             origin = zx.zone_name(where[0])
             if recorded_origin(who):
@@ -3557,6 +3601,9 @@ def launch(sv_dir, session=None):
             parts.append(("Level %d. Starting from %s.\n" % (row["level"], origin), "dim"))
         else:
             parts.append(("Level %d.\n" % row["level"], "dim"))
+
+        if uncertain:
+            parts.append(("Last quest log read was incomplete. Check hand-ins in game.\n", "dim"))
 
         if route.get("blocked"):
             parts.append(("\nComing up  ·  quest requirements\n", "sub"))
@@ -3628,7 +3675,8 @@ def launch(sv_dir, session=None):
                 parts.append((e["name"], "", ("quest", e["id"])))
                 bits = ["%d" % e["level"]]
                 if e.get("ready"):
-                    bits.append("done, hand in" + (" to %s" % e["to"] if e["to"] else ""))
+                    ready = "probably done, hand in" if uncertain else "done, hand in"
+                    bits.append(ready + (" to %s" % e["to"] if e["to"] else ""))
                 elif e["status"] == "log":
                     bits.append("in the log" + (", hand in to %s" % e["to"] if e["to"] else ""))
                 elif e["from"]:
@@ -3911,7 +3959,8 @@ def launch(sv_dir, session=None):
                     bits.append("done")
                 state = (quest_progress.get(who) or {}).get(qid)
                 if state == 1:
-                    bits.append("objectives done: hand it in")
+                    bits.append("probably done, hand in (incomplete log read)"
+                                if who in loaded.get("quest_partial", {}) else "objectives done: hand it in")
                 elif state == -1:
                     bits.append("failed")
                 parts.append(("  " + "  ·  ".join(bits) + "\n", "dim"))
@@ -5154,7 +5203,7 @@ def launch(sv_dir, session=None):
             maplayers.set_layer(settings, kind, key, value)
             if kind == "instance" and key == "route" and not value:
                 dj_edit.set(False)
-            save_settings(settings)
+            persist_settings()
             redraw()
 
         def sync():
@@ -5170,7 +5219,7 @@ def launch(sv_dir, session=None):
                 selected = None if auto else [k for k, var in button.filters.items() if var.get()]
                 gathering.choose(settings, kind, selected)
                 maplayers.set_layer(settings, kind, "gathering", True)
-                save_settings(settings)
+                persist_settings()
                 redraw()
 
             for k in gathering.available(loaded.get("gathering", {})):
@@ -5790,7 +5839,7 @@ def launch(sv_dir, session=None):
 
     def set_map_style(style):
         settings["map_style"] = style
-        save_settings(settings)
+        persist_settings()
 
     def apply_map_prefer(j):
         """Tell the journal which dungeon map source to show first."""
@@ -5799,7 +5848,7 @@ def launch(sv_dir, session=None):
 
     def set_map_prefer(value):
         settings["map_prefer"] = value
-        save_settings(settings)
+        persist_settings()
         j = dungeon_state.get("journal")
         if j:
             apply_map_prefer(j)
@@ -6198,7 +6247,7 @@ def launch(sv_dir, session=None):
 
     def remember_role(role):
         settings["strategy_role"] = role
-        save_settings(settings)
+        persist_settings()
 
     def briefing_order():
         e = picked_entry()
@@ -6370,7 +6419,7 @@ def launch(sv_dir, session=None):
     def toggle_drawing():
         if dj_edit.get() and "route" not in maplayers.layers(settings, "instance"):
             maplayers.set_layer(settings, "instance", "route", True)
-            save_settings(settings)
+            persist_settings()
         entry = picked_entry()
         if entry and dj_edit.get() and map_source(entry["name"]) == "own":
             own = route_entry(entry["name"])
@@ -6589,11 +6638,13 @@ def launch(sv_dir, session=None):
             # or when the window closes.
             errlog.note()
             dungeon_state["unsaved"] = True
+            track_save("dungeon notes", None, lambda _: flush_notes(), False)
             dungeon_note.configure(text="Could not save your notes (they're kept "
                                         "until it works): %s" % err)
             return False
         if dungeon_state.pop("unsaved", False):
             dungeon_note.configure(text="Your notes are saved.")
+            track_save("dungeon notes", None, None, True)
         return True
 
     def flush_notes():
@@ -8492,10 +8543,18 @@ def launch(sv_dir, session=None):
 
     plan_prof_box.bind("<<ComboboxSelected>>", lambda e: select_route(plan_prof.get()))
 
+    def raw_plans():
+        if "profession plan" in pending_writes:
+            return pending_writes["profession plan"][0]
+        return profplan.load_plans(HERE)
+
+    def write_plans(data):
+        return persist("profession plan", data, lambda raw: profplan.save_plans(HERE, raw))
+
     def load_plan_data():
         """profession-plan.json, with its characters (saved by GUID) turned
         into the names shown; the rest is kept to be saved back untouched."""
-        raw = profplan.load_plans(HERE)
+        raw = raw_plans()
         plans, plans_rest = by_label(raw.get("plans"))
         reserves, reserves_rest = by_label(raw.get("reserves"))
         return {"plans": plans, "reserves": reserves,
@@ -8517,26 +8576,19 @@ def launch(sv_dir, session=None):
                 out.update(top)
                 if second:
                     out["_second"] = second
-                try:
-                    with open(ROLES_FILE, "w", encoding="utf-8") as fh:
-                        json.dump(out, fh, indent=1, sort_keys=True)
-                except OSError:
-                    pass
+                write_roles(out)
         previous = settings.get("goals", [])
         goals, conflicts = identity.migrate_goals(by_name, previous)
         if goals != previous:
             settings["goals"] = goals
             if conflicts:
                 settings.setdefault("goal_conflicts", []).extend(conflicts)
-            save_settings(settings)
-        plans = profplan.load_plans(HERE)
+            persist_settings()
+        plans = raw_plans()
         new_plans, m1 = identity.migrate(by_name, plans.get("plans"))
         new_res, m2 = identity.migrate(by_name, plans.get("reserves"))
         if m1 or m2:
-            try:
-                profplan.save_plans(HERE, {"plans": new_plans, "reserves": new_res})
-            except OSError:
-                pass
+            write_plans({"plans": new_plans, "reserves": new_res})
 
     migrate_saved()
     plan_data = {"data": load_plan_data()}
@@ -8570,14 +8622,11 @@ def launch(sv_dir, session=None):
         select_route(prof)
 
     def save_plan_data():
-        try:
-            data = plan_data["data"]
-            rest = data.get("_rest") or {}
-            profplan.save_plans(HERE, {
-                "plans": by_key(data["plans"], rest.get("plans") or {}),
-                "reserves": by_key(data["reserves"], rest.get("reserves") or {})})
-        except OSError as exc:
-            say("Couldn't save %s: %s" % (profplan.PLAN_FILE, exc))
+        data = plan_data["data"]
+        rest = data.get("_rest") or {}
+        return write_plans({
+            "plans": by_key(data["plans"], rest.get("plans") or {}),
+            "reserves": by_key(data["reserves"], rest.get("reserves") or {})})
 
     def plan_target(who, prof):
         """Where the plan stops: what was set, else the current cap, else 75."""
@@ -9523,7 +9572,7 @@ def launch(sv_dir, session=None):
     bag_sorted = tk.BooleanVar(value=bool(settings.get("bags_sorted", False)))
     sort_button = ttk.Checkbutton(inv_tools, text="Sort by quality and name", variable=bag_sorted,
                                   command=lambda: (settings.__setitem__("bags_sorted", bag_sorted.get()),
-                                                   save_settings(settings), draw_inventory()))
+                                                   persist_settings(), draw_inventory()))
 
     def fit_tools(event):
         if event.width < px(430):
@@ -10298,7 +10347,7 @@ def launch(sv_dir, session=None):
 
     def toggle_hide_white():
         settings["flip_hide_white"] = bool(market_hide_white.get())
-        save_settings(settings)
+        persist_settings()
         fill_market()
     market_white_tick = ttk.Checkbutton(market_bar, text="Hide white items",
                                         variable=market_hide_white,
@@ -11361,7 +11410,7 @@ def launch(sv_dir, session=None):
 
     def remember_unlisted(*_args):
         settings["legacy_show_unlisted"] = legacy_page.show_unlisted.get()
-        save_settings(settings)
+        persist_settings()
 
     legacy_page.show_unlisted.trace_add("write", remember_unlisted)
     notebook.add(legacy_page, text="Legacy")
@@ -11855,12 +11904,12 @@ def launch(sv_dir, session=None):
                 "Copy these into this copy's folder, replacing what's here?\n\n%s\n\n%s then "
                 "opens again with them." % ("\n".join(names), theme.APP_NAME), parent=root):
             return
-        if not flush_notes():
+        if not flush_notes() or not retry_writes():
             return
         try:
             carryover.carry_over(source, HERE)
-        except OSError as err:
-            messagebox.showerror("Bring settings", str(err), parent=root)
+        except (OSError, ValueError, RecursionError) as err:
+            say("Couldn’t bring settings. Check the source and retry.", [str(err)])
             return
         dungeon_state["carried"] = True       # don't save this copy's notes over them
         settings.clear()
@@ -11942,7 +11991,7 @@ def launch(sv_dir, session=None):
         for table in all_tables:
             table.rescale(size / float(old))
         settings["text_size"] = size
-        save_settings(settings)
+        persist_settings()
         refresh()                        # the canvases redraw at the new size
         say("Text size %d." % size)
 
@@ -12013,14 +12062,13 @@ def launch(sv_dir, session=None):
             say("Checking GitHub for a newer version...")
 
         def work():
-            import json as _json
             import urllib.request
             try:
                 url = "https://api.github.com/repos/%s/releases/latest" % theme.REPO
                 request = urllib.request.Request(url, headers={
                     "User-Agent": theme.APP_NAME, "Accept": "application/vnd.github+json"})
                 with urllib.request.urlopen(request, timeout=15) as response:
-                    release = _json.loads(response.read().decode("utf-8", "replace"))
+                    release = json.loads(response.read().decode("utf-8", "replace"))
                 latest = str(release.get("tag_name") or "").lstrip("v") or None
                 setup = next((a.get("browser_download_url") for a in release.get("assets") or ()
                               if a.get("name") == "ForeverAltStatus-Setup.exe"), None)
@@ -12034,7 +12082,7 @@ def launch(sv_dir, session=None):
 
         def done(latest, setup, page):
             settings["last_update_check"] = time.time()
-            save_settings(settings)
+            persist_settings()
             if not latest:
                 if not quiet:
                     say("Couldn't read the latest version on GitHub.")
@@ -12070,7 +12118,7 @@ def launch(sv_dir, session=None):
 
         def skip():
             settings["skip_version"] = latest
-            save_settings(settings)
+            persist_settings()
             hide_update_bar()
             say("Version %s skipped. Help > Check for updates still offers it." % latest)
 
@@ -12218,6 +12266,18 @@ def launch(sv_dir, session=None):
             text.insert("end", "Everything here is read from the files your addons save "
                         "when a character logs out. This list shows what was found. "
                         "It's under Help > Setup check whenever you need it.\n")
+        text.insert("end", "Completed quests\n", "h")
+        text.insert("end", "Each completed quest counts once.\n", "dim")
+        for name in order:
+            sources = loaded.get("completion_sources", {}).get(name, {})
+            total = len(loaded.get("completed", {}).get(name, ()))
+            if sources:
+                counts = " · ".join(f"{key} {sources[key]:,}" for key in ("Companion", "Questie")
+                                    if key in sources)
+                text.insert("end", f"{name}    {total:,} total    ", "b")
+                text.insert("end", counts + "\n", "dim")
+            else:
+                text.insert("end", f"{name}    No history recorded yet\n", "dim")
         text.insert("end", "Addons\n", "h")
         for name, folder, saved, need, what in ADDONS:
             installed = os.path.isdir(os.path.join(game, "Interface", "AddOns", folder))
@@ -12302,7 +12362,7 @@ def launch(sv_dir, session=None):
         text.configure(state="disabled")
         if first:
             settings["setup_shown"] = True
-            save_settings(settings)
+            persist_settings()
         text.focus_set()
 
     def open_about():
@@ -12482,7 +12542,7 @@ def launch(sv_dir, session=None):
 
         def toggle_auto():
             settings["auto_download"] = bool(auto_var.get())
-            save_settings(settings)
+            persist_settings()
             say("Automatic downloads %s." % ("on" if auto_var.get() else "off"),
                 ["Saved in %s" % os.path.basename(SETTINGS_FILE)])
         data_menu.add_checkbutton(label="Download icons, names and quest notes automatically",
@@ -12571,9 +12631,9 @@ def launch(sv_dir, session=None):
             elif key[0] in ("levelling", "outdoor"):
                 nav["stack"].pop()
                 reopen()
-            elif key[0] == "world":
+            elif key[0] in ("world", "setup"):
                 reopen()
-            elif key[0] in ("sets", "char", "training", "trainer", "recipe_source", "rank", "reputation"):
+            elif key[0] in ("sets", "char", "next", "training", "trainer", "recipe_source", "rank", "reputation"):
                 # A logout may change both standings and learned ranks.
                 person = key[2] if key[0] == "reputation" else key[1]
                 if person and person not in by_name:
@@ -12611,7 +12671,7 @@ def launch(sv_dir, session=None):
 
     def toggle_autorefresh():
         settings["auto_refresh"] = bool(autorefresh_var.get())
-        save_settings(settings)
+        persist_settings()
 
     def reload(_event=None):
         """Parse on a worker thread (Syndicator's file can be large), then
@@ -12660,7 +12720,7 @@ def launch(sv_dir, session=None):
     # ---- Settings window: every setting in one place -----------------------
     def toggle_market_tips():
         settings["market_tooltips"] = bool(market_tips_var.get())
-        save_settings(settings)
+        persist_settings()
         market_leave()
 
     def map_cache_controls(parent):
@@ -12768,13 +12828,13 @@ def launch(sv_dir, session=None):
 
         def toggle_updates():
             settings["check_updates_on_start"] = bool(updates_var.get())
-            save_settings(settings)
+            persist_settings()
         tick("Check for a new version when it starts", updates_var, toggle_updates)
         account_show_var = tk.BooleanVar(value=bool(settings.get("show_account")))
 
         def toggle_show_account():
             settings["show_account"] = bool(account_show_var.get())
-            save_settings(settings)
+            persist_settings()
             if not combined:
                 # The Characters columns are built when the window opens.
                 on_close(next_sv=accounts.restored(settings, sv_dir))
@@ -12800,7 +12860,7 @@ def launch(sv_dir, session=None):
                 settings["flip_min_profit"] = max(0.0, float(profit_var.get()))
             except ValueError:
                 return                        # half-typed number: wait for the rest
-            save_settings(settings)
+            persist_settings()
             if market_view.get() == "Above vendor price":
                 fill_market()
 
@@ -12844,7 +12904,7 @@ def launch(sv_dir, session=None):
 
         def first_strategy():
             settings["first_strategy"] = first.get()
-            save_settings(settings)
+            persist_settings()
 
         for value, label in (("Personal", "Personal"), ("Default", "Default when available")):
             ttk.Radiobutton(choices, text=label, value=value, variable=first,
@@ -12873,21 +12933,12 @@ def launch(sv_dir, session=None):
         if notebook.tab(tab_id, "text") == (bag_label if saved_tab == "Bags" else saved_tab):
             notebook.select(tab_id)
 
-    def on_close(next_sv=None):
-        """Save the window's state and close. A dungeon note that can't be
-        saved calls it off unless the player says to close anyway.
-        -> True if the window closed."""
-        if not flush_notes():               # a note typed just now is kept
-            from tkinter import messagebox
-            if not messagebox.askyesno(
-                    "Dungeon notes not saved",
-                    "Your dungeon notes couldn't be saved to %s (see the message on "
-                    "the Dungeons tab). They're still open.\n\nClose anyway and lose "
-                    "the latest changes?" % journal.NOTES_FILE, icon="warning",
-                    default="no", parent=root):
+    def on_close(next_sv=None, *, discard=False):
+        """Do not lose edits on close, automatic restart or account switch."""
+        if not discard:
+            if not flush_notes() or not retry_writes(closing=True):
+                discard_button.pack(side="right")
                 return False
-        if next_sv is not None:
-            reopen["sv"] = accounts.remember(settings, next_sv)
         saved = dict(settings.get("window") or {})
         try:
             zoomed = root.state() == "zoomed"
@@ -12913,7 +12964,16 @@ def launch(sv_dir, session=None):
                 settings["current_character"] = focus["key"]
             elif next_sv is not None:
                 settings.pop("current_character", None)
-        save_settings(settings)
+            if not discard:
+                proposed = dict(settings)
+                if next_sv is not None:
+                    accounts.remember(proposed, next_sv)
+                if save_settings(proposed) is False:
+                    track_save("settings", settings, save_settings, False)
+                    discard_button.pack(side="right")
+                    return False
+        if next_sv is not None:
+            reopen["sv"] = accounts.remember(settings, next_sv)
         # Another account reopens Tk in this process. Its event loop must
         # not try to run scheduled callbacks from the destroyed window.
         for job in startup_jobs + [watch["job"]]:

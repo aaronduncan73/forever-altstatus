@@ -16,6 +16,7 @@ other name standing for a value is taken as nil.
 Notes the user writes (boss and trash strategies, a route of their own)
 live in dungeon-notes.json beside this program: load_notes / save_notes.
 """
+import safefile
 import heapq
 import json
 import os
@@ -839,13 +840,17 @@ def same_place(a, b):
 # --------------------------------------------------------------------------
 # The user's own notes
 # --------------------------------------------------------------------------
+def _read_notes(path):
+    with path.open(encoding="utf-8-sig") as f:
+        notes = json.load(f)
+    if not isinstance(notes, dict) or any(not isinstance(e, dict) for e in notes.values()):
+        raise ValueError("Expected a dictionary of instance notes.")
+    return notes
+
+
 def load_notes(folder, *, strict=False):
     try:
-        with open(os.path.join(folder, NOTES_FILE), encoding="utf-8") as f:
-            notes = json.load(f)
-        if not isinstance(notes, dict) or any(not isinstance(e, dict) for e in notes.values()):
-            raise ValueError("Expected a dictionary of instance notes.")
-        return notes
+        return safefile.read_json(os.path.join(folder, NOTES_FILE), _read_notes)
     except FileNotFoundError:
         return {}
     except (OSError, ValueError, RecursionError) as err:
@@ -873,16 +878,7 @@ def save_notes(folder, notes):
         if e:
             tidy[name] = e
     path = os.path.join(folder, NOTES_FILE)
-    tmp = path + ".tmp"
-    try:
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(tidy, f, indent=1, ensure_ascii=False, sort_keys=True)
-        os.replace(tmp, path)
-    finally:
-        try:
-            os.remove(tmp)
-        except OSError:
-            pass
+    safefile.replace_json(path, tidy, _read_notes)
     for entry in notes.values():
         if entry and "strategies" in entry:
             for key in strategies.FIELDS:
