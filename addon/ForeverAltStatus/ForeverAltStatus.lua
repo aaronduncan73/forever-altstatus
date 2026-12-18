@@ -330,13 +330,27 @@ local function Cheapest(db, id, legacy)
     return best
 end
 
-local function ScanVendor()
+local merchant, vendorStats
+local function VendorClock()
+    return debugprofilestop and debugprofilestop() or (GetTime and GetTime() * 1000 or 0)
+end
+
+local function ScanVendor(session)
+    if not session or merchant ~= session then return end
+    if MerchantFrame and MerchantFrame.IsShown and not MerchantFrame:IsShown() then return end
+    local vendor = Str(UnitName("npc"))
+    local zone = Str(GetRealZoneText and GetRealZoneText()) or ""
+    if not vendor or vendor ~= session.vendor or zone ~= session.zone then return end
+    local start = vendorStats and VendorClock()
     local db = DB()
-    local vendor = Str(UnitName("npc")) or "?"
-    local zone = GetRealZoneText and GetRealZoneText() or ""
     local key = VendorKey(vendor, zone)
     local now = time()
-    for i = 1, GetMerchantNumItems() do
+    local count = GetMerchantNumItems()
+    if vendorStats then
+        vendorStats.calls = vendorStats.calls + 1
+        vendorStats.items = vendorStats.items + count
+    end
+    for i = 1, count do
         local link = GetMerchantItemLink(i)
         local id = link and tonumber(link:match("item:(%d+)"))
         local name, price, stack, extended = MerchantItem(i)
@@ -344,16 +358,32 @@ local function ScanVendor()
         if id and name and price and price > 0 and not extended then
             stack = (stack and stack > 0) and stack or 1
             db.quotes[id] = db.quotes[id] or {}
-            db.quotes[id][key] = { name = name, price = price, stack = stack,
-                                   vendor = vendor, zone = zone, seen = now }
-            local best = Cheapest(db, id, db.vendor[id])
-            if best then
-                db.vendor[id] = { name = best.name, price = best.price, stack = best.stack,
-                                  vendor = best.vendor, zone = best.zone, seen = best.seen,
-                                  fromQuotes = best ~= db.vendor[id] or nil }
+            local previous = db.quotes[id][key]
+            local best = db.vendor[id]
+            if previous and best and previous.price == price and previous.stack == stack and
+                    previous.vendor == vendor and previous.zone == zone and previous.name == name then
+                previous.seen = now
+                if best.vendor == vendor and best.zone == zone and best.price == price and
+                        best.stack == stack then best.seen = now end
+            else
+                db.quotes[id][key] = { name = name, price = price, stack = stack,
+                                       vendor = vendor, zone = zone, seen = now }
+                best = Cheapest(db, id, best)
+                if vendorStats then vendorStats.changes = vendorStats.changes + 1 end
+                if best then
+                    db.vendor[id] = { name = best.name, price = best.price, stack = best.stack,
+                                      vendor = best.vendor, zone = best.zone, seen = best.seen,
+                                      fromQuotes = best ~= db.vendor[id] or nil }
+                end
             end
         end
     end
+    if start then vendorStats.longest = math.max(vendorStats.longest, VendorClock() - start) end
+end
+
+local function MerchantShow()
+    merchant = {vendor = Str(UnitName("npc")), zone = Str(GetRealZoneText and GetRealZoneText()) or ""}
+    ScanVendor(merchant)
 end
 
 -- Every recipe a profession trainer teaches, learned or not and whatever
@@ -657,10 +687,22 @@ local function ScanTaxi()
 end
 
 local pending = {}
-local function Soon(key, fn, delay)
-    if pending[key] then return end
-    pending[key] = true
-    local function run() pending[key] = nil fn() end
+local function Soon(key, fn, delay, trailing)
+    -- Only vendor updates wait for quiet. All other users keep their first deadline.
+    local untilTime = trailing and GetTime and C_Timer and C_Timer.After and (GetTime() + delay)
+    if pending[key] then
+        if untilTime then pending[key] = untilTime end
+        return
+    end
+    pending[key] = untilTime or true
+    local function run()
+        if untilTime then
+            local remaining = pending[key] - GetTime()
+            if remaining > 0.001 then C_Timer.After(remaining, run) return end
+        end
+        pending[key] = nil
+        fn()
+    end
     if C_Timer and C_Timer.After then C_Timer.After(delay or 0.5, run) else run() end
 end
 
@@ -1061,8 +1103,12 @@ local handlers = {
     TRADE_SKILL_SHOW = function() Soon("recipes", ScanRecipes) end,
     TRADE_SKILL_LIST_UPDATE = function() Soon("recipes", ScanRecipes) end,
     TRADE_SKILL_DATA_SOURCE_CHANGED = function() Soon("recipes", ScanRecipes) end,
-    MERCHANT_SHOW = ScanVendor,
-    MERCHANT_UPDATE = ScanVendor,
+    MERCHANT_SHOW = MerchantShow,
+    MERCHANT_CLOSED = function() merchant = nil end,
+    MERCHANT_UPDATE = function()
+        local session = merchant
+        if session then Soon(session, function() ScanVendor(session) end, 1, true) end
+    end,
     TRAINER_SHOW = function() Soon("trainer", ScanTrainer) end,
     TRAINER_UPDATE = function() if not scanningTrainer then Soon("trainer", ScanTrainer) end end,
 }
@@ -1080,6 +1126,17 @@ end
 SLASH_FOREVERALTSTATUS1 = "/fas"
 SLASH_FOREVERALTSTATUS2 = "/foreveraltstatus"
 SlashCmdList.FOREVERALTSTATUS = function(msg)
+    local command = (msg or ""):lower()
+    if command == "debug off" then
+        vendorStats = nil
+        Print("Vendor counters off")
+        return
+    elseif command == "debug" then
+        vendorStats = vendorStats or {calls=0, items=0, longest=0, changes=0}
+        Print(string.format("Vendor scans %d, items %d, repriced %d, longest %.3f ms (/fas debug off resets)",
+                            vendorStats.calls, vendorStats.items, vendorStats.changes, vendorStats.longest))
+        return
+    end
     local db = DB()
     local id = tonumber(msg or "")
     if id then

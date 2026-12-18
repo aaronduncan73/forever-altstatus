@@ -11,7 +11,7 @@ ICON = os.path.join(ROOT, "ForeverAltStatus.ico")
 HIDDEN = ["gearsets", "gathering", "levelling", "maplayers", "accounts", "altgui", "altdata", "gearplan", "wowhead", "armory", "ahprice", "altstatus",
           "voidquest", "travel", "outdoor", "carryover", "companion", "gamecasc", "mapdb", "gamemaps",
           "strategies", "strategyui", "worldmap", "defaultstrategies", "tabpark", "routeorder", "notemarkup",
-          "legacy", "legacydata", "legacyui", "safefile", "mapview", "shortestpath", "services", "skillup", "whatstraining", "questnotes", "questnotesui",
+          "legacy", "legacydata", "legacyui", "safefile", "gearprefs", "capabilities", "updater", "mapview", "shortestpath", "services", "skillup", "whatstraining", "questnotes", "questnotesui",
           "PIL._tkinter_finder"]   # Pillow pictures in tkinter (not found by itself)
 
 

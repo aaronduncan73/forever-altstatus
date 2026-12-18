@@ -107,6 +107,7 @@ ADDONS = (
      "(the addon folder of this download)"),
     ("Questie", "Questie", "Questie.lua", "For upgrades and Zones",
      "QuestieDB quest details and rewards, journey times and fallback completion history"),
+    ("QuestieDB", "QuestieDB", None, "For planning", "Quest definitions and rewards"),
     ("AtlasLoot Classic", "AtlasLootClassic", None, "For upgrades",
      "Dungeon and raid drops"),
     ("Dungeon Journal", "ForeverDungeonJournal", None, "For Dungeons",
@@ -261,16 +262,9 @@ def first_run(sv_dir=None):
     frame = ttk.Frame(root, padding=24)
     frame.pack(fill="both", expand=True)
     ttk.Label(frame, text=theme.APP_NAME, style="Title.TLabel").pack(anchor="w")
-    if sv_dir:
-        why = ("There's no Altoholic data in\n%s\n\n"
-               "Install Altoholic in WoW Forever and log each character in and out once, "
-               "or choose another folder." % sv_dir)
-    else:
-        why = ("Couldn't find WoW Forever on this PC.\n\n"
-               "Choose your World of Warcraft folder: the one with the _forever_ "
-               "folder inside it. You only need to do this once.")
-    ttk.Label(frame, text=why, wraplength=460, justify="left",
-              padding=(0, 12, 0, 16)).pack(anchor="w")
+    ttk.Label(frame, text="Connect your characters", padding=(0, 10, 0, 0)).pack(anchor="w")
+    status = ttk.Label(frame, wraplength=530, justify="left", foreground=theme.GOLD)
+    status.pack(anchor="w", pady=(10, 0))
     picked = {"path": None}
 
     def choose():
@@ -293,11 +287,13 @@ def first_run(sv_dir=None):
                 game = os.path.dirname(game)
             else:
                 game = folder
-        location[0] = os.path.join(game, "WTF", "Account", "*", "SavedVariables")
+        # Use a valid placeholder path on Windows. check() searches its
+        # Account parent and still offers all actual accounts.
+        location[0] = os.path.join(game, "WTF", "Account", "_pending_", "SavedVariables")
         check()
 
     def check(event=None):
-        path = location[0]
+        path = location[0] or altstatus._default_sv()
         if path:
             found = [p for p in altstatus.resolve_sv(os.path.dirname(os.path.dirname(path))) if sv_usable(p)]
             if found:
@@ -305,12 +301,32 @@ def first_run(sv_dir=None):
                 if picked["path"]:
                     root.destroy()
                 return
-        info = companion.altoholic(path)
-        guidance.configure(text=info["message"] + "\n" + info["hint"])
+        explain(path)
 
-    if sv_dir:
-        info = companion.altoholic(sv_dir)
-        guidance.configure(text=info["message"] + "\n" + info["hint"])
+    def explain(path):
+        if not path:
+            status.configure(text="Choose the World of Warcraft folder containing _forever_.")
+            guidance.configure(text="Choose folder checks for Altoholic and saved characters.")
+            return
+        info = companion.altoholic(path)
+        state = info["state"]
+        status.configure(text={"empty": "Altoholic installed \u00b7 no saves yet",
+                               "partial": "Altoholic partly installed",
+                               "missing": "Altoholic missing"}.get(state, info["message"]))
+        if state == "empty":
+            hint = ("Enable Altoholic at character selection. Log each character in and out "
+                    "once. A /reload also writes the file. Then select Check again or press F5.")
+        else:
+            issue = info["message"].partition(" \u00b7 ")[2]
+            if state == "partial":
+                issue = "Missing modules: " + issue.removeprefix("missing ")
+            elif issue == "missing Altoholic":
+                issue = ""
+            hint = (issue + "\n" if issue else "") + info["hint"]
+        guidance.configure(text=hint.replace(str(info["target"]), "_forever_/Interface/AddOns")
+                           if info["target"] else hint)
+
+    explain(sv_dir)
     root.bind("<F5>", check)
     buttons = ttk.Frame(frame)
     buttons.pack(fill="x")
@@ -1286,6 +1302,8 @@ def launch(sv_dir, session=None):
     role2_var = tk.StringVar(value=NO_ROLE)
     role2_pick = ttk.Combobox(upgrade_bar, textvariable=role2_var, state="readonly", width=12)
     role2_pick.pack(side="left", padx=(4, 8))
+    ttk.Button(upgrade_bar, text="Preferences", command=lambda: open_preferences(
+        picked_character())).pack(side="left", padx=(0, 6))
     upgrade_button = ttk.Button(upgrade_bar, text="Find upgrades")
     upgrade_button.pack(side="left")
     compare_button = ttk.Button(upgrade_bar, text="Compare")
@@ -1320,7 +1338,7 @@ def launch(sv_dir, session=None):
     ttk.Checkbutton(upgrade_bar, text="By zone", variable=by_zone_var,
                     command=lambda: picked_character() and show_upgrades(picked_character())
                     ).pack(side="left", padx=(14, 0))
-    wrap_roles = widgets.wrap_controls(upgrade_bar, 2, 2, 1, 1, 1, 1)
+    wrap_roles = widgets.wrap_controls(upgrade_bar, 2, 2, 1, 1, 1, 1, 1)
     wrap_sources = widgets.wrap_controls(upgrade_bar2, 2, 2, 2)
     upgrade_note = ttk.Label(upgrade_box, anchor="w", padding=(2, 4), wraplength=480,
                              justify="left")
@@ -1577,7 +1595,11 @@ def launch(sv_dir, session=None):
         stale = not row.get("online") and row["offline_seconds"] > STALE_SECONDS
         when = ("online now" if row.get("online") else
                 "as of their logout %s ago" % altstatus.dur(row["offline_seconds"]))
-        subheading.configure(text="   ".join(bits) + "\n" + when,
+        summary = ""
+        if gearplan:
+            import gearprefs
+            summary = gearprefs.summary(preferences(name), row["class"], row["level"])
+        subheading.configure(text="   ".join(bits) + ("\n" + summary if summary else "") + "\n" + when,
                              fg=theme.WARN if stale else DOLL_DIM)
 
         # Only the two text columns stretch. Giving the right-hand box column
@@ -1769,9 +1791,51 @@ def launch(sv_dir, session=None):
                 seconds[who] = None  # An explicit clear outranks a retained legacy alias.
         else:
             firsts[who] = role
-        roles = by_key(firsts, rest)
+        roles = {k: v for k, v in raw.items() if k.startswith("_")}
+        roles.update(by_key(firsts, rest))
         roles["_second"] = by_key(seconds, rest2)
         return write_roles(roles)
+
+    def preferences(who):
+        rules = (load_raw_roles().get("_prefs") or {}).get(char_key(who))
+        return rules if isinstance(rules, dict) else {}
+
+    def save_preferences(who, rules):
+        raw = load_raw_roles()
+        raw.setdefault("_prefs", {})[char_key(who)] = rules
+        return write_roles(raw)
+
+    def open_preferences(who):
+        if not gearplan or who not in by_name:
+            return
+        import gearprefs
+        owner = char_key(who)
+        text = detail_window(("preferences", owner), "Preferences", lambda: open_preferences(who))
+        if text is None:
+            return
+
+        def apply_rules(rules):
+            if who not in by_name or char_key(who) != owner:
+                close_drawer()
+                return
+            save_preferences(who, rules)
+            checked = [key for key in planner["results"] if key[0] == who]
+            for key in checked:
+                del planner["results"][key]
+            sync_dungeon_scores()
+            close_drawer()
+            if picked_character() == who:
+                show_character(who)
+            if checked and not fetching["busy"]:
+                find_upgrades(who)
+
+        row = by_name[who]
+        rich_text(text, [("Preferences for %s\n" % who, "head"),
+                         ("Prefer keeps %.0f%% of the gain for other items. Strict hides them. "
+                          "Leave types unticked for any type. Off hand applies with a one-hander.\n"
+                          % (100 * gearplan.PREFERENCE_FACTOR), "dim")])
+        atlas_widgets.extend(gearprefs.panel(text, preferences(who), row["class"], row["level"],
+                                            apply_rules))
 
     def picked_character():
         picked = chooser.curselection()
@@ -1984,10 +2048,10 @@ def launch(sv_dir, session=None):
                 r, name, sources, rep_text, pct = upgrade_details[iid]
                 if r["slot_id"] != sid:
                     continue
-                label = item_name(r["item"])
+                label = item_name(r["item"]) + (" (not your preference)" if r.get("not_preferred") else "")
                 cached = (art["cache"] or {}).get(str(r["item"])) or {}
                 columns.append((label, r["info"],
-                                r.get("base", 0) + r.get("direct_gain", r["gain"]), r.get("direct_gain", r["gain"]),
+                                r.get("base", 0) + r.get("raw_gain", r["gain"]), r["gain"],
                                 source_text(sources[0]) if sources else "", sid,
                                 r["item"], cached.get("quality")))
 
@@ -2000,8 +2064,9 @@ def launch(sv_dir, session=None):
         rich text shown above the grid in the panel."""
         in_panel = len(columns) <= panel_max
         LEGEND = ("Green is more than the worn item it would replace, red is less, "
-                  "yellow is the same. Points are the role's stat weights, as in the "
-                  "Gain column. Stats: foreverbuilds item database, or Wowhead's "
+                  "yellow is the same. Role weights give the "
+                  "raw item score. Ranked gain includes hand moves and preferences. "
+                  "Stats: foreverbuilds item database, or Wowhead's "
                   "tooltip.")
         if in_panel:
             text = detail_window(key, "Compare", reopen)
@@ -2143,7 +2208,8 @@ def launch(sv_dir, session=None):
                 compared(label, lambda c, k=key: stat(info_of(c), k),
                          coloured=key != "speed")
             section("Score for %s" % role)
-            compared("Points", lambda c: c[2], as_text=lambda v: "%.1f" % v, places=1)
+            plain("Item points", ["%.1f" % c[2] for c in columns])
+            plain("Ranked gain", ["" if c[3] is None else "%+.1f" % c[3] for c in columns])
             grid.update_idletasks()
             if canvas is not None:
                 canvas.configure(scrollregion=(0, 0, grid.winfo_reqwidth(),
@@ -2313,7 +2379,7 @@ def launch(sv_dir, session=None):
             shown = ["Slot"] + shown + ["Replaces"]
         tree.configure(displaycolumns=shown)
         total = max(tree.winfo_width(), 420) - 4
-        fixed = {"Req": 36, "Gain": 50}
+        fixed = {"Req": px(52), "Gain": px(62)}
         if two:
             fixed["2nd role"] = 78
         if one_slot:
@@ -2414,6 +2480,9 @@ def launch(sv_dir, session=None):
             # what is known about a row goes in its hover tooltip.
             name = item_name(r["item"])
             notes = []
+            if r.get("not_preferred"):
+                name += " (not your preference)"
+                notes.append("Not your preference · gain adjusted")
             if r["info"]["random"]:
                 notes.append("Rolls a random bonus, not counted in the gain")
             if not r.get("best", True) and not r.get("swap_from"):
@@ -2501,6 +2570,8 @@ def launch(sv_dir, session=None):
             note = "Nothing up to level %d beats what %s wears%s as %s. " % (
                 row["level"] + ahead, who,
                 "" if slot == "All slots" else " in %s" % slot, role)
+        import gearprefs
+        note = gearprefs.empty_hint(preferences(who), slot, rows, cls, row["level"]) + note
         upgrade_note.configure(text=note + "Quests already done are left out; quest "
                                "prerequisites are not checked.")
 
@@ -3486,7 +3557,7 @@ def launch(sv_dir, session=None):
             if places:
                 bits.append("from " + " or ".join(place(p) for p in places))
             record = market.get(item)
-            if record and record.get("m"):
+            if record and record.get("m") is not None:
                 when = record["days"][-1][0].strftime("%d %b") if record.get("days") else ""
                 bits.append("on the auction house from %s (cheapest at the last scan%s)"
                             % (money(record["m"]), ", " + when if when else ""))
@@ -4059,7 +4130,7 @@ def launch(sv_dir, session=None):
         return bool(places)
 
     def fee_text(value):
-        return "price unknown" if value is None else altdata.coin(value) if value else "0c"
+        return "no price" if value is None else altdata.coin(value) if value else "0c"
 
     def open_trainer(who, profession, craft=None, rank=None, npc=None):
         import services
@@ -4749,6 +4820,8 @@ def launch(sv_dir, session=None):
             return
         role = role_for(who, row["class"])
         role2 = role2_for(who, row["class"])
+        prefs = preferences(who)
+        owner = char_key(who)
         ahead = levels_ahead()
         fetching["busy"] = True
         upgrade_button.state(["disabled"])
@@ -4788,12 +4861,12 @@ def launch(sv_dir, session=None):
                 tips = {i: (cache.get(str(i)) or {}).get("lines") for i in ids}
                 rows, places, _ = plan.upgrades(row["class"], row["level"], role,
                                                 worn, tips, found, ahead=ahead,
-                                                itemdb=itemdb, links=worn_links)
+                                                itemdb=itemdb, links=worn_links, prefs=prefs)
                 second = None
                 if role2:
                     second = plan.upgrades(row["class"], row["level"], role2,
                                            worn, tips, found, ahead=ahead,
-                                           itemdb=itemdb, links=worn_links)[:2]
+                                           itemdb=itemdb, links=worn_links, prefs=prefs)[:2]
                 missing = sum(1 for i in ids if not tips.get(i) and
                               not (itemdb and i in itemdb))
             except Exception as err:          # missing addon, bad file, no network
@@ -4813,6 +4886,10 @@ def launch(sv_dir, session=None):
                 upgrade_note.configure(text="Could not check upgrades: %s" % err)
                 for hook in list(upgrade_hooks):
                     hook(who)
+                return
+            if who not in by_name or owner != char_key(who) or prefs != preferences(who):
+                if who in by_name:
+                    find_upgrades(who)
                 return
             rows, places, missing, second = result
             art["cache"] = wowhead.load_cache()
@@ -7028,7 +7105,9 @@ def launch(sv_dir, session=None):
     def sync_dungeon_scores():
         """Forget scores made with another look-ahead, role or roster:
         True when they were thrown away."""
-        signature = (levels_ahead(), tuple((char_key(w), role_for(w, by_name[w]["class"]))
+        prefs = load_raw_roles().get("_prefs") or {}
+        signature = (levels_ahead(), tuple((char_key(w), role_for(w, by_name[w]["class"]),
+                                            prefs.get(char_key(w)))
                                            for w in visible()))
         if signature != dungeon_state.get("score_inputs"):
             dungeon_state["score_inputs"] = signature
@@ -7070,6 +7149,8 @@ def launch(sv_dir, session=None):
             fetching["busy"] = True
 
         soon = levels_ahead()
+        saved_prefs = load_raw_roles().get("_prefs") or {}
+        prefs = {w: saved_prefs.get(char_key(w)) for w in people}
         roles = {w: role_for(w, by_name[w]["class"]) for w in people}
         gear_of = {w: equipment.get(w, {}).get("slots", {}) for w in people}
         worn_ids = sorted({it["item_id"] for g in gear_of.values() for it in g.values()})
@@ -7103,7 +7184,7 @@ def launch(sv_dir, session=None):
                     far = max(soon, e["levels"][2] - row["level"])
                     rows, _places, _cur = plan.upgrades(
                         row["class"], row["level"], roles[who], worn,
-                        tips, found, ahead=far, itemdb=itemdb, links=links)
+                        tips, found, ahead=far, itemdb=itemdb, links=links, prefs=prefs[who])
                     best, late = {}, {}
                     kept = rows_of.setdefault(who, {})
                     for r in rows:
@@ -7113,7 +7194,7 @@ def launch(sv_dir, session=None):
                         kept.setdefault(r["item"], {})[r["slot_id"]] = r
                         # Moving the worn weapon to the other hand can beat
                         # either plain swap: count the best way to wear it.
-                        gain = max(r["gain"], (r.get("hands") or [{}])[0].get("gain", -1e9))
+                        gain = r["gain"]
                         req = (r.get("info") or {}).get("req") or 0
                         if req > row["level"] + soon:
                             if gain > late.get(r["item"], (0, 0))[0]:
@@ -7549,12 +7630,13 @@ def launch(sv_dir, session=None):
                  r.get("base", 0), None, "Worn now", sid,
                  worn["item_id"] if worn else None, worn["quality"] if worn else None))
             columns.append(
-                (item_name(item_id), r.get("info"), r.get("base", 0) + r.get("direct_gain", r["gain"]), r.get("direct_gain", r["gain"]),
+                (item_name(item_id), r.get("info"), r.get("base", 0) + r.get("raw_gain", r["gain"]), r["gain"],
                  origin, sid, item_id, cached.get("quality")))
         where = " or ".join("%+.1f directly in the %s" % (by_slot[sid].get("direct_gain", by_slot[sid]["gain"]), SLOT_NAMES.get(sid, "?"))
                             for sid in slots)
         intro = [("%s for %s\n" % (item_name(item_id), who), "head"),
                  ("%s points, from %s\n" % (where, dungeon), "dim"),
+                 ("Not your preference · gain adjusted\n" if top.get("not_preferred") else "", "dim"),
                  ("\nThe upgrade: %s\n" % item_name(item_id), "sub")]
         intro += [(line + "\n", "") for line in item_lines(item_id, who)[1:]
                   if line and not line.startswith(("Upgrade for", "From:", "  "))]
@@ -7579,7 +7661,7 @@ def launch(sv_dir, session=None):
         if hands:
             mh, oh = gear.get(16), gear.get(17)
             intro.append(("\nWays to wear it\n", "sub"))
-            now = hands[0]["total"] - hands[0]["gain"]
+            now = hands[0]["total"] - hands[0].get("raw_gain", hands[0]["gain"])
             kept = {h["key"]: h for h in hands}
             now_off = kept["main"]["off"] if "main" in kept else now - kept["off"]["main"]
             intro.append(("Both hands' points added up, against %.1f now (%s %.1f + %s %.1f).\n" % (
@@ -8571,11 +8653,14 @@ def launch(sv_dir, session=None):
             top = {k: v for k, v in raw.items() if not k.startswith("_")}
             top, moved = identity.migrate(by_name, top)
             second, moved2 = identity.migrate(by_name, raw.get("_second") or {})
-            if moved or moved2:
+            prefs, moved3 = identity.migrate(by_name, raw.get("_prefs") or {})
+            if moved or moved2 or moved3:
                 out = {k: v for k, v in raw.items() if k.startswith("_")}
                 out.update(top)
                 if second:
                     out["_second"] = second
+                if prefs:
+                    out["_prefs"] = prefs
                 write_roles(out)
         previous = settings.get("goals", [])
         goals, conflicts = identity.migrate_goals(by_name, previous)
@@ -9594,12 +9679,12 @@ def launch(sv_dir, session=None):
     bag_state = {"who": None, "fetched": set(), "width": 0}
 
     def unit_price(item_id):
-        """Auctionator's last-scan price for one, or 0."""
-        return bag_prices().get(item_id) or 0
+        """Latest recorded unit price, or None."""
+        return bag_prices().get(item_id)
 
     def bag_prices():
         if bag_state.get("prices_from") is not items:
-            bag_state["prices"] = {r["id"]: r["unit"] for r in items if r.get("unit")}
+            bag_state["prices"] = {r["id"]: r["unit"] for r in items if r.get("unit") is not None}
             bag_state["prices_from"] = items
         return bag_state["prices"]
 
@@ -9918,10 +10003,12 @@ def launch(sv_dir, session=None):
             if s["bound"]:
                 lines.append("Soulbound")
             price = unit_price(item)
-            if price:
+            if price is not None:
                 lines.append("AH: %s each" % theme.money(price) +
                              (", %s for the stack" % theme.money(price * s["count"])
                               if s["count"] > 1 else ""))
+            else:
+                lines.append("AH: no price")
             lines.append("Click for details")
         if not match:
             c.create_rectangle(x, y, x + SLOT_PX, y + SLOT_PX,
@@ -10136,12 +10223,12 @@ def launch(sv_dir, session=None):
 
     # ---- Items ------------------------------------------------------------
     items_tab = Table("Items", ("Item", "Character", "Where", "Count", "Each", "Value",
-                                "Days left"),
-                      (330, 130, 80, 80, 120, 120, 90), {"Count", "Each", "Value", "Days left"})
+                                "Last seen", "Days left"),
+                      (270, 120, 70, 70, 110, 110, 118, 80), {"Count", "Each", "Value", "Last seen", "Days left"})
     items_tab.tree.tag_configure("expiring", foreground=theme.BAD)
     add_help(items_tab.frame, None,
              "Every stack in bags, bank and mail (bank only where that character has "
-             "opened it), from Syndicator, valued at the last Auctionator scan's lowest "
+             "opened it), from Altoholic or Syndicator, valued at the last known Auctionator "
              "buyout. Type in Find to filter by name, pick Bags, Bank or Mail to see one "
              "place, and tick Group by item for one row per item with totals. Days left "
              "is how long mail has before it runs out (from DataStore_Mails, counted from "
@@ -10173,7 +10260,30 @@ def launch(sv_dir, session=None):
             return ""
         return "<1" if left < 1 else "%d" % int(left)
 
+    def auction_help(_event=None):
+        import capabilities
+        text = detail_window(("auction-help",), "Auctionator", auction_help)
+        if text is not None:
+            rich_text(text, [("Auctionator prices\n", "head"),
+                             ("Enable Auctionator, run a full scan at the auction house, then "
+                              "log out or /reload and press F5. Last seen is the date of the "
+                              "item listing. The newest scan can be later. Items without "
+                              "a recorded price are excluded from the subtotal.\n\n", ""),
+                             ("Open download page", "link", ("url", capabilities.PAGES["Auctionator"]))])
+
+    price_footer = ttk.Frame(items_tab.frame)
+    price_footer.pack(side="bottom", fill="x", before=items_tab.body)
+    items_tab.footer.pack_forget()
+    ttk.Button(price_footer, text="Auctionator help", command=auction_help).pack(side="right", padx=6)
+    items_tab.footer.pack(in_=price_footer, side="left", fill="x", expand=True)
+    items_tab.footer.lift()  # The label is a sibling of its new packing frame.
+    scan_cache = {}
+
     def fill_items(*_):
+        def seen(i):
+            days = (market.get(i) or {}).get("days")
+            return days[-1][0].isoformat() if days else "-"
+
         needle = query.get().strip().lower()
         place = where_var.get().lower()
         allowed = set(visible())
@@ -10190,31 +10300,35 @@ def launch(sv_dir, session=None):
             left = mail_days(row["character"], row.get("id")) if row["where"] == "mail" \
                 else None
             picked.append(dict(row, left=left))
-        total = sum(r["value"] or 0 for r in picked)
+        if market is not scan_cache.get("source"):
+            scan_cache.update(source=market, date=max(
+                (r["today"] for r in market.values() if r.get("today")), default=None))
 
         if group_var.get():
             groups = {}
             for r in picked:
                 g = groups.setdefault(r.get("id") or r["item"], {
                     "item": r["item"], "id": r.get("id"), "unit": r["unit"], "count": 0,
-                    "value": 0, "who": defaultdict(int), "where": set(), "left": None})
+                    "value": None, "who": defaultdict(int), "where": set(), "left": None})
                 g["count"] += r["count"]
-                g["value"] += r["value"] or 0
+                if r["value"] is not None:
+                    g["value"] = (g["value"] or 0) + r["value"]
+                    g["unit"] = r["unit"]
                 g["who"][r["character"]] += r["count"]
                 g["where"].add(r["where"])
                 if r["left"] is not None:
                     g["left"] = r["left"] if g["left"] is None else min(g["left"], r["left"])
-            rows = sorted(groups.values(), key=lambda g: (-g["value"], g["item"].lower()))
+            rows = sorted(groups.values(), key=lambda g: (-(g["value"] or 0), g["item"].lower()))
             for g in rows:
                 people = sorted(g["who"].items(), key=lambda kv: -kv[1])
                 who_text = people[0][0] if len(people) == 1 else \
                     ", ".join("%s %d" % kv for kv in people)
                 where = ", ".join(b for b in BUCKETS if b in g["where"])
                 item_rows[items_tab.add(
-                    (g["item"], who_text, where, g["count"], money(g["unit"]),
-                     money(g["value"]), days_text(g["left"])),
+                    (g["item"], who_text, where, g["count"], altdata.price_text(g["unit"]),
+                     altdata.price_text(g["value"]), seen(g.get("id")), days_text(g["left"])),
                     {"Item": g["item"].lower(), "Character": (-len(people), who_text.lower()),
-                     "Where": where, "Count": g["count"], "Each": g["unit"] or 0,
+                     "Where": where, "Count": g["count"], "Each": g["unit"], "Last seen": seen(g.get("id")),
                      "Value": g["value"], "Days left": 999 if g["left"] is None else g["left"]},
                     tags=("expiring",) if g["left"] is not None and g["left"] < MAIL_WARN_DAYS
                     else ())] = g["id"]
@@ -10224,10 +10338,10 @@ def launch(sv_dir, session=None):
                 left = row["left"]
                 item_rows[items_tab.add(
                     (row["item"], row["character"], row["where"], row["count"],
-                     money(row["unit"]), money(row["value"]), days_text(left)),
+                     altdata.price_text(row["unit"]), altdata.price_text(row["value"]), seen(row.get("id")), days_text(left)),
                     {"Item": row["item"].lower(), "Character": row["character"].lower(),
                      "Where": row["where"], "Count": row["count"],
-                     "Each": row["unit"] or 0, "Value": row["value"] or 0,
+                     "Each": row["unit"], "Last seen": seen(row.get("id")), "Value": row["value"],
                      "Days left": 999 if left is None else left},
                     tags=("expiring",) if left is not None and left < MAIL_WARN_DAYS
                     else ())] = row.get("id")
@@ -10237,10 +10351,11 @@ def launch(sv_dir, session=None):
             names = ", ".join(older[:4]) + (" and %d more" % (len(older) - 4)
                                             if len(older) > 4 else "")
             older = "   ·   Altoholic's copy for %s (Help > Setup check)" % names
+        scan = scan_cache["date"]
+        stamp = " · Newest scan " + scan.isoformat() if scan else ""
         items_tab.footer.configure(
-            text="%s%s   ·   %s at the last scan's lowest buyout%s"
-                 % (counted, " matching '%s'" % needle if needle else "", theme.money(total),
-                    older or ""))
+            text=altdata.coverage(picked) + stamp + "\n" + counted +
+            (" matching '%s'" % needle if needle else "") + (older or ""))
         items_tab.resort()
 
     query.trace_add("write", fill_items)
@@ -10393,7 +10508,7 @@ def launch(sv_dir, session=None):
         """True when the last scan's cheapest listing is below what a vendor pays."""
         record = market.get(item_id) or {}
         pays = sell_prices().get(item_id)
-        return bool(pays and record.get("m") and record["m"] < pays)
+        return bool(pays and record.get("m") is not None and record["m"] < pays)
 
     def any_name(item_id):
         name = market_name(item_id)
@@ -10708,6 +10823,8 @@ def launch(sv_dir, session=None):
                 change = altdata.price_change(days)
                 profit = row["profit"]
                 label = name + (" (x%d)" % row["made"] if row["made"] > 1 else "")
+                if row.get("variant"):
+                    label += " · " + row["variant"]
                 learn = "" if row["makers"] else learn_text(row)
                 tags = ("loss",) if profit is not None and profit < 0 else \
                     ("gain",) if profit else ()
@@ -10715,10 +10832,10 @@ def launch(sv_dir, session=None):
                     tags += ("learnable",)
                 if under_vendor(row["item"]):
                     tags += ("cheap",)
-                cells = (label, row["profession"], who_text, learn, money(row["sells"]),
-                         "?" if row["cost"] is None else money(row["cost"]),
+                cells = (label, row["profession"], who_text, learn, altdata.price_text(row["sells"]),
+                         "?" if row["cost"] is None else altdata.price_text(row["cost"]),
                          "?" if profit is None else
-                         ("-" + money(-profit) if profit < 0 else money(profit)),
+                         ("-" + altdata.price_text(-profit) if profit < 0 else altdata.price_text(profit)),
                          "" if listed is None else format(listed, ","), change_text(change))
                 picture = names_picture(row)
                 if picture:
@@ -10753,7 +10870,7 @@ def launch(sv_dir, session=None):
                 days = (market.get(r["item"]) or {}).get("days") or []
                 listed = days[-1][3] if days and days[-1][3] is not None else None
                 market_rows[market_tab.add(
-                    (name, money(r["ah"]), money(r["charges"]), money(r["saving"]),
+                    (name, altdata.price_text(r["ah"]), altdata.price_text(r["charges"]), altdata.price_text(r["saving"]),
                      "" if listed is None else format(listed, ","), where),
                     {"Item": name.lower(), "Last scan": r["ah"],
                      "Vendor charges": r["charges"], "Saving each": r["saving"],
@@ -10772,7 +10889,7 @@ def launch(sv_dir, session=None):
                 days = (market.get(r["item"]) or {}).get("days") or []
                 listed = days[-1][3] if days and days[-1][3] is not None else None
                 market_rows[market_tab.add(
-                    (name, money(r["ah"]), money(r["pays"]), money(r["gain"]),
+                    (name, altdata.price_text(r["ah"]), altdata.price_text(r["pays"]), altdata.price_text(r["gain"]),
                      "" if listed is None else format(listed, ",")),
                     {"Item": name.lower(), "Last scan": r["ah"], "Vendor pays": r["pays"],
                      "Gain each": r["gain"], "Listed": listed or 0},
@@ -10783,10 +10900,10 @@ def launch(sv_dir, session=None):
                      "Wowhead tooltip has been fetched)" % (
                          len(market_rows), len(sell_prices())))
         else:
-            held, left_bound, unverified = {}, 0, 0
+            held, left_bound, unverified, unpriced = {}, 0, 0, 0
             for r in items:
                 item_id = r.get("id")
-                if r["character"] not in allowed or not item_id or item_id not in market:
+                if r["character"] not in allowed or not item_id:
                     continue
                 if needle and not matches(r["item"], r["character"]):
                     continue
@@ -10798,6 +10915,9 @@ def launch(sv_dir, session=None):
                 left_bound += bound
                 unverified += unknown
                 if free <= 0 and not unknown:
+                    continue
+                if item_id not in market:
+                    unpriced += 1
                     continue
                 h = held.setdefault(item_id, {"name": r["item"], "count": 0, "unknown": 0,
                                               "who": defaultdict(int)})
@@ -10820,8 +10940,8 @@ def launch(sv_dir, session=None):
                 count_text = "%d" % h["count"] + (" +%d?" % h["unknown"] if h["unknown"]
                                                    else "")
                 market_rows[market_tab.add(
-                    (h["name"], count_text, who_text, money(each), money(value),
-                     money(record["m"]), money(pays) if pays else "",
+                    (h["name"], count_text, who_text, altdata.price_text(each), altdata.price_text(value),
+                     altdata.price_text(record["m"]), altdata.price_text(pays) if pays else "",
                      "" if listed is None else format(listed, ","),
                      change_text(change)),
                     {"Item": h["name"].lower(), "Count": h["count"],
@@ -10831,9 +10951,10 @@ def launch(sv_dir, session=None):
                      "7-day": change if change is not None else -9},
                     tags=("cheap",) if under_vendor(item_id) else ())] = (item_id, None)
             market_tab.footer.configure(
-                text="%d items with an auction price   ·   %s in all at their usual "
+                text=("%d stacks unpriced · " % unpriced if unpriced else "") +
+                     "%d items with an auction price   ·   %s at their usual "
                      "prices (before the 5%% cut)%s" % (
-                         len(held), theme.money(total),
+                         len(held), altdata.price_text(total if held else None),
                          ("   ·   %d soulbound left out" % left_bound if left_bound else "")
                          + ("   ·   +N? = copies whose binding isn't recorded (Altoholic's "
                             "copy), not counted in the totals" if unverified else "")))
@@ -10912,7 +11033,7 @@ def launch(sv_dir, session=None):
             listed = listed_of(r["item"])
             sold, order = selling(r["item"])
             market_rows[market_tab.add(
-                (name, money(r["charges"]), money(r["sells"]), money(r["profit"]),
+                (name, altdata.price_text(r["charges"]), altdata.price_text(r["sells"]), altdata.price_text(r["profit"]),
                  "%d%%" % round(r["markup"] * 100),
                  "" if listed is None else format(listed, ","), sold, where),
                 {"Item": name.lower(), "Vendor charges": r["charges"],
@@ -10949,7 +11070,7 @@ def launch(sv_dir, session=None):
                     sold, order = selling(item_id)
                     unpriced += 1
                     market_rows[market_tab.add(
-                        (name, "?", money(sells), "?", "?",
+                        (name, "?", altdata.price_text(sells), "?", "?",
                          "" if listed is None else format(listed, ","), sold, where),
                         {"Item": name.lower(), "Vendor charges": 0, "Usual price": sells,
                          "Profit each": sells - 1e9, "Markup": -1, "Listed": listed or 0,
@@ -10960,7 +11081,7 @@ def launch(sv_dir, session=None):
                 "(change the limits in View > Settings)" % (
                     len(found), "item" if len(found) == 1 else "items",
                     "sells" if len(found) == 1 else "sell",
-                    round(markup * 100), money(min_profit), len(vendor_prices)))
+                    round(markup * 100), altdata.price_text(min_profit), len(vendor_prices)))
         if unpriced:
             text += "   ·   %d in grey: no vendor price seen yet" % unpriced
         if hidden:
@@ -10981,7 +11102,7 @@ def launch(sv_dir, session=None):
             return
         days = record.get("days") or []
         pays = sell_prices().get(item_id)
-        chart_title.configure(text="%s  -  usually %s, %s at the last scan%s" % (
+        chart_title.configure(text="%s  -  usually %s, %s when last seen%s" % (
             any_name(item_id), theme.money(altdata.usual_price(record)),
             theme.money(record["m"]),
             ("  -  a vendor pays %s%s" % (theme.money(pays), ", more than the auction "
@@ -11004,7 +11125,7 @@ def launch(sv_dir, session=None):
                 if how == "unknown":
                     how = "not in AtlasLoot or SkillUp Forever (a Forever recipe)"
                 elif how == "trainer" and craft.get("fee"):
-                    how = "trainer, %s" % money(craft["fee"])
+                    how = "trainer, %s" % altdata.price_text(craft["fee"])
                 if craft.get("recipe_item"):
                     recipe = market.get(craft["recipe_item"])
                     recipe_name = market_name(craft["recipe_item"])
@@ -11017,9 +11138,9 @@ def launch(sv_dir, session=None):
                         bits.append(hint)
                     if vendor_prices.get(craft["recipe_item"]):
                         bits.append("%s from the vendor" %
-                                    money(vendor_prices[craft["recipe_item"]]))
+                                    altdata.price_text(vendor_prices[craft["recipe_item"]]))
                     if recipe:
-                        bits.append("%s at the auction house" % money(altdata.usual_price(recipe)))
+                        bits.append("%s at the auction house" % altdata.price_text(altdata.usual_price(recipe)))
                     how = (recipe_name if named else "a recipe item") + (
                         " (%s)" % ", ".join(bits) if bits else "")
                 chart_who.insert("end", "How to learn ", "label")
@@ -11035,7 +11156,7 @@ def launch(sv_dir, session=None):
                 where = {"vendor": "vendor", "ah": "auction"}.get(source, "no price")
                 bits.append("%d x %s (%s%s)" % (
                     qty, market_name(reagent), where,
-                    ", %s each" % money(each) if each is not None else ""))
+                    ", %s each" % altdata.price_text(each) if each is not None else ""))
             chart_note.configure(text="Reagents: " + ("; ".join(bits) or "none known"))
         else:
             chart_note.configure(text="%d days of scans" % len(days))
@@ -11069,7 +11190,7 @@ def launch(sv_dir, session=None):
             y = y_of(price)
             chart.create_line(left, y, right, y, fill=theme.BORDER, dash=(2, 3))
             chart.create_text(left - px(6), y, anchor="e", fill=theme.DIM, font=font,
-                              text=money(price))
+                              text=altdata.price_text(price))
         band = [(x_of(d[0]), y_of(d[1])) for d in days] + \
             [(x_of(d[0]), y_of(d[2])) for d in reversed(days)]
         if len(days) > 1 and any(d[1] != d[2] for d in days):
@@ -11094,9 +11215,9 @@ def launch(sv_dir, session=None):
             chart.delete("hover")
             x = x_of(nearest[0])
             chart.create_line(x, top, x, bottom, fill=theme.DIM, tags="hover")
-            text = "%s: %s" % (nearest[0].strftime("%a %d %b"), money(nearest[2]))
+            text = "%s: %s" % (nearest[0].strftime("%a %d %b"), altdata.price_text(nearest[2]))
             if nearest[1] != nearest[2]:
-                text += " (as low as %s)" % money(nearest[1])
+                text += " (as low as %s)" % altdata.price_text(nearest[1])
             if nearest[3]:
                 text += ", %s listed" % format(nearest[3], ",")
             chart.create_text(min(max(x, left + px(90)), right - px(90)), top,
@@ -11166,7 +11287,7 @@ def launch(sv_dir, session=None):
         how = craft.get("source") or info.get("source")
         if how == "trainer":
             fee = craft.get("fee") or info.get("fee")
-            lines.append("Learned from a trainer" + (", %s" % money(fee) if fee else ""))
+            lines.append("Learned from a trainer" + (", %s" % altdata.price_text(fee) if fee else ""))
         elif how == "unknown":
             lines.append("Not in AtlasLoot or SkillUp Forever")
         elif how:
@@ -11180,11 +11301,11 @@ def launch(sv_dir, session=None):
             if recipe_item:
                 lines += ["  " + line for line in item_where(recipe_item)[1]]
                 if vendor_prices.get(recipe_item):
-                    lines.append("  Vendor price: %s" % money(vendor_prices[recipe_item]))
+                    lines.append("  Vendor price: %s" % altdata.price_text(vendor_prices[recipe_item]))
             record = market.get(recipe_item) if recipe_item else None
             if record and altdata.usual_price(record):
                 lines.append("Recipe at the auction house: %s" %
-                             money(altdata.usual_price(record)))
+                             altdata.price_text(altdata.usual_price(record)))
         lines.append("Makes %s%s" % ("%s x " % craft["made"] if craft["made"] != 1 else "",
                                      market_name(craft["item"])))
         if craft["reagents"]:
@@ -11215,10 +11336,10 @@ def launch(sv_dir, session=None):
 
         record = market.get(item_id) or {}
         parts.append(("\nAt the auction house\n", "sub"))
-        if record.get("m"):
+        if record.get("m") is not None:
             days = record.get("days") or []
             basis = altdata.price_basis(record)
-            parts.append(("Usual price %s" % money(basis["price"]), ""))
+            parts.append(("Usual price %s" % altdata.price_text(basis["price"]), ""))
             if basis["stale"]:
                 parts.append(("  (not listed lately: its cheapest listing when last seen, "
                               "%s)\n" % basis["seen"].strftime("%d %b"), "bad"))
@@ -11232,9 +11353,9 @@ def launch(sv_dir, session=None):
                 parts.append(("\n", ""))
             if basis["seen"]:
                 parts.append(("Cheapest listing when last seen (%s): %s\n" % (
-                    basis["seen"].strftime("%d %b"), money(basis["ask"])), ""))
+                    basis["seen"].strftime("%d %b"), altdata.price_text(basis["ask"])), ""))
             if days and days[-1][3] is not None:
-                parts.append(("%s listed at the last scan (%s)\n" % (
+                parts.append(("%s listed when last seen (%s)\n" % (
                     format(days[-1][3], ","), days[-1][0].strftime("%d %b")), "dim"))
             change = altdata.price_change(days)
             if change is not None:
@@ -11255,21 +11376,21 @@ def launch(sv_dir, session=None):
         if pays or charges:
             parts.append(("\nVendors\n", "sub"))
         if pays:
-            cheap = record.get("m") and record["m"] < pays
+            cheap = record.get("m") is not None and record["m"] < pays
             parts.append(("A vendor pays %s%s\n" % (
-                money(pays), ", more than the cheapest listing" if cheap else ""),
+                altdata.price_text(pays), ", more than the cheapest listing" if cheap else ""),
                 "gain" if cheap else ""))
         if charges:
             where = vendor_where(item_id)
             parts.append(("A vendor charges %s%s\n" % (
-                money(charges), " (%s)" % where if where else ""), ""))
-            if record.get("m") and record["m"] < charges:
-                parts.append(("Cheaper at the auction house by %s\n" % money(
+                altdata.price_text(charges), " (%s)" % where if where else ""), ""))
+            if record.get("m") is not None and record["m"] < charges:
+                parts.append(("Cheaper at the auction house by %s\n" % altdata.price_text(
                     charges - record["m"]), "gain"))
-            sells = altdata.usual_price(record) if record.get("m") else None
+            sells = altdata.usual_price(record) if record.get("m") is not None else None
             if sells and sells * (1 - altdata.AH_CUT) > charges:
                 parts.append(("Bought there and sold at the auction house: %s profit "
-                              "each after the 5%% cut\n" % money(
+                              "each after the 5%% cut\n" % altdata.price_text(
                                   sells * (1 - altdata.AH_CUT) - charges), "gain"))
         elif not pays:
             kind, where_lines = item_where(item_id)
@@ -11283,11 +11404,11 @@ def launch(sv_dir, session=None):
             parts.append(("\nCrafting\n", "sub"))
             profit = craft.get("profit")
             parts.append(("Sells for %s, reagents %s" % (
-                money(craft["sells"]),
-                "?" if craft["cost"] is None else money(craft["cost"])), ""))
+                altdata.price_text(craft["sells"]),
+                "?" if craft["cost"] is None else altdata.price_text(craft["cost"])), ""))
             if profit is not None:
                 parts.append((", profit %s%s\n" % ("-" if profit < 0 else "",
-                                                    money(abs(profit))),
+                                                    altdata.price_text(abs(profit))),
                               "bad" if profit < 0 else "gain"))
             else:
                 parts.append(("\n", ""))
@@ -12067,12 +12188,12 @@ def launch(sv_dir, session=None):
                 url = "https://api.github.com/repos/%s/releases/latest" % theme.REPO
                 request = urllib.request.Request(url, headers={
                     "User-Agent": theme.APP_NAME, "Accept": "application/vnd.github+json"})
+                import updater
                 with urllib.request.urlopen(request, timeout=15) as response:
-                    release = json.loads(response.read().decode("utf-8", "replace"))
-                latest = str(release.get("tag_name") or "").lstrip("v") or None
-                setup = next((a.get("browser_download_url") for a in release.get("assets") or ()
-                              if a.get("name") == "ForeverAltStatus-Setup.exe"), None)
-                page = release.get("html_url") or REPO_PAGE + "/releases/latest"
+                    payload = response.read(2**20 + 1)
+                    if len(payload) > 2**20 or response.geturl() != url:
+                        raise ValueError("Unexpected release metadata")
+                    latest, setup, page = updater.offer(json.loads(payload))
             except Exception as err:
                 errlog.note()
                 root.after(0, lambda e=err: quiet or say(
@@ -12134,35 +12255,45 @@ def launch(sv_dir, session=None):
         update_bar.show(update_bar.APP, message, actions, link=link, hint=hint)
 
     def install_update():
-        """Download the new installer and run it quietly; the app closes, and
-        the installer starts it again when it's done. Pressing Update now is
-        the go-ahead, so there's no extra question."""
-        latest, setup = update["latest"], update["setup"]
-        say("Downloading version %s... %s closes to install it and opens again afterwards. "
-            "Your settings and notes stay." % (latest, theme.APP_NAME))
+        import updater
+        if update.get("busy"):
+            return
+        latest, tag = update["latest"], update["setup"]
+        if tag != "v" + latest:
+            open_download_page()
+            return
+        update["busy"] = True
+        say("Downloading and checking version %s before closing..." % latest)
+
+        def fallback(message):
+            update["busy"] = False
+            update_bar.show(update_bar.APP, message,
+                            [("Open download page", open_download_page), ("Not now", hide_update_bar)])
 
         def work():
-            import tempfile
-            import urllib.request
             try:
-                target = os.path.join(tempfile.gettempdir(), "ForeverAltStatus-Setup-%s.exe" % latest)
-                request = urllib.request.Request(setup, headers={"User-Agent": theme.APP_NAME})
-                with urllib.request.urlopen(request, timeout=120) as response, \
-                        open(target, "wb") as out:
-                    out.write(response.read())
-            except Exception as err:
+                target = updater.download(tag)
+            except Exception:
                 errlog.note()
-                root.after(0, lambda e=err: (say("Couldn't download the update.", [str(e)]),
-                                             show_update_bar()))
+                root.after(0, lambda: fallback("Update could not be verified. Nothing installed."))
                 return
-            root.after(0, lambda: run(target))
+            try:
+                root.after(0, lambda: run(target))
+            except (RuntimeError, tk.TclError):
+                updater.cleanup(target)
 
         def run(target):
-            import subprocess
-            if not on_close():
+            update["busy"] = False
+            if update["setup"] != tag:
+                updater.cleanup(target)
+                fallback("The available version changed. Check for updates again.")
                 return
-            subprocess.Popen([target, "/SILENT", "/SP-", "/NOCANCEL", "/CLOSEAPPLICATIONS"],
-                             close_fds=True)
+            try:
+                if not updater.finish(target, on_close):
+                    fallback("Update cancelled. Save your changes before updating.")
+            except Exception:
+                errlog.note()
+                fallback("Could not start the installer. The app is still open.")
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -12245,27 +12376,62 @@ def launch(sv_dir, session=None):
         text.tag_configure("b", font=theme.font(0, True))
         return win, text
 
+    setup_expanded = set()
+
+    def toggle_setup(title):
+        y = drawer_text.yview()[0]
+        setup_expanded.symmetric_difference_update({title})
+        open_setup_check()
+        drawer_text.yview_moveto(y)
+
     def open_setup_check(first=False):
         """Which addons the window can use, which were found, and which
         characters have saved data for each part of the window."""
-        game = _game_dir(sv_dir)
+        import capabilities
+        addons = companion.addons_dir(sv_dir)
+        required = companion.altoholic(sv_dir)
         text = detail_window(("setup",), "Setup check", open_setup_check)
         if text is None:
             text = drawer_text
-        rich_text(text, [])
+        parts = [("What you can do now\n", "head"),
+                 ("Show opens the list of characters with missing data.\n", "dim")]
+        if first:
+            parts.append(("Welcome. Reopen this list under Help → Setup check.\n", "dim"))
+        states = {"Ready": ("✓ Ready", "gain"), "Partial": ("~ Partial", "sub"),
+                  "Missing": ("– Missing", "bad")}
+        text.tag_configure("cap", tabs=(px(184),), spacing1=6, font=theme.font(0, True))
+        for cap in capabilities.rows(addons, loaded, by_name, trainer_data, required):
+            parts.extend([(cap.title + "\t", "cap"), states[cap.state]])
+            if cap.gaps:
+                toggle = "Hide" if cap.title in setup_expanded else "Show"
+                parts.append((f"   {toggle} {len(cap.gaps)}", "link",
+                              ("call", partial(toggle_setup, cap.title))))
+            parts.append(("\n" + cap.source + "\n", "dim"))
+            if cap.hint:
+                parts.append((cap.hint + ("\n" if cap.action else "  "), ""))
+                if cap.action == "companion":
+                    parts.append(("Install / update addon", "link", ("call", install_companion)))
+                elif cap.action:
+                    parts.append(("Open download page", "link", ("url", capabilities.PAGES[cap.action])))
+                else:
+                    parts.append(("Recheck (F5)", "link", ("call", lambda: reload())))
+                parts.append(("\n", ""))
+            if cap.title in setup_expanded:
+                previous = None
+                for account, who in cap.gaps:
+                    if combined and previous != account:
+                        parts.append(("  " + account + "\n", "b"))
+                        previous = account
+                    parts.append(("    " + who + " · no record yet\n", "dim"))
+        parts.append(("\nSource details\n", "head"))
+        rich_text(text, parts)
         text.configure(state="normal")
         text.tag_configure("h", font=theme.font(2, True), foreground=theme.GOLD, spacing1=10)
         text.tag_configure("ok", foreground=theme.GOOD)
         text.tag_configure("b", font=theme.font(0, True))
-        required = companion.altoholic(sv_dir)
         text.tag_configure("addon", tabs=(px(170), px(330)))
         text.tag_configure("chars", tabs=(px(170), px(290), px(390), px(470),
                                           px(570), px(640)))
-        if first:
-            text.insert("end", "Welcome to %s\n" % theme.APP_NAME, "h")
-            text.insert("end", "Everything here is read from the files your addons save "
-                        "when a character logs out. This list shows what was found. "
-                        "It's under Help > Setup check whenever you need it.\n")
         text.insert("end", "Completed quests\n", "h")
         text.insert("end", "Each completed quest counts once.\n", "dim")
         for name in order:
@@ -12280,7 +12446,7 @@ def launch(sv_dir, session=None):
                 text.insert("end", f"{name}    No history recorded yet\n", "dim")
         text.insert("end", "Addons\n", "h")
         for name, folder, saved, need, what in ADDONS:
-            installed = os.path.isdir(os.path.join(game, "Interface", "AddOns", folder))
+            installed = capabilities.installed(addons, folder)
             if need == "Older" and not installed:
                 continue
             files = [(n, os.path.join(p, saved)) for n, p in folders
@@ -12289,6 +12455,10 @@ def launch(sv_dir, session=None):
             if name == "Altoholic":
                 mark = required["message"].split(" · ", 1)[-1]
                 tag = "ok" if required["state"] == "installed" else "bad"
+                if has_data and required["state"] == "missing":
+                    mark += " · saved data from an earlier install"
+            elif has_data and not installed:
+                mark, tag = "saved data from an earlier install", "dim"
             elif has_data or (installed and not saved):
                 mark, tag = "\u2713 found", "ok"
             elif installed:
@@ -12933,7 +13103,7 @@ def launch(sv_dir, session=None):
         if notebook.tab(tab_id, "text") == (bag_label if saved_tab == "Bags" else saved_tab):
             notebook.select(tab_id)
 
-    def on_close(next_sv=None, *, discard=False):
+    def on_close(next_sv=None, *, discard=False, before_destroy=None):
         """Do not lose edits on close, automatic restart or account switch."""
         if not discard:
             if not flush_notes() or not retry_writes(closing=True):
@@ -12974,6 +13144,8 @@ def launch(sv_dir, session=None):
                     return False
         if next_sv is not None:
             reopen["sv"] = accounts.remember(settings, next_sv)
+        if before_destroy:
+            before_destroy()
         # Another account reopens Tk in this process. Its event loop must
         # not try to run scheduled callbacks from the destroyed window.
         for job in startup_jobs + [watch["job"]]:

@@ -206,3 +206,86 @@ class FreshRead(unittest.TestCase):
         with tempfile.TemporaryDirectory() as home:
             folder = Path(home)
             window(self, folder, check)
+
+class GearPreferences(unittest.TestCase):
+    def test_guid_survives_refresh_role_switch_and_import(self):
+        import altgui
+
+        def check(ui):
+            rules = {"main": {"hand": "one", "mode": "strict"}}
+            self.assertTrue(ui["save_preferences"]("Ada", rules))
+            ui["save_role"]("Ada", "Frost")
+            ui["apply"](altgui.accounts.load(ui["folders"]))
+            self.assertEqual(ui["preferences"]("Ada"), rules)
+            other = altgui.accounts.load(ui["folders"])
+            other["characters"][0]["guid"] = "Player-2"
+            ui["apply"](other)
+            self.assertEqual(ui["char_key"]("Ada"), "Player-2")
+            self.assertFalse(ui["preferences"]("Ada"))
+            ui["apply"](altgui.accounts.load(ui["folders"]))
+            self.assertEqual(ui["preferences"]("Ada"), rules)
+            ui["open_preferences"]("Ada")
+            self.assertIn("Preferences for Ada", ui["drawer_text"].get("1.0", "end"))
+            (folder / "roles.json").rename(folder / "gear-roles.json")
+            target = folder / "other"
+            target.mkdir()
+            carryover.carry_over(folder, target)
+            saved = safefile.load(target / "gear-roles.json")
+            self.assertEqual(saved["_prefs"]["Player-1"], rules)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            window(self, folder, check)
+
+    def test_item_ranking_and_strict(self):
+        import gearplan
+        plan = gearplan.Planner.__new__(gearplan.Planner)
+        tips = {i: ["Test", slot, kind, "+%d Stamina" % n] for i, slot, kind, n in [
+            (1, "One-Hand", "Mace", 10), (2, "Off Hand", "Shield", 5),
+            (3, "One-Hand", "Mace", 20), (4, "Two-Hand", "Staff", 27),
+            (5, "Two-Hand", "Staff", 45)]}
+        prefs = {"main": {"hand": "one"}, "off": {"hand": "shield"}}
+
+        def check():
+            return plan.upgrades("Shaman", 30, "Damage", {16: 1, 17: 2}, tips,
+                                 {i: [{"kind": "quest", "name": "Test"}] for i in (3, 4, 5)},
+                                 prefs=prefs)
+
+        rows, places, cur = check()
+        self.assertEqual([r["item"] for r in rows], [5, 3, 4])
+        self.assertEqual(places[0]["total"], rows[0]["gain"])
+        self.assertEqual(rows[0]["base"], cur[16] + cur[17])
+        self.assertTrue(rows[0]["not_preferred"])
+        prefs["main"]["mode"] = "strict"
+        self.assertEqual([r["item"] for r in check()[0]], [3])
+
+    def test_material_and_rogue(self):
+        import gearplan
+        plan = gearplan.Planner.__new__(gearplan.Planner)
+        prefs = {"armour": {"hand": "heaviest"}}
+        for level, first in ((39, "Leather"), (40, "Mail")):
+            tips = {i: ["Test", "Chest", kind, "+10 Stamina"]
+                    for i, kind in enumerate(["Cloth", "Leather", "Mail"], 1)}
+            rows = plan.upgrades("Shaman", level, "Damage", {}, tips,
+                                 dict.fromkeys(tips, []), prefs=prefs)[0]
+            self.assertEqual(rows[0]["info"]["type"], first)
+            self.assertAlmostEqual(rows[1]["gain"], rows[0]["gain"] * .6)
+        tips = {1: ["Test", "Main Hand", "Dagger", "+10 Stamina"],
+                2: ["Test", "Main Hand", "Sword", "+10 Stamina"]}
+        rows = plan.upgrades("Rogue", 30, "Damage", {}, tips, {1: [], 2: []},
+                             prefs={"main": {"types": ["Sword"]}})[0]
+        self.assertEqual([r["item"] for r in rows], [2, 1])
+
+    def test_other_destinations_and_unaffected_slots(self):
+        import gearplan
+        import gearprefs
+        prefs = {"off": {"hand": "weapon", "types": ["Sword"], "mode": "strict"},
+                 "armour": {"hand": "heaviest", "mode": "strict"},
+                 "ranged": {"types": ["Gun"]}}
+        factor = gearplan.preference_factor
+        self.assertEqual(factor(prefs, "Warrior", 40, 17, dict(type="Shield", slot="offhand")), 0)
+        self.assertEqual(factor(prefs, "Warrior", 40, 17, dict(type="Sword", slot="onehand")), 1)
+        self.assertEqual(factor(prefs, "Warrior", 40, 18, dict(type="Bow", slot="ranged")), .6)
+        self.assertEqual(factor(prefs, "Warrior", 40, 15, dict(type="Cloth", slot="back")), 1)
+        self.assertIn("Switch to Prefer", gearprefs.empty_hint(prefs, "Chest", [], "Warrior", 40))
+        self.assertEqual(gearplan.heaviest("Warrior", 40), "Plate")

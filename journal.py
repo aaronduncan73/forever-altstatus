@@ -210,7 +210,8 @@ def find(sv_dir):
     game = os.path.normpath(os.path.join(sv_dir, os.pardir, os.pardir, os.pardir,
                                          os.pardir))
     path = os.path.join(game, "Interface", "AddOns", FOLDER)
-    return path if os.path.isfile(os.path.join(path, "Data", "Dungeons.lua")) else None
+    from capabilities import installed
+    return path if installed(os.path.dirname(path), FOLDER) else None
 
 
 # --------------------------------------------------------------------------

@@ -1,5 +1,15 @@
 # What's new
 
+## 1.64.0
+
+- Equipment > Preferences: set upgrade preferences for each character and slot. Main hand one-hand or two-hand and weapon types, off hand shield, weapon or held item, armour "heaviest available" (mail from 40 for shamans and hunters, plate from 40 for warriors and paladins), and ranged types. Each is Prefer (non-matching upgrades count for less but still show when clearly better) or Strict (non-matching upgrades are hidden). Upgrades, Where to go, Dungeons, Raids and quest rewards all use them.
+- When Altoholic's data is missing, the start window says whether Altoholic is missing, partly installed (naming the missing modules) or has no saves yet, with Open download page and Check again.
+- Help > Setup check now starts with "What you can do now": each feature's state, where its data comes from and how to fill any gap, with per-character details.
+- Update now checks the downloaded installer against the release's SHA256SUMS before closing the app, and falls back to the download page if anything doesn't match or the installer can't start. Releases now include SHA256SUMS.
+- Recipes from different addons are combined per profession, so one addon's list no longer hides another profession's recipes. Crafting profit no longer depends on which character is listed first.
+- Items and Market say "no price" instead of 0c, and the Items total shows how many stacks are priced.
+- Companion addon 1.12.0: lighter vendor scans while you shop.
+
 ## 1.63.0
 
 - Settings, roles, profession plans, stat weights and personal notes now save safely. A failed save no longer wipes the file: your change stays in the window with a warning and a Retry save button, and closing asks before discarding it. A damaged settings file falls back to its last good copy.

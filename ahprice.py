@@ -384,7 +384,7 @@ def rows_for(db, wanted, days):
     return rows
 
 
-def holdings(sv_dir, db):
+def holdings(sv_dir, db, *, coverage=False):
     """Value the same bag, bank and mail quantities used by desktop Items."""
     from collections import Counter
     import altdata
@@ -400,10 +400,16 @@ def holdings(sv_dir, db):
     # Syndicator entry gives the surname. Only distinct full names prove a collision.
     shared = altstatus.shared_first_names(n for n in names if " " in n.split("-")[0])
     totals, found = Counter(), {}
+    stacks = priced = 0
     # Use the caller's realm price table below. The CLI needs no second price scan.
     for row in altdata.collect_items(sv_dir, prices={}, label=lambda n: altstatus.label(n, shared)):
         iid = row["id"]
         totals[iid] += row["count"]
+        if coverage:
+            stacks += 1
+            quote = db.get(str(iid))
+            if isinstance(quote, dict) and quote.get("m") is not None:
+                priced += 1
         if row["item"] != "item %d" % iid:
             found[iid] = row["item"]
 
@@ -411,8 +417,10 @@ def holdings(sv_dir, db):
     for iid, n in totals.items():
         rec = db.get(str(iid))
         unit = rec.get("m") if isinstance(rec, dict) else None
-        if unit:
+        if unit is not None and (unit or coverage):
             rows.append((unit * n, n, unit, iid, found.get(iid) or name_for(iid)))
+    if coverage:
+        print(f"{priced} of {stacks} stacks priced · {stacks - priced} unpriced", file=sys.stderr)
     rows.sort(reverse=True)
     return rows
 
@@ -425,7 +433,9 @@ def main():
     ap.add_argument("--days", type=int, default=14, help="days of history to show (default 14)")
     ap.add_argument("--top", type=int, help="instead, list the N dearest items seen")
     ap.add_argument("--holdings", action="store_true",
-                    help="instead, value everything in your bags, bank and mail (needs Syndicator)")
+                    help="instead, value everything in your bags, bank and mail (Altoholic or Syndicator)")
+    ap.add_argument("--coverage", action="store_true",
+                    help="with --holdings, report priced and unpriced stacks on stderr")
     ap.add_argument("--csv", action="store_true")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
@@ -433,13 +443,15 @@ def main():
         raise SystemExit("Couldn't find the SavedVariables folder: pass --sv, or see the README.")
 
     realms = load(args.sv)
+    if not realms and args.holdings and args.coverage:
+        holdings(args.sv, {}, coverage=True)
     if not realms:
         raise SystemExit("no scan data found - run a full browse scan in game first")
     realm = args.realm or max(realms, key=lambda r: len(realms[r]))
     db = realms[realm]
 
     if args.holdings:
-        rows = holdings(args.sv, db)
+        rows = holdings(args.sv, db, coverage=args.coverage)
         if args.json:
             print(json.dumps(dict(realm=realm, items=[
                 dict(id=iid, name=name, quantity=n, each_copper=unit, total_copper=value)

@@ -777,7 +777,7 @@ def _parse_info(value):
             "made": num(6)}
 
 
-def collect_recipes(sv_dir, af=None, fas=None):
+def collect_recipes(sv_dir, af=None, fas=None, professions=None):
     """-> {character: {profession: {...}}} for each profession the character
     knows now and has opened at least once (AltsForever only learns recipes
     from the open profession window). Each profession:
@@ -819,11 +819,12 @@ def collect_recipes(sv_dir, af=None, fas=None):
     for item_id, record in (fas.get("vendor") or {}).items():
         if isinstance(record, dict) and record.get("name"):
             names.setdefault(int(item_id), record["name"])
-    professions = collect_professions(sv_dir, af, fas)[1]
+    if professions is None:
+        professions = collect_professions(sv_dir, af, fas)[1]
 
     out = _companion_recipes(sv_dir, af, fas, professions, names)
     for who, c in (af.get("chars") or {}).items():
-        if not isinstance(c, dict) or out.get(short(who)):
+        if not isinstance(c, dict):
             continue
         profs, maxes = c.get("profs") or {}, c.get("profMax") or {}
         if short(who) in professions:
@@ -839,7 +840,7 @@ def collect_recipes(sv_dir, af=None, fas=None):
                     stock[item_id] += int(count)
         entry = {}
         for prof, known in (c.get("recipes") or {}).items():
-            if prof not in profs or not isinstance(known, dict):
+            if prof in out.get(short(who), {}) or prof not in profs or not isinstance(known, dict):
                 continue                      # unlearned since: never show it
             info = info_all.get(prof) or {}
             makes = {lname: item_id for item_id, lname
@@ -858,6 +859,7 @@ def collect_recipes(sv_dir, af=None, fas=None):
                 can = min((have // qty for _, qty, have in reagents if qty),
                           default=None) if reagents else None
                 recipes.append({
+                    "spell": facts.get("recipe_id"), "partial": not reagents,
                     "name": facts.get("name") or lname.title(),
                     "category": cat_name, "category_order": order,
                     "colour": colour, "grey": grey,
@@ -867,10 +869,11 @@ def collect_recipes(sv_dir, af=None, fas=None):
             entry[prof] = {"skill": profs[prof], "max": maxes.get(prof) or 0,
                            "read_at": (c.get("recipesAt") or {}).get(prof),
                            "recipes": recipes}
-        out[short(who)] = entry
-    # Characters neither addon has seen: Altoholic and Skillet.
-    extra = _datastore_recipes(sv_dir, professions, {w for w, e in out.items() if e})
-    out.update(extra)
+        out.setdefault(short(who), {}).update(entry)
+    # The source of a recipe list belongs to one profession, not its owner.
+    extra = _datastore_recipes(sv_dir, professions, out)
+    for who, entries in extra.items():
+        out.setdefault(who, {}).update(entries)
     if extra:
         for info in _skillet_recipe_db(sv_dir).values():
             if info["item"] and info["name"] and info["item"] not in names:
@@ -927,6 +930,7 @@ def _companion_recipes(sv_dir, af, fas, professions, names):
                 if item and r.get("name"):
                     names.setdefault(int(item), r["name"])
                 recipes.append({
+                    "spell": spell, "partial": bool(r.get("partial")),
                     "name": r.get("name") or "Recipe %s" % spell,
                     "category": cat_name, "category_order": order,
                     "colour": colour if colour in (0, 1, 2, 3) else None, "grey": None,
@@ -991,15 +995,13 @@ def _datastore_recipes(sv_dir, professions, skip):
     out = {}
     for who, record in _datastore_records(sv_dir, "DataStore_Crafts.lua",
                                           "DataStore_Crafts_Characters"):
-        if who in skip:
-            continue
         mine = stock.get(who, {})
         entry = {}
         for prof in (record.get("Professions") or {}).values():
             if not isinstance(prof, dict) or not prof.get("Crafts"):
                 continue
             name = prof.get("Name")
-            if name not in (professions.get(who) or {}):
+            if name in skip.get(who, {}) or name not in (professions.get(who) or {}):
                 continue
             skill, cap = professions[who][name]
             order = [c for group in _vals(prof.get("Categories")) for c in _vals(group)]
@@ -1019,6 +1021,7 @@ def _datastore_recipes(sv_dir, professions, skip):
                     can = min((have // qty for _, qty, have in reagents if qty),
                               default=None) if reagents else None
                     recipes.append({
+                        "spell": spell, "partial": not reagents,
                         "name": info["name"],
                         "category": category_names.get(cat) or "",
                         "category_order": order.index(cat) if cat in order else 9999,
@@ -1149,7 +1152,7 @@ def collect_market(sv_dir):
                 item_id = int(key)
             except (TypeError, ValueError):
                 continue
-            if isinstance(record, dict) and record.get("m"):
+            if isinstance(record, dict) and record.get("m") is not None:
                 market[item_id] = {"m": record["m"], "days": _market_days(record)}
         # Prices are judged against the newest scan of the whole auction
         # house, not the item's own last appearance: an item last seen weeks
@@ -1200,7 +1203,7 @@ def price_basis(record, span=7):
     price = lows[middle] if len(lows) % 2 else (lows[middle - 1] + lows[middle]) / 2
     return {"price": price, "days": len(recent), "first": recent[0][0],
             "last": recent[-1][0], "seen": days[-1][0],
-            "ask": record.get("m") or days[-1][1], "low": days[-1][1],
+            "ask": record["m"] if record.get("m") is not None else days[-1][1], "low": days[-1][1],
             "stale": stale}
 
 
@@ -1288,7 +1291,7 @@ def below_vendor(market, sell_prices):
     out = []
     for item_id, record in market.items():
         ah, pays = record.get("m"), sell_prices.get(item_id)
-        if ah and pays and ah < pays:
+        if ah is not None and pays and ah < pays:
             out.append({"item": item_id, "ah": ah, "pays": pays, "gain": pays - ah})
     out.sort(key=lambda r: -r["gain"])
     return out
@@ -1302,7 +1305,7 @@ def cheaper_than_vendor(market, vendor_prices):
     out = []
     for item_id, charges in vendor_prices.items():
         ah = (market.get(item_id) or {}).get("m")
-        if ah and charges and ah < charges:
+        if ah is not None and charges and ah < charges:
             out.append({"item": item_id, "ah": ah, "charges": charges,
                         "saving": charges - ah})
     out.sort(key=lambda r: -r["saving"])
@@ -1355,7 +1358,7 @@ AH_CUT = 0.05      # the auction house keeps 5% of every sale
 
 def crafting_profit(recipes, market, vendor_ids, vendor_prices, catalog=None,
                     professions=None):
-    """One row per item your characters can craft that has an auction price:
+    """One row per distinct recipe definition with an auction price:
     {item, recipe, profession, makers [(who, colour)], made, sells (copper for
     one craft at the usual price, after the AH cut), cost (copper, None if a reagent has no
     price), reagents [(itemID, qty, each, "vendor"|"ah"|None)], profit}.
@@ -1371,9 +1374,9 @@ def crafting_profit(recipes, market, vendor_ids, vendor_prices, catalog=None,
     def costing(made, reagent_list, price):
         reagents, cost = [], 0
         for reagent, qty in reagent_list:
-            if reagent in vendor_ids and vendor_prices.get(reagent):
+            if reagent in vendor_ids and vendor_prices.get(reagent) is not None:
                 each, source = vendor_prices[reagent], "vendor"
-            elif reagent in market and usual_price(market[reagent]):
+            elif reagent in market and usual_price(market[reagent]) is not None:
                 each, source = usual_price(market[reagent]), "ah"
             else:
                 each, source = None, None
@@ -1385,37 +1388,64 @@ def crafting_profit(recipes, market, vendor_ids, vendor_prices, catalog=None,
         return {"made": made, "sells": sells, "cost": cost, "reagents": reagents,
                 "profit": None if cost is None else sells - cost}
 
-    rows = {}
-    for who, known_profs in recipes.items():
-        for prof, entry in known_profs.items():
-            for r in entry.get("recipes") or []:
-                item = r.get("item")
-                price = usual_price(market[item]) if item in market else None
-                if not price:
+    def signature(item, prof, recipe):
+        sums = defaultdict(int)
+        for i, qty, *_ in recipe.get("reagents") or ():
+            sums[i] += qty
+        return item, prof, recipe.get("made") or 1, tuple(sorted(sums.items()))
+
+    # Select definitions before assigning makers. An incomplete scan cannot
+    # replace known costs or be arbitrarily assigned to a conflicting variant.
+    definitions = defaultdict(set)
+    spells = defaultdict(set)
+    candidates = []
+    for who, known_profs in sorted(recipes.items()):
+        for prof, entry in sorted(known_profs.items()):
+            for recipe in entry.get("recipes") or ():
+                item = recipe.get("item")
+                if item not in market or usual_price(market[item]) is None:
                     continue
-                row = rows.get((item, prof))
-                if row is None:
-                    row = rows[(item, prof)] = dict(
-                        costing(r.get("made") or 1,
-                                [(i, q) for i, q, _ in r.get("reagents") or []], price),
-                        item=item, recipe=r["name"], profession=prof, makers=[],
-                        learners=[], source=None, recipe_item=None)
-                row["makers"].append((who, r.get("colour")))
+                key = signature(item, prof, recipe)
+                complete = bool(key[-1]) and not recipe.get("partial")
+                if complete:
+                    definitions[item, prof].add(key)
+                    if recipe.get("spell"):
+                        spells[item, prof, recipe["spell"]].add(key)
+                candidates.append((who, recipe, key, complete))
+    rows = {}
+    for who, recipe, key, complete in candidates:
+        item, prof, made, ingredients = key
+        if not complete:
+            choices = spells.get((item, prof, recipe.get("spell"))) or definitions[item, prof]
+            if len(choices) == 1:
+                key, = choices
+            else:
+                key = item, prof, made, ()
+        if key not in rows:
+            rows[key] = dict(costing(key[2], key[3], usual_price(market[item])),
+                             item=item, recipe=recipe["name"], profession=prof,
+                             makers=[], learners=[], source=None, recipe_item=None)
+        row = rows[key]
+        if complete:
+            row["recipe"] = recipe["name"]
+        if not any(name == who for name, _ in row["makers"]):
+            row["makers"].append((who, recipe.get("colour")))
     # Recipes a character could learn now.
     read = {(who, prof) for who, profs in recipes.items() for prof in profs}
     for info in (catalog or {}).values():
         item, prof = info["item"], info["profession"]
         if item not in market:
             continue
-        row = rows.get((item, prof))
+        key = signature(item, prof, info)
+        row = rows.get(key)
         knows = {who for who, _ in row["makers"]} if row else set()
-        for who, profs in (professions or {}).items():
+        for who, profs in sorted((professions or {}).items()):
             rank = (profs.get(prof) or (0, 0))[0]
             if who in knows or (who, prof) not in read or rank < info["skill"]:
                 continue
             if row is None:
                 name = re.sub(r"^\w+:\s*", "", info["recipe_name"]) or None
-                row = rows[(item, prof)] = dict(
+                row = rows[key] = dict(
                     costing(info["made"], info["reagents"], usual_price(market[item])),
                     item=item, recipe=name, profession=prof, makers=[], learners=[],
                     source=None, recipe_item=None)
@@ -1423,8 +1453,15 @@ def crafting_profit(recipes, market, vendor_ids, vendor_prices, catalog=None,
                 row["learners"].append((who, _colour_at(info["levels"], rank)))
                 row["source"], row["recipe_item"] = info["source"], info["recipe_item"]
                 row["fee"] = info.get("fee")
-    return sorted(rows.values(), key=lambda row: -(row["profit"] if row["profit"]
-                                                   is not None else -1e12))
+    variants = defaultdict(list)
+    for key in sorted(rows):
+        variants[key[:2]].append(key)
+    for keys in variants.values():
+        if len(keys) > 1:
+            for i, key in enumerate(keys, 1):
+                rows[key]["variant"] = "Variant %d" % i if key[3] else "Definition unknown"
+    return [rows[k] for k in sorted(rows, key=lambda k: (
+        rows[k]["profit"] is None, -(rows[k]["profit"] or 0), k))]
 
 
 # AtlasLoot's profession numbers.
@@ -1747,7 +1784,7 @@ def collect_items(sv_dir, *, bags=None, prices=None, label=short):
                 "character": who, "where": bucket, "id": item_id, "count": count,
                 "bound": None if origin == "Altoholic" else bound,
                 "unknown": unknown, "unit": unit,
-                "value": unit * count if unit else None, "source": origin,
+                "value": unit * count if unit is not None else None, "source": origin,
             })
 
     covered = {}
@@ -1804,6 +1841,21 @@ def collect_items(sv_dir, *, bags=None, prices=None, label=short):
     return rows
 
 
+def price_text(value):
+    return "no price" if value is None else theme.money(value)
+
+
+def coverage(rows):
+    """Count filtered stacks before combining characters or locations."""
+    priced = [r["value"] for r in rows if r["value"] is not None]
+    if not rows:
+        return "No matching stacks"
+    if not priced:
+        return "No auction prices · %d stack%s unpriced" % (len(rows), "" if len(rows) == 1 else "s")
+    return "Priced subtotal %s · %d of %d stacks priced" % (
+        price_text(sum(priced)), len(priced), len(rows))
+
+
 def money(copper):
     return theme.money(copper) if copper else "-"
 
@@ -1827,7 +1879,7 @@ def recipe_capacity(count):
 def recipe_vendor_cost(total, complete):
     """Same price notation in the recipe list and its details."""
     if complete:
-        return coin(total)
+        return coin(total) if total else "0c"
     return coin(total) + " + ?" if total else "?"
 
 
@@ -1907,7 +1959,7 @@ def _load_all(sv_dir):
     af = load_altsforever(sv_dir)
     fas = load_companion(sv_dir)
     prof_names, prof_rows, from_skillet = collect_professions(sv_dir, af, fas)
-    recipes, item_names = collect_recipes(sv_dir, af, fas)
+    recipes, item_names = collect_recipes(sv_dir, af, fas, prof_rows)
     questie = _load(sv_dir, "Questie.lua")
     bags = collect_bags(sv_dir)
     completed, sources = altstatus.completion_history(questie, fas)

@@ -100,6 +100,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
           Move-Item .github\ForeverAltStatus-Setup.exe .
 
+      - name: Hash final release files
+        shell: pwsh
+        run: |
+          $files = 'ForeverAltStatus-Setup.exe', 'ForeverAltStatus-portable.zip'
+          $files | ForEach-Object {
+            $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $_).Hash.ToLowerInvariant()
+            "$hash  $_"
+          } | Set-Content -LiteralPath SHA256SUMS -Encoding ascii
+
       - name: Keep the build (Run workflow)
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
@@ -108,6 +117,7 @@ jobs:
           path: |
             ForeverAltStatus-portable.zip
             ForeverAltStatus-Setup.exe
+            SHA256SUMS
 
       - name: Release notes from CHANGELOG.md
         if: startsWith(github.ref, 'refs/tags/v')
@@ -139,5 +149,6 @@ jobs:
           files: |
             ForeverAltStatus-portable.zip
             ForeverAltStatus-Setup.exe
+            SHA256SUMS
           body_path: notes.md
           append_body: true

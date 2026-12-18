@@ -135,9 +135,8 @@ class QuestieDB:
         self.npc_meta = {}
         self._factions = {}
         self._starters = {}
-        path = addon_file(sv_dir, "QuestieDB", "QuestieDB_Forever.toc")
-        if not os.path.exists(path):
-            path = addon_file(sv_dir, "QuestieDB", "QuestieDB.toc")
+        from capabilities import reference
+        path = reference(addon_file(sv_dir), "QuestieDB")
         with open(path, encoding="utf-8", errors="replace") as fh:
             for line in fh:
                 if line.startswith("## X-Item-") or line.startswith("## X-Quest-"):
@@ -415,7 +414,8 @@ def _pretty(key):
 def atlasloot_dungeons(sv_dir):
     """-> list of {key, name, forever, levels (enter, min, max), bosses:
     [{name, npc, items: [itemID]}]}. Raids are left out."""
-    path = addon_file(sv_dir, "AtlasLootClassic_DungeonsAndRaids", "data.lua")
+    from capabilities import reference
+    path = reference(addon_file(sv_dir), "AtlasLootClassic")
     with open(path, encoding="utf-8", errors="replace") as fh:
         text = fh.read()
     rates = drop_rates(sv_dir)
@@ -1074,6 +1074,37 @@ INSTANCE_ZONES = {"blackrockspire", "diremaul", "scarletmonastery", "ahnqiraj",
                   "sunkentemple"}
 
 
+PREFERENCE_FACTOR = 0.6
+ARMOUR_SLOTS = {1, 3, 5, 6, 7, 8, 9, 10}
+
+
+def heaviest(cls, level):
+    return next((kind for kind in ("Plate", "Mail", "Leather", "Cloth")
+                 if USABLE.get(cls, {}).get(kind, 999) <= level), None)
+
+
+def preference_factor(prefs, cls, level, sid, info):
+    """Apply one policy to the actual destination, after class and level checks."""
+    if not prefs:
+        return 1
+    group = {16: "main", 17: "off", 18: "ranged"}.get(sid)
+    if sid in ARMOUR_SLOTS:
+        group = "armour"
+    pref = prefs.get(group)
+    if not isinstance(pref, dict):
+        return 1
+    kind = info.get("type")
+    choice = pref.get("hand")
+    if group == "armour":
+        match = choice != "heaviest" or kind == heaviest(cls, level)
+    else:
+        hand = ("two" if info["slot"] == "twohand" else "one") if sid == 16 else (
+            "shield" if kind == "Shield" else "held" if info["slot"] == "holdable" else "weapon")
+        match = (not choice or choice == hand) and (
+            not pref.get("types") or kind in pref["types"])
+    return 1 if match else 0 if pref.get("mode") == "strict" else PREFERENCE_FACTOR
+
+
 class Planner:
     """Loads the addon data once; then .candidates() and .upgrades() per character."""
 
@@ -1161,7 +1192,7 @@ class Planner:
         return found
 
     def upgrades(self, cls, level, role, equipped, tooltips, found, min_gain=0.5,
-                 per_slot=None, ahead=0, itemdb=None, links=None):
+                 per_slot=None, ahead=0, itemdb=None, links=None, prefs=None):
         """-> (rows, places, current). rows: one per upgrade, best first.
         equipped: {slotID: itemID}; tooltips: {itemID: [lines]};
         itemdb: an ItemDB or None; links: {slotID: worn item link}."""
@@ -1268,20 +1299,39 @@ class Planner:
                 continue
             hands = hand_scenarios(info, cur, current, sc) if dual and \
                 not two_hand_now and not {16, 17} & unknown and not here else None
-            gains = {sid: delta for sid, delta, _ in options}
+            factors = {sid: preference_factor(prefs, cls, level, sid, info)
+                       for sid, _, _ in options}
+            gains = {sid: delta * factors[sid] for sid, delta, _ in options if factors[sid]}
+            if not gains:
+                continue
+            scenarios = []
             for scenario in hands or ():
                 sid = 16 if scenario["key"].startswith("main") else 17
-                gains[sid] = max(gains[sid], scenario["gain"])
+                factor = factors.get(sid, 0)
+                if scenario["key"].endswith("+move"):
+                    factor = min(factor, preference_factor(prefs, cls, level, 33 - sid, cur[sid]))
+                if factor:
+                    adjusted = scenario["gain"] * factor
+                    scenarios.append(dict(scenario, raw_gain=scenario["gain"], gain=adjusted))
+                    gains[sid] = max(gains[sid], adjusted)
+            hands = sorted(scenarios, key=lambda s: -s["gain"]) or None
             best_slot = max(gains, key=gains.get)
             for slot_id, direct, base in options:
+                if slot_id not in gains:
+                    continue
                 gain = gains[slot_id]
                 if gain < min_gain or slot_id in here:
                     continue
+                weighted = direct * factors[slot_id]
+                mismatch = factors[slot_id] != 1 or any(
+                    h["gain"] == gain and h["gain"] != h["raw_gain"] and
+                    h["key"].startswith("main" if slot_id == 16 else "off")
+                    for h in scenarios if gain > weighted)
                 replaces = equipped.get(slot_id)
                 rows.append({"item": item_id, "slot_id": slot_id,
                              "slot": SLOT_LABEL.get(slot_id, "?"), "gain": gain,
-                             "direct_gain": direct,
-                             "pct": (gain / base * 100) if base >= 3 and gain == direct else None,
+                             "direct_gain": weighted, "raw_gain": direct, "not_preferred": mismatch,
+                             "pct": (gain / base * 100) if base >= 3 and gain == weighted else None,
                              "info": info, "replaces": replaces,
                              "base": base, "replaces_info": cur.get(slot_id),
                              "replaces_random": bool(cur.get(slot_id) and
