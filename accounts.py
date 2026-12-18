@@ -96,7 +96,7 @@ def market(scans):
 
 
 PERSONAL = ("equipment", "prof_rows", "recipes", "skills", "bags", "quest_logs", "quest_progress",
-            "quest_partial", "levels", "positions", "taxi", "journeys", "mail", "completed",
+            "quest_partial", "lockouts", "levels", "positions", "taxi", "journeys", "mail", "completed",
             "completion_sources")
 
 

@@ -1,5 +1,6 @@
 -- Forever Alt Status: the companion addon for the Forever Alt Status window.
 -- Nothing to do in game. It notes, for each character you log in with:
+--   * active raid names and reset times when instance information arrives
 --   * outdoor quest starts, hand-ins and identifiable quest-object loot
 --   * position at logout, zone changes and once a minute
 --   * observed Legacy progress, profession highs and readable Legacy allocations
@@ -1061,11 +1062,35 @@ local function EnterWorld()
     end
 end
 
+-- Only save active raid names and their absolute resets, never group IDs.
+-- Publish a complete read at once and keep the previous snapshot on failure.
+local function SaveRaids()
+    if not (GetNumSavedInstances and GetSavedInstanceInfo) then return end
+    local n = Num(GetNumSavedInstances())
+    if not n or n < 0 or n > 200 then return end
+    local now, rows = time(), {}
+    for i = 1, n do
+        local name, _, reset, _, locked, _, _, raid = GetSavedInstanceInfo(i)
+        if secret(locked) or secret(raid) or type(raid) ~= "boolean" then return end
+        if raid and type(locked) ~= "boolean" then return end
+        if raid and locked then
+            if not Str(name) or not Num(reset) then return end
+            if reset > 0 then rows[name] = math.max(rows[name] or 0, now + reset) end
+        end
+    end
+    local c = Me()
+    if c then c.raidLockouts = rows end
+end
+
 local handlers = {
+    UPDATE_INSTANCE_INFO = function() pcall(SaveRaids) end,
     ACHIEVEMENT_EARNED = QueueLegacy,
     CRITERIA_UPDATE = QueueLegacy,
     TRAIT_CONFIG_UPDATED = function() pcall(ScanAllocation) end,
     PLAYER_LOGIN = function()
+        if RequestRaidInfo and (Num(UnitLevel("player")) or 0) >= 60 then
+            pcall(RequestRaidInfo)
+        end
         retryAllocation = true
         QueueLegacy()
         pcall(ScanAllocation)

@@ -1,0 +1,1006 @@
+{
+  "6643": {
+    "needs": "Molten Core"
+  },
+  "6644": {
+    "needs": "Molten Core"
+  },
+  "6824": {
+    "needs": "Molten Core"
+  },
+  "7486": {
+    "after": 6824,
+    "needs": "Molten Core"
+  },
+  "7490": {
+    "needs": "Onyxia's Lair"
+  },
+  "7491": {
+    "after": 7490,
+    "needs": "Onyxia's Lair"
+  },
+  "7493": {
+    "after": 7491,
+    "needs": "Onyxia's Lair"
+  },
+  "7495": {
+    "needs": "Onyxia's Lair"
+  },
+  "7496": {
+    "after": 7495,
+    "needs": "Onyxia's Lair"
+  },
+  "7497": {
+    "after": 7496,
+    "needs": "Onyxia's Lair"
+  },
+  "7509": {
+    "needs": "Onyxia's Lair"
+  },
+  "7521": {
+    "needs": "Molten Core"
+  },
+  "7604": {
+    "needs": "Molten Core"
+  },
+  "7632": {
+    "needs": "Molten Core"
+  },
+  "7633": {
+    "after": 7632,
+    "needs": "Molten Core"
+  },
+  "7634": {
+    "after": 7632,
+    "needs": "Molten Core"
+  },
+  "7635": {
+    "needs": "Molten Core+Onyxia's Lair"
+  },
+  "7636": {
+    "after": 7632,
+    "needs": "Molten Core"
+  },
+  "7781": {
+    "needs": "Blackwing Lair"
+  },
+  "7782": {
+    "after": 7781,
+    "needs": "Blackwing Lair"
+  },
+  "7783": {
+    "needs": "Blackwing Lair"
+  },
+  "7784": {
+    "after": 7783,
+    "needs": "Blackwing Lair"
+  },
+  "7786": {
+    "needs": "Molten Core"
+  },
+  "7787": {
+    "after": 7786,
+    "needs": "Molten Core"
+  },
+  "8041": {
+    "needs": "Zul'Gurub"
+  },
+  "8042": {
+    "needs": "Zul'Gurub"
+  },
+  "8043": {
+    "needs": "Zul'Gurub"
+  },
+  "8044": {
+    "needs": "Zul'Gurub"
+  },
+  "8045": {
+    "needs": "Zul'Gurub"
+  },
+  "8046": {
+    "needs": "Zul'Gurub"
+  },
+  "8047": {
+    "needs": "Zul'Gurub"
+  },
+  "8048": {
+    "needs": "Zul'Gurub"
+  },
+  "8049": {
+    "needs": "Zul'Gurub"
+  },
+  "8050": {
+    "needs": "Zul'Gurub"
+  },
+  "8051": {
+    "needs": "Zul'Gurub"
+  },
+  "8052": {
+    "needs": "Zul'Gurub"
+  },
+  "8053": {
+    "needs": "Zul'Gurub"
+  },
+  "8054": {
+    "needs": "Zul'Gurub"
+  },
+  "8055": {
+    "needs": "Zul'Gurub"
+  },
+  "8056": {
+    "needs": "Zul'Gurub"
+  },
+  "8057": {
+    "needs": "Zul'Gurub"
+  },
+  "8058": {
+    "needs": "Zul'Gurub"
+  },
+  "8059": {
+    "needs": "Zul'Gurub"
+  },
+  "8060": {
+    "needs": "Zul'Gurub"
+  },
+  "8061": {
+    "needs": "Zul'Gurub"
+  },
+  "8062": {
+    "needs": "Zul'Gurub"
+  },
+  "8063": {
+    "needs": "Zul'Gurub"
+  },
+  "8064": {
+    "needs": "Zul'Gurub"
+  },
+  "8065": {
+    "needs": "Zul'Gurub"
+  },
+  "8066": {
+    "needs": "Zul'Gurub"
+  },
+  "8067": {
+    "needs": "Zul'Gurub"
+  },
+  "8068": {
+    "needs": "Zul'Gurub"
+  },
+  "8069": {
+    "needs": "Zul'Gurub"
+  },
+  "8070": {
+    "needs": "Zul'Gurub"
+  },
+  "8071": {
+    "needs": "Zul'Gurub"
+  },
+  "8072": {
+    "needs": "Zul'Gurub"
+  },
+  "8073": {
+    "needs": "Zul'Gurub"
+  },
+  "8074": {
+    "needs": "Zul'Gurub"
+  },
+  "8075": {
+    "needs": "Zul'Gurub"
+  },
+  "8076": {
+    "needs": "Zul'Gurub"
+  },
+  "8077": {
+    "needs": "Zul'Gurub"
+  },
+  "8078": {
+    "needs": "Zul'Gurub"
+  },
+  "8079": {
+    "needs": "Zul'Gurub"
+  },
+  "8101": {
+    "needs": "Zul'Gurub"
+  },
+  "8102": {
+    "needs": "Zul'Gurub"
+  },
+  "8103": {
+    "needs": "Zul'Gurub"
+  },
+  "8104": {
+    "needs": "Zul'Gurub"
+  },
+  "8106": {
+    "needs": "Zul'Gurub"
+  },
+  "8107": {
+    "needs": "Zul'Gurub"
+  },
+  "8108": {
+    "needs": "Zul'Gurub"
+  },
+  "8109": {
+    "needs": "Zul'Gurub"
+  },
+  "8110": {
+    "needs": "Zul'Gurub"
+  },
+  "8111": {
+    "needs": "Zul'Gurub"
+  },
+  "8112": {
+    "needs": "Zul'Gurub"
+  },
+  "8113": {
+    "needs": "Zul'Gurub"
+  },
+  "8116": {
+    "needs": "Zul'Gurub"
+  },
+  "8117": {
+    "needs": "Zul'Gurub"
+  },
+  "8118": {
+    "needs": "Zul'Gurub"
+  },
+  "8119": {
+    "needs": "Zul'Gurub"
+  },
+  "8141": {
+    "needs": "Zul'Gurub"
+  },
+  "8142": {
+    "needs": "Zul'Gurub"
+  },
+  "8143": {
+    "needs": "Zul'Gurub"
+  },
+  "8144": {
+    "needs": "Zul'Gurub"
+  },
+  "8145": {
+    "needs": "Zul'Gurub"
+  },
+  "8146": {
+    "needs": "Zul'Gurub"
+  },
+  "8147": {
+    "needs": "Zul'Gurub"
+  },
+  "8148": {
+    "needs": "Zul'Gurub"
+  },
+  "8183": {
+    "needs": "Zul'Gurub"
+  },
+  "8184": {
+    "needs": "Zul'Gurub"
+  },
+  "8185": {
+    "needs": "Zul'Gurub"
+  },
+  "8186": {
+    "needs": "Zul'Gurub"
+  },
+  "8187": {
+    "needs": "Zul'Gurub"
+  },
+  "8188": {
+    "needs": "Zul'Gurub"
+  },
+  "8189": {
+    "needs": "Zul'Gurub"
+  },
+  "8190": {
+    "needs": "Zul'Gurub"
+  },
+  "8191": {
+    "needs": "Zul'Gurub"
+  },
+  "8192": {
+    "needs": "Zul'Gurub"
+  },
+  "8196": {
+    "needs": "Zul'Gurub"
+  },
+  "8201": {
+    "needs": "Zul'Gurub"
+  },
+  "8227": {
+    "needs": "Zul'Gurub"
+  },
+  "8243": {
+    "needs": "Zul'Gurub"
+  },
+  "8246": {
+    "needs": "Zul'Gurub"
+  },
+  "8288": {
+    "needs": "Blackwing Lair"
+  },
+  "8301": {
+    "after": 8288,
+    "needs": "Blackwing Lair"
+  },
+  "8302": {
+    "after": 8301,
+    "needs": "Blackwing Lair"
+  },
+  "8303": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8305": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8519": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8544": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8555": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8556": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8557": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8558": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8559": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8560": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8561": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8562": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8575": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8576": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8577": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8578": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8579": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8584": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8585": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8586": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8587": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8592": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8593": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8594": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8595": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8596": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8597": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8598": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8599": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8602": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8603": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8606": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8620": {
+    "needs": "Ahn'Qiraj+Blackwing Lair+Molten Core+Onyxia's Lair"
+  },
+  "8621": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8622": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8623": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8624": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8625": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8626": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8627": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8628": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8629": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8630": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8631": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8632": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8633": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8634": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8637": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8638": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8639": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8640": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8641": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8655": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8656": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8657": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8658": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8659": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8660": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8661": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8662": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8663": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8664": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8665": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8666": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8667": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8668": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8669": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8689": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8690": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8691": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8692": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8693": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8694": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8695": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8696": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8697": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8698": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8699": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8700": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8701": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8702": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8703": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8704": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8705": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8706": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8707": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8708": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8709": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8710": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8711": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8712": {
+    "needs": "Ahn'Qiraj/Ruins of Ahn'Qiraj+Ruins of Ahn'Qiraj"
+  },
+  "8728": {
+    "needs": "Ahn'Qiraj+Blackwing Lair+Molten Core+Onyxia's Lair"
+  },
+  "8729": {
+    "needs": "Ahn'Qiraj+Blackwing Lair+Molten Core+Onyxia's Lair"
+  },
+  "8730": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8733": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8734": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8735": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8736": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8741": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8742": {
+    "needs": "Ahn'Qiraj+Blackwing Lair+Molten Core+Onyxia's Lair"
+  },
+  "8743": {
+    "needs": "Ahn'Qiraj+Blackwing Lair+Molten Core+Onyxia's Lair"
+  },
+  "8745": {
+    "needs": "Ahn'Qiraj+Blackwing Lair+Molten Core+Onyxia's Lair"
+  },
+  "8747": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8748": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8749": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8750": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8751": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8752": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8753": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8754": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8755": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8756": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8757": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8758": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8759": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8760": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8761": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8764": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8765": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8766": {
+    "needs": "Ahn'Qiraj+Ahn'Qiraj/Ruins of Ahn'Qiraj"
+  },
+  "8784": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8789": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8790": {
+    "needs": "Ahn'Qiraj+Blackwing Lair"
+  },
+  "8791": {
+    "needs": "Ruins of Ahn'Qiraj"
+  },
+  "8801": {
+    "needs": "Ahn'Qiraj"
+  },
+  "8802": {
+    "needs": "Ahn'Qiraj"
+  },
+  "9023": {
+    "needs": "Ruins of Ahn'Qiraj+Zul'Gurub"
+  },
+  "9034": {
+    "needs": "Naxxramas"
+  },
+  "9036": {
+    "needs": "Naxxramas"
+  },
+  "9037": {
+    "needs": "Naxxramas"
+  },
+  "9038": {
+    "needs": "Naxxramas"
+  },
+  "9039": {
+    "needs": "Naxxramas"
+  },
+  "9040": {
+    "needs": "Naxxramas"
+  },
+  "9041": {
+    "needs": "Naxxramas"
+  },
+  "9042": {
+    "needs": "Naxxramas"
+  },
+  "9043": {
+    "needs": "Naxxramas"
+  },
+  "9044": {
+    "needs": "Naxxramas"
+  },
+  "9045": {
+    "needs": "Naxxramas"
+  },
+  "9046": {
+    "needs": "Naxxramas"
+  },
+  "9047": {
+    "needs": "Naxxramas"
+  },
+  "9048": {
+    "needs": "Naxxramas"
+  },
+  "9049": {
+    "needs": "Naxxramas"
+  },
+  "9050": {
+    "needs": "Naxxramas"
+  },
+  "9054": {
+    "needs": "Naxxramas"
+  },
+  "9055": {
+    "needs": "Naxxramas"
+  },
+  "9056": {
+    "needs": "Naxxramas"
+  },
+  "9057": {
+    "needs": "Naxxramas"
+  },
+  "9058": {
+    "needs": "Naxxramas"
+  },
+  "9059": {
+    "needs": "Naxxramas"
+  },
+  "9060": {
+    "needs": "Naxxramas"
+  },
+  "9061": {
+    "needs": "Naxxramas"
+  },
+  "9068": {
+    "needs": "Naxxramas"
+  },
+  "9069": {
+    "needs": "Naxxramas"
+  },
+  "9070": {
+    "needs": "Naxxramas"
+  },
+  "9071": {
+    "needs": "Naxxramas"
+  },
+  "9072": {
+    "needs": "Naxxramas"
+  },
+  "9073": {
+    "needs": "Naxxramas"
+  },
+  "9074": {
+    "needs": "Naxxramas"
+  },
+  "9075": {
+    "needs": "Naxxramas"
+  },
+  "9077": {
+    "needs": "Naxxramas"
+  },
+  "9078": {
+    "needs": "Naxxramas"
+  },
+  "9079": {
+    "needs": "Naxxramas"
+  },
+  "9080": {
+    "needs": "Naxxramas"
+  },
+  "9081": {
+    "needs": "Naxxramas"
+  },
+  "9082": {
+    "needs": "Naxxramas"
+  },
+  "9083": {
+    "needs": "Naxxramas"
+  },
+  "9084": {
+    "needs": "Naxxramas"
+  },
+  "9086": {
+    "needs": "Naxxramas"
+  },
+  "9087": {
+    "needs": "Naxxramas"
+  },
+  "9088": {
+    "needs": "Naxxramas"
+  },
+  "9089": {
+    "needs": "Naxxramas"
+  },
+  "9090": {
+    "needs": "Naxxramas"
+  },
+  "9091": {
+    "needs": "Naxxramas"
+  },
+  "9092": {
+    "needs": "Naxxramas"
+  },
+  "9093": {
+    "needs": "Naxxramas"
+  },
+  "9095": {
+    "needs": "Naxxramas"
+  },
+  "9096": {
+    "needs": "Naxxramas"
+  },
+  "9097": {
+    "needs": "Naxxramas"
+  },
+  "9098": {
+    "needs": "Naxxramas"
+  },
+  "9099": {
+    "needs": "Naxxramas"
+  },
+  "9100": {
+    "needs": "Naxxramas"
+  },
+  "9101": {
+    "needs": "Naxxramas"
+  },
+  "9102": {
+    "needs": "Naxxramas"
+  },
+  "9103": {
+    "needs": "Naxxramas"
+  },
+  "9104": {
+    "needs": "Naxxramas"
+  },
+  "9105": {
+    "needs": "Naxxramas"
+  },
+  "9106": {
+    "needs": "Naxxramas"
+  },
+  "9107": {
+    "needs": "Naxxramas"
+  },
+  "9108": {
+    "needs": "Naxxramas"
+  },
+  "9109": {
+    "needs": "Naxxramas"
+  },
+  "9110": {
+    "needs": "Naxxramas"
+  },
+  "9111": {
+    "needs": "Naxxramas"
+  },
+  "9112": {
+    "needs": "Naxxramas"
+  },
+  "9113": {
+    "needs": "Naxxramas"
+  },
+  "9114": {
+    "needs": "Naxxramas"
+  },
+  "9115": {
+    "needs": "Naxxramas"
+  },
+  "9116": {
+    "needs": "Naxxramas"
+  },
+  "9117": {
+    "needs": "Naxxramas"
+  },
+  "9118": {
+    "needs": "Naxxramas"
+  },
+  "9120": {
+    "needs": "Naxxramas"
+  },
+  "9208": {
+    "needs": "Zul'Gurub"
+  },
+  "9209": {
+    "needs": "Zul'Gurub"
+  },
+  "9210": {
+    "needs": "Zul'Gurub"
+  },
+  "9230": {
+    "needs": "Naxxramas"
+  },
+  "9232": {
+    "needs": "Naxxramas"
+  },
+  "9233": {
+    "needs": "Naxxramas"
+  },
+  "9234": {
+    "needs": "Naxxramas"
+  },
+  "9235": {
+    "needs": "Naxxramas"
+  },
+  "9236": {
+    "needs": "Naxxramas"
+  },
+  "9237": {
+    "needs": "Naxxramas"
+  },
+  "9238": {
+    "needs": "Naxxramas"
+  },
+  "9239": {
+    "needs": "Naxxramas"
+  },
+  "9240": {
+    "needs": "Naxxramas"
+  },
+  "9241": {
+    "needs": "Naxxramas"
+  },
+  "9242": {
+    "needs": "Naxxramas"
+  },
+  "9243": {
+    "needs": "Naxxramas"
+  },
+  "9244": {
+    "needs": "Naxxramas"
+  },
+  "9245": {
+    "needs": "Naxxramas"
+  },
+  "9246": {
+    "needs": "Naxxramas"
+  },
+  "9251": {
+    "needs": "Ahn'Qiraj+Naxxramas"
+  },
+  "9257": {
+    "after": 9251,
+    "needs": "Ahn'Qiraj+Naxxramas"
+  },
+  "9269": {
+    "after": 9251,
+    "needs": "Ahn'Qiraj+Naxxramas"
+  },
+  "9270": {
+    "after": 9251,
+    "needs": "Ahn'Qiraj+Naxxramas"
+  },
+  "9271": {
+    "after": 9251,
+    "needs": "Ahn'Qiraj+Naxxramas"
+  }
+}

@@ -1,5 +1,17 @@
 # What's new
 
+## Unreleased
+
+- What next shows your route as numbered stops in travel order, with up to 10 ranked
+  alternative starts you can expand, and "Start the route here" to rebuild the trip from one.
+- New Preparation view on Dungeons and Raids: each quest's prerequisite chain, what's done,
+  where to pick up the next step, keys and items to bring, and a prep trip. What next offers
+  "Prepare for" dungeons near your level.
+- Zones shows a recommended hearth for each character, chosen by the most quest XP nearby,
+  and says whether moving your hearth saves time.
+- Quest rewards that need a raid no longer count as upgrades until the character has access.
+- Companion addon 1.13.0 records active raid lockouts at level 60.
+
 ## 1.64.0
 
 - Equipment > Preferences: set upgrade preferences for each character and slot. Main hand one-hand or two-hand and weapon types, off hand shield, weapon or held item, armour "heaviest available" (mail from 40 for shamans and hunters, plate from 40 for warriors and paladins), and ranged types. Each is Prefer (non-matching upgrades count for less but still show when clearly better) or Strict (non-matching upgrades are hidden). Upgrades, Where to go, Dungeons, Raids and quest rewards all use them.

@@ -1105,12 +1105,24 @@ def preference_factor(prefs, cls, level, sid, info):
     return 1 if match else 0 if pref.get("mode") == "strict" else PREFERENCE_FACTOR
 
 
+def quest_rules(sv_dir, db):
+    """Planner and ZoneXP share the same QuestieDB for one refresh."""
+    import raidquests
+    import voidquest
+    if not isinstance(getattr(db, "_forever_rules", None), tuple):
+        db._forever_rules = (voidquest.rules(addon_file(sv_dir, "VoidQuest", "ForeverRules.lua")),
+                             raidquests.load(addon_file(sv_dir, "VoidQuest", "ForeverRaidQuests.lua")))
+    return db._forever_rules
+
+
 class Planner:
     """Loads the addon data once; then .candidates() and .upgrades() per character."""
 
-    def __init__(self, sv_dir, completed=None):
+    def __init__(self, sv_dir, completed=None, lockouts=None):
+        self.lockouts = lockouts or {}
         self.sv_dir = sv_dir
         self.db = QuestieDB(sv_dir)
+        self.raid_rules, self.raid_quests = quest_rules(sv_dir, self.db)
         self.zones = zone_names(sv_dir)
         # AtlasLoot only adds dungeon drops: without it, quests, zones and
         # quest rewards still work.
@@ -1126,6 +1138,14 @@ class Planner:
             if d["name"] not in ("World Bosses",) and not d["name"].startswith("Quest Rewards")}
         self.completed = completed_quests(sv_dir) if completed is None else completed
         self._reward_ids = None
+
+    def reward_needs(self, who, quest_id):
+        if quest_id not in getattr(self, "raid_quests", {}):
+            return ""
+        import raidquests
+        return raidquests.missing(self.raid_quests, quest_id,
+                                  self.completed.get(who, set()), getattr(self, "lockouts", {}).get(who),
+                                  getattr(self, "raid_rules", {}))
 
     def _gear(self, item_id):
         info = self.db.item(item_id)
@@ -1171,7 +1191,7 @@ class Planner:
                 continue
             for quest_id in info["quest_rewards"]:
                 q = self.db.quest(quest_id)
-                if not q or quest_id in done:
+                if not q or quest_id in done or self.reward_needs(who, quest_id):
                     continue
                 qlevel = q.get("level") or q.get("req_level") or 0
                 if qlevel <= 0 or not (level - 3 <= qlevel <= level + ahead):
@@ -1470,8 +1490,7 @@ class ZoneXP:
         self.db = db or QuestieDB(sv_dir)
         self.zones = zones if zones is not None else zone_names(sv_dir)
         support = addon_file(sv_dir, "QuestieDB", "support", "Forever")
-        import voidquest
-        self.rules = voidquest.rules(addon_file(sv_dir, "VoidQuest", "ForeverRules.lua"))
+        self.rules, self.raid_quests = quest_rules(sv_dir, self.db)
         self.base_xp = {}
         for name in ("xpDB-classic.lua", "xpDB-traces.lua"):     # traces win
             for qid, lvl, xp in _lua_pairs(os.path.join(support, "QuestXP", name),
@@ -1612,7 +1631,8 @@ class ZoneXP:
 
     def plan_route(self, cls, race, level, done, in_log, pace=None, where=None,
                    rewards=None, above=3, stops=5, budget=240, finished=None,
-                   journey=None, skills=None, reputations=None, spells=None, factions=None):
+                   journey=None, skills=None, reputations=None, spells=None, factions=None, first=None,
+                   tasks=None, lockouts=None):
         """What to do next, as a route of stops: each stop is a cluster of
         quests close together in one zone, picked for the most XP per hour
         (your own quest times from `pace`, travel to it from where the last
@@ -1633,8 +1653,29 @@ class ZoneXP:
         and their entries carry "ready": True. `journey(pos, hub)` may
         return a travel plan, legacy minutes or None. Only an actual plan
         is attached to the hub as "journey" for directions."""
+        if tasks is not None:
+            # A preparation trip must cover all open steps, including zero-XP
+            # attunements at the level cap. Do not simulate completing pickups.
+            pending = self._hubs(tasks)
+            route = []
+            while pending:
+                for hub in pending:
+                    hub["zone"] = self.zone_name(hub["zone_id"])
+                    hub["travel"] = self._travel(where, hub, journey)
+                best = min(pending, key=lambda h: (h["travel"], h["zone_id"], h["x"], h["y"]))
+                pending.remove(best)
+                best.update(xp=sum(e["xp"] for e in best["quests"]),
+                            minutes=sum(e["minutes"] for e in best["quests"]), unlocks=[])
+                route.append(best)
+                if hasattr(journey, "accept"):
+                    journey.accept(best)
+                where = (best["zone_id"], best["x"], best["y"])
+            return {"stops": route, "others": []}
         self.quests()
-        rewards = rewards or {}
+        import raidquests
+        gates = getattr(self, "raid_quests", {})
+        rewards = {i: gain for i, gain in (rewards or {}).items()
+                   if not raidquests.missing(gates, i, done, lockouts, getattr(self, "rules", {}))}
         if getattr(self, "rules", None):
             self = self.route_view(in_log, skills, reputations, spells, factions)
         todo, counted = self._open_quests(cls, race, level, done, above)
@@ -1644,6 +1685,9 @@ class ZoneXP:
         follow = self.needed_by()
         used = set()
         route, others, elapsed = [], [], 0.0
+        chosen = False
+        if isinstance(first, dict):
+            first = first.get("key")
         pos = where
         # Quests done inside an instance (their own zone is one) aren't
         # outdoor stops, even where the giver or a drop sits outside.
@@ -1740,7 +1784,13 @@ class ZoneXP:
                 and any(e.get("ready") for e in h["quests"]) else (1, -h["score"])))
             best = scored[0]
             if turn == 0:
-                others = scored[1:4]
+                for hub in scored:
+                    # Ranking and centroids can change after a refresh.
+                    hub["key"] = (hub["zone_id"], tuple(sorted(q["id"] for q in hub["quests"])))
+                selected = next((h for h in scored if h["key"] == first), None)
+                if selected:
+                    best, chosen = selected, True
+                others = [h for h in scored if h is not best][:10]
             best["quests"].sort(key=lambda e: (e["status"] != "log", -e["xp"]))
             route.append(best)
             if hasattr(journey, "accept"):
@@ -1754,7 +1804,8 @@ class ZoneXP:
             elapsed += best["minutes"] + best["travel"]
             if elapsed >= budget:
                 break
-        return {"stops": route, "others": others, "dungeon": dungeon, "blocked": blocked}
+        return {"stops": route, "others": others, "chosen": chosen,
+                "dungeon": dungeon, "blocked": blocked}
 
     STOP_MINUTES = 45        # most quest time in one stop (besides the log)
     HUB_RADIUS = 15          # map percent: quests this close are one stop

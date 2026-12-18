@@ -229,6 +229,21 @@ def collect_quest_progress(fas):
     return out
 
 
+def collect_lockouts(fas):
+    """Only recorded raid names and future reset timestamps. No raid IDs."""
+    out = {}
+    now = time.time()
+    for who, c in _companion_chars(fas).items():
+        rows = c.get("raidLockouts")
+        if isinstance(rows, dict):
+            current = {name: reset for name, reset in rows.items()
+                       if isinstance(name, str) and type(reset) in (int, float)
+                       and now < reset <= now + 31 * 86400}
+            if current:
+                out[who] = current
+    return out
+
+
 def partial_quest_logs(fas):
     """A clean scan clears the marker, including after same-second retries."""
     result = {}
@@ -1984,6 +1999,7 @@ def _load_all(sv_dir):
         "quest_logs": collect_quest_logs(sv_dir, questie),
         "quest_progress": collect_quest_progress(fas),
         "quest_partial": partial_quest_logs(fas),
+        "lockouts": collect_lockouts(fas),
         "quest_spots": collect_quest_spots(fas),
         "gathering": gathering.observations(_load(sv_dir, "VoidGather.lua").get("VoidGatherDB")),
         "levels": collect_levels(fas),

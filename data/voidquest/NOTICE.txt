@@ -20,3 +20,4 @@ Because of these, this addon is free software under the GNU General Public Licen
 Thank you to all of them.
 
 ForeverRules.lua converted from aaronduncan73/voidquest 2990f8c (GPL-3.0). Rules generated from VoidDB by vq-rules.
+ForeverRaidQuests.lua converted by tools/make_raidquests.py from https://github.com/aaronduncan73/voidquest at 2990f8caa7ff40ef63df23dcef992b9be804341b (GPL-3.0). Generated from VoidDB. Includes explicit chain links from the source comments.

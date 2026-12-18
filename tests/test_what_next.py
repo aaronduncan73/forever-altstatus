@@ -119,3 +119,29 @@ class WhatNext(unittest.TestCase):
             self.assertEqual(self.zx._travel(self.pos, h, self.plan), self.zx.ZONE_CHANGE)
             self.assertFalse(self.plan.directions(h))
             search.assert_not_called()
+
+    def test_ten_starts_forced_fourth_then_suggested(self):
+        zx = self.zx
+        ids = set(range(1, 15))
+        zx.instances, zx.parent, zx._needed_by = set(), {}, {}
+        zx._all = {i: dict(zone=i, name=str(i), level=10) for i in ids}
+        zx.quests = lambda: []
+        zx._open_quests = lambda *_: ({}, set())
+        zx.xp_at = lambda i, _: 1000 * (16 - i)
+        zx.quest_places = lambda i: {"do": (i, 42, 50, ""), "end": None, "start": None}
+        args = ("Mage", "Human", self.level, set(), ids)
+        zx.raid_quests = {1: {"needs": "Molten Core"}}
+        default = zx.plan_route(*args)
+        self.assertEqual(zx.plan_route(*args, rewards={1: 999}), default)
+        allowed = zx.plan_route(*args, rewards={1: 999}, lockouts={"Molten Core": 9999999999})
+        self.assertEqual(allowed["stops"][0]["quests"][0]["upgrade"], 999)
+        self.assertEqual(len(default["others"]), 10)
+        self.assertEqual([h["zone_id"] for h in default["others"]], list(range(2, 12)))
+        selected = default["others"][3]
+        custom = zx.plan_route(*args, first=selected)
+        self.assertTrue(custom["chosen"])
+        self.assertEqual(custom["stops"][0]["key"], selected["key"])
+        self.assertEqual(custom["stops"][1]["zone_id"], 1)
+        self.assertNotIn(selected["key"], [h["key"] for h in custom["others"]])
+        self.assertEqual(zx.plan_route(*args, first=None), default)
+        self.assertEqual(zx.plan_route(*args, first=("gone", ())), default)

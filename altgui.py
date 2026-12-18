@@ -630,6 +630,8 @@ class RichLinks:
                     widget.tag_bind(tag, "<Leave>", self.leave)
                     self.bound.add(tag)
                 tags += ("link", tag)
+            if len(part) > 3:
+                tags += (part[3],)
             widget.insert("end", text, tags)
         widget.tag_add("hang", "1.0", "end")
         widget.configure(state="disabled")
@@ -3345,12 +3347,15 @@ def launch(sv_dir, session=None):
                 else:
                     parts.append(("\t%s %s\n" % (verbs.get(kind, ""), name), "dim"))
         if q["rewards"]:
+            needs = plan.reward_needs(who, quest_id) if plan else ""
             parts.append(("\nRewards\n", "sub"))
+            if needs:
+                parts.append(("Reward needs " + needs + " · excluded from upgrades.\n", "bad"))
             for item_id in sorted(q["rewards"], key=lambda i: -((upgrade_row(who, i)
                                                                   or {}).get("gain") or 0)):
                 parts.append(("\t", ""))
                 parts.append((item_name(item_id), "", ("item", item_id)))
-                r = upgrade_row(who, item_id) if who else None
+                r = upgrade_row(who, item_id) if who and not needs else None
                 if r:
                     parts.append(("  +%.1f upgrade (%s)" % (r["gain"], r["slot"]), "gain"))
                 parts.append(("\n", ""))
@@ -3457,7 +3462,7 @@ def launch(sv_dir, session=None):
         """Questie's data for where to train, loaded on first use."""
         if planner.get("obj") is None and gearplan:
             try:
-                planner["obj"] = gearplan.Planner(sv_dir, completed=loaded.get("completed"))
+                planner["obj"] = new_quest_planner()
             except Exception:
                 errlog.note()
                 return None
@@ -3616,6 +3621,14 @@ def launch(sv_dir, session=None):
         rich_text(text, parts + hint[1])
         text.tag_remove("hang", "1.0", "end")
 
+    route_first, route_expanded = {}, defaultdict(set)
+
+    def choose_start(who, first):
+        if who in by_name:
+            route_first[char_key(who)] = first
+            nav["stack"].pop()
+            open_next(who)
+
     def open_next(who):
         """A route of quest stops for `who`'s next couple of hours."""
         row = by_name.get(who)
@@ -3647,16 +3660,31 @@ def launch(sv_dir, session=None):
                                             .items() if v == 1},
                                   journey=journeys_for_route, skills=prof_rows.get(who),
                                   reputations=reps.get(who), spells=row.get("known_spells"),
-                                  factions=factions)
+                                  factions=factions, first=route_first.get(char_key(who)),
+                                  lockouts=loaded.get("lockouts", {}).get(who))
         except Exception as err:
             errlog.note()
             rich_text(text, [("What next for %s\n" % who, "head"),
                              ("Could not plan a route: %s\n" % err, "bad")])
             return
         parts = [("What next for %s\n" % who, "head")]
+
+        def nearby_instances():
+            # Never include a dungeon the character cannot enter by faction.
+            entries = [e for e in dungeon_list() if can_enter(e, who) and
+                       e["levels"][1] - 3 <= row["level"] <= e["levels"][2] + 3]
+            if row["level"] >= 57:
+                entries.extend(instanceref.raid_entries(the_journal(), plan.dungeons))
+            if entries:
+                parts.append(("\nInstance preparation\n", "sub"))
+                for e in entries:
+                    parts.append(("Prepare for " + e["name"] + "\n", "link",
+                                  ("call", partial(open_prep, who, e))))
+
         if row["level"] >= gearplan.MAX_LEVEL:
             parts.append(("%s is level %d: quests give no XP now.\n" % (who, row["level"]),
                           "dim"))
+            nearby_instances()
             rich_text(text, parts)
             return
         stops = route["stops"]
@@ -3708,6 +3736,7 @@ def launch(sv_dir, session=None):
             parts.append(("\nNo quests to plan: nothing in the log and nothing to take "
                           "up to level %d.\n" % (row["level"] + zone_above()), ""))
             dungeon_note()
+            nearby_instances()
             rich_text(text, parts)
             return
         minutes = sum(h["minutes"] + h["travel"] for h in stops)
@@ -3717,60 +3746,18 @@ def launch(sv_dir, session=None):
             format(xp, ","), gearplan.levels_worth(row["level"], row.get("xp") or 0, xp)),
             "dim"))
 
-        def stop_title(n, h):
-            head = "%s%s %.0f,%.0f" % ("%d. " % n if n else "", h["zone"], h["x"], h["y"])
-            return head, "%d quest%s, about %d min%s, %s XP/hr" % (
-                len(h["quests"]), "" if len(h["quests"]) == 1 else "s",
-                round(h["minutes"] + h["travel"]),
-                " with %d min getting there" % round(h["travel"]) if h["travel"] >= 3
-                else "", format(int(h["rate"]), ","))
-
-        for n, h in enumerate(stops, 1):
-            head, line = stop_title(n, h)
-            parts.append(("\n" + head, "sub"))
-            how = []
-            if h.get("journey"):
-                try:
-                    how = journeys_for_route.directions(h)
-                except Exception:
-                    errlog.note()  # a missing landmark must not hide the route
-                if how:
-                    stop = (h["x"], h["y"], h["journey"])
-                    parts.append(("  Map", "link", ("call", lambda zone=h["zone"], s=stop:
-                                  open_outdoor(zone, who=who, stop=s))))
-            parts.append(("\n" + line + "\n", "dim"))
-            if how:
-                parts.append((" ".join(how) + "\n", "directions"))
-            for e in h["quests"]:
-                parts.append(("\t", ""))
-                parts.append((e["name"], "", ("quest", e["id"])))
-                bits = ["%d" % e["level"]]
-                if e.get("ready"):
-                    ready = "probably done, hand in" if uncertain else "done, hand in"
-                    bits.append(ready + (" to %s" % e["to"] if e["to"] else ""))
-                elif e["status"] == "log":
-                    bits.append("in the log" + (", hand in to %s" % e["to"] if e["to"] else ""))
-                elif e["from"]:
-                    bits.append("from %s" % e["from"])
-                parts.append(("  (%s)" % ", ".join(bits), "dim"))
-                parts.append(("  %s XP" % format(e["xp"], ","), ""))
-                if e["upgrade"]:
-                    parts.append(("  +%.1f upgrade" % e["upgrade"], "gain"))
-                if e["hard"]:
-                    parts.append(("  harder", "bad"))
-                parts.append(("\n", ""))
-            if h["unlocks"]:
-                parts.append(("\tLeads on to: ", "dim"))
-                for i, (qid, name) in enumerate(h["unlocks"][:6]):
-                    parts.append((", " if i else "", "dim"))
-                    parts.append((name, "", ("quest", qid)))
-                parts.append(("\n", ""))
+        import routeui
+        owner = char_key(who)
+        if route.get("chosen"):
+            parts.append(("\nRoute starts at %s (your choice) · " % routeui.title(stops[0]), "sub"))
+            parts.append(("Back to the suggested route\n", "link", ("call", partial(choose_start, who, None))))
+        else:
+            route_first.pop(owner, None)
+        routeui.stops(parts, route, journeys_for_route, uncertain, partial(open_outdoor, who=who))
         dungeon_note()
-        if route["others"]:
-            parts.append(("\nOther good places to start\n", "sub"))
-            for h in route["others"]:
-                head, line = stop_title(0, h)
-                parts.append(("\t%s: %s\n" % (head, line), "dim"))
+        nearby_instances()
+        routeui.alternatives(parts, text, route["others"], route_expanded[owner],
+                             partial(choose_start, who), uncertain)
         record = taxi.get(who)
         flights = ("using the %d flight points %s has learned" % (len(record[0]), who)
                    if record else "assuming every flight point is known until %s opens a "
@@ -3975,11 +3962,14 @@ def launch(sv_dir, session=None):
             parts.append(("Nothing in the chain can be picked up yet.\n", "dim"))
         return parts
 
+    def new_quest_planner():
+        return gearplan.Planner(sv_dir, completed=loaded.get("completed"), lockouts=loaded.get("lockouts"))
+
     def quest_planner():
         """Questie's data (gearplan.Planner), read on first use."""
         if planner.get("obj") is None and gearplan:
             try:
-                planner["obj"] = gearplan.Planner(sv_dir, completed=loaded.get("completed"))
+                planner["obj"] = new_quest_planner()
             except Exception:
                 errlog.note()
                 return None
@@ -4836,7 +4826,7 @@ def launch(sv_dir, session=None):
             try:
                 if planner["obj"] is None:
                     say("Reading AtlasLoot and Questie data...")
-                    planner["obj"] = gearplan.Planner(sv_dir, completed=loaded.get("completed"))
+                    planner["obj"] = new_quest_planner()
                 plan = planner["obj"]
                 if planner.get("itemdb") is None:
                     say("Checking the foreverbuilds item database...")
@@ -4997,6 +4987,60 @@ def launch(sv_dir, session=None):
     zone_note.pack(side="top", fill="x")
     zone_note.bind("<Configure>", lambda e: zone_note.configure(
         wraplength=max(200, e.width - 12)))
+    hearth_line = ttk.Frame(zone_box)
+    hearth_line.pack(side="top", fill="x")
+    hearth_map = ttk.Button(hearth_line, text="Map")
+    hearth_note = ttk.Label(hearth_line, anchor="w", padding=(2, 3), justify="left")
+    hearth_note.pack(side="left", fill="x", expand=True)
+    hearth_note.bind("<Configure>", lambda e: hearth_note.configure(wraplength=max(160, e.width - 12)))
+    hearth_cache = {}
+
+    def show_hearth(who, row):
+        import hearth
+        zx = zone_state["obj"]
+        plan = planner["obj"]
+
+        def display(result):
+            hearth_map.pack_forget()
+            if isinstance(result, str):
+                hearth_note.configure(text=result)
+                return
+            text, zone, pin = result
+            hearth_note.configure(text=text)
+            hearth_map.configure(command=partial(open_outdoor, zone, who=who, stop=pin))
+            hearth_map.pack(side="right", before=hearth_note, padx=4)
+
+        if who in hearth_cache:
+            display(hearth_cache[who])
+            return
+        loading = "Comparing inns near the most remaining quest XP…"
+        hearth_cache[who] = loading
+        display(loading)
+        done = plan.completed.get(who, set())
+        log = quest_logs.get(who, set())
+        finished = {i for i, state in (quest_progress.get(who) or {}).items() if state == 1}
+        context = log, prof_rows.get(who), reps.get(who), row.get("known_spells"), factions
+        journey = quest_journey(zx, row, who)
+
+        def publish(result):
+            if zone_state["obj"] is zx:
+                hearth_cache[who] = result
+                if focus["zones"] == who:
+                    display(result)
+
+        def work():
+            result = "Recommended hearth unavailable · no mapped quest XP within two levels."
+            try:
+                hub = hearth.richest(zx.route_view(*context), row, done, log, finished)
+                if hub:
+                    result = hearth.recommend(hub, journey, plan) or "No reachable friendly inn found."
+            except Exception:
+                errlog.note()
+                result = "Unable to compare inns."
+            root.after(0, publish, result)
+
+        threading.Thread(target=work, daemon=True).start()
+
     zone_split = ttk.PanedWindow(zone_box, orient="vertical")
     remember_split("zones", zone_split)
     zone_split.pack(side="top", fill="both", expand=True)
@@ -5087,6 +5131,8 @@ def launch(sv_dir, session=None):
     def show_zones(who=None):
         who = who or zone_picked()
         focus["zones"] = who
+        hearth_note.configure(text="")
+        hearth_map.pack_forget()
         zone_tab.clear()
         zone_quests.clear()
         zone_rows.clear()
@@ -5105,6 +5151,7 @@ def launch(sv_dir, session=None):
             errlog.note()
             zone_note.configure(text="Could not read Questie's quest data: %s" % err)
             return
+        show_hearth(who, row)
         ups, up_note = zone_upgrades(who)
         names = set(xp) | set(ups or {})
         total = 0
@@ -6100,7 +6147,7 @@ def launch(sv_dir, session=None):
             err = None
             try:
                 if planner["obj"] is None:
-                    planner["obj"] = gearplan.Planner(sv_dir, completed=loaded.get("completed"))
+                    planner["obj"] = new_quest_planner()
                 if zone_state["obj"] is None:
                     zone_state["obj"] = gearplan.ZoneXP(sv_dir, db=planner["obj"].db,
                                                         zones=planner["obj"].zones, notes=quest_book)
@@ -6380,6 +6427,9 @@ def launch(sv_dir, session=None):
     dj_loot_tab.frame.pack(fill="both", expand=True)
 
     # Quests
+    prep_box, prep_text = dj_text(dj_pages)
+    dj_pages.add(prep_box, text="Preparation")
+    prep_box.bind("<Map>", lambda _: show_preparation(picked_entry()))
     dj_quest_page = ttk.Frame(dj_pages)
     dj_pages.add(dj_quest_page, text="Quests")
     dj_quest_split = ttk.PanedWindow(dj_quest_page, orient="vertical")
@@ -6992,6 +7042,8 @@ def launch(sv_dir, session=None):
         show_overview(e)
         show_bosses(e)
         show_quests(e)
+        if dj_pages.select() == str(prep_box):
+            show_preparation(e)
         if changed:
             map_state["personal"] = None
             dj_edit.set(False)
@@ -7680,6 +7732,98 @@ def launch(sv_dir, session=None):
                      panel_max=4)
 
     # ---- Quests -----------------------------------------------------------------
+    def show_preparation(e):
+        people = dj_people()
+        if not e or not people:
+            rich_text(prep_text, [("Choose an instance and a character.", "dim")])
+            return
+        who = current_character()
+        render_preparation(prep_text, e, who if who in people else people[0])
+
+    def open_prep(who, e):
+        text = detail_window(("prep", who, e["name"]), "Prepare for " + e["name"],
+                             lambda: open_prep(who, e))
+        if text is not None:
+            render_preparation(text, e, who, build=True)
+
+    def render_preparation(text, e, who, build=False):
+        import preparation
+        import routeui
+        row = by_name.get(who)
+        plan = quest_planner()
+        zx = quest_zone_xp()
+        parts = [(f"{e['name']} · {who}\n", "head")]
+        if not build:
+            parts.append(("Choose a different character in the list on the left.\n", "dim"))
+        if not row or zx is None or plan is None or not can_enter(e, who):
+            parts.append(("This faction cannot enter." if not can_enter(e, who) else
+                          "Preparation needs a character and QuestieDB quest data.", "bad"))
+            rich_text(text, parts)
+            return
+        done = plan.completed.get(who, set())
+        log = quest_logs.get(who, set())
+        finished = {i for i, status in (quest_progress.get(who) or {}).items() if status == 1}
+        view = zx.route_view(log, prof_rows.get(who), reps.get(who), row.get("known_spells"), factions)
+        prep = preparation.guide(view, e, row, done, log, finished, bags.get(who), equipment.get(who))
+        if build:
+            journey = quest_journey(view, row, who)
+            tasks = preparation.tasks(view, prep, row["level"], log, zone_pace())
+            route = view.plan_route(row["class"], row["race"], row["level"], done, log,
+                                    where=where_is(who), journey=journey, tasks=tasks)
+            if tasks:
+                parts.append(("Open outdoor steps · XP is for completing the quest. "
+                              "After logout or /reload, press F5 for the next steps.\n", "dim"))
+                routeui.stops(parts, route, journey, who in loaded.get("quest_partial", {}),
+                              partial(open_outdoor, who=who))
+            else:
+                parts.append(("No open outdoor steps with known locations. Check the chains below.\n", "dim"))
+        else:
+            parts.append(("Build a prep route\n", "link", ("call", partial(open_prep, who, e))))
+        parts.append(("\nKeys and items to bring\n", "sub"))
+        if not prep["items"]:
+            parts.append(("No key or quest item recorded for this run.\n", "dim"))
+        for item, label, status in prep["items"]:
+            parts.append((label, "", ("item", item)) if item else (label, ""))
+            parts.append(("  " + status + "\n", "dim"))
+        if e.get("raid") == "BARROW":
+            parts.append(("Optional door · Check the shard and reputation requirements in game. "
+                          "The second quest lists 2 Arcanite Bars, a Greater Eternal Essence "
+                          "and an Intricate Filigree.\n", "dim"))
+        if not prep["paths"]:
+            parts.append(("\nNo applicable quest chains recorded.\n", "dim"))
+        journal_quests = {q["id"]: q for q in (e.get("fdj") or {}).get("quests", ())}
+        for target, steps in prep["paths"]:
+            parts.append(("\n" + steps[-1][1] + "\n", "sub"))
+            for i, name, state, either in steps:
+                prefix = ("One of · " if either else "") + ("✓ " if state == "done" else "")
+                parts.append((f"{prefix}{name}  #{i}", "", ("quest", i)))
+                parts.append(("  " + state + "\n", "gain" if state in ("done", "available now") else "dim"))
+                if i not in prep["actions"]:
+                    continue
+                action, spot = prep["actions"][i]
+                if spot:
+                    zone, x, y = spot[:3]
+                    person = spot[3] if len(spot) > 3 else ""
+                    label = view.zone_name(zone)
+                    pin = (x, y, None, person or name, "Preparation")
+                    parts.append(("    " + action + " · " + (person + ", " if person else "") +
+                                  f"{label} {x:.0f},{y:.0f}  ", ""))
+                    parts.append(("Map\n", "link", ("call", partial(open_outdoor, label, who=who, stop=pin))))
+                elif action == "Inside instance":
+                    parts.append(("    Continue inside the instance.\n", "dim"))
+                else:
+                    # Item drops such as The Unsent Letter have no outdoor giver.
+                    hint = journal_quests.get(i, {}).get({"Pick up": "pickup", "Objective": "objective",
+                                                          "Hand in": "turnin"}.get(action))
+                    if hint:
+                        parts.append(("    " + hint + "\n", "dim"))
+                        continue
+                    detail = view.db.quest_details(i, view.zones) or {}
+                    places = detail.get("starts" if action == "Pick up" else "ends") or []
+                    label = ", ".join(filter(None, places[0][2:4])) if places and action != "Objective" else ""
+                    parts.append((f"    {action} · {label or 'location unconfirmed'} · no map pin\n", "dim"))
+        rich_text(text, parts)
+
     def quest_state(q, who):
         """(status text, sort key, style) for one character."""
         plan = planner.get("obj")
@@ -12788,6 +12932,7 @@ def launch(sv_dir, session=None):
         zone_state.pop("atlas", None)
         zone_state["pace"] = None
         zone_state["cache"].clear()
+        hearth_cache.clear()
         zone_state["tried"].clear()
         planner["catalog"] = None
         planner["results"].clear()        # and gear, and levels
@@ -12803,7 +12948,7 @@ def launch(sv_dir, session=None):
                 reopen()
             elif key[0] in ("world", "setup"):
                 reopen()
-            elif key[0] in ("sets", "char", "next", "training", "trainer", "recipe_source", "rank", "reputation"):
+            elif key[0] in ("sets", "char", "next", "prep", "training", "trainer", "recipe_source", "rank", "reputation"):
                 # A logout may change both standings and learned ranks.
                 person = key[2] if key[0] == "reputation" else key[1]
                 if person and person not in by_name:
