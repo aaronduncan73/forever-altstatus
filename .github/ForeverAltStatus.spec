@@ -8,7 +8,11 @@ import os
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, os.pardir))
 ICON = os.path.join(ROOT, "ForeverAltStatus.ico")
-HIDDEN = ["raidquests", "hearth", "preparation", "routeui", "gearsets", "gathering", "levelling", "maplayers", "accounts", "altgui", "altdata", "gearplan", "wowhead", "armory", "ahprice", "altstatus",
+HIDDEN = ["appcore", "tab_market", "tab_reputation", "tab_bags", "tab_items",
+          "tab_professions", "tab_characters", "tab_equipment", "details", "tab_zones",
+          "tab_dungeons", "tab_legacy", "navigation", "helpui", "artworkui",
+          "settingsui", "searchui",
+          "commands", "snapshot", "raidquests", "hearth", "preparation", "routeui", "gearsets", "gathering", "levelling", "maplayers", "accounts", "altgui", "altdata", "gearplan", "wowhead", "armory", "ahprice", "altstatus",
           "voidquest", "travel", "outdoor", "carryover", "companion", "gamecasc", "mapdb", "gamemaps",
           "strategies", "strategyui", "worldmap", "defaultstrategies", "tabpark", "routeorder", "notemarkup",
           "legacy", "legacydata", "legacyui", "safefile", "gearprefs", "capabilities", "updater", "mapview", "shortestpath", "services", "skillup", "whatstraining", "questnotes", "questnotesui",

@@ -1,0 +1,74 @@
+"""One window's menus, keyboard bindings and searchable actions."""
+from dataclasses import dataclass
+from typing import Callable
+
+import search
+
+
+@dataclass
+class Command:
+    id: str
+    label: str
+    handler: Callable
+    aliases: tuple = ()
+    shortcut: str = ""
+    enabled: Callable = lambda: True
+
+
+class Registry:
+    def __init__(self, root):
+        self.root = root
+        self.actions = {}
+        self.menus = {}
+
+    def add(self, id, label, handler, *, aliases=(), shortcut="", keys=(), enabled=lambda: True):
+        if id in self.actions:
+            raise ValueError("Duplicate command " + id)
+        action = Command(id, label, handler, aliases, shortcut, enabled)
+        self.actions[id] = action
+        for key in keys:
+            self.root.bind(key, lambda event, name=id: self.run(name))
+        return action
+
+    def run(self, id):
+        action = self.actions.get(id)
+        if action and action.enabled():
+            return action.handler()
+
+    def clear(self, menu):
+        for id in self.menus.pop(menu, []):
+            self.actions.pop(id, None)
+        menu.delete(0, "end")
+
+    def menu(self, menu, id, *, label, command=None, kind="command", index="end",
+             aliases=(), accelerator="", keys=(), enabled=None, **options):
+        """Tk sets check/radio variables before calling the handler. Mirror that
+        behaviour when the same command is invoked from search or a shortcut."""
+        if enabled is None:
+            def enabled():
+                return options.get("state") != "disabled" and command is not None
+
+        def invoke():
+            if kind == "checkbutton":
+                var = options["variable"]
+                var.set(not var.get())
+            elif kind == "radiobutton":
+                options["variable"].set(options["value"])
+            return command()
+
+        action = self.add(id, label, invoke, aliases=aliases, shortcut=accelerator,
+                          keys=keys, enabled=enabled)
+        self.menus.setdefault(menu, []).append(id)
+        if accelerator:
+            options["accelerator"] = accelerator
+        if command:
+            options["command"] = lambda: command() if action.enabled() else None
+        if index == "end":
+            menu.add(kind, label=label, **options)
+        else:
+            menu.insert(index, kind, label=label, **options)
+
+    def matches(self, query):
+        entries = ((a.id, " ".join((a.label, *a.aliases, a.shortcut)).strip())
+                   for a in self.actions.values() if a.enabled())
+        return [(id, self.actions[id].label) for id, _ in search.rank(query, entries, 15)]

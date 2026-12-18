@@ -1,5 +1,11 @@
 # What's new
 
+## Unreleased
+
+- Behind the scenes: the main window code is split into one file per tab, with one owner
+  for refreshes and timers. Nothing should look different.
+- Ctrl+K search also finds menu commands, tabs, What next and the raids.
+
 ## 1.65.0
 
 - What next shows your route as numbered stops in travel order, with up to 10 ranked
