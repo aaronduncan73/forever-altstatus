@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.65.0
 
 - What next shows your route as numbered stops in travel order, with up to 10 ranked
   alternative starts you can expand, and "Start the route here" to rebuild the trip from one.
