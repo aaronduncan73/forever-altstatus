@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.63.0
 
 - Settings, roles, profession plans, stat weights and personal notes now save safely. A failed save no longer wipes the file: your change stays in the window with a warning and a Retry save button, and closing asks before discarding it. A damaged settings file falls back to its last good copy.
 - Pressing F5 with What next open now refreshes it with the new data (for example a new level).
