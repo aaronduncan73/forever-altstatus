@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.66.1
 
 - Behind the scenes: quest routing, equipment upgrades, map drawing and journey planning
   moved into small, tested packages. Journey planning is about twice as fast. Empty routes
