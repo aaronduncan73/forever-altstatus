@@ -1,0 +1,353 @@
+"""Dungeon routes for the DungeonTab controller."""
+import dungeonshare
+import errlog
+import gamemaps
+import journal
+import os
+import re
+import routeorder
+import strategies
+import threading
+from tkinter import filedialog, messagebox, ttk
+import altgui
+from floorrender import FloorRender
+
+
+class DungeonRoutes:
+    """DungeonTab operations on the same window-owned state."""
+
+    def request_game_floors(self, j, name):
+        requests = j.game_requests
+        if not self.app.game_addons or name not in gamemaps.FLOORS or name in requests:
+            return
+        requests.add(name)    # avoid duplicate requests during resize
+
+        def loaded(floors):
+            if j is not self.dungeon_state.get("journal") or requests is not j.game_requests:
+                return
+            if self.map_source_pick.instate(["pressed"]) or self.variant_pick.instate(["pressed"]):
+                self.app.callbacks.after(80, lambda: loaded(floors))
+                return
+            before = j.source(name)
+            j.replace_game_floors(name, floors or [])
+            self.map_state["key"] = None
+            e = self.picked_entry()
+            if e and e["name"] == name:
+                if j.source(name) != before:
+                    self.map_state["personal"] = None
+                    self.dj_edit.set(False)
+                    self.dj_floor.set("")
+                self.show_map(e)
+
+        reference = j.source_floors(name, "journal")
+        self.app.request_map(lambda maps: maps.floors(name, reference), loaded)
+
+    def show_map(self, e):
+        j = self.the_journal()
+        have = j.sources(e["name"]) if j else []
+        self.map_source_pick.configure(values=[label for _key, label in have])
+        used = j.source(e["name"]) if j else None
+        keys = [key for key, _label in have]
+        if used in keys:
+            self.map_source_pick.current(keys.index(used))
+        else:
+            self.map_source_pick.set("")
+        self.map_source_pick.configure(state="readonly" if have else "disabled")
+        floors = j.floors(e["name"]) if j else []
+        labels = []
+        for n, f in enumerate(floors, 1):
+            labels.append("Floor %d%s" % (n, ": " + f["label"] if f["label"] else ""))
+        self.dj_floor_pick.configure(values=labels)
+        self.strategy_floor.configure(values=labels, state="readonly" if labels else "disabled")
+        if labels and self.dj_floor.get() not in labels:
+            self.dj_floor.set(labels[0])
+        if not labels:
+            self.dj_floor.set("")
+        self.draw_map()
+
+    def current_floor(self):
+        values = list(self.dj_floor_pick.cget("values") or ())
+        try:
+            return values.index(self.dj_floor.get()) + 1
+        except ValueError:
+            return 1
+
+    def own_route(self, name, floor):
+        routes = self.route_entry(name).get("routes") or {}
+        return routes.get(str(floor))
+
+    def select_route_step(self, _event):
+        steps = self.map_state.get("steps", ())
+        index = self.route_step.current()
+        if 0 <= index < len(steps):
+            leg = steps[index]
+            self.map_state["step"] = index
+            if leg["floor"] > len(self.dj_floor_pick.cget("values")):
+                return
+            self.dj_floor_pick.current(leg["floor"] - 1)
+            self.draw_map()
+
+    def estimate_route(self, j, name, floor):
+        key = name, floor, j.source(name)
+        if key in j._routes:
+            return j._routes[key]
+        # Snapshot both inputs on Tk. A late Game load or a source change
+        # must not mix one picture's grid with another picture's stops.
+        img = j.floor_image(name, floor)
+        job = j, key, id(img)
+        if job not in self.trace_jobs:
+            suggested = j.stops(name, floor)
+            recorded = routeorder.recorded(name, key[2], floor, suggested)
+            if recorded:
+                j._routes[key] = recorded
+                return recorded
+            points = [(x, y) for x, y, _ in suggested]
+            if len(points) < 2:
+                j._routes[key] = []
+                return []
+            self.trace_jobs.add(job)
+
+            def worker():
+                try:
+                    legs = journal.trace(journal.build_grid(img), points)
+                except Exception:
+                    errlog.note()
+                    legs = []
+                self.app.callbacks.after(0, finished, legs)
+
+            def finished(legs):
+                self.trace_jobs.discard(job)
+                if j._images.get(key) is not img:
+                    return  # invalidated by a cache rebuild
+                j._routes[key] = legs
+                if (j is self.the_journal() and self.dungeon_state["picked"] == name and
+                        self.current_floor() == floor and j.source(name) == key[2]):
+                    self.draw_map()
+
+            threading.Thread(target=worker, daemon=True).start()
+        return []
+
+    def draw_map(self, _event=None):
+        FloorRender(self).draw()
+
+    def map_point(self, event):
+        box = self.map_state.get("box")
+        if not box:
+            return None
+        x0, y0, w, h = box
+        x, y = (event.x - x0) / w, (event.y - y0) / h
+        if 0 <= x <= 1 and 0 <= y <= 1:
+            return (round(x, 4), round(y, 4))
+        return None
+
+    def map_click(self, event):
+        if not self.dj_edit.get():
+            return
+        e = self.picked_entry()
+        p = self.map_point(event)
+        if not e or not p or not self.selected_personal(e):
+            return
+        routes = self.route_entry(e["name"]).setdefault("routes", {})
+        routes.setdefault(str(self.current_floor()), []).append(list(p))
+        self.save_notes_soon()
+        self.draw_map()
+
+    def map_undo(self, _event=None):
+        e = self.picked_entry()
+        if not e or not self.dj_edit.get() or not self.selected_personal(e):
+            return
+        routes = self.route_entry(e["name"]).get("routes") or {}
+        stops = routes.get(str(self.current_floor()))
+        if stops:
+            stops.pop()
+            self.save_notes_soon()
+            self.draw_map()
+
+    def main_personal(self, e):
+        """Is a route of your own picked on the instance's main map (the one
+        strategy files carry routes for)?"""
+        j = self.the_journal()
+        return bool(j) and self.map_state.get("personal") == (
+            e["name"], j.main_source(e["name"]),
+            self.note_entry(e["name"]).get("active_route", "My route"))
+
+    def selected_personal(self, e):
+        return self.map_state.get("personal") == (e["name"], self.map_source(e["name"]),
+                                             self.route_entry(e["name"]).get("active_route", "My route"))
+
+    def reset_route(self):
+        e = self.picked_entry()
+        if not e or not self.selected_personal(e) or not messagebox.askyesno(
+                "Clear this floor", "Remove the drawn stops on this floor of the selected route?", parent=self.app.root):
+            return
+        routes = self.route_entry(e["name"]).get("routes") or {}
+        routes.pop(str(self.current_floor()), None)
+        self.save_notes_soon()
+        self.draw_map()
+
+    def pick_boss_from_map(self, name, strategy=False):
+        e = self.picked_entry()
+        if not e or not name or (not strategy and self.dj_edit.get()):
+            return
+        self.dungeon_state["boss"] = name
+        self.show_bosses(e)
+        if strategy:
+            j = self.the_journal()
+            if j:
+                floors = [i for i in range(1, len(j.floors(e["name"])) + 1)
+                          if any(p["name"] == name for p in strategies.map_bosses(j, e["name"], i))]
+                if floors and self.current_floor() not in floors:
+                    self.strategy_floor.current(floors[0] - 1)
+            self.draw_map()
+        else:
+            self.dj_pages.select(self.dj_boss_page)
+
+    # ---- Notes ------------------------------------------------------------------
+    def strategy_floors(self, entry):
+        j = self.the_journal()
+        return j.floors(entry["name"], j.main_source(entry["name"])) if j else []
+
+    def check_export_path(self, path):
+        from pathlib import Path
+        if Path(path).resolve() == (Path(altgui.HERE) / journal.NOTES_FILE).resolve():
+            raise ValueError("Choose an export file other than dungeon-notes.json.")
+
+    def exchange_route(self, export):
+        e = self.picked_entry()
+        if not e:
+            return
+        name = e["name"]
+        own = self.route_entry(name)
+        j = self.the_journal()
+        source = j.source(name) if j else None
+        pending = j and name in j.game_requests and name not in j.game_floors
+        floors = j.floors(name) if j else []
+        filters = [("Map route", "*.route.json"), ("JSON", "*.json")]
+        try:
+            if export:
+                if not self.selected_personal(e):
+                    return
+                doc = dungeonshare.pack_route(name, own, floors)
+                path = filedialog.asksaveasfilename(parent=self.app.root, filetypes=filters, defaultextension=".route.json",
+                    initialfile=re.sub(r"[^\w -]", "", name + " " + doc["name"]) + ".route.json")
+                if path:
+                    self.check_export_path(path)
+                    dungeonshare.write(path, doc, dungeonshare.validate_route)
+                return
+            path = filedialog.askopenfilename(parent=self.app.root, title="Import a named map route", filetypes=filters)
+            if not path:
+                return
+            if not self.flush_notes():
+                messagebox.showerror("Import route", "Save your current edits before importing.", parent=self.app.root)
+                return
+            doc = dungeonshare.read(path, dungeonshare.validate_route)
+            entry, label = dungeonshare.import_route(name, own, doc, floors)
+            if not messagebox.askokcancel("Import map route", "%s: %s (%d floors). Your other routes and notes are kept."
+                                          % (name, label, len(doc["routes"])), parent=self.app.root):
+                return
+            # The file picker can run Tk callbacks and finish a Game load.
+            # Keep a confirmed import on the original, verified picture.
+            updated = self.with_route_entry(name, source, entry)
+            if source and pending and j.wants_game(name):
+                updated[name]["map_source"] = source
+            self.store_notes(updated)
+            self.dungeon_state["notes"] = updated
+            self.map_state["personal"] = (name, source, label)
+            self.dj_edit.set(False)
+            self.show_map(e)
+        except (ValueError, OSError) as err:
+            messagebox.showerror("Map route", str(err), parent=self.app.root)
+
+    def apply_strategy(self, name, key, change):
+        """Flush typed edits before staging a set change against the latest instance."""
+        from copy import deepcopy
+        e = self.picked_entry()
+        if not e or e["name"] != name or self.note_entry(name)["active_strategy"] != key:
+            raise ValueError("Selection changed. Choose the set again.")
+        if not self.flush_notes():
+            raise OSError("Could not save current edits. They are still open.")
+        entry = deepcopy(self.note_entry(name))
+        result = change(entry)
+        route_label = None
+        if result is not None:
+            entry, route_label = result
+        updated = dict(self.notes())
+        updated[name] = entry
+        try:
+            self.store_notes(updated)
+        except OSError:
+            errlog.note()
+            raise
+        self.boss_card.clear()
+        self.dungeon_state.update(notes=updated)
+        self.load_notes_for(e)
+        self.show_bosses(e)
+        self.draw_map()
+        self.show_overview(e)
+        if route_label:
+            j = self.the_journal()
+            self.map_state["personal"] = (name, j.main_source(name) if j else None, route_label)
+            self.dj_edit.set(False)
+            self.draw_map()
+            self.dungeon_note.configure(text="Route added on the main map: " + route_label)
+
+    def export_strategy(self, notes_only=False):
+        e = self.picked_entry()
+        if not e:
+            self.dungeon_note.configure(text="Select a dungeon or raid to export.")
+            return
+        self.save_strategy()
+        self.run_notes.save()
+        name = e["name"]
+        own = self.note_entry(name)
+        self.dj_pages.select(self.strategy_page)
+        self.strategy_bar.cancel()
+        try:
+            floors = self.strategy_floors(e)
+            include = not notes_only and self.main_personal(e)
+            try:
+                doc = dungeonshare.pack(name, own, floors, include_routes=include)
+            except ValueError:
+                if not include or not own.get("routes"):
+                    raise
+                dungeonshare.pack(name, own, floors, include_routes=False)
+                self.strategy_bar.begin()
+                row = self.strategy_bar.row()
+                self.strategy_bar.buttons(row, "Export notes only", lambda: self.export_strategy(True))
+                ttk.Label(row, text="The selected route cannot be exported.").pack(side="left")
+                return
+            title = name + " - " + doc["set"]
+            filename = re.sub(r"[^\w -]", "", title) + ".strategy.json"
+
+            def write_file(path):
+                self.check_export_path(path)
+                self.save_strategy()
+                self.run_notes.save()
+                current = self.picked_entry()
+                if (not current or current["name"] != name or own is not self.note_entry(name)
+                        or own["active_strategy"] != doc["set"]):
+                    raise ValueError("Strategy changed. Start the export again.")
+                current_doc = dungeonshare.pack(name, own, self.strategy_floors(current),
+                                                include_routes=include and self.main_personal(current))
+                dungeonshare.write(path, current_doc)
+                self.strategy_bar.cancel()
+                self.dungeon_note.configure(text="Exported " + title)
+
+            self.strategy_bar.file_row(os.path.join(altgui.HERE, filename), write_file, export=True)
+        except (OSError, ValueError) as err:
+            self.strategy_bar.warn(str(err))
+
+    def import_strategy(self):
+        e = self.picked_entry()
+        if not e:
+            self.dungeon_note.configure(text="Select a destination dungeon or raid first.")
+            return
+        self.dj_pages.select(self.strategy_page)
+
+        def preview(path):
+            doc = dungeonshare.read(path)
+            if doc["dungeon"] != e["name"]:
+                raise ValueError("Select " + doc["dungeon"] + " to import this strategy.")
+            self.strategy_bar.preview(doc, self.strategy_floors(e))
+
+        self.strategy_bar.file_row("", preview)

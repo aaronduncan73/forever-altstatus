@@ -1,0 +1,439 @@
+"""Map visits with private callback state."""
+from pathlib import Path
+import errlog
+import gamemaps
+import gathering
+import instanceref
+import journal
+import maplayers
+import mapview
+import outdoor
+import tkinter as tk
+import travel
+import voidquest
+from tkinter import ttk
+import altgui
+
+
+class OutdoorRequest:
+    """Resolve the selected location and discard results after navigating away."""
+
+    def __init__(self, tab):
+        self.tab = tab
+
+    def run(self, zone=None, instance=None, who=None, pick=None, *, follow=None, stop=None):
+        self.zone = zone
+        self.instance = instance
+        self.who = who
+        self.pick = pick
+        self.follow = follow
+        self.stop = stop
+
+        self.addons = Path(self.tab.game_addons) if self.tab.game_addons else None
+        self.title = self.instance or self.zone
+        if not self.title:
+            return
+        if self.instance:
+            self.who = self.who or self.tab.app.dj_who.get() or None
+            if self.who not in self.tab.app.by_name:
+                self.who = None
+        map_key = ("outdoor", self.zone, self.instance, self.who, self.pick)
+        if self.stop:
+            map_key += (self.stop[3] if len(self.stop) > 3 else "quest", *self.stop[:2])
+        if self.follow:
+            map_key += (self.follow,)
+            previous = self.tab.map_follow.top(self.follow)
+            if previous and previous[0] != map_key:
+                self.tab.app.nav["stack"].pop()  # the whole list visit occupies one Back step
+        suffix = " — entrance map" if self.instance else " — outdoor map"
+        self.text = self.tab.app.detail_window(map_key, self.title + suffix,
+                             lambda: self.tab.open_outdoor(self.zone, self.instance, self.who, self.pick, follow=self.follow, stop=self.stop))
+        if self.text is None:
+            return
+        self.key = self.tab.app.nav["stack"][-1]
+        self.text.update_idletasks()
+        self.width = min(720, max(240, self.text.winfo_width() - 35))
+        self.preference = (self.tab.app.notes().get(self.instance) or {}).get("entrance_source") if self.instance else None
+
+        self.tab.app.rich_text(self.text, [(self.title + "\n", "head"), ("Loading map…", "dim")])
+        if self.instance:
+            self.tab.map_task(self.lookup, self.ready)
+        else:
+            self.ready(None)
+
+    def active(self):
+        return self.tab.app.nav["open"] and self.tab.app.nav["stack"] and self.tab.app.nav["stack"][-1] is self.key
+
+    def display(self, body, available, selected="outdoor"):
+        """Insert the source choice once, below the title, on the Tk thread."""
+        self.tab.app.rich_text(self.text, body)
+        if not available:
+            return
+        options = journal.ENTRANCE_SOURCES
+        picker = ttk.Combobox(self.text, state="readonly", width=18,
+                              values=[label for _, label in options])
+        picker.current(next(i for i, (value, _) in enumerate(options) if value == selected))
+
+        def switch(_event):
+            if not self.active():
+                return
+            source = options[picker.current()][0]
+            if source == selected and source == (self.preference or "outdoor"):
+                return
+            journal.set_entrance_source(self.tab.app.note_entry(self.instance), source)
+            self.tab.app.save_notes_soon()
+            self.tab.app.nav["stack"].pop()
+            self.tab.open_outdoor(self.zone, self.instance, self.who, self.pick, follow=self.follow)
+
+        picker.bind("<<ComboboxSelected>>", switch)
+        self.tab.app.atlas_widgets.append(picker)
+        self.text.configure(state="normal")
+        self.text.insert("2.0", "Map source  \n")
+        self.text.window_create("2.end", window=picker, pady=4)
+        self.text.configure(state="disabled")
+
+    def ready(self, result):
+        if not self.active():
+            return
+        available, sheet = result or (False, None)
+        if sheet:
+            from PIL import ImageTk
+            image, legend = sheet
+            body = [(self.instance + "\n", "head"), (journal.ATLAS_CREDIT + "\n", "dim"),
+                    ("\n", None), ("Entrance legend\n", "sub")]
+            for label, name in legend:
+                body.extend([((str(label) if label else "·") + "   ", "sub"), (name + "\n", None)])
+            self.display(body, True, "atlas")
+            self.text.tag_remove("hang", "1.0", "end")
+            self.text.outdoor_photo = ImageTk.PhotoImage(image, master=self.text)
+            self.text.configure(state="normal")
+            panel = ttk.Frame(self.text)
+            self.tab.app.atlas_widgets.append(panel)
+            picture = tk.Label(panel, image=self.text.outdoor_photo, bd=0, highlightthickness=0)
+            picture.pack()
+
+            def load(done):
+                def original():
+                    found = journal.atlas_maps(self.instance, entrance=True)[0]
+                    return journal.open_floor(journal.atlas_floor(*found))
+                self.tab.map_task(original, lambda img: done((img, (0, 0, 1, 1)) if img else None))
+
+            coords = self.tab.map_bar(panel, lambda: mapview.LargeMap(self.tab.app.root, self.instance, load, unit="Diagram %"))
+            mapview.track(picture, coords, lambda x, y: mapview.coordinates(
+                x, y, (0, 0, image.width, image.height)))
+            self.text.window_create("4.0", window=panel)
+            self.text.configure(state="disabled")
+            self.text.yview_moveto(0)
+            return
+        # Snapshot account state before computing positions on the worker.
+        row = self.tab.app.traveller(self.who, self.tab.app.by_name.get(self.who) or {})
+        note_spot = self.stop and len(self.stop) > 4 and self.stop[4] == "Quest notes"
+        route_to = self.who and (self.instance or note_spot)
+        start = self.tab.journey_position(self.who) if route_to else None
+        j = self.tab.app.the_journal() if self.instance else None
+        # Whose flight points to show: the instance's character, else the
+        # one picked in the Zones tab.
+        fp_who = self.who if self.who in self.tab.app.by_name else (self.tab.app.current_character() or self.tab.zone_picked())
+        fp_row = dict(self.tab.app.by_name.get(fp_who) or {})
+
+        def prepare():
+            om = travel.OpenMap(self.addons)
+            found = outdoor.entrances(j, self.addons, self.instance) if self.instance else []
+            index = self.pick
+            origin = self.tab.journey_start(om, row, start) if route_to else (None, "")
+            known = self.tab.known_fp(om, fp_who)
+            if index is None and len(found) > 1 and self.who:
+                index = self.tab.quickest_entrance(om, self.addons, row, origin[0], found, known)
+            index = index if index is not None and 0 <= index < len(found) else 0
+            mid, spot, source = found[index] if found else (outdoor.zone_id(self.zone), None, "")
+            others = [(i, f) for i, f in enumerate(found) if i != index]
+            goal = travel.to_world(mid, spot[0], spot[1]) if spot else None
+            directions = []
+            journey, side = None, 3
+            if self.stop and mid:
+                x, y, journey = self.stop[:3]
+                spot = (x / 100, y / 100, self.stop[3] if len(self.stop) > 3 else "Quest stop")
+                goal = travel.to_world(mid, spot[0], spot[1])
+                side = 2 if row.get("race") in altgui.gearplan.HORDE_RACES else 1
+                if note_spot and self.who and om and goal:
+                    journey, side = self.tab.outdoor_journey(om, self.addons, self.who, goal, spot[2],
+                                                    directions, row, origin)
+                elif journey:
+                    dest = spot[2] if len(self.stop) > 3 else self.zone
+                    directions = [(line + "\n", "directions")
+                                  for line in travel.describe(om, journey, dest)]
+            elif goal and self.who and om:
+                try:
+                    journey, side = self.tab.outdoor_journey(om, self.addons, self.who, goal, self.instance,
+                                                    directions, row, origin)
+                except Exception:
+                    errlog.note()
+            elif goal and not om:
+                directions.append(("Flight points and boats are missing (data/openmap).\n", None))
+            elif goal:
+                directions.append(("\nChoose a character in the Character list for directions.\n",
+                                   "dim"))
+            if side == 3 and known is not None and fp_row:
+                side = 2 if fp_row.get("race") in altgui.gearplan.HORDE_RACES else 1
+            return (om, mid, spot, source, others, goal, directions, journey, side, index,
+                    known, fp_who)
+
+        def prepared(data):
+            if not self.active():
+                return
+            if not data:
+                self.display([(self.title + "\n", "head"), ("Outdoor map unavailable.\n", "dim")], available)
+                return
+            OutdoorView(self, available).run(data)
+
+        self.tab.map_task(prepare, prepared)
+
+    def lookup(self):
+        found = journal.atlas_maps(self.instance, entrance=True)
+        if journal.entrance_source({"entrance_source": self.preference}, found) == "atlas":
+            return True, journal.entrance_sheet(found[0], self.width)
+        return bool(found), None
+
+class OutdoorView:
+    """Draw one outdoor result. A later visit has separate zoom and layer callbacks."""
+
+    def __init__(self, request, available):
+        self.request = request
+        self.available = available
+        self.tab = request.tab
+        self.text = request.text
+        self.zone = request.zone
+        self.instance = request.instance
+        self.who = request.who
+        self.follow = request.follow
+        self.addons = request.addons
+        self.width = request.width
+        self.stop = request.stop
+
+    def display(self, body):
+        self.request.display(body, self.available)
+
+    def active(self):
+        return self.request.active()
+
+    def run(self, data):
+        (self.om, self.map_id, self.spot, source, others, self.goal, directions, self.journey, self.side, self.pick,
+         self.known, self.fp_who) = data
+        self.zone_name = outdoor.ZONES.get(self.map_id, (self.zone or self.instance, None))[0]
+        parent = self.zone if self.zone in outdoor.PARENT_MAPS else None
+        self.parts = [(parent or self.zone_name, "head")]
+        if self.map_id in outdoor.ZONES:
+            continent = outdoor.ZONES[self.map_id][1][0]
+            import worldmap
+            if continent not in worldmap.NAMES:
+                continent = None
+            self.parts.append(("   ↑ " + worldmap.NAMES.get(continent, "World map"), "link",
+                          ("call", lambda: self.tab.up_to(continent, self.who or self.tab.zone_picked()))))
+        self.parts.append(("\n", None))
+        if self.request.preference == "atlas":
+            self.parts.append(("Atlas entrance unavailable. Showing the outdoor view.\n", "dim"))
+        if parent:
+            self.parts.append((f"Showing {self.zone_name}. This quest area has no separate map.\n", "dim"))
+        elif self.map_id not in outdoor.ZONES and (self.zone or self.spot):
+            self.parts.append(("No outdoor map available for this location.\n", "dim"))
+        if self.stop and self.spot:
+            self.parts.append(("%s • %.1f, %.1f (approximate approach)\n" %
+                          (self.spot[2], *self.stop[:2]), "dim"))
+            if len(self.stop) > 3:
+                credit = self.stop[4] if len(self.stop) > 4 else "Class trainer  ·  " + voidquest.CREDIT
+                self.parts.append((credit + "\n", "dim"))
+        elif self.spot:
+            self.parts.append(("%s entrance • %.1f, %.1f (%s)\n" %
+                          (self.instance, self.spot[0] * 100, self.spot[1] * 100, source), None))
+        elif self.instance:
+            self.parts.append(("No outdoor entrance coordinates found for this instance.\n", None))
+        for i, (other_map, other_spot, other_source) in others:
+            self.parts.append(("Also: %s %.1f, %.1f (%s)  " % (
+                outdoor.ZONES.get(other_map, ("?",))[0], other_spot[0] * 100, other_spot[1] * 100,
+                other_source), "dim"))
+            self.parts.append(("show this one\n", "link", ("call", lambda i=i: (
+                self.tab.app.nav["stack"].pop() if self.tab.app.nav["stack"] else None,
+                self.tab.open_outdoor(self.zone, self.instance, self.who, i, follow=self.follow)))))
+        self.parts.extend(directions)
+        if self.map_id in outdoor.ZONES:
+            self.parts.append(("Open interactive world map\n", "link", ("url", outdoor.web_map(self.map_id, self.spot))))
+        self.style = self.tab.map_style()
+
+        saved = self.tab.app.loaded.get("gathering", {})
+        skills = self.tab.app.prof_rows.get(self.fp_who) if self.fp_who in self.tab.app.by_name else None
+        self.kinds = gathering.selection(self.tab.app.settings, "outdoor", skills, gathering.available(saved))
+        self.enabled = maplayers.layers(self.tab.app.settings, "outdoor", self.kinds)
+        self.pins = self.tab.chart_characters(self.enabled)
+        self.features = maplayers.notes(self.tab.app.quest_book, self.map_id) if "notes" in self.enabled else ()
+        if "gathering" in self.enabled:
+            nodes = tuple(gathering.features(self.map_id, saved, skills, self.kinds))
+            self.features += nodes
+            span = gathering.ranges(self.map_id, saved, kinds=self.kinds)
+            labels = ", ".join(label for key, label in gathering.FILTERS.items() if key in self.kinds)
+            self.parts.append(((labels or "No types selected") + "\n", "dim"))
+            self.parts.append((f"VoidGather · {len(nodes)} spots · {span or 'no known requirements'}\n", "sub"))
+            if nodes:
+                self.parts.append(((self.fp_who if self.fp_who in self.tab.app.by_name else "No character") + "   ", None))
+                for key, label in (("red", "too low"), ("orange", "orange"), ("yellow", "yellow"),
+                                   ("green", "green"), ("grey", "grey"), ("unknown", "unknown")):
+                    self.text.tag_configure("g_" + key, foreground=gathering.COLOURS[key])
+                    self.parts.append(("● " + label + "  ", "g_" + key))
+                self.parts.append(("\n", None))
+        self.target = None
+        if self.stop and len(self.stop) > 4 and self.stop[4] == "Quest notes":
+            self.target = "notes"
+        elif self.instance:
+            self.target = "raids" if any(r[0] == self.instance for r in instanceref.RAIDS.values()) else "dungeons"
+
+        if self.map_id not in outdoor.ZONES:
+            self.display(self.parts)
+        elif self.style == "game" and self.tab.game_addons:
+            self.tab.app.rich_text(self.text, self.parts + [("Loading game map…\n", "dim")])
+            def map_loaded(image):
+                if not self.active():
+                    return
+                if image is None:
+                    self.fallback()
+                else:
+                    self.show(image, image.info.get("map_style") == "game")
+
+            self.tab.request_map(lambda maps: self.render("game", maps), map_loaded)
+        else:
+            self.fallback()
+
+    def render(self, selected, maps=None, size=None):
+        if size is None:
+            size = self.width
+        return travel.draw_map(self.addons, self.om, self.map_id, size, self.goal, self.spot[2] if self.stop and self.spot else self.instance or "",
+                               self.journey, self.side, style=selected, game_maps=maps, known=self.known,
+                               pins=self.pins, enabled=self.enabled, features=self.features, target_layer=self.target)
+
+    def show(self, image, ready):
+        if not self.active():
+            return
+        if image is None:
+            self.display(self.parts + [("No map could be drawn for this zone.\n", "dim")])
+            return
+        from PIL import ImageTk
+        self.text.outdoor_photo = ImageTk.PhotoImage(image, master=self.text)
+        actual = self.legend(image)
+
+        self.text.tag_configure("fp_a", foreground=travel.FACTION_COLOUR[1])
+        self.text.tag_configure("fp_h", foreground=travel.FACTION_COLOUR[2])
+        self.text.tag_configure("fp_n", foreground=travel.FACTION_COLOUR[3])
+        self.text.configure(state="normal")
+        self.text.insert("end", "Map style  ")
+        styles = [("clean", "Clean (drawn)")]
+        if self.tab.terrain_ready(self.addons):
+            styles.append(("terrain", "Terrain (painted)"))
+        picker = ttk.Combobox(self.text, state="readonly", width=21)
+
+        def update_styles(available):
+            if not self.active() or not picker.winfo_exists():
+                return
+            if available:
+                styles.append(("game", "Game (in-game map)"))
+            picker.configure(values=[label for _, label in styles])
+            picker.current(next((i for i, (value, _) in enumerate(styles) if value == actual), 0))
+
+        def restyle(_event=None):
+            chosen = styles[picker.current()][0]
+            if self.active() and (chosen != self.style or chosen != actual):
+                self.tab.set_map_style(chosen)
+                self.tab.app.nav["stack"].pop()
+                self.tab.open_outdoor(self.zone, self.instance, self.who, self.pick, follow=self.follow, stop=self.stop)
+
+        update_styles(ready)
+        picker.bind("<<ComboboxSelected>>", restyle)
+        self.text.window_create("end", window=picker)
+        self.text.insert("end", "\n")
+        panel = ttk.Frame(self.text)
+        self.tab.app.atlas_widgets.extend((picker, panel))
+        picture = tk.Label(panel, image=self.text.outdoor_photo, bd=0, highlightthickness=0)
+        picture.pack()
+
+        def redraw(person=self.who):
+            if self.active():
+                self.tab.app.hide_tip()
+                self.tab.app.nav["stack"].pop()
+                self.tab.open_outdoor(self.zone, self.instance, person, self.pick, follow=self.follow, stop=self.stop)
+
+        def point(event, click=False):
+            pin = maplayers.hit(image, event.x, event.y)
+            nearby = maplayers.nearby(image, event.x, event.y)
+            quest = next((item.quest for item in nearby if item.quest), None)
+            picture.configure(cursor="hand2" if pin or quest else "arrow")
+            if pin and click:
+                self.tab.app.choose_character(pin.name, follow=False)
+                self.tab.app.select_row(self.tab.app.chars_tab, pin.name)
+                redraw(pin.name)
+            elif pin:
+                self.tab.app.show_tip(event, [pin.hint()])
+            elif quest and click:
+                self.tab.app.hide_tip()
+                self.tab.app.open_quest(quest)
+            elif nearby:
+                self.tab.app.show_tip(event, list(dict.fromkeys(item.label for item in nearby)))
+            else:
+                self.tab.app.hide_tip()
+
+        zone_bounds = outdoor.ZONES[self.map_id][1]
+
+        def large():
+            self.tab.app.hide_tip()
+
+            def load(done):
+                def build():
+                    maps = gamemaps.local(self.addons, altgui.HERE) if actual == "game" else None
+                    # Redraw the original layers at source scale, not a stretched drawer bitmap.
+                    bounds = image.info["bounds"]
+                    span = (bounds[4] - bounds[2]) / (zone_bounds[4] - zone_bounds[2])
+                    wide = min(3600, max(1800, round(1024 * span)))
+                    result = self.render(actual, maps, wide)
+                    return (result, mapview.zone_box(result.info["bounds"], zone_bounds)) if result else None
+                self.tab.map_task(build, done)
+            mapview.LargeMap(self.tab.app.root, self.zone_name, load)
+
+        coords = self.tab.map_bar(panel, large)
+        normalised = mapview.zone_box(image.info["bounds"], zone_bounds)
+        mapview.track(picture, coords, lambda x, y: mapview.coordinates(
+            x, y, (0, 0, image.width, image.height), normalised), point)
+        picture.bind("<Leave>", lambda e: self.tab.app.hide_tip())
+        picture.bind("<Button-1>", lambda e: point(e, True))
+        picture.bind("<MouseWheel>", lambda e: self.text.yview_scroll(-3 if e.delta > 0 else 3, "units"))
+        self.tab.map_controls(panel, "outdoor", redraw, self.kinds)
+        self.text.window_create("end", window=panel)
+        self.text.configure(state="disabled")
+        if self.style != "game" and self.tab.game_addons:
+            self.tab.request_map(lambda maps: maps.available(self.map_id), update_styles)
+
+    def fallback(self):
+        self.tab.app.rich_text(self.text, self.parts + [("Drawing map…\n", "dim")])
+        self.tab.map_task(lambda: self.render("clean" if self.style == "game" else self.style),
+                 lambda image: self.show(image, False))
+
+    def legend(self, image):
+        actual = image.info.get("map_style", "clean")
+        caption = {"terrain": "Terrain from OpenMap", "game": "Game map from WoW Forever",
+                   "clean": "Drawn from OpenMap's open map data"}[actual]
+        if image.info.get("schematic"):
+            caption = "Airship docks · zone coordinates (%) · no coastline data"
+        if actual != self.style:
+            caption += f" ({self.style.title()} unavailable, showing Clean)"
+        legend = []
+        if "flights" in self.enabled:
+            legend += [("●", "fp_a"), ("●", "fp_h"), ("●", "fp_n"),
+                       (" flight points (Alliance, Horde, both)  ", None)]
+        for key, label in (("boats", "■ boats and zeppelins"), ("notes", "■ quest notes")):
+            if key in self.enabled and (key != "notes" or any(f.quest for f in self.features)):
+                legend.append((label + "  ", "fp_a" if key == "notes" else None))
+        if {"dungeons", "raids"} & self.enabled:
+            legend.append(("◆ instances  ", None))
+        if self.goal and (not self.target or self.target in self.enabled):
+            legend.append(("★ " + (self.spot[2] if self.stop and self.spot else "entrance") + "  ", None))
+        if self.journey and "route" in self.enabled:
+            legend.append(("cyan walk  ", None))
+        if image.info.get("unknown_fp"):
+            legend.append((f"○ unlearned by {self.fp_who}", None))
+        self.display(self.parts + [(caption + " • north up\n", None)] + legend + [("\n", None)])
+        return actual

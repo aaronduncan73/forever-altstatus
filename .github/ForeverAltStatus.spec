@@ -8,7 +8,12 @@ import os
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, os.pardir))
 ICON = os.path.join(ROOT, "ForeverAltStatus.ico")
-HIDDEN = ["appcore", "tab_market", "tab_reputation", "tab_bags", "tab_items",
+HIDDEN = ["mainwindow", "detailspanel", "routepanel", "floorrender", "dungeonloot",
+          "dungeonquests", "dungeonroutes", "dungeonindex", "gearcompare",
+          "gearresults", "marketchart", "zonemaps", "questdetails",
+          "worldview", "outdoorview",
+          "trainerdetails",
+          "appcore", "tab_market", "tab_reputation", "tab_bags", "tab_items",
           "tab_professions", "tab_characters", "tab_equipment", "details", "tab_zones",
           "tab_dungeons", "tab_legacy", "navigation", "helpui", "artworkui",
           "settingsui", "searchui",

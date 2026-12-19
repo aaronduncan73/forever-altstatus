@@ -1,0 +1,554 @@
+"""Gear results for the EquipmentTab controller."""
+import datetime as dt
+import errlog
+import threading
+import tkinter as tk
+from collections import defaultdict
+import altgui
+
+
+class GearResults:
+    """EquipmentTab operations on the same window-owned state."""
+
+    def rescore_all(self):
+        """New weights: drop the old scores, re-score whoever is showing."""
+        self.planner["results"].clear()
+        who = self.picked_character()
+        if who:
+            self.show_upgrades(who)
+            self.find_upgrades()
+
+    def layout_upgrade_columns(self, one_slot):
+        """With one slot picked, Slot and Replaces would say the same thing on
+        every row, so hide them and share their room out."""
+        tree = self.upgrade_tab.tree
+        two = self.upgrade_view["two"]
+        shown = ["Upgrade", "Req", "Gain"] + (["2nd role"] if two else []) + ["Source"]
+        if not one_slot:
+            shown = ["Slot"] + shown + ["Replaces"]
+        tree.configure(displaycolumns=shown)
+        total = max(tree.winfo_width(), 420) - 4
+        fixed = {"Req": self.app.px(52), "Gain": self.app.px(62)}
+        if two:
+            fixed["2nd role"] = 78
+        if one_slot:
+            share = {"Upgrade": 0.45, "Source": 0.55}
+        else:
+            fixed["Slot"] = 66
+            share = {"Upgrade": 0.34, "Source": 0.36, "Replaces": 0.30}
+        spare = total - sum(fixed.values())
+        for column, width in fixed.items():
+            tree.column(column, width=width)
+        for column, part in share.items():
+            tree.column(column, width=int(spare * part))
+
+    def show_upgrades(self, who):
+        self.upgrade_tab.clear()
+        self.upgrade_details.clear()
+        self.places_tab.clear()
+        self.place_rows.clear()
+        self.app.set_place_text([("Select a place under Where to go to see why it is worth "
+                         "going: the upgrades there and, for quests, the quests that "
+                         "give them and the XP on offer. Double-click a place for "
+                         "all of it in the details panel. Click an item or a quest for its "
+                         "details.\n\n", ""), (self.DATA_NOTE, "dim")])
+        row = self.app.by_name.get(who)
+        if not altgui.gearplan or not altgui.wowhead:
+            self.upgrade_note.configure(text="Needs gearplan.py and wowhead.py next to this script.")
+            self.upgrade_button.state(["disabled"])
+            return
+        if not row:
+            return
+        cls = row["class"]
+        self.role_pick.configure(values=altgui.gearplan.roles_for(cls))
+        role = self.role_for(who, cls)
+        self.role_var.set(role)
+        role2 = self.role2_for(who, cls)
+        self.role2_pick.configure(values=[self.NO_ROLE] + [r for r in altgui.gearplan.roles_for(cls)
+                                                 if r != role])
+        self.role2_var.set(role2 or self.NO_ROLE)
+        self.upgrade_view["two"] = bool(role2)
+        self.layout_upgrade_columns(self.slot_var.get() != "All slots")
+        ahead = self.levels_ahead()
+        done = self.planner["results"].get((who, role, ahead))
+        if not done:
+            self.upgrade_note.configure(
+                text="Press Find upgrades to check quest rewards, dungeon and raid drops up "
+                     "to level %d. The first time it fetches item stats from Wowhead (a "
+                     "minute or two); after that it is instant." % (row["level"] + ahead))
+            return
+        all_rows, places, stamp = done
+        # A second role: its gain for each item, and items only it wants.
+        second, gain2, all_rows = self._second_role(who, role2, ahead, all_rows)
+
+        kind = self.SOURCE_KINDS.get(self.source_var.get())
+
+        all_rows = self._filter_sources(kind, all_rows)
+
+        slot = self.slot_var.get()
+        if slot == "All slots":
+            rows, per = [], defaultdict(int)
+            for r in all_rows:                # best five per slot (and role)
+                per[(r["slot"], r.get("second_only"))] += 1
+                if per[(r["slot"], r.get("second_only"))] <= 5:
+                    rows.append(r)
+        else:
+            rows = [r for r in all_rows if r["slot"] == slot][:20]
+        main_rows = [r for r in all_rows if not r.get("second_only")]
+        if slot == "All slots":
+            places = self.places_from(main_rows, self.by_zone_var.get())
+        else:
+            places = self.places_from([r for r in main_rows if r["slot"] == slot],
+                                 self.by_zone_var.get(), both_hands=True)
+        self._show_gear_rows(rows, who, gain2, role2)
+
+        self._show_source_rows(places)
+
+        self.upgrade_tab.descending["Gain"] = False
+        self.upgrade_tab.sort("Gain")
+        self.places_tab.descending["Total gain"] = False
+        self.places_tab.sort("Total gain")
+        self.layout_upgrade_columns(slot != "All slots")
+        shown = ("the best 5 per slot" if slot == "All slots"
+                 else "the top %d for %s" % (len(rows), slot))
+        if slot != "All slots" and rows:
+            shown += ", replacing %s" % (
+                (self.app.equipment.get(who, {}).get("slots", {}).get(rows[0]["slot_id"]) or
+                 {}).get("name", "nothing")
+                if slot not in ("Finger", "Trinket") else "the weaker one")
+        note = ("%d upgrades for %s as %s up to level %d (showing %s), checked %s. "
+                % (len({r["item"] for r in all_rows}), who, role, row["level"] + ahead, shown, stamp))
+        if self.planner.get("obj") is not None and who not in self.planner["obj"].completed:
+            note += ("No quest history recorded for %s, so quests already done may "
+                     "be listed. " % who)
+        if role2:
+            note += ("2nd role is the gain as %s; rows with Gain - are upgrades for %s "
+                     "only. " % (role2, role2)) if second else \
+                ("Press Find upgrades again to score them as %s too. " % role2)
+        if any(r["replaces_random"] for r in rows):
+            note += "* the worn item has a random bonus that isn't counted, so it may " \
+                    "be better than it scores. "
+        if not rows:
+            note = "Nothing up to level %d beats what %s wears%s as %s. " % (
+                row["level"] + ahead, who,
+                "" if slot == "All slots" else " in %s" % slot, role)
+        import gearprefs
+        note = gearprefs.empty_hint(self.preferences(who), slot, rows, cls, row["level"]) + note
+        self.upgrade_note.configure(text=note + "Quests already done are left out; quest "
+                               "prerequisites are not checked.")
+
+    def hit_where(self, s, with_zone=False):
+        """Where one upgrade comes from, for the details pane."""
+        if s["kind"] in ("dungeon", "raid"):
+            text = "drops from %s" % s["boss"]
+            if s.get("chance"):
+                text += " (%.0f%%)" % s["chance"]
+            return text + (" in %s" % s["name"] if with_zone else "")
+        if s["kind"] == "quest":
+            text = "%squest %s [%d]" % ("dungeon " if s.get("dungeon") else "",
+                                         s["name"], s["level"])
+            return text + (" in %s" % s["zone"] if with_zone and s.get("zone") else "")
+        return self.source_text(s)
+
+    def open_place(self, _event=None):
+        """The place's details in the details panel, with
+        every upgrade and quest listed."""
+        p = self.place_rows.get(self.places_tab.tree.focus())
+        who = self.picked_character()
+        if not p or not who:
+            return
+        self.show_place_details(p, who)
+
+    def show_place_details(self, p, who):
+        text = self.app.detail_window(("place", who, p["label"]), p["label"],
+                             lambda: self.show_place_details(p, who))
+        if text is not None:
+            self.app.rich_text(text, self.place_parts(p, who, 99, 999))
+
+    def place_parts(self, p, who, per_slot, max_quests):
+        parts = [(p["label"], "head"),
+                 ("   %s, %s\n" % (p["type"], p["level_text"]), "dim")]
+        mixed = p["kind"] == "route"
+        # Each slot's upgrades here, best first; the best one per slot is
+        # what Total gain adds up.
+        by_slot = defaultdict(dict)
+        for r, s in p.get("hits", []):
+            seen = by_slot[r["slot_id"]].get(r["item"])
+            if seen is None or (s.get("chance") or 0) > (seen[1].get("chance") or 0):
+                by_slot[r["slot_id"]][r["item"]] = (r, s)
+        parts.append(("\nUpgrades here (%d slot%s, %.1f points in total)\n"
+                      % (len(by_slot), "" if len(by_slot) == 1 else "s", p["total"]),
+                      "sub"))
+        for sid in sorted(by_slot, key=lambda k: -max(r["gain"] for r, _ in
+                                                       by_slot[k].values())):
+            hits = sorted(by_slot[sid].values(), key=lambda h: -h[0]["gain"])
+            for n, (r, s) in enumerate(hits[:per_slot]):
+                slot = altgui.gearplan.SLOT_LABEL.get(sid, r["slot"]) if n == 0 else ""
+                parts.append(("\t%s\t" % slot, ""))
+                # Like the Upgrades list: the upgrade beside what's worn, stat by stat.
+                row_iid = next((i for i, d in self.upgrade_details.items()
+                                if d[0] is r or (d[0]["item"] == r["item"]
+                                                 and d[0]["slot_id"] == r["slot_id"])), None)
+                parts.append((self.app.item_name(r["item"]), "",
+                              ("compare", row_iid) if row_iid else ("item", r["item"])))
+                parts.append(("  +%.1f  " % r["gain"], "gain"))
+                if s["kind"] == "quest" and s.get("id"):
+                    parts.append(("%squest " % ("dungeon " if s.get("dungeon") else ""),
+                                  "dim"))
+                    parts.append((s["name"], "dim", ("quest", s["id"])))
+                    parts.append((" [%d]%s\n" % (s["level"], " in %s" % s["zone"]
+                                                 if mixed and s.get("zone") else ""),
+                                  "dim"))
+                else:
+                    parts.append(("%s\n" % self.hit_where(s, mixed), "dim"))
+            if len(hits) > per_slot:
+                parts.append(("\t\tand %d more (click the place for all)\n"
+                              % (len(hits) - per_slot), "dim"))
+        # Quest XP still on offer in a questing zone.
+        zones = []
+        if p["kind"] == "zone":
+            zones = [p["name"]]
+        elif p["kind"] == "route":
+            zones = p.get("zones") or []
+        elif p["kind"] == "quest" and p["detail"].get("zone") \
+                and not p["detail"].get("dungeon"):
+            zones = [p["detail"]["zone"]]
+        xp = self.app.zone_xp(who, compute=bool(zones)) if zones else None
+        for zone in zones:
+            z = (xp or {}).get(zone)
+            if not z:
+                continue
+            parts.append(("\nQuest XP in %s: " % zone, "sub"))
+            parts.append(("%s XP from %d quests, about %.1f levels\n"
+                          % (format(z["xp"], ","), len(z["quests"]), z["levels"]), ""))
+            rewards = {s.get("id") for r, s in p.get("hits", []) if s["kind"] == "quest"}
+            top = sorted(z["quests"], key=lambda q: (-(q[0] in rewards),
+                                                     -q[3]))[:max_quests]
+            for qid, qname, qlevel, qxp in top:
+                parts.append(("\t[%d]\t" % qlevel, ""))
+                parts.append((qname, "", ("quest", qid)))
+                parts.append(("  %s XP%s\n" % (format(qxp, ","),
+                                               "  - gives an upgrade" if qid in rewards
+                                               else ""), "dim"))
+            if len(z["quests"]) > len(top):
+                parts.append(("\t\t...and %d more (click the place for all)\n"
+                              % (len(z["quests"]) - len(top)), "dim"))
+        return parts
+
+    def add_crafted(self, found, plan, itemdb, level, ahead):
+        """Gear your characters can make: recipes they are known to have
+        learn, plus (from Skillet's recipe list) recipes for professions they
+        have but haven't learned yet, with the skill needed."""
+        if self.planner.get("catalog") is None:
+            self.planner["catalog"] = altgui.gearplan.crafted_catalog(self.app.sv_dir)
+        catalog = self.planner["catalog"]
+
+        def usable(item_id):
+            info = plan.db.item(item_id) or {}
+            if info and info.get("class") not in (2, 4):
+                return False
+            if not info and not (itemdb and item_id in itemdb):
+                return False
+            req = info.get("req_level") or 0
+            return not (req > level + ahead or (req and req < level - 6))
+
+        known = set()
+        for maker, profs in self.app.recipes.items():
+            for prof, entry in profs.items():
+                for recipe in entry.get("recipes") or []:
+                    item_id = recipe.get("item")
+                    if not item_id or not usable(item_id):
+                        continue
+                    known.add((item_id, prof))
+                    skill = min([k for p, k in catalog.get(item_id, []) if p == prof] or [0])
+                    found[item_id].append({"kind": "crafted", "prof": prof, "who": maker,
+                                           "known": True, "skill": skill,
+                                           "name": "%s (%s)" % (prof, maker)})
+        # Who has each profession, best skill first.
+        holders = defaultdict(list)
+        for maker, entry in self.app.prof_rows.items():
+            for prof, value in entry.items():
+                rank = value[0] if isinstance(value, (tuple, list)) else value
+                holders[prof].append((rank or 0, maker))
+        for item_id, options in catalog.items():
+            for prof, skill in options:
+                if (item_id, prof) in known or not holders.get(prof):
+                    continue
+                if not usable(item_id):
+                    continue
+                have, maker = max(holders[prof])
+                if skill > have + 75:
+                    continue                  # too far off to be worth planning for
+                found[item_id].append({"kind": "crafted", "prof": prof, "who": maker,
+                                       "known": False, "skill": skill, "have": have,
+                                       "name": "%s (%s) - to learn" % (prof, maker)})
+
+    def find_upgrades(self, who=None):
+        return UpgradeSearch(self).run(who)
+
+    def levels_ahead(self):
+        try:
+            return max(0, min(15, int(self.ahead_var.get())))
+        except (tk.TclError, ValueError):
+            return 5
+
+    def rescore_if_checked(self, who):
+        """Re-run straight away when this character was already checked:
+        the items are cached, so it is only a re-score."""
+        if (who, self.role_var.get(), self.levels_ahead()) not in self.planner["results"] and any(
+                k[0] == who for k in self.planner["results"]):
+            self.find_upgrades()
+
+    def on_role(self, _event=None):
+        who = self.picked_character()
+        if who:
+            self.save_role(who, self.role_var.get())
+            self.show_upgrades(who)
+            self.rescore_if_checked(who)
+
+    def on_role2(self, _event=None):
+        who = self.picked_character()
+        if not who:
+            return
+        self.save_role(who, self.role2_var.get(), second=True)
+        self.show_upgrades(who)
+        role2 = self.role2_for(who, self.app.by_name[who]["class"])
+        if role2 and (who, role2, self.levels_ahead()) not in self.planner["results"] and any(
+                k[0] == who for k in self.planner["results"]):
+            self.find_upgrades()
+
+    def on_slot_or_levels(self, _event=None):
+        who = self.picked_character()
+        if who:
+            self.show_upgrades(who)
+            self.rescore_if_checked(who)
+
+    def _show_gear_rows(self, rows, who, gain2, role2):
+        for r in rows:
+            # The table stays to name, level, gain and source; the rest of
+            # what is known about a row goes in its hover tooltip.
+            name = self.app.item_name(r["item"])
+            notes = []
+            if r.get("not_preferred"):
+                name += " (not your preference)"
+                notes.append("Not your preference · gain adjusted")
+            if r["info"]["random"]:
+                notes.append("Rolls a random bonus, not counted in the gain")
+            if not r.get("best", True) and not r.get("swap_from"):
+                notes.append("Scores better in the other hand")
+            skill = self.skill_note(who, r["info"]).strip(" ()")
+            if skill:
+                notes.append(skill)
+                name += " (untrained)" if "not trained" in skill else " (low skill)"
+            replaced = self.app.equipment.get(who, {}).get("slots", {}).get(r["slot_id"])
+            rep_text = replaced["name"] if replaced else "(empty)"
+            if r["replaces_random"]:
+                rep_text += " *"
+            pct = " (+%.0f%%)" % r["pct"] if r["pct"] is not None else ""
+            sources = sorted(r["sources"], key=lambda s: (s["kind"] != "worn",
+                                                          s["kind"] != "quest"))
+            src = self.source_text(sources[0])
+            if len(sources) > 1 and sources[0]["kind"] != "worn":
+                src += "  (+%d more)" % (len(sources) - 1)
+            req = r["info"]["req"] or ""
+            g2 = gain2.get((r["item"], r["slot_id"]))
+            if r.get("second_only"):
+                notes.append("An upgrade for %s only" % role2)
+            gain_text = "-" if r.get("second_only") else "%.1f" % r["gain"]
+            iid = self.upgrade_tab.add(
+                (r["slot"], name, req, gain_text, "" if g2 is None else "%.1f" % g2,
+                 src, rep_text),
+                {"Slot": r["slot_id"], "Upgrade": name.lower(), "Req": req or 0,
+                 "Gain": -1 if r.get("second_only") else r["gain"],
+                 "2nd role": -1 if g2 is None else g2, "Source": src.lower(),
+                 "Replaces": rep_text.lower()})
+            self.upgrade_details[iid] = (r, notes, sources, rep_text, pct)
+
+    def _show_source_rows(self, places):
+        for p in places[:40]:
+            d = p["detail"]
+            if p["kind"] in ("dungeon", "raid"):
+                levels = "%d-%d" % (d["levels"][1], d["levels"][2])
+                kind = p["kind"].title()
+            elif p["kind"] == "crafted":
+                sk = sorted(p.get("skills") or [])
+                levels = ("skill %d" % sk[0] if len(sk) == 1 else
+                          "skill %d-%d" % (sk[0], sk[-1]) if sk else "-")
+                kind = "Crafted" if d.get("known", True) else "Recipe to learn"
+            elif p["kind"] == "route":
+                levels = "%d-%d" % (d["levels"][1], d["levels"][2])
+                kind = "Route"
+            elif p["kind"] == "zone":
+                lv = sorted(d["levels"])
+                levels = "quests %d-%d" % (lv[0], lv[-1]) if lv[0] != lv[-1] \
+                    else "quests %d" % lv[0]
+                kind = "Zone (%d quest%s)" % (len(d["quests"]),
+                                              "" if len(d["quests"]) == 1 else "s")
+            else:
+                levels = "quest %d" % d["level"]
+                kind = "Quest"
+            name = p["name"] + (" - %s" % d["zone"] if p["kind"] == "quest" and d.get("zone") else "")
+            iid = self.places_tab.add((name, kind, levels, p["count"], "%.1f" % p["total"]),
+                                 {"Where to go": name.lower(), "Type": kind,
+                                  "Levels": levels, "Upgrades": p["count"],
+                                  "Total gain": p["total"]})
+            self.place_rows[iid] = dict(p, label=name, type=kind, level_text=levels)
+
+    def _filter_sources(self, kind, all_rows):
+        def wanted(s):
+            if s["kind"] == "worn":
+                return True                   # swaps show under every source
+            if kind == "crafted":
+                return s["kind"] == "crafted" and s.get("known", True)
+            if kind == "learn":
+                return s["kind"] == "crafted" and not s.get("known", True)
+            # Quests done inside an instance are their own source, so the
+            # outdoor list is what can be had without entering one.
+            if kind == "quest":
+                return s["kind"] == "quest" and not s.get("dungeon")
+            if kind == "dquest":
+                return s["kind"] == "quest" and s.get("dungeon")
+            return s["kind"] == kind
+        if kind:
+            all_rows = [dict(r, sources=[s for s in r["sources"] if wanted(s)])
+                        for r in all_rows]
+            all_rows = [r for r in all_rows if r["sources"]]
+        return all_rows
+
+    def _second_role(self, who, role2, ahead, all_rows):
+        second = self.planner["results"].get((who, role2, ahead)) if role2 else None
+        gain2 = {}
+        if second:
+            for r in second[0]:
+                key = (r["item"], r["slot_id"])
+                gain2[key] = max(gain2.get(key, r["gain"]), r["gain"])
+            have = {(r["item"], r["slot_id"]) for r in all_rows}
+            extra = [dict(r, second_only=True) for r in second[0]
+                     if (r["item"], r["slot_id"]) not in have]
+            all_rows = list(all_rows) + extra
+        return second, gain2, all_rows
+
+
+class UpgradeSearch:
+    """Keep one background scoring request and its completion handler together."""
+
+    def __init__(self, tab):
+        self.tab = tab
+
+    def run(self, who=None):
+        self.who = who
+        self.who = self.who or self.tab.picked_character()
+        self.row = self.tab.app.by_name.get(self.who)
+        if not self.who or not self.row or not altgui.gearplan or not altgui.wowhead:
+            return
+        if self.tab.fetching["busy"]:
+            self.tab.upgrade_note.configure(text="A Wowhead fetch is already running - try again "
+                                        "when it finishes.")
+            return
+        self.role = self.tab.role_for(self.who, self.row["class"])
+        self.role2 = self.tab.role2_for(self.who, self.row["class"])
+        self.prefs = self.tab.preferences(self.who)
+        self.owner = self.tab.app.char_key(self.who)
+        self.ahead = self.tab.levels_ahead()
+        self.tab.fetching["busy"] = True
+        self.tab.upgrade_button.state(["disabled"])
+        gear = self.tab.app.equipment.get(self.who, {}).get("slots", {})
+        self.worn = {sid: item["item_id"] for sid, item in gear.items()}
+        self.worn_links = {sid: item.get("link") for sid, item in gear.items()}
+
+        self.epoch = self.tab.app.snapshot.epoch
+        self.report = self.tab.app.snapshot.guard(lambda text: self.tab.upgrade_note.configure(text=text))
+
+        threading.Thread(target=self.work, daemon=True).start()
+
+    def say(self, text):
+        self.tab.app.callbacks.after(0, self.report, text)
+
+    def work(self):
+        try:
+            if self.tab.planner["obj"] is None:
+                self.say("Reading AtlasLoot and Questie data...")
+                plan = self.tab.app.new_quest_planner()
+            else:
+                plan = self.tab.planner["obj"]
+            if self.tab.planner.get("itemdb") is None:
+                self.say("Checking the foreverbuilds item database...")
+                status = altgui.gearplan.update_item_db(altgui.HERE)
+                try:
+                    self.tab.planner["itemdb"] = altgui.gearplan.ItemDB(altgui.HERE)
+                    self.tab.planner["itemdb_note"] = "" if status in ("fresh", "updated") \
+                        else " (item database not refreshed: %s)" % status
+                except (OSError, ValueError):
+                    self.tab.planner["itemdb"] = False      # not downloaded: Wowhead only
+                    self.tab.planner["itemdb_note"] = " (no item database: %s)" % status
+            itemdb = self.tab.planner["itemdb"] or None
+            found = plan.candidates(self.who, self.row["class"], self.row["race"], self.row["level"],
+                                    ahead=self.ahead)
+            self.tab.add_crafted(found, plan, itemdb, self.row["level"], self.ahead)
+            ids = list(found) + list(self.worn.values())
+
+            def progress(done, total, item_id):
+                self.say("Fetching item stats from Wowhead: %d of %d..." % (done, total))
+            altgui.wowhead.prime(ids, progress=progress, with_icons=False)
+            cache = altgui.wowhead.load_cache()
+            tips = {i: (cache.get(str(i)) or {}).get("lines") for i in ids}
+            rows, places, _ = plan.upgrades(self.row["class"], self.row["level"], self.role,
+                                            self.worn, tips, found, ahead=self.ahead,
+                                            itemdb=itemdb, links=self.worn_links, prefs=self.prefs)
+            second = None
+            if self.role2:
+                second = plan.upgrades(self.row["class"], self.row["level"], self.role2,
+                                       self.worn, tips, found, ahead=self.ahead,
+                                       itemdb=itemdb, links=self.worn_links, prefs=self.prefs)[:2]
+            missing = sum(1 for i in ids if not tips.get(i) and
+                          not (itemdb and i in itemdb))
+        except Exception as err:          # missing addon, bad file, no network
+            errlog.note()
+            self.tab.app.callbacks.after(0, lambda e=err: self.finish(None, e))
+            return
+        self.tab.app.callbacks.after(0, lambda: self.finish((rows, places, missing, second), None, plan))
+
+    def finish(self, result, err, plan_result=None):
+        self.tab.fetching["busy"] = False
+        self.tab.app.callbacks.after(0, self.tab.app.drain_fetch_queue)
+        self.tab.upgrade_button.state(["!disabled"])
+        self.tab.app.zone_button.state(["!disabled"])
+        if self.epoch != self.tab.app.snapshot.epoch:
+            return
+        if err is not None and self.tab.app.zone_picked() == self.who:
+            self.tab.app.zone_note.configure(text="Could not check upgrades: %s" % err)
+        if err is not None:
+            self.tab.upgrade_note.configure(text="Could not check upgrades: %s" % err)
+            for hook in list(self.tab.app.upgrade_hooks):
+                hook(self.who)
+            return
+        if self.who not in self.tab.app.by_name or self.owner != self.tab.app.char_key(self.who) or self.prefs != self.tab.preferences(self.who):
+            if self.who in self.tab.app.by_name:
+                self.tab.find_upgrades(self.who)
+            return
+        if self.tab.planner["obj"] is None:
+            self.tab.planner["obj"] = plan_result
+        rows, places, missing, second = result
+        self.tab.art["cache"] = altgui.wowhead.load_cache()
+        for key, entry in self.tab.art["cache"].items():
+            if isinstance(entry, dict) and entry.get("name") and not self.tab.app.item_names.get(int(key)):
+                self.tab.app.item_names[int(key)] = entry["name"]
+        if self.tab.planner.get("itemdb"):
+            for r in rows:
+                if not self.tab.app.item_names.get(r["item"]):
+                    self.tab.app.item_names[r["item"]] = self.tab.planner["itemdb"].name(r["item"]) or ""
+        stamp = dt.datetime.now().strftime("%H:%M")
+        if missing:
+            stamp += " (%d items had no stats and were skipped)" % missing
+        stamp += self.tab.planner.get("itemdb_note", "")
+        if self.tab.planner.get("obj") and "AtlasLoot" in self.tab.planner["obj"].missing:
+            stamp += " (AtlasLoot not found: dungeon drops left out)"
+        self.tab.planner["results"][(self.who, self.role, self.ahead)] = (rows, places, stamp)
+        if second:
+            self.tab.planner["results"][(self.who, self.role2, self.ahead)] = (second[0], second[1], stamp)
+        if self.tab.picked_character() == self.who:
+            self.tab.show_upgrades(self.who)
+        if self.tab.app.zone_picked() == self.who:
+            self.tab.app.show_zones(self.who)
+        for hook in list(self.tab.app.upgrade_hooks):
+            hook(self.who)

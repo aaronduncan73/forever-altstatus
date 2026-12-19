@@ -1,22 +1,37 @@
-"""Settingsui controls and actions for one Forever Alt Status window."""
+"""Preferences, cache controls and map sources."""
+import accounts
+import gamemaps
+import os
+import theme
+import tkinter as tk
+from tkinter import ttk
+import altgui
 
 
-def build(app, notebook):
-    import accounts
-    import gamemaps
-    import os
-    import theme
-    import tkinter as tk
-    from altgui import HERE, SETTINGS_FILE, armory, wowhead
-    from tkinter import ttk
+class SettingsWindow:
+    """Own the controls and callbacks for one window instance."""
+
+    def __init__(self, app, notebook):
+        self.app = app
+        self.notebook = notebook
+
+    def build(self):
+        self._build_commands()
+
+    def _build_commands(self):
+        self.app.view_menu.add_separator()
+        self.app.commands.menu(self.app.view_menu, "world", aliases=("outdoor", "atlas"),
+                      label="World map", command=lambda: self.app.open_world(who=self.app.zone_picked()))
+        self.app.commands.menu(self.app.view_menu, "settings", keys=("<Control-comma>",), aliases=("options", "preferences"),
+                      label="Settings...", accelerator="Ctrl+,", command=self.open_settings)
 
     # ---- Settings window: every setting in one place -----------------------
-    def toggle_market_tips():
-        app.settings["market_tooltips"] = bool(app.market_tips_var.get())
-        app.persist_settings()
-        app.market_leave()
+    def toggle_market_tips(self):
+        self.app.settings["market_tooltips"] = bool(self.app.market_tips_var.get())
+        self.app.persist_settings()
+        self.app.market_leave()
 
-    def map_cache_controls(parent):
+    def map_cache_controls(self, parent):
         from pathlib import Path
 
         summary = ttk.Label(parent, text="Measuring game map pictures…")
@@ -75,21 +90,21 @@ def build(app, notebook):
 
         def start(mode=None):
             def work():
-                if app.game_addons:
-                    game = Path(app.game_addons).resolve().parents[2]
-                elif app.sv_dir:
-                    game = Path(app.sv_dir).resolve().parents[4]
+                if self.app.game_addons:
+                    game = Path(self.app.game_addons).resolve().parents[2]
+                elif self.app.sv_dir:
+                    game = Path(self.app.sv_dir).resolve().parents[4]
                 else:
                     raise ValueError("Cannot locate the game directory")
                 if mode is None:
-                    return gamemaps.cache_info(HERE, game)
-                return gamemaps.clear_cache(HERE, game, all_versions=mode == "all")
+                    return gamemaps.cache_info(altgui.HERE, game)
+                return gamemaps.clear_cache(altgui.HERE, game, all_versions=mode == "all")
 
             def done(info):
                 if mode:
                     # Even if Settings closed or only part of the cache was cleared,
                     # retry on the next view. Keep any displayed source and route.
-                    j = app.dungeon_state.get("journal")
+                    j = self.app.dungeon_state.get("journal")
                     if j:
                         j.game_requests = set()
                 show(info)
@@ -97,12 +112,12 @@ def build(app, notebook):
             reset()
             if mode:
                 ttk.Label(actions, text="Clearing game map pictures…").pack(side="left")
-            app.map_task(work, done)
+            self.app.map_task(work, done)
 
         start()
 
-    def open_settings():
-        win = app.child_window("Settings")
+    def open_settings(self):
+        win = self.app.child_window("Settings")
         win.resizable(False, False)
         body = ttk.Frame(win, padding=(18, 14, 18, 16))
         body.pack(fill="both", expand=True)
@@ -116,46 +131,46 @@ def build(app, notebook):
                             command=command).pack(anchor="w", pady=2)
 
         section("Data")
-        tick("Refresh when the game saves new data", app.autorefresh_var, app.toggle_autorefresh)
-        updates_var = tk.BooleanVar(value=bool(app.settings.get("check_updates_on_start", True)))
+        tick("Refresh when the game saves new data", self.app.autorefresh_var, self.app.toggle_autorefresh)
+        updates_var = tk.BooleanVar(value=bool(self.app.settings.get("check_updates_on_start", True)))
 
         def toggle_updates():
-            app.settings["check_updates_on_start"] = bool(updates_var.get())
-            app.persist_settings()
+            self.app.settings["check_updates_on_start"] = bool(updates_var.get())
+            self.app.persist_settings()
         tick("Check for a new version when it starts", updates_var, toggle_updates)
-        account_show_var = tk.BooleanVar(value=bool(app.settings.get("show_account")))
+        account_show_var = tk.BooleanVar(value=bool(self.app.settings.get("show_account")))
 
         def toggle_show_account():
-            app.settings["show_account"] = bool(account_show_var.get())
-            app.persist_settings()
-            if not app.combined:
+            self.app.settings["show_account"] = bool(account_show_var.get())
+            self.app.persist_settings()
+            if not self.app.combined:
                 # The Characters columns are built when the window opens.
-                app.on_close(next_sv=accounts.restored(app.settings, app.sv_dir))
+                self.app.on_close(next_sv=accounts.restored(self.app.settings, self.app.sv_dir))
         tick("Show the account even when there is only one (reopens the window)",
              account_show_var, toggle_show_account)
-        if wowhead:
-            tick("Download icons, names and quest notes automatically", app.auto_var, app.toggle_auto)
-        if armory:
-            tick("Show character pictures from the armory", app.portrait_var,
-                 app.toggle_portraits)
+        if altgui.wowhead:
+            tick("Download icons, names and quest notes automatically", self.app.auto_var, self.app.toggle_auto)
+        if altgui.armory:
+            tick("Show character pictures from the armory", self.app.portrait_var,
+                 self.app.toggle_portraits)
         section("Market tab")
         tick("Show tooltips when hovering over Item, Profession and How to learn",
-             app.market_tips_var, toggle_market_tips)
+             self.app.market_tips_var, self.toggle_market_tips)
         ttk.Label(body, text="Above vendor price shows items whose auction price is:",
                   padding=(0, 6, 0, 2)).pack(anchor="w")
-        markup_now, profit_now = app.flip_limits()
+        markup_now, profit_now = self.app.flip_limits()
         markup_var = tk.StringVar(value="%g" % round(markup_now * 100))
         profit_var = tk.StringVar(value="%g" % (profit_now / 100))
 
         def save_flip(*_):
             try:
-                app.settings["flip_markup"] = max(0.0, float(markup_var.get()))
-                app.settings["flip_min_profit"] = max(0.0, float(profit_var.get()))
+                self.app.settings["flip_markup"] = max(0.0, float(markup_var.get()))
+                self.app.settings["flip_min_profit"] = max(0.0, float(profit_var.get()))
             except ValueError:
                 return                        # half-typed number: wait for the rest
-            app.persist_settings()
-            if app.market_view.get() == "Above vendor price":
-                app.fill_market()
+            self.app.persist_settings()
+            if self.app.market_view.get() == "Above vendor price":
+                self.app.fill_market()
 
         for label, variable, unit, top in (
                 ("at least", markup_var, "% above the vendor's price", 500),
@@ -169,35 +184,16 @@ def build(app, notebook):
                         command=save_flip).pack(side="left", padx=6)
             ttk.Label(row, text=unit).pack(side="left")
             variable.trace_add("write", save_flip)
-        section("Outdoor maps")
-        style_var = tk.StringVar(value=app.map_style())
-        styles = ttk.Frame(body)
-        styles.pack(anchor="w")
-        for value, text in (("game", "Game (in-game map)"),
-                            ("clean", "Clean (drawn, easy to read)"),
-                            ("terrain", "Terrain (OpenMap's painted terrain)")):
-            ttk.Radiobutton(styles, text=text, value=value, variable=style_var,
-                            command=lambda v=value: app.set_map_style(v)).pack(side="left", padx=(0, 12))
-        map_cache_controls(body)
-        section("Dungeon maps")
-        prefer_var = tk.StringVar(value=gamemaps.preference(app.settings))
-        prefers = ttk.Frame(body)
-        prefers.pack(anchor="w")
-        for value, text in (("game", "Game maps first"),
-                            ("journal", "Dungeon Journal's maps first"),
-                            ("atlas", "Atlas maps first")):
-            ttk.Radiobutton(prefers, text=text, value=value, variable=prefer_var,
-                            command=lambda v=value: app.set_map_prefer(v)).pack(side="left", padx=(0, 12))
-        ttk.Label(body, text="Pick another map for one dungeon with Map on its Map page.",
-                  foreground=theme.FAINT, font=theme.font(-1)).pack(anchor="w")
+        self._map_settings(section, body)
+
         section("Strategy for new dungeons and raids")
-        first = tk.StringVar(value=app.settings.get("first_strategy", "Personal"))
+        first = tk.StringVar(value=self.app.settings.get("first_strategy", "Personal"))
         choices = ttk.Frame(body)
         choices.pack(anchor="w")
 
         def first_strategy():
-            app.settings["first_strategy"] = first.get()
-            app.persist_settings()
+            self.app.settings["first_strategy"] = first.get()
+            self.app.persist_settings()
 
         for value, label in (("Personal", "Personal"), ("Default", "Default when available")):
             ttk.Radiobutton(choices, text=label, value=value, variable=first,
@@ -206,17 +202,38 @@ def build(app, notebook):
         sizes = ttk.Frame(body)
         sizes.pack(anchor="w")
         for size in theme.SIZES:
-            ttk.Radiobutton(sizes, text=str(size), value=size, variable=app.size_var,
-                            command=lambda s=size: app.set_text_size(s)).pack(
+            ttk.Radiobutton(sizes, text=str(size), value=size, variable=self.app.size_var,
+                            command=lambda s=size: self.app.set_text_size(s)).pack(
                 side="left", padx=(0, 12))
-        ttk.Label(body, text="Saved in %s" % os.path.basename(SETTINGS_FILE),
+        ttk.Label(body, text="Saved in %s" % os.path.basename(altgui.SETTINGS_FILE),
                   foreground=theme.FAINT, font=theme.font(-1)).pack(anchor="w",
                                                                     pady=(14, 0))
         ttk.Button(body, text="Close", command=win.destroy).pack(anchor="e", pady=(10, 0))
         win.focus_set()
 
-    app.view_menu.add_separator()
-    app.commands.menu(app.view_menu, "world", aliases=("outdoor", "atlas"),
-                  label="World map", command=lambda: app.open_world(who=app.zone_picked()))
-    app.commands.menu(app.view_menu, "settings", keys=("<Control-comma>",), aliases=("options", "preferences"),
-                  label="Settings...", accelerator="Ctrl+,", command=open_settings)
+    def _map_settings(self, section, body):
+        section("Outdoor maps")
+        style_var = tk.StringVar(value=self.app.map_style())
+        styles = ttk.Frame(body)
+        styles.pack(anchor="w")
+        for value, text in (("game", "Game (in-game map)"),
+                            ("clean", "Clean (drawn, easy to read)"),
+                            ("terrain", "Terrain (OpenMap's painted terrain)")):
+            ttk.Radiobutton(styles, text=text, value=value, variable=style_var,
+                            command=lambda v=value: self.app.set_map_style(v)).pack(side="left", padx=(0, 12))
+        self.map_cache_controls(body)
+        section("Dungeon maps")
+        prefer_var = tk.StringVar(value=gamemaps.preference(self.app.settings))
+        prefers = ttk.Frame(body)
+        prefers.pack(anchor="w")
+        for value, text in (("game", "Game maps first"),
+                            ("journal", "Dungeon Journal's maps first"),
+                            ("atlas", "Atlas maps first")):
+            ttk.Radiobutton(prefers, text=text, value=value, variable=prefer_var,
+                            command=lambda v=value: self.app.set_map_prefer(v)).pack(side="left", padx=(0, 12))
+        ttk.Label(body, text="Pick another map for one dungeon with Map on its Map page.",
+                  foreground=theme.FAINT, font=theme.font(-1)).pack(anchor="w")
+
+
+def build(app, notebook):
+    return SettingsWindow(app, notebook).build()

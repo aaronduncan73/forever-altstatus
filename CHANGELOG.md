@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Behind the scenes: each tab now has its own controller, and no window function is longer
+  than 100 lines. A new automatic check stops functions and files from growing past their
+  current size. Nothing should look different.
 - Behind the scenes: the main window code is split into one file per tab, with one owner
   for refreshes and timers. Nothing should look different.
 - Ctrl+K search also finds menu commands, tabs, What next and the raids.

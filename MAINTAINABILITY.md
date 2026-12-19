@@ -1,0 +1,49 @@
+# Keeping the window maintainable
+
+Keep the steps of a feature visible together. Aim for 20–50 lines in a function, one screen at most when practical. Aim for 300–500 lines in a module with one area of responsibility. Start with five or fewer parameters, three levels of nesting, and complexity around ten or lower. These are design targets. The review thresholds below allow some room for readable layouts and data tables.
+
+# Where code belongs
+
+- `altgui.launch` owns Tk startup and shutdown. It imports `mainwindow` lazily. Keep the command-line path independent of Tk. The old launch handles remain available to existing window integrations.
+- `MainWindow.build` assembles the shared controls, menus, tabs and callbacks in order. `App` still publishes the shared snapshot and cross-tab actions. Keep tab-local controls on the controller.
+- Each `tab_*.build(app, notebook)` creates one controller per window. Its setup methods register controls and callbacks. Its named actions operate on the current window. Domain calculations should stay independently testable outside Tk.
+- For Dungeons and Raids, start at `DungeonTab`. The index, loot, quest and route methods live in `dungeonindex`, `dungeonloot`, `dungeonquests` and `dungeonroutes`. These classes share the controller instance. `FloorRender` owns the state for a single repaint. Bindings belong to their canvas.
+- Keep a request or visit separate when results may arrive after navigation. Examples include `UpgradeSearch`, `LootSearch`, `WorldView` and `OutdoorRequest`. Check the original visit or generation before applying delayed work. Keep widget writes on the Tk thread.
+- For shared details, start with `detailspanel`, `questdetails`, `trainerdetails` or `routepanel`. Public helpers that are usable without a window remain in `details` and `routeui`.
+
+# Local checks
+
+Use Python 3.12 from the repository root. Install the development tools in a separate environment outside the checkout. The app, installer and addon do not need these packages.
+
+```text
+python -m pip install -r .github/requirements-quality.txt
+python -m unittest discover -s tests -p test_maintainability.py
+python tools/maintainability.py
+```
+
+The checker needs Git metadata. It reads tracked and non-ignored untracked Python files in the working tree. It does not import application modules. Once the tools are installed the checks work offline. For an offline machine, download the packages and dependencies on a matching Python installation with `python -m pip download -r .github/requirements-quality.txt -d wheels` and install with `python -m pip install --no-index --find-links wheels -r .github/requirements-quality.txt`.
+
+# What triggers review
+
+| Check | Ceiling or minimum |
+| --- | --- |
+| Function or method, including nested definitions | 100 physical lines from def through the final statement |
+| Module | 1,000 physical lines |
+| Parameters | 7, excluding a leading method receiver named self or cls, counting positional, keyword-only and variadic arguments |
+| Control flow nesting | 4, counting conditional expressions, blocks, try and handlers, with elif at the same depth |
+| Local cognitive estimate | 15 per function |
+| Radon cyclomatic complexity and Ruff C901 | 15 each |
+| Ruff PLR0912, PLR0913 and PLR0915 | 12 branches, 7 arguments and 50 statements |
+| Radon maintainability index | Minimum 20, rounded down, recording the shortfall as mi_deficit |
+| Xenon | Repository average rank B or better across .py files |
+| Ruff E9 and F | No findings, including suppressed ones |
+
+The local cognitive estimate adds one plus enclosing depth for each decision, conditional expression, loop, match or exception handler. Boolean operations, break and continue add one each. It skips nested definitions and lambdas. Each named nested function gets a separate measurement. This estimate helps spot expensive control flow and is not a Sonar score. The independent Ruff and Radon metrics can disagree about nested functions. The .pyw launcher receives every check except Xenon.
+
+# How the baseline gets smaller
+
+`tools/maintainability.json` records only existing excesses by file, qualified name and metric. A method moving down a file retains its allowance. A different method cannot spend it. A new violation, an increase or a new lint error fails the check. An improved or deleted exception makes the baseline stale. Run `python tools/maintainability.py --tighten` after improvements and include the smaller baseline in the same change. The command refuses to record increases.
+
+The default reference is HEAD. To preview a pull request use `python tools/maintainability.py --base origin/main`. CI uses the destination commit on pull requests and the previous tip on pushes to main. It compares both the measured code and the proposed baseline with the inherited limits. When the parent has no baseline, the initial measured file is the starting point. Review that file with the first adoption. A rename or move that retains an excess requires either bringing the symbol within limits or a separately reviewed policy migration. Never approve an unexplained baseline increase.
+
+The workflow publishes counts and the ten longest functions. It is independent of the release job. Run functional tests separately. Code size cannot detect a missed signal, a callback retaining the wrong window, or a stale worker result.

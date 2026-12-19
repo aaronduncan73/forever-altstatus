@@ -1,98 +1,122 @@
 """Items controls and actions for one Forever Alt Status window."""
+import altdata
+import theme
+import tkinter as tk
+from altdata import BUCKETS, MAIL_WARN_DAYS
+from collections import defaultdict
+from tkinter import ttk
 
 
-def build(app, notebook):
-    import altdata
-    import theme
-    import tkinter as tk
-    from altdata import BUCKETS, MAIL_WARN_DAYS
-    from collections import defaultdict
-    from tkinter import ttk
+class ItemsTab:
+    """Own the controls and callbacks for one window instance."""
 
-    # ---- Items ------------------------------------------------------------
-    items_tab = app.Table("Items", ("Item", "Character", "Where", "Count", "Each", "Value",
-                                "Last seen", "Days left"),
-                      (270, 120, 70, 70, 110, 110, 118, 80), {"Count", "Each", "Value", "Last seen", "Days left"})
-    items_tab.tree.tag_configure("expiring", foreground=theme.BAD)
-    app.add_help(items_tab.frame, None,
-             "Every stack in bags, bank and mail (bank only where that character has "
-             "opened it), from Altoholic or Syndicator, valued at the last known Auctionator "
-             "buyout. Type in Find to filter by name, pick Bags, Bank or Mail to see one "
-             "place, and tick Group by item for one row per item with totals. Days left "
-             "is how long mail has before it runs out (from DataStore_Mails, counted from "
-             "when the mailbox was last opened); under %d days it shows red. Right-click "
-             "a row to copy it or open the item." % MAIL_WARN_DAYS)
+    def __init__(self, app, notebook):
+        self.app = app
+        self.notebook = notebook
 
-    search = ttk.Frame(items_tab.frame)
-    search.pack(side="top", fill="x", before=items_tab.body)
-    ttk.Label(search, text="Find:", padding=(4, 6)).pack(side="left")
-    query = tk.StringVar()
-    box = ttk.Entry(search, textvariable=query, width=34)
-    box.pack(side="left", padx=4)
-    ttk.Label(search, text="In:", padding=(12, 6, 4, 6)).pack(side="left")
-    where_var = tk.StringVar(value="Everywhere")
-    where_box = ttk.Combobox(search, textvariable=where_var, state="readonly", width=11,
-                             values=("Everywhere", "Bags", "Bank", "Mail"))
-    where_box.pack(side="left")
-    group_var = tk.BooleanVar(value=False)
-    ttk.Checkbutton(search, text="Group by item", variable=group_var,
-                    command=lambda: fill_items()).pack(side="left", padx=(14, 0))
+    def build(self):
+        self._build_controls()
+        self._build_publish()
+        return self.fill_items, self.group_var, self.items_tab
 
-    def mail_days(who, item_id):
+    def _build_controls(self):
+        # ---- Items ------------------------------------------------------------
+        self.items_tab = self.app.Table("Items", ("Item", "Character", "Where", "Count", "Each", "Value",
+                                    "Last seen", "Days left"),
+                          (270, 120, 70, 70, 110, 110, 118, 80), {"Count", "Each", "Value", "Last seen", "Days left"})
+        self.items_tab.tree.tag_configure("expiring", foreground=theme.BAD)
+        self.app.add_help(self.items_tab.frame, None,
+                 "Every stack in bags, bank and mail (bank only where that character has "
+                 "opened it), from Altoholic or Syndicator, valued at the last known Auctionator "
+                 "buyout. Type in Find to filter by name, pick Bags, Bank or Mail to see one "
+                 "place, and tick Group by item for one row per item with totals. Days left "
+                 "is how long mail has before it runs out (from DataStore_Mails, counted from "
+                 "when the mailbox was last opened); under %d days it shows red. Right-click "
+                 "a row to copy it or open the item." % MAIL_WARN_DAYS)
+
+        search = ttk.Frame(self.items_tab.frame)
+        search.pack(side="top", fill="x", before=self.items_tab.body)
+        ttk.Label(search, text="Find:", padding=(4, 6)).pack(side="left")
+        self.query = tk.StringVar()
+        self.box = ttk.Entry(search, textvariable=self.query, width=34)
+        self.box.pack(side="left", padx=4)
+        ttk.Label(search, text="In:", padding=(12, 6, 4, 6)).pack(side="left")
+        self.where_var = tk.StringVar(value="Everywhere")
+        self.where_box = ttk.Combobox(search, textvariable=self.where_var, state="readonly", width=11,
+                                 values=("Everywhere", "Bags", "Bank", "Mail"))
+        self.where_box.pack(side="left")
+        self.group_var = tk.BooleanVar(value=False)
+        ttk.Checkbutton(search, text="Group by item", variable=self.group_var,
+                        command=lambda: self.fill_items()).pack(side="left", padx=(14, 0))
+
+        price_footer = ttk.Frame(self.items_tab.frame)
+        price_footer.pack(side="bottom", fill="x", before=self.items_tab.body)
+        self.items_tab.footer.pack_forget()
+        ttk.Button(price_footer, text="Auctionator help", command=self.auction_help).pack(side="right", padx=6)
+        self.items_tab.footer.pack(in_=price_footer, side="left", fill="x", expand=True)
+        self.items_tab.footer.lift()  # The label is a sibling of its new packing frame.
+        self.scan_cache = {}
+
+        self.query.trace_add("write", self.fill_items)
+
+    def _build_publish(self):
+        self.where_box.bind("<<ComboboxSelected>>", self.fill_items)
+
+        self.app.commands.add("find", "Find items", self.find_items, shortcut="Ctrl+F",
+                     keys=("<Control-f>", "<Control-F>"))
+
+        self.app.tab(self.notebook, self.items_tab.frame, "items", self.fill_items)
+
+        # Interfaces used by the other pages.
+        self.app.items_tab = self.items_tab
+
+    def mail_days(self, who, item_id):
         """Fewest days left on that character's mail holding this item."""
-        lefts = [l["left"] for l in app.mail.get(who, []) if l["item_id"] == item_id]
+        lefts = [l["left"] for l in self.app.mail.get(who, []) if l["item_id"] == item_id]
         return min(lefts) if lefts else None
 
-    def days_text(left):
+    def days_text(self, left):
         if left is None:
             return ""
         return "<1" if left < 1 else "%d" % int(left)
 
-    def auction_help(_event=None):
+    def auction_help(self, _event=None):
         import capabilities
-        text = app.detail_window(("auction-help",), "Auctionator", auction_help)
+        text = self.app.detail_window(("auction-help",), "Auctionator", self.auction_help)
         if text is not None:
-            app.rich_text(text, [("Auctionator prices\n", "head"),
+            self.app.rich_text(text, [("Auctionator prices\n", "head"),
                              ("Enable Auctionator, run a full scan at the auction house, then "
                               "log out or /reload and press F5. Last seen is the date of the "
                               "item listing. The newest scan can be later. Items without "
                               "a recorded price are excluded from the subtotal.\n\n", ""),
                              ("Open download page", "link", ("url", capabilities.PAGES["Auctionator"]))])
 
-    price_footer = ttk.Frame(items_tab.frame)
-    price_footer.pack(side="bottom", fill="x", before=items_tab.body)
-    items_tab.footer.pack_forget()
-    ttk.Button(price_footer, text="Auctionator help", command=auction_help).pack(side="right", padx=6)
-    items_tab.footer.pack(in_=price_footer, side="left", fill="x", expand=True)
-    items_tab.footer.lift()  # The label is a sibling of its new packing frame.
-    scan_cache = {}
-
-    def fill_items(*_):
+    def fill_items(self, *_):
         def seen(i):
-            days = (app.market.get(i) or {}).get("days")
+            days = (self.app.market.get(i) or {}).get("days")
             return days[-1][0].isoformat() if days else "-"
 
-        needle = query.get().strip().lower()
-        place = where_var.get().lower()
-        allowed = set(app.visible())
-        items_tab.clear()
-        app.item_rows.clear()
+        needle = self.query.get().strip().lower()
+        place = self.where_var.get().lower()
+        allowed = set(self.app.visible())
+        self.items_tab.clear()
+        self.app.item_rows.clear()
         picked = []
-        for row in app.items:
+        for row in self.app.items:
             if row["character"] not in allowed:
                 continue
             if place in BUCKETS and row["where"] != place:
                 continue
             if needle and needle not in row["item"].lower():
                 continue
-            left = mail_days(row["character"], row.get("id")) if row["where"] == "mail" \
+            left = self.mail_days(row["character"], row.get("id")) if row["where"] == "mail" \
                 else None
             picked.append(dict(row, left=left))
-        if app.market is not scan_cache.get("source"):
-            scan_cache.update(source=app.market, date=max(
-                (r["today"] for r in app.market.values() if r.get("today")), default=None))
+        if self.app.market is not self.scan_cache.get("source"):
+            self.scan_cache.update(source=self.app.market, date=max(
+                (r["today"] for r in self.app.market.values() if r.get("today")), default=None))
 
-        if group_var.get():
+        if self.group_var.get():
             groups = {}
             for r in picked:
                 g = groups.setdefault(r.get("id") or r["item"], {
@@ -112,9 +136,9 @@ def build(app, notebook):
                 who_text = people[0][0] if len(people) == 1 else \
                     ", ".join("%s %d" % kv for kv in people)
                 where = ", ".join(b for b in BUCKETS if b in g["where"])
-                app.item_rows[items_tab.add(
+                self.app.item_rows[self.items_tab.add(
                     (g["item"], who_text, where, g["count"], altdata.price_text(g["unit"]),
-                     altdata.price_text(g["value"]), seen(g.get("id")), days_text(g["left"])),
+                     altdata.price_text(g["value"]), seen(g.get("id")), self.days_text(g["left"])),
                     {"Item": g["item"].lower(), "Character": (-len(people), who_text.lower()),
                      "Where": where, "Count": g["count"], "Each": g["unit"], "Last seen": seen(g.get("id")),
                      "Value": g["value"], "Days left": 999 if g["left"] is None else g["left"]},
@@ -124,41 +148,34 @@ def build(app, notebook):
         else:
             for row in sorted(picked, key=lambda r: (-(r["value"] or 0), r["item"].lower())):
                 left = row["left"]
-                app.item_rows[items_tab.add(
+                self.app.item_rows[self.items_tab.add(
                     (row["item"], row["character"], row["where"], row["count"],
-                     altdata.price_text(row["unit"]), altdata.price_text(row["value"]), seen(row.get("id")), days_text(left)),
+                     altdata.price_text(row["unit"]), altdata.price_text(row["value"]), seen(row.get("id")), self.days_text(left)),
                     {"Item": row["item"].lower(), "Character": row["character"].lower(),
                      "Where": row["where"], "Count": row["count"],
                      "Each": row["unit"], "Last seen": seen(row.get("id")), "Value": row["value"],
                      "Days left": 999 if left is None else left},
                     tags=("expiring",) if left is not None and left < MAIL_WARN_DAYS
                     else ())] = row.get("id")
-            counted = "%d of %d stacks" % (len(picked), len(app.items))
+            counted = "%d of %d stacks" % (len(picked), len(self.app.items))
         older = sorted({r["character"] for r in picked if "Altoholic" in r.get("source", "")})
         if older:
             names = ", ".join(older[:4]) + (" and %d more" % (len(older) - 4)
                                             if len(older) > 4 else "")
             older = "   ·   Altoholic's copy for %s (Help > Setup check)" % names
-        scan = scan_cache["date"]
+        scan = self.scan_cache["date"]
         stamp = " · Newest scan " + scan.isoformat() if scan else ""
-        items_tab.footer.configure(
+        self.items_tab.footer.configure(
             text=altdata.coverage(picked) + stamp + "\n" + counted +
             (" matching '%s'" % needle if needle else "") + (older or ""))
-        items_tab.resort()
+        self.items_tab.resort()
 
-    query.trace_add("write", fill_items)
-    where_box.bind("<<ComboboxSelected>>", fill_items)
-
-    def find_items(_event=None):
-        notebook.select(items_tab.frame)
-        box.focus_set()
-        box.select_range(0, "end")
+    def find_items(self, _event=None):
+        self.notebook.select(self.items_tab.frame)
+        self.box.focus_set()
+        self.box.select_range(0, "end")
         return "break"
-    app.commands.add("find", "Find items", find_items, shortcut="Ctrl+F",
-                 keys=("<Control-f>", "<Control-F>"))
 
-    app.tab(notebook, items_tab.frame, "items", fill_items)
 
-    # Interfaces used by the other pages.
-    app.items_tab = items_tab
-    return fill_items, group_var, items_tab
+def build(app, notebook):
+    return ItemsTab(app, notebook).build()

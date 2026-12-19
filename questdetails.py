@@ -1,0 +1,391 @@
+"""Quest details for the DetailsPanel controller."""
+from collections import defaultdict
+import altgui
+import errlog
+from details import chain_rewards, quest_record
+
+
+class QuestDetails:
+    """DetailsPanel operations on the same window-owned state."""
+
+    def open_quest(self, quest_id):
+        """Prepare the panel before committing its key to the Back stack."""
+        key = ("quest", quest_id)
+        if self.nav["open"] and self.nav["stack"] and self.nav["stack"][-1][0] == key:
+            return
+        plan = self.app.planner.get("obj")
+        q = quest_record(quest_id, plan, self.app.quest_zone_xp())
+        who = self.detail_who()
+        row = self.app.by_name.get(who) or {}
+        parts = [(q["name"] + "\n", "head")]
+        where = "Level %d" % q["level"] if q["level"] else "Level ?"
+        if q["req"] and q["req"] != q["level"]:
+            where += " (can start at %d)" % q["req"]
+        if q["zone"]:
+            where += "  -  %s" % q["zone"]
+        parts.append((where + "\n", "dim"))
+        if q.get("partial"):
+            parts.append(("Full Questie details unavailable for quest %d.\n" % quest_id, "dim"))
+        done = plan.completed.get(who, set()) if who and plan else set()
+        in_log = self.app.quest_logs.get(who, set()) if who else set()
+        if who and quest_id in done:
+            parts.append(("%s has done this quest.\n" % who, "gain"))
+        elif who and (not plan or who not in plan.completed):
+            parts.append(("No quest history recorded for %s, so whether it's done "
+                          "isn't known.\n" % who, "dim"))
+        elif who and quest_id in in_log:
+            parts.append(("In %s's quest log.\n" % who, "gain"))
+        elif who and row and self.app.zone_state.get("obj") is not None:
+            base = self.app.zone_state["obj"].base_xp.get(quest_id)
+            if base:
+                xp = altgui.gearplan.quest_xp(base[1], base[0] or q["level"],
+                                       max(row["level"], q["req"]))
+                if xp:
+                    parts.append(("Worth %s XP to %s at level %d\n"
+                                  % (format(xp, ","), who, row["level"]), ""))
+
+        def show_spot(zone, spot):
+            label = spot.get("label") or q["name"]
+            self.app.open_outdoor(zone=zone, who=who, stop=(spot["x"], spot["y"], None, label, "Quest notes"))
+
+        parts.extend(self.quest_book.details(quest_id, show_spot))
+        editor_index = "%d.0" % (1 + sum(p[0].count("\n") for p in parts))
+        parts.append(("\n", ""))
+
+        chain = self._quest_objectives(parts, q, quest_id, who, done, in_log)
+
+        self._quest_rewards(q, plan, who, quest_id, parts, chain, done)
+
+        parts += [("\n", ""), ("Open on Wowhead", "",
+                                ("url", altgui.WOWHEAD_QUEST_PAGE % quest_id))]
+        text = self.detail_window(key, q["name"], lambda: self.open_quest(quest_id))
+        if text is not None:
+            self.rich_text(text, parts)
+            from questnotesui import Editor, embed
+
+            def redraw():
+                self.app.planner.pop("nearby", None)
+                self.nav["stack"].pop()
+                self.open_quest(quest_id)
+
+            candidates = self.quest_book.suggestions(quest_id, self.app.quest_spots.get(quest_id),
+                                                self.app.quest_zone_xp(), q["targets"])
+            editor = Editor(text, self.quest_book, quest_id, self.app.positions.get(who), redraw, candidates)
+            self.atlas_widgets.append(editor)
+            embed(text, editor, editor_index)
+
+    def quest_chain(self, quest_id, who, done, in_log):
+        """The 'Quest chain' part of a quest's details: every step with where
+        `who` is up to, then how to carry on (or pick the chain up)."""
+        return QuestChain(self).run(quest_id, who, done, in_log)
+
+    def quest_log_parts(self, who):
+        """The character's quest log for the details panel, by zone: each
+        quest with its place in a chain and who to hand it in to."""
+        log = sorted(self.app.quest_logs.get(who) or ())
+        if not log:
+            return [("No quests in the log (or Questie and DataStore_Quests "
+                     "haven't seen it).\n", "dim")]
+        plan = self.app.quest_planner()
+        zx = self.app.quest_zone_xp() if plan else None
+        if plan is None:
+            return [("%d quests in the log; Questie is needed to name them.\n" % len(log),
+                     "dim")]
+        row = self.app.by_name.get(who) or {}
+        done = plan.completed.get(who, set())
+        by_zone = defaultdict(list)
+        for qid in log:
+            try:
+                d = plan.db.quest_details(qid, plan.zones) or {}
+            except Exception:
+                errlog.note()
+                d = {}
+            by_zone[d.get("zone") or "Elsewhere"].append((qid, d))
+        parts = []
+        for zone in sorted(by_zone, key=lambda z: (z == "Elsewhere", z)):
+            parts.append(("%s\n" % zone, "sub"))
+            for qid, d in sorted(by_zone[zone], key=lambda t: t[1].get("level") or 0):
+                parts.append(("\t", ""))
+                parts.append((d.get("name") or "quest %d" % qid, "", ("quest", qid)))
+                bits = ["[%d]" % d["level"]] if d.get("level") else []
+                try:
+                    steps = zx.chain(qid, row.get("class"), row.get("race")) if zx else []
+                except Exception:
+                    errlog.note()
+                    steps = []
+                if steps:
+                    depth = dict(steps)
+                    bits.append("step %d of %d" % (depth.get(qid, 1), max(depth.values())))
+                ends = [name for kind, _x, name, _z in (d.get("ends") or [])
+                        if kind == "npc"][:1]
+                if ends:
+                    bits.append("hand in to %s" % ends[0])
+                if qid in done:
+                    bits.append("done")
+                state = (self.app.quest_progress.get(who) or {}).get(qid)
+                if state == 1:
+                    bits.append("probably done, hand in (incomplete log read)"
+                                if who in self.app.loaded.get("quest_partial", {}) else "objectives done: hand it in")
+                elif state == -1:
+                    bits.append("failed")
+                parts.append(("  " + "  ·  ".join(bits) + "\n", "dim"))
+        return parts
+
+    def _quest_objectives(self, parts, q, quest_id, who, done, in_log):
+        def people(label, givers):
+            if not givers:
+                return
+            parts.append(("\n%s: " % label, "sub"))
+            for n, (kind, _x, name, zone) in enumerate(givers[:4]):
+                text_ = name + (" (%s)" % zone if zone and zone != q["zone"] else "")
+                if kind == "object":
+                    text_ += " (object)"
+                elif kind == "item":
+                    text_ += " (item)"
+                parts.append(((", " if n else "") + text_, ""))
+            parts.append(("\n", ""))
+        # The chain first: where the character is up to and what's next.
+        chain = self.quest_chain(quest_id, who, done, in_log)
+        parts += chain
+        people("Starts with", q["starts"])
+        people("Hand in to", q["ends"])
+        if q["text"]:
+            parts.append(("\nObjectives\n", "sub"))
+            for line in q["text"]:
+                parts.append((line + "\n", ""))
+        if q["targets"]:
+            verbs = {"kill": "Kill", "credit": "Kill or do", "object": "Use",
+                     "item": "Collect"}
+            for kind, x, name in q["targets"]:
+                if kind == "item":
+                    parts.append(("\t%s " % verbs[kind], "dim"))
+                    parts.append((name, "", ("item", x)))
+                    parts.append(("\n", ""))
+                else:
+                    parts.append(("\t%s %s\n" % (verbs.get(kind, ""), name), "dim"))
+        return chain
+
+    def _quest_rewards(self, q, plan, who, quest_id, parts, chain, done):
+        if q["rewards"]:
+            needs = plan.reward_needs(who, quest_id) if plan else ""
+            parts.append(("\nRewards\n", "sub"))
+            if needs:
+                parts.append(("Reward needs " + needs + " · excluded from upgrades.\n", "bad"))
+            for item_id in sorted(q["rewards"], key=lambda i: -((self.upgrade_row(who, i)
+                                                                  or {}).get("gain") or 0)):
+                parts.append(("\t", ""))
+                parts.append((self.item_name(item_id), "", ("item", item_id)))
+                r = self.upgrade_row(who, item_id) if who and not needs else None
+                if r:
+                    parts.append(("  +%.1f upgrade (%s)" % (r["gain"], r["slot"]), "gain"))
+                parts.append(("\n", ""))
+        if q["rep"]:
+            parts.append(("\nReputation\n", "sub"))
+            for faction, value in q["rep"]:
+                parts.append(("\t%+g %s\n" % (value, self.app.factions.get(faction)
+                                               or "faction %d" % faction),
+                              "gain" if value > 0 else "bad"))
+        for label, quests in (() if chain else
+                              (("Comes after", q["pre"]), ("Leads to", q["next"]))):
+            if quests:
+                parts.append(("\n%s: " % label, "sub"))
+                for n, (qid, name) in enumerate(quests):
+                    parts.append((", " if n else "", ""))
+                    parts.append((name, "", ("quest", qid)))
+                    if qid in done:
+                        parts.append((" (done)", "dim"))
+                parts.append(("\n", ""))
+
+
+class QuestChain:
+    """Evaluate and present prerequisites for one character and quest."""
+
+    def __init__(self, tab):
+        self.tab = tab
+
+    def run(self, quest_id, who, done, in_log):
+        self.quest_id = quest_id
+        self.done = done
+        self.in_log = in_log
+        self.zx = self.tab.app.quest_zone_xp()
+        row = self.tab.app.by_name.get(who) or {}
+        if self.zx is None:
+            return []
+        try:
+            line = self.zx.chain_line(self.quest_id, row.get("class"), row.get("race"))
+            self.others = self.zx.other_endings(self.quest_id, row.get("class"), row.get("race"))
+        except Exception:
+            errlog.note()
+            return []
+        if not line:
+            return []
+        self.steps = [(qid, step) for qid, step, _kind in line]
+        self.kind_of = {qid: kind for qid, _step, kind in line}
+        self.choices = defaultdict(list)                  # step -> its "one of" quests
+        for qid, step, kind in line:
+            if kind in ("any", "all"):
+                self.choices[step].append(qid)
+        self.level = row.get("level") or 0
+
+        self.marks = {"done": ("\u2713", "gain"), "log": ("\u25b6", "gain"),
+                 "open": ("\u25cb", ""), "level": ("\u25cb", "dim"),
+                 "locked": ("\u00b7", "dim"), "skipped": ("\u2013", "dim")}
+        self.notes = {"done": "done", "log": "in the log", "open": "can take it now",
+                 "skipped": "not needed: another choice was taken"}
+        self.states = {qid: self.state(qid) for qid, _step in self.steps}
+        count = len({step for _q, step in self.steps})
+        current_step = dict(self.steps).get(self.quest_id)
+        upgrades = self.tab.app.zone_upgrades(who)[0] if row else None
+        self.inline, self.payoff = chain_rewards(upgrades, self.steps, self.states, current_step, self.tab.item_name)
+        self.parts = [("\nQuest chain", "sub")]
+        if current_step:
+            self.parts.append(("  \u00b7  Step %d of %d" % (current_step, count), "gain"))
+        if who:
+            self.parts.append(("  for %s" % who, "dim"))
+        self.parts.append(("\n", ""))
+        self.shown_choice = set()
+        self.rows()
+
+        # Where to go from here.
+        self.plan = self.tab.app.planner["obj"]
+        current = [qid for qid, _s in self.steps if self.states[qid] == "log"]
+        ready = [qid for qid, _s in self.steps if self.states[qid] == "open" and self.kind_of[qid] != "lead"]
+        ready += [qid for qid, _s in self.steps if self.states[qid] == "open" and self.kind_of[qid] == "lead"]
+        waiting = [qid for qid, _s in self.steps if self.states[qid] == "level"]
+        self.parts.append(("\nWhat next\n", "sub"))
+
+        if current:
+            for qid in current:
+                d = self.details(qid)
+                self.parts.append((d.get("name") or "quest %d" % qid, "", ("quest", qid)))
+                self.parts.append((" is in the log. ", ""))
+                if d.get("ends"):
+                    self.parts.append(("Finish it and hand it in to %s.\n" % self.where(d["ends"]), ""))
+                else:
+                    self.parts.append(("\n", ""))
+        if ready and not current:
+            qid = ready[0]
+            d = self.details(qid)
+            first = all(self.states[x] != "done" for x, _s in self.steps)
+            self.parts.append(("To %s the chain, pick up " % ("start" if first else "carry on"), ""))
+            self.parts.append((d.get("name") or "quest %d" % qid, "", ("quest", qid)))
+            self.parts.append((" from %s." % self.where(d.get("starts") or []), ""))
+            req = (self.zx.info(qid) or {}).get("req") or 0
+            if req > 1:
+                self.parts.append((" It needs level %d." % req, "dim"))
+            self.parts.append(("\n", ""))
+            for extra in ready[1:3]:
+                d = self.details(extra)
+                self.parts.append(("Also open: ", "dim"))
+                self.parts.append((d.get("name") or "quest %d" % extra, "", ("quest", extra)))
+                self.parts.append((" from %s.\n" % self.where(d.get("starts") or []), "dim"))
+        elif not current and waiting:
+            qid = waiting[0]
+            info = self.zx.info(qid) or {}
+            self.parts.append(("The next step, ", ""))
+            self.parts.append((info.get("name") or "quest %d" % qid, "", ("quest", qid)))
+            self.parts.append((", needs level %d (%s is %d).\n" % (info["req"], who, self.level), ""))
+        elif not current and all(self.states[x] in ("done", "skipped") or self.kind_of[x] == "lead"
+                                 for x, _s in self.steps):
+            self.parts.append(("%s has finished this chain.\n" % who, "gain"))
+        elif not current:
+            self.parts.append(("Nothing in the chain can be picked up yet.\n", "dim"))
+        return self.parts
+
+    def state(self, qid):
+        info = self.zx.info(qid) or {}
+        if qid in self.done:
+            return "done"
+        if qid in self.in_log:
+            return "log"
+        kind = self.kind_of.get(qid)
+        step = dict(self.steps).get(qid)
+        if kind == "any" and any(x in self.done for x in self.choices[step]):
+            return "skipped"
+        if kind == "lead":
+            target = (info.get("breadcrumb_for") or info.get("next"))
+            if target in self.done or target in self.in_log or \
+                    any(x in self.done for x in self.choices.get(step, ())):
+                return "skipped"
+        if any(x in self.done for x in (info.get("exclusive") or ())):
+            return "skipped"
+        if info.get("pre_all") and not all(x in self.done for x in info["pre_all"]):
+            return "locked"
+        if info.get("pre_any") and not any(x in self.done for x in info["pre_any"]):
+            return "locked"
+        if self.level and info.get("req", 0) > self.level:
+            return "level"
+        return "open"
+
+    def where(self, givers):
+        bits = []
+        for kind, _x, name, zone in givers[:3]:
+            if kind == "item":
+                bits.append("the item %s (it starts the quest when you loot "
+                            "and read it)" % name)
+            elif kind == "object":
+                bits.append("%s, an object you click%s" % (
+                    name, " in %s" % zone if zone else ""))
+            else:
+                bits.append(name + (" in %s" % zone if zone else ""))
+        if len(givers) > 3:
+            bits.append("or %d others" % (len(givers) - 3))
+        return ", ".join(bits) if bits else "someone Questie doesn't know"
+
+    def details(self, qid):
+        if not self.plan:
+            return self.zx.info(qid) or {}
+        try:
+            return self.plan.db.quest_details(qid, self.plan.zones) or {}
+        except Exception:
+            errlog.note()
+            return {}
+
+    def rows(self):
+        for qid, step in self.steps:
+            info = self.zx.info(qid) or {}
+            kind = self.kind_of.get(qid)
+            mark, style = self.marks[self.states[qid]]
+            indent = ""
+            if kind in ("any", "all"):
+                if step not in self.shown_choice:
+                    self.shown_choice.add(step)
+                    self.parts.append(("    %d. %s\n" % (step, "One of these (each opens the "
+                                                     "next step):" if kind == "any" else
+                                                     "All of these:"), "dim"))
+                indent = "      "
+            if kind == "lead":
+                target = info.get("breadcrumb_for") or info.get("next")
+                self.parts.append(("%s      optional: " % mark, style))
+                self.parts.append((info.get("name") or "quest %d" % qid, "", ("quest", qid)))
+                self.parts.append(("  [%d]  sends you on to %s%s\n" % (
+                    info.get("level") or 0,
+                    (self.zx.info(target) or {}).get("name") or "the next step",
+                    ", " + self.notes["done"] if self.states[qid] == "done" else ""), "dim"))
+                self.parts.extend(self.inline.get(qid, ()))
+                continue
+            self.parts.append(("%s  %s" % (mark, indent or "%d. " % step), style))
+            self.parts.append((info.get("name") or "quest %d" % qid,
+                          "sub" if qid == self.quest_id else "", ("quest", qid)))
+            note = self.notes.get(self.states[qid])
+            if self.states[qid] == "level":
+                note = "needs level %d" % info["req"]
+            elif self.states[qid] == "locked":
+                note = "after the steps before it"
+            if self.states[qid] == "skipped" and kind == "any":
+                note = "not needed: another one was done"
+            self.parts.append(("  [%d]  %s\n" % (info.get("level") or 0, note), "dim"))
+            self.parts.extend(self.inline.get(qid, ()))
+        self.parts.extend(self.payoff)
+        if self.others:
+            self.parts.append(("The same start also leads to ", "dim"))
+            for n, qid in enumerate(self.others[:4]):
+                if n:
+                    self.parts.append((" and " if n == len(self.others[:4]) - 1 else ", ", "dim"))
+                info = self.zx.info(qid) or {}
+                self.parts.append((info.get("name") or "quest %d" % qid, "", ("quest", qid)))
+                zone = self.zx.zone_name(info["zone"]) if (info.get("zone") or 0) > 0 else ""
+                if zone:
+                    self.parts.append((" (%s)" % zone, "dim"))
+            self.parts.append((": the same chain in other places, each with its own "
+                          "rewards.\n", "dim"))

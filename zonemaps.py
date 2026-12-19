@@ -1,0 +1,289 @@
+"""Zone maps for the ZonesTab controller."""
+from worldview import WorldView
+from outdoorview import OutdoorRequest
+import errlog
+import gamemaps
+import gathering
+import journal
+import maplayers
+import mapview
+import outdoor
+import theme
+import tkinter as tk
+import travel
+from tkinter import ttk
+import altgui
+
+
+class ZoneMaps:
+    """ZonesTab operations on the same window-owned state."""
+
+    def map_task(self, work, finished):
+        """Serialise cache maintenance with picture reads and writes."""
+        def run():
+            try:
+                return work()
+            except Exception:
+                errlog.note()
+                return None
+
+        future = self.map_worker.submit(run)
+
+        def check():
+            if future.done():
+                finished(future.result())
+            else:
+                self.app.callbacks.after(25, check)
+        self.app.callbacks.after(25, check)
+
+    def request_map(self, work, finished):
+        self.map_task(lambda: work(gamemaps.local(self.game_addons, altgui.HERE)), finished)
+
+    def up_to(self, continent, who):
+        stack = self.app.nav["stack"]
+        if len(stack) > 1 and stack[-2][0][:2] == ("world", continent):
+            self.app.drawer_back()
+        else:
+            self.open_world(continent, who)
+
+    def chart_characters(self, enabled):
+        if "characters" not in enabled:
+            return ()
+        from pathlib import Path
+        addons = Path(self.game_addons) if self.game_addons else None
+        om = travel.OpenMap(addons)
+        pins = []
+        for name in self.app.visible():
+            row = self.app.by_name[name]
+
+            def estimate():
+                place = self.app.where_is(name)
+                if place:
+                    zone, x, y = place[:3]
+                    mid = outdoor.zone_id(self.app.planner["obj"].zones.get(zone))
+                    if mid and x is not None and y is not None:
+                        return travel.to_world(mid, x / 100, y / 100)
+                return om.find(row["zone"]) or om.find(row.get("parent_zone") or row.get("bind"))
+
+            def entrance(instance):
+                doors = outdoor.entrances(self.app.the_journal(), addons, instance)
+                if doors:
+                    mid, (x, y, _), _source = doors[0]
+                    return travel.to_world(mid, x, y)
+                origin = self.app.recorded_origin(name)
+                if origin:
+                    zone, x, y = origin[0]
+                    mid = outdoor.zone_id(self.app.planner["obj"].zones.get(zone))
+                    return travel.to_world(mid, x / 100, y / 100)
+                return next((spot for title, spot, *_ in om.instances
+                             if journal.same_place(title, instance)), None)
+
+            pin = maplayers.character(name, row, self.app.positions.get(name), entrance, estimate)
+            if pin:
+                pins.append(pin)
+        return tuple(pins)
+
+    def map_bar(self, parent, action):
+        bar = ttk.Frame(parent)
+        bar.pack(fill="x", pady=2)
+        button = ttk.Button(bar, text="Large map", width=0, command=action)
+        button.pack(side="left")
+        label = ttk.Label(bar, text="", foreground=theme.GOLD, width=14, anchor="e")
+        label.pack(side="right")
+        label.button = button
+        return label
+
+    def floor_bar_controls(self, parent, canvas):
+        def enlarge():
+            image = canvas.floor_image
+            if image is None or not canvas.floor_box:
+                return
+            self.app.hide_tip()
+            scene = mapview.floor_scene(canvas, canvas.floor_box)
+            mapview.LargeMap(self.app.root, canvas.floor_title, lambda done: done((image, (0, 0, 1, 1))),
+                             scene, "Floor %")
+
+        canvas.floor_box = canvas.floor_image = None
+        canvas.coords_label = self.map_bar(parent, enlarge)
+        canvas.coords_label.button.state(["disabled"])
+        mapview.track(canvas, canvas.coords_label,
+                      lambda x, y: mapview.coordinates(x, y, canvas.floor_box))
+
+    def map_controls(self, parent, kind, redraw, resources=None):
+        button = ttk.Menubutton(parent, text="Layers")
+        menu = tk.Menu(button, tearoff=False)
+        button.configure(menu=menu)
+        options = button.options = {}
+
+        def toggle(key):
+            value = options[key].get()
+            maplayers.set_layer(self.app.settings, kind, key, value)
+            if kind == "instance" and key == "route" and not value:
+                self.app.dj_edit.set(False)
+            self.app.persist_settings()
+            redraw()
+
+        def sync():
+            enabled = maplayers.layers(self.app.settings, kind)
+            for key, var in options.items():
+                var.set(key in enabled)
+
+        def filter_menu():
+            sub = tk.Menu(menu, tearoff=False)
+            button.filters = {}
+
+            def apply(auto=False):
+                selected = None if auto else [k for k, var in button.filters.items() if var.get()]
+                gathering.choose(self.app.settings, kind, selected)
+                maplayers.set_layer(self.app.settings, kind, "gathering", True)
+                self.app.persist_settings()
+                redraw()
+
+            for k in gathering.available(self.app.loaded.get("gathering", {})):
+                var = button.filters[k] = tk.BooleanVar(master=button, value=k in resources)
+                sub.add_checkbutton(label=gathering.FILTERS[k], variable=var, command=apply)
+            sub.add_separator()
+            sub.add_command(label="Use character professions", command=lambda: apply(True))
+            menu.add_cascade(label="    Gathering types", menu=sub)
+
+        menu.configure(postcommand=sync)
+        for key in maplayers.KINDS[kind]:
+            options[key] = tk.BooleanVar(master=button)
+            menu.add_checkbutton(label=maplayers.LABELS[key], variable=options[key],
+                                 command=lambda k=key: toggle(k))
+            if key == "gathering" and resources is not None:
+                filter_menu()
+        sync()
+        button.pack(anchor="w", pady=2)
+
+    def open_world(self, continent=None, who=None):
+        return WorldView(self).run(continent, who)
+
+    def open_outdoor(self, zone=None, instance=None, who=None, pick=None, *, follow=None, stop=None):
+        return OutdoorRequest(self).run(zone, instance, who, pick, follow=follow, stop=stop)
+
+    def map_style(self):
+        return gamemaps.outdoor_style(self.app.settings)
+
+    def set_map_style(self, style):
+        self.app.settings["map_style"] = style
+        self.app.persist_settings()
+
+    def apply_map_prefer(self, j):
+        """Tell the journal which dungeon map source to show first."""
+        j.prefer = gamemaps.PREFERENCES.get(gamemaps.preference(self.app.settings),
+                                            gamemaps.PREFERENCES["journal"])
+
+    def set_map_prefer(self, value):
+        self.app.settings["map_prefer"] = value
+        self.app.persist_settings()
+        j = self.app.dungeon_state.get("journal")
+        if j:
+            self.apply_map_prefer(j)
+            e = self.app.picked_entry()
+            if e:
+                self.app.map_state["personal"] = None
+                self.app.map_state["key"] = None
+                self.app.dj_edit.set(False)
+                self.app.dj_floor.set("")
+                self.app.show_map(e)
+
+    def terrain_ready(self, addons):
+        import outdoor
+        return outdoor.terrain_available(addons)
+
+    def known_fp(self, om, who):
+        """The flight point IDs `who` has learned (companion addon), or None
+        when none are recorded, which plans treat as all known."""
+        record = self.app.taxi.get(who) if who else None
+        return om.known_ids(record[0]) if record and om else None
+
+    def quickest_entrance(self, om, addons, row, start, found, known=None):
+        """The index of the entrance `who` reaches soonest (0 when unknown)."""
+        import travel
+        if not om:
+            return 0
+        side = 2 if row.get("race") in altgui.gearplan.HORDE_RACES else 1
+        if start is None:
+            return 0
+        nets = travel.walknets(addons)
+        best, best_time = 0, None
+        for i, (map_id, spot, _source) in enumerate(found):
+            try:
+                goal = travel.to_world(map_id, spot[0], spot[1])
+                plan = travel.plan(om, start, goal, side, row.get("level") or 1, nets, "",
+                                   known=known, character=row)
+            except Exception:
+                errlog.note()
+                plan = None
+            if plan and (best_time is None or plan["seconds"] < best_time):
+                best, best_time = i, plan["seconds"]
+        return best
+
+    def journey_position(self, who):
+        import travel
+        place = self.app.where_is(who)
+        plan = self.app.rank_planner()
+        if place and place[1] is not None and plan is not None:
+            map_id = self.outdoor_zone_id(plan.zones.get(place[0], ""))
+            return travel.to_world(map_id, place[1] / 100, place[2] / 100) if map_id else None
+        return None
+
+    def journey_start(self, om, row, start):
+        start_label = (om.place_name(start) or self.outdoor_name(start)) if start else ""
+        if start is None and row.get("zone"):
+            start = om.find(row["zone"])
+            start_label = row["zone"]
+        return start, start_label
+
+    def outdoor_journey(self, om, addons, who, goal, instance, parts, row, origin):
+        """Add the way for `who` to reach goal to parts; returns (journey, side)."""
+        import travel
+        side = 2 if row.get("race") in altgui.gearplan.HORDE_RACES else 1
+        level = row.get("level") or 1
+        nets = travel.walknets(addons)
+        start, start_label = origin
+        faction = "Horde" if side == 2 else "Alliance"
+        parts.append(("\nGetting there: %s (%s, level %s)\n" % (who, faction, level), "head"))
+        known = self.known_fp(om, who)
+        journey = travel.plan(om, start, goal, side, level, nets, start_label or "where you are",
+                              known=known, character=row)
+        if journey is None:
+            parts.append(("No route found from %s.\n" % (start_label or "where they logged out"), None))
+            return None, side
+        shown = journey
+        if any(leg.get("cooldown") for leg in journey["legs"]):
+            # No live cooldown information. Keep a usable alternative.
+            alternative = travel.plan(om, start, goal, side, level, nets, start_label or "where you are",
+                                      known=known, character=dict(row, used={8690, 556, 23442, 23453}))
+        else:
+            alternative = None
+        for route in (journey, alternative):
+            if route is None:
+                continue
+            if route is alternative:
+                parts.append(("If that is on cooldown:\n", "sub"))
+            for i, line in enumerate(travel.describe(om, route, instance), 1):
+                parts.append(("%d. %s\n" % (i, line), None))
+            parts.append(("Total %s.\n" % travel.minutes(route["seconds"]), None))
+        source = "recorded abilities" if row.get("known_spells") is not None and om.travel else "level estimate"
+        mount = "%.1f yd/s (%s)" % (journey["speed"], source)
+        if known is None:
+            flights = ("Assumes every %s flight point is known (open a flight master's map "
+                       "once with the companion addon to record %s's)" % (faction, who))
+        else:
+            flights = "Uses the %d flight points %s has learned" % (len(known), who)
+        parts.append(("Starts from %s. %s; ground speed "
+                      "is %s. Times are approximate.\n" % (self.app.origin_label(who, f"where {who} last logged out or quested"),
+                                                   flights, mount), "dim"))
+        return shown, side
+
+    def outdoor_zone_id(self, name):
+        import outdoor
+        return outdoor.zone_id(name or "")
+
+    def outdoor_name(self, spot):
+        import outdoor
+        import travel
+        zid = travel.zone_at(*spot)
+        return outdoor.ZONES[zid][0] if zid else ""
