@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.66.0
 
 - Behind the scenes: each tab now has its own controller, and no window function is longer
   than 100 lines. A new automatic check stops functions and files from growing past their
