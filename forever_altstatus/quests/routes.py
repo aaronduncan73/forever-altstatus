@@ -1,0 +1,181 @@
+"""One What next calculation. No shared mutable character or journey state."""
+from dataclasses import dataclass
+
+from .ranking import choose_start, priority, score_stop, select_quests
+
+
+def advance(journey, hub):
+    """Commit a journey only after comparing all possible destinations."""
+    if hasattr(journey, "accept"):
+        journey.accept(hub)
+    return hub["zone_id"], hub["x"], hub["y"]
+
+
+def preparation(source, tasks, where, journey):
+    """Visit every outstanding task, including zero-XP attunements at the cap."""
+    pending = source._hubs(tasks)
+    route = []
+    while pending:
+        for hub in pending:
+            hub["zone"] = source.zone_name(hub["zone_id"])
+            hub["travel"] = source._travel(where, hub, journey)
+        best = min(pending, key=lambda h: (h["travel"], h["zone_id"], h["x"], h["y"]))
+        pending.remove(best)
+        best.update(xp=sum(q["xp"] for q in best["quests"]),
+                    minutes=sum(q["minutes"] for q in best["quests"]), unlocks=[])
+        route.append(best)
+        where = advance(journey, best)
+    return {"stops": route, "others": []}
+
+
+@dataclass(frozen=True)
+class RouteOptions:
+    level: int
+    pace: object
+    rewards: dict
+    stops: int
+    budget: float
+    first: object
+
+
+def destination(places, ready, logged):
+    if ready:
+        return places["end"] or places["do"]
+    if logged:
+        return places["do"] or places["end"]
+    return places["start"] or places["do"]
+
+
+def quest_minutes(pace, qid, zone):
+    """-> (minutes, how): how long a quest is likely to take. how is
+    "timed" (median of your own times for it), "zone" (your average for
+    quests in that zone) or "overall" (your average for any quest); None
+    when nothing has been timed at all."""
+    times = pace["quests"].get(qid) if pace else None
+    if times:
+        times = sorted(times)
+        mid = len(times) // 2
+        median = times[mid] if len(times) % 2 else (times[mid - 1] + times[mid]) / 2
+        return max(0.5, median / 60.0), "timed"
+    z = pace["zones"].get(zone) if pace else None
+    if z and z["quests"] >= 5:
+        return max(0.5, z["secs"] / z["quests"] / 60.0), "zone"
+    if pace and pace["count"] >= 5:
+        return max(0.5, pace["secs"] / pace["count"] / 60.0), "overall"
+    return None, None
+
+
+class QuestRoute:
+    """Simulated completions, available quests and travel belong to one run."""
+
+    def __init__(self, source, options, counted, done, in_log, finished, journey):
+        self.source = source
+        self.options = options
+        self.counted = counted
+        self.done = set(done)
+        self.log = (set(in_log) - self.done).intersection(source._all)
+        self.finished = self.log.intersection(finished or ())
+        self.journey = journey
+        self.follow = source.needed_by()
+        self.entries = {}
+        self.used = set()
+
+    def separate_instances(self):
+        """A finished dungeon quest can still have an outdoor hand-in."""
+        dungeon = []
+        for qid in (self.log | self.counted) - self.finished:
+            q = self.source._all[qid]
+            instance = self.source.instance_of(q["zone"])
+            if instance:
+                self.used.add(qid)
+                if qid in self.log:
+                    dungeon.append((qid, q["name"], self.source.instance_names.get(instance, "")))
+        return sorted(dungeon, key=lambda row: (row[2], row[1]))
+
+    def entry(self, qid, q):
+        logged = qid in self.log
+        ready = qid in self.finished
+        places = self.source.quest_places(qid)
+        spot = destination(places, ready, logged)
+        zone = spot[0] if spot else self.source.top_zone(q["zone"])
+        if not zone or zone <= 0 or zone in self.source.instances:
+            return None
+        level = self.options.level
+        hard = q["level"] > level + 2 and not ready
+        if ready:
+            minutes, how = 1.0, "hand in"
+        else:
+            minutes, how = quest_minutes(self.options.pace, qid, self.source.zone_name(zone))
+        return {
+            "id": qid, "name": q["name"], "level": q["level"], "xp": self.source.xp_at(qid, level),
+            "minutes": (minutes or 5.0) * (1.5 if hard else 1.0), "how": how,
+            "status": "log" if logged else "take", "ready": ready,
+            "upgrade": self.options.rewards.get(qid) or 0, "hard": hard,
+            "zone_id": zone, "where": (spot[1], spot[2]) if spot else None,
+            "from": (places["start"] or (0, 0, 0, ""))[3],
+            "to": (places["end"] or (0, 0, 0, ""))[3]}
+
+    def available(self):
+        # A prerequisite or exclusion can change every turn. Location, XP and
+        # duration stay fixed within this visit. Keep returned alternatives independent.
+        for qid in sorted((self.log | self.counted) - self.used):
+            q = self.source._all[qid]
+            if qid not in self.log:
+                if q["req"] > self.options.level or not self.source.ready(q, self.done):
+                    continue
+            if qid not in self.entries:
+                self.entries[qid] = self.entry(qid, q)
+            if self.entries[qid] is not None:
+                yield self.entries[qid].copy()
+
+    def unlocks(self, ids):
+        after = self.done | ids
+        following = {other for qid in ids for other in self.follow.get(qid, ())}
+        possible = (following & self.counted) - self.used - after
+        return sorted(qid for qid in possible
+                      if self.source._all[qid]["req"] <= self.options.level + 1
+                      and self.source.ready(self.source._all[qid], after))
+
+    def evaluate(self, hub, pos):
+        source = self.source
+        quests = select_quests(hub["quests"], source.STOP_MINUTES, source.conflict)
+        hub["quests"] = quests
+        unlocks = self.unlocks({q["id"] for q in quests})
+        extra = sum(source.xp_at(qid, self.options.level) for qid in unlocks
+                    if source.top_zone(source._all[qid]["zone"]) == hub["zone_id"])
+        travel = source._travel(pos, hub, self.journey)
+        if not score_stop(hub, travel, extra, source.zone_name):
+            return False
+        hub["unlocks"] = [(qid, source._all[qid]["name"]) for qid in unlocks]
+        return True
+
+    def accept(self, hub):
+        hub["quests"].sort(key=lambda q: (q["status"] != "log", -q["xp"]))
+        pos = advance(self.journey, hub)
+        ids = {q["id"] for q in hub["quests"]}
+        self.used.update(ids)
+        self.done.update(ids)
+        self.log.difference_update(ids)
+        return pos
+
+    def plan(self, pos, blocked):
+        dungeon = self.separate_instances()
+        route, others, chosen = [], [], False
+        elapsed = 0.0
+        for turn in range(self.options.stops):
+            hubs = self.source._hubs(self.available())
+            ranked = [h for h in hubs if self.evaluate(h, pos)]
+            if not ranked:
+                break
+            ranked.sort(key=lambda h: priority(h, self.source.NEAR_HAND_IN))
+            best = ranked[0]
+            if turn == 0:
+                best, others, chosen = choose_start(ranked, self.options.first)
+            pos = self.accept(best)
+            route.append(best)
+            best["start"] = elapsed
+            elapsed += best["minutes"] + best["travel"]
+            if elapsed >= self.options.budget:
+                break
+        return {"stops": route, "others": others, "chosen": chosen,
+                "dungeon": dungeon, "blocked": blocked}

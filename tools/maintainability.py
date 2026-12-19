@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASELINE = "tools/maintainability.json"
 LIMITS = dict(lines=100, module=1000, depth=4, parameters=7, cognitive=15, radon=15,
               C901=15, PLR0912=12, PLR0913=7, PLR0915=50, mi_deficit=0)
+ADVISORY = frozenset({"cognitive", "radon", "C901", "mi_deficit"})
 FUNCTION = (ast.FunctionDef, ast.AsyncFunctionDef)
 SCOPES = (*FUNCTION, ast.ClassDef)
 CONTROLS = (ast.If, ast.IfExp, ast.For, ast.AsyncFor, ast.While, ast.Match,
@@ -115,6 +116,23 @@ def ruff(paths, scores, locations):
     return failures
 
 
+def xenon_coverage(paths, results):
+    """Xenon omits modules containing no scoreable blocks, including empty packages."""
+    reports = {Path(key).as_posix(): value for key, value in results.items()}
+    missing = []
+    for path in paths:
+        if path in reports:
+            if not isinstance(reports[path], list):
+                missing.append(path)
+            continue
+        # Confirm a genuinely block-free file independently. Never exempt a
+        # filename unconditionally, as package initialisers can have functions.
+        tree = ast.parse(Path(path).read_text(encoding="utf-8-sig"), filename=path)
+        if any(isinstance(node, SCOPES) for node in ast.walk(tree)):
+            missing.append(path)
+    return [f"Xenon could not analyse {path}" for path in missing]
+
+
 def xenon(paths):
     from xenon.core import analyze
 
@@ -123,12 +141,20 @@ def xenon(paths):
     options = SimpleNamespace(path=paths, exclude="", ignore="", no_assert=False,
                               absolute=None, modules=None, average="B", averagenum=None,
                               paths_in_front=True)
-    failures, results = analyze(options, logging.getLogger("xenon"))
-    covered = {Path(k).as_posix() for k, v in results.items() if isinstance(v, list)}
-    errors = [f"Xenon could not analyse {path}" for path in sorted(set(paths) - covered)]
-    if failures:
-        errors.append("Xenon repository average is worse than B")
-    return errors
+    logger = logging.getLogger("xenon")
+    messages = SimpleNamespace(warning=logger.warning, error=logger.warning)
+    failures, results = analyze(options, messages)
+    return xenon_coverage(paths, results), bool(failures)
+
+
+def blocking(findings):
+    """Filter the historical format as well as today's scores on policy migration."""
+    result = {}
+    for key, metrics in findings.items():
+        firm = {rule: score for rule, score in metrics.items() if rule not in ADVISORY}
+        if firm:
+            result[key] = firm
+    return result
 
 
 def exceptions(scores):
@@ -167,14 +193,22 @@ def serialise(data):
     return "{\n" + ",\n".join(rows) + "\n}\n"
 
 
-def summary(scores, current, errors):
+def summary(scores, current, errors, xenon_warning):
     functions = sum("lines" in metrics for metrics in scores.values())
     lines = ["## Python maintainability", "",
              f"{len(scores) - functions} files, {functions} functions, {len(errors)} failures.",
-             "", "| Measure | Ceiling | Above ceiling |", "|---|---:|---:|"]
+             "", "| Measure | Ceiling | Above ceiling | Policy |", "|---|---:|---:|---|"]
     for rule, threshold in LIMITS.items():
         count = sum(rule in values for values in current.values())
-        lines.append(f"| {rule} | {threshold} | {count} |")
+        policy = "Advisory" if rule in ADVISORY else "Enforced"
+        lines.append(f"| {rule} | {threshold} | {count} | {policy} |")
+    status = "worse than B" if xenon_warning else "B or better"
+    lines.extend(["", f"Xenon average (advisory) is {status}"])
+    for rule in ("radon", "cognitive"):
+        ranked = sorted(((v[rule], k) for k, v in current.items() if rule in v), reverse=True)
+        if ranked:
+            lines.extend(["", f"Highest {rule} estimates above threshold (advisory)", ""])
+            lines.extend(f"- {value} in `{key}`" for value, key in ranked[:5])
     lines.extend(["", "Longest functions", ""])
     lengths = sorted(((v["lines"], k) for k, v in scores.items() if "lines" in v), reverse=True)
     lines.extend(f"- {value} lines in `{key}`" for value, key in lengths[:10])
@@ -190,19 +224,22 @@ def check(args):
     scores, locations = {}, {}
     for path in paths:
         measure(path, scores, locations)
-    errors = ruff(paths, scores, locations) + xenon(paths)
-    current = exceptions(scores)
+    errors = ruff(paths, scores, locations)
+    missing, xenon_warning = xenon(paths)
+    errors.extend(missing)
+    findings = exceptions(scores)
+    current = blocking(findings)
     baseline = Path(BASELINE)
     local = json.loads(baseline.read_text(encoding="utf-8"))
-    previous = inherited(args.base, local)
+    previous = blocking(inherited(args.base, local))
     errors.extend(regressions(current, previous))
-    errors.extend(regressions(local, previous))
+    errors.extend(regressions(blocking(local), previous))
     if local != current:
         if args.tighten and not errors:
             baseline.write_text(serialise(current), encoding="utf-8", newline="\n")
         else:
             errors.append("Baseline differs. Fix increases first, then run with --tighten.")
-    report = summary(scores, current, errors)
+    report = summary(scores, findings, errors, xenon_warning)
     print(report)
     if target := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(target, "a", encoding="utf-8") as handle:

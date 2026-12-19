@@ -11,6 +11,23 @@ Keep the steps of a feature visible together. Aim for 20–50 lines in a functio
 - Keep a request or visit separate when results may arrive after navigation. Examples include `UpgradeSearch`, `LootSearch`, `WorldView` and `OutdoorRequest`. Check the original visit or generation before applying delayed work. Keep widget writes on the Tk thread.
 - For shared details, start with `detailspanel`, `questdetails`, `trainerdetails` or `routepanel`. Public helpers that are usable without a window remain in `details` and `routeui`.
 
+# Domain packages and source compatibility
+
+Keep the checkout runnable without a build or an editable install. The importable package lives beside the launchers. Installing from source requires the whole tree, including the nested Python files. The existing entry points, command arguments, settings locations and PyInstaller spec remain valid. PyInstaller can follow the explicit imports.
+
+| Existing API | Where to change the logic |
+| --- | --- |
+| ZoneXP.plan_route | forever_altstatus.quests.routes owns one simulation. ranking selects pickups and computes scores. |
+| Planner.upgrades | forever_altstatus.equipment.slots handles equipment positions and unknown items. upgrades ranks candidates and places. |
+| travel.plan | forever_altstatus.journeys.network builds connections. search finds travel costs and combines the legs. |
+| travel.draw_map | forever_altstatus.maps.geometry sets extents. canvas projects and draws. landmarks controls label priority. |
+
+The root modules adapt addon data, settings and optional dependencies. Keep Tk, launchers and root imports out of the domain packages. Pass the relevant data, reader or callback to the operation. The architecture test checks ordinary static imports (including those inside functions) and cycles within the package. Dynamic loading and runtime object references still need review.
+
+For #19 keep eligibility in the character-specific quest reader and express future ranking changes in the scoring rules. Recheck prerequisites, exclusions and travel at every turn. The current entry cache assumes the same level, pace and reward information for a single run. If a route starts simulating level changes, invalidate the affected entries or include level in the cache key. Only a selected stop can consume a journey option.
+
+To add another package, extract one area behind an existing entry point. Keep the entry point working and test old and new callers together. Use the same procedure for a development tool only when it shares behaviour with the application.
+
 # Local checks
 
 Use Python 3.12 from the repository root. Install the development tools in a separate environment outside the checkout. The app, installer and addon do not need these packages.
@@ -18,12 +35,15 @@ Use Python 3.12 from the repository root. Install the development tools in a sep
 ```text
 python -m pip install -r .github/requirements-quality.txt
 python -m unittest discover -s tests -p test_maintainability.py
+python -m unittest discover -s tests -p test_architecture.py
 python tools/maintainability.py
 ```
 
 The checker needs Git metadata. It reads tracked and non-ignored untracked Python files in the working tree. It does not import application modules. Once the tools are installed the checks work offline. For an offline machine, download the packages and dependencies on a matching Python installation with `python -m pip download -r .github/requirements-quality.txt -d wheels` and install with `python -m pip install --no-index --find-links wheels -r .github/requirements-quality.txt`.
 
 # What triggers review
+
+The local cognitive estimate, Radon cyclomatic complexity, Ruff C901, Radon maintainability index and Xenon average are advisory. Review the scores alongside changed code. All other limits are enforced. Analysis failures and missing coverage still fail the check. The one-time policy migration drops advisory entries from the saved baseline. This is a classification change, independent of any code improvement.
 
 | Check | Ceiling or minimum |
 | --- | --- |
@@ -42,8 +62,8 @@ The local cognitive estimate adds one plus enclosing depth for each decision, co
 
 # How the baseline gets smaller
 
-`tools/maintainability.json` records only existing excesses by file, qualified name and metric. A method moving down a file retains its allowance. A different method cannot spend it. A new violation, an increase or a new lint error fails the check. An improved or deleted exception makes the baseline stale. Run `python tools/maintainability.py --tighten` after improvements and include the smaller baseline in the same change. The command refuses to record increases.
+`tools/maintainability.json` records only enforced excesses by file, qualified name and metric. A method moving down a file retains its allowance. A different method cannot spend it. A new enforced violation, an increase in an enforced metric or a new E9/F lint error fails the check. An improved or deleted exception makes the baseline stale. Run `python tools/maintainability.py --tighten` after improvements and include the smaller baseline in the same change. The command refuses to record increases.
 
 The default reference is HEAD. To preview a pull request use `python tools/maintainability.py --base origin/main`. CI uses the destination commit on pull requests and the previous tip on pushes to main. It compares both the measured code and the proposed baseline with the inherited limits. When the parent has no baseline, the initial measured file is the starting point. Review that file with the first adoption. A rename or move that retains an excess requires either bringing the symbol within limits or a separately reviewed policy migration. Never approve an unexplained baseline increase.
 
-The workflow publishes counts and the ten longest functions. It is independent of the release job. Run functional tests separately. Code size cannot detect a missed signal, a callback retaining the wrong window, or a stale worker result.
+The workflow publishes counts, the ten longest functions and the five highest over-limit Radon and cognitive scores. It is independent of the release job. Run functional tests separately. Code size cannot detect a missed signal, a callback retaining the wrong window, or a stale worker result.

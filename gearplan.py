@@ -43,6 +43,8 @@ are not checked, only whether a quest itself is done; "Use:" and "Chance on
 hit:" effects score nothing.
 """
 import safefile
+from forever_altstatus.quests import routes
+from forever_altstatus.equipment import slots, upgrades
 import base64
 import math
 import os
@@ -984,50 +986,9 @@ def poison_points(info, level):
     return POISON_POINTS * POISON_CHANCE * POISON_LANDED * damage / info["speed"]
 
 
-def fits_hand(info, sid):
-    """Can this weapon go in that hand (16 main, 17 off)? Dual wielding
-    is assumed; shields and held-in-off-hand items only go in the off hand."""
-    if not info:
-        return False
-    slot = info.get("slot")
-    if sid == 16:
-        return slot in ("mainhand", "onehand")
-    return slot in ("offhand", "holdable", "onehand")
-
-
-def hand_scenarios(new, cur, current, sc):
-    """Ways a new one-handed weapon could be worn by someone who dual wields,
-    with both hands' points: [{key, text, main, off, total, gain}], best
-    first. new/cur: item infos (cur = {slotID: info}); current = {slotID:
-    points}; sc(info, "main"|"off") scores. Moving the worn weapon to the
-    other hand is how a new weapon can replace the stronger one and still
-    push out the weaker. None when only one way is possible."""
-    if not new or new.get("slot") not in ("mainhand", "onehand", "offhand"):
-        return None
-    mh, oh = cur.get(16), cur.get(17)
-    now = current.get(16, 0) + current.get(17, 0)
-    out = []
-
-    def add(key, text, main, off):
-        out.append({"key": key, "text": text, "main": main, "off": off,
-                    "total": main + off, "gain": main + off - now})
-
-    if fits_hand(new, 16):
-        add("main", "In the main hand, off hand kept", sc(new, "main"),
-            current.get(17, 0))
-        if mh and fits_hand(mh, 17):
-            add("main+move", "In the main hand, worn main hand moved to the off hand",
-                sc(new, "main"), sc(mh, "off"))
-    if fits_hand(new, 17):
-        add("off", "In the off hand, main hand kept", current.get(16, 0),
-            sc(new, "off"))
-        if oh and fits_hand(oh, 16):
-            add("off+move", "In the off hand, worn off hand moved to the main hand",
-                sc(oh, "main"), sc(new, "off"))
-    if len(out) < 2:
-        return None
-    out.sort(key=lambda o: -o["total"])
-    return out
+# Keep the public helpers used by the comparison panel and CLI.
+fits_hand = slots.fits_hand
+hand_scenarios = slots.hand_scenarios
 
 
 def score(info, weights, slot_key, poison_level=0):
@@ -1050,15 +1011,8 @@ def score(info, weights, slot_key, poison_level=0):
     return total
 
 
-# Equipment slot IDs (DataStore) for each tooltip slot
-SLOT_IDS = {"head": [1], "neck": [2], "shoulder": [3], "chest": [5], "waist": [6],
-            "legs": [7], "feet": [8], "wrist": [9], "hands": [10], "finger": [11, 12],
-            "trinket": [13, 14], "back": [15], "ranged": [18]}
-SLOT_LABEL = {1: "Head", 2: "Neck", 3: "Shoulder", 5: "Chest", 6: "Waist", 7: "Legs",
-              8: "Feet", 9: "Wrist", 10: "Hands", 11: "Finger", 12: "Finger",
-              13: "Trinket", 14: "Trinket", 15: "Back", 16: "Main Hand",
-              17: "Off Hand", 18: "Ranged"}
-
+SLOT_IDS = slots.SLOT_IDS
+SLOT_LABEL = slots.SLOT_LABEL
 
 # --------------------------------------------------------------------------
 # Candidates and upgrades
@@ -1242,150 +1196,18 @@ class Planner:
         def sc(info, slot_key):
             return score(info, weights, slot_key, poison_level)
 
-        cur = {sid: info_for(i, links.get(sid)) for sid, i in equipped.items()}
-        # A slot with something in it whose stats we don't have can't be
-        # compared: it is not an empty slot, so nothing is scored against it.
-        unknown = {sid for sid, info in cur.items() if info is None}
-        current = {sid: sc(cur[sid], "ranged" if sid == 18 else
-                              "off" if sid == 17 else "main")
-                   for sid in cur if sid not in unknown}
-        two_hand_now = bool(cur.get(16) and cur[16]["slot"] == "twohand")
+        def wearable(info):
+            required = info.get("req") or 0
+            return required <= level + ahead and can_use(cls, max(level, required), info)
+
+        def factor(sid, info):
+            return preference_factor(prefs, cls, level, sid, info)
+
         dual = level >= DUAL_WIELD.get(cls, 99)
-
-        # Each slot is judged on its own merits: a weapon worn in one hand is
-        # also a candidate for the other, as a swap (the player can always
-        # move it). It is only left out of the slot it already fills, and a
-        # ring or trinket isn't "moved" to its twin slot.
-        found = dict(found)
-        for sid in (16, 17):
-            worn_id = equipped.get(sid)
-            if worn_id and worn_id not in found:
-                found[worn_id] = []
-        worn_in = defaultdict(set)
-        for sid, worn_id in equipped.items():
-            worn_in[worn_id].add(sid)
-
-        rows = []
-        for item_id, sources in found.items():
-            here = worn_in.get(item_id, set())
-            if here and not here & {16, 17}:
-                continue                      # armour, rings, trinkets: already worn
-            if here:
-                # A worn weapon: its own slot's link carries its random suffix.
-                sources = list(sources) + [{"kind": "worn", "name": "Worn now",
-                                            "slot": SLOT_LABEL.get(min(here), "?")}]
-            info = info_for(item_id, links.get(min(here)) if here else None)
-            if not info or not info["slot"] or (info.get("req") or 0) > level + ahead or \
-                    not can_use(cls, max(level, min(info["req"], level + ahead)), info):
-                continue                      # not wearable within the look-ahead
-            slot = info["slot"]
-            options = []                      # (slotID, gain, replaces)
-            if slot in SLOT_IDS:
-                ids = SLOT_IDS[slot]
-                known = [s for s in ids if s not in unknown]
-                if not known:
-                    continue
-                worst = min(known, key=lambda s: current.get(s, 0))
-                key = "ranged" if slot == "ranged" else "main"
-                options.append((worst, sc(info, key) - current.get(worst, 0),
-                                current.get(worst, 0)))
-            elif slot == "twohand":
-                # A two-hander replaces the main hand and the off hand together.
-                now = current.get(16, 0) + (0 if two_hand_now else current.get(17, 0))
-                unknown_pair = 17 in unknown and not two_hand_now
-                options.append((16, None if unknown_pair else sc(info, "main") - now,
-                                now))
-            elif slot in ("mainhand", "onehand"):
-                options.append((16, sc(info, "main") - current.get(16, 0),
-                                current.get(16, 0)))
-                if slot == "onehand" and dual and not two_hand_now:
-                    options.append((17, sc(info, "off") - current.get(17, 0),
-                                    current.get(17, 0)))
-            elif slot in ("offhand", "holdable"):
-                if info["type"] == "Shield" or slot == "holdable" or dual:
-                    gain = sc(info, "off") - current.get(17, 0)
-                    if two_hand_now:
-                        gain = -1                 # would mean dropping the 2H
-                    options.append((17, gain, current.get(17, 0)))
-            if not options:
-                continue
-            # A one-hander that could go in either hand is listed for both, so
-            # the Off Hand list shows it too; "best" marks the hand it suits most.
-            # An unidentified main hand might be a two-hander, so nothing can
-            # be said about the off hand either.
-            options = [o for o in options if o[0] not in unknown and o[1] is not None
-                       and not (o[0] == 17 and 16 in unknown)]
-            if not options:
-                continue
-            hands = hand_scenarios(info, cur, current, sc) if dual and \
-                not two_hand_now and not {16, 17} & unknown and not here else None
-            factors = {sid: preference_factor(prefs, cls, level, sid, info)
-                       for sid, _, _ in options}
-            gains = {sid: delta * factors[sid] for sid, delta, _ in options if factors[sid]}
-            if not gains:
-                continue
-            scenarios = []
-            for scenario in hands or ():
-                sid = 16 if scenario["key"].startswith("main") else 17
-                factor = factors.get(sid, 0)
-                if scenario["key"].endswith("+move"):
-                    factor = min(factor, preference_factor(prefs, cls, level, 33 - sid, cur[sid]))
-                if factor:
-                    adjusted = scenario["gain"] * factor
-                    scenarios.append(dict(scenario, raw_gain=scenario["gain"], gain=adjusted))
-                    gains[sid] = max(gains[sid], adjusted)
-            hands = sorted(scenarios, key=lambda s: -s["gain"]) or None
-            best_slot = max(gains, key=gains.get)
-            for slot_id, direct, base in options:
-                if slot_id not in gains:
-                    continue
-                gain = gains[slot_id]
-                if gain < min_gain or slot_id in here:
-                    continue
-                weighted = direct * factors[slot_id]
-                mismatch = factors[slot_id] != 1 or any(
-                    h["gain"] == gain and h["gain"] != h["raw_gain"] and
-                    h["key"].startswith("main" if slot_id == 16 else "off")
-                    for h in scenarios if gain > weighted)
-                replaces = equipped.get(slot_id)
-                rows.append({"item": item_id, "slot_id": slot_id,
-                             "slot": SLOT_LABEL.get(slot_id, "?"), "gain": gain,
-                             "direct_gain": weighted, "raw_gain": direct, "not_preferred": mismatch,
-                             "pct": (gain / base * 100) if base >= 3 and gain == weighted else None,
-                             "info": info, "replaces": replaces,
-                             "base": base, "replaces_info": cur.get(slot_id),
-                             "replaces_random": bool(cur.get(slot_id) and
-                                                     cur[slot_id]["random"]),
-                             "best": slot_id == best_slot,
-                             "swap_from": SLOT_LABEL.get(min(here)) if here else None,
-                             "hands": hands,
-                             "sources": sources})
-        rows.sort(key=lambda r: -r["gain"])
-
-        # Where to go: per source, the best gain per slot (one item per slot).
-        places = {}
-        for r in rows:
-            if not r["best"]:
-                continue                  # one item can't fill both hands
-            for s in r["sources"]:
-                if s["kind"] == "worn":
-                    continue              # nowhere to go: already owned
-                key = (s["kind"], s["name"])
-                p = places.setdefault(key, {"kind": s["kind"], "name": s["name"],
-                                            "detail": s, "slots": {}})
-                p["slots"][r["slot_id"]] = max(p["slots"].get(r["slot_id"], 0), r["gain"])
-        for p in places.values():
-            p["total"] = sum(p["slots"].values())
-            p["count"] = len(p["slots"])
-        ranked = sorted(places.values(), key=lambda p: -p["total"])
-        # Keep the list readable: the best few per slot.
-        kept, per = [], defaultdict(int)
-        for r in rows:
-            per[r["slot_id"]] += 1
-            if per_slot is None or per[r["slot_id"]] <= per_slot:
-                kept.append(r)
-        self.unknown_slots = sorted(unknown)
-        return kept, ranked, current
+        comparison = upgrades.Comparison(equipped, links, info_for, sc, wearable, factor, dual)
+        result = comparison.evaluate(found, min_gain, per_slot)
+        self.unknown_slots = sorted(comparison.worn.unknown)
+        return result
 
 
 # Crafted gear and the skill each recipe needs, from the LibPeriodicTable
@@ -1654,158 +1476,20 @@ class ZoneXP:
         return a travel plan, legacy minutes or None. Only an actual plan
         is attached to the hub as "journey" for directions."""
         if tasks is not None:
-            # A preparation trip must cover all open steps, including zero-XP
-            # attunements at the level cap. Do not simulate completing pickups.
-            pending = self._hubs(tasks)
-            route = []
-            while pending:
-                for hub in pending:
-                    hub["zone"] = self.zone_name(hub["zone_id"])
-                    hub["travel"] = self._travel(where, hub, journey)
-                best = min(pending, key=lambda h: (h["travel"], h["zone_id"], h["x"], h["y"]))
-                pending.remove(best)
-                best.update(xp=sum(e["xp"] for e in best["quests"]),
-                            minutes=sum(e["minutes"] for e in best["quests"]), unlocks=[])
-                route.append(best)
-                if hasattr(journey, "accept"):
-                    journey.accept(best)
-                where = (best["zone_id"], best["x"], best["y"])
-            return {"stops": route, "others": []}
+            return routes.preparation(self, tasks, where, journey)
+
         self.quests()
         import raidquests
         gates = getattr(self, "raid_quests", {})
+        rules = getattr(self, "rules", {})
         rewards = {i: gain for i, gain in (rewards or {}).items()
-                   if not raidquests.missing(gates, i, done, lockouts, getattr(self, "rules", {}))}
-        if getattr(self, "rules", None):
-            self = self.route_view(in_log, skills, reputations, spells, factions)
-        todo, counted = self._open_quests(cls, race, level, done, above)
-        blocked = self.blocked(todo, level, done, in_log, rewards, where, cls, race)
-        done = set(done)
-        in_log = {q for q in in_log if q not in done and q in self._all}
-        follow = self.needed_by()
-        used = set()
-        route, others, elapsed = [], [], 0.0
-        chosen = False
-        if isinstance(first, dict):
-            first = first.get("key")
-        pos = where
-        # Quests done inside an instance (their own zone is one) aren't
-        # outdoor stops, even where the giver or a drop sits outside.
-        finished = set(finished or ()) & in_log
-        inside = {qid for qid in in_log | counted
-                  if qid not in finished and self.instance_of(self._all[qid]["zone"])}
-        dungeon = sorted(
-            ((qid, self._all[qid]["name"],
-              self.instance_names.get(self.instance_of(self._all[qid]["zone"]), ""))
-             for qid in inside & in_log), key=lambda t: (t[2], t[1]))
-        used |= inside
-        for turn in range(stops):
-            entries = []
-            for qid in sorted(in_log | counted):
-                if qid in used:
-                    continue
-                q = self._all.get(qid)
-                if qid in in_log:
-                    status = "log"
-                else:
-                    if q["req"] > level or not self.ready(q, done):
-                        continue
-                    status = "take"
-                places = self.quest_places(qid)
-                if qid in finished:
-                    spot = places["end"] or places["do"]
-                elif status == "log":
-                    spot = places["do"] or places["end"]
-                else:
-                    spot = places["start"] or places["do"]
-                zone = spot[0] if spot else self.top_zone(q["zone"])
-                if not zone or zone <= 0 or zone in self.instances:
-                    continue
-                xp = self.xp_at(qid, level)
-                mins, how = quest_minutes(pace, qid, self.zone_name(zone))
-                hard = q["level"] > level + 2 and qid not in finished
-                if qid in finished:         # only the hand-in is left
-                    mins, how = 1.0, "hand in"
-                entries.append({
-                    "id": qid, "name": q["name"], "level": q["level"], "xp": xp,
-                    "minutes": (mins or 5.0) * (1.5 if hard else 1.0), "how": how,
-                    "status": status, "ready": qid in finished,
-                    "upgrade": rewards.get(qid) or 0, "hard": hard,
-                    "zone_id": zone, "where": (spot[1], spot[2]) if spot else None,
-                    "from": (places["start"] or (0, 0, 0, ""))[3],
-                    "to": (places["end"] or (0, 0, 0, ""))[3]})
-            hubs = self._hubs(entries)
-            scored = []
-            for hub in hubs:
-                # A town that hands out a whole zone's quests is one stop of
-                # an hour or so: the quests already in the log, then the
-                # best XP for the time; the rest wait for a later stop.
-                hub["quests"].sort(key=lambda e: (e["status"] != "log",
-                                                  -e["xp"] / e["minutes"]))
-                kept, total = [], 0.0
-                for e in hub["quests"]:
-                    if e["status"] != "log" and any(
-                            self.conflict(e["id"], other["id"]) for other in kept):
-                        continue
-                    if e["status"] == "log" or total + e["minutes"] <= self.STOP_MINUTES:
-                        kept.append(e)
-                        total += e["minutes"]
-                hub["quests"] = kept
-                ids = {e["id"] for e in hub["quests"]}
-                after = done | ids
-                unlocks = sorted({f for i in ids for f in follow.get(i, ())
-                                  if f in counted and f not in used and f not in ids
-                                  and f not in done and self._all[f]["req"] <= level + 1
-                                  and self.ready(self._all[f], after)})
-                extra = sum(self.xp_at(f, level) for f in unlocks
-                            if self.top_zone(self._all[f]["zone"]) == hub["zone_id"])
-                travel = self._travel(pos, hub, journey)
-                # Handing in only takes a moment: no stop overhead.
-                hand_in_only = all(e.get("ready") for e in hub["quests"])
-                minutes = sum(e["minutes"] for e in hub["quests"]) \
-                    + (1 if hand_in_only else 5)
-                xp = sum(e["xp"] for e in hub["quests"])
-                if not xp:
-                    continue
-                ups = sum(1 for e in hub["quests"] if e["upgrade"])
-                score = (xp + extra / 2.0) / ((minutes + travel) / 60.0) \
-                    * min(1.45, 1 + 0.15 * ups)
-                hub.update({"zone": self.zone_name(hub["zone_id"]), "minutes": minutes,
-                            "travel": travel, "xp": xp, "score": score,
-                            "rate": xp / ((minutes + travel) / 60.0),
-                            "unlocks": [(f, self._all[f]["name"]) for f in unlocks]})
-                scored.append(hub)
-            if not scored:
-                break
-            # Finished quests whose giver is a few minutes away go first,
-            # nearest first, whatever the XP rate of richer stops.
-            scored.sort(key=lambda h: (
-                (0, h["travel"]) if h["travel"] <= self.NEAR_HAND_IN
-                and any(e.get("ready") for e in h["quests"]) else (1, -h["score"])))
-            best = scored[0]
-            if turn == 0:
-                for hub in scored:
-                    # Ranking and centroids can change after a refresh.
-                    hub["key"] = (hub["zone_id"], tuple(sorted(q["id"] for q in hub["quests"])))
-                selected = next((h for h in scored if h["key"] == first), None)
-                if selected:
-                    best, chosen = selected, True
-                others = [h for h in scored if h is not best][:10]
-            best["quests"].sort(key=lambda e: (e["status"] != "log", -e["xp"]))
-            route.append(best)
-            if hasattr(journey, "accept"):
-                journey.accept(best)
-            ids = {e["id"] for e in best["quests"]}
-            used |= ids
-            done |= ids
-            in_log -= ids
-            pos = (best["zone_id"], best["x"], best["y"])
-            best["start"] = elapsed
-            elapsed += best["minutes"] + best["travel"]
-            if elapsed >= budget:
-                break
-        return {"stops": route, "others": others, "chosen": chosen,
-                "dungeon": dungeon, "blocked": blocked}
+                   if not raidquests.missing(gates, i, done, lockouts, rules)}
+        source = self.route_view(in_log, skills, reputations, spells, factions) if rules else self
+        todo, counted = source._open_quests(cls, race, level, done, above)
+        blocked = source.blocked(todo, level, done, in_log, rewards, where, cls, race)
+        options = routes.RouteOptions(level, pace, rewards, stops, budget, first)
+        planner = routes.QuestRoute(source, options, counted, done, in_log, finished, journey)
+        return planner.plan(where, blocked)
 
     STOP_MINUTES = 45        # most quest time in one stop (besides the log)
     HUB_RADIUS = 15          # map percent: quests this close are one stop
@@ -2314,22 +1998,8 @@ def quest_pace(journeys, quest_zone, gap=PACE_GAP):
 
 
 def quest_minutes(pace, qid, zone):
-    """-> (minutes, how): how long a quest is likely to take. how is
-    "timed" (median of your own times for it), "zone" (your average for
-    quests in that zone) or "overall" (your average for any quest); None
-    when nothing has been timed at all."""
-    times = pace["quests"].get(qid) if pace else None
-    if times:
-        times = sorted(times)
-        mid = len(times) // 2
-        median = times[mid] if len(times) % 2 else (times[mid - 1] + times[mid]) / 2
-        return max(0.5, median / 60.0), "timed"
-    z = pace["zones"].get(zone) if pace else None
-    if z and z["quests"] >= 5:
-        return max(0.5, z["secs"] / z["quests"] / 60.0), "zone"
-    if pace and pace["count"] >= 5:
-        return max(0.5, pace["secs"] / pace["count"] / 60.0), "overall"
-    return None, None
+    """Keep the established reader API for the UI and preparation trips."""
+    return routes.quest_minutes(pace, qid, zone)
 
 
 def completed_quests(sv_dir):

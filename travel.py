@@ -22,6 +22,8 @@ from pathlib import Path
 import journal
 import outdoor
 import shortestpath
+from forever_altstatus.maps import canvas, geometry, landmarks
+from forever_altstatus.journeys import network, search
 
 RUN = 7.0          # yards a second on foot
 RIDE = 11.2        # on a 60% mount
@@ -84,8 +86,7 @@ def zone_at(c, X, Y):
     return best and best[1]
 
 
-def yards(a, b):
-    return math.hypot(a[1] - b[1], a[2] - b[2])
+yards = network.yards
 
 
 def compass(a, b):
@@ -623,11 +624,6 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
     if not start or not goal:
         return None
     speed = ground_speed(om, character, level)
-    points = {"S": start, "G": goal}
-    labels = {"S": start_label, "G": "the entrance"}
-    for nid, name, where, _f in om.flight_points(side):
-        points[("f", nid)] = where
-        labels[("f", nid)] = name
     # Allow journeys to and from the island without treating a starter
     # area as an unrestricted shortcut between the two main continents.
     allowed = {0, 1, start[0], goal[0]}
@@ -637,149 +633,17 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
     for name, a, b, seconds, faction in om.travel.get("portals", ()):
         if side & faction == side and {a[0], b[0]} <= allowed:
             docks.append(("portal", name, tuple(a), tuple(b)))
-    for i, (kind, route, here, there) in enumerate(docks):
-        points[("d", i)] = here
-        points[("a", i)] = there
-        info = om.schedule.get((here, there), {})
-        labels[("d", i)] = info.get("origin") or om.place_name(here) or route
-        labels[("a", i)] = info.get("destination") or om.place_name(there) or route
-    graph = {}
 
-    def add(a, b, seconds, leg):
-        graph.setdefault(a, []).append((b, seconds, leg))
+    def landing_name(point):
+        return om.place_name(point) or outdoor.ZONES.get(zone_at(*point), ("arrival",))[0]
 
-    nets = nets or {}
-    net_side = side if side in (1, 2) else 3
-    fields = {}
-    for end in ("S", "G"):
-        net = nets.get(points[end][0])
-        if net is not None:
-            fields[end] = net.field(net_side, points[end][1:])
-
-    def walk_leg(a, b):
-        straight = yards(points[a], points[b])
-        d = straight * DETOUR
-        end, other = (a, b) if a in fields else (b, a)
-        if end in fields and straight > 150:
-            # Walking from other to end (the network's fields lead to their root).
-            found = fields[end] and nets[points[end][0]].join(fields[end], points[other][1:])
-            if found and found[1] < straight * 4 + 400:
-                d = found[1]
-            elif straight > 1000:
-                d = straight * OFF_NETWORK     # mountains and water the network avoids
-        return d / speed, {"kind": "walk", "yards": d}
-
-    # A spell or item can be used immediately. Never walk to its landing
-    # point to "cast" it, or chain a second use in the same journey.
-    for i, (landing, cast) in enumerate(teleports(om, character, side, level)):
-        # Hearthing to the inn you're standing in only looks quicker because
-        # the landing point sits a little nearer the road.
-        if landing[0] == start[0] and yards(landing, start) < ALREADY_THERE:
-            continue
-        k = ("a", len(docks) + i)
-        points[k] = landing
-        labels[k] = om.place_name(landing) or outdoor.ZONES.get(zone_at(*landing), ("arrival",))[0]
-        add("S", k, cast["seconds"], cast)
-    keys = list(points)
-    for k in keys:
-        if k in ("S", "G"):
-            continue
-        if points[k][0] == start[0] and k[0] != "a":
-            add("S", k, *walk_leg("S", k))
-        if points[k][0] == goal[0] and k[0] != "d":
-            add(k, "G", *walk_leg(k, "G"))
-    if start[0] == goal[0]:
-        add("S", "G", *walk_leg("S", "G"))
-    # Short walks between a flight point and a dock, or two docks in one harbour.
-    stops = [k for k in keys if k not in ("S", "G")]
-    for a in stops:
-        for b in stops:
-            if a != b and a[0] != "d" and b[0] != "a" and points[a][0] == points[b][0] \
-                    and yards(points[a], points[b]) < NEAR_STOP:
-                add(a, b, *walk_leg(a, b))
-    for frm, to, length, line in om.paths:
-        if known is not None and to not in known:
-            continue
-        if ("f", frm) in points and ("f", to) in points:
-            duration, estimate = om.times.get((frm, to), (length / FLY, True))
-            add(("f", frm), ("f", to), duration + TAKE_OFF,
-                {"kind": "fly", "yards": length, "seconds": duration + TAKE_OFF, "estimated": estimate})
-    for i, (kind, route, _here, _there) in enumerate(docks):
-        if kind == "portal":
-            # Public portals are free. Include only the upstream loading time.
-            load = next(p[3] for p in om.travel["portals"] if p[0] == route)
-            leg = dict(kind=kind, route=route, seconds=load)
-        else:
-            leg = om.schedule.get((_here, _there), dict(kind=kind, route=route, seconds=SAIL))
-        add(("d", i), ("a", i), leg["seconds"], leg)
-    best = {"S": 0.0}
-    back = {}
-    heap = [(0.0, 0, "S")]
-    order = 1
-    while heap:
-        cost, _o, u = heapq.heappop(heap)
-        if u == "G" and reach is None:
-            break
-        if cost > best.get(u, 1e18):
-            continue
-        for v, seconds, leg in graph.get(u, ()):
-            # Taking off again straight after landing costs nothing extra.
-            if leg["kind"] == "fly" and back.get(u, (None, {}))[1].get("kind") == "fly":
-                seconds -= TAKE_OFF
-            to = cost + seconds
-            if to < best.get(v, 1e18):
-                best[v], back[v] = to, (u, leg)
-                heapq.heappush(heap, (to, order, v))
-                order += 1
-    if reach is not None:
-        # A final walk can leave the origin, a flight master or an arrival.
-        # Reuse settled distances instead of rebuilding the graph per NPC.
-        for node, cost in best.items():
-            if node == "S" or node[0] in ("a", "f"):
-                spot = points[node]
-                reach.setdefault(spot[0], []).append((spot, cost))
-        return None
-    if "G" not in back:
-        return None
-    steps = []
-    node = "G"
-    while node != "S":
-        prev, leg = back[node]
-        steps.append(dict(leg, src=prev, dst=node, **{"from": labels[prev], "to": labels[node]},
-                          start=points[prev], end=points[node]))
-        node = prev
-    steps.reverse()
-    # Join a run of flights into one: the flight master flies you straight on.
-    legs = []
-    for leg in steps:
-        if legs and leg["kind"] == "fly" and legs[-1]["kind"] == "fly":
-            legs[-1]["seconds"] += leg["seconds"] - TAKE_OFF
-            legs[-1]["estimated"] |= leg["estimated"]
-            legs[-1]["via"] = legs[-1].get("via", []) + [legs[-1]["to"]]
-            legs[-1]["to"], legs[-1]["end"], legs[-1]["dst"] = leg["to"], leg["end"], leg["dst"]
-            legs[-1]["yards"] += leg["yards"]
-        elif legs and leg["kind"] == "walk" and legs[-1]["kind"] == "walk":
-            legs[-1]["to"], legs[-1]["end"], legs[-1]["dst"] = leg["to"], leg["end"], leg["dst"]
-            legs[-1]["yards"] += leg["yards"]
-        else:
-            legs.append(leg)
-    if len(legs) > 1:
-        legs = [leg for leg in legs if leg["kind"] != "walk"
-                or leg["yards"] >= (1 if leg["dst"] == "G" else 80)]
-    # The last walk follows the journal's walking network where it can.
-    last = legs[-1]
-    if last["kind"] == "walk" and fields.get("G"):
-        found = nets[last["end"][0]].line(fields["G"], last["start"][1:])
-        if found and found[0] < yards(last["start"], last["end"]) * 4 + 400:
-            last["yards"], last["path"] = found[0], found[1]
-    for leg in legs:
-        if leg["kind"] == "fly" and known is not None and leg["src"][1] not in known:
-            leg["learn"] = True
-        if leg["kind"] == "walk":
-            leg["seconds"] = leg["yards"] / speed
-    kinds = {("d", i): kind for i, (kind, *_rest) in enumerate(docks)}
-    return {"legs": legs, "seconds": sum(leg["seconds"] for leg in legs), "speed": speed,
-            "kinds": kinds}
+    rules = network.TravelRules(FLY, TAKE_OFF, SAIL, DETOUR, NEAR_STOP, ALREADY_THERE, OFF_NETWORK)
+    graph = network.Network(start, goal, start_label, speed, rules)
+    graph.locations(om, side, docks)
+    graph.casts(teleports(om, character, side, level), len(docks), landing_name)
+    graph.walking(nets or {}, side)
+    graph.transport(om, known, docks)
+    return search.result(graph, known, docks, reach)
 
 
 def minutes(seconds):
@@ -911,78 +775,20 @@ def _passing(om, leg):
 
 # ---------------------------------------------------------------- drawing
 
-FACTION_COLOUR = {1: "#5aa0ff", 2: "#ff5a4a", 3: "#7ddc6a"}
-FACTION_INK = {1: "#1d56b0", 2: "#a8221a", 3: "#2a7a1c"}       # the same on the clean map
+FACTION_COLOUR = landmarks.FACTION_COLOUR
+FACTION_INK = landmarks.FACTION_INK
 
 
-def _font(size, bold=False):
-    from PIL import ImageFont
-    names = (("segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf") if bold
-             else ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf"))
-    for name in names:
-        try:
-            return ImageFont.truetype(name, size)
-        except OSError:
-            continue
-    try:
-        return ImageFont.load_default(size)
-    except TypeError:
-        return ImageFont.load_default()
+_font = canvas.font
+focus = geometry.focus
 
 
 def view_bounds(map_id, extra=(), margin=0.12):
-    """(continent, south, east, north, west) around a zone, widened by a
-    margin and to take in extra world spots on its continent."""
-    c, south, east, north, west = outdoor.ZONES[map_id][1]
-    for spot in extra:
-        if spot and spot[0] == c:
-            south, north = min(south, spot[1]), max(north, spot[1])
-            east, west = min(east, spot[2]), max(west, spot[2])
-    dx, dy = (north - south) * margin, (west - east) * margin
-    return c, south - dx, east - dy, north + dx, west + dy
+    return geometry.view_bounds(outdoor.ZONES[map_id][1], extra, margin)
 
 
 def game_bounds(map_id, extra, width):
-    """Preserve the full native frame for local walks. For a crossing,
-    reserve 10% of the final view (at least 24 px) around the walk."""
-    native = outdoor.ZONES[map_id][1]
-    spots = [p for p in extra if p and p[0] == native[0]]
-    c, south, east, north, west = view_bounds(map_id, spots, margin=0)
-    if (c, south, east, north, west) == tuple(native):
-        return native
-    # Allow for padding at both ends, including the change of scale as
-    # the view grows wider. Labels can sit on either side of their marker.
-    fraction = min(0.25, max(0.10, 24 / max(1, width)))
-    dx = (west - east) * fraction / (1 - 2 * fraction)
-    east = min(east, min(p[2] for p in spots) - dx)
-    west = max(west, max(p[2] for p in spots) + dx)
-    dy = max((north - south) / 8, 24 * (west - east) / max(1, width))
-    south = min(south, min(p[1] for p in spots) - dy)
-    north = max(north, max(p[1] for p in spots) + dy)
-    return c, south, east, north, west
-
-
-def focus(bounds, spots, big=7000, span=4500, margin=0.15):
-    """A big zone's view narrowed to the spots that matter (the entrance and
-    the walk to it), at least span yards across, kept inside bounds."""
-    c, south, east, north, west = bounds
-    if max(north - south, west - east) <= big:
-        return bounds
-    spots = [s for s in spots if s and s[0] == c]
-    lo_x, hi_x = min(s[1] for s in spots), max(s[1] for s in spots)
-    lo_y, hi_y = min(s[2] for s in spots), max(s[2] for s in spots)
-    out = []
-    for lo, hi, low_edge, high_edge in ((lo_x, hi_x, south, north), (lo_y, hi_y, east, west)):
-        size = max(span, (hi - lo) * (1 + 2 * margin))
-        mid = (lo + hi) / 2
-        a, b = mid - size / 2, mid + size / 2
-        if a < low_edge:
-            a, b = low_edge, low_edge + size
-        if b > high_edge:
-            a, b = high_edge - size, high_edge
-        out.append((max(a, low_edge), min(b, high_edge)))
-    (s2, n2), (e2, w2) = out
-    return c, s2, e2, n2, w2
+    return geometry.game_bounds(outdoor.ZONES[map_id][1], extra, width)
 
 
 SEA = (46, 72, 86)
@@ -1098,17 +904,10 @@ def clean_base(om, bounds, width, map_id, nets=None):
             draw.line([px(X[a], Y[a]), px(X[b], Y[b])], fill=ROAD, width=2)
     return image
 
-
-def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey=None, side=3,
-             style="clean", game_maps=None, known=None, pins=(), enabled=None, features=(), target_layer=None):
-    """The map around a zone with landmarks and the journey's final walk:
-    style "clean" (drawn from OpenMap's data) or "terrain" (OpenMap's terrain
-    tiles) or "game" (local Forever art). Both fall back to clean. None when there
-    is nothing to draw it from. known: the character's flight point IDs (or
-    None); their faction's other flight points are drawn as hollow rings."""
+def _map_frame(journey, map_id, entrance):
     extra = []
     walk = None
-    if journey:
+    if journey and journey.get("legs"):
         last = journey["legs"][-1]
         if last["kind"] == "walk" and last["end"][0] == outdoor.ZONES[map_id][1][0]:
             walk = last
@@ -1119,214 +918,72 @@ def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey
     bounds = view_bounds(map_id, extra)
     if entrance and entrance[0] == bounds[0]:
         bounds = focus(bounds, [entrance] + extra)
-    image = outdoor.render_bounds(addons, bounds, width) if style == "terrain" else None
-    terrain = image is not None
-    game = False
+    return walk, (extra, bounds)
+
+
+def _game_background(addons, om, map_id, width, extra, game_maps):
+    import gamemaps
+    if game_maps is None:
+        import sys
+        home = Path(sys.executable if getattr(sys, "frozen", False) else __file__).parent
+        game_maps = gamemaps.local(addons, home)
+    native = game_bounds(map_id, extra, width)
+    art = game_maps.render_bounds(map_id, native, width)
+    if art.getextrema()[3][0] < 255:
+        from PIL import Image
+        base = clean_base(om, native, width, map_id, walknets(addons))
+        art = Image.alpha_composite(base.convert("RGBA"), art)
+    return native, art, "game"
+
+
+def _background(addons, om, map_id, width, style, game_maps, frame):
+    extra, bounds = frame
     if style == "game":
-        import gamemaps
         import errlog
         try:
-            if game_maps is None:
-                import sys
-                home = Path(sys.executable if getattr(sys, "frozen", False) else __file__).parent
-                game_maps = gamemaps.local(addons, home)
-            native = game_bounds(map_id, extra, width)
-            art = game_maps.render_bounds(map_id, native, width)
-            if art.getextrema()[3][0] < 255:
-                from PIL import Image
-                base = clean_base(om, native, width, map_id, walknets(addons))
-                art = Image.alpha_composite(base.convert("RGBA"), art)
-            bounds, image, game = native, art, True
+            return _game_background(addons, om, map_id, width, extra, game_maps)
         except Exception:
             errlog.note()
+    if style == "terrain":
+        image = outdoor.render_bounds(addons, bounds, width)
+        if image is not None:
+            return bounds, image, "terrain"
+    if not om.subzones:
+        return bounds, None, "clean"
+    return bounds, clean_base(om, bounds, width, map_id, walknets(addons)), "clean"
+
+
+def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey=None, side=3,
+             style="clean", game_maps=None, known=None, pins=(), enabled=None, features=(), target_layer=None):
+    """The map around a zone with landmarks and the journey's final walk:
+    style "clean" (drawn from OpenMap's data) or "terrain" (OpenMap's terrain
+    tiles) or "game" (local Forever art). Both fall back to clean. None when there
+    is nothing to draw it from. known: the character's flight point IDs (or
+    None); their faction's other flight points are drawn as hollow rings."""
+    walk, frame = _map_frame(journey, map_id, entrance)
+    bounds, image, actual = _background(addons, om, map_id, width, style, game_maps, frame)
     if image is None:
-        if not om.subzones:
-            return None
-        image = clean_base(om, bounds, width, map_id, walknets(addons))
-    from PIL import ImageDraw
-    c, south, east, north, west = bounds
-    W, H = image.size
-
-    def px(X, Y):
-        return (west - Y) / (west - east) * W, (north - X) / (north - south) * H
-
-    def inside(X, Y, pad=0):
-        x, y = px(X, Y)
-        return -pad <= x <= W + pad and -pad <= y <= H + pad
-
-    # Darken a little so labels read on bright terrain.
-    from PIL import Image
-    if terrain:
-        sea = Image.new("RGBA", image.size, (8, 14, 11, 255))
-        image = Image.alpha_composite(sea, image.convert("RGBA"))
-        image = Image.alpha_composite(image, Image.new("RGBA", image.size, (0, 0, 0, 50)))
-    draw = ImageDraw.Draw(image)
-    label_scale = min(2, max(1, W / 950))
-    small, normal, big = (_font(round(n * label_scale), n > 11) for n in (11, 12, 15))
-    taken = [(W - 30, 0, W, 44)]      # the north arrow
-    # Terrain: light text with a dark halo. Clean: dark ink on a light halo, as on the game's maps.
-    halo = "#000000" if terrain else "#f4ecd6"
-    ink = {"zone": "#ffe7a0", "near": "#f3c860", "place": "#ffffff", "dock": "#e8e8e8",
-           "instance": "#d9b8ff", "entrance": "#ffdc52"} if terrain else \
-          {"zone": "#3b2408", "near": "#6b4512", "place": "#2c2414", "dock": "#1d3c52",
-           "instance": "#5b2a86", "entrance": "#8a5a00"}
-
-    def free(box):
-        return all(box[2] < t[0] or box[0] > t[2] or box[3] < t[1] or box[1] > t[3] for t in taken)
-
-    def label(x, y, text, font, fill, anchor="ls", force=False, stroke=2):
-        box = draw.textbbox((x, y), text, font=font, anchor=anchor, stroke_width=stroke)
-        if box[0] < 1:
-            x += 1 - box[0]
-        if box[2] > W - 1:
-            x -= box[2] - (W - 1)
-        if box[1] < 1:
-            y += 1 - box[1]
-        if box[3] > H - 1:
-            y -= box[3] - (H - 1)
-        box = draw.textbbox((x, y), text, font=font, anchor=anchor, stroke_width=stroke)
-        if not force and not free(box):
-            return False
-        taken.append(box)
-        draw.text((x, y), text, font=font, fill=fill, anchor=anchor,
-                  stroke_width=stroke, stroke_fill=halo)
-        return True
-
-    def beside(x, y, text, font, fill, gap=8, force=False):
-        """A label to the right of a marker, else left, below or above."""
-        for dx, dy, anchor in ((gap, 4, "ls"), (-gap, 4, "rs"), (0, gap + 10, "ms"), (0, -gap, "ms")):
-            if label(x + dx, y + dy, text, font, fill, anchor):
-                return True
-        return force and label(x + gap, y + 4, text, font, fill, force=True)
-
+        return None
     import maplayers
     import worldmap
-    if enabled is None:
-        enabled = maplayers.layers({}, "outdoor")
+    enabled = maplayers.layers({}, "outdoor") if enabled is None else frozenset(enabled)
     if target_layer and target_layer not in enabled:
         entrance = None
     if "route" not in enabled:
         walk = None
-    # The walk to the entrance.
-    if walk:
-        line = walk.get("path") or [walk["start"][1:], walk["end"][1:]]
-        pts = [px(X, Y) for X, Y in line]
-        draw.line(pts, fill="#000000", width=6, joint="curve")
-        draw.line(pts, fill="#38e8ff", width=3, joint="curve")
-        sx, sy = px(*walk["start"][1:])
-        draw.ellipse((sx - 5, sy - 5, sx + 5, sy + 5), fill="#38e8ff", outline="black", width=2)
-    # Entrance first: it must always show.
-    if entrance and inside(*entrance[1:]):
-        x, y = px(*entrance[1:])
-        star = []
-        for i in range(10):
-            r = 9 if i % 2 == 0 else 4
-            a = math.radians(i * 36)
-            star.append((x + r * math.sin(a), y - r * math.cos(a)))
-        draw.polygon(star, fill="#ffdc52", outline="#000000")
-        taken.append((x - 9, y - 9, x + 9, y + 9))
-        title = entrance_name or "Entrance"
-        # Keep the title off the star when it would be clamped at the right edge.
-        if game and x + 15 + draw.textlength(title, font=normal) > W:
-            label(x - 12, y + 4, title, normal, ink["entrance"], anchor="rs", force=True)
-        else:
-            label(x + 12, y + 4, title, normal, ink["entrance"], force=True)
-    # Flight points, the walk's start first.
-    def first(spot):
-        return not (walk and yards(spot, walk["start"]) < 80)
-    for _nid, name, where, f in sorted(om.flight_points() if "flights" in enabled else (), key=lambda p: first(p[2])):
-        if where[0] != c or not inside(*where[1:]):
-            continue
-        x, y = px(*where[1:])
-        colour = (FACTION_COLOUR if terrain else FACTION_INK).get(f & 3 or 3, "#ffffff")
-        if side in (1, 2) and not f & side:
-            colour = "#9a9a9a" if terrain else "#6f6a60"
-        if known is not None and f & side and _nid not in known:
-            # Not learned yet: a hollow ring in the faction's colour.
-            draw.ellipse((x - 5, y - 5, x + 5, y + 5), outline="black", width=4)
-            draw.ellipse((x - 4, y - 4, x + 4, y + 4), outline=colour, width=2)
-            image.info["unknown_fp"] = True
-        else:
-            draw.ellipse((x - 4, y - 4, x + 4, y + 4), fill=colour, outline="black", width=1)
-        taken.append((x - 4, y - 4, x + 4, y + 4))
-        beside(x, y, name, small, colour, force=bool(walk) and yards(where, walk["start"]) < 80)
-    # Boats and zeppelins.
-    shown = set()
-    for kind, route, here, there in sorted(om.transports if "boats" in enabled else (), key=lambda t: first(t[2])):
-        if here[0] != c or not inside(*here[1:]):
-            continue
-        key = (round(here[1], -1), round(here[2], -1))
-        if key in shown:
-            continue
-        shown.add(key)
-        x, y = px(*here[1:])
-        draw.rectangle((x - 3, y - 3, x + 3, y + 3), fill="#e8e8e8", outline="black")
-        where = om.place_name(there, 600) or outdoor.ZONES.get(zone_at(*there), ("",))[0]
-        if kind == "airship" and " - " in route:
-            # A nearby flight master may be in a different zone. Use the
-            # published route's opposite endpoint when one side is known.
-            ends = route.split(" - ", 1)
-            for index, end in enumerate(ends):
-                if outdoor.zone_id(end) == zone_at(*here):
-                    where = ends[1-index]
-                    break
-        text = "%s to %s" % (kind.capitalize(), where) if where else kind.capitalize()
-        beside(x, y, text, small, ink["dock"], force=bool(walk) and yards(here, walk["start"]) < 80)
-    # Other instance entrances.
-    for name, where, raid, low, high in om.instances:
-        if ("raids" if raid else "dungeons") not in enabled:
-            continue
-        if game and entrance and journal.place_key(name) == journal.place_key(entrance_name):
-            continue
-        if where[0] != c or not inside(*where[1:]) or (entrance and yards(where, entrance) < 120):
-            continue
-        x, y = px(*where[1:])
-        draw.polygon([(x, y - 5), (x + 5, y), (x, y + 5), (x - 5, y)], fill="#c58cff", outline="black")
-        beside(x, y, name, small, ink["instance"])
-    # Zone names, at the middle of their named places in view (zone maps'
-    # rectangles overlap a lot, so their middles mislead): the zone shown first.
-    order = [] if game else sorted(outdoor.ZONES, key=lambda z: z != map_id)
-    for zid in order:
-        zname, (zc, zs, ze, zn, zw) = outdoor.ZONES[zid]
-        if zid in worldmap.CITIES:
-            if "cities" not in enabled:
-                continue
-        else:
-            levels = worldmap.OFFLINE.get(zid, (None, None))[1]
-            zname = "  ".join(filter(None, (zname if "zones" in enabled else "",
-                                           worldmap.span(levels) if levels and "levels" in enabled else "")))
-            if not zname:
-                continue
-        if zc != c:
-            continue
-        spots = [where for _n, sub_map, where in om.subzones
-                 if sub_map == zid and (zid == map_id or inside(*where[1:], -20))]
-        if spots:
-            X = sum(w[1] for w in spots) / len(spots)
-            Y = sum(w[2] for w in spots) / len(spots)
-        elif zid == map_id or zid in worldmap.CITIES:
-            X, Y = (zs + zn) / 2, (ze + zw) / 2
-        else:
-            continue
-        if not inside(X, Y):
-            continue
-        x, y = px(X, Y)
-        if zid == map_id:
-            label(x, y, zname.upper(), big, ink["zone"], anchor="ms", force=True)
-        else:
-            label(x, y, zname, normal, ink["near"], anchor="ms")
-    # The client's exploration overlays already label these.
-    places = () if game or "zones" not in enabled else om.subzones
-    for name, zid, where in places:
-        if where[0] == c and inside(*where[1:], -10):
-            x, y = px(*where[1:])
-            label(x, y, name, small, ink["place"], anchor="ms", stroke=2)
-    # North arrow.
-    draw.polygon([(W - 18, 8), (W - 24, 24), (W - 18, 20), (W - 12, 24)], fill="#ffffff", outline="black")
-    draw.text((W - 18, 38), "N", font=normal, fill="#ffffff", anchor="ms", stroke_width=2,
-              stroke_fill="black")
+
+    canvas = landmarks.ZoneMap(image, bounds, actual, _font, walk, yards)
+    canvas.walk_path(walk)
+    canvas.entrance_star(entrance, entrance_name)
+    if "flights" in enabled:
+        canvas.flights(om, side, known)
+    if "boats" in enabled:
+        canvas.transports(om, outdoor, zone_at)
+    canvas.instances(om, enabled, entrance, entrance_name, journal.place_key)
+    canvas.zone_labels(om, map_id, enabled, outdoor.ZONES, worldmap)
+    canvas.north_arrow()
+    image = canvas.image
     maplayers.features(image, bounds, features, enabled)
-    maplayers.draw(image, bounds, pins, enabled, taken)
-    image.info["bounds"] = bounds
-    image.info["map_style"] = "game" if game else "terrain" if terrain else "clean"
+    maplayers.draw(image, bounds, pins, enabled, canvas.taken)
+    image.info.update(bounds=bounds, map_style=actual)
     return image

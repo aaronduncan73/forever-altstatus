@@ -1,5 +1,11 @@
 # What's new
 
+## Unreleased
+
+- Behind the scenes: quest routing, equipment upgrades, map drawing and journey planning
+  moved into small, tested packages. Journey planning is about twice as fast. Empty routes
+  and some map layer choices no longer cause errors.
+
 ## 1.66.0
 
 - Behind the scenes: each tab now has its own controller, and no window function is longer

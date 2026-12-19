@@ -19,6 +19,35 @@ class Maintainability(unittest.TestCase):
         self.assertEqual(functions["ui.py::build.work"]["lines"], 101)
         self.assertEqual(len(quality.exceptions(functions)), 2)
 
+    def test_xenon_may_omit_empty_packages_only_when_no_blocks_exist(self):
+        paths = ["package/__init__.py"]
+        with patch.object(quality.Path, "read_text", return_value='"A package."'):
+            self.assertEqual(quality.xenon_coverage(paths, {}), [])
+            self.assertTrue(quality.xenon_coverage(paths, {paths[0]: {"error": "failed"}}))
+        with patch.object(quality.Path, "read_text", return_value="def build(): pass"):
+            self.assertTrue(quality.xenon_coverage(paths, {}))
+            self.assertFalse(quality.xenon_coverage(paths, {paths[0]: [{"name": "build"}]}))
+
+    def test_policy_retains_all_structural_and_lint_ceilings(self):
+        historical = {"a": {"radon": 30, "lines": 111, "PLR0912": 13},
+                      "b": {"mi_deficit": 2}, "c": {"C901": 20, "cognitive": 38}}
+        enforced = quality.blocking(historical)
+        self.assertEqual(enforced, {"a": {"lines": 111, "PLR0912": 13}})
+        self.assertEqual(quality.blocking(enforced), enforced)
+        self.assertEqual(set(quality.LIMITS) - quality.ADVISORY,
+                         {"lines", "module", "depth", "parameters", "PLR0912", "PLR0913", "PLR0915"})
+        self.assertIn("radon", historical["a"])
+
+    def test_advice_visible_without_becoming_an_allowance(self):
+        scores = {"a": {"lines": 5, "cognitive": 27, "radon": 17}}
+        findings = quality.exceptions(scores)
+        self.assertFalse(quality.blocking(findings))
+        report = quality.summary(scores, findings, [], True)
+        self.assertIn("0 failures", report)
+        self.assertIn("worse than B", report)
+        self.assertIn("| radon | 15 | 1 | Advisory |", report)
+        self.assertIn("27 in `a`", report)
+
     def test_threshold_is_inclusive(self):
         functions = metrics("def build():\n" + "    pass\n" * 99)
         self.assertEqual(quality.exceptions(functions), {})
