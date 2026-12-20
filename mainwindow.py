@@ -637,7 +637,10 @@ class MainWindow:
         if newest:
             text += " Newest logout %s." % dt.datetime.fromtimestamp(newest).strftime(
                 "%a %d %b %H:%M")
-        self.say(text, ["Everything here comes from the game's saved files,",
+        warnings = self.app.loaded.get("market_warnings", ())
+        if warnings:
+            text += " Auctionator data incomplete. Some prices may be missing."
+        self.say(text, [*warnings, "Everything here comes from the game's saved files,",
                    "so the game doesn't need to be running.",
                    *("Reading %s" % path for _, path in self.app.folders)])
 

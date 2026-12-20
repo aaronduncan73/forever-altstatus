@@ -110,7 +110,7 @@ class Market(unittest.TestCase):
         tab.market_tab.add.return_value = "row"
         tab.market_rows = {}
         holding = dict(name="Silk", who={"Ada": 6}, count=4, unknown=2)
-        with patch("altdata.usual_price", return_value=50), \
+        with patch("forever_altstatus.market.prices.usual_price", return_value=50), \
                 patch.object(tab, "sell_prices", return_value={}):
             total = tab._holding_row(10, holding)
         cells, sort = tab.market_tab.add.call_args.args

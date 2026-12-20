@@ -1,5 +1,5 @@
 """Artwork downloads and completion callbacks."""
-import altdata
+from forever_altstatus.market.profit import crafting_profit
 import errlog
 import os
 import threading
@@ -72,7 +72,7 @@ class ArtworkLoader:
         """Items the Market tab lists (crafts your characters know or could
         learn, their reagents and recipe items), so they can be named."""
         ids = []
-        for row in altdata.crafting_profit(self.app.recipes, self.app.market, self.app.vendor_ids, self.app.vendor_prices,
+        for row in crafting_profit(self.app.recipes, self.app.market, self.app.vendor_ids, self.app.vendor_prices,
                                            self.app.catalog, self.app.prof_rows):
             ids.append(row["item"])
             ids.extend(i for i, _, _, _ in row["reagents"])

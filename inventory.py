@@ -14,7 +14,7 @@ Binding has three states: True (soulbound), False (tradeable) and None
 snapshot), and an absent position means it was never observed.
 """
 import re
-from collections import Counter, namedtuple
+from collections import Counter, defaultdict, namedtuple
 
 Stack = namedtuple("Stack", "item_id count bound link quality name")
 
@@ -125,7 +125,10 @@ def totals(slots):
 def places(character):
     """{place: Counter((item_id, bound) -> count)} for the places observed;
     a place missing from the result was never observed."""
-    c = containers(character)
+    return observed_places(containers(character))
+
+
+def observed_places(c):
     out = {"bags": totals(c["bags"])}
     if c["bank"] is not None:
         out["bank"] = totals(c["bank"])
@@ -137,10 +140,48 @@ def places(character):
 def names(character, into=None):
     """{item_id: name} from every item link the character's slots carry."""
     into = {} if into is None else into
-    c = containers(character)
+    return slot_names(containers(character), into)
+
+
+def slot_names(c, into):
     for group in (c["bags"], c["bank"] or [], [c["mail"] or []]):
         for slots in group:
             for s in slots:
                 if s is not None:
                     into.setdefault(s.item_id, s.name)
     return into
+
+
+def stock_rows(who, bucket, counts, source, names):
+    """Observed stock only. Pricing, reservations and demand belong to callers."""
+    per = defaultdict(lambda: [0, 0, 0])            # count, bound, unknown
+    for (item_id, bound), n in counts.items():
+        entry = per[item_id]
+        entry[0] += n
+        if bound is True:
+            entry[1] += n
+        elif bound is None:
+            entry[2] += n
+    for item_id, (count, bound, unknown) in per.items():
+        origin = source[item_id] if isinstance(source, dict) else source
+        yield {
+            "item": names.get(item_id) or "item %d" % item_id,
+            "character": who, "where": bucket, "id": item_id, "count": count,
+            "bound": None if origin == "Altoholic" else bound,
+            "unknown": unknown, "source": origin,
+        }
+
+
+def bank_counts(entry, names):
+    """Use precisely the tabs selected for Bags, including per-tab fallback."""
+    counts = Counter()
+    sources = defaultdict(set)
+    for holder, slots in zip(entry["bank"] or (), entry["bank_slots"] or ()):
+        for slot in slots:
+            if slot:
+                iid = slot["id"]
+                counts[iid, slot["bound"]] += slot["count"]
+                sources[iid].add(holder["source"])
+                if names.get(iid) in (None, "item %d" % iid):
+                    names[iid] = slot["name"]
+    return counts, {iid: " + ".join(sorted(src)) for iid, src in sources.items()}

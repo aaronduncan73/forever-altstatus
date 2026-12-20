@@ -1,8 +1,10 @@
 """Market controls and actions for one Forever Alt Status window."""
 import altdata
+from forever_altstatus.market import prices as market_prices
 import errlog
 import os
 import theme
+from forever_altstatus.market import profit as economics
 import tkinter as tk
 from collections import defaultdict
 from tkinter import ttk
@@ -43,7 +45,7 @@ class MarketTab(MarketChart):
                  "Everything your shown characters can make that sells at the auction house. "
                  "Find matches the item, recipe, profession, how to learn it and who makes "
                  "it; every word typed must match (try: tailoring vendor). "
-                 "Sells for is one craft at its usual price, less the 5% the auction house "
+                 f"Sells for is one craft at its usual price, less the {economics.CUT_LABEL} the auction house "
                  "keeps. Reagents cost what a vendor charges where a vendor sells them (seen "
                  "with the Forever Alt Status addon), otherwise their usual price; ? means "
                  "a reagent has no price. Made by lists who knows it, each name in its "
@@ -79,7 +81,7 @@ class MarketTab(MarketChart):
         self.app.add_help(self.market_frame, "Above vendor price",
                  "Items a vendor sells that usually sell on the auction house for well over "
                  "the vendor's price: buy them from the vendor and sell them at the auction "
-                 "house. Profit each is the usual price less the auction house's 5% cut and "
+                 f"house. Profit each is the usual price less the auction house's {economics.CUT_LABEL} cut and "
                  "the vendor's price (the deposit isn't counted, as a sale returns it). An "
                  "item shows when its usual price is at least the markup above the vendor's "
                  "and the profit is at least the amount set in View > Settings, so cheap "
@@ -274,7 +276,7 @@ class MarketTab(MarketChart):
         (worked out again only when the cache grows)."""
         cache = self.app.art["cache"] or {}
         if self.app.planner.get("sell_size") != len(cache):
-            self.app.planner["sell_prices"] = altdata.vendor_sell_prices(cache)
+            self.app.planner["sell_prices"] = market_prices.vendor_sell_prices(cache)
             self.app.planner["sell_size"] = len(cache)
         return self.app.planner.get("sell_prices") or {}
 
@@ -551,13 +553,13 @@ class MarketTab(MarketChart):
                 name, row["recipe"], row["profession"], self.learn_text(row),
                 *[who for who, _ in row["makers"] + row.get("learners", [])]):
             return None
-        if self.market_profitable.get() and not (row["profit"] or 0) > 0:
+        if self.market_profitable.get() and not economics.profitable(row["profit"]):
             return None
         return name
 
     def _craft_profits(self, allowed, needle):
         mine = {who: profs for who, profs in self.app.recipes.items() if who in allowed}
-        rows = altdata.crafting_profit(
+        rows = economics.crafting_profit(
             mine, self.app.market, self.app.vendor_ids, self.app.vendor_prices,
             self.app.catalog if self.market_learn.get() else None,
             {who: self.app.prof_rows.get(who, {}) for who in allowed})
@@ -569,7 +571,7 @@ class MarketTab(MarketChart):
 
             self._craft_row(row, name)
             shown_rows += 1
-        good = sum(1 for r in rows if (r["profit"] or 0) > 0)
+        good = sum(1 for r in rows if economics.profitable(r["profit"]))
         known = sum(1 for r in rows if r["makers"])
         self.market_tab.footer.configure(
             text="%d of %d items with an auction price (%d known, %d could be "
@@ -597,7 +599,7 @@ class MarketTab(MarketChart):
         days = record.get("days") or []
         who_text = self.people_text(row)
         listed = days[-1][3] if days and days[-1][3] is not None else None
-        change = altdata.price_change(days)
+        change = market_prices.price_change(days)
         profit = row["profit"]
         label = name + (" (x%d)" % row["made"] if row["made"] > 1 else "")
         if row.get("variant"):
@@ -625,7 +627,7 @@ class MarketTab(MarketChart):
         self.market_rows[iid] = (row["item"], row)
 
     def _below_buy(self, needle):
-        for r in altdata.cheaper_than_vendor(self.app.market, self.app.vendor_prices):
+        for r in market_prices.cheaper_than_vendor(self.app.market, self.app.vendor_prices):
             name = self.any_name(r["item"])
             where = self.vendor_where(r["item"])
             if needle and not self.matches(name, where):
@@ -645,7 +647,7 @@ class MarketTab(MarketChart):
                  "addon)" % (len(self.market_rows), len(self.app.vendor_prices)))
 
     def _below_sell(self, needle):
-        found = altdata.below_vendor(self.app.market, self.sell_prices())
+        found = market_prices.below_vendor(self.app.market, self.sell_prices())
         for r in found:
             name = self.any_name(r["item"])
             if needle and not self.matches(name):
@@ -702,8 +704,8 @@ class MarketTab(MarketChart):
         self.market_tab.footer.configure(
             text=("%d stacks unpriced · " % unpriced if unpriced else "") +
                  "%d items with an auction price   ·   %s at their usual "
-                 "prices (before the 5%% cut)%s" % (
-                     len(held), altdata.price_text(total if held else None),
+                 "prices (before the %s cut)%s" % (
+                     len(held), altdata.price_text(total if held else None), economics.CUT_LABEL,
                      ("   ·   %d soulbound left out" % left_bound if left_bound else "")
                      + ("   ·   +N? = copies whose binding isn't recorded (Altoholic's "
                         "copy), not counted in the totals" if unverified else "")))
@@ -711,13 +713,13 @@ class MarketTab(MarketChart):
     def _holding_row(self, item_id, h):
         record = self.app.market[item_id]
         days = record.get("days") or []
-        each = altdata.usual_price(record)
+        each = market_prices.usual_price(record)
         value = each * h["count"]
         people = sorted(h["who"].items(), key=lambda kv: -kv[1])
         who_text = people[0][0] if len(people) == 1 else \
             ", ".join("%s %d" % kv for kv in people)
         listed = days[-1][3] if days and days[-1][3] is not None else None
-        change = altdata.price_change(days)
+        change = market_prices.price_change(days)
         pays = self.sell_prices().get(item_id)
         count_text = "%d" % h["count"] + (" +%d?" % h["unknown"] if h["unknown"]
                                            else "")
@@ -756,16 +758,7 @@ class MarketTab(MarketChart):
             self.draw_chart()
 
     def flip_limits(self):
-        """(markup as a fraction, minimum profit in copper) from the settings."""
-        try:
-            markup = max(0.0, float(self.app.settings.get("flip_markup", 100))) / 100
-        except (TypeError, ValueError):
-            markup = 1.0
-        try:
-            profit = max(0.0, float(self.app.settings.get("flip_min_profit", 10))) * 100
-        except (TypeError, ValueError):
-            profit = 1000
-        return markup, profit
+        return economics.flip_limits(self.app.settings)
 
     def vendor_where(self, item_id):
         """Which vendor sells it and where: the one the addon saw, else the
@@ -780,7 +773,7 @@ class MarketTab(MarketChart):
 
     def fill_above(self, needle):
         markup, min_profit = self.flip_limits()
-        found = altdata.above_vendor(self.app.market, self.app.vendor_prices, markup, min_profit)
+        found = economics.above_vendor(self.app.market, self.app.vendor_prices, markup, min_profit)
 
         def listed_of(item_id):
             days = (self.app.market.get(item_id) or {}).get("days") or []
@@ -791,7 +784,7 @@ class MarketTab(MarketChart):
                 ((self.app.art["cache"] or {}).get(str(item_id)) or {}).get("quality") == 1
 
         def selling(item_id):
-            word, _scans = altdata.turnover((self.app.market.get(item_id) or {}).get("days") or [])
+            word, _scans = market_prices.turnover((self.app.market.get(item_id) or {}).get("days") or [])
             return self.SELLING_WORDS.get(word, "?"), self.SELLING_ORDER.get(word, 0)
 
         hidden = 0
@@ -821,14 +814,8 @@ class MarketTab(MarketChart):
                 for item_id, record in self.app.market.items():
                     if item_id in self.app.vendor_prices or white(item_id):
                         continue
-                    sells = altdata.usual_price(record)
-                    if not sells or sells * (1 - altdata.AH_CUT) < min_profit:
-                        continue
-                    # Most vendors charge about four times what they pay, so
-                    # skip items whose likely price already rules them out.
-                    pays = self.sell_prices().get(item_id)
-                    if pays and (sells / (4 * pays) - 1 < markup or
-                                 sells * (1 - altdata.AH_CUT) - 4 * pays < min_profit):
+                    sells = market_prices.usual_price(record)
+                    if not economics.possible_flip(sells, self.sell_prices().get(item_id), markup, min_profit):
                         continue
                     try:
                         if not db.item_sources(item_id).get("vendors"):

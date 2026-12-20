@@ -1,5 +1,6 @@
 """Window actions for DetailsPanel."""
 import altdata
+from forever_altstatus.market import prices as market_prices
 import errlog
 import datetime as dt
 import gearsets
@@ -225,7 +226,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                 continue
             if line[:at].strip():
                 out.append(line[:at].strip())
-            copper = altdata.vendor_sell_prices({"0": {"lines": [line[at:]]}}).get(0)
+            copper = market_prices.vendor_sell_prices({"0": {"lines": [line[at:]]}}).get(0)
             match = altdata._SELL_PRICE.match(line[at:])
             out.append("Sell price: %s" % money(copper) if copper else line[at:])
             rest = line[at + match.end():].strip() if match else ""

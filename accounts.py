@@ -6,6 +6,7 @@ import threading
 
 import altdata
 import altstatus
+from forever_altstatus.market.prices import market, merge_vendors
 
 COMBINED = "combined"
 ALL = "Combined (all accounts)"
@@ -77,22 +78,6 @@ def stamp(folders):
 
 def display(row):
     return row.get("display") or altstatus.label(row["name"])
-
-
-def market(scans):
-    """Use the item's own scan day, with file time as the same-day tiebreaker."""
-    result, ranks = {}, {}
-    for modified, data in scans:
-        for item, record in data.items():
-            days = record.get("days") or []
-            rank = (days[-1][0].toordinal() if days else -1, modified)
-            if item not in ranks or rank > ranks[item]:
-                ranks[item] = rank
-                result[item] = dict(record)
-    today = max((r["days"][-1][0] for r in result.values() if r.get("days")), default=None)
-    for record in result.values():
-        record["today"] = today
-    return result
 
 
 PERSONAL = ("equipment", "prof_rows", "recipes", "skills", "bags", "quest_logs", "quest_progress",
@@ -175,14 +160,10 @@ def merge(parts, mtimes):
         out["item_names"].update(data["item_names"])
         # Recipe definitions come from the shared installation, keyed by spell ID.
         out["catalog"].update(data["catalog"])
-        ids, prices = out["vendor"]
-        ids.update(data["vendor"][0])
-        for item, price in data["vendor"][1].items():
-            if item not in prices or price < prices[item]:
-                prices[item] = price
-                out["vendor_seen"].pop(item, None)
-                if item in data["vendor_seen"]:
-                    out["vendor_seen"][item] = data["vendor_seen"][item]
+        merge_vendors(out["vendor"], out["vendor_seen"], data["vendor"], data["vendor_seen"])
+        if data.get("market_warnings"):
+            out.setdefault("market_warnings", []).extend(
+                f"{name}: {line.strip()}" for line in data["market_warnings"])
         factions, reps, groups = data["reputation"]
         out["reputation"][0].update(factions)
         out["reputation"][1].update((names[w], v) for w, v in reps.items())
@@ -209,7 +190,7 @@ def load(folders, reader=altdata.load_all, *, publish_roster=True):
     manifests = []
     if reader is altdata.load_all:
         from functools import partial
-        reader = partial(reader, manifests=manifests)
+        reader = partial(reader, manifests=manifests, catalogues={})
     if len(folders) == 1:
         name, path = folders[0]
         with altstatus.local_roster():

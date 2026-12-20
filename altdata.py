@@ -22,19 +22,33 @@ Sources:
                                ForeverAltStatus replaced; still read)
     Skillet's LibPeriodicTable which reagents vendors sell (read from the
                                addon folder, Interface/AddOns/Skillet)
-    Auctionator.lua            prices                           (via ahprice)
+    Auctionator.lua            prices                           (Auctionator CBOR)
 """
 import os
 import re
+import sys
 import time
 from collections import Counter, defaultdict, deque
+from functools import lru_cache
 
 import altstatus
 import errlog
 import inventory                                # noqa: E402
 import luasv
-from forever_altstatus.saved.reader import FolderReader, revision
+from forever_altstatus.saved.reader import ChangedInput, FolderReader, revision
+from forever_altstatus.market import auctionator, prices
+from forever_altstatus.market.profit import above_vendor as above_vendor, crafting_profit as crafting_profit
+# Public collector API retained for report callers.
+from forever_altstatus.market.prices import (
+    below_vendor as below_vendor, cheaper_than_vendor as cheaper_than_vendor,
+    price_basis as price_basis, price_change as price_change, turnover as turnover,
+    usual_price as usual_price, vendor_sell_prices as vendor_sell_prices,
+)
+from forever_altstatus.saved.reader import array_values as _as_list, values as _vals
+from forever_altstatus.professions import catalogue, recipes as recipe_rules
 import theme
+
+_colour_at = recipe_rules.colour_at  # compatibility for callers using the original helper
 
 try:
     import wowhead                                      # icon + tooltip cache
@@ -601,39 +615,9 @@ def collect_professions(sv_dir, af=None, fas=None, *, label=short):
         af = load_altsforever(sv_dir)
     if fas is None:
         fas = load_companion(sv_dir)
-    by_char = {}
-    for who, c in _companion_chars(fas, label=label).items():
-        profs = c.get("professions")
-        if not profs and c.get("professionsAt"):
-            # Addon 1.3.0 stamps a complete read, so an empty list means the
-            # character really has no professions (all unlearned).
-            by_char[who] = {}
-            continue
-        if isinstance(profs, dict) and profs:
-            by_char[who] = {name: (int(p.get("rank") or 0), int(p.get("max") or 0))
-                            for name, p in profs.items() if isinstance(p, dict)}
-    for who, c in (af.get("chars") or {}).items():
-        if not isinstance(c, dict) or label(who) in by_char:
-            continue
-        maxes = c.get("profMax") or {}
-        by_char[label(who)] = {name: (rank or 0, maxes.get(name) or 0)
-                               for name, rank in (c.get("profs") or {}).items()}
-
-    # Altoholic next: everyone who has it, whether or not AltsForever is there.
-    for who, entry in _datastore_professions(sv_dir, label=label).items():
-        if who not in by_char:
-            by_char[who] = entry
-
-    from_skillet = []
-    for who, entry in _skillet_professions(sv_dir, label=label).items():
-        if who not in by_char:
-            by_char[who] = entry
-            from_skillet.append(who)
-
-    names = {n for entry in by_char.values() for n in entry}
-    ordered = sorted(n for n in names if n not in SECONDARY)
-    ordered += [n for n in SECONDARY if n in names]
-    return ordered, by_char, sorted(from_skillet)
+    return recipe_rules.ranks(_companion_chars(fas, label=label), af,
+                              _datastore_professions(sv_dir, label=label),
+                              _skillet_professions(sv_dir, label=label), label, SECONDARY)
 
 
 def syndicator_names(sv_dir):
@@ -706,7 +690,6 @@ def collect_vendor(sv_dir):
     companion addon and VendorPrices first, then the few Skillet records that
     carry one."""
     vendor = set(VENDOR_REAGENTS)
-    prices = {}
     path = os.path.join(_game_dir(sv_dir), SKILLET_VENDOR_LIST)
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
@@ -727,53 +710,17 @@ def collect_vendor(sv_dir):
         return None
 
     skillet = _load(sv_dir, "Skillet.lua")
-    for item_id, record in (find(skillet, "MissingVendorItems") or {}).items():
-        try:
-            item_id = int(item_id)
-        except (TypeError, ValueError):
-            continue
-        vendor.add(item_id)
-        if isinstance(record, dict) and record.get("price") and \
-                not record.get("hasExtendedCost"):
-            prices[item_id] = record["price"] / (record.get("stackCount") or 1)
-    for item_id in (find(skillet, "NotVendorItems") or {}):
-        try:
-            vendor.discard(int(item_id))
-        except (TypeError, ValueError):
-            pass
+    return prices.vendor_quotes(vendor, find(skillet, "MissingVendorItems") or {},
+                                find(skillet, "NotVendorItems") or {}, _vendor_log(sv_dir))
 
+
+def _vendor_log(sv_dir):
     logged = dict((_load(sv_dir, "VendorPrices.lua").get("VendorPricesDB") or {}).get("items") or {})
     logged.update(load_companion(sv_dir).get("vendor") or {})
-    for item_id, record in logged.items():
-        if isinstance(record, dict) and record.get("price"):
-            try:
-                item_id = int(item_id)
-            except (TypeError, ValueError):
-                continue
-            vendor.add(item_id)
-            prices[item_id] = record["price"] / (record.get("stack") or 1)
-    return vendor, prices
+    return logged
 
 
-def _parse_info(value):
-    """AltsForever's recipeInfo value, "grey;Name;,id:qty,...;recipeID;
-    categoryID;icon;made" (the last four optional), as a dict."""
-    if not isinstance(value, str):
-        return {}
-    parts = value.split(";")
-    def num(i):
-        try:
-            return int(parts[i]) if len(parts) > i and parts[i] else None
-        except ValueError:
-            return None
-    reagents = [(int(a), int(b)) for a, b in re.findall(r",(\d+):(\d+)",
-                                                       parts[2] if len(parts) > 2 else "")]
-    return {"grey": num(0), "name": parts[1] if len(parts) > 1 else None,
-            "reagents": reagents, "recipe_id": num(3), "category": num(4),
-            "made": num(6)}
-
-
-def collect_recipes(sv_dir, af=None, fas=None, professions=None, *, label=short):
+def collect_recipes(sv_dir, af=None, fas=None, professions=None, *, label=short, links=None):
     """-> {character: {profession: {...}}} for each profession the character
     knows now and has opened at least once (AltsForever only learns recipes
     from the open profession window). Each profession:
@@ -786,158 +733,31 @@ def collect_recipes(sv_dir, af=None, fas=None, professions=None, *, label=short)
         af = load_altsforever(sv_dir)
     if fas is None:
         fas = load_companion(sv_dir)
-    info_all = af.get("recipeInfo") or {}
-    categories = {}
-    for cat_id, text in (af.get("recipeCategories") or {}).items():
-        order, _, name = str(text).partition(";")
-        try:
-            categories[int(cat_id)] = (int(order), name)
-        except ValueError:
-            categories[int(cat_id)] = (0, name or str(text))
-
-    # Item names, best last: the VENDOR_REAGENTS table, whatever a recipe that
-    # makes the item calls it, Skillet's list of vendor reagents, the Wowhead
-    # cache, Syndicator's links.
-    # A reagent nobody has ever carried (a vendor spice, say) is in none of
-    # the saved files; the window fetches those from Wowhead on its own.
     names = dict(VENDOR_REAGENTS)
-    crafted = {}
-    for c in (af.get("chars") or {}).values():
-        for prof, made in ((c or {}).get("crafts") or {}).items():
-            for item_id, lname in (made or {}).items():
-                if isinstance(lname, str):
-                    shown = _parse_info((info_all.get(prof) or {}).get(lname)).get("name")
-                    if item_id not in crafted:
-                        crafted[item_id] = names[item_id] = shown or lname.title()
+    names.update(recipe_rules.crafted_names(af))
     names.update(skillet_vendor_names(sv_dir))
     names.update(wowhead_names())
-    names.update(syndicator_names(sv_dir))
+    names.update(syndicator_names(sv_dir) if links is None else links)
     for item_id, record in (fas.get("vendor") or {}).items():
         if isinstance(record, dict) and record.get("name"):
             names.setdefault(int(item_id), record["name"])
     if professions is None:
         professions = collect_professions(sv_dir, af, fas, label=label)[1]
 
-    out = _companion_recipes(sv_dir, af, fas, professions, names, label=label)
-    for who, c in (af.get("chars") or {}).items():
-        if not isinstance(c, dict):
-            continue
-        profs, maxes = c.get("profs") or {}, c.get("profMax") or {}
-        if label(who) in professions:
-            # The current professions (an empty set when the companion addon
-            # saw them all unlearned) decide, not AltsForever's older list.
-            current = professions[label(who)]
-            profs = {p: current[p][0] for p in profs if p in current}
-            maxes = {p: current[p][1] for p in profs}
-        stock = defaultdict(int)
-        for bucket in ("bags", "bank"):
-            for item_id, count in (c.get(bucket) or {}).items():
-                if isinstance(count, (int, float)):
-                    stock[item_id] += int(count)
-        entry = {}
-        for prof, known in (c.get("recipes") or {}).items():
-            if prof in out.get(label(who), {}) or prof not in profs or not isinstance(known, dict):
-                continue                      # unlearned since: never show it
-            info = info_all.get(prof) or {}
-            makes = {lname: item_id for item_id, lname
-                     in ((c.get("crafts") or {}).get(prof) or {}).items()
-                     if isinstance(lname, str)}
-            recipes = []
-            for lname, value in known.items():
-                facts = _parse_info(info.get(lname))
-                grey = facts.get("grey")
-                colour = value if isinstance(value, int) and 0 <= value <= 3 else None
-                if grey and profs[prof] >= grey:
-                    colour = 3                # same rule as AltsForever's window
-                order, cat_name = categories.get(facts.get("category"), (9999, ""))
-                reagents = [(item_id, qty, stock.get(item_id, 0))
-                            for item_id, qty in facts.get("reagents") or []]
-                can = min((have // qty for _, qty, have in reagents if qty),
-                          default=None) if reagents else None
-                recipes.append({
-                    "spell": facts.get("recipe_id"), "partial": not reagents,
-                    "name": facts.get("name") or lname.title(),
-                    "category": cat_name, "category_order": order,
-                    "colour": colour, "grey": grey,
-                    "item": makes.get(lname), "made": facts.get("made") or 1,
-                    "reagents": reagents, "can_make": can,
-                })
-            entry[prof] = {"skill": profs[prof], "max": maxes.get(prof) or 0,
-                           "read_at": (c.get("recipesAt") or {}).get(prof),
-                           "recipes": recipes}
-        out.setdefault(label(who), {}).update(entry)
-    # The source of a recipe list belongs to one profession, not its owner.
-    extra = _datastore_recipes(sv_dir, professions, out, label=label)
+    stock = _datastore_stock(sv_dir, label=label)
+    out = recipe_rules.learned(af, fas, _companion_chars(fas, label=label), professions, names, stock, label)
+    crafts = _load(sv_dir, "DataStore_Crafts.lua")
+    records = _datastore_records(sv_dir, "DataStore_Crafts.lua", "DataStore_Crafts_Characters", label=label)
+    db = _skillet_recipe_db(sv_dir)
+    extra = recipe_rules.from_datastore(records, professions, out,
+                                        crafts.get("DataStore_Crafts_RecipeCategories") or {}, db, stock)
     for who, entries in extra.items():
         out.setdefault(who, {}).update(entries)
     if extra:
-        for info in _skillet_recipe_db(sv_dir).values():
-            if info["item"] and info["name"] and info["item"] not in names:
-                names[info["item"]] = info["name"]
+        for info in db.values():
+            if info["item"] and info["name"]:
+                names.setdefault(info["item"], info["name"])
     return out, names
-
-
-def _companion_recipes(sv_dir, af, fas, professions, names, *, label=short):
-    """collect_recipes' shape from the companion addon, which saves every
-    learned recipe with its name, colour, category, item and reagents when a
-    profession window is opened. Recipe items' names go into `names`."""
-    categories = {}
-    for cat_id, cat in (fas.get("categories") or {}).items():
-        if isinstance(cat, dict):
-            categories[int(cat_id)] = (int(cat.get("order") or 0), cat.get("name") or "")
-    chars = _companion_chars(fas, label=label)
-    stock = {}
-    if any(c.get("recipes") for c in chars.values()):
-        # What each character carries: AltsForever's counts, else Altoholic's.
-        stock = _datastore_stock(sv_dir, label=label)
-        for key, c in (af.get("chars") or {}).items():
-            counts = defaultdict(int)
-            for bucket in ("bags", "bank"):
-                for item_id, count in ((c or {}).get(bucket) or {}).items():
-                    if isinstance(count, (int, float)):
-                        counts[int(item_id)] += int(count)
-            if counts:
-                stock[label(key)] = dict(counts)
-    out = {}
-    for who, c in chars.items():
-        mine = stock.get(who, {})
-        known = professions.get(who) or {}
-        entry = {}
-        for prof, record in (c.get("recipes") or {}).items():
-            if prof not in known or not isinstance(record, dict):
-                continue                      # unlearned since: never show it
-            skill, cap = known[prof]
-            recipes = []
-            for spell, r in (record.get("list") or {}).items():
-                if not isinstance(r, dict):
-                    continue
-                reagents = []
-                for pair in _vals(r.get("reagents")):
-                    pair = _as_list(pair)
-                    if len(pair) == 2:
-                        reagents.append((int(pair[0]), int(pair[1]), mine.get(int(pair[0]), 0)))
-                can = min((have // qty for _, qty, have in reagents if qty),
-                          default=None) if reagents else None
-                colour = r.get("colour")
-                if record.get("at") is not None and skill > record["at"] and colour is not None:
-                    colour = None                 # read at a lower skill: may be out of date
-                order, cat_name = categories.get(r.get("category"), (9999, ""))
-                item = r.get("item")
-                if item and r.get("name"):
-                    names.setdefault(int(item), r["name"])
-                recipes.append({
-                    "spell": spell, "partial": bool(r.get("partial")),
-                    "name": r.get("name") or "Recipe %s" % spell,
-                    "category": cat_name, "category_order": order,
-                    "colour": colour if colour in (0, 1, 2, 3) else None, "grey": None,
-                    "item": item, "made": r.get("made") or 1,
-                    "reagents": reagents, "can_make": can,
-                })
-            entry[prof] = {"skill": skill, "max": cap, "read_at": record.get("at"),
-                           "recipes": recipes}
-        if entry:
-            out[who] = entry
-    return out
 
 
 def _skillet_recipe_db(sv_dir):
@@ -962,75 +782,6 @@ def _skillet_recipe_db(sv_dir):
                 "levels": steps if len(steps) == 4 else None}
         except (ValueError, IndexError):
             continue
-    return out
-
-
-# Each profession's own spell, as Skillet files its recipes under it.
-TRADE_SPELLS = {"Alchemy": 2259, "Blacksmithing": 2018, "Cooking": 2550, "Enchanting": 7411,
-                "Engineering": 4036, "First Aid": 3273, "Fishing": 7620, "Herbalism": 2366,
-                "Leatherworking": 2108, "Mining": 2575, "Skinning": 8613, "Tailoring": 3908}
-
-
-def _colour_at(levels, skill):
-    """Recipe colour from its (orange, yellow, green, grey) levels: 0-3."""
-    if not levels:
-        return None
-    _, yellow, green, grey = levels
-    return 3 if skill >= grey else 2 if skill >= green else 1 if skill >= yellow else 0
-
-
-def _datastore_recipes(sv_dir, professions, skip, *, label=short):
-    """collect_recipes' shape for characters AltsForever doesn't cover, from
-    Altoholic's DataStore_Crafts (which recipes are learned) and Skillet's
-    recipe database (names, reagents, colour levels). Each saved recipe packs
-    colour (bits 0-1), learned (bit 2) and the recipe's spell ID (bits 7+)."""
-    crafts = _load(sv_dir, "DataStore_Crafts.lua")
-    category_names = crafts.get("DataStore_Crafts_RecipeCategories") or {}
-    db = _skillet_recipe_db(sv_dir)
-    stock = _datastore_stock(sv_dir, label=label)
-    out = {}
-    for who, record in _datastore_records(sv_dir, "DataStore_Crafts.lua",
-                                          "DataStore_Crafts_Characters", label=label):
-        mine = stock.get(who, {})
-        entry = {}
-        for prof in (record.get("Professions") or {}).values():
-            if not isinstance(prof, dict) or not prof.get("Crafts"):
-                continue
-            name = prof.get("Name")
-            if name in skip.get(who, {}) or name not in (professions.get(who) or {}):
-                continue
-            skill, cap = professions[who][name]
-            order = [c for group in _vals(prof.get("Categories")) for c in _vals(group)]
-            recipes = []
-            for cat, packed_list in prof["Crafts"].items():
-                for packed in _vals(packed_list):
-                    packed = int(packed)
-                    if not (packed >> 2) & 1:
-                        continue                  # listed, but not learned
-                    spell = packed >> 7
-                    info = db.get(spell) or {"name": "Recipe %d" % spell, "item": None,
-                                             "made": 1, "reagents": [], "levels": None}
-                    if info.get("trade") and TRADE_SPELLS.get(name, info["trade"]) != info["trade"]:
-                        continue                  # left over from an unlearned profession
-                    colour = _colour_at(info["levels"], skill)
-                    reagents = [(i, q, mine.get(i, 0)) for i, q in info["reagents"]]
-                    can = min((have // qty for _, qty, have in reagents if qty),
-                              default=None) if reagents else None
-                    recipes.append({
-                        "spell": spell, "partial": not reagents,
-                        "name": info["name"],
-                        "category": category_names.get(cat) or "",
-                        "category_order": order.index(cat) if cat in order else 9999,
-                        "colour": packed & 3 if colour is None else colour,
-                        "grey": info["levels"][3] if info["levels"] else None,
-                        "item": info["item"], "made": info["made"],
-                        "reagents": reagents, "can_make": can,
-                    })
-            if recipes:
-                entry[name] = {"skill": skill, "max": cap, "read_at": None,
-                               "recipes": recipes}
-        if entry:
-            out[who] = entry
     return out
 
 
@@ -1117,232 +868,43 @@ def _datastore_stock(sv_dir, *, label=short):
     return out
 
 
-_MARKET_CACHE = {}
+@lru_cache(maxsize=4)
+def _market_scan(path, stamp, realm):
+    """Bounded, read-only by convention. Never retain the raw CBOR or a torn scan."""
+    messages = []
+    realms = auctionator.decode(path, messages.append)
+    market = prices.scan(*prices.select(realms, realm)) if realms else {}
+    if revision(path) != stamp:
+        raise ChangedInput(f"Saved file changed during refresh: {path}")
+    return market, tuple(messages)
 
 
-def collect_market(sv_dir):
-    """{itemID: {"m": lowest buyout at the last scan, "days": [(date, low,
-    high, listed)] oldest first}} from Auctionator's price database (the realm
-    with the most items). Each day's low and high are the lowest and highest
-    "cheapest listing" Auctionator saw that day; listed is the most it saw on
-    sale. Gear with random suffixes ("gr:" keys) is left out. Read once per
-    change of Auctionator.lua."""
-    path = os.path.join(sv_dir, "Auctionator.lua")
-    stamp = (path, revision(path))
-    if stamp[1] is None:
+def collect_market(sv_dir, realm=None, *, warnings=None):
+    """Select the largest realm by default. A missing file has no current quotes."""
+    path = os.path.normcase(os.path.abspath(os.path.join(sv_dir, "Auctionator.lua")))
+    stamp = revision(path)
+    if stamp is None:
         return {}
-    cached = _MARKET_CACHE.get("result")
-    if cached and cached[0] == stamp:
-        return cached[1]
     try:
-        import ahprice
-        realms = ahprice.load(sv_dir)
+        market, messages = _market_scan(path, stamp, realm)
+        if warnings is not None:
+            warnings.extend(messages)
+        else:
+            for message in messages:
+                print(message, file=sys.stderr)
+        return market
+    except ChangedInput:
+        raise
     except Exception:
         errlog.note()
         return {}
-    market = {}
-    if realms:
-        best = max(realms, key=lambda r: len(realms[r]))
-        for key, record in realms[best].items():
-            try:
-                item_id = int(key)
-            except (TypeError, ValueError):
-                continue
-            if isinstance(record, dict) and record.get("m") is not None:
-                market[item_id] = {"m": record["m"], "days": _market_days(record)}
-        # Prices are judged against the newest scan of the whole auction
-        # house, not the item's own last appearance: an item last seen weeks
-        # ago has no usual price "now".
-        newest = max((r["days"][-1][0] for r in market.values() if r["days"]), default=None)
-        for r in market.values():
-            r["today"] = newest
-            r["realm"] = best
-    if revision(path) == stamp:
-        _MARKET_CACHE["result"] = (stamp, market)
-    return market
-
-
-def _market_days(record):
-    """One Auctionator record's history as [(date, low, high, listed)]."""
-    import ahprice
-
-    def as_dict(node):
-        return {int(k): v for k, v in node.items()} if isinstance(node, dict) else {}
-    highs, lows, listed = as_dict(record.get("h")), as_dict(record.get("l")), \
-        as_dict(record.get("a"))
-    return [(ahprice.day_to_date(day), lows.get(day, high), high, listed.get(day))
-            for day, high in sorted(highs.items())]
-
-
-def price_basis(record, span=7):
-    """How an item's usual price was worked out: {"price", "days" (scan days
-    used), "first", "last" (their dates), "seen" (the item's last scan date),
-    "ask" (Auctionator's last cheapest listing), "low" (the lowest seen that
-    last day), "stale" (not seen in the last `span` days of the auction
-    house's scans)}.
-
-    The usual price is the median, over the scan days in the last `span`
-    days, of the lowest "cheapest listing" Auctionator saw each day: what
-    you'd have to undercut, or pay. One scan can catch an odd price (a single
-    cheap or dear listing, or a partial scan), so it goes by this rather than
-    the last scan alone. Not seen lately: its last day's cheapest listing."""
-    days = record.get("days") or []
-    if not days:
-        return {"price": record.get("m"), "days": 0, "first": None, "last": None,
-                "seen": None, "ask": record.get("m"), "stale": False}
-    today = record.get("today") or days[-1][0]
-    recent = [d for d in days if (today - d[0]).days < span]
-    stale = not recent
-    if stale:
-        recent = days[-1:]
-    lows = sorted(d[1] for d in recent)
-    middle = len(lows) // 2
-    price = lows[middle] if len(lows) % 2 else (lows[middle - 1] + lows[middle]) / 2
-    return {"price": price, "days": len(recent), "first": recent[0][0],
-            "last": recent[-1][0], "seen": days[-1][0],
-            "ask": record["m"] if record.get("m") is not None else days[-1][1], "low": days[-1][1],
-            "stale": stale}
-
-
-def usual_price(record, span=7):
-    """An item's usual price (see price_basis)."""
-    return price_basis(record, span)["price"]
-
-
-def turnover(days, span=7):
-    """A rough guess at whether an item sells, from Auctionator's daily scans
-    (it records listings, never sales): ("yes" | "slowly" | "no sign" |
-    None, how many scans were compared).
-
-    "no sign": the cheapest price is exactly the same in every scan, so the
-    same listing is still sitting at the front (an overpriced listing nobody
-    buys looks like this). "yes": the cheapest price changes in most scans
-    and the count listed drops at least once, so listings come and go.
-    "slowly": in between. None with fewer than three scans in the last
-    `span` days. Counts also move when a scan is partial or someone reposts,
-    so this is a hint, and better with more scans."""
-    if not days:
-        return None, 0
-    newest = days[-1][0]
-    recent = [d for d in days if (newest - d[0]).days < span]
-    if len(recent) < 3:
-        return None, len(recent)
-    steps = list(zip(recent, recent[1:]))
-    changed = sum(1 for a, b in steps if b[1] != a[1])
-    drops = sum(1 for a, b in steps
-                if a[3] is not None and b[3] is not None and b[3] < a[3])
-    if changed == 0:
-        return "no sign", len(recent)
-    if changed * 2 > len(steps) and drops:
-        return "yes", len(recent)
-    return "slowly", len(recent)
-
-
-def price_change(days, span=7):
-    """How the price moved: the newest day's price against the median of the
-    days before it within `span` days, as a fraction (0.1 = 10% dearer), or
-    None without enough history."""
-    if len(days) < 2:
-        return None
-    newest = days[-1]
-    earlier = sorted(d[2] for d in days[:-1] if (newest[0] - d[0]).days <= span)
-    if not earlier:
-        return None
-    middle = earlier[len(earlier) // 2]
-    return (newest[2] - middle) / middle if middle else None
-
-
-_SELL_PRICE = re.compile(r"Sell Price:\s*(\d+(?:\s+\d+)*)")
-
-
-def vendor_sell_prices(cache):
-    """{itemID: copper} a vendor pays for one, from the "Sell Price" line of
-    the Wowhead tooltips in wowhead-cache.json (Forever's own prices; only
-    items whose tooltip has been fetched). The line's numbers are gold,
-    silver and copper with the coin pictures left out, so "1 64" is 1s 64c."""
-    out = {}
-    for key, entry in (cache or {}).items():
-        if not isinstance(entry, dict):
-            continue
-        for line in entry.get("lines") or ():
-            match = _SELL_PRICE.search(line) if isinstance(line, str) else None
-            if match:
-                coins = [int(x) for x in match.group(1).split()][-3:]
-                copper = 0
-                for value in coins:
-                    copper = copper * 100 + value
-                try:
-                    out[int(key)] = copper
-                except ValueError:
-                    pass
-                break
-    return out
-
-
-def below_vendor(market, sell_prices):
-    """Items listed on the auction house for less than a vendor pays for them
-    (buy them and sell them to any vendor): [{"item", "ah", "pays", "gain"}],
-    biggest gain first. Goes by the last scan's lowest buyout, which may be a
-    single listing. (Items cheaper than a vendor charges aren't listed: that
-    only says the auction house is the cheaper place to buy.)"""
-    out = []
-    for item_id, record in market.items():
-        ah, pays = record.get("m"), sell_prices.get(item_id)
-        if ah is not None and pays and ah < pays:
-            out.append({"item": item_id, "ah": ah, "pays": pays, "gain": pays - ah})
-    out.sort(key=lambda r: -r["gain"])
-    return out
-
-
-def cheaper_than_vendor(market, vendor_prices):
-    """Items a vendor sells that are listed on the auction house for less
-    than the vendor charges (if you need one, buy it there): [{"item", "ah",
-    "charges", "saving"}], biggest saving first, by the last scan's lowest
-    buyout."""
-    out = []
-    for item_id, charges in vendor_prices.items():
-        ah = (market.get(item_id) or {}).get("m")
-        if ah is not None and charges and ah < charges:
-            out.append({"item": item_id, "ah": ah, "charges": charges,
-                        "saving": charges - ah})
-    out.sort(key=lambda r: -r["saving"])
-    return out
-
-
-def above_vendor(market, vendor_prices, markup=1.0, min_profit=1000):
-    """Items a vendor sells that usually sell on the auction house for well
-    over the vendor's price (buy from the vendor, sell at the auction house):
-    [{"item", "charges", "sells", "profit", "markup"}], biggest profit first.
-    sells is the usual price (see usual_price); profit is what's left after
-    the auction house's 5% cut (the deposit, returned on a sale, isn't
-    counted). A row needs both: a markup of at least `markup` (1.0 = the
-    auction price is double the vendor's) and a profit of at least
-    `min_profit` copper each, so cheap items with a big ratio but a tiny gain
-    (2c thread selling for 20c) stay out."""
-    out = []
-    for item_id, charges in vendor_prices.items():
-        record = market.get(item_id)
-        if not charges or not record:
-            continue
-        sells = usual_price(record)
-        if not sells:
-            continue
-        profit = sells * (1 - AH_CUT) - charges
-        ratio = sells / charges - 1
-        if ratio >= markup and profit >= min_profit:
-            out.append({"item": item_id, "charges": charges, "sells": sells,
-                        "profit": profit, "markup": ratio})
-    out.sort(key=lambda r: -r["profit"])
-    return out
 
 
 def vendor_places(sv_dir):
     """{itemID: (vendor name, zone)} for items the Forever Alt Status addon
     (or the older VendorPrices) saw on a vendor."""
-    logged = dict((_load(sv_dir, "VendorPrices.lua").get("VendorPricesDB") or {}).get("items") or {})
-    logged.update(load_companion(sv_dir).get("vendor") or {})
     out = {}
-    for item_id, record in logged.items():
+    for item_id, record in _vendor_log(sv_dir).items():
         if isinstance(record, dict) and record.get("vendor"):
             try:
                 out[int(item_id)] = (record.get("vendor"), record.get("zone") or "")
@@ -1350,121 +912,7 @@ def vendor_places(sv_dir):
                 pass
     return out
 
-AH_CUT = 0.05      # the auction house keeps 5% of every sale
 
-
-def crafting_profit(recipes, market, vendor_ids, vendor_prices, catalog=None,
-                    professions=None):
-    """One row per distinct recipe definition with an auction price:
-    {item, recipe, profession, makers [(who, colour)], made, sells (copper for
-    one craft at the usual price, after the AH cut), cost (copper, None if a reagent has no
-    price), reagents [(itemID, qty, each, "vendor"|"ah"|None)], profit}.
-    A reagent a vendor sells costs the vendor price, anything else its usual
-    auction price (usual_price), which is also what the item sells for.
-
-    With a recipe_catalog and {character: {profession: (rank, max)}}, each
-    row also has learners [(who, colour)]: characters whose skill is high
-    enough to learn it but who haven't (only where their recipes for that
-    profession have been read), with source and recipe_item saying how it's
-    learned; a row only they could make has no makers."""
-
-    def costing(made, reagent_list, price):
-        reagents, cost = [], 0
-        for reagent, qty in reagent_list:
-            if reagent in vendor_ids and vendor_prices.get(reagent) is not None:
-                each, source = vendor_prices[reagent], "vendor"
-            elif reagent in market and usual_price(market[reagent]) is not None:
-                each, source = usual_price(market[reagent]), "ah"
-            else:
-                each, source = None, None
-            reagents.append((reagent, qty, each, source))
-            cost = None if cost is None or each is None else cost + each * qty
-        if not reagents:
-            cost = None
-        sells = price * made * (1 - AH_CUT)
-        return {"made": made, "sells": sells, "cost": cost, "reagents": reagents,
-                "profit": None if cost is None else sells - cost}
-
-    def signature(item, prof, recipe):
-        sums = defaultdict(int)
-        for i, qty, *_ in recipe.get("reagents") or ():
-            sums[i] += qty
-        return item, prof, recipe.get("made") or 1, tuple(sorted(sums.items()))
-
-    # Select definitions before assigning makers. An incomplete scan cannot
-    # replace known costs or be arbitrarily assigned to a conflicting variant.
-    definitions = defaultdict(set)
-    spells = defaultdict(set)
-    candidates = []
-    for who, known_profs in sorted(recipes.items()):
-        for prof, entry in sorted(known_profs.items()):
-            for recipe in entry.get("recipes") or ():
-                item = recipe.get("item")
-                if item not in market or usual_price(market[item]) is None:
-                    continue
-                key = signature(item, prof, recipe)
-                complete = bool(key[-1]) and not recipe.get("partial")
-                if complete:
-                    definitions[item, prof].add(key)
-                    if recipe.get("spell"):
-                        spells[item, prof, recipe["spell"]].add(key)
-                candidates.append((who, recipe, key, complete))
-    rows = {}
-    for who, recipe, key, complete in candidates:
-        item, prof, made, ingredients = key
-        if not complete:
-            choices = spells.get((item, prof, recipe.get("spell"))) or definitions[item, prof]
-            if len(choices) == 1:
-                key, = choices
-            else:
-                key = item, prof, made, ()
-        if key not in rows:
-            rows[key] = dict(costing(key[2], key[3], usual_price(market[item])),
-                             item=item, recipe=recipe["name"], profession=prof,
-                             makers=[], learners=[], source=None, recipe_item=None)
-        row = rows[key]
-        if complete:
-            row["recipe"] = recipe["name"]
-        if not any(name == who for name, _ in row["makers"]):
-            row["makers"].append((who, recipe.get("colour")))
-    # Recipes a character could learn now.
-    read = {(who, prof) for who, profs in recipes.items() for prof in profs}
-    for info in (catalog or {}).values():
-        item, prof = info["item"], info["profession"]
-        if item not in market:
-            continue
-        key = signature(item, prof, info)
-        row = rows.get(key)
-        knows = {who for who, _ in row["makers"]} if row else set()
-        for who, profs in sorted((professions or {}).items()):
-            rank = (profs.get(prof) or (0, 0))[0]
-            if who in knows or (who, prof) not in read or rank < info["skill"]:
-                continue
-            if row is None:
-                name = re.sub(r"^\w+:\s*", "", info["recipe_name"]) or None
-                row = rows[key] = dict(
-                    costing(info["made"], info["reagents"], usual_price(market[item])),
-                    item=item, recipe=name, profession=prof, makers=[], learners=[],
-                    source=None, recipe_item=None)
-            if not any(w == who for w, _ in row["learners"]):
-                row["learners"].append((who, _colour_at(info["levels"], rank)))
-                row["source"], row["recipe_item"] = info["source"], info["recipe_item"]
-                row["fee"] = info.get("fee")
-    variants = defaultdict(list)
-    for key in sorted(rows):
-        variants[key[:2]].append(key)
-    for keys in variants.values():
-        if len(keys) > 1:
-            for i, key in enumerate(keys, 1):
-                rows[key]["variant"] = "Variant %d" % i if key[3] else "Definition unknown"
-    return [rows[k] for k in sorted(rows, key=lambda k: (
-        rows[k]["profit"] is None, -(rows[k]["profit"] or 0), k))]
-
-
-# AtlasLoot's profession numbers.
-ATLAS_PROFESSIONS = {1: "First Aid", 2: "Blacksmithing", 3: "Leatherworking", 4: "Alchemy",
-                     6: "Cooking", 7: "Mining", 8: "Tailoring", 9: "Engineering",
-                     10: "Enchanting"}
 ATLAS_SPELL = re.compile(r"^\s*\[(\d+)\]\s*=\s*\{\s*(nil|\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,"
                          r"\s*(\d+)\s*,\s*(\d+)\s*,\s*\{([\d,\s]*)\}\s*,\s*\{([\d,\s]*)\}"
                          r"\s*(?:,\s*(\d+))?", re.M)
@@ -1472,8 +920,6 @@ ATLAS_RECIPE = re.compile(r"^\s*\[(\d+)\]\s*=\s*\{\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d
                           r"\s*,?\s*(?:--\s*(.*))?$", re.M)
 PT_RECIPE = re.compile(r'\["Tradeskill\.Recipe\.[^".]+\.(Vendor|Drop|Quest|Crafted|Other)"\]'
                        r'\s*=\s*"([\d:,]*)"')
-RECIPE_SOURCE = {"Vendor": "sold by a vendor", "Drop": "drops", "Quest": "quest reward",
-                 "Crafted": "crafted", "Other": "found in the world"}
 
 
 def _classic_block(text, table):
@@ -1548,7 +994,7 @@ def skillup_data(sv_dir):
     }
 
 
-def recipe_catalog(sv_dir):
+def recipe_catalog(sv_dir, catalogues=None):
     """Every recipe AtlasLoot or SkillUp Forever knows for the classic game
     (Forever's own additions included): {spellID: {item, profession, skill
     (to learn it), levels (orange, yellow, green, grey) or None, made,
@@ -1559,6 +1005,16 @@ def recipe_catalog(sv_dir):
     for Forever's own recipes neither addon says how to learn.
     SkillUp Forever's learn levels and skill-up colours are this Forever
     build's, so they win over AtlasLoot's (Classic's). {} with neither."""
+    shared = {} if catalogues is None else catalogues
+    root = os.path.normcase(os.path.abspath(_game_dir(sv_dir)))
+    if root not in shared:
+        shared[root] = _static_catalogue(sv_dir)
+    sv = _load(sv_dir, "SkillUpForever.lua").get("SkillUpForeverDB")
+    observed = sv.get("trainer") if isinstance(sv, dict) else None
+    return shared[root].for_account(observed or {}, load_companion(sv_dir).get("trainers") or {})
+
+
+def _static_catalogue(sv_dir):
     data = os.path.join(_game_dir(sv_dir), "Interface", "AddOns", "AtlasLootClassic", "Data")
     try:
         with open(os.path.join(data, "Profession.lua"), encoding="utf-8",
@@ -1573,101 +1029,30 @@ def recipe_catalog(sv_dir):
     try:
         with open(os.path.join(_game_dir(sv_dir), SKILLET_VENDOR_LIST), encoding="utf-8",
                   errors="replace") as fh:
-            for kind, body in PT_RECIPE.findall(fh.read()):
-                for pair in body.split(","):
-                    item = pair.partition(":")[0]
-                    if item.isdigit():
-                        sources.setdefault(int(item), kind)
+            listings = PT_RECIPE.findall(fh.read())
     except OSError:
-        pass
-    taught_by = {}
-    for item, _, _, spell, comment in ATLAS_RECIPE.findall(recipes_text):
-        taught_by.setdefault(int(spell), (int(item), (comment or "").strip()))
-    catalog = {}
-    for spell, made_item, prof, skill, low, high, reagents, counts, made in \
-            ATLAS_SPELL.findall(spells_text):
-        name = ATLAS_PROFESSIONS.get(int(prof))
-        if not name or made_item == "nil":
-            continue
-        ids = [int(x) for x in reagents.replace(" ", "").split(",") if x]
-        qty = [int(x) for x in counts.replace(" ", "").split(",") if x]
-        catalog[int(spell)] = {
-            "item": int(made_item), "profession": name, "skill": int(skill),
-            # AtlasLoot shows these as orange, yellow, green (halfway), grey.
-            "levels": (int(skill), int(low), (int(low) + int(high)) // 2, int(high))
-            if int(high) else None,
-            "made": int(made or 1), "reagents": list(zip(ids, qty))}
-    skillup = skillup_data(sv_dir)
-    for spell, (prof, made_item, made, reagents) in skillup.get("recipes", {}).items():
-        if spell not in catalog and made_item:
-            catalog[spell] = {"item": made_item, "profession": prof, "skill": 1,
-                              "levels": None, "made": made, "reagents": reagents}
-    trainer, scrolls = dict(skillup.get("trainer", {})), skillup.get("scrolls", {})
-    levels = skillup.get("levels", {})
-    # What trainers were seen teaching in game wins over the bundled lists:
-    # SkillUp Forever notes what it saw (by spell), and so does the companion
-    # addon (by profession and the item the recipe makes).
-    sv = _load(sv_dir, "SkillUpForever.lua").get("SkillUpForeverDB")
-    for recipes_seen in ((sv.get("trainer") if isinstance(sv, dict) else None) or {}).values():
-        for spell, seen in (recipes_seen.items() if isinstance(recipes_seen, dict) else []):
-            if isinstance(seen, dict) and isinstance(spell, int):
-                fee, skill = seen.get(1), seen.get(3) or seen.get(2)
-                old = trainer.get(spell, (None, 0))
-                trainer[spell] = (fee if fee is not None else old[0], skill or old[1])
-    taught = {}
-    for prof, services in (load_companion(sv_dir).get("trainers") or {}).items():
-        for service in (services.values() if isinstance(services, dict) else []):
-            if isinstance(service, dict) and service.get("item"):
-                taught[(prof, service["item"])] = (service.get("cost"), service.get("skill"))
-    for spell, info in catalog.items():
-        seen = taught.get((info["profession"], info["item"]))
-        if seen:
-            old = trainer.get(spell, (None, 0))
-            trainer[spell] = (seen[0] if seen[0] is not None else old[0], seen[1] or old[1])
-    for spell, info in catalog.items():
-        recipe_item, recipe_name = taught_by.get(spell, (None, ""))
-        fee = None
-        # SkillUp Forever asks the same way: a trainer first, then a recipe item.
-        if spell in trainer:
-            fee, skill = trainer[spell]
-            info["skill"] = skill or info["skill"]
-            recipe_item, recipe_name = None, ""
-            source = "trainer"
-        elif recipe_item or spell in scrolls:
-            if spell in scrolls:
-                recipe_item = recipe_item or scrolls[spell][0]
-                info["skill"] = scrolls[spell][1]
-            source = RECIPE_SOURCE.get(sources.get(recipe_item), "a recipe item")
-        else:
-            # Forever's own recipes (spell IDs in the millions) don't say
-            # how they're learned unless something above does.
-            source = "unknown" if spell >= 1000000 else "trainer"
-            if spell in levels and levels[spell][0] > 1:
-                info["skill"] = levels[spell][0]
-            elif spell in levels and info["skill"] <= 1:
-                # The game data's placeholder 1: going by yellow claims
-                # nobody can learn it before they really can.
-                info["skill"] = levels[spell][1]
-        if spell in levels:
-            _, yellow, green, grey = levels[spell]
-            info["levels"] = (min(info["skill"], yellow), yellow, green, grey)
-        info.update(recipe_item=recipe_item, recipe_name=recipe_name, source=source, fee=fee)
-    return catalog
+        listings = []
+    for kind, body in listings:
+        for pair in body.split(","):
+            item = pair.partition(":")[0]
+            if item.isdigit():
+                sources.setdefault(int(item), kind)
+    return catalogue.build(ATLAS_RECIPE.findall(recipes_text), ATLAS_SPELL.findall(spells_text),
+                           sources, skillup_data(sv_dir))
 
 
 def collect_prices(sv_dir):
     """{itemID: lowest buyout} from Auctionator's last scan, or {} if none."""
-    return {item_id: record["m"] for item_id, record in collect_market(sv_dir).items()}
+    return prices.asks(collect_market(sv_dir))
 
 
-def _vals(node):
-    """Lua arrays come back as dicts keyed from 1 or as lists: values in order."""
-    if isinstance(node, dict):
-        return [node[k] for k in sorted(node, key=lambda k: (not isinstance(k, int), k))]
-    return list(node or [])
+def _containers(sv_dir):
+    data = _load(sv_dir, "Syndicator.lua").get("SYNDICATOR_DATA") or {}
+    return {key: (c, inventory.containers(c)) for key, c in (data.get("Characters") or {}).items()
+            if isinstance(c, dict)}
 
 
-def collect_bags(sv_dir, label=short):
+def collect_bags(sv_dir, label=short, *, observed=None):
     """{short name: {bags: [bag], bank: [bag] or None, bag_slots: [[slot]],
     bank_slots: [[slot]] or None, mail_slots: [slot] or None (optional)}}.
     bag: {name, slots, free, bound, quality, item_id, kind} where kind is
@@ -1676,11 +1061,9 @@ def collect_bags(sv_dir, label=short):
     Syndicator keeps every bag slot by slot, empty ones included, so a bag's
     size is its slot count. Forever's bank is tabbed: tab 1 is the bank
     itself and each further tab is a bag placed in the bank."""
-    path = os.path.join(sv_dir, "Syndicator.lua")
     out = _datastore_bags(sv_dir, label)
-    if not os.path.exists(path):
-        return out
-    data = _load(sv_dir, "Syndicator.lua").get("SYNDICATOR_DATA") or {}
+    if observed is None:
+        observed = _containers(sv_dir)
 
     def slot_of(st):
         if st is None:
@@ -1697,11 +1080,8 @@ def collect_bags(sv_dir, label=short):
                 "item_id": item["id"] if item else None,
                 "kind": kind if item or kind in ("backpack", "bank") else "empty"}
 
-    for key, c in (data.get("Characters") or {}).items():
-        if not isinstance(c, dict):
-            continue
+    for key, (c, found) in observed.items():
         info = c.get("containerInfo") or {}
-        found = inventory.containers(c)
         contents = [[slot_of(x) for x in bag] for bag in found["bags"]]
         while len(contents) < 5:
             contents.append([])
@@ -1737,93 +1117,63 @@ def collect_bags(sv_dir, label=short):
     return out
 
 
-def collect_items(sv_dir, *, bags=None, prices=None, label=short):
+def collect_items(sv_dir, *, bags=None, prices=None, label=short, observed=None, links=None, mail=None):
     """-> list of {item, id, character, where, count, bound, unknown, unit,
     value, source}, one per item, holder and place, priced if possible.
     bound: how many of the count are confirmed soulbound; unknown: how many
     have no binding recorded (all of them in Altoholic's copy, where bound is
     None). Bank quantities come from the same selected tabs as Bags. A
     mixed-source row retains the binding counts from each contributing tab."""
-    path = os.path.join(sv_dir, "Syndicator.lua")
-    text = ""
-    if os.path.exists(path):
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            text = fh.read()
-
     names = wowhead_names()
-    found = {}
-    for match in ITEM_LINK.finditer(text):
-        found.setdefault(int(match.group(1)), match.group(2))
-    names.update(found)
+    names.update(syndicator_names(sv_dir) if links is None else links)
     if prices is None:
         prices = collect_prices(sv_dir)
+    if observed is None:
+        observed = _containers(sv_dir)
     if bags is None:
-        bags = collect_bags(sv_dir, label)
-    characters = ((_load(sv_dir, "Syndicator.lua").get("SYNDICATOR_DATA") or {})
-                  .get("Characters") or {}) if text else {}
-    rows = []
-
-    def add(who, bucket, counts, source):
-        """counts: Counter((item_id, bound) -> n), bound True/False/None."""
-        per = defaultdict(lambda: [0, 0, 0])            # count, bound, unknown
-        for (item_id, bound), n in counts.items():
-            entry = per[item_id]
-            entry[0] += n
-            if bound is True:
-                entry[1] += n
-            elif bound is None:
-                entry[2] += n
-        for item_id, (count, bound, unknown) in per.items():
-            origin = source[item_id] if isinstance(source, dict) else source
-            unit = prices.get(item_id)
-            rows.append({
-                "item": names.get(item_id) or "item %d" % item_id,
-                "character": who, "where": bucket, "id": item_id, "count": count,
-                "bound": None if origin == "Altoholic" else bound,
-                "unknown": unknown, "unit": unit,
-                "value": unit * count if unit is not None else None, "source": origin,
-            })
-
-    covered = {}
-    for who, char in sorted(characters.items()):
-        if not isinstance(char, dict):
-            continue
-        inventory.names(char, names)
-        observed = inventory.places(char)
-        covered[label(who)] = set(observed)
+        bags = collect_bags(sv_dir, label, observed=observed)
+    if mail is None:
+        mail = collect_mail(sv_dir, label)
+    rows, covered = [], {}
+    for who, (_, slots) in sorted(observed.items()):
+        inventory.slot_names(slots, names)
+        places = inventory.observed_places(slots)
+        covered[label(who)] = set(places)
         for bucket in ("bags", "mail"):
-            if bucket in observed:
-                add(label(who), bucket, observed[bucket], "Baganator")
-
+            if bucket in places:
+                rows.extend(inventory.stock_rows(label(who), bucket, places[bucket], "Baganator", names))
     for who, entry in bags.items():
-        counts = Counter()
-        sources = defaultdict(set)
-        for holder, slots in zip(entry["bank"] or (), entry["bank_slots"] or ()):
-            for slot in slots:
-                if slot:
-                    iid = slot["id"]
-                    counts[iid, slot["bound"]] += slot["count"]
-                    sources[iid].add(holder["source"])
-                    if names.get(iid) in (None, "item %d" % iid):
-                        names[iid] = slot["name"]
-        add(who, "bank", counts, {iid: " + ".join(sorted(src)) for iid, src in sources.items()})
+        counts, sources = inventory.bank_counts(entry, names)
+        rows.extend(inventory.stock_rows(who, "bank", counts, sources, names))
+    rows.extend(_fallback_stock(_datastore_containers(sv_dir, label), covered, mail, names))
+    for row in rows:
+        if row["item"].startswith("item ") and names.get(row["id"]):
+            row["item"] = names[row["id"]]
+        unit = row["unit"] = prices.get(row["id"])
+        row["value"] = unit * row["count"] if unit is not None else None
+    return rows
 
-    # Fill unobserved bags and mail from Altoholic.
-    mail = collect_mail(sv_dir, label)
-    containers_by = _datastore_containers(sv_dir, label)
+
+def _bag_counts(containers, names):
+    counts = Counter()
+    for n in DS_BAGS:
+        bag = containers.get(n) or {}
+        for index in (bag.get("items") or {}):
+            slot = _ds_slot(bag, index)
+            if slot:
+                counts[slot["id"], None] += slot["count"]
+                names.setdefault(slot["id"], slot["name"])
+    return counts
+
+
+def _fallback_stock(containers_by, covered, mail, names):
+    """Only use Altoholic where Syndicator did not observe a place."""
     for who in sorted(set(containers_by) | set(covered) | set(mail)):
         have = covered.get(who, set())
         containers = containers_by.get(who) or {}
         if "bags" not in have and containers:
-            counts = Counter()
-            for n in DS_BAGS:
-                bag = containers.get(n) or {}
-                for index in (bag.get("items") or {}):
-                    slot = _ds_slot(bag, index)
-                    if slot:
-                        counts[slot["id"], None] += slot["count"]
-                        names.setdefault(slot["id"], slot["name"])
-            add(who, "bags", counts, "Altoholic")
+            counts = _bag_counts(containers, names)
+            yield from inventory.stock_rows(who, "bags", counts, "Altoholic", names)
         if "mail" in have:
             continue
         counts = Counter()
@@ -1831,10 +1181,21 @@ def collect_items(sv_dir, *, bags=None, prices=None, label=short):
             if letter["item_id"]:
                 counts[int(letter["item_id"]), None] += int(letter["count"] or 1)
                 names.setdefault(int(letter["item_id"]), letter["name"])
-        add(who, "mail", counts, "Altoholic")
-    for r in rows:                         # names found after the row was made
-        if r["item"].startswith("item ") and names.get(r["id"]):
-            r["item"] = names[r["id"]]
+        yield from inventory.stock_rows(who, "mail", counts, "Altoholic", names)
+
+
+def holdings_stock(folder):
+    """Use the same item rows as the window, with the caller providing prices."""
+    sv_dir = FolderReader(folder, luasv.load)
+    sv_dir.observe("Syndicator.lua")
+    data = _load(sv_dir, "Syndicator.lua").get("SYNDICATOR_DATA") or {}
+    names = list(data.get("Characters") or {})
+    names.extend(_datastore_names(sv_dir, label=str).values())
+    # DataStore can contain a bare first name for a character whose
+    # Syndicator entry gives the surname. Only distinct full names prove a collision.
+    shared = altstatus.shared_first_names(n for n in names if " " in n.split("-")[0])
+    rows = collect_items(sv_dir, prices={}, label=lambda n: altstatus.label(n, shared))
+    sv_dir.manifest.verify()
     return rows
 
 
@@ -1939,17 +1300,17 @@ def legacy_backups(sv_dir, *, label=short):
                          backup("AltsForever", "AltsForeverDB"), ".bak", label=label)
 
 
-def load_all(sv_dir, *, manifests=None):
+def load_all(sv_dir, *, manifests=None, catalogues=None):
     """Tables expire here. Only revision stamps survive until the last account."""
     reader = FolderReader(sv_dir, luasv.load)
-    data = _load_all(reader)
+    data = _load_all(reader, catalogues)
     reader.manifest.verify()
     if manifests is not None:
         manifests.append(reader.manifest)
     return data
 
 
-def _load_all(sv_dir):
+def _load_all(sv_dir, catalogues):
     import gathering
     characters, label = altstatus.read_folder(sv_dir, with_spells=True)
     # Also cover non-table reads, including absences and Auctionator's cache.
@@ -1958,11 +1319,17 @@ def _load_all(sv_dir):
     af = load_altsforever(sv_dir)
     fas = load_companion(sv_dir)
     prof_names, prof_rows, from_skillet = collect_professions(sv_dir, af, fas, label=label)
-    recipes, item_names = collect_recipes(sv_dir, af, fas, prof_rows, label=label)
+    links = syndicator_names(sv_dir)
+    recipes, item_names = collect_recipes(sv_dir, af, fas, prof_rows, label=label, links=links)
     questie = sv_dir.table("Questie.lua")
-    bags = collect_bags(sv_dir, label=label)
+    observed = _containers(sv_dir)
+    bags = collect_bags(sv_dir, label=label, observed=observed)
+    mail = collect_mail(sv_dir, label=label)
+    warnings = []
+    market = collect_market(sv_dir, warnings=warnings)
+    asks = prices.asks(market)
     completed, sources = altstatus.completion_history(questie, fas, label=label)
-    return {
+    data = {
         "characters": characters,
         "equipment": collect_equipment(sv_dir, label=label),
         "prof_names": prof_names,
@@ -1972,9 +1339,10 @@ def _load_all(sv_dir):
         "item_names": item_names,
         "vendor": collect_vendor(sv_dir),
         "vendor_seen": vendor_places(sv_dir),
-        "market": collect_market(sv_dir),
-        "catalog": recipe_catalog(sv_dir),
-        "items": collect_items(sv_dir, bags=bags, label=label),
+        "market": market,
+        "catalog": recipe_catalog(sv_dir, catalogues),
+        "items": collect_items(sv_dir, bags=bags, label=label, observed=observed, links=links,
+                               mail=mail, prices=asks),
         "reputation": collect_reputation(sv_dir, af, label=label),
         "skills": collect_skills(af, fas, label=label),
         "bags": bags,
@@ -1991,15 +1359,11 @@ def _load_all(sv_dir):
         "taxi": collect_taxi(fas, label=label),
         "legacy": legacy_snapshot(sv_dir, fas, af, label=label),
         "journeys": collect_journeys(sv_dir, questie, label=label),
-        "mail": collect_mail(sv_dir, label=label),
+        "mail": mail,
     }
-
-
-def _as_list(value):
-    """luasv hands Lua arrays back as dicts keyed from 1."""
-    if isinstance(value, dict):
-        return [value[k] for k in sorted(value) if isinstance(k, int)]
-    return list(value or [])
+    if warnings:
+        data["market_warnings"] = warnings
+    return data
 
 
 def collect_journeys(sv_dir, questie=None, *, label=short):

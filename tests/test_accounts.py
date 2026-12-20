@@ -358,7 +358,7 @@ class AccountBaseline(unittest.TestCase):
             data = altdata.load_all(str(self.sv))
         self.assertEqual({r["name"] for r in data["characters"]}, {"Ada", "Bram"})
         self.assertEqual(parsed, Counter(self.sv.glob("*.lua")))
-        self.assertGreater(opened["Syndicator.lua"], 1)  # raw links are separate
+        self.assertEqual(opened["Syndicator.lua"], 2)  # one raw link scan and one table parse
 
     def test_cli_streams(self):
         def invoke(*args):

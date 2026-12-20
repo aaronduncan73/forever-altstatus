@@ -16,6 +16,40 @@ def sample(root):
     return sv
 
 
+def sample_market(sv):
+    """Two synthetic Auctionator CBOR blocks. Ada has cloth at 12, a zero and a vest.
+    The smaller realm has cloth at 7. Keep the fixture independent of our decoder.
+    """
+    blocks = {"Ada": "a36432353839a3616d0c6168a2186412186511616ca218640a18650b"
+                     "6436393438a1616d006432353638a1616d18c8",
+              "Bram": "a16432353839a1616d07"}
+    lines = ["AUCTIONATOR_PRICE_DATABASE = {"]
+    for realm, block in blocks.items():
+        encoded = "".join(f"\\{byte:03d}" for byte in bytes.fromhex(block))
+        lines.extend([f'  ["{realm}"] = {{', f'    "{encoded}",', "  },"])
+    (sv / "Auctionator.lua").write_text("\n".join(lines + ["}"]), encoding="ascii")
+
+
+def check_prices(cli, sv, env):
+    """Exercise the frozen price dispatcher, including zero and explicit realm selection."""
+    def invoke(*args):
+        result = subprocess.run([cli, "price", "--sv", sv, "--json", *args],
+                                cwd=Path(cli).parent, env=env, check=True, timeout=60,
+                                capture_output=True, text=True, encoding="utf-8")
+        return json.loads(result.stdout), result.stderr
+
+    quote, error = invoke("2589")
+    if error or quote["realm"] != "Ada" or quote["items"][0]["last_min"] != 12:
+        raise RuntimeError((quote, error))
+    held, error = invoke("--holdings", "--coverage")
+    if held["total_copper"] != 336 or error != "3 of 3 stacks priced · 0 unpriced\n":
+        raise RuntimeError((held, error))
+    other, error = invoke("--holdings", "--realm", "Bram")
+    if error or other["realm"] != "Bram" or other["total_copper"] != 196:
+        raise RuntimeError((other, error))
+    print("Frozen prices passed: ask 12, holdings 336, second realm 196")
+
+
 def check(root, build):
     sv = sample(root)
     app = root / "app"
@@ -33,6 +67,8 @@ def check(root, build):
         raise RuntimeError(f"CLI failed ({result.returncode}): {result.stderr!r}")
     if sorted(row["name"] for row in json.loads(result.stdout)) != names:
         raise RuntimeError("Unexpected CLI roster")
+    sample_market(sv)
+    check_prices(cli, sv, env)
     marker = root / "started.json"
     env["ALTSTATUS_SMOKE"] = str(marker)
     window = subprocess.run([gui], cwd=app, env=env, timeout=60)

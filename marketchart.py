@@ -1,7 +1,10 @@
 """Market chart for the MarketTab controller."""
 import altdata
+from forever_altstatus.professions.recipes import colour_at
+from forever_altstatus.market import prices as market_prices
 import skillup
 import theme
+from forever_altstatus.market import profit as economics
 import altgui
 
 
@@ -23,7 +26,7 @@ class MarketChart:
         days = record.get("days") or []
         pays = self.sell_prices().get(item_id)
         self.chart_title.configure(text="%s  -  usually %s, %s when last seen%s" % (
-            self.any_name(item_id), theme.money(altdata.usual_price(record)),
+            self.any_name(item_id), theme.money(market_prices.usual_price(record)),
             theme.money(record["m"]),
             ("  -  a vendor pays %s%s" % (theme.money(pays), ", more than the auction "
                                           "house" if self.under_vendor(item_id) else ""))
@@ -138,7 +141,7 @@ class MarketChart:
                 continue
             colour = colours.get(who)
             if colour is None and info and who not in colours:
-                colour = altdata._colour_at(info["levels"], rank[0])
+                colour = colour_at(info["levels"], rank[0])
             lines.append("%s  %d / %d%s" % (
                 who, rank[0], rank[1],
                 "  (%s for this recipe)" % self.COLOUR_WORD[colour] if colour in self.COLOUR_WORD
@@ -177,9 +180,9 @@ class MarketChart:
                 if self.app.vendor_prices.get(recipe_item):
                     lines.append("  Vendor price: %s" % altdata.price_text(self.app.vendor_prices[recipe_item]))
             record = self.app.market.get(recipe_item) if recipe_item else None
-            if record and altdata.usual_price(record):
+            if record and market_prices.usual_price(record):
                 lines.append("Recipe at the auction house: %s" %
-                             altdata.price_text(altdata.usual_price(record)))
+                             altdata.price_text(market_prices.usual_price(record)))
         lines.append("Makes %s%s" % ("%s x " % craft["made"] if craft["made"] != 1 else "",
                                      self.market_name(craft["item"])))
         if craft["reagents"]:
@@ -325,7 +328,7 @@ class MarketChart:
                         bits.append("%s from the vendor" %
                                     altdata.price_text(self.app.vendor_prices[craft["recipe_item"]]))
                     if recipe:
-                        bits.append("%s at the auction house" % altdata.price_text(altdata.usual_price(recipe)))
+                        bits.append("%s at the auction house" % altdata.price_text(market_prices.usual_price(recipe)))
                     how = (recipe_name if named else "a recipe item") + (
                         " (%s)" % ", ".join(bits) if bits else "")
                 self.chart_who.insert("end", "How to learn ", "label")
@@ -334,7 +337,7 @@ class MarketChart:
     def _price_history(self, record, parts):
         if record.get("m") is not None:
             days = record.get("days") or []
-            basis = altdata.price_basis(record)
+            basis = market_prices.price_basis(record)
             parts.append(("Usual price %s" % altdata.price_text(basis["price"]), ""))
             if basis["stale"]:
                 parts.append(("  (not listed lately: its cheapest listing when last seen, "
@@ -353,10 +356,10 @@ class MarketChart:
             if days and days[-1][3] is not None:
                 parts.append(("%s listed when last seen (%s)\n" % (
                     format(days[-1][3], ","), days[-1][0].strftime("%d %b")), "dim"))
-            change = altdata.price_change(days)
+            change = market_prices.price_change(days)
             if change is not None:
                 parts.append(("%s on the week before\n" % self.change_text(change), "dim"))
-            word, scans = altdata.turnover(days)
+            word, scans = market_prices.turnover(days)
             if word:
                 parts.append(({"yes": "Listings move: the cheapest price keeps "
                                       "changing and the count listed drops (Auctionator "
@@ -377,11 +380,11 @@ class MarketChart:
             if record.get("m") is not None and record["m"] < charges:
                 parts.append(("Cheaper at the auction house by %s\n" % altdata.price_text(
                     charges - record["m"]), "gain"))
-            sells = altdata.usual_price(record) if record.get("m") is not None else None
-            if sells and sells * (1 - altdata.AH_CUT) > charges:
+            sells = market_prices.usual_price(record) if record.get("m") is not None else None
+            margin = economics.net(sells) - charges if sells else None
+            if economics.profitable(margin):
                 parts.append(("Bought there and sold at the auction house: %s profit "
-                              "each after the 5%% cut\n" % altdata.price_text(
-                                  sells * (1 - altdata.AH_CUT) - charges), "gain"))
+                              "each after the %s cut\n" % (altdata.price_text(margin), economics.CUT_LABEL), "gain"))
         elif not pays:
             kind, where_lines = self.item_where(item_id)
             if kind == "vendor":

@@ -185,7 +185,7 @@ def drop_source(lesson, npc_name):
 
 def price_batch(route, ledger, data, ids, observed, market):
     """Value each external input once. Internal intermediate output is already paid for."""
-    from altdata import price_basis
+    from forever_altstatus.market.prices import price_basis
     totals = Counter()
     unknown = []
     for key, qty in (ledger.buy + ledger.short + ledger.drawn).items():

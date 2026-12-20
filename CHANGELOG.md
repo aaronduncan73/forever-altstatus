@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Faster refresh with more than one account: auction data is read once per account (it was read twice), the recipe list is built once per refresh, and Syndicator links are read once.
+- If part of the Auctionator data is damaged, the rest is still used and the window says "Auctionator data incomplete. Some prices may be missing." (hover shows which account).
+- Behind the scenes: recipe, stock, price and profit rules each live in one place, and the window no longer depends on the price command's code. Prices, profits and the price command's output are unchanged.
 - Brief: a new "Copy line 1 of N" button copies the Brief one chat-sized message at a time (at most 255 bytes, split at word boundaries, with the boss name repeated on continuations), so it pastes into game chat intact. Copy and Select All still copy the whole Brief.
 - Ctrl+K now finds Gear sets, Preferences, What next (also "route", "levelling"), World map ("map"), Legacy, Raids ("lockout"), Preparation and Large map. A raid such as Barrow Deeps opens the same raid from either the Commands or the Dungeons result, and the Raids list's first column now says Raid.
 - Each account's saved files are now read by their own reader, so Combined view can no longer mix up characters between accounts, and a refresh that finds a broken or half-written file keeps the previous data on screen instead of showing a partial roster.

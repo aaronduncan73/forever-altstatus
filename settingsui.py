@@ -3,6 +3,7 @@ import accounts
 import gamemaps
 import os
 import theme
+from forever_altstatus.market import profit as economics
 import tkinter as tk
 from tkinter import ttk
 import altgui
@@ -174,7 +175,7 @@ class SettingsWindow:
 
         for label, variable, unit, top in (
                 ("at least", markup_var, "% above the vendor's price", 500),
-                ("and makes at least", profit_var, "silver profit each (after the 5% cut)",
+                ("and makes at least", profit_var, f"silver profit each (after the {economics.CUT_LABEL} cut)",
                  100000)):
             row = ttk.Frame(body)
             row.pack(anchor="w", pady=2, padx=(20, 0))

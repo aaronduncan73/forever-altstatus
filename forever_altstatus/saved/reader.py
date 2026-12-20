@@ -65,3 +65,17 @@ class FolderReader:
                 self.manifest.observe(path)
             self._tables[path] = table
         return self._tables[path]
+
+
+def values(node):
+    """Lua arrays come back as dicts keyed from 1 or as lists: values in order."""
+    if isinstance(node, dict):
+        return [node[k] for k in sorted(node, key=lambda k: (not isinstance(k, int), k))]
+    return list(node or [])
+
+
+def array_values(value):
+    """luasv hands Lua arrays back as dicts keyed from 1."""
+    if isinstance(value, dict):
+        return [value[k] for k in sorted(value) if isinstance(k, int)]
+    return list(value or [])
