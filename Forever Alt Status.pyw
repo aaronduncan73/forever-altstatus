@@ -23,6 +23,8 @@ def complain(title, text):
             fh.write(text + "\n\n")
     except OSError:
         pass
+    if os.getenv("ALTSTATUS_SMOKE"):
+        raise SystemExit(1)
     try:
         import tkinter as tk
         from tkinter import messagebox

@@ -61,12 +61,11 @@ class KnownFlightsTest(unittest.TestCase):
         self.assertFalse(plain.info.get("unknown_fp"))
 
     def test_collect_taxi(self):
-        fas = {"chars": {"Corin": {"taxi": {"Capital, Westland": 2, "Harbour, Westland": True,
+        fas = {"chars": {"Bram": {"taxi": {"Capital, Westland": 2, "Harbour, Westland": True,
                                             "bad": "x", "zzOLDHarbour, Westland": 9}, "taxiAt": 1000},
                          "Ada": {"level": 3}}}
-        with patch.object(altdata, "_companion_chars", lambda f: f["chars"]):
-            found = altdata.collect_taxi(fas)
-        self.assertEqual(found, {"Corin": ({"Capital, Westland": 2, "Harbour, Westland": True},
+        found = altdata.collect_taxi(fas)
+        self.assertEqual(found, {"Bram": ({"Capital, Westland": 2, "Harbour, Westland": True},
                                            1000)})
 
 

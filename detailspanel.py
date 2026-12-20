@@ -180,7 +180,8 @@ class DetailsPanel(QuestDetails, TrainerDetails):
     def item_name(self, item_id):
         """Every offline source first (saved files, the Wowhead cache, the
         item database, Questie), so names show without a connection."""
-        name = self.app.item_names.get(item_id) or \
+        names = self.app.item_names
+        name = names.get(item_id) or \
             ((self.app.art["cache"] or {}).get(str(item_id)) or {}).get("name")
         if not name:
             db = self.item_db()
@@ -189,7 +190,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
             questie = self.app.planner["obj"].db if self.app.planner.get("obj") else None
             name = (questie.item(item_id) or {}).get("name") if questie else None
         if name:
-            self.app.item_names.setdefault(item_id, name)
+            names.setdefault(item_id, name)
             return name
         return "item %d" % item_id
 

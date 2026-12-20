@@ -653,27 +653,6 @@ class DataSources(unittest.TestCase):
     """Stage 2 of the review: one parse per refresh, per-container coverage,
     price labels."""
 
-    def test_each_file_parsed_once_per_refresh(self):
-        import collections
-        import luasv
-        seen = collections.Counter()
-        real = luasv.load
-
-        def counting(text):
-            seen[text[:40]] += 1
-            return real(text)
-        luasv.load = counting
-        characters = altdata.collect_characters
-        altdata.collect_characters = lambda sv: {}     # no DataStore_Characters here
-        try:
-            altdata.load_all(SAMPLE)
-        finally:
-            luasv.load = real
-            altdata.collect_characters = characters
-        self.assertTrue(seen)
-        self.assertEqual(max(seen.values()), 1, seen)
-        self.assertIsNone(altdata._PARSED)
-
     def test_bank_from_altoholic_when_baganator_never_saw_it(self):
         bank = {6: {"items": {1: (2589 << 16) | 12},
                     "links": {1: "|cnIQ1:|Hitem:2589::|h[Linen Cloth]|h|r"}}}

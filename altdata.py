@@ -33,6 +33,7 @@ import altstatus
 import errlog
 import inventory                                # noqa: E402
 import luasv
+from forever_altstatus.saved.reader import FolderReader, revision
 import theme
 
 try:
@@ -111,30 +112,10 @@ def short(name):
     return altstatus.label(name)
 
 
-_PARSED = None      # {path: (mtime, size, table)} while load_all runs
-
-
 def _load(sv_dir, filename):
-    """Read one saved-variables file, or return {} if it isn't there. During
-    load_all each file is parsed once, however many collectors read it (the
-    tables are shared, so callers must not change them)."""
-    path = os.path.join(sv_dir, filename)
-    try:
-        st = os.stat(path)
-    except OSError:
-        return {}
-    if _PARSED is not None:
-        hit = _PARSED.get(path)
-        if hit and hit[0] == st.st_mtime and hit[1] == st.st_size:
-            return hit[2]
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        table = luasv.load(fh.read())
-    if _PARSED is not None:
-        _PARSED[path] = (st.st_mtime, st.st_size, table)
-    return table
-
-
-altstatus.LOAD = _load        # altstatus.read and friends share the cache
+    """Collectors accept a shared folder reader or a one-off folder path."""
+    reader = sv_dir if isinstance(sv_dir, FolderReader) else FolderReader(sv_dir, luasv.load)
+    return reader.table(filename)
 
 
 def collect_characters(sv_dir):
@@ -142,7 +123,7 @@ def collect_characters(sv_dir):
     return altstatus.read(sv_dir, with_spells=True)
 
 
-def collect_equipment(sv_dir):
+def collect_equipment(sv_dir, *, label=short):
     """-> {character: {"slots": {id: item}, "ail": float, "guild": str|None}}.
 
     DataStore stores one record per character in a plain array, so the index
@@ -192,7 +173,7 @@ def collect_equipment(sv_dir):
                 raw_guild = guild_list[guild_number - 1]
         guild = raw_guild.split("..", 1)[-1] if isinstance(raw_guild, str) else None
 
-        out[short(who)] = {
+        out[label(who)] = {
             "full": who,                  # "First Surname", for the armory
             "slots": slots,
             "ail": record.get("averageItemLvl") or 0,
@@ -209,16 +190,16 @@ def load_companion(sv_dir):
     return data if isinstance(data, dict) else {}
 
 
-def _companion_chars(fas):
+def _companion_chars(fas, *, label=short):
     """{short name: record} from the companion addon."""
-    return {short(k): c for k, c in (fas.get("chars") or {}).items() if isinstance(c, dict)}
+    return {label(k): c for k, c in (fas.get("chars") or {}).items() if isinstance(c, dict)}
 
 
-def collect_quest_progress(fas):
+def collect_quest_progress(fas, *, label=short):
     """-> {character: {questID: 1 objectives done, 0 not yet, -1 failed}}
     from the companion addon (1.4.0 on), read whenever the quest log changes."""
     out = {}
-    for who, c in _companion_chars(fas).items():
+    for who, c in _companion_chars(fas, label=label).items():
         quests = c.get("quests")
         if isinstance(quests, list):
             quests = dict(enumerate(quests, 1))
@@ -229,11 +210,11 @@ def collect_quest_progress(fas):
     return out
 
 
-def collect_lockouts(fas):
+def collect_lockouts(fas, *, label=short):
     """Only recorded raid names and future reset timestamps. No raid IDs."""
     out = {}
     now = time.time()
-    for who, c in _companion_chars(fas).items():
+    for who, c in _companion_chars(fas, label=label).items():
         rows = c.get("raidLockouts")
         if isinstance(rows, dict):
             current = {name: reset for name, reset in rows.items()
@@ -244,10 +225,10 @@ def collect_lockouts(fas):
     return out
 
 
-def partial_quest_logs(fas):
+def partial_quest_logs(fas, *, label=short):
     """A clean scan clears the marker, including after same-second retries."""
     result = {}
-    for who, record in _companion_chars(fas).items():
+    for who, record in _companion_chars(fas, label=label).items():
         stamp, clean = record.get("questsPartial"), record.get("questsAt")
         if type(stamp) is int and stamp > 0 and (type(clean) is not int or stamp >= clean):
             result[who] = stamp
@@ -287,14 +268,14 @@ def collect_quest_spots(fas):
     return out
 
 
-def collect_levels(fas):
+def collect_levels(fas, *, label=short):
     """Keep partial level-ups, without inventing elapsed or total play time."""
     def seconds(v):
         if type(v) in (int, float) and 0 <= v < 10**10:
             return int(v)
 
     result = {}
-    for who, c in _companion_chars(fas).items():
+    for who, c in _companion_chars(fas, label=label).items():
         levels = c.get("levels")
         if not isinstance(levels, dict):
             continue
@@ -307,7 +288,7 @@ def collect_levels(fas):
     return result
 
 
-def collect_positions(fas):
+def collect_positions(fas, *, label=short):
     """Read independent inside/outside observations, keyed like the taxi reader."""
     import math
 
@@ -325,7 +306,7 @@ def collect_positions(fas):
                 and bool(pos["x"] or pos["y"]))
 
     out = {}
-    for who, c in _companion_chars(fas).items():
+    for who, c in _companion_chars(fas, label=label).items():
         if valid(c.get("pos")):
             pos = dict(c["pos"])
             outside = c.get("posOutside")
@@ -386,11 +367,11 @@ def saved_origin(pos, events, zones, zx):
     return None
 
 
-def collect_taxi(fas):
+def collect_taxi(fas, *, label=short):
     """-> {character: ({flight point name: node ID or True}, when read)} from
     the companion addon (1.5.0 on), read when a flight master's map opens."""
     out = {}
-    for who, c in _companion_chars(fas).items():
+    for who, c in _companion_chars(fas, label=label).items():
         taxi = c.get("taxi")
         if isinstance(taxi, dict) and taxi:
             # "zz..." names are retired nodes the client still lists.
@@ -502,7 +483,7 @@ def _datastore_records(sv_dir, filename, table, label=short, suffix=""):
             if n in names and isinstance(r, dict)]
 
 
-def collect_reputation(sv_dir, af=None):
+def collect_reputation(sv_dir, af=None, *, label=short):
     """-> (factions, reps, headings). factions: {id: name};
     reps: {short name: {factionID: value}}; headings: {factionID: heading name}.
     AltsForever keeps names and values; DataStore_Reputations (value * 256 +
@@ -515,10 +496,10 @@ def collect_reputation(sv_dir, af=None):
     reps = {}
     for key, c in (af.get("chars") or {}).items():
         if isinstance(c, dict) and isinstance(c.get("reps"), dict) and c["reps"]:
-            reps[short(key)] = {int(f): int(v) for f, v in c["reps"].items()}
+            reps[label(key)] = {int(f): int(v) for f, v in c["reps"].items()}
     index = _load(sv_dir, "DataStore.lua")
     ids = (index.get("DataStore_CharacterIDs") or {}).get("Set") or {}
-    who_by_number = {n: short(k.split("..", 1)[-1]) for k, n in ids.items()}
+    who_by_number = {n: label(k.split("..", 1)[-1]) for k, n in ids.items()}
     records = _load(sv_dir, "DataStore_Reputations.lua").get(
         "DataStore_Reputations_Characters") or {}
     if isinstance(records, list):
@@ -542,23 +523,23 @@ def collect_reputation(sv_dir, af=None):
     return names, reps, headings
 
 
-def collect_skills(af, fas=None):
+def collect_skills(af, fas=None, *, label=short):
     """{short name: {skillID: (rank, max)}}: the companion addon's
     {rank, max} records first, then AltsForever's (rank*1000 + max)."""
     out = {}
-    for who, c in _companion_chars(fas or {}).items():
+    for who, c in _companion_chars(fas or {}, label=label).items():
         skills = c.get("skills")
         if isinstance(skills, dict) and skills:
             out[who] = {int(k): (int(v.get("rank") or 0), int(v.get("max") or 0))
                         for k, v in skills.items() if isinstance(v, dict)}
     for key, c in (af.get("chars") or {}).items():
-        if isinstance(c, dict) and isinstance(c.get("skills"), dict) and short(key) not in out:
-            out[short(key)] = {int(k): (int(v) // 1000, int(v) % 1000)
+        if isinstance(c, dict) and isinstance(c.get("skills"), dict) and label(key) not in out:
+            out[label(key)] = {int(k): (int(v) // 1000, int(v) % 1000)
                                for k, v in c["skills"].items()}
     return out
 
 
-def _skillet_professions(sv_dir, suffix=""):
+def _skillet_professions(sv_dir, suffix="", *, label=short):
     """{character: {profession: (rank, max)}} from Skillet. Skillet keeps the
     ranks of professions a character has since unlearned, so this is only a
     fallback for characters AltsForever has no record of."""
@@ -580,16 +561,16 @@ def _skillet_professions(sv_dir, suffix=""):
         for record in (rows or {}).values():
             if isinstance(record, dict) and record.get("name"):
                 entry[record["name"]] = (record.get("rank") or 0, record.get("maxRank") or 0)
-        by_char[short(who)] = entry
+        by_char[label(who)] = entry
     return by_char
 
 
-def _datastore_professions(sv_dir, suffix=""):
+def _datastore_professions(sv_dir, suffix="", *, label=short):
     """{character: {profession: (rank, max)}} from Altoholic's DataStore_Crafts.
     Each profession's rank is packed as max * 65536 + rank."""
     out = {}
     for who, record in _datastore_records(sv_dir, "DataStore_Crafts.lua",
-                                          "DataStore_Crafts_Characters", suffix=suffix):
+                                          "DataStore_Crafts_Characters", suffix=suffix, label=label):
         professions = record.get("Professions") or {}
         ranks = record.get("Ranks") or {}
         if not isinstance(professions, dict):
@@ -607,7 +588,7 @@ def _datastore_professions(sv_dir, suffix=""):
     return out
 
 
-def collect_professions(sv_dir, af=None, fas=None):
+def collect_professions(sv_dir, af=None, fas=None, *, label=short):
     """-> (ordered profession names, {character: {profession: (rank, max)}},
     names of characters that came from Skillet instead of AltsForever).
 
@@ -621,7 +602,7 @@ def collect_professions(sv_dir, af=None, fas=None):
     if fas is None:
         fas = load_companion(sv_dir)
     by_char = {}
-    for who, c in _companion_chars(fas).items():
+    for who, c in _companion_chars(fas, label=label).items():
         profs = c.get("professions")
         if not profs and c.get("professionsAt"):
             # Addon 1.3.0 stamps a complete read, so an empty list means the
@@ -632,19 +613,19 @@ def collect_professions(sv_dir, af=None, fas=None):
             by_char[who] = {name: (int(p.get("rank") or 0), int(p.get("max") or 0))
                             for name, p in profs.items() if isinstance(p, dict)}
     for who, c in (af.get("chars") or {}).items():
-        if not isinstance(c, dict) or short(who) in by_char:
+        if not isinstance(c, dict) or label(who) in by_char:
             continue
         maxes = c.get("profMax") or {}
-        by_char[short(who)] = {name: (rank or 0, maxes.get(name) or 0)
+        by_char[label(who)] = {name: (rank or 0, maxes.get(name) or 0)
                                for name, rank in (c.get("profs") or {}).items()}
 
     # Altoholic next: everyone who has it, whether or not AltsForever is there.
-    for who, entry in _datastore_professions(sv_dir).items():
+    for who, entry in _datastore_professions(sv_dir, label=label).items():
         if who not in by_char:
             by_char[who] = entry
 
     from_skillet = []
-    for who, entry in _skillet_professions(sv_dir).items():
+    for who, entry in _skillet_professions(sv_dir, label=label).items():
         if who not in by_char:
             by_char[who] = entry
             from_skillet.append(who)
@@ -792,7 +773,7 @@ def _parse_info(value):
             "made": num(6)}
 
 
-def collect_recipes(sv_dir, af=None, fas=None, professions=None):
+def collect_recipes(sv_dir, af=None, fas=None, professions=None, *, label=short):
     """-> {character: {profession: {...}}} for each profession the character
     knows now and has opened at least once (AltsForever only learns recipes
     from the open profession window). Each profession:
@@ -835,17 +816,17 @@ def collect_recipes(sv_dir, af=None, fas=None, professions=None):
         if isinstance(record, dict) and record.get("name"):
             names.setdefault(int(item_id), record["name"])
     if professions is None:
-        professions = collect_professions(sv_dir, af, fas)[1]
+        professions = collect_professions(sv_dir, af, fas, label=label)[1]
 
-    out = _companion_recipes(sv_dir, af, fas, professions, names)
+    out = _companion_recipes(sv_dir, af, fas, professions, names, label=label)
     for who, c in (af.get("chars") or {}).items():
         if not isinstance(c, dict):
             continue
         profs, maxes = c.get("profs") or {}, c.get("profMax") or {}
-        if short(who) in professions:
+        if label(who) in professions:
             # The current professions (an empty set when the companion addon
             # saw them all unlearned) decide, not AltsForever's older list.
-            current = professions[short(who)]
+            current = professions[label(who)]
             profs = {p: current[p][0] for p in profs if p in current}
             maxes = {p: current[p][1] for p in profs}
         stock = defaultdict(int)
@@ -855,7 +836,7 @@ def collect_recipes(sv_dir, af=None, fas=None, professions=None):
                     stock[item_id] += int(count)
         entry = {}
         for prof, known in (c.get("recipes") or {}).items():
-            if prof in out.get(short(who), {}) or prof not in profs or not isinstance(known, dict):
+            if prof in out.get(label(who), {}) or prof not in profs or not isinstance(known, dict):
                 continue                      # unlearned since: never show it
             info = info_all.get(prof) or {}
             makes = {lname: item_id for item_id, lname
@@ -884,9 +865,9 @@ def collect_recipes(sv_dir, af=None, fas=None, professions=None):
             entry[prof] = {"skill": profs[prof], "max": maxes.get(prof) or 0,
                            "read_at": (c.get("recipesAt") or {}).get(prof),
                            "recipes": recipes}
-        out.setdefault(short(who), {}).update(entry)
+        out.setdefault(label(who), {}).update(entry)
     # The source of a recipe list belongs to one profession, not its owner.
-    extra = _datastore_recipes(sv_dir, professions, out)
+    extra = _datastore_recipes(sv_dir, professions, out, label=label)
     for who, entries in extra.items():
         out.setdefault(who, {}).update(entries)
     if extra:
@@ -896,7 +877,7 @@ def collect_recipes(sv_dir, af=None, fas=None, professions=None):
     return out, names
 
 
-def _companion_recipes(sv_dir, af, fas, professions, names):
+def _companion_recipes(sv_dir, af, fas, professions, names, *, label=short):
     """collect_recipes' shape from the companion addon, which saves every
     learned recipe with its name, colour, category, item and reagents when a
     profession window is opened. Recipe items' names go into `names`."""
@@ -904,11 +885,11 @@ def _companion_recipes(sv_dir, af, fas, professions, names):
     for cat_id, cat in (fas.get("categories") or {}).items():
         if isinstance(cat, dict):
             categories[int(cat_id)] = (int(cat.get("order") or 0), cat.get("name") or "")
-    chars = _companion_chars(fas)
+    chars = _companion_chars(fas, label=label)
     stock = {}
     if any(c.get("recipes") for c in chars.values()):
         # What each character carries: AltsForever's counts, else Altoholic's.
-        stock = _datastore_stock(sv_dir)
+        stock = _datastore_stock(sv_dir, label=label)
         for key, c in (af.get("chars") or {}).items():
             counts = defaultdict(int)
             for bucket in ("bags", "bank"):
@@ -916,7 +897,7 @@ def _companion_recipes(sv_dir, af, fas, professions, names):
                     if isinstance(count, (int, float)):
                         counts[int(item_id)] += int(count)
             if counts:
-                stock[short(key)] = dict(counts)
+                stock[label(key)] = dict(counts)
     out = {}
     for who, c in chars.items():
         mine = stock.get(who, {})
@@ -998,7 +979,7 @@ def _colour_at(levels, skill):
     return 3 if skill >= grey else 2 if skill >= green else 1 if skill >= yellow else 0
 
 
-def _datastore_recipes(sv_dir, professions, skip):
+def _datastore_recipes(sv_dir, professions, skip, *, label=short):
     """collect_recipes' shape for characters AltsForever doesn't cover, from
     Altoholic's DataStore_Crafts (which recipes are learned) and Skillet's
     recipe database (names, reagents, colour levels). Each saved recipe packs
@@ -1006,10 +987,10 @@ def _datastore_recipes(sv_dir, professions, skip):
     crafts = _load(sv_dir, "DataStore_Crafts.lua")
     category_names = crafts.get("DataStore_Crafts_RecipeCategories") or {}
     db = _skillet_recipe_db(sv_dir)
-    stock = _datastore_stock(sv_dir)
+    stock = _datastore_stock(sv_dir, label=label)
     out = {}
     for who, record in _datastore_records(sv_dir, "DataStore_Crafts.lua",
-                                          "DataStore_Crafts_Characters"):
+                                          "DataStore_Crafts_Characters", label=label):
         mine = stock.get(who, {})
         entry = {}
         for prof in (record.get("Professions") or {}).values():
@@ -1123,10 +1104,10 @@ def _datastore_bags(sv_dir, label=short):
     return out
 
 
-def _datastore_stock(sv_dir):
+def _datastore_stock(sv_dir, *, label=short):
     """{character: {itemID: count in bags and bank}} from DataStore_Containers."""
     out = {}
-    for who, containers in _datastore_containers(sv_dir).items():
+    for who, containers in _datastore_containers(sv_dir, label=label).items():
         counts = defaultdict(int)
         for n in DS_BAGS + DS_BANK:
             for packed in ((containers.get(n) or {}).get("items") or {}).values():
@@ -1147,12 +1128,12 @@ def collect_market(sv_dir):
     sale. Gear with random suffixes ("gr:" keys) is left out. Read once per
     change of Auctionator.lua."""
     path = os.path.join(sv_dir, "Auctionator.lua")
-    try:
-        stamp = (path, os.path.getmtime(path))
-    except OSError:
+    stamp = (path, revision(path))
+    if stamp[1] is None:
         return {}
-    if _MARKET_CACHE.get("stamp") == stamp:
-        return _MARKET_CACHE["data"]
+    cached = _MARKET_CACHE.get("result")
+    if cached and cached[0] == stamp:
+        return cached[1]
     try:
         import ahprice
         realms = ahprice.load(sv_dir)
@@ -1176,7 +1157,8 @@ def collect_market(sv_dir):
         for r in market.values():
             r["today"] = newest
             r["realm"] = best
-    _MARKET_CACHE.update(stamp=stamp, data=market)
+    if revision(path) == stamp:
+        _MARKET_CACHE["result"] = (stamp, market)
     return market
 
 
@@ -1898,25 +1880,25 @@ def recipe_vendor_cost(total, complete):
     return coin(total) + " + ?" if total else "?"
 
 
-def legacy_snapshot(sv_dir, fas, af):
+def legacy_snapshot(sv_dir, fas, af, *, label=short):
     """Keep historical evidence out of the live profession and recipe readers."""
     state = fas.get("legacy")
     if not isinstance(state, dict):
         return {}
     result = dict(state)
-    result["ranks"] = _legacy_ranks(sv_dir, fas, af)
+    result["ranks"] = _legacy_ranks(sv_dir, fas, af, label=label)
     result["allocations"] = {
         who: {k: c[k] for k in ("legacySpent", "legacySpentAt", "legacyNodes", "legacyPoints") if k in c}
-        for who, c in _companion_chars(fas).items() if isinstance(c.get("legacySpent"), dict)}
+        for who, c in _companion_chars(fas, label=label).items() if isinstance(c.get("legacySpent"), dict)}
     return result
 
 
-def _legacy_ranks(sv_dir, fas, af, suffix=""):
+def _legacy_ranks(sv_dir, fas, af, suffix="", *, label=short):
     high = {}
 
     def keep(who, prof, rank):
         if isinstance(prof, str) and type(rank) is int and rank > 0:
-            values = high.setdefault(short(who), {})
+            values = high.setdefault(label(who), {})
             values[prof] = max(values.get(prof, 0), rank)
 
     def pairs(value):
@@ -1936,7 +1918,7 @@ def _legacy_ranks(sv_dir, fas, af, suffix=""):
                 keep(who, prof, rank)
     for reader in (_skillet_professions, _datastore_professions):
         try:
-            for who, values in reader(sv_dir, suffix).items():
+            for who, values in reader(sv_dir, suffix, label=label).items():
                 for prof, (rank, _) in values.items():
                     keep(who, prof, rank)
         except (ValueError, TypeError, AttributeError, OSError, IndexError):
@@ -1944,7 +1926,7 @@ def _legacy_ranks(sv_dir, fas, af, suffix=""):
     return high
 
 
-def legacy_backups(sv_dir):
+def legacy_backups(sv_dir, *, label=short):
     """Read standard WoW backups only when Legacy is opened. Match DataStore IDs by snapshot."""
     def backup(file, key):
         try:
@@ -1954,33 +1936,35 @@ def legacy_backups(sv_dir):
             return {}
 
     return _legacy_ranks(sv_dir, backup("ForeverAltStatus", "ForeverAltStatusDB"),
-                         backup("AltsForever", "AltsForeverDB"), ".bak")
+                         backup("AltsForever", "AltsForeverDB"), ".bak", label=label)
 
 
-def load_all(sv_dir):
-    """Every collect_* at once. Used at startup and by Refresh. Each saved-
-    variables file is parsed once for the whole refresh."""
-    global _PARSED
-    _PARSED = {}
-    try:
-        return _load_all(sv_dir)
-    finally:
-        _PARSED = None
+def load_all(sv_dir, *, manifests=None):
+    """Tables expire here. Only revision stamps survive until the last account."""
+    reader = FolderReader(sv_dir, luasv.load)
+    data = _load_all(reader)
+    reader.manifest.verify()
+    if manifests is not None:
+        manifests.append(reader.manifest)
+    return data
 
 
 def _load_all(sv_dir):
     import gathering
-    characters = collect_characters(sv_dir)       # first: it sets how names read
+    characters, label = altstatus.read_folder(sv_dir, with_spells=True)
+    # Also cover non-table reads, including absences and Auctionator's cache.
+    sv_dir.observe("Syndicator.lua")
+    sv_dir.observe("Auctionator.lua")
     af = load_altsforever(sv_dir)
     fas = load_companion(sv_dir)
-    prof_names, prof_rows, from_skillet = collect_professions(sv_dir, af, fas)
-    recipes, item_names = collect_recipes(sv_dir, af, fas, prof_rows)
-    questie = _load(sv_dir, "Questie.lua")
-    bags = collect_bags(sv_dir)
-    completed, sources = altstatus.completion_history(questie, fas)
+    prof_names, prof_rows, from_skillet = collect_professions(sv_dir, af, fas, label=label)
+    recipes, item_names = collect_recipes(sv_dir, af, fas, prof_rows, label=label)
+    questie = sv_dir.table("Questie.lua")
+    bags = collect_bags(sv_dir, label=label)
+    completed, sources = altstatus.completion_history(questie, fas, label=label)
     return {
         "characters": characters,
-        "equipment": collect_equipment(sv_dir),
+        "equipment": collect_equipment(sv_dir, label=label),
         "prof_names": prof_names,
         "prof_rows": prof_rows,
         "prof_from_skillet": from_skillet,
@@ -1990,24 +1974,24 @@ def _load_all(sv_dir):
         "vendor_seen": vendor_places(sv_dir),
         "market": collect_market(sv_dir),
         "catalog": recipe_catalog(sv_dir),
-        "items": collect_items(sv_dir, bags=bags),
-        "reputation": collect_reputation(sv_dir, af),
-        "skills": collect_skills(af, fas),
+        "items": collect_items(sv_dir, bags=bags, label=label),
+        "reputation": collect_reputation(sv_dir, af, label=label),
+        "skills": collect_skills(af, fas, label=label),
         "bags": bags,
         "completed": completed,
         "completion_sources": sources,
-        "quest_logs": collect_quest_logs(sv_dir, questie),
-        "quest_progress": collect_quest_progress(fas),
-        "quest_partial": partial_quest_logs(fas),
-        "lockouts": collect_lockouts(fas),
+        "quest_logs": collect_quest_logs(sv_dir, questie, label=label),
+        "quest_progress": collect_quest_progress(fas, label=label),
+        "quest_partial": partial_quest_logs(fas, label=label),
+        "lockouts": collect_lockouts(fas, label=label),
         "quest_spots": collect_quest_spots(fas),
-        "gathering": gathering.observations(_load(sv_dir, "VoidGather.lua").get("VoidGatherDB")),
-        "levels": collect_levels(fas),
-        "positions": collect_positions(fas),
-        "taxi": collect_taxi(fas),
-        "legacy": legacy_snapshot(sv_dir, fas, af),
-        "journeys": collect_journeys(sv_dir, questie),
-        "mail": collect_mail(sv_dir),
+        "gathering": gathering.observations(sv_dir.table("VoidGather.lua").get("VoidGatherDB")),
+        "levels": collect_levels(fas, label=label),
+        "positions": collect_positions(fas, label=label),
+        "taxi": collect_taxi(fas, label=label),
+        "legacy": legacy_snapshot(sv_dir, fas, af, label=label),
+        "journeys": collect_journeys(sv_dir, questie, label=label),
+        "mail": collect_mail(sv_dir, label=label),
     }
 
 
@@ -2018,7 +2002,7 @@ def _as_list(value):
     return list(value or [])
 
 
-def collect_journeys(sv_dir, questie=None):
+def collect_journeys(sv_dir, questie=None, *, label=short):
     """-> {character: [event]}: Questie's journey for each character, oldest
     first. Events are {"Event": "Quest", "SubType": "Accept" | "Complete" |
     "Abandon", "Quest": id, "Level": character level, "Timestamp": seconds}
@@ -2033,11 +2017,11 @@ def collect_journeys(sv_dir, questie=None):
                   if isinstance(e, dict) and isinstance(e.get("Timestamp"), (int, float))]
         if events:
             events.sort(key=lambda e: e["Timestamp"])
-            out[short(key)] = events
+            out[label(key)] = events
     return out
 
 
-def collect_quest_logs(sv_dir, questie=None):
+def collect_quest_logs(sv_dir, questie=None, *, label=short):
     """-> {character: {questID}}: the quests in each character's log.
 
     Two sources, and the newer one wins for each character:
@@ -2062,8 +2046,8 @@ def collect_quest_logs(sv_dir, questie=None):
         for packed in _as_list(record.get("Quests")):
             if isinstance(packed, int) and packed % 2 == 0 and packed >= 64:
                 log.add((packed >> 6) & 0x3FFFF)
-        out[short(who)] = log
-        when[short(who)] = record.get("lastUpdate") or 0
+        out[label(who)] = log
+        when[label(who)] = record.get("lastUpdate") or 0
 
     if questie is None:
         questie = _load(sv_dir, "Questie.lua")
@@ -2077,7 +2061,7 @@ def collect_quest_logs(sv_dir, questie=None):
         if not quest_events:
             continue
         latest = max(e.get("Timestamp") or 0 for e in quest_events)
-        who = short(key)
+        who = label(key)
         if who in out and when.get(who, 0) > latest:
             continue                       # DataStore's copy is newer
         log = set()

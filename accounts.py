@@ -135,8 +135,9 @@ def _names(parts):
 
 
 def backups(path, rows, labels):
-    with altstatus.local_roster(r["name"] for r in rows):
-        return {labels.get(w, w): values for w, values in altdata.legacy_backups(path).items()}
+    from forever_altstatus.saved.roster import for_names
+    local = for_names(r["name"] for r in rows)
+    return {labels.get(w, w): values for w, values in altdata.legacy_backups(path, label=local).items()}
 
 
 def merge(parts, mtimes):
@@ -203,8 +204,12 @@ def merge(parts, mtimes):
     return out
 
 
-def load(folders, reader=altdata.load_all):
+def load(folders, reader=altdata.load_all, *, publish_roster=True):
     """Read each folder once. Publish nothing until all reads have succeeded."""
+    manifests = []
+    if reader is altdata.load_all:
+        from functools import partial
+        reader = partial(reader, manifests=manifests)
     if len(folders) == 1:
         name, path = folders[0]
         with altstatus.local_roster():
@@ -212,7 +217,7 @@ def load(folders, reader=altdata.load_all):
             for row in data["characters"]:
                 row["account"] = name
         # Background reads publish only when Tk accepts the whole snapshot.
-        if threading.current_thread() is threading.main_thread():
+        if publish_roster and threading.current_thread() is threading.main_thread():
             altstatus.set_roster(r["name"] for r in data["characters"])
         return data
     parts, mtimes = [], {}
@@ -224,6 +229,8 @@ def load(folders, reader=altdata.load_all):
         except OSError:
             mtimes[name] = 0
     data = merge(parts, mtimes)
-    if threading.current_thread() is threading.main_thread():
+    for manifest in manifests:
+        manifest.verify()
+    if publish_roster and threading.current_thread() is threading.main_thread():
         altstatus.set_roster(r["name"] for r in data["characters"])
     return data

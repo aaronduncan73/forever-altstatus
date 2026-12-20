@@ -8,7 +8,9 @@ import os
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, os.pardir))
 ICON = os.path.join(ROOT, "ForeverAltStatus.ico")
-HIDDEN = ["mainwindow", "detailspanel", "routepanel", "floorrender", "dungeonloot",
+HIDDEN = ["forever_altstatus.saved", "forever_altstatus.saved.reader",
+          "forever_altstatus.saved.characters", "forever_altstatus.saved.roster",
+          "mainwindow", "detailspanel", "routepanel", "floorrender", "dungeonloot",
           "dungeonquests", "dungeonroutes", "dungeonindex", "gearcompare",
           "gearresults", "marketchart", "zonemaps", "questdetails",
           "worldview", "outdoorview",

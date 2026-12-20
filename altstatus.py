@@ -39,7 +39,6 @@ import glob
 import json
 import os
 import sys
-import time
 
 # Beside the scripts, or beside the .exe when built with PyInstaller.
 HERE = os.path.dirname(os.path.abspath(
@@ -198,28 +197,13 @@ def require_sv(sv_dir):
 
 DEFAULT_SV = _default_sv()
 
-# DataStore_Characters packs these into one integer, BaseInfo:
-#   bits 0-6 level, 7-10 classID, 11-17 raceID, 18-19 gender,
-#   bit 20 XP disabled, bit 21 was resting at logout
-CLASSES = {1: "Warrior", 2: "Paladin", 3: "Hunter", 4: "Rogue", 5: "Priest",
-           6: "Death Knight", 7: "Shaman", 8: "Mage", 9: "Warlock", 10: "Monk",
-           11: "Druid", 12: "Demon Hunter", 13: "Evoker"}
-RACES = {1: "Human", 2: "Orc", 3: "Dwarf", 4: "Night Elf", 5: "Undead", 6: "Tauren",
-         7: "Gnome", 8: "Troll", 9: "Goblin", 10: "Blood Elf", 11: "Draenei",
-         22: "Worgen", 95: "Skyborne", 96: "Skyborne (Horde)"}
-# Forever's Skyborne can be either faction: race 95 is the Alliance one, 96
-# the Horde one (QuestieDB's race enum; quest race bits 2^32 and 2^33).
+from forever_altstatus.saved import characters, roster
+from forever_altstatus.saved.reader import FolderReader
 
-# Forever's rules. REST_CAP confirmed in game 2026-12-02; a stored rest above it
-# (flagged "over cap") is DataStore recording too much, not a different cap.
-MAX_LEVEL = 60
-REST_CAP = 1.5                 # 150% of the current level
-REST_PER_8H = 0.05             # 5% of a level per 8 hours while rested
-EIGHT_HOURS = 8 * 3600
-
-# DataStore sets lastLogoutTimestamp to this (5 billion) while a character is
-# logged in. A /reload or a crash writes it to disk, so treat it as "online".
-ONLINE_TIMESTAMP = 5000000000
+CLASSES, RACES, REST_CAP = characters.CLASSES, characters.RACES, characters.REST_CAP
+bits, parked, pct = characters.bits, characters.parked, characters.pct
+MAX_LEVEL, ONLINE_TIMESTAMP = characters.MAX_LEVEL, characters.ONLINE_TIMESTAMP
+REST_PER_8H, EIGHT_HOURS = characters.REST_PER_8H, characters.EIGHT_HOURS
 
 
 # Every sort returns a tuple so ties fall back to the name and the table is
@@ -240,10 +224,6 @@ SORTS = {
 }
 
 
-def bits(value, start, count):
-    return (value >> start) & ((1 << count) - 1)
-
-
 def money(copper):
     g, rem = divmod(int(copper), 10000)
     s, c = divmod(rem, 100)
@@ -260,18 +240,6 @@ def dur(seconds):
     if h:
         return "%dh %dm" % (h, m)
     return "%dm" % m
-
-
-def parked(subzone, zone):
-    """'Razor Hill, Durotar', or whichever half exists."""
-    parts = [p for p in (subzone, zone) if p]
-    if len(parts) == 2 and parts[0] == parts[1]:
-        parts = parts[:1]
-    return ", ".join(parts)
-
-
-def pct(part, whole):
-    return round(100.0 * part / whole, 1) if whole else None
 
 
 # Characters are known by their first name, unless two share it: then by
@@ -291,13 +259,7 @@ def local_roster(names=()):
         _LOCAL_FIRST.reset(token)
 
 
-def shared_first_names(full_names):
-    """First names shared by more than one distinct character name."""
-    seen = {}
-    for name in full_names:
-        base = str(name).split("-")[0].strip()
-        seen.setdefault(base.split(" ")[0], set()).add(base)
-    return {first for first, fulls in seen.items() if len(fulls) > 1}
+shared_first_names = roster.shared_first_names
 
 
 def set_roster(full_names):
@@ -310,16 +272,12 @@ def set_roster(full_names):
 
 def label(name, shared=None):
     """Use the full name where two characters share a first name."""
-    base = str(name).split("-")[0].strip()
-    first = base.split(" ")[0]
     if shared is None:
         shared = _LOCAL_FIRST.get()
-    if shared is None:
-        shared = _SHARED_FIRST
-    return base if first in shared and " " in base else first
+    return roster.label(name, _SHARED_FIRST if shared is None else shared)
 
 
-def quest_completions(data):
+def quest_completions(data, *, label=label):
     """Completed quests in the current reader's character namespace."""
     out = {}
     chars = ((data.get("QuestieConfig") or {}).get("char")) or {}
@@ -332,9 +290,9 @@ def quest_completions(data):
     return out
 
 
-def completion_history(questie, companion):
+def completion_history(questie, companion, *, label=label):
     """Per-character union and source counts. Missing means no evidence."""
-    done = quest_completions(questie)
+    done = quest_completions(questie, label=label)
     counts = {name: {"Questie": len(ids)} for name, ids in done.items()}
     chars = companion.get("chars") or {}
     for key, row in (chars.items() if isinstance(chars, dict) else ()):
@@ -351,168 +309,41 @@ def completion_history(questie, companion):
     return done, counts
 
 
-# altdata points this at its own reader, which parses each file once per
-# refresh however many readers ask for it.
-LOAD = None
-
-
 def _sv_table(sv_dir, filename):
-    """One saved-variables file as a table ({} if it isn't there)."""
-    if LOAD is not None:
-        return LOAD(sv_dir, filename)
-    path = os.path.join(sv_dir, filename)
-    if not os.path.exists(path):
-        return {}
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        return luasv.load(fh.read())
+    return FolderReader(sv_dir, luasv.load).table(filename)
 
 
 def _companion_played(sv_dir):
-    """{first name: seconds played} from the Forever Alt Status addon, which
-    also adds the time since /played when you log out (DataStore keeps the
-    figure from the last /played, so it lags by that session)."""
-    try:
-        db = _sv_table(sv_dir, "ForeverAltStatus.lua").get("ForeverAltStatusDB") or {}
-    except Exception:                    # missing, or caught half-written
-        return {}
-    out = {}
-    for name, c in (db.get("chars") or {}).items():
-        if isinstance(c, dict) and isinstance(c.get("played"), (int, float)):
-            out[label(name)] = c["played"]
-    return out
+    return characters.companion_played(lambda name: _sv_table(sv_dir, name), label)
 
 
 def _guids(sv_dir):
-    """{DataStore character number: player GUID}. DataStore numbers every
-    character the same way in all its files (DataStore_CharacterIDs.Set maps
-    names to numbers); DataStore_CharacterGUIDs is indexed by that number."""
-    try:
-        raw = _sv_table(sv_dir, "DataStore.lua").get("DataStore_CharacterGUIDs")
-    except (OSError, ValueError):
-        return {}
-    if isinstance(raw, list):
-        raw = dict(enumerate(raw, 1))
-    if not isinstance(raw, dict):
-        return {}
-    return {k: v for k, v in raw.items() if isinstance(v, str) and v.startswith("Player-")}
+    return characters.guids(lambda name: _sv_table(sv_dir, name))
 
 
 def _spellbooks(sv_dir):
-    """DataStore character number -> learned spell IDs, absent if unobserved."""
-    try:
-        raw = _sv_table(sv_dir, "DataStore_Spells.lua").get("DataStore_Spells_Characters")
-    except (OSError, ValueError):
-        return {}
-    if isinstance(raw, list):
-        raw = dict(enumerate(raw, 1))
-    books = {}
-    for number, record in (raw.items() if isinstance(raw, dict) else ()):
-        tabs = record.get("Spells") if isinstance(record, dict) else None
-        if not isinstance(tabs, dict) or not tabs.keys() - {"General"}:
-            continue
-        known = set()
-        for tab, entries in tabs.items():
-            if isinstance(entries, dict):
-                entries = entries.values()
-            elif not isinstance(entries, list):
-                break
-            # DataStore_Spells saves spellID << 8, with the required level
-            # in the low byte for spells not learned yet. Reject mixed formats.
-            if any(type(p) is not int or p < 256 for p in entries):
-                break
-            if tab != "General":
-                known.update(p >> 8 for p in entries if not (p & 255))
-        else:
-            if known:
-                general = tabs.get("General", {})
-                values = general.values() if isinstance(general, dict) else general
-                known.update(p >> 8 for p in values if not (p & 255))
-                books[number] = frozenset(known)
-    return books
+    return characters.spellbooks(lambda name: _sv_table(sv_dir, name))
+
+
+def read_folder(reader, *, with_spells=False):
+    filename = "DataStore_Characters.lua"
+    path = os.path.join(reader, filename)
+    if reader.observe(filename) is None:
+        raise SystemExit("Not found: %s\nPass --sv with your SavedVariables folder." % path)
+    info = reader.table(filename).get("DataStore_Characters_Info")
+    if not info:
+        raise SystemExit("No DataStore_Characters_Info in %s - is Altoholic installed?" % path)
+    records = characters.records(info)
+    local = roster.for_names(c["name"] for c in records[1])
+    return characters.observations(reader.table, records, local, with_spells), local
 
 
 def read(sv_dir, *, with_spells=False):
-    path = os.path.join(sv_dir, "DataStore_Characters.lua")
-    if not os.path.exists(path):
-        raise SystemExit("Not found: %s\nPass --sv with your SavedVariables folder." % path)
-    data = _sv_table(sv_dir, "DataStore_Characters.lua")
-    info = data.get("DataStore_Characters_Info")
-    if not info:
-        raise SystemExit("No DataStore_Characters_Info in %s - is Altoholic installed?" % path)
-    if isinstance(info, dict):
-        keys = sorted(info, key=str)
-        rows = [info[k] for k in keys]
-    else:
-        keys = list(range(1, len(info) + 1))
-        rows = list(info)
-    guids = _guids(sv_dir)
-    books = _spellbooks(sv_dir) if with_spells else {}
-
-    set_roster(c.get("name", "?") for c in rows)
-    played = _companion_played(sv_dir)
-    now = time.time()
-    out = []
-    for number, c in zip(keys, rows):
-        base = c.get("BaseInfo") or 0
-        level = bits(base, 0, 7)
-        xp = c.get("XP") or 0
-        max_xp = c.get("maxXP") or 0
-        rest = c.get("restXP") or 0
-        logout = c.get("lastLogoutTimestamp") or c.get("lastUpdate") or 0
-        online = logout >= ONLINE_TIMESTAMP
-        if online:
-            logout = now                 # sorts as the most recent
-        resting = bool(bits(base, 21, 1))
-        offline = max(0.0, now - logout) if logout else 0.0
-        cap = max_xp * REST_CAP
-        rate = 0.0
-        full_in = None                   # seconds until capped; None = not applicable
-
-        if level >= MAX_LEVEL or max_xp == 0:
-            est = rest
-        else:
-            rate = max_xp * REST_PER_8H / EIGHT_HOURS     # xp per second, rested
-            if not resting:
-                rate /= 4.0
-            # Clamp to the cap even if the stored figure is above it: DataStore
-            # has been seen recording more than the cap (770 at level 1) while
-            # the game itself reported exactly 150% (600). Below the cap this
-            # is never less than the stored value.
-            est = min(rest + rate * offline, cap)
-            full_in = max(0, int((cap - est) / rate))
-
-        out.append({
-            "name": c.get("name", "?"),
-            "guid": guids.get(number),
-            "level": level,
-            "class": CLASSES.get(bits(base, 7, 4), "class %d" % bits(base, 7, 4)),
-            "race": RACES.get(bits(base, 11, 7), "race %d" % bits(base, 11, 7)),
-            "xp": xp,
-            "max_xp": max_xp,
-            "xp_pct": pct(xp, max_xp),
-            "rest_xp": rest,
-            "rest_pct": pct(rest, max_xp),              # % of the level; cap is 150
-            "rest_xp_est": int(est),
-            "rest_pct_est": pct(est, max_xp),
-            "rest_over_cap": bool(max_xp) and rest > cap,
-            "rest_full_seconds": full_in,
-            "rested_logout": resting,
-            "copper": c.get("money") or 0,
-            "zone": c.get("subZone") or c.get("zone") or "",     # the GUI's Parked
-            "parent_zone": c.get("zone") or "",
-            "subzone": c.get("subZone") or "",
-            "zone_at": c.get("lastUpdate") or 0 if online else int(logout),
-            "parked": parked(c.get("subZone"), c.get("zone")),
-            "bind": c.get("bindLocation") or "",
-            "played": max(c.get("played") or 0,
-                          played.get(label(c.get("name", "")), 0)),
-            "online": online,
-            "logout": int(logout),
-            "offline_seconds": int(offline),
-        })
-        if with_spells:
-            out[-1]["known_spells"] = books.get(number)
-    return out
+    reader = FolderReader(sv_dir, luasv.load)
+    result, _ = read_folder(reader, with_spells=with_spells)
+    reader.manifest.verify()
+    set_roster(row["name"] for row in result)
+    return result
 
 
 GREEN, YELLOW, CYAN, DIM, RESET = "\033[32m", "\033[33m", "\033[36m", "\033[2m", "\033[0m"

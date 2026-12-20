@@ -10,7 +10,6 @@ from functools import partial
 import whatstraining
 import questnotes
 import accounts
-import altstatus
 import theme
 import widgets
 import errlog
@@ -41,8 +40,6 @@ class MainWindow:
         self._build_start()
 
     def _build_identity(self):
-        self.app.order = self.ordered_names()
-
         self.app.char_key = self.char_key
         self.app.owner_of = self.owner_of
         self.app.by_label = self.by_label
@@ -326,9 +323,6 @@ class MainWindow:
         tabpark.install(self.app.root)       # hidden tabs out of the way: quick window drags
         if not self.app.settings.get("setup_shown"):
             self.app.callbacks.after(1200, lambda: self.app.open_setup_check(first=True))
-
-    def ordered_names(self):
-        return sorted(self.app.by_name, key=lambda n: (-self.app.by_name[n]["level"], n.lower()))
 
     # ---- who a saved setting belongs to (identity.py) -------------------
     def char_key(self, who):
@@ -648,16 +642,30 @@ class MainWindow:
                    *("Reading %s" % path for _, path in self.app.folders)])
 
     def apply(self, fresh):
-
         old_profs = self.app.prof_names
-        self.app.snapshot.publish(fresh)
-        self.app.read_data()
-        altstatus.set_roster(r["name"] for r in self.app.characters)
-        self.app.trainer_data = whatstraining.load(self.app.game_addons)
+        try:
+            prepared = self.app.prepare(fresh)
+            prepared["trainer_data"] = whatstraining.load(self.app.game_addons)
+        except Exception as error:
+            errlog.note()
+            self.load_failed(error)
+            return
+        try:
+            self.app.publish(prepared)
+            self.repaint(old_profs)
+        except Exception as error:
+            errlog.note()
+            self.say("New data loaded, but the window could not refresh. Press F5 to retry.",
+                     [str(error)])
 
+    def load_failed(self, error):
+        self.mark_new_data(True)
+        self.say("Refresh failed; still showing the previous data.",
+                 [str(error), "A file the game was still saving? Try again."])
+
+    def repaint(self, old_profs):
         self.app.migrate_saved()
         self.app.plan_data["data"] = self.app.load_plan_data()     # names shown may have changed
-        self.app.order = self.ordered_names()
         if self.app.prof_names != old_profs:
             self.app.prof_tab.set_columns(("Character",) + tuple(self.app.prof_names),
                                  (150,) + (105,) * len(self.app.prof_names), set(self.app.prof_names))
@@ -724,7 +732,7 @@ class MainWindow:
 
         def work():
             try:
-                fresh = accounts.load(self.app.folders, load_all)
+                fresh = accounts.load(self.app.folders, load_all, publish_roster=False)
             except (Exception, SystemExit) as err:  # incl. a missing file
                 errlog.note()
                 self.app.callbacks.after(0, lambda e=err: done(None, e))
@@ -735,13 +743,12 @@ class MainWindow:
             self.busy["loading"] = False
             self.refresh_button.state(["!disabled"])
             self.watch["loaded"] = stamp          # a broken file isn't retried until it changes
-            self.mark_new_data(bool(error))
             self.app.addon_notice.refresh()
             self.app.check_required()
-            if error:
-                self.say("Refresh failed; still showing the previous data.",
-                    [str(error), "A file the game was still saving? Try again."])
+            if error is not None:
+                self.load_failed(error)
             else:
+                self.mark_new_data(False)
                 self.apply(fresh)
 
         threading.Thread(target=work, daemon=True).start()

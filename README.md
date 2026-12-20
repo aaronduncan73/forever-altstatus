@@ -486,7 +486,7 @@ it.
 | Need | Why | Notes |
 |---|---|---|
 | **Windows PowerShell 5.1** or PowerShell 7 | runs `Get-AltStatus.ps1` | Built into Windows 10 and 11. |
-| **Python 3.9 or newer** | the scripts themselves | Install from [python.org](https://www.python.org/downloads/windows/). Leave **tcl/tk and IDLE** ticked (it's on by default), because the window needs `tkinter`. The Microsoft Store "python" shortcut doesn't count; the script skips it. |
+| **Python 3.12** | the scripts themselves | Install from [python.org](https://www.python.org/downloads/windows/). Leave **tcl/tk and IDLE** ticked (it's on by default), because the window needs `tkinter`. The Microsoft Store "python" shortcut doesn't count; the script skips it. |
 | **Pillow** (optional) | item icons on the Equipment and Bags & Mail tabs | `py -m pip install pillow`. Without it you get lettered boxes instead of icons; everything else works. |
 
 Nothing else needs installing: the scripts use only Python's standard library, apart from

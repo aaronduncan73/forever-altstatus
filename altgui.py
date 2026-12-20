@@ -623,6 +623,36 @@ class CompanionNotice:
         else:
             self.bar.show(self.bar.ADDON, message, [("Close", self.close)], colour=theme.GOOD)
 
+def _size_window(root, settings):
+    # Big enough for the Equipment tab, but never larger than the screen.
+    width = min(1360, root.winfo_screenwidth() - 40)
+    height = min(820, root.winfo_screenheight() - 80)
+    root.geometry("%dx%d+%d+%d" % (width, height,
+                                   max(0, (root.winfo_screenwidth() - width) // 2),
+                                   max(0, (root.winfo_screenheight() - height) // 3)))
+    root.minsize(900, 560)
+    restore_window(root, settings.get("window"))
+
+
+def _build_window(window, root, callbacks):
+    marker = os.getenv("ALTSTATUS_SMOKE")
+    if marker:
+        root.report_callback_exception = lambda *_: errlog.note("packaged startup")
+    window.build()
+    if marker:
+        callbacks.after_idle(_smoke_close, window, marker)
+
+
+def _smoke_close(window, marker):
+    """Only the isolated packaging check asks for this startup receipt."""
+    tabs = [window.notebook.tab(tab, "text") for tab in window.notebook.tabs()]
+    names = sorted(window.app.by_name)
+    if window.on_close():
+        import json
+        with open(marker, "x", encoding="utf-8") as output:
+            json.dump({"characters": names, "tabs": tabs}, output)
+
+
 def launch(sv_dir, session=None):
     try:
         import tkinter as tk
@@ -643,7 +673,7 @@ def launch(sv_dir, session=None):
     # Settings can show the account even when this install has only one.
     show_account = combined or bool(settings.get("show_account"))
     from snapshot import Callbacks, Snapshot
-    snapshot = Snapshot(accounts.load(folders, load_all))
+    snapshot = Snapshot(accounts.load(folders, load_all, publish_roster=False))
     app = App(snapshot)
     app.read_data()
     app.combined = combined
@@ -667,16 +697,9 @@ def launch(sv_dir, session=None):
         root.iconphoto(True, root.app_icon)
     except tk.TclError:
         pass
-    # Big enough for the Equipment tab, but never larger than the screen.
-    width = min(1360, root.winfo_screenwidth() - 40)
-    height = min(820, root.winfo_screenheight() - 80)
-    root.geometry("%dx%d+%d+%d" % (width, height,
-                                   max(0, (root.winfo_screenwidth() - width) // 2),
-                                   max(0, (root.winfo_screenheight() - height) // 3)))
-    root.minsize(900, 560)
-    restore_window(root, settings.get("window"))
+    _size_window(root, settings)
     window = MainWindow(app)
-    window.build()
+    _build_window(window, root, callbacks)
 
     # Retain the launch-time handles used by window integrations.
     (notebook, picker, data_menu, view_menu, help_menu, search_entry, commands, change_plan,

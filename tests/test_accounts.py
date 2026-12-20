@@ -5,7 +5,13 @@ from pathlib import Path
 import shutil
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+from collections import Counter
+import subprocess
+import sys
+
+import luasv
+from tools.smoke_package import sample
 
 import accounts
 import altdata
@@ -323,3 +329,66 @@ class RosterIsolation(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "late failure"):
             accounts.load([("A", ".")], failing_reader)
         self.assertEqual(altstatus.label("Ada Sky"), "Ada")
+
+
+class AccountBaseline(unittest.TestCase):
+    def setUp(self):
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        self.sv = sample(Path(home.name))
+        self.addCleanup(altstatus.set_roster, [])
+
+    def test_one_parse_per_file(self):
+        opened, parsed = Counter(), Counter()
+        real_open, parse = open, luasv.load
+        current = None
+
+        def observe(path, *args, **kwargs):
+            nonlocal current
+            stream = real_open(path, *args, **kwargs)
+            current = Path(path)
+            opened[current.name] += 1
+            return stream
+
+        def spy(text):
+            parsed[current] += 1
+            return parse(text)
+
+        with patch("builtins.open", observe), patch.object(luasv, "load", spy):
+            data = altdata.load_all(str(self.sv))
+        self.assertEqual({r["name"] for r in data["characters"]}, {"Ada", "Bram"})
+        self.assertEqual(parsed, Counter(self.sv.glob("*.lua")))
+        self.assertGreater(opened["Syndicator.lua"], 1)  # raw links are separate
+
+    def test_cli_streams(self):
+        def invoke(*args):
+            proc = subprocess.run([sys.executable, altstatus.__file__, "--sv", str(self.sv),
+                                   "--json", *args], capture_output=True, text=True, timeout=30)
+            return proc.returncode, proc.stdout, proc.stderr
+
+        expected = Path(__file__).with_name("sample-cli.txt").read_text(encoding="utf-8")
+        self.assertEqual(invoke(), (0, expected, ""))
+        self.assertEqual(invoke("--name", "Ada*Bram"), (1, "", "No characters match those filters.\n"))
+        path = self.sv / "DataStore_Characters.lua"
+        path.write_text("DataStore_Characters_Info = {}")
+        self.assertEqual(invoke(), (1, "", f"No DataStore_Characters_Info in {path} - is Altoholic installed?\n"))
+        path.unlink()
+        self.assertEqual(invoke(), (1, "", f"No DataStore_Characters.lua in {self.sv}\n"
+                                    "Is Altoholic (DataStore) installed, and has each character logged out once since?\n"))
+
+    def test_duplicate_missing_and_deleted_owners_are_order_independent(self):
+        folders = accounts.siblings(fixture(self.sv.parent))
+        parts = [(name, altdata.load_all(path)) for name, path in folders]
+        for name, data in parts:
+            for row in data["characters"]:
+                row["guid"] = None if row["name"] == "Bram" else "Player-1-1"
+            if name == "MAIN":
+                data["characters"] = [r for r in data["characters"] if r["name"] != "Bram"]
+        for ordered in (parts, parts[::-1]):
+            merged = accounts.merge(ordered, dict.fromkeys(("MAIN", "BANK"), 0))
+            rows = {accounts.display(r): r for r in merged["characters"]}
+            self.assertEqual(set(rows), {"Ada North", "Ada South", "Bram"})
+            self.assertEqual(len({identity.key(rows, name) for name in rows}), 3)
+            self.assertEqual(merged["completed"]["Bram"], {1})
+            self.assertEqual(merged["completed"]["Bram (MAIN)"], {2})
+            self.assertNotIn("Bram (MAIN)", rows)

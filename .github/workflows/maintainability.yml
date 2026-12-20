@@ -27,3 +27,39 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
         run: python tools/maintainability.py --base "$BASE"
+
+  behaviour:
+    name: Python (Tk) and Lua 5.1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Prepare the display and companion interpreter
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth lua5.1
+          python -m pip install pillow
+      - name: Run Python tests and list skips
+        shell: bash
+        run: |
+          set -o pipefail
+          xvfb-run -a -s "-screen 0 1920x1080x24" python -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          grep -E ' \.\.\. skipped |^Ran |^OK' "$RUNNER_TEMP/tests.log" >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Run all companion checks from the repository root
+        if: success() || failure()
+        shell: bash
+        run: |
+          failed=0
+          for check in tests/*.lua
+          do
+              echo "$check"
+              lua5.1 "$check" || failed=1
+          done
+          exit "$failed"

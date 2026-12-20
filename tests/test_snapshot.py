@@ -29,6 +29,15 @@ class SnapshotTests(unittest.TestCase):
         snap.refill(published=True)
         self.assertEqual(filled, [17, "second", 18, "second"])
 
+    def test_publication_invalidates_before_refill(self):
+        snap = Snapshot({"Ada": 1})
+        calls = []
+        snap.on_reset(lambda: calls.append(("reset", snap.epoch, snap.data["Ada"])))
+        snap.register_tab("Characters", lambda: calls.append(("fill", snap.epoch, snap.data["Ada"])))
+        snap.publish({"Ada": 2})
+        snap.refill(published=True)
+        self.assertEqual(calls, [("reset", 1, 2), ("fill", 1, 2)])
+
     def test_named_replacement_idle_and_destroy(self):
         try:
             root = tk.Tk()
@@ -94,3 +103,118 @@ class SnapshotTests(unittest.TestCase):
             altgui.launch(tmp)
         self.assertEqual(seen.get("epoch"), 1)
         self.assertFalse(cache)
+
+
+class DisplayNames(unittest.TestCase):
+    def test_late_fetch_cannot_name_items_in_another_snapshot(self):
+        from unittest.mock import MagicMock
+        from appcore import App
+        from artworkui import ArtworkLoader
+        from tools.smoke_package import sample
+        import altdata
+
+        with tempfile.TemporaryDirectory() as tmp:
+            data = altdata.load_all(str(sample(Path(tmp))))
+        data["item_names"] = {}
+        app = App(Snapshot(data))
+        app.read_data()
+        app.fetching, app.art, app.photos = {"busy": False}, {}, {}
+        app.callbacks = MagicMock()
+        app.show_recipes = app.say = app.fill_equipment = app.fill_market = MagicMock()
+        app.redraw_bag_windows = app.rename_loot_rows = MagicMock()
+        loader = ArtworkLoader(app, None)
+        loader._build_queue()
+        with patch("artworkui.threading.Thread") as thread, patch("altgui.wowhead") as wow:
+            wow.prime.return_value = (1, 0, 0)
+            wow.load_cache.return_value = {"12": {"name": "Cloth"}}
+            for late in (True, False):
+                loader.run_fetch([12], False, True)
+                thread.call_args.kwargs["target"]()
+                if late:
+                    app.snapshot.publish(dict(data, item_names={}))
+                    app.read_data()
+                _, finish, *args = app.callbacks.after.call_args.args
+                finish(*args)
+                self.assertEqual(app.item_names, {} if late else {12: "Cloth"})
+                self.assertEqual(app.snapshot.data["item_names"], {})
+                self.assertFalse(app.fetching["busy"])
+
+
+class Publication(unittest.TestCase):
+    def setUp(self):
+        import altdata
+        from appcore import App
+        from mainwindow import MainWindow
+        from tools.smoke_package import sample
+        from unittest.mock import Mock
+        with tempfile.TemporaryDirectory() as tmp:
+            self.data = altdata.load_all(str(sample(Path(tmp))))
+        self.app = App(Snapshot(self.data))
+        self.app.read_data()
+        self.app.game_addons = None
+        self.view = MainWindow(self.app)
+        self.view.say = Mock()
+        self.view.mark_new_data = Mock()
+        self.view.repaint = Mock()
+
+    @patch("errlog.note")
+    def test_invalid_input_keeps_data_names_epoch_and_cache(self, _log):
+        cache = {"Ada": 1}
+        self.app.snapshot.register_cache(cache)
+        names = self.app.item_names
+        for bad in (dict(self.data, characters=[]), dict(self.data, vendor=()),
+                    dict(self.data, characters=[self.data["characters"][0]] * 2)):
+            self.view.apply(bad)
+            self.assertIs(self.app.loaded, self.data)
+            self.assertIs(self.app.item_names, names)
+            self.assertEqual(self.app.snapshot.epoch, 0)
+            self.assertEqual(cache, {"Ada": 1})
+            self.assertIn("previous data", self.view.say.call_args.args[0])
+        self.view.repaint.assert_not_called()
+
+    @patch("whatstraining.load", return_value={})
+    @patch("errlog.note")
+    def test_combined_reload_fails_then_retries_in_one_publication(self, _log, _training):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from tools.smoke_package import sample
+
+        self.view.busy, self.view.watch = {"loading": False}, {}
+        self.view.refresh_button = Mock()
+        self.app.callbacks = Mock()
+        self.app.addon_notice = self.app.check_required = Mock()
+        pending = []
+        self.app.callbacks.after.side_effect = lambda delay, fn: pending.append(fn)
+        with tempfile.TemporaryDirectory() as tmp, patch("mainwindow.threading.Thread") as thread:
+            thread.side_effect = lambda target, daemon: SimpleNamespace(start=target)
+            self.app.folders = [(n, str(sample(Path(tmp) / n))) for n in ("A", "B")]
+            required = Path(self.app.folders[1][1]) / "DataStore_Characters.lua"
+            original = required.read_bytes()
+            required.unlink()
+            self.view.reload()
+            pending.pop()()
+            self.assertIs(self.app.loaded, self.data)
+            self.assertEqual(self.app.snapshot.epoch, 0)
+            self.view.repaint.assert_not_called()
+            self.assertIn("previous data", self.view.say.call_args.args[0])
+            required.write_bytes(original)
+            self.view.reload()
+            self.assertIs(self.app.loaded, self.data)
+            pending.pop()()
+            self.assertEqual(self.app.snapshot.epoch, 1)
+            self.assertEqual(set(self.app.by_name), {"Ada (A)", "Ada (B)", "Bram (A)", "Bram (B)"})
+            self.view.repaint.assert_called_once()
+            self.assertFalse(self.view.busy["loading"])
+
+    @patch("whatstraining.load", return_value={})
+    @patch("errlog.note")
+    def test_failed_repaint_keeps_complete_new_bindings(self, _log, _training):
+        self.view.repaint.side_effect = RuntimeError("paint failed")
+        fresh = dict(self.data, item_names={12: "Cloth"})
+        self.view.apply(fresh)
+        self.assertEqual(self.app.snapshot.epoch, 1)
+        self.assertIs(self.app.loaded, fresh)
+        self.assertIs(self.app.snapshot.data, fresh)
+        self.assertEqual(self.app.item_names, {12: "Cloth"})
+        self.assertIsNot(self.app.item_names, fresh["item_names"])
+        self.assertIn("New data loaded", self.view.say.call_args.args[0])

@@ -819,22 +819,21 @@ DEFAULT_ROLE = {"Warrior": "Damage", "Paladin": "Retribution", "Shaman": "Enhanc
                 "Druid": "Feral", "Priest": "Shadow", "Mage": "Frost",
                 "Warlock": "Damage", "Hunter": "Damage", "Rogue": "Damage"}
 
-# The weights as shipped; stat-weights.json beside the scripts holds only
-# what you have changed (Equipment tab > Weights...), laid over these.
-DEFAULT_WEIGHTS = {cls: {role: dict(w) for role, w in roles.items()}
-                   for cls, roles in ROLE_WEIGHTS.items()}
+# Published revisions are replaced, never edited in place.
+DEFAULT_WEIGHTS = ROLE_WEIGHTS
 WEIGHTS_FILE = "stat-weights.json"
 
 
 def load_custom_weights(tools_dir):
-    """Lay stat-weights.json over the defaults in ROLE_WEIGHTS.
-    -> {class: {role: {stat: weight}}}, the changes as saved."""
+    """Publish effective weights and return just the saved changes."""
     custom = safefile.load(os.path.join(tools_dir, WEIGHTS_FILE))
     apply_weights(custom)
     return custom
 
 
 def apply_weights(custom):
+    global ROLE_WEIGHTS
+    effective = {}
     for cls, roles in DEFAULT_WEIGHTS.items():
         for role, weights in roles.items():
             merged = dict(weights)
@@ -842,7 +841,8 @@ def apply_weights(custom):
             if isinstance(changes, dict):
                 merged.update({k: float(v) for k, v in changes.items()
                                if isinstance(v, (int, float))})
-            ROLE_WEIGHTS[cls][role] = {k: v for k, v in merged.items() if v}
+            effective.setdefault(cls, {})[role] = {k: v for k, v in merged.items() if v}
+    ROLE_WEIGHTS = effective
 
 
 def save_custom_weights(tools_dir, custom):
@@ -1170,7 +1170,7 @@ class Planner:
         """-> (rows, places, current). rows: one per upgrade, best first.
         equipped: {slotID: itemID}; tooltips: {itemID: [lines]};
         itemdb: an ItemDB or None; links: {slotID: worn item link}."""
-        weights = ROLE_WEIGHTS.get(cls, {}).get(role) or _CASTER
+        weights = getattr(self, "role_weights", ROLE_WEIGHTS).get(cls, {}).get(role) or _CASTER
         links = links or {}
         parsed = {}
 

@@ -44,6 +44,11 @@ class Architecture(unittest.TestCase):
             graph.add(name, *targets.intersection(modules))
         graph.prepare()
 
+    def test_documented_runtime_matches_build(self):
+        workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
+        self.assertIn('python-version: "3.12"', workflow)
+        self.assertIn("**Python 3.12**", (ROOT / "README.md").read_text(encoding="utf-8"))
+
     def test_deferred_and_relative_imports_are_checked(self):
         source = """from . import ranking
 from ..equipment.slots import Worn

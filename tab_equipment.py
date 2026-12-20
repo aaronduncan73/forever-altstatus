@@ -594,6 +594,9 @@ class EquipmentTab(GearComparison, GearResults):
                     self.app.open_sets(name, replace=True)
 
     def fill_equipment(self):
+        if self.fetching.pop("cancelled_upgrade", False):
+            self.upgrade_button.state(["!disabled"])
+            self.app.zone_button.state(["!disabled"])
         picked = self.chooser.curselection()
         current = self.app.current_character() or (self.chooser.get(picked[0]) if picked else None)
         self.chooser.delete(0, "end")
@@ -613,6 +616,9 @@ class EquipmentTab(GearComparison, GearResults):
             self.subheading.configure(text="No characters selected.")
 
     def reset_planner(self):
+        if self.fetching.pop("upgrade", None) is not None:
+            self.fetching["busy"] = False
+            self.fetching["cancelled_upgrade"] = True
         self.planner.update(obj=None, catalog=None)
         self.planner.pop("nearby", None)
         self.planner.pop("rank_hints", None)

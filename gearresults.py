@@ -1,4 +1,5 @@
 """Gear results for the EquipmentTab controller."""
+from copy import copy, deepcopy
 import datetime as dt
 import errlog
 import threading
@@ -235,54 +236,6 @@ class GearResults:
                               % (len(z["quests"]) - len(top)), "dim"))
         return parts
 
-    def add_crafted(self, found, plan, itemdb, level, ahead):
-        """Gear your characters can make: recipes they are known to have
-        learn, plus (from Skillet's recipe list) recipes for professions they
-        have but haven't learned yet, with the skill needed."""
-        if self.planner.get("catalog") is None:
-            self.planner["catalog"] = altgui.gearplan.crafted_catalog(self.app.sv_dir)
-        catalog = self.planner["catalog"]
-
-        def usable(item_id):
-            info = plan.db.item(item_id) or {}
-            if info and info.get("class") not in (2, 4):
-                return False
-            if not info and not (itemdb and item_id in itemdb):
-                return False
-            req = info.get("req_level") or 0
-            return not (req > level + ahead or (req and req < level - 6))
-
-        known = set()
-        for maker, profs in self.app.recipes.items():
-            for prof, entry in profs.items():
-                for recipe in entry.get("recipes") or []:
-                    item_id = recipe.get("item")
-                    if not item_id or not usable(item_id):
-                        continue
-                    known.add((item_id, prof))
-                    skill = min([k for p, k in catalog.get(item_id, []) if p == prof] or [0])
-                    found[item_id].append({"kind": "crafted", "prof": prof, "who": maker,
-                                           "known": True, "skill": skill,
-                                           "name": "%s (%s)" % (prof, maker)})
-        # Who has each profession, best skill first.
-        holders = defaultdict(list)
-        for maker, entry in self.app.prof_rows.items():
-            for prof, value in entry.items():
-                rank = value[0] if isinstance(value, (tuple, list)) else value
-                holders[prof].append((rank or 0, maker))
-        for item_id, options in catalog.items():
-            for prof, skill in options:
-                if (item_id, prof) in known or not holders.get(prof):
-                    continue
-                if not usable(item_id):
-                    continue
-                have, maker = max(holders[prof])
-                if skill > have + 75:
-                    continue                  # too far off to be worth planning for
-                found[item_id].append({"kind": "crafted", "prof": prof, "who": maker,
-                                       "known": False, "skill": skill, "have": have,
-                                       "name": "%s (%s) - to learn" % (prof, maker)})
-
     def find_upgrades(self, who=None):
         return UpgradeSearch(self).run(who)
 
@@ -447,7 +400,7 @@ class UpgradeSearch:
             return
         self.role = self.tab.role_for(self.who, self.row["class"])
         self.role2 = self.tab.role2_for(self.who, self.row["class"])
-        self.prefs = self.tab.preferences(self.who)
+        self.prefs = deepcopy(self.tab.preferences(self.who))
         self.owner = self.tab.app.char_key(self.who)
         self.ahead = self.tab.levels_ahead()
         self.tab.fetching["busy"] = True
@@ -456,35 +409,113 @@ class UpgradeSearch:
         self.worn = {sid: item["item_id"] for sid, item in gear.items()}
         self.worn_links = {sid: item.get("link") for sid, item in gear.items()}
 
-        self.epoch = self.tab.app.snapshot.epoch
-        self.report = self.tab.app.snapshot.guard(lambda text: self.tab.upgrade_note.configure(text=text))
+        self.capture()
+        self.tab.fetching["upgrade"] = self
 
         threading.Thread(target=self.work, daemon=True).start()
+
+    def add_crafted(self, found, plan, itemdb, level, ahead):
+        """Gear your characters can make: recipes they are known to have
+        learn, plus (from Skillet's recipe list) recipes for professions they
+        have but haven't learned yet, with the skill needed."""
+        catalog = self.catalog
+
+        def usable(item_id):
+            info = plan.db.item(item_id) or {}
+            if info and info.get("class") not in (2, 4):
+                return False
+            if not info and not (itemdb and item_id in itemdb):
+                return False
+            req = info.get("req_level") or 0
+            return not (req > level + ahead or (req and req < level - 6))
+
+        known = set()
+        for maker, profs in self.recipes.items():
+            for prof, entry in profs.items():
+                for recipe in entry.get("recipes") or []:
+                    item_id = recipe.get("item")
+                    if not item_id or not usable(item_id):
+                        continue
+                    known.add((item_id, prof))
+                    skill = min([k for p, k in catalog.get(item_id, []) if p == prof] or [0])
+                    found[item_id].append({"kind": "crafted", "prof": prof, "who": maker,
+                                           "known": True, "skill": skill,
+                                           "name": "%s (%s)" % (prof, maker)})
+        # Who has each profession, best skill first.
+        holders = defaultdict(list)
+        for maker, entry in self.prof_rows.items():
+            for prof, value in entry.items():
+                rank = value[0] if isinstance(value, (tuple, list)) else value
+                holders[prof].append((rank or 0, maker))
+        for item_id, options in catalog.items():
+            for prof, skill in options:
+                if (item_id, prof) in known or not holders.get(prof):
+                    continue
+                if not usable(item_id):
+                    continue
+                have, maker = max(holders[prof])
+                if skill > have + 75:
+                    continue                  # too far off to be worth planning for
+                found[item_id].append({"kind": "crafted", "prof": prof, "who": maker,
+                                       "known": False, "skill": skill, "have": have,
+                                       "name": "%s (%s) - to learn" % (prof, maker)})
+
+    def capture(self):
+        app, planner = self.tab.app, self.tab.planner
+        self.epoch = app.snapshot.epoch
+        self.weights = altgui.gearplan.ROLE_WEIGHTS
+        self.folder = app.sv_dir
+        self.row = dict(self.row)
+        self.completed = app.loaded.get("completed")
+        self.lockouts = app.loaded.get("lockouts")
+        self.recipes, self.prof_rows = app.recipes, app.prof_rows
+        self.source = planner["obj"]
+        self.catalog = planner.get("catalog")
+        self.itemdb = planner.get("itemdb")
+        self.itemdb_note = planner.get("itemdb_note", "")
+
+    def current(self):
+        return (self.tab.fetching.get("upgrade") is self
+                and self.tab.app.snapshot.epoch == self.epoch)
+
+    def report(self, text):
+        if self.current():
+            self.tab.upgrade_note.configure(text=text)
+
+    def scorer(self, source):
+        # Only the request owns the lazy reward index, scoring revision and scratch fields.
+        plan = copy(source)
+        plan.role_weights = self.weights
+        return plan
 
     def say(self, text):
         self.tab.app.callbacks.after(0, self.report, text)
 
+    def prepare(self):
+        if self.source is None:
+            self.say("Reading AtlasLoot and Questie data...")
+            self.source = altgui.gearplan.Planner(self.folder, completed=self.completed, lockouts=self.lockouts)
+        if self.catalog is None:
+            self.catalog = altgui.gearplan.crafted_catalog(self.folder)
+        if self.itemdb is None:
+            self.say("Checking the foreverbuilds item database...")
+            status = altgui.gearplan.update_item_db(altgui.HERE)
+            try:
+                self.itemdb = altgui.gearplan.ItemDB(altgui.HERE)
+                self.itemdb_note = ("" if status in ("fresh", "updated")
+                                    else " (item database not refreshed: %s)" % status)
+            except (OSError, ValueError):
+                self.itemdb = False
+                self.itemdb_note = " (no item database: %s)" % status
+
     def work(self):
         try:
-            if self.tab.planner["obj"] is None:
-                self.say("Reading AtlasLoot and Questie data...")
-                plan = self.tab.app.new_quest_planner()
-            else:
-                plan = self.tab.planner["obj"]
-            if self.tab.planner.get("itemdb") is None:
-                self.say("Checking the foreverbuilds item database...")
-                status = altgui.gearplan.update_item_db(altgui.HERE)
-                try:
-                    self.tab.planner["itemdb"] = altgui.gearplan.ItemDB(altgui.HERE)
-                    self.tab.planner["itemdb_note"] = "" if status in ("fresh", "updated") \
-                        else " (item database not refreshed: %s)" % status
-                except (OSError, ValueError):
-                    self.tab.planner["itemdb"] = False      # not downloaded: Wowhead only
-                    self.tab.planner["itemdb_note"] = " (no item database: %s)" % status
-            itemdb = self.tab.planner["itemdb"] or None
+            self.prepare()
+            plan = self.scorer(self.source)
+            itemdb = self.itemdb or None
             found = plan.candidates(self.who, self.row["class"], self.row["race"], self.row["level"],
                                     ahead=self.ahead)
-            self.tab.add_crafted(found, plan, itemdb, self.row["level"], self.ahead)
+            self.add_crafted(found, plan, itemdb, self.row["level"], self.ahead)
             ids = list(found) + list(self.worn.values())
 
             def progress(done, total, item_id):
@@ -506,14 +537,18 @@ class UpgradeSearch:
             errlog.note()
             self.tab.app.callbacks.after(0, lambda e=err: self.finish(None, e))
             return
-        self.tab.app.callbacks.after(0, lambda: self.finish((rows, places, missing, second), None, plan))
+        self.tab.app.callbacks.after(0, lambda: self.finish((rows, places, missing, second), None))
 
-    def finish(self, result, err, plan_result=None):
+    def finish(self, result, err):
+        if not self.current():
+            return
+        self.tab.fetching.pop("upgrade")
         self.tab.fetching["busy"] = False
         self.tab.app.callbacks.after(0, self.tab.app.drain_fetch_queue)
         self.tab.upgrade_button.state(["!disabled"])
         self.tab.app.zone_button.state(["!disabled"])
-        if self.epoch != self.tab.app.snapshot.epoch:
+        if self.weights is not altgui.gearplan.ROLE_WEIGHTS:
+            self.tab.find_upgrades(self.who)
             return
         if err is not None and self.tab.app.zone_picked() == self.who:
             self.tab.app.zone_note.configure(text="Could not check upgrades: %s" % err)
@@ -527,7 +562,11 @@ class UpgradeSearch:
                 self.tab.find_upgrades(self.who)
             return
         if self.tab.planner["obj"] is None:
-            self.tab.planner["obj"] = plan_result
+            self.tab.planner["obj"] = self.source
+        self.tab.planner.update(catalog=self.catalog, itemdb=self.itemdb, itemdb_note=self.itemdb_note)
+        self.display(result)
+
+    def display(self, result):
         rows, places, missing, second = result
         self.tab.art["cache"] = altgui.wowhead.load_cache()
         for key, entry in self.tab.art["cache"].items():
