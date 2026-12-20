@@ -42,12 +42,12 @@ class App:
         finally:
             self.read_data(prepared)
 
-    def tab(self, notebook, page, name, refill):
+    def tab(self, notebook, page, name, refill, *, aliases=()):
         """Preserve Ctrl+1 through Ctrl+9 in the notebook's display order."""
         if refill is not None:
             self.snapshot.register_tab(name, refill)
         label = notebook.tab(page, "text")
         index = notebook.index(page)
-        self.commands.add("tab:" + label, label, partial(notebook.select, page),
+        self.commands.add("tab:" + label, label, partial(notebook.select, page), aliases=aliases,
                           shortcut="Ctrl+%d" % (index + 1) if index < 9 else "",
                           keys=("<Control-Key-%d>" % (index + 1),) if index < 9 else ())

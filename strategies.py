@@ -264,28 +264,41 @@ def assign(entry, day, key, boss, slot, name):
         del roster[old]
 
 
-def chat_lines(text, prefix=""):
-    """Strip before wrapping. Prefixes and player names are literal."""
+CHAT_BYTES = 255
+
+
+def brief_line(text, prefix=""):
+    """Keep the complete instruction. Include whole link targets only when they fit."""
     if prefix == "• " and text.startswith(("- ", "• ")):
         prefix = ""
-    text = notemarkup.strip(text, chat_bytes=254 - len(prefix.encode()))
-    text = prefix + text
-    line = ""
-    for word in text.split():
-        candidate = (line + " " + word).strip()
-        if len(candidate.encode()) <= 254:
-            line = candidate
+    plain = notemarkup.strip(text, chat_bytes=CHAT_BYTES - len(prefix.encode()))
+    return " ".join((prefix + plain).split())
+
+
+def chat_pieces(value):
+    """Yield (line, start, end, copy text). Only the clipboard repeats a boss prefix."""
+    for number, line in enumerate(value.splitlines(), 1):
+        if not line.strip():
             continue
-        if line:
-            yield line
-        line = ""
-        for letter in word:
-            if len((line + letter).encode()) > 254:
-                yield line
-                line = ""
-            line += letter
-    if line:
-        yield line
+        stop = line.find("] ") + 2 if line.startswith("[") else 0
+        # Reserve room for at least one Unicode character even for an invalid boss name.
+        if stop < 3 or stop >= len(line) or len(line[:stop].encode()) > CHAT_BYTES - 4:
+            stop = 0
+        prefix = line[:stop]
+        budget = CHAT_BYTES - len(prefix.encode())
+        start = stop
+        while start < len(line):
+            # At most one incomplete character can occur at the end of this byte slice.
+            block = line[start:start + budget].encode()[:budget].decode(errors="ignore")
+            end = start + len(block)
+            if end < len(line) and not line[end].isspace():
+                space = block.rfind(" ")
+                if space > 0:
+                    end = start + space
+            yield number, (0 if start == stop else start), end, prefix + line[start:end]
+            start = end
+            while start < len(line) and line[start].isspace():
+                start += 1
 
 
 def brief(entry, day, key, bosses, values):
@@ -298,12 +311,12 @@ def brief(entry, day, key, bosses, values):
         slots = card.get("slots", {})
         if not (summary or abilities or slots):
             continue
-        lines.extend(chat_lines(summary, f"[{boss}] "))
+        lines.append(brief_line(summary, f"[{boss}] "))
         for ability in abilities[:3]:
-            lines.extend(chat_lines(ability, "• "))
+            lines.append(brief_line(ability, "• "))
         names = names_for(entry, day, key, boss)
         for slot, task in slots.items():
-            lines.extend(chat_lines(task, f"{slot} — {names.get(slot, 'Unassigned')} — "))
+            lines.append(brief_line(task, f"{slot} — {names.get(slot, 'Unassigned')} — "))
     return "\n".join(lines)
 
 

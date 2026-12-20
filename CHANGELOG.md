@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Brief: a new "Copy line 1 of N" button copies the Brief one chat-sized message at a time (at most 255 bytes, split at word boundaries, with the boss name repeated on continuations), so it pastes into game chat intact. Copy and Select All still copy the whole Brief.
+- Ctrl+K now finds Gear sets, Preferences, What next (also "route", "levelling"), World map ("map"), Legacy, Raids ("lockout"), Preparation and Large map. A raid such as Barrow Deeps opens the same raid from either the Commands or the Dungeons result, and the Raids list's first column now says Raid.
 - Each account's saved files are now read by their own reader, so Combined view can no longer mix up characters between accounts, and a refresh that finds a broken or half-written file keeps the previous data on screen instead of showing a partial roster.
 - If the window can't redraw after a refresh, it says so in the window with an F5 retry.
 - Fixed: changing stat weights while an upgrade search was running could change that search's results, and a finished older search could unlock the buttons or overwrite the note of a newer one.

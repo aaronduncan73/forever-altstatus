@@ -81,19 +81,20 @@ class MarkupTests(unittest.TestCase):
     def test_measure_after_stripping_and_include_prefix(self):
         prefix = "[First] "
         suffix = f" ({URL})"
-        left = 254 - len((prefix + suffix).encode())
+        left = 255 - len((prefix + suffix).encode())
         label = "é" * (left // 2) + "x" * (left % 2)
         for extra in ("", "x"):
             text = f"**[{label}{extra}]({URL})**"
-            lines = list(strategies.chat_lines(text, prefix))
+            lines = [strategies.brief_line(text, prefix)]
             self.assertEqual(lines, [prefix + label + extra + ("" if extra else suffix)])
-        self.assertEqual(len((prefix + label + suffix).encode()), 254)
+        self.assertEqual(len((prefix + label + suffix).encode()), 255)
 
     def test_long_utf8_words_split_without_losing_characters(self):
         word = "界é" * 150
-        lines = list(strategies.chat_lines(f"__{word}__"))
+        full = strategies.brief_line(f"__{word}__")
+        lines = [piece for *_, piece in strategies.chat_pieces(full)]
         self.assertEqual("".join(lines), word)
-        self.assertTrue(all(0 < len(line.encode()) <= 254 for line in lines))
+        self.assertTrue(all(0 < len(line.encode()) <= 255 for line in lines))
 
     def test_brief_preserves_boss_and_slot_names_and_avoids_double_bullets(self):
         card = {"summary": "**Stack**", "abilities": f"- *Wait*\n- [Plan]({URL})",
@@ -101,6 +102,31 @@ class MarkupTests(unittest.TestCase):
         brief = strategies.brief({}, "2026-12-15", "Team", ["First"], {"First": card})
         self.assertEqual(brief.splitlines(), ["[First] Stack", "• Wait", f"• Plan ({URL})",
                                               "A_B_C — Unassigned — Watch Bram"])
+
+
+class ChatPieces(unittest.TestCase):
+    def pieces(self, text):
+        chunks = [piece for *_, piece in strategies.chat_pieces(text)]
+        self.assertTrue(all(0 < len(piece.encode()) <= 255 for piece in chunks))
+        return chunks
+
+    def test_exact_boundary_and_independent_lines(self):
+        line = "[É] " + "é" * 125
+        self.assertEqual(len(line.encode()), 255)
+        self.assertEqual(self.pieces(line + "\n\nWait"), [line, "Wait"])
+        self.assertEqual(self.pieces(line + " go"), [line, "[É] go"])
+        self.assertEqual(self.pieces(""), [])
+
+    def test_breaks_before_words_and_repeats_full_boss(self):
+        first = "[Ada Bram] " + "go " * 79 + "wait"
+        self.assertEqual(self.pieces(first + " away now"), [first, "[Ada Bram] away now"])
+        self.assertEqual(self.pieces("[" + "x" * 260 + "] go")[0], "[" + "x" * 254)
+
+    def test_hard_split_preserves_every_unicode_character(self):
+        word = "🌊界é" * 200
+        pieces = self.pieces("[Ada] " + word)
+        self.assertTrue(all(part.startswith("[Ada] ") for part in pieces))
+        self.assertEqual("".join(part[6:] for part in pieces), word)
 
 
 class ReaderTests(unittest.TestCase):
@@ -119,6 +145,52 @@ class ReaderTests(unittest.TestCase):
         self.root.update()
         if self.errors:
             raise self.errors[0]
+
+    def test_copy_chat_cycle_highlight_reset_and_empty(self):
+        data = {"bosses": {"Ada": {"summary": "🌊" * 62 + " wait"}, "Bram": {"summary": "Go"}}}
+        card = BossCard(self.root, Mock(), Mock(), Mock(), Mock(), lambda: list(data["bosses"]))
+        card.pack(fill="both", expand=True)
+        card.view.set("Brief")
+
+        def show(name):
+            card.show(("Hall", "Personal", name), {}, data, True, "tank", "", "", "")
+            self.settle()
+
+        def control(label):
+            bar = card.tools.winfo_children()[0]
+            return next(w for w in bar.winfo_children() if "text" in w.keys() and w.cget("text") == label)
+
+        def selected():
+            text = next(w for w in card.body.winfo_children() if isinstance(w, tk.Text))
+            return text.get("sel.first", "sel.last")
+
+        with patch.object(card, "clipboard_clear"), patch.object(card, "clipboard_append") as copy:
+            show("Ada")
+            first = "[Ada] " + "🌊" * 62
+            copy.side_effect = tk.TclError("busy")
+            control("Copy line 1 of 2").invoke()
+            self.assertIn("Try again", card.tools.winfo_children()[1].cget("text"))
+            copy.side_effect = None
+            control("Copy line 1 of 2").invoke()
+            copy.assert_called_with(first)
+            self.assertEqual(selected(), first)
+            control("Copy line 2 of 2").invoke()
+            copy.assert_called_with("[Ada] wait")
+            self.assertEqual(selected(), "wait")
+            self.assertTrue("Copied line 2 of 2" in card.tools.winfo_children()[1].cget("text"))
+            control("Copy line 1 of 2").invoke()
+            control("Copy").invoke()
+            copy.assert_called_with(first + " wait")
+            control("Select All").invoke()
+            self.assertEqual(selected(), first + " wait")
+            control("Whole instance").invoke()
+            control("Copy line 1 of 3").invoke()
+            show("Bram")
+            control("Copy line 1 of 1").invoke()
+            copy.assert_called_with("[Bram] Go")
+            show("Empty")
+            for label in ("Copy", "Select All", "Copy line"):
+                self.assertTrue(control(label).instate(["disabled"]))
 
     def run_page(self, data, readonly=True):
         page = RunNotes(self.root, ttk.Frame(self.root), lambda: ["First", "Second"],

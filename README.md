@@ -221,8 +221,10 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   - The quest log comes from DataStore_Quests or Questie's journey, whichever is newer.
     Dungeon, repeatable and profession quests, and the other faction's quests, are left
     out.
-- **Search** (top right, Ctrl+K): items, quests, recipes, spells, dungeons and characters
-  by name or ID. An item's details say who holds it and how to get it, and an item can be
+- **Search** (top right, Ctrl+K): items, quests, recipes, spells, dungeons, raids and
+  characters by name or ID. Search for a tab or feature such as **Gear sets**,
+  **Preferences** (equipment), **World map** or **What next?**. **Preparation**
+  and **Large map** use the current dungeon or raid. Try **lockout** for Raids. An item's details say who holds it and how to get it, and an item can be
   pinned as a goal for a character.
 - **Professions**: every character's ranks in one grid (▲ marks a next rank they can learn now). The first character's recipes show straight away; click a rank to list another's,
   and click a recipe for its reagents (what they have of each, and vendor prices) and what
@@ -272,7 +274,10 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   Choose a boss on the map or list. **Learn** opens on your role.
   **Lead** shows all four roles and shared assignment slots. The last five nights
   of names stay local to the instance, separated by set. **Brief** includes names
-  when you copy the selected boss or the whole run. Paste one line at a time.
+  when you copy the selected boss or the whole run. **Copy line 1 of N** copies
+  one chat message (up to 255 UTF-8 bytes) and highlights its source. Paste it
+  into chat, then click again for the next piece. Long boss summaries repeat
+  the boss name in chat. **Copy** and **Select All** keep the full Brief.
   Legacy text stays under **Other notes**. Structured cards use version 3 exports.
   Enter a file path inline to import or export. **Export notes + route** shares
   only the selected strategy, slots and credit, plus a

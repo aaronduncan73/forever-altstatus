@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 import textwrap
 import webbrowser
 
+import briefui
 import dungeonshare
 import instanceref
 import notemarkup
@@ -954,34 +955,7 @@ class BossCard(ttk.Frame):
         _, key, boss = self.owner
         scope = self.order() if self.all_bosses.get() else [boss]
         value = strategies.brief(self.entry, day, key, scope, self.data.get("bosses", {}))
-        ttk.Checkbutton(self.tools, text="Whole instance", variable=self.all_bosses,
-                        command=self.render).pack(side="left")
-        status = ttk.Label(self.tools, text=f"{len(value.splitlines())} lines · includes assigned names",
-                           foreground=theme.DIM)
-        status.pack(side="left", padx=10)
-        text = self.reader()
-        text.configure(exportselection=False, selectforeground=theme.TEXT,
-                       inactiveselectbackground=theme.SELECT)
-        text.insert("1.0", value or "Add a summary, abilities or assignments to brief the group.")
-        text.configure(state="disabled")
-
-        def select():
-            text.tag_add("sel", "1.0", "end-1c")
-            text.focus_set()
-
-        def copy():
-            self.clipboard_clear()
-            self.clipboard_append(value)
-            select()
-            status.configure(text="Copied with assigned names")
-
-        button = ttk.Button(self.tools, text="Copy", command=copy)
-        button.pack(side="right")
-        pick = ttk.Button(self.tools, text="Select All", command=select)
-        pick.pack(side="right", padx=(0, 6))
-        if not value:
-            button.state(["disabled"])
-            pick.state(["disabled"])
+        briefui.show(self, value)
 
     def reader(self):
         text = tk.Text(self.body, width=1, height=5, wrap="word", font=theme.font(1),

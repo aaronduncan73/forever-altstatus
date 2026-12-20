@@ -426,7 +426,10 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
                          aliases=("raid", "raids"))
 
         self.app.tab(self.notebook, self.dungeon_frame, "dungeons", self.refill_dungeons)
-        self.app.tab(self.notebook, self.raid_frame, "raids", None)
+        self.app.tab(self.notebook, self.raid_frame, "raids", None, aliases=("lockout", "lockouts"))
+        self.app.commands.add("preparation", "Preparation", self.open_instance_page, aliases=("prepare",))
+        self.app.commands.add("large-map", "Large map", partial(self.open_instance_page, large=True),
+                              aliases=("enlarge", "floor map"))
 
     def _build_publish(self):
         # Interfaces used by the other pages.
@@ -641,6 +644,33 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
     def refill_dungeons(self):
         self.flush_notes()                       # your notes aren't game data: kept
         self.fill_dungeons()
+
+    def open_instance_page(self, *, large=False):
+        """Return to the active instance, retaining raid mode and the chosen floor."""
+        current = self.notebook.select()
+        if current not in (str(self.dungeon_frame), str(self.raid_frame)):
+            self.notebook.select(self.raid_frame if self.dungeon_state.get("raids") else self.dungeon_frame)
+        self.dungeon_tab_shown()
+        entry = self.picked_entry()
+        if not entry:
+            self.app.say("Choose a dungeon or raid first.")
+            return
+        self.dj_pages.select(self.dj_map_page if large else self.prep_box)
+        if large:
+            self.app.callbacks.after_idle(self.enlarge_floor, entry["name"])
+
+    def enlarge_floor(self, name):
+        # The shared canvas may still contain the previous instance until mapped.
+        if self.dungeon_state.get("picked") != name or self.dj_pages.select() != str(self.dj_map_page):
+            return
+        if not self.dj_map.winfo_ismapped():
+            return
+        self.draw_map()
+        button = self.dj_map.coords_label.button
+        if button.instate(["disabled"]):
+            self.app.say("Large map needs a loaded floor. Choose a floor on the Map page.")
+        else:
+            button.invoke()
 
     def open_dungeon_named(self, name, raid=False):
         self.dungeon_only.set(False)

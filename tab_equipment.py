@@ -261,6 +261,10 @@ class EquipmentTab(GearComparison, GearResults):
 
     def _build_publish(self):
         self.app.tab(self.notebook, self.equip_frame, "equipment", self.fill_equipment)
+        self.app.commands.add("gear-sets", "Gear sets", lambda: self.app.open_sets(self.app.detail_who()),
+                              aliases=("sets",), enabled=lambda: bool(self.app.detail_who()))
+        self.app.commands.add("gear-preferences", "Preferences", lambda: self.open_preferences(self.app.detail_who()),
+                              aliases=("gear preferences",), enabled=lambda: bool(self.app.detail_who()))
 
         # Interfaces used by the other pages.
         self.app.STAT_NAMES = self.STAT_NAMES

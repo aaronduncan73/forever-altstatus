@@ -266,6 +266,7 @@ class DungeonIndex:
                 self.save_strategy()
                 self.run_notes.save()
                 self.dungeon_state["raids"] = raids
+                self.dungeon_tab.heading_labels["Dungeon"] = "Raid" if raids else "Dungeon"
                 self.dungeon_state["picked"] = None
                 self.instance_body.pack_forget()
                 self.instance_body.pack(in_=self.raid_frame if raids else self.dungeon_frame, fill="both", expand=True)

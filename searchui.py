@@ -1,5 +1,6 @@
 """Search results and keyboard navigation."""
 import errlog
+import instanceref
 import re
 import search as finder
 import tkinter as tk
@@ -31,7 +32,7 @@ class SearchBar:
         search_label.pack(side="left")
         self.search_entry.pack(side="left", fill="x", expand=True)
         for control in (search_label, self.search_entry):
-            self.app.bind_tip(control, ["Search items, quests and recipes (Ctrl+K)"])
+            self.app.bind_tip(control, ["Search commands, characters, items, quests, recipes, dungeons and raids (Ctrl+K)"])
         self.search_state = {"quests": None}
 
     def _build_actions(self):
@@ -91,7 +92,7 @@ class SearchBar:
             parts.append(("\n", ""))
         if not query.strip():
             parts.append(("Type a name or ID in the search box and press Enter: items, "
-                          "quests, recipes (by name or spell ID), dungeons and characters. "
+                          "quests, recipes (by name or spell ID), dungeons, raids, characters and commands. "
                           "Open an item to pin it as a goal for a character.\n", "dim"))
             self.app.rich_text(text, parts)
             return
@@ -138,8 +139,10 @@ class SearchBar:
         except Exception:
             errlog.note()
             dungeons = []
+        raids = {name for name, *_ in instanceref.RAIDS.values()}
+        dungeons.extend((name, name) for name in raids)
         section("Dungeons", finder.rank(query, dungeons, 10),
-                lambda r: [(r[1], "", ("call", lambda n=r[0]: self.app.open_dungeon_named(n)))])
+                lambda r: [(r[1], "", ("call", partial(self.app.open_dungeon_named, r[0], r[0] in raids)))])
         if not found_any:
             parts.append(("Nothing found for '%s'.\n" % query.strip(), "dim"))
         self.app.rich_text(text, parts)

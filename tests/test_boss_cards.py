@@ -153,21 +153,21 @@ class Assignments(unittest.TestCase):
             with self.assertRaises(ValueError):
                 share.validate(dict(doc, notes=injected))
 
-    def test_brief_order_abilities_and_utf8_limits(self):
-        self.assign(self.day, "Dorn")
+    def test_brief_order_abilities_and_unlimited_copy(self):
+        self.assign(self.day, "Bram")
         bosses = strategies.editable(self.entry)["bosses"]
         bosses["First"]["abilities"] = "One\n\nTwo\nThree\nFour"
         bosses["Second"] = {"summary": "æ" * 400 + " " + "x" * 500}
         bosses["Third"] = "Private notes"
         text = strategies.brief(self.entry, self.day, "Personal", ["Second", "First", "Third"], bosses)
         self.assertTrue(text.startswith("[Second]"))
-        self.assertIn("Main tank — Dorn — Start", text)
+        self.assertIn("Main tank — Bram — Start", text)
         self.assertIn("Three", text)
         self.assertNotIn("Four", text)
         self.assertNotIn("Private", text)
         self.assertEqual(strategies.brief(self.entry, self.day, "Personal", ["Third"], bosses), "")
         self.assertEqual(text.count("æ"), 400)
-        self.assertTrue(all(0 < len(line.encode()) < 255 for line in text.splitlines()))
+        self.assertEqual(text.splitlines()[0], "[Second] " + bosses["Second"]["summary"])
         single = strategies.brief(self.entry, "2026-12-15", "Personal", ["First"], bosses)
         self.assertNotIn("[Second]", single)
         self.assertIn("Unassigned", single)

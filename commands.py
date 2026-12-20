@@ -69,6 +69,11 @@ class Registry:
             menu.insert(index, kind, label=label, **options)
 
     def matches(self, query):
-        entries = ((a.id, " ".join((a.label, *a.aliases, a.shortcut)).strip())
-                   for a in self.actions.values() if a.enabled())
+        # Prefer a command's own label to another command's alias (e.g. Raids).
+        # Keep combined text for multi-term matches and shortcuts. rank deduplicates ids.
+        actions = [a for a in self.actions.values() if a.enabled()]
+        entries = [(a.id, a.label) for a in actions]
+        for a in actions:
+            entries.extend((a.id, alias) for alias in a.aliases)
+            entries.append((a.id, " ".join((a.label, *a.aliases, a.shortcut)).strip()))
         return [(id, self.actions[id].label) for id, _ in search.rank(query, entries, 15)]

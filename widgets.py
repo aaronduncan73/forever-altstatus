@@ -168,6 +168,7 @@ class Table:
     def set_columns(self, columns, widths, right_aligned):
         """(Re)define the columns - Professions changes them on refresh."""
         self.columns = columns
+        self.heading_labels = {}
         self.tree.configure(columns=columns)
         for column, width in zip(columns, widths):
             self.tree.heading(column, text=column,
@@ -220,9 +221,10 @@ class Table:
         for position, iid in enumerate(rows):
             self.tree.move(iid, "", position)
         for c in self.columns:          # an arrow on the sorted heading
-            self.tree.heading(c, text=c + ((" ▼" if down else " ▲")
-                                           if c == column else ""))
-        self._fit_heading(column, column + " ▲")
+            label = self.heading_labels.get(c, c)
+            arrow = (" ▼" if down else " ▲") if c == column else ""
+            self.tree.heading(c, text=label + arrow)
+        self._fit_heading(column, self.heading_labels.get(column, column) + " ▲")
         self.restripe()
 
     @staticmethod

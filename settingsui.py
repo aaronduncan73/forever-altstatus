@@ -20,7 +20,7 @@ class SettingsWindow:
 
     def _build_commands(self):
         self.app.view_menu.add_separator()
-        self.app.commands.menu(self.app.view_menu, "world", aliases=("outdoor", "atlas"),
+        self.app.commands.menu(self.app.view_menu, "world", aliases=("outdoor", "atlas", "map"),
                       label="World map", command=lambda: self.app.open_world(who=self.app.zone_picked()))
         self.app.commands.menu(self.app.view_menu, "settings", keys=("<Control-comma>",), aliases=("options", "preferences"),
                       label="Settings...", accelerator="Ctrl+,", command=self.open_settings)

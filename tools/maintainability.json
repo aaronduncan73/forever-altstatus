@@ -84,7 +84,7 @@
   "settingsui.py::SettingsWindow.map_cache_controls": {"PLR0915": 60},
   "settingsui.py::SettingsWindow.open_settings": {"PLR0915": 62},
   "skillup.py::convert": {"PLR0912": 18, "PLR0915": 54},
-  "strategyui.py": {"module": 1106},
+  "strategyui.py": {"module": 1080},
   "strategyui.py::BossCard.show": {"PLR0913": 8, "parameters": 8},
   "tab_bags.py::BagsTab.bag_panel": {"PLR0913": 8, "parameters": 8},
   "tab_bags.py::BagsTab.draw_cell": {"PLR0912": 16},
