@@ -75,6 +75,18 @@ def final_walk(graph, last):
         last["yards"], last["path"] = found[0], found[1]
 
 
+def street_walk(graph, leg):
+    """Also draw the walk to a flight or dock when it touches recorded streets."""
+    net = graph.nets.get(leg["start"][0])
+    if not hasattr(net, "vicinity"):
+        return
+    start, end = leg["start"][1:], leg["end"][1:]
+    if net.vicinity(start)[1] or net.vicinity(end)[1]:
+        found = net.route(graph.side, start, end)
+        if found and found[0] < yards(leg["start"], leg["end"])*4 + 400:
+            leg["yards"], leg["path"] = found
+
+
 def result(graph, known, docks, reach):
     best, back = shortest(graph, reach is not None)
     if reach is not None:
@@ -92,6 +104,8 @@ def result(graph, known, docks, reach):
         if leg["kind"] == "fly" and known is not None and leg["src"][1] not in known:
             leg["learn"] = True
         if leg["kind"] == "walk":
+            if leg is not legs[-1]:
+                street_walk(graph, leg)
             leg["seconds"] = leg["yards"] / graph.speed
     kinds = {("d", i): kind for i, (kind, *_rest) in enumerate(docks)}
     return {"legs": legs, "seconds": sum(leg["seconds"] for leg in legs),

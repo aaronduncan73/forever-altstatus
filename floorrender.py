@@ -1,10 +1,12 @@
 """Floor backgrounds, routes and markers for the instance journal."""
 
 import dungeonshare
+import floorpath
 import gamemaps
 import instanceref
 import journal
 import maplayers
+import recommended
 import routeorder
 import strategies
 import theme
@@ -29,7 +31,7 @@ class FloorRender:
         self.journal = self.tab.the_journal()
         self.source_controls()
         if self.planning and self.entry:
-            self.ordered = self.tab.refresh_strategy_list(self.entry, self.tab.selected_personal(self.entry))
+            self.ordered = self.tab.refresh_strategy_list(self.entry)
             self.tab.strategy_source.configure(text="No interior map")
         if (
             not self.entry
@@ -62,6 +64,8 @@ class FloorRender:
         self.canvas.floor_box = self.canvas.floor_image = None
         self.canvas.coords_label.configure(text="")
         self.canvas.coords_label.button.state(["disabled"])
+        self.tab.smooth_button.pack_forget()
+        self.tab.copy_walk.pack_forget()
         self.tab.variant_pick.set("")
         self.tab.variant_pick.configure(values=())
         self.tab.map_state["box"] = None
@@ -135,6 +139,9 @@ class FloorRender:
             == (self.entry["name"], self.tab.map_source(self.entry["name"]), active)
             and active in names
         )
+        self.package, self.mismatch = recommended.match(self.journal, self.entry["name"])
+        selected = self.tab.map_state.get("personal")
+        self.recommended = self.package if selected == (self.entry["name"], self.source, None) else None
         self.floor = self.tab.current_floor()
         self.steps = self.journal.itinerary(self.entry["name"]) if self.source == "journal" else []
         self.authored = [s for s in self.steps if s["floor"] == self.floor]
@@ -143,6 +150,8 @@ class FloorRender:
         if self.planning:
             label = dict(self.journal.SOURCES).get(self.source, "No interior map")
             route = active if self.personal else default_label
+            if self.recommended:
+                route = "Recommended · " + self.recommended["header"]["author"]
             credit = "  ·  " + journal.ATLAS_CREDIT if self.source == "atlas" else ""
             self.tab.strategy_source.configure(
                 text=f"{label}  ·  {route}{credit}",
@@ -151,19 +160,27 @@ class FloorRender:
         self.variant_controls(entry_notes, names, active, default_label)
 
     def variant_controls(self, entry_notes, names, active, default_label):
-        self.empty_picture = self.source == "own" and not names
+        self.smooth = self.personal and dungeonshare.smooth(entry_notes)
+        if self.personal:
+            self.tab.route_smooth.set(self.smooth)
+            self.tab.smooth_button.pack(side="right", before=self.tab.dj_map_note)
+        if self.recommended:
+            self.smooth = self.recommended.get("smooth", False)
+            self.tab.copy_walk.pack(side="right", before=self.tab.dj_map_note)
+        self.empty_picture = self.source == "own" and not names and not self.package
         self.tab.variant_pick.configure(
             values=["Draw your route" if self.empty_picture else default_label]
-            + ["Personal: " + n for n in names],
+            + (["Recommended"] if self.package else []) + ["Personal: " + n for n in names],
             state="disabled" if self.empty_picture else "readonly",
         )
-        self.tab.variant_pick.current(names.index(active) + 1 if self.personal else 0)
+        offset = 2 if self.package else 1
+        self.tab.variant_pick.current(names.index(active) + offset if self.personal else int(bool(self.recommended)))
         self.tab.route_export.state(
             ["!disabled"] if self.personal and any(entry_notes.get("routes", {}).values()) else ["disabled"]
         )
         self.tab.edit_button.state(["!disabled"] if self.personal or self.empty_picture else ["disabled"])
         self.tab.default_source_pick.configure(
-            state="disabled" if self.personal or self.source != "journal" else "readonly"
+            state="disabled" if self.personal or self.recommended or self.source != "journal" else "readonly"
         )
         if not self.personal:
             self.tab.dj_edit.set(False)
@@ -245,8 +262,10 @@ class FloorRender:
     def route_steps(self):
         self.markers = self.journal.markers(self.entry["name"], self.floor)
         self.own = self.tab.own_route(self.entry["name"], self.floor)
-        self.show_own = self.personal
-        self.use_authored = not self.personal and not self.forced and self.authored
+        if self.recommended:
+            self.own = recommended.points(self.recommended).get(str(self.floor))
+        self.show_own = self.personal or bool(self.recommended)
+        self.use_authored = not self.show_own and not self.forced and self.authored
         self.stops = [tuple(p) for p in self.own] if self.own and self.show_own else None
         if self.use_authored and self.steps:
             labels = [self.step_label(i, step) for i, step in enumerate(self.steps, 1)]
@@ -262,9 +281,7 @@ class FloorRender:
 
     def layers(self):
         if self.stops:
-            # Your own route goes straight from stop to stop: you place as
-            # many as the way needs.
-            self.legs = [([a, b], True) for a, b in zip(self.stops, self.stops[1:])]
+            self.legs = [(self.stops, True)] if len(self.stops) > 1 else []
         elif self.show_own or self.source == "own" or (self.source == "game" and not self.markers):
             self.legs = []
         elif self.use_authored:
@@ -286,6 +303,11 @@ class FloorRender:
 
     def path(self):
         for pts, ok in self.legs:
+            if self.stops:
+                bosses = strategies.map_bosses(self.journal, self.entry["name"], self.floor)
+                path = list(floorpath.spline([self.at(*p) for p in pts], self.smooth))
+                floorpath.draw(self.canvas, path, floorpath.arrivals(pts, bosses), self.tab.app.px(10)/10)
+                continue
             flat = [c for p in pts for c in self.at(*p)]
             if len(flat) >= 4:
                 self.canvas.create_line(
@@ -302,7 +324,7 @@ class FloorRender:
                     dash=() if ok else (self.tab.app.px(6), self.tab.app.px(4)),
                 )
         if "route" in self.enabled and self.stops and not self.planning and self.tab.dj_edit.get():
-            for n, (x, y) in enumerate(self.stops, 1):
+            for x, y in self.stops:
                 cx, cy = self.at(x, y)
                 self.canvas.create_oval(
                     cx - self.radius,
@@ -346,7 +368,9 @@ class FloorRender:
             order = (
                 cards
                 if self.personal
-                else strategies.boss_order(self.journal, self.entry["name"], cards, estimated=self.forced)
+                else strategies.boss_order(self.journal, self.entry["name"], cards,
+                                           recommended.points(self.recommended) if self.recommended else None,
+                                           estimated=self.forced)
             )
             bosses = {name: (i, cards[name]) for i, name in enumerate(order, 1)}
         for spot in self.pins:
@@ -439,7 +463,8 @@ class FloorRender:
             )
 
     def route_note(self):
-        self.tab.dj_map_note.configure(text=self.route_description())
+        hint = self.mismatch if not self.personal else ""
+        self.tab.dj_map_note.configure(text=(self.route_description() + " " + hint).strip())
         self.tab.dj_reset.state(["!disabled"] if self.personal and self.own else ["disabled"])
 
     def route_description(self):
@@ -447,6 +472,9 @@ class FloorRender:
             return "Route hidden · enable it in Layers."
         if self.use_authored:
             return "Journal route" if self.authored else "No authored path on this floor."
+        if self.recommended:
+            suffix = "" if self.stops else " · No route on this floor"
+            return "Recommended · " + self.recommended["header"]["author"] + suffix
         if self.personal:
             return self.personal_description()
         if self.source == "own":
@@ -475,6 +503,8 @@ class FloorRender:
             if self.image and (name, self.floor, self.source) not in self.journal._routes:
                 return "Tracing suggested route…"
             return "No suggested route on this floor."
+        if name == routeorder.SITE and self.package and self.legs:
+            return "Estimated loop using the recommended walk."
         if name == routeorder.SITE and routeorder.recorded(
             name, self.source, self.floor, self.journal.stops(name, self.floor)
         ):

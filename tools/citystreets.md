@@ -1,0 +1,40 @@
+# Recorded city streets
+
+Only use your own walks. Keep raw SavedVariables outside the repository.
+The generator reads the [schema 2 format](https://github.com/Polestar-Guides/polestar/blob/next/docs/RECORDING.md)
+with the existing literal Lua reader. It exports zone coordinates, links in
+yards, map ID, format version and source date. It never needs a Polestar
+navigation database. The app reads only validated JSON.
+
+1. Use `/psrec on` and `/psrec trail on` and walk the streets in both
+   directions. Mark the end with `/psrec trail off`. Cover junctions,
+   the flight master, destination doorways and the city gates. Avoid
+   stacked floors, roofs and elevated crossings.
+2. After logout, preserve a private copy of the recorder file. Supply all
+   relevant files together on every rebuild. A run replaces the graphs of
+   cities represented in that run. It leaves other city files alone.
+3. Run from the repository root, using the actual source date (without
+   `--date` the newest input modification date in UTC is used).
+
+```
+python tools/make_citystreets.py --out staging --date 2026-12-21 walk1.lua walk2.lua
+python tools/make_citystreets.py --out staging --check
+```
+
+4. Review the staged JSON. Put approved files only in `data/citystreets`,
+   restart the app and run `python tools/make_citystreets.py --check`.
+   With no files the optional check reports zero. The synthetic crossing
+   and building tests still run. Never publish test geometry as real streets.
+5. In Stormwind (1453), check the flight master to Grimand Elmore via the
+   Trade District and Old Town. Check entry and exit through a gate, plus
+   an unrelated trip outside the capital. Remove a bad graph and restart
+   to restore Journal-only routing.
+
+Samples must carry the trail bit and be on foot. Indoors is allowed.
+Mounted, swimming, flying, falling and ghost samples break a trail. The
+importer also splits on map changes, chunk boundaries, pauses and implausible
+jumps. It discards fragments under eight yards. It joins crossings in 2D
+and snaps within two yards. Check bridges manually because there is no
+height in the position record. A street needs to pass within 12 yards of
+an endpoint. Eligible Journal nodes at the city perimeter connect within
+24 yards. Disconnected or uncovered routes use the original walking network.

@@ -1,0 +1,133 @@
+"""Offline schema-2 trail ingestion and street planning. No player data."""
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import citystreets as streets
+from tools import make_citystreets as make
+import travel
+
+
+DAY = "2026-12-21"
+CITY = 1453
+
+
+def pos(x, y, flags=64, mid=CITY):
+    return mid, x, y, flags
+
+
+def trail(*corners):
+    """Subdivide a synthetic course in recorder units (0..10000)."""
+    result = [pos(*corners[0])]
+    for (x, y), (u, v) in zip(corners, corners[1:]):
+        count = max(abs(x-u), abs(y-v))//10
+        for i in range(1, count+1):
+            result.append(pos(round(x+(u-x)*i/count), round(y+(v-y)*i/count)))
+    return result
+
+
+def recorder(path, *walks):
+    chunks = []
+    for walk in walks:
+        lines = ["chunk\t0\t1\t100\tAda", "session\t0\tBram"]
+        lines.extend(f"pos\t{i*3}\t{m}\t{x}\t{y}\t{flags}\t70"
+                     for i, (m, x, y, flags) in enumerate(walk))
+        chunks.append(json.dumps("\n".join(lines)))
+    path.write_text("PolestarRecorderDB = {schema=2, chunks={" + ",".join(chunks) + "}}")
+    return path
+
+
+def world(x, y):
+    return travel.to_world(CITY, x/10000, y/10000)
+
+
+def road(a, b):
+    return travel.WalkNet([None, a[0], b[0]], [None, a[1], b[1]], [(1, 2, 400, 400, 15)])
+
+
+class CityStreets(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.folder = self.home / "graphs"
+        self.folder.mkdir()
+        self.raw = self.home / "sample.lua"
+        root = patch.object(streets, "ROOT", self.folder)
+        root.start()
+        self.addCleanup(root.stop)
+
+    def install(self, files):
+        data = make.build(files, DAY)[CITY]
+        text = json.dumps(data)
+        self.assertNotIn("Ada", text)
+        self.assertNotIn("Bram", text)
+        (self.folder / "1453.json").write_text(text)
+        make.check(self.folder)
+        return data
+
+    def test_crossing_files_share_a_junction(self):
+        a = recorder(self.raw, trail((4800, 5000), (5200, 5000)))
+        b = recorder(self.home/"other.lua", trail((5010, 4800), (5010, 5200)))
+        doc = self.install([a, b])
+        degrees = [0]*len(doc["nodes"])
+        for x, y, _ in doc["edges"]:
+            degrees[x] += 1
+            degrees[y] += 1
+        self.assertIn(4, degrees)
+        self.assertLess(len(degrees), 20)
+        net = travel.walknets(None)[0]
+        self.assertIsNotNone(net.route(1, world(4800, 5000)[1:], world(5010, 5200)[1:]))
+
+    def test_drops_interruptions_teleports_and_short_strays(self):
+        for flags in (1, 2, 8, 16, 32, 65, 66, 72, 80, 96):
+            self.assertIsNone(make.sample(["pos", "0", "1453", "40", "50", str(flags)]))
+        self.assertIsNotNone(make.sample(["pos", "0", "1453", "40", "50", "68"]))
+        points = trail((4800, 5000), (4900, 5000)) + [pos(4910, 5000, 65)]
+        points += trail((4920, 5000), (5020, 5000)) + trail((9000, 5000), (9100, 5000))
+        data = self.install([recorder(self.raw, points, [pos(5010, 5000), pos(5020, 5000)])])
+        self.assertEqual(len(data["edges"]), 3)
+        self.assertEqual(len(data["nodes"]), 6)
+        data["edges"][0][2] = 0
+        with self.assertRaises(ValueError):
+            streets.validate(data, CITY)
+
+    def test_stormwind_walk_around_a_block(self):
+        self.install([recorder(self.raw, trail((4800, 5400), (4800, 4800), (5200, 4800), (5200, 5400)))])
+        a, b = world(4800, 5400), world(5200, 5400)
+        base = road(a[1:], b[1:])
+        nets = streets.attach({0: base}, travel.WalkNet)
+        om = travel.OpenMap(None)
+        om.docks[1] = []
+        om.nodes, om.paths = {}, []
+        journey = travel.plan(om, a, b, 1, 10, nets)
+        leg = journey["legs"][0]
+        self.assertEqual(leg["kind"], "walk")
+        self.assertAlmostEqual(leg["yards"], 208.5, delta=1)
+        self.assertAlmostEqual(journey["seconds"], leg["yards"]/journey["speed"])
+        path = [travel.to_zone(CITY, 0, *p) for p in leg["path"]]
+        for (x, y), (u, v) in zip(path, path[1:]):
+            self.assertTrue(max(x, u) <= .485 or min(x, u) >= .515 or max(y, v) <= .485)
+        uncovered = world(1000, 1000)[1:]
+        self.assertEqual(nets[0].route(1, a[1:], uncovered), base.route(1, a[1:], uncovered))
+
+    def test_gate_both_ways(self):
+        self.install([recorder(self.raw, trail((5000, 8000), (5000, 9500)))])
+        outside, gate, centre = [world(5000, y)[1:] for y in (13000, 9500, 8000)]
+        base = road(gate, outside)
+        net = streets.attach({0: base}, travel.WalkNet)[0]
+        for a, b in ((centre, outside), (outside, centre)):
+            yards, path = net.route(1, a, b)
+            self.assertIn(gate, path)
+            self.assertAlmostEqual(yards, 400 + 1158.34*.15, delta=1)
+
+    def test_no_data_or_broken_graph_preserves_original_network(self):
+        base = {0: road((0, 0), (1, 1))}
+        with patch.object(streets, "ROOT", self.home/"missing"):
+            self.assertIs(streets.attach(base, travel.WalkNet), base)
+        (self.folder/"1453.json").write_text("{}")
+        with self.assertRaises(ValueError):
+            make.check(self.folder)
+        self.assertIs(streets.attach(base, travel.WalkNet)[0], base[0])

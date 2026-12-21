@@ -35,6 +35,20 @@ def variants(entry):
     return result
 
 
+def smooth(entry, name=None):
+    return (entry.get("smooth") or {}).get(name or entry.get("active_route", "My route")) is True
+
+
+def set_smooth(entry, enabled):
+    key = entry.get("active_route", "My route")
+    if enabled:
+        entry.setdefault("smooth", {})[key] = True
+    elif "smooth" in entry:
+        entry["smooth"].pop(key, None)
+        if not entry["smooth"]:
+            del entry["smooth"]
+
+
 def floor_signature(floor):
     """Fingerprint the displayed floor coordinate system without exporting artwork."""
     if not floor or not floor.get("file"):
@@ -156,7 +170,9 @@ ROUTE_FORMAT = "forever-altstatus.map-route"
 
 
 def validate_route(doc):
-    _object(doc, ("format", "version", "dungeon", "name", "routes"))
+    _object(doc, ("format", "version", "dungeon", "name", "routes", "smooth"))
+    if type(doc.get("smooth", False)) is not bool:
+        raise ValueError("Expected a boolean Smooth setting.")
     if doc.get("format") != ROUTE_FORMAT or not _text(doc.get("name"), 100).strip():
         raise ValueError("Choose an exported map route.")
     validate(dict(format=FORMAT, version=doc.get("version"), dungeon=doc.get("dungeon"),
@@ -169,7 +185,8 @@ def validate_route(doc):
 def pack_route(name, entry, floors):
     doc = pack(name, {"routes": entry.get("routes", {})}, floors)
     return validate_route(dict(format=ROUTE_FORMAT, version=1, dungeon=name,
-                               name=entry.get("active_route", "My route"), routes=doc["routes"]))
+                               name=entry.get("active_route", "My route"), routes=doc["routes"],
+                               **({"smooth": True} if smooth(entry) else {})))
 
 
 def import_route(name, local, doc, floors):
@@ -192,7 +209,7 @@ def import_route(name, local, doc, floors):
     used = {k.casefold(): k for k in available}
     while label.casefold() in used:
         existing = used[label.casefold()]
-        if available[existing] == points:
+        if available[existing] == points and smooth(entry, existing) == doc.get("smooth", False):
             label = existing
             break
         tail = " (%d)" % suffix
@@ -200,6 +217,7 @@ def import_route(name, local, doc, floors):
         suffix += 1
     select_route_variant(entry, label)
     entry.update(active_route=label, routes=points)
+    set_smooth(entry, doc.get("smooth", False))
     return entry, label
 
 

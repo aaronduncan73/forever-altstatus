@@ -31,6 +31,12 @@ jobs:
       - name: Check shared quest notes
         run: python tools/make_questnotes.py --check
 
+      - name: Check recommended routes
+        run: python tools/make_routes.py --check
+
+      - name: Check optional city streets
+        run: python tools/make_citystreets.py --check
+
       - name: Install PyInstaller and Pillow
         run: python -m pip install pyinstaller pillow
 

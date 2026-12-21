@@ -265,6 +265,10 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.route_text = ttk.Label(self.dj_map_page, wraplength=650)
         self.route_text.pack(fill="x")
         self.dj_edit = tk.BooleanVar(value=False)
+        self.copy_walk = ttk.Button(map_info, text="Copy to my routes", command=self.copy_recommended)
+        self.route_smooth = tk.BooleanVar(value=False)
+        self.smooth_button = ttk.Checkbutton(map_info, text="Smooth", variable=self.route_smooth,
+                                              command=self.toggle_smooth)
 
         self.edit_button = ttk.Checkbutton(self.dj_map_bar, text="Draw my own route", variable=self.dj_edit, command=self.toggle_drawing)
         self.edit_button.pack(side="left", padx=(12, 0))
@@ -503,7 +507,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         e = self.picked_entry()
         if not e:
             return []
-        routes = self.route_entry(e["name"]).get("routes", {}) if self.selected_personal(e) else None
+        routes = self.display_routes(e)
         return strategies.boss_order(self.the_journal(), e["name"], self.encounters(e), routes,
                                       self.default_source.get() == "Estimated")
 
@@ -535,10 +539,15 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
                                      "Default is reserved.", parent=self.app.root)
                 return
         else:
-            index = self.variant_pick.current()
-            if not 0 <= index <= len(names):
+            choice = self.variant_pick.get()
+            if choice == "Recommended":
+                self.dj_edit.set(False)
+                self.map_state["personal"] = (entry["name"], source, None)
+                self.draw_map()
                 return
-            name = names[index-1] if index else None
+            name = choice.removeprefix("Personal: ") if choice.startswith("Personal: ") else None
+            if name is not None and name not in names:
+                return
         self.dj_edit.set(False)
         if name is not None:
             # A first Game load can complete while the route dialog is open.
@@ -575,6 +584,13 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.dj_edit.set(False)
         self.dj_floor.set("")
         self.show_map(e)
+
+    def toggle_smooth(self):
+        entry = self.picked_entry()
+        if entry and self.selected_personal(entry):
+            dungeonshare.set_smooth(self.route_entry(entry["name"]), self.route_smooth.get())
+            self.save_notes_soon()
+            self.draw_map()
 
     def toggle_drawing(self):
         if self.dj_edit.get() and "route" not in maplayers.layers(self.app.settings, "instance"):

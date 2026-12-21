@@ -8,7 +8,10 @@ import os
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, os.pardir))
 ICON = os.path.join(ROOT, "ForeverAltStatus.ico")
-HIDDEN = ["fastguide",
+HIDDEN = ["citystreets",
+          "recommended",
+          "floorpath",
+          "fastguide",
           "forever_altstatus.quests.levelling",
           "forever_altstatus.quests.paths",
           "forever_altstatus.equipment.scoring",

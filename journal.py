@@ -713,7 +713,8 @@ class Journal:
             key = (name, floor, self.source(name))
             if key not in self._routes:
                 suggested = self.stops(name, floor)
-                self._routes[key] = routeorder.recorded(name, key[2], floor, suggested) or self.route(
+                import recommended
+                self._routes[key] = recommended.estimate(self, name, floor, suggested) or self.route(
                     name, floor, [(x, y) for x, y, _label in suggested])
             return self._routes[key]
         return trace(self._grid(name, floor), stops)

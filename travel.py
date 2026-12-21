@@ -19,6 +19,7 @@ import math
 import re
 from pathlib import Path
 
+import citystreets
 import journal
 import outdoor
 import shortestpath
@@ -379,11 +380,10 @@ class WalkNet:
     def _near(self, side, x, y):
         return self.joins(side, x, y, self.NEAR) or self.joins(side, x, y, self.FAR)
 
-    def field(self, side, target):
+    def field(self, side, target, *, seeds=None):
         """Costs from every node to target (X, Y): a dict, or None when the
         target is off the network."""
-        tx, ty = target
-        seeds = self._near(side, tx, ty)
+        seeds = self._near(side, *target) if seeds is None else seeds
         if not seeds:
             return None
         A, B, L, C, F = self.A, self.B, self.L, self.C, self.F
@@ -417,13 +417,14 @@ class WalkNet:
                     heapq.heappush(heap, (to, v))
         return {"side": side, "target": target, "dist": dist, "walk": walk, "next": nxt, "enter": enter}
 
-    def join(self, field, start):
+    def join(self, field, start, *, entries=None):
         """(cost, walking yards, first node, joined spot) from start (X, Y)
         into a field, or None."""
         A, B, L, C, F = self.A, self.B, self.L, self.C, self.F
         dist, walk = field["dist"], field["walk"]
         best = None
-        for d, e, t, qx, qy in self._near(field["side"], *start):
+        entries = self._near(field["side"], *start) if entries is None else entries
+        for d, e, t, qx, qy in entries:
             for node, part, bit in ((A[e], t, 8), (B[e], 1 - t, 4)):
                 if F[e] & bit and node in dist:
                     cost = self.OFF * d + part * C[e] + dist[node]
@@ -431,9 +432,9 @@ class WalkNet:
                         best = (cost, d + part * L[e] + walk[node], node, (qx, qy))
         return best
 
-    def line(self, field, start):
+    def line(self, field, start, *, entries=None):
         """(walking yards, [(X, Y), ...]) from start into a field, or None."""
-        best = self.join(field, start)
+        best = self.join(field, start, entries=entries)
         if best is None:
             return None
         _cost, total, node, joined = best
@@ -482,10 +483,9 @@ def _walknet(text):
 
 
 def walknets(addons):
-    """{continent: WalkNet} from ForeverDungeonJournal, or {}."""
-    if not addons:
-        return {}
-    return _cached(Path(addons) / "ForeverDungeonJournal/Data/WalkNet.lua", _walknet) or {}
+    """Journal networks with optional recorded streets, including standalone cities."""
+    nets = _cached(Path(addons) / "ForeverDungeonJournal/Data/WalkNet.lua", _walknet) if addons else None
+    return citystreets.attach(nets or {}, WalkNet)
 
 
 # ---------------------------------------------------------------- journeys
@@ -898,7 +898,7 @@ def clean_base(om, bounds, width, map_id, nets=None):
     image.paste(Image.new("RGBA", (W, H), COAST + (255,)), (0, 0), coast)
     draw = ImageDraw.Draw(image)
     # Roads.
-    net = (nets or {}).get(c)
+    net = citystreets.roads(nets, c)
     if net is not None:
         X, Y = net.X, net.Y
         for e in range(len(net.A)):

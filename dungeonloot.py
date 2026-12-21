@@ -125,11 +125,11 @@ class DungeonLoot:
                                        description="", loot=[]))
         return rows
 
-    def refresh_strategy_list(self, e, personal=False):
+    def refresh_strategy_list(self, e):
         name = e["name"]
         bosses = self.encounters(e)
         data = strategies.active(name, self.note_entry(name))
-        routes = self.route_entry(name).get("routes", {}) if personal else None
+        routes = self.display_routes(e)
         order = strategies.boss_order(self.the_journal(), name, bosses, routes,
                                       self.default_source.get() == "Estimated")
         values = []

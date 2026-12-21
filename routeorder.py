@@ -199,6 +199,9 @@ def recorded(name, source, floor, stops):
         return None
     anchors = ((.886, .258), (.555, .361), (.301, .494), (.087, .415), (.326, .686))
     points = [(x, y) for x, y, _ in stops]
-    if any(abs(x-a) > .02 or abs(y-b) > .02 for (x, y), (a, b) in zip(points, anchors)):
-        return None
+    for (x, y), (a, b), label in zip(points, (*anchors, anchors[0]), ["Entrance", *LOOP, "Entrance"]):
+        # Journal 3.0.14 moved only Relic Guardian. Keep every other guard tight.
+        tolerance = .04 if label == "Relic Guardian" else .02
+        if abs(x-a) > tolerance or abs(y-b) > tolerance:
+            return None
     return [([a, *turns, b], True) for a, turns, b in zip(points, _BENDS, points[1:])]

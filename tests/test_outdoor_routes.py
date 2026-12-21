@@ -32,6 +32,15 @@ class RouteExchangeTests(unittest.TestCase):
         self.assertEqual(first, again)
         self.assertEqual((label, first["general"], first["routes"]), ("Escort", "keep", self.local["routes"]))
 
+    def test_smooth_flag_is_optional_and_checked(self):
+        ds.set_smooth(self.local, True)
+        doc = ds.pack_route("WC", self.local, self.floors)
+        self.assertIs(doc["smooth"], True)
+        imported, _ = ds.import_route("WC", {}, doc, self.floors)
+        self.assertTrue(ds.smooth(imported))
+        with self.assertRaises(ValueError):
+            ds.validate_route(dict(doc, smooth=1))
+
     def test_collision_preserves_both_and_legacy_alias(self):
         old = {"routes": {"1": [[1, 0]]}, "route_variants": {"escort": {"1": [[1, 1]]}}}
         original = copy.deepcopy(old)

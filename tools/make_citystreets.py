@@ -1,0 +1,230 @@
+"""Build offline capital streets from the owner's Polestar_Recorder.lua files."""
+import argparse
+from collections import defaultdict
+from datetime import date, datetime, timezone
+import json
+import math
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import citystreets as streets
+import luasv
+import travel
+
+SNAP = 2
+CELL = 20
+
+
+def sample(fields):
+    # Schema 2: pos, tenths of seconds, uiMapID, hundredths of a percent, flags, speed.
+    try:
+        tick, mid, x, y, flags = map(int, fields[1:6])
+    except ValueError:
+        return None
+    if (mid not in streets.CAPITALS or not 0 <= x <= 10000 or not 0 <= y <= 10000
+            or tick < 0 or flags < 0 or not flags & 64 or flags & 59):
+        return None
+    return tick, mid, streets.world(mid, x/10000, y/10000)
+
+
+def continuous(previous, current):
+    t, mid, p = previous
+    now, zone, q = current
+    return mid == zone and 0 <= now-t <= 100 and math.dist(p, q) <= min(18, 2.5 + 1.2*(now-t))
+
+
+def trails(chunk):
+    previous, path = None, []
+    for record in chunk.splitlines():
+        fields = record.split("\t")
+        if fields[0] not in ("pos", "chunk", "session", "mark", "logout"):
+            continue
+        if fields[0] == "mark" and "trail " not in record:
+            continue
+        item = sample(fields) if fields[0] == "pos" else None
+        if previous and (not item or not continuous(previous, item)):
+            yield previous[1], path
+            path = []
+        if item and (not path or path[-1] != item[2]):
+            path.append(item[2])
+        previous = item
+    if previous:
+        yield previous[1], path
+
+
+def recordings(files):
+    paths = defaultdict(list)
+    for path in files:
+        data = luasv.load(path.read_text(encoding="utf-8-sig")).get("PolestarRecorderDB")
+        if not isinstance(data, dict) or data.get("schema") != 2 or not isinstance(data.get("chunks"), dict):
+            raise ValueError("Expected a schema 2 recording")
+        for chunk in data["chunks"].values():
+            if not isinstance(chunk, str):
+                raise ValueError("Invalid recording")
+            for mid, points in trails(chunk):
+                if sum(map(math.dist, points, points[1:])) >= 8:
+                    paths[mid].append(points)
+    return paths
+
+
+def project(p, a, b):
+    x, y = b[0]-a[0], b[1]-a[1]
+    t = ((p[0]-a[0])*x + (p[1]-a[1])*y) / max(x*x+y*y, 1e-12)
+    t = min(1, max(0, t))
+    return a[0]+t*x, a[1]+t*y
+
+
+def simplify(points):
+    """Bound the chord error to 0.65 yard and preserve intermediate connection points."""
+    keep = {0, len(points)-1}
+    todo = [(0, len(points)-1)]
+    while todo:
+        start, end = todo.pop()
+        if end-start <= 1:
+            continue
+        a, b = points[start], points[end]
+        if math.dist(a, b) > 18:
+            split = (start+end)//2
+        else:
+            error, split = max((math.dist(points[i], project(points[i], a, b)), i)
+                               for i in range(start+1, end))
+            if error <= .65:
+                continue
+        keep.add(split)
+        todo.extend([(start, split), (split, end)])
+    return [points[i] for i in sorted(keep)]
+
+
+def cross(a, b, c, d):
+    x, y = b[0]-a[0], b[1]-a[1]
+    u, v = d[0]-c[0], d[1]-c[1]
+    det = x*v-y*u
+    if abs(det) < 1e-9:
+        return None
+    t = ((c[0]-a[0])*v - (c[1]-a[1])*u)/det
+    s = ((c[0]-a[0])*y - (c[1]-a[1])*x)/det
+    if 0 <= t <= 1 and 0 <= s <= 1:
+        return a[0]+t*x, a[1]+t*y
+    return None
+
+
+def cells(a, b, size):
+    left, right = sorted([a[0], b[0]])
+    low, high = sorted([a[1], b[1]])
+    for x in range(math.floor((left-SNAP)/size), math.floor((right+SNAP)/size)+1):
+        for y in range(math.floor((low-SNAP)/size), math.floor((high+SNAP)/size)+1):
+            yield x, y
+
+
+def intersect(first, second):
+    a, b = first[:2]
+    c, d = second[:2]
+    point = cross(a, b, c, d)
+    if point:
+        first.append(point)
+        second.append(point)
+    else:
+        # A trail can stop just short of an existing street (a T junction).
+        for p, segment in ((a, second), (b, second), (c, first), (d, first)):
+            foot = project(p, *segment[:2])
+            if math.dist(p, foot) <= SNAP:
+                segment.append(foot)
+
+
+def segments(paths):
+    pieces, grid = [], defaultdict(list)
+    for trail in paths:
+        path = simplify(trail)
+        for a, b in zip(path, path[1:]):
+            if a == b:
+                continue
+            segment = [a, b]
+            nearby = set()
+            for cell in cells(a, b, CELL):
+                nearby.update(grid[cell])
+                grid[cell].append(len(pieces))
+            for index in sorted(nearby):
+                intersect(segment, pieces[index])
+            pieces.append(segment)
+    return pieces
+
+
+class Graph:
+    def __init__(self):
+        self.points = []
+        self.grid = defaultdict(list)
+        self.edges = set()
+
+    def node(self, p):
+        nearby = (i for cell in cells(p, p, SNAP) for i in self.grid.get(cell, ()))
+        dist, i = min(((math.dist(self.points[i], p), i) for i in nearby), default=(math.inf, None))
+        if dist <= SNAP:
+            return i
+        i = len(self.points)
+        self.points.append(p)
+        self.grid[math.floor(p[0]/SNAP), math.floor(p[1]/SNAP)].append(i)
+        return i
+
+    def add(self, segment):
+        ids = [self.node(p) for p in sorted(set(segment), key=lambda p: math.dist(p, segment[0]))]
+        self.edges.update((min(a, b), max(a, b)) for a, b in zip(ids, ids[1:]) if a != b)
+
+    def document(self, mid, day):
+        used = sorted({i for pair in self.edges for i in pair})
+        ids = {i: n for n, i in enumerate(used)}
+        nodes = [[round(x, 7) for x in travel.to_zone(mid, None, *self.points[i])] for i in used]
+        edges = [[ids[a], ids[b], round(math.dist(self.points[a], self.points[b]), 3)]
+                 for a, b in sorted(self.edges)]
+        return streets.validate(dict(version=1, map=mid, source_date=day, nodes=nodes, edges=edges), mid)
+
+
+def build(files, day):
+    result = {}
+    for mid, trails_in_city in recordings(files).items():
+        graph = Graph()
+        for piece in segments(trails_in_city):
+            graph.add(piece)
+        if graph.edges:
+            result[mid] = graph.document(mid, day)
+    if not result:
+        raise ValueError("No usable on-foot city trails")
+    return result
+
+
+def check(folder):
+    files = sorted(folder.glob("*.json"))
+    for path in files:
+        streets.read(path)
+    print(len(files), "city graph(s) checked")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("files", nargs="*", type=Path)
+    parser.add_argument("--out", type=Path, default=streets.ROOT)
+    parser.add_argument("--date", type=date.fromisoformat, help="Source date, defaults to newest file date (UTC)")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    try:
+        if args.check:
+            check(args.out)
+            return
+        if not args.files:
+            parser.error("Supply recorder files together to rebuild the covered cities")
+        day = args.date or datetime.fromtimestamp(max(p.stat().st_mtime for p in args.files), timezone.utc).date()
+        docs = build(args.files, day.isoformat())
+        args.out.mkdir(parents=True, exist_ok=True)
+        for mid, doc in docs.items():
+            target = args.out / f"{mid}.json"
+            tmp = target.with_suffix(".json.tmp")
+            tmp.write_bytes((json.dumps(doc, separators=(",", ":"))+"\n").encode("ascii"))
+            tmp.replace(target)
+            print(mid, len(doc["nodes"]), "nodes,", len(doc["edges"]), "streets")
+    except (OSError, ValueError, OverflowError, RecursionError, TypeError) as exc:
+        # Parser errors can include snippets of private SavedVariables.
+        parser.error(f"Cannot build or validate streets ({type(exc).__name__}). Check schema, walk and date.")
+
+
+if __name__ == "__main__":
+    main()

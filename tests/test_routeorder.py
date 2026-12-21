@@ -55,12 +55,7 @@ class Defaults(unittest.TestCase):
         legs = j.route(ro.SITE, 1)
         self.assertEqual(len(legs), 5)
         self.assertEqual([p[-1] for p, ok in legs if ok], [s[:2] for s in stops[1:]])
-        if ro.recorded(ro.SITE, "journal", 1, stops) is None:
-            # 3.0.14 moved Relic Guardian outside the recorded walk's tolerance.
-            # Require the actual trace to the new pins, never the old bends.
-            self.assertEqual(legs, j.route(ro.SITE, 1, [s[:2] for s in stops]))
-        else:
-            self.assert_recorded_length(legs)
+        self.assert_recorded_length(legs)
 
     def test_original_excavation_walk(self):
         points = [(.886, .258), (.555, .361), (.301, .494), (.087, .415), (.326, .686), (.886, .258)]
@@ -69,6 +64,13 @@ class Defaults(unittest.TestCase):
         self.assertEqual([p[-1] for p, ok in legs if ok], points[1:])
         self.assert_recorded_length(legs)
         stops[4] = (.357215, .684877, "Relic Guardian")
+        legs = ro.recorded(ro.SITE, "journal", 1, stops)
+        self.assert_recorded_length(legs)
+        self.assertEqual([p[-1] for p, ok in legs if ok], [s[:2] for s in stops[1:]])
+        stops[4] = (.41, .684877, "Relic Guardian")
+        self.assertIsNone(ro.recorded(ro.SITE, "journal", 1, stops))
+        stops[4] = (.357215, .684877, "Relic Guardian")
+        stops[1] = (.58, .361, "Saltspine")
         self.assertIsNone(ro.recorded(ro.SITE, "journal", 1, stops))
 
     def assert_recorded_length(self, legs):

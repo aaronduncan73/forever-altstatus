@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Dungeon maps: the estimated route for Excavation Site: Wetlands follows the recorded walk
+  again with Dungeon Journal 3.0.14, which moved the Relic Guardian marker (no more detour back
+  to the portal).
+- Dungeon maps: your own routes draw as one continuous line per floor, with arrows only at
+  bosses and the end and small direction marks along the way. A new Smooth option rounds the
+  corners while still passing through every stop.
+- Dungeon maps: a Recommended route ships with the app for Excavation Site: Wetlands. It is
+  read-only and shows only when the map matches the one it was drawn on; "Copy to my routes"
+  makes an editable copy.
+- Travel: walking inside capital cities can follow recorded street maps
+  (data/citystreets, built with tools/make_citystreets.py from Polestar Recorder trails). No
+  city street maps ship yet, so cities use the Dungeon Journal's paths as before.
 - Levelling route: What next has a new Levelling route view that follows a quest-by-quest
   path for the character's race, class and role. It shows the current step and the next few,
   with a Full route view, Map links and the reasons a quest isn't available yet. It moves on as

@@ -1,0 +1,197 @@
+"""Validated, optional street overlays. All routing costs use the Journal's WalkNet."""
+from datetime import date
+from functools import lru_cache
+import json
+import math
+from pathlib import Path
+import sys
+
+import outdoor
+
+ROOT = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent / "data/citystreets"
+CAPITALS = range(1453, 1459)
+REACH = 12
+GATE = 24
+
+
+def world(mid, x, y):
+    _, south, east, north, west = outdoor.ZONES[mid][1]
+    return north - y*(north-south), west - x*(west-east)
+
+
+def inside(mid, point, margin=0):
+    _, s, e, n, w = outdoor.ZONES[mid][1]
+    x, y = point
+    return s+margin <= x <= n-margin and e+margin <= y <= w-margin
+
+
+def validate(doc, mid):
+    if not isinstance(doc, dict) or set(doc) != {"version", "map", "source_date", "nodes", "edges"}:
+        raise ValueError("Invalid street fields")
+    if (type(doc["version"]) is not int or doc["version"] != 1 or mid not in CAPITALS
+            or type(doc["map"]) is not int or doc["map"] != mid or not isinstance(doc["source_date"], str)):
+        raise ValueError("Invalid city header")
+    if date.fromisoformat(doc["source_date"]).isoformat() != doc["source_date"]:
+        raise ValueError("Use YYYY-MM-DD")
+    nodes, edges = doc["nodes"], doc["edges"]
+    if not isinstance(nodes, list) or not isinstance(edges, list) or not edges:
+        raise ValueError("Missing streets")
+    for point in nodes:
+        if not isinstance(point, list) or len(point) != 2 or any(
+                type(v) not in (int, float) or not 0 <= v <= 1 for v in point):
+            raise ValueError("Invalid zone point")
+    check_edges([world(mid, *p) for p in nodes], edges)
+    return doc
+
+
+def check_edges(points, edges):
+    seen = set()
+    for edge in edges:
+        if not isinstance(edge, list) or len(edge) != 3:
+            raise ValueError("Invalid street")
+        a, b, length = edge
+        if type(a) is not int or type(b) is not int or not 0 <= a < b < len(points) or (a, b) in seen:
+            raise ValueError("Unknown, duplicate or reversed street")
+        seen.add((a, b))
+        if (type(length) not in (int, float) or not 0 < length <= 32
+                or abs(math.dist(points[a], points[b])-length) > .02):
+            raise ValueError("Invalid street length")
+    if len({i for pair in seen for i in pair}) != len(points):
+        raise ValueError("Unused street nodes")
+
+
+def read(path):
+    if path.stat().st_size > 8 * 1024 * 1024:
+        raise ValueError("Street file is too large")
+    doc = validate(json.loads(path.read_text(encoding="utf-8-sig")), int(path.stem))
+    if path.name != f"{doc['map']}.json":
+        raise ValueError("Unexpected city filename")
+    return doc
+
+
+def gates(base, mid, points, offset):
+    """Only stitch near the map perimeter. Never bridge a central building."""
+    for i in base.at:
+        p = base.X[i], base.Y[i]
+        if not inside(mid, p, -GATE) or inside(mid, p, 130):
+            continue
+        distance, k = min((math.dist(p, q), j) for j, q in enumerate(points))
+        if distance <= GATE:
+            yield i, offset+k, distance, distance, 15
+
+
+class Overlay:
+    """Select streets for covered pairs, the joined graph at gates and the original graph elsewhere."""
+
+    def __init__(self, base, docs, factory):
+        self.base = base
+        self.cities = [d["map"] for d in docs]
+        x, y, edges, links = [], [], [], []
+        for doc in docs:
+            points = [world(doc["map"], *p) for p in doc["nodes"]]
+            offset = len(x)
+            links.extend(gates(base, doc["map"], points, len(base.X)+offset))
+            x.extend(p[0] for p in points)
+            y.extend(p[1] for p in points)
+            edges.extend((a+offset, b+offset, d, d, 15) for a, b, d in doc["edges"])
+        self.local = factory(x, y, edges)
+        old = list(zip(base.A, base.B, base.L, base.C, base.F))
+        n = len(base.X)
+        shifted = [(a+n, b+n, d, c, f) for a, b, d, c, f in edges]
+        self.through = factory(base.X+x, base.Y+y, old+shifted+links) if links else None
+
+    def vicinity(self, point):
+        city = next((mid for mid in self.cities if inside(mid, point)), None)
+        if city is None:
+            return None, []
+        hits = self.local.joins(3, *point, REACH)
+        return city, [h for h in hits if h[0] <= hits[0][0]+.4]
+
+    def field(self, side, target):
+        city, hits = self.vicinity(target)
+        return dict(side=side, target=target, city=city, hits=hits, fields={})
+
+    def street_joins(self, graph, hits):
+        offset = len(self.base.A) if graph is self.through else 0
+        return [(d, e+offset, t, x, y) for d, e, t, x, y in hits]
+
+    def attempt(self, graph, field, start, hits, line):
+        side, target = field["side"], field["target"]
+        if hits and field["hits"] and hits[0][1] == field["hits"][0][1]:
+            a, b = hits[0], field["hits"][0]
+            gap = math.dist(a[3:], b[3:])
+            total = a[0] + gap + b[0]
+            if line:
+                return total, [tuple(start), a[3:], b[3:], tuple(target)]
+            return total, total, None, a[3:]
+        if graph not in field["fields"]:
+            seeds = self.street_joins(graph, field["hits"]) or self.base._near(side, *target)
+            field["fields"][graph] = graph.field(side, target, seeds=seeds)
+        costs = field["fields"][graph]
+        if not costs:
+            return None
+        entries = self.street_joins(graph, hits) or self.base._near(side, *start)
+        return (graph.line if line else graph.join)(costs, start, entries=entries)
+
+    def lookup(self, field, start, line):
+        city, hits = self.vicinity(start)
+        target = field["hits"]
+        if hits and target and city == field["city"]:
+            found = self.attempt(self.local, field, start, hits, line)
+            if found:
+                return found
+        elif self.through and (hits or target) and city != field["city"]:
+            found = self.attempt(self.through, field, start, hits, line)
+            if found:
+                return found
+        if self.base not in field["fields"]:
+            field["fields"][self.base] = self.base.field(field["side"], field["target"])
+        costs = field["fields"][self.base]
+        if costs:
+            return (self.base.line if line else self.base.join)(costs, start)
+        return None
+
+    def join(self, field, start):
+        return self.lookup(field, start, False)
+
+    def line(self, field, start):
+        return self.lookup(field, start, True)
+
+    def route(self, side, start, target):
+        return self.line(self.field(side, target), start)
+
+
+@lru_cache(maxsize=4)
+def combine(base, files, factory):
+    docs = []
+    for path, _ in files:
+        try:
+            docs.append(read(path))
+        except (OSError, ValueError, RecursionError, OverflowError):
+            continue
+    return Overlay(base or factory([None], [None], []), docs, factory) if docs else base
+
+
+def roads(nets, continent):
+    """Keep the existing background road layer independent of personal walks."""
+    net = (nets or {}).get(continent)
+    return getattr(net, "base", net)
+
+
+def attach(nets, factory):
+    if not ROOT.is_dir():
+        return nets
+    files = {}
+    for mid in CAPITALS:
+        path = ROOT / f"{mid}.json"
+        try:
+            stamp = path.stat().st_mtime_ns
+        except OSError:
+            continue
+        files.setdefault(outdoor.ZONES[mid][1][0], []).append((path, stamp))
+    result = nets.copy()
+    for continent, items in files.items():
+        net = combine(nets.get(continent), tuple(items), factory)
+        if net:
+            result[continent] = net
+    return result

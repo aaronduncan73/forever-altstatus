@@ -5,7 +5,7 @@ import gamemaps
 import journal
 import os
 import re
-import routeorder
+import recommended
 import strategies
 import threading
 from tkinter import filedialog, messagebox, ttk
@@ -97,7 +97,7 @@ class DungeonRoutes:
         job = j, key, id(img)
         if job not in self.trace_jobs:
             suggested = j.stops(name, floor)
-            recorded = routeorder.recorded(name, key[2], floor, suggested)
+            recorded = recommended.estimate(j, name, floor, suggested)
             if recorded:
                 j._routes[key] = recorded
                 return recorded
@@ -162,6 +162,47 @@ class DungeonRoutes:
             stops.pop()
             self.save_notes_soon()
             self.draw_map()
+
+    def display_routes(self, entry):
+        name = entry["name"]
+        doc = recommended.selected(self, name)
+        if doc:
+            return recommended.points(doc)
+        return self.route_entry(name).get("routes", {}) if self.selected_personal(entry) else None
+
+    def copy_recommended(self):
+        entry = self.picked_entry()
+        if not entry or not self.flush_notes():
+            return
+        name = entry["name"]
+        doc = recommended.selected(self, name)
+        if not doc:
+            return
+        reader = self.the_journal()
+        source = reader.source(name)
+        try:
+            # Use a distinct label even if an earlier copy still has identical geometry.
+            from copy import deepcopy
+            data = deepcopy(recommended.exchange(doc))
+            taken = {s.casefold() for s in dungeonshare.variants(self.route_entry(name))}
+            label = "My copy"
+            n = 1
+            while label.casefold() in taken:
+                n += 1
+                label = f"My copy ({n})"
+            data["name"] = label
+            own, label = dungeonshare.import_route(name, self.route_entry(name), data, reader.floors(name))
+            updated = self.with_route_entry(name, source, own)
+            if reader.wants_game(name) and name in reader.game_requests and name not in reader.game_floors:
+                updated[name]["map_source"] = source
+            self.store_notes(updated)
+        except (ValueError, OSError) as err:
+            self.dj_map_note.configure(text=f"Could not copy route. {err}")
+            return
+        self.dungeon_state["notes"] = updated
+        self.map_state["personal"] = name, source, label
+        self.dj_edit.set(False)
+        self.draw_map()
 
     def main_personal(self, e):
         """Is a route of your own picked on the instance's main map (the one
@@ -228,6 +269,8 @@ class DungeonRoutes:
                 if not self.selected_personal(e):
                     return
                 doc = dungeonshare.pack_route(name, own, floors)
+                # Older readers reject unknown keys. Keep ordinary exports portable.
+                doc.pop("smooth", None)
                 path = filedialog.asksaveasfilename(parent=self.app.root, filetypes=filters, defaultextension=".route.json",
                     initialfile=re.sub(r"[^\w -]", "", name + " " + doc["name"]) + ".route.json")
                 if path:

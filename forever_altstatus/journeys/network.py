@@ -90,6 +90,7 @@ class Network:
 
     def walking(self, nets, side):
         self.nets = nets
+        self.side = side if side in (1, 2) else 3
         for end in ("S", "G"):
             point = self.points[end]
             net = nets.get(point[0])
@@ -115,8 +116,8 @@ class Network:
         straight = yards(self.points[a], self.points[b])
         distance = straight * self.rules.detour
         end, other = (a, b) if a in self.fields else (b, a)
-        if end in self.fields and straight > 150:
-            field = self.fields[end]
+        field = self.fields.get(end)
+        if end in self.fields and (straight > 150 or (field and field.get("hits"))):
             network = self.nets[self.points[end][0]]
             found = field and network.join(field, self.points[other][1:])
             if found and found[1] < straight * 4 + 400:
