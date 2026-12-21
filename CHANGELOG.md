@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.68.0
 
 - Dungeon maps: the estimated route for Excavation Site: Wetlands follows the recorded walk
   again with Dungeon Journal 3.0.14, which moved the Relic Guardian marker (no more detour back
