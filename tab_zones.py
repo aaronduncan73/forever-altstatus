@@ -58,9 +58,11 @@ class ZonesTab(ZoneMaps):
         next_button = ttk.Button(zone_bar, text="What next?", command=lambda: (
             self.app.nav["stack"].clear(), self.app.open_next(self.zone_picked()) if self.zone_picked() else None))
         next_button.pack(side="left", padx=(6, 0))
+        ttk.Button(zone_bar, text="Levelling route", command=lambda: self.app.open_levelling(
+            self.zone_picked())).pack(side="left", padx=(0, 6))
         ttk.Button(zone_bar, text="Outdoor map", command=lambda: self.open_selected_zone()).pack(side="left")
         ttk.Button(zone_bar, text="World map", command=lambda: self.open_world(who=self.zone_picked())).pack(side="left")
-        self.wrap_zones = widgets.wrap_controls(zone_bar, 3, 1, 1, 1, 1, 1)
+        self.wrap_zones = widgets.wrap_controls(zone_bar, 3, 1, 1, 1, 1, 1, 1)
         self.zone_note = ttk.Label(zone_box, anchor="w", padding=(2, 4), justify="left")
         self.zone_note.pack(side="top", fill="x")
         self.zone_note.bind("<Configure>", lambda e: self.zone_note.configure(
@@ -319,6 +321,24 @@ class ZonesTab(ZoneMaps):
         return out, "Upgrades: quest rewards up to level %d for the %s role, checked %s." % (
             row["level"] + key[2], key[1], stamp)
 
+    def mark_route(self, who, row):
+        """Annotate display values only. Keep sort keys, map IDs and XP unchanged."""
+        import fastguide
+        if row["level"] >= 60:
+            return ""
+        choice, _, _ = fastguide.selection(self.app, who)
+        if not choice.steps:
+            return ""
+        guide = fastguide.Guide(self.app, who, choice)
+        _, visits = guide.resolve()
+        names = guide.next_zones(visits)
+        for iid, (zone, _) in self.zone_rows.items():
+            name = zone["zone"]
+            if name in names:
+                rank = names.index(name) + 1
+                self.zone_tab.tree.set(iid, "Zone", f"{rank} · {name}")
+        return ("Levelling route · " + " → ".join(names) + ". ") if names else ""
+
     def show_zones(self, who=None):
         who = who or self.zone_picked()
         self.app.focus["zones"] = who
@@ -399,7 +419,7 @@ class ZonesTab(ZoneMaps):
             note += (" Hours and XP/hr come from %d quests your characters have done "
                      "(%.1f minutes each on average)." % (
                          pace["count"], pace["secs"] / pace["count"] / 60.0))
-        self.zone_note.configure(text=note)
+        self.zone_note.configure(text=self.mark_route(who, row) + note)
         first = self.zone_tab.tree.get_children("")
         if first:
             self.zone_tab.tree.selection_set(first[0])

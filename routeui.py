@@ -93,6 +93,173 @@ def alternatives(parts, text, others, expanded, choose, uncertain):
             parts.append((*part[:2], part[2] if len(part) > 2 else None, tag))
         parts.append(("Start the route here\n", "link", ("call", partial(choose, key))))
 
+
+def invitation(app, who):
+    """Keep What next's ranked stops available alongside the authored path."""
+    import fastguide
+    parts = [(f"What next for {who}\n", "head")]
+    if app.by_name[who]["level"] >= 60:
+        return parts
+    choice, _, _ = fastguide.selection(app, who)
+    if choice.steps:
+        parts.extend([("Levelling route", "link", ("call", partial(app.open_levelling, who))),
+                      (f"  ·  {choice.role.title()}  ·  {len(choice.steps)} steps\n", "dim")])
+    else:
+        parts.append((choice.note + " Showing What next suggestions.\n", "dim"))
+    return parts
+
+
+def role_picker(app, text, selected, changed):
+    from tkinter import ttk
+    values = ("Use Equipment", "Damage", "Tank")
+    box = ttk.Frame(text)
+    ttk.Label(box, text="Role").pack(side="left", padx=(0, 8))
+    picker = ttk.Combobox(box, width=16, state="readonly", values=values)
+    picker.current({"": 0, "damage": 1, "tank": 2}[selected])
+    picker.pack(side="left")
+    picker.bind("<<ComboboxSelected>>", lambda _: changed(("", "damage", "tank")[picker.current()]))
+    text.configure(state="normal")
+    text.window_create("2.0", window=box, pady=4)
+    text.configure(state="disabled")
+    app.atlas_widgets.append(box)
+
+
+class Levelling:
+    """The short and full paths share one drawer, with ordinary Back navigation."""
+
+    def __init__(self, app, who, full):
+        self.app, self.who, self.full = app, who, full
+        self.key = ("fast", who, full)
+
+    def open(self):
+        import fastguide
+        app, who = self.app, self.who
+        row = app.by_name.get(who)
+        if not row:
+            return
+        choice, selected, equipment = fastguide.selection(app, who)
+        if not choice.steps or row["level"] >= 60:
+            app.open_next(who)
+            return
+        plan = app.quest_planner()
+        zx = app.quest_zone_xp()
+        self.text = app.detail_window(self.key, f"Levelling route · {who}", self.open)
+        if self.text is None:
+            return
+        if plan is None or zx is None:
+            app.rich_text(self.text, [("Levelling route\n", "head"),
+                                      ("Open Zones to load QuestieDB quest names and eligibility.", "dim")])
+            return
+        self.guide = fastguide.Guide(app, who, choice)
+        self.render(row, selected, equipment)
+
+    def render(self, row, selected, equipment):
+        guide = self.guide
+        choice, p = guide.choice, guide.progress
+        self.current, visits = guide.resolve(self.full)
+        self.parts = [(f"Levelling route · {self.who}\n\n", "head"),
+                      (f"{row['race']} {row['class']} · Level {p.level} · {choice.role.title()}\n", "sub")]
+        if not selected:
+            self.parts.append((f"Equipment role: {equipment}\n", "dim"))
+        if choice.note:
+            self.parts.append((choice.note + "\n", "dim"))
+        self.parts.append((f"VoidQuest · {choice.source} · {len(choice.steps)} steps\n", "dim"))
+        if self.who not in self.app.planner["obj"].completed:
+            self.parts.append(("History unknown. Unconfirmed quests may appear again.\n", "bad"))
+        self.navigation()
+        if not self.current:
+            self.parts.append(("\nNo open step at this level. Check the full route for requirements.\n", "dim"))
+        for visit in visits:
+            self.show_visit(visit)
+        self.app.rich_text(self.text, self.parts)
+        role_picker(self.app, self.text, selected, self.change_role)
+        self.text.yview_moveto(0)
+
+    def navigation(self):
+        label = "Current + next five" if self.full else "Full route"
+        self.parts.extend([("\n" + label, "link", ("call", partial(self.app.open_levelling, self.who, not self.full))),
+                           ("   What next?", "link", ("call", partial(self.app.open_next, self.who)))])
+        if self.full and self.current:
+            self.parts.append(("   Jump to current", "link", ("call", self.jump)))
+        self.parts.append(("\n", ""))
+
+    def jump(self):
+        offset = self.text.search(f"Now · {self.current}.", "1.0", stopindex="end")
+        if offset:
+            self.text.yview(offset)
+
+    def change_role(self, role):
+        import fastguide
+        app = self.app
+        if not app.nav["stack"] or app.nav["stack"][-1][0] != self.key:
+            return
+        fastguide.save_role(app, self.who, role)
+        app.nav["stack"].pop()
+        self.open()
+        if app.focus.get("zones") == self.who:
+            app.show_zones(self.who)
+
+    def show_visit(self, visit):
+        step = visit.step
+        now = visit.index == self.current
+        title = f"{visit.index}. Level {step.level}"
+        if now:
+            self.parts.append((f"\nNow · {title}\n", "gain"))
+        else:
+            style = "sub" if visit.state == "Open" else "dim"
+            self.parts.append((f"\n{title} · {visit.state}\n", style))
+        if visit.reason and not visit.actions:
+            self.parts.append((visit.reason + "\n", "dim"))
+        if step.kind == "g":
+            self.camp(step, now)
+        if step.kind == "d":
+            self.parts.extend([("Dungeon · ", "dim"), (step.name + "\n", "link",
+                               ("call", partial(self.app.open_dungeon_named, step.name)))])
+        for qid, label, allowed in visit.actions:
+            record = self.guide.view.records.get(qid) or {}
+            name = record.get("name") or f"Quest {qid}"
+            action = label
+            if allowed and visit.state != "Open":
+                action = "planned"
+            elif allowed and qid in step.pickups:
+                action = "also pick up"
+            self.parts.extend([(name, "link", ("call", partial(self.app.open_quest, qid, who=self.who))),
+                               (f"  ·  {action}\n", "dim")])
+        if now or step.point or (not self.full and visit.state == "Open"):
+            self.location(visit, now)
+
+    def camp(self, step, now):
+        level, pct = step.target
+        self.parts.append((f"Grind {step.name} (level {step.mob_level}) until {pct}% into level {level}.\n", ""))
+        p = self.guide.progress
+        if now and p.xp is not None and p.maximum:
+            self.parts.append((f"XP now: {p.xp:,} / {p.maximum:,} ({100*p.xp/p.maximum:.1f}%)\n", "dim"))
+
+    def location(self, visit, now):
+        stop = self.guide.stop(visit)
+        if not stop:
+            if now:
+                self.parts.append(("Location unknown. Open a quest for details or add a spot.\n", "dim"))
+            return
+        h = stop.hub
+        trip = None
+        if now:
+            origin = self.app.where_is(self.who)
+            planner = self.app.quest_journey(self.guide.view, self.guide.row, self.who) if origin else None
+            trip = self.guide.estimate(stop, origin, planner)
+        action = partial(self.app.open_outdoor, zone=stop.zone, who=self.who, stop=stop.pin())
+        self.parts.extend([(f"{stop.zone} · {h['x']:.1f}, {h['y']:.1f}   ", ""),
+                           ("Map", "link", ("call", action)), ("\n", "")])
+        if now:
+            label = "Travel · " + travel(h) if trip else "Travel time unknown"
+            self.parts.append((label + "\n", "directions"))
+            forecast = self.guide.forecast(stop, trip)
+            if forecast:
+                level, following, place = forecast
+                self.parts.append((f"After hand-in · level {level}, step {following.index} · "
+                                   f"{place.zone} · {travel(place.hub)}\n", "gain"))
+
+
 def build(app, notebook):
     from routepanel import RoutePanel
     return RoutePanel(app, notebook).build()

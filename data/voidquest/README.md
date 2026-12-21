@@ -18,3 +18,18 @@ Each raidquests.json row records the raid expression and any explicit
 A plus requires every group and a slash allows any raid within that group.
 The desktop reads active companion raidLockouts (raid name to Unix reset)
 and completed ancestors for the same character only. Refresh after a reset.
+
+## Fast level paths
+
+Run `python tools/make_fastlevel.py path/to/voidquest/FastLevelData.lua`
+at the pinned revision above. Add `--check` to verify without writing.
+The source fingerprint and byte comparison both normalise CRLF to LF.
+The 56 paths are stored as ordered step strings. The app reads literal routes
+from the installed VoidQuest first, then uses the bundled data for missing keys
+or an unreadable installation. Quest names and quest locations come from the
+existing local quest reader. No installed files enter the build.
+
+When updating this snapshot, compare all quest and pickup IDs with the numeric
+keys of the same revision's ForeverQuests.lua. At 2990f8c only 1149 and 1150
+are absent. The levelling resolver records that difference by path date so that
+these quests are not offered as new pickups. Logged quests still take priority.

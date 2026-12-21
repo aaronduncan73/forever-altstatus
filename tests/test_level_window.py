@@ -1,0 +1,65 @@
+"""Offline checks through the real command, drawer, role file and zone tree."""
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from tests.test_planning_catalogue import catalogue
+from tests.test_safe_saving import window
+
+
+class LevelWindow(unittest.TestCase):
+    def test_route_and_fallback(self):
+        routes = {"Orc:WARRIOR:damage": ["q|20|1", "q|20|2"],
+                  "Orc:WARRIOR:tank": ["q|20|3", "q|20|1"]}
+        with tempfile.TemporaryDirectory() as folder, patch(
+                "voidquest.fast_paths", return_value=({}, dict(version="fixture", routes=routes))):
+            window(self, Path(folder), self.check_route)
+
+    def check_route(self, ui):
+        app = ui["app"]
+        zx = catalogue()
+        app.zone_state["obj"] = zx
+        app.planner["obj"] = SimpleNamespace(completed={"Ada": set()}, zones=zx.zones,
+                                             instance_zones=set(), db=zx.db, dungeons={})
+        app.where_is = lambda _: (1, 10, 20)
+        app.quest_journey = lambda *_: None
+        app.zone_upgrades = lambda _: ({}, "")
+        app.zone_pace = lambda: None
+        app.choose_character("Ada", follow=False)
+        row = app.by_name["Ada"]
+        row.update(race="Orc", **{"class": "Warrior"})
+        app.write_roles({"_prefs": {"Player-1": {"example": True}}})
+        ui["commands"].run("levelling-route")
+        text = app.drawer_text
+
+        def body():
+            return text.get("1.0", "end")
+
+        self.assertIn("Quest 1  ·  pick up", body())
+        self.assertIn("needs Quest 1", body())
+        self.assertIn("Westfall", body())
+        self.assertIn("Travel", body())
+        picker = app.atlas_widgets[-1].winfo_children()[-1]
+        picker.current(2)
+        picker.event_generate("<<ComboboxSelected>>")
+        app.root.update()
+        self.assertIn("Quest 3  ·  pick up", body())
+        raw = app.load_raw_roles()
+        self.assertEqual(raw["_route_roles"], {"Player-1": "tank"})
+        self.assertTrue(raw["_prefs"]["Player-1"]["example"])
+        app.open_levelling("Ada", True)
+        self.assertIn("Jump to current", body())
+        self.assertIn("Level 20 · Tank", body())
+        tab = app.show_zones.__self__
+        iid = tab.zone_tab.add(("Westfall",) + ("",) * 8, {"Zone": "westfall"})
+        tab.zone_rows[iid] = ({"zone": "Westfall"}, {})
+        self.assertIn("Elwynn Forest → Westfall", tab.mark_route("Ada", row))
+        self.assertEqual(tab.zone_tab.tree.set(iid, "Zone"), "2 · Westfall")
+        self.assertEqual(tab.zone_rows[iid][0]["zone"], "Westfall")
+        app.close_drawer()
+        row.update(race="Human", **{"class": "Mage"})
+        app.open_levelling("Ada")
+        self.assertIn("No levelling route for Human Mage", body())
+        self.assertIn("Your route", body())

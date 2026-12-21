@@ -1255,8 +1255,7 @@ class ZoneXP:
         and their entries carry "ready": True. `journey(pos, hub)` may
         return a travel plan, legacy minutes or None. Only an actual plan
         is attached to the hub as "journey" for directions."""
-        from functools import partial
-        travel = routes.Journey(partial(self.travel_minutes, journey=journey), journey)
+        travel = routes.Journey.bind(self.travel_minutes, journey)
         if tasks is not None:
             return routes.preparation(self.zone_name, tasks, where, travel, self.HUB_RADIUS)
 

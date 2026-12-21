@@ -475,6 +475,10 @@ class MainWindow:
         if not nav["open"] or not nav["stack"]:
             return
         key = nav["stack"][-1][0]
+        if key[0] == "fast" and key[1] != who:
+            nav["stack"].pop()
+            self.app.open_levelling(who, key[2])
+            return
         if key[0] not in ("quest", "quest_trip") or key[-1] == who:
             return
         if any(getattr(w, "form", None) is not None for w in self.app.atlas_widgets):
@@ -703,7 +707,7 @@ class MainWindow:
                 reopen()
             elif key[0] in ("world", "setup"):
                 reopen()
-            elif key[0] in ("sets", "char", "next", "prep", "training", "trainer", "recipe_source", "rank", "reputation"):
+            elif key[0] in ("sets", "char", "next", "fast", "prep", "training", "trainer", "recipe_source", "rank", "reputation"):
                 # A logout may change both standings and learned ranks.
                 person = key[2] if key[0] == "reputation" else key[1]
                 if person and person not in self.app.by_name:

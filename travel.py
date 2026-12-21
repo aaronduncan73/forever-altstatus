@@ -690,6 +690,13 @@ class QuestJourneys:
                     self.character["used"].add(leg["spell"])
                 self.cache.clear()
 
+    def at_level(self, level):
+        """New speed and cache, same spent cooldowns and remaining reagents."""
+        character = dict(self.character, level=level)
+        fresh = QuestJourneys(self.om, self.zone_name, self.side, level, self.known, character)
+        fresh.character["used"].update(self.character["used"])
+        return fresh
+
     def directions(self, hub):
         """Only format the few selected stops, not every scored candidate."""
         route = hub.get("journey")

@@ -48,7 +48,8 @@ class Architecture(unittest.TestCase):
         spec = ast.parse((ROOT / ".github/ForeverAltStatus.spec").read_text(encoding="utf-8"))
         hidden = next(ast.literal_eval(n.value) for n in spec.body if isinstance(n, ast.Assign)
                       and getattr(n.targets[0], "id", None) == "HIDDEN")
-        for module in ("quests.groups", "quests.eligibility", "quests.destination", "equipment.scoring"):
+        for module in ("quests.groups", "quests.eligibility", "quests.destination",
+                       "quests.paths", "quests.levelling", "equipment.scoring"):
             self.assertIn("forever_altstatus." + module, hidden)
         for name in ("forever_altstatus/quests/routes.py", "hearth.py", "preparation.py"):
             tree = ast.parse((ROOT / name).read_text(encoding="utf-8"))

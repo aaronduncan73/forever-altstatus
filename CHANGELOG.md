@@ -1,5 +1,18 @@
 # What's new
 
+## Unreleased
+
+- Levelling route: What next has a new Levelling route view that follows a quest-by-quest
+  path for the character's race, class and role. It shows the current step and the next few,
+  with a Full route view, Map links and the reasons a quest isn't available yet. It moves on as
+  quests are handed in and the character levels up. Open it from What next, the Zones tab or
+  Ctrl+K.
+- Levelling route: paths currently cover Orc, Troll, Tauren and Undead characters (damage and
+  tank). Other races keep the usual What next suggestions. A Role picker chooses damage or tank
+  for the route without changing Equipment scoring; healers follow the damage path.
+- Zones: the upcoming zones on the route are numbered in visit order.
+- Route data from VoidQuest (GPL-3.0), credited in data/voidquest/NOTICE.txt.
+
 ## 1.67.0
 
 - Behind the scenes: quest eligibility, route grouping and equipment scoring now each have one owner. Routes, XP figures, blocked reasons and upgrade results are unchanged. Changing a weight or hand preference while Equipment or dungeon loot is still scoring can no longer leave an older result on screen.

@@ -14,6 +14,11 @@ class Journey:
     estimate: Callable
     planner: object
 
+    @classmethod
+    def bind(cls, estimate, planner):
+        from functools import partial
+        return cls(partial(estimate, journey=planner), planner)
+
     def accept(self, hub):
         if hasattr(self.planner, "accept"):
             self.planner.accept(hub)

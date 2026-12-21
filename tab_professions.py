@@ -166,13 +166,16 @@ class ProfessionsTab:
             top, moved = identity.migrate(self.app.by_name, top)
             second, moved2 = identity.migrate(self.app.by_name, raw.get("_second") or {})
             prefs, moved3 = identity.migrate(self.app.by_name, raw.get("_prefs") or {})
-            if moved or moved2 or moved3:
+            paths, moved4 = identity.migrate(self.app.by_name, raw.get("_route_roles") or {})
+            if moved or moved2 or moved3 or moved4:
                 out = {k: v for k, v in raw.items() if k.startswith("_")}
                 out.update(top)
                 if second:
                     out["_second"] = second
                 if prefs:
                     out["_prefs"] = prefs
+                if paths:
+                    out["_route_roles"] = paths
                 self.app.write_roles(out)
         previous = self.app.settings.get("goals", [])
         goals, conflicts = identity.migrate_goals(self.app.by_name, previous)

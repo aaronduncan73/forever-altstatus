@@ -1,4 +1,5 @@
 """Offline vendor unlocks and class trainers from the bundled VoidQuest snapshot."""
+from functools import lru_cache
 import json
 from pathlib import Path
 import sys
@@ -170,3 +171,26 @@ def requirements(rule, skills, reps, spells, names):
     if rule.get("hol"):
         return "its holiday begins (check in game)"
     return ""
+
+@lru_cache(maxsize=2)
+def _paths(path, stamp):
+    from forever_altstatus.quests.paths import parse
+    if path is None:
+        return load("fastlevel")
+    try:
+        return parse(path.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return {}
+
+
+def fast_paths(addons):
+    """Return separate inputs so each selected key retains its provenance."""
+    local = {}
+    if addons:
+        path = Path(addons) / "VoidQuest" / "FastLevelData.lua"
+        try:
+            stat = path.stat()
+            local = _paths(path, (stat.st_mtime_ns, stat.st_size))
+        except OSError:
+            pass
+    return local, _paths(None, None)

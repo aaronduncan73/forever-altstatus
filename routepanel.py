@@ -4,7 +4,7 @@ import instanceref
 from altdata import SKILL_NAMES, money, next_rank
 from collections import defaultdict
 import altgui
-from routeui import title, stops, alternatives
+from routeui import Levelling, invitation, title, stops, alternatives
 from functools import partial
 import errlog
 
@@ -35,6 +35,10 @@ class RoutePanel:
         self.app.nearby = self.nearby
         self.app.new_quest_planner = self.new_quest_planner
         self.app.open_next = self.open_next
+        self.app.open_levelling = self.open_levelling
+        self.app.commands.add("levelling-route", "Levelling route",
+                              lambda: self.open_levelling(self.app.detail_who()),
+                              aliases=("fast level",), enabled=lambda: bool(self.app.detail_who()))
         self.app.open_rank = self.open_rank
         self.app.origin_label = self.origin_label
         self.app.quest_journey = self.quest_journey
@@ -281,6 +285,9 @@ class RoutePanel:
             self.app.nav["stack"].pop()
             self.open_next(who)
 
+    def open_levelling(self, who, full=False):
+        Levelling(self.app, who, full).open()
+
     def open_next(self, who):
         """A route of quest stops for `who`'s next couple of hours."""
         row = self.app.by_name.get(who)
@@ -292,7 +299,7 @@ class RoutePanel:
             return
         if not row or zx is None or plan is None:
             message = "What next? needs Questie's quest data: open the Zones tab first."
-            self.app.rich_text(text, [("What next for %s\n" % who, "head"), (message, "dim")])
+            self.app.rich_text(text, (invitation(self.app, who) if row else []) + [(message, "dim")])
             self.app.say(message)
             return
         rewards = {}
@@ -309,7 +316,7 @@ class RoutePanel:
             self.app.rich_text(text, [("What next for %s\n" % who, "head"),
                              ("Could not plan a route: %s\n" % err, "bad")])
             return
-        parts = [("What next for %s\n" % who, "head")]
+        parts = invitation(self.app, who)
 
         def nearby_instances():
             self._nearby_instances(who, row, plan, parts)
