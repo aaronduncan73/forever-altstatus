@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.67.0
 
 - Behind the scenes: quest eligibility, route grouping and equipment scoring now each have one owner. Routes, XP figures, blocked reasons and upgrade results are unchanged. Changing a weight or hand preference while Equipment or dungeon loot is still scoring can no longer leave an older result on screen.
 - Dungeon maps: maps from Dungeon Journal 3.0.13 and later show again (they were blank, e.g. Excavation Site). If the Journal lists a map whose picture is missing, the Atlas map is used instead.
