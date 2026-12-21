@@ -44,7 +44,11 @@ class Commands(unittest.TestCase):
         self.assertEqual(labels(ui["data_menu"]), data)
         self.assertEqual(labels(ui["view_menu"]), [
             "Larger text", "Smaller text", "Normal text size", None,
-            *("Text size %d" % n for n in theme.SIZES), None, "World map", "Settings..."])
+            *("Text size %d" % n for n in theme.SIZES), None, "Character columns", None, "World map", "Settings..."])
+        view = ui["view_menu"]
+        submenu = view.nametowidget(view.entrycget("Character columns", "menu"))
+        self.assertEqual(labels(submenu), ["All columns", "Compact"])
+        self.assertIn("columns:Compact", dict(ui["commands"].matches("compact")))
         self.assertEqual(labels(ui["help_menu"]), [
             "Check for updates", "Open the download page", "Open the error log",
             "Report a problem...", "Setup check", None, f"About {theme.APP_NAME} {theme.VERSION}"])

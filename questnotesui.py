@@ -58,6 +58,16 @@ def embed(text, widget, index="end"):
     text.configure(state="disabled")
 
 
+def while_open(widget, callback):
+    """Cancel work scheduled on a child if Back destroys it before Tk goes idle."""
+    def run():
+        widget.unbind("<Destroy>", binding)
+        callback()
+
+    job = widget.after_idle(run)
+    binding = widget.bind("<Destroy>", lambda _: widget.after_cancel(job), add="+")
+
+
 def fit(frame):
     """Text clips oversized embedded windows. Give tall forms a bounded viewport."""
     text = frame.master
@@ -87,7 +97,7 @@ def fit(frame):
     binding = text.bind("<Configure>", resize, add="+")
     body.bind("<Configure>", resize, add="+")
     frame.bind("<Destroy>", lambda e: text.unbind("<Configure>", binding))
-    frame.after_idle(resize)
+    while_open(frame, resize)
 
 
 class Editor(ttk.Frame):
@@ -141,7 +151,7 @@ class Editor(ttk.Frame):
             if adding:
                 self.edit_spot()
             return
-        self.after_idle(lambda: self.master.yview(str(self)))
+        while_open(self, lambda: self.master.yview(str(self)))
         self.form = panel = ttk.Frame(self.body)
         panel.pack(fill="x")
         line(panel, "Personal tip · up to 300 characters", theme.GOLD)

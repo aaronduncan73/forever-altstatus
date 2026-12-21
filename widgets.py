@@ -140,6 +140,8 @@ class Table:
         def xset(first, last):
             xbar.set(first, last)
             wide = float(first) > 0 or float(last) < 1
+            if wide and self.tree.winfo_ismapped() and self._recover_space():
+                return
             if wide and not xbar.winfo_ismapped():
                 xbar.pack(side="bottom", fill="x", before=self.tree)
             elif not wide and xbar.winfo_ismapped():
@@ -169,6 +171,8 @@ class Table:
         """(Re)define the columns - Professions changes them on refresh."""
         self.columns = columns
         self.heading_labels = {}
+        self.samples = {}
+        self.fit_content = False
         self.tree.configure(columns=columns)
         for column, width in zip(columns, widths):
             self.tree.heading(column, text=column,
@@ -235,10 +239,58 @@ class Table:
         except tk.TclError:
             return 0
 
+    def _recover_space(self):
+        """Return surplus column space after zoom or a sash move before showing a bar."""
+        if not self.samples and not self.fit_content:
+            return False
+        shown = self.tree.cget("displaycolumns")
+        columns = self.columns if shown in ("#all", ("#all",)) else shown
+        widths = {c: self.tree.column(c, "width") for c in columns}
+        excess = sum(widths.values()) - self.tree.winfo_width() + 2
+        if excess <= 0:
+            return False
+        adjustable = columns if self.fit_content else self.stretch or columns[:1]
+        spare = {c: max(0, widths[c] - self._floor(c)) for c in adjustable if c in widths}
+        remaining = sum(spare.values())
+        if not remaining:
+            return False
+        excess = min(remaining, excess)
+        for col, room in spare.items():
+            if room:
+                take = round(room * excess / remaining)
+                self.tree.column(col, width=widths[col] - take)
+                remaining -= room
+                excess -= take
+        return True
+
+    def _floor(self, column):
+        minimum = self.tree.column(column, "minwidth")
+        if not self.fit_content:
+            return minimum
+        label = self.tree.heading(column, "text")
+        width = max(minimum, self._heading_width(label))
+        for item in self.tree.get_children():
+            value = self.tree.set(item, column)
+            width = max(width, int(self.tree.tk.call("font", "measure", theme.font(), value)) + 12)
+        return width
+
+    def minimums(self, **samples):
+        """Declare representative cell text. Re-measure it and the sorted header on zoom."""
+        self.samples.update(samples)
+        for column, sample in samples.items():
+            label = self.heading_labels.get(column, column)
+            header = self._heading_width(label + " ▲")
+            value = int(self.tree.tk.call("font", "measure", theme.font(), sample)) + 14
+            width = max(header, value)
+            self.tree.column(column, minwidth=width, width=width)
+
     def rescale(self, factor):
         """Widen or narrow every column for a new text size."""
+        self.minimums(**self.samples)
         for column in self.columns:
             try:
+                if column in self.samples:
+                    continue
                 width = int(self.tree.column(column, "width") * factor)
                 self.tree.column(column, width=max(width, self._heading_width(column + " \u25b2")))
             except tk.TclError:

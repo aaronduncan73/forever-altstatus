@@ -86,7 +86,17 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.level_filter.pack(anchor="w")
         self.dungeon_tab = self.app.Table("Dungeons", ("Dungeon", "Levels", "Fit"), (170, 55, 82),
                             set(), parent=dj_index, stretch=("Dungeon",))
+        self.dungeon_tab.minimums(Fit="99 can enter")
         self.dungeon_tab.frame.pack(fill="both", expand=True)
+
+    def _build_upgrades(self):
+        self.dj_up = self.app.Table("Upgrades", ("Item", "Source", "Character", "Gain", "When"),
+                      (170, 145, 95, 55, 100), {"Gain"}, parent=self.dj_pages,
+                      stretch=("Item", "Source"))
+        self.dj_pages.add(self.dj_up.frame, text="Upgrades")
+        self.dj_up.minimums(Gain="+123.4")
+        self.dj_up.footer.pack_forget()
+        self.dj_up_rows = {}
 
     def _build_pages(self):
         dj_right = ttk.Frame(self.dungeon_split)
@@ -110,12 +120,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.dj_over_box, self.dj_over = self.dj_text(self.dj_pages)
         self.dj_pages.add(self.dj_over_box, text="Overview")
 
-        self.dj_up = self.app.Table("Upgrades", ("Item", "Source", "Character", "Gain", "When"),
-                      (170, 145, 95, 55, 100), {"Gain"}, parent=self.dj_pages,
-                      stretch=("Item", "Source"))
-        self.dj_pages.add(self.dj_up.frame, text="Upgrades")
-        self.dj_up.footer.pack_forget()
-        self.dj_up_rows = {}
+        self._build_upgrades()
 
         # Strategy owns a read-only view of the same floor and route as Map.
         self.strategy_page = StrategyPage(self.dj_pages)

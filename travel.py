@@ -918,16 +918,18 @@ def _map_frame(journey, map_id, entrance):
     bounds = view_bounds(map_id, extra)
     if entrance and entrance[0] == bounds[0]:
         bounds = focus(bounds, [entrance] + extra)
-    return walk, (extra, bounds)
+    preview = journey and journey.get("preview") and entrance
+    if preview:
+        bounds = geometry.leg_bounds(bounds, extra)
+    return walk, (extra, bounds, bool(preview))
 
 
-def _game_background(addons, om, map_id, width, extra, game_maps):
+def _game_background(addons, om, map_id, width, native, game_maps):
     import gamemaps
     if game_maps is None:
         import sys
         home = Path(sys.executable if getattr(sys, "frozen", False) else __file__).parent
         game_maps = gamemaps.local(addons, home)
-    native = game_bounds(map_id, extra, width)
     art = game_maps.render_bounds(map_id, native, width)
     if art.getextrema()[3][0] < 255:
         from PIL import Image
@@ -937,11 +939,12 @@ def _game_background(addons, om, map_id, width, extra, game_maps):
 
 
 def _background(addons, om, map_id, width, style, game_maps, frame):
-    extra, bounds = frame
+    extra, bounds, preview = frame
     if style == "game":
         import errlog
         try:
-            return _game_background(addons, om, map_id, width, extra, game_maps)
+            native = bounds if preview else game_bounds(map_id, extra, width)
+            return _game_background(addons, om, map_id, width, native, game_maps)
         except Exception:
             errlog.note()
     if style == "terrain":

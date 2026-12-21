@@ -127,7 +127,7 @@ class OutdoorRequest:
             return
         # Snapshot account state before computing positions on the worker.
         row = self.tab.app.traveller(self.who, self.tab.app.by_name.get(self.who) or {})
-        note_spot = self.stop and len(self.stop) > 4 and self.stop[4] == "Quest notes"
+        note_spot = self.stop and len(self.stop) > 4 and self.stop[4] in ("Quest notes", "Quest destination")
         route_to = self.who and (self.instance or note_spot)
         start = self.tab.journey_position(self.who) if route_to else None
         j = self.tab.app.the_journal() if self.instance else None

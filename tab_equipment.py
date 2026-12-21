@@ -160,6 +160,7 @@ class EquipmentTab(GearComparison, GearResults):
                             (62, 120, 34, 46, 56, 130, 90), {"Req", "Gain", "2nd role"},
                             parent=self.upgrade_split,
                             stretch=("Upgrade", "Source", "Replaces"))
+        self.upgrade_tab.minimums(Req="60", Gain="+123.4")
         self.places_tab = self.app.Table("Where to go", ("Where to go", "Type", "Levels", "Upgrades",
                                            "Total gain"),
                            (160, 60, 75, 62, 70), {"Upgrades", "Total gain"},

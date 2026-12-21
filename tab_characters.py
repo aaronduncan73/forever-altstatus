@@ -40,6 +40,7 @@ class CharactersTab:
                           {"Lvl", "iLvl", "XP", "To level", "Rested", "Full in", "Gold",
                            "Played", "Offline"},
                           stretch=("Parked", "Alerts"))
+        self.chars_tab.fit_content = True
         self.app.add_help(self.chars_tab.frame, None,
                  "Every character as of their last logout. Click one for a summary in the "
                  "details panel: XP, professions, bags, mail and their quest log. Rested is "
@@ -64,6 +65,29 @@ class CharactersTab:
             account_box.pack(side="left")
             account_box.bind("<<ComboboxSelected>>", lambda e: self.fill_characters())
             ttk.Label(filters, text="Characters tab only", foreground=theme.DIM).pack(side="left", padx=10)
+
+    def column_menu(self, menu):
+        self.compact = tk.BooleanVar(menu, value=self.app.settings.get("compact_characters") is True)
+        presets = tk.Menu(menu, tearoff=False)
+        menu.add_separator()
+        menu.add_cascade(label="Character columns", menu=presets)
+        for label, value in (("All columns", False), ("Compact", True)):
+            self.app.commands.menu(presets, "columns:" + label, kind="radiobutton",
+                                   label=label, variable=self.compact, value=value,
+                                   aliases=(label + " character columns",), command=self.save_columns)
+        self.apply_columns()
+
+    def apply_columns(self):
+        table = self.chars_tab
+        hidden = {"Race", "XP", "To level", "Full in", "Played", "Offline"}
+        compact = [name for name in table.columns if name not in hidden]
+        table.tree.configure(displaycolumns=compact if self.compact.get() else "#all")
+        table.tree.xview_moveto(0)
+
+    def save_columns(self):
+        self.apply_columns()
+        self.app.settings["compact_characters"] = self.compact.get()
+        self.app.persist_settings()
 
     def _build_alerts(self):
         # The alerts for every shown character, in a strip above the table.
@@ -95,6 +119,7 @@ class CharactersTab:
         self.app.addon_notice = self.addon_notice
         self.app.alert_text = self.alert_text
         self.app.chars_tab = self.chars_tab
+        self.app.character_columns = self.column_menu
         self.app.check_required = self.check_required
         self.app.install_companion = self.install_companion
         self.app.open_character = self.open_character

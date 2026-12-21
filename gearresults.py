@@ -29,7 +29,7 @@ class GearResults:
             shown = ["Slot"] + shown + ["Replaces"]
         tree.configure(displaycolumns=shown)
         total = max(tree.winfo_width(), 420) - 4
-        fixed = {"Req": self.app.px(52), "Gain": self.app.px(62)}
+        fixed = {name: tree.column(name, "minwidth") for name in ("Req", "Gain")}
         if two:
             fixed["2nd role"] = 78
         if one_slot:

@@ -53,3 +53,12 @@ def focus(bounds, spots, big=7000, span=4500, margin=0.15):
         out.append((max(a, low_edge), min(b, high_edge)))
     (s2, n2), (e2, w2) = out
     return c, s2, e2, n2, w2
+
+
+def leg_bounds(bounds, spots):
+    """Keep the whole walk with room for pin labels in a wide, small preview."""
+    c, south, east, north, west = focus(bounds, spots, big=0, span=920, margin=0.32)
+    height = max(north - south, (west - east) / 1.65)
+    width = height * 1.65
+    x, y = (north + south) / 2, (east + west) / 2
+    return c, x - height / 2, y - width / 2, x + height / 2, y + width / 2

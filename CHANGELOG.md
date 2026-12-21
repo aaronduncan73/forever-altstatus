@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Quests: opening a quest now shows the next place to go straight under the title: who to see, where, and why (pick up, objective or hand in). The map, travel time and directions follow. When an optional hand-in is ready at the same spot, both are done in one visit.
+- Quests: for an accepted quest you can pick a different objective spot, including your own saved spots, and go back to the suggested one. The Full journey planner shows every leg to that spot.
+- Tables: Fit, Req and Gain columns stay wide enough to read at every text size, including 14.
+- Characters: View > Character columns > Compact hides the less-used columns. All columns brings them back. Both are in Ctrl+K.
 - Faster refresh with more than one account: auction data is read once per account (it was read twice), the recipe list is built once per refresh, and Syndicator links are read once.
 - If part of the Auctionator data is damaged, the rest is still used and the window says "Auctionator data incomplete. Some prices may be missing." (hover shows which account).
 - Behind the scenes: recipe, stock, price and profit rules each live in one place, and the window no longer depends on the price command's code. Prices, profits and the price command's output are unchanged.

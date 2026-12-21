@@ -2,22 +2,54 @@
 from collections import defaultdict
 import altgui
 import errlog
+import questcard
+import queststops
+from questjourney import Choice, duration, location
 from details import chain_rewards, quest_record
 
 
 class QuestDetails:
     """DetailsPanel operations on the same window-owned state."""
 
-    def open_quest(self, quest_id):
+    def open_quest(self, quest_id, choice=None, who=None):
         """Prepare the panel before committing its key to the Back stack."""
-        key = ("quest", quest_id)
+        who = who or self.detail_who()
+        if not choice or choice.who != who:
+            choice = Choice(who)
+        key = ("quest", quest_id, who)
         if self.nav["open"] and self.nav["stack"] and self.nav["stack"][-1][0] == key:
             return
-        plan = self.app.planner.get("obj")
+        plan = self.app.quest_planner()
         q = quest_record(quest_id, plan, self.app.quest_zone_xp())
-        who = self.detail_who()
         row = self.app.by_name.get(who) or {}
-        parts = [(q["name"] + "\n", "head")]
+        parts = [(q["name"] + "\n\n", "head")]
+        self._quest_header(parts, q, quest_id, who, plan, row)
+        done = plan.completed.get(who, set()) if who and plan else set()
+        in_log = self.app.quest_logs.get(who, set()) if who else set()
+
+        def show_spot(zone, spot):
+            label = spot.get("label") or q["name"]
+            self.app.open_outdoor(zone=zone, who=who, stop=(spot["x"], spot["y"], None, label, "Quest notes"))
+
+        parts.extend(self.quest_book.details(quest_id, show_spot))
+        editor_index = "%d.0" % (1 + sum(p[0].count("\n") for p in parts))
+        parts.append(("\n", ""))
+        chain = QuestChain(self)
+        chain_parts = chain.run(quest_id, who, done, in_log, guidance=False)
+        parts.extend(chain_parts)
+        self._quest_objectives(parts, q, who, chain.zx)
+        self._quest_rewards(q, plan, who, quest_id, parts, chain_parts, done)
+        parts += [("\n", ""), ("Open on Wowhead", "", ("url", altgui.WOWHEAD_QUEST_PAGE % quest_id))]
+        def reopen():
+            person = choice.who if choice.who in self.app.by_name else self.detail_who()
+            self.open_quest(quest_id, choice, person)
+
+        text = self.detail_window(key, q["name"], reopen)
+        self.rich_text(text, parts)
+        editor = self._quest_editor(text, quest_id, q, choice, editor_index)
+        questcard.attach(self, queststops.facts(chain, who, q), choice, editor)
+
+    def _quest_header(self, parts, q, quest_id, who, plan, row):
         where = "Level %d" % q["level"] if q["level"] else "Level ?"
         if q["req"] and q["req"] != q["level"]:
             where += " (can start at %d)" % q["req"]
@@ -44,35 +76,49 @@ class QuestDetails:
                     parts.append(("Worth %s XP to %s at level %d\n"
                                   % (format(xp, ","), who, row["level"]), ""))
 
-        def show_spot(zone, spot):
-            label = spot.get("label") or q["name"]
-            self.app.open_outdoor(zone=zone, who=who, stop=(spot["x"], spot["y"], None, label, "Quest notes"))
+    def _quest_editor(self, text, quest_id, q, choice, index):
+        from questnotesui import Editor, embed
 
-        parts.extend(self.quest_book.details(quest_id, show_spot))
-        editor_index = "%d.0" % (1 + sum(p[0].count("\n") for p in parts))
-        parts.append(("\n", ""))
+        def redraw():
+            self.app.planner.pop("nearby", None)
+            self.nav["stack"].pop()
+            self.open_quest(quest_id, choice)
 
-        chain = self._quest_objectives(parts, q, quest_id, who, done, in_log)
-
-        self._quest_rewards(q, plan, who, quest_id, parts, chain, done)
-
-        parts += [("\n", ""), ("Open on Wowhead", "",
-                                ("url", altgui.WOWHEAD_QUEST_PAGE % quest_id))]
-        text = self.detail_window(key, q["name"], lambda: self.open_quest(quest_id))
-        if text is not None:
-            self.rich_text(text, parts)
-            from questnotesui import Editor, embed
-
-            def redraw():
-                self.app.planner.pop("nearby", None)
-                self.nav["stack"].pop()
-                self.open_quest(quest_id)
-
-            candidates = self.quest_book.suggestions(quest_id, self.app.quest_spots.get(quest_id),
+        candidates = self.quest_book.suggestions(quest_id, self.app.quest_spots.get(quest_id),
                                                 self.app.quest_zone_xp(), q["targets"])
-            editor = Editor(text, self.quest_book, quest_id, self.app.positions.get(who), redraw, candidates)
-            self.atlas_widgets.append(editor)
-            embed(text, editor, editor_index)
+        editor = Editor(text, self.quest_book, quest_id, self.app.positions.get(choice.who), redraw, candidates)
+        self.atlas_widgets.append(editor)
+        embed(text, editor, index)
+        return editor
+
+    def show_journey(self, dest, choice, start, route, lines):
+        key = ("quest_trip", self.nav["stack"][-1][0][1], choice.who)
+        text = self.detail_window(key, "Journey", self.drawer_back)
+        parts = [("Full journey planner\n", "head"), (dest.action + "\n", "sub"),
+                 (dest.note + "\n" if dest.note else "", "dim"),
+                 (dest.place.name + "\n", "gain"), (location(dest.place) + " · " + dest.place.source + "\n", "dim"),
+                 (f"\n{choice.who} · from {start}\n", "sub"),
+                 ("Total journey · " + duration(route["seconds"]) + "\n\n", "gain")]
+        for i, sentence in enumerate(lines):
+            def preview(index=i):
+                choice.leg = index
+                self.drawer_back()
+            parts += [(f"Leg {i+1} · Show on map\n", "link", ("call", preview)), (sentence + "\n\n", "")]
+        if not self.app.taxi.get(choice.who):
+            parts.append(("Assumes all faction flight points are known.\n", "dim"))
+        parts += [("Times are estimates.\n\n", "dim"), ("Back to quest", "link", ("call", self.drawer_back))]
+        self.rich_text(text, parts)
+
+    def _person_link(self, zx, person, who, role):
+        place = next(queststops.known(zx, person, role), None)
+        if not place:
+            return None
+
+        def show():
+            import outdoor
+            self.app.open_outdoor(zone=outdoor.ZONES[place.map_id][0], who=who,
+                                  stop=(place.x, place.y, None, place.name, "Quest destination"))
+        return "call", show
 
     def quest_chain(self, quest_id, who, done, in_log):
         """The 'Quest chain' part of a quest's details: every step with where
@@ -116,10 +162,9 @@ class QuestDetails:
                 if steps:
                     depth = dict(steps)
                     bits.append("step %d of %d" % (depth.get(qid, 1), max(depth.values())))
-                ends = [name for kind, _x, name, _z in (d.get("ends") or [])
-                        if kind == "npc"][:1]
-                if ends:
-                    bits.append("hand in to %s" % ends[0])
+                end = next((p for p in d.get("ends", ()) if p[0] == "npc"), None)
+                if end:
+                    parts.append(("  hand in to " + end[2], "dim", self._person_link(zx, end, who, "end")))
                 if qid in done:
                     bits.append("done")
                 state = (self.app.quest_progress.get(who) or {}).get(qid)
@@ -131,7 +176,7 @@ class QuestDetails:
                 parts.append(("  " + "  ·  ".join(bits) + "\n", "dim"))
         return parts
 
-    def _quest_objectives(self, parts, q, quest_id, who, done, in_log):
+    def _quest_objectives(self, parts, q, who, zx):
         def people(label, givers):
             if not givers:
                 return
@@ -142,11 +187,9 @@ class QuestDetails:
                     text_ += " (object)"
                 elif kind == "item":
                     text_ += " (item)"
-                parts.append(((", " if n else "") + text_, ""))
+                link = self._person_link(zx, givers[n], who, "start" if label == "Starts with" else "end")
+                parts.append(((", " if n else "") + text_, "", link))
             parts.append(("\n", ""))
-        # The chain first: where the character is up to and what's next.
-        chain = self.quest_chain(quest_id, who, done, in_log)
-        parts += chain
         people("Starts with", q["starts"])
         people("Hand in to", q["ends"])
         if q["text"]:
@@ -163,7 +206,6 @@ class QuestDetails:
                     parts.append(("\n", ""))
                 else:
                     parts.append(("\t%s %s\n" % (verbs.get(kind, ""), name), "dim"))
-        return chain
 
     def _quest_rewards(self, q, plan, who, quest_id, parts, chain, done):
         if q["rewards"]:
@@ -203,7 +245,7 @@ class QuestChain:
     def __init__(self, tab):
         self.tab = tab
 
-    def run(self, quest_id, who, done, in_log):
+    def run(self, quest_id, who, done, in_log, guidance=True):
         self.quest_id = quest_id
         self.done = done
         self.in_log = in_log
@@ -246,6 +288,11 @@ class QuestChain:
         self.shown_choice = set()
         self.rows()
 
+        if not guidance:
+            return self.parts
+        return self.guidance(who)
+
+    def guidance(self, who):
         # Where to go from here.
         self.plan = self.tab.app.planner["obj"]
         current = [qid for qid, _s in self.steps if self.states[qid] == "log"]
@@ -292,8 +339,14 @@ class QuestChain:
             self.parts.append(("Nothing in the chain can be picked up yet.\n", "dim"))
         return self.parts
 
-    def state(self, qid):
-        info = self.zx.info(qid) or {}
+    def single_state(self, qid, who, info):
+        self.kind_of, self.steps = {}, [(qid, 1)]
+        self.level = (self.tab.app.by_name.get(who) or {}).get("level") or 0
+        return self.state(qid, info)
+
+    def state(self, qid, info=None):
+        if info is None:
+            info = self.zx.info(qid) or {}
         if qid in self.done:
             return "done"
         if qid in self.in_log:
@@ -313,7 +366,7 @@ class QuestChain:
             return "locked"
         if info.get("pre_any") and not any(x in self.done for x in info["pre_any"]):
             return "locked"
-        if self.level and info.get("req", 0) > self.level:
+        if self.level and (info.get("req") or 0) > self.level:
             return "level"
         return "open"
 

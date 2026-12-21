@@ -270,6 +270,8 @@ class MainWindow:
                           label="Text size %d" % size, variable=self.size_var,
                                       value=size, command=lambda s=size: self.set_text_size(s))
 
+        self.app.character_columns(self.view_menu)
+
     def _build_help_menu(self):
         import helpui
         self.help_menu, self.open_setup_check = helpui.build(self.app, self.notebook)
@@ -465,7 +467,22 @@ class MainWindow:
         if who in self.visible():
             self.focus["key"] = self.char_key(who)
             if follow:
+                self.follow_quest(who)
                 altgui.follow_character(self.app.nav, who, self.app.drawer_text, self.app.open_next, self.app.open_character)
+
+    def follow_quest(self, who):
+        nav = self.app.nav
+        if not nav["open"] or not nav["stack"]:
+            return
+        key = nav["stack"][-1][0]
+        if key[0] not in ("quest", "quest_trip") or key[-1] == who:
+            return
+        if any(getattr(w, "form", None) is not None for w in self.app.atlas_widgets):
+            return
+        if key[0] == "quest_trip":
+            nav["stack"].pop()
+        nav["stack"].pop()
+        self.app.open_quest(key[1], who=who)
 
     def current_character(self, current=None, everyone=None):
         return identity.shared_pick(self.app.by_name, self.focus["key"], self.visible(), current, everyone)
@@ -679,6 +696,8 @@ class MainWindow:
             if key[0] == "quest" and not any(getattr(w, "form", None) is not None for w in self.app.atlas_widgets):
                 self.app.nav["stack"].pop()
                 reopen()
+            elif key[0] == "quest_trip":
+                self.app.drawer_back()
             elif key[0] in ("levelling", "outdoor"):
                 self.app.nav["stack"].pop()
                 reopen()
