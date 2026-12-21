@@ -123,7 +123,3 @@ def quest_record(quest_id, plan, zx):
     return dict(name=info.get("name") or "Quest %d" % quest_id, level=info.get("level") or 0,
                 req=info.get("req") or 0, zone=zone, rewards=rewards, partial=True,
                 starts=[], ends=[], text=[], targets=[], rep=[], pre=[], next=[])
-
-def build(app, notebook):
-    from detailspanel import DetailsPanel
-    return DetailsPanel(app, notebook).build()

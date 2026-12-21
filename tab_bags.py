@@ -7,6 +7,21 @@ from altdata import (
 from tkinter import ttk
 import altgui
 
+try:
+    import wowhead
+except ImportError:
+    wowhead = None
+
+try:
+    from PIL import ImageTk
+except ImportError:
+    ImageTk = None
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+
 
 class BagsTab:
     """Own the controls and callbacks for one window instance."""
@@ -14,6 +29,22 @@ class BagsTab:
     def __init__(self, app, notebook):
         self.app = app
         self.notebook = notebook
+
+    def refresh_icons(self, arrivals):
+        for item in arrivals:
+            if self.bag_photos.get(item) is None:
+                self.bag_photos.pop(item, None)
+        self.draw_inventory()
+
+    def bind_navigation(self, nav):
+        nav.visit(self.bag_frame, self.visit)
+        nav.empty(lambda show: show(self.bag_canvas, None if self.app.bags or self.app.mail else "bags"))
+
+    def visit(self, who):
+        if who and who != self.bag_state["who"]:
+            self.fill_bags()
+        if self.bag_state.get("widen"):
+            self.app.callbacks.after(250, self.bag_state["widen"])
 
     def build(self):
         self._build_overview()
@@ -137,13 +168,8 @@ class BagsTab:
         self.app.tab(self.notebook, self.bag_frame, "bags", self.fill_bags)
 
         # Interfaces used by the other pages.
-        self.app.bag_canvas = self.bag_canvas
-        self.app.bag_frame = self.bag_frame
         self.app.bag_label = self.bag_label
-        self.app.bag_photos = self.bag_photos
-        self.app.bag_state = self.bag_state
-        self.app.draw_inventory = self.draw_inventory
-        self.app.fill_bags = self.fill_bags
+        self.app.bag_icons = self.refresh_icons
         self.app.open_baganator = self.open_baganator
         self.app.redraw_bag_windows = self.redraw_bag_windows
 
@@ -351,16 +377,16 @@ class BagsTab:
         self.inv_canvas.yview(*args)
 
     def bag_icon(self, item_id):
-        if not (altgui.wowhead and altgui.ImageTk):
+        if not (wowhead and ImageTk):
             return None
         if item_id in self.bag_photos:
             return self.bag_photos[item_id]
-        path = altgui.wowhead.icon_file(item_id, self.app.art["cache"])
+        path = wowhead.icon_file(item_id, self.app.art["cache"])
         photo = None
         if path:
             try:
-                photo = altgui.ImageTk.PhotoImage(
-                    altgui.Image.open(path).resize((self.SLOT_PX - 4, self.SLOT_PX - 4), altgui.Image.LANCZOS))
+                photo = ImageTk.PhotoImage(
+                    Image.open(path).resize((self.SLOT_PX - 4, self.SLOT_PX - 4), Image.LANCZOS))
             except Exception:
                 errlog.note()
                 photo = None
@@ -631,13 +657,13 @@ class BagsTab:
         groups = b["bag_slots"] + (b["bank_slots"] or []) if b else []
         ids = [s["id"] for slots in groups + [cells or []] for s in slots if s and s["id"]]
         missing = [i for i in dict.fromkeys(ids) if self.bag_icon(i) is None]
-        if missing and altgui.wowhead and altgui.ImageTk and who not in self.bag_state["fetched"] \
+        if missing and wowhead and ImageTk and who not in self.bag_state["fetched"] \
                 and self.app.auto_var.get():
             # Once per character per session: fetch them straight away. They
             # fill in as they arrive, and are cached for next time.
             self.bag_state["fetched"].add(who)
             self.app.run_fetch(missing, True, False)
-        if missing and altgui.wowhead and altgui.ImageTk and not self.app.fetching["busy"]:
+        if missing and wowhead and ImageTk and not self.app.fetch_busy():
             self.fetch_btn.configure(text="Fetch %d icons" % len(missing),
                                 command=lambda: self.app.run_fetch(missing, True, False))
             self.fetch_btn.pack(before=self.inv_body, anchor="e", padx=10, pady=(0, 4))
@@ -667,7 +693,3 @@ class BagsTab:
     def redraw_bag_windows(self):
         self.bag_photos.clear()
         self.draw_inventory()
-
-
-def build(app, notebook):
-    return BagsTab(app, notebook).build()

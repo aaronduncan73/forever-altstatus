@@ -1,5 +1,14 @@
 # What's new
 
+## Unreleased
+
+- Behind the scenes: each tab now looks after its own controls, and slow jobs (upgrade
+  searches, loot and artwork downloads, map drawing) can no longer show a result for a character
+  you've moved away from or leave buttons greyed out.
+- Closing the app, switching account or restarting saves pending notes and settings first. If
+  a save fails, the window stays open with your edits and offers Retry save or Discard and
+  close.
+
 ## 1.68.0
 
 - Dungeon maps: the estimated route for Excavation Site: Wetlands follows the recorded walk

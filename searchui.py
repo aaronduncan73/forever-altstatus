@@ -6,7 +6,11 @@ import search as finder
 import tkinter as tk
 from functools import partial
 from tkinter import ttk
-import altgui
+
+try:
+    import gearplan
+except ImportError:
+    gearplan = None
 
 
 class SearchBar:
@@ -19,7 +23,6 @@ class SearchBar:
     def build(self):
         self._build_controls()
         self._build_actions()
-        return self.search_entry,
 
     def _build_controls(self):
         # ---- Search: items, quests, recipes, spells, dungeons, characters --------
@@ -148,7 +151,7 @@ class SearchBar:
         self.app.rich_text(text, parts)
 
     def run_search(self, _event=None):
-        if self.quests_needed() and self.app.planner.get("obj") is None and altgui.gearplan:
+        if self.quests_needed() and self.app.planner.get("obj") is None and gearplan:
             self.app.say("Reading Questie for quest names...")
             self.app.root.update_idletasks()
         self.open_search()
@@ -162,7 +165,3 @@ class SearchBar:
         self.search_entry.focus_set()
         self.search_entry.select_range(0, "end")
         return "break"
-
-
-def build(app, notebook):
-    return SearchBar(app, notebook).build()

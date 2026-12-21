@@ -5,6 +5,7 @@ import journal
 import maplayers
 import strategies
 import theme
+from forever_ui.jobs import Slot
 import tkinter as tk
 from functools import partial
 from strategyui import BossCard, RunNotes, StrategyBar, StrategyPage
@@ -22,6 +23,18 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
     def __init__(self, app, notebook):
         self.app = app
         self.notebook = notebook
+
+    def bind_navigation(self, nav):
+        for table, show in self.dj_clicks:
+            local = table in (self.dj_boss_tab, self.dj_quest_tab)
+            nav.on_click(table, show, new_trail=not local)
+            if local:
+                for key in ("Up", "Down", "Prior", "Next"):
+                    table.tree.bind("<KeyRelease-%s>" % key,
+                                    lambda ev, t=table, cb=show: cb(t.tree.focus())
+                                    if not self.app.nav["open"] and t.tree.focus() else None, add="+")
+            table.tree.bind("<Return>", lambda ev, t=table, cb=show: cb(t.tree.focus())
+                            if t.tree.focus() else None, add="+")
 
     def build(self):
         self._build_index()
@@ -356,7 +369,6 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.dungeon_rows = {}                    # table row -> dungeon entry
         self.dungeon_state = {"dirty": True, "picked": None, "boss": None, "quest": None,
                          "journal": None, "journal_tried": False, "notes": None}
-        self.upgrade_hooks = []                   # called with (who) after Find upgrades
         self.loot_gains = {}                      # itemID -> {who: gain}, from the journal pages
         self.dj_fits = {}                         # dungeon name -> {who: {itemID: gain}}
         self.dj_later = {}                        # ... -> {who: {itemID: (gain, level)}}: wearable later
@@ -373,7 +385,6 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
 
         self.notebook.bind("<<NotebookTabChanged>>", self.dungeon_tab_shown, add="+")
 
-        self.upgrade_hooks.append(self.dungeon_hook)
 
         self.dj_roster.bind("<<ListboxSelect>>", self.on_dj_who)
         self.dj_search.trace_add("write", lambda *_: self.fill_dungeons(True))
@@ -410,6 +421,9 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
 
         self.route_step.bind("<<ComboboxSelected>>", self.select_route_step)
         self.trace_jobs = set()
+        self.loot_search = Slot()
+        self.app.callbacks.on_close(self.loot_search.clear)
+        self.app.callbacks.on_close(self.trace_jobs.clear)
 
         self.strategy_map.bind("<Map>", lambda _: self.app.callbacks.after_idle(self.draw_map))
         self.strategy_map.bind("<Configure>", lambda _: self.app.callbacks.after_idle(self.draw_map))
@@ -445,32 +459,49 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.app.EVERYONE = self.EVERYONE
         self.app.bosses_of = self.bosses_of
         self.app.can_enter = self.can_enter
-        self.app.dj_boss_page = self.dj_boss_page
-        self.app.dj_boss_tab = self.dj_boss_tab
-        self.app.dj_clicks = self.dj_clicks
-        self.app.dj_edit = self.dj_edit
-        self.app.dj_floor = self.dj_floor
-        self.app.dj_over_box = self.dj_over_box
-        self.app.dj_pages = self.dj_pages
-        self.app.dj_quest_tab = self.dj_quest_tab
-        self.app.dj_who = self.dj_who
         self.app.dungeon_list = self.dungeon_list
-        self.app.dungeon_state = self.dungeon_state
+        self.app.reveal_boss = self.reveal_boss
+        self.app.reset_floor_source = self.reset_floor_source
+        self.app.stop_route_edit = lambda: self.dj_edit.set(False)
+        self.app.instance_owner = self.dj_who.get
+        self.app.loaded_journal = lambda: self.dungeon_state.get("journal")
         self.app.faction_of = self.faction_of
         self.app.flush_notes = self.flush_notes
-        self.app.map_state = self.map_state
         self.app.note_entry = self.note_entry
         self.app.notes = self.notes
         self.app.open_dungeon_named = self.open_dungeon_named
         self.app.open_prep = self.open_prep
-        self.app.picked_entry = self.picked_entry
         self.app.rename_loot_rows = self.rename_loot_rows
         self.app.save_notes_soon = self.save_notes_soon
-        self.app.show_bosses = self.show_bosses
-        self.app.show_map = self.show_map
         self.app.sync_dungeon_scores = self.sync_dungeon_scores
         self.app.the_journal = self.the_journal
-        self.app.upgrade_hooks = self.upgrade_hooks
+        self.app.upgrades_finished = self.dungeon_hook
+
+    def reveal_boss(self, entry, boss):
+        if self.picked_entry():
+            names = [b["name"] for b in self.bosses_of(self.picked_entry())]
+            self.dungeon_state["boss"] = boss if boss in names else next(
+                (n for n in names if boss in n or n in boss), None)
+            if self.dungeon_state["boss"]:
+                self.show_bosses(self.picked_entry())
+                self.dj_pages.select(self.dj_boss_page)
+                if self.dj_boss_tab.tree.selection():
+                    self.dj_boss_tab.tree.see(self.dj_boss_tab.tree.selection()[0])
+            else:
+                self.dj_pages.select(self.dj_over_box)
+                self.app.say(f"{boss} is not listed separately in {entry['name']}.")
+
+    def reset_floor_source(self):
+        j = self.dungeon_state.get("journal")
+        if j:
+            self.app.apply_map_prefer(j)
+            e = self.picked_entry()
+            if e:
+                self.map_state["personal"] = None
+                self.map_state["key"] = None
+                self.dj_edit.set(False)
+                self.dj_floor.set("")
+                self.show_map(e)
 
     def dj_text(self, parent, height=10):
         box = ttk.Frame(parent)
@@ -656,6 +687,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
                        self.strategy_bar.attribution)
 
     def reset_dungeons(self):
+        self.loot_search.clear()
         self.app.planner.pop("dungeon_quests", None)
         self.dungeon_state["epoch"] = self.dungeon_state.get("epoch", 0) + 1
         self.dungeon_state["journal_tried"] = False
@@ -703,7 +735,3 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         # Let show_dungeon detect the change and reset the floor and route.
         self.dungeon_state["dirty"] = True
         self.fill_dungeons(True, requested=name)
-
-
-def build(app, notebook):
-    return DungeonTab(app, notebook).build()

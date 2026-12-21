@@ -1,4 +1,5 @@
 """Items controls and actions for one Forever Alt Status window."""
+import altgui
 import altdata
 import theme
 import tkinter as tk
@@ -14,10 +15,23 @@ class ItemsTab:
         self.app = app
         self.notebook = notebook
 
+    def bind_navigation(self, nav):
+        self.item_rows = {}
+        nav.on_click(self.items_tab, lambda iid: self.item_rows.get(iid) and self.app.open_item(self.item_rows[iid]))
+        self.items_tab.context_menu(self.items_menu)
+        self.wowhead_link = nav.wowhead_link
+        nav.empty(lambda show: show(self.items_tab.body, None if self.app.items else "items"))
+
+    def items_menu(self, iid):
+        item = self.item_rows.get(iid)
+        if not item:
+            return []
+        return [("Item details", lambda: self.app.open_item(item)),
+                ("Open on Wowhead", self.wowhead_link(altgui.WOWHEAD_ITEM_PAGE, item))]
+
     def build(self):
         self._build_controls()
         self._build_publish()
-        return self.fill_items, self.group_var, self.items_tab
 
     def _build_controls(self):
         # ---- Items ------------------------------------------------------------
@@ -68,7 +82,6 @@ class ItemsTab:
         self.app.tab(self.notebook, self.items_tab.frame, "items", self.fill_items)
 
         # Interfaces used by the other pages.
-        self.app.items_tab = self.items_tab
 
     def mail_days(self, who, item_id):
         """Fewest days left on that character's mail holding this item."""
@@ -100,7 +113,7 @@ class ItemsTab:
         place = self.where_var.get().lower()
         allowed = set(self.app.visible())
         self.items_tab.clear()
-        self.app.item_rows.clear()
+        self.item_rows.clear()
         picked = []
         for row in self.app.items:
             if row["character"] not in allowed:
@@ -136,7 +149,7 @@ class ItemsTab:
                 who_text = people[0][0] if len(people) == 1 else \
                     ", ".join("%s %d" % kv for kv in people)
                 where = ", ".join(b for b in BUCKETS if b in g["where"])
-                self.app.item_rows[self.items_tab.add(
+                self.item_rows[self.items_tab.add(
                     (g["item"], who_text, where, g["count"], altdata.price_text(g["unit"]),
                      altdata.price_text(g["value"]), seen(g.get("id")), self.days_text(g["left"])),
                     {"Item": g["item"].lower(), "Character": (-len(people), who_text.lower()),
@@ -148,7 +161,7 @@ class ItemsTab:
         else:
             for row in sorted(picked, key=lambda r: (-(r["value"] or 0), r["item"].lower())):
                 left = row["left"]
-                self.app.item_rows[self.items_tab.add(
+                self.item_rows[self.items_tab.add(
                     (row["item"], row["character"], row["where"], row["count"],
                      altdata.price_text(row["unit"]), altdata.price_text(row["value"]), seen(row.get("id")), self.days_text(left)),
                     {"Item": row["item"].lower(), "Character": row["character"].lower(),
@@ -175,7 +188,3 @@ class ItemsTab:
         self.box.focus_set()
         self.box.select_range(0, "end")
         return "break"
-
-
-def build(app, notebook):
-    return ItemsTab(app, notebook).build()

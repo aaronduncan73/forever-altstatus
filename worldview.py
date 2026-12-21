@@ -78,7 +78,7 @@ class WorldView:
         kind, value = target
         if kind == "character":
             self.tab.app.choose_character(value.name, follow=False)
-            self.tab.app.select_row(self.tab.app.chars_tab, value.name)
+            self.tab.app.select_character_row(value.name)
             self.tab.open_world(self.continent, value.name)
         elif kind == "continent":
             self.tab.open_world(value, self.who)
@@ -149,7 +149,7 @@ class WorldView:
             picker.bind("<<ComboboxSelected>>", self.change)
         self.text.window_create("2.0", window=bar, pady=3)
         panel = tk.Frame(self.text, bg=self.text.cget("bg"))
-        self.tab.app.atlas_widgets.extend((bar, panel))
+        self.tab.app.keep_widgets((bar, panel))
         photo = ImageTk.PhotoImage(page.image, master=self.text)
         picture = tk.Label(panel, image=photo, bd=0, highlightthickness=0)
         picture.photo = photo
@@ -186,7 +186,7 @@ class WorldView:
     def places(self, zones, image_line, parts, personal, page):
         if self.continent is None:
             island = zones[2521]
-            self.tab.app.atlas_links[image_line + 1] = lambda: self.choose(("zone", island.mid))
+            self.tab.app.bind_atlas_link(image_line + 1, lambda: self.choose(("zone", island.mid)))
             parts.extend([(island.details(), "atlas"), ("\n", None)])
             parts.append(("Choose a continent or open the island directly.\n", None))
             if personal:
@@ -208,13 +208,13 @@ class WorldView:
             line = 1 + sum(p[0].count("\n") for p in parts)
             for z in sorted(zones.values(), key=lambda z: z.name):
                 if outdoor.ZONES[z.mid][1][0] == self.continent:
-                    self.tab.app.atlas_links[line] = lambda mid=z.mid: self.choose(("zone", mid))
+                    self.tab.app.bind_atlas_link(line, lambda mid=z.mid: self.choose(("zone", mid)))
                     parts.extend([(z.details(), "atlas"),
                                   ("  " + z.status if personal else "", z.status), ("\n", None)])
                     line += 1
                     for area, parent in outdoor.PARENT_MAPS.items():
                         if z.mid == parent:
-                            self.tab.app.atlas_links[line] = lambda name=area: self.tab.open_outdoor(zone=name, who=self.who)
+                            self.tab.app.bind_atlas_link(line, lambda name=area: self.tab.open_outdoor(zone=name, who=self.who))
                             parts.append((f"   ↳ {area} · parent map\n", "atlas"))
                             line += 1
             if page.markers:
@@ -223,7 +223,7 @@ class WorldView:
             for _, _, doors in page.markers:
                 self.door_lines[tuple(doors)] = f"{line}.0"
                 for name, raid in doors:
-                    self.tab.app.atlas_links[line] = lambda n=name, r=raid: self.tab.app.open_dungeon_named(n, r)
+                    self.tab.app.bind_atlas_link(line, lambda n=name, r=raid: self.tab.app.open_dungeon_named(n, r))
                     parts.extend([("◆ ", "raid_door" if raid else "dungeon_door"),
                                   (name + "\n", "atlas")])
                     line += 1

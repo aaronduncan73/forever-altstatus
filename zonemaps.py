@@ -14,6 +14,11 @@ import travel
 from tkinter import ttk
 import altgui
 
+try:
+    import gearplan
+except ImportError:
+    gearplan = None
+
 
 class ZoneMaps:
     """ZonesTab operations on the same window-owned state."""
@@ -119,7 +124,7 @@ class ZoneMaps:
             value = options[key].get()
             maplayers.set_layer(self.app.settings, kind, key, value)
             if kind == "instance" and key == "route" and not value:
-                self.app.dj_edit.set(False)
+                self.app.stop_route_edit()
             self.app.persist_settings()
             redraw()
 
@@ -177,16 +182,7 @@ class ZoneMaps:
     def set_map_prefer(self, value):
         self.app.settings["map_prefer"] = value
         self.app.persist_settings()
-        j = self.app.dungeon_state.get("journal")
-        if j:
-            self.apply_map_prefer(j)
-            e = self.app.picked_entry()
-            if e:
-                self.app.map_state["personal"] = None
-                self.app.map_state["key"] = None
-                self.app.dj_edit.set(False)
-                self.app.dj_floor.set("")
-                self.app.show_map(e)
+        self.app.reset_floor_source()
 
     def terrain_ready(self, addons):
         import outdoor
@@ -203,7 +199,7 @@ class ZoneMaps:
         import travel
         if not om:
             return 0
-        side = 2 if row.get("race") in altgui.gearplan.HORDE_RACES else 1
+        side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
         if start is None:
             return 0
         nets = travel.walknets(addons)
@@ -239,7 +235,7 @@ class ZoneMaps:
     def outdoor_journey(self, om, addons, who, goal, instance, parts, row, origin):
         """Add the way for `who` to reach goal to parts; returns (journey, side)."""
         import travel
-        side = 2 if row.get("race") in altgui.gearplan.HORDE_RACES else 1
+        side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
         level = row.get("level") or 1
         nets = travel.walknets(addons)
         start, start_label = origin

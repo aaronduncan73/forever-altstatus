@@ -34,7 +34,7 @@ class QuestVisit(unittest.TestCase):
         self.log = {6609}
         self.progress = {6609: 1}
         origin = travel.OpenMap(None).find("Menethil Harbor")
-        self.app = SimpleNamespace(root=root, main_split=split, planner={}, loaded={}, zone_state={},
+        self.app = SimpleNamespace(root=root, main_split=split, planner={}, loaded={}, loaded_zone_reader=lambda: None,
                                    by_name={"Ada": dict(level=35, race="Human"), "Bram": dict(level=35)},
                                    quest_logs={"Ada": self.log, "Bram": {6607}},
                                    quest_progress={"Ada": self.progress}, quest_spots={}, positions={},
@@ -47,7 +47,7 @@ class QuestVisit(unittest.TestCase):
         panel.atlas_links = {}
         self.addCleanup(panel.close_drawer)
         self.app.open_quest = panel.open_quest
-        self.app.atlas_widgets = panel.atlas_widgets
+        self.app.editing_form = panel.editing_form
         self.app.nav = panel.nav
         self.setup_records()
 
@@ -80,7 +80,7 @@ class QuestVisit(unittest.TestCase):
     def open(self, who="Ada", qid=6607):
         self.panel.open_quest(qid, who=who)
         self.app.root.update_idletasks()
-        return self.app.atlas_widgets[-1]
+        return self.panel.atlas_widgets[-1]
 
     def finish(self):
         work, ready = self.queue.pop(0)
@@ -103,7 +103,7 @@ class QuestVisit(unittest.TestCase):
         card.planner()
         self.assertIn("Menethil Harbor", self.panel.drawer_text.get("1.0", "end"))
         self.panel.drawer_back()
-        self.assertEqual(self.app.atlas_widgets[-1].choice.leg, 1)
+        self.assertEqual(self.panel.atlas_widgets[-1].choice.leg, 1)
 
     def test_unknown_origin_missing_art_and_manual_start(self):
         self.app.journey_position = lambda who: None
@@ -155,7 +155,7 @@ class QuestVisit(unittest.TestCase):
         self.assertIn(selected.name, text)
         self.assertIn(duration(card.route["seconds"]), text)
         self.panel.drawer_back()
-        restored = self.app.atlas_widgets[-1]
+        restored = self.panel.atlas_widgets[-1]
         self.queue[:] = self.queue[-1:]
         self.finish()
         self.assertEqual(restored.destination.place, selected)

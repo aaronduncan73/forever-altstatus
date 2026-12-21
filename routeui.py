@@ -121,7 +121,7 @@ def role_picker(app, text, selected, changed):
     text.configure(state="normal")
     text.window_create("2.0", window=box, pady=4)
     text.configure(state="disabled")
-    app.atlas_widgets.append(box)
+    app.keep_widget(box)
 
 
 class Levelling:
@@ -258,8 +258,3 @@ class Levelling:
                 level, following, place = forecast
                 self.parts.append((f"After hand-in · level {level}, step {following.index} · "
                                    f"{place.zone} · {travel(place.hub)}\n", "gain"))
-
-
-def build(app, notebook):
-    from routepanel import RoutePanel
-    return RoutePanel(app, notebook).build()

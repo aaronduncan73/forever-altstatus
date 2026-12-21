@@ -6,6 +6,11 @@ import theme
 import tkinter as tk
 import altgui
 
+try:
+    import gearplan
+except ImportError:
+    gearplan = None
+
 
 class _MapPicks:
     """Resolve saved choices lazily so a refresh sees the latest notes."""
@@ -48,7 +53,8 @@ class DungeonIndex:
     def store_notes(self, data):
         if self.dungeon_state.get("notes_blocked"):
             raise OSError(self.dungeon_state["notes_blocked"] + " Reopen after repair.")
-        journal.save_notes(altgui.HERE, data)
+        if journal.save_notes(altgui.HERE, data) is False:
+            raise OSError("The notes writer did not confirm the save.")
 
     def note_entry(self, name):
         return self.notes().setdefault(name, {})
@@ -91,7 +97,7 @@ class DungeonIndex:
         self.dungeon_state["saving"] = None
         try:
             self.store_notes(self.notes())
-        except OSError as err:
+        except (OSError, ValueError, TypeError, RecursionError) as err:
             # The edits stay in memory and are tried again on the next change
             # or when the window closes.
             errlog.note()
@@ -108,13 +114,14 @@ class DungeonIndex:
     def flush_notes(self):
         """Save a note being typed straight away (closing, Refresh).
         -> False if it couldn't be saved (the edits are still in memory)."""
-        if self.dungeon_state.get("carried"):
-            return True
         try:
             self.save_strategy()
             self.run_notes.save()
         except tk.TclError:
-            pass
+            errlog.note()
+            self.dungeon_state["unsaved"] = True
+            self.app.track_save("dungeon notes", None, lambda _: self.flush_notes(), False)
+            return False
         pending = self.dungeon_state.get("saving")
         if pending:
             try:
@@ -151,17 +158,17 @@ class DungeonIndex:
         return out
 
     def faction_of(self, who):
-        return "H" if (self.app.by_name.get(who) or {}).get("race") in altgui.gearplan.HORDE_RACES else "A"
+        return "H" if (self.app.by_name.get(who) or {}).get("race") in gearplan.HORDE_RACES else "A"
 
     def can_enter(self, e, who):
-        blocked = altgui.gearplan.ALLIANCE_ONLY if self.faction_of(who) == "H" else altgui.gearplan.HORDE_ONLY
+        blocked = gearplan.ALLIANCE_ONLY if self.faction_of(who) == "H" else gearplan.HORDE_ONLY
         return e["key"] not in blocked
 
     def standing_for(self, e, who):
         row = self.app.by_name.get(who) or {}
         if not row or not self.can_enter(e, who):
             return None
-        return altgui.gearplan.in_range(e["levels"], row["level"])
+        return gearplan.in_range(e["levels"], row["level"])
 
     def dj_people(self):
         """The characters the pages are for: the one picked in For:, or

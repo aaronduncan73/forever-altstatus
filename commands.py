@@ -30,10 +30,10 @@ class Registry:
             self.root.bind(key, lambda event, name=id: self.run(name))
         return action
 
-    def run(self, id):
+    def run(self, id, *args):
         action = self.actions.get(id)
         if action and action.enabled():
-            return action.handler()
+            return action.handler(*args)
 
     def clear(self, menu):
         for id in self.menus.pop(menu, []):

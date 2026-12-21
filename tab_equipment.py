@@ -4,6 +4,7 @@ import errlog
 import os
 import theme
 import threading
+from forever_ui.jobs import Slot
 import time
 import tkinter as tk
 import widgets
@@ -11,6 +12,31 @@ from altdata import (
     BOTTOM_SLOTS, DOLL_BG, DOLL_DIM, LEFT_SLOTS, QUALITY, RIGHT_SLOTS, SLOT_NAMES, _game_dir)
 from tkinter import ttk
 import altgui
+
+try:
+    import gearplan
+except ImportError:
+    gearplan = None
+
+try:
+    import armory
+except ImportError:
+    armory = None
+
+try:
+    import wowhead
+except ImportError:
+    wowhead = None
+
+try:
+    from PIL import ImageTk
+except ImportError:
+    ImageTk = None
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
 from gearcompare import GearComparison
 from gearresults import GearResults
 
@@ -23,6 +49,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.notebook = notebook
 
     def build(self):
+        self.target = None
         self._build_character()
         self._build_filters()
         self._build_portrait()
@@ -31,7 +58,6 @@ class EquipmentTab(GearComparison, GearResults):
         self._build_weights()
         self._build_selection()
         self._build_publish()
-        return self.load_roles, self.open_preferences, self.preferences, self.save_preferences, self.save_role
 
     def _build_character(self):
         # ---- Equipment --------------------------------------------------------
@@ -137,14 +163,15 @@ class EquipmentTab(GearComparison, GearResults):
         self.grid.pack(fill="both", expand=True, padx=12, pady=(0, 12))
 
         # ---- icons and tooltips, if the cache has been filled -----------------
-        self.art = {"cache": altgui.wowhead.load_cache() if altgui.wowhead else {}}
-        self.fetching = {"busy": False}       # one Wowhead fetch at a time
+        self.art = {"cache": wowhead.load_cache() if wowhead else {}}
+        self.upgrades = Slot()
+        self.app.callbacks.on_close(self.upgrades.clear)
         self.photos = {}                      # item_id -> PhotoImage, kept from the GC
 
         # ---- the character's picture, from Blizzard's armory ------------------
         self.portraits = {"photo": {}, "busy": set(), "tried": set(), "failed": {}}
         self.portrait_var = tk.BooleanVar(value=bool(self.app.settings.get("portraits", True)))
-        self.region = altgui.armory.region_from_config(_game_dir(self.app.sv_dir)) if altgui.armory else "us"
+        self.region = armory.region_from_config(_game_dir(self.app.sv_dir)) if armory else "us"
 
         self.PORTRAIT_FILL = 0.82
         self.ARMORY_MIN_LEVEL = 10                # Blizzard's armory skips lower levels
@@ -155,17 +182,17 @@ class EquipmentTab(GearComparison, GearResults):
 
     def _build_results(self):
         # Two tables under the role picker: each upgrade, and where to go for them.
-        self.upgrade_tab = self.app.Table("Upgrades", ("Slot", "Upgrade", "Req", "Gain", "2nd role", "Source",
+        self._upgrade_table = self.app.Table("Upgrades", ("Slot", "Upgrade", "Req", "Gain", "2nd role", "Source",
                                          "Replaces"),
                             (62, 120, 34, 46, 56, 130, 90), {"Req", "Gain", "2nd role"},
                             parent=self.upgrade_split,
                             stretch=("Upgrade", "Source", "Replaces"))
-        self.upgrade_tab.minimums(Req="60", Gain="+123.4")
+        self._upgrade_table.minimums(Req="60", Gain="+123.4")
         self.places_tab = self.app.Table("Where to go", ("Where to go", "Type", "Levels", "Upgrades",
                                            "Total gain"),
                            (160, 60, 75, 62, 70), {"Upgrades", "Total gain"},
                            parent=self.upgrade_split)
-        self.upgrade_split.add(self.upgrade_tab.frame, weight=3)
+        self.upgrade_split.add(self._upgrade_table.frame, weight=3)
         self.upgrade_split.add(self.places_tab.frame, weight=2)
         # Pick a place and this says why it's worth going: each upgrade there,
         # what drops it or which quest gives it, and the quest XP on offer.
@@ -179,7 +206,7 @@ class EquipmentTab(GearComparison, GearResults):
         place_bar.pack(side="right", fill="y")
         # (no longer shown: a place's details open in the details panel instead)
         self.place_rows = {}                      # Where to go row -> place
-        self.upgrade_tab.footer.pack_forget()
+        self._upgrade_table.footer.pack_forget()
         self.app.add_help(self.equip_frame, "Upgrades",
                  "Gain is in points from the role's stat weights, compared with what is worn now "
                  "(the weaker ring or trinket). Click a row for its details in the panel on the "
@@ -222,22 +249,22 @@ class EquipmentTab(GearComparison, GearResults):
                       "sd_holy", "hit", "crit", "shit", "scrit", "mp5",
                       "def", "dodge", "parry", "block", "blockval"]
 
-        self.upgrade_tab.tree.configure(selectmode="extended")   # Ctrl/Shift-click several
+        self._upgrade_table.tree.configure(selectmode="extended")   # Ctrl/Shift-click several
         self.compare_windows = []
 
-        self.upgrade_tab.tree.bind("<Motion>", self.upgrade_hover)
-        self.upgrade_tab.tree.bind("<Leave>", self.upgrade_leave)
+        self._upgrade_table.tree.bind("<Motion>", self.upgrade_hover)
+        self._upgrade_table.tree.bind("<Leave>", self.upgrade_leave)
 
     def _build_weights(self):
-        self.upgrade_tab.tree.bind("<Double-1>", self.upgrade_open)
-        self.upgrade_tab.tree.bind("<Return>", self.upgrade_open)
+        self._upgrade_table.tree.bind("<Double-1>", self.upgrade_open)
+        self._upgrade_table.tree.bind("<Return>", self.upgrade_open)
         self.compare_button.configure(command=self.compare_selected)
 
         # ---- stat weights: change how upgrades are scored, per class and role ---
         self.WEIGHT_EXTRA = {"dps_main": "Main-hand DPS", "dps_off": "Off-hand DPS",
                         "dps_two": "Two-hand DPS", "dps_ranged": "Ranged DPS",
                         "school": "School Spell Power"}
-        self.custom_weights = {"saved": altgui.gearplan.load_custom_weights(altgui.HERE) if altgui.gearplan else {}}
+        self.custom_weights = {"saved": gearplan.load_custom_weights(altgui.HERE) if gearplan else {}}
 
         self.weights_button.configure(command=self.open_weights)
 
@@ -261,7 +288,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.app.snapshot.register_cache(self.planner["results"])
 
     def _build_publish(self):
-        self.app.tab(self.notebook, self.equip_frame, "equipment", self.fill_equipment)
+        self.app.tab(self.notebook, self.equip_frame, "equipment", self.fill_equipment, select=self.open_equipment)
         self.app.commands.add("gear-sets", "Gear sets", lambda: self.app.open_sets(self.app.detail_who()),
                               aliases=("sets",), enabled=lambda: bool(self.app.detail_who()))
         self.app.commands.add("gear-preferences", "Preferences", lambda: self.open_preferences(self.app.detail_who()),
@@ -270,38 +297,113 @@ class EquipmentTab(GearComparison, GearResults):
         # Interfaces used by the other pages.
         self.app.STAT_NAMES = self.STAT_NAMES
         self.app.art = self.art
-        self.app.chooser = self.chooser
         self.app.compare_selected = self.compare_selected
         self.app.compare_view = self.compare_view
-        self.app.compare_windows = self.compare_windows
-        self.app.doll_shown = self.doll_shown
-        self.app.draw_doll = self.draw_doll
-        self.app.equip_frame = self.equip_frame
-        self.app.fetching = self.fetching
+        self.app.upgrade_selection = self.upgrade_selection
         self.app.fill_equipment = self.fill_equipment
         self.app.find_upgrades = self.find_upgrades
         self.app.levels_ahead = self.levels_ahead
         self.app.load_raw_roles = self.load_raw_roles
         self.app.logout_time = self.logout_time
-        self.app.open_place = self.open_place
-        self.app.photos = self.photos
         self.app.picked_character = self.picked_character
-        self.app.place_rows = self.place_rows
-        self.app.place_text = self.place_text
-        self.app.places_tab = self.places_tab
         self.app.planner = self.planner
         self.app.portrait_var = self.portrait_var
         self.app.role_for = self.role_for
-        self.app.show_character = self.show_character
-        self.app.show_place_details = self.show_place_details
         self.app.source_text = self.source_text
         self.app.toggle_portraits = self.toggle_portraits
-        self.app.upgrade_details = self.upgrade_details
-        self.app.upgrade_lines = self.upgrade_lines
-        self.app.upgrade_tab = self.upgrade_tab
         self.app.wrap_roles = self.wrap_roles
         self.app.wrap_sources = self.wrap_sources
         self.app.write_roles = self.write_roles
+
+        self.app.equipment_icons = self.refresh_icons
+        self.app.clear_equipment_icons = self.photos.clear
+        self.app.in_equipment = lambda: self.notebook.select() == str(self.equip_frame)
+
+    def refresh_icons(self, arrivals):
+        doll_stale = False
+        for item in arrivals:
+            if item in self.photos and self.photos[item] is None:
+                self.photos.pop(item)
+                doll_stale = True
+        for win in list(self.compare_windows):
+            if win.winfo_exists():
+                win.draw()
+            else:
+                self.compare_windows.remove(win)
+        # The paper doll too, if it is showing an item that just arrived.
+        if doll_stale and self.doll_shown["name"]:
+            self.draw_doll(self.doll_shown["name"])
+
+    def bind_navigation(self, nav):
+        self.app.style_text(self.place_text)
+        nav.visit(self.equip_frame, self.visit)
+        self.wowhead_link = nav.wowhead_link
+        on_click = nav.on_click
+        on_click(self._upgrade_table, self.open_upgrade)
+        on_click(self.places_tab, self.open_place_row)
+        self._upgrade_table.context_menu(self.upgrade_menu)
+        self.places_tab.context_menu(lambda iid: [("Details", self.open_place)]
+                                     if iid in self.place_rows else [])
+
+    def visit(self, who):
+        if who and who != self.app.focus["equip"]:
+            self.app.select_in(self.chooser, who)
+            self.show_character(who)
+
+    def open_equipment(self, owner=None, item_id=None):
+        if owner is None:
+            return self.notebook.select(self.equip_frame)
+        who = self.app.reveal_owner(owner)
+        if who is None:
+            return
+        self.target = (who, item_id) if item_id is not None else None
+        self.app.choose_character(who)
+        self.notebook.select(self.equip_frame)
+        self.app.select_in(self.chooser, who)
+        self.show_character(who)
+        if self.target and self.upgrades.owner is None and self.app.auto_var.get():
+            self.find_upgrades(who)
+
+    def open_upgrade(self, iid):
+        if iid not in self.upgrade_details:
+            return
+        r, _notes, sources, _rep, _pct = self.upgrade_details[iid]
+        who = self.picked_character()
+        item = r["item"]
+        text = self.app.detail_window(("upgrade", who, iid), self.app.item_name(item),
+                             lambda: self.open_upgrade(iid))
+        if text is None:
+            return
+        text.tag_configure("q", foreground=self.app.item_colour(item), font=theme.font(3, True))
+        lines = self.upgrade_lines(iid)[:-1]          # all but the double-click hint
+        parts = [(lines[0] + "\n", "q")]
+        for line in lines[1:]:
+            parts.append((line + "\n", "sub" if line == "From:" else ""))
+        quests = [s for s in sources if s.get("kind") == "quest" and s.get("id")]
+        if quests:
+            parts.append(("\nQuest details: ", "dim"))
+            for n, s in enumerate(quests):
+                parts.append((", " if n else "", ""))
+                parts.append((s.get("name") or "quest %d" % s["id"], "", ("quest", s["id"])))
+            parts.append(("\n", ""))
+        parts += [("\n", ""), ("Compare with what is worn", "", ("compare", iid)),
+                  ("     ", ""), ("Open on Wowhead", "", ("url", altgui.WOWHEAD_ITEM_PAGE % item)),
+                  ("\n(Wowhead's View in 3D button shows what it looks like)", "dim")]
+        self.app.rich_text(text, parts)
+        self.app.add_item_picture(text, item, ("upgrade", who, iid))
+
+    def open_place_row(self, iid):
+        p, who = self.place_rows.get(iid), self.picked_character()
+        if p and who:
+            self.show_place_details(p, who)
+
+    def upgrade_menu(self, iid):
+        if iid not in self.upgrade_details:
+            return []
+        item = self.upgrade_details[iid][0]["item"]
+        return [("Item details", lambda: self.app.open_item(item)),
+                ("Compare with what is worn", self.compare_selected),
+                ("Open on Wowhead", self.wowhead_link(altgui.WOWHEAD_ITEM_PAGE, item))]
 
     def place_divider(self, total):
         """Give larger text more space without overriding a saved sash."""
@@ -309,16 +411,16 @@ class EquipmentTab(GearComparison, GearResults):
         self.equip_split.sashpos(0, max(360, min(self.doll.winfo_reqwidth(), total - room)))
 
     def icon_for(self, item_id):
-        if not (altgui.wowhead and altgui.ImageTk):
+        if not (wowhead and ImageTk):
             return None
         if item_id in self.photos:
             return self.photos[item_id]
-        path = altgui.wowhead.icon_file(item_id, self.art["cache"])
+        path = wowhead.icon_file(item_id, self.art["cache"])
         photo = None
         if path:
             try:
-                photo = altgui.ImageTk.PhotoImage(
-                    altgui.Image.open(path).resize((30, 30), altgui.Image.LANCZOS))
+                photo = ImageTk.PhotoImage(
+                    Image.open(path).resize((30, 30), Image.LANCZOS))
             except Exception:
                 errlog.note()
                 photo = None
@@ -388,7 +490,7 @@ class EquipmentTab(GearComparison, GearResults):
         """The character's armory picture, trimmed to the figure and scaled
         to `height`, on the doll's background. None if there isn't one."""
         full = (self.app.equipment.get(name) or {}).get("full")
-        path = altgui.armory.cached(full) if (altgui.armory and full) else None
+        path = armory.cached(full) if (armory and full) else None
         if not path:
             return None
         key = (path, os.path.getmtime(path), height, width)
@@ -396,8 +498,8 @@ class EquipmentTab(GearComparison, GearResults):
             return self.portraits["photo"][key]
         photo = None
         try:
-            if altgui.Image and altgui.ImageTk:
-                img = altgui.Image.open(path).convert("RGBA")
+            if Image and ImageTk:
+                img = Image.open(path).convert("RGBA")
                 # One scale for everyone, from the armory's canvas (the same
                 # size for every character), so a gnome stands shorter than
                 # a human and nobody grows or shrinks with their gear's names.
@@ -409,9 +511,9 @@ class EquipmentTab(GearComparison, GearResults):
                 # Only an unusually tall or wide figure is shrunk to fit.
                 scale = min(scale, height / img.height, width / img.width)
                 img = img.resize((max(1, int(img.width * scale)),
-                                  max(1, int(img.height * scale))), altgui.Image.LANCZOS)
-                back = altgui.Image.new("RGBA", img.size, DOLL_BG)
-                photo = altgui.ImageTk.PhotoImage(altgui.Image.alpha_composite(back, img).convert("RGB"))
+                                  max(1, int(img.height * scale))), Image.LANCZOS)
+                back = Image.new("RGBA", img.size, DOLL_BG)
+                photo = ImageTk.PhotoImage(Image.alpha_composite(back, img).convert("RGB"))
             else:
                 photo = tk.PhotoImage(file=path)
                 step = max(1, -(-photo.height() // height), -(-photo.width() // width))
@@ -428,10 +530,10 @@ class EquipmentTab(GearComparison, GearResults):
         logged out since the saved one (or there is none); redraw the doll
         when it arrives."""
         full = (self.app.equipment.get(name) or {}).get("full")
-        if not (altgui.armory and full and self.portrait_var.get()) or name in self.portraits["busy"]:
+        if not (armory and full and self.portrait_var.get()) or name in self.portraits["busy"]:
             return
         if not force and (name in self.portraits["tried"]
-                          or not altgui.armory.stale(full, self.logout_time(name))):
+                          or not armory.stale(full, self.logout_time(name))):
             return
         self.portraits["busy"].add(name)
         self.portraits["tried"].add(name)
@@ -439,18 +541,20 @@ class EquipmentTab(GearComparison, GearResults):
 
         def work():
             try:
-                altgui.armory.fetch(full, self.region)
+                armory.fetch(full, self.region)
                 err = None
             except LookupError as problem:          # no page or picture
                 err = problem
             except Exception as problem:            # offline, ...
                 errlog.note()
                 err = problem
-            self.app.callbacks.after(0, lambda: done(err))
+            self.app.callbacks.post(lambda: done(err))
 
         def done(err):
             self.portraits["busy"].discard(name)
             if epoch != self.app.snapshot.epoch:
+                if self.picked_character() == name:
+                    self.show_character(name)
                 return
             if err is None:
                 self.portraits["failed"].pop(name, None)
@@ -460,7 +564,7 @@ class EquipmentTab(GearComparison, GearResults):
                 self.portraits["failed"][name] = str(err)
                 if self.doll_shown["name"] == name:
                     self.draw_doll(name)
-                if force:
+                if force and self.picked_character() == name:
                     self.app.say("No armory picture for %s." % name, [str(err)])
         threading.Thread(target=work, daemon=True).start()
 
@@ -472,13 +576,13 @@ class EquipmentTab(GearComparison, GearResults):
         full = self.app.equipment[name]["full"]
         label = tk.Label(parent, image=photo, bg=DOLL_BG, bd=0, cursor="hand2")
         label.image = photo
-        drawn = os.path.getmtime(altgui.armory.cached(full))
+        drawn = os.path.getmtime(armory.cached(full))
         self.app.bind_tip(label, [name, "As the armory drew them %s ago"
                          % altstatus.dur(max(0, time.time() - drawn)),
                          "Click to open their armory page",
                          "Right-click to download it again"], theme.class_colour(
                              self.app.by_name[name]["class"]))
-        url = altgui.armory.page_url(full, self.region)
+        url = armory.page_url(full, self.region)
         label.bind("<ButtonRelease-1>", lambda e: (self.app.hide_tip(), self.app.open_link(("url", url))))
 
         def menu(event):
@@ -500,7 +604,17 @@ class EquipmentTab(GearComparison, GearResults):
         if self.doll_shown["name"]:
             self.show_character(self.doll_shown["name"])
 
+    def upgrade_selection(self, who):
+        request = self.upgrades.owner
+        if request and request.who != who:
+            self.upgrades.clear()
+            self.app.callbacks.cancel("zone-upgrades")
+            self.upgrade_button.state(["!disabled"])
+            self.app.release_zone_upgrade()
+
     def show_character(self, name):
+        if self.target and self.target[0] != name:
+            self.target = None
         self.app.focus["equip"] = name
         self.draw_doll(name)
         if self.app.by_name.get(name):
@@ -510,7 +624,7 @@ class EquipmentTab(GearComparison, GearResults):
         gear = self.app.equipment.get(name) or {"slots": {}}
         missing = [item["item_id"] for item in gear["slots"].values()
                    if item and self.icon_for(item["item_id"]) is None]
-        if missing and altgui.wowhead and altgui.ImageTk and self.app.auto_var.get() \
+        if missing and wowhead and ImageTk and self.app.auto_var.get() \
                 and name not in self.doll_shown["fetched"]:
             self.doll_shown["fetched"].add(name)
             self.app.run_fetch(missing, True, False)
@@ -536,7 +650,7 @@ class EquipmentTab(GearComparison, GearResults):
         when = ("online now" if row.get("online") else
                 "as of their logout %s ago" % altstatus.dur(row["offline_seconds"]))
         summary = ""
-        if altgui.gearplan:
+        if gearplan:
             import gearprefs
             summary = gearprefs.summary(self.preferences(name), row["class"], row["level"])
         self.subheading.configure(text="   ".join(bits) + ("\n" + summary if summary else "") + "\n" + when,
@@ -551,8 +665,8 @@ class EquipmentTab(GearComparison, GearResults):
         self.grid.columnconfigure(3, weight=1)
         self.grid.columnconfigure(4, weight=0)
         # The picture is fitted in last, to whatever room the gear leaves.
-        picture = self.full_name(name) and self.portrait_var.get() and altgui.armory and \
-            altgui.armory.cached(self.full_name(name))
+        picture = self.full_name(name) and self.portrait_var.get() and armory and \
+            armory.cached(self.full_name(name))
         # A fixed row height keeps the two columns level even though only some
         # rows carry an enchant line.
         for line in range(len(LEFT_SLOTS)):
@@ -599,9 +713,7 @@ class EquipmentTab(GearComparison, GearResults):
                     self.app.open_sets(name, replace=True)
 
     def fill_equipment(self):
-        if self.fetching.pop("cancelled_upgrade", False):
-            self.upgrade_button.state(["!disabled"])
-            self.app.zone_button.state(["!disabled"])
+        self.upgrade_selection(self.app.current_character())
         picked = self.chooser.curselection()
         current = self.app.current_character() or (self.chooser.get(picked[0]) if picked else None)
         self.chooser.delete(0, "end")
@@ -619,11 +731,20 @@ class EquipmentTab(GearComparison, GearResults):
                 child.destroy()
             self.heading.configure(text="")
             self.subheading.configure(text="No characters selected.")
+            self.app.focus["equip"] = self.target = None
+            self._upgrade_table.clear()
+            self.upgrade_details.clear()
+            self.places_tab.clear()
+            self.place_rows.clear()
+            self.app.rich_text(self.place_text, [])
+            self.upgrade_note.configure(text="")
 
     def reset_planner(self):
-        if self.fetching.pop("upgrade", None) is not None:
-            self.fetching["busy"] = False
-            self.fetching["cancelled_upgrade"] = True
+        self.upgrade_selection(None)
+        self.target = None
+        self.portraits["tried"].clear()
+        self.portraits["failed"].clear()
+        self.portraits["photo"].clear()
         self.planner.update(obj=None, catalog=None)
         self.planner.pop("nearby", None)
         self.planner.pop("rank_hints", None)
@@ -646,7 +767,7 @@ class EquipmentTab(GearComparison, GearResults):
                 self.grid.columnconfigure(2, minsize=max(220, room) // 2 + 8)
                 tile.grid(row=0, column=2, rowspan=len(LEFT_SLOTS), padx=4, sticky="s")
                 make_room()
-        elif self.portrait_var.get() and altgui.armory and self.full_name(name):
+        elif self.portrait_var.get() and armory and self.full_name(name):
             # Say why there's no picture rather than leave a silent gap.
             if row["level"] < self.ARMORY_MIN_LEVEL:
                 why = "No armory picture yet:\nthe armory shows\ncharacters from\nlevel %d" \
@@ -667,7 +788,3 @@ class EquipmentTab(GearComparison, GearResults):
                                     self.portraits["failed"][name],
                                     "Right-click to try again"])
                     note.bind("<Button-3>", lambda e: self.fetch_portrait(name, force=True))
-
-
-def build(app, notebook):
-    return EquipmentTab(app, notebook).build()

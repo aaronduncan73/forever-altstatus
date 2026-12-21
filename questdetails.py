@@ -1,6 +1,11 @@
 """Quest details for the DetailsPanel controller."""
 from collections import defaultdict
 import altgui
+
+try:
+    import gearplan
+except ImportError:
+    gearplan = None
 import errlog
 import questcard
 import queststops
@@ -67,10 +72,10 @@ class QuestDetails:
                           "isn't known.\n" % who, "dim"))
         elif who and quest_id in in_log:
             parts.append(("In %s's quest log.\n" % who, "gain"))
-        elif who and row and self.app.zone_state.get("obj") is not None:
-            base = self.app.zone_state["obj"].base_xp.get(quest_id)
+        elif who and row and self.app.loaded_zone_reader() is not None:
+            base = self.app.loaded_zone_reader().base_xp.get(quest_id)
             if base:
-                xp = altgui.gearplan.quest_xp(base[1], base[0] or q["level"],
+                xp = gearplan.quest_xp(base[1], base[0] or q["level"],
                                        max(row["level"], q["req"]))
                 if xp:
                     parts.append(("Worth %s XP to %s at level %d\n"

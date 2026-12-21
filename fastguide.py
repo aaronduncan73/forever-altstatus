@@ -58,7 +58,7 @@ class Guide:
         self.choice = choice
         self.row = app.by_name[who]
         self.progress = progress(app, who, self.row)
-        self.reader = app.zone_state["obj"]
+        self.reader = app.loaded_zone_reader()
         self.context = (app.prof_rows.get(who), app.reps.get(who), self.row.get("known_spells"), app.factions)
         self.view = self.reader.route_view(self.progress.active, *self.context)
         self.zones = {outdoor.zone_id(name): key for key, name in self.view.zones.items()

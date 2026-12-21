@@ -6,6 +6,21 @@ from altdata import DOLL_BG, DOLL_DIM, DUNGEON_HUBS, QUALITY, SKILL_NAMES, WEAPO
 from tkinter import ttk
 import altgui
 
+try:
+    import gearplan
+except ImportError:
+    gearplan = None
+
+try:
+    import wowhead
+except ImportError:
+    wowhead = None
+
+try:
+    from PIL import ImageTk
+except ImportError:
+    ImageTk = None
+
 
 class GearComparison:
     """EquipmentTab operations on the same window-owned state."""
@@ -55,7 +70,7 @@ class GearComparison:
         return self.write_roles(raw)
 
     def open_preferences(self, who):
-        if not altgui.gearplan or who not in self.app.by_name:
+        if not gearplan or who not in self.app.by_name:
             return
         import gearprefs
         owner = self.app.char_key(who)
@@ -75,15 +90,15 @@ class GearComparison:
             self.app.close_drawer()
             if self.picked_character() == who:
                 self.show_character(who)
-            if checked and not self.fetching["busy"]:
+            if checked and self.upgrades.owner is None:
                 self.find_upgrades(who)
 
         row = self.app.by_name[who]
         self.app.rich_text(text, [("Preferences for %s\n" % who, "head"),
                          ("Prefer keeps %.0f%% of the gain for other items. Strict hides them. "
                           "Leave types unticked for any type. Off hand applies with a one-hander.\n"
-                          % (100 * altgui.gearplan.PREFERENCE_FACTOR), "dim")])
-        self.app.atlas_widgets.extend(gearprefs.panel(text, self.preferences(who), row["class"], row["level"],
+                          % (100 * gearplan.PREFERENCE_FACTOR), "dim")])
+        self.app.keep_widgets(gearprefs.panel(text, self.preferences(who), row["class"], row["level"],
                                             apply_rules))
 
     def picked_character(self):
@@ -175,15 +190,15 @@ class GearComparison:
 
     def role_for(self, who, cls):
         """The role picked for this character, else the class default."""
-        roles = altgui.gearplan.roles_for(cls)
+        roles = gearplan.roles_for(cls)
         role = self.load_roles().get(who)
-        return role if role in roles else altgui.gearplan.DEFAULT_ROLE.get(cls, roles[0])
+        return role if role in roles else gearplan.DEFAULT_ROLE.get(cls, roles[0])
 
     def role2_for(self, who, cls):
         """The second role picked for this character (e.g. Restoration next to
         Elemental), or None."""
         role = (self.load_roles().get("_second") or {}).get(who)
-        return role if role in altgui.gearplan.roles_for(cls) and role != self.role_for(who, cls) \
+        return role if role in gearplan.roles_for(cls) and role != self.role_for(who, cls) \
             else None
 
     def upgrade_lines(self, iid):
@@ -220,7 +235,7 @@ class GearComparison:
         return lines
 
     def upgrade_hover(self, event):
-        iid = self.upgrade_tab.tree.identify_row(event.y)
+        iid = self._upgrade_table.tree.identify_row(event.y)
         if iid == self.hover["row"]:
             return
         self.hover["row"] = iid
@@ -236,7 +251,7 @@ class GearComparison:
         self.app.hide_tip()
 
     def upgrade_open(self, _event=None):
-        picked = self.upgrade_tab.tree.focus()
+        picked = self._upgrade_table.tree.focus()
         if picked in self.upgrade_details:
             import webbrowser
             webbrowser.open(altgui.WOWHEAD_ITEM_PAGE % self.upgrade_details[picked][0]["item"])
@@ -246,7 +261,7 @@ class GearComparison:
         column per item, equipped first, stat by stat. One or two upgrades
         for one slot fit in the details panel; more get a window."""
         if picked is None:              # from the button: a fresh start in the panel
-            picked = [i for i in self.upgrade_tab.tree.selection() if i in self.upgrade_details]
+            picked = [i for i in self._upgrade_table.tree.selection() if i in self.upgrade_details]
             self.app.nav["stack"].clear()
         picked = [i for i in picked if i in self.upgrade_details]
         if not picked:
@@ -290,14 +305,14 @@ class GearComparison:
         return ComparisonGrid(self).run(who, columns, key, reopen, role, intro, panel_max)
 
     def write_weights(self, saved):
-        result = altgui.gearplan.save_custom_weights(altgui.HERE, saved)
+        result = gearplan.save_custom_weights(altgui.HERE, saved)
         if result is False:
             return False
         self.custom_weights["saved"] = result
         return True
 
     def open_weights(self, _event=None):
-        if not altgui.gearplan:
+        if not gearplan:
             return
         who = self.picked_character()
         cls = (self.app.by_name.get(who) or {}).get("class") or "Warrior"
@@ -309,10 +324,10 @@ class GearComparison:
         ttk.Label(top, text="Class:").pack(side="left")
         cls_var = tk.StringVar(value=cls)
         ttk.Combobox(top, textvariable=cls_var, state="readonly", width=10,
-                     values=sorted(altgui.gearplan.DEFAULT_WEIGHTS)).pack(side="left", padx=6)
+                     values=sorted(gearplan.DEFAULT_WEIGHTS)).pack(side="left", padx=6)
         ttk.Label(top, text="Role:").pack(side="left", padx=(10, 0))
         role_box_var = tk.StringVar(value=self.role_for(who, cls) if who else
-                                    altgui.gearplan.roles_for(cls)[0])
+                                    gearplan.roles_for(cls)[0])
         role_box = ttk.Combobox(top, textvariable=role_box_var, state="readonly", width=12)
         role_box.pack(side="left", padx=6)
         ttk.Label(body, style="Small.TLabel", wraplength=460, justify="left",
@@ -320,13 +335,13 @@ class GearComparison:
                        "(Strength is usually 1). Crit, hit, dodge and the like are per 1%%. "
                        "0 ignores a stat. Changed values are gold; the default is shown "
                        "beside each. Saved in %s beside the scripts."
-                       % altgui.gearplan.WEIGHTS_FILE).pack(fill="x", pady=(8, 6))
+                       % gearplan.WEIGHTS_FILE).pack(fill="x", pady=(8, 6))
         grid = ttk.Frame(body)
         grid.pack(fill="both", expand=True)
         entries = {}
 
         def stats_for(c, r):
-            base = altgui.gearplan.DEFAULT_WEIGHTS[c][r]
+            base = gearplan.DEFAULT_WEIGHTS[c][r]
             order = self.STAT_ORDER + list(self.WEIGHT_EXTRA)
             known = [k for k in order if k in base or k in ("str", "agi", "sta", "int", "spi")]
             rest = [k for k in order if k not in known]
@@ -337,13 +352,13 @@ class GearComparison:
                 child.destroy()
             entries.clear()
             c = cls_var.get()
-            roles = list(altgui.gearplan.DEFAULT_WEIGHTS.get(c) or {})
+            roles = list(gearplan.DEFAULT_WEIGHTS.get(c) or {})
             role_box.configure(values=roles)
             if role_box_var.get() not in roles:
-                role_box_var.set(altgui.gearplan.DEFAULT_ROLE.get(c, roles[0]))
+                role_box_var.set(gearplan.DEFAULT_ROLE.get(c, roles[0]))
             r = role_box_var.get()
-            base = altgui.gearplan.DEFAULT_WEIGHTS[c][r]
-            now = altgui.gearplan.ROLE_WEIGHTS[c][r]
+            base = gearplan.DEFAULT_WEIGHTS[c][r]
+            now = gearplan.ROLE_WEIGHTS[c][r]
             keys = stats_for(c, r)
             half = (len(keys) + 1) // 2
             for n, key in enumerate(keys):
@@ -472,7 +487,7 @@ class ComparisonGrid:
                                     self.tab.app.root.winfo_screenheight() - 120)))
         # Fetch any missing icons; the window fills them in as they arrive.
         missing = [c[6] for c in self.columns if c[6] and self.tab.icon_for(c[6]) is None]
-        if missing and altgui.wowhead and altgui.ImageTk and self.tab.app.auto_var.get():
+        if missing and wowhead and ImageTk and self.tab.app.auto_var.get():
             self.tab.app.run_fetch(missing, True, False)
 
     def info_of(self, c):
@@ -562,7 +577,7 @@ class ComparisonGrid:
             line += 1
 
         section("Item")
-        plain("Slot", [altgui.gearplan.SLOT_LABEL.get(c[5], "") for c in self.columns])
+        plain("Slot", [gearplan.SLOT_LABEL.get(c[5], "") for c in self.columns])
         plain("Type", [self.info_of(c).get("type") or "" for c in self.columns])
         plain("Requires level", [str(self.info_of(c).get("req") or "") for c in self.columns])
         plain("Source", [c[4] for c in self.columns])

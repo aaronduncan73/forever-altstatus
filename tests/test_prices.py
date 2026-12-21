@@ -23,14 +23,14 @@ class Prices(unittest.TestCase):
 
     def test_groups_count_original_stacks(self):
         def check(ui):
-            tab = ui["items_tab"]
-            ui["items"][:] = [
+            tab = ui.items.items_tab
+            ui.app.items[:] = [
                 dict(id=i, item="Test %s" % i, character="Ada", where=bucket,
                      count=1, unit=value, value=value)
                 for i, bucket, value in [(1, "bank", None), (1, "bags", None), (2, "bags", 0)]]
             for grouped in (False, True):
-                ui["group_var"].set(grouped)
-                ui["fill_items"]()
+                ui.items.group_var.set(grouped)
+                ui.items.fill_items()
                 self.assertIn("1 of 3 stacks priced", tab.footer["text"])
                 values = [tab.tree.set(iid, "Value") for iid in tab.tree.get_children()]
                 self.assertEqual(values.count("no price"), 1 if grouped else 2)

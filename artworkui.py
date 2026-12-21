@@ -3,7 +3,23 @@ from forever_altstatus.market.profit import crafting_profit
 import errlog
 import os
 import threading
+from forever_ui.jobs import Slot
 import altgui
+
+try:
+    import armory
+except ImportError:
+    armory = None
+
+try:
+    import wowhead
+except ImportError:
+    wowhead = None
+
+try:
+    from PIL import ImageTk
+except ImportError:
+    ImageTk = None
 
 
 class ArtworkLoader:
@@ -19,14 +35,19 @@ class ArtworkLoader:
 
     def _build_queue(self):
         self.arrived = {"ids": {}, "queued": False}
+        self.fetch = Slot()
+        self.queue = []
+        self.app.fetch_busy = lambda: self.fetch.owner is not None
         self.app.snapshot.on_reset(self.invalidate_artwork)
+        self.app.callbacks.on_close(self.invalidate_artwork)
 
     def invalidate_artwork(self):
         self.arrived = {"ids": {}, "queued": False}
-        self.app.fetching.pop("queue", None)
+        self.queue.clear()
+        self.fetch.clear()
 
     def _build_publish(self):
-        if altgui.wowhead:
+        if wowhead:
             self.app.commands.menu(self.app.data_menu, "artwork", aliases=("wowhead",),
                           label="Fetch icons and tooltips from Wowhead",
                                   command=self.fetch_art)
@@ -36,17 +57,16 @@ class ArtworkLoader:
                                       variable=self.app.auto_var, command=self.toggle_auto)
         else:
             self.app.commands.menu(self.app.data_menu, "no_wowhead", label="wowhead.py not found", state="disabled")
-        if altgui.armory:
+        if armory:
             self.app.commands.menu(self.app.data_menu, "pictures", kind="checkbutton",
                           label="Show character pictures from the armory",
                                       variable=self.app.portrait_var, command=self.app.toggle_portraits)
-        if not altgui.ImageTk:
+        if not ImageTk:
             self.app.commands.menu(self.app.data_menu, "no_pillow",
                                       label="Pillow missing - run: python -m pip install pillow",
                 state="disabled")
 
         # Interfaces used by the other pages.
-        self.app.drain_fetch_queue = self.drain_fetch_queue
         self.app.fetch_missing_names = self.fetch_missing_names
         self.app.run_fetch = self.run_fetch
         self.app.toggle_auto = self.toggle_auto
@@ -93,75 +113,62 @@ class ArtworkLoader:
         # The cache file is only written every so often, so take the new
         # entries straight from the fetch rather than re-reading it.
         cache = dict(self.app.art["cache"] or {})
-        doll_stale = False
-        for item_id, info in list(self.arrived["ids"].items()):
-            cache[str(item_id)] = info
-            if self.app.bag_photos.get(item_id) is None:
-                self.app.bag_photos.pop(item_id, None)       # try the icon file again
-            if item_id in self.app.photos and self.app.photos[item_id] is None:
-                self.app.photos.pop(item_id)
-                doll_stale = True
-            elif item_id not in self.app.photos:
-                doll_stale = doll_stale or False
-        self.arrived["ids"].clear()
+        arrivals = self.arrived["ids"]
+        cache.update((str(item), info) for item, info in arrivals.items())
         self.app.art["cache"] = cache
-        self.app.draw_inventory()
-        for win in list(self.app.compare_windows):
-            if win.winfo_exists():
-                win.draw()
-            else:
-                self.app.compare_windows.remove(win)
-        # The paper doll too, if it is showing an item that just arrived.
-        if doll_stale and self.app.doll_shown["name"]:
-            self.app.draw_doll(self.app.doll_shown["name"])
+        self.app.bag_icons(arrivals)
+        self.app.equipment_icons(arrivals)
+        arrivals.clear()
 
     def drain_fetch_queue(self):
         """Start the next fetch that was asked for while another ran."""
-        if self.app.fetching.get("queue") and not self.app.fetching["busy"]:
-            self.run_fetch(*self.app.fetching["queue"].pop(0))
+        if self.queue and self.fetch.owner is None:
+            self.run_fetch(*self.queue.pop(0))
 
     def run_fetch(self, ids, with_icons, quiet, refresh=None, spells=False):
         """Fill the Wowhead cache for `ids` on a worker thread so the window
-        stays responsive. Every Tk call goes back through callbacks.after, because
+        stays responsive. Every Tk call goes back through callbacks.post, because
         Tk is not thread-safe. One fetch at a time, since both write the cache.
         `quiet` (the automatic name lookup) keeps failures out of the way: no
         network just leaves the "item 1234" fallback showing."""
         if refresh and not self.app.auto_var.get():
-            self.app.callbacks.after(0, self.drain_fetch_queue)
+            self.app.callbacks.post(self.drain_fetch_queue)
             return
         if not ids:
             return
-        if self.app.fetching["busy"]:
-            self.app.fetching.setdefault("queue", []).append((ids, with_icons, quiet, refresh, spells))
+        if self.fetch.owner is not None:
+            self.queue.append((ids, with_icons, quiet, refresh, spells))
             return
         epoch = self.app.snapshot.epoch
         arrived = self.app.snapshot.guard(self.icon_arrived)
         say = self.app.snapshot.guard(self.app.say)
-        self.app.fetching["busy"] = True
+        token = object()
+        self.fetch.start(token)
         self.app.show_recipes()                  # the hint says a lookup is running
 
         def say_later(text):
-            self.app.callbacks.after(0, say, text)
+            self.app.callbacks.post(say, text)
 
         def deliver(item_id, info):
-            self.app.callbacks.after(0, arrived, item_id, info)
+            self.app.callbacks.post(arrived, item_id, info)
 
         def work():
             def progress(done, total, item_id):
                 say_later("Wowhead: item %d of %d..." % (done, total))
             try:
-                got, bad, had = altgui.wowhead.prime(ids, progress=None if spells else progress,
+                got, bad, had = wowhead.prime(ids, progress=None if spells else progress,
                                               with_icons=with_icons, spells=spells,
                                               on_item=None if spells else deliver)
             except Exception as err:
                 errlog.note()
-                self.app.callbacks.after(0, lambda e=err: finish(None, e))
+                self.app.callbacks.post(lambda e=err: finish(None, e))
                 return
-            self.app.callbacks.after(0, lambda: finish((got, bad, had), None))
+            self.app.callbacks.post(lambda: finish((got, bad, had), None))
 
         def finish(counts, err):
-            self.app.fetching["busy"] = False
-            self.app.callbacks.after(0, self.drain_fetch_queue)
+            if not self.fetch.finish(token):
+                return
+            self.app.callbacks.post(self.drain_fetch_queue)
             if self.app.snapshot.epoch != epoch:
                 return
             if spells:
@@ -179,8 +186,8 @@ class ArtworkLoader:
 
     def show_fetch(self, counts, quiet, refresh):
         got, bad, had = counts
-        self.app.art["cache"] = altgui.wowhead.load_cache()
-        self.app.photos.clear()
+        self.app.art["cache"] = wowhead.load_cache()
+        self.app.clear_equipment_icons()
         # Only fill gaps: a name already known came from the saved files.
         for key, entry in self.app.art["cache"].items():
             if isinstance(entry, dict) and entry.get("name"):
@@ -194,7 +201,7 @@ class ArtworkLoader:
                 detail = ["Data > Fetch icons and tooltips from Wowhead tries again."]
         else:
             text = "Wowhead: %d new, %d cached, %d failed." % (got, had, bad)
-            detail = ["Cached in %s" % altgui.wowhead.CACHE_FILE]
+            detail = ["Cached in %s" % wowhead.CACHE_FILE]
         self.app.say(text, detail)
         self.app.fill_equipment()
         self.app.show_recipes()
@@ -214,7 +221,7 @@ class ArtworkLoader:
         """Look up just the recipe items no saved file names - typically
         vendor reagents nobody has carried yet. Each is fetched once and then
         cached, so after the first time this finds nothing to do."""
-        if not altgui.wowhead or not self.app.auto_var.get():
+        if not wowhead or not self.app.auto_var.get():
             return
         missing = [i for i in self.recipe_item_ids() + self.market_item_ids()
                    if not self.app.item_names.get(i)]

@@ -80,15 +80,17 @@ class HelpMenu:
             self.app.quest_book.shared = data
             self.app.planner.pop("nearby", None)
             if self.app.nav["open"] and self.app.nav["stack"] and self.app.nav["stack"][-1][0][0] == "quest":
-                if not any(getattr(w, "form", None) is not None for w in self.app.atlas_widgets):
+                if not self.app.editing_form():
                     self.app.nav["stack"].pop()[2]()
+
+        folder = self.app.quest_book.folder
 
         def worker():
             data = None
             try:
-                data = questnotes.refresh(self.app.quest_book.folder, True)
+                data = questnotes.refresh(folder, True)
             finally:
-                self.app.callbacks.after(0, apply_notes, data)
+                self.app.callbacks.post(apply_notes, data)
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -96,8 +98,13 @@ class HelpMenu:
         """Ask GitHub for the newest published release (not the code on main,
         which can be ahead of what's released)."""
         self.check_notes()
+        request = self.latest_check = object()
         if not quiet:
             self.app.say("Checking GitHub for a newer version...")
+
+        def complete(callback):
+            if self.latest_check is request:
+                callback()
 
         def work():
             import urllib.request
@@ -113,10 +120,10 @@ class HelpMenu:
                     latest, setup, page = updater.offer(json.loads(payload))
             except Exception as err:
                 errlog.note()
-                self.app.callbacks.after(0, lambda e=err: quiet or self.app.say(
+                self.app.callbacks.post(complete, lambda e=err: quiet or self.app.say(
                     "Couldn't check for updates (offline?).", [str(e)]))
                 return
-            self.app.callbacks.after(0, lambda: done(latest, setup, page))
+            self.app.callbacks.post(complete, lambda: done(latest, setup, page))
 
         def done(latest, setup, page):
             self.app.settings["last_update_check"] = time.time()
@@ -193,12 +200,9 @@ class HelpMenu:
                 target = updater.download(tag)
             except Exception:
                 errlog.note()
-                self.app.callbacks.after(0, lambda: fallback("Update could not be verified. Nothing installed."))
+                self.app.callbacks.post(lambda: fallback("Update could not be verified. Nothing installed."))
                 return
-            try:
-                self.app.callbacks.after(0, lambda: run(target))
-            except (RuntimeError, tk.TclError):
-                updater.cleanup(target)
+            self.app.callbacks.post(run, target, on_drop=lambda: updater.cleanup(target))
 
         def run(target):
             self.update["busy"] = False
@@ -288,10 +292,10 @@ class HelpMenu:
         return win, text
 
     def toggle_setup(self, title):
-        y = self.app.drawer_text.yview()[0]
+        y = self.app.drawer_scroll()[0]
         self.setup_expanded.symmetric_difference_update({title})
         self.open_setup_check()
-        self.app.drawer_text.yview_moveto(y)
+        self.app.drawer_scroll("moveto", y)
 
     def open_setup_check(self, first=False):
         """Which addons the window can use, which were found, and which
@@ -299,9 +303,9 @@ class HelpMenu:
         import capabilities
         addons = companion.addons_dir(self.app.sv_dir)
         required = companion.altoholic(self.app.sv_dir)
-        text = self.app.detail_window(("setup",), "Setup check", self.open_setup_check)
+        text = self.app.detail_window(("setup",), "Setup check", self.open_setup_check, refresh=True)
         if text is None:
-            text = self.app.drawer_text
+            return
         parts = [("What you can do now\n", "head"),
                  ("Show opens the list of characters with missing data.\n", "dim")]
         if first:

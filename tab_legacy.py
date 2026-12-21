@@ -18,6 +18,9 @@ class LegacyTab:
         self.app = app
         self.notebook = notebook
 
+    def bind_navigation(self, nav):
+        nav.visit(self.legacy_page, lambda who: self.fill_legacy())
+
     def build(self):
         self._build_controls()
         self._build_accounts()
@@ -60,8 +63,6 @@ class LegacyTab:
         self.app.tab(self.notebook, self.legacy_page, "legacy", self.fill_legacy)
 
         # Interfaces used by the other pages.
-        self.app.fill_legacy = self.fill_legacy
-        self.app.legacy_page = self.legacy_page
         self.app.return_to_legacy = self.return_to_legacy
 
     def return_to_legacy(self, account=None):
@@ -87,13 +88,11 @@ class LegacyTab:
         elif kind == "plan":
             self.app.open_plan(value, target[2])
         elif kind == "character":
-            self.app.go_to(self.app.chars_tab.frame, value)
-            self.app.select_row(self.app.chars_tab, value)
+            self.app.go_characters(value)
+            self.app.select_character_row(value)
         if self.notebook.select() != str(self.legacy_page):
             self.app.nav["stack"].clear()
-            self.app.nav["alert_tab"] = self.notebook.select(), self.return_to_legacy
-            self.app.alert_back.configure(text="‹  Back to Legacy")
-            self.app.alert_back.pack(before=self.app.main_split, anchor="w", padx=8)
+            self.app.tab_return("Legacy", self.return_to_legacy)
 
     def remember_unlisted(self, *_args):
         self.app.settings["legacy_show_unlisted"] = self.legacy_page.show_unlisted.get()
@@ -137,7 +136,3 @@ class LegacyTab:
             legacy.dungeon_evidence(rows, people, plan.completed, quest_zone, ranges)
         self.legacy_page.load(rows, state, f"{source} {data['snapshot']}", people)
         self.app.legacy_dirty = False
-
-
-def build(app, notebook):
-    return LegacyTab(app, notebook).build()

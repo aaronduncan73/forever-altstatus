@@ -1,11 +1,25 @@
 """Gear results for the EquipmentTab controller."""
-from copy import copy, deepcopy
+from copy import deepcopy
 import datetime as dt
 import errlog
+from snapshot import worker_view
 import threading
 import tkinter as tk
 from collections import defaultdict
 import altgui
+
+try:
+    import gearplan
+except ImportError:
+    gearplan = None
+
+try:
+    import wowhead
+except ImportError:
+    wowhead = None
+
+
+_database_update = threading.Lock()
 
 
 class GearResults:
@@ -23,7 +37,7 @@ class GearResults:
     def layout_upgrade_columns(self, one_slot):
         """With one slot picked, Slot and Replaces would say the same thing on
         every row, so hide them and share their room out."""
-        tree = self.upgrade_tab.tree
+        tree = self._upgrade_table.tree
         two = self.upgrade_view["two"]
         shown = ["Upgrade", "Req", "Gain"] + (["2nd role"] if two else []) + ["Source"]
         if not one_slot:
@@ -45,28 +59,28 @@ class GearResults:
             tree.column(column, width=int(spare * part))
 
     def show_upgrades(self, who):
-        self.upgrade_tab.clear()
+        self._upgrade_table.clear()
         self.upgrade_details.clear()
         self.places_tab.clear()
         self.place_rows.clear()
-        self.app.set_place_text([("Select a place under Where to go to see why it is worth "
+        self.app.rich_text(self.place_text, [("Select a place under Where to go to see why it is worth "
                          "going: the upgrades there and, for quests, the quests that "
                          "give them and the XP on offer. Double-click a place for "
                          "all of it in the details panel. Click an item or a quest for its "
                          "details.\n\n", ""), (self.DATA_NOTE, "dim")])
         row = self.app.by_name.get(who)
-        if not altgui.gearplan or not altgui.wowhead:
+        if not gearplan or not wowhead:
             self.upgrade_note.configure(text="Needs gearplan.py and wowhead.py next to this script.")
             self.upgrade_button.state(["disabled"])
             return
         if not row:
             return
         cls = row["class"]
-        self.role_pick.configure(values=altgui.gearplan.roles_for(cls))
+        self.role_pick.configure(values=gearplan.roles_for(cls))
         role = self.role_for(who, cls)
         self.role_var.set(role)
         role2 = self.role2_for(who, cls)
-        self.role2_pick.configure(values=[self.NO_ROLE] + [r for r in altgui.gearplan.roles_for(cls)
+        self.role2_pick.configure(values=[self.NO_ROLE] + [r for r in gearplan.roles_for(cls)
                                                  if r != role])
         self.role2_var.set(role2 or self.NO_ROLE)
         self.upgrade_view["two"] = bool(role2)
@@ -83,31 +97,16 @@ class GearResults:
         # A second role: its gain for each item, and items only it wants.
         second, gain2, all_rows = self._second_role(who, role2, ahead, all_rows)
 
-        kind = self.SOURCE_KINDS.get(self.source_var.get())
-
-        all_rows = self._filter_sources(kind, all_rows)
-
-        slot = self.slot_var.get()
-        if slot == "All slots":
-            rows, per = [], defaultdict(int)
-            for r in all_rows:                # best five per slot (and role)
-                per[(r["slot"], r.get("second_only"))] += 1
-                if per[(r["slot"], r.get("second_only"))] <= 5:
-                    rows.append(r)
-        else:
-            rows = [r for r in all_rows if r["slot"] == slot][:20]
-        main_rows = [r for r in all_rows if not r.get("second_only")]
-        if slot == "All slots":
-            places = self.places_from(main_rows, self.by_zone_var.get())
-        else:
-            places = self.places_from([r for r in main_rows if r["slot"] == slot],
-                                 self.by_zone_var.get(), both_hands=True)
+        target, slot, all_rows, rows, places = self.visible_upgrades(who, all_rows)
         self._show_gear_rows(rows, who, gain2, role2)
 
         self._show_source_rows(places)
 
-        self.upgrade_tab.descending["Gain"] = False
-        self.upgrade_tab.sort("Gain")
+        self._upgrade_table.descending["Gain"] = False
+        self._upgrade_table.sort("Gain")
+        if target is not None:
+            self.reveal_item(target)
+            self.target = None
         self.places_tab.descending["Total gain"] = False
         self.places_tab.sort("Total gain")
         self.layout_upgrade_columns(slot != "All slots")
@@ -138,6 +137,45 @@ class GearResults:
         note = gearprefs.empty_hint(self.preferences(who), slot, rows, cls, row["level"]) + note
         self.upgrade_note.configure(text=note + "Quests already done are left out; quest "
                                "prerequisites are not checked.")
+
+    def visible_upgrades(self, who, all_rows):
+        target = self.target[1] if self.target and self.target[0] == who else None
+        match = None if target is None else next((r for r in all_rows if r["item"] == target), None)
+        if match:
+            self.slot_var.set(match["slot"])
+            self.source_var.set("All sources")
+        kind = self.SOURCE_KINDS.get(self.source_var.get())
+
+        all_rows = self._filter_sources(kind, all_rows)
+
+        slot = self.slot_var.get()
+        if slot == "All slots":
+            rows, per = [], defaultdict(int)
+            for r in all_rows:                # best five per slot (and role)
+                per[(r["slot"], r.get("second_only"))] += 1
+                if per[(r["slot"], r.get("second_only"))] <= 5:
+                    rows.append(r)
+        else:
+            rows = [r for r in all_rows if r["slot"] == slot][:20]
+        main_rows = [r for r in all_rows if not r.get("second_only")]
+        if slot == "All slots":
+            places = self.places_from(main_rows, self.by_zone_var.get())
+        else:
+            places = self.places_from([r for r in main_rows if r["slot"] == slot],
+                                 self.by_zone_var.get(), both_hands=True)
+        if match and match not in rows:
+            rows = rows[:19] + [match]
+        return target, slot, all_rows, rows, places
+
+    def reveal_item(self, item):
+        tree = self._upgrade_table.tree
+        for iid, (row, *_) in self.upgrade_details.items():
+            if row["item"] == item:
+                tree.selection_set(iid)
+                tree.focus(iid)
+                tree.see(iid)
+                return
+        self.app.say("Item %s is not in the current upgrades." % item)
 
     def hit_where(self, s, with_zone=False):
         """Where one upgrade comes from, for the details pane."""
@@ -185,7 +223,7 @@ class GearResults:
                                                        by_slot[k].values())):
             hits = sorted(by_slot[sid].values(), key=lambda h: -h[0]["gain"])
             for n, (r, s) in enumerate(hits[:per_slot]):
-                slot = altgui.gearplan.SLOT_LABEL.get(sid, r["slot"]) if n == 0 else ""
+                slot = gearplan.SLOT_LABEL.get(sid, r["slot"]) if n == 0 else ""
                 parts.append(("\t%s\t" % slot, ""))
                 # Like the Upgrades list: the upgrade beside what's worn, stat by stat.
                 row_iid = next((i for i, d in self.upgrade_details.items()
@@ -309,7 +347,7 @@ class GearResults:
             if r.get("second_only"):
                 notes.append("An upgrade for %s only" % role2)
             gain_text = "-" if r.get("second_only") else "%.1f" % r["gain"]
-            iid = self.upgrade_tab.add(
+            iid = self._upgrade_table.add(
                 (r["slot"], name, req, gain_text, "" if g2 is None else "%.1f" % g2,
                  src, rep_text),
                 {"Slot": r["slot_id"], "Upgrade": name.lower(), "Req": req or 0,
@@ -393,27 +431,23 @@ class UpgradeSearch:
         self.who = who
         self.who = self.who or self.tab.picked_character()
         self.row = self.tab.app.by_name.get(self.who)
-        if not self.who or not self.row or not altgui.gearplan or not altgui.wowhead:
-            return
-        if self.tab.fetching["busy"]:
-            self.tab.upgrade_note.configure(text="A Wowhead fetch is already running - try again "
-                                        "when it finishes.")
+        if not self.who or not self.row or not gearplan or not wowhead:
             return
         self.role = self.tab.role_for(self.who, self.row["class"])
         self.role2 = self.tab.role2_for(self.who, self.row["class"])
         self.prefs = deepcopy(self.tab.preferences(self.who))
         self.owner = self.tab.app.char_key(self.who)
         self.ahead = self.tab.levels_ahead()
-        self.tab.fetching["busy"] = True
-        self.tab.upgrade_button.state(["disabled"])
         gear = self.tab.app.equipment.get(self.who, {}).get("slots", {})
         self.worn = {sid: item["item_id"] for sid, item in gear.items()}
         self.worn_links = {sid: item.get("link") for sid, item in gear.items()}
 
         self.capture()
-        self.tab.fetching["upgrade"] = self
+        self.tab.upgrades.start(self)
+        self.tab.upgrade_button.state(["disabled"])
 
         threading.Thread(target=self.work, daemon=True).start()
+        return True
 
     def add_crafted(self, found, plan, itemdb, level, ahead):
         """Gear your characters can make: recipes they are known to have
@@ -464,7 +498,7 @@ class UpgradeSearch:
     def capture(self):
         app, planner = self.tab.app, self.tab.planner
         self.epoch = app.snapshot.epoch
-        self.revision, self.weights = altgui.gearplan.scoring_snapshot()
+        self.revision, self.weights = gearplan.scoring_snapshot()
         self.folder = app.sv_dir
         self.row = dict(self.row)
         self.completed = app.loaded.get("completed")
@@ -476,11 +510,11 @@ class UpgradeSearch:
         self.itemdb_note = planner.get("itemdb_note", "")
 
     def current(self):
-        return (self.tab.fetching.get("upgrade") is self
+        return (self.tab.upgrades.owner is self
                 and self.tab.app.snapshot.epoch == self.epoch)
 
     def same_policy(self):
-        if self.revision != altgui.gearplan.SCORING_REVISION:
+        if self.revision != gearplan.SCORING_REVISION:
             return False
         row = self.tab.app.by_name.get(self.who)
         if not row or self.owner != self.tab.app.char_key(self.who):
@@ -492,29 +526,30 @@ class UpgradeSearch:
                 and self.prefs == self.tab.preferences(self.who))
 
     def report(self, text):
-        if self.current() and self.revision == altgui.gearplan.SCORING_REVISION:
+        if self.current() and self.same_policy() and self.tab.picked_character() == self.who:
             self.tab.upgrade_note.configure(text=text)
 
     def scorer(self, source):
         # Only the request owns the lazy reward index, scoring revision and scratch fields.
-        plan = copy(source)
+        plan = worker_view(source)
         plan.role_weights = self.weights
         return plan
 
     def say(self, text):
-        self.tab.app.callbacks.after(0, self.report, text)
+        self.tab.app.callbacks.post(self.report, text)
 
     def prepare(self):
         if self.source is None:
             self.say("Reading AtlasLoot and Questie data...")
-            self.source = altgui.gearplan.Planner(self.folder, completed=self.completed, lockouts=self.lockouts)
+            self.source = gearplan.Planner(self.folder, completed=self.completed, lockouts=self.lockouts)
         if self.catalog is None:
-            self.catalog = altgui.gearplan.crafted_catalog(self.folder)
+            self.catalog = gearplan.crafted_catalog(self.folder)
         if self.itemdb is None:
             self.say("Checking the foreverbuilds item database...")
-            status = altgui.gearplan.update_item_db(altgui.HERE)
+            with _database_update:
+                status = gearplan.update_item_db(altgui.HERE)
             try:
-                self.itemdb = altgui.gearplan.ItemDB(altgui.HERE)
+                self.itemdb = gearplan.ItemDB(altgui.HERE)
                 self.itemdb_note = ("" if status in ("fresh", "updated")
                                     else " (item database not refreshed: %s)" % status)
             except (OSError, ValueError):
@@ -533,8 +568,8 @@ class UpgradeSearch:
 
             def progress(done, total, item_id):
                 self.say("Fetching item stats from Wowhead: %d of %d..." % (done, total))
-            altgui.wowhead.prime(ids, progress=progress, with_icons=False)
-            cache = altgui.wowhead.load_cache()
+            wowhead.prime(ids, progress=progress, with_icons=False)
+            cache = wowhead.load_cache()
             tips = {i: (cache.get(str(i)) or {}).get("lines") for i in ids}
             rows, places, _ = plan.upgrades(self.row["class"], self.row["level"], self.role,
                                             self.worn, tips, found, ahead=self.ahead,
@@ -548,28 +583,27 @@ class UpgradeSearch:
                           not (itemdb and i in itemdb))
         except Exception as err:          # missing addon, bad file, no network
             errlog.note()
-            self.tab.app.callbacks.after(0, lambda e=err: self.finish(None, e))
+            self.tab.app.callbacks.post(lambda e=err: self.finish(None, e))
             return
-        self.tab.app.callbacks.after(0, lambda: self.finish((rows, places, missing, second), None))
+        self.tab.app.callbacks.post(lambda: self.finish((rows, places, missing, second), None))
 
     def finish(self, result, err):
-        if not self.current():
+        if not self.tab.upgrades.finish(self):
             return
-        self.tab.fetching.pop("upgrade")
-        self.tab.fetching["busy"] = False
-        self.tab.app.callbacks.after(0, self.tab.app.drain_fetch_queue)
         self.tab.upgrade_button.state(["!disabled"])
-        self.tab.app.zone_button.state(["!disabled"])
+        self.tab.app.release_zone_upgrade()
+        if self.tab.app.snapshot.epoch != self.epoch:
+            return
         if not self.same_policy():
             if self.who in self.tab.app.by_name:
                 self.tab.find_upgrades(self.who)
             return
         if err is not None and self.tab.app.zone_picked() == self.who:
-            self.tab.app.zone_note.configure(text="Could not check upgrades: %s" % err)
+            self.tab.app.zone_error("Could not check upgrades: %s" % err)
         if err is not None:
-            self.tab.upgrade_note.configure(text="Could not check upgrades: %s" % err)
-            for hook in list(self.tab.app.upgrade_hooks):
-                hook(self.who)
+            if self.tab.picked_character() == self.who:
+                self.tab.upgrade_note.configure(text="Could not check upgrades: %s" % err)
+            self.tab.app.upgrades_finished(self.who)
             return
         if self.tab.planner["obj"] is None:
             self.tab.planner["obj"] = self.source
@@ -578,7 +612,7 @@ class UpgradeSearch:
 
     def display(self, result):
         rows, places, missing, second = result
-        self.tab.art["cache"] = altgui.wowhead.load_cache()
+        self.tab.art["cache"] = wowhead.load_cache()
         for key, entry in self.tab.art["cache"].items():
             if isinstance(entry, dict) and entry.get("name") and not self.tab.app.item_names.get(int(key)):
                 self.tab.app.item_names[int(key)] = entry["name"]
@@ -599,5 +633,4 @@ class UpgradeSearch:
             self.tab.show_upgrades(self.who)
         if self.tab.app.zone_picked() == self.who:
             self.tab.app.show_zones(self.who)
-        for hook in list(self.tab.app.upgrade_hooks):
-            hook(self.who)
+        self.tab.app.upgrades_finished(self.who)

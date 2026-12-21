@@ -7,7 +7,16 @@ import skillup
 import voidquest
 import whatstraining
 from altdata import next_rank
-import altgui
+
+try:
+    import gearplan
+except ImportError:
+    gearplan = None
+
+try:
+    import wowhead
+except ImportError:
+    wowhead = None
 from functools import partial
 
 
@@ -125,8 +134,8 @@ class TrainerDetails:
         parts.append(("\nRank training  ·  estimated from title\n", "sub"))
         cap = services.trainer_cap(title)
         for old, (name, need, level) in altdata.NEXT_RANK.items():
-            if (altgui.gearplan.RANK_STEP[name] > cap or (profession, name) in altgui.gearplan.RANK_BOOKS
-                    or (profession, name) in altgui.gearplan.RANK_QUESTS):
+            if (gearplan.RANK_STEP[name] > cap or (profession, name) in gearplan.RANK_BOOKS
+                    or (profession, name) in gearplan.RANK_QUESTS):
                 continue
             fee = skillup.rank_fee(data, profession, old)
             tag = "  ·  known" if maximum > old else ""
@@ -253,7 +262,7 @@ class TrainingView:
         self.catalogue = self.tab.app.trainer_data
         self.groups = voidquest.training(self.row, self.catalogue)
         self.lessons = self.groups["lessons"]
-        self.side = 2 if altgui.gearplan and self.row["race"] in altgui.gearplan.HORDE_RACES else 1
+        self.side = 2 if gearplan and self.row["race"] in gearplan.HORDE_RACES else 1
         self.faction = "Horde" if self.side == 2 else "Alliance"
         self.required_at = {spell: s["level"] for spell, s in self.lessons.items()}
         self.trainers = voidquest.candidates(self.cls, self.side)
@@ -279,8 +288,8 @@ class TrainingView:
         self.render()
         if self.pending:
             self.tab.app.map_task(self.compare, self.found)
-        if wanted and altgui.wowhead and self.tab.app.auto_var.get():
-            cache = altgui.wowhead.load_cache(altgui.wowhead.SPELL_CACHE)
+        if wanted and wowhead and self.tab.app.auto_var.get():
+            cache = wowhead.load_cache(wowhead.SPELL_CACHE)
             missing = [i for i in sorted(wanted) if str(i) not in cache]
             if missing:
                 self.tab.app.run_fetch(missing, False, True, refresh=self.render, spells=True)
@@ -300,7 +309,7 @@ class TrainingView:
         if not self.tab.nav["open"] or not self.tab.nav["stack"] or self.tab.nav["stack"][-1] is not self.visit:
             return
         top = self.text.yview()[0]
-        cache = altgui.wowhead.load_cache(altgui.wowhead.SPELL_CACHE) if altgui.wowhead else {}
+        cache = wowhead.load_cache(wowhead.SPELL_CACHE) if wowhead else {}
 
         def spell_name(i):
             return (cache.get(str(i)) or {}).get("name") or f"spell {i}"

@@ -157,7 +157,7 @@ class Market(unittest.TestCase):
 class WindowIsolation(unittest.TestCase):
     def test_missing_wowhead_still_builds_data_menu(self):
         app = MagicMock()
-        with patch("altgui.wowhead", None):
+        with patch("artworkui.wowhead", None):
             ArtworkLoader(app, None).build()
         self.assertTrue(callable(app.toggle_auto))
         names = [call.args[1] for call in app.commands.menu.call_args_list]

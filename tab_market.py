@@ -9,6 +9,21 @@ import tkinter as tk
 from collections import defaultdict
 from tkinter import ttk
 import altgui
+
+try:
+    import gearplan
+except ImportError:
+    gearplan = None
+
+try:
+    from PIL import ImageTk
+except ImportError:
+    ImageTk = None
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
 from marketchart import MarketChart
 
 
@@ -19,6 +34,27 @@ class MarketTab(MarketChart):
         self.app = app
         self.notebook = notebook
 
+    def bind_navigation(self, nav):
+        nav.on_click(self.market_tab, lambda iid: iid in self.market_rows and self.open_market_item(
+            *self.market_rows[iid]))
+
+        self.market_tab.context_menu(self.market_menu)
+        self.wowhead_link = nav.wowhead_link
+        nav.empty(lambda show: show(self.market_tab.body, None if self.app.market else "market"))
+
+    def refresh_markup(self):
+        if self.market_view.get() == "Above vendor price":
+            self.fill_market()
+
+    def market_menu(self, iid):
+        if iid not in self.market_rows:
+            return []
+        item = self.market_rows[iid][0]
+        return [("Item details", lambda: (self.app.nav["stack"].clear(),
+                                          self.open_market_item(*self.market_rows[iid]))),
+                ("Look it up on wow-forever.gg", self.wowhead_link(altgui.FOREVER_GG_ITEM, item)),
+                ("Open on Wowhead", self.wowhead_link(altgui.WOWHEAD_ITEM_PAGE, item))]
+
     def build(self):
         self._build_help()
         self._build_filters()
@@ -28,7 +64,6 @@ class MarketTab(MarketChart):
         self._build_prices()
         self._build_events()
         self._build_publish()
-        return self.recipe_places,
 
     def _build_help(self):
         # ---- Market -----------------------------------------------------------
@@ -167,7 +202,7 @@ class MarketTab(MarketChart):
 
         # With Pillow, Made by moves into the tree column as a small picture of the
         # names, each in its skill-up colour (a table cell holds only one colour).
-        if altgui.ImageTk:
+        if ImageTk:
             self.CRAFT_COLUMNS = tuple(
                 tuple(v for c, v in zip(self.CRAFT_COLUMNS[0], part) if c != "Made by")
                 for part in self.CRAFT_COLUMNS[:2]) + (self.CRAFT_COLUMNS[2],)
@@ -259,11 +294,8 @@ class MarketTab(MarketChart):
         self.app.flip_limits = self.flip_limits
         self.app.item_where = self.item_where
         self.app.market_leave = self.market_leave
-        self.app.market_rows = self.market_rows
-        self.app.market_tab = self.market_tab
+        self.app.refresh_markup = self.refresh_markup
         self.app.market_tips_var = self.market_tips_var
-        self.app.market_view = self.market_view
-        self.app.open_market_item = self.open_market_item
         self.app.questie_db = self.questie_db
 
     def toggle_hide_white(self):
@@ -325,7 +357,7 @@ class MarketTab(MarketChart):
     def names_picture(self, row):
         """Made by as a picture: each name in its skill-up colour, then who
         could learn it (dimmed label). None without Pillow."""
-        if not altgui.ImageTk:
+        if not ImageTk:
             return None
         from PIL import ImageDraw
         parts = []
@@ -349,7 +381,7 @@ class MarketTab(MarketChart):
             dots = "\u2026"
             full = sum(font.getlength(text) for text, _ in parts)
             height = theme.row_height() - 2
-            picture = altgui.Image.new("RGBA", (int(min(full, limit)) + 4, height), (0, 0, 0, 0))
+            picture = Image.new("RGBA", (int(min(full, limit)) + 4, height), (0, 0, 0, 0))
             draw = ImageDraw.Draw(picture)
             x = 0.0
             room = limit - (font.getlength(dots) if full > limit else 0)
@@ -362,7 +394,7 @@ class MarketTab(MarketChart):
                     break
                 draw.text((x, height / 2), text, font=font, fill=colour, anchor="lm")
                 x += font.getlength(text)
-            self.name_pictures[key] = altgui.ImageTk.PhotoImage(picture)
+            self.name_pictures[key] = ImageTk.PhotoImage(picture)
         return self.name_pictures[key]
 
     def by_colour(self, people):
@@ -381,11 +413,11 @@ class MarketTab(MarketChart):
     def questie_db(self):
         if self.app.planner.get("obj") is not None:
             return self.app.planner["obj"].db, self.app.planner["obj"].zones
-        if not self.recipe_places["tried"] and altgui.gearplan:
+        if not self.recipe_places["tried"] and gearplan:
             self.recipe_places["tried"] = True
             try:
-                self.recipe_places["db"] = altgui.gearplan.QuestieDB(self.app.sv_dir)
-                self.recipe_places["zones"] = altgui.gearplan.zone_names(self.app.sv_dir)
+                self.recipe_places["db"] = gearplan.QuestieDB(self.app.sv_dir)
+                self.recipe_places["zones"] = gearplan.zone_names(self.app.sv_dir)
             except Exception:             # Questie not installed, unreadable file
                 errlog.note()
         return self.recipe_places["db"], self.recipe_places["zones"]
@@ -436,7 +468,7 @@ class MarketTab(MarketChart):
             if found.get("vendors"):
                 kind = "vendor"
                 # Vendors your characters' side can use come first.
-                horde = [(self.app.by_name.get(w) or {}).get("race") in altgui.gearplan.HORDE_RACES
+                horde = [(self.app.by_name.get(w) or {}).get("race") in gearplan.HORDE_RACES
                          for w in self.app.visible()]
                 side = "H" if horde and sum(horde) * 2 > len(horde) else "A"
                 vendors = sorted(found["vendors"],
@@ -525,7 +557,7 @@ class MarketTab(MarketChart):
         above = view == "Above vendor price"
         if self.market_tab.columns != columns[0]:
             self.market_tab.set_columns(*columns)
-        if crafting and altgui.ImageTk:
+        if crafting and ImageTk:
             self.market_tab.tree.configure(show=("tree", "headings"))
             self.market_tab.tree.heading("#0", text="Made by", anchor="w",
                                     command=lambda: self.market_tab.sort("Made by"))
@@ -854,7 +886,3 @@ class MarketTab(MarketChart):
                 self.market_hover.get("dragging"):
             self.market_hover["dragging"] = False
             self.app.callbacks.after(10, self.fill_market)
-
-
-def build(app, notebook):
-    return MarketTab(app, notebook).build()

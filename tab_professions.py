@@ -1,11 +1,12 @@
 """Professions controls and actions for one Forever Alt Status window."""
 import altdata
+from altdata import DIFFICULTY_FG, coin
 import identity
 import profplan
 import skillup
 import theme
 import tkinter as tk
-from altdata import DIFFICULTY, DIFFICULTY_FG, coin, money, next_rank
+from altdata import DIFFICULTY, money, next_rank
 from collections import defaultdict
 from functools import partial
 from tkinter import ttk
@@ -19,12 +20,84 @@ class ProfessionsTab:
         self.app = app
         self.notebook = notebook
 
+    def bind_navigation(self, nav):
+        self.SKILL_UP = {0: "always gives a skill point", 1: "usually gives a skill point",
+                    2: "sometimes gives a skill point", 3: "no longer gives skill points"}
+
+        nav.on_click(self.recipe_tab, self.open_recipe)
+        self.prof_tab.context_menu()
+        self.recipe_tab.context_menu()
+        nav.visit(self.prof_frame, lambda who: who and self.follow_profession(who))
+        nav.empty(lambda show: show(self.prof_tab.body, None if self.app.prof_rows else "professions"))
+        nav.empty(lambda show: show(self.recipe_tab.body, None if any(self.app.recipes.values()) else "recipes"))
+
+    def add_reagents(self, parts, r):
+        parts.append(("\nReagents\n", "sub"))
+        total, known = 0, True
+        if not r["reagents"]:
+            parts.append(("Not recorded yet: open the profession window in game.\n", "dim"))
+        for item_id, qty, have in r["reagents"]:
+            parts.append(("\t%d x\t" % qty, ""))
+            parts.append((self.app.item_name(item_id), "", ("item", item_id)))
+            parts.append(("   have %d" % have, "gain" if have >= qty else "bad"))
+            if item_id in self.app.vendor_ids:
+                each = self.app.vendor_prices.get(item_id)
+                if each is None:
+                    known = False
+                    parts.append(("   vendor, price not seen yet", "dim"))
+                else:
+                    total += each * qty
+                    parts.append(("   vendor %s each" % coin(each), "dim"))
+            parts.append(("\n", ""))
+        if any(i in self.app.vendor_ids for i, _q, _h in r["reagents"]):
+            parts.append(("\nVendor reagents cost %s per craft\n" %
+                          altdata.recipe_vendor_cost(total, known), ""))
+
+    def refresh_columns(self, old_profs):
+        self.plan_data["data"] = self.load_plan_data()
+        if self.app.prof_names != old_profs:
+            self.prof_tab.set_columns(("Character",) + tuple(self.app.prof_names),
+                                      (150,) + (105,) * len(self.app.prof_names), set(self.app.prof_names))
+
+    def open_recipe(self, iid):
+        if iid not in self.recipe_rows:
+            return
+        r, who, prof = self.recipe_rows[iid]
+        text = self.app.detail_window(("recipe", who, prof, r["name"]), r["name"],
+                             lambda: self.open_recipe(iid))
+        if text is None:
+            return
+        colour = r["colour"]
+        text.tag_configure("q", foreground=DIFFICULTY_FG.get(colour, theme.TEXT),
+                           font=theme.font(3, True))
+        parts = [(r["name"] + "\n", "q")]
+        sub = [x for x in (prof, r["category"]) if x]
+        parts.append(("  \u00b7  ".join(sub) + "\n", "dim"))
+        if colour is not None:
+            parts.append(("%s for %s%s\n" % (
+                self.SKILL_UP[colour][0].upper() + self.SKILL_UP[colour][1:], who,
+                " (grey at %d)" % r["grey"] if r.get("grey") else ""), ""))
+        if r["item"]:
+            parts.append(("Makes: ", "sub"))
+            parts.append((("%d x " % r["made"]) if r["made"] > 1 else "", ""))
+            parts.append((self.app.item_name(r["item"]), "", ("item", r["item"])))
+            parts.append(("\n", ""))
+        if r["can_make"] is not None:
+            parts.append(("%s can make %d now (bags and bank)\n" % (who, r["can_make"]),
+                          "gain" if r["can_make"] else "dim"))
+        self.add_reagents(parts, r)
+        if r["item"]:
+            parts += [("\n", ""), ("Open what it makes on Wowhead", "",
+                                   ("url", altgui.WOWHEAD_ITEM_PAGE % r["item"]))]
+        self.app.rich_text(text, parts)
+        if r["item"]:
+            self.app.add_item_picture(text, r["item"], ("recipe", who, prof, r["name"]))
+
     def build(self):
         self._build_recipes()
         self._build_planner()
         self._build_events()
         self._build_publish()
-        return self.change_plan, self.open_plan, self.plan_data, self.plan_target
 
     def _build_recipes(self):
         # ---- Professions ------------------------------------------------------
@@ -116,19 +189,15 @@ class ProfessionsTab:
         self.app.tab(self.notebook, self.prof_frame, "professions", self.fill_professions)
 
     def _build_publish(self):
+        self.app.refresh_professions = self.refresh_columns
+        self.app.go_professions = lambda who: self.app.go_to(self.prof_frame, who)
+        self.app.in_professions = lambda: self.notebook.select() == str(self.prof_frame)
         # Interfaces used by the other pages.
         self.app.drop_hint = self.drop_hint
-        self.app.follow_profession = self.follow_profession
-        self.app.load_plan_data = self.load_plan_data
         self.app.migrate_saved = self.migrate_saved
         self.app.open_plan = self.open_plan
         self.app.picked_prof = self.picked_prof
-        self.app.plan_data = self.plan_data
         self.app.plan_sync = self.plan_sync
-        self.app.prof_frame = self.prof_frame
-        self.app.prof_tab = self.prof_tab
-        self.app.recipe_rows = self.recipe_rows
-        self.app.recipe_tab = self.recipe_tab
         self.app.show_recipes = self.show_recipes
 
     def select_route(self, prof):
@@ -448,7 +517,7 @@ class ProfessionsTab:
         if unnamed:
             bits.append("%d unnamed reagent%s: %s" % (
                 unnamed, "" if unnamed == 1 else "s",
-                "looking them up on Wowhead..." if self.app.fetching["busy"]
+                "looking them up on Wowhead..." if self.app.fetch_busy()
                 else "Data > Fetch from Wowhead names them"))
         self.recipe_heading.configure(text="   ·   ".join(bits))
         # Default order is the game's: category, then name.
@@ -860,7 +929,3 @@ class PlanSteps:
             self.parts.append(("For preparation\n", "dim"))
             for key, total in indirect.items():
                 allocation(key, total)
-
-
-def build(app, notebook):
-    return ProfessionsTab(app, notebook).build()

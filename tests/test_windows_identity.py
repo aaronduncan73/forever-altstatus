@@ -45,6 +45,12 @@ class WindowsIdentityTests(unittest.TestCase):
         for name in ("first_run", "launch"):
             body = gui.split("def " + name + "(", 1)[1].split("\ndef ", 1)[0]
             self.assertLess(body.index("set_windows_app_id()"), body.index("tk.Tk()"))
+            if name == "launch":
+                call = body.index("create_window(root, sv_dir, session)")
+                self.assertLess(body.index("tk.Tk()"), call)
+                self.assertLess(call, body.index("root.mainloop()"))
+                body = gui.split("def create_window(", 1)[1].split("\ndef ", 1)[0]
+                self.assertLess(body.index("root.iconphoto("), body.index("_build_window("))
             self.assertIn("root.iconphoto(True, root.app_icon)", body)
         self.assertRegex(gui, r"theme.APP_USER_MODEL_ID if getattr\(sys, .frozen., False\)"
                               r"\s+else theme.SOURCE_APP_USER_MODEL_ID")

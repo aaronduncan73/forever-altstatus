@@ -18,6 +18,26 @@ from collections import defaultdict
 from strategyui import note_writer
 from tkinter import ttk
 import altgui
+
+try:
+    import gearplan
+except ImportError:
+    gearplan = None
+
+try:
+    import wowhead
+except ImportError:
+    wowhead = None
+
+try:
+    from PIL import ImageTk
+except ImportError:
+    ImageTk = None
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
 from details import RichLinks
 from functools import partial
 from questdetails import QuestDetails
@@ -38,11 +58,8 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self._build_actions()
         self._build_quest_book()
         self._build_publish()
-        return self.close_drawer, self.drawer_back, self.drawer_text, self.follow_alert, self.nav, self.open_link
 
     def _build_styles(self):
-        self.style_text(self.app.place_text)
-
         self.RUN_ON = re.compile(r"(?<=[0-9a-z)])(?=(?:Classes|Races|Requires|Durability|"
                             r"Sell Price|Max Stack|Unique)\b)")
 
@@ -105,15 +122,15 @@ class DetailsPanel(QuestDetails, TrainerDetails):
     def _build_publish(self):
         # Interfaces used by the other pages.
         self.app.add_item_picture = self.add_item_picture
-        self.app.alert_back = self.alert_back
-        self.app.atlas_links = self.atlas_links
-        self.app.atlas_widgets = self.atlas_widgets
+        self.app.bind_atlas_link = self.bind_atlas_link
+        self.app.keep_widget = self.atlas_widgets.append
+        self.app.keep_widgets = self.atlas_widgets.extend
+        self.app.editing_form = self.editing_form
         self.app.clear_alert_return = self.clear_alert_return
         self.app.close_drawer = self.close_drawer
         self.app.detail_who = self.detail_who
         self.app.detail_window = self.detail_window
         self.app.drawer_back = self.drawer_back
-        self.app.drawer_text = self.drawer_text
         self.app.follow_alert = self.follow_alert
         self.app.goal_has = self.goal_has
         self.app.goal_list = self.goal_list
@@ -138,12 +155,22 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.app.quest_log_parts = self.quest_log_parts
         self.app.rich_text = self.rich_text
         self.app.service_line = self.service_line
-        self.app.set_place_text = self.set_place_text
-        self.app.style_text = self.style_text
         self.app.tidy_tooltip = self.tidy_tooltip
         self.app.trainer_line = self.trainer_line
         self.app.vendor_places = self.vendor_places
         self.app.wm_geometry = self.wm_geometry
+        self.app.style_text = self.style_text
+        self.app.drawer_scroll = self.drawer_text.yview
+        self.app.tab_return = self.tab_return
+        self.app.follow_drawer = self.follow_drawer
+
+    def follow_drawer(self, who):
+        altgui.follow_character(self.nav, who, self.drawer_text, self.app.open_next, self.app.open_character)
+
+    def tab_return(self, title, restore):
+        self.nav["alert_tab"] = self.notebook.select(), restore
+        self.alert_back.configure(text="‹  Back to " + title)
+        self.alert_back.pack(before=self.app.main_split, anchor="w", padx=8)
 
     def style_text(self, widget, dark=True):
         """The tags rich_text() uses."""
@@ -163,17 +190,14 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                                           self.app.show_tip(e, self.item_lines(i), self.item_colour(i)))
         widget.rich_links.fill(parts, note_writer)
 
-    def set_place_text(self, parts):
-        self.rich_text(self.app.place_text, parts)
-
     def item_db(self):
         """foreverbuilds' item database, loaded the first time it's wanted
         (None until Find upgrades has downloaded it)."""
         db = self.app.planner.get("itemdb")
-        if db is None and altgui.gearplan and not self.app.planner.get("itemdb_tried"):
+        if db is None and gearplan and not self.app.planner.get("itemdb_tried"):
             self.app.planner["itemdb_tried"] = True
             try:
-                db = self.app.planner["itemdb"] = altgui.gearplan.ItemDB(altgui.HERE)
+                db = self.app.planner["itemdb"] = gearplan.ItemDB(altgui.HERE)
             except (OSError, ValueError):
                 db = None
         return db or None
@@ -276,9 +300,9 @@ class DetailsPanel(QuestDetails, TrainerDetails):
     def detail_who(self):
         """The character the detail windows are about: the one picked on
         whichever of the Equipment or Zones tabs is showing."""
-        if self.notebook.select() == str(self.app.zone_frame):
+        if self.app.in_zones():
             return self.app.zone_picked() or self.app.picked_character()
-        if self.notebook.select() == str(self.app.equip_frame):
+        if self.app.in_equipment():
             return self.app.picked_character() or self.app.zone_picked()
         return self.app.current_character() or self.app.picked_character() or self.app.zone_picked()
 
@@ -319,6 +343,12 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.app.root.update_idletasks()
         self.app.main_split.sashpos(0, max(420, self.app.main_split.winfo_width() - self.DRAWER_WIDTH))
 
+    def bind_atlas_link(self, line, action):
+        self.atlas_links[line] = action
+
+    def editing_form(self):
+        return any(getattr(w, "form", None) is not None for w in self.atlas_widgets)
+
     def clear_atlas(self):
         self.atlas_links.clear()
         while self.atlas_widgets:
@@ -349,27 +379,29 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.notebook.select(source)
         if who in self.app.visible():
             self.app.choose_character(who)
-            self.app.select_row(self.app.chars_tab, who)
+            self.app.select_character_row(who)
             if history:
                 self.nav["stack"][:] = history[:-1]
                 self.app.open_character(who)
                 self.drawer_text.yview_moveto(top)
                 return
         self.close_drawer()
-        self.app.alert_text.yview_moveto(top)
+        self.app.alert_scroll("moveto", top)
 
     def clear_alert_return(self):
         self.nav.pop("alert_tab", None)
         self.alert_back.pack_forget()
 
     def follow_alert(self, who, link, summary=False):
+        if link[0] == "equip":
+            who = self.app.reveal_owner(who)
         if who not in self.app.visible():
             return
         self.app.choose_character(who)
-        self.app.select_row(self.app.chars_tab, who)
+        self.app.select_character_row(who)
         source = self.notebook.select()
         history = self.nav["stack"][:] if summary else []
-        top = (self.drawer_text if summary else self.app.alert_text).yview()[0]
+        top = (self.drawer_text.yview if summary else self.app.alert_scroll)()[0]
         restore = partial(self.return_to_alerts, source, who, history, top)
         if history:
             # Preserve the summary's scroll position as well as its earlier trail.
@@ -377,13 +409,11 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         else:
             self.nav["stack"][:] = [(("alerts", who), "Alerts", restore)]
         self.open_link(link)
-        fallback = not self.nav["open"] and self.notebook.select() == str(self.app.prof_frame)
-        if link[0] in ("bags", "mail") or fallback:
+        fallback = not self.nav["open"] and self.app.in_professions()
+        if link[0] in ("bags", "mail", "equip") or fallback:
             # Tab targets need a way back even after the drawer has closed.
             self.close_drawer()
-            self.nav["alert_tab"] = self.notebook.select(), restore
-            self.alert_back.configure(text="‹  Back to " + (who if summary else "Alerts"))
-            self.alert_back.pack(before=self.app.main_split, anchor="w", padx=8)
+            self.tab_return(who if summary else "Alerts", restore)
 
     def back_from_tab(self):
         if self.nav.get("alert_tab"):
@@ -402,12 +432,12 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         _key, _title, reopen = stack.pop()
         reopen()
 
-    def detail_window(self, key, title, reopen):
+    def detail_window(self, key, title, reopen, *, refresh=False):
         """Show the details panel for `key`, ready to fill: returns its Text,
         or None when it is already showing that."""
         stack = self.nav["stack"]
         if self.nav["open"] and stack and stack[-1][0] == key:
-            return None
+            return self.drawer_text if refresh else None
         self.clear_atlas()
         stack.append((key, title, reopen))
         del stack[:-40]
@@ -440,9 +470,9 @@ class DetailsPanel(QuestDetails, TrainerDetails):
             self.close_drawer()
             self.app.open_baganator(value, to_mail=True)
         elif kind == "equip":
-            self.app.go_to(self.app.equip_frame, value)
+            self.app.commands.run("tab:Equipment", *link[1:])
         elif kind == "zones":
-            self.app.go_to(self.app.zone_frame, value)
+            self.app.go_zones(value)
         elif kind == "call":
             value()
         elif kind == "url":
@@ -451,14 +481,14 @@ class DetailsPanel(QuestDetails, TrainerDetails):
 
     def big_icon(self, item_id):
         """The item's icon at full size (56px) for the details panel."""
-        if not (altgui.wowhead and altgui.ImageTk):
+        if not (wowhead and ImageTk):
             return None
         if self.big_photos.get(item_id) is None:
-            path = altgui.wowhead.icon_file(item_id, self.app.art["cache"])
+            path = wowhead.icon_file(item_id, self.app.art["cache"])
             if path:
                 try:
-                    self.big_photos[item_id] = altgui.ImageTk.PhotoImage(
-                        altgui.Image.open(path).resize((56, 56), altgui.Image.LANCZOS))
+                    self.big_photos[item_id] = ImageTk.PhotoImage(
+                        Image.open(path).resize((56, 56), Image.LANCZOS))
                 except Exception:
                     errlog.note()
                     pass
@@ -470,7 +500,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         and redraw the panel when it arrives (if it still shows this)."""
         photo = self.big_icon(item_id)
         if photo is None:
-            if altgui.wowhead and altgui.ImageTk and self.app.auto_var.get() and not self.app.fetching["busy"]:
+            if wowhead and ImageTk and self.app.auto_var.get() and not self.app.fetch_busy():
                 self.app.run_fetch([item_id], True, True)
                 waited = {"n": 0}
 
@@ -519,18 +549,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         entry = next((e for e in matches if any(b["name"] == boss for b in self.app.bosses_of(e))), matches[0])
         self.close_drawer()
         self.app.open_dungeon_named(entry["name"], bool(entry.get("raid")))
-        if self.app.picked_entry():
-            names = [b["name"] for b in self.app.bosses_of(self.app.picked_entry())]
-            self.app.dungeon_state["boss"] = boss if boss in names else next(
-                (n for n in names if boss in n or n in boss), None)
-            if self.app.dungeon_state["boss"]:
-                self.app.show_bosses(self.app.picked_entry())
-                self.app.dj_pages.select(self.app.dj_boss_page)
-                if self.app.dj_boss_tab.tree.selection():
-                    self.app.dj_boss_tab.tree.see(self.app.dj_boss_tab.tree.selection()[0])
-            else:
-                self.app.dj_pages.select(self.app.dj_over_box)
-                self.app.say(f"{boss} is not listed separately in {entry['name']}.")
+        self.app.reveal_boss(entry, boss)
 
     def set_vendor(self, who, name):
         db, zones = self.app.questie_db()
@@ -732,9 +751,9 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                       if line and not line.startswith(("Upgrade for", "From:", "  "))]
         # The random bonus ("of the Monkey"): its stats, from the bonus ID in
         # the item link, worked out as the game does.
-        if db and altgui.gearplan:
+        if db and gearplan:
             try:
-                bonus = altgui.gearplan.link_bonus_ids(item.get("link"))
+                bonus = gearplan.link_bonus_ids(item.get("link"))
                 with_bonus = db.info(item_id, bonus) if bonus else None
                 plain = db.info(item_id) if with_bonus else None
             except Exception:

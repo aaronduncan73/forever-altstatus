@@ -21,12 +21,40 @@ class CharactersTab:
         self.app = app
         self.notebook = notebook
 
+    def bind_navigation(self, nav):
+        self.chars_tab.context_menu(self.char_menu)
+        nav.on_click(self.chars_tab, lambda iid: self.open_character(self.chars_tab.tree.set(iid, "Character")))
+
+        for key in ("Up", "Down", "Prior", "Next", "Home", "End", "space"):
+            self.chars_tab.tree.bind("<KeyRelease-%s>" % key, self.character_keyed, add="+")
+        self.chars_tab.tree.bind("<Double-1>", lambda e: self.chars_tab.tree.identify_row(e.y) and self.app.commands.run(
+            "tab:Equipment", self.chars_tab.tree.set(self.chars_tab.tree.identify_row(e.y), "Character")), add="+")
+
+
+        nav.visit(self.chars_tab.frame, self.select_character_row)
+
+    def select_character_row(self, who):
+        if who:
+            self.app.select_row(self.chars_tab, who)
+
+    def char_menu(self, iid):
+        who = self.chars_tab.tree.set(iid, "Character")
+        return [("Summary and quest log", lambda: (self.app.nav["stack"].clear(),
+                                                    self.open_character(who))),
+                ("Equipment and upgrades", lambda: self.app.commands.run("tab:Equipment", who)),
+                ("Best zones to quest", lambda: self.app.go_zones(who)),
+                (self.app.bag_label, lambda: self.app.open_baganator(who))]
+
+    def character_keyed(self, _event):
+        iid = self.chars_tab.tree.focus()
+        if iid and iid in self.chars_tab.tree.selection():
+            self.app.choose_character(self.chars_tab.tree.set(iid, "Character"))
+
     def build(self):
         self._build_roster()
         self._build_alerts()
         self._build_notice()
         self._build_publish()
-        return self.alerts_for,
 
     def _build_roster(self):
         # ---- Characters -------------------------------------------------------
@@ -116,13 +144,14 @@ class CharactersTab:
         self.app.tab(self.notebook, self.chars_tab.frame, "characters", self.refill_characters)
 
         # Interfaces used by the other pages.
-        self.app.addon_notice = self.addon_notice
-        self.app.alert_text = self.alert_text
-        self.app.chars_tab = self.chars_tab
+        self.app.refresh_notice = self.addon_notice.refresh
+        self.app.open_character = self.open_character
+        self.app.select_character_row = self.select_character_row
+        self.app.go_characters = lambda who: self.app.go_to(self.chars_tab.frame, who)
+        self.app.alert_scroll = self.alert_text.yview
         self.app.character_columns = self.column_menu
         self.app.check_required = self.check_required
         self.app.install_companion = self.install_companion
-        self.app.open_character = self.open_character
 
     def fit_alerts(self, _event=None):
         # One character can have several lines of wrapped alerts.
@@ -256,7 +285,7 @@ class CharactersTab:
             return
         self.app.rich_text(text, [("Total /played at each level  ·  h:mm:ss\n\n\n", "head"),
                          ("A dash means no time was recorded.", "dim")])
-        self.app.atlas_widgets.append(levelling.grid(text, "2.0", levelling.compare(series), 15))
+        self.app.keep_widget(levelling.grid(text, "2.0", levelling.compare(series), 15))
 
     def open_character(self, name, *, show_log=False):
         """A character at a glance in the details panel."""
@@ -267,7 +296,7 @@ class CharactersTab:
         text = self.app.detail_window(("char", name), name, lambda: self.open_character(name, show_log=show_log))
         if text is None:
             if show_log:
-                self.app.drawer_text.yview("quest_log")
+                self.app.drawer_scroll("quest_log")
             return
         text.tag_configure("cls", foreground=theme.class_colour(row["class"]),
                            font=theme.font(4, True))
@@ -334,7 +363,7 @@ class CharactersTab:
                   (self.app.bag_label, "", ("bags", name))]
         self.app.rich_text(text, parts)
         if history:
-            self.app.atlas_widgets.append(levelling.grid(text, f"{table_line}.0", levelling.detail(history)))
+            self.app.keep_widget(levelling.grid(text, f"{table_line}.0", levelling.detail(history)))
         self.app.nav["show_log"] = show_log
         text.mark_set("quest_log", text.search("\nQuest log (", "1.0") + " + 1c")
         if show_log:
@@ -402,7 +431,3 @@ class CharactersTab:
                     "bad" if left <= MAIL_WARN_DAYS else "dim"))
             if len(letters) > 6:
                 parts.append(("\t... and %d more\n" % (len(letters) - 6), "dim"))
-
-
-def build(app, notebook):
-    return CharactersTab(app, notebook).build()

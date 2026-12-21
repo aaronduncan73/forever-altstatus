@@ -19,6 +19,7 @@ fetch throttles, and an item is never looked up twice.
 import html
 import json
 import os
+import threading
 import re
 import sys
 import time
@@ -148,7 +149,17 @@ def icon_file(item_id, cache=None):
     return path if os.path.exists(path) else None
 
 
+# Cache updates read, merge and rewrite the same files. A superseded UI job
+# may still be completing one, including during an account switch.
+_cache_writer = threading.Lock()
+
+
 def prime(item_ids, progress=None, with_icons=True, on_item=None, *, spells=False):
+    with _cache_writer:
+        return _prime(item_ids, progress, with_icons, on_item, spells=spells)
+
+
+def _prime(item_ids, progress=None, with_icons=True, on_item=None, *, spells=False):
     """Fetch everything not already cached. -> (fetched, failed, skipped).
 
     A few downloads run at once, and each item's icon is fetched straight
@@ -159,7 +170,6 @@ def prime(item_ids, progress=None, with_icons=True, on_item=None, *, spells=Fals
     Both are called from worker threads.
     """
     from concurrent.futures import ThreadPoolExecutor
-    import threading
 
     path = SPELL_CACHE if spells else CACHE_FILE
     if spells:

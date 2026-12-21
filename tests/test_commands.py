@@ -1,11 +1,11 @@
 import tempfile
-import sys
-import tkinter as tk
+from tests.window_fixture import opened
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
 import altgui
+import artworkui
 import theme
 from commands import Registry
 
@@ -29,42 +29,104 @@ class Commands(unittest.TestCase):
             return [None if menu.type(i) == "separator" else menu.entrycget(i, "label")
                     for i in range(menu.index("end") + 1)]
 
-        self.assertEqual(labels(ui["picker"]), ["Ada (20)", None, "Show all", "Show none"])
+        self.assertEqual(labels(ui.picker), ["Ada (20)", None, "Show all", "Show none"])
         data = ["Refresh from the saved files", "Refresh when the game saves new data", None,
                 "Choose WoW folder...", "Bring settings from another copy...",
                 "Check Altoholic installation", "Install companion addon", None,
                 "Share my notes…", "Import notes…", None]
         data += (["Fetch icons and tooltips from Wowhead",
                   "Download icons, names and quest notes automatically"]
-                 if altgui.wowhead else ["wowhead.py not found"])
-        if altgui.armory:
+                 if artworkui.wowhead else ["wowhead.py not found"])
+        if artworkui.armory:
             data.append("Show character pictures from the armory")
-        if not altgui.ImageTk:
+        if not artworkui.ImageTk:
             data.append("Pillow missing - run: python -m pip install pillow")
-        self.assertEqual(labels(ui["data_menu"]), data)
-        self.assertEqual(labels(ui["view_menu"]), [
+        self.assertEqual(labels(ui.data_menu), data)
+        self.assertEqual(labels(ui.view_menu), [
             "Larger text", "Smaller text", "Normal text size", None,
             *("Text size %d" % n for n in theme.SIZES), None, "Character columns", None, "World map", "Settings..."])
-        view = ui["view_menu"]
+        view = ui.view_menu
         submenu = view.nametowidget(view.entrycget("Character columns", "menu"))
         self.assertEqual(labels(submenu), ["All columns", "Compact"])
-        self.assertIn("columns:Compact", dict(ui["commands"].matches("compact")))
-        self.assertEqual(labels(ui["help_menu"]), [
+        self.assertIn("columns:Compact", dict(ui.commands.matches("compact")))
+        self.assertEqual(labels(ui.help_menu), [
             "Check for updates", "Open the download page", "Open the error log",
             "Report a problem...", "Setup check", None, f"About {theme.APP_NAME} {theme.VERSION}"])
         root.update()
         root.focus_force()
         root.event_generate("<Control-k>")
         root.update()
-        self.assertEqual(root.focus_get(), ui["search_entry"])
-        self.assertIn("reload", dict(ui["commands"].matches("F5")))
-        self.assertIn("raid:Onyxia's Lair", dict(ui["commands"].matches("onyxia")))
+        self.assertEqual(root.focus_get(), ui.search.search_entry)
+        self.assertIn("reload", dict(ui.commands.matches("F5")))
+        self.assertIn("raid:Onyxia's Lair", dict(ui.commands.matches("onyxia")))
+
+    def test_tab_order_and_shortcuts(self):
+        self.launch(self.check_navigation)
+
+    def check_navigation(self, root, ui):
+        pages = ui.notebook.tabs()
+        self.assertEqual(len(pages), 11)
+        for n, page in enumerate(pages):
+            label = ui.notebook.tab(page, "text")
+            if n < 9:
+                root.focus_force()
+                root.event_generate(f"<Control-Key-{n+1}>")
+            else:
+                ui.commands.run("tab:" + label)
+            root.update()
+            self.assertEqual(ui.notebook.select(), page)
+        ui.commands.run("settings")
+        root.update()
+        self.assertFalse(any(hasattr(ui.app, k) for k in (
+            "items_tab", "upgrade_tab", "chars_tab", "drawer_text", "zone_chooser", "dj_pages")))
+
+    def test_equipment_target(self):
+        self.launch(self.check_target)
+
+    def check_target(self, root, ui):
+        tab = ui.commands.actions["tab:Equipment"].handler.__self__
+        owner = ui.char_key("Ada")
+        role = tab.role_for("Ada", ui.app.by_name["Ada"]["class"])
+        rows = [dict(item=i, slot="Head", slot_id=1, gain=30-i, info=dict(random=False, req=1),
+                     sources=[dict(kind="worn")], replaces_random=False, pct=None) for i in range(1, 26)]
+        tab.planner["results"]["Ada", role, tab.levels_ahead()] = rows, [], "now"
+        with patch.object(tab, "places_from", return_value=[]), patch.object(tab, "skill_note", return_value=""), \
+                patch.object(tab, "source_text", return_value=""), patch.object(ui.app, "item_name", side_effect=str):
+            for item in (24, 2):
+                ui.set_all(False)
+                tab.slot_var.set("Feet")
+                if item == 24:
+                    ui.details.follow_alert("Ada", ("equip", owner, item))
+                else:
+                    ui.commands.run("tab:Equipment", owner, item)
+                root.update()
+                self.assertEqual(ui.current_character(), "Ada")
+                self.assertEqual(ui.notebook.select(), str(tab.equip_frame))
+                tree = tab._upgrade_table.tree
+                self.assertEqual(tree.selection(), (tree.focus(),))
+                self.assertEqual(tab.upgrade_details[tree.focus()][0]["item"], item)
+                if item == 24:
+                    ui.commands.run("back")
+                    root.update()
+                    self.assertEqual(ui.notebook.index("current"), 0)
+            ui.set_all(False)
+            self.assertFalse(tab._upgrade_table.tree.get_children())
+            self.assertFalse(tab.upgrade_details)
+
+    def test_link_only_requires_a_command(self):
+        from types import SimpleNamespace
+        from detailspanel import DetailsPanel
+        commands = Registry(None)
+        calls = []
+        commands.add("tab:Equipment", "Equipment", lambda *args: calls.append(args))
+        DetailsPanel(SimpleNamespace(commands=commands), None).open_link(("equip", "Ada", 42))
+        self.assertEqual(calls, [("Ada", 42)])
 
     def test_feature_commands(self):
         self.launch(self.check_features)
 
     def check_features(self, root, ui):
-        app, commands = ui["app"], ui["commands"]
+        app, commands = ui.app, ui.commands
         queries = {"Gear sets": "gear-sets", "sets": "gear-sets", "World map": "world",
                    "map": "world", "What next": "next", "route": "next",
                    "levelling": "next", "Legacy": "tab:Legacy", "Preferences": "gear-preferences",
@@ -82,16 +144,16 @@ class Commands(unittest.TestCase):
             world.assert_called_once()
         commands.run("tab:Legacy")
         root.update()
-        book = ui["notebook"]
+        book = ui.notebook
         self.assertEqual(book.tab(book.select(), "text"), "Legacy")
 
     def test_both_search_links_select_the_raid_and_sort_preserves_heading(self):
         self.launch(self.check_instances)
 
     def check_instances(self, root, ui):
-        app, commands = ui["app"], ui["commands"]
+        app, commands = ui.app, ui.commands
         tab = app.open_dungeon_named.__self__
-        entry = ui["search_entry"]
+        entry = ui.search.search_entry
         entry.insert(0, "Barrow Deeps")
         entry.focus_force()
         with patch.object(app, "rich_text") as output, patch.object(app, "dungeon_list", return_value=[]):
@@ -112,7 +174,7 @@ class Commands(unittest.TestCase):
             self.assertEqual(table.tree.heading("Dungeon", "text").split()[0], "Dungeon")
             invoke()
             root.update()
-            self.assertEqual(ui["notebook"].select(), str(tab.raid_frame))
+            self.assertEqual(ui.notebook.select(), str(tab.raid_frame))
             self.assertEqual(tab.picked_entry()["name"], "Barrow Deeps")
             table.sort("Dungeon")
             self.assertEqual(table.tree.heading("Dungeon", "text").split()[0], "Raid")
@@ -145,31 +207,12 @@ class Commands(unittest.TestCase):
             self.assertEqual(view.call_args.args[1], "Barrow Deeps")
 
     def launch(self, check):
-        try:
-            tk.Tk().destroy()
-        except tk.TclError:
-            self.skipTest("Needs Tk display")
-
-        def run(root):
-            errors = []
-            root.report_callback_exception = lambda kind, error, tb: errors.append(error)
-            try:
-                root.update()
-                check(root, sys._getframe(1).f_locals)
-                if errors:
-                    raise errors[0]
-            finally:
-                root.destroy()
-                # Unmap handlers may queue idle jobs while Tk destroys this test window.
-                for timer in root.tk.call("after", "info"):
-                    root.tk.call("after", "cancel", timer)
-
         opts = dict(setup_shown=True, auto_download=False, portraits=False, check_updates_on_start=False)
         with tempfile.TemporaryDirectory() as tmp, \
-                patch.object(tk.Tk, "mainloop", run), \
                 patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
                 patch.multiple(altgui, HERE=tmp, SETTINGS_FILE=str(Path(tmp)/"settings.json"),
                                ROLES_FILE=str(Path(tmp)/"roles.json"), load_settings=lambda: opts):
             (Path(tmp)/"DataStore_Characters.lua").write_text(
                 'DataStore_Characters_Info = {{name="Ada",BaseInfo=3092}}')
-            altgui.launch(tmp)
+            with opened(self, tmp) as ui:
+                check(ui.app.root, ui)

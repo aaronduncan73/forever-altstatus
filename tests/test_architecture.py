@@ -8,6 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "forever_altstatus"
+UI = ROOT / "forever_ui"
 
 
 def module_name(path):
@@ -29,25 +30,45 @@ def dependencies(tree, package, modules):
                     yield child
 
 
+def violations(name, targets):
+    forbidden = {p.stem for p in ROOT.glob("*.py")} | {"tests", "tools"}
+    if name.split(".")[0] == PACKAGE.name:
+        forbidden.update({"tkinter", "_tkinter", UI.name})
+    return {t for t in targets if t.split(".")[0] in forbidden}
+
+
 class Architecture(unittest.TestCase):
     def test_no_root_or_window_dependency_or_internal_cycle(self):
-        forbidden = {p.stem for p in ROOT.glob("*.py")} | {"tkinter", "tests", "tools"}
-        modules = {module_name(p): p for p in PACKAGE.rglob("*.py")}
-        self.assertIn(PACKAGE.name, modules)
+        modules = {module_name(p): p for folder in (PACKAGE, UI) for p in folder.rglob("*.py")}
+        for folder in (PACKAGE, UI):
+            self.assertIn(folder.name, modules)
         graph = TopologicalSorter()
         for name, path in modules.items():
             package = module_name(path.parent / "__init__.py")
             tree = ast.parse(path.read_text(encoding="utf-8-sig"))
             targets = set(dependencies(tree, package, modules))
             with self.subTest(module=name):
-                self.assertFalse({t for t in targets if t.split(".")[0] in forbidden})
+                self.assertFalse(violations(name, targets))
             graph.add(name, *targets.intersection(modules))
         graph.prepare()
+
+    def test_forbidden_edges(self):
+        tree = ast.parse("def deferred():\n import altgui\n from tkinter import ttk\n import forever_ui.jobs")
+        targets = set(dependencies(tree, PACKAGE.name, {}))
+        self.assertEqual(violations(PACKAGE.name, targets), {"altgui", "tkinter", "forever_ui.jobs"})
+        self.assertEqual(violations(UI.name, targets), {"altgui"})
+
+    def test_no_frame_access_in_tests(self):
+        for path in (ROOT / "tests").rglob("*.py"):
+            tree = ast.parse(path.read_text(encoding="utf-8-sig"))
+            used = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+            self.assertFalse(used.intersection({"_getframe", "f_locals"}), path.name)
 
     def test_planning_boundaries_and_packaging(self):
         spec = ast.parse((ROOT / ".github/ForeverAltStatus.spec").read_text(encoding="utf-8"))
         hidden = next(ast.literal_eval(n.value) for n in spec.body if isinstance(n, ast.Assign)
                       and getattr(n.targets[0], "id", None) == "HIDDEN")
+        self.assertIn("forever_ui.jobs", hidden)
         for module in ("quests.groups", "quests.eligibility", "quests.destination",
                        "quests.paths", "quests.levelling", "equipment.scoring"):
             self.assertIn("forever_altstatus." + module, hidden)

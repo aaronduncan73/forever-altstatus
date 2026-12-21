@@ -3,6 +3,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 import gearplan
+from forever_ui.jobs import Slot
 from gearresults import UpgradeSearch
 from snapshot import Snapshot
 
@@ -11,7 +12,8 @@ class Requests(TestCase):
     def start(self):
         tab = Mock()
         tab.art = {}
-        tab.fetching = {"busy": False}
+        tab.upgrades = Slot()
+        tab.picked_character.return_value = "Ada"
         tab.app.by_name = {"Ada": {"class": "Mage", "race": "Human", "level": 20}}
         tab.app.equipment = {}
         tab.app.loaded = {}
@@ -61,7 +63,7 @@ class Requests(TestCase):
             tab.planner["results"][key] = "new"
             request.finish(([], [], 0, None), None)
             self.assertEqual(tab.planner["results"][key], "new")
-            self.assertFalse(tab.fetching["busy"])
+            self.assertIsNone(tab.upgrades.owner)
             tab.find_upgrades.assert_called_once_with("Ada")
             request.finish(None, ValueError("late"))
             tab.find_upgrades.assert_called_once()
@@ -73,37 +75,41 @@ class Requests(TestCase):
             if refresh:
                 tab.app.snapshot.publish({})
             else:
-                tab.fetching["upgrade"] = object()
+                tab.upgrades.start(object())
             tab.reset_mock()
             request.report("late")
             request.finish(None, ValueError("late"))
-            self.assertTrue(tab.fetching["busy"])
             tab.upgrade_note.configure.assert_not_called()
-            tab.upgrade_button.state.assert_not_called()
-            tab.app.zone_button.state.assert_not_called()
-            tab.app.callbacks.after.assert_not_called()
+            if refresh:
+                self.assertIsNone(tab.upgrades.owner)
+                tab.upgrade_button.state.assert_called_once_with(["!disabled"])
+                tab.app.release_zone_upgrade.assert_called_once()
+            else:
+                self.assertIsNotNone(tab.upgrades.owner)
+                tab.upgrade_button.state.assert_not_called()
+                tab.app.release_zone_upgrade.assert_not_called()
+            tab.app.callbacks.post.assert_not_called()
 
     def test_worker_publishes_only_at_completion(self):
         request = self.start()
         tab = request.tab
         with patch("gearplan.Planner") as factory, patch("gearplan.crafted_catalog", return_value={}), \
                 patch("gearplan.update_item_db", return_value="fresh"), patch("gearplan.ItemDB"), \
-                patch("altgui.wowhead") as web:
+                patch("gearresults.wowhead") as web:
             plan = factory.return_value
             plan.candidates.return_value = {}
             plan.missing = []
             plan.upgrades.return_value = ([], [], {})
             web.load_cache.return_value = {"12": {"name": "Cloth"}}
             tab.app.item_names = {}
-            tab.app.upgrade_hooks = []
             tab.app.recipes = tab.app.prof_rows = {}
             request.work()
             self.assertEqual(tab.planner, {"obj": None, "results": {}})
-            _, callback, *args = tab.app.callbacks.after.call_args.args
+            callback, *args = tab.app.callbacks.post.call_args.args
             callback(*args)
             self.assertIs(tab.planner["obj"], plan)
             self.assertIn("itemdb", tab.planner)
-            self.assertFalse(tab.fetching["busy"])
+            self.assertIsNone(tab.upgrades.owner)
             self.assertEqual(tab.app.item_names[12], "Cloth")
 
 
@@ -124,10 +130,14 @@ class Requests(TestCase):
         worker.name, worker.download = "Cave", False
         worker.revision = gearplan.SCORING_REVISION
         worker.request = tab.score_request(worker.name)
-        tab.dungeon_state["pending"] = {worker.request}
+        tab.picked_entry = Mock(return_value={"name": "Cave"})
+        tab.check_loot = Mock()
+        tab.loot_search = Slot()
+        tab.loot_search.start(worker)
         saved["_prefs"]["guid"]["main"]["hand"] = "two"
         tab.sync_dungeon_scores()
         tab.dj_fits["Cave"] = "current"
         worker.done(({}, {}, {}), None)
         self.assertEqual(tab.dj_fits, {"Cave": "current"})
-        self.assertFalse(tab.dungeon_state["pending"])
+        self.assertIsNone(tab.loot_search.owner)
+        tab.check_loot.assert_called_once_with({"name": "Cave"})

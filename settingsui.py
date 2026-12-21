@@ -8,6 +8,16 @@ import tkinter as tk
 from tkinter import ttk
 import altgui
 
+try:
+    import armory
+except ImportError:
+    armory = None
+
+try:
+    import wowhead
+except ImportError:
+    wowhead = None
+
 
 class SettingsWindow:
     """Own the controls and callbacks for one window instance."""
@@ -105,7 +115,7 @@ class SettingsWindow:
                 if mode:
                     # Even if Settings closed or only part of the cache was cleared,
                     # retry on the next view. Keep any displayed source and route.
-                    j = self.app.dungeon_state.get("journal")
+                    j = self.app.loaded_journal()
                     if j:
                         j.game_requests = set()
                 show(info)
@@ -149,9 +159,9 @@ class SettingsWindow:
                 self.app.on_close(next_sv=accounts.restored(self.app.settings, self.app.sv_dir))
         tick("Show the account even when there is only one (reopens the window)",
              account_show_var, toggle_show_account)
-        if altgui.wowhead:
+        if wowhead:
             tick("Download icons, names and quest notes automatically", self.app.auto_var, self.app.toggle_auto)
-        if altgui.armory:
+        if armory:
             tick("Show character pictures from the armory", self.app.portrait_var,
                  self.app.toggle_portraits)
         section("Market tab")
@@ -170,8 +180,7 @@ class SettingsWindow:
             except ValueError:
                 return                        # half-typed number: wait for the rest
             self.app.persist_settings()
-            if self.app.market_view.get() == "Above vendor price":
-                self.app.fill_market()
+            self.app.refresh_markup()
 
         for label, variable, unit, top in (
                 ("at least", markup_var, "% above the vendor's price", 500),

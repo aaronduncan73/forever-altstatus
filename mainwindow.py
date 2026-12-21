@@ -39,6 +39,10 @@ class MainWindow:
         self._build_settings()
         self._build_start()
 
+    def dispose(self):
+        """Release a window once. Saving and destroying the root belong to the caller."""
+        self.app.callbacks.close()
+
     def _build_identity(self):
         self.app.char_key = self.char_key
         self.app.owner_of = self.owner_of
@@ -88,7 +92,8 @@ class MainWindow:
         self.save_warning.pack(side="left")
         self.discard_button = ttk.Button(self.save_bar, text="Discard and close",
                                     command=lambda: self.on_close(discard=True))
-        ttk.Button(self.save_bar, text="Retry save", command=lambda: self.retry_writes()).pack(side="right")
+        self.retry_button = ttk.Button(self.save_bar, text="Retry save", command=self.retry_writes)
+        self.retry_button.pack(side="right")
 
         self.app.track_save = self.track_save
         self.app.persist = self.persist
@@ -143,6 +148,7 @@ class MainWindow:
         self.app.STALE_SECONDS = STALE_SECONDS
 
         self.app.visible = self.visible
+        self.app.reveal_owner = self.reveal_owner
 
         # The dividers inside tabs come back where they were left (saved with
         # the window in altstatus-settings.json), once each tab is first shown.
@@ -165,46 +171,49 @@ class MainWindow:
         self.all_tables = []
 
     def _build_tabs(self):
-        import tab_characters
-        self.alerts_for, = tab_characters.build(self.app, self.notebook)
+        from navigation import Navigation
+        from tab_characters import CharactersTab
+        from tab_equipment import EquipmentTab
+        from detailspanel import DetailsPanel
+        from routepanel import RoutePanel
+        from tab_zones import ZonesTab
+        from tab_dungeons import DungeonTab
+        from tab_professions import ProfessionsTab
+        from tab_reputation import ReputationTab
+        from tab_bags import BagsTab
+        from tab_items import ItemsTab
+        from tab_market import MarketTab
+        from tab_legacy import LegacyTab
 
-        import tab_equipment
-        self.load_roles, self.open_preferences, self.preferences, self.save_preferences, self.save_role = tab_equipment.build(self.app, self.notebook)
+        self.characters = CharactersTab(self.app, self.notebook)
+        self.characters.build()
+        self.equipment = EquipmentTab(self.app, self.notebook)
+        self.equipment.build()
+        self.details = DetailsPanel(self.app, self.notebook)
+        self.details.build()
+        self.routeui = RoutePanel(self.app, self.notebook)
+        self.routeui.build()
+        self.zones = ZonesTab(self.app, self.notebook)
+        self.zones.build()
+        self.dungeons = DungeonTab(self.app, self.notebook)
+        self.dungeons.build()
+        self.professions = ProfessionsTab(self.app, self.notebook)
+        self.professions.build()
+        self.reputation = ReputationTab(self.app, self.notebook)
+        self.reputation.build()
+        self.bags = BagsTab(self.app, self.notebook)
+        self.bags.build()
+        self.items = ItemsTab(self.app, self.notebook)
+        self.items.build()
+        self.market = MarketTab(self.app, self.notebook)
+        self.market.build()
+        self.legacy = LegacyTab(self.app, self.notebook)
+        self.legacy.build()
 
-        import details
-        self.close_drawer, self.drawer_back, self.drawer_text, self.follow_alert, self.nav, self.open_link = details.build(self.app, self.notebook)
-
-        import routeui
-        self.open_next, = routeui.build(self.app, self.notebook)
-
-        import tab_zones
-        tab_zones.build(self.app, self.notebook)
-
-        import tab_dungeons
-        tab_dungeons.build(self.app, self.notebook)
-
-        import tab_professions
-        self.change_plan, self.open_plan, self.plan_data, self.plan_target = tab_professions.build(self.app, self.notebook)
-
-        import tab_reputation
-        tab_reputation.build(self.app, self.notebook)
-
-        import tab_bags
-        tab_bags.build(self.app, self.notebook)
-
-        import tab_items
-        self.fill_items, self.group_var, self.items_tab = tab_items.build(self.app, self.notebook)
-
-        import tab_market
-        self.recipe_places, = tab_market.build(self.app, self.notebook)
-
-        # ---- going from one tab to another ------------------------------------
-        import tab_legacy
-        tab_legacy.build(self.app, self.notebook)
-
-        import navigation
-        navigation.build(self.app, self.notebook)
-
+        nav = Navigation(self.app, self.notebook)
+        for tab in (self.characters, self.equipment, self.zones, self.dungeons, self.professions,
+                    self.reputation, self.bags, self.items, self.market, self.legacy):
+            tab.bind_navigation(nav)
         self.build_picker()
 
     def _build_data_menu(self):
@@ -313,11 +322,12 @@ class MainWindow:
     def _build_start(self):
         self.app.root.protocol("WM_DELETE_WINDOW", self.on_close)
 
-        import searchui
-        self.search_entry, = searchui.build(self.app, self.notebook)
+        from searchui import SearchBar
+        self.search = SearchBar(self.app, self.notebook)
+        self.search.build()
 
         self.refresh()
-        self.app.addon_notice.refresh()
+        self.app.refresh_notice()
         self.app.check_required()
         self.describe_load("Read the saved files.")
         self.app.callbacks.after(500, self.app.fetch_missing_names)
@@ -351,7 +361,7 @@ class MainWindow:
             self.pending_writes.pop(label, None)
         if self.pending_writes:
             self.save_warning.configure(text="Couldn’t save " + ", ".join(self.pending_writes) +
-                                   ". Changes kept until you close the app.")
+                                   ". Changes kept here. Retry before closing.")
             self.save_bar.pack(side="bottom", fill="x", before=self.main_split)
         else:
             self.discard_button.pack_forget()
@@ -373,8 +383,12 @@ class MainWindow:
             self.persist(label, data, writer)
         return not self.pending_writes
 
+    @staticmethod
+    def write_settings(data):
+        return altgui.save_settings(data)
+
     def persist_settings(self):
-        return self.persist("settings", self.app.settings, altgui.save_settings)
+        return self.persist("settings", self.app.settings, self.write_settings)
 
     def measure(self, text, size=0, bold=False):
         return int(self.app.root.tk.call("font", "measure", theme.font(size, bold), text))
@@ -428,6 +442,13 @@ class MainWindow:
         except tk.TclError:
             return "How this tab works"
 
+    def reveal_owner(self, owner):
+        who = owner if owner in self.shown else self.owner_of(owner)
+        if who in self.shown and not self.shown[who].get():
+            self.shown[who].set(True)
+            self.refresh()
+        return who
+
     def visible(self):
         return [n for n in self.app.order if self.shown[n].get()]
 
@@ -465,10 +486,11 @@ class MainWindow:
 
     def choose_character(self, who, *, follow=True):
         if who in self.visible():
+            self.app.upgrade_selection(who)
             self.focus["key"] = self.char_key(who)
             if follow:
                 self.follow_quest(who)
-                altgui.follow_character(self.app.nav, who, self.app.drawer_text, self.app.open_next, self.app.open_character)
+                self.app.follow_drawer(who)
 
     def follow_quest(self, who):
         nav = self.app.nav
@@ -481,7 +503,7 @@ class MainWindow:
             return
         if key[0] not in ("quest", "quest_trip") or key[-1] == who:
             return
-        if any(getattr(w, "form", None) is not None for w in self.app.atlas_widgets):
+        if self.app.editing_form():
             return
         if key[0] == "quest_trip":
             nav["stack"].pop()
@@ -582,17 +604,19 @@ class MainWindow:
                 "Copy these into this copy's folder, replacing what's here?\n\n%s\n\n%s then "
                 "opens again with them." % ("\n".join(names), theme.APP_NAME), parent=self.app.root):
             return
-        if not self.app.flush_notes() or not self.retry_writes():
+        if not self.save_before_exit():
             return
         try:
             carryover.carry_over(source, altgui.HERE)
         except (OSError, ValueError, RecursionError) as err:
             self.say("Couldn’t bring settings. Check the source and retry.", [str(err)])
             return
-        self.app.dungeon_state["carried"] = True       # don't save this copy's notes over them
         self.app.settings.clear()
         self.app.settings.update(altgui.load_settings())
-        self.on_close(next_sv=accounts.restored(self.app.settings, self.app.settings.get("sv_path") or self.app.sv_dir))
+        # The old copy passed the exit guard before import. Do not flush
+        # its settings or notes a second time over the imported files.
+        choice = accounts.restored(self.app.settings, self.app.settings.get("sv_path") or self.app.sv_dir)
+        self.finish_exit(choice)
 
     def notes_sheet(self, sharing=True):
         from questnotesui import Share, Review, embed
@@ -625,7 +649,7 @@ class MainWindow:
             sheet = Share(text, self.app.quest_book, names, options)
         else:
             sheet = Review(text, self.app.quest_book)
-        self.app.atlas_widgets.append(sheet)
+        self.app.keep_widget(sheet)
         embed(text, sheet)
 
     def set_text_size(self, size):
@@ -689,15 +713,12 @@ class MainWindow:
 
     def repaint(self, old_profs):
         self.app.migrate_saved()
-        self.app.plan_data["data"] = self.app.load_plan_data()     # names shown may have changed
-        if self.app.prof_names != old_profs:
-            self.app.prof_tab.set_columns(("Character",) + tuple(self.app.prof_names),
-                                 (150,) + (105,) * len(self.app.prof_names), set(self.app.prof_names))
+        self.app.refresh_professions(old_profs)
         self.build_picker()
         self.refresh(published=True)
         if self.app.nav["open"] and self.app.nav["stack"]:
             key, _, reopen = self.app.nav["stack"][-1]
-            if key[0] == "quest" and not any(getattr(w, "form", None) is not None for w in self.app.atlas_widgets):
+            if key[0] == "quest" and not self.app.editing_form():
                 self.app.nav["stack"].pop()
                 reopen()
             elif key[0] == "quest_trip":
@@ -755,21 +776,22 @@ class MainWindow:
         self.say("Reading the saved files...")
 
         stamp = self.sv_stamp()
+        folders = list(self.app.folders)
 
         def work():
             try:
-                fresh = accounts.load(self.app.folders, load_all, publish_roster=False)
+                fresh = accounts.load(folders, load_all, publish_roster=False)
             except (Exception, SystemExit) as err:  # incl. a missing file
                 errlog.note()
-                self.app.callbacks.after(0, lambda e=err: done(None, e))
+                self.app.callbacks.post(lambda e=err: done(None, e))
                 return
-            self.app.callbacks.after(0, lambda: done(fresh, None))
+            self.app.callbacks.post(lambda: done(fresh, None))
 
         def done(fresh, error):
             self.busy["loading"] = False
             self.refresh_button.state(["!disabled"])
             self.watch["loaded"] = stamp          # a broken file isn't retried until it changes
-            self.app.addon_notice.refresh()
+            self.app.refresh_notice()
             self.app.check_required()
             if error is not None:
                 self.load_failed(error)
@@ -779,12 +801,7 @@ class MainWindow:
 
         threading.Thread(target=work, daemon=True).start()
 
-    def on_close(self, next_sv=None, *, discard=False, before_destroy=None):
-        """Do not lose edits on close, automatic restart or account switch."""
-        if not discard:
-            if not self.app.flush_notes() or not self.retry_writes(closing=True):
-                self.discard_button.pack(side="right")
-                return False
+    def capture_window(self):
         saved = dict(self.app.settings.get("window") or {})
         try:
             zoomed = self.app.root.state() == "zoomed"
@@ -804,26 +821,46 @@ class MainWindow:
             pass
         saved["sashes"] = self.sash_positions()
         self.app.settings["window"] = saved
-        if not self.app.dungeon_state.get("carried"):
-            keep = next_sv is None or self.app.combined or isinstance(next_sv, accounts.Combined)
-            if keep and self.focus["key"]:
-                self.app.settings["current_character"] = self.focus["key"]
-            elif next_sv is not None:
-                self.app.settings.pop("current_character", None)
-            if not discard:
-                proposed = dict(self.app.settings)
-                if next_sv is not None:
-                    accounts.remember(proposed, next_sv)
-                if altgui.save_settings(proposed) is False:
-                    self.track_save("settings", self.app.settings, altgui.save_settings, False)
-                    self.discard_button.pack(side="right")
-                    return False
+        if self.focus["key"]:
+            self.app.settings["current_character"] = self.focus["key"]
+
+    def save_before_exit(self, next_sv=None):
+        """Never commit a new account until every edit is durable."""
+        notes_saved = self.app.flush_notes()
+        other_saved = self.retry_writes(closing=True)
+        if not notes_saved or not other_saved:
+            return False
+        self.capture_window()
+        proposed = dict(self.app.settings)
+        if next_sv is not None:
+            if not self.app.combined and not isinstance(next_sv, accounts.Combined):
+                # Preserve selection on a settings restart of the same account.
+                if os.path.normcase(next_sv) != os.path.normcase(self.app.sv_dir):
+                    proposed.pop("current_character", None)
+            accounts.remember(proposed, next_sv)
+        try:
+            saved = altgui.save_settings(proposed)
+        except OSError:
+            errlog.note()
+            saved = False
+        # Retry saves the still-open window's latest edits. It cannot silently
+        # resume a cancelled switch, restart, settings import or installation.
+        return self.track_save("settings", self.app.settings, self.write_settings, saved)
+
+    def on_close(self, next_sv=None, *, discard=False, before_destroy=None):
+        """One exit gate for close, switch, restart and the verified installer."""
+        if not discard and not self.save_before_exit(next_sv):
+            self.discard_button.pack(side="right")
+            return False
+        return self.finish_exit(next_sv, before_destroy)
+
+    def finish_exit(self, next_sv, before_destroy=None):
         if next_sv is not None:
             self.reopen["sv"] = accounts.remember(self.app.settings, next_sv)
         if before_destroy:
             before_destroy()
         # Another account reopens Tk in this process. Its event loop must
         # not try to run scheduled callbacks from the destroyed window.
-        self.app.callbacks.close()
+        self.dispose()
         self.app.root.destroy()
         return True

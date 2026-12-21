@@ -105,6 +105,17 @@ class SnapshotTests(unittest.TestCase):
         self.assertFalse(cache)
 
 
+class WorkerViews(unittest.TestCase):
+    def test_copy_isolates_lazy_indices_without_copying_the_database(self):
+        from types import SimpleNamespace
+        from snapshot import worker_view
+        source = SimpleNamespace(db=SimpleNamespace(meta={}, _items={}, _quests={}, _factions={}, _starters={}))
+        private = worker_view(source)
+        private.db._items[1] = "local"
+        self.assertFalse(source.db._items)
+        self.assertIs(private.db.meta, source.db.meta)
+
+
 class DisplayNames(unittest.TestCase):
     def test_late_fetch_cannot_name_items_in_another_snapshot(self):
         from unittest.mock import MagicMock
@@ -118,13 +129,14 @@ class DisplayNames(unittest.TestCase):
         data["item_names"] = {}
         app = App(Snapshot(data))
         app.read_data()
-        app.fetching, app.art, app.photos = {"busy": False}, {}, {}
+        app.art = {}
+        app.clear_equipment_icons = MagicMock()
         app.callbacks = MagicMock()
         app.show_recipes = app.say = app.fill_equipment = app.fill_market = MagicMock()
         app.redraw_bag_windows = app.rename_loot_rows = MagicMock()
         loader = ArtworkLoader(app, None)
         loader._build_queue()
-        with patch("artworkui.threading.Thread") as thread, patch("altgui.wowhead") as wow:
+        with patch("artworkui.threading.Thread") as thread, patch("artworkui.wowhead") as wow:
             wow.prime.return_value = (1, 0, 0)
             wow.load_cache.return_value = {"12": {"name": "Cloth"}}
             for late in (True, False):
@@ -133,11 +145,11 @@ class DisplayNames(unittest.TestCase):
                 if late:
                     app.snapshot.publish(dict(data, item_names={}))
                     app.read_data()
-                _, finish, *args = app.callbacks.after.call_args.args
+                finish, *args = app.callbacks.post.call_args.args
                 finish(*args)
                 self.assertEqual(app.item_names, {} if late else {12: "Cloth"})
                 self.assertEqual(app.snapshot.data["item_names"], {})
-                self.assertFalse(app.fetching["busy"])
+                self.assertFalse(app.fetch_busy())
 
 
 class Publication(unittest.TestCase):
@@ -182,9 +194,9 @@ class Publication(unittest.TestCase):
         self.view.busy, self.view.watch = {"loading": False}, {}
         self.view.refresh_button = Mock()
         self.app.callbacks = Mock()
-        self.app.addon_notice = self.app.check_required = Mock()
+        self.app.refresh_notice = self.app.check_required = Mock()
         pending = []
-        self.app.callbacks.after.side_effect = lambda delay, fn: pending.append(fn)
+        self.app.callbacks.post.side_effect = lambda fn: pending.append(fn)
         with tempfile.TemporaryDirectory() as tmp, patch("mainwindow.threading.Thread") as thread:
             thread.side_effect = lambda target, daemon: SimpleNamespace(start=target)
             self.app.folders = [(n, str(sample(Path(tmp) / n))) for n in ("A", "B")]

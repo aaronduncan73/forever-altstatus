@@ -1,9 +1,8 @@
 """Offline write faults, recovery and retention through the Tk refresh path."""
 import json
 from pathlib import Path
-import sys
+from tests.window_fixture import opened
 import tempfile
-import tkinter as tk
 import unittest
 from unittest.mock import patch
 
@@ -17,10 +16,6 @@ import theme
 
 
 def window(test, folder, check):
-    try:
-        tk.Tk().destroy()
-    except tk.TclError:
-        test.skipTest("Needs Tk display")
     settings = dict(setup_shown=True, auto_download=False, check_updates_on_start=False,
                     portraits=False)
     (folder / "DataStore_Characters.lua").write_text(
@@ -29,20 +24,11 @@ def window(test, folder, check):
         'ForeverAltStatusDB = {chars={Ada={level=20,professions={Alchemy={rank=121,max=150}}}}}')
     (folder / "DataStore.lua").write_text('DataStore_CharacterGUIDs = {"Player-1"}')
 
-    def inspect(root):
-        # Exercise launch's real callbacks in a temporary profile.
-        try:
-            check(sys._getframe(1).f_locals)
-        finally:
-            for event in root.tk.call("after", "info"):
-                root.tk.call("after", "cancel", event)
-            root.destroy()
-
     with patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
-            patch.object(tk.Tk, "mainloop", inspect), \
             patch.multiple(altgui, HERE=str(folder), ROLES_FILE=str(folder / "roles.json"),
                            SETTINGS_FILE=str(folder / "settings.json"), load_settings=lambda: settings):
-        altgui.launch(str(folder))
+        with opened(test, folder) as ui:
+            check(ui)
 
 
 class SafeSaving(unittest.TestCase):
@@ -89,15 +75,15 @@ class SafeSaving(unittest.TestCase):
     def test_plan_role_retained_on_f5_and_retry(self):
         def check(ui):
             with patch("json.dump", side_effect=OSError("disk full")):
-                ui["change_plan"]("Ada", "Alchemy", target=144)
-                self.assertFalse(ui["save_role"]("Ada", "Frost"))
-                ui["apply"](altgui.accounts.load(ui["folders"]))
-                self.assertEqual(ui["plan_target"]("Ada", "Alchemy"), 144)
-                self.assertEqual(ui["load_roles"]()["Ada"], "Frost")
-                self.assertIn("profession plan", ui["save_warning"]["text"])
-                self.assertFalse(ui["on_close"]())
-                self.assertTrue(ui["root"].winfo_exists())
-            self.assertTrue(ui["retry_writes"]())
+                ui.professions.change_plan("Ada", "Alchemy", target=144)
+                self.assertFalse(ui.equipment.save_role("Ada", "Frost"))
+                ui.apply(altgui.accounts.load(ui.app.folders))
+                self.assertEqual(ui.professions.plan_target("Ada", "Alchemy"), 144)
+                self.assertEqual(ui.equipment.load_roles()["Ada"], "Frost")
+                self.assertIn("profession plan", ui.save_warning["text"])
+                self.assertFalse(ui.on_close())
+                self.assertTrue(ui.app.root.winfo_exists())
+            self.assertTrue(ui.retry_writes())
             self.assertEqual(profplan.load_plans(self.home)["plans"]["Player-1"]["Alchemy"]["target"], 144)
             self.assertEqual(safefile.load(self.home / "roles.json")["Player-1"], "Frost")
 
@@ -114,6 +100,78 @@ class SafeSaving(unittest.TestCase):
         book.save(123, None)
         book.path.write_bytes(b"{")
         self.assertEqual(set(questnotes.Book(self.home).personal["notes"]), {"123", "124"})
+
+    def test_both_writes_fail_refresh_retry_then_switch(self):
+        from unittest.mock import Mock
+        other = str(self.home / "Bram")
+
+        def check(ui):
+            notes = ui.dungeons
+            notes.note_entry("Cave")["general"] = "first"
+            notes.save_notes_soon()
+            saved = altgui.save_settings
+            before = Mock()
+            with patch("journal.save_notes", side_effect=OSError("disk full")), \
+                    patch("altgui.save_settings", side_effect=OSError("disk full")):
+                ui.app.settings["text_size"] = 12
+                self.assertFalse(ui.persist_settings())
+                self.assertFalse(ui.on_close(before_destroy=before))
+                self.assertEqual(set(ui.pending_writes), {"settings", "dungeon notes"})
+                ui.apply(altgui.accounts.load(ui.app.folders))
+                self.assertEqual(notes.notes()["Cave"]["general"], "first")
+                notes.note_entry("Cave")["general"] = "second"
+                notes.save_notes_soon()
+                ui.app.settings["text_size"] = 13
+                ui.switch_to(other)
+                self.assertFalse(ui.on_close(next_sv=ui.app.sv_dir))
+                self.assertIsNone(ui.reopen["sv"])
+                self.assertFalse(ui.app.callbacks.closed)
+                before.assert_not_called()
+            # The retry resolves the writer at call time and reads the latest values.
+            ui.retry_button.invoke()
+            self.assertFalse(ui.pending_writes)
+            self.assertEqual(journal.load_notes(self.home)["Cave"]["general"], "second")
+            self.assertEqual(safefile.load(self.home / "settings.json")["text_size"], 13)
+            with patch("altgui.save_settings", wraps=saved) as writer:
+                ui.switch_to(other)
+                self.assertEqual(writer.call_args.args[0]["sv_path"], other)
+            self.assertEqual(ui.reopen["sv"], other)
+
+        window(self, self.home, check)
+
+    def test_final_write_failure_does_not_commit_a_switch(self):
+        def check(ui):
+            ui.choose_character("Ada")
+            with patch("altgui.save_settings", return_value=False):
+                ui.switch_to(str(self.home / "Bram"))
+                self.assertIsNone(ui.reopen["sv"])
+                self.assertTrue(ui.app.root.winfo_exists())
+                self.assertIn("settings", ui.pending_writes)
+                self.assertNotIn("sv_path", ui.app.settings)
+                self.assertFalse(ui.on_close(next_sv=ui.app.sv_dir))
+            ui.retry_button.invoke()
+            self.assertNotIn("sv_path", safefile.load(self.home / "settings.json"))
+            self.assertTrue(ui.on_close(next_sv=ui.app.sv_dir))
+            data = safefile.load(self.home / "settings.json")
+            self.assertEqual(data["current_character"], ui.char_key("Ada"))
+            self.assertIn("tab", data["window"])
+            self.assertIn("sashes", data["window"])
+
+        window(self, self.home, check)
+
+    def test_only_explicit_discard_can_bypass_failed_notes(self):
+        def check(ui):
+            ui.dungeons.note_entry("Cave")["general"] = "unsaved"
+            ui.dungeons.save_notes_soon()
+            with patch("journal.save_notes", return_value=False):
+                self.assertFalse(ui.on_close())
+                self.assertTrue(ui.app.root.winfo_exists())
+                self.assertEqual(ui.discard_button.winfo_manager(), "pack")
+                ui.discard_button.invoke()
+                self.assertTrue(ui.app.callbacks.closed)
+            self.assertFalse((self.home / journal.NOTES_FILE).exists())
+
+        window(self, self.home, check)
 
     def test_import_validates_first_and_recovers_backups(self):
         old = self.home / "old"
@@ -140,21 +198,21 @@ class FreshRead(unittest.TestCase):
             zx = MagicMock()
             zx.plan_route.return_value = {"stops": []}
             planner = MagicMock(completed={}, zones={}, dungeons=[])
-            drawer = ui["drawer_text"]
+            drawer = ui.details.drawer_text
             with patch.object(gearplan, "Planner", return_value=planner), \
                     patch.object(gearplan, "ZoneXP", return_value=zx):
-                ui["open_next"]("Ada")
+                ui.routeui.open_next("Ada")
                 self.assertIn("Level 20.", drawer.get("1.0", "end"))
-                fresh = altgui.accounts.load(ui["folders"])
+                fresh = altgui.accounts.load(ui.app.folders)
                 fresh["characters"][0]["level"] = 28
-                ui["apply"](fresh)
+                ui.apply(fresh)
                 self.assertIn("Level 28.", drawer.get("1.0", "end"))
                 self.assertEqual(zx.plan_route.call_args.args[2], 28)
-                self.assertEqual(len(ui["nav"]["stack"]), 1)
-                fresh = altgui.accounts.load(ui["folders"])
+                self.assertEqual(len(ui.details.nav["stack"]), 1)
+                fresh = altgui.accounts.load(ui.app.folders)
                 fresh["characters"][0]["name"] = "Bram"
-                ui["apply"](fresh)
-                self.assertFalse(ui["nav"]["open"])
+                ui.apply(fresh)
+                self.assertFalse(ui.details.nav["open"])
 
         with tempfile.TemporaryDirectory() as folder:
             window(self, Path(folder), check)
@@ -177,11 +235,11 @@ class FreshRead(unittest.TestCase):
                     (folder / "ForeverAltStatus.lua").write_text(
                         'ForeverAltStatusDB = {chars={Ada={quests={[111]=1},questsAt=100,'
                         'questsPartial=%d}}}' % stamp)
-                    fresh = altgui.accounts.load(ui["folders"])
+                    fresh = altgui.accounts.load(ui.app.folders)
                     fresh["quest_logs"] = {"Ada": {111}}
-                    ui["apply"](fresh)
-                    ui["open_next"]("Ada")
-                    text = ui["drawer_text"].get("1.0", "end")
+                    ui.apply(fresh)
+                    ui.routeui.open_next("Ada")
+                    text = ui.details.drawer_text.get("1.0", "end")
                     self.assertIn("Report back", text)
                     self.assertIn("done, hand in", text)
                     self.assertEqual("probably done" in text, likely)
@@ -192,16 +250,16 @@ class FreshRead(unittest.TestCase):
                 self.assertFalse((folder / "Questie.lua").exists())
                 (folder / "ForeverAltStatus.lua").write_text(
                     'ForeverAltStatusDB = {chars={Ada={completed={111,222},quests={[111]=1}}}}')
-                fresh = altgui.accounts.load(ui["folders"])
+                fresh = altgui.accounts.load(ui.app.folders)
                 self.assertEqual(gearplan.completed_quests(folder), {"Ada": {111, 222}})
                 self.assertEqual(fresh["completed"], {"Ada": {111, 222}})
                 fresh["quest_logs"] = {"Ada": {111}}
-                ui["apply"](fresh)
-                text = ui["drawer_text"].get("1.0", "end")
+                ui.apply(fresh)
+                text = ui.details.drawer_text.get("1.0", "end")
                 self.assertNotIn("Report back", text)
                 self.assertIn("No quests to plan", text)
-                ui["open_setup_check"]()
-                self.assertIn("Companion 2", ui["drawer_text"].get("1.0", "end"))
+                ui.open_setup_check()
+                self.assertIn("Companion 2", ui.details.drawer_text.get("1.0", "end"))
 
         with tempfile.TemporaryDirectory() as home:
             folder = Path(home)
@@ -213,19 +271,19 @@ class GearPreferences(unittest.TestCase):
 
         def check(ui):
             rules = {"main": {"hand": "one", "mode": "strict"}}
-            self.assertTrue(ui["save_preferences"]("Ada", rules))
-            ui["save_role"]("Ada", "Frost")
-            ui["apply"](altgui.accounts.load(ui["folders"]))
-            self.assertEqual(ui["preferences"]("Ada"), rules)
-            other = altgui.accounts.load(ui["folders"])
+            self.assertTrue(ui.equipment.save_preferences("Ada", rules))
+            ui.equipment.save_role("Ada", "Frost")
+            ui.apply(altgui.accounts.load(ui.app.folders))
+            self.assertEqual(ui.equipment.preferences("Ada"), rules)
+            other = altgui.accounts.load(ui.app.folders)
             other["characters"][0]["guid"] = "Player-2"
-            ui["apply"](other)
-            self.assertEqual(ui["char_key"]("Ada"), "Player-2")
-            self.assertFalse(ui["preferences"]("Ada"))
-            ui["apply"](altgui.accounts.load(ui["folders"]))
-            self.assertEqual(ui["preferences"]("Ada"), rules)
-            ui["open_preferences"]("Ada")
-            self.assertIn("Preferences for Ada", ui["drawer_text"].get("1.0", "end"))
+            ui.apply(other)
+            self.assertEqual(ui.char_key("Ada"), "Player-2")
+            self.assertFalse(ui.equipment.preferences("Ada"))
+            ui.apply(altgui.accounts.load(ui.app.folders))
+            self.assertEqual(ui.equipment.preferences("Ada"), rules)
+            ui.equipment.open_preferences("Ada")
+            self.assertIn("Preferences for Ada", ui.details.drawer_text.get("1.0", "end"))
             (folder / "roles.json").rename(folder / "gear-roles.json")
             target = folder / "other"
             target.mkdir()

@@ -18,9 +18,9 @@ class LevelWindow(unittest.TestCase):
             window(self, Path(folder), self.check_route)
 
     def check_route(self, ui):
-        app = ui["app"]
+        app = ui.app
         zx = catalogue()
-        app.zone_state["obj"] = zx
+        ui.zones.zone_state["obj"] = zx
         app.planner["obj"] = SimpleNamespace(completed={"Ada": set()}, zones=zx.zones,
                                              instance_zones=set(), db=zx.db, dungeons={})
         app.where_is = lambda _: (1, 10, 20)
@@ -31,8 +31,8 @@ class LevelWindow(unittest.TestCase):
         row = app.by_name["Ada"]
         row.update(race="Orc", **{"class": "Warrior"})
         app.write_roles({"_prefs": {"Player-1": {"example": True}}})
-        ui["commands"].run("levelling-route")
-        text = app.drawer_text
+        ui.commands.run("levelling-route")
+        text = ui.details.drawer_text
 
         def body():
             return text.get("1.0", "end")
@@ -41,7 +41,7 @@ class LevelWindow(unittest.TestCase):
         self.assertIn("needs Quest 1", body())
         self.assertIn("Westfall", body())
         self.assertIn("Travel", body())
-        picker = app.atlas_widgets[-1].winfo_children()[-1]
+        picker = ui.details.atlas_widgets[-1].winfo_children()[-1]
         picker.current(2)
         picker.event_generate("<<ComboboxSelected>>")
         app.root.update()

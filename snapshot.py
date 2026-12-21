@@ -1,6 +1,24 @@
 """Per-window lifetime of saved data, derived caches and Tk timers."""
 
 
+from copy import copy
+
+from forever_ui.jobs import Mailbox
+
+
+def worker_view(source):
+    """Share immutable metadata, isolate planner scratch fields and Questie caches."""
+    view = copy(source)
+    db = getattr(source, "db", None)
+    if db is not None:
+        view.db = copy(db)
+        for name in ("_items", "_quests", "_factions", "_starters"):
+            cache = getattr(db, name, None)
+            if isinstance(cache, dict):
+                setattr(view.db, name, cache.copy())
+    return view
+
+
 class Snapshot:
     def __init__(self, data):
         self.data = data
@@ -47,10 +65,19 @@ class Callbacks:
     """Own one window's pending after and idle jobs, including named timers."""
     def __init__(self, root):
         self.root = root
+        self.mailbox = Mailbox()
+        self.post = self.mailbox.post
         self._jobs = set()
         self._named = {}
+        self._cleanup = []
         self.closed = False
         root.bind("<Destroy>", self._destroyed, add="+")
+
+    def poll(self):
+        try:
+            self.mailbox.drain()
+        finally:
+            self.after(20, self.poll, name="worker-messages")
 
     def _destroyed(self, event):
         if event.widget is self.root:
@@ -80,7 +107,6 @@ class Callbacks:
             if not self.closed:
                 raise
             return None
-        # A worker's zero-delay call may have run before after() returns.
         if not ran and not self.closed:
             self._jobs.add(job)
             if name is not None:
@@ -101,7 +127,16 @@ class Callbacks:
                     del self._named[key]
             self.root.after_cancel(job)
 
+    def on_close(self, callback):
+        self._cleanup.append(callback)
+
     def close(self):
+        if self.closed:
+            return
         self.closed = True
+        self.mailbox.close()
         for job in tuple(self._jobs):
             self.after_cancel(job)
+        for release in self._cleanup:
+            release()
+        self._cleanup.clear()

@@ -92,7 +92,7 @@ class LevelRoute(unittest.TestCase):
         zx.records[3]["max_level"] = 20
         zx.records[2]["req"] = 21
         row = {"level": 20, "xp": 990, "max_xp": 1000, "class": "Warrior", "race": "Orc"}
-        app = SimpleNamespace(zone_state={"obj": zx}, by_name={"Ada": row}, factions={}, prof_rows={},
+        app = SimpleNamespace(loaded_zone_reader=lambda: zx, by_name={"Ada": row}, factions={}, prof_rows={},
                               reps={}, quest_logs={"Ada": {1}}, loaded={}, quest_progress={"Ada": {1: 1}},
                               planner={"obj": SimpleNamespace(completed={"Ada": set()})})
         guide = fastguide.Guide(app, "Ada", path("q|20|1", "q|20|3", "q|21|2"))

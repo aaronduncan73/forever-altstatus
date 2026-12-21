@@ -4,16 +4,18 @@ Keep the steps of a feature visible together. Aim for 20–50 lines in a functio
 
 # Where code belongs
 
-- `altgui.launch` owns Tk startup and shutdown. It imports `mainwindow` lazily. Keep the command-line path independent of Tk. The old launch handles remain available to existing window integrations.
+- `altgui.launch` owns Tk startup and shutdown. It imports `mainwindow` lazily. Keep the command-line path independent of Tk. Window integrations use `altgui.create_window(root, sv_dir, session=None)` for a real MainWindow and its cleanup callback. The caller owns the root. Request an ordinary exit with `window.on_close()` and always run cleanup after leaving the loop.
 - `MainWindow.build` assembles the shared controls, menus, tabs and callbacks in order. `App` still publishes the shared snapshot and cross-tab actions. Keep tab-local controls on the controller.
-- Each `tab_*.build(app, notebook)` creates one controller per window. Its setup methods register controls and callbacks. Its named actions operate on the current window. Domain calculations should stay independently testable outside Tk.
+- `MainWindow._build_tabs` constructs each controller and calls its `build()` method, then `bind_navigation(nav)` on the tabs. A tab registers its visit callback, row bindings and empty-state checks there. Its named actions operate on the current window. Domain calculations should stay independently testable outside Tk.
 - For Dungeons and Raids, start at `DungeonTab`. The index, loot, quest and route methods live in `dungeonindex`, `dungeonloot`, `dungeonquests` and `dungeonroutes`. These classes share the controller instance. `FloorRender` owns the state for a single repaint. Bindings belong to their canvas.
-- Keep a request or visit separate when results may arrive after navigation. Examples include `UpgradeSearch`, `LootSearch`, `WorldView` and `OutdoorRequest`. Check the original visit or generation before applying delayed work. Keep widget writes on the Tk thread.
+- Keep a request or visit separate when results may arrive after navigation. Examples include `UpgradeSearch`, `LootSearch`, `WorldView` and `OutdoorRequest`. Check the original visit or generation before applying delayed work. Keep widget writes on the Tk thread. A worker sends values through `callbacks.post`. Only the UI thread schedules timers or drains the mailbox. A replaceable operation gets its own `forever_ui.jobs.Slot`. Claim it before launching work, finish by identity, and check the generation and subject separately before showing data. Register non-blocking resource cleanup with `callbacks.on_close`.
+- Use `app.commands.run("tab:Equipment", owner, item_id)` for a targeted upgrade, or pass the same values in an `("equip", owner, item_id)` alert link. A normal tab switch still takes no arguments. Only Equipment resolves the row.
+- Keep the exit decision in `MainWindow.on_close`. Retry writes the latest pending values in the current window. Another switch or restart needs a fresh request. The explicit discard button closes without writing. A failed exit leaves polling and the editors alive.
 - For shared details, start with `detailspanel`, `questdetails`, `trainerdetails` or `routepanel`. Public helpers that are usable without a window remain in `details` and `routeui`.
 
 # Domain packages and source compatibility
 
-Keep the checkout runnable without a build or an editable install. The importable package lives beside the launchers. Installing from source requires the whole tree, including the nested Python files. The existing entry points, command arguments, settings locations and PyInstaller spec remain valid. PyInstaller can follow the explicit imports.
+Keep the checkout runnable without a build or an editable install. The domain package and the sibling `forever_ui` package live beside the launchers. Neither imports root modules. The domain cannot depend on the UI. Installing from source requires the whole tree, including the nested Python files. The existing entry points, command arguments, settings locations and PyInstaller spec remain valid. PyInstaller can follow the explicit imports.
 
 | Existing API | Where to change the logic |
 | --- | --- |

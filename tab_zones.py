@@ -1,6 +1,7 @@
 """Zones controls and actions for one Forever Alt Status window."""
 import companion
 import errlog
+from snapshot import worker_view
 import outdoor
 import theme
 import threading
@@ -12,6 +13,16 @@ from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from tkinter import ttk
 import altgui
+
+try:
+    import gearplan
+except ImportError:
+    gearplan = None
+
+try:
+    import wowhead
+except ImportError:
+    wowhead = None
 from zonemaps import ZoneMaps
 
 
@@ -21,6 +32,26 @@ class ZonesTab(ZoneMaps):
     def __init__(self, app, notebook):
         self.app = app
         self.notebook = notebook
+
+    def bind_navigation(self, nav):
+        nav.on_click(self.zone_quests, lambda iid: self.quest_rows.get(iid) and self.app.open_quest(self.quest_rows[iid]))
+        self.zone_quests.context_menu(self.quest_menu)
+        self.zone_tab.context_menu()
+        self.wowhead_link = nav.wowhead_link
+        nav.visit(self.zone_frame, self.visit)
+
+    def visit(self, who):
+        if who and who != self.zone_picked():
+            self.app.select_in(self.zone_chooser, who)
+        if self.zone_picked() != self.app.focus["zones"]:
+            self.show_zones()
+
+    def quest_menu(self, iid):
+        qid = self.quest_rows.get(iid)
+        if not qid:
+            return []
+        return [("Quest details", lambda: self.app.open_quest(qid)),
+                ("Open on Wowhead", self.wowhead_link(altgui.WOWHEAD_QUEST_PAGE, qid))]
 
     def build(self):
         self._build_filters()
@@ -131,12 +162,16 @@ class ZonesTab(ZoneMaps):
         self.quest_rows = {}                      # quest list row -> questID
 
         self.map_worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ForeverMap")
+        self.app.callbacks.on_close(self.shutdown_maps)
         self.game_addons = companion.addons_dir(self.app.sv_dir)
+
+    def shutdown_maps(self):
+        self.map_worker.shutdown(wait=False, cancel_futures=True)
 
     def _build_maps(self):
         self.app.trainer_data = whatstraining.load(self.game_addons)
 
-        self.map_follow = outdoor.MapFollower(self.app.root, self.app.nav, self.open_outdoor)
+        self.map_follow = outdoor.MapFollower(self.app.callbacks, self.app.nav, self.open_outdoor)
 
         self.zone_chooser.bind("<<ListboxSelect>>", self.on_zone_pick)
         self.zone_tab.tree.bind("<<TreeviewSelect>>", self.show_zone_quests)
@@ -154,6 +189,8 @@ class ZonesTab(ZoneMaps):
         self.app.snapshot.register_cache(self.hearth_cache)
 
     def _build_publish(self):
+        self.app.go_zones = lambda who: self.app.go_to(self.zone_frame, who)
+        self.app.in_zones = lambda: self.notebook.select() == str(self.zone_frame)
         self.app.tab(self.notebook, self.zone_frame, "zones", self.fill_zones)
 
         # Interfaces used by the other pages.
@@ -167,27 +204,22 @@ class ZonesTab(ZoneMaps):
         self.app.map_follow = self.map_follow
         self.app.map_style = self.map_style
         self.app.map_task = self.map_task
-        self.app.map_worker = self.map_worker
         self.app.open_outdoor = self.open_outdoor
         self.app.open_world = self.open_world
         self.app.outdoor_name = self.outdoor_name
         self.app.outdoor_zone_id = self.outdoor_zone_id
-        self.app.quest_rows = self.quest_rows
         self.app.request_map = self.request_map
         self.app.set_map_prefer = self.set_map_prefer
         self.app.set_map_style = self.set_map_style
         self.app.show_zones = self.show_zones
         self.app.wrap_zones = self.wrap_zones
         self.app.zone_above = self.zone_above
-        self.app.zone_button = self.zone_button
-        self.app.zone_chooser = self.zone_chooser
-        self.app.zone_frame = self.zone_frame
-        self.app.zone_note = self.zone_note
+        self.app.release_zone_upgrade = lambda: self.zone_button.state(["!disabled"])
+        self.app.zone_error = lambda message: self.zone_note.configure(text=message)
         self.app.zone_pace = self.zone_pace
         self.app.zone_picked = self.zone_picked
-        self.app.zone_quests = self.zone_quests
-        self.app.zone_state = self.zone_state
-        self.app.zone_tab = self.zone_tab
+        self.app.quest_zone_xp = self.quest_zone_xp
+        self.app.loaded_zone_reader = lambda: self.zone_state.get("obj")
         self.app.zone_upgrades = self.zone_upgrades
         self.app.zone_xp = self.zone_xp
 
@@ -204,7 +236,7 @@ class ZonesTab(ZoneMaps):
 
     def quest_time(self, qid, zone, xp):
         """-> (minutes, shown text, XP/hr text) for one quest."""
-        mins, how = altgui.gearplan.quest_minutes(self.zone_pace(), qid, zone)
+        mins, how = gearplan.quest_minutes(self.zone_pace(), qid, zone)
         if mins is None:
             return None, "", ""
         text = ("%d min" % round(mins) if mins >= 1 else "<1 min")
@@ -216,13 +248,13 @@ class ZonesTab(ZoneMaps):
         """{zone name: zone} of quest XP still on offer for `who`, or None
         when the quest data isn't loaded yet (compute=False) or missing."""
         row = self.app.by_name.get(who)
-        if not row or not altgui.gearplan:
+        if not row or not gearplan:
             return None
         if self.zone_state["obj"] is None:
             if not compute or self.app.planner["obj"] is None:
                 return None
             try:
-                self.zone_state["obj"] = altgui.gearplan.ZoneXP(self.app.sv_dir, db=self.app.planner["obj"].db,
+                self.zone_state["obj"] = gearplan.ZoneXP(self.app.sv_dir, db=self.app.planner["obj"].db,
                                                     zones=self.app.planner["obj"].zones, notes=self.app.quest_book)
             except Exception:
                 errlog.note()
@@ -238,7 +270,7 @@ class ZonesTab(ZoneMaps):
                 above=above)
             skip = plan.instance_zones if plan else set()
             self.zone_state["cache"][key] = {z["zone"]: z for z in found
-                                        if altgui.gearplan._place_key(z["zone"]) not in skip}
+                                        if gearplan._place_key(z["zone"]) not in skip}
         return self.zone_state["cache"][key]
 
     def show_hearth(self, who, row):
@@ -277,13 +309,13 @@ class ZonesTab(ZoneMaps):
         def work():
             result = "Recommended hearth unavailable · no mapped quest XP within two levels."
             try:
-                hub = hearth.richest(zx.route_view(*context), row, done, log, finished)
+                hub = hearth.richest(worker_view(zx).route_view(*context), row, done, log, finished)
                 if hub:
-                    result = hearth.recommend(hub, journey, plan) or "No reachable friendly inn found."
+                    result = hearth.recommend(hub, journey, worker_view(plan)) or "No reachable friendly inn found."
             except Exception:
                 errlog.note()
                 result = "Unable to compare inns."
-            self.app.callbacks.after(0, publish, result)
+            self.app.callbacks.post(publish, result)
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -348,8 +380,8 @@ class ZonesTab(ZoneMaps):
         self.zone_quests.clear()
         self.zone_rows.clear()
         row = self.app.by_name.get(who)
-        if not row or not altgui.gearplan:
-            self.zone_note.configure(text="" if altgui.gearplan else
+        if not row or not gearplan:
+            self.zone_note.configure(text="" if gearplan else
                                 "Needs gearplan.py next to this script.")
             return
         if self.app.planner["obj"] is None or self.zone_state["obj"] is None:
@@ -393,7 +425,7 @@ class ZonesTab(ZoneMaps):
             self.zone_rows[iid] = (z, u)
         self.zone_tab.descending["Quest XP"] = False
         self.zone_tab.sort("Quest XP")
-        if row["level"] >= altgui.gearplan.MAX_LEVEL:
+        if row["level"] >= gearplan.MAX_LEVEL:
             note = "%s is level %d: quests give no XP at the level cap. " % (
                 who, row["level"])
         else:
@@ -402,13 +434,14 @@ class ZonesTab(ZoneMaps):
                                         row["level"] + above,
                                         sum(1 for z in xp.values() if z["xp"]),
                                         format(total, ",")))
-        if ups is None and self.app.auto_var.get() and altgui.wowhead and who not in self.zone_state["tried"]:
+        if ups is None and self.app.auto_var.get() and wowhead and who not in self.zone_state["tried"]:
             # Downloads are allowed: check upgrades straight away, once per
             # character, rather than wait for the button.
             self.zone_state["tried"].add(who)
             note += ("Checking which quest rewards beat %s's gear (the first time it "
                      "fetches item stats, a minute or two)..." % who)
-            self.app.callbacks.after(10, lambda: self.check_zone_upgrades(auto=True))
+            self.app.callbacks.after(10, self.app.snapshot.guard(
+                lambda: self.start_auto_check(who)), name="zone-upgrades")
         elif ups is None:
             note += ("Press Check upgrades to add the quest rewards that beat %s's gear "
                      "(the first time it fetches item stats, a minute or two)." % who)
@@ -483,18 +516,21 @@ class ZonesTab(ZoneMaps):
         self.zone_state["loading"] = True
         self.zone_note.configure(text="Reading Questie's quest data...")
         plan, zx = self.app.planner["obj"], self.zone_state["obj"]
+        folder, book = self.app.sv_dir, self.app.quest_book
+        completed, lockouts = self.app.loaded.get("completed"), self.app.loaded.get("lockouts")
 
         def work():
             try:
-                source = plan or self.app.new_quest_planner()
-                reader = zx or altgui.gearplan.ZoneXP(self.app.sv_dir, db=source.db, zones=source.zones, notes=self.app.quest_book)
+                source = plan or gearplan.Planner(folder, completed=completed, lockouts=lockouts)
+                db = worker_view(source).db if plan and not zx else source.db
+                reader = zx or gearplan.ZoneXP(folder, db=db, zones=source.zones, notes=book)
                 if zx is None:
                     reader.quests()
             except Exception as err:
                 errlog.note()
-                self.app.callbacks.after(0, complete, None, None, err)
+                self.app.callbacks.post(complete, None, None, err)
                 return
-            self.app.callbacks.after(0, complete, source, reader, None)
+            self.app.callbacks.post(complete, source, reader, None)
 
         def done(source, reader, err):
             if self.app.planner["obj"] is None:
@@ -528,21 +564,21 @@ class ZonesTab(ZoneMaps):
         if self.notebook.select() == str(self.zone_frame):
             self.show_zones()
 
-    def check_zone_upgrades(self, auto=False):
+    def start_auto_check(self, who):
+        if self.zone_picked() == who and self.app.in_zones() and self.app.auto_var.get():
+            self.check_zone_upgrades()
+        else:
+            self.zone_state["tried"].discard(who)
+            if self.app.focus["zones"] == who:
+                self.app.focus["zones"] = None
+
+    def check_zone_upgrades(self):
         who = self.zone_picked()
         if not who:
             return
-        if self.app.fetching["busy"] and auto:
-            # An icon download is running: try again when it is done.
-            self.app.callbacks.after(2000, lambda: self.zone_picked() == who and self.check_zone_upgrades(True))
-            return
-        if self.app.fetching["busy"]:
-            self.zone_note.configure(text="A Wowhead fetch is already running - try again when "
-                                     "it finishes.")
-            return
-        self.zone_button.state(["disabled"])
-        self.zone_note.configure(text="Checking quest rewards for %s..." % who)
-        self.app.find_upgrades(who)
+        if self.app.find_upgrades(who):
+            self.zone_button.state(["disabled"])
+            self.zone_note.configure(text="Checking quest rewards for %s..." % who)
 
     def on_zone_pick(self, _event=None):
         who = self.zone_picked()
@@ -556,10 +592,18 @@ class ZonesTab(ZoneMaps):
         if qid:
             self.app.open_quest(qid)
 
+    def quest_zone_xp(self):
+        """The ZoneXP reader (Questie's quest list), made on first use."""
+        if self.zone_state.get("obj") is None and self.app.planner.get("obj") is not None:
+            try:
+                self.zone_state["obj"] = gearplan.ZoneXP(self.app.sv_dir, db=self.app.planner["obj"].db,
+                                                    zones=self.app.planner["obj"].zones, notes=self.app.quest_book)
+            except Exception:
+                errlog.note()
+                return None
+        return self.zone_state.get("obj")
+
     def reset_zones(self):
+        self.app.callbacks.cancel("zone-upgrades")
         self.zone_state.update(obj=None, pace=None, loading=False)
         self.zone_state.pop("atlas", None)
-
-
-def build(app, notebook):
-    return ZonesTab(app, notebook).build()

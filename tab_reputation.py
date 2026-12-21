@@ -1,10 +1,20 @@
 """Reputation controls and actions for one Forever Alt Status window."""
+import voidquest
+from altdata import SKILL_NAMES, SKILL_ORDER
 import theme
 import tkinter as tk
-import voidquest
-from altdata import DOLL_BG, SKILL_NAMES, SKILL_ORDER, STANDING_COLOUR, standing
+from altdata import DOLL_BG, STANDING_COLOUR, standing
 from tkinter import ttk
-import altgui
+
+try:
+    import gearplan
+except ImportError:
+    gearplan = None
+
+try:
+    import wowhead
+except ImportError:
+    wowhead = None
 
 
 class ReputationTab:
@@ -13,6 +23,56 @@ class ReputationTab:
     def __init__(self, app, notebook):
         self.app = app
         self.notebook = notebook
+
+    def bind_navigation(self, nav):
+        self.skill_tab.context_menu()
+        nav.on_click(self.skill_tab, lambda iid: self.open_weapon_skills(self.skill_tab.tree.item(iid, "values")[0]))
+        nav.visit(self.rep_frame, self.visit)
+        nav.empty(lambda show: show(self.rep_canvas, None if self.app.reps or voidquest.VENDORS else "reputation"))
+        nav.empty(lambda show: show(self.skill_tab.body, None if self.app.skills else "skills"))
+
+    def visit(self, who):
+        if who and self.rep_who.get() not in ("Everyone", who):
+            self.fill_reputation()
+
+    def open_weapon_skills(self, who):
+        """A character's weapon skills in the details panel, with where to
+        learn the ones their class can use but hasn't trained."""
+        row = self.app.by_name.get(who)
+        if not row:
+            return
+        text = self.app.detail_window(("weapons", who), "%s's weapon skills" % who,
+                             lambda: self.open_weapon_skills(who))
+        if text is None:
+            return
+        mine = self.app.skills.get(who) or {}
+        parts = [("%s's weapon skills\n" % who, "head"),
+                 ("Level %d %s\n" % (row["level"], row["class"]), "dim")]
+        known = [k for k in SKILL_ORDER if k in mine]
+        if known:
+            parts.append(("\nTrained\n", "sub"))
+            for k in known:
+                rank, top = mine[k]
+                parts.append(("%s  %d / %d\n" % (SKILL_NAMES[k], rank, top),
+                              "dim" if top and rank >= top else ""))
+        can = gearplan.class_weapon_skills(row["class"]) if gearplan else set()
+        missing = [k for k in SKILL_ORDER if k in can and k not in mine and k != 228]
+        if not mine:
+            parts.append(("\nNo skills recorded yet: log in with the Forever Alt Status "
+                          "addon on.\n", "dim"))
+        elif missing:
+            parts.append(("\nNot trained yet\n", "sub"))
+            for k in missing:
+                parts.append((SKILL_NAMES[k] + "\n", ""))
+                hint = self.app.weapon_hint(who, k)
+                parts.append(("   %s\n" % (hint[len("Learn %s " % SKILL_NAMES[k]):]
+                                           if hint else "no trainer known"), "dim"))
+        else:
+            parts.append(("\nEvery weapon skill %s can use is trained.\n" % row["class"],
+                          "gain"))
+        parts.append(("\nWho teaches what is from Warcraft Tavern's Forever weapon "
+                      "trainer guide; where they stand is from Questie.\n", "dim"))
+        self.app.rich_text(text, parts)
 
     def build(self):
         self._build_controls()
@@ -71,12 +131,7 @@ class ReputationTab:
 
     def _build_publish(self):
         # Interfaces used by the other pages.
-        self.app.fill_reputation = self.fill_reputation
         self.app.open_reputation = self.open_reputation
-        self.app.rep_canvas = self.rep_canvas
-        self.app.rep_frame = self.rep_frame
-        self.app.rep_who = self.rep_who
-        self.app.skill_tab = self.skill_tab
 
     def rep_text(self, value):
         name, into, size = standing(value)
@@ -130,7 +185,7 @@ class ReputationTab:
             text.yview_moveto(top)
 
         render()
-        if altgui.wowhead and self.app.auto_var.get():
+        if wowhead and self.app.auto_var.get():
             missing = [i for items in voidquest.VENDORS.get(name, {}).values()
                        for i in items if not (self.app.art["cache"] or {}).get(str(i))]
             if missing:
@@ -299,7 +354,3 @@ class ReputationTab:
                 keys[label] = rank if rank is not None else -1
             self.skill_tab.add(tuple(values), keys)
         self.skill_tab.resort()
-
-
-def build(app, notebook):
-    return ReputationTab(app, notebook).build()

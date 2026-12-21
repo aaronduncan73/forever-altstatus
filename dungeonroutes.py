@@ -113,7 +113,7 @@ class DungeonRoutes:
                 except Exception:
                     errlog.note()
                     legs = []
-                self.app.callbacks.after(0, finished, legs)
+                self.app.callbacks.post(finished, legs)
 
             def finished(legs):
                 self.trace_jobs.discard(job)

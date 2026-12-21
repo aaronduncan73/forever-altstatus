@@ -42,24 +42,6 @@ import errlog                                           # noqa: E402
 import companion                                        # noqa: E402
 from altdata import BAGS_WARN_FREE, MAIL_WARN_DAYS, load_all, next_rank
 
-# Both optional. Without them the paper doll still works, just with coloured
-# boxes instead of icons and no stat lines.
-try:
-    import wowhead                                      # icon + tooltip cache
-except ImportError:
-    wowhead = None
-try:
-    from PIL import Image, ImageTk                      # tkinter cannot do jpg
-except ImportError:
-    Image = ImageTk = None
-try:
-    import armory                                       # character pictures
-except ImportError:
-    armory = None
-try:
-    import gearplan                                     # upgrade finder
-except ImportError:
-    gearplan = None
 ROLES_FILE = os.path.join(HERE, "gear-roles.json")       # role picked per character
 SETTINGS_FILE = os.path.join(HERE, "altstatus-settings.json")
 WOWHEAD_ITEM_PAGE = "https://www.wowhead.com/forever/item=%d"
@@ -662,9 +644,26 @@ def launch(sv_dir, session=None):
             "On Windows, re-run the python.org installer and tick 'tcl/tk and IDLE'.\n"
             "Everything else in altstatus.py works without it.")
 
-    from mainwindow import MainWindow
-    from operator import attrgetter
+    set_windows_app_id()
+    root = tk.Tk()
+    try:
+        window, close = create_window(root, sv_dir, session)
+        try:
+            root.mainloop()
+        finally:
+            close()
+        return window.reopen["sv"]
+    finally:
+        try:
+            root.destroy()
+        except tk.TclError:
+            pass
 
+
+def create_window(root, sv_dir, session=None):
+    """Build on the caller's Tk root and return the controller and resource cleanup."""
+    import tkinter as tk
+    from mainwindow import MainWindow
     from appcore import App
 
     settings = load_settings()
@@ -683,8 +682,6 @@ def launch(sv_dir, session=None):
     app.sv_dir = sv_dir
     app.session = session
 
-    set_windows_app_id()
-    root = tk.Tk()
     app.root = root
     callbacks = Callbacks(root)
     app.callbacks = callbacks
@@ -699,29 +696,13 @@ def launch(sv_dir, session=None):
         pass
     _size_window(root, settings)
     window = MainWindow(app)
-    _build_window(window, root, callbacks)
-
-    # Retain the launch-time handles used by window integrations.
-    (notebook, picker, data_menu, view_menu, help_menu, search_entry, commands, change_plan,
-     save_role, apply, plan_target, load_roles, save_warning, on_close, retry_writes,
-     drawer_text, open_next, nav, open_setup_check, save_preferences, preferences,
-     char_key, open_preferences, drawer_back, close_drawer, plan_data, open_link,
-     open_plan, alerts_for, follow_alert, recipe_places, busy, choose_character,
-     fill_items, group_var, items_tab) = attrgetter(
-        "notebook", "picker", "data_menu", "view_menu", "help_menu", "search_entry",
-        "commands", "change_plan", "save_role", "apply", "plan_target", "load_roles",
-        "save_warning", "on_close", "retry_writes", "drawer_text", "open_next", "nav",
-        "open_setup_check", "save_preferences", "preferences", "char_key", "open_preferences",
-        "drawer_back", "close_drawer", "plan_data", "open_link", "open_plan", "alerts_for",
-        "follow_alert", "recipe_places", "busy", "choose_character", "fill_items",
-        "group_var", "items_tab")(window)
-    recipes, prof_rows, items = map(snapshot.data.__getitem__, ("recipes", "prof_rows", "items"))
     try:
-        root.mainloop()
-    finally:
-        callbacks.close()
-        app.map_worker.shutdown(wait=False, cancel_futures=True)
-    return window.reopen["sv"]
+        _build_window(window, root, callbacks)
+        callbacks.poll()
+    except BaseException:
+        window.dispose()
+        raise
+    return window, window.dispose
 
 
 if __name__ == "__main__":

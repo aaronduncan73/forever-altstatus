@@ -14,6 +14,11 @@ import voidquest
 from tkinter import ttk
 import altgui
 
+try:
+    import gearplan
+except ImportError:
+    gearplan = None
+
 
 class OutdoorRequest:
     """Resolve the selected location and discard results after navigating away."""
@@ -34,7 +39,7 @@ class OutdoorRequest:
         if not self.title:
             return
         if self.instance:
-            self.who = self.who or self.tab.app.dj_who.get() or None
+            self.who = self.who or self.tab.app.instance_owner() or None
             if self.who not in self.tab.app.by_name:
                 self.who = None
         map_key = ("outdoor", self.zone, self.instance, self.who, self.pick)
@@ -86,7 +91,7 @@ class OutdoorRequest:
             self.tab.open_outdoor(self.zone, self.instance, self.who, self.pick, follow=self.follow)
 
         picker.bind("<<ComboboxSelected>>", switch)
-        self.tab.app.atlas_widgets.append(picker)
+        self.tab.app.keep_widget(picker)
         self.text.configure(state="normal")
         self.text.insert("2.0", "Map source  \n")
         self.text.window_create("2.end", window=picker, pady=4)
@@ -108,7 +113,7 @@ class OutdoorRequest:
             self.text.outdoor_photo = ImageTk.PhotoImage(image, master=self.text)
             self.text.configure(state="normal")
             panel = ttk.Frame(self.text)
-            self.tab.app.atlas_widgets.append(panel)
+            self.tab.app.keep_widget(panel)
             picture = tk.Label(panel, image=self.text.outdoor_photo, bd=0, highlightthickness=0)
             picture.pack()
 
@@ -154,7 +159,7 @@ class OutdoorRequest:
                 x, y, journey = self.stop[:3]
                 spot = (x / 100, y / 100, self.stop[3] if len(self.stop) > 3 else "Quest stop")
                 goal = travel.to_world(mid, spot[0], spot[1])
-                side = 2 if row.get("race") in altgui.gearplan.HORDE_RACES else 1
+                side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
                 if note_spot and self.who and om and goal:
                     journey, side = self.tab.outdoor_journey(om, self.addons, self.who, goal, spot[2],
                                                     directions, row, origin)
@@ -174,7 +179,7 @@ class OutdoorRequest:
                 directions.append(("\nChoose a character in the Character list for directions.\n",
                                    "dim"))
             if side == 3 and known is not None and fp_row:
-                side = 2 if fp_row.get("race") in altgui.gearplan.HORDE_RACES else 1
+                side = 2 if fp_row.get("race") in gearplan.HORDE_RACES else 1
             return (om, mid, spot, source, others, goal, directions, journey, side, index,
                     known, fp_who)
 
@@ -348,7 +353,7 @@ class OutdoorView:
         self.text.window_create("end", window=picker)
         self.text.insert("end", "\n")
         panel = ttk.Frame(self.text)
-        self.tab.app.atlas_widgets.extend((picker, panel))
+        self.tab.app.keep_widgets((picker, panel))
         picture = tk.Label(panel, image=self.text.outdoor_photo, bd=0, highlightthickness=0)
         picture.pack()
 
@@ -365,7 +370,7 @@ class OutdoorView:
             picture.configure(cursor="hand2" if pin or quest else "arrow")
             if pin and click:
                 self.tab.app.choose_character(pin.name, follow=False)
-                self.tab.app.select_row(self.tab.app.chars_tab, pin.name)
+                self.tab.app.select_character_row(pin.name)
                 redraw(pin.name)
             elif pin:
                 self.tab.app.show_tip(event, [pin.hint()])

@@ -3,7 +3,11 @@ import altdata
 import instanceref
 from altdata import SKILL_NAMES, money, next_rank
 from collections import defaultdict
-import altgui
+
+try:
+    import gearplan
+except ImportError:
+    gearplan = None
 from routeui import Levelling, invitation, title, stops, alternatives
 from functools import partial
 import errlog
@@ -19,7 +23,6 @@ class RoutePanel:
     def build(self):
         self._build_links()
         self._build_publish()
-        return self.open_next,
 
     def _build_links(self):
         self.render_stops = stops
@@ -33,7 +36,6 @@ class RoutePanel:
         # Interfaces used by the other pages.
         self.app.access_for = self.access_for
         self.app.nearby = self.nearby
-        self.app.new_quest_planner = self.new_quest_planner
         self.app.open_next = self.open_next
         self.app.open_levelling = self.open_levelling
         self.app.commands.add("levelling-route", "Levelling route",
@@ -43,7 +45,6 @@ class RoutePanel:
         self.app.origin_label = self.origin_label
         self.app.quest_journey = self.quest_journey
         self.app.quest_planner = self.quest_planner
-        self.app.quest_zone_xp = self.quest_zone_xp
         self.app.rank_hint = self.rank_hint
         self.app.rank_planner = self.rank_planner
         self.app.recorded_origin = self.recorded_origin
@@ -68,7 +69,7 @@ class RoutePanel:
             return None
         if not om:
             return None
-        side = 2 if row.get("race") in altgui.gearplan.HORDE_RACES else 1
+        side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
         level = row.get("level") or 1
         return travel.QuestJourneys(om, zx.zone_name, side, level, self.app.known_fp(om, who), self.traveller(who, row))
 
@@ -90,7 +91,7 @@ class RoutePanel:
             return None
         names = self.app.planner.setdefault("zone_ids", {v: k for k, v in plan.zones.items()})
         return altdata.saved_origin(pos, self.app.journeys.get(who) or (), names,
-                                    self.quest_zone_xp() if pos.get("instance") else None)
+                                    self.app.quest_zone_xp() if pos.get("instance") else None)
 
     def origin_label(self, who, fallback):
         saved = self.recorded_origin(who)
@@ -108,7 +109,7 @@ class RoutePanel:
             return saved[0]
         zone = names.get(row.get("zone"))
         spot = None
-        zx = self.quest_zone_xp()
+        zx = self.app.quest_zone_xp()
         if zx is not None:
             try:
                 spot = self.last_place(who, zx)
@@ -118,7 +119,7 @@ class RoutePanel:
 
     def rank_planner(self):
         """Questie's data for where to train, loaded on first use."""
-        if self.app.planner.get("obj") is None and altgui.gearplan:
+        if self.app.planner.get("obj") is None and gearplan:
             try:
                 self.app.planner["obj"] = self.new_quest_planner()
             except Exception:
@@ -133,12 +134,12 @@ class RoutePanel:
         row = self.app.by_name.get(who) or {}
         if plan is None or not row:
             return ""
-        faction = "H" if row.get("race") in altgui.gearplan.HORDE_RACES else "A"
+        faction = "H" if row.get("race") in gearplan.HORDE_RACES else "A"
         key = ("weapon", who, skill)
         cache = self.app.planner.setdefault("rank_hints", {})
         if key not in cache:
             try:
-                cache[key] = altgui.gearplan.weapon_trainers(plan.db, skill, faction,
+                cache[key] = gearplan.weapon_trainers(plan.db, skill, faction,
                                                       self.where_is(who))
             except Exception:
                 errlog.note()
@@ -151,8 +152,8 @@ class RoutePanel:
             spot = (" %.1f, %.1f" % (p["x"], p["y"])) if p["x"] is not None else ""
             return "%s, %s%s" % (p["name"], plan.zones.get(p["zone"])
                                  or "zone %d" % p["zone"], spot)
-        cost = money(altgui.gearplan.WEAPON_SKILL_COST.get(skill, 1000))
-        need = altgui.gearplan.WEAPON_SKILL_LEVEL.get(skill)
+        cost = money(gearplan.WEAPON_SKILL_COST.get(skill, 1000))
+        need = gearplan.WEAPON_SKILL_LEVEL.get(skill)
         return "Learn %s from %s%s (%s%s)" % (
             SKILL_NAMES.get(skill, "it"), place(places[0]),
             "".join(" or " + place(p) for p in places[1:]), cost,
@@ -172,12 +173,12 @@ class RoutePanel:
                 return place["name"], parts
         if not step or plan is None:
             return None
-        faction = "H" if row.get("race") in altgui.gearplan.HORDE_RACES else "A"
+        faction = "H" if row.get("race") in gearplan.HORDE_RACES else "A"
         key = ("rank", who, profession, maximum)
         cache = self.app.planner.setdefault("rank_hints", {})
         if key not in cache:
             try:
-                cache[key] = altgui.gearplan.rank_help(plan.db, profession, step[0], faction,
+                cache[key] = gearplan.rank_help(plan.db, profession, step[0], faction,
                                                 self.where_is(who))
             except Exception:
                 errlog.note()
@@ -189,7 +190,7 @@ class RoutePanel:
         def place(p):
             spot = (" %.1f, %.1f" % (p["x"], p["y"])) if None not in (p["x"], p["y"]) else ""
             far = " (on the other continent)" if p["near"] == "far" and \
-                altgui.gearplan.continent(p["zone"]) else ""
+                gearplan.continent(p["zone"]) else ""
             return "%s (%s), %s%s%s" % (p["name"], p["title"], plan.zones.get(p["zone"])
                                         or "zone %d" % p["zone"], spot, far)
         places = found["places"]
@@ -263,7 +264,7 @@ class RoutePanel:
         if not hint:
             self.app.close_drawer()
             self.app.picked_prof.update(who=who, prof=profession if profession in self.app.prof_names else None)
-            self.app.go_to(self.app.prof_frame, who)
+            self.app.go_professions(who)
             self.app.show_recipes()
             self.app.plan_sync()
             return
@@ -292,7 +293,7 @@ class RoutePanel:
         """A route of quest stops for `who`'s next couple of hours."""
         row = self.app.by_name.get(who)
         plan = self.quest_planner()  # F5 invalidates the old planner, even outside Zones.
-        zx = self.quest_zone_xp()
+        zx = self.app.quest_zone_xp()
         text = self.app.detail_window(("next", who), "What next for %s" % who,
                              lambda: self.open_next(who))
         if text is None:
@@ -321,7 +322,7 @@ class RoutePanel:
         def nearby_instances():
             self._nearby_instances(who, row, plan, parts)
 
-        if row["level"] >= altgui.gearplan.MAX_LEVEL:
+        if row["level"] >= gearplan.MAX_LEVEL:
             parts.append(("%s is level %d: quests give no XP now.\n" % (who, row["level"]),
                           "dim"))
             nearby_instances()
@@ -359,7 +360,7 @@ class RoutePanel:
         xp = sum(h["xp"] for h in stops)
         parts.append(("About %s, %s XP (%.1f levels).\n" % (
             "%.1f hours" % (minutes / 60.0) if minutes >= 90 else "%d minutes" % minutes,
-            format(xp, ","), altgui.gearplan.levels_worth(row["level"], row.get("xp") or 0, xp)),
+            format(xp, ","), gearplan.levels_worth(row["level"], row.get("xp") or 0, xp)),
             "dim"))
 
         owner = self.app.char_key(who)
@@ -384,23 +385,12 @@ class RoutePanel:
                       "dim"))
         self.app.rich_text(text, parts)
 
-    def quest_zone_xp(self):
-        """The ZoneXP reader (Questie's quest list), made on first use."""
-        if self.app.zone_state.get("obj") is None and self.app.planner.get("obj") is not None:
-            try:
-                self.app.zone_state["obj"] = altgui.gearplan.ZoneXP(self.app.sv_dir, db=self.app.planner["obj"].db,
-                                                    zones=self.app.planner["obj"].zones, notes=self.app.quest_book)
-            except Exception:
-                errlog.note()
-                return None
-        return self.app.zone_state.get("obj")
-
     def new_quest_planner(self):
-        return altgui.gearplan.Planner(self.app.sv_dir, completed=self.app.loaded.get("completed"), lockouts=self.app.loaded.get("lockouts"))
+        return gearplan.Planner(self.app.sv_dir, completed=self.app.loaded.get("completed"), lockouts=self.app.loaded.get("lockouts"))
 
     def quest_planner(self):
         """Questie's data (gearplan.Planner), read on first use."""
-        if self.app.planner.get("obj") is None and altgui.gearplan:
+        if self.app.planner.get("obj") is None and gearplan:
             try:
                 self.app.planner["obj"] = self.new_quest_planner()
             except Exception:
@@ -413,14 +403,14 @@ class RoutePanel:
         import services
         import travel
         row = self.app.by_name.get(who)
-        if not row or not altgui.gearplan:
+        if not row or not gearplan:
             return {}, ""
         cache = self.app.planner.setdefault("nearby", {})
         if who not in cache:
             om = travel.OpenMap(self.app.game_addons)
             pos = self.app.journey_position(who)
             start, label = self.app.journey_start(om, row, pos)
-            side = 2 if row.get("race") in altgui.gearplan.HORDE_RACES else 1
+            side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
             found = services.nearest(om, start, side, self.traveller(who, row), self.app.known_fp(om, who),
                                      self.app.planner.get("obj"))
             origin = (self.origin_label(who, "last quest position") if pos else "approximate position in " + label) if start else ""
@@ -439,7 +429,7 @@ class RoutePanel:
             if not start:
                 pos = self.app.positions.get(who) or {}
                 start = travel.to_world(pos.get("map"), pos.get("x"), pos.get("y"))
-            side = 2 if row.get("race") in altgui.gearplan.HORDE_RACES else 1
+            side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
             cache[key] = services.Access(om, start, side, self.traveller(who, row), self.app.known_fp(om, who))
         return cache[key]
 

@@ -1,6 +1,8 @@
 """Dungeon loot for the DungeonTab controller."""
-from copy import copy, deepcopy
+from copy import deepcopy
+import altgui
 import errlog
+from snapshot import worker_view
 import instanceref
 import re
 import strategies
@@ -8,7 +10,26 @@ import threading
 import tkinter as tk
 from altdata import SLOT_NAMES
 from collections import defaultdict
-import altgui
+
+try:
+    import gearplan
+except ImportError:
+    gearplan = None
+
+try:
+    import wowhead
+except ImportError:
+    wowhead = None
+
+try:
+    from PIL import ImageTk
+except ImportError:
+    ImageTk = None
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
 
 
 class DungeonLoot:
@@ -51,7 +72,7 @@ class DungeonLoot:
         """Forget scores made with another look-ahead, role or roster:
         True when they were thrown away."""
         prefs = self.app.load_raw_roles().get("_prefs") or {}
-        revision = altgui.gearplan.SCORING_REVISION if altgui.gearplan else None
+        revision = gearplan.SCORING_REVISION if gearplan else None
         people = tuple((self.app.char_key(w), self.app.role_for(w, self.app.by_name[w]["class"]),
                         deepcopy(prefs.get(self.app.char_key(w)))) for w in self.app.visible())
         signature = (revision, self.app.levels_ahead(), people)
@@ -69,7 +90,8 @@ class DungeonLoot:
         return self.dungeon_state.get("epoch", 0), name
 
     def checking(self, name):
-        return self.score_request(name) in self.dungeon_state.get("pending", ())
+        owner = self.loot_search.owner
+        return owner is not None and owner.request == self.score_request(name)
 
     def check_loot(self, e):
         """Score every drop and quest reward of the dungeon for each shown
@@ -192,15 +214,15 @@ class DungeonLoot:
         j = self.the_journal()
         path = j.portrait_path(boss) if j and boss and not boss["trash"] else None
         photo = None
-        if path and altgui.Image and altgui.ImageTk:
+        if path and Image and ImageTk:
             if getattr(self.dj_portrait, "path", None) == path:
                 photo = self.dj_portrait.photo
             else:
                 try:
-                    with altgui.Image.open(path) as image:
+                    with Image.open(path) as image:
                         face = image.convert("RGBA")
-                        face.thumbnail((self.app.px(96), self.app.px(96)), altgui.Image.LANCZOS)
-                        photo = altgui.ImageTk.PhotoImage(face)
+                        face.thumbnail((self.app.px(96), self.app.px(96)), Image.LANCZOS)
+                        photo = ImageTk.PhotoImage(face)
                 except (OSError, ValueError):
                     pass
         self.dj_portrait.photo = photo
@@ -277,7 +299,7 @@ class DungeonLoot:
         asked = self.dungeon_state.setdefault("named", set())
         missing = [i for i in dict.fromkeys(ids)
                    if i not in asked and self.app.item_name(i) == "item %d" % i]
-        if missing and altgui.wowhead and self.app.auto_var.get():
+        if missing and wowhead and self.app.auto_var.get():
             asked.update(missing)
             self.app.run_fetch(missing, False, True)
 
@@ -427,7 +449,7 @@ class DungeonLoot:
         for w in now:
             row = self.app.by_name[w]
             role = self.app.role_for(w, row["class"])
-            groups[altgui.gearplan.group_role(role)].append((w, row, role))
+            groups[gearplan.group_role(role)].append((w, row, role))
         for kind in ("Tank", "Healer", "Damage"):
             if groups.get(kind):
                 parts.append(("%s: " % kind, "sub"))
@@ -525,7 +547,9 @@ class LootSearch:
         self.e = e
         self.name = self.e["name"]
         self.tab.sync_dungeon_scores()
-        if self.name in self.tab.dj_fits or not altgui.gearplan or self.tab.checking(self.name):
+        if not self.tab.checking(self.name):
+            self.tab.loot_search.clear()
+        if self.name in self.tab.dj_fits or not gearplan or self.tab.checking(self.name):
             self.tab.show_fit_note(self.e)
             return
         self.people = [w for w in self.tab.app.visible() if self.tab.can_enter(self.e, w) and
@@ -537,13 +561,16 @@ class LootSearch:
         self.ids = sorted({it["id"] for b in self.tab.bosses_of(self.e) for it in b["loot"]} |
                      set(self.tab.reward_ids(self.e)))
         self.request = self.tab.score_request(self.name)
-        self.tab.dungeon_state.setdefault("pending", set()).add(self.request)
         self.tab.dj_loot_note.configure(text="Checking the drops for %s..." % ", ".join(self.people))
-        self.download = bool(altgui.wowhead and self.tab.app.auto_var.get() and not self.tab.app.fetching["busy"])
-        if self.download:
-            self.tab.app.fetching["busy"] = True
-
-        self.revision, self.weights = altgui.gearplan.scoring_snapshot()
+        app = self.tab.app
+        self.download = bool(wowhead and app.auto_var.get())
+        self.folder = app.sv_dir
+        self.source = app.planner.get("obj")
+        self.itemdb = app.planner.get("itemdb")
+        self.completed, self.lockouts = app.loaded["completed"], app.loaded.get("lockouts")
+        self.sources = {w: self.tab.dungeon_sources(self.e, w, self.completed.get(w, ())) for w in self.people}
+        self.rows = {w: dict(app.by_name[w]) for w in self.people}
+        self.revision, self.weights = gearplan.scoring_snapshot()
         self.soon = self.tab.app.levels_ahead()
         saved_prefs = self.tab.app.load_raw_roles().get("_prefs") or {}
         self.prefs = {w: deepcopy(saved_prefs.get(self.tab.app.char_key(w))) for w in self.people}
@@ -551,29 +578,32 @@ class LootSearch:
         self.gear_of = {w: self.tab.app.equipment.get(w, {}).get("slots", {}) for w in self.people}
         self.worn_ids = sorted({it["item_id"] for g in self.gear_of.values() for it in g.values()})
 
+        self.tab.loot_search.start(self)
         threading.Thread(target=self.work, daemon=True).start()
 
     def work(self):
         fits, later, rows_of = {}, {}, {}
         try:
-            plan = copy(self.tab.app.quest_planner())
-            if plan is None:
-                raise RuntimeError("Questie's data could not be read")
+            if self.source is None:
+                self.source = gearplan.Planner(self.folder, completed=self.completed, lockouts=self.lockouts)
+            plan = worker_view(self.source)
             plan.role_weights = self.weights
-            # Each character's own reward pool: quests of the other
-            # faction, another class or already done are left out.
-            sources = {w: self.tab.dungeon_sources(self.e, w, plan.completed.get(w, ()))
-                       for w in self.people}
+            sources = self.sources
+            if self.itemdb is None:
+                try:
+                    self.itemdb = gearplan.ItemDB(altgui.HERE)
+                except (OSError, ValueError):
+                    self.itemdb = False
             if self.download:
-                altgui.wowhead.prime(self.ids + self.worn_ids, with_icons=False)
-            cache = altgui.wowhead.load_cache() if altgui.wowhead else {}
+                wowhead.prime(self.ids + self.worn_ids, with_icons=False)
+            cache = wowhead.load_cache() if wowhead else {}
             # What they wear too: a worn item without stats isn't scored
             # as an empty slot.
             tips = {i: (cache.get(str(i)) or {}).get("lines") for i in self.ids + self.worn_ids}
-            itemdb = self.tab.app.item_db()
+            itemdb = self.itemdb or None
             source = [{"kind": "dungeon", "name": self.name, "boss": ""}]
             for who in self.people:
-                row = self.tab.app.by_name[who]
+                row = self.rows[who]
                 found = {i: source for i in sources[who]}
                 gear = self.gear_of[who]
                 worn = {sid: it["item_id"] for sid, it in gear.items()}
@@ -603,22 +633,28 @@ class LootSearch:
                 fits[who], later[who] = best, late
         except Exception as err:
             errlog.note()
-            self.tab.app.callbacks.after(0, lambda err=err: self.done(None, err))
+            self.tab.app.callbacks.post(lambda err=err: self.done(None, err))
             return
-        self.tab.app.callbacks.after(0, lambda: self.done((fits, later, rows_of), None))
+        self.tab.app.callbacks.post(lambda: self.done((fits, later, rows_of), None))
 
     def done(self, fits, err):
-        if self.download:
-            self.tab.app.fetching["busy"] = False
-            self.tab.app.callbacks.after(0, self.tab.app.drain_fetch_queue)
-        self.tab.dungeon_state["pending"].discard(self.request)
+        if not self.tab.loot_search.finish(self):
+            return
         self.tab.sync_dungeon_scores()
-        if self.request != self.tab.score_request(self.name) or self.revision != altgui.gearplan.SCORING_REVISION:
+        if self.request != self.tab.score_request(self.name) or self.revision != gearplan.SCORING_REVISION:
+            current = self.tab.picked_entry()
+            if current and current["name"] == self.name:
+                self.tab.check_loot(current)
             return
         if err is not None:
             if self.tab.picked_entry() and self.tab.picked_entry()["name"] == self.name:
                 self.tab.dj_loot_note.configure(text="Could not check the drops: %s" % err)
             return
+        planner = self.tab.app.planner
+        if planner.get("obj") is None:
+            planner["obj"] = self.source
+        if self.itemdb and planner.get("itemdb") is None:
+            planner["itemdb"] = self.itemdb
         fits, later, rows_of = fits
         self.tab.dj_fits[self.name] = fits
         self.tab.dj_later[self.name] = later
@@ -626,8 +662,8 @@ class LootSearch:
         for who, best in fits.items():
             for item_id, gain in best.items():
                 self.tab.loot_gains.setdefault(item_id, {})[who] = gain
-        if altgui.wowhead:
-            self.tab.app.art["cache"] = altgui.wowhead.load_cache()
+        if wowhead:
+            self.tab.app.art["cache"] = wowhead.load_cache()
         if self.tab.dungeon_state["picked"] == self.name:
             current = self.tab.picked_entry()
             if current:

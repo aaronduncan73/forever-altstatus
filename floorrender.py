@@ -12,6 +12,16 @@ import strategies
 import theme
 import altgui
 
+try:
+    from PIL import ImageTk
+except ImportError:
+    ImageTk = None
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+
 
 class FloorRender:
     """Transient state for one repaint, shared by the two instance canvases."""
@@ -213,7 +223,7 @@ class FloorRender:
         )
 
     def background(self):
-        self.image = self.journal.floor_image(self.entry["name"], self.floor) if altgui.Image else None
+        self.image = self.journal.floor_image(self.entry["name"], self.floor) if Image else None
         cw, ch = max(50, self.canvas.winfo_width()), max(50, self.canvas.winfo_height())
         if self.image is None:
             self.canvas.create_text(
@@ -222,7 +232,7 @@ class FloorRender:
                 anchor="nw",
                 fill=theme.DIM,
                 font=theme.font(1),
-                text="No picture of this floor%s." % ("" if altgui.Image else " (needs Pillow)"),
+                text="No picture of this floor%s." % ("" if Image else " (needs Pillow)"),
             )
             box = (0, 0, cw, ch)
         else:
@@ -230,19 +240,19 @@ class FloorRender:
             w, self.height = max(1, int(self.image.width * scale)), max(1, int(self.image.height * scale))
             key = (self.entry["name"], self.source, self.floor, w, self.height)
             if self.tab.map_state.get("key") != key:
-                self.tab.map_state["photo"] = altgui.ImageTk.PhotoImage(
-                    self.image.resize((w, self.height), altgui.Image.LANCZOS)
+                self.tab.map_state["photo"] = ImageTk.PhotoImage(
+                    self.image.resize((w, self.height), Image.LANCZOS)
                 )
                 self.tab.map_state["key"] = key
             x0, y0 = (cw - w) // 2, (ch - self.height) // 2
             self.canvas.create_image(x0, y0, anchor="nw", image=self.tab.map_state["photo"])
             box = (x0, y0, w, self.height)
         self.tab.map_state["box"] = box if self.image else None
-        if altgui.Image:
+        if Image:
             # Some Journal floors supply positions without artwork. Preserve
             # that vector view without enabling route editing on a blank floor.
             self.canvas.floor_box = box
-            self.canvas.floor_image = self.image or altgui.Image.new("RGB", box[2:], theme.PANEL)
+            self.canvas.floor_image = self.image or Image.new("RGB", box[2:], theme.PANEL)
             self.canvas.floor_title = f"{self.entry['name']}  ·  Floor {self.floor}"
             self.canvas.coords_label.button.state(["!disabled"])
         x0, y0, w, self.height = box
