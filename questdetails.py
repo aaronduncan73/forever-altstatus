@@ -254,6 +254,12 @@ class QuestChain:
         if self.zx is None:
             return []
         try:
+            if who and getattr(self.zx, "rules", None):
+                app = self.tab.app
+                self.zx = self.zx.route_view(in_log, app.prof_rows.get(who), app.reps.get(who),
+                                             row.get("known_spells"), app.factions)
+            self.fits = (self.zx.applies(row.get("class"), row.get("race"))
+                         if hasattr(self.zx, "applies") else None)
             line = self.zx.chain_line(self.quest_id, row.get("class"), row.get("race"))
             self.others = self.zx.other_endings(self.quest_id, row.get("class"), row.get("race"))
         except Exception:
@@ -347,28 +353,14 @@ class QuestChain:
     def state(self, qid, info=None):
         if info is None:
             info = self.zx.info(qid) or {}
-        if qid in self.done:
-            return "done"
-        if qid in self.in_log:
-            return "log"
-        kind = self.kind_of.get(qid)
+        from forever_altstatus.quests import eligibility
+        applies = getattr(self, "fits", None)
+        status = eligibility.status(qid, info, self.level, self.done, self.in_log,
+                                    fits=applies is None or applies(qid))
         step = dict(self.steps).get(qid)
-        if kind == "any" and any(x in self.done for x in self.choices[step]):
-            return "skipped"
-        if kind == "lead":
-            target = (info.get("breadcrumb_for") or info.get("next"))
-            if target in self.done or target in self.in_log or \
-                    any(x in self.done for x in self.choices.get(step, ())):
-                return "skipped"
-        if any(x in self.done for x in (info.get("exclusive") or ())):
-            return "skipped"
-        if info.get("pre_all") and not all(x in self.done for x in info["pre_all"]):
-            return "locked"
-        if info.get("pre_any") and not any(x in self.done for x in info["pre_any"]):
-            return "locked"
-        if self.level and (info.get("req") or 0) > self.level:
-            return "level"
-        return "open"
+        choices = getattr(self, "choices", {}).get(step, ())
+        target = info.get("breadcrumb_for") or info.get("next")
+        return eligibility.chain_state(status, self.kind_of.get(qid), target, choices, self.done, self.in_log)
 
     def where(self, givers):
         bits = []
@@ -424,7 +416,7 @@ class QuestChain:
             if self.states[qid] == "level":
                 note = "needs level %d" % info["req"]
             elif self.states[qid] == "locked":
-                note = "after the steps before it"
+                note = info.get("gate") or "after the steps before it"
             if self.states[qid] == "skipped" and kind == "any":
                 note = "not needed: another one was done"
             self.parts.append(("  [%d]  %s\n" % (info.get("level") or 0, note), "dim"))

@@ -1,5 +1,6 @@
 """Dungeon quests for the DungeonTab controller."""
 import errlog
+from forever_altstatus.quests import eligibility
 from collections import defaultdict
 from functools import partial
 
@@ -100,6 +101,14 @@ class DungeonQuests:
                     parts.append((f"    {action} · {label or 'location unconfirmed'} · no map pin\n", "dim"))
         self.app.rich_text(text, parts)
 
+    def character_quest(self, zx, qid, who, row):
+        if not zx:
+            return {}
+        if not getattr(zx, "rules", None):
+            return zx.info(qid) or {}
+        return zx.character_record(qid, self.app.prof_rows.get(who), self.app.reps.get(who),
+                                   row.get("known_spells"), self.app.factions) or {}
+
     def quest_state(self, q, who):
         """(status text, sort key, style) for one character."""
         plan = self.app.planner.get("obj")
@@ -117,21 +126,20 @@ class DungeonQuests:
         if row.get("level", 0) < (q["requires"] or 0):
             return "needs level %d" % q["requires"], 3, "dim"
         zx = self.app.quest_zone_xp()
-        info = (zx.info(q["id"]) or {}) if zx else {}
+        info = self.character_quest(zx, q["id"], who, row)
         if q.get("unavailable"):
             return "unavailable", 4, "dim"
         if not plan or who not in plan.completed:
             return "history unknown", 2, "dim"
         j = self.the_journal()
         lead = j.lead_in(q["id"]) if j else []
-        pre = (info.get("pre_all") or [])
-        either = (info.get("pre_any") or [])
-        missing = [qid for qid in pre if qid not in done]
-        if missing or (either and not any(qid in done for qid in either)):
-            ids = missing or either
-            first = (zx.info(ids[0]) or {}).get("name") or "Quest #%s" % ids[0]
-            prefix = "Needs " if missing else "Needs one of "
-            return prefix + first + (" +%d" % (len(ids)-1) if len(ids)>1 else ""), 2, "dim"
+        if info:
+            fits = zx.applies(row.get("class"), row.get("race"))(q["id"], info)
+            state = eligibility.status(q["id"], info, row.get("level"), done,
+                                       self.app.quest_logs.get(who) or (), fits=fits)
+            if state != "open":
+                return self.restriction(zx, state, info, done)
+        pre, either = eligibility.requirements(info)
         pending = [step for step in lead if step["id"] not in done and not step.get("breadcrumb")]
         if pending and not (pre or either):
             step = pending[0]
@@ -139,6 +147,21 @@ class DungeonQuests:
         if not info:
             return "eligibility unverified", 2, "dim"
         return "can take it", 1, "gain"
+
+    @staticmethod
+    def restriction(zx, state, info, done):
+        if state == "level":
+            return "needs level %d" % info["req"], 3, "dim"
+        if state != "locked":
+            return "unavailable", 4, "dim"
+        pre, either = eligibility.requirements(info)
+        missing = [qid for qid in pre if qid not in done]
+        if missing or (either and not any(qid in done for qid in either)):
+            ids = missing or either
+            first = (zx.info(ids[0]) or {}).get("name") or "Quest #%s" % ids[0]
+            prefix = "Needs " if missing else "Needs one of "
+            return prefix + first + (" +%d" % (len(ids)-1) if len(ids)>1 else ""), 2, "dim"
+        return info.get("gate") or "unavailable", 2, "dim"
 
     def quests_of(self, e):
         """[{id, name, level, requires, faction, ...}]: the journal's quests,

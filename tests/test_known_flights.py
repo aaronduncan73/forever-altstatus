@@ -75,12 +75,12 @@ class WhatNextJourneyTest(unittest.TestCase):
         zx = gearplan.ZoneXP.__new__(gearplan.ZoneXP)
         hub = {"zone_id": 2, "x": 50.0, "y": 50.0}
         zx._journey = None
-        self.assertEqual(zx._travel((1, 10.0, 10.0), hub), zx.ZONE_CHANGE)
+        self.assertEqual(zx.travel_minutes((1, 10.0, 10.0), hub), zx.ZONE_CHANGE)
         zx._journey = lambda pos, h: 4.5
-        self.assertEqual(zx._travel((1, 10.0, 10.0), hub), 4.5)
+        self.assertEqual(zx.travel_minutes((1, 10.0, 10.0), hub), 4.5)
         zx._journey = lambda pos, h: None
-        self.assertEqual(zx._travel((1, 10.0, 10.0), hub), zx.ZONE_CHANGE)
-        self.assertEqual(zx._travel((2, 50.0, 60.0), hub), 10 * zx.TRAVEL_PER_UNIT)
+        self.assertEqual(zx.travel_minutes((1, 10.0, 10.0), hub), zx.ZONE_CHANGE)
+        self.assertEqual(zx.travel_minutes((2, 50.0, 60.0), hub), 10 * zx.TRAVEL_PER_UNIT)
 
 
 if __name__ == "__main__":

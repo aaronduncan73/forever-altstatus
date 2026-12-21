@@ -22,7 +22,7 @@ class WhatNext(unittest.TestCase):
         self.plan = travel.QuestJourneys(self.om, self.zx.zone_name, 1, self.level, None)
 
     def test_selected_leg_uses_the_original_time_and_flight(self):
-        minutes = self.zx._travel(self.pos, self.hub, self.plan)
+        minutes = self.zx.travel_minutes(self.pos, self.hub, self.plan)
         route = self.hub["journey"]
         self.assertAlmostEqual(minutes, sum(leg["seconds"] for leg in route["legs"]) / 60)
         lines = self.plan.directions(self.hub)
@@ -34,18 +34,18 @@ class WhatNext(unittest.TestCase):
     def test_learn_is_retained(self):
         known = {node for node, name, _, _ in self.om.flight_points(1) if name == "Sentinel Hill"}
         plan = travel.QuestJourneys(self.om, self.zx.zone_name, 1, self.level, known)
-        self.zx._travel(self.pos, self.hub, plan)
+        self.zx.travel_minutes(self.pos, self.hub, plan)
         self.assertIn("Learn the Stormwind flight path", " ".join(plan.directions(self.hub)))
 
     def test_no_directions_for_rough_or_legacy_estimates(self):
-        self.zx._travel(self.pos, self.hub, self.plan)
+        self.zx.travel_minutes(self.pos, self.hub, self.plan)
         for pos, fn, expected in [
                 (None, self.plan, self.zx.ZONE_CHANGE / 2),
                 ((1, None, None), self.plan, self.zx.ZONE_CHANGE),
                 ((2, 42, 60), self.plan, 10 * self.zx.TRAVEL_PER_UNIT),
                 (self.pos, lambda *_: None, self.zx.ZONE_CHANGE),
                 (self.pos, lambda *_: 4.5, 4.5)]:
-            self.assertAlmostEqual(self.zx._travel(pos, self.hub, fn), expected)
+            self.assertAlmostEqual(self.zx.travel_minutes(pos, self.hub, fn), expected)
             self.assertEqual(self.plan.directions(self.hub), [])
 
     def test_grid_caches_both_plans_and_misses(self):
@@ -64,11 +64,11 @@ class WhatNext(unittest.TestCase):
         self.assertEqual(log, {7, 33})
         zx = self.zx
         zx.instances, zx.parent, zx._needed_by = set(), {}, {}
-        zx._all = {qid: dict(zone=z, name=str(qid), level=10) for qid, z in [(7, 2), (33, 3)]}
+        zx.records = {qid: dict(zone=z, name=str(qid), level=10) for qid, z in [(7, 2), (33, 3)]}
         zx.quests = lambda: []
-        zx._open_quests = lambda *_: ({}, set())
+        zx.open_quests = lambda *_: ({}, set())
         zx.xp_at = lambda qid, _: 2000 if qid == 7 else 500
-        zx.quest_places = lambda qid: {"do": (zx._all[qid]["zone"], 42, 50, ""),
+        zx.quest_places = lambda qid: {"do": (zx.records[qid]["zone"], 42, 50, ""),
                                        "end": None, "start": None}
         args = ("Mage", "Human", self.level, set(), log)
         stops = zx.plan_route(*args, where=self.pos, journey=self.plan)["stops"]
@@ -84,10 +84,10 @@ class WhatNext(unittest.TestCase):
         # a richer stop waits in another zone: the hand-in still goes first.
         zx = self.zx
         zx.instances, zx.parent, zx._needed_by = set(), {}, {}
-        zx._all = {qid: dict(zone=z, name=str(qid), level=10, req=1)
+        zx.records = {qid: dict(zone=z, name=str(qid), level=10, req=1)
                    for qid, z in [(11, 1), (21, 2), (22, 2), (23, 2)]}
         zx.quests = lambda: []
-        zx._open_quests = lambda *_: ({}, set())
+        zx.open_quests = lambda *_: ({}, set())
         zx.xp_at = lambda qid, _: 400 if qid == 11 else 3000
         spots = {11: (1, 42.1, 62.1, "Ada's giver"), 21: (2, 40, 40, ""),
                  22: (2, 41, 41, ""), 23: (2, 42, 42, "")}
@@ -103,7 +103,7 @@ class WhatNext(unittest.TestCase):
     def test_crossing_and_full_map_keep_the_same_transport(self):
         self.zx.zones[4] = "Darkshore"
         h = dict(self.hub, zone_id=4, zone="Darkshore")
-        self.zx._travel(self.pos, h, self.plan)
+        self.zx.travel_minutes(self.pos, h, self.plan)
         brief = " ".join(self.plan.directions(h))
         full = " ".join(travel.describe(self.om, h["journey"], h["zone"]))
         self.assertIn("Take the boat", brief)
@@ -116,7 +116,7 @@ class WhatNext(unittest.TestCase):
         self.zx.zones[4] = "Unknown"
         h = dict(self.hub, zone_id=4, zone="Unknown")
         with patch.object(travel, "plan") as search:
-            self.assertEqual(self.zx._travel(self.pos, h, self.plan), self.zx.ZONE_CHANGE)
+            self.assertEqual(self.zx.travel_minutes(self.pos, h, self.plan), self.zx.ZONE_CHANGE)
             self.assertFalse(self.plan.directions(h))
             search.assert_not_called()
 
@@ -124,9 +124,9 @@ class WhatNext(unittest.TestCase):
         zx = self.zx
         ids = set(range(1, 15))
         zx.instances, zx.parent, zx._needed_by = set(), {}, {}
-        zx._all = {i: dict(zone=i, name=str(i), level=10) for i in ids}
+        zx.records = {i: dict(zone=i, name=str(i), level=10) for i in ids}
         zx.quests = lambda: []
-        zx._open_quests = lambda *_: ({}, set())
+        zx.open_quests = lambda *_: ({}, set())
         zx.xp_at = lambda i, _: 1000 * (16 - i)
         zx.quest_places = lambda i: {"do": (i, 42, 50, ""), "end": None, "start": None}
         args = ("Mage", "Human", self.level, set(), ids)

@@ -1,0 +1,35 @@
+"""Shared stop grouping for journeys, preparation and hearth suggestions."""
+import math
+
+
+def hubs(entries, radius):
+    """Group quests into stops: per zone, each within HUB_RADIUS of the
+    middle of its stop. Quests with no known place join their zone's
+    biggest stop."""
+    hubs, loose = [], []
+    for e in sorted(entries, key=lambda e: -e["xp"]):
+        if e["where"] is None:
+            loose.append(e)
+            continue
+        x, y = e["where"]
+        near = None
+        for h in hubs:
+            if h["zone_id"] == e["zone_id"] and \
+                    math.hypot(h["x"] - x, h["y"] - y) <= radius:
+                near = h
+                break
+        if near is None:
+            hubs.append({"zone_id": e["zone_id"], "x": x, "y": y, "quests": [e]})
+        else:
+            near["quests"].append(e)
+            n = len(near["quests"])
+            near["x"] += (x - near["x"]) / n
+            near["y"] += (y - near["y"]) / n
+    for e in loose:
+        same = [h for h in hubs if h["zone_id"] == e["zone_id"]]
+        if same:
+            max(same, key=lambda h: len(h["quests"]))["quests"].append(e)
+        else:
+            hubs.append({"zone_id": e["zone_id"], "x": 50.0, "y": 50.0,
+                         "quests": [e]})
+    return hubs

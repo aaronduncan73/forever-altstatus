@@ -1,4 +1,5 @@
 """Dungeon loot for the DungeonTab controller."""
+from copy import copy, deepcopy
 import errlog
 import instanceref
 import re
@@ -50,9 +51,10 @@ class DungeonLoot:
         """Forget scores made with another look-ahead, role or roster:
         True when they were thrown away."""
         prefs = self.app.load_raw_roles().get("_prefs") or {}
-        signature = (self.app.levels_ahead(), tuple((self.app.char_key(w), self.app.role_for(w, self.app.by_name[w]["class"]),
-                                            prefs.get(self.app.char_key(w)))
-                                           for w in self.app.visible()))
+        revision = altgui.gearplan.SCORING_REVISION if altgui.gearplan else None
+        people = tuple((self.app.char_key(w), self.app.role_for(w, self.app.by_name[w]["class"]),
+                        deepcopy(prefs.get(self.app.char_key(w)))) for w in self.app.visible())
+        signature = (revision, self.app.levels_ahead(), people)
         if signature != self.dungeon_state.get("score_inputs"):
             self.dungeon_state["score_inputs"] = signature
             self.dungeon_state["epoch"] = self.dungeon_state.get("epoch", 0) + 1
@@ -541,9 +543,10 @@ class LootSearch:
         if self.download:
             self.tab.app.fetching["busy"] = True
 
+        self.revision, self.weights = altgui.gearplan.scoring_snapshot()
         self.soon = self.tab.app.levels_ahead()
         saved_prefs = self.tab.app.load_raw_roles().get("_prefs") or {}
-        self.prefs = {w: saved_prefs.get(self.tab.app.char_key(w)) for w in self.people}
+        self.prefs = {w: deepcopy(saved_prefs.get(self.tab.app.char_key(w))) for w in self.people}
         self.roles = {w: self.tab.app.role_for(w, self.tab.app.by_name[w]["class"]) for w in self.people}
         self.gear_of = {w: self.tab.app.equipment.get(w, {}).get("slots", {}) for w in self.people}
         self.worn_ids = sorted({it["item_id"] for g in self.gear_of.values() for it in g.values()})
@@ -553,9 +556,10 @@ class LootSearch:
     def work(self):
         fits, later, rows_of = {}, {}, {}
         try:
-            plan = self.tab.app.quest_planner()
+            plan = copy(self.tab.app.quest_planner())
             if plan is None:
                 raise RuntimeError("Questie's data could not be read")
+            plan.role_weights = self.weights
             # Each character's own reward pool: quests of the other
             # faction, another class or already done are left out.
             sources = {w: self.tab.dungeon_sources(self.e, w, plan.completed.get(w, ()))
@@ -608,7 +612,8 @@ class LootSearch:
             self.tab.app.fetching["busy"] = False
             self.tab.app.callbacks.after(0, self.tab.app.drain_fetch_queue)
         self.tab.dungeon_state["pending"].discard(self.request)
-        if self.request != self.tab.score_request(self.name):
+        self.tab.sync_dungeon_scores()
+        if self.request != self.tab.score_request(self.name) or self.revision != altgui.gearplan.SCORING_REVISION:
             return
         if err is not None:
             if self.tab.picked_entry() and self.tab.picked_entry()["name"] == self.name:

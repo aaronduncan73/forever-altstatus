@@ -11,20 +11,20 @@ class RoutePlanning(unittest.TestCase):
         reader = self.reader = gearplan.ZoneXP.__new__(gearplan.ZoneXP)
         reader.instances, reader.parent = set(), {}
         reader.zones = {1: "First", 2: "Second", 3: "Third"}
-        reader._all = {
+        reader.records = {
             i: dict(name=str(i), zone=i, level=14, req=1, pre_all=[], pre_any=[],
                     parent=None, start_with=None)
             for i in reader.zones}
-        reader._quests = reader._all
-        reader._open_quests = lambda *_: ({}, set(reader._all))
+        reader._quests = reader.records
+        reader.open_quests = lambda *_: ({}, set(reader.records))
         reader.xp_at = lambda qid, _: 6000 // qid
         reader.quest_places = Mock(side_effect=lambda qid: {
             "start": (qid, 10, 10, "Giver"), "end": None, "do": None})
 
     def test_progress_and_location_cache_are_per_run(self):
         reader = self.reader
-        reader._all[3]["pre_all"] = [1]
-        reader._all[2]["exclusive"] = [1]
+        reader.records[3]["pre_all"] = [1]
+        reader.records[2]["exclusive"] = [1]
         done, log = set(), set()
         result = reader.plan_route("Mage", "Human", 14, done, log)
         self.assertEqual([s["zone_id"] for s in result["stops"]], [1, 3])

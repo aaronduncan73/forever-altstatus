@@ -2,6 +2,7 @@
 from collections import defaultdict
 
 import gearplan
+from forever_altstatus.quests import eligibility
 import instanceref
 
 # Access and optional routes are deliberately distinct. Absence from a snapshot
@@ -41,7 +42,7 @@ def bring(zx, name, ids, bags, gear, done):
             if isinstance(item, int) and item > 0 and item not in seen:
                 seen.add(item)
                 label = (zx.db.item(item) or {}).get("name") or f"Item {item}"
-                items.append((item, label + " · " + zx._all[qid]["name"]))
+                items.append((item, label + " · " + zx.records[qid]["name"]))
     for item, label in items:
         status = ""
         if item == 16309:
@@ -56,20 +57,42 @@ def bring(zx, name, ids, bags, gear, done):
 
 
 def prerequisites(zx, qid, reverse):
-    q = zx._all[qid]
-    required = [*(q.get("pre_all") or ()), q.get("parent"), q.get("start_with")]
-    choices = list(q.get("pre_any") or ())
+    q = zx.records[qid]
+    required, choices = eligibility.requirements(q)
     if not any(required) and not choices and qid not in getattr(zx, "rules", {}):
         choices = sorted(reverse.get(qid, ()))
-    return list(dict.fromkeys(i for i in required if i)), choices
+    return required, choices
+
+
+def checklist_label(decision, q, choices, done):
+    """A reverse Journal link can supply a prerequisite absent from the record."""
+    if decision == "done":
+        return "done"
+    if decision == "log":
+        return "in log"
+    if decision == "character":
+        reason = "faction, race or class"
+    elif decision == "unavailable":
+        reason = "unavailable for this character"
+    elif decision == "level":
+        reason = "level %d" % q["req"]
+    elif decision == "conflict":
+        reason = "conflicting quest"
+    elif q.get("gate"):
+        reason = str(q["gate"])
+    elif decision == "locked" or (choices and not any(x in done for x in choices)):
+        reason = "earlier quest"
+    else:
+        return "available now"
+    return "not yet · " + reason
 
 
 def chains(zx, targets, cls, race, level, done, log):
     """Postorder for all prerequisites, including parallel branches. Return
     the actionable frontier separately. An active child supersedes its past."""
-    fits = zx._fits(cls, race)
+    fits = zx.applies(cls, race)
     reverse = defaultdict(set)
-    for i, q in zx._all.items():
+    for i, q in zx.records.items():
         if q.get("next") and not q.get("breadcrumb_for"):
             reverse[q["next"]].add(i)
     result, frontier = [], set()
@@ -80,46 +103,26 @@ def chains(zx, targets, cls, race, level, done, log):
             if i in seen:
                 return
             seen.add(i)
-            q = zx._all.get(i)
+            q = zx.records.get(i)
             if not q:
                 state = "done" if i in done else "in log" if i in log else "not yet · no definition"
                 rows.append((i, f"Quest {i}", state, alternative))
                 return
             must, choices = prerequisites(zx, i, reverse)
-            excluded = (q.get("gate") is False or
-                        (q.get("max_level") and level > q["max_level"]) or
-                        any(x in done or x in log for x in q.get("exclusive") or ()))
-            pending = live and i not in done and i not in log and fits(i) and not excluded
+            decision = eligibility.status(i, q, level, done, log, fits=fits(i))
+            pending = live and decision in ("open", "locked", "level")
             for pre in must:
                 visit(pre, pending)
             if choices:
                 # Preserve all options for inspection. Follow only one branch.
                 def priority(x):
-                    entry = zx._all.get(x)
-                    ready = (entry and entry.get("gate") is not False and entry["req"] <= level
-                             and zx.ready(entry, done))
+                    entry = zx.records.get(x)
+                    ready = entry and eligibility.status(x, entry, level, done, log) == "open"
                     return (x not in done, x not in log, not fits(x), not ready, x)
                 chosen = min(choices, key=priority)
                 for pre in sorted(choices, key=priority):
                     visit(pre, pending and pre == chosen, len(choices) > 1)
-            if i in done:
-                state = "done"
-            elif i in log:
-                state = "in log"
-            elif not fits(i):
-                state = "not yet · faction, race or class"
-            elif q.get("gate") is False or (q.get("max_level") and level > q["max_level"]):
-                state = "not yet · unavailable for this character"
-            elif q["req"] > level:
-                state = "not yet · level %d" % q["req"]
-            elif q.get("gate"):
-                state = "not yet · " + str(q["gate"])
-            elif any(x in done or x in log for x in q.get("exclusive") or ()):
-                state = "not yet · conflicting quest"
-            elif not zx.ready(q, done) or (choices and not any(x in done for x in choices)):
-                state = "not yet · earlier quest"
-            else:
-                state = "available now"
+            state = checklist_label(decision, q, choices, done)
             if live and state in ("available now", "in log"):
                 frontier.add(i)
             rows.append((i, q["name"], state, alternative))
@@ -134,7 +137,7 @@ def barrow(zx, level, done, log, finished, paths, actions):
     # usable for routing in older QuestieDB builds. Never infer raid access.
     steps = []
     for i in (96265, 96266):
-        q = zx._all.get(i)
+        q = zx.records.get(i)
         if not q or q["name"] != "Secret of the Barrow Deeps":
             continue
         if i in done:
@@ -160,7 +163,7 @@ def barrow(zx, level, done, log, finished, paths, actions):
 
 def guide(zx, entry, row, done, log, finished, bags, gear):
     cls, race, level = row["class"], row["race"], row["level"]
-    fits = zx._fits(cls, race)
+    fits = zx.applies(cls, race)
     name = entry["name"]
     targets = {q["id"] for q in (entry.get("fdj") or {}).get("quests", ())
                if not q.get("hidden") and not q.get("unavailable") and fits(q["id"])}
@@ -169,11 +172,11 @@ def guide(zx, entry, row, done, log, finished, bags, gear):
     targets.update(i for i, _ in zx.dungeon_quests(name, cls, race, level, set(), also=entry["key"]))
     if entry.get("raid") == "ONYXIA":
         targets.add(6602 if race in gearplan.HORDE_RACES else 6502)
-    ordered = sorted(targets, key=lambda i: (i in done, zx._all.get(i, {}).get("name", ""), i))
+    ordered = sorted(targets, key=lambda i: (i in done, zx.records.get(i, {}).get("name", ""), i))
     paths, active = chains(zx, ordered, cls, race, level, done, log)
     actions = {}
     for i in sorted(active):
-        q = zx._all[i]
+        q = zx.records[i]
         places = zx.quest_places(i)
         if i in log and i in finished:
             action, spot = "Hand in", places["end"]
@@ -199,7 +202,7 @@ def tasks(zx, guide, level, log, pace):
             continue
         zone, x, y = spot[:3]
         label = spot[3] if len(spot) > 3 else ""
-        q = zx._all[i]
+        q = zx.records[i]
         ready = action == "Hand in"
         mins = 1 if ready else gearplan.quest_minutes(pace, i, zx.zone_name(zone))[0] or 5
         entries.append(dict(id=i, name=q["name"], level=q["level"], zone_id=zone,

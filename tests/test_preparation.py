@@ -10,7 +10,7 @@ class Preparation(unittest.TestCase):
         self.z = z = ZoneXP.__new__(ZoneXP)
         z.db = Mock()
         z.db.other_faction.return_value = False
-        z._all = {i: dict(name=str(i), req=i, races=0, classes=0, pre_all=[i-1] if i > 1 else [],
+        z.records = {i: dict(name=str(i), req=i, races=0, classes=0, pre_all=[i-1] if i > 1 else [],
                           pre_any=[], parent=None, start_with=None) for i in range(1, 6)}
 
     def check(self, targets, done, log):
@@ -26,7 +26,7 @@ class Preparation(unittest.TestCase):
         self.assertFalse(self.check([4, 5], {4}, set())[1])
 
     def test_parallel_and_alternative_prerequisites(self):
-        q = self.z._all
+        q = self.z.records
         q[2]["pre_all"] = []
         q[3].update(pre_any=[2, 1], pre_all=[])
         self.assertEqual(self.check([3], {1}, set())[1], {3})
@@ -57,7 +57,7 @@ class Preparation(unittest.TestCase):
         z.dungeon_quests = lambda *args, **kw: []
         z.db.npc_places.return_value = [(618, 52.93, 40.41)]
         for i in (96265, 96266):
-            z._all[i] = dict(z._all[1], name="Secret of the Barrow Deeps")
+            z.records[i] = dict(z.records[1], name="Secret of the Barrow Deeps")
         result = preparation.guide(z, dict(name="Barrow Deeps", raid="BARROW", key="barrow"),
                                    {"race": "Human", "class": "Mage", "level": 60},
                                    set(), {96265}, {96265}, {}, {})

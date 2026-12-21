@@ -1,5 +1,7 @@
 """Pick a place to quest first. Only then compare travel from friendly inns."""
 import gearplan
+from forever_altstatus.quests import eligibility
+from forever_altstatus.quests.groups import hubs
 import outdoor
 import services
 import travel
@@ -9,13 +11,13 @@ def richest(zx, row, done, log, finished):
     level = row["level"]
     if level >= gearplan.MAX_LEVEL:
         return None
-    todo, _ = zx._open_quests(row["class"], row["race"], level, done, above=2)
+    todo, _ = zx.open_quests(row["class"], row["race"], level, done, above=2)
     entries = []
     for i in sorted((todo.keys() | set(log)) - set(done) - set(finished)):
-        q = zx._all.get(i)
+        q = zx.records.get(i)
         if not q or abs(q["level"] - level) > 2 or zx.instance_of(q["zone"]):
             continue
-        if i not in log and (q["req"] > level or not zx.ready(q, done)):
+        if eligibility.status(i, q, level, done, log) not in ("open", "log"):
             continue
         xp = zx.xp_at(i, level)
         if xp <= 0:
@@ -24,11 +26,11 @@ def richest(zx, row, done, log, finished):
         spot = places["do"] or (places["end"] if i in log else places["start"])
         if spot and not zx.instance_of(spot[0]) and outdoor.zone_id(zx.zone_name(spot[0])):
             entries.append(dict(id=i, xp=xp, zone_id=spot[0], where=spot[1:3]))
-    hubs = zx._hubs(entries)
-    for h in hubs:
+    stops = hubs(entries, zx.HUB_RADIUS)
+    for h in stops:
         h["xp"] = sum(e["xp"] for e in h["quests"])
         h["zone"] = zx.zone_name(h["zone_id"])
-    return max(hubs, key=lambda h: h["xp"], default=None)
+    return max(stops, key=lambda h: h["xp"], default=None)
 
 
 def comparison(current, best):

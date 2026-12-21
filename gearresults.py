@@ -14,6 +14,7 @@ class GearResults:
     def rescore_all(self):
         """New weights: drop the old scores, re-score whoever is showing."""
         self.planner["results"].clear()
+        self.app.sync_dungeon_scores()
         who = self.picked_character()
         if who:
             self.show_upgrades(who)
@@ -463,7 +464,7 @@ class UpgradeSearch:
     def capture(self):
         app, planner = self.tab.app, self.tab.planner
         self.epoch = app.snapshot.epoch
-        self.weights = altgui.gearplan.ROLE_WEIGHTS
+        self.revision, self.weights = altgui.gearplan.scoring_snapshot()
         self.folder = app.sv_dir
         self.row = dict(self.row)
         self.completed = app.loaded.get("completed")
@@ -478,8 +479,20 @@ class UpgradeSearch:
         return (self.tab.fetching.get("upgrade") is self
                 and self.tab.app.snapshot.epoch == self.epoch)
 
+    def same_policy(self):
+        if self.revision != altgui.gearplan.SCORING_REVISION:
+            return False
+        row = self.tab.app.by_name.get(self.who)
+        if not row or self.owner != self.tab.app.char_key(self.who):
+            return False
+        cls = row["class"]
+        return (self.role == self.tab.role_for(self.who, cls)
+                and self.role2 == self.tab.role2_for(self.who, cls)
+                and self.ahead == self.tab.levels_ahead()
+                and self.prefs == self.tab.preferences(self.who))
+
     def report(self, text):
-        if self.current():
+        if self.current() and self.revision == altgui.gearplan.SCORING_REVISION:
             self.tab.upgrade_note.configure(text=text)
 
     def scorer(self, source):
@@ -547,8 +560,9 @@ class UpgradeSearch:
         self.tab.app.callbacks.after(0, self.tab.app.drain_fetch_queue)
         self.tab.upgrade_button.state(["!disabled"])
         self.tab.app.zone_button.state(["!disabled"])
-        if self.weights is not altgui.gearplan.ROLE_WEIGHTS:
-            self.tab.find_upgrades(self.who)
+        if not self.same_policy():
+            if self.who in self.tab.app.by_name:
+                self.tab.find_upgrades(self.who)
             return
         if err is not None and self.tab.app.zone_picked() == self.who:
             self.tab.app.zone_note.configure(text="Could not check upgrades: %s" % err)
@@ -556,10 +570,6 @@ class UpgradeSearch:
             self.tab.upgrade_note.configure(text="Could not check upgrades: %s" % err)
             for hook in list(self.tab.app.upgrade_hooks):
                 hook(self.who)
-            return
-        if self.who not in self.tab.app.by_name or self.owner != self.tab.app.char_key(self.who) or self.prefs != self.tab.preferences(self.who):
-            if self.who in self.tab.app.by_name:
-                self.tab.find_upgrades(self.who)
             return
         if self.tab.planner["obj"] is None:
             self.tab.planner["obj"] = self.source

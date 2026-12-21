@@ -12,7 +12,7 @@ class Rules(unittest.TestCase):
         zx = self.zx = gearplan.ZoneXP.__new__(gearplan.ZoneXP)
         zx.db = Mock()
         zx.db.other_faction.return_value = False
-        zx._all = zx._quests = {1: dict(name="Ada", level=18, zone=12, req=15, races=0,
+        zx.records = zx._quests = {1: dict(name="Ada", level=18, zone=12, req=15, races=0,
                                         classes=0, exclusive=[], repeatable=False, special=False,
                                         starter=True, pre_all=[40], pre_any=[], parent=0, next=0,
                                         until=0, start_with=0, breadcrumb_for=0, max_level=0)}
@@ -20,7 +20,7 @@ class Rules(unittest.TestCase):
     def available(self, rule, done=(), active=(), **kw):
         self.zx.rules = {1: rule} if rule is not None else {}
         view = self.zx.route_view(active, **kw)
-        todo, _ = view._open_quests("Mage", "Human", 20, set(done))
+        todo, _ = view.open_quests("Mage", "Human", 20, set(done))
         return 1 in todo and todo[1]["req"] <= 20 and view.ready(todo[1], set(done))
 
     def test_literal_override_and_fallback(self):
@@ -35,7 +35,7 @@ class Rules(unittest.TestCase):
         self.assertFalse(self.available(None))
         self.assertTrue(self.available({"lv": 20}))
         self.assertFalse(self.available({"lv": 24}))
-        self.assertEqual(self.zx._all[1]["pre_all"], [40])
+        self.assertEqual(self.zx.records[1]["pre_all"], [40])
 
     def test_all_and_any(self):
         rule = dict(pa=[2, 3], py=[4, 5])

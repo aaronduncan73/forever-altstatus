@@ -355,20 +355,20 @@ class QuestPace(unittest.TestCase):
         self.assertEqual(gearplan.quest_minutes(pace, 2, "Vale"), (10.0, "timed"))
         self.assertEqual(gearplan.quest_minutes(pace, 9, "Vale"), (None, None))
 
-
     def test_quests_close_together_are_one_stop(self):
         zx = gearplan.ZoneXP.__new__(gearplan.ZoneXP)
 
         def e(qid, zone, where, xp=1000):
             return {"id": qid, "zone_id": zone, "where": where, "xp": xp}
-        hubs = zx._hubs([e(1, 11, (40, 50)), e(2, 11, (45, 52)), e(3, 11, (80, 20)),
-                         e(4, 12, (41, 50)), e(5, 11, None, xp=10)])
+        from forever_altstatus.quests.groups import hubs as group_stops
+        hubs = group_stops([e(1, 11, (40, 50)), e(2, 11, (45, 52)), e(3, 11, (80, 20)),
+                         e(4, 12, (41, 50)), e(5, 11, None, xp=10)], zx.HUB_RADIUS)
         groups = sorted(sorted(x["id"] for x in h["quests"]) for h in hubs)
         self.assertEqual(groups, [[1, 2, 5], [3], [4]])
         zx.zones, zx.parent = {11: "Vale"}, {}
         hub = {"zone_id": 11, "x": 40.0, "y": 50.0}
-        self.assertAlmostEqual(zx._travel((11, 40, 60), hub), 10 * zx.TRAVEL_PER_UNIT)
-        self.assertEqual(zx._travel((12, 40, 50), hub), zx.ZONE_CHANGE)
+        self.assertAlmostEqual(zx.travel_minutes((11, 40, 60), hub), 10 * zx.TRAVEL_PER_UNIT)
+        self.assertEqual(zx.travel_minutes((12, 40, 50), hub), zx.ZONE_CHANGE)
 
     def test_instance_of_walks_up_to_the_instance(self):
         zx = gearplan.ZoneXP.__new__(gearplan.ZoneXP)

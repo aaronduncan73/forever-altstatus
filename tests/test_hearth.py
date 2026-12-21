@@ -8,11 +8,11 @@ import hearth
 class Hearth(unittest.TestCase):
     def test_total_xp_excludes_quick_handins_and_future_steps(self):
         z = gearplan.ZoneXP.__new__(gearplan.ZoneXP)
-        z._all = {i: dict(req=20, level=22, zone=40) for i in range(8)}
-        z._open_quests = Mock(return_value=(z._all, set(z._all)))
+        z.records = {i: dict(req=20, level=22, zone=40) for i in range(8)}
+        z.open_quests = Mock(return_value=(z.records, set(z.records)))
         z.zone_name = lambda i: "Westfall"
         z.instance_of = lambda i: None
-        z.ready = lambda q, done: q is not z._all[6]
+        z.records[6]["pre_all"] = [99]
         z.xp_at = lambda i, level: [1500, 1500, 1500, 1000, 700, 700, 4000, 4000][i]
         z.quest_places = lambda i: {"do": (40, 10 if i < 4 else 75, 22)}
         row = {"class": "Mage", "race": "Human", "level": 22}

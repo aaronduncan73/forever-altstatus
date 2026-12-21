@@ -1,30 +1,49 @@
 """One What next calculation. No shared mutable character or journey state."""
+from collections.abc import Callable
 from dataclasses import dataclass
+
+from . import eligibility
+from .groups import hubs
 
 from .ranking import choose_start, priority, score_stop, select_quests
 
 
-def advance(journey, hub):
-    """Commit a journey only after comparing all possible destinations."""
-    if hasattr(journey, "accept"):
-        journey.accept(hub)
-    return hub["zone_id"], hub["x"], hub["y"]
+@dataclass(frozen=True)
+class Journey:
+    """Compare freely. Only the selected hub may spend a cooldown or reagent."""
+    estimate: Callable
+    planner: object
+
+    def accept(self, hub):
+        if hasattr(self.planner, "accept"):
+            self.planner.accept(hub)
+        return hub["zone_id"], hub["x"], hub["y"]
 
 
-def preparation(source, tasks, where, journey):
+@dataclass(frozen=True)
+class RouteQuests:
+    records: dict
+    follow: dict
+    counted: set
+    done: set
+    active: set
+    finished: set | None
+
+
+def preparation(zone_name, tasks, where, journey, radius):
     """Visit every outstanding task, including zero-XP attunements at the cap."""
-    pending = source._hubs(tasks)
+    pending = hubs(tasks, radius)
     route = []
     while pending:
         for hub in pending:
-            hub["zone"] = source.zone_name(hub["zone_id"])
-            hub["travel"] = source._travel(where, hub, journey)
+            hub["zone"] = zone_name(hub["zone_id"])
+            hub["travel"] = journey.estimate(where, hub)
         best = min(pending, key=lambda h: (h["travel"], h["zone_id"], h["x"], h["y"]))
         pending.remove(best)
         best.update(xp=sum(q["xp"] for q in best["quests"]),
                     minutes=sum(q["minutes"] for q in best["quests"]), unlocks=[])
         route.append(best)
-        where = advance(journey, best)
+        where = journey.accept(best)
     return {"stops": route, "others": []}
 
 
@@ -68,15 +87,16 @@ def quest_minutes(pace, qid, zone):
 class QuestRoute:
     """Simulated completions, available quests and travel belong to one run."""
 
-    def __init__(self, source, options, counted, done, in_log, finished, journey):
+    def __init__(self, source, options, quests, journey):
         self.source = source
         self.options = options
-        self.counted = counted
-        self.done = set(done)
-        self.log = (set(in_log) - self.done).intersection(source._all)
-        self.finished = self.log.intersection(finished or ())
+        self.records = quests.records
+        self.counted = quests.counted
+        self.done = set(quests.done)
+        self.log = (set(quests.active) - self.done).intersection(self.records)
+        self.finished = self.log.intersection(quests.finished or ())
         self.journey = journey
-        self.follow = source.needed_by()
+        self.follow = quests.follow
         self.entries = {}
         self.used = set()
 
@@ -84,7 +104,7 @@ class QuestRoute:
         """A finished dungeon quest can still have an outdoor hand-in."""
         dungeon = []
         for qid in (self.log | self.counted) - self.finished:
-            q = self.source._all[qid]
+            q = self.records[qid]
             instance = self.source.instance_of(q["zone"])
             if instance:
                 self.used.add(qid)
@@ -119,10 +139,11 @@ class QuestRoute:
         # A prerequisite or exclusion can change every turn. Location, XP and
         # duration stay fixed within this visit. Keep returned alternatives independent.
         for qid in sorted((self.log | self.counted) - self.used):
-            q = self.source._all[qid]
-            if qid not in self.log:
-                if q["req"] > self.options.level or not self.source.ready(q, self.done):
-                    continue
+            q = self.records[qid]
+            # The initial character view already applied active-log exclusions.
+            # Simulated stops change only the handed-in set. Keep existing log entries.
+            if qid not in self.log and eligibility.status(qid, q, self.options.level, self.done) != "open":
+                continue
             if qid not in self.entries:
                 self.entries[qid] = self.entry(qid, q)
             if self.entries[qid] is not None:
@@ -133,8 +154,8 @@ class QuestRoute:
         following = {other for qid in ids for other in self.follow.get(qid, ())}
         possible = (following & self.counted) - self.used - after
         return sorted(qid for qid in possible
-                      if self.source._all[qid]["req"] <= self.options.level + 1
-                      and self.source.ready(self.source._all[qid], after))
+                      if self.records[qid]["req"] <= self.options.level + 1
+                      and eligibility.ready(self.records[qid], after))
 
     def evaluate(self, hub, pos):
         source = self.source
@@ -142,16 +163,16 @@ class QuestRoute:
         hub["quests"] = quests
         unlocks = self.unlocks({q["id"] for q in quests})
         extra = sum(source.xp_at(qid, self.options.level) for qid in unlocks
-                    if source.top_zone(source._all[qid]["zone"]) == hub["zone_id"])
-        travel = source._travel(pos, hub, self.journey)
+                    if source.top_zone(self.records[qid]["zone"]) == hub["zone_id"])
+        travel = self.journey.estimate(pos, hub)
         if not score_stop(hub, travel, extra, source.zone_name):
             return False
-        hub["unlocks"] = [(qid, source._all[qid]["name"]) for qid in unlocks]
+        hub["unlocks"] = [(qid, self.records[qid]["name"]) for qid in unlocks]
         return True
 
     def accept(self, hub):
         hub["quests"].sort(key=lambda q: (q["status"] != "log", -q["xp"]))
-        pos = advance(self.journey, hub)
+        pos = self.journey.accept(hub)
         ids = {q["id"] for q in hub["quests"]}
         self.used.update(ids)
         self.done.update(ids)
@@ -163,8 +184,8 @@ class QuestRoute:
         route, others, chosen = [], [], False
         elapsed = 0.0
         for turn in range(self.options.stops):
-            hubs = self.source._hubs(self.available())
-            ranked = [h for h in hubs if self.evaluate(h, pos)]
+            pending = hubs(self.available(), self.source.HUB_RADIUS)
+            ranked = [h for h in pending if self.evaluate(h, pos)]
             if not ranked:
                 break
             ranked.sort(key=lambda h: priority(h, self.source.NEAR_HAND_IN))

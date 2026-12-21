@@ -43,8 +43,8 @@ are not checked, only whether a quest itself is done; "Use:" and "Chance on
 hit:" effects score nothing.
 """
 import safefile
-from forever_altstatus.quests import routes
-from forever_altstatus.equipment import slots, upgrades
+from forever_altstatus.quests import eligibility, routes
+from forever_altstatus.equipment import scoring, slots, upgrades
 import base64
 import math
 import os
@@ -751,76 +751,20 @@ class ItemDB:
 
 
 # --------------------------------------------------------------------------
-# Roles and weights - ASSUMPTIONS, vanilla-era rules of thumb for levelling
-# --------------------------------------------------------------------------
-# Per point of each stat; % stats per 1%. dps_* multiply the weapon's DPS in
-# that slot. "school" is single-school spell damage, worth part of "sp".
-_CASTER = {"sp": 1.0, "school": 0.4, "int": 0.6, "spi": 0.4, "sta": 0.6,
-           "scrit": 10, "shit": 10, "mp5": 1.0, "armor": 0.005, "dps_ranged": 1.5}
-_MAGE = {"sp": 1.0, "int": 0.5, "spi": 0.3, "mp5": 0.8, "sta": 0.25, "scrit": 6,
-         "shit": 5, "armor": 0.002, "dps_ranged": 1.5}
-_HEALER = {"sp": 0.8, "heal": 0.8, "int": 1.0, "spi": 0.5, "mp5": 1.8, "sta": 0.4,
-           "scrit": 8, "armor": 0.005, "dps_ranged": 0.5}
-ROLE_WEIGHTS = {
-    "Warrior": {
-        "Damage": {"str": 1.0, "agi": 0.7, "sta": 0.5, "ap": 0.5, "crit": 14, "hit": 12,
-                   "armor": 0.01, "def": 0.1, "dps_main": 3.5, "dps_off": 1.5,
-                   "dps_two": 3.5, "dps_ranged": 0.3},
-        "Tank": {"sta": 1.0, "armor": 0.06, "def": 1.0, "agi": 0.6, "str": 0.5,
-                 "dodge": 12, "parry": 10, "block": 6, "blockval": 0.4, "hit": 5,
-                 "dps_main": 1.5, "dps_two": 1.0, "dps_ranged": 0.2},
-    },
-    "Paladin": {
-        "Retribution": {"str": 1.0, "agi": 0.5, "sta": 0.5, "int": 0.3, "ap": 0.45,
-                        "crit": 12, "hit": 10, "sp": 0.3, "armor": 0.01,
-                        "dps_main": 3.0, "dps_two": 3.5},
-        "Holy": dict(_HEALER, spi=0.3),
-        "Protection": {"sta": 1.0, "def": 1.0, "armor": 0.05, "sp": 0.6, "str": 0.4,
-                       "int": 0.3, "block": 6, "blockval": 0.4, "dps_main": 1.0},
-    },
-    "Shaman": {
-        "Enhancement": {"str": 1.0, "agi": 0.7, "int": 0.35, "sta": 0.5, "ap": 0.45,
-                        "crit": 12, "hit": 10, "sp": 0.2, "armor": 0.01,
-                        "dps_main": 3.0, "dps_two": 3.5},
-        "Elemental": dict(_CASTER, mp5=1.2, dps_ranged=0),
-        "Restoration": dict(_HEALER, dps_ranged=0),
-    },
-    "Druid": {
-        "Feral": {"agi": 1.0, "str": 1.0, "sta": 0.6, "ap": 0.5, "feral": 0.5,
-                  "crit": 12, "hit": 10, "armor": 0.02},
-        "Balance": dict(_CASTER, dps_ranged=0),
-        "Restoration": dict(_HEALER, dps_ranged=0),
-    },
-    "Priest": {
-        "Shadow": dict(_CASTER, spi=0.6),
-        "Holy": dict(_HEALER, spi=0.8),
-    },
-    # Mage weights follow the WoW Forever guides (Icy Veins, Method,
-    # ConquestCapped, Dec 2026): Fire or Frost damage counts like spell
-    # damage for its own spec ("value these equally"), crit is worth roughly
-    # 6-9 spell damage per 1% (less at levelling spell power), the 4% hit
-    # cap for same-level mobs comes mostly from Elemental Precision, Mp5
-    # beats Spirit, and Stamina adds no damage (a little kept for survival
-    # while levelling).
-    "Mage": {
-        "Frost": dict(_MAGE, sd_frost=1.0, sd_fire=0.1, sd_arcane=0.1, scrit=6),
-        "Fire": dict(_MAGE, sd_fire=0.95, sd_frost=0.1, sd_arcane=0.1, scrit=7),
-        "Arcane": dict(_MAGE, sd_arcane=1.0, sd_fire=0.2, sd_frost=0.2, int=0.7),
-    },
-    "Warlock": {"Damage": dict(_CASTER, sta=0.9)},
-    "Hunter": {"Damage": {"agi": 1.0, "rap": 0.45, "int": 0.35, "sta": 0.5, "str": 0.1,
-                          "ap": 0.1, "crit": 12, "hit": 12, "armor": 0.01,
-                          "dps_ranged": 3.0, "dps_two": 0.5, "dps_main": 0.3}},
-    "Rogue": {"Damage": {"agi": 1.0, "str": 0.55, "ap": 0.5, "sta": 0.5, "crit": 14,
-                         "hit": 14, "armor": 0.01, "dps_main": 3.0, "dps_off": 2.0,
-                         "dps_ranged": 0.3}},
-}
+# Retain the reader's public API for the CLI and existing integrations.
+DEFAULT_WEIGHTS = ROLE_WEIGHTS = scoring.DEFAULT_WEIGHTS
+SCORING_REVISION = 0
+USABLE, TWO_HANDED, DUAL_WIELD = scoring.USABLE, scoring.TWO_HANDED, scoring.DUAL_WIELD
+PREFERENCE_FACTOR, ARMOUR_SLOTS = scoring.PREFERENCE_FACTOR, scoring.ARMOUR_SLOTS
+can_use, score, poison_points = scoring.can_use, scoring.score, scoring.poison_points
+heaviest, preference_factor = scoring.heaviest, scoring.preference_factor
+worth_fetching, SUBCLASS_TYPE = scoring.worth_fetching, scoring.SUBCLASS_TYPE
+
 DEFAULT_ROLE = {"Warrior": "Damage", "Paladin": "Retribution", "Shaman": "Enhancement",
                 "Druid": "Feral", "Priest": "Shadow", "Mage": "Frost",
                 "Warlock": "Damage", "Hunter": "Damage", "Rogue": "Damage"}
 
 # Published revisions are replaced, never edited in place.
-DEFAULT_WEIGHTS = ROLE_WEIGHTS
 WEIGHTS_FILE = "stat-weights.json"
 
 
@@ -832,17 +776,17 @@ def load_custom_weights(tools_dir):
 
 
 def apply_weights(custom):
-    global ROLE_WEIGHTS
-    effective = {}
-    for cls, roles in DEFAULT_WEIGHTS.items():
-        for role, weights in roles.items():
-            merged = dict(weights)
-            changes = (custom.get(cls) or {}).get(role) or {}
-            if isinstance(changes, dict):
-                merged.update({k: float(v) for k, v in changes.items()
-                               if isinstance(v, (int, float))})
-            effective.setdefault(cls, {})[role] = {k: v for k, v in merged.items() if v}
-    ROLE_WEIGHTS = effective
+    global ROLE_WEIGHTS, SCORING_REVISION
+    effective = scoring.effective_weights(custom)
+    if effective != ROLE_WEIGHTS:
+        ROLE_WEIGHTS = effective
+        SCORING_REVISION += 1
+
+
+def scoring_snapshot():
+    """Capture at dispatch on the UI thread, including the secondary role."""
+    from copy import deepcopy
+    return SCORING_REVISION, deepcopy(ROLE_WEIGHTS)
 
 
 def save_custom_weights(tools_dir, custom):
@@ -867,29 +811,6 @@ def save_custom_weights(tools_dir, custom):
     return tidy
 
 
-# Vanilla proficiencies. (type, minimum level) - an ASSUMPTION about Forever,
-# apart from Forever's own changes: rogues use one-handed axes and druids
-# polearms (Warcraft Tavern's Forever weapon trainer guide).
-USABLE = {
-    "Warrior": {"Cloth": 1, "Leather": 1, "Mail": 1, "Plate": 40, "Shield": 1,
-                "Sword": 1, "Axe": 1, "Mace": 1, "Dagger": 1, "Fist Weapon": 1,
-                "Polearm": 1, "Staff": 1, "Bow": 1, "Gun": 1, "Crossbow": 1, "Thrown": 1},
-    "Paladin": {"Cloth": 1, "Leather": 1, "Mail": 1, "Plate": 40, "Shield": 1,
-                "Sword": 1, "Axe": 1, "Mace": 1, "Polearm": 1, "Libram": 1},
-    "Hunter": {"Cloth": 1, "Leather": 1, "Mail": 40, "Sword": 1, "Axe": 1,
-               "Dagger": 1, "Fist Weapon": 1, "Polearm": 1, "Staff": 1, "Bow": 1,
-               "Gun": 1, "Crossbow": 1},
-    "Rogue": {"Cloth": 1, "Leather": 1, "Sword": 1, "Mace": 1, "Dagger": 1,
-              "Fist Weapon": 1, "Axe": 1, "Bow": 1, "Gun": 1, "Crossbow": 1, "Thrown": 1},
-    "Priest": {"Cloth": 1, "Mace": 1, "Dagger": 1, "Staff": 1, "Wand": 1},
-    "Shaman": {"Cloth": 1, "Leather": 1, "Mail": 40, "Shield": 1, "Axe": 1, "Mace": 1,
-               "Dagger": 1, "Fist Weapon": 1, "Staff": 1, "Totem": 1},
-    "Mage": {"Cloth": 1, "Sword": 1, "Dagger": 1, "Staff": 1, "Wand": 1},
-    "Warlock": {"Cloth": 1, "Sword": 1, "Dagger": 1, "Staff": 1, "Wand": 1},
-    "Druid": {"Cloth": 1, "Leather": 1, "Mace": 1, "Dagger": 1, "Fist Weapon": 1,
-              "Staff": 1, "Polearm": 1, "Idol": 1},
-}
-DUAL_WIELD = {"Warrior": 20, "Rogue": 10, "Hunter": 20}   # vanilla trainer levels
 CLASS_BIT = {"Warrior": 1, "Paladin": 2, "Hunter": 4, "Rogue": 8, "Priest": 16,
              "Shaman": 64, "Mage": 128, "Warlock": 256, "Druid": 1024}
 # QuestieDB's race bits. Skyborne is Forever's own race; bit 32 is what
@@ -900,115 +821,18 @@ RACE_BIT = {"Human": 1, "Orc": 2, "Dwarf": 4, "Night Elf": 8, "Undead": 16,
             "Skyborne (Horde)": 1 << 33}
 
 
-# QuestieDB item (class, subclass) -> the tooltip type name, so gear a class
-# can never use is skipped before anything is fetched from Wowhead.
-SUBCLASS_TYPE = {
-    (4, 1): "Cloth", (4, 2): "Leather", (4, 3): "Mail", (4, 4): "Plate",
-    (4, 6): "Shield", (4, 7): "Libram", (4, 8): "Idol", (4, 9): "Totem",
-    (2, 0): "Axe", (2, 1): "Axe", (2, 2): "Bow", (2, 3): "Gun", (2, 4): "Mace",
-    (2, 5): "Mace", (2, 6): "Polearm", (2, 7): "Sword", (2, 8): "Sword",
-    (2, 10): "Staff", (2, 13): "Fist Weapon", (2, 15): "Dagger", (2, 16): "Thrown",
-    (2, 18): "Crossbow", (2, 19): "Wand", (2, 20): "Fishing Pole",
-}
-
-
-def worth_fetching(cls, level, qinfo):
-    """Could this class ever wear it? Judged from QuestieDB alone, before
-    the tooltip is known. Unknown subclasses (cloaks, rings, trinkets,
-    off-hand items are armour subclass 0) are kept."""
-    kind = SUBCLASS_TYPE.get((qinfo.get("class"), qinfo.get("subclass")))
-    if kind is None:
-        return qinfo.get("class") == 4 or qinfo.get("class") == 2 and qinfo.get("subclass") not in (14, 17, 20)
-    need = USABLE.get(cls, {}).get(kind)
-    return need is not None and level + 4 >= need
-
-
 HORDE_RACES = {"Orc", "Undead", "Tauren", "Troll", "Skyborne (Horde)"}
 HORDE_ONLY = {"Ragefire"}                 # in Orgrimmar
 ALLIANCE_ONLY = {"TheStockade"}           # in Stormwind
 
 
 def roles_for(cls):
-    return list(ROLE_WEIGHTS.get(cls, {"Damage": _CASTER}))
-
-
-# Two-handed weapon types each class can train (vanilla). Rogues none, casters
-# only staves, priests no two-handed maces.
-TWO_HANDED = {
-    "Warrior": {"Sword", "Axe", "Mace", "Polearm", "Staff"},
-    "Paladin": {"Sword", "Axe", "Mace", "Polearm"},
-    "Hunter": {"Sword", "Axe", "Polearm", "Staff"},
-    "Shaman": {"Axe", "Mace", "Staff"},
-    "Druid": {"Mace", "Staff", "Polearm"},
-    "Priest": {"Staff"}, "Mage": {"Staff"}, "Warlock": {"Staff"},
-    "Rogue": set(),
-}
-
-
-def can_use(cls, level, info):
-    if info["classes"] and cls not in info["classes"]:
-        return False
-    if info["slot"] == "twohand" and info["type"] not in TWO_HANDED.get(cls, set()):
-        return False
-    if info["type"] == "Staff" and info["slot"] != "twohand":
-        return False
-    kind = info["type"]
-    if kind is None or kind in ("Fishing Pole",):
-        return kind is None and info["slot"] not in (None, "shirt", "tabard")
-    need = USABLE.get(cls, {}).get(kind)
-    if need is None:
-        return False
-    if kind in ("Totem", "Idol", "Libram") and info["slot"] != "ranged":
-        return False
-    return level >= need
-
-
-# Rogue weapon speed. WoW Forever, per the wowsims/forever simulator (built
-# from the game's spell data): Sinister Strike, Backstab and Ambush use
-# NORMALISED weapon damage, so a slow main hand does not make them hit
-# harder - only weapon DPS counts. Poisons proc at a flat chance per landed
-# hit (Instant 20%, "measured in game"; Deadly 30%), so a faster weapon
-# lands more poison per second. Levelling guides put Instant Poison on both
-# hands, so both hands get a speed bonus from level 20 (when poisons train).
-# ASSUMPTIONS: vanilla Instant Poison damage per rank (Forever also adds an
-# Attack Power share, not counted), 80% of swings landing, and 4 points per
-# point of poison DPS (roughly what the weights give white-hit DPS).
-INSTANT_POISON = [(60, 130), (52, 105), (44, 76), (36, 50), (28, 34), (20, 22)]
-POISON_CHANCE, POISON_LANDED, POISON_POINTS = 0.20, 0.80, 4.0
-
-
-def poison_points(info, level):
-    """Extra points a rogue's melee weapon earns from poison procs."""
-    if not info or not info.get("speed") or info.get("slot") == "ranged" or \
-            info.get("type") in (None, "Shield", "Staff", "Polearm"):
-        return 0.0
-    damage = next((d for lvl, d in INSTANT_POISON if level >= lvl), 0)
-    return POISON_POINTS * POISON_CHANCE * POISON_LANDED * damage / info["speed"]
+    return list(ROLE_WEIGHTS.get(cls, {"Damage": scoring.CASTER}))
 
 
 # Keep the public helpers used by the comparison panel and CLI.
 fits_hand = slots.fits_hand
 hand_scenarios = slots.hand_scenarios
-
-
-def score(info, weights, slot_key, poison_level=0):
-    """Points for one item in one equipment slot under these weights.
-    poison_level: a rogue's level, to add the poison-per-hit bonus."""
-    if info is None:
-        return 0.0
-    total = sum(weights.get(k, 0) * v for k, v in info["stats"].items())
-    if poison_level and slot_key in ("main", "off") and info.get("dps"):
-        total += poison_points(info, poison_level)
-    if info["dps"]:
-        if slot_key == "ranged":
-            total += weights.get("dps_ranged", 0) * info["dps"]
-        elif info["slot"] == "twohand":
-            total += weights.get("dps_two", weights.get("dps_main", 0)) * info["dps"]
-        elif slot_key == "off":
-            total += weights.get("dps_off", 0) * info["dps"]
-        else:
-            total += weights.get("dps_main", 0) * info["dps"]
-    return total
 
 
 SLOT_IDS = slots.SLOT_IDS
@@ -1026,37 +850,6 @@ def _place_key(name):
 # Questie names some instances once where AtlasLoot splits them into wings.
 INSTANCE_ZONES = {"blackrockspire", "diremaul", "scarletmonastery", "ahnqiraj",
                   "sunkentemple"}
-
-
-PREFERENCE_FACTOR = 0.6
-ARMOUR_SLOTS = {1, 3, 5, 6, 7, 8, 9, 10}
-
-
-def heaviest(cls, level):
-    return next((kind for kind in ("Plate", "Mail", "Leather", "Cloth")
-                 if USABLE.get(cls, {}).get(kind, 999) <= level), None)
-
-
-def preference_factor(prefs, cls, level, sid, info):
-    """Apply one policy to the actual destination, after class and level checks."""
-    if not prefs:
-        return 1
-    group = {16: "main", 17: "off", 18: "ranged"}.get(sid)
-    if sid in ARMOUR_SLOTS:
-        group = "armour"
-    pref = prefs.get(group)
-    if not isinstance(pref, dict):
-        return 1
-    kind = info.get("type")
-    choice = pref.get("hand")
-    if group == "armour":
-        match = choice != "heaviest" or kind == heaviest(cls, level)
-    else:
-        hand = ("two" if info["slot"] == "twohand" else "one") if sid == 16 else (
-            "shield" if kind == "Shield" else "held" if info["slot"] == "holdable" else "weapon")
-        match = (not choice or choice == hand) and (
-            not pref.get("types") or kind in pref["types"])
-    return 1 if match else 0 if pref.get("mode") == "strict" else PREFERENCE_FACTOR
 
 
 def quest_rules(sv_dir, db):
@@ -1152,9 +945,7 @@ class Planner:
                     continue
                 if (q.get("req_level") or 0) > level + ahead:
                     continue
-                if q.get("races") and rbit and not (q["races"] & rbit):
-                    continue
-                if q.get("classes") and cbit and not (q["classes"] & cbit):
+                if not eligibility.matches(q, cbit, rbit):
                     continue
                 if self.db.other_faction(quest_id, horde):
                     continue
@@ -1170,7 +961,7 @@ class Planner:
         """-> (rows, places, current). rows: one per upgrade, best first.
         equipped: {slotID: itemID}; tooltips: {itemID: [lines]};
         itemdb: an ItemDB or None; links: {slotID: worn item link}."""
-        weights = getattr(self, "role_weights", ROLE_WEIGHTS).get(cls, {}).get(role) or _CASTER
+        weights = getattr(self, "role_weights", ROLE_WEIGHTS).get(cls, {}).get(role) or scoring.CASTER
         links = links or {}
         parsed = {}
 
@@ -1191,20 +982,9 @@ class Planner:
                 parsed[key] = info
             return parsed[key]
 
-        poison_level = level if cls == "Rogue" and level >= 20 else 0
-
-        def sc(info, slot_key):
-            return score(info, weights, slot_key, poison_level)
-
-        def wearable(info):
-            required = info.get("req") or 0
-            return required <= level + ahead and can_use(cls, max(level, required), info)
-
-        def factor(sid, info):
-            return preference_factor(prefs, cls, level, sid, info)
-
-        dual = level >= DUAL_WIELD.get(cls, 99)
-        comparison = upgrades.Comparison(equipped, links, info_for, sc, wearable, factor, dual)
+        policy = scoring.Policy(cls, level, ahead, weights, prefs)
+        comparison = upgrades.Comparison(equipped, links, info_for, policy.points,
+                                         policy.wearable, policy.factor, policy.dual)
         result = comparison.evaluate(found, min_gain, per_slot)
         self.unknown_slots = sorted(comparison.worn.unknown)
         return result
@@ -1337,7 +1117,7 @@ class ZoneXP:
                 (int(z), float(x), float(y)) for z, x, y in
                 re.findall(r"\{(\d+),\s*([\d.]+),\s*([\d.]+)\}", doors or "")]
         self._quests = None
-        self._all = {}
+        self.records = {}  # All zones and instances. Treat records as read-only after loading.
         self._followers = None
 
     def _field(self, qid, index):
@@ -1377,7 +1157,7 @@ class ZoneXP:
         cache = self.__dict__.setdefault("_place_cache", {})
         if qid in cache:
             return cache[qid]
-        q = self._all.get(qid) or {}
+        q = self.records.get(qid) or {}
         home = q.get("zone") or 0
         db = self.db
 
@@ -1443,7 +1223,7 @@ class ZoneXP:
         """{questID: [quests that need it first]}."""
         if getattr(self, "_needed_by", None) is None:
             out = defaultdict(list)
-            for qid, q in self._all.items():
+            for qid, q in self.records.items():
                 for pre in set(list(q["pre_all"] or []) + list(q["pre_any"] or [])
                                + [q["parent"], q["start_with"]]):
                     if pre:
@@ -1475,8 +1255,10 @@ class ZoneXP:
         and their entries carry "ready": True. `journey(pos, hub)` may
         return a travel plan, legacy minutes or None. Only an actual plan
         is attached to the hub as "journey" for directions."""
+        from functools import partial
+        travel = routes.Journey(partial(self.travel_minutes, journey=journey), journey)
         if tasks is not None:
-            return routes.preparation(self, tasks, where, journey)
+            return routes.preparation(self.zone_name, tasks, where, travel, self.HUB_RADIUS)
 
         self.quests()
         import raidquests
@@ -1485,10 +1267,11 @@ class ZoneXP:
         rewards = {i: gain for i, gain in (rewards or {}).items()
                    if not raidquests.missing(gates, i, done, lockouts, rules)}
         source = self.route_view(in_log, skills, reputations, spells, factions) if rules else self
-        todo, counted = source._open_quests(cls, race, level, done, above)
+        todo, counted = source.open_quests(cls, race, level, done, above)
         blocked = source.blocked(todo, level, done, in_log, rewards, where, cls, race)
         options = routes.RouteOptions(level, pace, rewards, stops, budget, first)
-        planner = routes.QuestRoute(source, options, counted, done, in_log, finished, journey)
+        quests = routes.RouteQuests(source.records, source.needed_by(), counted, done, in_log, finished)
+        planner = routes.QuestRoute(source, options, quests, travel)
         return planner.plan(where, blocked)
 
     STOP_MINUTES = 45        # most quest time in one stop (besides the log)
@@ -1497,61 +1280,29 @@ class ZoneXP:
     ZONE_CHANGE = 15         # minutes to get to another zone
     NEAR_HAND_IN = 5         # minutes: ready hand-ins this close go first
 
-    def _hubs(self, entries):
-        """Group quests into stops: per zone, each within HUB_RADIUS of the
-        middle of its stop. Quests with no known place join their zone's
-        biggest stop."""
-        hubs, loose = [], []
-        for e in sorted(entries, key=lambda e: -e["xp"]):
-            if e["where"] is None:
-                loose.append(e)
-                continue
-            x, y = e["where"]
-            near = None
-            for h in hubs:
-                if h["zone_id"] == e["zone_id"] and \
-                        math.hypot(h["x"] - x, h["y"] - y) <= self.HUB_RADIUS:
-                    near = h
-                    break
-            if near is None:
-                hubs.append({"zone_id": e["zone_id"], "x": x, "y": y, "quests": [e]})
-            else:
-                near["quests"].append(e)
-                n = len(near["quests"])
-                near["x"] += (x - near["x"]) / n
-                near["y"] += (y - near["y"]) / n
-        for e in loose:
-            same = [h for h in hubs if h["zone_id"] == e["zone_id"]]
-            if same:
-                max(same, key=lambda h: len(h["quests"]))["quests"].append(e)
-            else:
-                hubs.append({"zone_id": e["zone_id"], "x": 50.0, "y": 50.0,
-                             "quests": [e]})
-        return hubs
-
-    def _travel(self, pos, hub, journey=None):
+    def travel_minutes(self, pos, hub, journey=None):
         hub.pop("journey", None)
         if not pos:
             return self.ZONE_CHANGE / 2.0
         if None in pos[1:3]:
             return self.ZONE_CHANGE
-        if pos[0] != hub["zone_id"]:
-            # Do not retain a panel's cache on the long-lived ZoneXP reader.
-            planner = journey or getattr(self, "_journey", None)
-            if planner:
-                try:
-                    result = planner(pos, hub)
-                    if isinstance(result, dict):
-                        minutes = result["seconds"] / 60.0
-                        if result.get("legs"):
-                            hub["journey"] = result
-                        return minutes
-                    if result is not None:
-                        return float(result)
-                except Exception:
-                    pass  # optional map data unavailable
+        if pos[0] == hub["zone_id"]:
+            return math.hypot(pos[1] - hub["x"], pos[2] - hub["y"]) * self.TRAVEL_PER_UNIT
+        planner = journey or getattr(self, "_journey", None)
+        if not planner:
             return self.ZONE_CHANGE
-        return math.hypot(pos[1] - hub["x"], pos[2] - hub["y"]) * self.TRAVEL_PER_UNIT
+        try:
+            result = planner(pos, hub)
+            if isinstance(result, dict):
+                minutes = result["seconds"] / 60.0
+                if result.get("legs"):
+                    hub["journey"] = result
+                return minutes
+            if result is not None:
+                return float(result)
+        except Exception:
+            pass  # optional map data unavailable
+        return self.ZONE_CHANGE
 
     def quests(self):
         """Every quest with what eligibility needs, read once."""
@@ -1568,7 +1319,7 @@ class ZoneXP:
                 present = row.get("p") or 0
                 has = lambda i: _has(present, 2 ** (i - 1))      # noqa: E731
                 zone = row.get(17) or 0
-                # Categories, dungeons and raids are kept only in _all, for
+                # Categories, dungeons and raids are kept only in records, for
                 # quest chains; the zone tally leaves them out.
                 in_zone = zone > 0 and zone not in self.instances
                 guard = 0
@@ -1599,7 +1350,7 @@ class ZoneXP:
                     "starter": bool(starters and any(starters)),
                     "zone_ok": in_zone,
                 }
-                self._all[qid] = entry
+                self.records[qid] = entry
                 if in_zone:
                     out[qid] = entry
             self._quests = out
@@ -1611,18 +1362,16 @@ class ZoneXP:
         return [(qid, step) for qid, step, _kind in
                 self.chain_line(quest_id, cls, race, limit)]
 
-    def _fits(self, cls, race):
-        allq = self._all
+    def applies(self, cls, race):
+        allq = self.records
         cbit, rbit = CLASS_BIT.get(cls, 0), RACE_BIT.get(race, 0)
         horde = race in HORDE_RACES if race else None
 
-        def fits(qid):
-            q = allq.get(qid)
+        def fits(qid, record=None):
+            q = record if record is not None else allq.get(qid)
             if not q:
                 return False
-            if q["races"] and rbit and not _has(q["races"], rbit):
-                return False
-            if q["classes"] and cbit and not _has(q["classes"], cbit):
+            if not eligibility.matches(q, cbit, rbit):
                 return False
             if horde is not None and self.db.other_faction(qid, horde):
                 return False
@@ -1632,11 +1381,11 @@ class ZoneXP:
     def _follower_index(self):
         if self._followers is None:
             followers = defaultdict(set)
-            for qid, q in self._all.items():
+            for qid, q in self.records.items():
                 for x in list(q["pre_all"] or []) + list(q["pre_any"] or []):
-                    if x in self._all:
+                    if x in self.records:
                         followers[x].add(qid)
-                if q["next"] and q["next"] in self._all:
+                if q["next"] and q["next"] in self.records:
                     followers[qid].add(q["next"])
             self._followers = followers
         return self._followers
@@ -1653,10 +1402,10 @@ class ZoneXP:
         start are left out (see other_endings). Quests the character's race,
         class or faction can't take are left out."""
         self.quests()
-        allq = self._all
+        allq = self.records
         if quest_id not in allq:
             return []
-        fits = self._fits(cls, race)
+        fits = self.applies(cls, race)
         followers = self._follower_index()
         line = [[quest_id]]                          # steps, first to last
         kinds = {quest_id: ""}
@@ -1719,7 +1468,7 @@ class ZoneXP:
         starts = [qid for qid, _s, kind in steps if kind in ("any", "all")]
         if not starts:
             return []
-        fits = self._fits(cls, race)
+        fits = self.applies(cls, race)
         followers = self._follower_index()
         ends = []
         for start in starts:
@@ -1727,9 +1476,9 @@ class ZoneXP:
                 if after in mine or not fits(after):
                     continue
                 cur, guard = after, 0
-                while self._all[cur]["next"] in self._all and guard < 30 \
-                        and fits(self._all[cur]["next"]):
-                    cur = self._all[cur]["next"]
+                while self.records[cur]["next"] in self.records and guard < 30 \
+                        and fits(self.records[cur]["next"]):
+                    cur = self.records[cur]["next"]
                     guard += 1
                 if cur not in mine and cur not in ends:
                     ends.append(cur)
@@ -1750,31 +1499,27 @@ class ZoneXP:
         (needs an earlier quest first). Done, repeatable and other-faction,
         -race or -class quests are left out."""
         self.quests()
-        fits = self._fits(cls, race)
+        fits = self.applies(cls, race)
         out = []
-        for qid, q in self._all.items():
+        for qid, q in self.records.items():
             zone = q["zone"]
             if zone <= 0 or zone not in self.instances or qid in done:
                 continue
             here = _place_key(self.instance_names.get(zone) or self.zones.get(zone, ""))
             if not same_dungeon(here, dungeon, also):
                 continue
-            if q["repeatable"] or not q["starter"] or not fits(qid):
+            if not eligibility.potential(qid, q, level, done, (), fits):
                 continue
-            if q["max_level"] and level > q["max_level"]:
-                continue
-            if any(x in done for x in (q["exclusive"] or ())):
-                continue
-            state = "earlier" if not self.ready(q, done) else \
-                "level" if q["req"] > level else "ready"
+            result = eligibility.status(qid, q, level, done)
+            state = {"open": "ready", "level": "level"}.get(result, "earlier")
             out.append((qid, state))
         order = {"ready": 0, "level": 1, "earlier": 2}
-        out.sort(key=lambda t: (order[t[1]], self._all[t[0]]["level"], t[0]))
+        out.sort(key=lambda t: (order[t[1]], self.records[t[0]]["level"], t[0]))
         return out
 
     def info(self, quest_id):
         self.quests()
-        return self._all.get(quest_id)
+        return self.records.get(quest_id)
 
     def zone_name(self, zone):
         return self.zones.get(zone) or "Zone %d" % zone
@@ -1791,7 +1536,7 @@ class ZoneXP:
         """-> list of zones, most XP first: {zone, xp, levels, quests: [
         (questID, name, level, xp)], lo, hi}. Quests up to level+above count,
         including ones whose prerequisites are themselves counted."""
-        todo, counted = self._open_quests(cls, race, level, done, above)
+        todo, counted = self.open_quests(cls, race, level, done, above)
         zones = {}
         for qid in counted:
             q = todo[qid]
@@ -1814,60 +1559,50 @@ class ZoneXP:
 
     def xp_at(self, qid, level):
         """XP the quest gives a character of `level`."""
-        q = self._all.get(qid) or self.quests().get(qid)
+        q = self.records.get(qid) or self.quests().get(qid)
         if not q:
             return 0
         xp_level, base = self.base_xp.get(qid, (q["level"], 0))
         return quest_xp(base, xp_level or q["level"], max(level, q["req"]))
 
+    def character_record(self, qid, skills=None, reps=None, spells=None, names=None):
+        """Apply one rule without constructing a whole route view for a single list row."""
+        import voidquest
+        record = self.info(qid)
+        if record is None or qid not in self.rules:
+            return record
+        rule = self.rules[qid]
+        entry = voidquest.merge_rule(record, rule)
+        entry["gate"] = voidquest.requirements(rule, skills or {}, reps or {}, spells or (), names or {})
+        return entry
+
     def route_view(self, active, skills=None, reps=None, spells=None, names=None):
         """Keep the character's snapshot out of shared zone and dungeon caches."""
         from copy import copy
-        import voidquest
         self.quests()
         view = copy(self)
-        view._all = self._all.copy()
+        view.records = self.records.copy()
         view._needed_by = view._followers = None
         view._active = set(active)
-        for qid, rule in self.rules.items():
-            if qid in self._all:
-                entry = voidquest.merge_rule(self._all[qid], rule)
-                entry["gate"] = voidquest.requirements(
-                    rule, skills or {}, reps or {}, spells or (), names or {})
-                view._all[qid] = entry
-        view._quests = {qid: view._all[qid] for qid in self._quests}
+        for qid in self.rules:
+            if qid in self.records:
+                view.records[qid] = self.character_record(qid, skills, reps, spells, names)
+        view._quests = {qid: view.records[qid] for qid in self._quests}
         return view
 
     def conflict(self, a, b):
-        def excludes(i, j):
-            q = self._all[i]
-            return j in (q.get("exclusive") or ()) or j == q.get("breadcrumb_for")
-        return excludes(a, b) or excludes(b, a)
+        return eligibility.conflict(self.records, a, b)
 
     def blocked(self, todo, level, done, active, rewards, where, cls, race):
         """A few useful future stops. Each reason is (label, optional quest ID)."""
         if not todo:
             return []
-        fits = self._fits(cls, race)
+        fits = self.applies(cls, race)
         rows = []
         for qid, q in todo.items():
-            if qid in active or (q["req"] <= level and self.ready(q, done)):
+            if eligibility.status(qid, q, level, done, active) in ("log", "open"):
                 continue
-            reasons = []
-            if q["req"] > level:
-                reasons.append((f"level {q['req']}", None))
-            if q.get("gate"):
-                reasons.append((q["gate"], None))
-            required = [*(q["pre_all"] or ()), q["parent"], q["start_with"]]
-            alternatives = q["pre_any"] or ()
-            if alternatives and not any(i in done for i in alternatives):
-                choices = [i for i in alternatives if i in active or fits(i) or i not in self._all]
-                if not choices:
-                    continue
-                required.append(min(choices, key=lambda i: i not in active))
-            for pre in dict.fromkeys(required):
-                if pre and pre not in done:
-                    reasons.append((self._all.get(pre, {}).get("name") or f"quest {pre}", pre))
+            reasons = eligibility.reasons(q, level, done, active, self.records, fits)
             if not reasons:
                 continue
             local = bool(where and self.top_zone(q["zone"]) == where[0])
@@ -1875,73 +1610,12 @@ class ZoneXP:
             rows.append((score, (qid, q["name"], reasons)))
         return [row for _, row in sorted(rows)[:3]]
 
-    def ready(self, q, done):
-        """True when a quest's prerequisites are all handed in."""
-        if q.get("gate") or q.get("until") in done or q.get("breadcrumb_for") in done:
-            return False
-        if any(x in done for x in q.get("exclusive") or ()):
-            return False
-        if q["pre_all"] and not all(x in done for x in q["pre_all"]):
-            return False
-        if q["pre_any"] and not any(x in done for x in q["pre_any"]):
-            return False
-        if q["parent"] and q["parent"] not in done:
-            return False
-        if q["start_with"] and q["start_with"] not in done:
-            return False
-        return True
+    ready = staticmethod(eligibility.ready)
 
-    def _open_quests(self, cls, race, level, done, above=3):
-        """-> ({questID: quest} a character could ever take up to
-        level+above, {questIDs} of those reachable: takeable now, or after
-        quests that are themselves reachable)."""
-        cbit, rbit = CLASS_BIT.get(cls, 0), RACE_BIT.get(race, 0)
-        horde = race in HORDE_RACES
-        cap = level + above
-        todo = {}
-        for qid, q in self.quests().items():
-            if qid in done or q["repeatable"] or q["special"] or not q["starter"]:
-                continue
-            if q["level"] > cap or q["req"] > cap:
-                continue
-            if q["races"] and rbit and not _has(q["races"], rbit):
-                continue
-            if q["classes"] and cbit and not _has(q["classes"], cbit):
-                continue
-            if q["max_level"] and level > q["max_level"]:
-                continue
-            if self.db.other_faction(qid, horde):
-                continue
-            active = getattr(self, "_active", ())
-            if q.get("gate") is False or q["breadcrumb_for"] in active:
-                continue
-            if any(x in done or x in active for x in (q["exclusive"] or ())):
-                continue
-            if any(x and x in done for x in (q["next"], q["until"], q["breadcrumb_for"])):
-                continue
-            todo[qid] = q
-        counted = set()
-        reach = set(done)
-        changed = True
-        while changed:                      # chains: count follow-ups too
-            changed = False
-            for qid, q in todo.items():
-                if qid in counted:
-                    continue
-                if q.get("gate"):
-                    continue
-                if q["pre_all"] and not all(x in reach for x in q["pre_all"]):
-                    continue
-                if q["pre_any"] and not any(x in reach for x in q["pre_any"]):
-                    continue
-                if q["parent"] and q["parent"] not in reach:
-                    continue
-                if q["start_with"] and q["start_with"] not in reach:
-                    continue
-                counted.add(qid)
-                reach.add(qid)
-                changed = True
-        return todo, counted
+    def open_quests(self, cls, race, level, done, above=3):
+        records = self.quests()
+        return eligibility.reachable(records, self.applies(cls, race), level, done,
+                                     getattr(self, "_active", ()), above)
 
 
 PACE_GAP = 20 * 60          # no quest event for this long = a break

@@ -44,6 +44,17 @@ class Architecture(unittest.TestCase):
             graph.add(name, *targets.intersection(modules))
         graph.prepare()
 
+    def test_planning_boundaries_and_packaging(self):
+        spec = ast.parse((ROOT / ".github/ForeverAltStatus.spec").read_text(encoding="utf-8"))
+        hidden = next(ast.literal_eval(n.value) for n in spec.body if isinstance(n, ast.Assign)
+                      and getattr(n.targets[0], "id", None) == "HIDDEN")
+        for module in ("quests.groups", "quests.eligibility", "quests.destination", "equipment.scoring"):
+            self.assertIn("forever_altstatus." + module, hidden)
+        for name in ("forever_altstatus/quests/routes.py", "hearth.py", "preparation.py"):
+            tree = ast.parse((ROOT / name).read_text(encoding="utf-8"))
+            attrs = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+            self.assertFalse(attrs.intersection({"_all", "_hubs", "_travel"}), name)
+
     def test_documented_runtime_matches_build(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
         self.assertIn('python-version: "3.12"', workflow)

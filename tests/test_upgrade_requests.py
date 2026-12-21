@@ -41,6 +41,31 @@ class Requests(TestCase):
         self.assertEqual(score(request.scorer(plan)), before)
         self.assertEqual(gearplan.ROLE_WEIGHTS["Mage"]["Frost"]["int"], 17)
 
+    def test_older_score_cannot_replace_newer_result(self):
+        self.addCleanup(gearplan.apply_weights, {})
+        for change in ("weights", "preference", "role", "range"):
+            request = self.start()
+            tab = request.tab
+            if change == "weights":
+                gearplan.apply_weights({"Mage": {"Frost": {"int": 17}}})
+                gearplan.apply_weights({})  # equal values do not revive an old request
+                self.assertGreater(gearplan.SCORING_REVISION, request.revision)
+            elif change == "preference":
+                tab.preferences.return_value["main"] = {"hand": "two"}
+                self.assertEqual(request.prefs, {})
+            elif change == "role":
+                tab.role_for.return_value = "Fire"
+            else:
+                tab.levels_ahead.return_value = 3
+            key = ("Ada", "Frost", 0)
+            tab.planner["results"][key] = "new"
+            request.finish(([], [], 0, None), None)
+            self.assertEqual(tab.planner["results"][key], "new")
+            self.assertFalse(tab.fetching["busy"])
+            tab.find_upgrades.assert_called_once_with("Ada")
+            request.finish(None, ValueError("late"))
+            tab.find_upgrades.assert_called_once()
+
     def test_stale_results_cannot_unlock_or_report(self):
         for refresh in (False, True):
             request = self.start()
@@ -80,3 +105,29 @@ class Requests(TestCase):
             self.assertIn("itemdb", tab.planner)
             self.assertFalse(tab.fetching["busy"])
             self.assertEqual(tab.app.item_names[12], "Cloth")
+
+
+    def test_dungeon_result_cannot_publish_after_preference_change(self):
+        from dungeonloot import DungeonLoot, LootSearch
+
+        tab = DungeonLoot()
+        tab.app = Mock()
+        tab.app.by_name = {"Ada": {"class": "Mage"}}
+        tab.app.visible.return_value = ["Ada"]
+        tab.app.char_key.return_value = "guid"
+        saved = {"_prefs": {"guid": {"main": {"hand": "one"}}}}
+        tab.app.load_raw_roles.return_value = saved
+        tab.dungeon_state = {}
+        tab.dj_fits, tab.dj_later, tab.dj_scored, tab.loot_gains = {}, {}, {}, {}
+        tab.sync_dungeon_scores()
+        worker = LootSearch(tab)
+        worker.name, worker.download = "Cave", False
+        worker.revision = gearplan.SCORING_REVISION
+        worker.request = tab.score_request(worker.name)
+        tab.dungeon_state["pending"] = {worker.request}
+        saved["_prefs"]["guid"]["main"]["hand"] = "two"
+        tab.sync_dungeon_scores()
+        tab.dj_fits["Cave"] = "current"
+        worker.done(({}, {}, {}), None)
+        self.assertEqual(tab.dj_fits, {"Cave": "current"})
+        self.assertFalse(tab.dungeon_state["pending"])

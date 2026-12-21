@@ -166,9 +166,9 @@ class FreshRead(unittest.TestCase):
         def check(ui):
             zx = gearplan.ZoneXP.__new__(gearplan.ZoneXP)
             zx.zones, zx.instances, zx.parent, zx._needed_by = {1: "Westfall"}, set(), {}, {}
-            zx._all = {111: dict(zone=1, name="Report back", level=20, req=1)}
+            zx.records = {111: dict(zone=1, name="Report back", level=20, req=1)}
             zx.quests = lambda: []
-            zx._open_quests = lambda *_: ({}, set())
+            zx.open_quests = lambda *_: ({}, set())
             zx.xp_at = lambda *_: 400
             zx.quest_places = lambda _: {"end": (1, 42, 65, "Bram"), "do": None, "start": None}
             with patch.object(gearplan, "QuestieDB", return_value=MagicMock()), \
