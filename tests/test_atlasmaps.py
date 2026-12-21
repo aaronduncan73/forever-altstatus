@@ -57,3 +57,33 @@ class AtlasMapsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class JournalTextures(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.reader = journal.Journal(folder.name)
+        os.mkdir(os.path.join(folder.name, "Media"))
+        self.art = os.path.join(folder.name, "Media", "Site.blp")
+        self.name = "Onyxia's Lair"
+        self.reader.chosen = {self.name: "journal"}
+
+    def load(self, suffix):
+        floors = {1: {"texture": "Media/missing.png"},
+                  2: {"texture": r"Interface\AddOns\ForeverDungeonJournal\Media\Site" + suffix}}
+        self.reader.maps[self.name] = self.reader._map({"floors": floors})
+
+    def test_explicit_and_legacy_textures_preserve_floor_numbers(self):
+        open(self.art, "wb").close()
+        for suffix in (".blp", ""):
+            with self.subTest(suffix=suffix):
+                self.load(suffix)
+                self.assertEqual(self.reader.source(self.name), "journal")
+                self.assertEqual([f["file"] for f in self.reader.floors(self.name)], [None, self.art])
+
+    def test_missing_files_override_even_a_pinned_journal(self):
+        self.load(".blp")
+        self.assertEqual(self.reader.source(self.name), "atlas")
+        self.assertEqual(self.reader.floors(self.name)[0]["atlas"], "CL_OnyxiasLair")
+        self.assertEqual(self.reader.main_source(self.name), "journal")

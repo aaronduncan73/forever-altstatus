@@ -544,7 +544,10 @@ class Journal:
         if FOLDER in parts:
             parts = parts[parts.index(FOLDER) + 1:]
         base = os.path.join(self.path, *parts)
-        for ext in (".tga", ".blp", ".png"):
+        extensions = (".tga", ".blp", ".png")
+        if base.lower().endswith(extensions) and os.path.isfile(base):
+            return base
+        for ext in extensions:
             if os.path.isfile(base + ext):
                 return base + ext
         return None
@@ -576,7 +579,10 @@ class Journal:
 
     def sources(self, name):
         """The map sources that have a map of this instance: [(source, label)]."""
-        return [(key, label) for key, label in self.SOURCES if self.source_floors(name, key)]
+        # Readers resolve missing files to None. Preserve floor numbers and
+        # route ownership even when only part of the artwork is installed.
+        return [(key, label) for key, label in self.SOURCES
+                if any(f.get("file") for f in self.source_floors(name, key))]
 
     def source(self, name):
         """The source whose map is shown: the one picked for this instance if

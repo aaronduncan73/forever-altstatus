@@ -22,13 +22,13 @@ class MapPreferenceTests(unittest.TestCase):
 
     def test_late_floors_respect_a_pin_and_leave_route_ownership_alone(self):
         j = object.__new__(journal.Journal)
-        j.maps = {"Cave": {"floors": [{}]}}
+        j.maps = {"Cave": {"floors": [{"file": "map.png"}]}}
         j.prefer = gamemaps.PREFERENCES["game"]
         j.chosen, j.game_floors, j._images = {}, {}, {}
         self.assertTrue(j.wants_game("Cave"))
         self.assertEqual(j.source("Cave"), "journal")
         j.chosen["Cave"] = "journal"
-        j.replace_game_floors("Cave", [{}])
+        j.replace_game_floors("Cave", [{"file": "map.png"}])
         self.assertEqual(j.source("Cave"), "journal")
         self.assertFalse(j.wants_game("Cave"))
         self.assertEqual(j.sources("Cave")[0][0], "game")
@@ -78,7 +78,7 @@ class CrosswalkTests(unittest.TestCase):
         self.assertEqual(j.stops(name, 1), [(.5, .4, "Entrance"), (.6, .4, "Boss")])
         self.assertTrue(j.route(name, 1)[0][1])
         self.assertIn((name, 1, "game"), j._routes)
-        j.replace_game_floors(name, [{}])
+        j.replace_game_floors(name, [{"file": "map.png"}])
         self.assertEqual(j.stops(name, 1), [])
         self.assertFalse(j._routes or j._grids or j._images)
         j.chosen = {name: "journal"}

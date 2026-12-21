@@ -468,7 +468,7 @@ class DungeonJournal(unittest.TestCase):
         game = os.path.join(self.tmp, "_forever_")
         self.sv = os.path.join(game, "WTF", "Account", "ACCOUNT", "SavedVariables")
         os.makedirs(self.sv)
-        addon = os.path.join(game, "Interface", "AddOns", "ForeverDungeonJournal")
+        self.addon = addon = os.path.join(game, "Interface", "AddOns", "ForeverDungeonJournal")
         for sub in ("Data", "Core", "Media"):
             os.makedirs(os.path.join(addon, sub))
         with open(os.path.join(addon, "Data", "Dungeons.lua"), "w") as f:
@@ -512,7 +512,7 @@ FDJ.ORDER = { "Leaky Sewer", "Gloomy Cellar" }
     },
 }
 """)
-        self.addon = addon
+        open(os.path.join(addon, "Media", "Cellar.tga"), "wb").close()
 
     def tearDown(self):
         shutil.rmtree(self.tmp)

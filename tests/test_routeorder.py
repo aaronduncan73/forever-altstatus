@@ -46,6 +46,8 @@ class Defaults(unittest.TestCase):
             self.skipTest("Set FDJ_DIR to the installed ForeverDungeonJournal directory")
         j = journal.Journal(str(folder))
         j.chosen = {ro.SITE: "journal"}
+        self.assertEqual(j.source(ro.SITE), "journal")
+        self.assertTrue(Path(j.floors(ro.SITE)[0]["file"]).is_file())
         stops = j.stops(ro.SITE, 1)
         order = ["Saltspine", "Shadetooth", "Highland Horror", "Relic Guardian"]
         self.assertEqual([s[2] for s in stops], ["Entrance", *order, "Entrance"])
@@ -53,6 +55,23 @@ class Defaults(unittest.TestCase):
         legs = j.route(ro.SITE, 1)
         self.assertEqual(len(legs), 5)
         self.assertEqual([p[-1] for p, ok in legs if ok], [s[:2] for s in stops[1:]])
+        if ro.recorded(ro.SITE, "journal", 1, stops) is None:
+            # 3.0.14 moved Relic Guardian outside the recorded walk's tolerance.
+            # Require the actual trace to the new pins, never the old bends.
+            self.assertEqual(legs, j.route(ro.SITE, 1, [s[:2] for s in stops]))
+        else:
+            self.assert_recorded_length(legs)
+
+    def test_original_excavation_walk(self):
+        points = [(.886, .258), (.555, .361), (.301, .494), (.087, .415), (.326, .686), (.886, .258)]
+        stops = [(x, y, label) for (x, y), label in zip(points, ["Entrance", *ro.LOOP, "Entrance"])]
+        legs = ro.recorded(ro.SITE, "journal", 1, stops)
+        self.assertEqual([p[-1] for p, ok in legs if ok], points[1:])
+        self.assert_recorded_length(legs)
+        stops[4] = (.357215, .684877, "Relic Guardian")
+        self.assertIsNone(ro.recorded(ro.SITE, "journal", 1, stops))
+
+    def assert_recorded_length(self, legs):
         distance = sum(math.hypot((a-c)*1024, (b-d)*683) for pts, _ in legs
                        for (a, b), (c, d) in zip(pts, pts[1:]))
         self.assertLessEqual(distance, 2066 * 1.05)
@@ -83,7 +102,7 @@ class Defaults(unittest.TestCase):
         j.chosen = {name: "journal"}
         pins = [dict(name="Zevrim Thornhoof", x=.2, y=.5, floor=2),
                 dict(name="Hydrospawn", x=.8, y=.5, floor=2)]
-        j.maps[name] = dict(floors=[{}, {}], bosses=pins)
+        j.maps[name] = dict(floors=[{}, {"file": "second.png"}], bosses=pins)
         self.assertEqual([s[2] for s in j.stops(name, 2)], ["Hydrospawn", "Zevrim Thornhoof"])
         route = {"2": [[.2, .5], [.8, .5]]}
         self.assertEqual(strategies.boss_order(j, name, [], route), ["Zevrim Thornhoof", "Hydrospawn"])

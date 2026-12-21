@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Dungeon maps: maps from Dungeon Journal 3.0.13 and later show again (they were blank, e.g. Excavation Site). If the Journal lists a map whose picture is missing, the Atlas map is used instead.
 - Quests: opening a quest now shows the next place to go straight under the title: who to see, where, and why (pick up, objective or hand in). The map, travel time and directions follow. When an optional hand-in is ready at the same spot, both are done in one visit.
 - Quests: for an accepted quest you can pick a different objective spot, including your own saved spots, and go back to the suggested one. The Full journey planner shows every leg to that spot.
 - Tables: Fit, Req and Gain columns stay wide enough to read at every text size, including 14.
