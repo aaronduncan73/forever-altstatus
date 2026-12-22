@@ -1,5 +1,10 @@
 # What's new
 
+## Unreleased
+
+- Directions in Stormwind cover more of the Mage Quarter: its middle streets, more of its shops, the
+  tower and the canal path beside it.
+
 ## 1.71.0
 
 - Quests: the next step is now chosen to make the whole rest of the quest quickest, hand-in
