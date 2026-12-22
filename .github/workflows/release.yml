@@ -8,6 +8,10 @@
 # ForeverAltStatus-Setup.exe: the same files as a per-user installer (.github/installer.iss).
 # "Run workflow" on the Actions tab builds it without a release, as a
 # downloadable artifact, to try it first.
+#
+# Only the last job may write to the repository, and it runs no code from it: it takes
+# the finished files from the build and attaches them. Actions are pinned to a commit and
+# packages to a version (.github/requirements-*.txt), so a build changes only when we do.
 name: Windows release
 
 on:
@@ -16,15 +20,38 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  companion:
+    name: Companion addon (Lua 5.1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Run every companion check
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.1
+          failed=0
+          for check in tests/*.lua
+          do
+              echo "$check"
+              lua5.1 "$check" || failed=1
+          done
+          exit "$failed"
+
   build:
+    needs: companion
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.12"
 
@@ -38,7 +65,7 @@ jobs:
         run: python tools/make_citystreets.py --check
 
       - name: Install PyInstaller and Pillow
-        run: python -m pip install pyinstaller pillow
+        run: python -m pip install -r .github/requirements-build.txt
 
       - name: Check zone ownership
         run: python tools/make_zoneborders.py --check
@@ -60,7 +87,7 @@ jobs:
       - name: Make the Read Me PDF
         continue-on-error: true
         run: |
-          python -m pip install markdown-it-py pygments playwright
+          python -m pip install -r .github/requirements-readme.txt
           python .github/readme_pdf.py README-windows.md "Read Me.pdf" --channel msedge
 
       - name: Zip it with the Read Me, licence and addon
@@ -128,16 +155,6 @@ jobs:
             "$hash  $_"
           } | Set-Content -LiteralPath SHA256SUMS -Encoding ascii
 
-      - name: Keep the build (Run workflow)
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
-        with:
-          name: ForeverAltStatus-portable
-          path: |
-            ForeverAltStatus-portable.zip
-            ForeverAltStatus-Setup.exe
-            SHA256SUMS
-
       - name: Release notes from CHANGELOG.md
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
@@ -161,10 +178,42 @@ jobs:
           $head += "`n`n"
           ($head + ($notes -join "`n").Trim()) | Set-Content notes.md -Encoding utf8
 
-      - name: Attach to the release (tags)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+      - name: Keep the build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
+          name: ForeverAltStatus-portable
+          if-no-files-found: error
+          path: |
+            ForeverAltStatus-portable.zip
+            ForeverAltStatus-Setup.exe
+            SHA256SUMS
+
+      - name: Keep the release notes (tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: release-notes
+          if-no-files-found: error
+          path: notes.md
+
+  publish:
+    name: Attach to the release (tags)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          merge-multiple: true
+      - name: Check the files arrived whole
+        run: |
+          tr -d '\r' < SHA256SUMS | sha256sum --check --strict -
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2.6.2
+        with:
+          fail_on_unmatched_files: true
           files: |
             ForeverAltStatus-portable.zip
             ForeverAltStatus-Setup.exe

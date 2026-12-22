@@ -90,8 +90,9 @@ class GearResults:
         if not done:
             self.upgrade_note.configure(
                 text="Press Find upgrades to check quest rewards, dungeon and raid drops up "
-                     "to level %d. The first time it fetches item stats from Wowhead (a "
-                     "minute or two); after that it is instant." % (row["level"] + ahead))
+                     "to level %d. The first time it downloads item stats from "
+                     "foreverbuilds.io, and from Wowhead for any item missing there (a minute "
+                     "or two). After that it is instant." % (row["level"] + ahead))
             return
         all_rows, places, stamp = done
         # A second role: its gain for each item, and items only it wants.

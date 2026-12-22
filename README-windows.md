@@ -45,12 +45,12 @@ rest still works without it.
 | Addon | Required? | What it adds |
 |---|---|---|
 | **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, gear, professions and recipes, reputations, bags, bank, mail and quests. |
-| **Forever Alt Status** | Recommended | Completed quests from the game (1.11.0), weapon skills, recipes with their reagents, what vendors charge, what profession trainers teach, quests ready to hand in, and the flight points each character knows. It's in the `addon` folder here. |
+| **Forever Alt Status** | Recommended | Completed quests from the game, weapon skills, recipes with their reagents, what vendors charge, what profession trainers teach, quests ready to hand in, and the flight points each character knows. It's in the `addon` folder here. |
 | **Questie** | For upgrades and Zones | Fallback completion history and quest times, the quest rewards, levels and XP, and where quest givers and monsters are. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances. |
 | **Dungeon Journal** | For the Dungeons and Raids tabs | Each dungeon's bosses, loot, quests and maps, entrance spots, and the walking paths used for directions to an entrance. |
 | **OpenMap** | Optional | Its map data already comes with the program; an installed copy is read instead in case it's newer. |
-| **SkillUp Forever** | Optional | When recipes can be learned (trainer or recipe item) on the Market tab. |
+| **SkillUp Forever** | Optional | When recipes can be learned (trainer or recipe item) on the Market tab. Its data already comes with the program. |
 | **Skillet** | Optional | Which reagents vendors sell. |
 | **AltsForever** | Optional | Another source of weapon skills and recipes. |
 | **Baganator** | Optional | Which bag items are soulbound. |
@@ -96,9 +96,9 @@ pictures or stats for items it hasn't downloaded before.
 
 ## Legacy
 
-Update the companion addon to 1.6.0, log in and then log out or use `/reload`.
+Install or update the companion addon (above), log in and then log out or use `/reload`.
 Press F5 in the app. The Legacy tab lists account rewards and shows which
-ones have the fewest criteria left. Select **Listed only** to hide alternate
+ones have the fewest criteria left. Tick **Show unlisted** to see alternate
 versions. Click a destination and use Back to return. Without a scan the
 catalogue still shows challenge IDs. The bundled catalogue comes from
 Legacy Forever by cjber and contributors (see `data/legacy/NOTICE.txt`).

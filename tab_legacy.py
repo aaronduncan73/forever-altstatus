@@ -33,7 +33,7 @@ class LegacyTab:
         self.legacy_page.show_unlisted.trace_add("write", self.remember_unlisted)
         self.notebook.add(self.legacy_page, text="Legacy")
         self.app.add_help(self.legacy_page, "Account Legacy",
-                 "Update ForeverAltStatus to 1.6.0, log in and log out or /reload, then press F5. "
+                 "Install the companion addon, log in and log out or /reload, then press F5. "
                  "The client lists one reward set. Show unlisted reveals the other variants. A plus means "
                  "the record is incomplete. Missing points are never treated as zero.")
 

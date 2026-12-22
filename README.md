@@ -80,9 +80,9 @@ check** in the window shows which were found.
 | **Questie** | For upgrades and Zones | Fallback completion history, when each quest was taken and handed in (its journey, for quest times), and the quest database (`QuestieDB`) with quest rewards, levels, zones, quest XP and where every quest giver, monster and quest object is. Also where recipe items are sold or drop, for the Market tab. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances (`AtlasLootClassic_DungeonsAndRaids`). |
 | **Dungeon Journal** (ForeverDungeonJournal) | For the Dungeons tab | Each dungeon's bosses, loot, quests (where they start and end) and maps with boss positions, and the walking paths to entrances. Read from your copy each time; nothing of it is copied or bundled. Without it the Dungeons tab uses AtlasLoot and Questie, with no maps. |
-| **Legacy Forever** | Optional | Reward IDs and locations are bundled. A newer compatible snapshot can replace them at runtime. ForeverAltStatus 1.6.0 records progress. |
+| **Legacy Forever** | Optional | Reward IDs and locations are bundled. A newer compatible snapshot can replace them at runtime. The companion addon records progress. |
 | **OpenMap** | Optional | Flight points, boats, place names and terrain for entrance and outdoor maps. Its data comes with the program (`data/openmap`); an installed copy is read instead in case it's newer. |
-| **SkillUp Forever** | Optional | When each recipe can be learned (trainer and fee, or recipe item) and its skill-up colours, from Forever's own game data. Read from your copy; nothing of it is bundled. |
+| **SkillUp Forever** | Optional | When each recipe can be learned (trainer and fee, or recipe item) and its skill-up colours, from Forever's own game data. A reduced copy comes with the program (`data/skillup`, GPL-3.0). |
 | **Skillet** | Optional | Which reagents vendors sell, and recipe names, reagents and colour levels for characters the companion addon hasn't seen yet. |
 | **AltsForever** | Optional | Another source of weapon skills, professions, recipes and reputations, for characters the companion addon hasn't seen. |
 | **Baganator** (includes **Syndicator**) | Optional | Which bag items are soulbound. Where it's installed, its bags, bank and mail are used ahead of Altoholic's. |
@@ -156,10 +156,10 @@ from a command prompt, `--sv "D:\...\SavedVariables"` reads another folder.
 
 Double-click **Forever Alt Status.exe** for the window. The window has these tabs:
 
-- **Legacy** shows account challenges. Update the companion to 1.6.0, log in,
+- **Legacy** shows account challenges. With the companion addon installed, log in,
   log out or `/reload`, then press F5. Until a scan, the catalogue uses IDs
   for missing titles. The client supplies names, criteria and Legacy currency.
-  **Listed only** hides variants outside the game's list. The account totals
+  **Show unlisted** adds variants outside the game's list. The account totals
   exclude those variants regardless of the filters. A plus indicates an incomplete
   read. Sort within a group by clicking a heading. **Quickest points next**
   ranks open challenges with complete criteria by fewest left, then most points.
@@ -436,6 +436,14 @@ so a place looks the same from either side. A capital's map appears when the jou
 starts or ends there. Clean fills gaps and takes over if the destination cannot be read.
 A thin line marks where zones meet. Turn it off with **Layers > Zone borders**.
 **Large map** has **Fit to route** and **Fit to zone** when there is a walk to show.
+
+Drag the cyan walk onto another road or path to go that way instead, on the zone map or in
+**Large map**. The rest of the walk is worked out again from the known paths, with its new
+distance and time. Drag a waypoint to move it, or click one and press **Remove waypoint**.
+**Add waypoint** places one where you click next. **Prefer roads** keeps to the roads unless
+a shortcut is much shorter. **Undo** goes back a step and **Reset journey** to the suggested
+walk. Changes last until you close the program. Flights, boats and earlier walks stay as
+planned, and a walk drawn as a straight line is a guess that can't be dragged.
 
 With **Game maps first**, the next choices are Dungeon Journal, Atlas and your
 picture, in that order. While the local files are checked, the next available map
