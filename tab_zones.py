@@ -26,6 +26,7 @@ try:
 except ImportError:
     wowhead = None
 from maprules import MapRules
+import zonestory
 from zonemaps import ZoneMaps
 
 
@@ -122,11 +123,20 @@ class ZonesTab(ZoneMaps, MapRules):
                          {"Quests", "Quest XP", "Levels' worth", "Hours", "XP/hr",
                           "Upgrades", "Upgrade gain"},
                          parent=self.zone_split)
+        pane = ttk.Frame(self.zone_split)
+        why = ttk.Frame(pane)
+        why.pack(side="top", fill="x")
+        self.story_button = ttk.Button(why, text="Story and camps", command=self.open_story)
+        self.story_button.pack(side="right", padx=4, pady=2)
+        self.zone_why = ttk.Label(why, anchor="w", padding=(2, 3), justify="left")
+        self.zone_why.pack(side="left", fill="x", expand=True)
+        self.zone_why.bind("<Configure>", lambda e: self.zone_why.configure(wraplength=max(160, e.width - 12)))
         self.zone_quests = self.app.Table("Quests", ("Quest", "Level", "XP", "Time", "XP/hr", "Upgrade"),
                             (240, 50, 70, 70, 70, 260), {"Level", "XP", "Time", "XP/hr"},
-                            parent=self.zone_split, stretch=("Quest", "Upgrade"))
+                            parent=pane, stretch=("Quest", "Upgrade"))
         self.zone_split.add(self.zone_tab.frame, weight=3)
-        self.zone_split.add(self.zone_quests.frame, weight=2)
+        self.zone_quests.frame.pack(side="top", fill="both", expand=True)
+        self.zone_split.add(pane, weight=2)
         self.zone_tab.footer.pack_forget()
         self.zone_quests.footer.pack_forget()
         self.app.add_help(self.zone_frame, "What next?",
@@ -480,11 +490,18 @@ class ZonesTab(ZoneMaps, MapRules):
         if row:
             self.open_outdoor(zone=row[0]["zone"], follow="zone")
 
+    def open_story(self):
+        row = self.selected_zone_row()
+        if row:
+            self.app.nav["stack"].clear()
+            zonestory.open_page(self.app, self.zone_picked(), row[0])
+
     def show_zone_quests(self, _event=None):
         self.zone_quests.clear()
         self.quest_rows.clear()
         row = self.selected_zone_row()
         self.map_follow.select("zone", row[0]["zone"] if row else None)
+        self.zone_why.configure(text=zonestory.brief(self.app, self.zone_picked(), row[0]) if row else "")
         if not row:
             return
         z, u = row

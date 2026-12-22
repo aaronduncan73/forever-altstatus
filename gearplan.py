@@ -192,18 +192,16 @@ class QuestieDB:
         """Like npc_places, for a quest object (a chest, a plant, a sign)."""
         return self._places("Object-%d-4" % object_id, most, middle)
 
+    def npc_spawns(self, npc_id):
+        """[(zoneID, x, y)] for every place the NPC stands with a known position."""
+        return [(zone, p[0], p[1]) for zone, points in self._small("Npc-%d-7" % npc_id).items()
+                for p in (points if isinstance(points, list) else ())
+                if isinstance(p, list) and len(p) >= 2 and all(type(v) in (int, float) for v in p[:2]) and p[0] >= 0]
+
     def _places(self, key, most, middle=False):
-        value = self.npc_meta.get(key)
-        if value and value.startswith("~"):
-            value = "".join(self.npc_meta.get(key + "-%d" % i, "")
-                            for i in range(1, int(value.strip("~")) + 1))
-        try:
-            spawns = cbor_loads(base64.b64decode(value)) if value else None
-        except Exception:
-            spawns = None
         places = []
         number = (int, float)
-        for zone, points in (spawns.items() if isinstance(spawns, dict) else []):
+        for zone, points in self._small(key).items():
             point = points[0] if isinstance(points, list) and points else None
             if middle and isinstance(points, list):
                 xy = [p for p in points if isinstance(p, list) and len(p) >= 2
@@ -1402,11 +1400,11 @@ class ZoneXP:
         leads = defaultdict(list)
         where = {qid: n for n, group in enumerate(line) for qid in group}
         for qid, q in allq.items():
-            if qid in kinds or not fits(qid):
-                continue
             target = q["breadcrumb_for"] if q["breadcrumb_for"] in where else \
                 q["next"] if q["next"] in where else None
-            if target is not None and len(leads[where[target]]) < 3:
+            if target is None or qid in kinds or not fits(qid):
+                continue
+            if len(leads[where[target]]) < 3:
                 leads[where[target]].append(qid)
         if sum(len(group) for group in line) + sum(map(len, leads.values())) < 2:
             return []

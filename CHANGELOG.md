@@ -11,6 +11,11 @@
 - Maps: Save journey keeps a walk with its waypoints, notes and quest number. Saved journeys, on the
   Zones tab, opens it for any character, with the way to its start. You can also reverse, copy,
   rename, switch off or delete it.
+- Zones: the line above a zone's quests says why the zone fits the character, such as a story they
+  have begun, quests about to lose XP, or several quests that start close together.
+- Zones: Story and camps lists the zone's quest chains with the chapter the character has reached,
+  and the monsters their quests need with levels, elites, and a Map link to where most of them are.
+- Quests: monsters to kill show their level and whether they are elite.
 - Flights: Data > Flight times compares the flights the planner uses with an installed InFlight,
   including flights you timed yourself. Times that replace an estimate are used once you save. Odd
   ones are listed for you to decide. The result stays on your computer and InFlight stays optional.

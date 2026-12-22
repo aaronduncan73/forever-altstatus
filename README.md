@@ -592,6 +592,8 @@ builds them.
 | `worldmap.py` | The World map. |
 | `legacy.py`, `legacyui.py`, `legacydata.py` | Account Legacy, suggestions, display and offline catalogue reader. |
 | `tools/make_legacy.py`, `data/legacy/` | Generates the reward catalogue and companion ID lists. See NOTICE.txt for the pinned source. |
+| `flighttimes.py`, `flightsui.py`, `tools/update_flights.py` | Flight times from an installed InFlight, compared, chosen and kept in a private file. |
+| `zonestory.py` | Story and camps: why a zone fits, its quest chains and its monsters' levels, from Questie. |
 | `voidquest.py` | Reputation unlocks and Spells to train, from the bundled VoidQuest data. |
 | `companion.py` | Installs and updates the companion addon. |
 | `identity.py`, `inventory.py`, `search.py`, `profplan.py`, `profroutes.py`, `carryover.py` | Character keys, bags and bank, search, the profession planner and its routes, and Bring settings from another copy. |
@@ -619,6 +621,10 @@ The catalogue in `data/legacy` and `addon/ForeverAltStatus/LegacyIDs.lua` are de
 from [Legacy Forever](https://github.com/cjber/legacy-forever) by cjber and contributors
 (GPL-3.0-or-later). The client tables come from Blizzard Entertainment via
 [wago.tools](https://wago.tools/). See `data/legacy/LICENSE` and `NOTICE.txt`.
+
+Zone stories, chapters and the reasons a zone fits are an idea from
+[Adventure Guide Forever](https://github.com/cjber/adventure-guide-forever) by cjber
+(GPL-3.0-or-later). They are worked out here from your own Questie, with none of its code or data.
 
 The base gathering locations and skill requirements in `data/voidgather` come from
 [VoidGather](https://github.com/bughatti/voidgather) by Vede (MIT; see

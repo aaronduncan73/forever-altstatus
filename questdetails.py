@@ -9,6 +9,7 @@ except ImportError:
 import errlog
 import questcard
 import queststops
+import zonestory
 from forever_altstatus.quests.itinerary import Wishes
 from questjourney import Choice
 from details import chain_rewards, quest_record
@@ -198,7 +199,8 @@ class QuestDetails:
                     parts.append((name, "", ("item", x)))
                     parts.append(("\n", ""))
                 else:
-                    parts.append(("\t%s %s\n" % (verbs.get(kind, ""), name), "dim"))
+                    level = zonestory.levels(zx.db.npc(x)) if kind == "kill" and zx else ""
+                    parts.append(("\t%s %s%s\n" % (verbs.get(kind, ""), name, level and f" (level {level})"), "dim"))
 
     def _quest_rewards(self, q, plan, who, quest_id, parts, chain, done):
         if q["rewards"]:
