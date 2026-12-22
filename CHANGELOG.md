@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.73.0
 
 - Maps: Hazards, next to Large map, lets you mark ground to stay away from. Draw an area, a circle or
   a barrier and choose Prefer to avoid, Strongly avoid or Do not cross. A barrier can close one
