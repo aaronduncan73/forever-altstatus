@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.70.0
 
 - Dungeon and raid maps: a slow map or suggested route can no longer appear on a floor you've
   moved away from, and drawing, Undo and Clear only ever change the floor you can see.
