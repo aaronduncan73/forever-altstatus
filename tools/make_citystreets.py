@@ -233,11 +233,27 @@ DOORS = {
 }
 
 
+# Open ground between two walks that stop short of each other. A recording started a few
+# steps into a square leaves such a gap. Each is a straight line someone has walked.
+LINKS = {
+    1453: [([.5407, .5328], [.5435, .5422])],   # Cathedral Square, up to the cathedral's steps
+}
+
+
+def links(mid, paths):
+    """The LINKS whose two ends both lie on a recorded walk."""
+    for ends in LINKS.get(mid, ()):
+        link = [streets.world(mid, *p) for p in ends]
+        if all(any(math.dist(p, project(p, a, b)) <= SNAP for path in paths for a, b in zip(path, path[1:]))
+               for p in link):
+            yield link
+
+
 def build(files, day):
     result = {}
     for mid, trails_in_city in recordings(files).items():
         graph = Graph()
-        for piece in segments(trails_in_city):
+        for piece in segments(trails_in_city + list(links(mid, trails_in_city))):
             graph.add(piece)
         if graph.edges:
             result[mid] = graph.document(mid, day)

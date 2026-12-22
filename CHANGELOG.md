@@ -4,7 +4,7 @@
 
 - Directions in Stormwind now follow the real streets out through the Valley of Heroes to the main
   gate. They also cover more of the Trade District and the Mage Quarter, including the mage tower,
-  more shops and the canal paths.
+  more shops and the canal paths, and lead inside the cathedral.
 
 ## 1.71.0
 

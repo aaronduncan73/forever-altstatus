@@ -1,5 +1,6 @@
 """Offline schema-2 trail ingestion and street planning. No player data."""
 import json
+import math
 from pathlib import Path
 import tempfile
 import unittest
@@ -180,6 +181,22 @@ class CityStreets(unittest.TestCase):
             yards, path = net.route(1, a, b)
             self.assertIn(gate, path)
             self.assertAlmostEqual(yards, 400 + 1158.34*.15, delta=1)
+
+    def test_a_known_gap_on_open_ground_is_joined(self):
+        walks = trail((4800, 5000), (4900, 5000)), trail((5000, 5000), (5100, 5000))
+        ends = [([.49, .5], [.5, .5])], [([.49, .5], [.5, .6])]      # the second leads nowhere recorded
+        for links, pieces in zip(ends, (1, 2)):
+            with patch.dict(make.LINKS, {CITY: links}):
+                data = self.install([recorder(self.raw, *walks)])
+            # Two separate straight walks have two more nodes than streets, a joined one has one.
+            self.assertEqual(len(data["nodes"])-len(data["edges"]), pieces)
+
+    def test_the_cathedral_is_entered_from_its_square(self):
+        with patch.object(streets, "ROOT", ROOT/"data/citystreets"):
+            net = streets.attach({}, travel.WalkNet)[0]
+        square, inside = world(5460, 5495)[1:], world(5020, 4650)[1:]
+        direct = math.dist(square, inside)
+        self.assertLess(net.route(1, square, inside)[0], 1.5*direct)
 
     def test_the_tram_is_reached_from_the_dwarven_district_not_the_keep(self):
         with patch.object(streets, "ROOT", ROOT/"data/citystreets"):
