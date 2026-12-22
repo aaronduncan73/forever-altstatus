@@ -50,6 +50,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
     def __init__(self, app, notebook):
         self.app = app
         self.notebook = notebook
+        self.trip_wishes = {}       # (character key, quest ID) -> the order chosen for its trip
 
     def build(self):
         self._build_styles()

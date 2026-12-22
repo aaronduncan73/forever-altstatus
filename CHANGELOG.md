@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Quests: the next step is now chosen to make the whole rest of the quest quickest, hand-in
+  included, rather than just the closest stop. The quest panel shows the total travel time, and
+  says when going to the closest stop first would cost you time.
+- Quests: Full journey planner now lists every remaining stop with its directions, times and maps.
+  Move a stop earlier or later, use another known spot, or leave one out of this trip, and the rest
+  is planned again around your choices. "Use recommended order" goes back to the quickest one.
+- Quests: a Hearthstone or similar is only counted on once per trip, and a trip with a stop that
+  can't be placed or timed is marked as partial.
+- Directions across a whole continent are worked out faster.
 - Directions: flying on through a flight point is no longer missed when you could also have walked
   to it. Some journeys are a few seconds quicker.
 - Dungeon maps, Game style: Scholomance now shows the original school's four floors, with its bosses

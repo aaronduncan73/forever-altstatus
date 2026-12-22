@@ -175,7 +175,8 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   they can learn now and over the next ten levels, with a map to the nearest class
   trainer), bags, mail with days left, and their
   **quest log** by zone with each quest's step in its chain and who to hand it in to (the
-  Zones tab's **Quest log** button opens the same).
+  Zones tab's **Quest log** button opens the same; a quest's **Full journey planner** orders
+  its remaining stops, hand-in included, and lets you reorder or leave out any of them).
 - **Equipment**: a paper doll for any character, with the character's picture from
   Blizzard's armory in the middle (click it for their armory page; the armory only lists characters from level 10). Click a worn item for
   its details: its stats, the random bonus it rolled ("of the Monkey"), its enchant, and

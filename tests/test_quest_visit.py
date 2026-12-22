@@ -39,7 +39,7 @@ class QuestVisit(unittest.TestCase):
                                    quest_logs={"Ada": self.log, "Bram": {6607}},
                                    quest_progress={"Ada": self.progress}, quest_spots={}, positions={},
                                    snapshot=SimpleNamespace(epoch=0), map_artwork=None,
-                                   zone_upgrades=lambda _: ({}, {}), hide_tip=Mock(), taxi={}, game_addons=None,
+                                   zone_upgrades=lambda _: ({}, {}), hide_tip=Mock(), taxi={}, game_addons=None, char_key=lambda who: who,
                                    traveller=lambda who, row: row, journey_position=lambda who: origin,
                                    origin_label=lambda who, default: "Last saved position", map_style=lambda: "clean",
                                    map_task=lambda work, ready: self.queue.append((work, ready)))
@@ -97,10 +97,10 @@ class QuestVisit(unittest.TestCase):
         self.finish()
         self.assertIn("boat", [leg["kind"] for leg in card.legs])
         self.assertGreater(card.route["seconds"], card.legs[-1]["seconds"])
-        self.assertIn("Theramore", card.leg_box.get())
+        self.assertIn("Theramore", card.map.box.get())
         self.finish()
-        self.assertIsNotNone(card.photo)
-        card.set_leg(1)
+        self.assertIsNotNone(card.map.photo)
+        card.map.show(1)
         card.planner()
         self.assertIn("Menethil Harbor", self.panel.drawer_text.get("1.0", "end"))
         self.panel.drawer_back()
@@ -113,11 +113,11 @@ class QuestVisit(unittest.TestCase):
         self.assertIsNone(card.route)
         self.assertEqual(duration(None), "time unknown")
         self.finish()
-        self.assertIsNotNone(card.photo)
+        self.assertIsNotNone(card.map.photo)
         card.change_start("Menethil Harbor")
         self.finish()
         self.queue.pop(0)[1](None)
-        self.assertIn("unavailable", card.image.cget("text"))
+        self.assertIn("unavailable", card.map.image.cget("text"))
         self.assertTrue(card.lines)
 
     def test_unconfirmed_hand_in_and_missing_coordinates(self):
@@ -148,17 +148,142 @@ class QuestVisit(unittest.TestCase):
         best = card.destination.place
         other = next(i for i, p in enumerate(card.destination.alternatives) if p != best)
         card.choose(other)
+        self.assertIsNone(card.route)
+        self.latest()
         selected = card.destination.place
         self.assertEqual(selected.source, "Personal")
-        self.assertIs(card.route, card.trip.routes[selected.point])
+        self.assertIs(card.route, card.trip.trip.stops[0].route)
         card.planner()
         text = self.panel.drawer_text.get("1.0", "end")
         self.assertIn(selected.name, text)
         self.assertIn(duration(card.route["seconds"]), text)
         self.panel.drawer_back()
         restored = self.panel.atlas_widgets[-1]
-        self.queue[:] = self.queue[-1:]
-        self.finish()
+        self.latest()
         self.assertEqual(restored.destination.place, selected)
         restored.choose(None)
+        self.latest()
         self.assertEqual(restored.destination.place, best)
+
+    def planner(self, card):
+        card.planner()
+        self.app.root.update_idletasks()
+        return self.panel.drawer_text.get("1.0", "end")
+
+    def click(self, label, nth=0):
+        """Follow the nth link with this text on the page."""
+        text = self.panel.drawer_text
+        found = [t for t in text.rich_links.targets if text.get(*text.tag_ranges(t)) == label]
+        text.rich_links.open_link(text.rich_links.targets[found[nth]])
+        self.app.root.update_idletasks()
+        return text.get("1.0", "end")
+
+    def latest(self):
+        while self.queue:
+            self.finish()
+        return self.panel.drawer_text.get("1.0", "end")
+
+    def headings(self, text):
+        return [line.split("  ·")[0].split(". ", 1)[1] for line in text.splitlines() if line[:1].isdigit()]
+
+    def test_whole_trip_beats_every_other_order(self):
+        """Nat Pagle's four fish: all 24 orders, timed leg by leg by the travel planner."""
+        import itertools
+        from questjourney import position
+        card = self.open("Bram")
+        self.finish()
+        places = {o.key: o.places[0] for o in card.trip.plan.objectives}
+        nat = places.pop(("end",))
+        origin, om = self.app.journey_position("Bram"), card.trip.om
+
+        def seconds(a, b):
+            return travel.plan(om, a, b, 1, 35, card.trip.nets)["seconds"]
+
+        orders = {}
+        for order in itertools.permutations(places.values()):
+            points = [origin, *(position(p.point) for p in (*order, nat))]
+            orders[tuple(p.name for p in order)] = sum(map(seconds, points, points[1:]))
+        trip = card.trip.trip
+        self.assertEqual(len(orders), 24)
+        self.assertAlmostEqual(trip.seconds, min(orders.values()))
+        self.assertAlmostEqual(orders[tuple(s.name for s in trip.stops[:-1])], trip.seconds)
+        self.assertTrue(trip.complete)
+
+    def test_planner_reorders_leaves_out_and_restores(self):
+        card = self.open("Bram")
+        self.finish()
+        before = self.headings(self.planner(card))
+        self.assertEqual((len(before), before[-1]), (5, "Hand in to Nat Pagle"))
+        self.assertIn("Working out", self.click("Later"))
+        text = self.latest()
+        self.assertEqual(self.headings(text), [before[1], before[0], *self.headings(text)[2:]])
+        self.assertIn("your choice", text)
+        self.click("Leave out")
+        text = self.latest()
+        self.assertEqual(len(self.headings(text)), 4)
+        self.assertIn("Partial trip", text)
+        self.assertIn("Left out: " + before[1], text)
+        self.click("Put back")
+        self.latest()
+        # A slow answer for an order that has since been replaced is dropped.
+        self.click("Later")
+        slow, self.queue[:] = self.queue[:], []
+        self.click("Later")
+        newest = self.latest()
+        for work, ready in slow:
+            ready(work())
+        self.assertEqual(self.panel.drawer_text.get("1.0", "end"), newest)
+        # The quest page follows the same order, and so does a later visit.
+        first = self.headings(newest)[0]
+        self.panel.drawer_back()
+        self.assertEqual(self.panel.atlas_widgets[-1].choice.who, "Bram")
+        self.latest()
+        self.assertEqual(self.panel.atlas_widgets[-1].destination.place.name, first)
+        self.panel.close_drawer()
+        again = self.open("Bram")
+        self.latest()
+        self.assertEqual(again.destination.place.name, first)
+        self.planner(again)
+        self.click("Use recommended order")
+        self.assertEqual(self.headings(self.latest()), before)
+
+    def test_choices_belong_to_one_character(self):
+        card = self.open("Bram")
+        self.finish()
+        card.choose(1)
+        self.log.add(6607)
+        self.assertTrue(self.open("Ada").choice.wishes.automatic)
+        self.assertFalse(self.open("Bram").choice.wishes.automatic)
+
+    def test_a_missing_spot_makes_the_trip_partial(self):
+        self.spots[0]["zone"] = None
+        card = self.open("Bram")
+        self.finish()
+        self.assertFalse(card.trip.trip.complete)
+        text = self.planner(card)
+        self.assertIn("Partial trip", text)
+        self.assertIn("No known place for Mahi Mahi", text)
+
+    def test_timings_are_kept_until_the_character_changes(self):
+        card = self.open("Bram")
+        self.finish()
+        timed = card.trip.legs
+        self.panel.close_drawer()
+        choice = card.choice
+        self.panel.open_quest(6607, choice, "Bram")
+        with patch("travel.plan", side_effect=AssertionError("already timed")):
+            self.latest()
+        self.assertIs(self.panel.atlas_widgets[-1].trip.legs, timed)
+        self.panel.close_drawer()
+        self.app.by_name["Bram"] = dict(level=60)
+        self.panel.open_quest(6607, choice, "Bram")
+        self.latest()
+        self.assertIsNot(self.panel.atlas_widgets[-1].trip.legs, timed)
+
+    def test_a_hearthstone_is_spent_once(self):
+        self.app.by_name["Bram"].update(bags={6948: 1}, bind="Menethil Harbor")
+        card = self.open("Bram")
+        self.finish()
+        stops = card.trip.trip.stops
+        casts = [leg for s in stops for leg in s.route["legs"] if leg["kind"] == "teleport"]
+        self.assertEqual(len(casts), 1)

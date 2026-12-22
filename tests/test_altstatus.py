@@ -540,21 +540,6 @@ FDJ.ORDER = { "Leaky Sewer", "Gloomy Cellar" }
         self.assertEqual([s[2] for s in j.stops("Gloomy Cellar", 1)],
                          ["Entrance", "Big Rat"])
 
-    def test_other_spots_of_a_boss_are_not_extra_stops(self):
-        j = journal.Journal(self.addon)
-        bosses = j.maps["Gloomy Cellar"]["bosses"]
-        bosses.append(dict(bosses[0], x=0.4, alt=True))
-        self.assertEqual([s[:1] + s[2:] for s in j.stops("Gloomy Cellar", 1)], [(0.1, "Entrance"), (0.9, "Big Rat")])
-        self.assertEqual(len(j.markers("Gloomy Cellar", 1)["bosses"]), 2)      # still drawn
-
-    def test_stops_side_by_side_are_not_marked_untraced(self):
-        grid = (10, 10, [1] * 100)
-        (_, together), = journal.trace(grid, [(.51, .51), (.52, .51)])
-        self.assertTrue(together)
-        walled = (20, 10, [None if i % 20 == 10 else 1 for i in range(200)])
-        (_, through), = journal.trace(walled, [(.05, .5), (.95, .5)])
-        self.assertFalse(through)
-
     def test_route_follows_the_corridor(self):
         try:
             from PIL import Image, ImageDraw

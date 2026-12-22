@@ -9,7 +9,8 @@ except ImportError:
 import errlog
 import questcard
 import queststops
-from questjourney import Choice, duration, location
+from forever_altstatus.quests.itinerary import Wishes
+from questjourney import Choice
 from details import chain_rewards, quest_record
 
 
@@ -20,7 +21,7 @@ class QuestDetails:
         """Prepare the panel before committing its key to the Back stack."""
         who = who or self.detail_who()
         if not choice or choice.who != who:
-            choice = Choice(who)
+            choice = Choice(who, self.trip_wishes.get((self.app.char_key(who), quest_id), Wishes()))
         key = ("quest", quest_id, who)
         if self.nav["open"] and self.nav["stack"] and self.nav["stack"][-1][0] == key:
             return
@@ -96,23 +97,10 @@ class QuestDetails:
         embed(text, editor, index)
         return editor
 
-    def show_journey(self, dest, choice, start, route, lines):
-        key = ("quest_trip", self.nav["stack"][-1][0][1], choice.who)
-        text = self.detail_window(key, "Journey", self.drawer_back)
-        parts = [("Full journey planner\n", "head"), (dest.action + "\n", "sub"),
-                 (dest.note + "\n" if dest.note else "", "dim"),
-                 (dest.place.name + "\n", "gain"), (location(dest.place) + " · " + dest.place.source + "\n", "dim"),
-                 (f"\n{choice.who} · from {start}\n", "sub"),
-                 ("Total journey · " + duration(route["seconds"]) + "\n\n", "gain")]
-        for i, sentence in enumerate(lines):
-            def preview(index=i):
-                choice.leg = index
-                self.drawer_back()
-            parts += [(f"Leg {i+1} · Show on map\n", "link", ("call", preview)), (sentence + "\n\n", "")]
-        if not self.app.taxi.get(choice.who):
-            parts.append(("Assumes all faction flight points are known.\n", "dim"))
-        parts += [("Times are estimates.\n\n", "dim"), ("Back to quest", "link", ("call", self.drawer_back))]
-        self.rich_text(text, parts)
+    def set_wishes(self, choice, quest_id, wishes):
+        """Remember a trip's order while the program is open, for this character only."""
+        choice.wishes = wishes
+        self.trip_wishes[self.app.char_key(choice.who), quest_id] = wishes
 
     def _person_link(self, zx, person, who, role):
         place = next(queststops.known(zx, person, role), None)

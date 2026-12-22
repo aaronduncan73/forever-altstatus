@@ -84,6 +84,21 @@ class CrosswalkTests(unittest.TestCase):
         j.chosen = {name: "journal"}
         self.assertEqual(len(j.stops(name, 1)), 2)
 
+    def test_other_spots_of_a_boss_are_not_extra_stops(self):
+        name = "Wailing Caverns"
+        self.prepare(name, [1])
+        self.j.maps[name]["bosses"].append(dict(x=.8, y=.4, floor=1, name="Boss", alt=True))
+        self.assertEqual(self.j.stops(name, 1), [(.5, .4, "Entrance"), (.6, .4, "Boss")])
+        self.assertEqual(len(self.j.markers(name, 1)["bosses"]), 2)      # still drawn
+
+    def test_stops_side_by_side_are_not_marked_untraced(self):
+        from journal import trace
+        (_, together), = trace((10, 10, [1] * 100), [(.51, .51), (.52, .51)])
+        self.assertTrue(together)
+        walled = (20, 10, [None if i % 20 == 10 else 1 for i in range(200)])
+        (_, through), = trace(walled, [(.05, .5), (.95, .5)])
+        self.assertFalse(through)
+
     def test_reversed_order_and_transition_destination(self):
         name = "The Deadmines"
         self.prepare(name, [2, 1])

@@ -333,6 +333,7 @@ class WalkNet:
     NEAR, FAR, BUCKET = 300, 900, 250
 
     def __init__(self, X, Y, edges):
+        self.entries = {}
         self.X, self.Y = X, Y
         self.A, self.B, self.L, self.C, self.F = [], [], [], [], []
         self.at = {}
@@ -378,7 +379,16 @@ class WalkNet:
         return out
 
     def _near(self, side, x, y):
-        return self.joins(side, x, y, self.NEAR) or self.joins(side, x, y, self.FAR)
+        """The ways onto the network from a spot. Every journey asks this of the same flight
+        points and docks, so remember them."""
+        key = side, x, y
+        found = self.entries.get(key)
+        if found is None:
+            if len(self.entries) >= 2000:
+                self.entries.clear()
+            found = self.joins(side, x, y, self.NEAR) or self.joins(side, x, y, self.FAR)
+            self.entries[key] = found
+        return found
 
     def field(self, side, target, *, seeds=None):
         """Costs from every node to target (X, Y): a dict, or None when the

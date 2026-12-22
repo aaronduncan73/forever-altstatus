@@ -2,19 +2,13 @@
 from threading import Event
 from tkinter import ttk
 
+import questplanner
 import theme
 import travel
 from forever_altstatus.quests.destination import resolve
-from questjourney import Journey, duration, leg_label, location
+from questjourney import Journey, duration, leg_label, location, objectives, summary
+from questmap import LegMap, select
 from questnotesui import bar, button, embed, fit, line, while_open
-
-
-def _select(parent, values, index, changed):
-    box = ttk.Combobox(parent, width=12, state="readonly", values=values)
-    box.current(index)
-    box.pack(fill="x", pady=3)
-    box.bind("<<ComboboxSelected>>", lambda _: changed(box.current()))
-    return box
 
 
 class QuestCard(ttk.Frame):
@@ -23,14 +17,13 @@ class QuestCard(ttk.Frame):
         self.panel, self.facts, self.choice, self.editor = panel, facts, choice, editor
         self.app = panel.app
         self.cancelled = Event()
-        self.image_request = 0
         self.old_width = None
-        self.trip = self.route = None
+        self.trip = self.route = self.map = None
         self.destination = resolve(*facts, choice.preferred)
         self.body = ttk.Frame(self)
         fit(self)
         self.paint()
-        if any(p.point for p in self.destination.alternatives):
+        if any(o.places for o in objectives(facts)):
             self.start()
 
     def destroy(self):
@@ -47,7 +40,8 @@ class QuestCard(ttk.Frame):
         row = self.app.traveller(who, self.app.by_name.get(who) or {})
         trip = Journey(self.app.game_addons, row, self.app.journey_position(who),
                        self.app.taxi.get(who), self.app.map_style())
-        dest, start = self.destination, self.choice.start
+        trip.reuse(self.choice)
+        start, wishes = self.choice.start, self.choice.wishes
 
         def ready(result):
             if token.is_set():
@@ -57,10 +51,9 @@ class QuestCard(ttk.Frame):
                 self.destination, self.route = result.select(self.facts, self.choice.preferred)
             self.paint(waiting=False)
 
-        self.app.map_task(lambda: trip.calculate(dest, start, token), ready)
+        self.app.map_task(lambda: trip.calculate(self.facts, start, wishes, token), ready)
 
     def paint(self, waiting=True):
-        self.image_request += 1
         for widget in self.body.winfo_children():
             widget.destroy()
         dest = self.destination
@@ -88,18 +81,26 @@ class QuestCard(ttk.Frame):
         dest = self.destination
         if len(dest.alternatives) > 1:
             labels = [f"{p.name} · {location(p)} · {p.source}" for p in dest.alternatives]
-            self.picker = _select(self.body, labels, dest.alternatives.index(dest.place), self.choose)
-        if self.choice.preferred:
-            button(bar(self.body), "Restore recommendation", lambda: self.choose(None))
+            self.picker = select(self.body, labels, dest.alternatives.index(dest.place), self.choose)
+        if self.choice.preferred or not self.choice.wishes.automatic:
+            button(bar(self.body), "Use recommended order", lambda: self.choose(None))
 
     def choose(self, index):
-        self.choice.preferred = None if index is None else self.destination.alternatives[index].key
-        self.choice.leg = -1
-        if self.trip:
-            self.destination, self.route = self.trip.select(self.facts, self.choice.preferred)
+        """Go to another place next, or back to the recommended trip. The rest is planned around it."""
+        place = None if index is None else self.destination.alternatives[index]
+        wishes = self.choice.wishes
+        self.choice.leg, self.choice.preferred = -1, None
+        if place is None:
+            wishes = wishes.recommended()
+        elif place.point:
+            wishes = wishes.choose(next(o for o in objectives(self.facts) if place in o.places), place)
         else:
-            self.destination = resolve(*self.facts, self.choice.preferred)
-        self.paint(self.trip is None)
+            self.choice.preferred = place.key
+        self.panel.set_wishes(self.choice, self.facts[0], wishes)
+        self.destination = resolve(*self.facts, place.key if place else None)
+        self.trip = self.route = None
+        self.paint()
+        self.start()
 
     def add_spot(self):
         if self.destination.quest != self.facts[0]:
@@ -119,25 +120,26 @@ class QuestCard(ttk.Frame):
             line(self.body, f"{prefix} · {self.trip.label}", theme.DIM)
         if route:
             self.lines = travel.describe(self.trip.om, route, self.destination.place.name)
-            line(self.body, f"Total journey · {duration(route['seconds'])}", theme.GOOD)
+            line(self.body, f"To this stop · {duration(route['seconds'])}", theme.GOOD)
             line(self.body, self.lines[0] if self.lines else "Already at this stop.")
         else:
             message = "No route found" if self.trip.label else "Last position unknown"
             line(self.body, message + " · time unknown", theme.DIM)
             self.starts()
+        for text, good in summary(self.trip.plan) if self.trip.plan else ():
+            line(self.body, text, theme.GOOD if good else theme.DIM)
         self.legs = route["legs"] if route else []
         if self.choice.leg not in range(len(self.legs)):
             self.choice.leg = len(self.legs) - 1
-        if len(self.legs) > 1:
-            labels = [leg_label(route, i, self.destination.place.name) for i in range(len(self.legs))]
-            self.leg_box = _select(self.body, labels, self.choice.leg, self.set_leg)
         controls = bar(self.body)
         self.expand = button(controls, "Expand map", self.toggle)
-        if route:
+        if self.trip.trip.stops:
             button(controls, "Full journey planner", self.planner)
-        self.caption = line(self.body, "", theme.GOLD)
-        self.image = ttk.Label(self.body, anchor="center")
-        self.image.pack(fill="x")
+        place = self.destination.place
+        views = [(leg_label(route, i, place.name), place, leg) for i, leg in enumerate(self.legs)]
+        self.map = LegMap(self.body, self.app, self.trip, views or [("", place, None)], max(0, self.choice.leg),
+                          self.map_size, self.keep_leg)
+        self.map.pack(fill="x")
         if self.choice.expanded:
             self.resize()
         while_open(self, self.draw)
@@ -148,7 +150,7 @@ class QuestCard(ttk.Frame):
         names.update(name for name, _, _ in om.subzones if name)
         if names:
             options = ["Choose a start…", *sorted(names)]
-            _select(self.body, options, 0, lambda i: self.change_start(options[i]) if i else None)
+            select(self.body, options, 0, lambda i: self.change_start(options[i]) if i else None)
 
     def change_start(self, name):
         self.choice.start, self.choice.leg = name, -1
@@ -156,9 +158,8 @@ class QuestCard(ttk.Frame):
         self.paint()
         self.start()
 
-    def set_leg(self, index):
+    def keep_leg(self, index):
         self.choice.leg = index
-        self.draw()
 
     def resize(self):
         split = self.app.main_split
@@ -173,55 +174,19 @@ class QuestCard(ttk.Frame):
         self.resize()
         while_open(self, self.draw)
 
-    def draw(self):
-        if self.cancelled.is_set() or not self.trip or not self.destination.place.point:
-            return
-        self.image_request += 1
-        request, token = self.image_request, self.cancelled
-        dest, index, trip = self.destination.place, self.choice.leg, self.trip
-        leg = self.legs[index] if self.legs else None
-        title = "Destination"
-        if leg:
-            title = "Selected leg · " + duration(leg["seconds"])
-            if leg["kind"] != "walk":
-                title += " · arrival pin"
-        self.caption.configure(text=title)
-        self.image.configure(image="", text="Loading map…")
-        expanded = self.choice.expanded
+    def map_size(self):
         width = max(170, self.master.winfo_width() - 62)
-        if expanded:
-            width = max(width, min(720, self.app.main_split.winfo_width() - 390))
-        else:
-            width = min(365, width)
-        height = max(260, self.master.winfo_height() - 342) if expanded else 205
+        if self.choice.expanded:
+            return (max(width, min(720, self.app.main_split.winfo_width() - 390)),
+                    max(260, self.master.winfo_height() - 342))
+        return min(365, width), 205
 
-        artwork = self.app.map_artwork
-
-        def render(maps):
-            if token.is_set():
-                return None
-            picture = trip.picture(maps, dest, leg, max(385, width), artwork)
-            if picture is not None:
-                picture.thumbnail((width, height))
-            return picture
-
-        def ready(image):
-            if token.is_set() or request != self.image_request:
-                return
-            if image is None:
-                self.image.configure(text="Map unavailable. Use the directions above.")
-                return
-            from PIL import ImageTk
-            self.photo = ImageTk.PhotoImage(image, master=self)
-            self.image.configure(image=self.photo, text="")
-
-        if trip.style == "game" and trip.addons:
-            self.app.request_map(render, ready)
-        else:
-            self.app.map_task(lambda: render(None), ready)
+    def draw(self):
+        if not self.cancelled.is_set() and self.map and self.map.winfo_exists():
+            self.map.draw()
 
     def planner(self):
-        self.panel.show_journey(self.destination, self.choice, self.trip.label, self.route, self.lines)
+        questplanner.Planner(self.panel, self.facts, self.choice, self.trip).open()
 
 
 def attach(panel, facts, choice, editor):

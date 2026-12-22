@@ -94,11 +94,14 @@ def facts(chain, who, record):
     qid = chain.quest_id
     line = steps(chain, who, record)
     dest = resolve(qid, line, {})
-    places = {}
+    places, records = {}, {qid: record}
     if dest.role:
-        related = [(dest.quest, dest.role)]
+        # The next visit, then everything after it up to the hand-in.
+        roles = ("start", "do", "end")
+        related = [(dest.quest, role) for role in roles[roles.index(dest.role):]]
         related += [(s.quest, "end") for s in line if s.lead_for == dest.quest and s.ready]
         for key, role in related:
-            data = record if key == qid else quest_record(key, app.planner.get("obj"), chain.zx)
-            places[key, role] = locations(app, chain.zx, key, data, role)
+            if key not in records:
+                records[key] = quest_record(key, app.planner.get("obj"), chain.zx)
+            places[key, role] = locations(app, chain.zx, key, records[key], role)
     return qid, line, places
