@@ -167,6 +167,9 @@ class CityStreets(unittest.TestCase):
             spots = [travel.to_zone(CITY, 0, *p) for p in path]
             self.assertTrue(any(.66 < x < .71 and .52 < y < .62 for x, y in spots))
             self.assertTrue(all(x > .58 for x, _ in spots))
+        _, path = net.route(1, flight, world(7570, 5980)[1:])
+        near = [travel.to_zone(CITY, 0, *p) for p in path[-6:-1]]
+        self.assertTrue(all(.70 < x < .80 and .52 < y < .65 for x, y in near))     # Old Town's own streets
 
     def test_gate_both_ways(self):
         self.install([recorder(self.raw, trail((5000, 8000), (5000, 9500)))])
