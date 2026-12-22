@@ -100,6 +100,35 @@ class CrosswalkTests(unittest.TestCase):
         self.assertEqual(gamemaps.match_floors([None], [None]), {})
         self.assertIsNone(gamemaps._detail(Image.new("RGB", (300, 200))))
 
+    def test_redrawn_journal_pictures_keep_their_pins(self):
+        name = "Upper Blackrock Spire"
+        self.prepare(name, [1])
+        pins = self.j.maps[name]
+        blank = self.maps.cache / "UpperBlackrockSpireMap.png"
+        Image.new("RGB", (1002, 668)).save(blank)
+        pins["floors"] = [dict(file=str(blank), right=1, bottom=1)]
+        # This picture sets the other storey beside the main map. That pin has no place here.
+        pins.update(entrance=None, bosses=[dict(x=.632, y=.437, floor=1, name="Stadium"),
+                                           dict(x=.13, y=.29, floor=1, name="Upstairs")])
+        self.j.replace_game_floors(name, self.maps.floors(name, pins["floors"]))
+        (x, y, boss), = self.j.stops(name, 1)
+        self.assertEqual((round(x, 2), round(y, 2), boss), (.5, .25, "Stadium"))
+        self.assertEqual(gamemaps.redrawn(name, [dict(file="Another.blp")]), {})
+        self.assertEqual(gamemaps.redrawn("Scholomance", [dict(file="a.blp")] * 4), {})
+
+    def test_scholomance_study_pins_return_to_their_own_floor(self):
+        name, floors = "Scholomance", [dict(file=None, right=1, bottom=1)] * 4
+        self.prepare(name, [1, 2, 3, 4])
+        game = [dict(f, **gamemaps.redrawn(name, floors)[i]) for i, f in enumerate(self.j.game_floors[name], 1)]
+        self.j.maps[name] = dict(floors=floors, entrance=None, transitions=[], bosses=[
+            dict(x=.44, y=.64, floor=2, name="Viewing room"), dict(x=.708, y=.739, floor=2, name="Coven"),
+            dict(x=.313, y=.646, floor=3, name="Ossuary")])
+        self.j.replace_game_floors(name, game)
+        self.assertEqual([s[2] for s in self.j.stops(name, 2)], ["Viewing room"])
+        coven, ossuary = self.j.stops(name, 3)
+        self.assertEqual((round(coven[0], 2), round(coven[1], 2)), (.72, .71))
+        self.assertEqual(self.j.route(name, 3), [([coven[:2], ossuary[:2]], False)])   # joined by another floor
+
     def test_unmatched_destination_and_invalid_pins_are_skipped(self):
         name = "Shadowfang Keep"
         self.prepare(name, [1, 7, 4, 6])

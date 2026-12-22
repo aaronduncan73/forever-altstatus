@@ -4,6 +4,15 @@
 
 - Directions: flying on through a flight point is no longer missed when you could also have walked
   to it. Some journeys are a few seconds quicker.
+- Dungeon maps, Game style: Scholomance now shows the original school's four floors, with its bosses
+  and suggested routes. Before, it showed the later redesign, where nothing lined up.
+- Dungeon maps, Game style: Sunken Temple, Upper Blackrock Spire and Urok's floor in Lower Blackrock
+  Spire now have their bosses and suggested routes. In Upper Blackrock Spire, Pyroguard Emberseer and
+  Solakar Flamewreath are on a floor the game's map doesn't show; the Journal's map still has them.
+- Suggested dungeon routes visit a boss once, even if it can appear in several places (Lady Anacondra
+  in Wailing Caverns). The other places are shown as smaller, dimmer pins.
+- Suggested dungeon routes: two bosses standing together, such as Chief Ukorz Sandscalp and Ruuzlu
+  in Zul'Farrak, no longer get a dashed "no way found" line between them.
 
 ## 1.70.0
 

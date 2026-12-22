@@ -665,15 +665,22 @@ class Journal:
         target = {f["journal_floor"]: i for i, f in enumerate(floors, 1) if f.get("journal_floor")}
 
         def valid(p):
-            return p and p.get("floor") == origin and all(
-                type(p.get(k)) in (int, float) and 0 <= p[k] <= 1 for k in ("x", "y"))
+            return p and all(type(p.get(k)) in (int, float) and 0 <= p[k] <= 1 for k in ("x", "y"))
 
-        entrance = m.get("entrance")
+        frames = floors[floor - 1].get("journal_frames") or ((origin, 1, 0, 0, 0, 1),)
+
+        def placed(pins):
+            """The pins on this floor, moved out of a composite Journal picture if need be."""
+            for p in filter(valid, pins):
+                for home, scale, left, top, low, high in frames:
+                    if p.get("floor") == home and low <= p["x"] <= high:
+                        yield dict(p, floor=floor, x=(p["x"] - left) / scale, y=(p["y"] - top) / scale)
+
         return {
-            "entrance": dict(entrance, floor=floor) if valid(entrance) else None,
-            "bosses": [dict(b, floor=floor) for b in m.get("bosses", ()) if valid(b)],
-            "transitions": [dict(t, floor=floor, to=target[t["to"]], order=t["to"] - origin)
-                            for t in m.get("transitions", ()) if valid(t) and t["to"] in target],
+            "entrance": next(placed([m.get("entrance")]), None),
+            "bosses": list(placed(m.get("bosses", ()))),
+            "transitions": [dict(t, to=target[t["to"]], order=t["to"] - origin)
+                            for t in placed(m.get("transitions", ())) if t["to"] in target],
         }
 
     def stops(self, name, floor):
@@ -735,7 +742,15 @@ class Journal:
                 self._routes[key] = recommended.estimate(self, name, floor, suggested) or self.route(
                     name, floor, [(x, y) for x, y, _label in suggested])
             return self._routes[key]
-        return trace(self._grid(name, floor), stops)
+        legs = trace(self._grid(name, floor), stops)
+        apart = self.floors(name)[floor - 1].get("apart", ()) if legs else ()
+
+        def area(spot):
+            return next((i for i, (left, top, right, bottom) in enumerate(apart)
+                         if left <= spot[0] <= right and top <= spot[1] <= bottom), None)
+
+        return [(points, found) if area(a) == area(b) else ([a, b], False)
+                for (points, found), a, b in zip(legs, stops, stops[1:])]
 
 
 def build_grid(img):

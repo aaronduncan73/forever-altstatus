@@ -46,7 +46,7 @@ FLOORS = {
     "Upper Blackrock Spire": (447734,),
     "Stratholme: Living": (448322,),
     "Stratholme: Undead": (448334,),
-    "Scholomance": (448178, 448190, 448202, 448214),
+    "Scholomance": (5332424, 5332436, 5332448, 5332460),   # the original school, not the later redesign
     "Onyxia's Lair": (448070,),
 }
 
@@ -349,6 +349,39 @@ def match_floors(game, journal):
             if (j := _best(row)) and reverse[j - 1] == i}
 
 
+# Journal pictures redrawn from a Game floor: too different to compare, but known
+# to share its geometry. {Game floor: (Journal picture, frames or None)}.
+# A frame says which Journal pins belong on the Game floor, and where:
+# (Journal floor, scale, left, top, from x, to x), Journal = left + scale * Game.
+REDRAWN = {
+    447698: ("LowerBlackrockSpireUrok", None),
+    452514: ("SunkenTempleMap", None),
+    447734: ("UpperBlackrockSpireMap", ((1, 1.145, 0.0594, 0.1508, 0.34, 1),)),
+}
+# The Journal shows Scholomance with the game's own tiles, but sets the study
+# wings of floor 3 beside floor 2. Areas joined only by another floor are listed
+# as boxes (x, y, right, bottom), so no route is traced over the blank parchment.
+SCHOLOMANCE = {
+    2: dict(journal_frames=((2, 1, 0, 0, 0, 0.6),)),
+    3: dict(journal_frames=((3, 1, 0, 0, 0, 1), (2, 0.85, 0.0947, 0.1384, 0.6, 1)),
+            apart=((0.28, 0, 0.6, 0.4), (0.2, 0.45, 0.42, 1))),
+    4: dict(apart=((0.55, 0, 1, 0.6),)),
+}
+
+
+def redrawn(name, journal_floors):
+    """{Game floor: what to add to it} for the known redrawn pictures."""
+    if name == "Scholomance" and len(journal_floors) == 4 and not any(f.get("file") for f in journal_floors):
+        return {i: dict(SCHOLOMANCE.get(i, {}), journal_floor=i) for i in range(1, 5)}
+    names = {Path(f["file"]).stem.casefold(): i for i, f in enumerate(journal_floors, 1) if f.get("file")}
+    found = {}
+    for i, first in enumerate(FLOORS.get(name, ()), 1):
+        picture, frames = REDRAWN.get(first, ("", None))
+        if picture.casefold() in names:
+            found[i] = dict(journal_floor=names[picture.casefold()], journal_frames=frames)
+    return found
+
+
 # Full-map UiMapAssignment frames. Do not put these in the list of outdoor
 # neighbours, or the continent artwork would bleed into individual zones.
 CONTINENTS = {1: (1414, -11733.3, -19733.2, 12799.9, 17066.6),
@@ -444,6 +477,10 @@ class Maps:
             addon = [_detail(img) if (img := open_floor(f)) else None for f in journal_floors]
             for i, origin in match_floors(details, addon).items():
                 result[i - 1]["journal_floor"] = origin
+            taken = {f.get("journal_floor") for f in result}
+            for i, extra in redrawn(name, journal_floors).items():
+                if "journal_floor" not in result[i - 1] and extra["journal_floor"] not in taken:
+                    result[i - 1].update(extra)
         return result
 
     def neighbours(self, mid, bounds):
