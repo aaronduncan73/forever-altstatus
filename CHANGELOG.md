@@ -15,9 +15,8 @@
 - Large map: Fit to route and Fit to zone when there's a walk to show. Your own zoom and position
   are kept if the window changes size.
 - Directions in Stormwind follow the real streets, recorded on foot in the game, instead of cutting
-  through buildings: the Trade District, the canals, Cathedral Square, Old Town, the Dwarven District
-  and the tram, the Mage Quarter and the way to the harbour. Inside the Park and the Keep, the last
-  part is still approximate.
+  through buildings. They cover the Trade District, the canals, Cathedral Square, Old Town, the Keep,
+  the Park, the Dwarven District and the tram, the Mage Quarter and the way to the harbour.
 - Quests: a Hearthstone or similar is only counted on once per trip, and a trip with a stop that
   can't be placed or timed is marked as partial.
 - Directions across a whole continent are worked out faster.

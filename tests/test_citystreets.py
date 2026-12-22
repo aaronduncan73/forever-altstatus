@@ -181,6 +181,16 @@ class CityStreets(unittest.TestCase):
             self.assertIn(gate, path)
             self.assertAlmostEqual(yards, 400 + 1158.34*.15, delta=1)
 
+    def test_the_tram_is_reached_from_the_dwarven_district_not_the_keep(self):
+        with patch.object(streets, "ROOT", ROOT/"data/citystreets"):
+            net = streets.attach({}, travel.WalkNet)[0]
+        tram, smith = (-8346.46, 514.031), world(5976, 3457)[1:]
+        for a, b in ((smith, tram), (tram, smith)):
+            yards, path = net.route(1, a, b)
+            self.assertLess(yards, 260)
+            self.assertEqual((path[0], path[-1]), (a, b))
+        self.assertGreater(net.route(1, smith, world(8330, 3300)[1:])[0], 500)     # the Keep goes round
+
     def test_no_data_or_broken_graph_preserves_original_network(self):
         base = {0: road((0, 0), (1, 1))}
         with patch.object(streets, "ROOT", self.home/"missing"):

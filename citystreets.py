@@ -13,6 +13,7 @@ CAPITALS = range(1453, 1459)
 REACH = 12      # yards from a street to a spot that is on it
 SIDE = 40       # and to a shop or doorway beside it, if no Journal path is nearer
 GATE = 24
+DOOR = 5        # how close to a listed stop counts as that stop
 TOUCH = 5       # inside the city, only where a Journal path runs along a street
 
 
@@ -28,17 +29,19 @@ def inside(mid, point, margin=0):
 
 
 def validate(doc, mid):
-    if not isinstance(doc, dict) or set(doc) != {"version", "map", "source_date", "nodes", "edges"}:
+    if not isinstance(doc, dict) or set(doc)-{"doors"} != {"version", "map", "source_date", "nodes", "edges"}:
         raise ValueError("Invalid street fields")
     if (type(doc["version"]) is not int or doc["version"] != 1 or mid not in CAPITALS
             or type(doc["map"]) is not int or doc["map"] != mid or not isinstance(doc["source_date"], str)):
         raise ValueError("Invalid city header")
     if date.fromisoformat(doc["source_date"]).isoformat() != doc["source_date"]:
         raise ValueError("Use YYYY-MM-DD")
-    nodes, edges = doc["nodes"], doc["edges"]
+    nodes, edges, doors = doc["nodes"], doc["edges"], doc.get("doors", [])
     if not isinstance(nodes, list) or not isinstance(edges, list) or not edges:
         raise ValueError("Missing streets")
-    for point in nodes:
+    if not isinstance(doors, list) or not all(isinstance(d, list) and len(d) == 2 for d in doors):
+        raise ValueError("Invalid doors")
+    for point in nodes + [p for door in doors for p in door]:
         if not isinstance(point, list) or len(point) != 2 or any(
                 type(v) not in (int, float) or not 0 <= v <= 1 for v in point):
             raise ValueError("Invalid zone point")
@@ -90,6 +93,7 @@ class Overlay:
     def __init__(self, base, docs, factory):
         self.base = base
         self.cities = [d["map"] for d in docs]
+        self.doors = [(world(d["map"], *stop), world(d["map"], *way)) for d in docs for stop, way in d.get("doors", ())]
         x, y, edges, links = [], [], [], []
         for doc in docs:
             points = [world(doc["map"], *p) for p in doc["nodes"]]
@@ -108,6 +112,10 @@ class Overlay:
         city = next((mid for mid in self.cities if inside(mid, point)), None)
         if city is None:
             return None, []
+        way = next((way for stop, way in self.doors if math.dist(stop, point) <= DOOR), None)
+        if way:
+            extra = math.dist(way, point)
+            return city, [(d + extra, *rest) for d, *rest in self.local.joins(3, *way, REACH)[:1]]
         hits = self.local.joins(3, *point, SIDE)
         if hits and hits[0][0] > REACH:
             near = self.base._near(3, *point)

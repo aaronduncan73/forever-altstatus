@@ -226,6 +226,13 @@ class Graph:
         return streets.validate(dict(version=1, map=mid, source_date=day, nodes=nodes, edges=edges), mid)
 
 
+# Stops with another floor's streets over or under them: where the stop is, and the
+# street that leads to it. The recorder saves no height, so the nearest can be wrong.
+DOORS = {
+    1453: [([.6961, .3030], [.689, .311])],     # Deeprun Tram, overlapped by a room of the Keep
+}
+
+
 def build(files, day):
     result = {}
     for mid, trails_in_city in recordings(files).items():
@@ -234,6 +241,11 @@ def build(files, day):
             graph.add(piece)
         if graph.edges:
             result[mid] = graph.document(mid, day)
+            nodes = [streets.world(mid, *p) for p in result[mid]["nodes"]]
+            doors = [[stop, way] for stop, way in DOORS.get(mid, ())
+                     if any(math.dist(streets.world(mid, *way), p) <= streets.REACH for p in nodes)]
+            if doors:
+                result[mid]["doors"] = doors
     if not result:
         raise ValueError("No usable on-foot city trails")
     return result
