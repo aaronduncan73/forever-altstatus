@@ -19,6 +19,17 @@ def selection(app, who):
     return choice, override, role
 
 
+def why_not(app, who):
+    """Why `who` has no levelling route, or "" when they have one."""
+    row = app.by_name.get(who)
+    if not row:
+        return "Choose a character first."
+    if row["level"] >= gearplan.MAX_LEVEL:
+        return "%s is level %d, so there is nothing left to level." % (who, row["level"])
+    choice, _, _ = selection(app, who)
+    return "" if choice.steps else choice.note
+
+
 def save_role(app, who, role):
     raw = app.load_raw_roles()
     roles = raw.setdefault("_route_roles", {})

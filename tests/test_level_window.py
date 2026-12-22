@@ -63,3 +63,15 @@ class LevelWindow(unittest.TestCase):
         app.open_levelling("Ada")
         self.assertIn("No levelling route for Human Mage", body())
         self.assertIn("Your route", body())
+        self.check_button(app, tab, row)
+
+    def check_button(self, app, tab, row):
+        tips = {}
+        app.bind_tip = lambda widget, lines: tips.update({widget: " ".join(lines)})
+        for race, level, reason in (("Human", 20, "No levelling route for Human"), ("Orc", 60, "level 60"), ("Orc", 20, "")):
+            row.update(race=race, level=level, **{"class": "Warrior"})
+            tab.show_zones("Ada")
+            self.assertEqual(tab.route_button.instate(["disabled"]), bool(reason), race)
+            self.assertIn(reason, tips[tab.route_button])
+            self.assertEqual("What next? instead" in tips[tab.route_button], bool(reason))
+            self.assertEqual(app.commands.actions["levelling-route"].enabled(), not reason)

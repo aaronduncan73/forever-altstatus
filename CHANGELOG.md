@@ -1,5 +1,11 @@
 # What's new
 
+## Unreleased
+
+- Zones: Levelling route is greyed out for a character who has none, instead of opening What next?. Hover
+  over it to see why. The routes cover Orc, Troll, Tauren and Undead characters below level 60.
+- Zones: What next? and Levelling route have tooltips that say what each is for.
+
 ## 1.78.0
 
 - Help: the yellow ? is now a **? Help** button, and F1 opens it too. It explains the page you're on, such

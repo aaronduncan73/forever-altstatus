@@ -156,7 +156,7 @@ class Levelling:
         if not row:
             return
         choice, selected, equipment = fastguide.selection(app, who)
-        if not choice.steps or row["level"] >= 60:
+        if fastguide.why_not(app, who):
             app.open_next(who)
             return
         plan = app.quest_planner()

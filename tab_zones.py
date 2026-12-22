@@ -1,6 +1,7 @@
 """Zones controls and actions for one Forever Alt Status window."""
 import companion
 import errlog
+import fastguide
 from snapshot import worker_view
 import outdoor
 import theme
@@ -125,8 +126,11 @@ class ZonesTab(ZoneMaps, MapRules):
         next_button = ttk.Button(zone_bar, text="What next?", style="Accent.TButton", command=lambda: (
             self.app.nav["stack"].clear(), self.app.open_next(self.zone_picked()) if self.zone_picked() else None))
         next_button.pack(side="left", padx=(0, 6))
-        ttk.Button(zone_bar, text="Levelling route", command=lambda: self.app.open_levelling(
-            self.zone_picked())).pack(side="left", padx=(0, 6))
+        self.app.bind_tip(next_button, ["What next?", "A plan for the next couple of hours, for any character.",
+                                        "It goes by the quest log, what they can take now, travel and XP per hour."])
+        self.route_button = ttk.Button(zone_bar, text="Levelling route",
+                                       command=lambda: self.app.open_levelling(self.zone_picked()))
+        self.route_button.pack(side="left", padx=(0, 6))
         ttk.Button(zone_bar, text="Saved journeys", command=lambda: self.open_journeys()).pack(side="left")
         self.wrap_zones = widgets.wrap_controls(zone_bar, 1, 1, 3, 1, 1, 1, 1, 1)
         self.zone_note = ttk.Label(zone_box, anchor="w", padding=(2, 4), justify="left")
@@ -424,14 +428,30 @@ class ZonesTab(ZoneMaps, MapRules):
                 self.zone_tab.tree.set(iid, "Zone", f"{rank} · {name}")
         return ("Levelling route · " + " → ".join(names) + ". ") if names else ""
 
-    def show_zones(self, who=None):
-        who = who or self.zone_picked()
-        self.app.focus["zones"] = who
+    def show_route_button(self, who):
+        """Off for a character with no route, with the reason in its tooltip."""
+        reason = fastguide.why_not(self.app, who)
+        self.route_button.state(["disabled" if reason else "!disabled"])
+        lines = ["Levelling route", "A fixed path, quest by quest, for a race, class and role. From VoidQuest."]
+        if reason:
+            lines += ["", reason]
+            if who in self.app.by_name:
+                lines.append("Use What next? instead.")
+        self.app.bind_tip(self.route_button, lines)
+
+    def start_page(self, who):
+        """Empty the page for `who` before their zones are worked out."""
+        self.show_route_button(who)
         self.hearth_note.configure(text="")
         self.hearth_map.pack_forget()
         self.zone_tab.clear()
         self.zone_quests.clear()
         self.zone_rows.clear()
+
+    def show_zones(self, who=None):
+        who = who or self.zone_picked()
+        self.app.focus["zones"] = who
+        self.start_page(who)
         row = self.app.by_name.get(who)
         if not row or not gearplan:
             self.zone_note.configure(text="" if gearplan else

@@ -13,6 +13,7 @@ from questheadway import Progress
 from routeui import Levelling, invitation, title, stops, still_collecting, alternatives
 from functools import partial
 import errlog
+import fastguide
 import questiedb
 
 
@@ -43,7 +44,7 @@ class RoutePanel:
         self.app.open_levelling = self.open_levelling
         self.app.commands.add("levelling-route", "Levelling route",
                               lambda: self.open_levelling(self.app.detail_who()),
-                              aliases=("fast level",), enabled=lambda: bool(self.app.detail_who()))
+                              aliases=("fast level",), enabled=lambda: not fastguide.why_not(self.app, self.app.detail_who()))
         self.app.open_rank = self.open_rank
         self.app.origin_label = self.origin_label
         self.app.quest_journey = self.quest_journey
