@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.71.0
 
 - Quests: the next step is now chosen to make the whole rest of the quest quickest, hand-in
   included, rather than just the closest stop. The quest panel shows the total travel time, and
