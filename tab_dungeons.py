@@ -460,6 +460,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.app.bosses_of = self.bosses_of
         self.app.can_enter = self.can_enter
         self.app.dungeon_list = self.dungeon_list
+        self.app.raid_list = self.raid_list
         self.app.reveal_boss = self.reveal_boss
         self.app.reset_floor_source = self.reset_floor_source
         self.app.stop_route_edit = lambda: self.dj_edit.set(False)

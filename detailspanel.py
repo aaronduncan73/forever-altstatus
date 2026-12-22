@@ -4,7 +4,6 @@ from forever_altstatus.market import prices as market_prices
 import errlog
 import datetime as dt
 import gearsets
-import instanceref
 import journal
 import mapview
 import os
@@ -540,8 +539,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         return parts
 
     def set_boss(self, place, boss):
-        plan = self.app.quest_planner()
-        raids = instanceref.raid_entries(self.app.the_journal(), plan.dungeons if plan else ())
+        raids = self.app.raid_list()
         matches = [e for e in self.app.dungeon_list() + raids if journal.same_place(e["name"], place)]
         if not matches:
             self.app.say("No journal entry for " + place)

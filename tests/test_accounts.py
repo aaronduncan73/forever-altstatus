@@ -174,6 +174,34 @@ class Accounts(unittest.TestCase):
         self.assertEqual(identity.owner(roster, "name:Bram (MAIN)"), "Bram (MAIN)")
         self.assertIsNone(identity.owner(roster, "name:Bram"))
 
+    def test_per_file_stamp(self):
+        import os
+        folder = Path(self.folders[0][1])
+        path = folder / "Extra.lua"
+
+        def observe():
+            return accounts.stamp(self.folders)
+
+        before = observe()
+        (folder / "Extra.lua.bak").write_text("ignored")
+        self.assertEqual(observe(), before)
+        path.write_bytes(b"one")
+        os.utime(path, ns=(1000, 1000))
+        added = observe()
+        self.assertNotEqual(added, before)
+        self.assertEqual(added, observe())
+        path.write_bytes(b"longer")
+        os.utime(path, ns=(1000, 1000))
+        resized = observe()
+        self.assertNotEqual(resized, added)
+        os.utime(path, ns=(900, 900))
+        older = observe()
+        self.assertNotEqual(older, resized)
+        renamed = path.rename(folder / "Renamed.LUA")
+        self.assertNotEqual(older, observe())
+        renamed.unlink()
+        self.assertEqual(before, observe())
+
     def test_stamp_tracks_each_account_independently(self):
         import os
         for index, (_, folder) in enumerate(self.folders):

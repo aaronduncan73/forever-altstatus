@@ -8,6 +8,7 @@ import webbrowser
 
 import briefui
 import dungeonshare
+import bossreview
 import instanceref
 import notemarkup
 import strategies
@@ -683,7 +684,7 @@ class StrategyBar(ttk.Frame):
 
         def select_mode(value):
             mode.set(value)
-            accept.configure(text="Replace all notes" if value == "replace" else "Import")
+            accept.configure(text="Compare…" if value == "replace" else "Import")
 
         if has_notes:
             add, replace = self.row(), self.row()
@@ -693,26 +694,28 @@ class StrategyBar(ttk.Frame):
             name.insert(0, dungeonshare.suggested_set(self.entry, doc))
             name.pack(side="left")
             name.bind("<FocusIn>", lambda _: select_mode("add"))
-            ttk.Radiobutton(replace, text="Replace set", variable=mode, value="replace",
+            ttk.Radiobutton(replace, text="Compare with", variable=mode, value="replace",
                             command=lambda: select_mode("replace"), width=19).pack(side="left")
             targets = sorted(self.entry["strategies"], key=str.casefold)
             pick = ttk.Combobox(replace, state="readonly", values=targets, width=26)
             pick.current(targets.index(self.key) if self.key in targets else 0)
             pick.pack(side="left")
             pick.bind("<<ComboboxSelected>>", lambda _: select_mode("replace"))
-            ttk.Label(replace, text="Replaces notes, credit and local assignments.", foreground=theme.DIM,
+            ttk.Label(replace, text="Choose notes boss by boss.", foreground=theme.DIM,
                       padding=(8, 0)).pack(side="left")
         matches = dungeonshare.matching_routes(doc, floors)
         route = tk.BooleanVar(value=bool(matches))
         row = self.row()
 
-        def submit(entry):
-            overwrite = mode.get() == "replace"
-            target = (pick.get() if overwrite else name.get()) if has_notes else ""
-            return dungeonshare.import_set(self.instance, entry, doc, floors, target,
-                                            replace=overwrite, include_routes=route.get())
+        def proceed():
+            if mode.get() == "replace":
+                bossreview.Review(self, pick.get(), doc, floors, route.get())
+            else:
+                target = name.get() if has_notes else ""
+                self.run(lambda entry: dungeonshare.import_set(self.instance, entry, doc, floors,
+                                                                target, include_routes=route.get()))
 
-        accept = self.buttons(row, "Import", lambda: self.run(submit))
+        accept = self.buttons(row, "Import", proceed)
         if doc["routes"]:
             text = f'Add separate route ({len(matches)} of {len(doc["routes"])} floors match)'
             check = ttk.Checkbutton(row, text=text, variable=route)
@@ -812,6 +815,10 @@ class BossCard(ttk.Frame):
         self.rich_text(text, parts + self.credit())
 
     def credit(self):
+        by = [("\nBy " + self.card["author"], "dim")] if self.card.get("author") else []
+        return by + self._source()
+
+    def _source(self):
         source = self.card.get("source") or self.data.get("source") or {}
         try:
             clean = strategies.source_credit(source.get("label", ""), source.get("url", ""))
@@ -889,9 +896,9 @@ class BossCard(ttk.Frame):
         if not slots:
             ttk.Label(table, text="No assignments yet.", foreground=theme.DIM).grid(
                 row=1, column=0, columnspan=3, sticky="w", padx=5)
-        for credit in self.credit():
+        for pos, credit in enumerate(self.credit()):
             label = ttk.Label(form, text=credit[0].strip(), foreground=theme.DIM)
-            label.grid(row=3, column=0, columnspan=4, sticky="w", pady=5)
+            label.grid(row=3 + pos, column=0, columnspan=4, sticky="w", pady=5)
             if len(credit) == 3:
                 label.configure(cursor="hand2", foreground=theme.LINK)
                 label.bind("<Button-1>", lambda _, url=credit[2][1]: webbrowser.open(url))
@@ -999,7 +1006,7 @@ class BossCard(ttk.Frame):
             return
         self.reset_view()
         ttk.Button(self.tools, text="Done", command=self.finish).pack(side="right")
-        ttk.Button(self.tools, text="Card source…", command=self.source_form).pack(side="right", padx=6)
+        ttk.Button(self.tools, text="Author & source…", command=self.source_form).pack(side="right", padx=6)
         ttk.Label(self.tools, text="Changes save as you type", foreground=theme.DIM).pack(side="left")
         form = self.form()
         form.columnconfigure(1, weight=1)
@@ -1052,29 +1059,4 @@ class BossCard(ttk.Frame):
         self.render()
 
     def source_form(self):
-        self.save()
-        self.reset_view()
-        credit = self.card.get("source", {})
-        fields = {}
-        for key, label in (("label", "Source label"), ("url", "Web link")):
-            row = ttk.Frame(self.body)
-            row.pack(fill="x", pady=3)
-            ttk.Label(row, text=label, width=14).pack(side="left")
-            field = fields[key] = ttk.Entry(row)
-            field.insert(0, credit.get(key, ""))
-            field.pack(fill="x", expand=True)
-        error = ttk.Label(self.body, foreground=theme.BAD)
-        error.pack(anchor="w")
-
-        def apply():
-            try:
-                self.card["source"] = strategies.source_credit(fields["label"].get(), fields["url"].get())
-            except ValueError as exc:
-                error.configure(text=str(exc))
-                return
-            self.commit()
-            self.render()
-
-        ttk.Label(self.tools, text="Leave both blank to inherit the set source.").pack(side="left")
-        ttk.Button(self.tools, text="Apply", command=apply).pack(side="right")
-        ttk.Button(self.tools, text="Cancel", command=self.edit).pack(side="right")
+        bossreview.source_form(self)

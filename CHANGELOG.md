@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- Dungeons and Raids: boss loot and upgrades now work with AtlasLoot alone, without QuestieDB.
+  Quest rewards and quest notes still need QuestieDB, and the window says so when it's missing.
+- Automatic refresh notices every change to the saved-data files, including deleted files and
+  edits that keep the same time.
+- Bags: a new "Safe to destroy only" filter and a green Safe badge mark quest items whose
+  quests are all finished or unavailable to that character. Hover the badge for the quests
+  and reasons. Item data from VoidQuest (GPL-3.0).
+- Strategies: each boss card can show its author (Edit card > Author & source). Importing a
+  shared set can compare it with yours boss by boss, with Keep mine or Take theirs for each.
+  "For older versions (omit boss authors)" exports a file older app versions can read.
+- Enchanting plan: an optional disenchanting estimate (off by default) shows the range of
+  dusts, essences and shards your unbound spare green and blue items could give, and how much
+  of the current step they would cover. Disenchant tables from CMaNGOS ClassicDB (GPL-3.0).
 - Behind the scenes: each tab now looks after its own controls, and slow jobs (upgrade
   searches, loot and artwork downloads, map drawing) can no longer show a result for a character
   you've moved away from or leave buttons greyed out.

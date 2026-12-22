@@ -398,66 +398,16 @@ def zone_names(sv_dir):
 # --------------------------------------------------------------------------
 # AtlasLoot
 # --------------------------------------------------------------------------
-DUNGEON_START = re.compile(r'^data\["([^"]+)"\]\s*=\s*\{', re.M)
-
-
-NICE_NAMES = {"Ragefire": "Ragefire Chasm", "Zul'Farrak": "Zul'Farrak",
-              "TheTempleOfAtal'Hakkar": "Sunken Temple (Atal'Hakkar)"}
-
-
-def _pretty(key):
-    if key in NICE_NAMES:
-        return NICE_NAMES[key]
-    text = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", key)
-    text = re.sub(r"(?<=[a-z])of ", " of ", text)
-    return text.replace("Of", "of").replace(" The ", " the ").strip()
-
-
 def atlasloot_dungeons(sv_dir):
     """-> list of {key, name, forever, levels (enter, min, max), bosses:
-    [{name, npc, items: [itemID]}]}. Raids are left out."""
+    [{name, npc, items: [itemID]}]}. Includes raid records."""
     from capabilities import reference
     path = reference(addon_file(sv_dir), "AtlasLootClassic")
     with open(path, encoding="utf-8", errors="replace") as fh:
         text = fh.read()
     rates = drop_rates(sv_dir)
-    starts = [(m.start(), m.group(1)) for m in DUNGEON_START.finditer(text)]
-    out = []
-    for n, (start, key) in enumerate(starts):
-        body = text[start:starts[n + 1][0] if n + 1 < len(starts) else len(text)]
-        content = re.search(r"ContentType\s*=\s*(\w+)", body)
-        content = content.group(1) if content else ""
-        raid = "RAID" in content
-        if "DUNGEON" not in content and not raid:
-            continue
-        levels = re.search(r"^\s*LevelRange\s*=\s*(?:GetForVersion\()?\{\s*(\d+),\s*(\d+),\s*(\d+)",
-                           body, re.M)
-        if levels:
-            levels = tuple(int(x) for x in levels.groups())
-        elif raid:
-            levels = (58, 60, 60)            # raids give no range: level-60 content
-        else:
-            continue
-        name = re.search(r'^\s*name\s*=\s*"([^"]+)"', body, re.M)
-        bosses = []
-        # Each boss block: name = ..., optional npcID, then item rows.
-        for block in re.split(r"\n\t\t\{", body)[1:]:
-            boss = re.search(r'name\s*=\s*(?:AL\["([^"]+)"\]|"([^"]+)")', block)
-            npc = re.search(r"npcID\s*=\s*\{?\s*(\d+)", block)
-            items = [int(i) for i in re.findall(r"\{\s*\d+\s*,\s*(\d{2,})\s*[,}]", block)]
-            if boss and items:
-                npc_id = int(npc.group(1)) if npc else None
-                bosses.append({"name": boss.group(1) or boss.group(2), "npc": npc_id,
-                               "items": items,
-                               "rates": rates.get(npc_id, {}) if npc_id else {}})
-        out.append({"key": key,
-                    "name": name.group(1) if name and not name.group(1).startswith(
-                        "Quest Rewards") else _pretty(key),
-                    "forever": "FOREVER" in content,
-                    "raid": raid,
-                    "levels": levels,
-                    "bosses": bosses})
-    return out
+    from atlasloot import instances
+    return instances(text, rates)
 
 
 def drop_rates(sv_dir):
@@ -862,18 +812,24 @@ def quest_rules(sv_dir, db):
     return db._forever_rules
 
 
+def loot_planner(sv_dir, completed, lockouts):
+    """A drop-only reader must never be published as a quest planner."""
+    try:
+        return Planner(sv_dir, completed=completed, lockouts=lockouts)
+    except FileNotFoundError:
+        return Planner(sv_dir, completed=completed, lockouts=lockouts, drops_only=True)
+
+
 class Planner:
     """Loads the addon data once; then .candidates() and .upgrades() per character."""
 
-    def __init__(self, sv_dir, completed=None, lockouts=None):
+    def __init__(self, sv_dir, completed=None, lockouts=None, *, drops_only=False):
         self.lockouts = lockouts or {}
         self.sv_dir = sv_dir
-        self.db = QuestieDB(sv_dir)
-        self.raid_rules, self.raid_quests = quest_rules(sv_dir, self.db)
-        self.zones = zone_names(sv_dir)
-        # AtlasLoot only adds dungeon drops: without it, quests, zones and
-        # quest rewards still work.
-        self.missing = []
+        self.db = None if drops_only else QuestieDB(sv_dir)
+        self.raid_rules, self.raid_quests = quest_rules(sv_dir, self.db) if self.db else ({}, {})
+        self.zones = {} if drops_only else zone_names(sv_dir)
+        self.missing = ["QuestieDB"] if drops_only else []
         try:
             self.dungeons = atlasloot_dungeons(sv_dir)
         except (OSError, ValueError):
@@ -884,7 +840,7 @@ class Planner:
             _place_key(d["name"]) for d in self.dungeons
             if d["name"] not in ("World Bosses",) and not d["name"].startswith("Quest Rewards")}
         self.completed = completed_quests(sv_dir) if completed is None else completed
-        self._reward_ids = None
+        self._reward_ids = () if drops_only else None
 
     def reward_needs(self, who, quest_id):
         if quest_id not in getattr(self, "raid_quests", {}):
@@ -898,11 +854,8 @@ class Planner:
         info = self.db.item(item_id)
         return info if info and info.get("class") in (2, 4) else None
 
-    def candidates(self, who, cls, race, level, ahead=4, behind=6):
-        """{itemID: [source, ...]} for gear this character could get soon.
-        Sources are dicts: kind 'quest' or 'dungeon'."""
-        found = defaultdict(list)
-        lo, hi = level - behind, level + ahead
+    def _add_drops(self, found, cls, race, level, ahead, lo):
+        hi = level + ahead
         # Dungeons whose recommended range touches [level-2, level+ahead]
         horde = race in HORDE_RACES
         for d in self.dungeons:
@@ -913,8 +866,8 @@ class Planner:
                 continue
             for boss in d["bosses"]:
                 for item_id in boss["items"]:
-                    info = self._gear(item_id)
-                    if not info or not worth_fetching(cls, level, info):
+                    info = self._gear(item_id) if self.db else {}
+                    if self.db and (not info or not worth_fetching(cls, level, info)):
                         continue
                     req = info.get("req_level") or 0
                     if req > hi or (req and req < lo):
@@ -924,6 +877,14 @@ class Planner:
                         "name": d["name"], "boss": boss["name"],
                         "levels": d["levels"], "forever": d["forever"],
                         "chance": boss["rates"].get(item_id)})
+
+    def candidates(self, who, cls, race, level, ahead=4, behind=6):
+        """{itemID: [source, ...]} for gear this character could get soon.
+        Sources are dicts: kind 'quest' or 'dungeon'."""
+        found = defaultdict(list)
+        lo, hi = level - behind, level + ahead
+        horde = race in HORDE_RACES
+        self._add_drops(found, cls, race, level, ahead, lo)
         # Quest rewards
         if self._reward_ids is None:
             self._reward_ids = self.db.reward_items()
@@ -977,7 +938,7 @@ class Planner:
                     info["req"] = tip["req"]
                     info["random"] = tip["random"] and not info["suffix"]
                 else:
-                    q = self.db.item(item_id) or {}
+                    q = (self.db.item(item_id) if self.db else None) or {}
                     info["req"] = q.get("req_level") or 0
                 parsed[key] = info
             return parsed[key]

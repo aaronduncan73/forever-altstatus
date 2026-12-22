@@ -132,10 +132,29 @@ class DungeonIndex:
             return self.save_notes_now()
         return True
 
+    def loot_plan(self):
+        planner = self.app.planner
+        if planner.get("obj") is not None:
+            return planner["obj"]
+        if "drops" not in planner and gearplan:
+            try:
+                source = gearplan.loot_planner(self.app.sv_dir, self.app.loaded["completed"],
+                                               self.app.loaded.get("lockouts"))
+            except (ValueError, OSError):
+                errlog.note()
+                return None
+            planner["obj" if source.db is not None else "drops"] = source
+            return source
+        return planner.get("drops")
+
+    def raid_list(self):
+        plan = self.loot_plan()
+        return instanceref.raid_entries(self.the_journal(), plan.dungeons if plan else ())
+
     def dungeon_list(self):
         """[entry] for every dungeon: name, key, levels (enter, low, high),
         forever, al (AtlasLoot's dungeon or None), fdj (the journal's or None)."""
-        plan = self.app.quest_planner()
+        plan = self.loot_plan()
         al = [d for d in plan.dungeons if not d["raid"]] if plan else []
         j = self.the_journal()
         out, used = [], set()
@@ -227,8 +246,7 @@ class DungeonIndex:
         self.dungeon_rows.clear()
         raids = self.dungeon_state.get("raids", False)
         if raids:
-            plan = self.app.quest_planner()
-            entries = instanceref.raid_entries(self.the_journal(), plan.dungeons if plan else ())
+            entries = self.raid_list()
         else:
             entries = self.dungeon_list()
         people = self.dj_people()

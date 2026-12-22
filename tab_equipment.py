@@ -746,6 +746,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.portraits["failed"].clear()
         self.portraits["photo"].clear()
         self.planner.update(obj=None, catalog=None)
+        self.planner.pop("drops", None)
         self.planner.pop("nearby", None)
         self.planner.pop("rank_hints", None)
 

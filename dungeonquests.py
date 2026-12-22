@@ -163,16 +163,20 @@ class DungeonQuests:
             return prefix + first + (" +%d" % (len(ids)-1) if len(ids)>1 else ""), 2, "dim"
         return info.get("gate") or "unavailable", 2, "dim"
 
-    def quests_of(self, e):
+    QUEST_NOTE = "QuestieDB unavailable · quest rewards and quest guidance are hidden."
+
+    def quests_of(self, e, who=None):
         """[{id, name, level, requires, faction, ...}]: the journal's quests,
         or Questie's dungeon quests without it."""
+        if self.app.planner.get("obj") is None:
+            return []
         if e["fdj"]:
             return [q for q in e["fdj"]["quests"] if not q["hidden"]]
         zx = self.app.quest_zone_xp()
         if zx is None:
             return []
         out, seen = [], set()
-        for w in self.dj_people():
+        for w in ([who] if who else self.dj_people()):
             row = self.app.by_name[w]
             plan = self.app.planner.get("obj")
             try:
@@ -192,12 +196,16 @@ class DungeonQuests:
                             "level": info.get("level") or 0, "requires": info.get("req") or 0,
                             "faction": "Both", "classes": None, "pickup": "", "turnin": "",
                             "objective": "", "note": "", "warning": "", "rewards": "",
-                            "reward_items": [], "inside": False, "hidden": False})
+                            "reward_items": [{"id": i, "name": ""} for i in zx.db.rewards_of(qid)],
+                            "choice": False, "inside": False, "hidden": False})
         return out
 
     def show_quests(self, e):
         self.dj_quest_tab.clear()
         self.dj_quest_rows.clear()
+        if self.app.planner.get("obj") is None:
+            self.app.rich_text(self.dj_quest_text, [(self.QUEST_NOTE, "dim")])
+            return
         people = self.dj_people()
         keep = None
         for q in self.quests_of(e):

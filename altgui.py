@@ -685,6 +685,8 @@ def create_window(root, sv_dir, session=None):
     app.root = root
     callbacks = Callbacks(root)
     app.callbacks = callbacks
+    from inventoryfacts import InventoryFacts
+    app.inventory = InventoryFacts(app)
     scope = "Combined" if combined else accounts.account(sv_dir)
     app.scope = scope
     root.title(f"{theme.APP_NAME}  ·  {scope}")

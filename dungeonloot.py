@@ -47,10 +47,12 @@ class DungeonLoot:
                     for b in e["al"]["bosses"]]
         return []
 
-    def reward_ids(self, e):
-        if not e["fdj"]:
-            return []
-        return [r["id"] for q in e["fdj"]["quests"] for r in q["reward_items"]]
+    def loot_quests(self, e, who=None):
+        if self.app.planner.get("obj") is None:
+            return ()
+        if e["fdj"]:
+            return [q for q in e["fdj"]["quests"] if not q.get("hidden")]
+        return self.quests_of(e, who) if who else ()
 
     def dungeon_sources(self, e, who, completed):
         drops = defaultdict(list)
@@ -59,7 +61,7 @@ class DungeonLoot:
                 if boss["name"] not in drops[item["id"]]:
                     drops[item["id"]].append(boss["name"])
         side = "Horde" if self.faction_of(who) == "H" else "Alliance"
-        for quest in (e["fdj"] or {}).get("quests", ()):
+        for quest in self.loot_quests(e, who):
             if (quest.get("unavailable") or quest.get("hidden") or quest["id"] in completed
                     or quest["faction"] not in ("Both", side)
                     or quest["classes"] and self.app.by_name[who]["class"] not in quest["classes"]):
@@ -334,9 +336,10 @@ class DungeonLoot:
         rares = [b for b in bosses if b["rare"]]
         if rares:
             parts.append((", %d rare" % len(rares), "dim"))
-        if e["fdj"]:
-            parts.append((", %d quests" % len(
-                [q for q in e["fdj"]["quests"] if not q["hidden"]]), "dim"))
+        if self.app.planner.get("obj") is None:
+            parts.append(("\n" + self.QUEST_NOTE, "dim"))
+        elif e["fdj"]:
+            parts.append((", %d quests" % len(self.loot_quests(e)), "dim"))
         parts.append(("\n", ""))
 
         who_list = self.dj_people()
@@ -489,7 +492,7 @@ class DungeonLoot:
                     local_names[drop["id"]] = drop["name"]
                 if boss["name"] not in origins[drop["id"]]:
                     origins[drop["id"]].append(boss["name"])
-        for quest in (e["fdj"] or {}).get("quests", ()):
+        for quest in self.loot_quests(e):
             for reward in quest["reward_items"]:
                 if reward.get("name"):
                     local_names[reward["id"]] = reward["name"]
@@ -558,17 +561,16 @@ class LootSearch:
             self.tab.dj_fits[self.name] = {}
             self.tab.show_fit_note(self.e)
             return
-        self.ids = sorted({it["id"] for b in self.tab.bosses_of(self.e) for it in b["loot"]} |
-                     set(self.tab.reward_ids(self.e)))
         self.request = self.tab.score_request(self.name)
         self.tab.dj_loot_note.configure(text="Checking the drops for %s..." % ", ".join(self.people))
         app = self.tab.app
         self.download = bool(wowhead and app.auto_var.get())
         self.folder = app.sv_dir
-        self.source = app.planner.get("obj")
+        self.source = self.tab.loot_plan()
         self.itemdb = app.planner.get("itemdb")
         self.completed, self.lockouts = app.loaded["completed"], app.loaded.get("lockouts")
         self.sources = {w: self.tab.dungeon_sources(self.e, w, self.completed.get(w, ())) for w in self.people}
+        self.ids = sorted({item for drops in self.sources.values() for item in drops})
         self.rows = {w: dict(app.by_name[w]) for w in self.people}
         self.revision, self.weights = gearplan.scoring_snapshot()
         self.soon = self.tab.app.levels_ahead()
@@ -585,7 +587,7 @@ class LootSearch:
         fits, later, rows_of = {}, {}, {}
         try:
             if self.source is None:
-                self.source = gearplan.Planner(self.folder, completed=self.completed, lockouts=self.lockouts)
+                self.source = gearplan.loot_planner(self.folder, self.completed, self.lockouts)
             plan = worker_view(self.source)
             plan.role_weights = self.weights
             sources = self.sources
@@ -652,7 +654,7 @@ class LootSearch:
             return
         planner = self.tab.app.planner
         if planner.get("obj") is None:
-            planner["obj"] = self.source
+            planner["obj" if self.source.db is not None else "drops"] = self.source
         if self.itemdb and planner.get("itemdb") is None:
             planner["itemdb"] = self.itemdb
         fits, later, rows_of = fits

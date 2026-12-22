@@ -1,0 +1,82 @@
+"""Instance readers and scoring with a synthetic AtlasLoot installation."""
+from pathlib import Path
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+import capabilities
+from dungeonloot import LootSearch
+from tab_dungeons import DungeonTab
+
+
+class InstanceSources(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        game = Path(tmp.name)
+        self.addons = game / "Interface/AddOns"
+        self.atlas = self.addons / "AtlasLootClassic_DungeonsAndRaids/data.lua"
+        self.atlas.parent.mkdir(parents=True)
+        self.atlas.write_text('data["Cave"] = {\n ContentType = DUNGEON_FOREVER,\n'
+                              ' LevelRange = {10,16,24},\n\t\t{ name = "Bram", {1, 900}, },\n}\n'
+                              'data["Onyxia"] = {\n ContentType = RAID_FOREVER,\n'
+                              '\t\t{ name = "Onyxia", {1, 901}, },\n}\n')
+        self.app = Mock()
+        self.app.sv_dir = str(game / "WTF/Account/Ada/SavedVariables")
+        self.app.planner = {"obj": None}
+        self.app.loaded = {"completed": {"Ada": set()}}
+        self.app.visible.return_value = ["Ada"]
+        self.app.by_name = {"Ada": dict(level=20, race="Human", **{"class": "Mage"})}
+        self.app.equipment = {}
+        self.app.art = {}
+        self.app.auto_var.get.return_value = False
+        self.app.role_for.return_value = "Frost"
+        self.app.levels_ahead.return_value = 0
+        self.app.load_raw_roles.return_value = {}
+        self.tab = DungeonTab(self.app, None)
+        self.tab.the_journal = lambda: None
+
+    def test_atlas_only_scores_and_keeps_quest_reader_empty(self):
+        from forever_ui.jobs import Slot
+        tab = self.tab
+        cave, = tab.dungeon_list()
+        self.assertIsNone(self.app.planner["obj"])
+        self.assertEqual(tab.quests_of(cave), [])
+        self.assertEqual(tab.bosses_of(tab.raid_list()[-1])[0]["loot"][0]["id"], 901)
+        tab.dj_fits, tab.dj_later, tab.dj_scored, tab.loot_gains = {}, {}, {}, {}
+        tab.dungeon_state = {"picked": None}
+        tab.loot_search, tab.dj_loot_note = Slot(), Mock()
+        request = LootSearch(tab)
+        with patch("dungeonloot.threading.Thread"), patch("dungeonloot.wowhead") as web, \
+                patch("gearplan.ItemDB", side_effect=FileNotFoundError):
+            web.load_cache.return_value = {"900": {"lines": ["Cloak", "Back", "+4 Intellect"]}}
+            request.run(cave)
+            request.work()
+            self.assertFalse(tab.dj_fits)
+            self.app.callbacks.post.call_args.args[0]()
+        self.assertGreater(tab.dj_fits["Cave"]["Ada"][900], 0)
+        self.assertIsNone(self.app.planner["obj"])
+        self.assertIsNone(tab.loot_search.owner)
+
+    def test_quest_rewards_require_quest_data(self):
+        cave, = self.tab.dungeon_list()
+        journal = dict(cave, fdj=dict(bosses=[], quests=[dict(id=12, name="Trial", faction="Both",
+                       classes=None, reward_items=[{"id": 902}])]))
+        self.assertFalse(self.tab.dungeon_sources(journal, "Ada", set()))
+        path = capabilities.reference(self.addons, "QuestieDB")
+        path.parent.mkdir()
+        path.write_text("## Interface: 16001\n")
+        self.app.planner = {"obj": None}
+        self.assertIsNotNone(self.tab.loot_plan().db)
+        self.assertIn(902, self.tab.dungeon_sources(journal, "Ada", set()))
+        self.assertNotIn(902, self.tab.dungeon_sources(journal, "Ada", {12}))
+        zx = SimpleNamespace(dungeon_quests=lambda *a, **kw: [(12, "ready")],
+                             info=lambda _: dict(name="Trial"), db=SimpleNamespace(rewards_of=lambda _: [902]))
+        self.app.quest_zone_xp.return_value = zx
+        self.assertEqual(set(self.tab.dungeon_sources(cave, "Ada", set())), {900, 902})
+
+    def test_no_sources(self):
+        self.atlas.unlink()
+        self.assertEqual(self.tab.dungeon_list(), [])
+        self.assertIn("AtlasLoot", self.tab.loot_plan().missing)

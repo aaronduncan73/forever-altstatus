@@ -58,6 +58,12 @@ def valid_name(value, allow_default=False):
     return value
 
 
+def author(value):
+    if not isinstance(value, str) or len(value) > 80 or not value.isprintable():
+        raise ValueError("Use up to 80 characters on one line for the author.")
+    return value.strip()
+
+
 def source_credit(label, url):
     if any(not isinstance(s, str) or not s.isprintable() for s in (label, url)):
         raise ValueError("Use a single line for each source field.")

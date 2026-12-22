@@ -504,7 +504,7 @@ class UpgradeSearch:
         self.completed = app.loaded.get("completed")
         self.lockouts = app.loaded.get("lockouts")
         self.recipes, self.prof_rows = app.recipes, app.prof_rows
-        self.source = planner["obj"]
+        self.source = planner["obj"] or planner.get("drops")
         self.catalog = planner.get("catalog")
         self.itemdb = planner.get("itemdb")
         self.itemdb_note = planner.get("itemdb_note", "")
@@ -541,7 +541,7 @@ class UpgradeSearch:
     def prepare(self):
         if self.source is None:
             self.say("Reading AtlasLoot and Questie data...")
-            self.source = gearplan.Planner(self.folder, completed=self.completed, lockouts=self.lockouts)
+            self.source = gearplan.loot_planner(self.folder, self.completed, self.lockouts)
         if self.catalog is None:
             self.catalog = gearplan.crafted_catalog(self.folder)
         if self.itemdb is None:
@@ -563,7 +563,8 @@ class UpgradeSearch:
             itemdb = self.itemdb or None
             found = plan.candidates(self.who, self.row["class"], self.row["race"], self.row["level"],
                                     ahead=self.ahead)
-            self.add_crafted(found, plan, itemdb, self.row["level"], self.ahead)
+            if plan.db is not None:
+                self.add_crafted(found, plan, itemdb, self.row["level"], self.ahead)
             ids = list(found) + list(self.worn.values())
 
             def progress(done, total, item_id):
@@ -606,7 +607,7 @@ class UpgradeSearch:
             self.tab.app.upgrades_finished(self.who)
             return
         if self.tab.planner["obj"] is None:
-            self.tab.planner["obj"] = self.source
+            self.tab.planner["obj" if self.source.db is not None else "drops"] = self.source
         self.tab.planner.update(catalog=self.catalog, itemdb=self.itemdb, itemdb_note=self.itemdb_note)
         self.display(result)
 
@@ -624,6 +625,8 @@ class UpgradeSearch:
         if missing:
             stamp += " (%d items had no stats and were skipped)" % missing
         stamp += self.tab.planner.get("itemdb_note", "")
+        if self.source.db is None:
+            stamp += " (drops only · QuestieDB unavailable)"
         if self.tab.planner.get("obj") and "AtlasLoot" in self.tab.planner["obj"].missing:
             stamp += " (AtlasLoot not found: dungeon drops left out)"
         self.tab.planner["results"][(self.who, self.role, self.ahead)] = (rows, places, stamp)

@@ -27,3 +27,8 @@ VoidQuest (GPL-3.0), https://github.com/aaronduncan73/voidquest/tree/2990f8caa7f
 Generated 2026-11-26 by VoidQuest's planner using Blizzard quest data, its own
 measurements and NorgannonDB by Maro (GPL-3.0, https://github.com/zmarotrix/NorgannonDB).
 The upstream path generator states that it uses no Questie data.
+
+itemquests.json combines needs, starters, given items and repeatable flags
+from ForeverItemQuests.lua with matching titles from ForeverQuests.lua.
+VoidQuest / VoidDev, GPL-3.0 (see LICENSE). Converted by tools/make_itemquests.py.
+https://github.com/aaronduncan73/voidquest/tree/2990f8caa7ff40ef63df23dcef992b9be804341b

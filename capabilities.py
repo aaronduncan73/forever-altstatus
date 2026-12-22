@@ -75,14 +75,15 @@ def rows(addons, data, people, training, required):
         "Record quest history and log out." if quests else "Install Questie with QuestieDB.",
         "companion" if quests and not fas else "" if quests else "QuestieDB",
         lambda n, r: n not in completed)
-    add("Upgrades", quests, "QuestieDB + AtlasLoot" if quests and atlas else
-        "QuestieDB · quest rewards only" if quests else "Needs QuestieDB",
-        "Add AtlasLoot for drops." if quests else "Install Questie with QuestieDB.",
-        "AtlasLootClassic" if quests else "QuestieDB", partial=not atlas)
-    add("Dungeon loot", atlas or journal, "Journal + AtlasLoot" if journal and atlas else
-        "Journal" if journal else "AtlasLoot" if atlas else "Needs Dungeon Journal or AtlasLoot",
-        "Add AtlasLoot for planning." if journal else "Add Dungeon Journal for boss pages.",
-        "AtlasLootClassic" if journal else "ForeverDungeonJournal", partial=not (journal and atlas))
+    drops = "Journal + AtlasLoot" if journal and atlas else "AtlasLoot" if atlas else "Journal"
+    source = "QuestieDB + AtlasLoot" if quests and atlas else "QuestieDB · quest rewards only"
+    if not quests:
+        source = drops + " · instance drops only" if atlas or journal else "Needs QuestieDB"
+    add("Upgrades", quests or atlas or journal, source,
+        "Add AtlasLoot for drops." if quests else "Add QuestieDB for quest rewards.",
+        "AtlasLootClassic" if quests else "QuestieDB", partial=not (quests and atlas))
+    add("Dungeon loot", atlas or journal, drops if atlas or journal else "Needs Dungeon Journal or AtlasLoot",
+        "Install Dungeon Journal or AtlasLoot.", "ForeverDungeonJournal")
     add("Gear sets", bool(gearsets.catalogue()), "Bundled data", "Restore the bundled set catalogue.")
     add("Train now", bool(training), "What's Training" if training.get("installed") else "Bundled lessons",
         "Open the class spellbook with DataStore Spells and log out." if training else "Restore lesson data.",

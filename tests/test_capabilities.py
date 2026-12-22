@@ -25,6 +25,12 @@ class Capabilities(unittest.TestCase):
         return {r.title: r for r in cap.rows(self.home, self.data, self.people,
                                              {"classes": {}}, {"state": "installed"})}
 
+    def test_atlas_only(self):
+        self.install("AtlasLootClassic")
+        self.assertEqual(self.rows()["Dungeon loot"].state, "Ready")
+        self.assertEqual(self.rows()["Upgrades"].state, "Partial")
+        self.assertIn("drops", self.rows()["Upgrades"].source)
+
     def test_all_and_no_auctionator(self):
         for key in (*cap.REFERENCES, "ForeverAltStatus", "Auctionator", "Altoholic"):
             self.install(key)

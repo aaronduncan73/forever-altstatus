@@ -8,6 +8,7 @@ import re
 import recommended
 import strategies
 import threading
+import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 import altgui
 from floorrender import FloorRender
@@ -362,6 +363,8 @@ class DungeonRoutes:
             title = name + " - " + doc["set"]
             filename = re.sub(r"[^\w -]", "", title) + ".strategy.json"
 
+            compatible = tk.BooleanVar(value=False)
+
             def write_file(path):
                 self.check_export_path(path)
                 self.save_strategy()
@@ -372,11 +375,14 @@ class DungeonRoutes:
                     raise ValueError("Strategy changed. Start the export again.")
                 current_doc = dungeonshare.pack(name, own, self.strategy_floors(current),
                                                 include_routes=include and self.main_personal(current))
-                dungeonshare.write(path, current_doc)
+                dungeonshare.write(path, dungeonshare.without_authors(current_doc)
+                                   if compatible.get() else current_doc)
                 self.strategy_bar.cancel()
                 self.dungeon_note.configure(text="Exported " + title)
 
             self.strategy_bar.file_row(os.path.join(altgui.HERE, filename), write_file, export=True)
+            ttk.Checkbutton(self.strategy_bar.row(), variable=compatible,
+                            text="For older versions (omit boss authors)").pack(anchor="w")
         except (OSError, ValueError) as err:
             self.strategy_bar.warn(str(err))
 

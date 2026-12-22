@@ -63,17 +63,27 @@ def folders_for(path, settings):
     return [(account(path), path)]
 
 
+def _lua_signature(entry):
+    try:
+        if entry.name.lower().endswith(".lua") and entry.is_file():
+            info = entry.stat()
+            return entry.name, info.st_size, info.st_mtime_ns
+    except FileNotFoundError:
+        return None
+
+
+def folder_stamp(path):
+    """Metadata only. A disappearing file is absent from this observation."""
+    try:
+        with os.scandir(path) as entries:
+            return tuple(sorted(filter(None, map(_lua_signature, entries))))
+    except OSError:
+        return None
+
+
 def stamp(folders):
-    """Compare each folder separately, even when one PC clock has moved backwards."""
-    result = []
-    for name, path in folders:
-        try:
-            with os.scandir(path) as entries:
-                newest = max((e.stat().st_mtime_ns for e in entries if e.name.endswith(".lua")), default=0)
-        except OSError:
-            newest = 0
-        result.append((name, newest))
-    return tuple(result)
+    """Compare equality, never clock direction, across every account."""
+    return tuple((name, folder_stamp(path)) for name, path in folders)
 
 
 def display(row):

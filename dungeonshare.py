@@ -96,26 +96,7 @@ def validate(doc):
     for key in ("general", "trash"):
         if key in notes:
             _text(notes[key], 65536)
-    bosses = notes.get("bosses", {})
-    if not isinstance(bosses, dict) or len(bosses) > 256:
-        raise ValueError("Invalid boss strategies.")
-    for boss, note in bosses.items():
-        if not _text(boss, 240).strip():
-            raise ValueError("Empty boss name.")
-        if isinstance(note, dict) and version == 3:
-            _object(note, (*strategies.SECTIONS, "source", "slots"))
-            for field, value in note.items():
-                if field == "slots":
-                    strategies.validate_slots(value)
-                elif field == "source":
-                    source = _object(value, ("label", "url"))
-                    strategies.source_credit(source.get("label", ""), source.get("url", ""))
-                else:
-                    _text(value, 65536)
-                    if field == "summary" and value and not value.isprintable():
-                        raise ValueError("The summary must fit on one line.")
-        else:
-            _text(note, 65536)
+    _validate_cards(notes, version)
     routes = doc.get("routes")
     if not isinstance(routes, dict) or len(routes) > 128:
         raise ValueError("Invalid floor routes.")
@@ -255,6 +236,10 @@ def import_set(name, local, doc, floors, target, *, replace=False, include_route
             strategies.create(entry, target, incoming)
     elif replace or not include_routes or not doc["routes"]:
         raise ValueError("This file contains no strategy to import.")
+    return _routes(name, entry, doc, floors, include_routes)
+
+
+def _routes(name, entry, doc, floors, include_routes):
     label = None
     if include_routes and doc["routes"]:
         matches = matching_routes(doc, floors)
@@ -330,3 +315,93 @@ def merge(name, local, doc, floors, replace=False):
         else:
             put("routes", key, route["points"], "floor %d route" % n)
     return result, preview, conflicts
+
+
+def _validate_cards(notes, version):
+    bosses = notes.get("bosses", {})
+    if not isinstance(bosses, dict) or len(bosses) > 256:
+        raise ValueError("Invalid boss strategies.")
+    for boss, note in bosses.items():
+        if not _text(boss, 240).strip():
+            raise ValueError("Empty boss name.")
+        if isinstance(note, dict) and version == 3:
+            _object(note, (*strategies.SECTIONS, "source", "slots", "author"))
+            for field, value in note.items():
+                if field == "slots":
+                    strategies.validate_slots(value)
+                elif field == "author":
+                    strategies.author(value)
+                elif field == "source":
+                    source = _object(value, ("label", "url"))
+                    strategies.source_credit(source.get("label", ""), source.get("url", ""))
+                else:
+                    _text(value, 65536)
+                    if field == "summary" and value and not value.isprintable():
+                        raise ValueError("The summary must fit on one line.")
+        else:
+            _text(note, 65536)
+
+
+def without_authors(doc):
+    """The published v3 reader rejects unknown fields, even optional ones."""
+    result = deepcopy(doc)
+    for value in result["notes"].get("bosses", {}).values():
+        if isinstance(value, dict):
+            value.pop("author", None)
+    return validate(result)
+
+
+def comparisons(data, doc):
+    """Resolve inherited credit before comparing or moving any card."""
+    rows = {}
+    notes = doc["notes"]
+    for boss, value in notes.get("bosses", {}).items():
+        mine = strategies.as_card(data.get("bosses", {}).get(boss))
+        theirs = strategies.as_card(value)
+        if mine and data.get("source") and not mine.get("source"):
+            mine["source"] = data["source"]
+        if theirs and doc.get("source") and not theirs.get("source"):
+            theirs["source"] = doc["source"]
+        if theirs and not theirs.get("source") and data.get("source"):
+            theirs["source"] = {"label": "Uncredited"}
+        if theirs:
+            rows["boss", boss] = mine, theirs
+    for field in ("general", "trash"):
+        if notes.get(field):
+            rows[field, field.title() + " notes"] = data.get(field, ""), notes[field]
+    if doc.get("source"):
+        rows["source", "Set source"] = {"source": data.get("source", {})}, {"source": doc["source"]}
+    return rows
+
+
+def import_selected(name, local, doc, floors, target, take, include_routes=False):
+    validate(doc)
+    if doc["dungeon"] != name:
+        raise ValueError("Wrong instance.")
+    entry = deepcopy(local)
+    strategies.select(name, entry, target)
+    data = strategies.editable(entry)
+    rows = comparisons(data, doc)
+    if not take <= rows.keys():
+        raise ValueError("Unknown comparison choice.")
+    if ("source", "Set source") in take and data.get("source") != doc.get("source"):
+        # Changing inherited set credit must not reattribute retained cards.
+        for boss, value in data.get("bosses", {}).items():
+            card = strategies.as_card(value)
+            if card and not card.get("source"):
+                card["source"] = deepcopy(data.get("source") or {"label": "Uncredited"})
+                data["bosses"][boss] = card
+    for key in take:
+        mine, theirs = rows[key]
+        if mine == theirs:
+            continue
+        field, boss = key
+        if field == "boss":
+            data.setdefault("bosses", {})[boss] = strategies.compact_card(theirs)
+            for night in entry.get("roster", {}).values():
+                night.get(target, {}).pop(boss, None)
+        elif field == "source":
+            data[field] = deepcopy(theirs[field])
+        else:
+            data[field] = theirs
+    return _routes(name, entry, doc, floors, include_routes)

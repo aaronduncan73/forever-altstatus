@@ -3,6 +3,7 @@ import altdata
 from altdata import DIFFICULTY_FG, coin
 import identity
 import profplan
+import disenchant
 import skillup
 import theme
 import tkinter as tk
@@ -347,6 +348,23 @@ class ProfessionsTab:
         """One block per remaining craft. Only scheduled batches spend stock."""
         return PlanSteps(self).run(parts, result, top, level, data)
 
+    def _plan_prices(self, holdings, prof):
+        self.plan_holdings_ids.clear()
+        self.plan_holdings_ids.update(holdings.ids)
+        plan_prices = skillup.load(self.app.game_addons)
+        for key, (item, _price) in plan_prices.get("vendors", {}).items():
+            self.plan_holdings_ids.setdefault(key, item)
+        for item_id, name in self.app.item_names.items():
+            self.plan_holdings_ids.setdefault(str(name).lower(), item_id)
+        # Output IDs can be known from a recipe even if no one holds the
+        # item. Keep link lookups independent of the existing price lookup.
+        self.plan_recipe_ids.clear()
+        for book in self.app.recipes.values():
+            for recipe in (book.get(prof) or {}).get("recipes", ()):
+                if recipe.get("item") and recipe.get("name"):
+                    self.plan_recipe_ids.setdefault(recipe["name"].lower(), recipe["item"])
+        return plan_prices
+
     def open_plan(self, who=None, prof=None, again=False):
         who = who or self.plan_who.get()
         prof = prof or self.plan_prof.get()
@@ -364,20 +382,7 @@ class ProfessionsTab:
         if text is None:
             return
         holdings = self.plan_holdings()
-        self.plan_holdings_ids.clear()
-        self.plan_holdings_ids.update(holdings.ids)
-        plan_prices = skillup.load(self.app.game_addons)
-        for key, (item, _price) in plan_prices.get("vendors", {}).items():
-            self.plan_holdings_ids.setdefault(key, item)
-        for item_id, name in self.app.item_names.items():
-            self.plan_holdings_ids.setdefault(str(name).lower(), item_id)
-        # Output IDs can be known from a recipe even if no one holds the
-        # item. Keep link lookups independent of the existing price lookup.
-        self.plan_recipe_ids.clear()
-        for book in self.app.recipes.values():
-            for recipe in (book.get(prof) or {}).get("recipes", ()):
-                if recipe.get("item") and recipe.get("name"):
-                    self.plan_recipe_ids.setdefault(recipe["name"].lower(), recipe["item"])
+        plan_prices = self._plan_prices(holdings, prof)
         reserves = self.plan_data["data"]["reserves"]
         rank, top = self.app.prof_rows.get(who, {}).get(prof, (0, 0))
         level = (self.app.by_name.get(who) or {}).get("level")
@@ -397,6 +402,8 @@ class ProfessionsTab:
 
         # Plan status next to what the game shows.
         self._plan_status(parts, who, prof, rank, top, start, route)
+        if prof == "Enchanting":
+            self._disenchant(parts, who, reserves, result["steps"])
 
         def jump(heading):
             index = text.search("\n" + heading + "\n", "1.0", stopindex="end")
@@ -618,6 +625,19 @@ class ProfessionsTab:
                 who, prof, target=c))))
             parts.append(("  ", ""))
         parts.append(("\n", ""))
+
+    def _disenchant(self, parts, who, reserves, steps):
+        enabled = disenchant.enabled(self.app.settings)
+
+        def toggle():
+            self.app.settings[disenchant.SETTING] = not enabled
+            self.app.persist_settings()
+            self.open_plan(who, "Enchanting", again=True)
+
+        label = "Hide disenchanting estimate" if enabled else "Show disenchanting estimate"
+        parts.append(("\n" + label + "\n", "link", ("call", toggle)))
+        if enabled:
+            parts.append((disenchant.summary(who, self.app.bags, reserves, steps) + "\n", "dim"))
 
     def _plan_coverage(self, parts, jump, who, result, route):
         def reach(label, sim):

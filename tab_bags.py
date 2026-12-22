@@ -1,5 +1,6 @@
 """Bags controls and actions for one Forever Alt Status window."""
 import errlog
+import inventoryfacts
 import theme
 import tkinter as tk
 from altdata import (
@@ -67,7 +68,7 @@ class BagsTab:
                  "character for their bags, bank and mail. A red Mail count means a letter "
                  "may expire within %d days. Click the count to jump to the mailbox." % MAIL_WARN_DAYS)
         self.app.add_help(self.bag_frame, "Inventory",
-                 "Search by item or mail sender. Highlight fades other slots. Click an item "
+                 "Search by item or mail sender. Safe marks finished or unavailable quest items. Hover for reasons. Click an item "
                  "for details or right-click for Wowhead. Worth uses the last auction scan "
                  "for items only. Mail money is shown separately.")
         self.app.add_help(self.bag_frame, "Mail",
@@ -110,7 +111,7 @@ class BagsTab:
         tk.Label(inv_tools, text="Highlight", bg=theme.BG, fg=theme.DIM).grid(row=0, column=0)
         inv_tools.columnconfigure(1, weight=1)
         self.BAG_FILTERS = ("Everything", "Junk (grey)", "Uncommon and better", "Rare and better",
-                       "Not bound (tradeable)", "Soulbound", "Stacks of 2 or more")
+                       "Not bound (tradeable)", "Soulbound", "Stacks of 2 or more", "Safe to destroy only")
         self.bag_filter = tk.StringVar(value=self.BAG_FILTERS[0])
         self.bag_filter_box = ttk.Combobox(inv_tools, textvariable=self.bag_filter, values=self.BAG_FILTERS,
                                       state="readonly", width=10)
@@ -158,6 +159,7 @@ class BagsTab:
         self.inv_canvas.tag_bind("cell", "<Leave>", lambda e: (self.inv_canvas.configure(cursor=""), self.app.hide_tip()))
 
         self.inv_canvas.bind("<Configure>", self.inv_resized)
+        self.inv_canvas.bind("<Map>", self.draw_inventory)
         self.bag_query.trace_add("write", lambda *_: self.draw_inventory())
         self.bag_filter_box.bind("<<ComboboxSelected>>", lambda e: self.draw_inventory())
 
@@ -432,6 +434,9 @@ class BagsTab:
 
     def draw_cell(self, c, x, y, s, needle, in_mail=False):
         item = s["id"]
+        why = () if in_mail else self.safe.get(item)
+        if self.bag_filter.get() == "Safe to destroy only" and not why:
+            return
         cash = s.get("money", 0)
         name = s["name"]
         match = (not needle or needle in name.lower() or needle in s.get("sender", "").lower())
@@ -461,6 +466,10 @@ class BagsTab:
                 c.create_text(x + self.SLOT_PX - 2 - offset, y + self.SLOT_PX - 1 - offset, anchor="se",
                               text=str(s["count"]), fill=colour, font=(theme.FAMILY, 8, "bold"))
         lines = [name]
+        if why:
+            c.create_rectangle(x + 2, y + 2, x + 30, y + 15, fill="#153c28", outline="")
+            c.create_text(x + 16, y + 8, text="Safe", fill="#bcffce", font=(theme.FAMILY, 8, "bold"))
+            lines.extend(["Safe to destroy", *why, "Based on saved quests · VoidQuest"])
         if in_mail:
             days = s["left"]
             colour = (theme.DIM if days is None else theme.BAD if days < MAIL_WARN_DAYS
@@ -477,22 +486,26 @@ class BagsTab:
             c.create_text(mid, y + self.SLOT_PX + 3, text=mail_time(days), anchor="n",
                           fill=colour if match else theme.FAINT, font=theme.font(-1, True))
         if item:
-            if s["count"] > 1:
-                lines.append("Stack of %d" % s["count"])
-            if s["bound"]:
-                lines.append("Soulbound")
-            price = self.unit_price(item)
-            if price is not None:
-                lines.append("AH: %s each" % theme.money(price) +
-                             (", %s for the stack" % theme.money(price * s["count"])
-                              if s["count"] > 1 else ""))
-            else:
-                lines.append("AH: no price")
-            lines.append("Click for details")
+            self._item_lines(lines, s)
         if not match:
             c.create_rectangle(x, y, x + self.SLOT_PX, y + self.SLOT_PX,
                                fill="#000000", stipple="gray75", outline="")
         self.hit_box(c, x, y, self.SLOT_PX, self.SLOT_PX, item, lines, QUALITY.get(s["quality"], "#ffffff"))
+
+    def _item_lines(self, lines, s):
+        item = s["id"]
+        if s["count"] > 1:
+            lines.append("Stack of %d" % s["count"])
+        if s["bound"]:
+            lines.append("Soulbound")
+        price = self.unit_price(item)
+        if price is not None:
+            lines.append("AH: %s each" % theme.money(price) +
+                         (", %s for the stack" % theme.money(price * s["count"])
+                          if s["count"] > 1 else ""))
+        else:
+            lines.append("AH: no price")
+        lines.append("Click for details")
 
     def quality_order(self, s):
         return (not s["id"], -(s["quality"] or 0), s["name"].lower(), -s["count"])
@@ -597,6 +610,11 @@ class BagsTab:
         c.create_rectangle(x0, y0, x0 + width, y0 + height, outline=theme.BORDER)
         return width, height
 
+    def _safe_items(self, who):
+        if not self.inv_canvas.winfo_ismapped():
+            return {}
+        return inventoryfacts.leftovers(self.app, who, self.draw_inventory)
+
     def draw_inventory(self, _event=None):
         """Wrap whole panels first, then reduce the grid columns on narrow panes."""
         c = self.inv_canvas
@@ -615,6 +633,7 @@ class BagsTab:
             c.configure(scrollregion=(0, 0, 1, 1))
             return
         row = self.app.by_name.get(who) or {}
+        self.safe = self._safe_items(who)
         self.inv_title.configure(text=who, fg=theme.class_colour(row.get("class")))
         b = self.app.bags.get(who)
         cells = self.mailbox(who)
@@ -654,6 +673,9 @@ class BagsTab:
         total = inventory_worth(b, cells, self.bag_prices())
         self.bag_worth.configure(text="Bags, bank and mail worth %s (last Auctionator scan)"
                             % theme.money(total) if total else "")
+        self._inventory_icons(who, b, cells)
+
+    def _inventory_icons(self, who, b, cells):
         groups = b["bag_slots"] + (b["bank_slots"] or []) if b else []
         ids = [s["id"] for slots in groups + [cells or []] for s in slots if s and s["id"]]
         missing = [i for i in dict.fromkeys(ids) if self.bag_icon(i) is None]
