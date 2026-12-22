@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.72.0
 
 - Maps: drag the cyan walk to another path or road and the rest of it is worked out again, with the
   new distance and time and how much longer or shorter it is. Works on the zone map and in Large map.
