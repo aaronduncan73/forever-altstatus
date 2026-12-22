@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.76.0
 
 - Links: dungeon and raid names now open the dungeon. That includes Equipment's Upgrades and Where to go,
   worn items, item details, quests, recipe sources and the entrances on a zone's map.
