@@ -18,8 +18,7 @@ class LegacyPage(ttk.Frame):
         self.state = {}
         self.search = tk.StringVar()
         self.kind = tk.StringVar(value="All kinds")
-        self.hide = tk.BooleanVar()
-        self.show_unlisted = tk.BooleanVar()
+        self.hide, self.show_unlisted = tk.BooleanVar(), tk.BooleanVar()
         self.score = ttk.Label(self, foreground=theme.GOLD, font=theme.font(2, True))
         self.score.pack(fill="x")
         self.info = ttk.Label(self, foreground=theme.DIM, font=theme.font(-1))
@@ -36,7 +35,8 @@ class LegacyPage(ttk.Frame):
         self.only = ttk.Checkbutton(filters, text="Show unlisted", variable=self.show_unlisted)
         ttk.Combobox(filters, textvariable=self.kind, state="readonly", width=23,
                      values=("All kinds", *legacy.GROUPS)).pack(side="right", padx=5)
-        ttk.Entry(filters, textvariable=self.search, width=8).pack(side="left", padx=6, fill="x", expand=True)
+        self.find = ttk.Entry(filters, textvariable=self.search, width=8)
+        self.find.pack(side="left", padx=6, fill="x", expand=True)
         self.split = ttk.Panedwindow(self, orient="horizontal")
         self.split.pack(fill="both", expand=True)
         left, self.right = ttk.Frame(self.split, width=1), ttk.Frame(self.split, width=1)

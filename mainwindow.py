@@ -19,6 +19,7 @@ import identity
 import tabpark
 from altdata import load_all, newest_logout
 from details import quest_record
+from helppanel import HelpPanel
 
 
 class MainWindow:
@@ -132,18 +133,10 @@ class MainWindow:
             e, [self.status.cget("text")] + list(self.status_detail["lines"])))
         self.status.bind("<Leave>", hide_tip)
 
-        # How each tab works, shown by hovering the gold "?" in the toolbar
-        # rather than written under every table.
-        self.tab_help = {}
-
-        self.app.add_help = self.add_help
-
-        self.KEYS_HELP = ["", "Keys", "F5 re-read the saved files  ·  Ctrl+1 to Ctrl+9 switch tabs",
-                     "Ctrl+K search everything  ·  Ctrl+F search items  ·  Ctrl+C copy rows",
-                     "Escape close the details panel  ·  Alt+Left back in it"]
-
-        widgets.help_button(self.toolbar, tooltip, self.current_help, self.current_title).pack(
-            side="right", padx=(0, 10), ipady=3)
+        self.help = HelpPanel(self.app, self)
+        help_button = ttk.Button(self.toolbar, text="?  Help", width=0, command=self.help.toggle)
+        help_button.pack(side="right", padx=(0, 10))
+        bind_tip(help_button, ["What this page is for and what you can do here (F1)."])
 
     def _build_selection(self):
         STALE_SECONDS = 7 * 24 * 3600        # a week since logout: data may be old
@@ -220,6 +213,7 @@ class MainWindow:
         for tab in (self.characters, self.equipment, self.zones, self.dungeons, self.professions,
                     self.reputation, self.bags, self.items, self.market, self.legacy):
             tab.bind_navigation(nav)
+        self.help.follow()
         self.build_picker()
 
     def _build_data_menu(self):
@@ -291,7 +285,7 @@ class MainWindow:
 
     def _build_help_menu(self):
         import helpui
-        self.help_menu, self.open_setup_check = helpui.build(self.app, self.notebook)
+        self.help_menu, self.open_setup_check = helpui.build(self.app, self.notebook, self.help.toggle)
 
         import artworkui
         artworkui.build(self.app, self.notebook)
@@ -437,24 +431,6 @@ class MainWindow:
         win.bind("<Escape>", lambda e: win.destroy())
         theme.window_chrome(win)
         return win
-
-    def add_help(self, frame, section, text):
-        lines = self.tab_help.setdefault(str(frame), [])
-        if lines:
-            lines.append("")
-        if section:
-            lines.append(section)
-        lines += widgets.wrap(text, 78)
-
-    def current_help(self):
-        lines = self.tab_help.get(self.notebook.select(), [])
-        return lines + self.KEYS_HELP if lines else []
-
-    def current_title(self):
-        try:
-            return "How the %s tab works" % self.notebook.tab(self.notebook.select(), "text")
-        except tk.TclError:
-            return "How this tab works"
 
     def reveal_owner(self, owner):
         who = owner if owner in self.shown else self.owner_of(owner)
@@ -755,7 +731,7 @@ class MainWindow:
             elif key[0] in ("levelling", "outdoor"):
                 self.app.nav["stack"].pop()
                 reopen()
-            elif key[0] in ("world", "setup"):
+            elif key[0] in ("world", "setup", "help"):
                 reopen()
             elif key[0] in ("sets", "char", "next", "fast", "prep", "training", "trainer", "recipe_source", "rank", "reputation"):
                 # A logout may change both standings and learned ranks.

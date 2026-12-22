@@ -362,8 +362,14 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
 Click an upgrade, a place, a quest or an item and its details open in a panel on the
 right of the window. Follow
 the links in it, use **‹** to go back, and **✕** or Escape to close it. Right-click a row
-in any table for what you can do with it (and to copy it), and hover the gold **?** beside
-Refresh for how the tab you're on works. Picking a character on one tab also picks them
+in any table for what you can do with it (and to copy it).
+
+Press **? Help** beside Refresh, or F1, for help with the page you're on. It says what the page
+is for and lists a few things to do there. Press one and it opens, or a gold outline shows you
+the control to use. The help changes as you move between tabs and pages. **More about this tab**
+has the full description. Press F1 again or Escape to close it.
+
+Picking a character on one tab also picks them
 on every other tab that shows one character (Everyone shown stays on its own tab), and the
 program remembers who you picked when it closes; double-click a character on the Characters
 tab to jump to their equipment.
@@ -615,6 +621,7 @@ builds them.
 | `legacy.py`, `legacyui.py`, `legacydata.py` | Account Legacy, suggestions, display and offline catalogue reader. |
 | `tools/make_legacy.py`, `data/legacy/` | Generates the reward catalogue and companion ID lists. See NOTICE.txt for the pinned source. |
 | `recordedwalks.py`, `bundledjourneys.py`, `tools/make_journeys.py` | Walks recorded in game, the walked journeys that come with the program, and the review that lets them in. |
+| `helppanel.py`, `helptopics.py` | Help for the page on show: the panel, and the words and tasks for each page. |
 | `flightlog.py` | Your own flights from the companion addon, kept in a private file, and what they add up to. |
 | `flighttimes.py`, `flightsui.py`, `tools/update_flights.py` | Flight times from your own flights or an installed InFlight, compared, chosen and kept in a private file. |
 | `zonestory.py` | Story and camps: why a zone fits, its quest chains and its monsters' levels, from the quest data. |

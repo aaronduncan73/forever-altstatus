@@ -71,10 +71,10 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         dungeon_bar.pack(side="top", fill="x", pady=(4, 2))
         self.dungeon_only = tk.BooleanVar(value=True)
 
-        ttk.Button(dungeon_bar, text="Export notes + route…", command=lambda: self.export_strategy()).pack(side="right")
+        self.export_button = ttk.Button(dungeon_bar, text="Export notes + route…", command=lambda: self.export_strategy())
+        self.export_button.pack(side="right")
         ttk.Button(dungeon_bar, text="Import notes + route…", command=lambda: self.import_strategy()).pack(side="right", padx=6)
-        entrance = widgets.map_button(dungeon_bar, "Entrance map", lambda: self.app.open_outdoor(
-            instance=(self.picked_entry() or {}).get("name"), follow="instance"))
+        entrance = widgets.map_button(dungeon_bar, "Entrance map", self.open_entrance)
         entrance.pack(side="left")
         self.app.bind_tip(entrance, ["Where the entrance is, with directions for the selected character."])
         self.dungeon_note = ttk.Label(dungeon_bar, anchor="w", padding=(6, 0))
@@ -266,7 +266,8 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
                                 "Otherwise they follow list order and may double back."])
 
     def _build_map_tools(self):
-        ttk.Button(self.variant_bar, text="New route", width=0, command=lambda: self.choose_variant(True)).pack(side="left", padx=6)
+        self.new_route = ttk.Button(self.variant_bar, text="New route", width=0, command=lambda: self.choose_variant(True))
+        self.new_route.pack(side="left", padx=6)
         self.variant_pick.bind("<<ComboboxSelected>>", lambda _: self.choose_variant())
         ttk.Button(self.variant_bar, text="Import route…", width=0, command=lambda: self.exchange_route(False)).pack(side="left")
         self.route_export = ttk.Button(self.variant_bar, text="Export route…", width=0, command=lambda: self.exchange_route(True))
@@ -716,6 +717,9 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.dj_pages.select(self.dj_map_page if large else self.prep_box)
         if large:
             self.app.callbacks.after_idle(self.enlarge_floor, entry["name"])
+
+    def open_entrance(self):
+        self.app.open_outdoor(instance=(self.picked_entry() or {}).get("name"), follow="instance")
 
     def enlarge_floor(self, name):
         # The shared canvas may still contain the previous instance until mapped.

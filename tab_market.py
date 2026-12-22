@@ -158,7 +158,8 @@ class MarketTab(MarketChart):
         self.market_box.pack(side="left")
         ttk.Label(market_bar, text="Find:", padding=(14, 6, 4, 6)).pack(side="left")
         self.market_query = tk.StringVar()
-        ttk.Entry(market_bar, textvariable=self.market_query, width=30).pack(side="left")
+        self.market_find = ttk.Entry(market_bar, textvariable=self.market_query, width=30)
+        self.market_find.pack(side="left")
         self.market_profitable = tk.BooleanVar(value=False)
         self.market_tick = ttk.Checkbutton(market_bar, text="Only profitable",
                                       variable=self.market_profitable,

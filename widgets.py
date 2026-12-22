@@ -473,29 +473,3 @@ def map_button(parent, text, command=None, **options):
     """A button that opens or enlarges a map: the same colour and picture everywhere."""
     return ttk.Button(parent, text=" " + text, command=command, style="Map.TButton", compound="left",
                       image=theme.map_picture(parent), **options)
-
-
-def help_button(parent, tooltip, lines, title="How this tab works"):
-    """A small gold "?" that shows an explanation on hover, so it doesn't
-    take a row of the window. lines (and title) may be callables, read
-    each time, so one button can explain whichever tab is showing."""
-    label = tk.Label(parent, text="?", fg=theme.BG, bg=theme.GOLD, width=2,
-                     font=theme.font(0, True), cursor="question_arrow")
-
-    def show(event):
-        head = title() if callable(title) else title
-        body = lines() if callable(lines) else lines
-        if body:
-            tooltip.show(event, [head] + list(body), theme.GOLD)
-    label.bind("<Enter>", show)
-    label.bind("<Leave>", tooltip.hide)
-    return label
-
-
-def wrap(text, width=70):
-    """Tooltip lines from a paragraph."""
-    import textwrap
-    out = []
-    for para in text.split("\n"):
-        out += textwrap.wrap(para, width) or [""]
-    return out

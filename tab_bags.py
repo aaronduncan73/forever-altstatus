@@ -100,9 +100,9 @@ class BagsTab:
     def _build_inventory(self):
         self.inv_title.pack(side="left")
         self.bag_query = tk.StringVar()
-        bag_search = tk.Entry(self.inv_top, textvariable=self.bag_query, width=8, bg=theme.PANEL,
+        self.bag_search = tk.Entry(self.inv_top, textvariable=self.bag_query, width=8, bg=theme.PANEL,
                               fg=theme.TEXT, insertbackground=theme.TEXT, relief="flat")
-        bag_search.pack(side="right", ipady=3, fill="x", expand=True)
+        self.bag_search.pack(side="right", ipady=3, fill="x", expand=True)
         tk.Label(self.inv_top, text="Search", bg=theme.BG, fg=theme.DIM).pack(side="right", padx=6)
         self.fetch_btn = ttk.Button(self.inv_box, text="Fetch icons")
         inv_tools = tk.Frame(self.inv_box, bg=theme.BG)

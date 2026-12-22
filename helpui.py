@@ -22,8 +22,8 @@ import altgui
 class HelpMenu:
     """Own the controls and callbacks for one window instance."""
 
-    def __init__(self, app, notebook):
-        self.app = app
+    def __init__(self, app, notebook, toggle_page):
+        self.app, self.toggle_page = app, toggle_page
         self.notebook = notebook
 
     def build(self):
@@ -47,8 +47,12 @@ class HelpMenu:
     def _build_checks(self):
         self.app.callbacks.after(8000, self.startup_update_check, name="updates")
 
+        self.app.commands.menu(self.help_menu, "help", label="Help for this page", accelerator="F1", keys=("<F1>",),
+                               aliases=("how", "what can i do"), command=self.toggle_page)
+        self.help_menu.add_separator()
         self.app.commands.menu(self.help_menu, "update", label="Check for updates", command=self.check_updates)
         self.app.commands.menu(self.help_menu, "download", label="Open the download page", command=self.open_repo)
+        self.download_index = self.help_menu.index("end")
 
         self.app.commands.menu(self.help_menu, "errors", label="Open the error log", command=self.open_error_log)
 
@@ -145,10 +149,10 @@ class HelpMenu:
                 return
             if self.version_tuple(latest) > self.version_tuple(theme.VERSION):
                 self.update.update(latest=latest, setup=setup, page=page)
-                self.help_menu.entryconfigure(1, label="Update to version %s" % latest
+                self.help_menu.entryconfigure(self.download_index, label="Update to version %s" % latest
                                          if self.INSTALLED and setup else
                                          "Open the download page (%s is out)" % latest)
-                self.app.commands.actions["download"].label = self.help_menu.entrycget(1, "label")
+                self.app.commands.actions["download"].label = self.help_menu.entrycget(self.download_index, "label")
                 # A version skipped from the bar stays quiet at startup;
                 # asking from the Help menu always shows it.
                 if quiet and self.app.settings.get("skip_version") == latest:
@@ -486,5 +490,5 @@ class HelpMenu:
             text.insert("end", "    %s: %s\n" % (name, "; ".join(parts)), "dim")
 
 
-def build(app, notebook):
-    return HelpMenu(app, notebook).build()
+def build(app, notebook, toggle_page):
+    return HelpMenu(app, notebook, toggle_page).build()

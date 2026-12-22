@@ -1,5 +1,15 @@
 # What's new
 
+## Unreleased
+
+- Help: the yellow ? is now a **? Help** button, and F1 opens it too. It explains the page you're on, such
+  as Dungeons > Loot, instead of the whole tab at once.
+- Help: each page lists a few things you can do there. Press one and it opens, or a gold outline shows you
+  the control to use.
+- Help: while it is open, it changes as you move between tabs and pages.
+- Help: the full description of each tab is still there under More about this tab, and so are the keyboard
+  shortcuts.
+
 ## 1.77.0
 
 - Links: an item's window now shows its usual auction price and who can make it. It links to the Market,
