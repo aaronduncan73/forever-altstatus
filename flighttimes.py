@@ -1,6 +1,6 @@
-"""Flight times measured by the InFlight addon, kept in a private file on this computer.
+"""Flight times measured by you or the InFlight addon, kept in a private file on this computer.
 
-`check` compares an installed InFlight with the times in use and changes nothing. `save`
+`check` compares them with the times in use and changes nothing. `save`
 stores what can be trusted. The planner reads only that file, so InFlight stays optional.
 InFlight's Lua is read as data and never run. Its times are for a flight without speed
 perks, without the time it takes to board.
@@ -41,6 +41,7 @@ class Row:
     estimated: bool     # whether that is only a guess
     pace: float         # yards a second InFlight's time works out to
     advice: str
+    flown: str = ""     # your own timed flights in words, when they are the source
 
     @property
     def key(self):
@@ -48,6 +49,9 @@ class Row:
 
     @property
     def reason(self):
+        if self.flown:
+            odd = not PACE[0] <= self.pace <= PACE[1]
+            return "Yours: " + self.flown + (" (unusual speed)" if odd else "")
         if self.advice == REVIEW:
             return ("An unusual speed for this distance" if not PACE[0] <= self.pace <= PACE[1] else
                     "Differs from a measured time")
@@ -63,6 +67,7 @@ class Report:
     longer: int = 0         # whole journeys through several flight points, never used as one flight
     unknown: int = 0        # flight points the map doesn't have
     rejected: int = 0       # times that can't be right
+    missing: str = ""       # why InFlight couldn't be read, when your own flights were
 
 
 def table(text, name):
@@ -132,9 +137,25 @@ def advise(seconds, source, current, estimated, pace):
     return USE if estimated or source == MINE else REVIEW
 
 
-def check(om, addon, saved=None):
-    """Compare with the times in use. `om` is a travel.OpenMap. Nothing is written."""
-    found, report = collect(Path(addon), saved)
+def advise_flown(times, current, estimated, pace):
+    """One clean flight beats an estimate. A measured time takes two that say otherwise."""
+    advice = advise(times.seconds, MINE, current, estimated, pace)
+    return REVIEW if advice == USE and not estimated and len(times.samples) < 2 else advice
+
+
+def check(om, addon, saved=None, flown=None):
+    """Compare with the times in use. `om` is a travel.OpenMap. Nothing is written.
+
+    `flown` is flightlog.summarise's routes. Your own flights come before InFlight's times.
+    """
+    flown = {(t.side, t.start, t.end): t for t in (flown or {}).values() if not t.via}
+    try:
+        found, report = collect(Path(addon), saved)
+    except Unsupported as err:
+        if not flown:
+            raise
+        found, report = {}, Report(missing=str(err))
+    found.update((key, (t.seconds, MINE)) for key, t in flown.items())
     direct = {(a, b): length for a, b, length, _ in om.paths}
     for (side, start, end), (seconds, source) in sorted(found.items()):
         if start not in om.nodes or end not in om.nodes:
@@ -144,8 +165,10 @@ def check(om, addon, saved=None):
         elif om.nodes[start][4] & om.nodes[end][4] & side:
             length = direct[start, end]
             current, estimated = om.times.get((start, end), (length/30, True))
-            row = Row(side, start, end, seconds, source, current, estimated, length/seconds,
-                      advise(seconds, source, current, estimated, length/seconds))
+            mine, pace = flown.get((side, start, end)), length/seconds
+            row = Row(side, start, end, seconds, source, current, estimated, pace,
+                      advise_flown(mine, current, estimated, pace) if mine else
+                      advise(seconds, source, current, estimated, pace), mine.words if mine else "")
             if row.advice == SAME:
                 report.agree += 1
             else:
@@ -195,18 +218,24 @@ def load():
     return _load(PATH, found) if found else {}
 
 
-def document(report, choices):
-    """What to store. `choices` are the player's own yes or no, and outlast every update."""
-    used = {r.key: r.seconds for r in report.rows if choices.get(r.key, r.advice == USE)}
-    return dict(version=1, source=dict(addon="InFlight", version=report.version, sha256=report.digest),
+def document(report, choices, before=None):
+    """What to store. `choices` are the player's own yes or no, and outlast every update.
+    Without InFlight, the times it gave `before` stay as they are."""
+    listed = {r.key for r in report.rows}
+    used = {k: v for k, v in (before or {}).get("times", {}).items() if report.missing and k not in listed}
+    used |= {r.key: r.seconds for r in report.rows if choices.get(r.key, r.advice == USE)}
+    source = (before or {}).get("source", {}) if report.missing else dict(
+        addon="InFlight", version=report.version, sha256=report.digest)
+    return dict(version=1, source=source,
                 times=used, choices=dict(sorted(choices.items())))
 
 
 def save(report, choices, path=None):
     """Store the times. False when nothing had to change."""
     path = path or PATH
-    data = document(report, choices)
-    if stamp(path) and stored(path) == data:
+    before = stored(path)
+    data = document(report, choices, before)
+    if stamp(path) and before == data:
         return False
     safefile.replace_json(path, data, valid)
     return True

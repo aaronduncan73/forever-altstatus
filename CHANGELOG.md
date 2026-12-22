@@ -1,5 +1,15 @@
 # What's new
 
+## Unreleased
+
+- Flights: the companion addon (1.14.0) times every flight you take, from take-off to landing. A flight you
+  end early, or that a loading screen, a summons or a reload breaks, is left out. Type /fas flights
+  off to stop it.
+- Flights: Data > Flight times has a new page, What to time next. It lists the routes that only have an
+  estimate and that your character can fly, with your own flights, their usual time and spread.
+- Flights: your own times appear on the Times to use page, ahead of InFlight's, and the planner uses
+  them once you press Save. InFlight is no longer needed for this. The Frequent Flier perk is allowed for.
+
 ## 1.74.0
 
 - Maps: outdoor maps grey out the areas the character hasn't explored, and a line above the map says how

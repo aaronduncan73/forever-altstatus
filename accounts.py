@@ -6,6 +6,7 @@ import threading
 
 import altdata
 import altstatus
+import flightlog
 from forever_altstatus.market.prices import market, merge_vendors
 
 COMBINED = "combined"
@@ -189,6 +190,7 @@ def merge(parts, mtimes):
             state["_labels"] = names
             state["_local"] = local
         out["legacies"][name] = state
+    out["flights"] = flightlog.combine([data.get("flights") for _, data in parts])
     professions = set(out["prof_names"])
     out["prof_names"] = sorted(professions.difference(altdata.SECONDARY))
     out["prof_names"].extend(p for p in altdata.SECONDARY if p in professions)

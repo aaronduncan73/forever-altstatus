@@ -107,8 +107,9 @@ To install it by hand, copy `addon\ForeverAltStatus` into
 `...\Interface\AddOns\ForeverAltStatus\ForeverAltStatus.toc`. In game there's little to
 do: log each character in once (for weapon skills), open each of their profession windows
 once (for recipes), open a flight master's map once on each continent (for the flight
-points they know), and visit vendors as you normally would (for prices). `/fas` says what
-it has recorded. It replaces the older VendorPrices addon, whose saved prices are still
+points they know), and visit vendors as you normally would (for prices). It also times each
+whole flight you take. **Data > Flight times** shows them and which routes still need one;
+`/fas flights off` stops the timing. `/fas` says what it has recorded. It replaces the older VendorPrices addon, whose saved prices are still
 read, so VendorPrices can be removed.
 
 ## Internet (optional)
@@ -502,7 +503,7 @@ Saved routes live in the notes file.
   character and realm names are taken out of both.
 - The files these tools create (`sv-path.txt`, `altstatus-settings.json`, `gear-roles.json`, `wowhead-cache.json`,
   `foreverbuilds-db.json.gz`, `wowhead-spells-cache.json`, `icons\`, `ForeverAltStatus.ico`, `altstatus-error.log`, `stat-weights.json`,
-  `dungeon-notes.json`, `profession-plan.json`, `dungeon-maps\`) are personal or caches, and `.gitignore` keeps
+  `dungeon-notes.json`, `profession-plan.json`, `flight-times.json`, `flight-log.json`, `dungeon-maps\`) are personal or caches, and `.gitignore` keeps
   them out of git.
 
 ## Running from source
@@ -607,7 +608,8 @@ builds them.
 | `worldmap.py` | The World map. |
 | `legacy.py`, `legacyui.py`, `legacydata.py` | Account Legacy, suggestions, display and offline catalogue reader. |
 | `tools/make_legacy.py`, `data/legacy/` | Generates the reward catalogue and companion ID lists. See NOTICE.txt for the pinned source. |
-| `flighttimes.py`, `flightsui.py`, `tools/update_flights.py` | Flight times from an installed InFlight, compared, chosen and kept in a private file. |
+| `flightlog.py` | Your own flights from the companion addon, kept in a private file, and what they add up to. |
+| `flighttimes.py`, `flightsui.py`, `tools/update_flights.py` | Flight times from your own flights or an installed InFlight, compared, chosen and kept in a private file. |
 | `zonestory.py` | Story and camps: why a zone fits, its quest chains and its monsters' levels, from Questie. |
 | `voidquest.py` | Reputation unlocks and Spells to train, from the bundled VoidQuest data. |
 | `companion.py` | Installs and updates the companion addon. |

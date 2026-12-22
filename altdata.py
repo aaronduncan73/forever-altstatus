@@ -18,8 +18,7 @@ Sources:
     Skillet.lua                profession ranks, only for a character
                                AltsForever has never seen
     Syndicator.lua             bag/bank/mail contents and item names
-    VendorPrices.lua           what vendors charge (the older addon that
-                               ForeverAltStatus replaced; still read)
+    VendorPrices.lua           what vendors charge (ForeverAltStatus's predecessor)
     Skillet's LibPeriodicTable which reagents vendors sell (read from the
                                addon folder, Interface/AddOns/Skillet)
     Auctionator.lua            prices                           (Auctionator CBOR)
@@ -33,9 +32,10 @@ from functools import lru_cache
 
 import altstatus
 import errlog
+import flightlog
 import inventory                                # noqa: E402
 import luasv
-from forever_altstatus.saved.reader import ChangedInput, FolderReader, revision
+from forever_altstatus.saved.reader import ChangedInput, FolderReader, revision, array_values as _as_list, values as _vals
 from forever_altstatus.market import auctionator, prices
 from forever_altstatus.market.profit import above_vendor as above_vendor, crafting_profit as crafting_profit
 # Public collector API retained for report callers.
@@ -44,7 +44,6 @@ from forever_altstatus.market.prices import (
     price_basis as price_basis, price_change as price_change, turnover as turnover,
     usual_price as usual_price, vendor_sell_prices as vendor_sell_prices,
 )
-from forever_altstatus.saved.reader import array_values as _as_list, values as _vals
 from forever_altstatus.professions import catalogue, recipes as recipe_rules
 import theme
 
@@ -1357,6 +1356,7 @@ def _load_all(sv_dir, catalogues):
         "levels": collect_levels(fas, label=label),
         "positions": collect_positions(fas, label=label),
         "taxi": collect_taxi(fas, label=label),
+        "flights": flightlog.collect(fas),
         "legacy": legacy_snapshot(sv_dir, fas, af, label=label),
         "journeys": collect_journeys(sv_dir, questie, label=label),
         "mail": mail,

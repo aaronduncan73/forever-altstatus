@@ -6,6 +6,7 @@
 --   * observed Legacy progress, profession highs and readable Legacy allocations
 --   * which quests in the log have their objectives done
 --   * which flight points it knows (when you open a flight master's map)
+--   * how long each whole flight takes, from take-off to landing (/fas flights off stops it)
 --   * weapon, armour and Defense skills (when you log in and when they change)
 --   * professions and every learned recipe, with its reagents, colour and
 --     what it makes (when you open a profession window)
@@ -24,6 +25,10 @@
 --            (each vendor's own last price; vendor key = NPC ID, else "name|zone")
 --   categories = { [categoryID] = { name, order } },
 --   trainers = { [profession] = { [recipe name] = { item, skill, cost, seen } } },
+--   flights = { off, dropped = oldest rows let go when full, skipped = { [reason] = count },
+--       rows = { { at = landing time(), from, to = node IDs, hops, via = { node IDs between },
+--                  seconds in the air, side (1 Alliance, 2 Horde), flier = perk bought or nil when
+--                  unknown, build, land = { map, x, y } }, ... } },   -- no character is named
 --   chars = { ["First Last"] = {
 --       class, level, seen, pos = { map, x, y, at, instance }, posOutside,
 --       played = seconds played in all, playedLevel = at this level,
@@ -43,6 +48,7 @@
 -- }
 --
 -- /fas            what is recorded
+-- /fas flights on | off   whether flights are timed
 -- /fas 2678       what a vendor charges for one item ID
 
 local frame = CreateFrame("Frame")
@@ -1082,7 +1088,137 @@ local function SaveRaids()
     if c then c.raidLockouts = rows end
 end
 
+---------------------------------------------------------------------------
+-- Flight times. The clock runs from the moment the game says the player is on
+-- a taxi until it says they are not. Only whole flights are kept: one ended
+-- early, or broken by a loading screen, a summons or a reload, is only counted.
+-- The desktop program checks that the landing was at the destination.
+---------------------------------------------------------------------------
+local Flights = { LIMIT = 500, FLIER = 110300, BOARDING = 10, STEP = 0.2 }
+
+function Flights.Store()
+    local db = DB()
+    if type(db.flights) ~= "table" then db.flights = {} end
+    local store = db.flights
+    if type(store.rows) ~= "table" then store.rows = {} end
+    if type(store.skipped) ~= "table" then store.skipped = {} end
+    return store
+end
+
+-- The open flight map: where the player stands, and what each slot leads to.
+function Flights.ReadMap()
+    if not (C_TaxiMap and C_TaxiMap.GetAllTaxiNodes and GetTaxiMapID) then return end
+    local nodes = Safe(C_TaxiMap.GetAllTaxiNodes, Num(Safe(GetTaxiMapID)) or 0)
+    if type(nodes) ~= "table" then return end
+    local current = Enum and Enum.FlightPathState and Enum.FlightPathState.Current or 0
+    local map = { slots = {}, routes = {} }
+    for _, node in ipairs(nodes) do
+        local id, slot = Num(node.nodeID), Num(node.slotIndex)
+        if id and slot then map.slots[slot] = id end
+        if id and Num(node.state) == current then map.from = id end
+    end
+    for slot in pairs(map.slots) do
+        local hops = Num(Safe(GetNumRoutes, slot))
+        if hops and hops > 0 then
+            local via = {}
+            for hop = 2, hops do
+                via[hop - 1] = map.slots[Num(Safe(TaxiGetNodeSlot, slot, hop, true)) or false]
+            end
+            map.routes[slot] = { hops = hops, via = #via == hops - 1 and via or nil }
+        end
+    end
+    return map.from and map
+end
+
+function Flights.Stop(reason)
+    local flight = Flights.current
+    if not flight then return end
+    Flights.current = nil
+    if flight.ticker then flight.ticker:Cancel() end
+    if reason and flight.start then
+        local skipped = Flights.Store().skipped
+        skipped[reason] = (skipped[reason] or 0) + 1
+    end
+end
+
+function Flights.Land()
+    local flight = Flights.current
+    local seconds = GetTime() - flight.start
+    if flight.broken or seconds < 5 or seconds > 3600 then
+        return Flights.Stop(flight.broken or "length")
+    end
+    Flights.Stop()
+    local row = { at = time(), from = flight.from, to = flight.to, hops = flight.hops, via = flight.via,
+                  seconds = math.floor(seconds * 10 + 0.5) / 10, side = flight.side,
+                  flier = flight.flier, build = flight.build }
+    local id = C_Map and C_Map.GetBestMapForUnit and Num(Safe(C_Map.GetBestMapForUnit, "player"))
+    local ok, x, y = pcall(MapXY, id)
+    if ok and x then
+        row.land = { map = id, x = math.floor(x * 1e4 + 0.5) / 1e4, y = math.floor(y * 1e4 + 0.5) / 1e4 }
+    end
+    local store = Flights.Store()
+    store.rows[#store.rows + 1] = row
+    while #store.rows > Flights.LIMIT do
+        table.remove(store.rows, 1)
+        store.dropped = (Num(store.dropped) or 0) + 1
+    end
+end
+
+function Flights.Tick()
+    local flight = Flights.current
+    if not flight then return end
+    local flying = Safe(UnitOnTaxi, "player") == true
+    if flight.start then
+        if not flying then Flights.Land() end
+    elseif flying then
+        flight.start = GetTime()
+    elseif GetTime() - flight.asked > Flights.BOARDING then
+        Flights.Stop()                          -- the flight was never taken
+    end
+end
+
+-- Runs after the game's own TakeTaxiNode. It never changes what that does.
+function Flights.Take(slot)
+    Flights.Stop()
+    slot = Num(slot)
+    if not slot or Flights.Store().off or not (UnitOnTaxi and C_Timer and C_Timer.NewTicker) then return end
+    local map = Flights.ReadMap()
+    if not (map and map.slots[slot]) then map = Flights.map end
+    local to = map and map.slots[slot]
+    if not to or to == map.from then return end
+    local c, faction = Me(), Safe(UnitFactionGroup, "player")
+    local flight = { from = map.from, to = to, asked = GetTime(),
+                     side = faction == "Alliance" and 1 or faction == "Horde" and 2 or nil }
+    local route = map.routes[slot]
+    if route then flight.hops, flight.via = route.hops, route.via end
+    if c and type(c.legacySpent) == "table" then
+        flight.flier = (Num(c.legacySpent[Flights.FLIER]) or 0) > 0
+    end
+    local ok, version, build = pcall(GetBuildInfo)
+    if ok and Str(version) then flight.build = version .. (Str(build) and "." .. build or "") end
+    Flights.current = flight
+    flight.ticker = C_Timer.NewTicker(Flights.STEP, function() pcall(Flights.Tick) end)
+end
+
+function Flights.Break(reason)
+    if Flights.current then Flights.current.broken = Flights.current.broken or reason end
+end
+
+if hooksecurefunc then
+    if TakeTaxiNode then
+        pcall(hooksecurefunc, "TakeTaxiNode", function(slot) pcall(Flights.Take, slot) end)
+    end
+    if TaxiRequestEarlyLanding then
+        pcall(hooksecurefunc, "TaxiRequestEarlyLanding", function() Flights.Break("early") end)
+    end
+    if C_SummonInfo and C_SummonInfo.ConfirmSummon then
+        pcall(hooksecurefunc, C_SummonInfo, "ConfirmSummon", function() Flights.Break("teleport") end)
+    end
+end
+
 local handlers = {
+    PLAYER_LEAVING_WORLD = function() Flights.Break("loading") end,
+    PLAYER_CONTROL_GAINED = function() pcall(Flights.Tick) end,
     UPDATE_INSTANCE_INFO = function() pcall(SaveRaids) end,
     ACHIEVEMENT_EARNED = QueueLegacy,
     CRITERIA_UPDATE = QueueLegacy,
@@ -1106,7 +1242,11 @@ local handlers = {
     end,
     LOOT_OPENED = function() pcall(ObjectLoot) end,
     QUEST_LOG_UPDATE = function() Soon("quests", ScanQuests, 3) end,
-    TAXIMAP_OPENED = function() Soon("taxi", function() pcall(ScanTaxi) end, 0.2) end,
+    TAXIMAP_OPENED = function()
+        local ok, map = pcall(Flights.ReadMap)
+        Flights.map = ok and map or nil
+        Soon("taxi", function() pcall(ScanTaxi) end, 0.2)
+    end,
     TIME_PLAYED_MSG = TimePlayed,
     PLAYER_LEVEL_UP = LevelUp,
     PLAYER_ENTERING_WORLD = EnterWorld,
@@ -1121,6 +1261,7 @@ local handlers = {
         end
     end,
     PLAYER_LOGOUT = function()
+        pcall(Flights.Stop, "reload")
         pcall(SavePosition)
         SavePlayed()
     end,
@@ -1152,7 +1293,13 @@ SLASH_FOREVERALTSTATUS1 = "/fas"
 SLASH_FOREVERALTSTATUS2 = "/foreveraltstatus"
 SlashCmdList.FOREVERALTSTATUS = function(msg)
     local command = (msg or ""):lower()
-    if command == "debug off" then
+    if command == "flights on" or command == "flights off" then
+        local off = command == "flights off"
+        Flights.Store().off = off or nil
+        if off then Flights.Stop() end
+        Print(off and "Flights are not timed. The ones already recorded are kept." or "Flights are timed.")
+        return
+    elseif command == "debug off" then
         vendorStats = nil
         Print("Vendor counters off")
         return
@@ -1204,6 +1351,8 @@ SlashCmdList.FOREVERALTSTATUS = function(msg)
         .. "This character: %d skills, %d recipes, %d flight points.",
         Count(db.chars), Count(db.vendor), Count(db.trainers), Count(c and c.skills), recipes,
         Count(c and c.taxi)))
+    local flights = Flights.Store()
+    Print(#flights.rows .. " flights timed" .. (flights.off and " (switched off)" or "") .. ".")
     Print("Open each profession window once to record its recipes, and each "
         .. "profession trainer once to record what it teaches. At a trainer, /fas trainer "
         .. "shows what the game reports there.")

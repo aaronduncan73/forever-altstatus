@@ -14,6 +14,7 @@ import accounts
 import theme
 import widgets
 import errlog
+import flightlog
 import identity
 import tabpark
 from altdata import load_all, newest_logout
@@ -371,6 +372,8 @@ class MainWindow:
             self.save_bar.pack_forget()
         return ok is not False
 
+    flights_read = None
+
     def flight_times(self):
         import flightsui
         return flightsui.open_window(self.app)
@@ -554,6 +557,17 @@ class MainWindow:
         self.app.legacy_dirty = True
         self.app.snapshot.refill(published=published)
         self.app.mark_empty_tabs()
+        self.app.callbacks.after_idle(self.keep_flights, name="flights")
+
+    def keep_flights(self):
+        """Copy newly timed flights out of the addon's saved data, once for each time it is read."""
+        if self.flights_read is self.app.loaded:
+            return
+        self.flights_read = self.app.loaded
+        try:
+            flightlog.keep((self.app.loaded.get("flights") or {}).get("flights"))
+        except (OSError, ValueError, RecursionError):
+            errlog.note()       # the addon still has them, so the next read tries again
 
     def set_all(self, value):
         for variable in self.shown.values():
