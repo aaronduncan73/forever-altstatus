@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.69.0
 
 - Dungeons and Raids: boss loot and upgrades now work with AtlasLoot alone, without QuestieDB.
   Quest rewards and quest notes still need QuestieDB, and the window says so when it's missing.
