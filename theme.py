@@ -20,7 +20,7 @@ PANEL = "#1c1915"         # panels, tables, text areas
 STRIPE = "#221f1a"        # every other table row
 HOVER = "#2e2922"         # row under the mouse
 SELECT = "#4d3c18"        # selected row
-HEAD = "#26221c"          # table headings, tabs, buttons
+HEAD = "#26221c"          # table headings, tabs
 HEAD_ACTIVE = "#332d24"
 BORDER = "#3a342c"
 TEXT = "#ece6d8"
@@ -34,6 +34,14 @@ CHEAP_BG = "#1f3a1f"          # a row worth buying: below what a vendor pays
 WARN = "#ffb02e"
 TIP_BG = "#0b0a08"        # tooltips, like the game's
 ICON_BG = "#0d0c0a"       # behind item icons
+
+# Buttons, as (background, border, text, background under the mouse). They are
+# lighter than anything around them, so they stand out from the window.
+BUTTON = ("#453b2b", "#a08a5c", "#fff6e0", "#5c4f39")
+MAIN_BUTTON = ("#5f4808", GOLD, "#fff1b0", "#7d600e")       # the page's main action
+MAP_BUTTON = ("#22405a", "#6fabd8", "#e6f3ff", "#2f5678")   # opens or enlarges a map
+BUTTON_OFF = "#7a7265"    # text of a button that can't be used now
+MAP_PICTURE = "altstatus-map"
 
 # Item quality (poor .. heirloom), as the game draws item names.
 QUALITY = {0: "#9d9d9d", 1: "#ffffff", 2: "#1eff00", 3: "#0070dd", 4: "#a335ee",
@@ -100,6 +108,48 @@ def set_size(root, size):
         except Exception:
             pass
     ttk.Style(root).configure("Treeview", rowheight=row_height())
+    draw_map_picture(root)
+
+
+def draw_map_picture(root):
+    """Draw the small folded map at the current text size. It keeps one name,
+    so every button and link that shows it follows the text size."""
+    import base64
+    import io
+    from PIL import Image, ImageDraw
+    import tkinter.font as tkfont
+    height = max(10, round(tkfont.nametofont("TkDefaultFont", root).metrics("ascent") * 0.95))
+    picture = Image.new("RGBA", (56, 48))
+    draw = ImageDraw.Draw(picture)
+    colour = "#a9d8fa"
+    draw.polygon([(3, 10), (20, 3), (36, 10), (53, 3), (53, 38), (36, 45), (20, 38), (3, 45)],
+                 fill="#35658a", outline=colour, width=5)
+    for x, top in ((20, 3), (36, 10)):
+        draw.line([(x, top), (x, top + 35)], fill=colour, width=4)
+    data = io.BytesIO()
+    picture.resize((round(height * 7 / 6), height), Image.LANCZOS).save(data, "PNG")
+    root.tk.call("image", "create", "photo", MAP_PICTURE, "-data", base64.b64encode(data.getvalue()))
+
+
+def map_picture(widget):
+    """The name of the map picture, drawn first if this window has none yet."""
+    if MAP_PICTURE not in widget.image_names():
+        draw_map_picture(widget.nametowidget("."))
+    return MAP_PICTURE
+
+
+def style_buttons(style):
+    """Plain, main (gold) and map (blue) buttons. All go flat and grey when off."""
+    for name, (back, edge, text, hover) in (
+            ("TButton", BUTTON), ("Accent.TButton", MAIN_BUTTON), ("Map.TButton", MAP_BUTTON)):
+        style.configure(name, background=back, foreground=text, bordercolor=edge,
+                        lightcolor=back, darkcolor=back, padding=(10, 3), relief="solid", borderwidth=1)
+        style.map(name,
+                  background=[("disabled", BG), ("pressed", SELECT), ("active", hover)],
+                  lightcolor=[("disabled", BG), ("pressed", SELECT), ("active", hover)],
+                  darkcolor=[("disabled", BG), ("pressed", SELECT), ("active", hover)],
+                  foreground=[("disabled", BUTTON_OFF)],
+                  bordercolor=[("disabled", BORDER), ("active", GOLD), ("focus", "#ffffff")])
 
 
 def class_colour(cls):
@@ -180,13 +230,8 @@ def apply(root, size=None):
     style.configure("Title.TLabel", foreground=GOLD, font=font(4, True))
     style.configure("Panel.TLabel", background=PANEL)
 
-    style.configure("TButton", background=HEAD, foreground=TEXT, bordercolor=BORDER,
-                    lightcolor=HEAD, darkcolor=HEAD, padding=(12, 4), relief="flat")
-    style.map("TButton",
-              background=[("disabled", BG), ("pressed", SELECT), ("active", HEAD_ACTIVE)],
-              foreground=[("disabled", FAINT)],
-              bordercolor=[("active", GOLD), ("focus", BORDER)])
-    style.configure("Accent.TButton", foreground=GOLD)
+    style_buttons(style)
+    draw_map_picture(root)
 
     for widget in ("TCombobox", "TSpinbox", "TEntry"):
         style.configure(widget, fieldbackground=PANEL, background=HEAD, foreground=TEXT,

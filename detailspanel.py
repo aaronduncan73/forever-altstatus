@@ -75,7 +75,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.drawer_head = tk.Frame(self.drawer, bg=theme.HEAD)
         self.drawer_head.pack(side="top", fill="x")
 
-        self.back_button = self.head_button("\u2039", lambda: self.drawer_back())
+        self.back_button = self.head_button("\u2039  Back", lambda: self.drawer_back())
         close_button = self.head_button("\u2715", lambda: self.close_drawer())
         close_button.pack(side="right")
         self.drawer_title = tk.Frame(self.drawer_head, bg=theme.HEAD)      # spacer
@@ -312,11 +312,11 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         return self.app.current_character() or self.app.picked_character() or self.app.zone_picked()
 
     def head_button(self, text, command):
-        label = tk.Label(self.drawer_head, text=text, bg=theme.HEAD, fg=theme.DIM,
+        label = tk.Label(self.drawer_head, text=text, bg=theme.BUTTON[0], fg=theme.BUTTON[2],
                          font=theme.font(1, True), padx=10, pady=5, cursor="hand2")
         label.bind("<Button-1>", lambda e: command())
-        label.bind("<Enter>", lambda e: label.configure(fg=theme.GOLD, bg=theme.HEAD_ACTIVE))
-        label.bind("<Leave>", lambda e: label.configure(fg=theme.DIM, bg=theme.HEAD))
+        label.bind("<Enter>", lambda e: label.configure(fg=theme.GOLD, bg=theme.BUTTON[3]))
+        label.bind("<Leave>", lambda e: label.configure(fg=theme.BUTTON[2], bg=theme.BUTTON[0]))
         return label
 
     def wm_geometry(self):

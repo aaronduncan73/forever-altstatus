@@ -185,7 +185,7 @@ class ProfessionsTab:
             plan_bar, textvariable=self.plan_prof, state="readonly", width=16,
             values=[profplan.R.ROUTES[k]["name"] for k in sorted(profplan.R.ROUTES)])
         plan_prof_box.pack(side="left", padx=4)
-        self.show_plan = ttk.Button(plan_bar, text="Show plan", command=lambda: self.open_plan())
+        self.show_plan = ttk.Button(plan_bar, text="Show plan", style="Accent.TButton", command=lambda: self.open_plan())
         self.show_plan.pack(side="left", padx=8)
         self.plan_notice = ttk.Label(plan_bar, anchor="w", justify="left")
         self.plan_notice.pack(side="left", fill="x", expand=True)

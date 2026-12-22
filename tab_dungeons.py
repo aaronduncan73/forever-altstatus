@@ -5,6 +5,7 @@ import journal
 import maplayers
 import strategies
 import theme
+import widgets
 from forever_altstatus.maps.request import ArtworkCache
 from forever_ui.jobs import Slot
 from forever_ui.visits import Visits
@@ -71,9 +72,11 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.dungeon_only = tk.BooleanVar(value=True)
 
         ttk.Button(dungeon_bar, text="Export notes + route…", command=lambda: self.export_strategy()).pack(side="right")
-        ttk.Button(dungeon_bar, text="Import notes + route…", command=lambda: self.import_strategy()).pack(side="right")
-        ttk.Button(dungeon_bar, text="Entrance map", command=lambda: self.app.open_outdoor(
-            instance=(self.picked_entry() or {}).get("name"), follow="instance")).pack(side="right")
+        ttk.Button(dungeon_bar, text="Import notes + route…", command=lambda: self.import_strategy()).pack(side="right", padx=6)
+        entrance = widgets.map_button(dungeon_bar, "Entrance map", lambda: self.app.open_outdoor(
+            instance=(self.picked_entry() or {}).get("name"), follow="instance"))
+        entrance.pack(side="left")
+        self.app.bind_tip(entrance, ["Where the entrance is, with directions for the selected character."])
         self.dungeon_note = ttk.Label(dungeon_bar, anchor="w", padding=(6, 0))
         self.dungeon_note.pack(side="left", fill="x", expand=True)
         self.dungeon_split = ttk.PanedWindow(self.instance_body, orient="horizontal")
@@ -245,29 +248,29 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.dj_map_bar.pack(side="top", fill="x", pady=(2, 2))
         self.dj_floor = tk.StringVar()
         self.dj_floor_pick = ttk.Combobox(self.dj_map_bar, textvariable=self.dj_floor, state="readonly",
-                                     width=26)
+                                     width=18)
         self.dj_floor_pick.pack(side="left")
         self.default_source = tk.StringVar(value="Journal or estimated")
         self.default_source_pick = ttk.Combobox(self.dj_map_bar, state="readonly", width=19, textvariable=self.default_source,
                                    values=("Journal or estimated", "Estimated"))
-        self.default_source_pick.pack(side="left")
+        self.default_source_pick.pack(side="left", padx=4)
         self.default_source_pick.bind("<<ComboboxSelected>>", lambda _: self.draw_map())
         self.route_step = ttk.Combobox(self.dj_map_page, state="readonly")
         self.route_step.pack(fill="x")
         self.variant_bar = ttk.Frame(self.dj_map_page)
         self.variant_bar.pack(fill="x")
         ttk.Label(self.variant_bar, text="Route").pack(side="left")
-        self.variant_pick = ttk.Combobox(self.variant_bar, state="readonly", width=35)
+        self.variant_pick = ttk.Combobox(self.variant_bar, state="readonly", width=26)
         self.variant_pick.pack(side="left")
         self.app.bind_tip(self.variant_pick, ["Estimated routes use a reviewed order where available.",
                                 "Otherwise they follow list order and may double back."])
 
     def _build_map_tools(self):
-        ttk.Button(self.variant_bar, text="New route", command=lambda: self.choose_variant(True)).pack(side="left")
+        ttk.Button(self.variant_bar, text="New route", width=0, command=lambda: self.choose_variant(True)).pack(side="left", padx=6)
         self.variant_pick.bind("<<ComboboxSelected>>", lambda _: self.choose_variant())
-        ttk.Button(self.variant_bar, text="Import route…", command=lambda: self.exchange_route(False)).pack(side="left")
-        self.route_export = ttk.Button(self.variant_bar, text="Export route…", command=lambda: self.exchange_route(True))
-        self.route_export.pack(side="left")
+        ttk.Button(self.variant_bar, text="Import route…", width=0, command=lambda: self.exchange_route(False)).pack(side="left")
+        self.route_export = ttk.Button(self.variant_bar, text="Export route…", width=0, command=lambda: self.exchange_route(True))
+        self.route_export.pack(side="left", padx=6)
         self.map_source_pick = ttk.Combobox(self.variant_bar, state="readonly", width=18)
         self.map_source_pick.pack(side="right")
         ttk.Label(self.variant_bar, text="Map").pack(side="right", padx=(12, 4))
@@ -287,11 +290,11 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
 
         self.edit_button = ttk.Checkbutton(self.dj_map_bar, text="Draw my own route", variable=self.dj_edit, command=self.toggle_drawing)
         self.edit_button.pack(side="left", padx=(12, 0))
-        self.dj_reset = ttk.Button(self.dj_map_bar, text="Clear this floor",
+        self.dj_reset = ttk.Button(self.dj_map_bar, text="Clear this floor", width=0,
                               command=lambda: self.reset_route())
         self.dj_reset.pack(side="left", padx=(8, 0))
-        self.picture_button = ttk.Button(self.dj_map_bar, text="Use a picture…", command=lambda: self.choose_picture())
-        self.unpicture_button = ttk.Button(self.dj_map_bar, text="Remove picture",
+        self.picture_button = ttk.Button(self.dj_map_bar, text="Use a picture…", width=0, command=lambda: self.choose_picture())
+        self.unpicture_button = ttk.Button(self.dj_map_bar, text="Remove picture", width=0,
                                       command=lambda: self.choose_picture(remove=True))
         self.dj_map_note = ttk.Label(map_info, anchor="w", padding=(10, 0))
         self.dj_map_note.pack(side="left", fill="x", expand=True)
@@ -457,7 +460,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.app.tab(self.notebook, self.raid_frame, "raids", None, aliases=("lockout", "lockouts"))
         self.app.commands.add("preparation", "Preparation", self.open_instance_page, aliases=("prepare",))
         self.app.commands.add("large-map", "Large map", partial(self.open_instance_page, large=True),
-                              aliases=("enlarge", "floor map"))
+                              aliases=("enlarge", "enlarge map", "floor map"))
 
     def _build_publish(self):
         # Interfaces used by the other pages.

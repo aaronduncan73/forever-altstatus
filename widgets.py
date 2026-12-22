@@ -469,6 +469,12 @@ class Tooltip:
             self.bind(child, lines, colour)
 
 
+def map_button(parent, text, command=None, **options):
+    """A button that opens or enlarges a map: the same colour and picture everywhere."""
+    return ttk.Button(parent, text=" " + text, command=command, style="Map.TButton", compound="left",
+                      image=theme.map_picture(parent), **options)
+
+
 def help_button(parent, tooltip, lines, title="How this tab works"):
     """A small gold "?" that shows an explanation on hover, so it doesn't
     take a row of the window. lines (and title) may be callables, read

@@ -14,6 +14,15 @@
   has Show in Bags & Mail.
 - Links: all of these have a Back button, and none of them change your filters.
 - Search: a recipe opens the recipe of a character who knows it, not just the item it makes.
+- Buttons: all buttons are lighter with a clear border, so they stand out from the window. A button you
+  can't use at the moment is flat and grey.
+- Buttons: the main button on a page is gold: What next?, Find upgrades and Show plan.
+- Buttons: every button that opens a map is blue with a small map picture, and Map links in the side
+  panel have the same picture.
+- Buttons: the map buttons now come first, at the left, on Zones, Dungeons and Raids. Import and Export
+  stay at the right.
+- Buttons: Outdoor map is now Zone map, the inn's Map button is now Inn map, and Large map and Expand map
+  are now both Enlarge map. Hover over one to see what it opens.
 
 ## 1.76.0
 

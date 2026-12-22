@@ -2,6 +2,7 @@
 from functools import partial
 
 import errlog
+import theme
 
 
 class RichLinks:
@@ -39,6 +40,15 @@ class RichLinks:
             self.hide_tip()
             self.open_link(target)
 
+    def map_picture(self, text, tags):
+        """Links that open a map carry the same picture as the map buttons."""
+        words = text.lstrip()
+        self.widget.insert("end", text[:len(text) - len(words)])
+        self.widget.image_create("end", image=theme.map_picture(self.widget), align="center")
+        for tag in tags:
+            self.widget.tag_add(tag, "end-2c")
+        return " " + words
+
     def fill(self, parts, note_writer=None):
         widget = self.widget
         widget.configure(state="normal", cursor="arrow")
@@ -63,6 +73,8 @@ class RichLinks:
                 tags += ("link", tag)
             if len(part) > 3:
                 tags += (part[3],)
+            if text.strip() == "Map" and "link" in tags:
+                text = self.map_picture(text, tags)
             widget.insert("end", text, tags)
         widget.tag_add("hang", "1.0", "end")
         widget.configure(state="disabled")

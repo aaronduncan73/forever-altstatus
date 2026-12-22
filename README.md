@@ -303,7 +303,7 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   every flight point of their faction counts as known), and the map draws the ones they
   haven't learned as hollow rings. Where Atlas has an entrance map (Blackrock Mountain,
   Dire Maul, Scarlet Monastery and seven more), **Map source** switches to it, with its
-  numbered legend, and each instance remembers the choice. **Outdoor map** on Zones opens
+  numbered legend, and each instance remembers the choice. **Zone map** on Zones opens
   the selected zone's labelled map (Stonewrought Dam and Ashenvale Instance open their
   surrounding zone). Game is the default. View > Settings also offers Clean and painted terrain. Flight
   points, boats, place names and terrain come bundled from OpenMap, the walk in from the
@@ -407,7 +407,7 @@ prices.
 ## World map
 
 Select **World map** on Zones or **View > World map**. Choose a continent,
-then click a zone or its label to open the Outdoor map. Use Back (Alt+Left)
+then click a zone or its label to open its Zone map. Use Back (Alt+Left)
 or the links beside the title to go up. Purple diamonds open Dungeons, gold
 diamonds open Raids. A numbered marker highlights a choice of entrances in
 the list below the map.
@@ -443,7 +443,7 @@ the start, bends and entrance. Each zone's own map fills that zone up to its bor
 so a place looks the same from either side. A capital's map appears when the journey
 starts or ends there. Clean fills gaps and takes over if the destination cannot be read.
 A thin line marks where zones meet. Turn it off with **Layers > Zone borders**.
-**Large map** has **Fit to route** and **Fit to zone** when there is a walk to show.
+**Enlarge map** opens a map over the whole window. This **Large map** has **Fit to route** and **Fit to zone** when there is a walk to show.
 
 Drag the cyan walk onto another road or path to go that way instead, on the zone map or in
 **Large map**. The rest of the walk is worked out again from the known paths, with its new

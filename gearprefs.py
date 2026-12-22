@@ -119,7 +119,7 @@ def panel(text, prefs, cls, level, apply):
             continue
         group_controls(group, label, options)
     footer = frame()
-    ttk.Button(footer, text="Apply preferences", command=lambda: apply(
+    ttk.Button(footer, text="Apply preferences", style="Accent.TButton", command=lambda: apply(
         {k: rule for k, read in readers.items() if (rule := read())})).pack(side="left", pady=10)
     ttk.Button(footer, text="Clear all", command=lambda: apply({})).pack(side="left", padx=10)
     text.configure(state="disabled")

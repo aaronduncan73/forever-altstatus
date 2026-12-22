@@ -76,7 +76,7 @@
   "tab_professions.py::ProfessionsTab.show_recipes": {"PLR0912": 18, "PLR0915": 57},
   "tab_zones.py::ZonesTab.show_zones": {"PLR0912": 13, "PLR0915": 59},
   "tests/test_altstatus.py": {"module": 1192},
-  "theme.py::apply": {"lines": 117},
+  "theme.py::apply": {"lines": 112},
   "theme.py::icon_rgba": {"depth": 5},
   "tools/make_shortestpath.py::locations": {"PLR0912": 14},
   "tools/make_voidgather.py::Index.add": {"depth": 5},

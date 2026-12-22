@@ -11,6 +11,7 @@ import outdoor
 import theme
 import tkinter as tk
 import travel
+import widgets
 from forever_altstatus.journeys.book import Named
 from tkinter import ttk
 import altgui
@@ -103,7 +104,8 @@ class ZoneMaps:
     def map_bar(self, parent, action):
         bar = ttk.Frame(parent)
         bar.pack(fill="x", pady=2)
-        button = ttk.Button(bar, text="Large map", width=0, command=action)
+        button = widgets.map_button(bar, "Enlarge map", action, width=0)
+        self.app.bind_tip(button, ["Open this map over the whole window, to zoom and drag."])
         button.pack(side="left")
         label = ttk.Label(bar, text="", foreground=theme.GOLD, width=14, anchor="e")
         label.pack(side="right")

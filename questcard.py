@@ -9,6 +9,7 @@ from forever_altstatus.quests.destination import resolve
 from questjourney import Journey, duration, leg_label, location, objectives, summary
 from questmap import LegMap, select
 from questnotesui import bar, button, embed, fit, line, while_open
+from widgets import map_button
 
 
 class QuestCard(ttk.Frame):
@@ -133,7 +134,8 @@ class QuestCard(ttk.Frame):
         if self.choice.leg not in range(len(self.legs)):
             self.choice.leg = len(self.legs) - 1
         controls = bar(self.body)
-        self.expand = button(controls, "Expand map", self.toggle)
+        self.expand = map_button(controls, "Enlarge map", self.toggle)
+        self.expand.pack(side="left", padx=(0, 5))
         if self.trip.trip.stops:
             button(controls, "Full journey planner", self.planner)
         place = self.destination.place
@@ -168,7 +170,7 @@ class QuestCard(ttk.Frame):
             self.old_width = split.winfo_width() - split.sashpos(0)
         width = max(self.old_width, 790) if self.choice.expanded else self.old_width
         split.sashpos(0, max(320, split.winfo_width() - width))
-        self.expand.configure(text="Compact map" if self.choice.expanded else "Expand map")
+        self.expand.configure(text=" Shrink map" if self.choice.expanded else " Enlarge map")
 
     def toggle(self):
         self.choice.expanded = not self.choice.expanded

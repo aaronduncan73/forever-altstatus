@@ -104,8 +104,7 @@ class BagsTab:
                               fg=theme.TEXT, insertbackground=theme.TEXT, relief="flat")
         bag_search.pack(side="right", ipady=3, fill="x", expand=True)
         tk.Label(self.inv_top, text="Search", bg=theme.BG, fg=theme.DIM).pack(side="right", padx=6)
-        self.fetch_btn = tk.Button(self.inv_box, text="Fetch icons", bg=theme.HEAD, fg=theme.TEXT,
-                              relief="flat", activebackground=theme.HEAD_ACTIVE)
+        self.fetch_btn = ttk.Button(self.inv_box, text="Fetch icons")
         inv_tools = tk.Frame(self.inv_box, bg=theme.BG)
         inv_tools.pack(fill="x", padx=10, pady=(0, 4))
         tk.Label(inv_tools, text="Highlight", bg=theme.BG, fg=theme.DIM).grid(row=0, column=0)

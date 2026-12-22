@@ -204,7 +204,7 @@ class FloorRender:
         self.tab.edit_button.state(["disabled"])
         self.tab.dj_edit.set(False)
         self.tab.dj_map_note.configure(
-            text="Interior floor map unavailable. Use Entrance map to see the outdoor approach."
+            text="Interior floor map unavailable. Use Entrance map, top left, to see the outdoor approach."
         )
         self.tab.dj_reset.state(["disabled"])
         self.tab.dj_legend.configure(text="")

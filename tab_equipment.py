@@ -110,7 +110,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.role2_pick.pack(side="left", padx=(4, 8))
         ttk.Button(upgrade_bar, text="Preferences", command=lambda: self.open_preferences(
             self.picked_character())).pack(side="left", padx=(0, 6))
-        self.upgrade_button = ttk.Button(upgrade_bar, text="Find upgrades")
+        self.upgrade_button = ttk.Button(upgrade_bar, text="Find upgrades", style="Accent.TButton")
         self.upgrade_button.pack(side="left")
         self.compare_button = ttk.Button(upgrade_bar, text="Compare")
         self.compare_button.pack(side="left", padx=(6, 0))

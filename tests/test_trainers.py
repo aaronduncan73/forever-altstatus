@@ -98,8 +98,8 @@ class Trainers(unittest.TestCase):
             self.assertEqual(stack[-1][0][-1], 6057)
             text = panel.get("1.0", "end")
             self.assertIn("Vendors  ·  20s", text)
-            self.assertLess(text.index("2   Map"), text.index("1   Map"))
-            self.assertLess(text.index("1   Map"), text.index("Drops"))
+            self.assertLess(text.index("2    Map"), text.index("1    Map"))
+            self.assertLess(text.index("1    Map"), text.index("Drops"))
             self.assertLess(text.index("Drops"), text.index("Quest rewards"))
 
         settings = dict(setup_shown=True, auto_download=False, check_updates_on_start=False, portraits=False)

@@ -35,8 +35,8 @@ class SaveJourney:
         bar = ttk.Frame(box)
         bar.pack(anchor="w")
         if old:
-            ttk.Button(bar, text="Update", command=lambda: self.finish(old.id)).pack(side="left", padx=(0, 6))
-        ttk.Button(bar, text="Save as new" if old else "Save",
+            ttk.Button(bar, text="Update", style="Accent.TButton", command=lambda: self.finish(old.id)).pack(side="left", padx=(0, 6))
+        ttk.Button(bar, text="Save as new" if old else "Save", style="TButton" if old else "Accent.TButton",
                    command=lambda: self.finish(fresh.id)).pack(side="left", padx=(0, 6))
         ttk.Button(bar, text="Cancel", command=window.destroy).pack(side="left")
 
