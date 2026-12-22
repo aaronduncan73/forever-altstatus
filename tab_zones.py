@@ -8,6 +8,8 @@ import threading
 import tkinter as tk
 import whatstraining
 import widgets
+import zoneart
+from forever_altstatus.maps.request import ArtworkCache
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
@@ -162,11 +164,14 @@ class ZonesTab(ZoneMaps):
         self.quest_rows = {}                      # quest list row -> questID
 
         self.map_worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ForeverMap")
+        self.artwork = ArtworkCache(zoneart.KEEP)     # backgrounds only, never a character's layers
+        self.app.snapshot.register_cache(self.artwork)
         self.app.callbacks.on_close(self.shutdown_maps)
         self.game_addons = companion.addons_dir(self.app.sv_dir)
 
     def shutdown_maps(self):
         self.map_worker.shutdown(wait=False, cancel_futures=True)
+        self.artwork.clear()
 
     def _build_maps(self):
         self.app.trainer_data = whatstraining.load(self.game_addons)
@@ -203,6 +208,7 @@ class ZonesTab(ZoneMaps):
         self.app.map_controls = self.map_controls
         self.app.map_follow = self.map_follow
         self.app.map_style = self.map_style
+        self.app.map_artwork = self.artwork
         self.app.map_task = self.map_task
         self.app.open_outdoor = self.open_outdoor
         self.app.open_world = self.open_world

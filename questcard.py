@@ -195,10 +195,12 @@ class QuestCard(ttk.Frame):
             width = min(365, width)
         height = max(260, self.master.winfo_height() - 342) if expanded else 205
 
+        artwork = self.app.map_artwork
+
         def render(maps):
             if token.is_set():
                 return None
-            picture = trip.picture(maps, dest, leg, max(385, width))
+            picture = trip.picture(maps, dest, leg, max(385, width), artwork)
             if picture is not None:
                 picture.thumbnail((width, height))
             return picture

@@ -5,7 +5,9 @@ import journal
 import maplayers
 import strategies
 import theme
+from forever_altstatus.maps.request import ArtworkCache
 from forever_ui.jobs import Slot
+from forever_ui.visits import Visits
 import tkinter as tk
 from functools import partial
 from strategyui import BossCard, RunNotes, StrategyBar, StrategyPage
@@ -417,13 +419,16 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.dj_clicks.append((self.dj_quest_tab, self.dj_quest_picked))
 
         # ---- Map --------------------------------------------------------------------
-        self.map_state = {"photo": None, "box": None, "floor": 1, "markers": []}
+        self.map_state = {"box": None, "markers": []}
 
         self.route_step.bind("<<ComboboxSelected>>", self.select_route_step)
-        self.trace_jobs = set()
+        self.floor_visits = Visits()
+        self.trace = Slot()
+        self.floor_photos = ArtworkCache(4)
         self.loot_search = Slot()
         self.app.callbacks.on_close(self.loot_search.clear)
-        self.app.callbacks.on_close(self.trace_jobs.clear)
+        for release in (self.floor_visits.end, self.trace.clear, self.floor_photos.clear):
+            self.app.callbacks.on_close(release)
 
         self.strategy_map.bind("<Map>", lambda _: self.app.callbacks.after_idle(self.draw_map))
         self.strategy_map.bind("<Configure>", lambda _: self.app.callbacks.after_idle(self.draw_map))
@@ -499,7 +504,6 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
             e = self.picked_entry()
             if e:
                 self.map_state["personal"] = None
-                self.map_state["key"] = None
                 self.dj_edit.set(False)
                 self.dj_floor.set("")
                 self.show_map(e)
@@ -612,7 +616,6 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
             self.draw_map()
             return
         self.map_state["personal"] = None
-        self.map_state["key"] = None
         self.dj_edit.set(False)
         self.dj_floor.set("")
         self.show_map(e)
@@ -669,7 +672,6 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         elif self.note_entry(name).get("map_source") == "own":
             self.note_entry(name).pop("map_source")
         self.save_notes_soon()
-        self.map_state["key"] = None
         self.map_state["personal"] = None
         self.dj_floor.set("")
         self.show_map(e)
@@ -689,6 +691,8 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
 
     def reset_dungeons(self):
         self.loot_search.clear()
+        self.floor_visits.end()
+        self.floor_photos.clear()
         self.app.planner.pop("dungeon_quests", None)
         self.dungeon_state["epoch"] = self.dungeon_state.get("epoch", 0) + 1
         self.dungeon_state["journal_tried"] = False

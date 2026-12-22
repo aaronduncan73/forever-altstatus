@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 
 from artworkui import ArtworkLoader
 from floorrender import FloorRender
+from forever_ui.visits import Visits
 from gearresults import GearResults
 from outdoorview import OutdoorRequest, OutdoorView
 from tab_dungeons import DungeonTab
@@ -167,14 +168,14 @@ class WindowIsolation(unittest.TestCase):
     def test_old_outdoor_result_cannot_repaint_a_new_visit(self):
         tab = MagicMock()
         request = OutdoorRequest(tab)
-        request.key = ("same label", object())
-        tab.app.nav = {"open": True, "stack": [request.key]}
+        pages = Visits()
+        request.visit = pages.begin()
         request.text = MagicMock()
         request.addons = request.who = request.instance = request.follow = request.stop = None
         request.zone, request.width = "Example", 600
         view = OutdoorView(request, False)
         self.assertTrue(view.active())
-        tab.app.nav["stack"][-1] = tuple(list(request.key))
+        pages.begin()
         self.assertFalse(view.active())
         view.show(None, False)
         tab.app.rich_text.assert_not_called()

@@ -38,6 +38,7 @@ try:
 except ImportError:
     Image = None
 from details import RichLinks
+from forever_ui.visits import Visits
 from functools import partial
 from questdetails import QuestDetails
 from trainerdetails import TrainerDetails
@@ -89,6 +90,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.drawer_text.tag_configure("hang", lmargin2="80p")    # wrapped lines stay in column
         self.drawer_text.tag_configure("directions", foreground=theme.DIM, lmargin2=0)
         self.nav = {"stack": [], "open": False}   # stack of (key, title, reopen)
+        self.visits = Visits()                    # one per page opened, Back included
 
         # Tk discards embedded windows on Text.delete, but Python still owns
         # their bindings and PhotoImages. Release those before changing pages.
@@ -139,6 +141,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.app.item_name = self.item_name
         self.app.item_sources = self.item_sources
         self.app.nav = self.nav
+        self.app.callbacks.on_close(self.visits.end)
         self.app.open_item = self.open_item
         self.app.open_link = self.open_link
         self.app.open_quest = self.open_quest
@@ -361,6 +364,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
 
     def close_drawer(self, _event=None):
         self.app.hide_tip()
+        self.visits.end()
         self.clear_atlas()
         if self.nav["open"]:
             self.app.main_split.forget(self.drawer)
@@ -438,7 +442,11 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         if self.nav["open"] and stack and stack[-1][0] == key:
             return self.drawer_text if refresh else None
         self.clear_atlas()
-        stack.append((key, title, reopen))
+        entry = key, title, reopen
+        epoch = self.app.snapshot.epoch
+        self.nav["visit"] = self.visits.begin(
+            lambda: self.nav["open"] and stack and stack[-1] is entry and epoch == self.app.snapshot.epoch)
+        stack.append(entry)
         del stack[:-40]
         if len(stack) > 1:
             previous = stack[-2][1]

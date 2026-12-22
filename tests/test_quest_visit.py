@@ -38,6 +38,7 @@ class QuestVisit(unittest.TestCase):
                                    by_name={"Ada": dict(level=35, race="Human"), "Bram": dict(level=35)},
                                    quest_logs={"Ada": self.log, "Bram": {6607}},
                                    quest_progress={"Ada": self.progress}, quest_spots={}, positions={},
+                                   snapshot=SimpleNamespace(epoch=0), map_artwork=None,
                                    zone_upgrades=lambda _: ({}, {}), hide_tip=Mock(), taxi={}, game_addons=None,
                                    traveller=lambda who, row: row, journey_position=lambda who: origin,
                                    origin_label=lambda who, default: "Last saved position", map_style=lambda: "clean",

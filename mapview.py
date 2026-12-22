@@ -4,6 +4,7 @@ import tkinter as tk
 from tkinter import ttk
 
 import theme
+from forever_ui.visits import Visit
 
 
 def zone_box(bounds, zone):
@@ -133,10 +134,12 @@ class LargeMap(ttk.Frame):
         self.canvas.bind("<Button-3>", self.drop)
         self.canvas.bind("<Escape>", lambda _: (self.close(), "break")[1])
         self.canvas.bind("<Configure>", self.resize)
-        load(self.loaded)
+        self.visit = Visit(self.winfo_exists)
+        load(self.loaded, self.visit)
 
     def close(self):
         self.master._large_map = None
+        self.visit.end()
         self.cache.clear()
         self.destroy()
         if self.previous and self.previous.winfo_exists():

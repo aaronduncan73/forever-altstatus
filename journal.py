@@ -623,10 +623,27 @@ class Journal:
             for key in [k for k in cache if k[0] == name]:
                 del cache[key]
 
+    def floor_revision(self, name, floor):
+        """What identifies a floor's artwork: its file, bytes and shown part. None without a file."""
+        floors = self.floors(name)
+        info = floors[floor - 1] if 1 <= floor <= len(floors) else {}
+        try:
+            stamp = os.stat(info["file"])
+        except (KeyError, TypeError, OSError):
+            return None
+        return str(info["file"]), stamp.st_mtime_ns, stamp.st_size, info.get("right"), info.get("bottom")
+
     def floor_image(self, name, floor):
         """The floor's map picture as a Pillow RGB image (cropped to the
-        part the addon shows), or None."""
+        part the addon shows), or None. Read again if the file changes, so the
+        picture on screen is the one a shared route is checked against."""
         key = (name, floor, self.source(name))
+        revisions = self.__dict__.setdefault("_revisions", {})
+        revision = self.floor_revision(name, floor)
+        if revision and revisions.setdefault(key, revision) != revision:
+            revisions[key] = revision
+            for cache in (self._images, self._grids, self._routes):
+                cache.pop(key, None)
         if key not in self._images:
             floors = self.floors(name)
             self._images[key] = open_floor(floors[floor - 1]) if 1 <= floor <= len(floors) else None
@@ -738,9 +755,12 @@ def build_grid(img):
     return w, h, cost
 
 
-def trace(grid, stops):
+def trace(grid, stops, cancelled=None):
+    """See Journal.route. `cancelled` is asked between legs: None when it says so."""
     legs = []
     for (ax, ay), (bx, by) in zip(stops, stops[1:]):
+        if cancelled is not None and cancelled():
+            return None
         path = None
         if grid:
             w, h, cost = grid

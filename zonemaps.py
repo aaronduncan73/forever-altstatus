@@ -23,9 +23,14 @@ except ImportError:
 class ZoneMaps:
     """ZonesTab operations on the same window-owned state."""
 
-    def map_task(self, work, finished):
-        """Serialise cache maintenance with picture reads and writes."""
+    def map_task(self, work, finished, visit=None):
+        """Serialise cache maintenance with picture reads and writes.
+
+        Work for a visit is dropped once that visit ends: unstarted work never runs
+        and a late result is never delivered."""
         def run():
+            if visit is not None and visit.ended:
+                return None
             try:
                 return work()
             except Exception:
@@ -33,16 +38,22 @@ class ZoneMaps:
                 return None
 
         future = self.map_worker.submit(run)
+        if visit is not None:
+            visit.on_end(future.cancel)
 
         def check():
+            if visit is not None and visit.ended:
+                return
             if future.done():
-                finished(future.result())
+                result = future.result()
+                if visit is None or visit.active():
+                    finished(result)
             else:
                 self.app.callbacks.after(25, check)
         self.app.callbacks.after(25, check)
 
-    def request_map(self, work, finished):
-        self.map_task(lambda: work(gamemaps.local(self.game_addons, altgui.HERE)), finished)
+    def request_map(self, work, finished, visit=None):
+        self.map_task(lambda: work(gamemaps.local(self.game_addons, altgui.HERE)), finished, visit)
 
     def up_to(self, continent, who):
         stack = self.app.nav["stack"]
@@ -105,7 +116,7 @@ class ZoneMaps:
                 return
             self.app.hide_tip()
             scene = mapview.floor_scene(canvas, canvas.floor_box)
-            mapview.LargeMap(self.app.root, canvas.floor_title, lambda done: done((image, (0, 0, 1, 1))),
+            mapview.LargeMap(self.app.root, canvas.floor_title, lambda done, _visit: done((image, (0, 0, 1, 1))),
                              scene, "Floor %")
 
         canvas.floor_box = canvas.floor_image = None

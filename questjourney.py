@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 import gearplan
 import outdoor
 import travel
+import zoneart
+from forever_altstatus.maps.request import ZoneRequest
 from forever_altstatus.quests.destination import resolve
 
 
@@ -81,7 +83,7 @@ class Journey:
         route = self.routes.get(destination.place.point) if destination.place else None
         return destination, route
 
-    def picture(self, maps, place, leg, width):
+    def picture(self, maps, place, leg, width, cache=None):
         """Show just this walk. For a transfer mark its arrival, never draw a walk across water."""
         mid, goal, label = place.map_id, position(place.point), place.name
         walk = {"preview": True, "legs": []}
@@ -94,6 +96,7 @@ class Journey:
                 walk["legs"] = [leg]
         if mid not in outdoor.ZONES:
             return None
-        return travel.draw_map(self.addons, self.om, mid, width, goal, label, walk, self.side,
-                               style=self.style, game_maps=maps, known=self.known,
-                               enabled={"route", "zones"})
+        known = None if self.known is None else frozenset(self.known)
+        request = ZoneRequest(mid, width, self.style, frozenset(("route", "zones")), goal, label,
+                              journey=walk, side=self.side, known=known)
+        return zoneart.draw(request, zoneart.Sources(self.addons, self.om, maps, cache))

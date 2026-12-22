@@ -1,4 +1,5 @@
 """Map visits with private callback state."""
+from dataclasses import replace
 from pathlib import Path
 import errlog
 import gamemaps
@@ -11,6 +12,8 @@ import outdoor
 import tkinter as tk
 import travel
 import voidquest
+import zoneart
+from forever_altstatus.maps.request import ZoneRequest
 from tkinter import ttk
 import altgui
 
@@ -55,19 +58,20 @@ class OutdoorRequest:
                              lambda: self.tab.open_outdoor(self.zone, self.instance, self.who, self.pick, follow=self.follow, stop=self.stop))
         if self.text is None:
             return
-        self.key = self.tab.app.nav["stack"][-1]
+        self.visit = self.tab.app.nav["visit"]
+        self.visit.on_end(lambda: setattr(self.text, "outdoor_photo", None))
         self.text.update_idletasks()
         self.width = min(720, max(240, self.text.winfo_width() - 35))
         self.preference = (self.tab.app.notes().get(self.instance) or {}).get("entrance_source") if self.instance else None
 
         self.tab.app.rich_text(self.text, [(self.title + "\n", "head"), ("Loading map…", "dim")])
         if self.instance:
-            self.tab.map_task(self.lookup, self.ready)
+            self.tab.map_task(self.lookup, self.ready, self.visit)
         else:
             self.ready(None)
 
     def active(self):
-        return self.tab.app.nav["open"] and self.tab.app.nav["stack"] and self.tab.app.nav["stack"][-1] is self.key
+        return self.visit.active()
 
     def display(self, body, available, selected="outdoor"):
         """Insert the source choice once, below the title, on the Tk thread."""
@@ -117,11 +121,11 @@ class OutdoorRequest:
             picture = tk.Label(panel, image=self.text.outdoor_photo, bd=0, highlightthickness=0)
             picture.pack()
 
-            def load(done):
+            def load(done, visit):
                 def original():
                     found = journal.atlas_maps(self.instance, entrance=True)[0]
                     return journal.open_floor(journal.atlas_floor(*found))
-                self.tab.map_task(original, lambda img: done((img, (0, 0, 1, 1)) if img else None))
+                self.tab.map_task(original, lambda img: done((img, (0, 0, 1, 1)) if img else None), visit)
 
             coords = self.tab.map_bar(panel, lambda: mapview.LargeMap(self.tab.app.root, self.instance, load, unit="Diagram %"))
             mapview.track(picture, coords, lambda x, y: mapview.coordinates(
@@ -191,7 +195,7 @@ class OutdoorRequest:
                 return
             OutdoorView(self, available).run(data)
 
-        self.tab.map_task(prepare, prepared)
+        self.tab.map_task(prepare, prepared, self.visit)
 
     def lookup(self):
         found = journal.atlas_maps(self.instance, entrance=True)
@@ -292,7 +296,9 @@ class OutdoorView:
 
         if self.map_id not in outdoor.ZONES:
             self.display(self.parts)
-        elif self.style == "game" and self.tab.game_addons:
+            return
+        request = self.map_request()
+        if self.style == "game" and self.tab.game_addons:
             self.tab.app.rich_text(self.text, self.parts + [("Loading game map…\n", "dim")])
             def map_loaded(image):
                 if not self.active():
@@ -302,16 +308,19 @@ class OutdoorView:
                 else:
                     self.show(image, image.info.get("map_style") == "game")
 
-            self.tab.request_map(lambda maps: self.render("game", maps), map_loaded)
+            self.tab.request_map(lambda maps: self.render(request, maps), map_loaded, self.request.visit)
         else:
             self.fallback()
 
-    def render(self, selected, maps=None, size=None):
-        if size is None:
-            size = self.width
-        return travel.draw_map(self.addons, self.om, self.map_id, size, self.goal, self.spot[2] if self.stop and self.spot else self.instance or "",
-                               self.journey, self.side, style=selected, game_maps=maps, known=self.known,
-                               pins=self.pins, enabled=self.enabled, features=self.features, target_layer=self.target)
+    def map_request(self):
+        """Capture every drawing input on Tk. The worker sees only this value."""
+        name = self.spot[2] if self.stop and self.spot else self.instance or ""
+        return ZoneRequest(self.map_id, self.width, self.style, frozenset(self.enabled), self.goal, name,
+                           self.target, self.journey, self.side,
+                           None if self.known is None else frozenset(self.known), self.pins, tuple(self.features))
+
+    def render(self, request, maps=None):
+        return zoneart.draw(request, zoneart.Sources(self.addons, self.om, maps, self.tab.artwork))
 
     def show(self, image, ready):
         if not self.active():
@@ -386,17 +395,18 @@ class OutdoorView:
 
         def large():
             self.tab.app.hide_tip()
+            request = self.map_request()
 
-            def load(done):
+            def load(done, visit):
                 def build():
                     maps = gamemaps.local(self.addons, altgui.HERE) if actual == "game" else None
                     # Redraw the original layers at source scale, not a stretched drawer bitmap.
                     bounds = image.info["bounds"]
                     span = (bounds[4] - bounds[2]) / (zone_bounds[4] - zone_bounds[2])
                     wide = min(3600, max(1800, round(1024 * span)))
-                    result = self.render(actual, maps, wide)
+                    result = self.render(replace(request, style=actual, width=wide), maps)
                     return (result, mapview.zone_box(result.info["bounds"], zone_bounds)) if result else None
-                self.tab.map_task(build, done)
+                self.tab.map_task(build, done, visit)
             mapview.LargeMap(self.tab.app.root, self.zone_name, load)
 
         coords = self.tab.map_bar(panel, large)
@@ -410,12 +420,15 @@ class OutdoorView:
         self.text.window_create("end", window=panel)
         self.text.configure(state="disabled")
         if self.style != "game" and self.tab.game_addons:
-            self.tab.request_map(lambda maps: maps.available(self.map_id), update_styles)
+            self.tab.request_map(lambda maps: maps.available(self.map_id), update_styles,
+                                 self.request.visit)
 
     def fallback(self):
         self.tab.app.rich_text(self.text, self.parts + [("Drawing map…\n", "dim")])
-        self.tab.map_task(lambda: self.render("clean" if self.style == "game" else self.style),
-                 lambda image: self.show(image, False))
+        request = self.map_request()
+        if self.style == "game":
+            request = replace(request, style="clean")
+        self.tab.map_task(lambda: self.render(request), lambda image: self.show(image, False), self.request.visit)
 
     def legend(self, image):
         actual = image.info.get("map_style", "clean")

@@ -11,6 +11,7 @@ import routeorder
 import strategies
 import theme
 import altgui
+from forever_altstatus.maps.request import FloorRequest, Frame
 
 try:
     from PIL import ImageTk
@@ -54,6 +55,7 @@ class FloorRender:
         if not self.journal.floors(self.entry["name"]):
             self.missing_floor()
             return
+        self.visit()
         self.background()
         self.route_steps()
         self.layers()
@@ -71,7 +73,7 @@ class FloorRender:
             self.canvas.tag_unbind(tag, event, handle)
         self.canvas.boss_bindings = []
         self.canvas.delete("all")
-        self.canvas.floor_box = self.canvas.floor_image = None
+        self.canvas.floor_box = self.canvas.floor_image = self.canvas.photo = None
         self.canvas.coords_label.configure(text="")
         self.canvas.coords_label.button.state(["disabled"])
         self.tab.smooth_button.pack_forget()
@@ -123,6 +125,7 @@ class FloorRender:
         self.tab.map_status.configure(text=status)
 
     def missing_map(self):
+        self.tab.floor_visits.end()
         for control in (self.tab.edit_button, self.tab.dj_reset, self.tab.route_export):
             control.state(["disabled"])
         self.tab.default_source_pick.configure(state="disabled")
@@ -149,6 +152,7 @@ class FloorRender:
             == (self.entry["name"], self.tab.map_source(self.entry["name"]), active)
             and active in names
         )
+        self.active = active
         self.package, self.mismatch = recommended.match(self.journal, self.entry["name"])
         selected = self.tab.map_state.get("personal")
         self.recommended = self.package if selected == (self.entry["name"], self.source, None) else None
@@ -196,6 +200,7 @@ class FloorRender:
             self.tab.dj_edit.set(False)
 
     def missing_floor(self):
+        self.tab.floor_visits.end()
         self.tab.edit_button.state(["disabled"])
         self.tab.dj_edit.set(False)
         self.tab.dj_map_note.configure(
@@ -234,19 +239,10 @@ class FloorRender:
                 font=theme.font(1),
                 text="No picture of this floor%s." % ("" if Image else " (needs Pillow)"),
             )
-            box = (0, 0, cw, ch)
+            box = Frame(0, 0, cw, ch)
         else:
-            scale = min(cw / self.image.width, ch / self.image.height)
-            w, self.height = max(1, int(self.image.width * scale)), max(1, int(self.image.height * scale))
-            key = (self.entry["name"], self.source, self.floor, w, self.height)
-            if self.tab.map_state.get("key") != key:
-                self.tab.map_state["photo"] = ImageTk.PhotoImage(
-                    self.image.resize((w, self.height), Image.LANCZOS)
-                )
-                self.tab.map_state["key"] = key
-            x0, y0 = (cw - w) // 2, (ch - self.height) // 2
-            self.canvas.create_image(x0, y0, anchor="nw", image=self.tab.map_state["photo"])
-            box = (x0, y0, w, self.height)
+            box = Frame.fit((cw, ch), self.image.size)
+            self.canvas.create_image(*box[:2], anchor="nw", image=self.photo(box[2:]))
         self.tab.map_state["box"] = box if self.image else None
         if Image:
             # Some Journal floors supply positions without artwork. Preserve
@@ -255,12 +251,29 @@ class FloorRender:
             self.canvas.floor_image = self.image or Image.new("RGB", box[2:], theme.PANEL)
             self.canvas.floor_title = f"{self.entry['name']}  ·  Floor {self.floor}"
             self.canvas.coords_label.button.state(["!disabled"])
-        x0, y0, w, self.height = box
-        self.origin = x0, y0, w
+        self.frame = box
+
+    def visit(self):
+        """Name the floor and route now on screen. Late work for any other one is dropped."""
+        name = self.entry["name"]
+        route = (("personal", self.active) if self.personal else ("recommended",) if self.recommended
+                 else ("suggested", self.forced))
+        self.request = FloorRequest(name, self.source, self.floor,
+                                    self.journal.floor_revision(name, self.floor), route)
+        self.tab.open_floor(self.request)
+
+    def photo(self, size):
+        """The scaled picture, shared by the Map and Strategy pages and kept without any overlay."""
+        key = self.request.artwork, size
+        photo = self.tab.floor_photos.get(key)
+        if photo is None:
+            photo = ImageTk.PhotoImage(self.image.resize(size, Image.LANCZOS), master=self.tab.app.root)
+            self.tab.floor_photos.put(key, photo)
+        self.canvas.photo = photo       # Tk needs a reference for as long as it is drawn
+        return photo
 
     def at(self, x, y):
-        x0, y0, w = self.origin
-        return x0 + x * w, y0 + y * self.height
+        return self.frame.at(x, y)
 
     @staticmethod
     def step_label(index, step):
@@ -391,7 +404,7 @@ class FloorRender:
     def marker_radius(self, selected):
         size = self.tab.app.px(12 if selected else 10)
         if self.planning:
-            size = min(size, max(6, int(self.height / 28)) + (2 if selected else 0))
+            size = min(size, max(6, int(self.frame.height / 28)) + (2 if selected else 0))
         return size
 
     def draw_boss(self, spot, numbered_card):

@@ -20,10 +20,10 @@ import re
 from pathlib import Path
 
 import citystreets
-import journal
 import outdoor
 import shortestpath
 from forever_altstatus.maps import canvas, geometry, landmarks
+from forever_altstatus.maps.request import ZoneRequest
 from forever_altstatus.journeys import network, search
 
 RUN = 7.0          # yards a second on foot
@@ -911,89 +911,13 @@ def clean_base(om, bounds, width, map_id, nets=None):
             draw.line([px(X[a], Y[a]), px(X[b], Y[b])], fill=ROAD, width=2)
     return image
 
-def _map_frame(journey, map_id, entrance):
-    extra = []
-    walk = None
-    if journey and journey.get("legs"):
-        last = journey["legs"][-1]
-        if last["kind"] == "walk" and last["end"][0] == outdoor.ZONES[map_id][1][0]:
-            walk = last
-            extra.extend((last["start"], last["end"]))
-            extra += [(last["end"][0], x, y) for x, y in last.get("path", [])]
-    if entrance:
-        extra.append(entrance)
-    bounds = view_bounds(map_id, extra)
-    if entrance and entrance[0] == bounds[0]:
-        bounds = focus(bounds, [entrance] + extra)
-    preview = journey and journey.get("preview") and entrance
-    if preview:
-        bounds = geometry.leg_bounds(bounds, extra)
-    return walk, (extra, bounds, bool(preview))
-
-
-def _game_background(addons, om, map_id, width, native, game_maps):
-    import gamemaps
-    if game_maps is None:
-        import sys
-        home = Path(sys.executable if getattr(sys, "frozen", False) else __file__).parent
-        game_maps = gamemaps.local(addons, home)
-    art = game_maps.render_bounds(map_id, native, width)
-    if art.getextrema()[3][0] < 255:
-        from PIL import Image
-        base = clean_base(om, native, width, map_id, walknets(addons))
-        art = Image.alpha_composite(base.convert("RGBA"), art)
-    return native, art, "game"
-
-
-def _background(addons, om, map_id, width, style, game_maps, frame):
-    extra, bounds, preview = frame
-    if style == "game":
-        import errlog
-        try:
-            native = bounds if preview else game_bounds(map_id, extra, width)
-            return _game_background(addons, om, map_id, width, native, game_maps)
-        except Exception:
-            errlog.note()
-    if style == "terrain":
-        image = outdoor.render_bounds(addons, bounds, width)
-        if image is not None:
-            return bounds, image, "terrain"
-    if not om.subzones:
-        return bounds, None, "clean"
-    return bounds, clean_base(om, bounds, width, map_id, walknets(addons)), "clean"
-
 
 def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey=None, side=3,
              style="clean", game_maps=None, known=None, pins=(), enabled=None, features=(), target_layer=None):
-    """The map around a zone with landmarks and the journey's final walk:
-    style "clean" (drawn from OpenMap's data) or "terrain" (OpenMap's terrain
-    tiles) or "game" (local Forever art). Both fall back to clean. None when there
-    is nothing to draw it from. known: the character's flight point IDs (or
-    None); their faction's other flight points are drawn as hollow rings."""
-    walk, frame = _map_frame(journey, map_id, entrance)
-    bounds, image, actual = _background(addons, om, map_id, width, style, game_maps, frame)
-    if image is None:
-        return None
-    import maplayers
-    import worldmap
-    enabled = maplayers.layers({}, "outdoor") if enabled is None else frozenset(enabled)
-    if target_layer and target_layer not in enabled:
-        entrance = None
-    if "route" not in enabled:
-        walk = None
-
-    canvas = landmarks.ZoneMap(image, bounds, actual, _font, walk, yards)
-    canvas.walk_path(walk)
-    canvas.entrance_star(entrance, entrance_name)
-    if "flights" in enabled:
-        canvas.flights(om, side, known)
-    if "boats" in enabled:
-        canvas.transports(om, outdoor, zone_at)
-    canvas.instances(om, enabled, entrance, entrance_name, journal.place_key)
-    canvas.zone_labels(om, map_id, enabled, outdoor.ZONES, worldmap)
-    canvas.north_arrow()
-    image = canvas.image
-    maplayers.features(image, bounds, features, enabled)
-    maplayers.draw(image, bounds, pins, enabled, canvas.taken)
-    image.info.update(bounds=bounds, map_style=actual)
-    return image
+    """The map around a zone with landmarks and the journey's final walk, for callers
+    without a request (see zoneart.draw, which this only translates to)."""
+    import zoneart
+    request = ZoneRequest(map_id, width, style, None if enabled is None else frozenset(enabled), entrance,
+                          entrance_name, target_layer, journey, side,
+                          None if known is None else frozenset(known), tuple(pins), tuple(features))
+    return zoneart.draw(request, zoneart.Sources(addons, om, game_maps))

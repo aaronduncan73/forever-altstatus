@@ -29,7 +29,7 @@ class WorldView:
         self.text = self.tab.app.detail_window(("world", self.continent, self.who), title, lambda: self.tab.open_world(self.continent, self.who))
         if self.text is None:
             return
-        self.owner = self.stack[-1]
+        self.visit = self.tab.app.nav["visit"]
         self.style = self.tab.map_style()
         self.above = self.tab.zone_above()
         self.row = dict(self.tab.app.by_name.get(self.who) or {})
@@ -49,10 +49,10 @@ class WorldView:
         self.door_lines = {}
 
         self.player = self.mode = None
-        self.tab.map_task(self.work, self.show)
+        self.tab.map_task(self.work, self.show, self.visit)
 
     def active(self):
-        return self.tab.app.nav["open"] and self.stack and self.stack[-1] is self.owner
+        return self.visit.active()
 
     def work(self):
         if "reader" not in self.cache:

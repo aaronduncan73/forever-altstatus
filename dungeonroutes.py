@@ -7,7 +7,6 @@ import os
 import re
 import recommended
 import strategies
-import threading
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 import altgui
@@ -31,7 +30,6 @@ class DungeonRoutes:
                 return
             before = j.source(name)
             j.replace_game_floors(name, floors or [])
-            self.map_state["key"] = None
             e = self.picked_entry()
             if e and e["name"] == name:
                 if j.source(name) != before:
@@ -89,44 +87,52 @@ class DungeonRoutes:
             self.draw_map()
 
     def estimate_route(self, j, name, floor):
+        """The suggested path, or nothing yet while this floor visit traces it."""
         key = name, floor, j.source(name)
         if key in j._routes:
             return j._routes[key]
         # Snapshot both inputs on Tk. A late Game load or a source change
         # must not mix one picture's grid with another picture's stops.
         img = j.floor_image(name, floor)
-        job = j, key, id(img)
-        if job not in self.trace_jobs:
-            suggested = j.stops(name, floor)
-            recorded = recommended.estimate(j, name, floor, suggested)
-            if recorded:
-                j._routes[key] = recorded
-                return recorded
-            points = [(x, y) for x, y, _ in suggested]
-            if len(points) < 2:
-                j._routes[key] = []
-                return []
-            self.trace_jobs.add(job)
+        visit = self.floor_visits.current
+        job = visit, key, id(img)
+        if self.trace.owner == job:
+            return []
+        suggested = j.stops(name, floor)
+        recorded = recommended.estimate(j, name, floor, suggested)
+        points = [(x, y) for x, y, _ in suggested]
+        if recorded or len(points) < 2:
+            j._routes[key] = recorded or []
+            return j._routes[key]
+        self.trace.start(job)
 
-            def worker():
-                try:
-                    legs = journal.trace(journal.build_grid(img), points)
-                except Exception:
-                    errlog.note()
-                    legs = []
-                self.app.callbacks.post(finished, legs)
+        def finished(legs):
+            if not self.trace.finish(job) or j._images.get(key) is not img:
+                return  # another floor took over, or the picture was rebuilt
+            j._routes[key] = legs or []
+            self.draw_map()
 
-            def finished(legs):
-                self.trace_jobs.discard(job)
-                if j._images.get(key) is not img:
-                    return  # invalidated by a cache rebuild
-                j._routes[key] = legs
-                if (j is self.the_journal() and self.dungeon_state["picked"] == name and
-                        self.current_floor() == floor and j.source(name) == key[2]):
-                    self.draw_map()
-
-            threading.Thread(target=worker, daemon=True).start()
+        self.app.map_task(lambda: journal.trace(journal.build_grid(img), points, lambda: visit.ended),
+                          finished, visit)
         return []
+
+    def open_floor(self, request):
+        """The visit for this floor and route. Resizing or toggling a layer stays in it."""
+        visit = self.floor_visits.current
+        if visit is None or not visit.active() or visit.subject != request:
+            epoch = self.app.snapshot.epoch
+            visit = self.floor_visits.begin(lambda: epoch == self.app.snapshot.epoch, request)
+        return visit
+
+    def shown_floor(self, entry):
+        """The floor on screen, or None if the selection moved on before the next repaint."""
+        visit = self.floor_visits.current
+        if visit is None or not visit.active():
+            return None
+        shown = visit.subject
+        if shown.shows(entry["name"], self.map_source(entry["name"]), self.current_floor()):
+            return shown.floor
+        return None
 
     def draw_map(self, _event=None):
         FloorRender(self).draw()
@@ -135,11 +141,8 @@ class DungeonRoutes:
         box = self.map_state.get("box")
         if not box:
             return None
-        x0, y0, w, h = box
-        x, y = (event.x - x0) / w, (event.y - y0) / h
-        if 0 <= x <= 1 and 0 <= y <= 1:
-            return (round(x, 4), round(y, 4))
-        return None
+        point = box.locate(event.x, event.y)
+        return point and (round(point[0], 4), round(point[1], 4))
 
     def map_click(self, event):
         if not self.dj_edit.get():
@@ -148,8 +151,11 @@ class DungeonRoutes:
         p = self.map_point(event)
         if not e or not p or not self.selected_personal(e):
             return
+        floor = self.shown_floor(e)
+        if floor is None:
+            return
         routes = self.route_entry(e["name"]).setdefault("routes", {})
-        routes.setdefault(str(self.current_floor()), []).append(list(p))
+        routes.setdefault(str(floor), []).append(list(p))
         self.save_notes_soon()
         self.draw_map()
 
@@ -158,7 +164,7 @@ class DungeonRoutes:
         if not e or not self.dj_edit.get() or not self.selected_personal(e):
             return
         routes = self.route_entry(e["name"]).get("routes") or {}
-        stops = routes.get(str(self.current_floor()))
+        stops = routes.get(str(self.shown_floor(e)))
         if stops:
             stops.pop()
             self.save_notes_soon()
@@ -219,11 +225,17 @@ class DungeonRoutes:
 
     def reset_route(self):
         e = self.picked_entry()
-        if not e or not self.selected_personal(e) or not messagebox.askyesno(
+        if not e or not self.selected_personal(e):
+            return
+        visit = self.floor_visits.current
+        floor = self.shown_floor(e)
+        if floor is None or not messagebox.askyesno(
                 "Clear this floor", "Remove the drawn stops on this floor of the selected route?", parent=self.app.root):
             return
+        if not visit.active() or not self.selected_personal(e):
+            return  # a Game map arrived while the question was open
         routes = self.route_entry(e["name"]).get("routes") or {}
-        routes.pop(str(self.current_floor()), None)
+        routes.pop(str(floor), None)
         self.save_notes_soon()
         self.draw_map()
 
