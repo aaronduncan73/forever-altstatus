@@ -55,6 +55,19 @@ def focus(bounds, spots, big=7000, span=4500, margin=0.15):
     return c, s2, e2, n2, w2
 
 
+def around(bounds, spots, margin=0.12, least=400):
+    """The spots with some room around them, kept inside bounds."""
+    c, south, east, north, west = bounds
+    spots = [s for s in spots if s and s[0] == c]
+    out = []
+    for i, low, high in ((1, south, north), (2, east, west)):
+        a, b = min(s[i] for s in spots), max(s[i] for s in spots)
+        room = max((b - a) * margin, (least - (b - a)) / 2)
+        out.append((max(low, a - room), min(high, b + room)))
+    (s, n), (e, w) = out
+    return c, s, e, n, w
+
+
 def leg_bounds(bounds, spots):
     """Keep the whole walk with room for pin labels in a wide, small preview."""
     c, south, east, north, west = focus(bounds, spots, big=0, span=920, margin=0.32)

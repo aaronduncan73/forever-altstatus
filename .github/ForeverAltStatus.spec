@@ -10,7 +10,7 @@ ROOT = os.path.abspath(os.path.join(SPECPATH, os.pardir))
 ICON = os.path.join(ROOT, "ForeverAltStatus.ico")
 HIDDEN = ["disenchant", "bossreview", "inventoryfacts", "itemquests", "forever_altstatus.quests.leftovers",
           "atlasloot", "forever_ui", "forever_ui.jobs", "forever_ui.visits", "forever_ui.notetext",
-          "forever_ui.boss_card", "forever_altstatus.maps", "forever_altstatus.maps.request", "zoneart", "citystreets",
+          "forever_ui.boss_card", "forever_altstatus.maps", "forever_altstatus.maps.request", "zoneart", "zoneborders", "citystreets",
           "recommended",
           "floorpath",
           "fastguide",

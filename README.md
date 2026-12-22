@@ -431,9 +431,11 @@ independently in **View > Settings**. The Map selector on an instance overrides
 the general preference, even when you select the picture shown while Game loads.
 
 Outdoor maps include unexplored areas. A walk beyond the zone adds room around
-the start, bends and entrance. Neighbouring game maps sit behind the destination.
-The maps have their own printed borders, so joins can be visible. Clean fills gaps
-and takes over if the destination cannot be read.
+the start, bends and entrance. Each zone's own map fills that zone up to its border,
+so a place looks the same from either side. A capital's map appears when the journey
+starts or ends there. Clean fills gaps and takes over if the destination cannot be read.
+A thin line marks where zones meet. Turn it off with **Layers > Zone borders**.
+**Large map** has **Fit to route** and **Fit to zone** when there is a walk to show.
 
 With **Game maps first**, the next choices are Dungeon Journal, Atlas and your
 picture, in that order. While the local files are checked, the next available map
@@ -569,8 +571,9 @@ builds them.
 | `journal.py` | Reads the Dungeon Journal addon (bosses, loot, quests, maps, routes). |
 | `instanceref.py` | The Raids tab's list of raids and the short, sourced encounter guides. |
 | `outdoor.py` | Entrance and outdoor maps: zone bounds, entrance pins and terrain tiles. |
-| `data/` | Bundled map data from OpenMap (MIT): flight points, boats and places (`openmap`), terrain tiles (`terrain`) and the coastline (`landmask`); the Atlas Team's dungeon maps (`atlasmaps`, GPL); and reputation rewards and class trainers from VoidQuest (`voidquest`, GPL); and herb and ore spots from VoidGather (`voidgather`, MIT). `tools/` rebuilds them. |
+| `data/` | Bundled map data from OpenMap (MIT): flight points, boats and places (`openmap`), terrain tiles (`terrain`) the coastline (`landmask`) and which zone owns each spot (`zoneborders`); the Atlas Team's dungeon maps (`atlasmaps`, GPL); and reputation rewards and class trainers from VoidQuest (`voidquest`, GPL); and herb and ore spots from VoidGather (`voidgather`, MIT). `tools/` rebuilds them. |
 | `travel.py` | Directions to an entrance (flights, boats, the walk in over the Dungeon Journal's walking network) and the labelled outdoor map. |
+| `zoneborders.py` | Which zone each spot belongs to, for map joins and border lines. |
 | `zoneart.py` | Where each outdoor map style gets its picture, and the layers drawn on it. |
 | `forever_altstatus/`, `forever_ui/` | The rules behind the tabs (no window code), and window pieces the tabs share. See [MAINTAINABILITY.md](MAINTAINABILITY.md). |
 | `dungeonshare.py` | Strategy export and import, and named routes. |

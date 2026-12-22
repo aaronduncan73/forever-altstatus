@@ -408,7 +408,7 @@ class OutdoorView:
                     span = (bounds[4] - bounds[2]) / (zone_bounds[4] - zone_bounds[2])
                     wide = min(3600, max(1800, round(1024 * span)))
                     result = self.render(replace(request, style=actual, width=wide), maps)
-                    return (result, mapview.zone_box(result.info["bounds"], zone_bounds)) if result else None
+                    return mapview.framed(result, zone_bounds)
                 self.tab.map_task(build, done, visit)
             mapview.LargeMap(self.tab.app.root, self.zone_name, load)
 

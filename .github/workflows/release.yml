@@ -40,6 +40,9 @@ jobs:
       - name: Install PyInstaller and Pillow
         run: python -m pip install pyinstaller pillow
 
+      - name: Check zone ownership
+        run: python tools/make_zoneborders.py --check
+
       - name: Run the tests
         run: python -m unittest discover tests
 
@@ -71,6 +74,9 @@ jobs:
           Copy-Item -Recurse addon release\addon
           Copy-Item -Recurse data release\data
           if (!(Test-Path "release\data\citystreets\1453.json")) { throw "Missing Stormwind streets" }
+          foreach ($file in '0.png', '1.png') {
+            if (!(Test-Path "release\data\zoneborders\$file")) { throw "Missing zone borders $file" }
+          }
           foreach ($file in 'travel.json', 'LICENSE', 'NOTICE.txt') {
             if (!(Test-Path "release\data\shortestpath\$file")) { throw "Missing travel data $file" }
           }

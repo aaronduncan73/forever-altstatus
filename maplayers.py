@@ -34,13 +34,13 @@ def character(name, row, pos, entrance, estimate):
         return Pin(name, row["level"], point, 0, "approx.")
 
 
-LABELS = dict(gathering="Gathering", zones="Zone labels", levels="Level ranges", cities="Capital cities",
+LABELS = dict(gathering="Gathering", zones="Zone labels", levels="Level ranges", borders="Zone borders", cities="Capital cities",
               flights="Flight points", boats="Boats and zeppelins", dungeons="Dungeon entrances",
               raids="Raid entrances", route="Walk or route", characters="Show my characters",
               notes="Quest notes", bosses="Bosses", doors="Entrance and floor links")
 KINDS = {
     "world": ("zones", "levels", "gathering", "cities", "dungeons", "raids", "characters"),
-    "outdoor": ("zones", "levels", "gathering", "cities", "flights", "boats", "dungeons", "raids",
+    "outdoor": ("zones", "levels", "borders", "gathering", "cities", "flights", "boats", "dungeons", "raids",
                 "route", "characters", "notes"),
     "instance": ("route", "doors", "bosses"),
 }

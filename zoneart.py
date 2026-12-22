@@ -17,6 +17,7 @@ import maplayers
 import outdoor
 import travel
 import worldmap
+import zoneborders
 from forever_altstatus.maps import geometry, landmarks
 from forever_altstatus.maps.request import Artwork, ArtworkCache
 
@@ -103,6 +104,25 @@ def _terrain(sources, request, bounds):
     return outdoor.render_bounds(sources.addons, bounds, request.width)
 
 
+def cities(request):
+    """The capitals this journey starts or ends in. A capital's own map covers the
+    countryside around it, so it is only drawn when it is wanted."""
+    goal = request.goal
+    spots = [goal] if goal else []
+    legs = (request.journey or {}).get("legs")
+    if legs and legs[-1]["kind"] == "walk":
+        spots += [legs[-1]["start"], legs[-1]["end"]]
+    found = {request.map_id} & set(worldmap.CITIES)
+    for city in worldmap.CITIES:
+        c, south, east, north, west = outdoor.ZONES[city][1]
+        def inside(p):
+            return p[0] == c and south <= p[1] <= north and east <= p[2] <= west
+        # A stop outside the walls can still be under the city's map, such as the zeppelins.
+        if any(map(inside, spots)) and not (goal and inside(goal) and city != request.map_id):
+            found.add(city)
+    return tuple(sorted(found))
+
+
 def _game_bounds(request, seen):
     if seen.preview:
         return seen.bounds
@@ -119,7 +139,7 @@ def _game(sources, request, bounds):
         import gamemaps
         home = Path(sys.executable if getattr(sys, "frozen", False) else __file__).parent
         maps = gamemaps.local(sources.addons, home)
-    art = maps.render_bounds(request.map_id, bounds, request.width)
+    art = maps.render_bounds(request.map_id, bounds, request.width, cities(request))
     if art.getextrema()[3][0] < 255:
         from PIL import Image
         art = Image.alpha_composite(_base(sources, request, bounds).convert("RGBA"), art)
@@ -138,7 +158,9 @@ def supplied(sources, request, seen, style):
     provider = PROVIDERS[style]
     bounds = provider.bounds(request, seen)
     cache = sources.cache if request.width <= KEEP_WIDTH else None
-    key = cache is not None and (style, provider.revision(sources), request.map_id, bounds, request.width)
+    key = cache is not None and (
+        style, provider.revision(sources), request.map_id, bounds, request.width,
+        cities(request) if style == "game" else ())
     image = cache.get(key) if cache is not None else None
     if image is None:
         image = provider.load(sources, request, bounds)
@@ -175,6 +197,8 @@ def paint(request, om, art, walk):
     goal = None if request.goal_layer and not request.shows(request.goal_layer) else request.goal
     canvas = landmarks.ZoneMap(art.image, art.bounds, art.style, travel._font,
                                walk if request.shows("route") else None, travel.yards)
+    if request.shows("borders"):
+        zoneborders.draw(canvas.image, art.bounds)
     canvas.walk_path(canvas.walk)
     canvas.entrance_star(goal, request.goal_name)
     if request.shows("flights"):
@@ -188,4 +212,6 @@ def paint(request, om, art, walk):
     maplayers.features(image, art.bounds, request.features, request.layers)
     maplayers.draw(image, art.bounds, request.pins, request.layers, canvas.taken)
     image.info.update(bounds=art.bounds, map_style=art.style)
+    if canvas.walk:
+        image.info["route"] = geometry.around(art.bounds, view(request).spots)
     return image

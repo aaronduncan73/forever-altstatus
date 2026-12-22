@@ -15,6 +15,7 @@ import errlog
 import gamecasc
 import mapdb
 import outdoor
+import zoneborders
 
 
 # Numeric floor anchors cross-checked against OpenMap Forever v0.8.17
@@ -496,9 +497,10 @@ class Maps:
                 visible.append((height * width / ((n - s) * (w - e)), other))
         return [other for _, other in sorted(visible)]
 
-    def render_bounds(self, mid, bounds, width):
-        """Project all overlapping zones into the walk's yard box. Cache only zones."""
-        from PIL import Image
+    def render_bounds(self, mid, bounds, width, cities=()):
+        """Project all overlapping zones into the walk's yard box. Cache only zones.
+        Each zone's map fills its own ground. Capitals show only when asked for."""
+        from PIL import Image, ImageChops
         c, south, east, north, west = bounds
         if self.bounds[mid][0] != c or north <= south or west <= east or width <= 0:
             raise ValueError("Invalid map extent")
@@ -506,7 +508,7 @@ class Maps:
         view = Image.new("RGBA", (width, height))
         dx, dy = (west - east) / width, (north - south) / height
 
-        def paint(zone, image):
+        def paint(zone, image, mask=None):
             _, s, e, n, w = self.bounds[zone]
             # Clip in output pixels before resampling. Adjacent edges round
             # identically, and a small sliver needs only a small allocation.
@@ -519,15 +521,35 @@ class Maps:
                       (w - west + right * dx) * sx, (n - north + bottom * dy) * sy)
             layer = image.transform((right - left, bottom - top), Image.Transform.EXTENT,
                                     extent, Image.Resampling.BICUBIC)
+            if mask:
+                shape = mask.crop((left, top, right, bottom))
+                layer.putalpha(ImageChops.multiply(layer.getchannel("A"), shape))
             view.alpha_composite(layer, (left, top))
 
-        target = self.zone(mid)  # target failure uses the existing Clean fallback
-        for other in self.neighbours(mid, bounds):
-            try:
-                paint(other, self.zone(other))
-            except (KeyError, OSError, ValueError, IndexError, struct.error, zlib.error):
-                errlog.note()  # one missing neighbour need not hide a readable target
-        paint(mid, target)
+        pictures = {mid: self.zone(mid)}  # target failure uses the existing Clean fallback
+
+        def picture(zone):
+            if zone not in self.bounds:
+                return None
+            if zone not in pictures:
+                try:
+                    pictures[zone] = self.zone(zone)
+                except (KeyError, OSError, ValueError, IndexError, struct.error, zlib.error):
+                    errlog.note()  # one missing neighbour need not hide a readable target
+                    pictures[zone] = None
+            return pictures[zone]
+
+        ground = zoneborders.footprints(bounds, view.size)
+        if not ground or any(picture(zone) is None for zone, _ in ground):
+            for other in self.neighbours(mid, bounds) + [mid]:
+                if picture(other):
+                    paint(other, picture(other))
+        for zone, mask in ground:
+            if picture(zone):
+                paint(zone, picture(zone), mask)
+        for city in sorted(cities):
+            if city in self.bounds and self.bounds[city][0] == c and picture(city):
+                paint(city, picture(city))
         return view
 
 

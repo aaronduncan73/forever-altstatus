@@ -1,5 +1,6 @@
 """An in-window map lens. Only zoom changes the raster, panning moves canvas items."""
 from collections import OrderedDict
+import math
 import tkinter as tk
 from tkinter import ttk
 
@@ -14,6 +15,14 @@ def zone_box(bounds, zone):
     if continent != c or w <= e or n <= s:
         raise ValueError("Invalid zone frame")
     return (w - west) / (w - e), (n - north) / (n - s), (west - east) / (w - e), (north - south) / (n - s)
+
+
+def framed(image, zone):
+    """What Large map shows: the picture, the zone in it and the route in it, if any."""
+    if not image:
+        return None
+    frame, route = image.info["bounds"], image.info.get("route")
+    return image, zone_box(frame, zone), zone_box(frame, route) if route else None
 
 
 def coordinates(x, y, box, zone=(0, 0, 1, 1)):
@@ -111,8 +120,9 @@ class LargeMap(ttk.Frame):
         controls = ttk.Frame(self)
         controls.pack(fill="x", pady=(0, 6))
         ttk.Button(controls, text="‹ Back", command=self.close).pack(side="left")
-        self.fit = ttk.Button(controls, text="Fit", command=lambda: self.zoom(0))
+        self.fit = ttk.Button(controls, text="Fit", command=self.whole)
         self.fit.pack(side="right")
+        self.fit_route = ttk.Button(controls, text="Fit to route", command=lambda: self.show(self.route))
         self.readout = ttk.Label(controls, width=15, foreground=theme.GOLD)
         self.readout.pack(side="right")
         ttk.Label(controls, text=unit + "  ").pack(side="right")
@@ -122,7 +132,8 @@ class LargeMap(ttk.Frame):
         self.canvas = tk.Canvas(self, bg=theme.PANEL, highlightthickness=0, cursor="crosshair")
         self.canvas.pack(fill="both", expand=True)
         self.canvas.focus_set()
-        self.box = self.pin = self.press = self.image = None
+        self.box = self.pin = self.press = self.image = self.route = None
+        self.refit = None       # the last Fit, until the reader zooms or pans
         self.scene, self.cache, self.step = scene, OrderedDict(), 0
         self.latest = track(self.canvas, self.readout, self.locate)
         self.canvas.bind("<MouseWheel>", self.wheel)
@@ -151,26 +162,45 @@ class LargeMap(ttk.Frame):
         if not result:
             self.help.configure(text="Map unavailable. Use Back to return.")
             return
-        self.image, self.zone = result
+        self.image, self.zone, *route = result
+        if any(route):
+            self.route = route[0]
+            self.fit.configure(text="Fit to zone", command=lambda: self.show(self.zone))
+            self.fit_route.pack(side="right", padx=(0, 4), after=self.fit)
         self.help.configure(text="Wheel to zoom   ·   Drag to pan   ·   Click to copy   ·   Right-click to pin   ·   Esc to return")
         self.update_idletasks()
+        self.whole()
+
+    def whole(self):
+        self.refit = self.whole
         self.zoom(0)
+
+    def show(self, part):
+        """Fill the window with one part of the picture, given in fractions of it."""
+        left, top, wide, high = part
+        cw, ch = self.canvas.winfo_width(), self.canvas.winfo_height()
+        iw, ih = self.image.size
+        whole = min(cw/iw, ch/ih)
+        scale = min(cw / (iw*wide), ch / (ih*high))
+        self.zoom(max(0, min(7, math.log(scale/whole, 1.35))), middle=(left + wide/2, top + high/2))
+        self.refit = lambda: self.show(part)
 
     def locate(self, x, y):
         return coordinates(x, y, self.box, self.zone) if self.box else ""
 
     def resize(self, event):
-        if self.box and self.step == 0:
-            self.zoom(0)
+        if self.box and self.refit:
+            self.refit()
 
     def wheel(self, event):
         if self.box:
+            self.refit = None
             delta = 1 if event.delta > 0 or event.num == 4 else -1
             self.zoom(max(0, min(7, self.step + delta)), event.x, event.y)
             self.latest.put(event)
         return "break"
 
-    def zoom(self, step, x=None, y=None):
+    def zoom(self, step, x=None, y=None, middle=(.5, .5)):
         from PIL import Image, ImageTk
         if self.image is None:
             return
@@ -184,7 +214,7 @@ class LargeMap(ttk.Frame):
                 return
             left, top = x - (x-a)*w/old_w, y - (y-b)*h/old_h
         else:
-            left, top = (cw-w)/2, (ch-h)/2
+            left, top = cw/2 - middle[0]*w, ch/2 - middle[1]*h
         self.box, self.step = (left, top, w, h), step
         key = w, h
         if key not in self.cache:
@@ -208,6 +238,7 @@ class LargeMap(ttk.Frame):
         if not self.press:
             return
         x, y, (left, top, w, h) = self.press
+        self.refit = None
         a, b = left + event.x-x, top + event.y-y
         self.canvas.move("all", a-self.box[0], b-self.box[1])
         self.box = a, b, w, h
