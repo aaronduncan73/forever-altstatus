@@ -31,10 +31,15 @@ python tools/make_citystreets.py --out staging --check
    to restore Journal-only routing.
 
 Samples must carry the trail bit and be on foot. Indoors is allowed.
-Mounted, swimming, flying, falling and ghost samples break a trail. The
-importer also splits on map changes, chunk boundaries, pauses and implausible
-jumps. It discards fragments under eight yards. It joins crossings in 2D
+Mounted, swimming, flying and ghost samples break a trail. A jump of up to
+1.2 seconds is bridged from take-off to landing. A longer fall breaks the
+trail, because nobody can walk back up a ledge. The importer also splits on map
+changes, pauses and implausible jumps. A walk carries on through consecutive
+chunks of one session. It discards fragments under eight yards. It joins crossings in 2D
 and snaps within two yards. Check bridges manually because there is no
 height in the position record. A street needs to pass within 12 yards of
-an endpoint. Eligible Journal nodes at the city perimeter connect within
-24 yards. Disconnected or uncovered routes use the original walking network.
+an endpoint, or within 40 if no Journal path is nearer. Eligible Journal nodes
+at the city perimeter connect within 24 yards, and nodes further in connect
+within 5. If only one end is near a street, the route uses the streets and the
+Journal's paths together. Disconnected or uncovered routes use the original
+walking network.

@@ -10,6 +10,7 @@ from tools import make_citystreets as make
 import travel
 
 
+ROOT = Path(__file__).resolve().parents[1]
 DAY = "2026-12-21"
 CITY = 1453
 
@@ -111,7 +112,61 @@ class CityStreets(unittest.TestCase):
         for (x, y), (u, v) in zip(path, path[1:]):
             self.assertTrue(max(x, u) <= .485 or min(x, u) >= .515 or max(y, v) <= .485)
         uncovered = world(1000, 1000)[1:]
-        self.assertEqual(nets[0].route(1, a[1:], uncovered), base.route(1, a[1:], uncovered))
+        yards, path = nets[0].route(1, a[1:], uncovered)
+        known, straight = base.route(1, a[1:], uncovered)
+        self.assertAlmostEqual(yards, known)
+        self.assertEqual(list(dict.fromkeys(path)), list(dict.fromkeys(straight)))
+
+    def test_a_walk_goes_on_through_the_recorders_chunks(self):
+        walk = trail((4800, 5000), (5000, 5000))
+        parts = [walk[:12], walk[12:]]
+        chunks = []
+        for number, session in ((2, "Bram"), (3, "Bram"), (2, "Cato")):
+            chunks.append("\n".join([
+                f"chunk\t0\t{number}\t100\tAda", f"session\t0\t{session}",
+                *(f"pos\t{i*3}\t{m}\t{x}\t{y}\t{flags}\t70"
+                  for i, (m, x, y, flags) in enumerate(parts[number-2]))]))
+        self.assertEqual(len(list(make.trails(chunks[:2]))), 1)
+        self.assertEqual(len(list(make.trails(chunks[1::-1]))), 2)
+        self.assertEqual(len(list(make.trails([chunks[2], chunks[1]]))), 2)
+
+    def test_a_jump_stays_on_the_street_and_a_drop_ends_it(self):
+        def pieces(airborne):
+            walk = trail((4800, 5000), (5000, 5000))
+            for i in range(8, 8+airborne):
+                walk[i] = (*walk[i][:3], 80)
+            recorder(self.raw, walk)
+            return make.recordings([self.raw])[CITY]
+        self.assertEqual([len(p) for p in pieces(1)], [20])
+        self.assertEqual(len(pieces(3)), 1)
+        self.assertEqual(len(pieces(4)), 2)
+
+    def test_a_shop_beside_a_street_and_a_stop_off_it(self):
+        self.install([recorder(self.raw, trail((4800, 5000), (5200, 5000)))])
+        start, shop = world(4800, 5000)[1:], world(5000, 5250)[1:]
+        far = road(world(1000, 1000)[1:], world(1000, 1100)[1:])
+        net = streets.attach({0: far}, travel.WalkNet)[0]
+        self.assertEqual(net.vicinity(shop)[0], CITY)
+        self.assertTrue(net.vicinity(shop)[1])
+        beside = road(world(4900, 5260)[1:], world(5100, 5260)[1:])
+        self.assertFalse(streets.attach({0: beside}, travel.WalkNet)[0].vicinity(shop)[1])
+        # One end on the street, the other on a Journal path that meets it.
+        meeting, away = world(5200, 5000)[1:], world(5200, 5600)[1:]
+        yards, path = streets.attach({0: road(meeting, away)}, travel.WalkNet)[0].route(1, start, away)
+        self.assertIn(meeting, path)
+        self.assertGreater(len(set(path)), 2)
+
+    def test_stormwind_flight_master_to_grimand_elmore(self):
+        with patch.object(streets, "ROOT", ROOT/"data/citystreets"):
+            net = streets.attach({}, travel.WalkNet)[0]
+        flight, smith = world(7162, 7226)[1:], world(5976, 3457)[1:]
+        for a, b in ((flight, smith), (smith, flight)):
+            yards, path = net.route(1, a, b)
+            self.assertLess(yards, 850)
+            # Between Old Town and the canal, not round by the Mage Quarter.
+            spots = [travel.to_zone(CITY, 0, *p) for p in path]
+            self.assertTrue(any(.66 < x < .71 and .52 < y < .62 for x, y in spots))
+            self.assertTrue(all(x > .58 for x, _ in spots))
 
     def test_gate_both_ways(self):
         self.install([recorder(self.raw, trail((5000, 8000), (5000, 9500)))])

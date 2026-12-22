@@ -10,8 +10,10 @@ import outdoor
 
 ROOT = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent / "data/citystreets"
 CAPITALS = range(1453, 1459)
-REACH = 12
+REACH = 12      # yards from a street to a spot that is on it
+SIDE = 40       # and to a shop or doorway beside it, if no Journal path is nearer
 GATE = 24
+TOUCH = 5       # inside the city, only where a Journal path runs along a street
 
 
 def world(mid, x, y):
@@ -70,18 +72,20 @@ def read(path):
 
 
 def gates(base, mid, points, offset):
-    """Only stitch near the map perimeter. Never bridge a central building."""
+    """Stitch near the map perimeter, and further in only where the two run together.
+    Never bridge a central building."""
     for i in base.at:
         p = base.X[i], base.Y[i]
-        if not inside(mid, p, -GATE) or inside(mid, p, 130):
+        if not inside(mid, p, -GATE):
             continue
         distance, k = min((math.dist(p, q), j) for j, q in enumerate(points))
-        if distance <= GATE:
+        if distance <= (TOUCH if inside(mid, p, 130) else GATE):
             yield i, offset+k, distance, distance, 15
 
 
 class Overlay:
-    """Select streets for covered pairs, the joined graph at gates and the original graph elsewhere."""
+    """Select streets for covered pairs, the joined graph when one end is on a street
+    and the original graph elsewhere."""
 
     def __init__(self, base, docs, factory):
         self.base = base
@@ -104,7 +108,11 @@ class Overlay:
         city = next((mid for mid in self.cities if inside(mid, point)), None)
         if city is None:
             return None, []
-        hits = self.local.joins(3, *point, REACH)
+        hits = self.local.joins(3, *point, SIDE)
+        if hits and hits[0][0] > REACH:
+            near = self.base._near(3, *point)
+            if near and near[0][0] <= hits[0][0]:
+                hits = []
         return city, [h for h in hits if h[0] <= hits[0][0]+.4]
 
     def field(self, side, target):
@@ -140,7 +148,7 @@ class Overlay:
             found = self.attempt(self.local, field, start, hits, line)
             if found:
                 return found
-        elif self.through and (hits or target) and city != field["city"]:
+        elif self.through and (hits or target):
             found = self.attempt(self.through, field, start, hits, line)
             if found:
                 return found

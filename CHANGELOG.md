@@ -8,6 +8,10 @@
 - Quests: Full journey planner now lists every remaining stop with its directions, times and maps.
   Move a stop earlier or later, use another known spot, or leave one out of this trip, and the rest
   is planned again around your choices. "Use recommended order" goes back to the quickest one.
+- Directions in Stormwind follow the real streets, recorded on foot in the game, instead of cutting
+  through buildings: the Trade District, the canals, Cathedral Square, the Dwarven District and the
+  tram, the Mage Quarter and the way to the harbour. Inside Old Town, the Park and the Keep, the
+  last part is still approximate.
 - Quests: a Hearthstone or similar is only counted on once per trip, and a trip with a stop that
   can't be placed or timed is marked as partial.
 - Directions across a whole continent are worked out faster.

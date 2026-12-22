@@ -13,6 +13,7 @@ import luasv
 import travel
 
 SNAP = 2
+JUMP = 12         # tenths of a second. A jump on the level takes about eight
 CELL = 20
 
 
@@ -28,22 +29,68 @@ def sample(fields):
     return tick, mid, streets.world(mid, x/10000, y/10000)
 
 
-def continuous(previous, current):
+def airborne(fields):
+    """An on-foot trail sample taken in mid-jump. Its position is not on a street."""
+    return fields[0] == "pos" and len(fields) > 5 and fields[5].isdigit() and int(fields[5]) & 123 == 80
+
+
+def continuous(previous, current, jumped=False):
     t, mid, p = previous
     now, zone, q = current
+    if jumped:      # A longer fall is a drop from a ledge, which nobody can walk back up.
+        return mid == zone and 0 <= now-t <= JUMP and math.dist(p, q) <= 9
     return mid == zone and 0 <= now-t <= 100 and math.dist(p, q) <= min(18, 2.5 + 1.2*(now-t))
 
 
-def trails(chunk):
-    previous, path = None, []
-    for record in chunk.splitlines():
-        fields = record.split("\t")
-        if fields[0] not in ("pos", "chunk", "session", "mark", "logout"):
+def follows(last, header):
+    """The recorder starts a new chunk every few hundred records, without a pause."""
+    return bool(last) and last[0] == header[0] and header[1] == last[1] + 1
+
+
+def header(chunk):
+    """(session, chunk number), or None when the chunk doesn't say."""
+    records = [line.split("\t") for line in chunk.splitlines()[:5]]
+    number = next((r[2] for r in records if r[0] == "chunk" and len(r) > 2), "")
+    session = next((r[2] for r in records if r[0] == "session" and len(r) > 2), "")
+    return (session, int(number)) if session and number.isdigit() else None
+
+
+def records(chunks):
+    """The fields of every record, in order. Chunks that carry straight on are joined
+    by shifting their clock, which restarts at zero in each chunk."""
+    last, clock = None, 0
+    for chunk in chunks:
+        now, start = header(chunk), 0
+        joined = now and follows(last, now)
+        if joined:
+            start = clock
+        else:
+            yield ["break"]
+        last = now
+        for line in chunk.splitlines():
+            fields = line.split("\t")
+            if joined and fields[0] in ("chunk", "session"):
+                continue
+            if fields[0] == "pos" and len(fields) > 1 and fields[1].isdigit():
+                clock = start + int(fields[1])
+                fields[1] = str(clock)
+            yield fields
+
+
+def trails(chunks):
+    previous, path, jumped = None, [], False
+    for fields in records(chunks):
+        if fields[0] not in ("pos", "break", "chunk", "session", "mark", "logout"):
             continue
-        if fields[0] == "mark" and "trail " not in record:
+        if fields[0] == "mark" and "trail " not in "\t".join(fields):
+            continue
+        if previous and airborne(fields):
+            jumped = True
             continue
         item = sample(fields) if fields[0] == "pos" else None
-        if previous and (not item or not continuous(previous, item)):
+        joined = previous and item and continuous(previous, item, jumped)
+        jumped = False
+        if previous and not joined:
             yield previous[1], path
             path = []
         if item and (not path or path[-1] != item[2]):
@@ -59,12 +106,12 @@ def recordings(files):
         data = luasv.load(path.read_text(encoding="utf-8-sig")).get("PolestarRecorderDB")
         if not isinstance(data, dict) or data.get("schema") != 2 or not isinstance(data.get("chunks"), dict):
             raise ValueError("Expected a schema 2 recording")
-        for chunk in data["chunks"].values():
-            if not isinstance(chunk, str):
-                raise ValueError("Invalid recording")
-            for mid, points in trails(chunk):
-                if sum(map(math.dist, points, points[1:])) >= 8:
-                    paths[mid].append(points)
+        chunks = list(data["chunks"].values())
+        if not all(isinstance(chunk, str) for chunk in chunks):
+            raise ValueError("Invalid recording")
+        for mid, points in trails(chunks):
+            if sum(map(math.dist, points, points[1:])) >= 8:
+                paths[mid].append(points)
     return paths
 
 
