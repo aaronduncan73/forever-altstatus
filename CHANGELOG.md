@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.77.0
 
 - Links: an item's window now shows its usual auction price and who can make it. It links to the Market,
   to each maker's recipe, and to the bags, bank or mail that hold it, with the item framed in gold.
