@@ -26,7 +26,7 @@ import outdoor
 import shortestpath
 from forever_altstatus.maps import canvas, geometry, landmarks
 from forever_altstatus.maps.request import ZoneRequest
-from forever_altstatus.journeys import hazards, network, search
+from forever_altstatus.journeys import hazards, network, search, tracks as walked
 
 RUN = 7.0          # yards a second on foot
 RIDE = 11.2        # on a 60% mount
@@ -538,9 +538,17 @@ def _walknet(text):
     return nets
 
 
-def walknets(addons):
-    """Journal networks with optional recorded streets, including standalone cities."""
+@lru_cache(maxsize=8)
+def _tracked(net, tracks):
+    return WalkNet(*walked.join(net, tracks))
+
+
+def walknets(addons, paths=()):
+    """Journal networks with optional recorded streets, including standalone cities.
+    `paths` are walked Tracks to use as well."""
     nets = _cached(Path(addons) / "ForeverDungeonJournal/Data/WalkNet.lua", _walknet) if addons else None
+    for continent in {p.continent for p in paths} & set(nets or ()):
+        nets = {**nets, continent: _tracked(nets[continent], tuple(p for p in paths if p.continent == continent))}
     return citystreets.attach(nets or {}, WalkNet)
 
 

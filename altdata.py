@@ -1356,7 +1356,7 @@ def _load_all(sv_dir, catalogues):
         "levels": collect_levels(fas, label=label),
         "positions": collect_positions(fas, label=label),
         "taxi": collect_taxi(fas, label=label),
-        "flights": flightlog.collect(fas),
+        **flightlog.recordings(fas),
         "legacy": legacy_snapshot(sv_dir, fas, af, label=label),
         "journeys": collect_journeys(sv_dir, questie, label=label),
         "mail": mail,

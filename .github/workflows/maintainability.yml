@@ -28,6 +28,7 @@ jobs:
           python tools/make_itemquests.py --check
           python tools/make_routes.py --check
           python tools/make_citystreets.py --check
+          python tools/make_journeys.py --check
       - name: Check Python metrics against recorded ceilings
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}

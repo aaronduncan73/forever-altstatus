@@ -220,7 +220,7 @@ class ZonesTab(ZoneMaps, MapRules):
         self.app.journey_start = self.journey_start
         self.app.known_fp = self.known_fp
         self.app.walking = self.walking
-        self.app.hazards = lambda: self.book.hazards
+        self.app.hazards = lambda: (*self.book.hazards, *self.shown("paths"))
         self.app.map_controls = self.map_controls
         self.app.map_follow = self.map_follow
         self.app.map_style = self.map_style

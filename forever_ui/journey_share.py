@@ -5,7 +5,8 @@ from tkinter import ttk
 import theme
 from forever_altstatus.journeys import exchange
 from forever_altstatus.journeys.book import Named
-from forever_altstatus.journeys.hazards import STRENGTHS
+from forever_altstatus.journeys.hazards import STRENGTHS, Rule
+from forever_altstatus.journeys.tracks import Track
 from forever_ui.hazard_edit import HazardEdit, HazardLayer
 from forever_ui.visits import Visits
 
@@ -13,17 +14,25 @@ TICK = {True: "☑", False: "☐"}
 SIZE = 460, 300
 
 
+KINDS = {exchange.HAZARDS: "Hazard", exchange.JOURNEYS: "Journey", exchange.PATHS: "Path"}
+
+
 def describe(item, position):
     """Everything a record says, for the player to read before it is sent or accepted."""
     if isinstance(item, Named):
         lines = [item.name, f"Journey from {item.start_name or 'a spot'} ({position(item.start)})",
                  f"to {item.end_name or 'a spot'} ({position(item.end)})",
-                 f"{len(item.points)} waypoints" + (", prefers roads" if item.roads else "")]
+                 f"{len(item.points)} waypoints" + (", prefers roads" if item.roads else "")
+                 + (", walked in game" if item.walked else "")]
         if item.quest:
             lines.append(f"Quest {item.quest}")
         if item.rules:
             lines.append("Hazards kept with it: " + ", ".join(r.name for r in item.rules))
         lines += [item.notes] if item.notes else []
+    elif isinstance(item, Track):
+        ends = [position((item.continent, *item.points[i])) for i in (0, -1)]
+        lines = [item.name, "Walked path from %s to %s" % tuple(ends),
+                 "%.0f yards, %s" % (item.yards, "one way" if item.way else "both ways")]
     else:
         spot = position((item.continent, *item.points[0]))
         lines = [item.name, f"Hazard at {spot}", STRENGTHS[item.strength] + (", one way" if item.way else "")]
@@ -63,14 +72,14 @@ class ShareJourneys:
     def __init__(self, window, owner):
         self.window, self.owner = window, owner
         self.scrub = owner.names()
-        self.items = {item.id: item for item in (*owner.book.journeys, *owner.book.hazards)}
+        self.items = {item.id: item for item in (*owner.book.journeys, *owner.book.paths, *owner.book.hazards)}
         self.picked = set()
         box = ttk.Frame(window, padding=12)
         box.pack(fill="both", expand=True)
         ttk.Label(box, text="Tick what to share. Click a row to read exactly what will be sent.").pack(anchor="w", pady=(0, 6))
         self.list = table(box, (("#0", "Name", 260), ("kind", "Kind", 90), ("by", "By", 170)), 9)
         for id, item in self.items.items():
-            self.list.insert("", "end", iid=id, values=("Journey" if isinstance(item, Named) else "Hazard",
+            self.list.insert("", "end", iid=id, values=(KINDS[exchange.kind(item)],
                              item.by if exchange.shareable(item) else f"{item.by} (not to be shared on)"))
             self.label(id)
         self.list.bind("<<TreeviewSelect>>", lambda _: self.read())
@@ -191,7 +200,7 @@ class ImportJourneys:
         self.rows = {}
         for offer in exchange.offers(self.owner.book, self.incoming):
             id = self.list.insert("", "end", text=offer.item.name, values=(
-                "Hazard" if offer.kind == exchange.HAZARDS else "Journey", offer.state, offer.choices[0]))
+                KINDS[offer.kind], offer.state, offer.choices[0]))
             self.rows[id] = [offer, offer.choices[0]]
         self.list.selection_set(next(iter(self.rows)))
         self.sync()
@@ -235,11 +244,11 @@ class ImportJourneys:
         left, top = (SIZE[0]-picture.width)//2, (SIZE[1]-picture.height)//2
         self.photo = ImageTk.PhotoImage(picture, master=self.canvas)
         self.canvas.create_image(left, top, anchor="nw", image=self.photo)
-        hazards = item.rules or () if isinstance(item, Named) else (item,)
+        hazards = getattr(item, "rules", None) or () if not isinstance(item, Rule) else (item,)
         layer = HazardLayer(self.canvas, HazardEdit(bounds[0], hazards, None, None, None), bounds,
                             lambda: (left, top, picture.width, picture.height))
         layer.draw()
-        if isinstance(item, Named):
+        if not isinstance(item, Rule):
             spots = [layer.place(spot[1:]) for spot in exchange.spots(item)]
             self.canvas.create_line(*[v for s in spots for v in s], fill="#39e6ff", width=3, dash=(7, 4))
             for x, y in spots:

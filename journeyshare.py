@@ -73,7 +73,7 @@ def position(spot):
     return "%s %.1f, %.1f" % (outdoor.ZONES[mid][0], x*100, y*100)
 
 
-def request(item, style):
+def request(item, style, layers=frozenset(("zones", "route")), width=PREVIEW):
     """The map that shows a whole record."""
     spots = exchange.spots(item)
     radius = getattr(item, "radius", 0)
@@ -82,7 +82,7 @@ def request(item, style):
         spots = [(continent, x-radius, y-radius), spots[0], (continent, x+radius, y+radius)]
     walk = dict(kind="walk", start=spots[0], end=spots[-1], path=[s[1:] for s in spots], src=("a", 0), dst="G",
                 yards=exchange.length([s[1:] for s in spots]), seconds=0, to="", **{"from": ""})
-    return ZoneRequest(exchange.zone(item, travel.zone_at), PREVIEW, style, frozenset(("zones", "route")),
+    return ZoneRequest(exchange.zone(item, travel.zone_at), width, style, layers,
                        goal=spots[-1], goal_layer="none", journey=dict(legs=[walk], seconds=0), trace=False)
 
 
@@ -134,9 +134,9 @@ class Sharing:
 
     position = staticmethod(position)
 
-    def preview(self, item, finished, visit):
+    def preview(self, item, finished, visit, **drawn):
         """Draw the map around a record on the map worker, then finished(picture, its bounds)."""
-        wanted, addons = request(item, self.tab.map_style()), self.tab.game_addons
+        wanted, addons = request(item, self.tab.map_style(), **drawn), self.tab.game_addons
 
         def work(maps=None):
             sources = zoneart.Sources(addons, travel.OpenMap(addons), maps, self.tab.artwork)

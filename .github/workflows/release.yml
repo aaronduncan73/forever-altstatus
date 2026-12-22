@@ -61,6 +61,9 @@ jobs:
       - name: Check recommended routes
         run: python tools/make_routes.py --check
 
+      - name: Check walked journeys and paths
+        run: python tools/make_journeys.py --check
+
       - name: Check optional city streets
         run: python tools/make_citystreets.py --check
 

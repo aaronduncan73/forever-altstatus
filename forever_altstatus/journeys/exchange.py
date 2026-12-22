@@ -6,14 +6,14 @@ continent, with the zone they are in for reference. Nothing here reads or writes
 from dataclasses import dataclass, replace
 import math
 
-from .book import LONGEST, MOST, Book, Named, fields, hazard, named, need, new_id, plain, words
+from .tracks import Track
+from .book import LONGEST, MOST, Book, Named, edition, fields, hazard, named, need, new_id, plain, track, words
 
 FORMAT = "forever-altstatus.map-routes"
-VERSION = 1
 LICENCE = "CC-BY-4.0"
 UNITS = "world yards: X north, Y west"
-HAZARDS, JOURNEYS = "hazards", "journeys"
-KINDS = {HAZARDS: hazard, JOURNEYS: named}
+HAZARDS, JOURNEYS, PATHS = "hazards", "journeys", "paths"
+KINDS = {HAZARDS: hazard, JOURNEYS: named, PATHS: track}
 
 NEW, SAME, CHANGED = "New", "Already yours", "Different from yours"
 SKIP, ADD, THEIRS, BOTH = "Skip", "Add", "Use theirs", "Keep both"
@@ -25,6 +25,10 @@ def spots(item):
     if isinstance(item, Named):
         return [item.start, *((item.start[0], *p) for p in item.points), item.end]
     return [(item.continent, *p) for p in item.points]
+
+
+def kind(item):
+    return JOURNEYS if isinstance(item, Named) else PATHS if isinstance(item, Track) else HAZARDS
 
 
 def zone(item, zone_of):
@@ -51,28 +55,32 @@ def outgoing(item, credit, reuse, scrub):
 
 def pack(chosen, credit, reuse, scrub, zone_of):
     """The document for the chosen hazards and journeys."""
-    records = {HAZARDS: [], JOURNEYS: []}
+    records = {name: [] for name in KINDS}
+    version = edition([i for i in chosen if kind(i) == JOURNEYS], any(kind(i) == PATHS for i in chosen))
     for item in chosen:
         need(shareable(item), "choice: its author didn't allow it to be passed on")
         sent = outgoing(item, credit, reuse, scrub)
-        records[JOURNEYS if isinstance(item, Named) else HAZARDS].append({"zone": zone(sent, zone_of), **plain(sent)})
+        records[kind(item)].append({"zone": zone(sent, zone_of), **plain(sent)})
     need(chosen, "choice: tick something to share")
-    doc = dict(format=FORMAT, version=VERSION, units=UNITS, licence=LICENCE if reuse else "", **records)
+    if not records[PATHS]:
+        del records[PATHS]
+    doc = dict(format=FORMAT, version=version, units=UNITS, licence=LICENCE if reuse else "", **records)
     unpack(doc, zone_of)
     return doc
 
 
 def unpack(doc, zone_of):
     """The records of a document as a Book. Raises ValueError on anything unexpected."""
-    fields(doc, "format version units licence hazards journeys", "file")
+    fields(doc, "format version units licence hazards journeys", "file", {PATHS})
     need(doc["format"] == FORMAT, "file: it doesn't hold shared journeys")
-    need(type(doc["version"]) is int and doc["version"] == VERSION, "file version")
+    need(type(doc["version"]) is int and doc["version"] in ((2,) if PATHS in doc else (1, 2)), "file version")
     need(doc["units"] == UNITS and doc["licence"] in ("", LICENCE), "file details")
     found = {}
-    for kind, parse in KINDS.items():
-        need(isinstance(doc[kind], list) and len(doc[kind]) <= MOST, kind)
-        found[kind] = tuple(received(raw, parse, zone_of) for raw in doc[kind])
-        need(len({item.id for item in found[kind]}) == len(found[kind]), "repeated ID")
+    for name, parse in KINDS.items():
+        rows = doc.get(name, [])
+        need(isinstance(rows, list) and len(rows) <= MOST, name)
+        found[name] = tuple(received(raw, parse, zone_of) for raw in rows)
+        need(len({item.id for item in found[name]}) == len(rows), "repeated ID")
     need(any(found.values()), "file: it is empty")
     return Book(**found)
 
@@ -147,7 +155,7 @@ def differences(old, new):
     """What would change, in plain words."""
     names = dict(name="name", notes="notes", points="route", start="start", end="destination", radius="size",
                  strength="rule", way="direction", levels="levels", roads="road preference", quest="quest",
-                 rules="hazards kept with it", kind="shape")
+                 rules="hazards kept with it", kind="shape", walked="whether it was walked")
     return [text for key, text in names.items() if hasattr(new, key) and getattr(old, key, None) != getattr(new, key)]
 
 

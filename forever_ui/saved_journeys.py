@@ -83,6 +83,8 @@ class SavedJourneys:
             button.pack(side="left", padx=(0, 6))
         ttk.Button(bar, text="Share…", width=0, command=lambda: self.leave(owner.share_journeys)).pack(side="left", padx=(12, 6))
         ttk.Button(bar, text="Import…", width=0, command=lambda: self.leave(owner.import_journeys)).pack(side="left")
+        ttk.Button(bar, text="Recorded walks…", width=0,
+                   command=lambda: self.leave(owner.open_walks)).pack(side="left", padx=(6, 0))
         self.notes = tk.Text(box, width=60, height=4, wrap="word", bg=theme.PANEL, fg=theme.TEXT,
                              insertbackground=theme.TEXT, relief="flat")
         self.notes.pack(fill="x", pady=(6, 0))
@@ -93,14 +95,15 @@ class SavedJourneys:
     @property
     def chosen(self):
         picked = self.list.selection()
-        return next((j for j in self.owner.book.journeys if picked and j.id == picked[0]), None)
+        return next((j for j in self.owner.shown("journeys") if picked and j.id == picked[0]), None)
 
     def fill(self, select=None):
-        journeys = self.owner.book.journeys
+        journeys = self.owner.shown("journeys")
         self.list.delete(*self.list.get_children())
         for j in journeys:
             state = "Off" if not j.on else f"With its own {len(j.rules)} hazards" if j.rules is not None else ""
-            state = " · ".join(filter(None, (state, j.by and f"By {j.by}")))
+            given = "Comes with the program" if self.owner.given("journeys", j.id) else ""
+            state = " · ".join(filter(None, (state, given, "Walked" if j.walked else "", j.by and f"By {j.by}")))
             self.list.insert("", "end", iid=j.id, text=j.name, values=(j.start_name, j.end_name, state))
         if select and self.list.exists(select):
             self.list.selection_set(select)
@@ -108,16 +111,19 @@ class SavedJourneys:
 
     def sync(self):
         j = self.chosen
+        given = j and self.owner.given("journeys", j.id)
         for text, button in self.buttons.items():
-            ready = j and (text != "Open" or j.on) and (text != "Quest" or j.quest)
+            ready = j and (text != "Open" or j.on) and (text != "Quest" or j.quest) and not (
+                given and text in ("Delete", "Save name and notes"))
             button.state(["!disabled" if ready else "disabled"])
         self.buttons["Turn off"].configure(text="Turn off" if not j or j.on else "Turn on")
         self.name.set(j.name if j else "")
         self.notes.delete("1.0", "end")
         self.notes.insert("1.0", j.notes if j else "")
         self.note.configure(text="Open works it out again for the character in use. The saved journey stays as it is."
-                            if self.owner.book.journeys else
-                            "Nothing saved yet. Open a map with directions and press Save journey below it.")
+                            if self.owner.shown("journeys") else
+                            "Nothing saved yet. Open a map with directions and press Save journey below it, "
+                            "or record a walk in game.")
 
     def leave(self, action):
         self.window.destroy()
@@ -146,7 +152,9 @@ class SavedJourneys:
         self.store(self.chosen.copy())
 
     def toggle(self):
-        self.store(replace(self.chosen, on=not self.chosen.on))
+        j = self.chosen
+        self.owner.switch("journeys", j)
+        self.fill(j.id)
 
     def quest(self):
         self.owner.app.open_quest(self.chosen.quest)

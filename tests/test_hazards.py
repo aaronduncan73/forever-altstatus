@@ -162,7 +162,7 @@ class Stored(unittest.TestCase):
         self.assertEqual(len(self.book.put("journeys", back).drop("journeys", "n").journeys), 1)
 
     def test_bad_files_are_refused(self):
-        for path, value in ((("version",), 2), (("hazards", 0, "levels"), [40, 30]), (("hazards", 0, "radius"), 0),
+        for path, value in ((("version",), 3), (("hazards", 0, "levels"), [40, 30]), (("hazards", 0, "radius"), 0),
                             (("hazards", 0, "points"), [[1, float("inf")]]), (("hazards", 0, "way"), 1),
                             (("hazards", 1, "id"), "hill"), (("hazards", 1, "points"), [[0, 0]]),
                             (("journeys", 0, "end"), [1, 0, 0]), (("journeys", 0, "quest"), "12")):

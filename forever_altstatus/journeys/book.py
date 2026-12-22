@@ -5,12 +5,14 @@ from uuid import uuid4
 
 from .edits import Trip
 from .hazards import AREA, CIRCLE, LINE, STRENGTHS, Rule, levels
+from .tracks import Track
 
 FILE = "map-journeys.json"
 MOST = 500          # of either kind
 POINTS = {AREA: (3, 200), CIRCLE: (1, 1), LINE: (2, 200)}
 LONGEST = {"name": 80, "place": 120, "notes": 4000, "by": 80}
 SHARED = {"by": "", "reuse": True}      # who made it, and whether they let others pass it on
+WALKED = {**SHARED, "walked": False}    # what a file may leave out when it says nothing new
 
 
 @dataclass(frozen=True)
@@ -30,6 +32,7 @@ class Named:
     on: bool = True
     by: str = ""
     reuse: bool = True
+    walked: bool = False            # someone recorded this very walk, in this direction
 
     @property
     def trip(self):
@@ -38,7 +41,7 @@ class Named:
     def back(self):
         """The other way round, as a new journey. The walk is worked out again when opened."""
         return replace(self, id=new_id(), name=clip(self.name, " (back)"), start=self.end, end=self.start,
-                       start_name=self.end_name, end_name=self.start_name, points=self.points[::-1])
+                       start_name=self.end_name, end_name=self.start_name, points=self.points[::-1], walked=False)
 
     def copy(self):
         return replace(self, id=new_id(), name=clip(self.name, " (copy)"))
@@ -48,6 +51,7 @@ class Named:
 class Book:
     hazards: tuple = ()
     journeys: tuple = ()
+    paths: tuple = ()
 
     def put(self, field, item):
         """Replace the one with this ID, or add it."""
@@ -118,11 +122,11 @@ def hazard(raw):
 
 
 def named(raw):
-    fields(raw, "id name start end start_name end_name points roads quest notes rules on", "journey", SHARED)
+    fields(raw, "id name start end start_name end_name points roads quest notes rules on", "journey", WALKED)
     start, end = spot(raw["start"], 3), spot(raw["end"], 3)
     need(type(start[0]) is int and start[0] == end[0], "journey continent")
     need(isinstance(raw["points"], list) and len(raw["points"]) <= 200, "waypoints")
-    need(type(raw["roads"]) is bool and type(raw["on"]) is bool, "journey setting")
+    need(all(type(v) is bool for v in (raw["roads"], raw["on"], raw.get("walked", False))), "journey setting")
     need(raw["quest"] is None or type(raw["quest"]) is int and 0 < raw["quest"] < 10**7, "quest")
     rules = raw["rules"]
     need(rules is None or isinstance(rules, list) and len(rules) <= MOST, "journey hazards")
@@ -130,27 +134,43 @@ def named(raw):
                  words(raw["start_name"], LONGEST["place"]), words(raw["end_name"], LONGEST["place"]),
                  tuple(spot(p) for p in raw["points"]), raw["roads"], raw["quest"],
                  words(raw["notes"], LONGEST["notes"]),
-                 None if rules is None else tuple(map(hazard, rules)), raw["on"], *origin(raw))
+                 None if rules is None else tuple(map(hazard, rules)), raw["on"], *origin(raw), raw.get("walked", False))
+
+
+def track(raw):
+    fields(raw, "id name continent points way on", "path", SHARED)
+    need(type(raw["continent"]) is int and type(raw["on"]) is bool, "path setting")
+    need(type(raw["way"]) is int and raw["way"] in (0, 1), "path direction")
+    need(isinstance(raw["points"], list) and 2 <= len(raw["points"]) <= 200, "path points")
+    return Track(words(raw["id"], 64), words(raw["name"], LONGEST["name"]), raw["continent"],
+                 tuple(spot(p) for p in raw["points"]), raw["way"], raw["on"], *origin(raw))
 
 
 def parse(doc):
-    fields(doc, "version hazards journeys", "map journeys file")
-    need(type(doc["version"]) is int and doc["version"] == 1, "file version")
-    for key in ("hazards", "journeys"):
-        need(isinstance(doc[key], list) and len(doc[key]) <= MOST, key)
-    book = Book(tuple(map(hazard, doc["hazards"])), tuple(map(named, doc["journeys"])))
-    for items in (book.hazards, book.journeys):
+    fields(doc, "version hazards journeys", "map journeys file", {"paths"})
+    need(type(doc["version"]) is int and doc["version"] in ((2,) if "paths" in doc else (1, 2)), "file version")
+    for key in ("hazards", "journeys", "paths"):
+        need(isinstance(doc.get(key, []), list) and len(doc.get(key, [])) <= MOST, key)
+    book = Book(tuple(map(hazard, doc["hazards"])), tuple(map(named, doc["journeys"])),
+                tuple(map(track, doc.get("paths", []))))
+    for items in (book.hazards, book.journeys, book.paths):
         need(len({item.id for item in items}) == len(items), "repeated ID")
     return book
 
 
 def plain(item):
     """Dataclasses and tuples as JSON values."""
-    if isinstance(item, (Rule, Named)):
+    if isinstance(item, (Rule, Named, Track)):
         return {key: plain(value) for key in item.__dataclass_fields__
-                if (value := getattr(item, key)) != SHARED.get(key, ...)}
+                if (value := getattr(item, key)) != WALKED.get(key, ...)}
     return [plain(v) for v in item] if isinstance(item, tuple) else item
 
 
+def edition(journeys, paths):
+    """1 as long as an older program can read it all, 2 with recorded walks."""
+    return 2 if paths or any(j.walked for j in journeys) else 1
+
+
 def document(book):
-    return {"version": 1, "hazards": plain(book.hazards), "journeys": plain(book.journeys)}
+    doc = {"version": edition(book.journeys, book.paths), "hazards": plain(book.hazards), "journeys": plain(book.journeys)}
+    return {**doc, "paths": plain(book.paths)} if book.paths else doc

@@ -7,6 +7,7 @@
 --   * which quests in the log have their objectives done
 --   * which flight points it knows (when you open a flight master's map)
 --   * how long each whole flight takes, from take-off to landing (/fas flights off stops it)
+--   * a walk, only while you record one (/fas walk start, see Walks.lua)
 --   * weapon, armour and Defense skills (when you log in and when they change)
 --   * professions and every learned recipe, with its reagents, colour and
 --     what it makes (when you open a profession window)
@@ -29,6 +30,7 @@
 --       rows = { { at = landing time(), from, to = node IDs, hops, via = { node IDs between },
 --                  seconds in the air, side (1 Alliance, 2 Horde), flier = perk bought or nil when
 --                  unknown, build, land = { map, x, y } }, ... } },   -- no character is named
+--   walks = see Walks.lua,
 --   chars = { ["First Last"] = {
 --       class, level, seen, pos = { map, x, y, at, instance }, posOutside,
 --       played = seconds played in all, playedLevel = at this level,
@@ -49,6 +51,7 @@
 --
 -- /fas            what is recorded
 -- /fas flights on | off   whether flights are timed
+-- /fas walk start | pause | resume | stop | discard   record a walk
 -- /fas 2678       what a vendor charges for one item ID
 
 local frame = CreateFrame("Frame")
@@ -1216,6 +1219,10 @@ if hooksecurefunc then
     end
 end
 
+-- For Walks.lua, which loads after this file.
+legacyIDs.Num, legacyIDs.Str, legacyIDs.Safe, legacyIDs.MapXY = Num, Str, Safe, MapXY
+legacyIDs.DB, legacyIDs.Print = DB, Print
+
 local handlers = {
     PLAYER_LEAVING_WORLD = function() Flights.Break("loading") end,
     PLAYER_CONTROL_GAINED = function() pcall(Flights.Tick) end,
@@ -1293,6 +1300,8 @@ SLASH_FOREVERALTSTATUS1 = "/fas"
 SLASH_FOREVERALTSTATUS2 = "/foreveraltstatus"
 SlashCmdList.FOREVERALTSTATUS = function(msg)
     local command = (msg or ""):lower()
+    local word, name = (msg or ""):match("^%s*[Ww][Aa][Ll][Kk]%s*(%S*)%s*(.-)%s*$")
+    if word and legacyIDs.Walk then return legacyIDs.Walk.Command(word, name) end
     if command == "flights on" or command == "flights off" then
         local off = command == "flights off"
         Flights.Store().off = off or nil

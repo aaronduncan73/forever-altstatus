@@ -5,6 +5,7 @@ from pathlib import Path
 import shutil
 
 import altgui
+import bundledjourneys
 import errlog
 import outdoor
 import safefile
@@ -62,6 +63,30 @@ class MapRules:
         self.app.commands.add("import-journeys", "Import journeys and hazards", self.import_journeys,
                               aliases=("shared journeys",))
 
+        self.app.commands.add("recorded-walks", "Recorded walks", self.open_walks,
+                              aliases=("record a walk", "new paths"))
+
+    # ---- your own records, and the ones that come with the program
+
+    def shown(self, kind):
+        """Your own, then what comes with the program. Yours takes the place of one with the same ID."""
+        mine = getattr(self.book, kind)
+        ids, off = {item.id for item in mine}, self.app.settings.get("journeys_off", ())
+        return (*mine, *(replace(item, on=item.id not in off) for item in getattr(bundledjourneys.load(), kind)
+                         if item.id not in ids))
+
+    def given(self, kind, id):
+        """Whether this one comes with the program, so it can be switched off but not changed."""
+        return all(item.id != id for item in getattr(self.book, kind))
+
+    def switch(self, kind, item):
+        if not self.given(kind, item.id):
+            self.keep_book(self.book.put(kind, replace(item, on=not item.on)))
+            return
+        off = set(self.app.settings.get("journeys_off", ())) ^ {item.id}
+        self.app.settings["journeys_off"] = sorted(off)
+        self.app.persist_settings()
+
     def keep_book(self, changed):
         self.book = changed
         return self.app.persist("hazards and journeys", book.document(changed),
@@ -79,10 +104,11 @@ class MapRules:
         leaving = self.allowed.get(key, Allowed()).leaving
         return {c: Guard(tuple(some), leaving & {r.id for r in some}) for c, some in found.items()}
 
-    def walking(self, addons, row, key=None, named=None):
-        """The walking networks under the hazards that apply to this trip."""
+    def walking(self, addons, row, key=None, named=None, extra=()):
+        """The walking networks with the walked paths, under the hazards that apply to this trip."""
         guards = self.guards(row.get("level"), key, named.rules if named else None)
-        return travel.guarded(travel.walknets(addons), guards)
+        paths = (*(p for p in self.shown("paths") if p.on), *extra)
+        return travel.guarded(travel.walknets(addons, paths), guards)
 
     def edge_of(self, nets, key, goal, side):
         """Where to stop beside a closed destination, when the player chose that."""
@@ -163,10 +189,14 @@ class MapRules:
     # ---- saved journeys
 
     def named(self, id):
-        return next((j for j in self.book.journeys if j.id == id), None)
+        return next((j for j in self.shown("journeys") if j.id == id), None)
 
     def open_journeys(self):
         return SavedJourneys(self.app.child_window(SAVED + "s"), self)
+
+    def open_walks(self):
+        import recordedwalks
+        return recordedwalks.show(self)
 
     def share_journeys(self):
         import journeyshare

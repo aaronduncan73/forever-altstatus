@@ -109,7 +109,7 @@ do: log each character in once (for weapon skills), open each of their professio
 once (for recipes), open a flight master's map once on each continent (for the flight
 points they know), and visit vendors as you normally would (for prices). It also times each
 whole flight you take. **Data > Flight times** shows them and which routes still need one;
-`/fas flights off` stops the timing. `/fas` says what it has recorded. It replaces the older VendorPrices addon, whose saved prices are still
+`/fas flights off` stops the timing. `/fas walk start` records a walk. `/fas` says what it has recorded. It replaces the older VendorPrices addon, whose saved prices are still
 read, so VendorPrices can be removed.
 
 ## Internet (optional)
@@ -452,7 +452,11 @@ walk. Changes last until you close the program. Flights, boats and earlier walks
 planned, and a walk drawn as a straight line is a guess that can't be dragged.
 
 **Hazards** marks ground to stay away from, and **Save journey** keeps a walk. **Saved journeys**
-has **Share…** and **Import…** to swap both with other players as a `.maproutes.json` file. The
+also has **Recorded walks…**. In game, type `/fas walk start`, walk, then `/fas walk stop`
+(`pause`, `resume` and `discard` work too) and `/reload`. The window shows the walk beside the
+way the directions would take. Trim it, then save it as a journey that keeps to your walk.
+Parts that follow no known path can be kept as new paths, which all directions then use.
+**Share…** and **Import…** swap journeys, paths and hazards with other players as a `.maproutes.json` file. The
 window shows exactly what a file will hold, without your account, character or realm names. An
 import shows each item on a map and changes nothing until you press **Import**. Journeys you
 let others share on are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
@@ -608,6 +612,7 @@ builds them.
 | `worldmap.py` | The World map. |
 | `legacy.py`, `legacyui.py`, `legacydata.py` | Account Legacy, suggestions, display and offline catalogue reader. |
 | `tools/make_legacy.py`, `data/legacy/` | Generates the reward catalogue and companion ID lists. See NOTICE.txt for the pinned source. |
+| `recordedwalks.py`, `bundledjourneys.py`, `tools/make_journeys.py` | Walks recorded in game, the walked journeys that come with the program, and the review that lets them in. |
 | `flightlog.py` | Your own flights from the companion addon, kept in a private file, and what they add up to. |
 | `flighttimes.py`, `flightsui.py`, `tools/update_flights.py` | Flight times from your own flights or an installed InFlight, compared, chosen and kept in a private file. |
 | `zonestory.py` | Story and camps: why a zone fits, its quest chains and its monsters' levels, from Questie. |

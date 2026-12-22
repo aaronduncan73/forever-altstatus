@@ -114,7 +114,7 @@ class Journey:
     taxi: tuple | None
     style: str
     walking: object = lambda addons, row: travel.walknets(addons)     # networks under the player's hazards
-    hazards: tuple = ()
+    hazards: tuple = ()             # and walked paths: a change to either means new timings
     legs: dict = field(default_factory=dict)
     label: str = ""
     om: object = None

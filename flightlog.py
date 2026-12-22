@@ -15,6 +15,7 @@ import sys
 import outdoor
 import safefile
 import travel
+from forever_altstatus.journeys import recorded
 
 FILE = "flight-log.json"
 PATH = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent / FILE
@@ -86,6 +87,11 @@ def collect(saved):
     skipped = store.get("skipped") if isinstance(store.get("skipped"), dict) else {}
     return dict(flights=tuple(filter(None, map(flight, _items(store.get("rows")) or ()))),
                 skipped=sum(n for n in skipped.values() if _whole(n, 1, 10**9)), off=store.get("off") is True)
+
+
+def recordings(saved):
+    """The timed flights and the recorded walks, for the program's snapshot."""
+    return {"flights": collect(saved), "walks": recorded.collect(saved, travel.to_world)}
 
 
 def combine(parts):

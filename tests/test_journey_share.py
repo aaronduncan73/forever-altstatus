@@ -97,7 +97,7 @@ class Incoming(unittest.TestCase):
             doc = json.loads(json.dumps(packed()))
             change(doc)
             return doc
-        bad = [lambda d: d.update(format="other"), lambda d: d.update(version=2), lambda d: d.update(version=True),
+        bad = [lambda d: d.update(format="other"), lambda d: d.update(version=3), lambda d: d.update(version=True),
                lambda d: d.update(script="x"), lambda d: d.update(units="pixels"), lambda d: d.update(licence="mine"),
                lambda d: d["hazards"][0].update(radius=1e9), lambda d: d["hazards"][0].update(points=[[9e5, 9e5]]),
                lambda d: d["hazards"][0].update(zone="x"), lambda d: d["hazards"][0].pop("zone"),

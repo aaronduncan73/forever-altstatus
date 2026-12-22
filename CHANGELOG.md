@@ -2,7 +2,16 @@
 
 ## Unreleased
 
-- Flights: the companion addon (1.14.0) times every flight you take, from take-off to landing. A flight you
+- Walks: the companion addon can record a walk. Type /fas walk start, walk, then /fas walk stop. Pause
+  and resume leave a part out, and discard forgets it. Flights, boats, teleports and loading screens
+  are left out by themselves. Nothing is recorded unless you ask.
+- Walks: Saved journeys > Recorded walks shows each walk on a map beside the way the directions would
+  take. Trim its ends, leave out loops, then save it as a journey that follows your walk.
+- Walks: where you walked and the program knew no path, keep it as a new path. All directions then use
+  it, the way you walked it. Switch paths off, open them both ways or delete them under Paths in use.
+- Sharing: walked paths can be shared and imported like journeys. Walks from players that have been
+  checked can now come with the program, and you can switch each one off.
+- Flights: the companion addon (1.15.0) times every flight you take, from take-off to landing. A flight you
   end early, or that a loading screen, a summons or a reload breaks, is left out. Type /fas flights
   off to stop it.
 - Flights: Data > Flight times has a new page, What to time next. It lists the routes that only have an
