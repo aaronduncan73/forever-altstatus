@@ -8,6 +8,7 @@ import os
 import threading
 from functools import partial
 import whatstraining
+import networkui
 import questnotes
 import accounts
 import theme
@@ -50,8 +51,7 @@ class MainWindow:
         self.app.by_key = self.by_key
 
     def _build_toolbar(self):
-        auto_var = tk.BooleanVar(value=bool(self.app.settings.get("auto_download", True)))
-        self.app.auto_var = auto_var
+        networkui.Internet(self.app)
 
         # ---- which characters are shown, on every tab at once -----------------
         self.shown = {name: tk.BooleanVar(value=True) for name in self.app.order}

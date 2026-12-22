@@ -138,17 +138,12 @@ class SettingsWindow:
                       font=theme.font(1, True)).pack(anchor="w", pady=(10, 4))
 
         def tick(text, variable, command):
-            ttk.Checkbutton(body, text=text, variable=variable,
-                            command=command).pack(anchor="w", pady=2)
+            box = ttk.Checkbutton(body, text=text, variable=variable, command=command)
+            box.pack(anchor="w", pady=2)
+            return box
 
         section("Data")
         tick("Refresh when the game saves new data", self.app.autorefresh_var, self.app.toggle_autorefresh)
-        updates_var = tk.BooleanVar(value=bool(self.app.settings.get("check_updates_on_start", True)))
-
-        def toggle_updates():
-            self.app.settings["check_updates_on_start"] = bool(updates_var.get())
-            self.app.persist_settings()
-        tick("Check for a new version when it starts", updates_var, toggle_updates)
         account_show_var = tk.BooleanVar(value=bool(self.app.settings.get("show_account")))
 
         def toggle_show_account():
@@ -159,11 +154,8 @@ class SettingsWindow:
                 self.app.on_close(next_sv=accounts.restored(self.app.settings, self.app.sv_dir))
         tick("Show the account even when there is only one (reopens the window)",
              account_show_var, toggle_show_account)
-        if wowhead:
-            tick("Download icons, names and quest notes automatically", self.app.auto_var, self.app.toggle_auto)
-        if armory:
-            tick("Show character pictures from the armory", self.app.portrait_var,
-                 self.app.toggle_portraits)
+        section("Internet")
+        self.app.internet.section(body, tick, wowhead, armory)
         section("Market tab")
         tick("Show tooltips when hovering over Item, Profession and How to learn",
              self.app.market_tips_var, self.toggle_market_tips)
@@ -219,7 +211,15 @@ class SettingsWindow:
                   foreground=theme.FAINT, font=theme.font(-1)).pack(anchor="w",
                                                                     pady=(14, 0))
         ttk.Button(body, text="Close", command=win.destroy).pack(anchor="e", pady=(10, 0))
+        self.keep_on_screen(win)
         win.focus_set()
+
+    def keep_on_screen(self, win):
+        """Move a tall window up so its last row can be reached."""
+        win.update_idletasks()
+        room = win.winfo_screenheight() - win.winfo_reqheight() - 80
+        if win.winfo_y() > room:
+            win.geometry(f"+{win.winfo_x()}+{max(0, room)}")
 
     def _map_settings(self, section, body):
         section("Outdoor maps")

@@ -552,8 +552,8 @@ def update_item_db(tools_dir, force=False):
     -> 'fresh' / 'updated' / an error message (the old file is kept)."""
     import gzip
     import json
+    import network
     import time
-    import urllib.request
     path = item_db_path(tools_dir)
     try:
         age = (time.time() - os.path.getmtime(path)) / 86400
@@ -564,9 +564,7 @@ def update_item_db(tools_dir, force=False):
     headers = {"User-Agent": "Mozilla/5.0 (altstatus offline tool; personal use)"}
 
     def get(url):
-        req = urllib.request.Request(url, headers=headers)
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return resp.read()
+        return network.read("items", url, headers)
 
     builds = []
     try:                     # the site names its current build in its worker

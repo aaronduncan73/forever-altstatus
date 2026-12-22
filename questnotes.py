@@ -336,8 +336,10 @@ def instructions(folder):
 
 
 def fetch_main(name, limit):
+    import network
     import theme
     from urllib.request import urlopen
+    network.check("notes")
     url = f"https://raw.githubusercontent.com/{theme.REPO}/main/data/questnotes/{name}"
     with urlopen(url, timeout=5) as response:
         return response.read(limit + 1)

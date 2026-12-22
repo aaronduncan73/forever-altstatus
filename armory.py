@@ -27,6 +27,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import network
+
 # Beside the scripts, or beside the .exe when built with PyInstaller.
 HERE = os.path.dirname(os.path.abspath(
     sys.executable if getattr(sys, "frozen", False) else __file__))
@@ -82,6 +84,7 @@ def region_from_config(game_dir):
 
 
 def _get(url, binary=False):
+    network.check("pictures")
     request = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(request, timeout=20) as response:
         payload = response.read()

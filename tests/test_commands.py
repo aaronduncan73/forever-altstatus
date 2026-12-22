@@ -33,7 +33,7 @@ class Commands(unittest.TestCase):
         data = ["Refresh from the saved files", "Refresh when the game saves new data", None,
                 "Choose WoW folder...", "Bring settings from another copy...",
                 "Flight times…", "Check Altoholic installation", "Install companion addon", None,
-                "Share my notes…", "Import notes…", None]
+                "Share my notes…", "Import notes…", None, "Work offline"]
         data += (["Fetch icons and tooltips from Wowhead",
                   "Download icons, names and quest notes automatically"]
                  if artworkui.wowhead else ["wowhead.py not found"])
@@ -51,7 +51,7 @@ class Commands(unittest.TestCase):
         self.assertIn("columns:Compact", dict(ui.commands.matches("compact")))
         self.assertEqual(labels(ui.help_menu), [
             "Check for updates", "Open the download page", "Open the error log",
-            "Report a problem...", "Setup check", None, f"About {theme.APP_NAME} {theme.VERSION}"])
+            "Report a problem...", "Diagnostic report…", "Setup check", None, f"About {theme.APP_NAME} {theme.VERSION}"])
         root.update()
         root.focus_force()
         root.event_generate("<Control-k>")

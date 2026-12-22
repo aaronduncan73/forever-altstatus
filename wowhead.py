@@ -26,6 +26,8 @@ import time
 import urllib.error
 import urllib.request
 
+import network
+
 # Beside the scripts, or beside the .exe when built with PyInstaller.
 HERE = os.path.dirname(os.path.abspath(
     sys.executable if getattr(sys, "frozen", False) else __file__))
@@ -92,6 +94,7 @@ def tooltip_lines(markup):
 # Fetching
 # --------------------------------------------------------------------------
 def _get(url, binary=False):
+    network.check("wowhead")
     request = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(request, timeout=20) as response:
         payload = response.read()
@@ -190,11 +193,12 @@ def _prime(item_ids, progress=None, with_icons=True, on_item=None, *, spells=Fal
         if info is None:
             try:
                 info = fetch_spell(item_id) if spells else fetch(item_id)
-            except Exception:                   # 404, rate limit, no network
+            except Exception as err:            # 404, rate limit, no network
                 with lock:
                     counts["failed"] += 1
                     counts["done"] += 1
-                time.sleep(THROTTLE)
+                if not isinstance(err, network.Offline):
+                    time.sleep(THROTTLE)
                 return
             with lock:
                 cache[str(item_id)] = info

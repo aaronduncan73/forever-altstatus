@@ -127,6 +127,10 @@ character on the Equipment tab, or start the window. To stop that, untick
 happen only when you ask (**Data > Fetch icons and tooltips**, the **Fetch icons** button,
 or **Find upgrades**).
 
+**Data > Work offline** stops every download, including the update check, until you untick
+it. The **Internet** part of **View > Settings** can also switch off item names and icons, item
+stats or shared quest notes on their own. Links you click still open in your browser.
+
 Offline, the window still opens. You just won't get icons or stats for items the caches
 don't have yet.
 
@@ -492,7 +496,9 @@ Saved routes live in the notes file.
   (also checked each time it starts, unless turned off in View > Settings) and
   shows the update line under the toolbar, and **Help > Open the download page** goes
   there. **Skip this version** only quietens the startup check. **Help > Report a problem...** opens a
-  new GitHub issue with the version filled in.
+  new GitHub issue with the version filled in. **Help > Diagnostic report…** lists versions,
+  addons, download switches and the newest errors to copy or save. Folders and your account,
+  character and realm names are taken out of both.
 - The files these tools create (`sv-path.txt`, `altstatus-settings.json`, `gear-roles.json`, `wowhead-cache.json`,
   `foreverbuilds-db.json.gz`, `wowhead-spells-cache.json`, `icons\`, `ForeverAltStatus.ico`, `altstatus-error.log`, `stat-weights.json`,
   `dungeon-notes.json`, `profession-plan.json`, `dungeon-maps\`) are personal or caches, and `.gitignore` keeps

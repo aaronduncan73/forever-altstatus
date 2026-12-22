@@ -10,6 +10,7 @@ import time
 import urllib.parse
 import urllib.request
 
+import network
 import theme
 
 EXE = "ForeverAltStatus-Setup.exe"
@@ -55,6 +56,7 @@ class AssetRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def stream(open_url, url, limit, write):
+    network.check("updates")
     request = urllib.request.Request(url, headers={"User-Agent": theme.APP_NAME})
     with open_url(request, timeout=120) as response:
         check_host(response.geturl())

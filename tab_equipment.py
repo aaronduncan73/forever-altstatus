@@ -1,6 +1,7 @@
 """Equipment controls and actions for one Forever Alt Status window."""
 import altstatus
 import errlog
+import network
 import os
 import theme
 import threading
@@ -531,6 +532,10 @@ class EquipmentTab(GearComparison, GearResults):
         when it arrives."""
         full = (self.app.equipment.get(name) or {}).get("full")
         if not (armory and full and self.portrait_var.get()) or name in self.portraits["busy"]:
+            return
+        if not network.allowed("pictures"):
+            if force:
+                self.app.say(network.message("pictures"))
             return
         if not force and (name in self.portraits["tried"]
                           or not armory.stale(full, self.logout_time(name))):

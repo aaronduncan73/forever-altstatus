@@ -1,6 +1,7 @@
 """Artwork downloads and completion callbacks."""
 from forever_altstatus.market.profit import crafting_profit
 import errlog
+import network
 import os
 import threading
 from forever_ui.jobs import Slot
@@ -47,6 +48,7 @@ class ArtworkLoader:
         self.fetch.clear()
 
     def _build_publish(self):
+        self.app.internet.menu()
         if wowhead:
             self.app.commands.menu(self.app.data_menu, "artwork", aliases=("wowhead",),
                           label="Fetch icons and tooltips from Wowhead",
@@ -72,9 +74,9 @@ class ArtworkLoader:
         self.app.toggle_auto = self.toggle_auto
 
     def toggle_auto(self):
-        self.app.settings["auto_download"] = bool(self.app.auto_var.get())
+        self.app.settings["auto_download"] = self.app.auto_var.chosen()
         self.app.persist_settings()
-        self.app.say("Automatic downloads %s." % ("on" if self.app.auto_var.get() else "off"),
+        self.app.say("Automatic downloads %s." % ("on" if self.app.auto_var.chosen() else "off"),
             ["Saved in %s" % os.path.basename(altgui.SETTINGS_FILE)])
 
     def recipe_item_ids(self):
@@ -212,6 +214,9 @@ class ArtworkLoader:
             refresh()
 
     def fetch_art(self):
+        if not network.allowed("wowhead"):
+            self.app.say(network.message("wowhead"))
+            return
         ids = [item["item_id"] for gear in self.app.equipment.values()
                for item in gear["slots"].values()]
         # Plus every reagent and crafted item, so the recipe list can name them.

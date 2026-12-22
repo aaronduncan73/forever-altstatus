@@ -3,6 +3,7 @@ import companion
 import datetime as dt
 import errlog
 import json
+import network
 import os
 import questnotes
 import re
@@ -52,6 +53,8 @@ class HelpMenu:
         self.app.commands.menu(self.help_menu, "errors", label="Open the error log", command=self.open_error_log)
 
         self.app.commands.menu(self.help_menu, "report", label="Report a problem...", command=self.report_problem)
+        self.app.commands.menu(self.help_menu, "diagnostics", aliases=("log", "bug"),
+                              label="Diagnostic report…", command=self.open_report)
 
     def _build_setup(self):
         self.setup_expanded = set()
@@ -68,14 +71,17 @@ class HelpMenu:
     def version_tuple(self, text):
         return tuple(int(x) for x in re.findall(r"\d+", text)[:3])
 
+    def wants_notes(self):
+        return self.app.auto_var.chosen() and network.allowed("notes")
+
     def check_notes(self):
-        if not self.app.auto_var.get() or self.notes_check["active"]:
+        if not self.wants_notes() or self.notes_check["active"]:
             return
         self.notes_check["active"] = True
 
         def apply_notes(data):
             self.notes_check["active"] = False
-            if not data or not self.app.auto_var.get() or data["version"] <= self.app.quest_book.shared["version"]:
+            if not data or not self.wants_notes() or data["version"] <= self.app.quest_book.shared["version"]:
                 return
             self.app.quest_book.shared = data
             self.app.planner.pop("nearby", None)
@@ -98,6 +104,10 @@ class HelpMenu:
         """Ask GitHub for the newest published release (not the code on main,
         which can be ahead of what's released)."""
         self.check_notes()
+        if not network.allowed("updates"):
+            if not quiet:
+                self.app.say(network.message("updates"))
+            return
         request = self.latest_check = object()
         if not quiet:
             self.app.say("Checking GitHub for a newer version...")
@@ -113,6 +123,7 @@ class HelpMenu:
                 request = urllib.request.Request(url, headers={
                     "User-Agent": theme.APP_NAME, "Accept": "application/vnd.github+json"})
                 import updater
+                network.check("updates")
                 with urllib.request.urlopen(request, timeout=15) as response:
                     payload = response.read(2**20 + 1)
                     if len(payload) > 2**20 or response.geturl() != url:
@@ -183,6 +194,10 @@ class HelpMenu:
         import updater
         if self.update.get("busy"):
             return
+        if not network.allowed("updates"):
+            self.app.say(network.message("updates"))
+            self.show_update_bar()
+            return
         latest, tag = self.update["latest"], self.update["setup"]
         if tag != "v" + latest:
             self.open_download_page()
@@ -249,26 +264,25 @@ class HelpMenu:
 
     def report_problem(self):
         """Open a new GitHub issue with the version filled in, and the newest
-        error log entry (home folder hidden) for the reporter to look over."""
-        import platform
+        error log entry (folders and local names taken out) for the reporter to look over."""
+        import diagnostics
         import urllib.parse
         import webbrowser
-        kind = ".exe" if getattr(sys, "frozen", False) else "scripts"
-        lines = ["**What happened?**", "", "", "**What did you expect?**", "", "", "---",
-                 "%s %s (%s), %s, Python %s" % (theme.APP_NAME, theme.VERSION, kind,
-                                                platform.platform(terse=True),
-                                                platform.python_version())]
+        lines = ["**What happened?**", "", "", "**What did you expect?**", "", "", "---", diagnostics.about()]
         try:
-            with open(errlog.LOG_FILE, encoding="utf-8", errors="replace") as fh:
-                entries = fh.read().strip().split("\n\n")
-            last = entries[-1].replace(os.path.expanduser("~"), "~")[-1500:]
+            newest = [diagnostics.masker(self.app.local_names())(e) for e in diagnostics.recent_errors(most=1)]
+        except (OSError, ValueError, TypeError, AttributeError):
+            newest = []                 # names could not be checked, so send no log
+        if newest:
             lines += ["", "Newest entry in altstatus-error.log (check it before sending):",
-                      "```", last, "```"]
-        except OSError:
-            pass
+                      "```", newest[0][-1500:], "```"]
         query = urllib.parse.urlencode({"title": "", "body": "\n".join(lines)})
         webbrowser.open("%s/issues/new?%s" % (self.REPO_PAGE, query))
         self.app.say("Opened a new problem report on GitHub (you need a free GitHub account to send it).")
+
+    def open_report(self):
+        import diagnostics
+        return diagnostics.open_report(self.app, self.text_window)
 
     def text_window(self, title, width=92, height=30):
         """A child window holding a read-only text area. -> (window, text)."""

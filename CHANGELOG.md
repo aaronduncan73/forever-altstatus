@@ -9,6 +9,11 @@
   until you press Import, and Undo import puts everything back. The author's credit stays with it.
 - Quest notes: the shared notes are now under CC BY 4.0, so anyone may reuse them with credit. Notes
   you send are credited to the public credit you put on them.
+- Internet: Data > Work offline stops every download until you untick it. Settings has a new Internet
+  section, which can also switch off item names and icons, item stats or shared quest notes on their own.
+- Help: Diagnostic report lists your version, addons, download switches and newest errors, ready to
+  copy or save for a problem report. Folders and your account, character and realm names are taken
+  out. Report a problem now takes them out too.
 
 ## 1.73.0
 
