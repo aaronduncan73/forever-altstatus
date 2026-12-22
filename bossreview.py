@@ -88,34 +88,3 @@ class Review:
             raise ValueError("Your notes changed. Open the comparison again.")
         return dungeonshare.import_selected(self.bar.instance, entry, self.doc, self.floors,
                                             self.target, self.take, self.routes)
-
-
-def source_form(self):
-    self.save()
-    self.reset_view()
-    credit = self.card.get("source", {})
-    fields = {}
-    for key, label in (("author", "Author"), ("label", "Source label"), ("url", "Web link")):
-        row = ttk.Frame(self.body)
-        row.pack(fill="x", pady=3)
-        ttk.Label(row, text=label, width=14).pack(side="left")
-        field = fields[key] = ttk.Entry(row)
-        field.insert(0, (self.card if key == "author" else credit).get(key, ""))
-        field.pack(fill="x", expand=True)
-    error = ttk.Label(self.body, foreground=theme.BAD)
-    error.pack(anchor="w")
-
-    def apply():
-        try:
-            author = strategies.author(fields["author"].get())
-            self.card["source"] = strategies.source_credit(fields["label"].get(), fields["url"].get())
-        except ValueError as exc:
-            error.configure(text=str(exc))
-            return
-        self.card["author"] = author
-        self.commit()
-        self.render()
-
-    ttk.Label(self.tools, text="Blank source fields inherit the set credit.").pack(side="left")
-    ttk.Button(self.tools, text="Apply", command=apply).pack(side="right")
-    ttk.Button(self.tools, text="Cancel", command=self.edit).pack(side="right")
