@@ -11,6 +11,7 @@ import outdoor
 import theme
 import tkinter as tk
 import travel
+from forever_altstatus.journeys.book import Named
 from tkinter import ttk
 import altgui
 
@@ -213,7 +214,7 @@ class ZoneMaps:
         side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
         if start is None:
             return 0
-        nets = travel.walknets(addons)
+        nets = self.walking(addons, row)
         best, best_time = 0, None
         for i, (map_id, spot, _source) in enumerate(found):
             try:
@@ -244,25 +245,37 @@ class ZoneMaps:
         return start, start_label
 
     def outdoor_journey(self, om, addons, who, goal, instance, parts, row, origin):
-        """Add the way for `who` to reach goal to parts; returns (journey, side)."""
+        """Add the way for `who` to reach goal to parts; returns (journey, side).
+        `instance` is its name, or a saved journey that ends there."""
         import travel
         side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
         level = row.get("level") or 1
-        nets = travel.walknets(addons)
+        key = who, goal
+        named = instance if isinstance(instance, Named) else None
+        nets = self.walking(addons, row, key, named)
         start, start_label = origin
         faction = "Horde" if side == 2 else "Alliance"
         parts.append(("\nGetting there: %s (%s, level %s)\n" % (who, faction, level), "head"))
         known = self.known_fp(om, who)
-        journey = travel.plan(om, start, goal, side, level, nets, start_label or "where you are",
-                              known=known, character=row)
+
+        def plan(begin, end, character=row):
+            return travel.plan(om, begin, end, side, level, nets, start_label or "where you are",
+                               known=known, character=character)
+
+        parts.extend(self.unchecked(row, named))
+        end = self.edge_of(nets, key, goal, side)
+        journey = (self.saved_route(om, named, start, plan, nets, side, travel.ground_speed(om, row, level))
+                   if named else plan(start, end))
         if journey is None:
             parts.append(("No route found from %s.\n" % (start_label or "where they logged out"), None))
+            parts.extend(self.explain_closed(nets, key, named.start if named else start, goal, side))
             return None, side
+        if end != goal:
+            parts.append(("Stops at the edge of the closed area around the destination.\n", "sub"))
         shown = journey
-        if any(leg.get("cooldown") for leg in journey["legs"]):
+        if not named and any(leg.get("cooldown") for leg in journey["legs"]):
             # No live cooldown information. Keep a usable alternative.
-            alternative = travel.plan(om, start, goal, side, level, nets, start_label or "where you are",
-                                      known=known, character=dict(row, used={8690, 556, 23442, 23453}))
+            alternative = plan(start, end, dict(row, used={8690, 556, 23442, 23453}))
         else:
             alternative = None
         for route in (journey, alternative):
@@ -270,7 +283,7 @@ class ZoneMaps:
                 continue
             if route is alternative:
                 parts.append(("If that is on cooldown:\n", "sub"))
-            lines = travel.describe(om, route, instance)
+            lines = travel.describe(om, route, named.name if named else instance)
             for i, line in enumerate(lines, 1):
                 changes = route is journey and i == len(lines)      # editing the walk rewrites it
                 parts.append(("%d. %s\n" % (i, line), "last_walk" if changes else None))

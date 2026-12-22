@@ -5,7 +5,8 @@ import tkinter as tk
 from tkinter import ttk
 
 import theme
-from forever_ui.route_edit import WalkBar, WalkLayer
+from forever_ui.hazard_edit import HazardLayer, HazardPanel
+from forever_ui.route_edit import Layers, WalkBar, WalkLayer
 from forever_ui.visits import Visit
 
 
@@ -111,7 +112,7 @@ def close(root):
 
 
 class LargeMap(ttk.Frame):
-    def __init__(self, root, title, load, scene=(), unit="Zone", walk=None):
+    def __init__(self, root, title, load, scene=(), unit="Zone", walk=None, hazards=None):
         close(root)
         super().__init__(root, padding=8)
         root._large_map = self
@@ -128,6 +129,7 @@ class LargeMap(ttk.Frame):
         self.readout.pack(side="right")
         ttk.Label(controls, text=unit + "  ").pack(side="right")
         ttk.Label(controls, text=title, font=theme.font(1, True)).pack(side="left", padx=12)
+        self.hazards, self.start_view = hazards, None
         self.walk = walk        # a WalkEdit shared with the map this was opened from
         self.layer = None
         self.panning = False
@@ -135,6 +137,9 @@ class LargeMap(ttk.Frame):
             WalkBar(self, walk, wide=True).pack(fill="x", pady=(0, 6))
         self.help = ttk.Label(self, text="Loading map…")
         self.help.pack(side="bottom", fill="x", pady=(6, 0))
+        if hazards:
+            self.panel = HazardPanel(self, hazards, tall=True)
+            ttk.Button(controls, text="Hazards", command=self.toggle_hazards).pack(side="left", padx=(0, 12))
         self.canvas = tk.Canvas(self, bg=theme.PANEL, highlightthickness=0, cursor="crosshair")
         self.canvas.pack(fill="both", expand=True)
         self.canvas.focus_set()
@@ -156,6 +161,24 @@ class LargeMap(ttk.Frame):
         self.canvas.bind("<Configure>", self.resize)
         self.visit = Visit(self.winfo_exists)
         load(self.loaded, self.visit)
+
+    def resume(self, view):
+        """Carry on where another Large map with its hazards open was looking."""
+        self.start_view = view
+        self.toggle_hazards()
+
+    def toggle_hazards(self):
+        if self.panel.winfo_manager():
+            self.panel.pack_forget()
+        else:
+            self.panel.pack(side="right", fill="y", padx=(8, 0), before=self.canvas)
+
+    def view(self):
+        """What is showing now, to open the map there again: (zoom step, middle)."""
+        if not self.box:
+            return 0, (.5, .5)
+        left, top, w, h = self.box
+        return self.step, ((self.canvas.winfo_width()/2-left)/w, (self.canvas.winfo_height()/2-top)/h)
 
     def close(self):
         self.master._large_map = None
@@ -182,12 +205,17 @@ class LargeMap(ttk.Frame):
             self.route = route[0]
             self.fit.configure(text="Fit to zone", command=lambda: self.show(self.zone))
             self.fit_route.pack(side="right", padx=(0, 4), after=self.fit)
-        if self.walk:
-            self.layer = WalkLayer(self.canvas, self.walk, self.image.info["bounds"], lambda: self.box)
-        pan = "Drag the walk to change it   ·   Drag elsewhere, or with Space, to pan" if self.layer else "Drag to pan"
+        if self.walk or self.hazards:
+            place = self.image.info["bounds"], lambda: self.box
+            self.layer = Layers(self.hazards and HazardLayer(self.canvas, self.hazards, *place),
+                                self.walk and WalkLayer(self.canvas, self.walk, *place))
+        pan = "Drag the walk to change it   ·   Drag elsewhere, or with Space, to pan" if self.walk else "Drag to pan"
         self.help.configure(text=f"Wheel to zoom   ·   {pan}   ·   Click to copy   ·   Right-click to pin   ·   Esc to return")
         self.update_idletasks()
-        self.whole()
+        if self.start_view:
+            self.zoom(self.start_view[0], middle=self.start_view[1])
+        else:
+            self.whole()
 
     def whole(self):
         self.refit = self.whole

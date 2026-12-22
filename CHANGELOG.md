@@ -1,5 +1,17 @@
 # What's new
 
+## Unreleased
+
+- Maps: Hazards, next to Large map, lets you mark ground to stay away from. Draw an area, a circle or
+  a barrier and choose Prefer to avoid, Strongly avoid or Do not cross. A barrier can close one
+  direction only, for a cliff you can jump down but not climb. Give a hazard a level range and it
+  applies only to characters in it. Directions, entrances and quest trips all keep to your hazards.
+- Maps: if a closed area surrounds the start or destination, the map says so and offers to let you
+  walk out this time or to stop at its edge.
+- Maps: Save journey keeps a walk with its waypoints, notes and quest number. Saved journeys, on the
+  Zones tab, opens it for any character, with the way to its start. You can also reverse, copy,
+  rename, switch off or delete it.
+
 ## 1.72.0
 
 - Maps: drag the cyan walk to another path or road and the rest of it is worked out again, with the

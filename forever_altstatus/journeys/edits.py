@@ -73,11 +73,30 @@ def prefer_roads(net):
 
 def nearest(net, side, point):
     """The closest spot on a street or path, or a Problem."""
+    guard = getattr(net, "guard", None)
+    closed = guard.closing(point) if guard else ()
+    if closed:
+        raise Problem(f"That point is inside “{closed[0].name}”, marked Do not cross.")
     streets = net.vicinity(point)[1] if hasattr(net, "vicinity") else ()
     hits = streets or getattr(net, "base", net).joins(side, *point, SNAP)
     if not hits:
         raise Problem("No known path near that point.")
     return tuple(hits[0][3:5])
+
+
+def approach(net, side, point):
+    """The closest spot beside a closed area that a walk can end at, or None. Never inside."""
+    open_ground = copy(getattr(net, "base", net))
+    open_ground.guard = None                    # measured from inside, where the rule closes everything
+    for reach in (SNAP, 300, 900):
+        for _, e, _, x, y in open_ground.joins(side, *point, reach):
+            ends = [(open_ground.X[n], open_ground.Y[n]) for n in (open_ground.A[e], open_ground.B[e])]
+            far = max(ends, key=lambda end: math.dist(end, point))
+            step = min(1, 1/max(math.dist((x, y), far), 1e-9))      # off the border itself
+            spot = x + (far[0]-x)*step, y + (far[1]-y)*step
+            if not net.guard.closing(spot):
+                return spot
+    return None
 
 
 class Editor:
@@ -98,9 +117,16 @@ class Editor:
                 self.roads = prefer_roads(self.net)
             found = (self.roads if roads else self.net).route(self.side, start, end)
             if found is None or found[0] > math.dist(start, end)*4 + 400:
-                raise Problem("No way on foot was found through that point.")
+                raise Problem(self.why(start, end))
             self.found[key] = found[0], tuple(map(tuple, found[1]))
         return self.found[key]
+
+    def why(self, start, end):
+        """Name the rule that closes the way, when there is one."""
+        guard = getattr(self.net, "guard", None)
+        free = guard and self.net.free.route(self.side, start, end)
+        names = [f"“{r.name}”" for r in guard.met(free[1]) if r.strength == "block"] if free else ()
+        return f"{names[0]} closes the way through that point." if names else "No way on foot was found through that point."
 
     def solve(self, trip):
         if trip == Trip():

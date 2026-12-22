@@ -228,7 +228,7 @@ class Mouse(Edited):
         view = mapview.LargeMap(self.root, "Hills", lambda done, _visit: None, walk=self.edit)
         self.root.update()
         view.loaded((image, (0, 0, 1, 1), None))
-        at, layer = SimpleNamespace, view.layer
+        at, layer = SimpleNamespace, view.layer.layers[-1]
         x, y = layer.place((0, 400))
         view.start(at(x=x, y=y))
         with patch.object(view, "clipboard_append") as copied:

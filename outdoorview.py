@@ -8,6 +8,7 @@ import instanceref
 import journal
 import maplayers
 import mapview
+import maprules
 import outdoor
 import tkinter as tk
 import travel
@@ -15,7 +16,8 @@ import voidquest
 import zoneart
 from forever_altstatus.journeys import edits
 from forever_altstatus.maps.request import ZoneRequest
-from forever_ui.route_edit import WalkBar, WalkEdit, WalkLayer
+from forever_ui.hazard_edit import HazardLayer, HazardPanel
+from forever_ui.route_edit import Layers, WalkBar, WalkEdit, WalkLayer
 from tkinter import ttk
 import altgui
 
@@ -74,6 +76,11 @@ class OutdoorRequest:
 
     def active(self):
         return self.visit.active()
+
+    @property
+    def named(self):
+        """The saved journey this map is for, if any."""
+        return self.tab.named(self.stop[5]) if self.stop and len(self.stop) > 5 else None
 
     def display(self, body, available, selected="outdoor"):
         """Insert the source choice once, below the title, on the Tk thread."""
@@ -137,8 +144,9 @@ class OutdoorRequest:
             self.text.yview_moveto(0)
             return
         # Snapshot account state before computing positions on the worker.
-        row = self.tab.app.traveller(self.who, self.tab.app.by_name.get(self.who) or {})
-        note_spot = self.stop and len(self.stop) > 4 and self.stop[4] in ("Quest notes", "Quest destination")
+        self.row = row = self.tab.app.traveller(self.who, self.tab.app.by_name.get(self.who) or {})
+        note_spot = self.stop and len(self.stop) > 4 and self.stop[4] in (
+            "Quest notes", "Quest destination", maprules.SAVED)
         route_to = self.who and (self.instance or note_spot)
         start = self.tab.journey_position(self.who) if route_to else None
         j = self.tab.app.the_journal() if self.instance else None
@@ -164,10 +172,10 @@ class OutdoorRequest:
             if self.stop and mid:
                 x, y, journey = self.stop[:3]
                 spot = (x / 100, y / 100, self.stop[3] if len(self.stop) > 3 else "Quest stop")
-                goal = travel.to_world(mid, spot[0], spot[1])
+                goal = self.named.end if self.named else travel.to_world(mid, spot[0], spot[1])
                 side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
                 if note_spot and self.who and om and goal:
-                    journey, side = self.tab.outdoor_journey(om, self.addons, self.who, goal, spot[2],
+                    journey, side = self.tab.outdoor_journey(om, self.addons, self.who, goal, self.named or spot[2],
                                                     directions, row, origin)
                 elif journey:
                     dest = spot[2] if len(self.stop) > 3 else self.zone
@@ -316,7 +324,8 @@ class OutdoorView:
         if (walk is None or "route" not in self.enabled or self.map_id not in outdoor.ZONES
                 or walk["end"][0] != outdoor.ZONES[self.map_id][1][0]):
             return None
-        net = travel.walknets(self.addons).get(walk["end"][0])
+        row = self.request.row
+        net = self.tab.walking(self.addons, row, (self.who, self.goal), self.request.named).get(walk["end"][0])
         if net is None:
             return None
         visit = self.request.visit
@@ -352,24 +361,31 @@ class OutdoorView:
         self.text.configure(state="disabled")
 
     def picture(self, panel, image):
-        """The map on a canvas, with the walk over it when it can be changed."""
+        """The map on a canvas, with the hazards and the walk over it."""
+        self.hazards = None
+        if "route" in self.enabled or self.tab.hazards_open:
+            self.hazards = self.tab.hazard_edit(image.info["bounds"], self.request.row.get("level") if self.who else None,
+                                                self.request.visit, self.text)
         canvas = tk.Canvas(panel, width=image.width, height=image.height, bd=0, highlightthickness=0)
         canvas.create_image(0, 0, anchor="nw", image=self.text.outdoor_photo)
         canvas.pack()
-        if not self.walk:
+        place = image.info["bounds"], lambda: (0, 0, image.width, image.height)
+        layer = Layers(self.hazards and HazardLayer(canvas, self.hazards, *place),
+                       self.walk and WalkLayer(canvas, self.walk, *place))
+        if not layer.layers:
             return canvas, None
-        layer = WalkLayer(canvas, self.walk, image.info["bounds"], lambda: (0, 0, image.width, image.height))
         canvas.bind("<B1-Motion>", layer.drag)
         canvas.bind("<ButtonRelease-1>", layer.release)
         canvas.bind("<Escape>", lambda _: "break" if layer.cancel() else None)
-        self.walk.listen(panel, self.retell)
+        if self.walk:
+            self.walk.listen(panel, self.retell)
         layer.draw()
         return canvas, layer
 
     def point(self, event, image, layer, redraw, click=False):
         """Characters and quest notes come first. The walk takes what is left."""
         app = self.tab.app
-        adding = bool(layer and layer.edit.adding)
+        adding = bool(layer and layer.busy)
         pin = None if adding else maplayers.hit(image, event.x, event.y)
         nearby = () if adding else maplayers.nearby(image, event.x, event.y)
         quest = next((item.quest for item in nearby if item.quest), None)
@@ -465,7 +481,7 @@ class OutdoorView:
 
         zone_bounds = outdoor.ZONES[self.map_id][1]
 
-        def large():
+        def large(view=None):
             self.tab.app.hide_tip()
             request = self.map_request()
 
@@ -479,23 +495,64 @@ class OutdoorView:
                     result = self.render(replace(request, style=actual, width=wide), maps)
                     return mapview.framed(result, zone_bounds)
                 self.tab.map_task(build, done, visit)
-            mapview.LargeMap(self.tab.app.root, self.zone_name, load, walk=self.walk)
+            mapview.LargeMap(self.tab.app.root, self.zone_name, load, walk=self.walk, hazards=self.hazards)
+            if view:
+                self.tab.app.root._large_map.resume(view)
 
-        coords = self.tab.map_bar(panel, large)
-        normalised = mapview.zone_box(image.info["bounds"], zone_bounds)
-        mapview.track(picture, coords, lambda x, y: mapview.coordinates(
-            x, y, (0, 0, image.width, image.height), normalised), lambda e: self.point(e, image, layer, redraw))
-        picture.bind("<Leave>", lambda e: self.tab.app.hide_tip())
-        picture.bind("<Button-1>", lambda e: self.point(e, image, layer, redraw, click=True))
-        picture.bind("<MouseWheel>", lambda e: self.text.yview_scroll(-3 if e.delta > 0 else 3, "units"))
-        if self.walk:
-            WalkBar(panel, self.walk).pack(fill="x", pady=2)
+        self.controls(panel, (picture, layer, image), redraw, large)
         self.tab.map_controls(panel, "outdoor", redraw, self.kinds)
         self.text.window_create("end", window=panel)
         self.text.configure(state="disabled")
         if self.style != "game" and self.tab.game_addons:
             self.tab.request_map(lambda maps: maps.available(self.map_id), update_styles,
                                  self.request.visit)
+        self.resume(large)
+
+    def controls(self, panel, shown, redraw, large):
+        """What the mouse does on the picture, and the buttons below it."""
+        picture, layer, image = shown
+        coords = self.tab.map_bar(panel, large)
+        normalised = mapview.zone_box(image.info["bounds"], outdoor.ZONES[self.map_id][1])
+        mapview.track(picture, coords, lambda x, y: mapview.coordinates(
+            x, y, (0, 0, image.width, image.height), normalised), lambda e: self.point(e, image, layer, redraw))
+        picture.bind("<Leave>", lambda e: self.tab.app.hide_tip())
+        picture.bind("<Button-1>", lambda e: self.point(e, image, layer, redraw, click=True))
+        picture.bind("<MouseWheel>", lambda e: self.text.yview_scroll(-3 if e.delta > 0 else 3, "units"))
+        if self.walk:
+            WalkBar(panel, self.walk, save=self.save_journey).pack(fill="x", pady=2)
+        if self.hazards:
+            self.hazard_panel(panel, coords.button)
+
+    def resume(self, large):
+        """After a hazard was changed: the same place on the page, and Large map again if it was open."""
+        if self.tab.hazard_view:
+            (_, top, view), self.tab.hazard_view = self.tab.hazard_view, None
+            self.text.update_idletasks()
+            self.text.yview_moveto(top)
+            if view:
+                large(view)
+
+    def save_journey(self):
+        named = self.request.named
+        self.tab.save_journey(self.walk, named.end_name if named else self.spot[2] if self.stop else self.instance,
+                              named and named.id)
+
+    def hazard_panel(self, panel, beside):
+        """The list and form under the map, behind a button next to Large map."""
+        box = HazardPanel(panel, self.hazards)
+
+        def toggle(shown):
+            self.tab.hazards_open = shown
+            if shown:
+                box.pack(fill="x", pady=2)
+            else:
+                self.hazards.cancel()
+                box.pack_forget()
+
+        ttk.Button(beside.master, text="Hazards", width=0,
+                   command=lambda: toggle(not self.tab.hazards_open)).pack(side="left", padx=4)
+        if self.tab.hazards_open:
+            toggle(True)
 
     def fallback(self):
         self.tab.app.rich_text(self.text, self.parts + [("Drawing map…\n", "dim")])

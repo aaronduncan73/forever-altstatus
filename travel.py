@@ -17,6 +17,7 @@ them: X grows to the north, Y grows to the west.
 import heapq
 import math
 import re
+from functools import lru_cache
 from pathlib import Path
 
 import citystreets
@@ -24,7 +25,7 @@ import outdoor
 import shortestpath
 from forever_altstatus.maps import canvas, geometry, landmarks
 from forever_altstatus.maps.request import ZoneRequest
-from forever_altstatus.journeys import network, search
+from forever_altstatus.journeys import hazards, network, search
 
 RUN = 7.0          # yards a second on foot
 RIDE = 11.2        # on a 60% mount
@@ -331,6 +332,7 @@ class WalkNet:
     from the player's spot by the nearest edges."""
     OFF = 1.5
     NEAR, FAR, BUCKET = 300, 900, 250
+    guard = None        # hazards.Guard when the player's areas and barriers apply
 
     def __init__(self, X, Y, edges):
         self.entries = {}
@@ -348,7 +350,27 @@ class WalkNet:
                 for by in range(int(min(Y[a], Y[b]) // self.BUCKET), int(max(Y[a], Y[b]) // self.BUCKET) + 1):
                     self.buckets.setdefault((bx, by), []).append(e)
 
-    def joins(self, side, x, y, reach):
+    def rebuilt(self, guard, turned=False):
+        """The same paths with the guard's prices. `turned` swaps every direction."""
+        flags = [f & 3 | (f & 4) << 1 | (f & 8) >> 1 for f in self.F] if turned else self.F
+        result = WalkNet(*hazards.split(self.X, self.Y, zip(self.A, self.B, self.L, self.C, flags), guard))
+        result.guard = guard
+        return result
+
+    def approach(self, spot, joined, leaving):
+        """What the straight line between a spot and the network costs extra; None when closed."""
+        if not self.guard:
+            return 0
+        return self.guard.toll(spot, joined) if leaving else self.guard.toll(joined, spot)
+
+    def open_joins(self, found, spot, leaving):
+        """The joins the player's rules leave open, each with its extra cost."""
+        for join in found:
+            toll = self.approach(spot, join[3:], leaving)
+            if toll is not None:
+                yield *join, toll
+
+    def joins(self, side, x, y, reach, leaving=False):
         X, Y = self.X, self.Y
         found, seen = [], set()
         for bx in range(int((x - reach) // self.BUCKET), int((x + reach) // self.BUCKET) + 1):
@@ -372,21 +394,24 @@ class WalkNet:
         for j in found:
             if limit is not None and j[0] > limit:
                 break
+            if self.guard and self.approach((x, y), j[3:], leaving) is None:
+                continue
             limit = limit if limit is not None else j[0] * 1.3 + 40
             out.append(j)
             if len(out) >= 12:
                 break
         return out
 
-    def _near(self, side, x, y):
+    def _near(self, side, x, y, leaving=False):
         """The ways onto the network from a spot. Every journey asks this of the same flight
         points and docks, so remember them."""
-        key = side, x, y
+        key = side, x, y, leaving
         found = self.entries.get(key)
         if found is None:
             if len(self.entries) >= 2000:
                 self.entries.clear()
-            found = self.joins(side, x, y, self.NEAR) or self.joins(side, x, y, self.FAR)
+            found = (self.joins(side, x, y, self.NEAR, leaving)
+                     or self.joins(side, x, y, self.FAR, leaving))
             self.entries[key] = found
         return found
 
@@ -399,10 +424,10 @@ class WalkNet:
         A, B, L, C, F = self.A, self.B, self.L, self.C, self.F
         dist, walk, nxt, enter = {}, {}, {}, {}
         heap = []
-        for d, e, t, qx, qy in seeds:
+        for d, e, t, qx, qy, toll in self.open_joins(seeds, target, False):
             for node, part, bit in ((A[e], t, 4), (B[e], 1 - t, 8)):
                 if F[e] & bit:
-                    cost = self.OFF * d + part * C[e]
+                    cost = self.OFF * d + part * C[e] + toll
                     if node not in dist or cost < dist[node]:
                         dist[node], walk[node], nxt[node] = cost, d + part * L[e], None
                         enter[node] = (qx, qy)
@@ -433,11 +458,11 @@ class WalkNet:
         A, B, L, C, F = self.A, self.B, self.L, self.C, self.F
         dist, walk = field["dist"], field["walk"]
         best = None
-        entries = self._near(field["side"], *start) if entries is None else entries
-        for d, e, t, qx, qy in entries:
+        entries = self._near(field["side"], *start, True) if entries is None else entries
+        for d, e, t, qx, qy, toll in self.open_joins(entries, start, True):
             for node, part, bit in ((A[e], t, 8), (B[e], 1 - t, 4)):
                 if F[e] & bit and node in dist:
-                    cost = self.OFF * d + part * C[e] + dist[node]
+                    cost = self.OFF * d + part * C[e] + dist[node] + toll
                     if best is None or cost < best[0]:
                         best = (cost, d + part * L[e] + walk[node], node, (qx, qy))
         return best
@@ -463,6 +488,19 @@ class WalkNet:
         or None when either is off the network."""
         field = self.field(side, target)
         return self.line(field, start) if field else None
+
+
+@lru_cache(maxsize=4)
+def _guarded(net, guard):
+    result = net.rebuilt(guard)
+    result.free = net                   # to tell "closed by a rule" from "no path is known"
+    result.outward = net.rebuilt(guard.turned(), turned=True) if guard.directed else result
+    return result
+
+
+def guarded(nets, guards):
+    """Networks that keep to the player's rules: {continent: Guard}. The rest are untouched."""
+    return {c: _guarded(net, guards[c]) if guards.get(c) and guards[c].rules else net for c, net in nets.items()}
 
 
 def _walknet(text):

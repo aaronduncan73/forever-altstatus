@@ -154,13 +154,11 @@ def distance(x, y, a, b):
     return math.hypot(x-a[0]-t*dx, y-a[1]-t*dy)
 
 
-class WalkLayer:
-    """The walk and its handles on one canvas. `box` is where the picture is on it now."""
+class Placed:
+    """Turns world points into pixels and back. `box` is where the picture is on the canvas now."""
 
     def __init__(self, canvas, edit, bounds, box):
         self.canvas, self.edit, self.bounds, self.box = canvas, edit, bounds, box
-        self.grab = self.hot = None
-        edit.listen(canvas, self.draw)
 
     def place(self, point):
         _, south, east, north, west = self.bounds
@@ -173,6 +171,19 @@ class WalkLayer:
         left, top, width, height = self.box()
         u, v = (x-left)/width, (y-top)/height
         return (north - v*(north-south), west - u*(west-east)) if 0 <= u <= 1 and 0 <= v <= 1 else None
+
+
+class WalkLayer(Placed):
+    """The walk and its handles on one canvas."""
+
+    def __init__(self, canvas, edit, bounds, box):
+        super().__init__(canvas, edit, bounds, box)
+        self.grab = self.hot = None
+        edit.listen(canvas, self.draw)
+
+    @property
+    def busy(self):
+        return self.edit.adding
 
     def draw(self):
         canvas, edit = self.canvas, self.edit
@@ -276,10 +287,46 @@ class WalkLayer:
         return self.edit.stop_adding() or busy
 
 
+class Layers:
+    """Several layers on one canvas as one. The first that wants the mouse gets it."""
+
+    def __init__(self, *layers):
+        self.layers = [layer for layer in layers if layer]
+
+    @property
+    def busy(self):
+        return any(layer.busy for layer in self.layers)
+
+    def hover(self, x, y):
+        busy = next((layer for layer in self.layers if layer.busy), None)
+        return busy.hover(x, y) if busy else any([layer.hover(x, y) for layer in self.layers])
+
+    def press(self, event):
+        order = sorted(self.layers, key=lambda layer: not layer.busy)
+        return any(layer.press(event) for layer in order)
+
+    def drag(self, event):
+        return any(layer.drag(event) for layer in self.layers)
+
+    def release(self, event):
+        return any(layer.release(event) for layer in self.layers)
+
+    def cancel(self):
+        return any([layer.cancel() for layer in self.layers])
+
+    def drop(self):
+        for layer in self.layers:
+            layer.drop()
+
+    def draw(self):
+        for layer in self.layers:
+            layer.draw()
+
+
 class WalkBar(ttk.Frame):
     """Buttons and the latest result, in two short rows or one wide one."""
 
-    def __init__(self, parent, edit, wide=False):
+    def __init__(self, parent, edit, wide=False, save=None):
         super().__init__(parent)
         self.edit = edit
         first = ttk.Frame(self)
@@ -297,12 +344,18 @@ class WalkBar(ttk.Frame):
             button = ttk.Button(box, text=text, width=0, command=action, takefocus=False)
             button.pack(side="left", padx=(0, 4))
             self.buttons[text] = button
+        if save:
+            ttk.Button(self, text="Save journey…", width=0, command=save, takefocus=False).pack(anchor="w", pady=(2, 0))
         self.note = ttk.Label(first if wide else self, foreground=theme.GOLD, justify="left")
         self.note.pack(anchor="w", **(dict(side="left", padx=6) if wide else dict(fill="x", pady=2)))
         if not wide:
             self.note.bind("<Configure>", lambda e: self.note.configure(wraplength=max(160, e.width - 4)))
         edit.listen(self, self.sync)
         self.sync()
+
+    def destroy(self):
+        self.roads = None       # let go of it on the window thread
+        super().destroy()
 
     def sync(self):
         edit = self.edit

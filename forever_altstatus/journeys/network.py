@@ -62,6 +62,7 @@ class Network:
         self.rules = rules
         self.edges = defaultdict(list)
         self.fields = {}
+        self.free = {}      # the same without the player's rules, worked out when needed
 
     def add(self, src, dst, seconds, leg):
         self.edges[src].append((dst, seconds, leg))
@@ -95,6 +96,8 @@ class Network:
             point = self.points[end]
             net = nets.get(point[0])
             if net is not None:
+                if net.guard and end == "S":
+                    net = net.outward           # its field is read from the start
                 self.fields[end] = net.field(side if side in (1, 2) else 3, point[1:])
         start, goal = self.points["S"], self.points["G"]
         self.connect_endpoints(start, goal)
@@ -113,6 +116,10 @@ class Network:
             self.walk("S", "G")
 
     def walk(self, a, b):
+        net = self.nets.get(self.points[a][0])
+        if net is not None and net.guard:
+            self.guarded_walk(net, a, b)
+            return
         straight = yards(self.points[a], self.points[b])
         distance = straight * self.rules.detour
         end, other = (a, b) if a in self.fields else (b, a)
@@ -125,6 +132,42 @@ class Network:
             elif straight > 1000:
                 distance = straight * self.rules.off_network
         self.add(a, b, distance / self.speed, {"kind": "walk", "yards": distance})
+
+    def guarded_walk(self, net, a, b):
+        """A walk under the player's rules. What they add is weighed here and never shown as
+        time. Ground closed by a rule is never crossed on a guess."""
+        start, end = self.points[a][1:], self.points[b][1:]
+        straight = math.dist(start, end)
+        limit = straight*4 + 400
+        toll = net.guard.toll(start, end)
+        found = None
+        if a in self.fields or b in self.fields:
+            if straight > 150 or toll:
+                found = (net.outward.line(self.fields[a], end) if a in self.fields and self.fields[a]
+                         else net.line(self.fields[b], start) if self.fields.get(b) else None)
+                if found and a in self.fields:
+                    found = found[0], found[1][::-1]
+        elif toll != 0:
+            found = net.route(self.side, start, end)
+        if found and found[0] < limit:
+            distance, toll = found[0], net.guard.along(found[1])
+        elif toll is None or straight > 150 and self.closed(net, a, b, limit):
+            return
+        else:
+            distance = straight * (self.rules.off_network if straight > 1000 else self.rules.detour)
+        if toll is not None:
+            self.add(a, b, (distance + toll) / self.speed, {"kind": "walk", "yards": distance})
+
+    def closed(self, net, a, b, limit):
+        """True when a rule is all that stops this walk."""
+        end, other = (a, b) if a in self.fields else (b, a)
+        if end not in self.fields:
+            return False
+        if end not in self.free:
+            self.free[end] = net.free.field(self.side, self.points[end][1:])
+        found = self.free[end] and net.free.join(self.free[end], self.points[other][1:])
+        found = found and found[1:]
+        return bool(found and found[0] < limit)
 
     def transport(self, om, known, docks):
         for frm, to, length, _line in om.paths:

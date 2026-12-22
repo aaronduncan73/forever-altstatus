@@ -88,10 +88,11 @@ def final_walk(graph, last):
 def street_walk(graph, leg):
     """Also draw the walk to a flight or dock when it touches recorded streets."""
     net = graph.nets.get(leg["start"][0])
-    if not hasattr(net, "vicinity"):
+    guard = getattr(net, "guard", None)
+    if not guard and not hasattr(net, "vicinity"):
         return
     start, end = leg["start"][1:], leg["end"][1:]
-    if net.vicinity(start)[1] or net.vicinity(end)[1]:
+    if guard or net.vicinity(start)[1] or net.vicinity(end)[1]:
         found = net.route(graph.side, start, end)
         if found and found[0] < yards(leg["start"], leg["end"])*4 + 400:
             leg["yards"], leg["path"] = found

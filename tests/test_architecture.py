@@ -87,7 +87,8 @@ class Architecture(unittest.TestCase):
         for path in UI.glob("[!_]*.py"):
             self.assertIn("forever_ui." + path.stem, hidden)
         for module in ("quests.groups", "quests.eligibility", "quests.destination", "quests.itinerary",
-                       "quests.paths", "quests.levelling", "equipment.scoring", "maps.request", "journeys.edits"):
+                       "quests.paths", "quests.levelling", "equipment.scoring", "maps.request", "journeys.edits",
+                       "journeys.hazards", "journeys.book"):
             self.assertIn("forever_altstatus." + module, hidden)
         for name in ("forever_altstatus/quests/routes.py", "hearth.py", "preparation.py"):
             tree = ast.parse((ROOT / name).read_text(encoding="utf-8"))

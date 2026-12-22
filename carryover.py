@@ -6,7 +6,8 @@ import shutil
 
 # What the program keeps beside itself that's yours (files, then folders).
 USER_FILES = ("altstatus-settings.json", "sv-path.txt", "gear-roles.json", "stat-weights.json",
-              "quest-notes-personal.json", "dungeon-notes.json", "profession-plan.json", "wowhead-cache.json",
+              "quest-notes-personal.json", "dungeon-notes.json", "profession-plan.json",
+              "map-journeys.json", "wowhead-cache.json",
               "foreverbuilds-db.json.gz")
 USER_FOLDERS = ("icons", "portraits", "dungeon-maps")
 
@@ -29,8 +30,10 @@ def carry_over(source, target):
     names = found(source)
     # Check all incoming personal documents before replacing anything.
     import journal
+    import maprules
     import questnotes
-    readers = {journal.NOTES_FILE: journal._read_notes, questnotes.PERSONAL: questnotes.read}
+    readers = {journal.NOTES_FILE: journal._read_notes, questnotes.PERSONAL: questnotes.read,
+               maprules.book.FILE: maprules.read}
     documents = {}
     for name in names:
         if name in PERSONAL:

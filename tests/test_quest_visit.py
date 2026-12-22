@@ -42,6 +42,7 @@ class QuestVisit(unittest.TestCase):
                                    zone_upgrades=lambda _: ({}, {}), hide_tip=Mock(), taxi={}, game_addons=None, char_key=lambda who: who,
                                    traveller=lambda who, row: row, journey_position=lambda who: origin,
                                    origin_label=lambda who, default: "Last saved position", map_style=lambda: "clean",
+                                   walking=lambda addons, row: travel.walknets(addons), hazards=tuple,
                                    map_task=lambda work, ready: self.queue.append((work, ready)))
         panel = self.panel = DetailsPanel(self.app, notebook)
         panel._build_drawer()

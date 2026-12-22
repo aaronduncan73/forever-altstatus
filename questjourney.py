@@ -112,6 +112,8 @@ class Journey:
     origin: tuple | None
     taxi: tuple | None
     style: str
+    walking: object = lambda addons, row: travel.walknets(addons)     # networks under the player's hazards
+    hazards: tuple = ()
     legs: dict = field(default_factory=dict)
     label: str = ""
     om: object = None
@@ -120,7 +122,7 @@ class Journey:
 
     def reuse(self, choice):
         """Keep the timings of an earlier page while nothing that affects them has changed."""
-        inputs = deepcopy((self.addons, self.row, self.taxi))
+        inputs = deepcopy((self.addons, self.row, self.taxi, self.hazards))
         if choice.timed and choice.timed[0] == inputs:
             self.legs = choice.timed[1]
         choice.timed = inputs, self.legs
@@ -137,7 +139,7 @@ class Journey:
             self.label = self.om.place_name(self.start) or zone
         if not self.om:
             return self
-        self.nets = {c: Walks(net) for c, net in travel.walknets(self.addons).items()}
+        self.nets = {c: Walks(net) for c, net in self.walking(self.addons, self.row).items()}
         return self.arrange(facts, wishes, cancelled)
 
     def arrange(self, facts, wishes, cancelled):

@@ -1,4 +1,5 @@
 """Validated, optional street overlays. All routing costs use the Journal's WalkNet."""
+from copy import copy
 from datetime import date
 from functools import lru_cache
 import json
@@ -90,8 +91,10 @@ class Overlay:
     """Select streets for covered pairs, the joined graph when one end is on a street
     and the original graph elsewhere."""
 
+    guard = None
+
     def __init__(self, base, docs, factory):
-        self.base = base
+        self.base, self.factory = base, factory
         self.cities = [d["map"] for d in docs]
         self.doors = [(world(d["map"], *stop), world(d["map"], *way)) for d in docs for stop, way in d.get("doors", ())]
         x, y, edges, links = [], [], [], []
@@ -108,17 +111,37 @@ class Overlay:
         shifted = [(a+n, b+n, d, c, f) for a, b, d, c, f in edges]
         self.through = factory(base.X+x, base.Y+y, old+shifted+links) if links else None
 
-    def vicinity(self, point):
+    def rebuilt(self, guard, turned=False):
+        """The same streets and paths, priced by the player's areas and barriers."""
+        result = copy(self)
+        result.guard = guard
+        base, local = (net.rebuilt(guard, turned) for net in (self.base, self.local))
+        result.base, result.local = base, local
+        if self.through:
+            old, shift = self.through, len(base.X)-len(self.base.X)
+            first = len(self.base.A)+len(self.local.A)
+            links = [(a, b+shift, d, c, f) for a, b, d, c, f in
+                     zip(*(part[first:] for part in (old.A, old.B, old.L, old.C, old.F)))]
+            streets = [(a+len(base.X), b+len(base.X), d, c, f)
+                       for a, b, d, c, f in zip(local.A, local.B, local.L, local.C, local.F)]
+            joined = self.factory(base.X+local.X, base.Y+local.Y, links).rebuilt(guard, turned)
+            result.through = self.factory(joined.X, joined.Y, [
+                *zip(base.A, base.B, base.L, base.C, base.F), *streets,
+                *zip(joined.A, joined.B, joined.L, joined.C, joined.F)])
+            result.through.guard = guard
+        return result
+
+    def vicinity(self, point, leaving=False):
         city = next((mid for mid in self.cities if inside(mid, point)), None)
         if city is None:
             return None, []
         way = next((way for stop, way in self.doors if math.dist(stop, point) <= DOOR), None)
         if way:
             extra = math.dist(way, point)
-            return city, [(d + extra, *rest) for d, *rest in self.local.joins(3, *way, REACH)[:1]]
-        hits = self.local.joins(3, *point, SIDE)
+            return city, [(d + extra, *rest) for d, *rest in self.local.joins(3, *way, REACH, leaving)[:1]]
+        hits = self.local.joins(3, *point, SIDE, leaving)
         if hits and hits[0][0] > REACH:
-            near = self.base._near(3, *point)
+            near = self.base._near(3, *point, leaving)
             if near and near[0][0] <= hits[0][0]:
                 hits = []
         return city, [h for h in hits if h[0] <= hits[0][0]+.4]
@@ -146,11 +169,11 @@ class Overlay:
         costs = field["fields"][graph]
         if not costs:
             return None
-        entries = self.street_joins(graph, hits) or self.base._near(side, *start)
+        entries = self.street_joins(graph, hits) or self.base._near(side, *start, True)
         return (graph.line if line else graph.join)(costs, start, entries=entries)
 
     def lookup(self, field, start, line):
-        city, hits = self.vicinity(start)
+        city, hits = self.vicinity(start, True)
         target = field["hits"]
         if hits and target and city == field["city"]:
             found = self.attempt(self.local, field, start, hits, line)

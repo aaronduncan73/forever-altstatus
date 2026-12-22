@@ -39,7 +39,8 @@ class QuestCard(ttk.Frame):
         who = self.choice.who
         row = self.app.traveller(who, self.app.by_name.get(who) or {})
         trip = Journey(self.app.game_addons, row, self.app.journey_position(who),
-                       self.app.taxi.get(who), self.app.map_style())
+                       self.app.taxi.get(who), self.app.map_style(), self.app.walking,
+                       self.app.hazards())
         trip.reuse(self.choice)
         start, wishes = self.choice.start, self.choice.wishes
 

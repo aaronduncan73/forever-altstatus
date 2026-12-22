@@ -25,10 +25,11 @@ try:
     import wowhead
 except ImportError:
     wowhead = None
+from maprules import MapRules
 from zonemaps import ZoneMaps
 
 
-class ZonesTab(ZoneMaps):
+class ZonesTab(ZoneMaps, MapRules):
     """Own the controls and callbacks for one window instance."""
 
     def __init__(self, app, notebook):
@@ -95,7 +96,8 @@ class ZonesTab(ZoneMaps):
             self.zone_picked())).pack(side="left", padx=(0, 6))
         ttk.Button(zone_bar, text="Outdoor map", command=lambda: self.open_selected_zone()).pack(side="left")
         ttk.Button(zone_bar, text="World map", command=lambda: self.open_world(who=self.zone_picked())).pack(side="left")
-        self.wrap_zones = widgets.wrap_controls(zone_bar, 3, 1, 1, 1, 1, 1, 1)
+        ttk.Button(zone_bar, text="Saved journeys", command=lambda: self.open_journeys()).pack(side="left")
+        self.wrap_zones = widgets.wrap_controls(zone_bar, 3, 1, 1, 1, 1, 1, 1, 1)
         self.zone_note = ttk.Label(zone_box, anchor="w", padding=(2, 4), justify="left")
         self.zone_note.pack(side="top", fill="x")
         self.zone_note.bind("<Configure>", lambda e: self.zone_note.configure(
@@ -167,6 +169,7 @@ class ZonesTab(ZoneMaps):
         self.artwork = ArtworkCache(zoneart.KEEP)     # backgrounds only, never a character's layers
         self.app.snapshot.register_cache(self.artwork)
         self.walk_changes = {}      # (character, destination) -> (walk ends, Trip), until the program closes
+        self.load_rules()
         self.app.callbacks.on_close(self.shutdown_maps)
         self.game_addons = companion.addons_dir(self.app.sv_dir)
 
@@ -206,6 +209,8 @@ class ZonesTab(ZoneMaps):
         self.app.journey_position = self.journey_position
         self.app.journey_start = self.journey_start
         self.app.known_fp = self.known_fp
+        self.app.walking = self.walking
+        self.app.hazards = lambda: self.book.hazards
         self.app.map_controls = self.map_controls
         self.app.map_follow = self.map_follow
         self.app.map_style = self.map_style
