@@ -44,6 +44,31 @@ class ZonesTab(ZoneMaps, MapRules):
         self.wowhead_link = nav.wowhead_link
         nav.visit(self.zone_frame, self.visit)
 
+    def reveal_zone(self, name, who):
+        """Select a zone a link named, now or once the quest data is read."""
+        self.zone_target = who, name
+        if self.zone_rows:
+            self.pick_target(who)
+
+    def pick_target(self, who):
+        """The row a link asked for. True when it is there to select."""
+        import outdoor
+        if not self.zone_target or self.zone_target[0] != who:
+            return False
+        name = self.zone_target[1]
+        mid = outdoor.zone_id(name)
+        for iid, (zone, _) in self.zone_rows.items():
+            if zone["zone"] == name or (mid and outdoor.zone_id(zone["zone"]) == mid):
+                self.zone_tab.tree.selection_set(iid)
+                self.zone_tab.tree.focus(iid)
+                self.zone_tab.tree.see(iid)
+                self.show_zone_quests()
+                return True
+        self.zone_target = None
+        self.app.say("%s has no quests left in %s up to level %d." % (
+            who, name, self.app.by_name[who]["level"] + self.zone_above()))
+        return False
+
     def visit(self, who):
         if who and who != self.zone_picked():
             self.app.select_in(self.zone_chooser, who)
@@ -65,6 +90,7 @@ class ZonesTab(ZoneMaps, MapRules):
         self._build_publish()
 
     def _build_filters(self):
+        self.zone_target = None                       # (character, zone) a link asked for
         self.zone_state = {"obj": None, "cache": {}, "tried": set(), "pace": None}
 
         # ---- Zones: where the quest XP is ---------------------------------------
@@ -476,7 +502,7 @@ class ZonesTab(ZoneMaps, MapRules):
                          pace["count"], pace["secs"] / pace["count"] / 60.0))
         self.zone_note.configure(text=self.mark_route(who, row) + note)
         first = self.zone_tab.tree.get_children("")
-        if first:
+        if first and not self.pick_target(who):
             self.zone_tab.tree.selection_set(first[0])
             self.zone_tab.tree.focus(first[0])
             self.show_zone_quests()
@@ -500,6 +526,8 @@ class ZonesTab(ZoneMaps, MapRules):
         self.zone_quests.clear()
         self.quest_rows.clear()
         row = self.selected_zone_row()
+        if row and self.zone_target and self.zone_tab.tree.selection() and row[0]["zone"] != self.zone_target[1]:
+            self.zone_target = None                   # another zone was chosen since
         self.map_follow.select("zone", row[0]["zone"] if row else None)
         self.zone_why.configure(text=zonestory.brief(self.app, self.zone_picked(), row[0]) if row else "")
         if not row:

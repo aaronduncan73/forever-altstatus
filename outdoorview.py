@@ -242,13 +242,7 @@ class OutdoorView:
         self.zone_name = outdoor.ZONES.get(self.map_id, (self.zone or self.instance, None))[0]
         parent = self.zone if self.zone in outdoor.PARENT_MAPS else None
         self.parts = [(parent or self.zone_name, "head")]
-        if self.map_id in outdoor.ZONES:
-            continent = outdoor.ZONES[self.map_id][1][0]
-            import worldmap
-            if continent not in worldmap.NAMES:
-                continent = None
-            self.parts.append(("   ↑ " + worldmap.NAMES.get(continent, "World map"), "link",
-                          ("call", lambda: self.tab.up_to(continent, self.who or self.tab.zone_picked()))))
+        self.zone_links()
         self.parts.append(("\n", None))
         if self.request.preference == "atlas":
             self.parts.append(("Atlas entrance unavailable. Showing the outdoor view.\n", "dim"))
@@ -318,6 +312,20 @@ class OutdoorView:
             self.tab.request_map(lambda maps: self.render(request, maps), map_loaded, self.request.visit)
         else:
             self.fallback()
+
+    def zone_links(self):
+        """Up to the continent, and across to the zone's quests on the Zones tab."""
+        import worldmap
+        if self.map_id in outdoor.ZONES:
+            continent = outdoor.ZONES[self.map_id][1][0]
+            if continent not in worldmap.NAMES:
+                continent = None
+            self.parts.append(("   ↑ " + worldmap.NAMES.get(continent, "World map"), "link",
+                          ("call", lambda: self.tab.up_to(continent, self.who or self.tab.zone_picked()))))
+            who = self.who or self.tab.zone_picked()
+            if self.map_id not in worldmap.CITIES:
+                self.parts.append(("   Quests in this zone", "link", (
+                    "call", lambda: self.tab.app.links.open_zone(self.zone_name, who))))
 
     def left_to_explore(self):
         """The areas to shade for the character shown, with a line that says how many are done."""
@@ -401,8 +409,9 @@ class OutdoorView:
         pin = None if adding else maplayers.hit(image, event.x, event.y)
         nearby = () if adding else maplayers.nearby(image, event.x, event.y)
         quest = next((item.quest for item in nearby if item.quest), None)
-        walk = layer and not pin and not quest and layer.hover(event.x, event.y)
-        event.widget.configure(cursor="hand2" if pin or quest or walk else "arrow")
+        door = None if adding or pin or quest else maplayers.entrance(image, event.x, event.y)
+        walk = layer and not pin and not quest and not door and layer.hover(event.x, event.y)
+        event.widget.configure(cursor="hand2" if pin or quest or door or walk else "arrow")
         if pin and click:
             app.choose_character(pin.name, follow=False)
             app.select_character_row(pin.name)
@@ -412,6 +421,11 @@ class OutdoorView:
         elif quest and click:
             app.hide_tip()
             app.open_quest(quest)
+        elif door and click:
+            app.hide_tip()
+            app.links.open_dungeon(*door, who=self.who)
+        elif door:
+            app.show_tip(event, [door[0], "Click to open the " + ("raid" if door[1] else "dungeon")])
         elif walk and click:
             app.hide_tip()
             layer.press(event)
@@ -589,7 +603,7 @@ class OutdoorView:
             if key in self.enabled and (key != "notes" or any(f.quest for f in self.features)):
                 legend.append((label + "  ", "fp_a" if key == "notes" else None))
         if {"dungeons", "raids"} & self.enabled:
-            legend.append(("◆ instances  ", None))
+            legend.append(("◆ instances (click to open)  ", None))
         if self.shows_goal():
             legend.append(("★ " + (self.spot[2] if self.stop and self.spot else "entrance") + "  ", None))
         if self.journey and "route" in self.enabled:

@@ -119,6 +119,13 @@ def nearby(image, x, y):
          if abs(a-x) <= 5 and abs(b-y) <= 5), key=lambda pair: pair[0])]
 
 
+def entrance(image, x, y):
+    """(name, is a raid) of the instance marker under the pointer, or None."""
+    near = [(abs(a-x) + abs(b-y), name, raid) for a, b, name, raid in image.info.get("instances", ())
+            if abs(a-x) + abs(b-y) <= 9]
+    return min(near)[1:] if near else None
+
+
 @lru_cache(maxsize=32)
 def project(bounds, size, pins, enabled):
     """Cache only the projection, including the selected layers and snapshot."""

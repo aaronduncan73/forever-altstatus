@@ -85,7 +85,7 @@ class WorldView:
         elif kind == "zone":
             self.tab.open_outdoor(zone=outdoor.ZONES[value][0], who=self.who)
         elif len(value) == 1:
-            self.tab.app.open_dungeon_named(*value[0])
+            self.tab.app.links.open_dungeon(*value[0], who=self.who)
         else:
             # Shared entrances (including wings) have individual links below.
             start = self.door_lines[tuple(value)]
@@ -223,7 +223,7 @@ class WorldView:
             for _, _, doors in page.markers:
                 self.door_lines[tuple(doors)] = f"{line}.0"
                 for name, raid in doors:
-                    self.tab.app.bind_atlas_link(line, lambda n=name, r=raid: self.tab.app.open_dungeon_named(n, r))
+                    self.tab.app.bind_atlas_link(line, lambda n=name, r=raid: self.tab.app.links.open_dungeon(n, r, who=self.who))
                     parts.extend([("◆ ", "raid_door" if raid else "dungeon_door"),
                                   (name + "\n", "atlas")])
                     line += 1

@@ -303,7 +303,9 @@ class DungeonIndex:
                 self.level_filter.state(["disabled"] if raids else ["!disabled"])
                 self.dj_pages.tab(self.dj_over_box, text="Readiness" if raids else "Overview")
                 self.dj_pages.select(self.dj_over_box)
-                self.dj_search.set("")
+                searches = self.dungeon_state.setdefault("searches", {})      # each tab keeps its own
+                searches[not raids] = self.dj_search.get()
+                self.dj_search.set(searches.get(raids, ""))
                 self.index_label.configure(text="Find a raid" if raids else "Find a dungeon")
                 self.dungeon_state["dirty"] = True
             who = self.app.current_character(self.dungeon_state.get("person_key"), self.EVERYONE)
@@ -436,13 +438,14 @@ class DungeonIndex:
     def _instance_rows(self, entries, people, raids, requested):
         shown_rows, pick_iid = 0, None
         for e in entries:
-            if self.dj_search.get().strip().casefold() not in e["name"].casefold():
+            linked = e["name"] == self.dungeon_state.get("linked")
+            if not linked and self.dj_search.get().strip().casefold() not in e["name"].casefold():
                 continue
             here = [(w, self.standing_for(e, w)) for w in people]
             now = sorted((w for w, st in here if st == "in range"),
                          key=lambda w: -self.app.by_name[w]["level"])
             soon = [w for w, st in here if st == "can enter"]
-            if not raids and self.dungeon_only.get() and not now and not soon:
+            if not linked and not raids and self.dungeon_only.get() and not now and not soon:
                 continue
             enter, low, high = e["levels"]
             levels = str(low) if low == high else "%d–%d" % (low, high)

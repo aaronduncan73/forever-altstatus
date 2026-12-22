@@ -1,5 +1,17 @@
 # What's new
 
+## Unreleased
+
+- Links: dungeon and raid names now open the dungeon. That includes Equipment's Upgrades and Where to go,
+  worn items, item details, quests, recipe sources and the entrances on a zone's map.
+- Links: a dungeon link opens the right page: the boss's loot, the quest, or the upgrades for the
+  character you were looking at.
+- Links: a Back button takes you to the tab you came from, with the panel you had open.
+- Links: a dungeon link no longer clears your search or the In range or can enter filter.
+- Links: zone names in Where to go and in quests select that zone on the Zones tab. A zone's map has a
+  link to Quests in this zone.
+- Equipment: double-click a row in Where to go to open the dungeon, zone or quest.
+
 ## 1.75.0
 
 - Quests: Questie is now optional. The program comes with VoidQuest's quest data (about 6,500 quests), so

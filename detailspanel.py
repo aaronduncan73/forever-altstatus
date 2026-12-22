@@ -4,7 +4,6 @@ from forever_altstatus.market import prices as market_prices
 import errlog
 import datetime as dt
 import gearsets
-import journal
 import mapview
 import os
 import questiedb
@@ -173,6 +172,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
 
     def tab_return(self, title, restore):
         self.nav["alert_tab"] = self.notebook.select(), restore
+        self.alert_back.title = title
         self.alert_back.configure(text="‹  Back to " + title)
         self.alert_back.pack(before=self.app.main_split, anchor="w", padx=8)
 
@@ -549,15 +549,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         return parts
 
     def set_boss(self, place, boss):
-        raids = self.app.raid_list()
-        matches = [e for e in self.app.dungeon_list() + raids if journal.same_place(e["name"], place)]
-        if not matches:
-            self.app.say("No journal entry for " + place)
-            return
-        entry = next((e for e in matches if any(b["name"] == boss for b in self.app.bosses_of(e))), matches[0])
-        self.close_drawer()
-        self.app.open_dungeon_named(entry["name"], bool(entry.get("raid")))
-        self.app.reveal_boss(entry, boss)
+        self.app.links.open_dungeon(place, boss=boss)
 
     def set_vendor(self, who, name):
         db, zones = self.app.questie_db()
@@ -656,7 +648,8 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                            font=theme.font(3, True))
         lines = self.item_lines(item_id)
         parts = [(lines[0] + "\n", "q")]
-        parts += [(line + "\n", "") for line in lines[1:]]
+        row = self.upgrade_row(self.detail_who(), item_id) if self.detail_who() else None
+        parts += self.app.links.sources(lines[1:], row["sources"] if row else (), self.detail_who())
         parts += self.set_summary(self.detail_who(), item_id)
         parts += self.item_research(item_id)
         parts += [("\n", ""), ("Open on Wowhead", "", ("url", altgui.WOWHEAD_ITEM_PAGE % item_id)),
@@ -798,7 +791,8 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                 parts.append((self.item_name(r["item"]), "", ("item", r["item"])))
                 parts.append(("  +%.1f\n" % r["gain"], "gain"))
                 if r.get("sources"):
-                    parts.append(("    " + self.app.source_text(r["sources"][0]) + "\n", "dim"))
+                    parts += [("    ", ""), self.app.links.source(self.app.source_text(r["sources"][0]), r["sources"][0],
+                                                                  who, "dim"), ("\n", "")]
         else:
             parts.append(("\nFind upgrades lists better choices for this slot.\n", "dim"))
         parts += [("\n", ""), ("Open on Wowhead", "", ("url", altgui.WOWHEAD_ITEM_PAGE % item_id)),

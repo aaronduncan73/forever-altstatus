@@ -6,6 +6,7 @@ from snapshot import worker_view
 import threading
 import tkinter as tk
 from collections import defaultdict
+from functools import partial
 import altgui
 
 try:
@@ -206,8 +207,49 @@ class GearResults:
         if text is not None:
             self.app.rich_text(text, self.place_parts(p, who, 99, 999))
 
+    def place_name(self, p, who, style=""):
+        """The place's name, with each dungeon, zone and quest in it a link."""
+        links, kind = self.app.links, p["kind"]
+        if kind in ("dungeon", "raid"):
+            return [links.instance(p["name"], p["name"], style, who=who, page="upgrades")]
+        if kind == "route":
+            parts = []
+            for hub in p.get("zones") or ():
+                parts += [links.place(hub, hub, style, who), (" + ", style)]
+            name = p["detail"]["name"]
+            parts.append(links.instance(name, name, style, who=who, page="upgrades"))
+            return parts if parts[1:] else parts + [(" + its quests", style)]
+        if kind == "zone":
+            return [links.place(p["name"], p["name"], style, who, page="quests")]
+        if kind == "quest":
+            zone = p["detail"].get("zone")
+            return [links.source(p["name"], p["detail"], who, style)] + ([
+                (" - ", style), links.place(zone, zone, style, who, page="quests", quest=p["detail"].get("id"))]
+                if zone else [])
+        return [(p["label"], style)]
+
+    def go_to_place(self, iid):
+        """A double-click: the last link in the place's name, which is the dungeon of a route."""
+        p, who = self.place_rows.get(iid), self.picked_character()
+        links = [part[2] for part in self.place_name(p, who) if len(part) > 2] if p and who else []
+        if links:
+            self.app.open_link(links[0] if p["kind"] == "quest" else links[-1])
+
+    def place_menu(self, iid):
+        p, who = self.place_rows.get(iid), self.picked_character()
+        if not p or not who:
+            return []
+        return [("Details", self.open_place)] + [
+            ("Open " + part[0], partial(self.app.open_link, part[2])) for part in self.place_name(p, who) if len(part) > 2]
+
+    def source_menu(self, iid):
+        """The dungeons and quests an upgrade comes from."""
+        links = [self.app.links.source(s["boss"] + " in " + s["name"] if s.get("boss") else s.get("name", ""), s,
+                                       self.picked_character()) for s in self.upgrade_details[iid][2][:4]]
+        return [("Open " + part[0], partial(self.app.open_link, part[2])) for part in links if len(part) > 2]
+
     def place_parts(self, p, who, per_slot, max_quests):
-        parts = [(p["label"], "head"),
+        parts = [*self.place_name(p, who, "head"),
                  ("   %s, %s\n" % (p["type"], p["level_text"]), "dim")]
         mixed = p["kind"] == "route"
         # Each slot's upgrades here, best first; the best one per slot is
@@ -241,7 +283,7 @@ class GearResults:
                                                  if mixed and s.get("zone") else ""),
                                   "dim"))
                 else:
-                    parts.append(("%s\n" % self.hit_where(s, mixed), "dim"))
+                    parts += [self.app.links.source(self.hit_where(s, mixed), s, who, "dim"), ("\n", "")]
             if len(hits) > per_slot:
                 parts.append(("\t\tand %d more (click the place for all)\n"
                               % (len(hits) - per_slot), "dim"))
@@ -259,7 +301,7 @@ class GearResults:
             z = (xp or {}).get(zone)
             if not z:
                 continue
-            parts.append(("\nQuest XP in %s: " % zone, "sub"))
+            parts += [("\nQuest XP in ", "sub"), self.app.links.place(zone, zone, "sub", who), (": ", "sub")]
             parts.append(("%s XP from %d quests, about %.1f levels\n"
                           % (format(z["xp"], ","), len(z["quests"]), z["levels"]), ""))
             rewards = {s.get("id") for r, s in p.get("hits", []) if s["kind"] == "quest"}

@@ -194,7 +194,8 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   each would replace (in the details panel for one or two, a window of its own for more). Click a place under **Where to go** to see why it's worth the trip:
   each upgrade there with the boss that drops it or the quest that gives it, and for quest
   zones the quest XP on offer, all in the details panel, where each item and quest can be
-  clicked for its details. Drag the divider beside the paper doll to give the lists
+  clicked for its details. Click a dungeon or zone name there, or double-click its row, to open it on its
+  own tab, on the right page; **Back** returns you to where you were. Drag the divider beside the paper doll to give the lists
   more room.
 - **Zones**: where to quest next.
   - **The zone list** ranks each zone by the XP of the quests the character hasn't done

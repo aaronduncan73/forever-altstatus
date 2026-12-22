@@ -60,9 +60,10 @@ class QuestDetails:
         where = "Level %d" % q["level"] if q["level"] else "Level ?"
         if q["req"] and q["req"] != q["level"]:
             where += " (can start at %d)" % q["req"]
+        parts.append((where, "dim"))
         if q["zone"]:
-            where += "  -  %s" % q["zone"]
-        parts.append((where + "\n", "dim"))
+            parts += [("  -  ", "dim"), self.app.links.place(q["zone"], q["zone"], "dim", who, quest=quest_id)]
+        parts.append(("\n", "dim"))
         if q.get("partial"):
             parts.append(("Full details unavailable for quest %d.\n" % quest_id, "dim"))
         done = plan.completed.get(who, set()) if who and plan else set()

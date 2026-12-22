@@ -189,14 +189,8 @@ class TrainerDetails:
             if source.get("world"):
                 parts.append(("World drop · chance unknown\n", "dim"))
             for enemy in drops:
-                name = (db.npc(enemy).get(1) if db else None) or f"NPC {enemy}"
-                place = ""
-                if db:
-                    spots = db.npc_places(enemy, most=1)
-                    if spots and zones.get(spots[0][0]):
-                        place = "  ·  " + zones[spots[0][0]]
-                rate = f"  ·  {rates[enemy]:g}%" if enemy in rates else ""
-                parts.append((name + place + rate + "\n", ""))
+                parts += self.dropped_by(db, zones, who, enemy)
+                parts.append((f"  ·  {rates[enemy]:g}%\n" if enemy in rates else "\n", ""))
         if info.get("quests"):
             parts.append(("\nQuest rewards\n", "sub"))
             for qid in info["quests"]:
@@ -208,6 +202,13 @@ class TrainerDetails:
             parts.append(("No source recorded. Questie, when installed, adds who sells an item.\n", "dim"))
         self.rich_text(text, parts)
         text.tag_remove("hang", "1.0", "end")
+
+    def dropped_by(self, db, zones, who, enemy):
+        """An enemy and where it is, as a link to the zone or to its place in the dungeon."""
+        name = (db.npc(enemy).get(1) if db else None) or f"NPC {enemy}"
+        spots = db.npc_places(enemy, most=1) if db else ()
+        place = zones.get(spots[0][0]) if spots else None
+        return [(name, "")] + ([("  ·  ", ""), self.app.links.place(place, place, "", who, boss=name)] if place else [])
 
     def open_services(self, who):
         import services

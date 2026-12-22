@@ -145,7 +145,7 @@ class SearchBar:
         raids = {name for name, *_ in instanceref.RAIDS.values()}
         dungeons.extend((name, name) for name in raids)
         section("Dungeons", finder.rank(query, dungeons, 10),
-                lambda r: [(r[1], "", ("call", partial(self.app.open_dungeon_named, r[0], r[0] in raids)))])
+                lambda r: [(r[1], "", ("call", partial(self.app.links.open_dungeon, r[0], r[0] in raids)))])
         if not found_any:
             parts.append(("Nothing found for '%s'.\n" % query.strip(), "dim"))
         self.app.rich_text(text, parts)

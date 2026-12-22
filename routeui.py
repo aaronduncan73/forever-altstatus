@@ -214,7 +214,7 @@ class Levelling:
             self.camp(step, now)
         if step.kind == "d":
             self.parts.extend([("Dungeon · ", "dim"), (step.name + "\n", "link",
-                               ("call", partial(self.app.open_dungeon_named, step.name)))])
+                               ("call", partial(self.app.links.open_dungeon, step.name, who=self.who, page="quests")))])
         for qid, label, allowed in visit.actions:
             record = self.guide.view.records.get(qid) or {}
             name = record.get("name") or f"Quest {qid}"

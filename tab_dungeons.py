@@ -97,7 +97,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.dj_search = tk.StringVar()
         ttk.Entry(dj_index, textvariable=self.dj_search).pack(fill="x")
         self.level_filter = ttk.Checkbutton(dj_index, text="In range or can enter",
-                        variable=self.dungeon_only, command=lambda: self.fill_dungeons(True))
+                        variable=self.dungeon_only, command=self.filter_dungeons)
         self.level_filter.pack(anchor="w")
         self.dungeon_tab = self.app.Table("Dungeons", ("Dungeon", "Levels", "Fit"), (170, 55, 82),
                             set(), parent=dj_index, stretch=("Dungeon",))
@@ -224,9 +224,9 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.prep_box, self.prep_text = self.dj_text(self.dj_pages)
         self.dj_pages.add(self.prep_box, text="Preparation")
         self.prep_box.bind("<Map>", lambda _: self.show_preparation(self.picked_entry()))
-        dj_quest_page = ttk.Frame(self.dj_pages)
-        self.dj_pages.add(dj_quest_page, text="Quests")
-        dj_quest_split = ttk.PanedWindow(dj_quest_page, orient="vertical")
+        self.dj_quest_page = ttk.Frame(self.dj_pages)
+        self.dj_pages.add(self.dj_quest_page, text="Quests")
+        dj_quest_split = ttk.PanedWindow(self.dj_quest_page, orient="vertical")
         dj_quest_split.pack(fill="both", expand=True)
         self.dj_quest_tab = self.app.Table("Dungeon quests", ("Quest", "Level", "Side", "Status"),
                              (230, 55, 70, 220), {"Level"}, parent=dj_quest_split,
@@ -389,7 +389,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
 
 
         self.dj_roster.bind("<<ListboxSelect>>", self.on_dj_who)
-        self.dj_search.trace_add("write", lambda *_: self.fill_dungeons(True))
+        self.dj_search.trace_add("write", self.filter_dungeons)
 
         self.CAN_ENTER = "#6a5a24"          # the band from the entry level up to the recommended
 
@@ -450,7 +450,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
             self.app.snapshot.register_cache(cache, view=True)
 
         for raid in instanceref.RAIDS.values():
-            self.app.commands.add("raid:" + raid[0], raid[0], partial(self.open_dungeon_named, raid[0], True),
+            self.app.commands.add("raid:" + raid[0], raid[0], lambda name=raid[0]: self.app.links.open_dungeon(name, True),
                          aliases=("raid", "raids"))
 
         self.app.tab(self.notebook, self.dungeon_frame, "dungeons", self.refill_dungeons)
@@ -462,11 +462,8 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
     def _build_publish(self):
         # Interfaces used by the other pages.
         self.app.EVERYONE = self.EVERYONE
-        self.app.bosses_of = self.bosses_of
         self.app.can_enter = self.can_enter
         self.app.dungeon_list = self.dungeon_list
-        self.app.raid_list = self.raid_list
-        self.app.reveal_boss = self.reveal_boss
         self.app.reset_floor_source = self.reset_floor_source
         self.app.stop_route_edit = lambda: self.dj_edit.set(False)
         self.app.instance_owner = self.dj_who.get
@@ -730,13 +727,49 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         else:
             button.invoke()
 
-    def open_dungeon_named(self, name, raid=False):
-        self.dungeon_only.set(False)
-        if self.dj_search.get():
-            self.dj_search.set("")
+    def filter_dungeons(self, *_):
+        """The search box or level filter changed: a dungeon a link opened no longer stays in the list."""
+        self.dungeon_state["linked"] = None
+        self.fill_dungeons(True)
+
+    def choose_person(self, who):
+        self.dungeon_state["person_key"] = self.app.char_key(who)
+
+    def page_of(self, name):
+        return {"overview": self.dj_over_box, "upgrades": self.dj_up.frame, "loot": self.dj_boss_page,
+                "quests": self.dj_quest_page}[name]
+
+    def showing(self):
+        """What a link leaves behind on these tabs, for Back. None from another tab or with nothing picked."""
+        frames = str(self.dungeon_frame), str(self.raid_frame)
+        state = self.dungeon_state
+        if self.notebook.select() not in frames or not state["picked"]:
+            return None
+        return dict(name=state["picked"], raid=self.notebook.select() == frames[1], page=self.dj_pages.select(),
+                    boss=state["boss"], quest=state["quest"], person_key=state.get("person_key"))
+
+    def show_again(self, was):
+        self.dungeon_state["person_key"] = was["person_key"]
+        self.open_dungeon_named(was["name"], was["raid"])
+        self.dungeon_state.update(boss=was["boss"], quest=was["quest"])
+        self.show_bosses(self.picked_entry())
+        self.show_quests(self.picked_entry())
+        self.dj_pages.select(was["page"])
+
+    def reveal_quest(self, quest):
+        self.dungeon_state["quest"] = quest
+        self.show_quests(self.picked_entry())
+        self.dj_pages.select(self.dj_quest_page)
+        picked = self.dj_quest_tab.tree.selection()
+        if picked:
+            self.dj_quest_tab.tree.see(picked[0])
+
+    def open_dungeon_named(self, name, raid=False, *, page="overview"):
         self.notebook.select(self.raid_frame if raid else self.dungeon_frame)
         if raid != self.dungeon_state.get("raids", False):
             self.dungeon_tab_shown()
+        self.dungeon_state["linked"] = name           # listed even if a filter hides it
         # Let show_dungeon detect the change and reset the floor and route.
         self.dungeon_state["dirty"] = True
         self.fill_dungeons(True, requested=name)
+        self.dj_pages.select(self.page_of(page))

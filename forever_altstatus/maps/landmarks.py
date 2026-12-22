@@ -60,6 +60,7 @@ class ZoneMap(MapCanvas):
         return not entrance or self.yards(where, entrance) >= 120
 
     def instances(self, om, enabled, entrance, entrance_name, place_key):
+        hits = self.image.info["instances"] = []
         for name, where, raid, low, high in om.instances:
             if ("raids" if raid else "dungeons") not in enabled:
                 continue
@@ -70,6 +71,7 @@ class ZoneMap(MapCanvas):
             x, y = self.px(*where[1:])
             self.draw.polygon([(x, y - 5), (x + 5, y), (x, y + 5), (x - 5, y)], fill="#c58cff", outline="black")
             self.beside(x, y, name, self.small, self.ink["instance"])
+            hits.append((x, y, name, raid))
 
     def zone_labels(self, om, map_id, enabled, zones, atlas):
         if self.game:

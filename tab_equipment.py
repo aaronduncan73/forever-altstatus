@@ -219,8 +219,9 @@ class EquipmentTab(GearComparison, GearResults):
                  "role.")
         self.app.add_help(self.equip_frame, "Where to go",
                  "Places ranked by the total gain of the upgrades there. Click one to see "
-                 "every upgrade and quest there in the details panel on the right, with "
-                 "clickable links.")
+                 "every upgrade and quest there in the details panel on the right. "
+                 "Click the name there, or double-click the row, to open the dungeon, zone or quest. "
+                 "Back returns you here.")
         self.places_tab.footer.pack_forget()
         self.DATA_NOTE = ("Stats: foreverbuilds item database (Wowhead if missing). Loot and quests: "
                      "your AtlasLoot addon and the quest data. Stat weights and class proficiencies "
@@ -271,7 +272,8 @@ class EquipmentTab(GearComparison, GearResults):
 
         self.upgrade_view = {"two": False}
 
-        self.places_tab.tree.bind("<Double-1>", self.open_place)
+        # The release, so the single click's panel doesn't open again over the place.
+        self.places_tab.tree.bind("<Double-ButtonRelease-1>", lambda _: self.go_to_place(self.places_tab.tree.focus()))
 
     def _build_selection(self):
         self.places_tab.tree.bind("<Return>", self.open_place)
@@ -343,8 +345,7 @@ class EquipmentTab(GearComparison, GearResults):
         on_click(self._upgrade_table, self.open_upgrade)
         on_click(self.places_tab, self.open_place_row)
         self._upgrade_table.context_menu(self.upgrade_menu)
-        self.places_tab.context_menu(lambda iid: [("Details", self.open_place)]
-                                     if iid in self.place_rows else [])
+        self.places_tab.context_menu(self.place_menu)
 
     def visit(self, who):
         if who and who != self.app.focus["equip"]:
@@ -378,8 +379,7 @@ class EquipmentTab(GearComparison, GearResults):
         text.tag_configure("q", foreground=self.app.item_colour(item), font=theme.font(3, True))
         lines = self.upgrade_lines(iid)[:-1]          # all but the double-click hint
         parts = [(lines[0] + "\n", "q")]
-        for line in lines[1:]:
-            parts.append((line + "\n", "sub" if line == "From:" else ""))
+        parts += self.app.links.sources(lines[1:], sources, who)
         quests = [s for s in sources if s.get("kind") == "quest" and s.get("id")]
         if quests:
             parts.append(("\nQuest details: ", "dim"))
@@ -404,6 +404,7 @@ class EquipmentTab(GearComparison, GearResults):
         item = self.upgrade_details[iid][0]["item"]
         return [("Item details", lambda: self.app.open_item(item)),
                 ("Compare with what is worn", self.compare_selected),
+                *self.source_menu(iid),
                 ("Open on Wowhead", self.wowhead_link(altgui.WOWHEAD_ITEM_PAGE, item))]
 
     def place_divider(self, total):

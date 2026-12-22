@@ -362,8 +362,7 @@ class RoutePanel:
                 parts.append((name, "", ("quest", qid)))
                 if place:
                     parts.append((": ", "dim"))
-                    parts.append((place, "dim", ("call", lambda p=place:
-                                                 self.app.open_dungeon_named(p))))
+                    parts.append(self.app.links.instance(place, place, "dim", who=who, quest=qid))
                 parts.append(("\n", ""))
 
         if not stops:
