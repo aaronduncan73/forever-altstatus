@@ -61,9 +61,31 @@ assert(c.quests[111] == 1 and c.questsAt == 151)
 now = 153
 queued()
 assert(c.questsAt == 153 and not c.questsPartial)
-C_QuestLog, C_Timer = nil, nil
+C_Timer = nil
+-- Objective counts: saved with the log, kept when one can't be read, dropped with the quest.
+C_QuestLog.GetQuestObjectives = function(id)
+    return {{text="Crystal Fang: 3/8", type="item", numFulfilled=3, numRequired=8}}
+end
+scan(155)
+local line = c.objectives[111][1]
+assert(line.kind == "item" and line.have == 3 and line.need == 8 and line.text == "Crystal Fang: 3/8")
+C_QuestLog.GetQuestObjectives = function() return {{text="Crystal Fang", type="item"}} end
+scan(156)
+assert(c.objectives[111][1].have == 3)
+C_QuestLog.GetQuestObjectives = function() error("busy") end
+rows = {false, {questID=222}}
+scan(157)
+assert(c.objectives[111] and not c.objectives[222] and c.questsPartial == 157)
+rows = {}
+scan(158)
+scan(159)
+assert(not next(c.objectives))
+C_QuestLog = nil
+function GetNumQuestLeaderBoards() return 1 end
+function GetQuestLogLeaderBoard() return "Crystal Fang: 2/8", "item", nil end
 function GetNumQuestLogEntries() return 1 end
 function GetQuestLogTitle() return "Test", 12, nil, false, false, -1, nil, 444 end
 scan(160)
 assert(c.quests[444] == -1 and not c.quests[111])
+assert(c.objectives[444][1].text == "Crystal Fang: 2/8" and c.objectives[444][1].kind == "item")
 print("Quest log staging, recovery, abandonment, coalescing and logout passed")

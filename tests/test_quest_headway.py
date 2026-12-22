@@ -1,0 +1,133 @@
+"""Quest progress: the game's word first, then items held in bags, bank, mail and on other characters."""
+import unittest
+from types import SimpleNamespace
+
+from forever_altstatus.quests import headway, routes
+from forever_altstatus.quests.headway import Goal
+from questheadway import Progress
+
+PAGES = {1: 11, 2: 12, 3: 13, 4: 14}
+
+
+def chapter(n):
+    return f"Green Hills - Chapter {'I' * n if n < 4 else 'IV'}"
+
+
+RECORDS = {
+    338: dict(id=338, name="The Green Hills", text=["Once all four chapters are complete, return them."],
+              targets=[("item", n, chapter(n)) for n in PAGES]),
+    339: dict(id=339, name="Chapter I", text=["Bring pages 1 and 4 of The Green Hills to Barnil."],
+              targets=[("item", 21, "Green Hills - Page 1"), ("item", 24, "Green Hills - Page 4")]),
+    50: dict(id=50, name="Fangs", text=["Bring 8 Crystal Fangs to Ada."], targets=[("item", 5, "Crystal Fang")]),
+    51: dict(id=51, name="Debris", text=["Bring Dust Devil Debris to Ada."], targets=[("item", 6, "Dust Devil Debris")]),
+    52: dict(id=52, name="Both", text=["Kill the wolf and bring 2 Crystal Fangs."],
+             targets=[("kill", 9, "Wolf"), ("item", 5, "Crystal Fang")]),
+    53: dict(id=53, name="Bare", text=[], targets=[]),
+}
+
+
+class Data:
+    def quest_details(self, qid, zones=None):
+        return RECORDS.get(qid)
+
+    def item(self, item):
+        return {"class": 12, "quest_rewards": [339]} if item == 1 else {"class": 12, "quest_rewards": []}
+
+
+def row(item, who, where, count=1, bound=0, name="x"):
+    return dict(id=item, item=name, character=who, where=where, count=count, bound=bound)
+
+
+def progress(states=(), items=(), goals=None, partial=False):
+    races = {"Ada": "Human", "Bram": "Dwarf", "Grok": "Orc"}
+    app = SimpleNamespace(
+        quest_progress={"Ada": dict(states)}, items=list(items), planner={"obj": SimpleNamespace(db=Data())},
+        by_name={who: {"race": race} for who, race in races.items()},
+        loaded={"quest_partial": {"Ada": 1} if partial else {}, "quest_goals": {"Ada": goals or {}}})
+    return Progress(app, "Ada")
+
+
+class Amounts(unittest.TestCase):
+    def test_read_from_the_quest_text(self):
+        self.assertEqual(headway.amounts(["Crystal Fang", "Lion Hide"], "Bring 8 Crystal Fangs and five Lion Hides."), [8, 5])
+        self.assertEqual(headway.amounts(["Wooden Figurine"], "Retrieve the Wooden Figurine."), [1])
+
+    def test_numbered_pages_are_one_each(self):
+        names = ["Green Hills - Page 1", "Green Hills - Page 8"]
+        self.assertEqual(headway.amounts(names, "Bring pages 1 and 8 of The Green Hills to Barnil."), [1, 1])
+
+    def test_unknown_stays_unknown(self):
+        self.assertEqual(headway.amounts(["Dust Devil Debris"], "Bring Dust Devil Debris."), [None])
+        self.assertEqual(headway.amounts(["Lion Hide"], ""), [None])
+        self.assertEqual(headway.amounts(["Red Shard"], "You have 5 hours to finish."), [None])
+
+    def test_log_lines(self):
+        for text in ("Crystal Fang: 3/8", "3/8 Crystal Fang"):
+            self.assertEqual(headway.goal("item", text), Goal("item", "Crystal Fang", 3, 8))
+        self.assertIsNone(headway.goal("event", "Speak to Ada"))
+
+
+class Items(unittest.TestCase):
+    def test_green_hills_counts_chapters_and_pages(self):
+        found = progress({338: 0}, [row(1, "Bram", "bank", bound=1), row(2, "Ada", "bags"), row(3, "Ada", "bank"),
+                                    row(21, "Ada", "bags"), row(24, "Bram", "bank")]).quest(338)
+        self.assertEqual(found.summary(), "2 of 4 items, 1 of 2 parts for the rest, Bram has 1 more")
+        self.assertTrue(found.short)
+        qid, name, pages = found.items[0].made_by
+        self.assertEqual((qid, name, [p.held for p in pages]), (339, "Chapter I", [1, 0]))
+        self.assertEqual([(s.who, s.where, s.sendable) for s in pages[1].others], [("Bram", "bank", 1)])
+
+    def test_an_alt_who_can_send_it(self):
+        found = progress({50: 0}, [row(5, "Ada", "bags", 3), row(5, "Ada", "bank", 2), row(5, "Bram", "bags", 4, 1),
+                                   row(5, "Grok", "bags", 9)]).quest(50)
+        self.assertEqual(found.summary(), "5 of 8 Crystal Fang, Bram has 3 more")
+
+    def test_everything_held_needs_the_bank(self):
+        held = [row(5, "Ada", "bags", 6), row(5, "Ada", "bank", 5)]
+        found = progress({50: 0}, held).quest(50)
+        self.assertTrue(found.collected)
+        self.assertEqual(found.summary(), "you have everything, 2 in the bank")
+        # The game would know if they were all in the bags, so something else is missing.
+        found = progress({50: 0}, [row(5, "Ada", "bags", 8)]).quest(50)
+        self.assertFalse(found.collected)
+        self.assertTrue(progress({}, [row(5, "Ada", "bags", 8)]).quest(50).collected)
+
+    def test_items_never_finish_a_quest_that_asks_for_more(self):
+        self.assertFalse(progress({}, [row(5, "Ada", "bags", 2)]).quest(52).collected)
+        goals = {52: (Goal("monster", "Wolf", 1, 1), Goal("item", "Crystal Fang", 0, 2))}
+        self.assertTrue(progress({52: 0}, [row(5, "Ada", "bank", 2)], goals).quest(52).collected)
+
+    def test_unknown_amounts_and_progress(self):
+        self.assertEqual(progress({51: 0}, [row(6, "Ada", "bags", 3)]).quest(51).summary(), "3 Dust Devil Debris held")
+        self.assertEqual(progress().quest(53).summary(), "progress not known")
+        self.assertEqual(progress({53: 0}).quest(53).summary(), "not finished yet")
+        self.assertFalse(progress().quest(53).short)
+
+    def test_the_game_supplies_items_the_quest_data_leaves_out(self):
+        goals = {53: (Goal("item", "Odd Rock", 1, 4),)}
+        found = progress({53: 0}, [row(7, "Ada", "bank", 2, name="Odd Rock")], goals).quest(53)
+        self.assertEqual(found.summary(), "3 of 4 Odd Rock")
+
+    def test_companion_counts(self):
+        saved = {"Ada": {"objectives": {50: [dict(kind="item", text="Crystal Fang: 3/8", have=3, need=8)],
+                                                  51: [dict(kind="event", text="Talk")]}}}
+        self.assertEqual(headway.saved_goals(saved), {"Ada": {50: (Goal("item", "Crystal Fang", 3, 8),)}})
+
+
+class Route(unittest.TestCase):
+    def test_no_hand_in_stop_while_items_are_missing(self):
+        places = {"start": None, "do": None, "end": (1, 40, 40, "Barnil")}
+        source = SimpleNamespace(quest_places=lambda q: places, top_zone=lambda z: z, instances=(),
+                                 xp_at=lambda q, level: 100, zone_name=str)
+        records = {q: dict(name=str(q), level=10, zone=1) for q in (50, 338)}
+        done = progress({50: 0, 338: 0}, [row(5, "Ada", "bank", 8)]).finished((50, 338))
+        self.assertEqual((set(done), set(done.short)), ({50}, {338}))
+        options = routes.RouteOptions(20, None, {}, 5, 240, None)
+        route = routes.QuestRoute(source, options, routes.RouteQuests(records, {}, set(), set(), {50, 338}, done), None)
+        self.assertIsNone(route.entry(338, records[338]))
+        self.assertEqual(route.waiting, [(338, "338")])
+        self.assertTrue(route.entry(50, records[50])["ready"])
+
+
+if __name__ == "__main__":
+    unittest.main()

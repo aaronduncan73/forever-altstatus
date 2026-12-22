@@ -34,7 +34,7 @@ class QuestVisit(unittest.TestCase):
         self.log = {6609}
         self.progress = {6609: 1}
         origin = travel.OpenMap(None).find("Menethil Harbor")
-        self.app = SimpleNamespace(root=root, main_split=split, planner={}, loaded={}, loaded_zone_reader=lambda: None,
+        self.app = SimpleNamespace(root=root, main_split=split, planner={}, loaded={}, items=[], loaded_zone_reader=lambda: None,
                                    by_name={"Ada": dict(level=35, race="Human"), "Bram": dict(level=35)},
                                    quest_logs={"Ada": self.log, "Bram": {6607}},
                                    quest_progress={"Ada": self.progress}, quest_spots={}, positions={},

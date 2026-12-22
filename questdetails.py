@@ -9,6 +9,7 @@ except ImportError:
 import errlog
 import questcard
 import queststops
+from questheadway import Progress
 import zonestory
 from forever_altstatus.quests.itinerary import Wishes
 from questjourney import Choice
@@ -44,7 +45,7 @@ class QuestDetails:
         chain = QuestChain(self)
         chain_parts = chain.run(quest_id, who, done, in_log, guidance=False)
         parts.extend(chain_parts)
-        self._quest_objectives(parts, q, who, chain.zx)
+        self._quest_objectives(parts, q, None if quest_id in done else who, chain.zx)
         self._quest_rewards(q, plan, who, quest_id, parts, chain_parts, done)
         parts += [("\n", ""), ("Open on Wowhead", "", ("url", altgui.WOWHEAD_QUEST_PAGE % quest_id))]
         def reopen():
@@ -74,7 +75,9 @@ class QuestDetails:
             parts.append(("No quest history recorded for %s, so whether it's done "
                           "isn't known.\n" % who, "dim"))
         elif who and quest_id in in_log:
-            parts.append(("In %s's quest log.\n" % who, "gain"))
+            found = Progress(self.app, who).quest(quest_id, q)
+            state = "objectives done, hand it in" if found.ready else found.summary()
+            parts.append(("In %s's quest log: %s.\n" % (who, state), "gain"))
         elif who and row and self.app.loaded_zone_reader() is not None:
             base = self.app.loaded_zone_reader().base_xp.get(quest_id)
             if base:
@@ -134,6 +137,7 @@ class QuestDetails:
                      "dim")]
         row = self.app.by_name.get(who) or {}
         done = plan.completed.get(who, set())
+        progress = Progress(self.app, who)
         by_zone = defaultdict(list)
         for qid in log:
             try:
@@ -159,15 +163,15 @@ class QuestDetails:
                     bits.append("step %d of %d" % (depth.get(qid, 1), max(depth.values())))
                 end = next((p for p in d.get("ends", ()) if p[0] == "npc"), None)
                 if end:
-                    parts.append(("  hand in to " + end[2], "dim", self._person_link(zx, end, who, "end")))
+                    parts.append((("  hand in to " if progress.quest(qid, d).ready else "  returns to ") + end[2], "dim", self._person_link(zx, end, who, "end")))
                 if qid in done:
                     bits.append("done")
-                state = (self.app.quest_progress.get(who) or {}).get(qid)
-                if state == 1:
+                found = progress.quest(qid, d)
+                if found.ready:
                     bits.append("probably done, hand in (incomplete log read)"
-                                if who in self.app.loaded.get("quest_partial", {}) else "objectives done: hand it in")
-                elif state == -1:
-                    bits.append("failed")
+                                if progress.uncertain else "objectives done: hand it in")
+                elif qid not in done:
+                    bits.append(found.summary())
                 parts.append(("  " + "  ·  ".join(bits) + "\n", "dim"))
         return parts
 
@@ -195,13 +199,45 @@ class QuestDetails:
             verbs = {"kill": "Kill", "credit": "Kill or do", "object": "Use",
                      "item": "Collect"}
             for kind, x, name in q["targets"]:
-                if kind == "item":
-                    parts.append(("\t%s " % verbs[kind], "dim"))
-                    parts.append((self.item_name(x) if name == f"item {x}" else name, "", ("item", x)))
-                    parts.append(("\n", ""))
-                else:
+                if kind != "item":
                     level = zonestory.levels(zx.db.npc(x)) if kind == "kill" and zx else ""
                     parts.append(("\t%s %s%s\n" % (verbs.get(kind, ""), name, level and f" (level {level})"), "dim"))
+        self._quest_progress(parts, q, who)
+
+    def _quest_progress(self, parts, q, who):
+        """What the quest asks for, with what this character and others hold of it."""
+        found = Progress(self.app, who).quest(q.get("id"), q)
+        for need in found.items:
+            self._quest_item(parts, need, who, "\t")
+            if need.made_by:
+                qid, name, pieces = need.made_by
+                parts.extend([("\t\tfrom the quest ", "dim"), (name, "", ("quest", qid)), (":\n", "dim")])
+                for piece in pieces:
+                    self._quest_item(parts, piece, who, "\t\t")
+        if found.goals:
+            parts.append(("\nCounted in the quest log\n", "sub"))
+            for g in found.goals:
+                parts.append(("\t%s: %d of %d\n" % (g.name or "Objective", g.have, g.need), "gain" if g.met else "dim"))
+        if who and found.items:
+            parts.append(("Bags, bank and mail are as each character last logged out.\n", "dim"))
+
+    def _quest_item(self, parts, need, who, indent):
+        name = self.item_name(need.item) if need.name == f"item {need.item}" else need.name
+        style = "gain" if need.met else "dim"
+        if who:
+            count = f"{need.held} of {need.need}" if need.need else f"{need.held} held"
+            parts.append((f"{indent}{count}  ", style))
+        else:
+            parts.append((indent + "Collect ", "dim"))
+        parts.append((name, "", ("item", need.item)) if need.item else (name, ""))
+        if who:
+            where = [f"{n} in the {place}" for n, place in ((need.bank, "bank"), (need.mail, "mail")) if n]
+            parts.append(("  " + ", ".join(where), style) if where else ("", ""))
+            if not need.met and need.others:
+                places = {"bags": "in bags", "bank": "in the bank", "mail": "in the mail"}
+                parts.append(("  ·  " + ", ".join(f"{s.who} has {s.sendable} {places.get(s.where, '')}".rstrip()
+                                                  for s in need.others[:3]), "gain"))
+        parts.append(("\n", ""))
 
     def _quest_rewards(self, q, plan, who, quest_id, parts, chain, done):
         if q["rewards"]:

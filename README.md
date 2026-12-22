@@ -91,7 +91,9 @@ check** in the window shows which were found.
 **Help > Setup check** lists each character’s completed quest count and sources.
 The companion and Questie histories are combined without counting a quest twice.
 Quest definitions come from QuestieDB when it's installed, else from the bundled quest data. If a log scan is incomplete, What next
-labels ready quests as “probably done” until the next clean scan.
+labels ready quests as “probably done” until the next clean scan. Quests that need items show how many are
+held in bags and the bank, and which other characters hold more. The companion addon (1.16.0) adds the game's
+own count for every objective.
 
 ### Installing the Forever Alt Status addon
 

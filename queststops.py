@@ -2,6 +2,7 @@
 import errlog
 import outdoor
 import questiedb
+from questheadway import Progress
 from details import quest_record
 from forever_altstatus.quests.destination import Place, Step, resolve
 
@@ -9,8 +10,7 @@ from forever_altstatus.quests.destination import Place, Step, resolve
 def steps(chain, who, record):
     """Read the states already calculated for the chain, including optional leads."""
     app = chain.tab.app
-    progress = app.quest_progress.get(who) or {}
-    partial = who in app.loaded.get("quest_partial", {})
+    progress = Progress(app, who)
     result = []
     for qid, _ in getattr(chain, "steps", [(chain.quest_id, 1)]):
         info = (chain.zx.info(qid) if chain.zx else None) or {}
@@ -22,10 +22,17 @@ def steps(chain, who, record):
             state = chain.states[qid]
         else:
             state = chain.single_state(qid, who, info or record)
-        if state == "log" and progress.get(qid) == -1:
+        if state == "log" and progress.states.get(qid) == -1:
             state = "failed"
-        result.append(Step(qid, title, state, lead, progress.get(qid) == 1 and not partial))
+        result.append(Step(qid, title, state, lead, _can_hand_in(progress, qid, record if qid == chain.quest_id else None)))
     return tuple(result)
+
+
+def _can_hand_in(progress, qid, record):
+    if progress.uncertain:
+        return False
+    found = progress.quest(qid, record)
+    return found.ready or found.collected
 
 
 def _spawns(db, kind, key, middle):

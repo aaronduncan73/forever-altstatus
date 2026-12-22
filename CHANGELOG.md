@@ -11,6 +11,17 @@
 - Links: zone names in Where to go and in quests select that zone on the Zones tab. A zone's map has a
   link to Quests in this zone.
 - Equipment: double-click a row in Where to go to open the dungeon, zone or quest.
+- Quests: What next, the quest log, the quest window and Dungeons > Quests now say how far a quest is, such
+  as "2 of 4 items", instead of telling you to hand in a quest that isn't finished.
+- Quests: items are counted in bags and the bank. You also see what is in the mail, and which of your other
+  characters on the same side can send you what is missing. Soulbound items aren't counted for them.
+- Quests: an item made by another quest shows that quest's items too, such as the pages for each chapter of
+  The Green Hills of Stranglethorn.
+- Quests: if everything is held but some of it is in the bank, What next says so.
+- What next: an unfinished quest with no known place to work on it is listed below the route, not sent
+  to its hand-in.
+- Companion addon 1.16.0: records the game's own count for each objective in your quest log, such as 3 of 8,
+  so kills are shown too. Without it, amounts come from the quest's text where it gives them.
 
 ## 1.75.0
 

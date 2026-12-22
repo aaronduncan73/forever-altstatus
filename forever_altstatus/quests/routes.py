@@ -25,6 +25,15 @@ class Journey:
         return hub["zone_id"], hub["x"], hub["y"]
 
 
+class Finished(frozenset):
+    """Quests to hand in now. `short` are in the log and known to need more first."""
+
+    def __new__(cls, ready=(), short=()):
+        made = super().__new__(cls, ready)
+        made.short = frozenset(short)
+        return made
+
+
 @dataclass(frozen=True)
 class RouteQuests:
     records: dict
@@ -100,6 +109,8 @@ class QuestRoute:
         self.done = set(quests.done)
         self.log = (set(quests.active) - self.done).intersection(self.records)
         self.finished = self.log.intersection(quests.finished or ())
+        self.short = self.log.intersection(getattr(quests.finished, "short", ()))
+        self.waiting = []
         self.journey = journey
         self.follow = quests.follow
         self.entries = {}
@@ -121,6 +132,10 @@ class QuestRoute:
         logged = qid in self.log
         ready = qid in self.finished
         places = self.source.quest_places(qid)
+        if qid in self.short and not places["do"] and places["end"]:
+            # Nowhere known to work on it, and handing it in would be a wasted trip.
+            self.waiting.append((qid, q["name"]))
+            return None
         spot = destination(places, ready, logged)
         zone = spot[0] if spot else self.source.top_zone(q["zone"])
         if not zone or zone <= 0 or zone in self.source.instances:
@@ -204,4 +219,4 @@ class QuestRoute:
             if elapsed >= self.options.budget:
                 break
         return {"stops": route, "others": others, "chosen": chosen,
-                "dungeon": dungeon, "blocked": blocked}
+                "dungeon": dungeon, "blocked": blocked, "waiting": sorted(self.waiting, key=lambda w: w[1])}

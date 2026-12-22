@@ -15,7 +15,26 @@ def travel(h):
     return ("%d min" % round(h["travel"]) if h["travel"] >= 1 else "<1 min") + how
 
 
-def quests(parts, h, uncertain):
+def hand_in(e, progress):
+    found = progress.quest(e["id"])
+    if found.collected:
+        return found.summary() + ", hand in"
+    return "probably done, hand in" if progress.uncertain else "done, hand in"
+
+
+def still_collecting(parts, waiting, progress):
+    """Unfinished quests with no known place to work on them, left out of the route."""
+    if not waiting:
+        return
+    parts.append(("\nIn your log, not finished yet\n", "sub"))
+    parts.append(("The quest data doesn't say where to work on these, so they are left out of the route. "
+                  "Open one to see what it still needs.\n", "dim"))
+    for qid, name in waiting:
+        parts.extend([("\t", ""), (name, "", ("quest", qid)),
+                      ("  " + progress.quest(qid).summary() + "\n", "dim")])
+
+
+def quests(parts, h, progress):
     for e in h["quests"]:
         parts.append(("\t", ""))
         parts.append((e["name"], "", ("quest", e["id"])))
@@ -23,10 +42,9 @@ def quests(parts, h, uncertain):
         if e.get("action") and not e.get("ready"):
             bits.append(e["action"].lower())
         if e.get("ready"):
-            ready = "probably done, hand in" if uncertain else "done, hand in"
-            bits.append(ready + (" to %s" % e["to"] if e["to"] else ""))
+            bits.append(hand_in(e, progress) + (" to %s" % e["to"] if e["to"] else ""))
         elif e["status"] == "log":
-            bits.append("in the log" + (", hand in to %s" % e["to"] if e["to"] else ""))
+            bits.append("in the log, " + progress.quest(e["id"]).summary())
         elif e["from"]:
             bits.append("from %s" % e["from"])
         parts.append(("  (%s)" % ", ".join(bits), "dim"))
@@ -44,7 +62,7 @@ def quests(parts, h, uncertain):
         parts.append(("\n", ""))
 
 
-def stops(parts, route, journey, uncertain, show_map):
+def stops(parts, route, journey, progress, show_map):
     hubs = route["stops"]
     parts.append(("\nYour route: %d stop%s in order\n" % (len(hubs), "" if len(hubs) == 1 else "s"), "head"))
     for n, h in enumerate(hubs, 1):
@@ -67,10 +85,10 @@ def stops(parts, route, journey, uncertain, show_map):
                        format(h["xp"], ","), round(h["minutes"] + h["travel"])), "dim"))
         if directions:
             parts.append((" ".join(directions) + "\n", "directions"))
-        quests(parts, h, uncertain)
+        quests(parts, h, progress)
 
 
-def alternatives(parts, text, others, expanded, choose, uncertain):
+def alternatives(parts, text, others, expanded, choose, progress):
     """Only the quest bodies are elided. Reuse ten tags across all characters."""
     if not others:
         return
@@ -88,7 +106,7 @@ def alternatives(parts, text, others, expanded, choose, uncertain):
         total = round(h["minutes"] + h["travel"])
         parts.append((f"\n{h['xp']:,} XP · {total} min incl. {travel(h)} travel\n", "dim"))
         body = []
-        quests(body, h, uncertain)
+        quests(body, h, progress)
         for part in body:
             parts.append((*part[:2], part[2] if len(part) > 2 else None, tag))
         parts.append(("Start the route here\n", "link", ("call", partial(choose, key))))

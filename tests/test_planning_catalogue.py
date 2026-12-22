@@ -88,8 +88,8 @@ class PlanningCatalogue(unittest.TestCase):
         row = {"class": "Mage", "race": "Human", "level": 20}
         app = SimpleNamespace(quest_zone_xp=lambda: zx, by_name={"Ada": row, "Bram": row},
                               prof_rows={"Ada": {"Fishing": (225, 225)}}, factions={}, reps={},
-                              quest_progress={}, quest_logs={}, loaded={}, zone_upgrades=lambda _: ({}, {}),
-                              planner={"obj": SimpleNamespace(completed={"Ada": set(), "Bram": set()})})
+                              quest_progress={}, quest_logs={}, loaded={}, items=[], zone_upgrades=lambda _: ({}, {}),
+                              planner={"obj": SimpleNamespace(db=None, completed={"Ada": set(), "Bram": set()})})
         tab = DungeonQuests()
         tab.app, tab.item_name = app, str
         tab.the_journal, tab.faction_of = lambda: None, lambda _: "A"

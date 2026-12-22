@@ -45,6 +45,7 @@ from forever_altstatus.market.prices import (
     usual_price as usual_price, vendor_sell_prices as vendor_sell_prices,
 )
 from forever_altstatus.professions import catalogue, recipes as recipe_rules
+from forever_altstatus.quests import headway
 import theme
 
 _colour_at = recipe_rules.colour_at  # compatibility for callers using the original helper
@@ -213,13 +214,8 @@ def collect_quest_progress(fas, *, label=short):
     from the companion addon (1.4.0 on), read whenever the quest log changes."""
     out = {}
     for who, c in _companion_chars(fas, label=label).items():
-        quests = c.get("quests")
-        if isinstance(quests, list):
-            quests = dict(enumerate(quests, 1))
-        if not isinstance(quests, dict):
-            continue
-        out[who] = {int(k): v for k, v in quests.items()
-                    if isinstance(v, int) and str(k).lstrip("-").isdigit()}
+        if isinstance(c.get("quests"), (dict, list)):
+            out[who] = {qid: v for qid, v in headway.numbered(c["quests"]) if isinstance(v, int)}
     return out
 
 
@@ -1349,6 +1345,7 @@ def _load_all(sv_dir, catalogues):
         "completion_sources": sources,
         "quest_logs": collect_quest_logs(sv_dir, questie, label=label),
         "quest_progress": collect_quest_progress(fas, label=label),
+        "quest_goals": headway.saved_goals(_companion_chars(fas, label=label)),
         "quest_partial": partial_quest_logs(fas, label=label),
         "lockouts": collect_lockouts(fas, label=label),
         "quest_spots": collect_quest_spots(fas),

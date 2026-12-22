@@ -1,6 +1,7 @@
 """Dungeon quests for the DungeonTab controller."""
 import errlog
 import questiedb
+from questheadway import Progress
 from forever_altstatus.quests import eligibility
 from collections import defaultdict
 from functools import partial
@@ -51,7 +52,7 @@ class DungeonQuests:
             if tasks:
                 parts.append(("Open outdoor steps · XP is for completing the quest. "
                               "After logout or /reload, press F5 for the next steps.\n", "dim"))
-                routeui.stops(parts, route, journey, who in self.app.loaded.get("quest_partial", {}),
+                routeui.stops(parts, route, journey, Progress(self.app, who),
                               partial(self.app.open_outdoor, who=who))
             else:
                 parts.append(("No open outdoor steps with known locations. Check the chains below.\n", "dim"))
@@ -118,7 +119,7 @@ class DungeonQuests:
         if q["id"] in done:
             return "done", 5, "dim"
         if q["id"] in (self.app.quest_logs.get(who) or ()):
-            return "in the log", 0, "gain"
+            return "in the log, " + self._headway(q["id"], who), 0, "gain"
         side = "H" if self.faction_of(who) == "H" else "A"
         if q["faction"] in ("Alliance", "Horde") and q["faction"][0] != side:
             return None
@@ -148,6 +149,10 @@ class DungeonQuests:
         if not info:
             return "eligibility unverified", 2, "dim"
         return "can take it", 1, "gain"
+
+    def _headway(self, qid, who):
+        found = Progress(self.app, who).quest(qid)
+        return "hand it in" if found.ready else found.summary()
 
     @staticmethod
     def restriction(zx, state, info, done):

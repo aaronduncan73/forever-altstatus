@@ -547,6 +547,35 @@ local function LogLine(i)
     return false
 end
 
+-- The game's own count for each objective, such as 3 of 8. Any line that can't
+-- be read drops the whole answer, so an old one is kept rather than half a one.
+local function Objectives(id, line)
+    local out = {}
+    if C_QuestLog and C_QuestLog.GetQuestObjectives then
+        local ok, rows = pcall(C_QuestLog.GetQuestObjectives, id)
+        if not ok or type(rows) ~= "table" or secret(rows) then return end
+        for i, row in ipairs(rows) do
+            if type(row) ~= "table" or secret(row) then return end
+            local text, have, need = Str(row.text), Num(row.numFulfilled), Num(row.numRequired)
+            if not text or not have or not need then return end
+            out[i] = { kind = Str(row.type), text = text, have = have, need = need }
+        end
+        return out
+    end
+    if GetNumQuestLeaderBoards and GetQuestLogLeaderBoard then
+        local ok, n = pcall(GetNumQuestLeaderBoards, line)
+        n = ok and Num(n)
+        if not n then return end
+        for i = 1, n do
+            local fine, text, kind = pcall(GetQuestLogLeaderBoard, i, line)
+            text = fine and Str(text)
+            if not text then return end
+            out[i] = { kind = Str(kind), text = text }     -- the count is in the text
+        end
+        return out
+    end
+end
+
 local function ScanQuests(visible)
     local c = Me()
     if not c then return end
@@ -565,8 +594,10 @@ local function ScanQuests(visible)
         return
     end
     local seen, clean = {}, true
+    local before, counts = c.objectives or {}, {}
     for i = 1, count do
         local valid, id, done = LogLine(i)
+        if id then counts[id] = Objectives(id, i) or before[id] end
         if visible and id then visible[id] = true end
         if not valid then
             clean = false
@@ -576,9 +607,12 @@ local function ScanQuests(visible)
     end
     if clean then
         c.quests, c.questsAt, c.questsPartial = seen, time(), nil
+        c.objectives = counts
     else
         c.quests = c.quests or {}
         for id, state in pairs(seen) do c.quests[id] = state end
+        for id, rows in pairs(counts) do before[id] = rows end
+        c.objectives = before
         c.questsPartial = time()
     end
 end

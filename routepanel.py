@@ -9,7 +9,8 @@ try:
     import gearplan
 except ImportError:
     gearplan = None
-from routeui import Levelling, invitation, title, stops, alternatives
+from questheadway import Progress
+from routeui import Levelling, invitation, title, stops, still_collecting, alternatives
 from functools import partial
 import errlog
 import questiedb
@@ -336,8 +337,7 @@ class RoutePanel:
             return
         parts = invitation(self.app, who)
 
-        def nearby_instances():
-            self._nearby_instances(who, row, plan, parts)
+        nearby_instances = partial(self._nearby_instances, who, row, plan, parts)
 
         if row["level"] >= gearplan.MAX_LEVEL:
             parts.append(("%s is level %d: quests give no XP now.\n" % (who, row["level"]),
@@ -346,11 +346,12 @@ class RoutePanel:
             self.app.rich_text(text, parts)
             return
         stops = route["stops"]
-        uncertain = who in self.app.loaded.get("quest_partial", {})
-        self._route_warnings(where, zx, who, parts, row, uncertain, route)
+        progress = Progress(self.app, who)
+        self._route_warnings(where, zx, who, parts, row, progress.uncertain, route)
 
         def dungeon_note():
             """Log quests done inside an instance: left out of the route."""
+            still_collecting(parts, route.get("waiting"), progress)
             if not route.get("dungeon"):
                 return
             parts.append(("\nIn your log, done inside a dungeon or instance\n", "sub"))
@@ -385,11 +386,11 @@ class RoutePanel:
             parts.append(("Back to the suggested route\n", "link", ("call", partial(self.choose_start, who, None))))
         else:
             self.route_first.pop(owner, None)
-        self.render_stops(parts, route, journeys_for_route, uncertain, partial(self.app.open_outdoor, who=who))
+        self.render_stops(parts, route, journeys_for_route, progress, partial(self.app.open_outdoor, who=who))
         dungeon_note()
         nearby_instances()
         alternatives(parts, text, route["others"], self.route_expanded[owner],
-                             partial(self.choose_start, who), uncertain)
+                             partial(self.choose_start, who), progress)
         record = self.app.taxi.get(who)
         flights = ("using the %d flight points %s has learned" % (len(record[0]), who)
                    if record else "assuming every flight point is known until %s opens a "
@@ -456,8 +457,8 @@ class RoutePanel:
         route = zx.plan_route(row["class"], row["race"], row["level"], done,
                               self.app.quest_logs.get(who, set()), self.app.zone_pace(), where,
                               rewards, above=self.app.zone_above(),
-                              finished={q for q, v in (self.app.quest_progress.get(who) or {})
-                                        .items() if v == 1},
+                              finished=Progress(self.app, who).finished(
+                                  self.app.quest_logs.get(who, ())),
                               journey=journeys_for_route, skills=self.app.prof_rows.get(who),
                               reputations=self.app.reps.get(who), spells=row.get("known_spells"),
                               factions=self.app.factions, first=self.route_first.get(self.app.char_key(who)),
