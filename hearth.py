@@ -63,7 +63,7 @@ def recommend(hub, journey, fallback):
         mid = travel.zone_at(*spot)
         if not mid:
             continue
-        route = travel.plan(om, spot, goal, side, row["level"], known=journey.known, character=row)
+        route = travel.plan(om, spot, goal, side, row["level"], known=journey.known, character=dict(row, flier=journey.character.get("flier")))
         if route:
             times.append((route["seconds"], name, spot, mid))
     if not times:

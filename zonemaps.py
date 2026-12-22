@@ -296,6 +296,9 @@ class ZoneMaps:
                        "once with the companion addon to record %s's)" % (faction, who))
         else:
             flights = "Uses the %d flight points %s has learned" % (len(known), who)
+        if any(leg["kind"] == "fly" for leg in journey["legs"]):
+            flights += {True: ", faster with Frequent Flier", False: "",
+                        None: ". Frequent Flier isn't recorded, so flights are timed without it"}[row.get("flier")]
         parts.append(("Starts from %s. %s; ground speed "
                       "is %s. Times are approximate.\n" % (self.app.origin_label(who, f"where {who} last logged out or quested"),
                                                    flights, mount), "dim"))

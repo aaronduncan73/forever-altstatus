@@ -230,6 +230,8 @@ class MainWindow:
         self.commands.menu(self.data_menu, "folder", label="Choose WoW folder...", command=self.choose_folder)
 
         self.commands.menu(self.data_menu, "migrate", label="Bring settings from another copy...", command=self.bring_settings)
+        self.commands.menu(self.data_menu, "flights", label="Flight times…", command=self.flight_times,
+                           aliases=("inflight", "flight timings"))
         self.commands.menu(self.data_menu, "altoholic",
                       label="Check Altoholic installation", command=partial(self.app.check_required, True))
         self.commands.menu(self.data_menu, "install", aliases=("addon", "fas"),
@@ -367,6 +369,10 @@ class MainWindow:
             self.discard_button.pack_forget()
             self.save_bar.pack_forget()
         return ok is not False
+
+    def flight_times(self):
+        import flightsui
+        return flightsui.open_window(self.app)
 
     def persist(self, label, data, writer):
         try:

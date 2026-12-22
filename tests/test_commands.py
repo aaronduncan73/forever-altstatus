@@ -32,7 +32,7 @@ class Commands(unittest.TestCase):
         self.assertEqual(labels(ui.picker), ["Ada (20)", None, "Show all", "Show none"])
         data = ["Refresh from the saved files", "Refresh when the game saves new data", None,
                 "Choose WoW folder...", "Bring settings from another copy...",
-                "Check Altoholic installation", "Install companion addon", None,
+                "Flight times…", "Check Altoholic installation", "Install companion addon", None,
                 "Share my notes…", "Import notes…", None]
         data += (["Fetch icons and tooltips from Wowhead",
                   "Download icons, names and quest notes automatically"]

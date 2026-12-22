@@ -11,6 +11,11 @@
 - Maps: Save journey keeps a walk with its waypoints, notes and quest number. Saved journeys, on the
   Zones tab, opens it for any character, with the way to its start. You can also reverse, copy,
   rename, switch off or delete it.
+- Flights: Data > Flight times compares the flights the planner uses with an installed InFlight,
+  including flights you timed yourself. Times that replace an estimate are used once you save. Odd
+  ones are listed for you to decide. The result stays on your computer and InFlight stays optional.
+- Flights: journeys are 20% faster in the air for characters who bought the Frequent Flier Legacy
+  perk. Directions say so when a character's Legacy points haven't been recorded.
 
 ## 1.72.0
 

@@ -21,6 +21,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import citystreets
+import flighttimes
 import outdoor
 import shortestpath
 from forever_altstatus.maps import canvas, geometry, landmarks
@@ -37,6 +38,7 @@ HEARTH = 10        # seconds to cast Hearthstone
 DETOUR = 1.25      # roads and hills: walking is longer than a straight line
 NEAR_STOP = 700    # a dock and a flight point this close are one stop
 ALREADY_THERE = 250  # a teleport landing this close to the start is no journey
+FLIER = 1.2        # Frequent Flier, a Legacy perk: flights are 20% faster
 OFF_NETWORK = 2.5  # a long walk the walking network can't find: mountains or sea
 
 _cache = {}
@@ -257,12 +259,18 @@ class OpenMap:
         # A missing or unrelated map must not gain phantom connections.
         if not any((a, b) in self.times for a, b, _, _ in self.paths):
             self.travel, self.times = {}, {}
+        self.measured = flighttimes.load()
         self.schedule = _timetable(self)
         self.transports = _stops(self, self.transports)
         self.docks = {}
 
     def __bool__(self):
         return bool(self.nodes)
+
+    def flight(self, start, end, side):
+        """(seconds in the air, whether that is an estimate) for one direct flight, or None."""
+        seconds = self.measured.get((side, start, end))
+        return (seconds, False) if seconds else self.times.get((start, end))
 
     def node_spot(self, nid):
         name, c, X, Y, _f = self.nodes[nid]
@@ -685,12 +693,13 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
     def landing_name(point):
         return om.place_name(point) or outdoor.ZONES.get(zone_at(*point), ("arrival",))[0]
 
-    rules = network.TravelRules(FLY, TAKE_OFF, SAIL, DETOUR, NEAR_STOP, ALREADY_THERE, OFF_NETWORK)
+    rules = network.TravelRules(FLY, TAKE_OFF, SAIL, DETOUR, NEAR_STOP, ALREADY_THERE, OFF_NETWORK,
+                                FLIER if (character or {}).get("flier") else 1)
     graph = network.Network(start, goal, start_label, speed, rules)
     graph.locations(om, side, docks)
     graph.casts(teleports(om, character, side, level), len(docks), landing_name)
     graph.walking(nets or {}, side)
-    graph.transport(om, known, docks)
+    graph.transport(om, side, known, docks)
     return search.result(graph, known, docks, reach)
 
 

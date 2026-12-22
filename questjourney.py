@@ -2,6 +2,7 @@
 from copy import deepcopy
 from dataclasses import dataclass, field
 
+import flighttimes
 import gearplan
 import outdoor
 import travel
@@ -122,7 +123,7 @@ class Journey:
 
     def reuse(self, choice):
         """Keep the timings of an earlier page while nothing that affects them has changed."""
-        inputs = deepcopy((self.addons, self.row, self.taxi, self.hazards))
+        inputs = deepcopy((self.addons, self.row, self.taxi, self.hazards, flighttimes.stamp()))
         if choice.timed and choice.timed[0] == inputs:
             self.legs = choice.timed[1]
         choice.timed = inputs, self.legs

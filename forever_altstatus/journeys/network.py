@@ -13,6 +13,7 @@ class TravelRules:
     transfer_radius: float
     arrival_radius: float
     off_network: float
+    flight_pace: float = 1      # a perk divides the time in the air, never the boarding
 
 
 def yards(a, b):
@@ -169,13 +170,13 @@ class Network:
         found = found and found[1:]
         return bool(found and found[0] < limit)
 
-    def transport(self, om, known, docks):
+    def transport(self, om, side, known, docks):
         for frm, to, length, _line in om.paths:
             if known is not None and to not in known:
                 continue
             if ("f", frm) in self.points and ("f", to) in self.points:
-                duration, estimated = om.times.get((frm, to), (length / self.rules.flight_speed, True))
-                seconds = duration + self.rules.take_off
+                duration, estimated = om.flight(frm, to, side) or (length / self.rules.flight_speed, True)
+                seconds = duration / self.rules.flight_pace + self.rules.take_off
                 self.add(("f", frm), ("f", to), seconds,
                          dict(kind="fly", yards=length, seconds=seconds, estimated=estimated))
         for i, (kind, route, here, there) in enumerate(docks):

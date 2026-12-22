@@ -191,6 +191,15 @@ def attribution(row, criterion, state, people, professions):
     return ("probably " + " or ".join(sorted(matches)) if matches else "unknown"), matches
 
 
+FREQUENT_FLIER = 110300
+
+
+def bought(allocations, who, node):
+    """True or False from a recorded snapshot, None without one."""
+    spent = table(table(allocations).get(who)).get("legacySpent")
+    return bool(number(spent.get(node))) if isinstance(spent, dict) else None
+
+
 def allocation(state, who):
     """A snapshot, never a fabricated sum of ranks times the current node cost."""
     row = table(table(state.get("allocations")).get(who))

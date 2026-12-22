@@ -1,6 +1,7 @@
 """Window actions for RoutePanel."""
 import altdata
 import instanceref
+import legacy
 from altdata import SKILL_NAMES, money, next_rank
 from collections import defaultdict
 
@@ -56,7 +57,14 @@ class RoutePanel:
         """Snapshot carried items only. Neither bank nor mail can pay a cast."""
         return dict(row, bags={i["id"]: i["count"] for i in self.app.items
                                if i["character"] == who and i["where"] == "bags"},
-                    engineering=self.app.prof_rows.get(who, {}).get("Engineering", (0, 0))[0])
+                    engineering=self.app.prof_rows.get(who, {}).get("Engineering", (0, 0))[0],
+                    flier=self.flier(who, row))
+
+    def flier(self, who, row):
+        """Whether this character bought Frequent Flier. None when their Legacy points weren't recorded."""
+        legacies = self.app.loaded.get("legacies") or {}
+        state = legacies.get(row.get("account")) if self.app.combined else self.app.legacy_state
+        return legacy.bought((state or {}).get("allocations"), who, legacy.FREQUENT_FLIER)
 
     def quest_journey(self, zx, row, who):
         """Plan inter-zone journeys using this character's known flight points."""
