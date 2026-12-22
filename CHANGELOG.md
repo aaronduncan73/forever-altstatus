@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.78.0
 
 - Help: the yellow ? is now a **? Help** button, and F1 opens it too. It explains the page you're on, such
   as Dungeons > Loot, instead of the whole tab at once.
