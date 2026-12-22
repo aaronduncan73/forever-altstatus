@@ -1,6 +1,7 @@
 """Adapt the existing chain and Questie readers to immutable quest stops."""
 import errlog
 import outdoor
+import questiedb
 from details import quest_record
 from forever_altstatus.quests.destination import Place, Step, resolve
 
@@ -47,7 +48,7 @@ def known(zx, target, role):
         for zone, x, y in _spawns(zx.db, kind, key, role == "do"):
             mid = outdoor.zone_id(zx.zone_name(zx.top_zone(zone)) or "")
             if mid and x is not None and y is not None:
-                yield Place(name, mid, x, y, "Questie", (kind, key))
+                yield Place(name, mid, x, y, questiedb.source(zx.db), (kind, key))
     except Exception:
         errlog.note()
 
@@ -85,7 +86,7 @@ def locations(app, zx, qid, record, role):
         points = tuple(known(zx, target, role))
         results.extend(points)
         if not points and not any(p.target == target[:2] for p in results):
-            results.append(Place(target[2], None, None, None, "Questie", target[:2]))
+            results.append(Place(target[2], None, None, None, questiedb.source(zx.db if zx else None), target[:2]))
     return tuple(results)
 
 

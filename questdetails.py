@@ -64,7 +64,7 @@ class QuestDetails:
             where += "  -  %s" % q["zone"]
         parts.append((where + "\n", "dim"))
         if q.get("partial"):
-            parts.append(("Full Questie details unavailable for quest %d.\n" % quest_id, "dim"))
+            parts.append(("Full details unavailable for quest %d.\n" % quest_id, "dim"))
         done = plan.completed.get(who, set()) if who and plan else set()
         in_log = self.app.quest_logs.get(who, set()) if who else set()
         if who and quest_id in done:
@@ -129,7 +129,7 @@ class QuestDetails:
         plan = self.app.quest_planner()
         zx = self.app.quest_zone_xp() if plan else None
         if plan is None:
-            return [("%d quests in the log; Questie is needed to name them.\n" % len(log),
+            return [("%d quests in the log. The quest data to name them couldn't be read.\n" % len(log),
                      "dim")]
         row = self.app.by_name.get(who) or {}
         done = plan.completed.get(who, set())
@@ -196,7 +196,7 @@ class QuestDetails:
             for kind, x, name in q["targets"]:
                 if kind == "item":
                     parts.append(("\t%s " % verbs[kind], "dim"))
-                    parts.append((name, "", ("item", x)))
+                    parts.append((self.item_name(x) if name == f"item {x}" else name, "", ("item", x)))
                     parts.append(("\n", ""))
                 else:
                     level = zonestory.levels(zx.db.npc(x)) if kind == "kill" and zx else ""
@@ -370,7 +370,7 @@ class QuestChain:
                 bits.append(name + (" in %s" % zone if zone else ""))
         if len(givers) > 3:
             bits.append("or %d others" % (len(givers) - 3))
-        return ", ".join(bits) if bits else "someone Questie doesn't know"
+        return ", ".join(bits) if bits else "someone the quest data doesn't name"
 
     def details(self, qid):
         if not self.plan:

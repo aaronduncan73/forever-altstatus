@@ -316,7 +316,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
                  "Pick one to see it on "
                  "the pages on the right. With the Dungeon Journal addon installed, its "
                  "bosses, loot, quests and maps are used (read from your AddOns folder each "
-                 "time, nothing is copied); without it, AtlasLoot's drops and Questie's "
+                 "time, nothing is copied); without it, AtlasLoot's drops and the quest data's "
                  "quests. Select a character from the roster. Overview previews three upgrades "
                  "and Upgrades lists all scored drops and rewards.")
         self.app.add_help(self.dungeon_frame, "Upgrades",
@@ -335,7 +335,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.app.add_help(self.dungeon_frame, "Quests",
                  "The dungeon's quests, with where each is picked up and handed in. Status is "
                  "for the selected character or group. Choose a quest to see the journal lead-in, "
-                 "Questie requirements, rewards and progress.")
+                 "Quest requirements, rewards and progress.")
         self.app.add_help(self.dungeon_frame, "Map",
                  "The Dungeon Journal's map of each floor: the entrance in green, bosses "
                  "numbered in red (rare spawns in grey), the ways between floors in yellow. "

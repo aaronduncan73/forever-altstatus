@@ -3,6 +3,7 @@ import altdata
 import altstatus
 import gearplan
 import outdoor
+import questiedb
 import travel
 
 PROFESSIONS = {**altdata.SKILLUP_PROFESSIONS, 182: "Herbalism", 393: "Skinning", 356: "Fishing"}
@@ -102,7 +103,7 @@ def nearest(om, start, side, character, known=None, fallback=None):
 
     consider(candidates(om.travel, side, cls, level), "Shortest Path Forever + classic-db")
     if not best and fallback:
-        consider(questie(fallback, side, cls), "Questie")
+        consider(questie(fallback, side, cls), questiedb.source(fallback.db))
     found, trips = {}, {}
     for kind, (_, name, title, mid, spot, source) in best.items():
         if spot not in trips:
@@ -155,7 +156,7 @@ class Access:
                     mid = outdoor.zone_id(zones.get(zone))
                     if mid and None not in (x, y) and 0 <= x <= 100 and 0 <= y <= 100:
                         spot = travel.to_world(mid, x / 100, y / 100)
-                        yield npc, info.get(1) or f"NPC {npc}", info.get(14) or "", mid, spot, "Vendor · Questie"
+                        yield npc, info.get(1) or f"NPC {npc}", info.get(14) or "", mid, spot, "Vendor · " + questiedb.source(db)
         return self.ranked(locations())
 
     def trainers(self, profession, db=None, zones=None, *, rank=None, teachers=()):
@@ -196,7 +197,8 @@ class Access:
                     for zone, x, y in db.npc_places(npc, most=5):
                         mid = outdoor.zone_id((zones or {}).get(zone))
                         if mid and None not in (x, y) and 0 <= x <= 100 and 0 <= y <= 100:
-                            yield npc, name, title, mid, travel.to_world(mid, x / 100, y / 100), "Trainer · Questie"
+                            yield npc, name, title, mid, travel.to_world(mid, x / 100, y / 100), \
+                                "Trainer · " + questiedb.source(db)
                             break
                     else:
                         if spot:

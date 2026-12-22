@@ -71,7 +71,7 @@ class ReputationTab:
             parts.append(("\nEvery weapon skill %s can use is trained.\n" % row["class"],
                           "gain"))
         parts.append(("\nWho teaches what is from Warcraft Tavern's Forever weapon "
-                      "trainer guide; where they stand is from Questie.\n", "dim"))
+                      "trainer guide; where they stand is from the quest data (Questie, or VoidQuest without it).\n", "dim"))
         self.app.rich_text(text, parts)
 
     def build(self):

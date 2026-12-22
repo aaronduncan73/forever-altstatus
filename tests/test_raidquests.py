@@ -49,7 +49,7 @@ class RaidGates(unittest.TestCase):
         p = gearplan.Planner.__new__(gearplan.Planner)
         p._reward_ids, p.completed, p.dungeons = [100], {}, []
         p.raid_quests, p.instance_zones, p.zones = self.rows, set(), {}
-        p._gear = lambda i: {"quest_rewards": [3, 9]}
+        p._gear = lambda i, *_: {"quest_rewards": [3, 9]}
         p.db = Mock()
         p.db.quest.return_value = {"level": 17}
         p.db.other_faction.return_value = False

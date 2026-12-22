@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Quests: Questie is now optional. The program comes with VoidQuest's quest data (about 6,500 quests), so
+  Zones, What next, quest windows and quest rewards in Upgrades work without it.
+- Quests: if you have Questie, its quest data is still used first. It also knows quest texts, who sells an
+  item, and monster levels, which the bundled data doesn't. Quest times still come from Questie's journey.
+- Setup check: What next and Upgrades no longer ask you to install QuestieDB.
 - Walks: the companion addon can record a walk. Type /fas walk start, walk, then /fas walk stop. Pause
   and resume leave a part out, and discard forgets it. Flights, boats, teleports and loading screens
   are left out by themselves. Nothing is recorded unless you ask.

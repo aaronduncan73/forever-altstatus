@@ -3,17 +3,17 @@ import unittest
 from unittest.mock import Mock
 
 import altgui
-import gearplan
+import questiedb
 
 
 class Reputation(unittest.TestCase):
     def test_binary16_does_not_change_unsigned_integers_or_nulls(self):
         # CBOR array with fractional gains, a loss, unsigned 4096 and null.
-        self.assertEqual(gearplan.cbor_loads(bytes.fromhex("85 f94cb0 f950b0 f9ca40 191000 f6")),
+        self.assertEqual(questiedb.cbor_loads(bytes.fromhex("85 f94cb0 f950b0 f9ca40 191000 f6")),
                          [18.75, 37.5, -12.5, 4096, None])
 
     def test_reputation_keeps_fractions_and_ignores_bad_pairs(self):
-        db = gearplan.QuestieDB.__new__(gearplan.QuestieDB)
+        db = questiedb.QuestieDB.__new__(questiedb.QuestieDB)
         values = [[47, 37.5], [69, 150], [72, -12.5], [54, None], [1, float("nan")],
                   [2, float("inf")], [None, 10], [3, True], [4], ["id", 5]]
         db._safe = Mock(side_effect={"Quest-1046-S": {1: "Raene's Cleansing"},

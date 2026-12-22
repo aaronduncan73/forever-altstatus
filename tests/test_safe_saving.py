@@ -229,7 +229,7 @@ class FreshRead(unittest.TestCase):
             zx.open_quests = lambda *_: ({}, set())
             zx.xp_at = lambda *_: 400
             zx.quest_places = lambda _: {"end": (1, 42, 65, "Bram"), "do": None, "start": None}
-            with patch.object(gearplan, "QuestieDB", return_value=MagicMock()), \
+            with patch.object(gearplan, "quest_reader", return_value=MagicMock()), \
                     patch.object(gearplan, "ZoneXP", return_value=zx):
                 for stamp, likely in [(110, True), (100, True), (90, False)]:
                     (folder / "ForeverAltStatus.lua").write_text(

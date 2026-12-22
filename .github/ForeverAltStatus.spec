@@ -31,7 +31,7 @@ HIDDEN = ["recordedwalks", "bundledjourneys", "forever_altstatus.journeys.record
           "forever_altstatus.saved.characters", "forever_altstatus.saved.roster",
           "briefui", "mainwindow", "detailspanel", "routepanel", "floorrender", "dungeonloot",
           "dungeonquests", "dungeonroutes", "dungeonindex", "gearcompare",
-          "gearresults", "marketchart", "zonemaps", "questdetails", "questcard", "questjourney", "questmap", "questplanner", "queststops", "forever_altstatus.quests.destination",
+          "gearresults", "marketchart", "zonemaps", "questdetails", "questcard", "questjourney", "questmap", "questplanner", "queststops", "questiedb", "questdata", "forever_altstatus.quests.destination",
           "forever_altstatus.quests.itinerary",
           "worldview", "outdoorview",
           "trainerdetails",

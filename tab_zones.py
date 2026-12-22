@@ -151,7 +151,7 @@ class ZonesTab(ZoneMaps, MapRules):
                  "above the character are marked harder and counted at half again the time. "
                  "Click a quest for its details.")
         self.app.add_help(self.zone_frame, "Zones",
-                 "Quest XP is what the quests a character hasn't done (per Questie) are worth "
+                 "Quest XP is what the quests a character hasn't done (from Questie, or the bundled VoidQuest data without it) are worth "
                  "at their level now, the way Zone Finder works it out: full XP for quests at "
                  "or above their level, less for lower ones. Dungeon quests, repeatable and "
                  "profession quests, and the other faction's quests are left out. Upgrades "
@@ -414,7 +414,7 @@ class ZonesTab(ZoneMaps, MapRules):
             xp = self.zone_xp(who, above) or {}
         except Exception as err:          # missing or unexpected Questie data
             errlog.note()
-            self.zone_note.configure(text="Could not read Questie's quest data: %s" % err)
+            self.zone_note.configure(text="Could not read the quest data: %s" % err)
             return
         self.show_hearth(who, row)
         ups, up_note = self.zone_upgrades(who)
@@ -543,7 +543,7 @@ class ZonesTab(ZoneMaps, MapRules):
         if self.zone_state.get("loading"):
             return
         self.zone_state["loading"] = True
-        self.zone_note.configure(text="Reading Questie's quest data...")
+        self.zone_note.configure(text="Reading the quest data...")
         plan, zx = self.app.planner["obj"], self.zone_state["obj"]
         folder, book = self.app.sv_dir, self.app.quest_book
         completed, lockouts = self.app.loaded.get("completed"), self.app.loaded.get("lockouts")
@@ -568,8 +568,7 @@ class ZonesTab(ZoneMaps, MapRules):
                 self.zone_state["obj"] = reader
             self.zone_state["loading"] = False
             if err is not None:
-                self.zone_note.configure(text="Could not read Questie's quest data (is Questie "
-                                         "installed?): %s" % err)
+                self.zone_note.configure(text="Could not read the quest data: %s" % err)
                 return
             if self.zone_picked():
                 self.show_zones(self.zone_picked())

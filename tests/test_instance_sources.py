@@ -36,6 +36,10 @@ class InstanceSources(unittest.TestCase):
         self.app.load_raw_roles.return_value = {}
         self.tab = DungeonTab(self.app, None)
         self.tab.the_journal = lambda: None
+        # A damaged copy of the program: neither QuestieDB nor the bundled quest data.
+        self.bundle = patch("questdata.BundledDB", side_effect=FileNotFoundError)
+        self.bundle.start()
+        self.addCleanup(patch.stopall)
 
     def test_atlas_only_scores_and_keeps_quest_reader_empty(self):
         from forever_ui.jobs import Slot
@@ -75,6 +79,15 @@ class InstanceSources(unittest.TestCase):
                              info=lambda _: dict(name="Trial"), db=SimpleNamespace(rewards_of=lambda _: [902]))
         self.app.quest_zone_xp.return_value = zx
         self.assertEqual(set(self.tab.dungeon_sources(cave, "Ada", set())), {900, 902})
+
+    def test_bundled_quest_data_stands_in_for_questiedb(self):
+        self.bundle.stop()
+        plan = self.tab.loot_plan()
+        self.assertTrue(plan.db.bundled)
+        self.assertEqual(plan.missing, [])
+        found = plan.candidates("Ada", "Mage", "Human", 20)
+        self.assertEqual([s["kind"] for s in found[900]], ["dungeon"])
+        self.assertTrue(any(s["kind"] == "quest" for rows in found.values() for s in rows))
 
     def test_no_sources(self):
         self.atlas.unlink()

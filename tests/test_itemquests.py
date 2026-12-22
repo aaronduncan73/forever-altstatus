@@ -58,7 +58,7 @@ class Leftovers(unittest.TestCase):
 
     def test_standalone_executable_without_data(self):
         with tempfile.TemporaryDirectory() as tmp, patch("voidquest.load", return_value={}), \
-                patch("inventoryfacts.gearplan.QuestieDB") as db:
+                patch("inventoryfacts.gearplan.quest_reader") as db:
             self.assertIsNone(itemquests.load(tmp))
             self.assertEqual(inventoryfacts.read(tmp, frozenset({159})), ({}, None))
             db.assert_not_called()

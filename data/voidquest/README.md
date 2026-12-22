@@ -33,3 +33,17 @@ When updating this snapshot, compare all quest and pickup IDs with the numeric
 keys of the same revision's ForeverQuests.lua. At 2990f8c only 1149 and 1150
 are absent. The levelling resolver records that difference by path date so that
 these quests are not offered as new pickups. Logged quests still take priority.
+
+## Quests
+
+Run `python tools/make_questdata.py path/to/voidquest` at the pinned revision above, after
+make_voidquest.py because it reads rules.json. Add `--check` to compare without writing.
+questdata.py serves quests.json in the same rows as an installed QuestieDB, and is used only
+when QuestieDB isn't installed. No installed files enter the build.
+
+- Quests VoidQuest marks as hidden (X in ForeverFaction) are left out.
+- Zones use the game's area numbers. Places without one here are 100000 plus their VoidQuest or map number.
+- Quest givers known only by name are numbered -100000 downwards. Spots to reach are minus their event number.
+- An item's name comes from the reward text, or from ForeverHow when only one item fits. Some have none.
+- A level 60 quest is listed with what a level 60 earns, a ninth of what it gives below 60.
+- Not in the source: vendors' stock, NPC titles, services and levels, quest text, and item types.

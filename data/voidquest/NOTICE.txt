@@ -32,3 +32,10 @@ itemquests.json combines needs, starters, given items and repeatable flags
 from ForeverItemQuests.lua with matching titles from ForeverQuests.lua.
 VoidQuest / VoidDev, GPL-3.0 (see LICENSE). Converted by tools/make_itemquests.py.
 https://github.com/aaronduncan73/voidquest/tree/2990f8caa7ff40ef63df23dcef992b9be804341b
+
+quests.json combines ForeverQuests, ForeverSeed, ForeverMobs, ForeverRewardInfo,
+ForeverFaction, ForeverHow, ForeverItemQuests and ForeverAreas with rules.json.
+VoidQuest / VoidDev, GPL-3.0 (see LICENSE). Converted by tools/make_questdata.py.
+Quest names, XP, money and rewards come from Blizzard's Game Data API. Givers, places,
+drops and sides come from VoidQuest players and from the open data credited above.
+https://github.com/aaronduncan73/voidquest/tree/2990f8caa7ff40ef63df23dcef992b9be804341b

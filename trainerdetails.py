@@ -205,7 +205,7 @@ class TrainerDetails:
         for obj in info.get("objects", ()):
             parts.append((f"Object · {db.object_name(obj) or obj}\n", ""))
         if not (sellers or cost is not None or any(info.values()) or source):
-            parts.append(("No source recorded. Check QuestieDB and SkillUp data.\n", "dim"))
+            parts.append(("No source recorded. Questie, when installed, adds who sells an item.\n", "dim"))
         self.rich_text(text, parts)
         text.tag_remove("hang", "1.0", "end")
 

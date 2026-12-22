@@ -63,9 +63,10 @@ ADDONS = (
     ("Forever Alt Status", "ForeverAltStatus", "ForeverAltStatus.lua", "Recommended",
      "Completed quests, weapon skills, recipe names and reagents, and what vendors charge "
      "(the addon folder of this download)"),
-    ("Questie", "Questie", "Questie.lua", "For upgrades and Zones",
-     "QuestieDB quest details and rewards, journey times and fallback completion history"),
-    ("QuestieDB", "QuestieDB", None, "For planning", "Quest definitions and rewards"),
+    ("Questie", "Questie", "Questie.lua", "Optional",
+     "How long your quests took, and fallback completion history"),
+    ("QuestieDB", "QuestieDB", None, "Optional",
+     "Used ahead of the bundled quest data: adds quest text, vendors, item types and monster levels"),
     ("AtlasLoot Classic", "AtlasLootClassic", None, "For upgrades",
      "Dungeon and raid drops"),
     ("Dungeon Journal", "ForeverDungeonJournal", None, "For Dungeons",

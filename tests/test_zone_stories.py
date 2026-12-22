@@ -2,6 +2,7 @@
 import unittest
 
 import gearplan
+import questiedb
 import zonestory
 from forever_altstatus.quests import stories
 
@@ -18,7 +19,7 @@ BOOK = {1: quest("The Lost Map", 10, next=2), 2: quest("The Torn Half", 10, pre_
 GIVERS = {1: (20, 20, "Ada"), 2: (21, 20, "Ada"), 3: (60, 60, "Bram"), 4: (20, 21, "Cleo"), 5: (22, 20, "Ada")}
 
 
-class Data(gearplan.QuestieDB):
+class Data(questiedb.QuestieDB):
     NPCS = {50: {1: "Rat", 4: 5, 5: 6}, 51: {1: "Rat King", 4: 11, 5: 11, 6: 1}, 52: {1: "Ghost"}}
     WHERE = {50: {1: [[10, 10], [11, 11], [12, 10], [80, 80]], 2: [[50, 50]]}, 51: {1: [[-1, -1], [40, 40]]}, 52: {1: [[5, 5]]}}
 

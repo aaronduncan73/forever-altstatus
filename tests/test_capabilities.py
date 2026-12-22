@@ -28,8 +28,8 @@ class Capabilities(unittest.TestCase):
     def test_atlas_only(self):
         self.install("AtlasLootClassic")
         self.assertEqual(self.rows()["Dungeon loot"].state, "Ready")
-        self.assertEqual(self.rows()["Upgrades"].state, "Partial")
-        self.assertIn("drops", self.rows()["Upgrades"].source)
+        self.assertEqual(self.rows()["Upgrades"].state, "Ready")
+        self.assertEqual(self.rows()["Upgrades"].source, "Bundled quest data + AtlasLoot")
 
     def test_all_and_no_auctionator(self):
         for key in (*cap.REFERENCES, "ForeverAltStatus", "Auctionator", "Altoholic"):
@@ -48,8 +48,9 @@ class Capabilities(unittest.TestCase):
         self.data.update(market={}, completed={}, completion_sources={}, legacy={})
         rows = self.rows()
         self.assertEqual(rows["Characters and gear"].state, "Ready")
-        self.assertEqual(rows["What next"].state, "Missing")
-        self.assertEqual(rows["Upgrades"].action, "QuestieDB")
+        self.assertEqual(rows["What next"].source, "Bundled quest data")
+        self.assertEqual(rows["What next"].state, "Partial")          # no completed quests yet
+        self.assertEqual(rows["Upgrades"].action, "AtlasLootClassic")
         self.assertEqual(rows["Completed quests"].action, "companion")
         self.assertEqual(rows["Gear sets"].state, "Ready")
         self.data.update(completed={"Ada": {1}}, completion_sources={"Ada": {"Questie": 1}})

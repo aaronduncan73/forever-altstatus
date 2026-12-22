@@ -26,7 +26,7 @@ def read(sv_dir, ids):
     if not index or ids.isdisjoint(index[0]):
         return {}, index
     try:
-        db = gearplan.QuestieDB(sv_dir)
+        db = gearplan.quest_reader(sv_dir)
         items = {i: db.item(i) or {} for i in ids}
     except FileNotFoundError:
         pass

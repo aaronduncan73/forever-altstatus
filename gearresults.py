@@ -541,7 +541,7 @@ class UpgradeSearch:
 
     def prepare(self):
         if self.source is None:
-            self.say("Reading AtlasLoot and Questie data...")
+            self.say("Reading AtlasLoot and quest data...")
             self.source = gearplan.loot_planner(self.folder, self.completed, self.lockouts)
         if self.catalog is None:
             self.catalog = gearplan.crafted_catalog(self.folder)
@@ -627,7 +627,7 @@ class UpgradeSearch:
             stamp += " (%d items had no stats and were skipped)" % missing
         stamp += self.tab.planner.get("itemdb_note", "")
         if self.source.db is None:
-            stamp += " (drops only · QuestieDB unavailable)"
+            stamp += " (drops only · quest data unavailable)"
         if self.tab.planner.get("obj") and "AtlasLoot" in self.tab.planner["obj"].missing:
             stamp += " (AtlasLoot not found: dungeon drops left out)"
         self.tab.planner["results"][(self.who, self.role, self.ahead)] = (rows, places, stamp)

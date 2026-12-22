@@ -7,6 +7,7 @@ import gearsets
 import journal
 import mapview
 import os
+import questiedb
 import questnotes
 import re
 import theme
@@ -560,8 +561,8 @@ class DetailsPanel(QuestDetails, TrainerDetails):
 
     def set_vendor(self, who, name):
         db, zones = self.app.questie_db()
-        if not db:
-            self.app.say("Install QuestieDB to locate " + name)
+        if not db or questiedb.bundled(db):          # the bundled data doesn't list vendors
+            self.app.say("Install Questie to locate " + name)
             return
         cache = self.app.planner.setdefault("nearby", {})
         if "set_npcs" not in cache:
@@ -682,7 +683,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
             errlog.note()
             where_lines = []
         if where_lines:
-            parts.append(("\nHow to get it (Questie)\n", "sub"))
+            parts.append((f"\nHow to get it ({questiedb.source(self.app.questie_db()[0])})\n", "sub"))
             parts += [(line + "\n", "") for line in where_lines[:6]]
         goals = [g for g in self.goal_list() if g["item"] == item_id]
         parts.append(("\nGoal\n", "sub"))

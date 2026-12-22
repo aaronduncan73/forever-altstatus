@@ -282,7 +282,7 @@ class DungeonIndex:
             self.dj_pages.pack_forget()
             self.dj_title.configure(text="No matching dungeons" if entries else "Dungeon data unavailable")
             self.dj_sub.configure(text="Clear the search or widen the level filter." if entries else
-                             "Install ForeverDungeonJournal or enable the AtlasLoot and Questie data.")
+                             "Install ForeverDungeonJournal or AtlasLoot.")
             self.dj_band.delete("all")
 
     def dungeon_tab_shown(self, _event=None):

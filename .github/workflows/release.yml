@@ -123,7 +123,7 @@ jobs:
             if (!(Test-Path "release\data\legacy\$file")) { throw "Missing Legacy $file" }
           }
           if (!(Test-Path "release\addon\ForeverAltStatus\LegacyIDs.lua")) { throw "Missing Legacy IDs" }
-          foreach ($file in 'reputation.json', 'trainers.json', 'raidquests.json', 'fastlevel.json', 'itemquests.json', 'README.md', 'LICENSE', 'NOTICE.txt') {
+          foreach ($file in 'reputation.json', 'trainers.json', 'raidquests.json', 'fastlevel.json', 'itemquests.json', 'quests.json', 'README.md', 'LICENSE', 'NOTICE.txt') {
             if (!(Test-Path "release\data\voidquest\$file")) { throw "Missing VoidQuest $file" }
           }
           foreach ($file in 'classic.json', 'LICENSE', 'NOTICE.txt') {

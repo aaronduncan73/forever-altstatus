@@ -1,5 +1,6 @@
 """Dungeon quests for the DungeonTab controller."""
 import errlog
+import questiedb
 from forever_altstatus.quests import eligibility
 from collections import defaultdict
 from functools import partial
@@ -34,7 +35,7 @@ class DungeonQuests:
             parts.append(("Choose a different character in the list on the left.\n", "dim"))
         if not row or zx is None or plan is None or not self.can_enter(e, who):
             parts.append(("This faction cannot enter." if not self.can_enter(e, who) else
-                          "Preparation needs a character and QuestieDB quest data.", "bad"))
+                          "Preparation needs a character and quest data.", "bad"))
             self.app.rich_text(text, parts)
             return
         done = plan.completed.get(who, set())
@@ -163,11 +164,11 @@ class DungeonQuests:
             return prefix + first + (" +%d" % (len(ids)-1) if len(ids)>1 else ""), 2, "dim"
         return info.get("gate") or "unavailable", 2, "dim"
 
-    QUEST_NOTE = "QuestieDB unavailable · quest rewards and quest guidance are hidden."
+    QUEST_NOTE = "Quest data unavailable · quest rewards and quest guidance are hidden."
 
     def quests_of(self, e, who=None):
         """[{id, name, level, requires, faction, ...}]: the journal's quests,
-        or Questie's dungeon quests without it."""
+        or the quest data's dungeon quests without it."""
         if self.app.planner.get("obj") is None:
             return []
         if e["fdj"]:
@@ -267,11 +268,11 @@ class DungeonQuests:
             parts.append((", ".join(bits) + "\n", "dim"))
         zx = self.app.quest_zone_xp()
         info = (zx.info(q["id"]) or {}) if zx else {}
-        j = self.the_journal()
+        j, origin = self.the_journal(), questiedb.source(zx.db if zx else None)
         lead = j.lead_in(q["id"]) if j else []
         if lead or info.get("pre_all") or info.get("pre_any"):
-            heading = ("Requires all · Questie" if info.get("pre_all") else
-                       "Requires one of · Questie" if info.get("pre_any") else
+            heading = ("Requires all · " + origin if info.get("pre_all") else
+                       "Requires one of · " + origin if info.get("pre_any") else
                        "Lead-in · ForeverDungeonJournal")
             def jump_to_requirements():
                 start = self.dj_quest_text.search(heading, "1.0", stopindex="end")
@@ -301,7 +302,7 @@ class DungeonQuests:
         for field, title in (("pre_all", "Requires all"), ("pre_any", "Requires one of")):
             ids = info.get(field) or ()
             if ids:
-                parts.append(("\n%s · Questie\n" % title, "sub"))
+                parts.append(("\n%s · %s\n" % (title, origin), "sub"))
                 for qid in ids:
                     name = (zx.info(qid) or {}).get("name") or "Quest"
                     parts.append(("%s (#%s)\n" % (name, qid), "", ("quest", qid)))

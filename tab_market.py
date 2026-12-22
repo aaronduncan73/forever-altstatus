@@ -416,8 +416,8 @@ class MarketTab(MarketChart):
         if not self.recipe_places["tried"] and gearplan:
             self.recipe_places["tried"] = True
             try:
-                self.recipe_places["db"] = gearplan.QuestieDB(self.app.sv_dir)
-                self.recipe_places["zones"] = gearplan.zone_names(self.app.sv_dir)
+                self.recipe_places["db"] = gearplan.quest_reader(self.app.sv_dir)
+                self.recipe_places["zones"] = self.recipe_places["db"].zone_names()
             except Exception:             # Questie not installed, unreadable file
                 errlog.note()
         return self.recipe_places["db"], self.recipe_places["zones"]

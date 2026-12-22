@@ -223,7 +223,7 @@ class EquipmentTab(GearComparison, GearResults):
                  "clickable links.")
         self.places_tab.footer.pack_forget()
         self.DATA_NOTE = ("Stats: foreverbuilds item database (Wowhead if missing). Loot and quests: "
-                     "your AtlasLoot and Questie addons. Stat weights and class proficiencies "
+                     "your AtlasLoot addon and the quest data. Stat weights and class proficiencies "
                      "are vanilla rules of thumb (see gearplan.py), not data.")
 
         self.planner = {"obj": None, "results": {}}      # results[(who, role)] = (rows, places)

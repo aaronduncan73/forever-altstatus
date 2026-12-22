@@ -148,7 +148,7 @@ class Levelling:
             return
         if plan is None or zx is None:
             app.rich_text(self.text, [("Levelling route\n", "head"),
-                                      ("Open Zones to load QuestieDB quest names and eligibility.", "dim")])
+                                      ("Open Zones to load quest names and eligibility.", "dim")])
             return
         self.guide = fastguide.Guide(app, who, choice)
         self.render(row, selected, equipment)

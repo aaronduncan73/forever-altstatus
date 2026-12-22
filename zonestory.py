@@ -1,11 +1,12 @@
 """Zones > Story and camps: why a zone fits a character, its quest chains, and its monsters' levels.
 
-Everything is worked out from the player's own Questie. The idea of zone stories, chapters and
+Everything is worked out from the player's own Questie, or the bundled quest data without it. The idea of zone stories, chapters and
 reasons comes from Adventure Guide Forever (GPL-3.0-or-later). None of its code or data is here.
 """
 from functools import partial
 
 import errlog
+import questiedb
 from forever_altstatus.quests import eligibility, stories
 
 ELITE = {1: "elite", 2: "rare elite", 3: "boss", 4: "rare"}
@@ -147,8 +148,8 @@ def open_page(app, who, zone):
             parts += chapters(story)
             parts += monsters(story, lambda spot, label: app.open_outdoor(
                 zone=name, who=who, stop=(*spot, None, label, "Quest monster")))
-            parts.append(("\nWorked out from Questie. Zone stories are an idea from Adventure Guide Forever.\n", "dim"))
+            parts.append((f"\nWorked out from {questiedb.source(story.zx.db)}. Zone stories are an idea from Adventure Guide Forever.\n", "dim"))
     except Exception:
         errlog.note()
-        parts.append(("Could not read Questie's quest data.\n", "bad"))
+        parts.append(("Could not read the quest data.\n", "bad"))
     app.rich_text(text, parts)

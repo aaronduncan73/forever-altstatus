@@ -77,9 +77,9 @@ check** in the window shows which were found.
 |---|---|---|
 | **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, where each character is parked (`DataStore_Characters`); equipped gear (`DataStore_Inventory`); professions, ranks and known recipes (`DataStore_Crafts`); reputations (`DataStore_Reputations`); bags and bank (`DataStore_Containers`); mail (`DataStore_Mails`); the quest log (`DataStore_Quests`). |
 | **Forever Alt Status** | Recommended | The companion addon, in the `addon` folder of the download (and of this repository), see below. Completed quests from the game (1.11.0), weapon and Defense skills, every learned recipe with its reagents, colour and what it makes, what vendors charge, what profession trainers teach, which quests in the log are ready to hand in, which flight points each character has learned, and time played up to the moment you log out (DataStore keeps it only from the last `/played`). Its professions and recipes are used ahead of every other addon's. |
-| **Questie** | For upgrades and Zones | Fallback completion history, when each quest was taken and handed in (its journey, for quest times), and the quest database (`QuestieDB`) with quest rewards, levels, zones, quest XP and where every quest giver, monster and quest object is. Also where recipe items are sold or drop, for the Market tab. |
+| **Questie** | Optional | When each quest was taken and handed in (its journey, for quest times), and fallback completion history. Its quest database (`QuestieDB`) is used ahead of the bundled one, and adds quest texts, monster levels, item types, and where recipe items are sold or drop, for the Market tab. Quest names, levels, zones, XP, rewards, givers and places come with the program (`data/voidquest`, GPL-3.0). |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances (`AtlasLootClassic_DungeonsAndRaids`). |
-| **Dungeon Journal** (ForeverDungeonJournal) | For the Dungeons tab | Each dungeon's bosses, loot, quests (where they start and end) and maps with boss positions, and the walking paths to entrances. Read from your copy each time; nothing of it is copied or bundled. Without it the Dungeons tab uses AtlasLoot and Questie, with no maps. |
+| **Dungeon Journal** (ForeverDungeonJournal) | For the Dungeons tab | Each dungeon's bosses, loot, quests (where they start and end) and maps with boss positions, and the walking paths to entrances. Read from your copy each time; nothing of it is copied or bundled. Without it the Dungeons tab uses AtlasLoot and the quest data, with no maps. |
 | **Legacy Forever** | Optional | Reward IDs and locations are bundled. A newer compatible snapshot can replace them at runtime. The companion addon records progress. |
 | **OpenMap** | Optional | Flight points, boats, place names and terrain for entrance and outdoor maps. Its data comes with the program (`data/openmap`); an installed copy is read instead in case it's newer. |
 | **SkillUp Forever** | Optional | When each recipe can be learned (trainer and fee, or recipe item) and its skill-up colours, from Forever's own game data. A reduced copy comes with the program (`data/skillup`, GPL-3.0). |
@@ -90,7 +90,7 @@ check** in the window shows which were found.
 
 **Help > Setup check** lists each character’s completed quest count and sources.
 The companion and Questie histories are combined without counting a quest twice.
-QuestieDB still supplies quest definitions. If a log scan is incomplete, What next
+Quest definitions come from QuestieDB when it's installed, else from the bundled quest data. If a log scan is incomplete, What next
 labels ready quests as “probably done” until the next clean scan.
 
 ### Installing the Forever Alt Status addon
@@ -196,7 +196,7 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   zones the quest XP on offer, all in the details panel, where each item and quest can be
   clicked for its details. Drag the divider beside the paper doll to give the lists
   more room.
-- **Zones**: where to quest next. Needs Questie.
+- **Zones**: where to quest next.
   - **The zone list** ranks each zone by the XP of the quests the character hasn't done
     yet, up to a few levels above them (follow-up quests in a chain count too), the way
     the Zone Finder addon does it, with how many levels that XP is worth.
@@ -412,11 +412,10 @@ the list below the map.
 The browser starts with the Zones character. Choose **Everyone shown** for
 static levels. Each zone's label shows its busiest quest levels (at most ten
 levels wide); hover over it, or read the list, for the full estimate (the middle
-80% of its quest levels from QuestieDB, filtered by faction where possible).
+80% of its quest levels, filtered by faction where possible).
 Cities show **City**, and zones with under ten quests show **Sparse**. These are
 estimates, not entry requirements. Zephras Isle opens from the link under the
-continents. With no QuestieDB, the map uses built-in estimates and omits
-personal totals.
+continents.
 
 Hover over a zone or read the list below the map for eligible quests and XP.
 The same level limit and completion records apply as on Zones. Green covers
@@ -598,7 +597,7 @@ builds them.
 | `journal.py` | Reads the Dungeon Journal addon (bosses, loot, quests, maps, routes). |
 | `instanceref.py` | The Raids tab's list of raids and the short, sourced encounter guides. |
 | `outdoor.py` | Entrance and outdoor maps: zone bounds, entrance pins and terrain tiles. |
-| `data/` | Bundled map data from OpenMap (MIT): flight points, boats and places (`openmap`), terrain tiles (`terrain`) the coastline (`landmask`) and which zone owns each spot (`zoneborders`); the Atlas Team's dungeon maps (`atlasmaps`, GPL); and reputation rewards and class trainers from VoidQuest (`voidquest`, GPL); and herb and ore spots from VoidGather (`voidgather`, MIT). `tools/` rebuilds them. |
+| `data/` | Bundled map data from OpenMap (MIT): flight points, boats and places (`openmap`), terrain tiles (`terrain`) the coastline (`landmask`) and which zone owns each spot (`zoneborders`); the Atlas Team's dungeon maps (`atlasmaps`, GPL); and quests, reputation rewards and class trainers from VoidQuest (`voidquest`, GPL); and herb and ore spots from VoidGather (`voidgather`, MIT). `tools/` rebuilds them. |
 | `travel.py` | Directions to an entrance (flights, boats, the walk in over the Dungeon Journal's walking network) and the labelled outdoor map. |
 | `zoneborders.py` | Which zone each spot belongs to, for map joins and border lines. |
 | `exploration.py` | Which named areas a character has explored, and the shade over the rest. |
@@ -615,7 +614,9 @@ builds them.
 | `recordedwalks.py`, `bundledjourneys.py`, `tools/make_journeys.py` | Walks recorded in game, the walked journeys that come with the program, and the review that lets them in. |
 | `flightlog.py` | Your own flights from the companion addon, kept in a private file, and what they add up to. |
 | `flighttimes.py`, `flightsui.py`, `tools/update_flights.py` | Flight times from your own flights or an installed InFlight, compared, chosen and kept in a private file. |
-| `zonestory.py` | Story and camps: why a zone fits, its quest chains and its monsters' levels, from Questie. |
+| `zonestory.py` | Story and camps: why a zone fits, its quest chains and its monsters' levels, from the quest data. |
+| `questiedb.py` | Reads quests, NPCs and items from an installed QuestieDB, or picks the bundled data. |
+| `questdata.py` | The bundled quest data (VoidQuest) in QuestieDB's rows. |
 | `voidquest.py` | Reputation unlocks and Spells to train, from the bundled VoidQuest data. |
 | `companion.py` | Installs and updates the companion addon. |
 | `identity.py`, `inventory.py`, `search.py`, `profplan.py`, `profroutes.py`, `carryover.py` | Character keys, bags and bank, search, the profession planner and its routes, and Bring settings from another copy. |
@@ -635,7 +636,7 @@ The dungeon maps in `data/atlasmaps` are by the Atlas Team, from
 as shipped in [VoidMap](https://github.com/bughatti/voidmap) (GPL-2.0-or-later, passed on
 under the GPL v3; see `data/atlasmaps/LICENSE.txt` and `README.md` there).
 
-The reputation rewards and class trainer data in `data/voidquest` come from VoidQuest's
+The quests, reputation rewards and class trainer data in `data/voidquest` come from VoidQuest's
 VoidDB (GPL-3.0; see `data/voidquest/LICENSE` and `NOTICE.txt` for its own sources and
 credits).
 
@@ -646,7 +647,7 @@ from [Legacy Forever](https://github.com/cjber/legacy-forever) by cjber and cont
 
 Zone stories, chapters and the reasons a zone fits are an idea from
 [Adventure Guide Forever](https://github.com/cjber/adventure-guide-forever) by cjber
-(GPL-3.0-or-later). They are worked out here from your own Questie, with none of its code or data.
+(GPL-3.0-or-later). They are worked out here from the quest data, with none of its code or data.
 
 The base gathering locations and skill requirements in `data/voidgather` come from
 [VoidGather](https://github.com/bughatti/voidgather) by Vede (MIT; see

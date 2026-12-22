@@ -54,6 +54,7 @@ def rows(addons, data, people, training, required):
                             required["state"], "Altoholic")
     atlas = installed(addons, "AtlasLootClassic")
     quests = installed(addons, "QuestieDB")
+    origin = "QuestieDB" if quests else "Bundled quest data"
     journal = installed(addons, "ForeverDungeonJournal")
     fas = installed(addons, "ForeverAltStatus")
 
@@ -71,17 +72,11 @@ def rows(addons, data, people, training, required):
         "Log out with DataStore Inventory enabled." if current else "Check Altoholic modules.",
         "" if current else "Altoholic", lambda n, r: not data["equipment"].get(n, {}).get("slots"), not current)
     completed = data.get("completed", {})
-    add("What next", quests, "QuestieDB" if quests else "Needs QuestieDB",
-        "Record quest history and log out." if quests else "Install Questie with QuestieDB.",
-        "companion" if quests and not fas else "" if quests else "QuestieDB",
+    add("What next", True, origin, "Record quest history and log out.", "" if fas else "companion",
         lambda n, r: n not in completed)
     drops = "Journal + AtlasLoot" if journal and atlas else "AtlasLoot" if atlas else "Journal"
-    source = "QuestieDB + AtlasLoot" if quests and atlas else "QuestieDB · quest rewards only"
-    if not quests:
-        source = drops + " · instance drops only" if atlas or journal else "Needs QuestieDB"
-    add("Upgrades", quests or atlas or journal, source,
-        "Add AtlasLoot for drops." if quests else "Add QuestieDB for quest rewards.",
-        "AtlasLootClassic" if quests else "QuestieDB", partial=not (quests and atlas))
+    add("Upgrades", True, origin + (" + AtlasLoot" if atlas else " · quest rewards only"),
+        "Add AtlasLoot for drops.", "AtlasLootClassic", partial=not atlas)
     add("Dungeon loot", atlas or journal, drops if atlas or journal else "Needs Dungeon Journal or AtlasLoot",
         "Install Dungeon Journal or AtlasLoot.", "ForeverDungeonJournal")
     add("Gear sets", bool(gearsets.catalogue()), "Bundled data", "Restore the bundled set catalogue.")

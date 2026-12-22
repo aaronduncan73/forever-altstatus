@@ -12,6 +12,7 @@ except ImportError:
 from routeui import Levelling, invitation, title, stops, alternatives
 from functools import partial
 import errlog
+import questiedb
 
 
 class RoutePanel:
@@ -207,7 +208,7 @@ class RoutePanel:
             spot = (" %.1f, %.1f" % (p["x"], p["y"])) if None not in (p["x"], p["y"]) else ""
             far = " (on the other continent)" if p["near"] == "far" and \
                 gearplan.continent(p["zone"]) else ""
-            return "%s (%s), %s%s%s" % (p["name"], p["title"], plan.zones.get(p["zone"])
+            return "%s%s, %s%s%s" % (p["name"], " (%s)" % p["title"] if p["title"] else "", plan.zones.get(p["zone"])
                                         or "zone %d" % p["zone"], spot, far)
         places = found["places"]
         parts = []
@@ -225,7 +226,7 @@ class RoutePanel:
                 if self.app.outdoor_zone_id(zone):
                     stop = None
                     if p["x"] is not None and p["y"] is not None:
-                        stop = (p["x"], p["y"], None, p["name"], "Profession trainer  ·  Questie")
+                        stop = (p["x"], p["y"], None, p["name"], "Profession trainer  ·  " + questiedb.source(plan.db))
                     parts.append(("  Map", "link", ("call", partial(
                         self.app.open_outdoor, zone=zone, who=who, stop=stop))))
             parts.append(("\n", ""))
@@ -315,7 +316,7 @@ class RoutePanel:
         if text is None:
             return
         if not row or zx is None or plan is None:
-            message = "What next? needs Questie's quest data: open the Zones tab first."
+            message = "What next? needs the quest data: open the Zones tab first."
             self.app.rich_text(text, (invitation(self.app, who) if row else []) + [(message, "dim")])
             self.app.say(message)
             return

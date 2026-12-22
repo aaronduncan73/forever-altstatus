@@ -24,6 +24,17 @@ def territory(continent):
         return None
 
 
+def owner(continent, north, west):
+    """The map ID of the zone holding a world spot, by its real outline. None at sea or off the map."""
+    owners = territory(continent)
+    if owners is None:
+        return None
+    _, s, e, n, w = worldmap.extent(continent)
+    x, y = int((w - west) * owners.width / (w - e)), int((n - north) * owners.height / (n - s))
+    value = owners.getpixel((x, y)) if 0 <= x < owners.width and 0 <= y < owners.height else 0
+    return FIRST + value if value else None
+
+
 def _shares(bounds, size):
     """Yield (map ID, how strongly it holds each pixel) for the zones in view."""
     from PIL import Image, ImageFilter
