@@ -679,7 +679,8 @@ class Journal:
     def stops(self, name, floor):
         """The suggested stops on a floor, in order: where you arrive (the
         entrance, or where the way down/up from the floor before comes out),
-        the floor's bosses in visiting order, then the way on or back. [(x, y, label)] in 0..1 map units."""
+        the floor's bosses in visiting order (each at its usual spot), then the
+        way on or back. [(x, y, label)] in 0..1 map units."""
         source = self.source(name)
         floors = self.floors(name)
         if source == "atlas" and 1 <= floor <= len(floors):
@@ -699,7 +700,7 @@ class Journal:
             t = arrive[0]
             out.append((t["x"], t["y"], "From floor %d" % t["to"]))
         bosses = [(b["x"], b["y"], b.get("name") or "Boss")
-                  for b in m.get("bosses") or () if b["floor"] == floor]
+                  for b in m.get("bosses") or () if b["floor"] == floor and not b.get("alt")]
         info = floors[floor - 1] if 1 <= floor <= len(floors) else {}
         key = routeorder.floor_key(source, floor, info)
         end = []
@@ -771,7 +772,8 @@ def trace(grid, stops, cancelled=None):
             pts[0], pts[-1] = (ax, ay), (bx, by)
             legs.append((pts, True))
         else:
-            legs.append(([(ax, ay), (bx, by)], False))
+            # Two stops in one grid cell are side by side: nothing to trace.
+            legs.append(([(ax, ay), (bx, by)], bool(path)))
     return legs
 
 

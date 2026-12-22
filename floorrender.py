@@ -410,17 +410,18 @@ class FloorRender:
     def draw_boss(self, spot, numbered_card):
         n, b = numbered_card
         cx, cy = self.at(spot["x"], spot["y"])
+        alt = bool(spot.get("alt"))
         rare = bool(b and b["rare"])
         useful = bool(b and any(self.tab.gains_for(self.entry, it["id"]) for it in b["loot"]))
         selected = self.planning and spot.get("name") == self.tab.dungeon_state["boss"]
-        size = self.marker_radius(selected)
+        size = self.marker_radius(selected) * (0.75 if alt else 1)
         tag = "boss%d" % len(self.tab.map_state["markers"])
         self.canvas.create_oval(
             cx - size,
             cy - size,
             cx + size,
             cy + size,
-            fill="#7a7a7a" if rare else "#c4271f",
+            fill="#5a3a30" if alt else "#7a7a7a" if rare else "#c4271f",
             outline=theme.GOLD if selected else theme.GOOD if useful else "#000000",
             width=3 if useful or selected else 2,
             tags=(tag,),
@@ -429,17 +430,19 @@ class FloorRender:
             cx, cy, text=str(n or "?"), fill="#ffffff", font=theme.font(-1, True), tags=(tag,)
         )
         self.tab.map_state["markers"].append(spot.get("name"))
-        self.bind_marker(tag, spot.get("name"), b)
+        self.bind_marker(tag, spot.get("name"), b, alt)
         label = "%s %s" % (n or "?", spot.get("name") or "?")
         if label not in self.labels:
             self.labels.append(label)
 
-    def bind_marker(self, tag, name, boss):
+    def bind_marker(self, tag, name, boss, alt=False):
         tab, canvas, entry, planning = self.tab, self.canvas, self.entry, self.planning
 
         def enter(event):
             canvas.configure(cursor="hand2")
             lines = [name or "?"]
+            if alt:
+                lines.append("Another spot where this boss can appear")
             if boss and boss.get("level"):
                 lines.append("Level %s" % boss["level"])
             if boss:
