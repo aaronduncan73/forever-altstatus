@@ -351,7 +351,8 @@ class Share(Sheet):
         self.names = names
         self.options = options
         self.picked = set()
-        line(self.body, "Tick the notes and observations to send. Check the preview for private details.")
+        line(self.body, "Tick the notes and observations to send. Check the preview for private details. "
+             "Notes you send are shared under CC BY 4.0, credited to the public credit on each one.")
         self.rows = self.listing(5, self.preview)
         for title, _, _ in options:
             self.rows.insert("end", "☐  " + title)

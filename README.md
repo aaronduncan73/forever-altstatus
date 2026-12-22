@@ -632,6 +632,11 @@ The base gathering locations and skill requirements in `data/voidgather` come fr
 Players can [export their own gathers](docs/voidgather-export.md) without sharing account files.
 [Maintainer instructions](docs/voidgather-maintainer.md) cover review, approval and offline regeneration.
 
+The community quest notes in `data/questnotes` are shared under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): reuse them freely, with credit
+(see `data/questnotes/LICENSE`). Send your own with Data > Share my notes. Put an alias in
+Public credit on a note to be credited, or leave it empty to stay anonymous.
+
 These are separate data files. The program itself stays MIT.
 
 ## Travel data

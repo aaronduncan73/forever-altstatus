@@ -1,5 +1,10 @@
 # What's new
 
+## Unreleased
+
+- Quest notes: the shared notes are now under CC BY 4.0, so anyone may reuse them with credit. Notes
+  you send are credited to the public credit you put on them.
+
 ## 1.73.0
 
 - Maps: Hazards, next to Large map, lets you mark ground to stay away from. Draw an area, a circle or
