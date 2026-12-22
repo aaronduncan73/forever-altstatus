@@ -330,7 +330,7 @@ class HazardPanel(ttk.Frame):
     def sync(self):
         edit, draft = self.edit, self.edit.draft
         self.note.configure(text=edit.message)
-        rows = [(r.id, r.name, STRENGTHS[r.strength], edit.why(r)) for r in edit.rules]
+        rows = [(r.id, r.name, STRENGTHS[r.strength], edit.why(r) + (f" · by {r.by}" if r.by else "")) for r in edit.rules]
         if rows != getattr(self, "rows", None):
             self.rows = rows
             self.list.delete(*self.list.get_children())

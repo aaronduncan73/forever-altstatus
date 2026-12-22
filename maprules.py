@@ -57,6 +57,10 @@ class MapRules:
         self.hazard_view = None     # (message, scroll position, Large map view) while a map is drawn again
         self.app.commands.add("saved-journeys", "Saved journeys", self.open_journeys,
                               aliases=("named journeys", "saved routes", "walks"))
+        self.app.commands.add("share-journeys", "Share journeys and hazards", self.share_journeys,
+                              aliases=("export journeys", "send a route"))
+        self.app.commands.add("import-journeys", "Import journeys and hazards", self.import_journeys,
+                              aliases=("shared journeys",))
 
     def keep_book(self, changed):
         self.book = changed
@@ -163,6 +167,14 @@ class MapRules:
 
     def open_journeys(self):
         return SavedJourneys(self.app.child_window(SAVED + "s"), self)
+
+    def share_journeys(self):
+        import journeyshare
+        return journeyshare.share(self)
+
+    def import_journeys(self):
+        import journeyshare
+        return journeyshare.bring(self)
 
     def save_journey(self, walk, end_name, id=None):
         """Ask for a name, then keep the walk that is on the map now."""

@@ -81,6 +81,8 @@ class SavedJourneys:
                 (bar, "Delete", self.delete)):
             button = self.buttons[text] = ttk.Button(parent, text=text, width=0, command=action)
             button.pack(side="left", padx=(0, 6))
+        ttk.Button(bar, text="Share…", width=0, command=lambda: self.leave(owner.share_journeys)).pack(side="left", padx=(12, 6))
+        ttk.Button(bar, text="Import…", width=0, command=lambda: self.leave(owner.import_journeys)).pack(side="left")
         self.notes = tk.Text(box, width=60, height=4, wrap="word", bg=theme.PANEL, fg=theme.TEXT,
                              insertbackground=theme.TEXT, relief="flat")
         self.notes.pack(fill="x", pady=(6, 0))
@@ -98,6 +100,7 @@ class SavedJourneys:
         self.list.delete(*self.list.get_children())
         for j in journeys:
             state = "Off" if not j.on else f"With its own {len(j.rules)} hazards" if j.rules is not None else ""
+            state = " · ".join(filter(None, (state, j.by and f"By {j.by}")))
             self.list.insert("", "end", iid=j.id, text=j.name, values=(j.start_name, j.end_name, state))
         if select and self.list.exists(select):
             self.list.selection_set(select)
@@ -115,6 +118,10 @@ class SavedJourneys:
         self.note.configure(text="Open works it out again for the character in use. The saved journey stays as it is."
                             if self.owner.book.journeys else
                             "Nothing saved yet. Open a map with directions and press Save journey below it.")
+
+    def leave(self, action):
+        self.window.destroy()
+        action()
 
     def store(self, journey):
         self.owner.store_journey(journey)

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Maps: Share, in Saved journeys, puts the journeys and hazards you tick in a file for another
+  player. You read exactly what will be sent first. Your account, character and realm names are taken
+  out. You can add a credit, and choose whether others may share it on.
+- Maps: Import shows each journey and hazard in a file on a map beside what you have. Nothing changes
+  until you press Import, and Undo import puts everything back. The author's credit stays with it.
 - Quest notes: the shared notes are now under CC BY 4.0, so anyone may reuse them with credit. Notes
   you send are credited to the public credit you put on them.
 

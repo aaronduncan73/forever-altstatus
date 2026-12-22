@@ -445,6 +445,13 @@ a shortcut is much shorter. **Undo** goes back a step and **Reset journey** to t
 walk. Changes last until you close the program. Flights, boats and earlier walks stay as
 planned, and a walk drawn as a straight line is a guess that can't be dragged.
 
+**Hazards** marks ground to stay away from, and **Save journey** keeps a walk. **Saved journeys**
+has **Share…** and **Import…** to swap both with other players as a `.maproutes.json` file. The
+window shows exactly what a file will hold, without your account, character or realm names. An
+import shows each item on a map and changes nothing until you press **Import**. Journeys you
+let others share on are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
+credited to the name you type.
+
 With **Game maps first**, the next choices are Dungeon Journal, Atlas and your
 picture, in that order. While the local files are checked, the next available map
 opens. Game appears once every floor is ready. A short message explains a fallback.

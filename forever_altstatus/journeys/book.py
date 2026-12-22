@@ -9,7 +9,8 @@ from .hazards import AREA, CIRCLE, LINE, STRENGTHS, Rule, levels
 FILE = "map-journeys.json"
 MOST = 500          # of either kind
 POINTS = {AREA: (3, 200), CIRCLE: (1, 1), LINE: (2, 200)}
-LONGEST = {"name": 80, "place": 120, "notes": 4000}
+LONGEST = {"name": 80, "place": 120, "notes": 4000, "by": 80}
+SHARED = {"by": "", "reuse": True}      # who made it, and whether they let others pass it on
 
 
 @dataclass(frozen=True)
@@ -27,6 +28,8 @@ class Named:
     notes: str = ""
     rules: tuple | None = None      # the hazards as they were, when asked for. None uses today's
     on: bool = True
+    by: str = ""
+    reuse: bool = True
 
     @property
     def trip(self):
@@ -85,12 +88,18 @@ def spot(value, size=2):
     return tuple(number(v, "position") for v in value)
 
 
-def fields(raw, known, what):
-    need(isinstance(raw, dict) and set(raw) == set(known.split()), what)
+def fields(raw, known, what, optional=()):
+    need(isinstance(raw, dict) and set(raw) - set(optional) == set(known.split()), what)
+
+
+def origin(raw):
+    """(by, reuse) of a record. Your own have neither in the file."""
+    need(type(raw.get("reuse", True)) is bool, "permission")
+    return words(raw.get("by", ""), LONGEST["by"], "credit"), raw.get("reuse", True)
 
 
 def hazard(raw):
-    fields(raw, "id name kind continent points radius strength way levels on", "hazard")
+    fields(raw, "id name kind continent points radius strength way levels on", "hazard", SHARED)
     need(raw["kind"] in POINTS, "hazard shape")
     least, most = POINTS[raw["kind"]]
     need(isinstance(raw["points"], list) and least <= len(raw["points"]) <= most, "hazard points")
@@ -104,11 +113,12 @@ def hazard(raw):
         need(isinstance(span, list) and len(span) == 2 and all(type(v) is int for v in span), "level range")
         span = levels(*span)
     return Rule(words(raw["id"], 64), words(raw["name"], LONGEST["name"]), raw["kind"], raw["continent"],
-                tuple(spot(p) for p in raw["points"]), radius, raw["strength"], raw["way"], span, raw["on"])
+                tuple(spot(p) for p in raw["points"]), radius, raw["strength"], raw["way"], span, raw["on"],
+                *origin(raw))
 
 
 def named(raw):
-    fields(raw, "id name start end start_name end_name points roads quest notes rules on", "journey")
+    fields(raw, "id name start end start_name end_name points roads quest notes rules on", "journey", SHARED)
     start, end = spot(raw["start"], 3), spot(raw["end"], 3)
     need(type(start[0]) is int and start[0] == end[0], "journey continent")
     need(isinstance(raw["points"], list) and len(raw["points"]) <= 200, "waypoints")
@@ -120,7 +130,7 @@ def named(raw):
                  words(raw["start_name"], LONGEST["place"]), words(raw["end_name"], LONGEST["place"]),
                  tuple(spot(p) for p in raw["points"]), raw["roads"], raw["quest"],
                  words(raw["notes"], LONGEST["notes"]),
-                 None if rules is None else tuple(map(hazard, rules)), raw["on"])
+                 None if rules is None else tuple(map(hazard, rules)), raw["on"], *origin(raw))
 
 
 def parse(doc):
@@ -137,7 +147,8 @@ def parse(doc):
 def plain(item):
     """Dataclasses and tuples as JSON values."""
     if isinstance(item, (Rule, Named)):
-        return {key: plain(getattr(item, key)) for key in item.__dataclass_fields__}
+        return {key: plain(value) for key in item.__dataclass_fields__
+                if (value := getattr(item, key)) != SHARED.get(key, ...)}
     return [plain(v) for v in item] if isinstance(item, tuple) else item
 
 

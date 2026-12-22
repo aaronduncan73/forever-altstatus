@@ -43,6 +43,8 @@ class Rule:
     way: int = 0            # a line: 1 closes left to right as drawn, -1 right to left, 0 both
     levels: tuple | None = None
     on: bool = True
+    by: str = ""            # who shared it with you
+    reuse: bool = True
 
     def reverse(self):
         return replace(self, way=-self.way)

@@ -397,8 +397,8 @@ def aliases(folders, characters):
     return {s for s in result if isinstance(s, str) and s.strip()}
 
 
-def export(personal, chosen, points, names):
-    """Construct a fresh document. Never serialise a character or an event record."""
+def scrubber(names):
+    """A function that masks local names, email addresses and similar in a piece of text."""
     from urllib.parse import unquote_plus
     import unicodedata
 
@@ -422,6 +422,12 @@ def export(personal, chosen, points, names):
             return private.sub("…", decoded)
         return s
 
+    return scrub
+
+
+def export(personal, chosen, points, names):
+    """Construct a fresh document. Never serialise a character or an event record."""
+    scrub = scrubber(names)
     notes = {}
     for qid in chosen:
         n = entry(personal["notes"][str(qid)])

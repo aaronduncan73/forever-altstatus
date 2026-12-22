@@ -118,6 +118,7 @@ class MainWindow:
         theme.window_chrome(self.app.root)
 
         self.app.child_window = self.child_window
+        self.app.local_names = self.local_names
 
     def _build_help(self):
         tooltip = widgets.Tooltip(self.app.root)
@@ -624,6 +625,13 @@ class MainWindow:
         choice = accounts.restored(self.app.settings, self.app.settings.get("sv_path") or self.app.sv_dir)
         self.finish_exit(choice)
 
+    def local_names(self):
+        """Accounts, characters and realms on this computer, to keep out of anything shared."""
+        folders = list(self.available)
+        if self.app.sv_dir and not any(p == self.app.sv_dir for _, p in folders):
+            folders.append((os.path.basename(os.path.dirname(self.app.sv_dir)), self.app.sv_dir))
+        return questnotes.aliases(folders, self.app.by_name)
+
     def notes_sheet(self, sharing=True):
         from questnotesui import Share, Review, embed
         title = "Share my notes" if sharing else "Import notes"
@@ -633,10 +641,7 @@ class MainWindow:
         self.app.rich_text(text, [(title + "\n", "head")])
         if sharing:
             try:
-                folders = list(self.available)
-                if self.app.sv_dir and not any(p == self.app.sv_dir for _, p in folders):
-                    folders.append((os.path.basename(os.path.dirname(self.app.sv_dir)), self.app.sv_dir))
-                names = questnotes.aliases(folders, self.app.by_name)
+                names = self.local_names()
             except (OSError, ValueError, TypeError, AttributeError):
                 self.app.rich_text(text, [(title + "\n", "head"),
                                  ("Cannot check local names. Check access to SavedVariables.", "dim")])
