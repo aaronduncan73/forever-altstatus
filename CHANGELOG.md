@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Fixed: clicking an item did nothing when its Wowhead tooltip has a sell price, most often on
+  Dungeons > Upgrades. This had been wrong since 1.67.0.
+- Fixed: on Legacy, a zone exploration challenge stopped part way down its list when one of your characters
+  had explored an area.
+- When a click fails, the bottom of the window now says so and the details go in the error log. Before, it
+  failed without a word.
 - Zones: Levelling route is greyed out for a character who has none, instead of opening What next?. Hover
   over it to see why. The routes cover Orc, Troll, Tauren and Undead characters below level 60.
 - Zones: What next? and Levelling route have tooltips that say what each is for.

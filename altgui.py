@@ -26,6 +26,7 @@ saved files each tab reads.
 import os
 import re
 import sys
+import traceback
 from functools import partial
 
 # Beside the scripts, or beside the .exe when built with PyInstaller.
@@ -636,6 +637,15 @@ def _smoke_close(window, marker):
             json.dump({"characters": names, "tabs": tabs}, output)
 
 
+def log_failures(root, say):
+    """A click that fails is logged and said at the bottom of the window, not lost."""
+    def failed(_kind, _error, tb):
+        place = traceback.extract_tb(tb)[-1]
+        errlog.note("%s:%d %s" % (os.path.basename(place.filename), place.lineno, place.name))
+        say("That didn't work. Help > Open the error log has the details.")
+    root.report_callback_exception = failed
+
+
 def launch(sv_dir, session=None):
     try:
         import tkinter as tk
@@ -649,6 +659,7 @@ def launch(sv_dir, session=None):
     root = tk.Tk()
     try:
         window, close = create_window(root, sv_dir, session)
+        log_failures(root, window.say)
         try:
             root.mainloop()
         finally:

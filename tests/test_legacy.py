@@ -272,6 +272,17 @@ class PageTests(unittest.TestCase):
         self.assertTrue(self.page.tree.exists("2"))
         self.assertIn("5 / 5", self.page.score.cget("text"))
 
+    def test_who_has_seen_each_area(self):
+        state = {"listed": {1: True}, "achievements": {1: {"name": "Explore Durotar", "points": 5}},
+                 "explored": {"Ada": {55: True}, "Bram": {56: True}}}
+        self.page.load(legacy.challenges(legacydata.parse(SOURCE), state), state, "Sample")
+        self.settle()
+        self.page.tree.selection_set("1")
+        self.settle()
+        shown = self.page.detail.get("1.0", "end")
+        self.assertRegex(shown, r"Razor Hill.*Seen by Ada")
+        self.assertRegex(shown, r"Town.*Seen by Bram")
+
     def test_no_data_filter_sort_collapse_and_keyboard_link(self):
         page = self.page
         page.load(legacy.challenges(legacydata.parse(SOURCE), {}), {}, "Bundled")

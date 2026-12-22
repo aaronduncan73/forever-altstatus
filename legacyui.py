@@ -335,7 +335,7 @@ class LegacyPage(ttk.Frame):
                 if "x" in p and "y" in p:
                     put("  %.1f, %.1f" % (100*p["x"], 100*p["y"]), "dim")
                 if p["kind"] == "explore":
-                    seen = [legacy.short(name) for name, ids in legacy.table(self.state.get("explored")).items()
+                    seen = [legacy.shown_name(self.state, name) for name, ids in legacy.table(self.state.get("explored")).items()
                             if isinstance(name, str) and legacy.table(ids).get(p["id"]) is True]
                     if seen:
                         put("   Seen by " + ", ".join(sorted(seen)), "done")

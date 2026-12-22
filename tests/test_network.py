@@ -3,8 +3,9 @@ import ast
 import os
 from pathlib import Path
 import tempfile
+import tkinter as tk
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import urllib.request
 
 import altgui
@@ -167,6 +168,17 @@ class Window(Quiet):
             self.assertNotIn("Zelphine", page.call_args.args[0])
             self.assertNotIn("HIDDENACCOUNT", page.call_args.args[0])
             self.assertIn("Questie.lua", page.call_args.args[0])
+        self.launch({}, check)
+
+    def test_a_failed_click_is_said_and_logged(self):
+        def check(ui, saved, folder):
+            root, say = ui.app.root, Mock()
+            before = root.report_callback_exception
+            altgui.log_failures(root, say)
+            tk.Button(root, command=lambda: {}["gone"]).invoke()
+            root.report_callback_exception = before
+            self.assertIn("error log", say.call_args.args[0])
+            self.assertIn("KeyError: 'gone'", Path(errlog.LOG_FILE).read_text())
         self.launch({}, check)
 
 

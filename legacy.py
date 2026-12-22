@@ -142,7 +142,7 @@ def trade_text(text):
     return text + " " + " ".join(skill for title, skill in TRADES.items() if mentions(title, text))
 
 
-def _who(state, name):
+def shown_name(state, name):
     label = altstatus.label(name, state.get("_local"))
     return state.get("_labels", {}).get(label, label)
 
@@ -151,7 +151,7 @@ def attribution(row, criterion, state, people, professions):
     """Return a display label and the names supported by this criterion alone."""
     records = table(table(state.get("credit")).get(row.id))
     credit = table(records.get(criterion.get("index")))
-    by = {_who(state, w): n for w, n in credit.items() if string(w) and number(n)}
+    by = {shown_name(state, w): n for w, n in credit.items() if string(w) and number(n)}
     amount = number(criterion.get("quantity"))
     if by:
         pieces = [f"{w} +{n}" for w, n in sorted(by.items())]
@@ -164,7 +164,7 @@ def attribution(row, criterion, state, people, professions):
     matches = set()
     if kind == 43 or row.group == "Exploration":
         cid = criterion.get("id")
-        matches = {_who(state, w) for w, ids in table(state.get("explored")).items()
+        matches = {shown_name(state, w) for w, ids in table(state.get("explored")).items()
                    if string(w) and cid and table(ids).get(cid) is True and
                    (amount or criterion.get("done"))}
     elif kind == 7 or row.group == "Professions":
@@ -310,7 +310,7 @@ def challenges(data, state, people=None, professions=None, factions=None, instan
             # A supporting sighting belongs in the filter, but never proves
             # completion of a different, account-wide parent criterion.
             areas = {p["id"] for p in row.places if p["kind"] == "explore"}
-            row.contributors.update(_who(state, w) for w, ids in table(state.get("explored")).items()
+            row.contributors.update(shown_name(state, w) for w, ids in table(state.get("explored")).items()
                                     if string(w) and any(table(ids).get(cid) is True for cid in areas))
         if instances:
             for name, raid in instances.items():

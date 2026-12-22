@@ -147,6 +147,17 @@ def price_change(days, span=7):
 _SELL_PRICE = re.compile(r"Sell Price:\s*(\d+(?:\s+\d+)*)")
 
 
+def sell_price(line):
+    """(copper, the words after it) from a tooltip's "Sell Price" line, or None."""
+    match = _SELL_PRICE.search(line) if isinstance(line, str) else None
+    if not match:
+        return None
+    copper = 0
+    for value in match.group(1).split()[-3:]:
+        copper = copper * 100 + int(value)
+    return copper, line[match.end():].strip()
+
+
 def vendor_sell_prices(cache):
     """{itemID: copper} a vendor pays for one, from the "Sell Price" line of
     the Wowhead tooltips in wowhead-cache.json (Forever's own prices; only
@@ -157,15 +168,11 @@ def vendor_sell_prices(cache):
         if not isinstance(entry, dict):
             continue
         for line in entry.get("lines") or ():
-            match = _SELL_PRICE.search(line) if isinstance(line, str) else None
-            if not match:
+            found = sell_price(line)
+            if not found:
                 continue
-            coins = [int(x) for x in match.group(1).split()][-3:]
-            copper = 0
-            for value in coins:
-                copper = copper * 100 + value
             try:
-                out[int(key)] = copper
+                out[int(key)] = found[0]
             except ValueError:
                 pass
             break

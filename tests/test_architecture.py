@@ -1,7 +1,8 @@
 """Keep domain imports independent of the application launchers and UI."""
 import ast
 from graphlib import TopologicalSorter
-from importlib.util import resolve_name
+from importlib import import_module
+from importlib.util import find_spec, resolve_name
 from pathlib import Path
 import unittest
 
@@ -39,6 +40,41 @@ def violations(name, targets):
     else:
         forbidden -= UI_HELPERS
     return {t for t in targets if t.split(".")[0] in forbidden}
+
+
+def imported_modules(tree, package, ours):
+    """{name in this file: module} for each of our modules it imports."""
+    found = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            pairs = [(a.asname or a.name.split(".")[0], a.name if a.asname else a.name.split(".")[0]) for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            base = resolve_name("." * node.level + (node.module or ""), package)
+            pairs = [(a.asname or a.name, base + "." + a.name) for a in node.names]
+        else:
+            continue
+        for local, target in pairs:
+            if target.split(".")[0] in ours and find_spec_or_none(target):
+                found[local] = import_module(target)
+    return found
+
+
+def find_spec_or_none(name):
+    try:
+        return find_spec(name)
+    except ModuleNotFoundError:               # a class or function, not a module
+        return None
+
+
+def missing_names(tree, package, ours):
+    """module.name read where the module has no such name. A local variable or
+    argument with the module's name hides the module, so those are left out."""
+    modules = imported_modules(tree, package, ours)
+    hidden = {n.arg for n in ast.walk(tree) if isinstance(n, ast.arg)}
+    hidden |= {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+    return {f"{n.value.id}.{n.attr}" for n in ast.walk(tree)
+            if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load) and isinstance(n.value, ast.Name)
+            and n.value.id in modules.keys() - hidden and not hasattr(modules[n.value.id], n.attr)}
 
 
 class Architecture(unittest.TestCase):
@@ -94,6 +130,18 @@ class Architecture(unittest.TestCase):
             tree = ast.parse((ROOT / name).read_text(encoding="utf-8"))
             attrs = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
             self.assertFalse(attrs.intersection({"_all", "_hubs", "_travel"}), name)
+
+    def test_names_used_from_our_modules_exist(self):
+        """`module.name` left behind when the name moves fails only when that line runs."""
+        ours = {p.stem for p in ROOT.glob("*.py")} | {PACKAGE.name, UI.name}
+        for path in [*ROOT.glob("*.py"), *PACKAGE.rglob("*.py"), *UI.rglob("*.py")]:
+            package = module_name(path.parent / "__init__.py")
+            tree = ast.parse(path.read_text(encoding="utf-8-sig"))
+            self.assertEqual(missing_names(tree, package, ours), set(), path.name)
+        moved = ast.parse("import altdata\nimport legacy as old\naltdata.gone\nold.table\ndef f(altdata): altdata.x")
+        self.assertEqual(missing_names(moved, "", ours), set())
+        moved = ast.parse("import altdata\naltdata.gone")
+        self.assertEqual(missing_names(moved, "", ours), {"altdata.gone"})
 
     def test_documented_runtime_matches_build(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")

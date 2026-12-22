@@ -51,7 +51,7 @@ def recorded(state, who):
     """The criteria `who` has met, or None when the addon hasn't recorded them."""
     state = legacy.table(state)
     for name, ids in legacy.table(state.get("explored")).items():
-        if isinstance(name, str) and who in (name, legacy._who(state, name)):
+        if isinstance(name, str) and who in (name, legacy.shown_name(state, name)):
             return {cid for cid, done in legacy.table(ids).items() if done is True}
     return None
 

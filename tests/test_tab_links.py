@@ -231,6 +231,43 @@ class LinkWindow(InstanceWindow):
         return found + [c for child in widget.winfo_children() for c in self.canvases(child)]
 
 
+class UpgradeClickTests(LinkWindow):
+    """Dungeons > Upgrades, with items whose Wowhead tooltips have been fetched."""
+
+    def click(self, ui, table, row):
+        tree = table.tree
+        tree.see(row)
+        ui.app.root.update()
+        x, y, _w, _h = tree.bbox(row)
+        for event in ("<Button-1>", "<ButtonRelease-1>"):
+            tree.event_generate(event, x=x + 20, y=y + 5)
+        ui.app.root.update()
+
+    def test_a_click_opens_the_item_beside_what_is_worn(self):
+        def check(ui, tab):
+            app, d = ui.app, ui.dungeons
+            app.equipment["Ada"] = {"slots": {1: dict(item_id=5002, name="Cap", quality=1, enchant=None)}}
+            app.links.open_dungeon(CELLAR, who="Ada", page="upgrades")
+            end = time.monotonic() + 20
+            while d.checking(CELLAR) and time.monotonic() < end:      # its own answer: nothing here
+                app.root.update()
+            d.dj_scored[CELLAR] = {"Ada": {5001: {1: upgrade(5001, "Head", 1, 12.0, DROP)}}}
+            d.dj_fits[CELLAR] = {"Ada": {5001: 12.0}}
+            d.dungeon_state["dirty"] = True
+            d.fill_dungeons(True, requested=CELLAR)
+            app.root.update()
+            app.close_drawer()
+            app.art["cache"] = {
+                "5001": {"name": "Hood", "quality": 2, "lines": ["Hood", "Head", "Durability 30 / 30Sell Price: 1 64"]},
+                "5002": {"name": "Cap", "quality": 1, "lines": ["Cap", "Sell Price: 2 3 4Dropped by a rat"]}}
+            self.click(ui, d.dj_up, d.dj_up.tree.get_children()[0])
+            self.assertTrue(app.nav["open"])
+            shown = ui.details.drawer_text.get("1.0", "end")
+            for words in ("Sell price: 1s 64c", "Worn now", "Dropped by a rat", "Comparison"):
+                self.assertIn(words, shown)
+        self.linked(check)
+
+
 class InlineThread:
     def __init__(self, target, args=(), kwargs=None, **_options):
         self.start = lambda: target(*args, **(kwargs or {}))
