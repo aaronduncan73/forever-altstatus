@@ -9,8 +9,19 @@ import worldmap
 
 ROOT = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent / "data/zoneborders"
 FIRST = 1400            # the pictures store map ID minus this
+NEW = {2482: 200, 2521: 201, 2548: 202, 2652: 203}      # Forever's own zones, whose IDs don't fit
+_STORED = {value: mid for mid, value in NEW.items()}
 SOFT = 2                # rounds the outlines' corners, in stored pixels
 INK = "#3b2612"
+
+
+def stored(mid):
+    """The pixel value for a zone's map ID."""
+    return NEW.get(mid) or mid - FIRST
+
+
+def map_id(value):
+    return _STORED.get(value) or value + FIRST
 
 
 @lru_cache(maxsize=4)
@@ -32,7 +43,7 @@ def owner(continent, north, west):
     _, s, e, n, w = worldmap.extent(continent)
     x, y = int((w - west) * owners.width / (w - e)), int((n - north) * owners.height / (n - s))
     value = owners.getpixel((x, y)) if 0 <= x < owners.width and 0 <= y < owners.height else 0
-    return FIRST + value if value else None
+    return map_id(value) if value else None
 
 
 def _shares(bounds, size):
@@ -53,7 +64,7 @@ def _shares(bounds, size):
         if value and count:
             mask = part.point([255 if i == value else 0 for i in range(256)])
             mask = mask.filter(ImageFilter.GaussianBlur(SOFT))
-            yield FIRST + value, mask.transform(size, Image.Transform.EXTENT, extent, Image.Resampling.BICUBIC)
+            yield map_id(value), mask.transform(size, Image.Transform.EXTENT, extent, Image.Resampling.BICUBIC)
 
 
 def footprints(bounds, size):

@@ -1,6 +1,6 @@
 """Rebuild data/zoneborders from the bundled OpenMap outlines. `--check` compares only.
 
-Each pixel holds the zone (map ID minus 1400) whose artwork belongs there. Explore's
+Each pixel holds the zone (map ID minus 1400, or its number in zoneborders.NEW) whose artwork belongs there. Explore's
 subzone outlines come first. Ground between them, and nearby sea, goes to the nearest
 zone whose own map covers it. Capitals keep their own maps, so they are left out here.
 """
@@ -77,7 +77,7 @@ def build(continent):
         spread(owners, size, boxes)
     leftovers(owners, size, boxes)
     image = Image.new("L", size)
-    image.putdata([mid and mid-zoneborders.FIRST for mid in owners])
+    image.putdata([mid and zoneborders.stored(mid) for mid in owners])
     return image
 
 

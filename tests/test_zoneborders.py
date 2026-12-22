@@ -12,6 +12,7 @@ import mapview
 import maplayers
 import outdoor
 import travel
+import worldmap
 import zoneart
 import zoneborders
 from forever_altstatus.maps import geometry
@@ -99,6 +100,14 @@ class Territory(unittest.TestCase):
         self.assertNotEqual(lines.tobytes(), plain.tobytes())
         self.assertEqual(at(lines, lines.info["bounds"], KARAZHAN), at(plain, plain.info["bounds"], KARAZHAN))
         self.assertIn("borders", maplayers.layers({}, "outdoor"))
+
+    def test_forever_zones_own_their_ground(self):
+        for map_id in outdoor.ZONES:
+            if map_id in worldmap.CITIES or outdoor.ZONES[map_id][1][0] not in (0, 1):
+                continue
+            held = {zoneborders.owner(*travel.to_world(map_id, x / 10, y / 10)) for x in range(1, 10) for y in range(1, 10)}
+            self.assertIn(map_id, held)
+            self.assertLessEqual(held - {None}, set(outdoor.ZONES))
 
     def test_an_unknown_continent_has_no_borders(self):
         self.assertEqual(zoneborders.footprints((7, 0, 0, 10, 10), (20, 20)), [])

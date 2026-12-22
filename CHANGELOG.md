@@ -7,6 +7,8 @@
 - Quests: if you have Questie, its quest data is still used first. It also knows quest texts, who sells an
   item, and monster levels, which the bundled data doesn't. Quest times still come from Questie's journey.
 - Setup check: What next and Upgrades no longer ask you to install QuestieDB.
+- Maps: in the Game style, Mount Hyjal, Riverglades and Shen'dralas now show their own map when you look at a
+  zone beside them. Mount Hyjal was a blank red patch on Winterspring's map.
 - Walks: the companion addon can record a walk. Type /fas walk start, walk, then /fas walk stop. Pause
   and resume leave a part out, and discard forgets it. Flights, boats, teleports and loading screens
   are left out by themselves. Nothing is recorded unless you ask.
