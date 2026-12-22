@@ -2,6 +2,7 @@
 from dataclasses import replace
 from pathlib import Path
 import errlog
+import exploration
 import gamemaps
 import gathering
 import instanceref
@@ -282,7 +283,7 @@ class OutdoorView:
         skills = self.tab.app.prof_rows.get(self.fp_who) if self.fp_who in self.tab.app.by_name else None
         self.kinds = gathering.selection(self.tab.app.settings, "outdoor", skills, gathering.available(saved))
         self.enabled = maplayers.layers(self.tab.app.settings, "outdoor", self.kinds)
-        self.pins = self.tab.chart_characters(self.enabled)
+        self.pins, self.unexplored = self.tab.chart_characters(self.enabled), self.left_to_explore()
         self.features = maplayers.notes(self.tab.app.quest_book, self.map_id) if "notes" in self.enabled else ()
         if "gathering" in self.enabled:
             nodes = tuple(gathering.features(self.map_id, saved, skills, self.kinds))
@@ -317,6 +318,17 @@ class OutdoorView:
             self.tab.request_map(lambda maps: self.render(request, maps), map_loaded, self.request.visit)
         else:
             self.fallback()
+
+    def left_to_explore(self):
+        """The areas to shade for the character shown, with a line that says how many are done."""
+        who = self.fp_who
+        if "unexplored" not in self.enabled or not self.om or who not in self.tab.app.by_name:
+            return frozenset()
+        left = exploration.unexplored(self.om, self.tab.app.legacy_of(who), who)
+        line = exploration.summary(self.om, self.map_id, left, who)
+        if line:
+            self.parts.append((line + "\n", "dim"))
+        return left or frozenset()
 
     def walk_edit(self):
         """The walk to the destination, when it follows known paths and is drawn here."""
@@ -426,7 +438,7 @@ class OutdoorView:
         return ZoneRequest(self.map_id, self.width, self.style, frozenset(self.enabled), self.goal, name,
                            self.target, self.journey, self.side,
                            None if self.known is None else frozenset(self.known), self.pins, tuple(self.features),
-                           trace=self.walk is None)
+                           self.unexplored, trace=self.walk is None)
 
     def render(self, request, maps=None):
         return zoneart.draw(request, zoneart.Sources(self.addons, self.om, maps, self.tab.artwork))

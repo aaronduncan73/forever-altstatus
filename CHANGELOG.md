@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Maps: outdoor maps grey out the areas the character hasn't explored, and a line above the map says how
+  many they have, such as 7 of 12, and names the last few. It uses what the companion addon records.
+  Turn it off with Layers > Unexplored areas.
 - Maps: Share, in Saved journeys, puts the journeys and hazards you tick in a file for another
   player. You read exactly what will be sent first. Your account, character and realm names are taken
   out. You can add a credit, and choose whether others may share it on.

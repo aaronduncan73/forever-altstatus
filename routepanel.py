@@ -50,6 +50,7 @@ class RoutePanel:
         self.app.rank_planner = self.rank_planner
         self.app.recorded_origin = self.recorded_origin
         self.app.traveller = self.traveller
+        self.app.legacy_of = self.legacy_of
         self.app.weapon_hint = self.weapon_hint
         self.app.where_is = self.where_is
 
@@ -59,6 +60,13 @@ class RoutePanel:
                                if i["character"] == who and i["where"] == "bags"},
                     engineering=self.app.prof_rows.get(who, {}).get("Engineering", (0, 0))[0],
                     flier=self.flier(who, row))
+
+    def legacy_of(self, who):
+        """The saved Legacy record of this character's account."""
+        if not self.app.combined:
+            return self.app.legacy_state
+        account = (self.app.by_name.get(who) or {}).get("account")
+        return (self.app.loaded.get("legacies") or {}).get(account)
 
     def flier(self, who, row):
         """Whether this character bought Frequent Flier. None when their Legacy points weren't recorded."""

@@ -12,6 +12,7 @@ import sys
 from typing import Callable, NamedTuple
 
 import errlog
+import exploration
 import journal
 import maplayers
 import outdoor
@@ -197,6 +198,8 @@ def paint(request, om, art, walk):
     goal = None if request.goal_layer and not request.shows(request.goal_layer) else request.goal
     canvas = landmarks.ZoneMap(art.image, art.bounds, art.style, travel._font,
                                walk if request.shows("route") else None, travel.yards)
+    if request.unexplored and request.shows("unexplored"):
+        exploration.shade(canvas.image, art.bounds, om, request.unexplored)
     if request.shows("borders"):
         zoneborders.draw(canvas.image, art.bounds)
     if request.trace:

@@ -434,7 +434,8 @@ Existing choices stay in effect. Change **Outdoor maps** and **Dungeon maps**
 independently in **View > Settings**. The Map selector on an instance overrides
 the general preference, even when you select the picture shown while Game loads.
 
-Outdoor maps include unexplored areas. A walk beyond the zone adds room around
+Outdoor maps show the whole zone. Areas the character hasn't explored are greyed out, once the
+companion addon has recorded that character. Turn it off with **Layers > Unexplored areas**. A walk beyond the zone adds room around
 the start, bends and entrance. Each zone's own map fills that zone up to its border,
 so a place looks the same from either side. A capital's map appears when the journey
 starts or ends there. Clean fills gaps and takes over if the destination cannot be read.
@@ -595,6 +596,7 @@ builds them.
 | `data/` | Bundled map data from OpenMap (MIT): flight points, boats and places (`openmap`), terrain tiles (`terrain`) the coastline (`landmask`) and which zone owns each spot (`zoneborders`); the Atlas Team's dungeon maps (`atlasmaps`, GPL); and reputation rewards and class trainers from VoidQuest (`voidquest`, GPL); and herb and ore spots from VoidGather (`voidgather`, MIT). `tools/` rebuilds them. |
 | `travel.py` | Directions to an entrance (flights, boats, the walk in over the Dungeon Journal's walking network) and the labelled outdoor map. |
 | `zoneborders.py` | Which zone each spot belongs to, for map joins and border lines. |
+| `exploration.py` | Which named areas a character has explored, and the shade over the rest. |
 | `zoneart.py` | Where each outdoor map style gets its picture, and the layers drawn on it. |
 | `forever_altstatus/`, `forever_ui/` | The rules behind the tabs (no window code), and window pieces the tabs share. See [MAINTAINABILITY.md](MAINTAINABILITY.md). |
 | `dungeonshare.py` | Strategy export and import, and named routes. |

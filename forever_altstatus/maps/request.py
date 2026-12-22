@@ -54,6 +54,7 @@ class ZoneRequest:
     known: frozenset | None = None      # learned flight points, None when unrecorded
     pins: tuple = ()
     features: tuple = ()
+    unexplored: frozenset = frozenset()     # (map ID, area name) to shade
     trace: bool = True                  # False when the window draws the walk itself
 
     def shows(self, layer):
