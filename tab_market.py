@@ -7,6 +7,8 @@ import theme
 from forever_altstatus.market import profit as economics
 import tkinter as tk
 from collections import defaultdict
+from functools import partial
+import itemsources
 from tkinter import ttk
 import altgui
 
@@ -49,9 +51,13 @@ class MarketTab(MarketChart):
     def market_menu(self, iid):
         if iid not in self.market_rows:
             return []
-        item = self.market_rows[iid][0]
+        item, craft = self.market_rows[iid]
+        makers = [(f"{who}'s {craft['profession']} recipes", partial(
+            self.app.item_links.profession, who, craft["profession"], item))
+            for who, _colour in craft["makers"][:4]] if craft else []
         return [("Item details", lambda: (self.app.nav["stack"].clear(),
                                           self.open_market_item(*self.market_rows[iid]))),
+                *makers,
                 ("Look it up on wow-forever.gg", self.wowhead_link(altgui.FOREVER_GG_ITEM, item)),
                 ("Open on Wowhead", self.wowhead_link(altgui.WOWHEAD_ITEM_PAGE, item))]
 
@@ -256,8 +262,6 @@ class MarketTab(MarketChart):
         # stand, drops, chests, quests): read once, the first time it's wanted.
         self.recipe_places = {"db": None, "zones": {}, "tried": False, "cache": {}}
 
-        self.FACTION_WORD = {"A": "Alliance", "H": "Horde"}
-
         self.SELLING_ORDER = {"yes": 3, "slowly": 2, "no sign": 1}
         self.SELLING_WORDS = {"yes": "listings move", "slowly": "some movement",
                          "no sign": "no movement"}
@@ -436,69 +440,35 @@ class MarketTab(MarketChart):
         return result
 
     def find_where(self, item_id):
+        kind, lines = self.item_sources(item_id)
+        return kind, [itemsources.text(line) for line in lines]
+
+    def source_lines(self, item_id):
+        try:
+            return self.item_sources(item_id)[1]
+        except Exception:                 # odd data in Questie: just say nothing
+            errlog.note()
+            return []
+
+    def item_sources(self, item_id):
         db, zones = self.questie_db()
-        kind, lines = None, []
-        if db is not None:
-            found = db.item_sources(item_id)
+        if db is None:
+            return None, []
+        horde = [(self.app.by_name.get(w) or {}).get("race") in gearplan.HORDE_RACES for w in self.app.visible()]
+        side = "H" if horde and sum(horde) * 2 > len(horde) else "A"
+        return itemsources.Sources(db, zones, side).find(item_id)
 
-            def place(npc_id):
-                spots = []
-                for zone, x, y in db.npc_places(npc_id):
-                    name = zones.get(zone, "")
-                    if name and x is not None:
-                        name += " %.1f, %.1f" % (x, y)
-                    if name:
-                        spots.append(name)
-                return "; ".join(spots)
-
-            def npc_text(npc_id, where=True):
-                npc = db.npc(npc_id)
-                text = npc.get(1) or "NPC %d" % npc_id
-                side = self.FACTION_WORD.get(npc.get(13))
-                if side:
-                    text += " (%s)" % side
-                spot = place(npc_id) if where else ""
-                return text + (", " + spot if spot else "")
-
-            def few(names, most=3):
-                names = list(dict.fromkeys(names))
-                more = len(names) - most
-                return ", ".join(names[:most]) + (" and %d more" % more if more > 0 else "")
-
-            if found.get("vendors"):
-                kind = "vendor"
-                # Vendors your characters' side can use come first.
-                horde = [(self.app.by_name.get(w) or {}).get("race") in gearplan.HORDE_RACES
-                         for w in self.app.visible()]
-                side = "H" if horde and sum(horde) * 2 > len(horde) else "A"
-                vendors = sorted(found["vendors"],
-                                 key=lambda n: side not in (db.npc(n).get(13) or side))
-                lines += ["Sold by " + npc_text(n) for n in vendors[:4]]
-                if len(found["vendors"]) > 4:
-                    lines.append("  and %d more vendors" % (len(found["vendors"]) - 4))
-            if found.get("quests"):
-                kind = kind or "quest"
-                for quest_id in found["quests"][:3]:
-                    quest = db.quest(quest_id) or {}
-                    text = "Reward from the quest %s" % (quest.get("name") or quest_id)
-                    if quest.get("level"):
-                        text += " (level %d)" % quest["level"]
-                    start = db.starters(quest_id)
-                    givers = start[0] if isinstance(start, list) and start and \
-                        isinstance(start[0], list) else []
-                    if givers:
-                        text += ", from " + npc_text(givers[0])
-                    lines.append(text)
-            if found.get("drops"):
-                kind = kind or "drop"
-                drops = found["drops"]
-                lines.append("Drops from " + (npc_text(drops[0]) if len(drops) == 1 else
-                                              few([npc_text(n, False) for n in drops])))
-            if found.get("objects"):
-                kind = kind or "object"
-                lines.append("Found in " + few(
-                    [db.object_name(o) or "object %d" % o for o in found["objects"]]))
-        return kind, lines
+    def reveal(self, item_id):
+        """Select the item's row, leaving the view and filters alone. Its chart shows either way."""
+        self.notebook.select(self.market_frame)
+        iid = next((i for i, (item, _craft) in self.market_rows.items() if item == item_id), None)
+        if iid:
+            self.market_tab.tree.selection_set(iid)
+            self.market_tab.tree.focus(iid)
+            self.market_tab.tree.see(iid)
+        else:
+            self.app.say("%s isn't in this Market list. Its price chart is shown." % self.any_name(item_id))
+        self.show_chart(item_id, self.market_rows[iid][1] if iid else None)
 
     def learn_text(self, row):
         source = row.get("source") or ""

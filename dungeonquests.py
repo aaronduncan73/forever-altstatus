@@ -286,16 +286,7 @@ class DungeonQuests:
             parts.append(("View prerequisites and lead-in\n", "", ("call", jump_to_requirements)))
         if q["objective"]:
             parts.append(("\n" + q["objective"] + "\n", ""))
-        if q["pickup"]:
-            parts.append(("\nPick it up: ", "sub"))
-            parts.append((q["pickup"] + "\n", ""))
-        if q["turnin"]:
-            parts.append(("Hand it in: ", "sub"))
-            parts.append((q["turnin"] + "\n", ""))
-        if q["note"]:
-            parts.append(("\n" + q["note"] + "\n", "dim"))
-        if q["warning"]:
-            parts.append((q["warning"] + "\n", "bad"))
+        self._quest_places(q, parts, zx)
         self._quest_rewards(q, parts, e)
 
         people = self.dj_people()
@@ -324,6 +315,32 @@ class DungeonQuests:
             if chain:
                 parts += chain
         self.app.rich_text(self.dj_quest_text, parts)
+
+    def _quest_places(self, q, parts, zx):
+        """Where to pick it up and hand it in, then the journal's notes."""
+        if q["pickup"]:
+            parts.append(("\nPick it up: ", "sub"))
+            parts.append((q["pickup"] + "\n", ""))
+        if q["turnin"]:
+            parts.append(("Hand it in: ", "sub"))
+            parts.append((q["turnin"] + "\n", ""))
+        parts += self._people_on_map(q["id"], zx)
+        if q["note"]:
+            parts.append(("\n" + q["note"] + "\n", "dim"))
+        if q["warning"]:
+            parts.append((q["warning"] + "\n", "bad"))
+
+    def _people_on_map(self, qid, zx):
+        """Who starts and ends the quest, each linked to where they stand."""
+        details = ((zx.db.quest_details(qid) if zx else None) or {})
+        parts = []
+        for role, key, note in (("start", "starts", "start"), ("end", "ends", "hand in")):
+            for person in details.get(key, ())[:2]:
+                link = self.app.person_link(zx, person, self.dj_people()[0] if self.dj_people() else None, role)
+                if link:
+                    parts += [(", " if parts else "On the map: ", "" if parts else "sub"),
+                              (person[2], "", link), (" (%s)" % note, "dim")]
+        return parts + [("\n", "")] if parts else []
 
     def dj_quest_picked(self, iid):
         if iid in self.dj_quest_rows:

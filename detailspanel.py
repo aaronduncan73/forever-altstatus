@@ -155,6 +155,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.app.profession_trainers = self.profession_trainers
         self.app.quest_book = self.quest_book
         self.app.quest_chain = self.quest_chain
+        self.app.person_link = self.person_link
         self.app.quest_log_parts = self.quest_log_parts
         self.app.rich_text = self.rich_text
         self.app.service_line = self.service_line
@@ -660,24 +661,22 @@ class DetailsPanel(QuestDetails, TrainerDetails):
     def item_research(self, item_id):
         """Parts for the item panel: who holds it, how it's found, and goals."""
         parts = []
-        held = defaultdict(lambda: defaultdict(int))
-        for r in self.app.items:
-            if r.get("id") == item_id:
-                held[r["character"]][r["where"]] += r["count"]
+        links = self.app.item_links
+        held = links.held(item_id)
         if held:
             parts.append(("\nHeld by\n", "sub"))
-            for who in sorted(held):
-                parts.append((who, "", ("char", who)))
-                parts.append((": %s\n" % ", ".join(
-                    "%d in %s" % (n, where) for where, n in held[who].items()), ""))
-        try:
-            _kind, where_lines = self.app.item_where(item_id)
-        except Exception:
-            errlog.note()
-            where_lines = []
-        if where_lines:
+        for who, places in held:
+            parts += [(who, "", ("char", who)), (": ", "")]
+            for n, (where, count) in enumerate(places.items()):
+                words = "%d in %s" % (count, where)
+                parts += [(", " if n else "", ""), (words, "", ("call", partial(links.bags, who, item_id, where)))
+                          if who in self.app.visible() else (words, "")]
+            parts.append(("\n", ""))
+        parts += links.price(item_id) + links.makers(item_id)
+        sources = links.sources(item_id)
+        if sources:
             parts.append((f"\nHow to get it ({questiedb.source(self.app.questie_db()[0])})\n", "sub"))
-            parts += [(line + "\n", "") for line in where_lines[:6]]
+            parts += sources
         goals = [g for g in self.goal_list() if g["item"] == item_id]
         parts.append(("\nGoal\n", "sub"))
         for g in goals:

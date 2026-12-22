@@ -354,7 +354,8 @@ class BagsTab:
     def show_bags(self, who):
         """Publish a character choice across tabs."""
         self.app.choose_character(who)
-        self.bag_state.pop("jump", None)
+        for key in ("jump", "found", "found_y"):
+            self.bag_state.pop(key, None)
         if self.bag_state["who"] != who:
             self.inv_canvas.yview_moveto(0)
         self.bag_state["who"] = who
@@ -370,9 +371,18 @@ class BagsTab:
         else:
             self.inv_canvas.yview_moveto(0)
 
+    def find_item(self, who, item_id, place):
+        """Frame every stack of an item, and scroll to it in the bags, bank or mail."""
+        self.notebook.select(self.bag_frame)
+        self.show_bags(who)
+        self.bag_state.update(found=item_id, place=place, jump=who)
+        self.draw_inventory()
+        self.app.callbacks.after_idle(self.scroll_mail)
+
     def scroll_mail(self):
         if self.bag_state.get("jump") and self.bag_state["jump"] == self.bag_state["who"] and self.inv_canvas.winfo_ismapped():
-            self.inv_canvas.yview_moveto(self.bag_state["mail_y"] / self.bag_state["height"])
+            y = self.bag_state["mail_y"] if self.bag_state.get("found_y") is None else self.bag_state["found_y"]
+            self.inv_canvas.yview_moveto(y / self.bag_state["height"])
 
     def manual_scroll(self, *args):
         self.bag_state.pop("jump", None)
@@ -399,6 +409,8 @@ class BagsTab:
         m = tk.Menu(self.inv_canvas, tearoff=False)
         m.add_command(label="Item details", command=lambda: (
             self.app.nav["stack"].clear(), self.app.open_item(item_id)))
+        if item_id in self.app.market:
+            m.add_command(label="Show in Market", command=lambda: self.app.item_links.market(item_id))
         m.add_command(label="Open on Wowhead", command=lambda: self.app.open_link(
             ("url", altgui.WOWHEAD_ITEM_PAGE % item_id)))
         m.tk_popup(event.x_root, event.y_root)
@@ -487,10 +499,19 @@ class BagsTab:
                           fill=colour if match else theme.FAINT, font=theme.font(-1, True))
         if item:
             self._item_lines(lines, s)
+        self._frame_found(c, x, y, item)
         if not match:
             c.create_rectangle(x, y, x + self.SLOT_PX, y + self.SLOT_PX,
                                fill="#000000", stipple="gray75", outline="")
         self.hit_box(c, x, y, self.SLOT_PX, self.SLOT_PX, item, lines, QUALITY.get(s["quality"], "#ffffff"))
+
+    def _frame_found(self, c, x, y, item):
+        """Frame the item a link asked for, and note where its first stack in that place is."""
+        if not item or item != self.bag_state.get("found"):
+            return
+        c.create_rectangle(x - 1, y - 1, x + self.SLOT_PX + 1, y + self.SLOT_PX + 1, outline=theme.GOLD, width=3)
+        if self.bag_state["place"] == self.drawing and self.bag_state["found_y"] is None:
+            self.bag_state["found_y"] = max(0, y - self.SLOT_PX)
 
     def _item_lines(self, lines, s):
         item = s["id"]
@@ -511,6 +532,7 @@ class BagsTab:
         return (not s["id"], -(s["quality"] or 0), s["name"].lower(), -s["count"])
 
     def mail_panel(self, c, x, y, width, cells, letters):
+        self.drawing = "mail"
         cash = sum(s["money"] for s in letters or ())
         title = "Mail" if cells is None else "Mail · %d letter%s" % (len(cells), "" if len(cells) == 1 else "s")
         c.create_text(x + 10, y + 14, text=title, anchor="w", fill="#ffffff", font=theme.font(1, True))
@@ -547,6 +569,7 @@ class BagsTab:
 
     def bag_panel(self, c, x0, y0, title, holders, contents, columns, money_text=None):
         """Draw one Baganator panel; returns its (width, height)."""
+        self.drawing = title.lower()
         needle = self.bag_query.get().strip().lower()
         if self.bag_sorted.get():
             # One packed grid: best quality first, then by name, empties last.
@@ -624,7 +647,7 @@ class BagsTab:
         self.app.hide_tip()
         who = self.bag_state["who"]
         room = max(210, c.winfo_width() - 8)
-        self.bag_state["width"] = c.winfo_width()
+        self.bag_state.update(width=c.winfo_width(), found_y=None)
         self.bag_worth.configure(wraplength=room - 12)
         if not who:
             self.bag_worth.configure(text="")

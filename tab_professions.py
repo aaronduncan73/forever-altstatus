@@ -63,9 +63,25 @@ class ProfessionsTab:
     def open_recipe(self, iid):
         if iid not in self.recipe_rows:
             return
-        r, who, prof = self.recipe_rows[iid]
+        self.show_recipe(*self.recipe_rows[iid])
+
+    def pick(self, who, prof):
+        """Show one character's recipes for one profession."""
+        if who:
+            self.picked_prof.update(who=who, prof=prof)
+            self.show_recipes()
+            self.plan_sync()
+
+    def select_recipe(self, item_id):
+        iid = next((i for i, (r, *_) in self.recipe_rows.items() if item_id and r["item"] == item_id), None)
+        if iid:
+            self.recipe_tab.tree.selection_set(iid)
+            self.recipe_tab.tree.focus(iid)
+            self.recipe_tab.tree.see(iid)
+
+    def show_recipe(self, r, who, prof):
         text = self.app.detail_window(("recipe", who, prof, r["name"]), r["name"],
-                             lambda: self.open_recipe(iid))
+                             lambda: self.show_recipe(r, who, prof))
         if text is None:
             return
         colour = r["colour"]
@@ -87,6 +103,7 @@ class ProfessionsTab:
             parts.append(("%s can make %d now (bags and bank)\n" % (who, r["can_make"]),
                           "gain" if r["can_make"] else "dim"))
         self.add_reagents(parts, r)
+        parts += self.app.item_links.recipe_value(who, prof, r)
         if r["item"]:
             parts += [("\n", ""), ("Open what it makes on Wowhead", "",
                                    ("url", altgui.WOWHEAD_ITEM_PAGE % r["item"]))]

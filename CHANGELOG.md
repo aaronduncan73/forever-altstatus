@@ -1,5 +1,20 @@
 # What's new
 
+## Unreleased
+
+- Links: an item's window now shows its usual auction price and who can make it. It links to the Market,
+  to each maker's recipe, and to the bags, bank or mail that hold it, with the item framed in gold.
+- Links: under How to get it, sellers and quest givers open the map, quests open their window, and a
+  dungeon enemy opens its dungeon.
+- Links: a recipe shows what it sells for and its profit, with links to the Market and to that
+  character's recipes. On the Market tab, who makes something opens their recipes.
+- Links: a character's summary and right-click menu now lead to Dungeons, Professions and Reputation too.
+- Links: on Dungeons > Quests, who starts and ends a quest opens the map.
+- Links: right-click an item on the Items tab, or in Bags & Mail, for Show in Market. The Items tab also
+  has Show in Bags & Mail.
+- Links: all of these have a Back button, and none of them change your filters.
+- Search: a recipe opens the recipe of a character who knows it, not just the item it makes.
+
 ## 1.76.0
 
 - Links: dungeon and raid names now open the dungeon. That includes Equipment's Upgrades and Where to go,

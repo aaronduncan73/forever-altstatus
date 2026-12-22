@@ -128,8 +128,7 @@ class SearchBar:
             made_names[spell] = rec
             recipe_rows.append((spell, name))
         section("Recipes", finder.rank(query, recipe_rows, 15),
-                lambda r: [(r[1], "", ("item", made_names[r[0]]["item"]))
-                           if made_names[r[0]].get("item") else (r[1], ""),
+                lambda r: [self._recipe_link(r[1], r[0], made_names[r[0]].get("item")),
                            ("  %s %s, %s (spell %d)" % (
                                made_names[r[0]].get("profession") or "",
                                made_names[r[0]].get("skill") or "?",
@@ -149,6 +148,13 @@ class SearchBar:
         if not found_any:
             parts.append(("Nothing found for '%s'.\n" % query.strip(), "dim"))
         self.app.rich_text(text, parts)
+
+    def _recipe_link(self, name, spell, item_id):
+        """The recipe of someone who knows it, else what it makes."""
+        known = self.app.item_links.recipes(item_id, spell)
+        if known:
+            return name, "", ("call", partial(self.app.item_links.recipe, *known[0]))
+        return (name, "", ("item", item_id)) if item_id else (name, "")
 
     def run_search(self, _event=None):
         if self.quests_needed() and self.app.planner.get("obj") is None and gearplan:

@@ -186,6 +186,7 @@ class MainWindow:
         from tab_items import ItemsTab
         from tab_market import MarketTab
         from tab_legacy import LegacyTab
+        from itemlinks import ItemLinks
         from tablinks import TabLinks
 
         self.characters = CharactersTab(self.app, self.notebook)
@@ -214,6 +215,7 @@ class MainWindow:
         self.legacy.build()
 
         self.app.links = TabLinks(self.app, self.notebook, self.details, self.dungeons, self.zones)
+        self.app.item_links = ItemLinks(self.app, self)
         nav = Navigation(self.app, self.notebook)
         for tab in (self.characters, self.equipment, self.zones, self.dungeons, self.professions,
                     self.reputation, self.bags, self.items, self.market, self.legacy):

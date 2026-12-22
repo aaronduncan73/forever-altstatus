@@ -26,7 +26,14 @@ class ItemsTab:
         item = self.item_rows.get(iid)
         if not item:
             return []
-        return [("Item details", lambda: self.app.open_item(item)),
+        who, places = self.items_tab.tree.set(iid, "Character"), self.items_tab.tree.set(iid, "Where")
+        more = []
+        if who in self.app.by_name:         # a grouped row can name several
+            more.append(("Show in " + self.app.bag_label, lambda: self.app.item_links.bags(
+                who, item, places.split(", ")[0])))
+        if item in self.app.market:
+            more.append(("Show in Market", lambda: self.app.item_links.market(item)))
+        return [("Item details", lambda: self.app.open_item(item)), *more,
                 ("Open on Wowhead", self.wowhead_link(altgui.WOWHEAD_ITEM_PAGE, item))]
 
     def build(self):

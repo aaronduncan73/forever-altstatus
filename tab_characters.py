@@ -41,9 +41,7 @@ class CharactersTab:
         who = self.chars_tab.tree.set(iid, "Character")
         return [("Summary and quest log", lambda: (self.app.nav["stack"].clear(),
                                                     self.open_character(who))),
-                ("Equipment and upgrades", lambda: self.app.commands.run("tab:Equipment", who)),
-                ("Best zones to quest", lambda: self.app.go_zones(who)),
-                (self.app.bag_label, lambda: self.app.open_baganator(who))]
+                *self.app.item_links.tabs(who)]
 
     def character_keyed(self, _event):
         iid = self.chars_tab.tree.focus()
@@ -358,9 +356,7 @@ class CharactersTab:
 
         parts.append(("\nQuest log (%d)\n" % len(self.app.quest_logs.get(name) or ()), "sub"))
         parts += self.app.quest_log_parts(name)
-        parts += [("\n", ""), ("Equipment", "", ("equip", name)), ("   ·   ", "dim"),
-                  ("Zones", "", ("zones", name)), ("   ·   ", "dim"),
-                  (self.app.bag_label, "", ("bags", name))]
+        parts += self.app.item_links.foot(name)
         self.app.rich_text(text, parts)
         if history:
             self.app.keep_widget(levelling.grid(text, f"{table_line}.0", levelling.detail(history)))
@@ -382,8 +378,8 @@ class CharactersTab:
             parts.append(("\nProfessions\n", "sub"))
             for profession, (rank, maximum) in sorted(
                     profs.items(), key=lambda t: (t[0] in SECONDARY, t[0])):
-                parts.append(("\t%s %s" % (profession, "%d/%d" % (rank, maximum)
-                                            if maximum else rank), ""))
+                parts += [("\t", ""), (profession, "", ("call", partial(self.app.item_links.profession, name, profession))),
+                          (" %d/%d" % (rank, maximum) if maximum else " %s" % rank, "")]
                 step = next_rank(profession, rank, maximum, row["level"])
                 if step:
                     parts.append(("  " + step[1].split(": ", 1)[1],

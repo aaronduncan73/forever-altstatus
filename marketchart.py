@@ -1,4 +1,6 @@
 """Market chart for the MarketTab controller."""
+from functools import partial
+
 import altdata
 from forever_altstatus.professions.recipes import colour_at
 from forever_altstatus.market import prices as market_prices
@@ -238,8 +240,14 @@ class MarketChart:
             else:
                 parts.append(("\n", ""))
             parts.append(("\n", ""))
+            makers = {who for who, _colour in craft["makers"]}
             for line in self.profession_lines(craft):
-                parts.append((line + "\n", "sub" if line == craft["profession"] else ""))
+                who = line.split("  ")[0]
+                if who in makers:
+                    parts += [(who, "", ("call", partial(self.app.item_links.profession, who, craft["profession"],
+                                                        item_id))), (line[len(who):] + "\n", "")]
+                else:
+                    parts.append((line + "\n", "sub" if line == craft["profession"] else ""))
             info = self.recipe_info(craft) or {}
             recipe_item = craft.get("recipe_item") or info.get("recipe_item")
             if recipe_item:
@@ -305,8 +313,11 @@ class MarketChart:
                     continue
                 self.chart_who.insert("end", label, "label")
                 for n, (who, colour) in enumerate(self.by_colour(people)):
-                    self.chart_who.insert("end", (", " if n else "") + who,
-                                     "c%d" % colour if colour in self.COLOUR_WORD else ())
+                    self.chart_who.insert("end", ", " if n else "")
+                    tags = ("c%d" % colour,) if colour in self.COLOUR_WORD else ()
+                    if people is craft["makers"]:
+                        tags += (self._maker_link(who, craft),)
+                    self.chart_who.insert("end", who, tags)
                 self.chart_who.insert("end", "    ")
             if not craft["makers"]:
                 how = craft.get("source") or "trainer"
@@ -333,6 +344,16 @@ class MarketChart:
                         " (%s)" % ", ".join(bits) if bits else "")
                 self.chart_who.insert("end", "How to learn ", "label")
                 self.chart_who.insert("end", how + "    ")
+
+    def _maker_link(self, who, craft):
+        """A tag that opens this character's recipes at the craft."""
+        text, tag = self.chart_who, "maker:" + who
+        text.tag_configure(tag, underline=True)
+        text.tag_bind(tag, "<Button-1>", lambda _e: self.app.item_links.profession(
+            who, craft["profession"], craft["item"]))
+        text.tag_bind(tag, "<Enter>", lambda _e: text.configure(cursor="hand2"))
+        text.tag_bind(tag, "<Leave>", lambda _e: text.configure(cursor=""))
+        return tag
 
     def _price_history(self, record, parts):
         if record.get("m") is not None:

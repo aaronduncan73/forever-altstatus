@@ -107,7 +107,7 @@ class QuestDetails:
         choice.wishes = wishes
         self.trip_wishes[self.app.char_key(choice.who), quest_id] = wishes
 
-    def _person_link(self, zx, person, who, role):
+    def person_link(self, zx, person, who, role):
         place = next(queststops.known(zx, person, role), None)
         if not place:
             return None
@@ -163,7 +163,7 @@ class QuestDetails:
                     bits.append("step %d of %d" % (depth.get(qid, 1), max(depth.values())))
                 end = next((p for p in d.get("ends", ()) if p[0] == "npc"), None)
                 if end:
-                    parts.append((("  hand in to " if progress.quest(qid, d).ready else "  returns to ") + end[2], "dim", self._person_link(zx, end, who, "end")))
+                    parts.append((("  hand in to " if progress.quest(qid, d).ready else "  returns to ") + end[2], "dim", self.person_link(zx, end, who, "end")))
                 if qid in done:
                     bits.append("done")
                 found = progress.quest(qid, d)
@@ -186,7 +186,7 @@ class QuestDetails:
                     text_ += " (object)"
                 elif kind == "item":
                     text_ += " (item)"
-                link = self._person_link(zx, givers[n], who, "start" if label == "Starts with" else "end")
+                link = self.person_link(zx, givers[n], who, "start" if label == "Starts with" else "end")
                 parts.append(((", " if n else "") + text_, "", link))
             parts.append(("\n", ""))
         people("Starts with", q["starts"])
