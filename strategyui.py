@@ -7,6 +7,7 @@ import webbrowser
 import dungeonshare
 import bossreview
 import instanceref
+import journal
 import notemarkup
 import strategies
 import theme
@@ -391,6 +392,10 @@ class StrategyBar(ttk.Frame):
     def run(self, change):
         try:
             self.apply_change(self.instance, self.key, change)
+        except journal.NotSaved as err:
+            # The preview, its choices and any typed name stay open for another try.
+            self.warn(str(err) + " Nothing was changed. Try again when the file can be written.")
+            return
         except (ValueError, OSError) as err:
             self.warn(str(err))
             return

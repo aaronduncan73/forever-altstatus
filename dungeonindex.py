@@ -52,9 +52,13 @@ class DungeonIndex:
 
     def store_notes(self, data):
         if self.dungeon_state.get("notes_blocked"):
-            raise OSError(self.dungeon_state["notes_blocked"] + " Reopen after repair.")
-        if journal.save_notes(altgui.HERE, data) is False:
-            raise OSError("The notes writer did not confirm the save.")
+            raise journal.NotSaved(self.dungeon_state["notes_blocked"] + " Reopen after repair.")
+        try:
+            saved = journal.save_notes(altgui.HERE, data)
+        except OSError as err:
+            raise journal.NotSaved("Could not write dungeon-notes.json (%s)." % (err.strerror or err)) from err
+        if saved is False:
+            raise journal.NotSaved("The notes writer did not confirm the save.")
 
     def note_entry(self, name):
         return self.notes().setdefault(name, {})

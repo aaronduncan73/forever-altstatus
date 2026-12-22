@@ -272,7 +272,7 @@ class DungeonLoot:
         self.boss_card.show((name, key, boss), entry, data,
                        key == strategies.DEFAULT or bool(self.dungeon_state.get("notes_blocked")),
                        role, fallback if fallback in strategies.ROLES else "",
-                       b.get("description"), hint)
+                       (b.get("description"), hint))
 
     def save_strategy(self):
         self.boss_card.save()

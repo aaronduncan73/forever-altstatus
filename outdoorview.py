@@ -288,11 +288,7 @@ class OutdoorView:
                     self.text.tag_configure("g_" + key, foreground=gathering.COLOURS[key])
                     self.parts.append(("● " + label + "  ", "g_" + key))
                 self.parts.append(("\n", None))
-        self.target = None
-        if self.stop and len(self.stop) > 4 and self.stop[4] == "Quest notes":
-            self.target = "notes"
-        elif self.instance:
-            self.target = "raids" if any(r[0] == self.instance for r in instanceref.RAIDS.values()) else "dungeons"
+        self.target = self.goal_layer()
 
         if self.map_id not in outdoor.ZONES:
             self.display(self.parts)
@@ -311,6 +307,14 @@ class OutdoorView:
             self.tab.request_map(lambda maps: self.render(request, maps), map_loaded, self.request.visit)
         else:
             self.fallback()
+
+    def goal_layer(self):
+        """The layer that hides the goal's star, if any."""
+        if self.stop and len(self.stop) > 4 and self.stop[4] == "Quest notes":
+            return "notes"
+        if self.instance:
+            return "raids" if any(r[0] == self.instance for r in instanceref.RAIDS.values()) else "dungeons"
+        return None
 
     def map_request(self):
         """Capture every drawing input on Tk. The worker sees only this value."""
@@ -332,9 +336,8 @@ class OutdoorView:
         self.text.outdoor_photo = ImageTk.PhotoImage(image, master=self.text)
         actual = self.legend(image)
 
-        self.text.tag_configure("fp_a", foreground=travel.FACTION_COLOUR[1])
-        self.text.tag_configure("fp_h", foreground=travel.FACTION_COLOUR[2])
-        self.text.tag_configure("fp_n", foreground=travel.FACTION_COLOUR[3])
+        for side, tag in enumerate(("fp_a", "fp_h", "fp_n"), 1):
+            self.text.tag_configure(tag, foreground=travel.FACTION_COLOUR[side])
         self.text.configure(state="normal")
         self.text.insert("end", "Map style  ")
         styles = [("clean", "Clean (drawn)")]

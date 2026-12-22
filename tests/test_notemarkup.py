@@ -153,7 +153,7 @@ class ReaderTests(unittest.TestCase):
         card.view.set("Brief")
 
         def show(name):
-            card.show(("Hall", "Personal", name), {}, data, True, "tank", "", "", "")
+            card.show(("Hall", "Personal", name), {}, data, True, "tank", "", ("", ""))
             self.settle()
 
         def control(label):
@@ -305,7 +305,7 @@ class ReaderTests(unittest.TestCase):
         card = BossCard(self.root, self.changed, Mock(), Mock(), Mock(), Mock())
         card.pack(fill="both", expand=True)
         data = {"bosses": {"First": {"summary": "Ready", "tank": f"**[Plan]({URL})**"}}}
-        card.show(("Hall", "Personal", "First"), {}, data, False, "tank", "", "", "")
+        card.show(("Hall", "Personal", "First"), {}, data, False, "tank", "", ("", ""))
         card.edit()
         self.settle()
         field = card.fields["summary"]

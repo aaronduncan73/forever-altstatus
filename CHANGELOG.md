@@ -1,5 +1,16 @@
 # What's new
 
+## Unreleased
+
+- Dungeon and raid maps: a slow map or suggested route can no longer appear on a floor you've
+  moved away from, and drawing, Undo and Clear only ever change the floor you can see.
+- Zone maps redraw faster when you switch layers or characters, because the background
+  picture is reused.
+- Importing a route or strategy: if your notes can't be saved (a full or locked disk, for
+  example), the window says so and lets you try again. Your own routes, sets and notes stay as
+  they were. A file that isn't valid gets its own message.
+- A map picture that changes on disk is picked up without restarting.
+
 ## 1.69.0
 
 - Dungeons and Raids: boss loot and upgrades now work with AtlasLoot alone, without QuestieDB.

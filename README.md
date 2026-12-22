@@ -570,6 +570,8 @@ builds them.
 | `outdoor.py` | Entrance and outdoor maps: zone bounds, entrance pins and terrain tiles. |
 | `data/` | Bundled map data from OpenMap (MIT): flight points, boats and places (`openmap`), terrain tiles (`terrain`) and the coastline (`landmask`); the Atlas Team's dungeon maps (`atlasmaps`, GPL); and reputation rewards and class trainers from VoidQuest (`voidquest`, GPL); and herb and ore spots from VoidGather (`voidgather`, MIT). `tools/` rebuilds them. |
 | `travel.py` | Directions to an entrance (flights, boats, the walk in over the Dungeon Journal's walking network) and the labelled outdoor map. |
+| `zoneart.py` | Where each outdoor map style gets its picture, and the layers drawn on it. |
+| `forever_altstatus/`, `forever_ui/` | The rules behind the tabs (no window code), and window pieces the tabs share. See [MAINTAINABILITY.md](MAINTAINABILITY.md). |
 | `dungeonshare.py` | Strategy export and import, and named routes. |
 | `strategies.py`, `strategyui.py`, `notemarkup.py` | Named note sets, boss cards, Run notes and Map & bosses views for dungeons and raids. |
 | `defaultstrategies.py` | The Default strategy for every dungeon and raid, in our own words with credits. |

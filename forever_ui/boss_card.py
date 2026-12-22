@@ -48,7 +48,8 @@ class BossCard(ttk.Frame):
             for child in parent.winfo_children():
                 child.destroy()
 
-    def show(self, owner, entry, data, readonly, role, fallback, description, hint):
+    def show(self, owner, entry, data, readonly, role, fallback, about):
+        """`about` is the Journal's description and what to add to the title."""
         if self.owner == owner and self.data is data and self.inferred == role:
             return  # a loot score refresh must not interrupt typing
         self.clear()
@@ -57,7 +58,7 @@ class BossCard(ttk.Frame):
         self.owner, self.data, self.readonly = owner, data, readonly
         self.inferred = role
         self.role.set(role or fallback)
-        self.description = description
+        self.description, hint = about
         self.card = strategies.as_card(data.get("bosses", {}).get(owner[2]))
         self.title.configure(text=owner[2] + hint)
         self.render()

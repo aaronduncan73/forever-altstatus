@@ -13,16 +13,35 @@ Keep the steps of a feature visible together. Aim for 20–50 lines in a functio
 - Keep the exit decision in `MainWindow.on_close`. Retry writes the latest pending values in the current window. Another switch or restart needs a fresh request. The explicit discard button closes without writing. A failed exit leaves polling and the editors alive.
 - For shared details, start with `detailspanel`, `questdetails`, `trainerdetails` or `routepanel`. Public helpers that are usable without a window remain in `details` and `routeui`.
 
+# Maps
+
+- A map picture starts as a request (`forever_altstatus.maps.request`): plain values, no widgets and no file paths. Artwork is kept by its file revision and geometry. Layers, pins and routes are painted on a copy, so changing them never loads a picture.
+- To add an outdoor style, add a provider to `zoneart.PROVIDERS` and its label in `outdoorview`. A provider says which yards it covers, what its file revision is and how to load it. Clean is the fallback.
+- Every opening of a floor or drawer page is a new `forever_ui.visits.Visit`, also when Back or the floor picker returns to the same place. Pass the visit to `map_task` or `request_map`. Queued work is cancelled and late results are dropped when the visit ends. Release pictures and callbacks with `visit.on_end`.
+- An edit belongs to the floor on screen, not to the picker. Use `shown_floor`, and check the visit again after a dialog.
+- A shared route or strategy is checked and built on a copy before anything changes. A bad file raises `ValueError`. A failed write raises `journal.NotSaved`: the notes in memory, the file and its backup are as they were, and the import stays open for another try. `floor_signature` covers the original picture bytes and both crop bounds. Changing it invalidates every route already shared.
+
+# Who owns a wrong result
+
+| Symptom | Owner | Test |
+| --- | --- | --- |
+| A stale recipe | `snapshot` publishes the data, `forever_altstatus.professions` builds the rows | `test_economy`, `test_snapshot` |
+| A quest wrongly offered or missing | `forever_altstatus.quests.eligibility` | `test_planning_catalogue`, `test_quest_destination` |
+| A map result on the wrong floor or page | `forever_ui.visits` and the controller that began the visit | `test_map_visits` |
+| An old picture or style | the provider's revision in `zoneart` | `test_map_visits` |
+| A shared route refused or misplaced | `dungeonshare` | `test_map_exchange` |
+
 # Domain packages and source compatibility
 
-Keep the checkout runnable without a build or an editable install. The domain package and the sibling `forever_ui` package live beside the launchers. Neither imports root modules. The domain cannot depend on the UI. Installing from source requires the whole tree, including the nested Python files. The existing entry points, command arguments, settings locations and PyInstaller spec remain valid. PyInstaller can follow the explicit imports.
+Keep the checkout runnable without a build or an editable install. The domain package and the sibling `forever_ui` package live beside the launchers. The domain imports no root modules and cannot depend on the UI. `forever_ui` may import only the leaf helpers named in `tests/test_architecture.py` (`theme`, `widgets`, `notemarkup`, `strategies`, `briefui`), never a tab, a launcher or `strategyui`. Installing from source requires the whole tree, including the nested Python files. The existing entry points, command arguments, settings locations and PyInstaller spec remain valid. PyInstaller can follow the explicit imports.
 
 | Existing API | Where to change the logic |
 | --- | --- |
 | ZoneXP.plan_route | forever_altstatus.quests.routes owns one simulation. ranking selects pickups and computes scores. |
 | Planner.upgrades | forever_altstatus.equipment.slots handles equipment positions and unknown items. upgrades ranks candidates and places. |
 | travel.plan | forever_altstatus.journeys.network builds connections. search finds travel costs and combines the legs. |
-| travel.draw_map | forever_altstatus.maps.geometry sets extents. canvas projects and draws. landmarks controls label priority. |
+| travel.draw_map | A compatible wrapper for scripts and tests. The window sends a `ZoneRequest` to `zoneart.draw`. forever_altstatus.maps.geometry sets extents, canvas projects and draws, landmarks controls label priority. |
+| strategyui | The public entry for the Strategy page. `forever_ui.boss_card` owns the boss card editor. `forever_ui.notetext` renders and formats notes. |
 
 The root modules adapt addon data, settings and optional dependencies. Keep Tk, launchers and root imports out of the domain packages. Pass the relevant data, reader or callback to the operation. The architecture test checks ordinary static imports (including those inside functions) and cycles within the package. Dynamic loading and runtime object references still need review.
 

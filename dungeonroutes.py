@@ -12,6 +12,8 @@ from tkinter import filedialog, messagebox, ttk
 import altgui
 from floorrender import FloorRender
 
+ROUTE_FILES = [("Map route", "*.route.json"), ("JSON", "*.json")]
+
 
 class DungeonRoutes:
     """DungeonTab operations on the same window-owned state."""
@@ -203,6 +205,9 @@ class DungeonRoutes:
             if reader.wants_game(name) and name in reader.game_requests and name not in reader.game_floors:
                 updated[name]["map_source"] = source
             self.store_notes(updated)
+        except journal.NotSaved as err:
+            self.dj_map_note.configure(text=f"The copy is not saved. {err} Press the button again to retry.")
+            return
         except (ValueError, OSError) as err:
             self.dj_map_note.configure(text=f"Could not copy route. {err}")
             return
@@ -270,49 +275,71 @@ class DungeonRoutes:
         e = self.picked_entry()
         if not e:
             return
+        try:
+            if export:
+                self.export_route(e)
+            else:
+                self.import_route(e)
+        except ValueError as err:
+            messagebox.showerror("Map route", str(err), parent=self.app.root)
+        except OSError as err:
+            messagebox.showerror("Map route", "Could not %s the file. %s" % ("write" if export else "read", err),
+                                 parent=self.app.root)
+
+    def export_route(self, e):
+        if not self.selected_personal(e):
+            return
+        name = e["name"]
+        j = self.the_journal()
+        doc = dungeonshare.pack_route(name, self.route_entry(name), j.floors(name) if j else [])
+        # Older readers reject unknown keys. Keep ordinary exports portable.
+        doc.pop("smooth", None)
+        path = filedialog.asksaveasfilename(
+            parent=self.app.root, filetypes=ROUTE_FILES, defaultextension=".route.json",
+            initialfile=re.sub(r"[^\w -]", "", name + " " + doc["name"]) + ".route.json")
+        if path:
+            self.check_export_path(path)
+            dungeonshare.write(path, doc, dungeonshare.validate_route)
+
+    def import_route(self, e):
         name = e["name"]
         own = self.route_entry(name)
         j = self.the_journal()
         source = j.source(name) if j else None
         pending = j and name in j.game_requests and name not in j.game_floors
         floors = j.floors(name) if j else []
-        filters = [("Map route", "*.route.json"), ("JSON", "*.json")]
-        try:
-            if export:
-                if not self.selected_personal(e):
-                    return
-                doc = dungeonshare.pack_route(name, own, floors)
-                # Older readers reject unknown keys. Keep ordinary exports portable.
-                doc.pop("smooth", None)
-                path = filedialog.asksaveasfilename(parent=self.app.root, filetypes=filters, defaultextension=".route.json",
-                    initialfile=re.sub(r"[^\w -]", "", name + " " + doc["name"]) + ".route.json")
-                if path:
-                    self.check_export_path(path)
-                    dungeonshare.write(path, doc, dungeonshare.validate_route)
-                return
-            path = filedialog.askopenfilename(parent=self.app.root, title="Import a named map route", filetypes=filters)
-            if not path:
-                return
-            if not self.flush_notes():
-                messagebox.showerror("Import route", "Save your current edits before importing.", parent=self.app.root)
-                return
-            doc = dungeonshare.read(path, dungeonshare.validate_route)
+        path = filedialog.askopenfilename(parent=self.app.root, title="Import a named map route",
+                                          filetypes=ROUTE_FILES)
+        if not path:
+            return
+        if not self.flush_notes():
+            messagebox.showerror("Import route", "Save your current edits before importing.", parent=self.app.root)
+            return
+        doc = dungeonshare.read(path, dungeonshare.validate_route)
+        _, label = dungeonshare.import_route(name, own, doc, floors)
+        if not messagebox.askokcancel("Import map route", "%s: %s (%d floors). Your other routes and notes are kept."
+                                      % (name, label, len(doc["routes"])), parent=self.app.root):
+            return
+        while True:
+            # Dialogs run Tk callbacks, which can finish a Game load or another save.
+            # Build on the latest notes, on the original, verified picture.
             entry, label = dungeonshare.import_route(name, own, doc, floors)
-            if not messagebox.askokcancel("Import map route", "%s: %s (%d floors). Your other routes and notes are kept."
-                                          % (name, label, len(doc["routes"])), parent=self.app.root):
-                return
-            # The file picker can run Tk callbacks and finish a Game load.
-            # Keep a confirmed import on the original, verified picture.
             updated = self.with_route_entry(name, source, entry)
             if source and pending and j.wants_game(name):
                 updated[name]["map_source"] = source
-            self.store_notes(updated)
-            self.dungeon_state["notes"] = updated
-            self.map_state["personal"] = (name, source, label)
-            self.dj_edit.set(False)
-            self.show_map(e)
-        except (ValueError, OSError) as err:
-            messagebox.showerror("Map route", str(err), parent=self.app.root)
+            try:
+                self.store_notes(updated)
+                break
+            except journal.NotSaved as err:
+                errlog.note()
+                if not messagebox.askretrycancel(
+                        "Import map route", "%s is not saved yet. %s Your routes and notes are unchanged."
+                        % (label, err), parent=self.app.root):
+                    return
+        self.dungeon_state["notes"] = updated
+        self.map_state["personal"] = (name, source, label)
+        self.dj_edit.set(False)
+        self.show_map(e)
 
     def apply_strategy(self, name, key, change):
         """Flush typed edits before staging a set change against the latest instance."""
@@ -321,7 +348,7 @@ class DungeonRoutes:
         if not e or e["name"] != name or self.note_entry(name)["active_strategy"] != key:
             raise ValueError("Selection changed. Choose the set again.")
         if not self.flush_notes():
-            raise OSError("Could not save current edits. They are still open.")
+            raise journal.NotSaved("Could not save current edits. They are still open.")
         entry = deepcopy(self.note_entry(name))
         result = change(entry)
         route_label = None

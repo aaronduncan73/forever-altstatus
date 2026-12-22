@@ -876,6 +876,10 @@ def _read_notes(path):
     return notes
 
 
+class NotSaved(OSError):
+    """The notes file could not be written. It and the notes in memory are as they were."""
+
+
 def load_notes(folder, *, strict=False):
     try:
         return safefile.read_json(os.path.join(folder, NOTES_FILE), _read_notes)
