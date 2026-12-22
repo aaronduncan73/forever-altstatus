@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.74.0
 
 - Maps: outdoor maps grey out the areas the character hasn't explored, and a line above the map says how
   many they have, such as 7 of 12, and names the last few. It uses what the companion addon records.
