@@ -233,10 +233,12 @@ DOORS = {
 }
 
 
-# Open ground between two walks that stop short of each other. A recording started a few
-# steps into a square leaves such a gap. Each is a straight line someone has walked.
+# Straight, open ways between recorded walks that nobody recorded: a recording started a few
+# steps into a square, say. Someone who knows the place has to confirm each of them.
+WALL = [.3178, .1819], [.3143, .2635], [.3158, .3135], [.3172, .3622], [.3159, .4179]
 LINKS = {
-    1453: [([.5407, .5328], [.5435, .5422])],   # Cathedral Square, up to the cathedral's steps
+    1453: [([.5407, .5328], [.5435, .5422]),    # Cathedral Square, up to the cathedral's steps
+           *zip(WALL, WALL[1:])],               # Along the harbour wall, past the ways up to it
 }
 
 
@@ -246,7 +248,9 @@ def links(mid, paths):
         link = [streets.world(mid, *p) for p in ends]
         if all(any(math.dist(p, project(p, a, b)) <= SNAP for path in paths for a, b in zip(path, path[1:]))
                for p in link):
-            yield link
+            (x, y), (u, v) = link
+            steps = math.ceil(math.dist(*link)/9)
+            yield [(x+(u-x)*i/steps, y+(v-y)*i/steps) for i in range(steps+1)]
 
 
 def build(files, day):

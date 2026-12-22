@@ -38,8 +38,8 @@ changes, pauses and implausible jumps. A walk carries on through consecutive
 chunks of one session. It discards fragments under eight yards. It joins crossings in 2D
 and snaps within two yards. Check bridges manually because there is no
 height in the position record. If a stop lies over or under another floor's
-streets, list it with the street that leads to it under `DOORS` in the generator. If two walks
-stop short of each other on open ground you have crossed, join them under `LINKS`. A street needs to pass within 12 yards of
+streets, list it with the street that leads to it under `DOORS` in the generator. If a straight,
+open way between two walks wasn't recorded and you know it can be walked, add it under `LINKS`. A street needs to pass within 12 yards of
 an endpoint, or within 40 if no Journal path is nearer. Eligible Journal nodes
 at the city perimeter connect within 24 yards, and nodes further in connect
 within 5. If only one end is near a street, the route uses the streets and the

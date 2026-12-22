@@ -215,6 +215,12 @@ class CityStreets(unittest.TestCase):
         for a, b in ((flight, boat), (boat, flight)):
             self.assertLess(net.route(1, a, b)[0], 1400)
 
+    def test_the_harbour_wall_is_walked_end_to_end(self):
+        with patch.object(streets, "ROOT", ROOT/"data/citystreets"):
+            net = streets.attach({}, travel.WalkNet)[0]
+        north, south = world(3178, 1819)[1:], world(3159, 4179)[1:]
+        self.assertLess(net.route(1, north, south)[0], 1.1*math.dist(north, south))
+
     def test_no_data_or_broken_graph_preserves_original_network(self):
         base = {0: road((0, 0), (1, 1))}
         with patch.object(streets, "ROOT", self.home/"missing"):
