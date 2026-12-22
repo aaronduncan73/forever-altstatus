@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.71.1
 
 - Directions in Stormwind now follow the real streets out through the Valley of Heroes to the main
   gate. They also cover more of the Trade District and the Mage Quarter, including the mage tower,
