@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.75.0
 
 - Quests: Questie is now optional. The program comes with VoidQuest's quest data (about 6,500 quests), so
   Zones, What next, quest windows and quest rewards in Upgrades work without it.
