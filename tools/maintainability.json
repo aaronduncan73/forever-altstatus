@@ -53,7 +53,7 @@
   "outdoor.py::render_bounds": {"depth": 5},
   "outdoorview.py::OutdoorRequest.ready": {"PLR0915": 72},
   "outdoorview.py::OutdoorView.run": {"PLR0912": 17, "PLR0915": 65},
-  "outdoorview.py::OutdoorView.show": {"PLR0915": 80},
+  "outdoorview.py::OutdoorView.show": {"PLR0915": 63},
   "preparation.py::guide": {"PLR0913": 8, "parameters": 8},
   "profplan.py::_checklist": {"PLR0912": 20, "PLR0915": 54, "depth": 6},
   "profroutes.py::step": {"PLR0913": 9, "parameters": 9},

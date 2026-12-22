@@ -13,7 +13,9 @@ import tkinter as tk
 import travel
 import voidquest
 import zoneart
+from forever_altstatus.journeys import edits
 from forever_altstatus.maps.request import ZoneRequest
+from forever_ui.route_edit import WalkBar, WalkEdit, WalkLayer
 from tkinter import ttk
 import altgui
 
@@ -288,7 +290,7 @@ class OutdoorView:
                     self.text.tag_configure("g_" + key, foreground=gathering.COLOURS[key])
                     self.parts.append(("● " + label + "  ", "g_" + key))
                 self.parts.append(("\n", None))
-        self.target = self.goal_layer()
+        self.target, self.walk = self.goal_layer(), self.walk_edit()
 
         if self.map_id not in outdoor.ZONES:
             self.display(self.parts)
@@ -308,6 +310,92 @@ class OutdoorView:
         else:
             self.fallback()
 
+    def walk_edit(self):
+        """The walk to the destination, when it follows known paths and is drawn here."""
+        walk = edits.last_walk(self.journey)
+        if (walk is None or "route" not in self.enabled or self.map_id not in outdoor.ZONES
+                or walk["end"][0] != outdoor.ZONES[self.map_id][1][0]):
+            return None
+        net = travel.walknets(self.addons).get(walk["end"][0])
+        if net is None:
+            return None
+        visit = self.request.visit
+        kept, key, ends = self.tab.walk_changes, (self.who, self.goal), (walk["start"], walk["end"])
+
+        def keep(trip):
+            kept[key] = ends, trip
+
+        def submit(work, done):
+            self.tab.map_task(work, done, visit)
+
+        edit = WalkEdit(edits.Editor(self.journey, net, self.side), submit, visit.active, keep)
+        edit.star = self.shows_goal()
+        before, trip = kept.get(key, (None, None))
+        if before == ends:              # a changed start or destination is another walk
+            edit.restore(trip)
+        return edit
+
+    def retell(self):
+        """Keep the written directions in step with the walk on the map."""
+        if not self.active():
+            return
+        name = self.spot[2] if self.stop else self.instance
+        journey = self.walk.plan.journey
+        lines = travel.describe(self.om, journey, name)
+        self.text.configure(state="normal")
+        for tag, line in (("last_walk", f"{len(lines)}. {lines[-1]}"),
+                          ("journey_total", f"Total {travel.minutes(journey['seconds'])}.")):
+            found = self.text.tag_ranges(tag)
+            if found:
+                start, end = found[0], found[1]
+                self.text.replace(start, f"{end} -1c", line, self.text.tag_names(start))
+        self.text.configure(state="disabled")
+
+    def picture(self, panel, image):
+        """The map on a canvas, with the walk over it when it can be changed."""
+        canvas = tk.Canvas(panel, width=image.width, height=image.height, bd=0, highlightthickness=0)
+        canvas.create_image(0, 0, anchor="nw", image=self.text.outdoor_photo)
+        canvas.pack()
+        if not self.walk:
+            return canvas, None
+        layer = WalkLayer(canvas, self.walk, image.info["bounds"], lambda: (0, 0, image.width, image.height))
+        canvas.bind("<B1-Motion>", layer.drag)
+        canvas.bind("<ButtonRelease-1>", layer.release)
+        canvas.bind("<Escape>", lambda _: "break" if layer.cancel() else None)
+        self.walk.listen(panel, self.retell)
+        layer.draw()
+        return canvas, layer
+
+    def point(self, event, image, layer, redraw, click=False):
+        """Characters and quest notes come first. The walk takes what is left."""
+        app = self.tab.app
+        adding = bool(layer and layer.edit.adding)
+        pin = None if adding else maplayers.hit(image, event.x, event.y)
+        nearby = () if adding else maplayers.nearby(image, event.x, event.y)
+        quest = next((item.quest for item in nearby if item.quest), None)
+        walk = layer and not pin and not quest and layer.hover(event.x, event.y)
+        event.widget.configure(cursor="hand2" if pin or quest or walk else "arrow")
+        if pin and click:
+            app.choose_character(pin.name, follow=False)
+            app.select_character_row(pin.name)
+            redraw(pin.name)
+        elif pin:
+            app.show_tip(event, [pin.hint()])
+        elif quest and click:
+            app.hide_tip()
+            app.open_quest(quest)
+        elif walk and click:
+            app.hide_tip()
+            layer.press(event)
+        elif nearby:
+            app.show_tip(event, list(dict.fromkeys(item.label for item in nearby)))
+        else:
+            app.hide_tip()
+
+    def shows_goal(self):
+        layer = self.goal_layer()
+        return bool(self.goal and (not layer or layer in self.enabled))
+
     def goal_layer(self):
         """The layer that hides the goal's star, if any."""
         if self.stop and len(self.stop) > 4 and self.stop[4] == "Quest notes":
@@ -321,7 +409,8 @@ class OutdoorView:
         name = self.spot[2] if self.stop and self.spot else self.instance or ""
         return ZoneRequest(self.map_id, self.width, self.style, frozenset(self.enabled), self.goal, name,
                            self.target, self.journey, self.side,
-                           None if self.known is None else frozenset(self.known), self.pins, tuple(self.features))
+                           None if self.known is None else frozenset(self.known), self.pins, tuple(self.features),
+                           trace=self.walk is None)
 
     def render(self, request, maps=None):
         return zoneart.draw(request, zoneart.Sources(self.addons, self.om, maps, self.tab.artwork))
@@ -366,33 +455,13 @@ class OutdoorView:
         self.text.insert("end", "\n")
         panel = ttk.Frame(self.text)
         self.tab.app.keep_widgets((picker, panel))
-        picture = tk.Label(panel, image=self.text.outdoor_photo, bd=0, highlightthickness=0)
-        picture.pack()
+        picture, layer = self.picture(panel, image)
 
         def redraw(person=self.who):
             if self.active():
                 self.tab.app.hide_tip()
                 self.tab.app.nav["stack"].pop()
                 self.tab.open_outdoor(self.zone, self.instance, person, self.pick, follow=self.follow, stop=self.stop)
-
-        def point(event, click=False):
-            pin = maplayers.hit(image, event.x, event.y)
-            nearby = maplayers.nearby(image, event.x, event.y)
-            quest = next((item.quest for item in nearby if item.quest), None)
-            picture.configure(cursor="hand2" if pin or quest else "arrow")
-            if pin and click:
-                self.tab.app.choose_character(pin.name, follow=False)
-                self.tab.app.select_character_row(pin.name)
-                redraw(pin.name)
-            elif pin:
-                self.tab.app.show_tip(event, [pin.hint()])
-            elif quest and click:
-                self.tab.app.hide_tip()
-                self.tab.app.open_quest(quest)
-            elif nearby:
-                self.tab.app.show_tip(event, list(dict.fromkeys(item.label for item in nearby)))
-            else:
-                self.tab.app.hide_tip()
 
         zone_bounds = outdoor.ZONES[self.map_id][1]
 
@@ -410,15 +479,17 @@ class OutdoorView:
                     result = self.render(replace(request, style=actual, width=wide), maps)
                     return mapview.framed(result, zone_bounds)
                 self.tab.map_task(build, done, visit)
-            mapview.LargeMap(self.tab.app.root, self.zone_name, load)
+            mapview.LargeMap(self.tab.app.root, self.zone_name, load, walk=self.walk)
 
         coords = self.tab.map_bar(panel, large)
         normalised = mapview.zone_box(image.info["bounds"], zone_bounds)
         mapview.track(picture, coords, lambda x, y: mapview.coordinates(
-            x, y, (0, 0, image.width, image.height), normalised), point)
+            x, y, (0, 0, image.width, image.height), normalised), lambda e: self.point(e, image, layer, redraw))
         picture.bind("<Leave>", lambda e: self.tab.app.hide_tip())
-        picture.bind("<Button-1>", lambda e: point(e, True))
+        picture.bind("<Button-1>", lambda e: self.point(e, image, layer, redraw, click=True))
         picture.bind("<MouseWheel>", lambda e: self.text.yview_scroll(-3 if e.delta > 0 else 3, "units"))
+        if self.walk:
+            WalkBar(panel, self.walk).pack(fill="x", pady=2)
         self.tab.map_controls(panel, "outdoor", redraw, self.kinds)
         self.text.window_create("end", window=panel)
         self.text.configure(state="disabled")
@@ -450,7 +521,7 @@ class OutdoorView:
                 legend.append((label + "  ", "fp_a" if key == "notes" else None))
         if {"dungeons", "raids"} & self.enabled:
             legend.append(("◆ instances  ", None))
-        if self.goal and (not self.target or self.target in self.enabled):
+        if self.shows_goal():
             legend.append(("★ " + (self.spot[2] if self.stop and self.spot else "entrance") + "  ", None))
         if self.journey and "route" in self.enabled:
             legend.append(("cyan walk  ", None))

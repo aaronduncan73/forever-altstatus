@@ -1,5 +1,14 @@
 # What's new
 
+## Unreleased
+
+- Maps: drag the cyan walk to another path or road and the rest of it is worked out again, with the
+  new distance and time and how much longer or shorter it is. Works on the zone map and in Large map.
+  Add, move and remove as many waypoints as you like, or use Undo and Reset journey.
+- Maps: Prefer roads keeps a walk to the roads, unless a shortcut across country is much shorter.
+- Large map: hold Space and drag to move the map from anywhere. Escape gives up a drag before it
+  closes the map.
+
 ## 1.71.1
 
 - Directions in Stormwind now follow the real streets out through the Valley of Heroes to the main

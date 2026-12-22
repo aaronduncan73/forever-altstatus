@@ -270,9 +270,12 @@ class ZoneMaps:
                 continue
             if route is alternative:
                 parts.append(("If that is on cooldown:\n", "sub"))
-            for i, line in enumerate(travel.describe(om, route, instance), 1):
-                parts.append(("%d. %s\n" % (i, line), None))
-            parts.append(("Total %s.\n" % travel.minutes(route["seconds"]), None))
+            lines = travel.describe(om, route, instance)
+            for i, line in enumerate(lines, 1):
+                changes = route is journey and i == len(lines)      # editing the walk rewrites it
+                parts.append(("%d. %s\n" % (i, line), "last_walk" if changes else None))
+            parts.append(("Total %s.\n" % travel.minutes(route["seconds"]),
+                          "journey_total" if route is journey else None))
         source = "recorded abilities" if row.get("known_spells") is not None and om.travel else "level estimate"
         mount = "%.1f yd/s (%s)" % (journey["speed"], source)
         if known is None:

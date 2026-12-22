@@ -199,7 +199,8 @@ def paint(request, om, art, walk):
                                walk if request.shows("route") else None, travel.yards)
     if request.shows("borders"):
         zoneborders.draw(canvas.image, art.bounds)
-    canvas.walk_path(canvas.walk)
+    if request.trace:
+        canvas.walk_path(canvas.walk)
     canvas.entrance_star(goal, request.goal_name)
     if request.shows("flights"):
         canvas.flights(om, request.side, request.known)

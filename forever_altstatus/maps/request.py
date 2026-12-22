@@ -54,6 +54,7 @@ class ZoneRequest:
     known: frozenset | None = None      # learned flight points, None when unrecorded
     pins: tuple = ()
     features: tuple = ()
+    trace: bool = True                  # False when the window draws the walk itself
 
     def shows(self, layer):
         return layer in self.layers

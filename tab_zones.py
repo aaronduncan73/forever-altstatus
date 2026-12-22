@@ -166,6 +166,7 @@ class ZonesTab(ZoneMaps):
         self.map_worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ForeverMap")
         self.artwork = ArtworkCache(zoneart.KEEP)     # backgrounds only, never a character's layers
         self.app.snapshot.register_cache(self.artwork)
+        self.walk_changes = {}      # (character, destination) -> (walk ends, Trip), until the program closes
         self.app.callbacks.on_close(self.shutdown_maps)
         self.game_addons = companion.addons_dir(self.app.sv_dir)
 

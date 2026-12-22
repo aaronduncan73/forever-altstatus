@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import ttk
 
 import theme
+from forever_ui.route_edit import WalkBar, WalkLayer
 from forever_ui.visits import Visit
 
 
@@ -110,7 +111,7 @@ def close(root):
 
 
 class LargeMap(ttk.Frame):
-    def __init__(self, root, title, load, scene=(), unit="Zone"):
+    def __init__(self, root, title, load, scene=(), unit="Zone", walk=None):
         close(root)
         super().__init__(root, padding=8)
         root._large_map = self
@@ -127,6 +128,11 @@ class LargeMap(ttk.Frame):
         self.readout.pack(side="right")
         ttk.Label(controls, text=unit + "  ").pack(side="right")
         ttk.Label(controls, text=title, font=theme.font(1, True)).pack(side="left", padx=12)
+        self.walk = walk        # a WalkEdit shared with the map this was opened from
+        self.layer = None
+        self.panning = False
+        if walk:
+            WalkBar(self, walk, wide=True).pack(fill="x", pady=(0, 6))
         self.help = ttk.Label(self, text="Loading map…")
         self.help.pack(side="bottom", fill="x", pady=(6, 0))
         self.canvas = tk.Canvas(self, bg=theme.PANEL, highlightthickness=0, cursor="crosshair")
@@ -135,7 +141,7 @@ class LargeMap(ttk.Frame):
         self.box = self.pin = self.press = self.image = self.route = None
         self.refit = None       # the last Fit, until the reader zooms or pans
         self.scene, self.cache, self.step = scene, OrderedDict(), 0
-        self.latest = track(self.canvas, self.readout, self.locate)
+        self.latest = track(self.canvas, self.readout, self.locate, self.hover)
         self.canvas.bind("<MouseWheel>", self.wheel)
         self.canvas.bind("<Button-4>", self.wheel)
         self.canvas.bind("<Button-5>", self.wheel)
@@ -143,7 +149,10 @@ class LargeMap(ttk.Frame):
         self.canvas.bind("<B1-Motion>", self.drag)
         self.canvas.bind("<ButtonRelease-1>", self.release)
         self.canvas.bind("<Button-3>", self.drop)
-        self.canvas.bind("<Escape>", lambda _: (self.close(), "break")[1])
+        self.canvas.bind("<Escape>", self.escape)
+        self.canvas.bind("<KeyPress-space>", lambda _: setattr(self, "panning", True))
+        self.canvas.bind("<KeyRelease-space>", lambda _: setattr(self, "panning", False))
+        self.canvas.bind("<FocusOut>", lambda _: setattr(self, "panning", False))
         self.canvas.bind("<Configure>", self.resize)
         self.visit = Visit(self.winfo_exists)
         load(self.loaded, self.visit)
@@ -156,6 +165,12 @@ class LargeMap(ttk.Frame):
         if self.previous and self.previous.winfo_exists():
             self.previous.focus_set()
 
+    def escape(self, _event):
+        """Give up a drag first. Close the map only when there is none."""
+        if not (self.layer and self.layer.cancel()):
+            self.close()
+        return "break"
+
     def loaded(self, result):
         if not self.winfo_exists():
             return
@@ -167,7 +182,10 @@ class LargeMap(ttk.Frame):
             self.route = route[0]
             self.fit.configure(text="Fit to zone", command=lambda: self.show(self.zone))
             self.fit_route.pack(side="right", padx=(0, 4), after=self.fit)
-        self.help.configure(text="Wheel to zoom   ·   Drag to pan   ·   Click to copy   ·   Right-click to pin   ·   Esc to return")
+        if self.walk:
+            self.layer = WalkLayer(self.canvas, self.walk, self.image.info["bounds"], lambda: self.box)
+        pan = "Drag the walk to change it   ·   Drag elsewhere, or with Space, to pan" if self.layer else "Drag to pan"
+        self.help.configure(text=f"Wheel to zoom   ·   {pan}   ·   Click to copy   ·   Right-click to pin   ·   Esc to return")
         self.update_idletasks()
         self.whole()
 
@@ -228,13 +246,26 @@ class LargeMap(ttk.Frame):
         for kind, points, options in self.scene:
             coords = [left + p*w if i % 2 == 0 else top + p*h for i, p in enumerate(points)]
             getattr(self.canvas, "create_" + kind)(*coords, **options)
+        if self.layer:
+            self.layer.drop()
+            self.layer.draw()
         self.draw_pin()
 
+    def hover(self, event):
+        if self.layer:
+            over = self.layer.hover(event.x, event.y)
+            self.canvas.configure(cursor="hand2" if over and not self.panning else "crosshair")
+
     def start(self, event):
+        self.canvas.focus_set()
         if self.box:
             self.press = event.x, event.y, self.box
+            if self.layer and not self.panning:
+                self.layer.press(event)
 
     def drag(self, event):
+        if self.layer and self.layer.drag(event):
+            return
         if not self.press:
             return
         x, y, (left, top, w, h) = self.press
@@ -245,6 +276,9 @@ class LargeMap(ttk.Frame):
         self.latest.put(event)
 
     def release(self, event):
+        if self.layer and self.layer.release(event):
+            self.press = None
+            return
         if self.press and abs(event.x-self.press[0]) + abs(event.y-self.press[1]) < 4:
             value = self.locate(event.x, event.y)
             if value:
