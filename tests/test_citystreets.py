@@ -208,6 +208,13 @@ class CityStreets(unittest.TestCase):
             self.assertEqual((path[0], path[-1]), (a, b))
         self.assertGreater(net.route(1, smith, world(8330, 3300)[1:])[0], 500)     # the Keep goes round
 
+    def test_the_auberdine_boat_is_reached_along_the_harbour(self):
+        with patch.object(streets, "ROOT", ROOT/"data/citystreets"):
+            net = streets.attach({}, travel.WalkNet)[0]
+        boat, flight = world(2180, 5690)[1:], world(7160, 7220)[1:]
+        for a, b in ((flight, boat), (boat, flight)):
+            self.assertLess(net.route(1, a, b)[0], 1400)
+
     def test_no_data_or_broken_graph_preserves_original_network(self):
         base = {0: road((0, 0), (1, 1))}
         with patch.object(streets, "ROOT", self.home/"missing"):
