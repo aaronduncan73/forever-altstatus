@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.78.1
 
 - Fixed: clicking an item did nothing when its Wowhead tooltip has a sell price, most often on
   Dungeons > Upgrades. This had been wrong since 1.67.0.
