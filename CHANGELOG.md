@@ -1,5 +1,10 @@
 # What's new
 
+## Unreleased
+
+- Directions: flying on through a flight point is no longer missed when you could also have walked
+  to it. Some journeys are a few seconds quicker.
+
 ## 1.70.0
 
 - Dungeon and raid maps: a slow map or suggested route can no longer appear on a floor you've

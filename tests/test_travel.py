@@ -1,6 +1,8 @@
 """travel.py: journeys over flights, boats and the walking network, with
 made-up addon files in OpenMap's and the Dungeon Journal's formats."""
+from collections import defaultdict
 import tempfile
+from types import SimpleNamespace
 import unittest
 from importlib import import_module
 from pathlib import Path
@@ -8,6 +10,7 @@ from unittest.mock import Mock, patch
 
 import outdoor
 import travel
+from forever_altstatus.journeys import search
 
 FLIGHTS = '''ns.MapFlights = {
 	nodes = {
@@ -148,6 +151,32 @@ class TravelTest(unittest.TestCase):
         self.assertTrue(lines[0].startswith("Fly from Capital to Harbour."))
         self.assertTrue(any("Take the boat" in line for line in lines))
         self.assertIn("south to Dragon Den", lines[-1])
+
+    def test_flying_through_beats_an_earlier_arrival_on_foot(self):
+        """Reaching B on foot first must not hide the cheaper flight that carries on through it."""
+        points = {"S": (0, 0, 0), "G": (0, 9, 0), ("f", 1): (0, 1, 0), ("f", 2): (0, 2, 0), ("f", 3): (0, 3, 0)}
+
+        def fly(seconds):
+            return seconds + 20, dict(kind="fly", yards=1, seconds=seconds + 20, estimated=False)
+
+        def walk(seconds):
+            return seconds, dict(kind="walk", yards=100 * seconds)
+
+        def journey(*edges, reach=None):
+            graph = SimpleNamespace(points=points, labels=dict.fromkeys(points, ""), speed=100, fields={}, nets={},
+                                    rules=SimpleNamespace(take_off=20), edges=defaultdict(list))
+            for src, dst, (seconds, leg) in edges:
+                graph.edges[src].append((dst, seconds, leg))
+            return search.result(graph, None, [], reach)
+
+        a, b, c = ("f", 1), ("f", 2), ("f", 3)
+        through = [("S", a, walk(1)), (a, b, fly(50)), (b, c, fly(60)), (c, "G", walk(0))]
+        found = journey(*through, ("S", b, walk(65)))
+        self.assertEqual((found["seconds"], found["legs"][1]["src"]), (131, a))
+        self.assertEqual(journey(*through, ("S", b, walk(40)))["legs"][1]["src"], b)    # 120 s: walking still wins
+        reach = {}
+        journey(*through, ("S", b, walk(65)), reach=reach)
+        self.assertEqual(sorted(cost for _spot, cost in reach[0]), [0, 1, 65, 131])
 
     def test_horde_takes_zeppelin(self):
         journey = travel.plan(self.om, (0, -10.0, -400.0), (1, -1500.0, 0.0), side=2, level=20,

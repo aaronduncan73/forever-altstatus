@@ -5,43 +5,53 @@ from itertools import count
 from .network import yards
 
 
-def departures(graph, node, back):
+def departures(graph, node, flying):
     """A through-flight pays the departure overhead only once."""
-    arriving_by_air = node in back and back[node][1]["kind"] == "fly"
     for dest, seconds, leg in graph.edges.get(node, ()):
-        if arriving_by_air and leg["kind"] == "fly":
+        if flying and leg["kind"] == "fly":
             seconds -= graph.rules.take_off
         yield dest, seconds, leg
 
 
 def shortest(graph, all_stops=False):
-    best = {"S": 0.0}
-    back = {}
+    """The cheapest cost to each node and how each (node, arrived by air) was reached.
+
+    Arriving by air can be the dearer way to a flight point and still the cheaper
+    way through it, so both arrivals stay open until neither can win."""
+    start = "S", False
+    costs = {start: 0.0}
+    best, back = {}, {}
     order = count()
-    heap = [(0.0, next(order), "S")]
+    heap = [(0.0, next(order), start)]
     while heap:
-        cost, _, node = heapq.heappop(heap)
+        cost, _, state = heapq.heappop(heap)
+        if cost > costs[state]:
+            continue
+        node, flying = state
+        if node in best and not flying:
+            continue  # already reached in the air for less, which leaves every option open
+        best.setdefault(node, cost)
         if node == "G" and not all_stops:
             break
-        if cost > best[node]:
-            continue
-        for dest, seconds, leg in departures(graph, node, back):
+        for dest, seconds, leg in departures(graph, node, flying):
             total = cost + seconds
-            if total < best.get(dest, 1e18):
-                best[dest], back[dest] = total, (node, leg)
-                heapq.heappush(heap, (total, next(order), dest))
+            arrival = dest, leg["kind"] == "fly"
+            if total < costs.get(arrival, 1e18):
+                costs[arrival], back[arrival] = total, (state, leg)
+                heapq.heappush(heap, (total, next(order), arrival))
     return best, back
 
 
 def steps(graph, back):
     result = []
-    node = "G"
-    while node != "S":
-        prev, leg = back[node]
+    state = "G", False
+    while state[0] != "S":
+        before, leg = back[state]
+        prev, node = before[0], state[0]
         result.append(dict(leg, src=prev, dst=node,
                            **{"from": graph.labels[prev], "to": graph.labels[node]},
                            start=graph.points[prev], end=graph.points[node]))
-        node = prev
+        state = before
     return reversed(result)
 
 
@@ -96,7 +106,7 @@ def result(graph, known, docks, reach):
                 spot = graph.points[node]
                 reach.setdefault(spot[0], []).append((spot, cost))
         return None
-    if "G" not in back:
+    if "G" not in best:
         return None
     legs = combine(steps(graph, back), graph.rules.take_off)
     final_walk(graph, legs[-1])
