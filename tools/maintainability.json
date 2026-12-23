@@ -1,5 +1,5 @@
 {
-  "altdata.py": {"module": 1599},
+  "altdata.py": {"module": 1580},
   "altdata.py::collect_quest_logs": {"PLR0912": 13},
   "altdata.py::skillet_vendor_names.walk": {"depth": 7},
   "altgui.py::char_alerts": {"PLR0913": 9, "parameters": 9},

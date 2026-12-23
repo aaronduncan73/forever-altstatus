@@ -1,5 +1,17 @@
 # What's new
 
+## Unreleased
+
+- One damaged addon file no longer stops the program opening. Its previous save is used if there is one, a
+  line at the top names the file, and everything else is shown as usual.
+- Items: details from Wowhead are read again once they are a month old, a few each time you open the
+  program. An item's window says when they were read, with Read again beside it.
+- Items: details are kept when an icon can't be saved, and a picture cut short by a lost connection is
+  downloaded again.
+- Refresh: an open item, recipe, market or other window at the side now shows the new figures. One that
+  comes from an earlier Find upgrades says so.
+- Reputation: the sideways scrollbar no longer disappears when the window is short.
+
 ## 1.78.1
 
 - Fixed: clicking an item did nothing when its Wowhead tooltip has a sell price, most often on

@@ -62,7 +62,7 @@ def wrap_controls(bar, *groups):
 class UpdateBar(ttk.Frame):
     """One toolbar neighbour. Each update owns only its numbered row."""
 
-    APP, ADDON, REQUIRED = range(3)
+    APP, ADDON, REQUIRED, DAMAGED = range(4)
 
     def __init__(self, root, toolbar):
         super().__init__(root)

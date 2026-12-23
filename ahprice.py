@@ -210,7 +210,10 @@ def main():
     if not args.sv:
         raise SystemExit("Couldn't find the SavedVariables folder: pass --sv, or see the README.")
 
-    realms = load(args.sv)
+    try:
+        realms = load(args.sv)
+    except ValueError as problem:
+        raise SystemExit(str(problem))
     if not realms and args.holdings and args.coverage:
         holdings(args.sv, {}, coverage=True)
     if not realms:

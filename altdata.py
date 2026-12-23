@@ -28,15 +28,14 @@ import re
 import sys
 import time
 from collections import Counter, defaultdict, deque
-from functools import lru_cache
 
 import altstatus
 import errlog
 import flightlog
 import inventory                                # noqa: E402
 import luasv
-from forever_altstatus.saved.reader import ChangedInput, FolderReader, revision, array_values as _as_list, values as _vals
-from forever_altstatus.market import auctionator, prices
+from forever_altstatus.saved.reader import FolderReader, ForgivingReader, array_values as _as_list, values as _vals
+from forever_altstatus.market import prices, scan
 from forever_altstatus.market.profit import above_vendor as above_vendor, crafting_profit as crafting_profit
 # Public collector API retained for report callers.
 from forever_altstatus.market.prices import (
@@ -130,11 +129,6 @@ def _load(sv_dir, filename):
     """Collectors accept a shared folder reader or a one-off folder path."""
     reader = sv_dir if isinstance(sv_dir, FolderReader) else FolderReader(sv_dir, luasv.load)
     return reader.table(filename)
-
-
-def collect_characters(sv_dir):
-    """The altstatus table, already computed - reuse it rather than re-derive."""
-    return altstatus.read(sv_dir, with_spells=True)
 
 
 def collect_equipment(sv_dir, *, label=short):
@@ -863,36 +857,14 @@ def _datastore_stock(sv_dir, *, label=short):
     return out
 
 
-@lru_cache(maxsize=4)
-def _market_scan(path, stamp, realm):
-    """Bounded, read-only by convention. Never retain the raw CBOR or a torn scan."""
-    messages = []
-    realms = auctionator.decode(path, messages.append)
-    market = prices.scan(*prices.select(realms, realm)) if realms else {}
-    if revision(path) != stamp:
-        raise ChangedInput(f"Saved file changed during refresh: {path}")
-    return market, tuple(messages)
-
-
 def collect_market(sv_dir, realm=None, *, warnings=None):
     """Select the largest realm by default. A missing file has no current quotes."""
-    path = os.path.normcase(os.path.abspath(os.path.join(sv_dir, "Auctionator.lua")))
-    stamp = revision(path)
-    if stamp is None:
-        return {}
-    try:
-        market, messages = _market_scan(path, stamp, realm)
-        if warnings is not None:
-            warnings.extend(messages)
-        else:
-            for message in messages:
-                print(message, file=sys.stderr)
-        return market
-    except ChangedInput:
-        raise
-    except Exception:
-        errlog.note()
-        return {}
+    messages = [] if warnings is None else warnings
+    market = scan.newest(sv_dir, realm, messages, errlog.note)
+    if warnings is None:
+        for message in messages:
+            print(message, file=sys.stderr)
+    return market
 
 
 def vendor_places(sv_dir):
@@ -1297,7 +1269,7 @@ def legacy_backups(sv_dir, *, label=short):
 
 def load_all(sv_dir, *, manifests=None, catalogues=None):
     """Tables expire here. Only revision stamps survive until the last account."""
-    reader = FolderReader(sv_dir, luasv.load)
+    reader = ForgivingReader(sv_dir, luasv.load, errlog.note)
     data = _load_all(reader, catalogues)
     reader.manifest.verify()
     if manifests is not None:
@@ -1311,56 +1283,65 @@ def _load_all(sv_dir, catalogues):
     # Also cover non-table reads, including absences and Auctionator's cache.
     sv_dir.observe("Syndicator.lua")
     sv_dir.observe("Auctionator.lua")
+    part = sv_dir.part
     af = load_altsforever(sv_dir)
     fas = load_companion(sv_dir)
-    prof_names, prof_rows, from_skillet = collect_professions(sv_dir, af, fas, label=label)
-    links = syndicator_names(sv_dir)
-    recipes, item_names = collect_recipes(sv_dir, af, fas, prof_rows, label=label, links=links)
+    prof_names, prof_rows, from_skillet = part("professions", ([], {}, []), collect_professions,
+                                               sv_dir, af, fas, label=label)
+    links = part("item names", {}, syndicator_names, sv_dir)
+    recipes, item_names = part("recipes", ({}, {}), collect_recipes, sv_dir, af, fas, prof_rows,
+                               label=label, links=links)
     questie = sv_dir.table("Questie.lua")
-    observed = _containers(sv_dir)
-    bags = collect_bags(sv_dir, label=label, observed=observed)
-    mail = collect_mail(sv_dir, label=label)
+    observed = part("Syndicator bags", {}, _containers, sv_dir)
+    bags = part("bags and bank", {}, collect_bags, sv_dir, label=label, observed=observed)
+    mail = part("mail", {}, collect_mail, sv_dir, label=label)
     warnings = []
     market = collect_market(sv_dir, warnings=warnings)
-    asks = prices.asks(market)
-    completed, sources = altstatus.completion_history(questie, fas, label=label)
+    completed, sources = part("completed quests", ({}, {}), altstatus.completion_history, questie, fas, label=label)
     data = {
         "characters": characters,
-        "equipment": collect_equipment(sv_dir, label=label),
+        "equipment": part("equipment", {}, collect_equipment, sv_dir, label=label),
         "prof_names": prof_names,
         "prof_rows": prof_rows,
         "prof_from_skillet": from_skillet,
         "recipes": recipes,
         "item_names": item_names,
-        "vendor": collect_vendor(sv_dir),
-        "vendor_seen": vendor_places(sv_dir),
+        "vendor": part("vendor prices", (set(VENDOR_REAGENTS), {}), collect_vendor, sv_dir),
+        "vendor_seen": part("vendors", {}, vendor_places, sv_dir),
         "market": market,
-        "catalog": recipe_catalog(sv_dir, catalogues),
-        "items": collect_items(sv_dir, bags=bags, label=label, observed=observed, links=links,
-                               mail=mail, prices=asks),
-        "reputation": collect_reputation(sv_dir, af, label=label),
-        "skills": collect_skills(af, fas, label=label),
+        "catalog": part("recipe catalogue", {}, recipe_catalog, sv_dir, catalogues),
+        "items": part("items", [], collect_items, sv_dir, bags=bags, label=label, observed=observed,
+                      links=links, mail=mail, prices=prices.asks(market)),
+        "reputation": part("reputation", ({}, {}, {}), collect_reputation, sv_dir, af, label=label),
+        "skills": part("weapon skills", {}, collect_skills, af, fas, label=label),
         "bags": bags,
         "completed": completed,
         "completion_sources": sources,
-        "quest_logs": collect_quest_logs(sv_dir, questie, label=label),
-        "quest_progress": collect_quest_progress(fas, label=label),
-        "quest_goals": headway.saved_goals(_companion_chars(fas, label=label)),
-        "quest_partial": partial_quest_logs(fas, label=label),
-        "lockouts": collect_lockouts(fas, label=label),
-        "quest_spots": collect_quest_spots(fas),
-        "gathering": gathering.observations(sv_dir.table("VoidGather.lua").get("VoidGatherDB")),
-        "levels": collect_levels(fas, label=label),
-        "positions": collect_positions(fas, label=label),
-        "taxi": collect_taxi(fas, label=label),
-        **flightlog.recordings(fas),
-        "legacy": legacy_snapshot(sv_dir, fas, af, label=label),
-        "journeys": collect_journeys(sv_dir, questie, label=label),
+        "quest_logs": part("quest logs", {}, collect_quest_logs, sv_dir, questie, label=label),
+        "gathering": part("gathering places", {}, lambda: gathering.observations(
+            sv_dir.table("VoidGather.lua").get("VoidGatherDB"))),
+        "legacy": part("Legacy progress", {}, legacy_snapshot, sv_dir, fas, af, label=label),
+        "journeys": part("quest history", {}, collect_journeys, sv_dir, questie, label=label),
         "mail": mail,
+        **part("companion addon's details", _companion_parts({}, label), _companion_parts, fas, label),
     }
     if warnings:
         data["market_warnings"] = warnings
+    if sv_dir.warnings():
+        data["load_warnings"] = sv_dir.warnings()
     return data
+
+
+def _companion_parts(fas, label):
+    return {"quest_progress": collect_quest_progress(fas, label=label),
+            "quest_goals": headway.saved_goals(_companion_chars(fas, label=label)),
+            "quest_partial": partial_quest_logs(fas, label=label),
+            "lockouts": collect_lockouts(fas, label=label),
+            "quest_spots": collect_quest_spots(fas),
+            "levels": collect_levels(fas, label=label),
+            "positions": collect_positions(fas, label=label),
+            "taxi": collect_taxi(fas, label=label),
+            **flightlog.recordings(fas)}
 
 
 def collect_journeys(sv_dir, questie=None, *, label=short):

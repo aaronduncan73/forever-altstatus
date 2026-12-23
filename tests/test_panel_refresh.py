@@ -1,0 +1,88 @@
+"""An open side panel shows the new data after a refresh, or says that it doesn't."""
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import accounts
+import altgui
+import altstatus
+import refreshview
+from tests.window_fixture import opened
+from tools.smoke_package import sample
+
+
+class PanelRefreshTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.addCleanup(altstatus.set_roster, [])
+        self.sv = sample(Path(tmp.name))
+
+        settings = dict(altgui.DEFAULT_SETTINGS, auto_download=False, setup_shown=True)
+        patcher = patch.object(altgui, "load_settings", lambda: dict(settings))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def read(self):
+        return accounts.load([("MAIN", str(self.sv))], publish_roster=False)
+
+    def text(self, window):
+        return window.details.drawer_text.get("1.0", "end")
+
+    def test_an_item_follows_and_keeps_its_place(self):
+        with opened(self, self.sv) as window:
+            app, seen = window.app, ["old"]
+            with patch.object(window.details, "item_research", lambda _id: [("line\n" * 300 + seen[0], "")]):
+                app.open_item(2589)
+                app.root.update()
+                window.details.drawer_text.yview_moveto(.5)
+                place = window.details.drawer_text.yview()[0]
+                seen[0] = "new"
+                window.apply(self.read())
+            self.assertIn("new", self.text(window))
+            self.assertAlmostEqual(window.details.drawer_text.yview()[0], place, delta=.02)
+            self.assertEqual([key for key, *_ in app.nav["stack"]], [("item", 2589)])
+
+    def test_an_earlier_check_says_it_is_old_once(self):
+        with opened(self, self.sv) as window:
+            app = window.app
+            place = {"label": "Westfall", "kind": "zone", "name": "Westfall"}
+            with patch.object(window.equipment, "place_parts", lambda *_: [("Two upgrades", "")]):
+                window.equipment.show_place_details(place, "Ada")
+                for _ in range(2):
+                    window.apply(self.read())
+            self.assertEqual(self.text(window).count(refreshview.BEFORE), 1)
+            self.assertIn("Two upgrades", self.text(window))
+            self.assertEqual(len(app.nav["stack"]), 1)
+
+    def test_a_panel_with_nothing_left_to_open_stays_and_says_so(self):
+        with opened(self, self.sv) as window:
+            shown = [True]
+
+            def show():
+                if shown[0]:
+                    text = window.app.detail_window(("gone", "Ada"), "Gone", show)
+                    window.app.rich_text(text, [("Kept", "")])
+            show()
+            shown[0] = False
+            window.apply(self.read())
+            self.assertIn("Kept", self.text(window))
+            self.assertIn(refreshview.BEFORE, self.text(window))
+            self.assertEqual(window.app.nav["stack"][-1][0], ("gone", "Ada"))
+
+    def test_a_character_who_has_gone_closes_the_panel(self):
+        with opened(self, self.sv) as window:
+            window.reputation.open_weapon_skills("Bram")
+            self.assertTrue(window.app.nav["open"])
+            path = self.sv / "DataStore_Characters.lua"
+            path.write_text('DataStore_Characters_Info = {{name="Ada",BaseInfo=3117}}')
+            window.apply(self.read())
+            self.assertFalse(window.app.nav["open"])
+
+    def test_reputation_keeps_its_sideways_bar_when_short(self):
+        with opened(self, self.sv) as window:
+            box = window.reputation.rep_canvas.master.master
+            order = [w for w in box.pack_slaves()]
+            bar = next(w for w in order if w.winfo_class() == "TScrollbar")
+            self.assertLess(order.index(bar), order.index(window.reputation.rep_canvas.master))

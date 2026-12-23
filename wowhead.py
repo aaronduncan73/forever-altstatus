@@ -9,9 +9,9 @@ live in the client's item database. Wowhead publishes both for Forever:
         "tooltip": "<table>...15 Armor...+2 Spirit...</table>"}
 
 Everything fetched is written to wowhead-cache.json beside this file, and each
-icon is downloaded once into icons/. After the first run nothing is requested
-again, so the window opens offline and instantly. Be a good citizen: the bulk
-fetch throttles, and an item is never looked up twice.
+icon is downloaded once into icons/. The window opens offline and instantly from
+these. Be a good citizen: downloads are throttled, and an item is looked up again
+only when its details are a month old or someone asks.
 
     python wowhead.py 273876        # fetch one item and print what came back
     python wowhead.py --equipped    # fill the cache for everything worn
@@ -26,6 +26,7 @@ import time
 import urllib.error
 import urllib.request
 
+import errlog
 import network
 
 # Beside the scripts, or beside the .exe when built with PyInstaller.
@@ -39,6 +40,7 @@ TOOLTIP_URL = "https://nether.wowhead.com/forever/tooltip/item/%d?locale=0"
 ICON_URL = "https://wow.zamimg.com/images/wow/icons/large/%s.jpg"
 HEADERS = {"User-Agent": "Mozilla/5.0 (altstatus offline tool; personal use)"}
 THROTTLE = 0.15                     # seconds between requests, per worker
+KEEP_DAYS = 30                      # then an item's details are read again
 WORKERS = 4                         # parallel downloads in a bulk fetch
 
 COMMENT = re.compile(r"<!--.*?-->", re.S)
@@ -109,6 +111,7 @@ def fetch(item_id):
         "quality": data.get("quality"),
         "icon": data.get("icon") or "",
         "lines": tooltip_lines(data.get("tooltip") or ""),
+        "read": int(time.time()),
     }
 
 
@@ -124,17 +127,29 @@ def ensure_icon(icon_name):
     """Download one icon if it isn't already on disk. -> path, or None."""
     if not icon_name:
         return None
-    os.makedirs(ICON_DIR, exist_ok=True)
     path = os.path.join(ICON_DIR, icon_name + ".jpg")
-    if os.path.exists(path):
+    if whole(path):
         return path
+    part = "%s.%d.tmp" % (path, threading.get_ident())
     try:
+        os.makedirs(ICON_DIR, exist_ok=True)
         blob = _get(ICON_URL % icon_name, binary=True)
-    except (urllib.error.URLError, OSError):
+        with open(part, "wb") as fh:
+            fh.write(blob)
+        os.replace(part, path)      # a picture is only ever there in full
+    except OSError:                 # no network, or the folder can't be written
+        errlog.note()
         return None
-    with open(path, "wb") as fh:
-        fh.write(blob)
     return path
+
+
+def whole(path):
+    """Is this picture on disk, and not cut short by an interrupted download?"""
+    try:
+        with open(path, "rb") as fh:
+            return b"\xff\xd9" in fh.read()        # how every JPEG ends
+    except OSError:
+        return False
 
 
 def lookup(item_id, cache=None):
@@ -183,7 +198,7 @@ def _prime(item_ids, progress=None, with_icons=True, on_item=None, *, spells=Fal
     # Cached tooltips whose icon file never came down still need the icon.
     icon_only = [i for i in wanted if str(i) in cache and with_icons
                  and (cache[str(i)] or {}).get("icon")
-                 and not icon_file(i, cache)]
+                 and not whole(os.path.join(ICON_DIR, cache[str(i)]["icon"] + ".jpg"))]
     jobs = todo + icon_only
     lock = threading.Lock()
     counts = {"fetched": 0, "failed": 0, "done": 0}
@@ -214,15 +229,57 @@ def _prime(item_ids, progress=None, with_icons=True, on_item=None, *, spells=Fal
         if on_item:
             on_item(item_id, info)
 
-    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
-        for n, _ in enumerate(pool.map(one, jobs), 1):
-            if n % 25 == 0:
-                with lock:
-                    snapshot = dict(cache)
-                save_cache(snapshot, path)            # checkpoint a long first run
+    def checkpoint():
+        with lock:
+            snapshot = dict(cache)
+        save_cache(snapshot, path)
 
-    save_cache(cache, path)
+    try:
+        with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+            for n, _ in enumerate(pool.map(one, jobs), 1):
+                if n % 25 == 0:
+                    checkpoint()            # a long first run
+    finally:
+        save_cache(cache, path)     # whatever went wrong, keep what was fetched
     return counts["fetched"], counts["failed"], len(wanted) - len(todo)
+
+
+def aged(cache, first=(), now=None):
+    """Item IDs whose details were read over KEEP_DAYS ago, oldest first, then those in `first`."""
+    before = (now or time.time()) - KEEP_DAYS * 86400
+    seen = {int(i): max(info.get("read") or 0, info.get("tried") or 0)
+            for i, info in cache.items() if isinstance(info, dict) and i.isdigit()}
+    return sorted((i for i, at in seen.items() if at < before), key=lambda i: (seen[i], i not in first, i))
+
+
+def refresh(item_ids):
+    """Read these items again. -> (changed, failed, whether Wowhead could be reached).
+
+    What was kept before stays when there is no new answer."""
+    with _cache_writer:
+        cache = load_cache()
+        changed = failed = 0
+        online = True
+        for item_id in item_ids:
+            old = cache.get(str(item_id)) or {}
+            try:
+                new = fetch(item_id)
+                if not new["name"]:
+                    raise ValueError("No item name returned")
+            except (urllib.error.HTTPError, ValueError):       # an answer, but not about this item
+                failed += 1
+                cache[str(item_id)] = dict(old, tried=int(time.time()))
+            except OSError:
+                failed += 1
+                online = False
+                break
+            else:
+                changed += any(old.get(k) != new[k] for k in ("name", "quality", "icon", "lines"))
+                cache[str(item_id)] = new
+                ensure_icon(new["icon"])
+            time.sleep(THROTTLE)
+        save_cache(cache)
+        return changed, failed, online
 
 
 # --------------------------------------------------------------------------

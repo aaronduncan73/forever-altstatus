@@ -79,9 +79,14 @@ class ProfessionsTab:
             self.recipe_tab.tree.focus(iid)
             self.recipe_tab.tree.see(iid)
 
+    def current(self, r, who, prof):
+        """The same recipe in the data shown now, or `r` when the character no longer has it."""
+        known = (self.app.recipes.get(who) or {}).get(prof) or {"recipes": ()}
+        return next((x for x in known["recipes"] if (x["name"], x["item"]) == (r["name"], r["item"])), r)
+
     def show_recipe(self, r, who, prof):
         text = self.app.detail_window(("recipe", who, prof, r["name"]), r["name"],
-                             lambda: self.show_recipe(r, who, prof))
+                             lambda: self.show_recipe(self.current(r, who, prof), who, prof))
         if text is None:
             return
         colour = r["colour"]

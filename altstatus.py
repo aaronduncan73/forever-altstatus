@@ -198,7 +198,7 @@ def require_sv(sv_dir):
 DEFAULT_SV = _default_sv()
 
 from forever_altstatus.saved import characters, roster
-from forever_altstatus.saved.reader import FolderReader
+from forever_altstatus.saved.reader import FolderReader, Unusable
 
 CLASSES, RACES, REST_CAP = characters.CLASSES, characters.RACES, characters.REST_CAP
 bits, parked, pct = characters.bits, characters.parked, characters.pct
@@ -329,10 +329,10 @@ def read_folder(reader, *, with_spells=False):
     filename = "DataStore_Characters.lua"
     path = os.path.join(reader, filename)
     if reader.observe(filename) is None:
-        raise SystemExit("Not found: %s\nPass --sv with your SavedVariables folder." % path)
+        raise Unusable("Not found: %s\nPass --sv with your SavedVariables folder." % path)
     info = reader.table(filename).get("DataStore_Characters_Info")
     if not info:
-        raise SystemExit("No DataStore_Characters_Info in %s - is Altoholic installed?" % path)
+        raise Unusable("No DataStore_Characters_Info in %s - is Altoholic installed?" % path)
     records = characters.records(info)
     local = roster.for_names(c["name"] for c in records[1])
     return characters.observations(reader.table, records, local, with_spells), local
@@ -495,7 +495,10 @@ def main():
     args.sort = args.sort or "level"
     args.min_level = args.min_level or 0
 
-    rows = read(args.sv)
+    try:
+        rows = read(args.sv)
+    except Unusable as problem:
+        raise SystemExit(str(problem))
     if not rows:
         raise SystemExit("No characters recorded yet - log each one in and out once.")
     rows = [r for r in rows if r["level"] >= args.min_level]

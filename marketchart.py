@@ -198,13 +198,20 @@ class MarketChart:
             lines += [""] + self.app.tidy_tooltip(cached["lines"][1:])
         return lines
 
+    def current_craft(self, craft):
+        """The same craft worked out from the data shown now."""
+        if not craft:
+            return craft
+        rows = self.crafts(set(self.app.visible()), True)
+        return next((r for r in rows if (r["item"], r["profession"]) == (craft["item"], craft["profession"])), craft)
+
     def open_market_item(self, item_id, craft=None):
         """A Market row in the details panel: the item's tooltip, then its
         auction prices and vendor prices, then (for a crafting row) the
         profit and the recipe with each shown character's skill."""
         key = ("market", item_id, craft["profession"] if craft else None)
         text = self.app.detail_window(key, self.any_name(item_id),
-                             lambda: self.open_market_item(item_id, craft))
+                             lambda: self.open_market_item(item_id, self.current_craft(craft)))
         if text is None:
             return
         text.tag_configure("q", foreground=self.app.item_colour(item_id), font=theme.font(3, True))

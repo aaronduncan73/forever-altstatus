@@ -10,6 +10,7 @@ from functools import partial
 import whatstraining
 import networkui
 import questnotes
+import refreshview
 import accounts
 import theme
 import widgets
@@ -690,7 +691,9 @@ class MainWindow:
         warnings = self.app.loaded.get("market_warnings", ())
         if warnings:
             text += " Auctionator data incomplete. Some prices may be missing."
-        self.say(text, [*warnings, "Everything here comes from the game's saved files,",
+        damaged = self.app.loaded.get("load_warnings", ())
+        refreshview.damaged_files(self.app, damaged)
+        self.say(text, [*damaged, *warnings, "Everything here comes from the game's saved files,",
                    "so the game doesn't need to be running.",
                    *("Reading %s" % path for _, path in self.app.folders)])
 
@@ -721,26 +724,7 @@ class MainWindow:
         self.app.refresh_professions(old_profs)
         self.build_picker()
         self.refresh(published=True)
-        if self.app.nav["open"] and self.app.nav["stack"]:
-            key, _, reopen = self.app.nav["stack"][-1]
-            if key[0] == "quest" and not self.app.editing_form():
-                self.app.nav["stack"].pop()
-                reopen()
-            elif key[0] == "quest_trip":
-                self.app.drawer_back()
-            elif key[0] in ("levelling", "outdoor"):
-                self.app.nav["stack"].pop()
-                reopen()
-            elif key[0] in ("world", "setup", "help"):
-                reopen()
-            elif key[0] in ("sets", "char", "next", "fast", "prep", "training", "trainer", "recipe_source", "rank", "reputation"):
-                # A logout may change both standings and learned ranks.
-                person = key[2] if key[0] == "reputation" else key[1]
-                if person and person not in self.app.by_name:
-                    self.app.close_drawer()
-                else:
-                    self.app.nav["stack"].pop()
-                    reopen()
+        refreshview.follow(self)
         self.describe_load("Refreshed.")
         self.app.fetch_missing_names()
 
@@ -786,7 +770,7 @@ class MainWindow:
         def work():
             try:
                 fresh = accounts.load(folders, load_all, publish_roster=False)
-            except (Exception, SystemExit) as err:  # incl. a missing file
+            except Exception as err:  # incl. a missing file
                 errlog.note()
                 self.app.callbacks.post(lambda e=err: done(None, e))
                 return

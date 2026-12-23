@@ -51,7 +51,8 @@ def companion_played(table, label):
     except (OSError, ValueError):
         return {}
     out = {}
-    for name, c in (db.get("chars") or {}).items():
+    chars = db.get("chars")
+    for name, c in chars.items() if isinstance(chars, dict) else ():
         if isinstance(c, dict) and isinstance(c.get("played"), (int, float)):
             out[label(name)] = c["played"]
     return out

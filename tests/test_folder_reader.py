@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 import accounts
 import altdata
 import altstatus
-from forever_altstatus.saved.reader import ChangedInput, FolderReader
+from forever_altstatus.saved.reader import ChangedInput, FolderReader, Unusable
 import luasv
 from tools.smoke_package import sample
 
@@ -81,10 +81,10 @@ class FolderTests(unittest.TestCase):
         path = self.a / "DataStore_Characters.lua"
         for value in ("{", "{}", "{{}}", "{{name=false}}"):
             path.write_text("DataStore_Characters_Info = " + value)
-            with self.assertRaises((ValueError, SystemExit)):
+            with self.assertRaises(ValueError):
                 altdata.load_all(self.a)
         path.unlink()
-        with self.assertRaises(SystemExit):
+        with self.assertRaises(Unusable):
             altdata.load_all(self.a)
 
     def test_cli_read_does_not_pull_in_window_or_full_collectors(self):

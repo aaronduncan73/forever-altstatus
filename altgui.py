@@ -41,6 +41,7 @@ import altstatus                                        # noqa: E402
 import theme                                            # noqa: E402
 import errlog                                           # noqa: E402
 import companion                                        # noqa: E402
+from forever_altstatus.saved.reader import Unusable      # noqa: E402
 from altdata import BAGS_WARN_FREE, MAIL_WARN_DAYS, load_all, next_rank
 
 ROLES_FILE = os.path.join(HERE, "gear-roles.json")       # role picked per character
@@ -658,7 +659,10 @@ def launch(sv_dir, session=None):
     set_windows_app_id()
     root = tk.Tk()
     try:
-        window, close = create_window(root, sv_dir, session)
+        try:
+            window, close = create_window(root, sv_dir, session)
+        except Unusable as problem:
+            raise SystemExit(str(problem))
         log_failures(root, window.say)
         try:
             root.mainloop()

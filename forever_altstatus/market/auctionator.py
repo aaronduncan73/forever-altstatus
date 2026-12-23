@@ -170,9 +170,13 @@ def read_strings(path):
         text = stream.read()
     start = text.find("AUCTIONATOR_PRICE_DATABASE = {")
     if start < 0:
-        raise SystemExit("no AUCTIONATOR_PRICE_DATABASE in %s" % path)
+        if "AUCTIONATOR_" not in text:
+            raise ValueError("Not an Auctionator file: %s" % path)
+        return {}           # installed, with no scan yet
     end = text.find("\n}", start)
-    block = text[start:end if end > 0 else len(text)]
+    if end < 0:
+        raise ValueError("Auctionator's prices are cut short: %s" % path)
+    block = text[start:end]
 
     realms, current = {}, None
     for line in block.split("\n"):

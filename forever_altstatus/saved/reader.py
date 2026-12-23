@@ -79,3 +79,80 @@ def array_values(value):
     if isinstance(value, dict):
         return [value[k] for k in sorted(value) if isinstance(k, int)]
     return list(value or [])
+
+
+class Unusable(ValueError):
+    """Nothing can be shown from this folder. The text is for the person using the program."""
+
+
+FAULTS = (OSError, ValueError, TypeError, AttributeError, LookupError, ArithmeticError, RecursionError)
+OUR_TABLES = ("AltsForeverDB", "ForeverAltStatusDB", "QuestieConfig", "SkilletDB", "SkillUpForeverDB",
+              "SYNDICATOR_DATA", "VendorPricesDB", "VoidGatherDB")
+
+
+def damage(path, tables):
+    """Why a file that could be parsed still isn't one the game wrote, or None."""
+    if not os.path.getsize(path):
+        return "it is empty"
+    wrong = [name for name, value in tables.items() if value is not None and not isinstance(value, (dict, list))
+             and (name in OUR_TABLES or name.startswith("DataStore_"))]
+    return f"{wrong[0]} isn't a table" if wrong else None
+
+
+class ForgivingReader(FolderReader):
+    """Read past a damaged addon file: the game's own previous save, else nothing.
+
+    A game that stops while saving can leave a file cut short, blank or full of zeros.
+    Only the character list is needed, so only that one stops the load.
+    """
+    NEEDED = "DataStore_Characters.lua"
+
+    def __init__(self, folder, parse, note=lambda: None):
+        super().__init__(folder, parse)
+        self.note = note
+        self.damaged = {}       # file name -> whether its backup was read instead
+        self.missed = []        # the parts whose contents made no sense
+
+    def table(self, filename):
+        path = os.path.join(self.folder, filename)
+        if path in self._tables or self.manifest.observe(path) is None:
+            return super().table(filename)
+        try:
+            return self._sound(filename)
+        except FAULTS as error:
+            self.note()
+            try:
+                found = self._sound(filename + ".bak")
+            except FAULTS:
+                found = {}
+            if not found and filename == self.NEEDED:
+                raise Unusable(f"{filename} is damaged, and so is its backup. Log a character in and out "
+                               "to have the game write it again.") from error
+            self.damaged[filename] = bool(found)
+            self._tables[path] = found
+            return found
+
+    def _sound(self, filename):
+        path = os.path.join(self.folder, filename)
+        found = super().table(filename)
+        if path in self._tables:
+            wrong = damage(path, found)
+            if wrong:
+                del self._tables[path]
+                raise ValueError(f"{filename}: {wrong}")
+        return found
+
+    def part(self, name, empty, collect, *args, **options):
+        """One part of the data, or `empty` when its contents aren't in a shape we know."""
+        try:
+            return collect(*args, **options)
+        except FAULTS:
+            self.note()
+            self.missed.append(name)
+            return empty
+
+    def warnings(self):
+        out = [f"{name} is damaged. Its previous save is shown instead." if saved else
+               f"{name} is damaged and has no usable backup, so its details are missing."
+               for name, saved in sorted(self.damaged.items())]
+        return out + [f"The {name} couldn't be read." for name in self.missed]

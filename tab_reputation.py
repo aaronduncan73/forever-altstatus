@@ -99,14 +99,14 @@ class ReputationTab:
         ttk.Label(rep_bar, text="Select a faction for vendor unlocks  ·  " +
                   voidquest.CREDIT).pack(side="left", padx=6)
         rep_body = ttk.Frame(rep_box)
-        rep_body.pack(side="top", fill="both", expand=True)
         self.rep_canvas = tk.Canvas(rep_body, bg=DOLL_BG, highlightthickness=0)
         rep_ybar = ttk.Scrollbar(rep_body, orient="vertical", command=self.rep_canvas.yview)
         rep_xbar = ttk.Scrollbar(rep_box, orient="horizontal", command=self.rep_canvas.xview)
         self.rep_canvas.configure(yscrollcommand=rep_ybar.set, xscrollcommand=rep_xbar.set)
+        rep_xbar.pack(side="bottom", fill="x")          # first, so a short pane can't squeeze it out
+        rep_body.pack(side="top", fill="both", expand=True)
         self.rep_canvas.pack(side="left", fill="both", expand=True)
         rep_ybar.pack(side="right", fill="y")
-        rep_xbar.pack(side="top", fill="x")
         self.rep_canvas.bind("<MouseWheel>",
                         lambda e: self.rep_canvas.yview_scroll(-1 if e.delta > 0 else 1, "units"))
         self.skill_tab = self.app.Table("Skills", ("Character", "Lvl"), (130, 45), {"Lvl"}, parent=rep_split)

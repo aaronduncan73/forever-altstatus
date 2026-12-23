@@ -1,6 +1,7 @@
 """Artwork downloads and completion callbacks."""
 from forever_altstatus.market.profit import crafting_profit
 import errlog
+import itemrefresh
 import network
 import os
 import threading
@@ -72,6 +73,7 @@ class ArtworkLoader:
         self.app.fetch_missing_names = self.fetch_missing_names
         self.app.run_fetch = self.run_fetch
         self.app.toggle_auto = self.toggle_auto
+        itemrefresh.build(self.app)
 
     def toggle_auto(self):
         self.app.settings["auto_download"] = self.app.auto_var.chosen()

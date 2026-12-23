@@ -652,6 +652,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         parts += self.item_research(item_id)
         parts += [("\n", ""), ("Open on Wowhead", "", ("url", altgui.WOWHEAD_ITEM_PAGE % item_id)),
                   ("  (its View in 3D button shows what it looks like)", "dim")]
+        parts += self.app.item_refresh.line(item_id)
         self.rich_text(text, parts)
         self.add_item_picture(text, item_id, ("item", item_id))
 

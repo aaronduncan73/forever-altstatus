@@ -560,12 +560,15 @@ class MarketTab(MarketChart):
             return None
         return name
 
-    def _craft_profits(self, allowed, needle):
+    def crafts(self, allowed, learn):
         mine = {who: profs for who, profs in self.app.recipes.items() if who in allowed}
-        rows = economics.crafting_profit(
+        return economics.crafting_profit(
             mine, self.app.market, self.app.vendor_ids, self.app.vendor_prices,
-            self.app.catalog if self.market_learn.get() else None,
+            self.app.catalog if learn else None,
             {who: self.app.prof_rows.get(who, {}) for who in allowed})
+
+    def _craft_profits(self, allowed, needle):
+        rows = self.crafts(allowed, self.market_learn.get())
         shown_rows = 0
         for row in rows:
             name = self._matching_craft(row, needle)
