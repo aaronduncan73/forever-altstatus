@@ -122,10 +122,13 @@ def _smoke_close(window, marker):
 
 def log_failures(root, say):
     """A click that fails is logged and said at the bottom of the window, not lost."""
+    import widgets
+
     def failed(_kind, _error, tb):
         place = traceback.extract_tb(tb)[-1]
         errlog.note("%s:%d %s" % (os.path.basename(place.filename), place.lineno, place.name))
-        say("That didn't work. Help > Open the error log has the details.")
+        if widgets.is_open(root):                 # what failed may have closed the window
+            say("That didn't work. Help > Open the error log has the details.")
     root.report_callback_exception = failed
 
 

@@ -25,6 +25,12 @@
 - Characters: **slow** beside the rested XP marks a character who logged out away from an inn or city, where rested XP
   builds at a quarter of the speed. Their summary says so too.
 
+## 1.82.2
+
+- Mac: bringing settings from another copy, or changing account or WoW folder, no longer ends with "The window could not
+  open". The app opens again by itself, as it does on Windows.
+- Text keeps its font and size when the app opens again for another account or folder.
+
 ## 1.82.1
 
 - Trainers: the app no longer sends a character to a trainer who will turn them away. An Artisan trainer has nothing
