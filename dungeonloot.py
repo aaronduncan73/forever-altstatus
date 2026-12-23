@@ -13,16 +13,8 @@ import tkinter as tk
 from forever_altstatus.facts import SLOT_NAMES
 from collections import defaultdict
 
-try:
-    import gearplan
-except ImportError:
-    gearplan = None
-
-try:
-    import wowhead
-except ImportError:
-    wowhead = None
-
+import gearplan
+import wowhead
 try:
     from PIL import ImageTk
 except ImportError:
@@ -106,7 +98,7 @@ class DungeonLoot:
         planner = self.app.gear_tab.planner
         if planner.get("obj") is not None:
             return planner["obj"]
-        if "drops" not in planner and gearplan:
+        if "drops" not in planner:
             try:
                 source = gearplan.loot_planner(self.app.sv_dir, self.app.loaded["completed"],
                                                self.app.loaded.get("lockouts"))
@@ -156,7 +148,7 @@ class DungeonLoot:
         """Forget scores made with another look-ahead, role or roster:
         True when they were thrown away."""
         prefs = self.app.gear_tab.load_raw_roles().get("_prefs") or {}
-        revision = gearplan.SCORING_REVISION if gearplan else None
+        revision = gearplan.SCORING_REVISION
         people = tuple((self.app.who.char_key(w), self.app.gear_tab.role_for(w, self.app.by_name[w]["class"]),
                         deepcopy(prefs.get(self.app.who.char_key(w)))) for w in self.app.who.visible())
         signature = (revision, self.app.gear_tab.levels_ahead(), people)
@@ -333,7 +325,7 @@ class DungeonLoot:
         asked = self.tab.dungeon_state.setdefault("named", set())
         missing = [i for i in dict.fromkeys(ids)
                    if i not in asked and self.app.panel.item_name(i) == "item %d" % i]
-        if missing and wowhead and self.app.internet.auto_var.get():
+        if missing and self.app.internet.auto_var.get():
             asked.update(missing)
             self.app.downloads.run_fetch(missing, False, True)
 
@@ -586,7 +578,7 @@ class LootSearch(GearSearch):
         self.tab.loot.sync_dungeon_scores()
         if not self.tab.loot.checking(self.name):
             self.tab.loot.loot_search.clear()
-        if self.name in self.tab.loot.dj_fits or not gearplan or self.tab.loot.checking(self.name):
+        if self.name in self.tab.loot.dj_fits or self.tab.loot.checking(self.name):
             self.tab.loot.show_fit_note(self.e)
             return
         self.people = [w for w in self.tab.app.who.visible() if self.tab.index.can_enter(self.e, w) and
@@ -599,7 +591,7 @@ class LootSearch(GearSearch):
         self.tab.loot.dj_loot_note.configure(text="Checking the drops for %s..." % ", ".join(self.people))
         app = self.tab.app
         self.freeze(app, self.tab.loot.loot_plan())
-        self.download = bool(wowhead and app.internet.auto_var.get())
+        self.download = bool(app.internet.auto_var.get())
         self.sources = {w: self.tab.loot.dungeon_sources(self.e, w, self.completed.get(w, ())) for w in self.people}
         self.ids = sorted({item for drops in self.sources.values() for item in drops})
         self.rows = {w: dict(app.by_name[w]) for w in self.people}
@@ -677,8 +669,7 @@ class LootSearch(GearSearch):
         for who, best in fits.items():
             for item_id, gain in best.items():
                 self.tab.loot.loot_gains.setdefault(item_id, {})[who] = gain
-        if wowhead:
-            self.tab.app.gear_tab.art["cache"] = wowhead.load_cache()
+        self.tab.app.gear_tab.art["cache"] = wowhead.load_cache()
         if self.tab.dungeon_state["picked"] == self.name:
             current = self.tab.index.picked_entry()
             if current:

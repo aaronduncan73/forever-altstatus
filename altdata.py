@@ -50,10 +50,7 @@ import theme
 from forever_altstatus.saved import companion as companion_data, datastore, mail as mail_rules
 from questiedb import addon_file
 
-try:
-    import wowhead                                      # icon + tooltip cache
-except ImportError:
-    wowhead = None
+import wowhead
 
 EQUIPPED = re.compile(r"\|cnIQ(\d)[^|]*\|Hitem:(\d+):(\d*):[^|]*\|h\[([^\]]+)\]")
 BUCKETS = ("bags", "bank", "mail")
@@ -313,15 +310,14 @@ def skillet_vendor_names(sv_dir):
 
 
 def wowhead_names():
-    """{itemID: name} from the Wowhead cache, or {} without wowhead.py."""
+    """{itemID: name} from the Wowhead cache."""
     names = {}
-    if wowhead:
-        try:
-            for key, entry in wowhead.load_cache().items():
-                if isinstance(entry, dict) and entry.get("name"):
-                    names[int(key)] = entry["name"]
-        except Exception:
-            errlog.note()
+    try:
+        for key, entry in wowhead.load_cache().items():
+            if isinstance(entry, dict) and entry.get("name"):
+                names[int(key)] = entry["name"]
+    except Exception:
+        errlog.note()
     return names
 
 

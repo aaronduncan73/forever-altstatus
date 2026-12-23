@@ -8,15 +8,8 @@ import tkinter as tk
 from tkinter import ttk
 import ownfiles
 
-try:
-    import armory
-except ImportError:
-    armory = None
-
-try:
-    import wowhead
-except ImportError:
-    wowhead = None
+import armory
+import wowhead
 
 
 class SettingsWindow:

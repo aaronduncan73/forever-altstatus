@@ -1,4 +1,6 @@
 """Hazards and saved journeys for the outdoor maps of one window (a part of ZonesTab)."""
+from __future__ import annotations
+from typing import TYPE_CHECKING
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -14,6 +16,11 @@ from forever_altstatus.journeys import book, edits
 from forever_altstatus.journeys.hazards import BLOCK, Guard
 from forever_ui.hazard_edit import HazardEdit
 from forever_ui.saved_journeys import SavedJourneys, SaveJourney
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from appcore import App
+    from typing import Any
 
 HERE = 60           # yards from a saved journey's start that count as being there
 SAVED = "Saved journey"
@@ -50,6 +57,13 @@ class Allowed:
 
 class MapRules:
     """Uses the tab's app, open_outdoor and walk_changes."""
+
+    # What the zone maps has, and this uses.
+    app: App
+    outdoor_name: Any
+    zone_picked: Callable
+    walk_changes: Any
+    open_outdoor: Callable
 
     def load_rules(self):
         self.book = load(ownfiles.HERE)

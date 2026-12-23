@@ -3,7 +3,6 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
 
-from artworkui import ArtworkLoader
 from floorrender import FloorRender
 from forever_ui.visits import Visits
 from gearresults import GearResults
@@ -156,15 +155,6 @@ class Market(unittest.TestCase):
 
 
 class WindowIsolation(unittest.TestCase):
-    def test_missing_wowhead_still_builds_data_menu(self):
-        app = MagicMock()
-        with patch("artworkui.wowhead", None):
-            ArtworkLoader(app, None).build()
-        self.assertTrue(callable(app.downloads.toggle_auto))
-        names = [call.args[1] for call in app.commands.menu.call_args_list]
-        self.assertIn("no_wowhead", names)
-        self.assertNotIn("auto", names)
-
     def test_old_outdoor_result_cannot_repaint_a_new_visit(self):
         tab = MagicMock()
         request = OutdoorRequest(tab)

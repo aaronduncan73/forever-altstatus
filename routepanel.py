@@ -7,10 +7,7 @@ from forever_altstatus.facts import SKILL_NAMES
 from forever_altstatus.professions.training import next_rank
 from collections import defaultdict
 
-try:
-    import gearplan
-except ImportError:
-    gearplan = None
+import gearplan
 from questheadway import Progress
 from routeui import Levelling, invitation, title, stops, left_out, alternatives
 from functools import partial
@@ -133,7 +130,7 @@ class RoutePanel:
 
     def rank_planner(self):
         """Questie's data for where to train, loaded on first use."""
-        if self.app.gear_tab.planner.get("obj") is None and gearplan:
+        if self.app.gear_tab.planner.get("obj") is None:
             try:
                 self.app.gear_tab.planner["obj"] = self.new_quest_planner()
             except Exception:
@@ -403,7 +400,7 @@ class RoutePanel:
 
     def quest_planner(self):
         """Questie's data (gearplan.Planner), read on first use."""
-        if self.app.gear_tab.planner.get("obj") is None and gearplan:
+        if self.app.gear_tab.planner.get("obj") is None:
             try:
                 self.app.gear_tab.planner["obj"] = self.new_quest_planner()
             except Exception:
@@ -416,7 +413,7 @@ class RoutePanel:
         import services
         import travel
         row = self.app.by_name.get(who)
-        if not row or not gearplan:
+        if not row:
             return {}, ""
         cache = self.app.gear_tab.planner.setdefault("nearby", {})
         if who not in cache:

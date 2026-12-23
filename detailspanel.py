@@ -22,16 +22,7 @@ from tkinter import ttk
 import ownfiles
 import weblinks
 
-try:
-    import gearplan
-except ImportError:
-    gearplan = None
-
-try:
-    import wowhead
-except ImportError:
-    wowhead = None
-
+import wowhead
 try:
     from PIL import ImageTk
 except ImportError:
@@ -167,7 +158,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         """foreverbuilds' item database, loaded the first time it's wanted
         (None until Find upgrades has downloaded it)."""
         db = self.app.gear_tab.planner.get("itemdb")
-        if db is None and gearplan and not self.app.gear_tab.planner.get("itemdb_tried"):
+        if db is None and not self.app.gear_tab.planner.get("itemdb_tried"):
             self.app.gear_tab.planner["itemdb_tried"] = True
             try:
                 db = self.app.gear_tab.planner["itemdb"] = itemstats.ItemDB(ownfiles.HERE)
@@ -456,7 +447,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
 
     def big_icon(self, item_id):
         """The item's icon at full size (56px) for the details panel."""
-        if not (wowhead and ImageTk):
+        if ImageTk is None:
             return None
         if self.big_photos.get(item_id) is None:
             path = wowhead.icon_file(item_id, self.app.gear_tab.art["cache"])
@@ -474,7 +465,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         and redraw the panel when it arrives (if it still shows this)."""
         photo = self.big_icon(item_id)
         if photo is None:
-            if wowhead and ImageTk and self.app.internet.auto_var.get() and not self.app.downloads.fetch_busy():
+            if ImageTk and self.app.internet.auto_var.get() and not self.app.downloads.fetch_busy():
                 self.app.downloads.run_fetch([item_id], True, True)
                 waited = {"n": 0}
 
@@ -716,7 +707,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                       if line and not line.startswith(("Upgrade for", "From:", "  "))]
         # The random bonus ("of the Monkey"): its stats, from the bonus ID in
         # the item link, worked out as the game does.
-        if db and gearplan:
+        if db:
             try:
                 bonus = itemstats.link_bonus_ids(item.get("link"))
                 with_bonus = db.info(item_id, bonus) if bonus else None

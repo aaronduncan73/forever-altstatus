@@ -66,12 +66,10 @@ class Internet:
 
         tick("Work offline (nothing is downloaded)", self.offline, self.toggle)
         self.waiting = [tick("Check for a new version when it starts", updates, toggle_updates)]
-        if wowhead:
-            self.waiting.append(tick("Download icons, names and quest notes automatically",
-                                     app.internet.auto_var, app.downloads.toggle_auto))
-        if armory:
-            self.waiting.append(tick("Show character pictures from the armory", app.gear_tab.portrait_var,
-                                     app.gear_tab.toggle_portraits))
+        self.waiting.append(tick("Download icons, names and quest notes automatically",
+                                 app.internet.auto_var, app.downloads.toggle_auto))
+        self.waiting.append(tick("Show character pictures from the armory", app.gear_tab.portrait_var,
+                                 app.gear_tab.toggle_portraits))
         row = ttk.Frame(body)
         row.pack(anchor="w", pady=2)
         ttk.Label(row, text="Allow:").pack(side="left", padx=(0, 8))

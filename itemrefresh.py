@@ -6,10 +6,7 @@ import threading
 
 import network
 
-try:
-    import wowhead
-except ImportError:
-    wowhead = None
+import wowhead
 
 AT_ONCE = 100           # items read again each time the window opens
 BATCH = 5               # then another download gets its turn
@@ -22,8 +19,7 @@ class ItemRefresh:
         self.stopped = threading.Event()
         self.reading = set()
         app.callbacks.on_close(self.stopped.set)
-        if wowhead:
-            app.callbacks.after(WAIT, self.oldest)
+        app.callbacks.after(WAIT, self.oldest)
 
     def oldest(self):
         """Quietly bring the oldest details up to date, what the characters wear first."""
@@ -50,7 +46,7 @@ class ItemRefresh:
 
     def line(self, item_id):
         """When the details in an item's panel were read, and a link to read them again."""
-        kept = (self.app.gear_tab.art["cache"] or {}).get(str(item_id)) if wowhead else None
+        kept = (self.app.gear_tab.art["cache"] or {}).get(str(item_id))
         if not kept:
             return []
         when = kept.get("read")

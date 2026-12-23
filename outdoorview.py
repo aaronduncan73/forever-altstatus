@@ -22,10 +22,7 @@ from forever_ui.route_edit import Layers, WalkBar, WalkEdit, WalkLayer
 from tkinter import ttk
 import ownfiles
 
-try:
-    import gearplan
-except ImportError:
-    gearplan = None
+import gearplan
 
 
 class OutdoorRequest:

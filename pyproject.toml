@@ -1,0 +1,6 @@
+[tool.basedpyright]
+include = ["."]
+exclude = ["tests", "tools", "**/__pycache__"]
+pythonVersion = "3.12"
+pythonPlatform = "Windows"
+typeCheckingMode = "basic"

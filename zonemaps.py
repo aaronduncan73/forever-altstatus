@@ -1,4 +1,6 @@
 """Zone maps for the ZonesTab controller."""
+from __future__ import annotations
+from typing import TYPE_CHECKING
 from worldview import WorldView
 from outdoorview import OutdoorRequest
 import errlog
@@ -16,14 +18,26 @@ from forever_altstatus.journeys.book import Named
 from tkinter import ttk
 import ownfiles
 
-try:
-    import gearplan
-except ImportError:
-    gearplan = None
+import gearplan
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from appcore import App
+    from typing import Any
 
 
 class ZoneMaps:
     """ZonesTab operations on the same window-owned state."""
+
+    # What the Zones tab has, and this uses.
+    app: App
+    game_addons: str | None
+    walking: Any
+    map_worker: Any
+    unchecked: Any
+    edge_of: Callable
+    saved_route: Callable
+    explain_closed: Callable
 
     def map_task(self, work, finished, visit=None):
         """Serialise cache maintenance with picture reads and writes.

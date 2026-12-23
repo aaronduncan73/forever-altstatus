@@ -230,8 +230,10 @@ def write(home):
 
 
 @contextmanager
-def window(test):
-    """The real window on these files. Whatever it saves goes to a folder of its own."""
+def sample():
+    """These files in a folder that goes away again. -> SavedVariables
+
+    Whatever the program saves meanwhile goes there too, never to your own settings."""
     settings = dict(setup_shown=True, auto_download=False, check_updates_on_start=False, portraits=False,
                     work_offline=True)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
@@ -242,7 +244,13 @@ def window(test):
                 patch.multiple(gamefolder, SV_FILE=str(home / "sv-path.txt"), SETTINGS_FILE=str(home / "settings.json")), \
                 patch.multiple(wowhead, HERE=str(home), CACHE_FILE=str(home / "wowhead-cache.json"),
                                SPELL_CACHE=str(home / "spells.json"), ICON_DIR=str(home / "icons")), \
-                patch.object(questnotes, "HERE", home), patch.object(armory, "PORTRAIT_DIR", str(home / "portraits")), \
-                opened(test, sv) as ui:
-            ui.app.root.geometry("1500x900+0+0")
-            yield ui
+                patch.object(questnotes, "HERE", home), patch.object(armory, "PORTRAIT_DIR", str(home / "portraits")):
+            yield sv
+
+
+@contextmanager
+def window(test):
+    """The real window on these files."""
+    with sample() as sv, opened(test, sv) as ui:
+        ui.app.root.geometry("1500x900+0+0")
+        yield ui

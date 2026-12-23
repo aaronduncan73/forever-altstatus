@@ -1,4 +1,6 @@
 """Gear results for the EquipmentTab controller."""
+from __future__ import annotations
+from typing import TYPE_CHECKING
 from gearsearch import GearSearch
 import panelpages
 from copy import deepcopy
@@ -11,22 +13,56 @@ from collections import defaultdict
 from functools import partial
 import ownfiles
 
-try:
-    import gearplan
-except ImportError:
-    gearplan = None
-
-try:
-    import wowhead
-except ImportError:
-    wowhead = None
+import gearplan
+import wowhead
 
 
 _database_update = threading.Lock()
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from tkinter import ttk
+    from appcore import App
+    from forever_ui.jobs import Slot
+    from typing import Any
+
 
 class GearResults:
     """EquipmentTab operations on the same window-owned state."""
+
+    # What the Equipment tab has, and this uses.
+    app: App
+    _upgrade_table: Any
+    places_tab: Any
+    upgrade_note: ttk.Label
+    upgrade_button: ttk.Button
+    place_text: tk.Text
+    role_pick: ttk.Combobox
+    role2_pick: ttk.Combobox
+    role_var: tk.StringVar
+    role2_var: tk.StringVar
+    slot_var: tk.StringVar
+    source_var: tk.StringVar
+    ahead_var: tk.IntVar
+    by_zone_var: tk.BooleanVar
+    planner: dict
+    upgrade_details: dict
+    place_rows: dict
+    upgrade_view: dict
+    tried: set
+    upgrades: Slot
+    NO_ROLE: str
+    DATA_NOTE: str
+    SOURCE_KINDS: dict
+    picked_character: Callable
+    role_for: Callable
+    role2_for: Callable
+    save_role: Callable
+    places_from: Callable
+    source_text: Callable
+    in_equipment: Callable
+    preferences: Callable
+    skill_note: Callable
 
     def rescore_all(self):
         """New weights: drop the old scores, re-score whoever is showing."""
@@ -72,10 +108,6 @@ class GearResults:
                          "all of it in the details panel. Click an item or a quest for its "
                          "details.\n\n", ""), (self.DATA_NOTE, "dim")])
         row = self.app.by_name.get(who)
-        if not gearplan or not wowhead:
-            self.upgrade_note.configure(text="Needs gearplan.py and wowhead.py next to this script.")
-            self.upgrade_button.state(["disabled"])
-            return
         if not row:
             return
         cls = row["class"]
@@ -323,8 +355,7 @@ class GearResults:
     # ---- Checking without being asked ----------------------------------------------
     def checks_itself(self):
         """Upgrades are looked for without a press: item details may be downloaded, or are already saved."""
-        return bool(gearplan and wowhead) and (
-            self.app.internet.auto_var.get() or os.path.exists(itemstats.item_db_path(ownfiles.HERE))
+        return bool(self.app.internet.auto_var.get() or os.path.exists(itemstats.item_db_path(ownfiles.HERE))
             or bool(wowhead.load_cache()))
 
     def not_checked(self, who, level):
@@ -503,7 +534,7 @@ class UpgradeSearch(GearSearch):
         self.who = who
         self.who = self.who or self.tab.picked_character()
         self.row = self.tab.app.by_name.get(self.who)
-        if not self.who or not self.row or not gearplan or not wowhead:
+        if not self.who or not self.row:
             return
         self.role = self.tab.role_for(self.who, self.row["class"])
         self.role2 = self.tab.role2_for(self.who, self.row["class"])

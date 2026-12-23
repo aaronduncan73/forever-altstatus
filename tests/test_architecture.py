@@ -98,6 +98,8 @@ class Architecture(unittest.TestCase):
         graph = TopologicalSorter()
         for name, path in modules.items():
             tree = ast.parse(path.read_text(encoding="utf-8-sig"))
+            # Nothing under `if TYPE_CHECKING:` is imported when the program runs.
+            tree.body = [n for n in tree.body if not (isinstance(n, ast.If) and ast.unparse(n.test) == "TYPE_CHECKING")]
             targets = set(dependencies(tree, module_name(path.parent / "__init__.py"), modules))
             graph.add(name, *targets.intersection(modules) - {name})
         try:

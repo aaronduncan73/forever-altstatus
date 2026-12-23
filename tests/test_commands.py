@@ -34,11 +34,8 @@ class Commands(unittest.TestCase):
                 "Choose WoW folder...", "Bring settings from another copy...",
                 "Flight times…", "Check Altoholic installation", "Install companion addon", None,
                 "Share my notes…", "Import notes…", None, "Work offline"]
-        data += (["Fetch icons and tooltips from Wowhead",
-                  "Download icons, names and quest notes automatically"]
-                 if artworkui.wowhead else ["wowhead.py not found"])
-        if artworkui.armory:
-            data.append("Show character pictures from the armory")
+        data += ["Fetch icons and tooltips from Wowhead", "Download icons, names and quest notes automatically",
+                 "Show character pictures from the armory"]
         if not artworkui.ImageTk:
             data.append("Pillow missing - run: python -m pip install pillow")
         self.assertEqual(labels(ui.data_menu), data)

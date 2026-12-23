@@ -15,15 +15,7 @@ from functools import partial
 from tkinter import ttk
 import weblinks
 
-try:
-    import gearplan
-except ImportError:
-    gearplan = None
-
-try:
-    import wowhead
-except ImportError:
-    wowhead = None
+import gearplan
 from maprules import MapRules
 import zonestory
 from zonemaps import ZoneMaps
@@ -276,7 +268,7 @@ class ZonesTab(ZoneMaps, MapRules):
         """{zone name: zone} of quest XP still on offer for `who`, or None
         when the quest data isn't loaded yet (compute=False) or missing."""
         row = self.app.by_name.get(who)
-        if not row or not gearplan:
+        if not row:
             return None
         if self.zone_state["obj"] is None:
             if not compute or self.app.gear_tab.planner["obj"] is None:
@@ -426,9 +418,8 @@ class ZonesTab(ZoneMaps, MapRules):
         self.app.who.focus["zones"] = who
         self.start_page(who)
         row = self.app.by_name.get(who)
-        if not row or not gearplan:
-            self.zone_note.configure(text="" if gearplan else
-                                "Needs gearplan.py next to this script.")
+        if not row:
+            self.zone_note.configure(text="")
             return
         if self.app.gear_tab.planner["obj"] is None or self.zone_state["obj"] is None:
             self.load_zone_data(who)

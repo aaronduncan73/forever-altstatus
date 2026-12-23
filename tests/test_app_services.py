@@ -77,6 +77,19 @@ class Services(unittest.TestCase):
                         missing.add(f"{path.name}:{node.lineno} app.{node.value.attr}.{node.attr}")
         self.assertFalse(missing)
 
+    def test_a_shared_part_finds_what_it_expects_of_its_owner(self):
+        """A class such as GearResults lists what the tab built on it provides."""
+        missing = set()
+        for cls in self.classes.values():
+            for base in (self.classes.get(ast.unparse(b)) for b in cls.bases):
+                expected = {n.target.id for n in base.body if isinstance(n, ast.AnnAssign) and n.value is None} if base else ()
+                parts = [cls, *(self.classes[ast.unparse(b)] for b in cls.bases if ast.unparse(b) in self.classes)]
+                has = {name for part in parts for name in own_members(ast.ClassDef(
+                    name="", bases=[], keywords=[], decorator_list=[],
+                    body=[n for n in part.body if not (isinstance(n, ast.AnnAssign) and n.value is None)]))}
+                missing |= {f"{cls.name} has no {name}, which {base.name} uses" for name in set(expected) - has}
+        self.assertFalse(missing)
+
     def test_the_parts_of_the_dungeons_tab(self):
         """`self.tab.loot.bosses_of`: the part has it, whichever file asks."""
         made = {node.targets[0].attr: node.value.func.id for node in ast.walk(self.classes["DungeonTab"])

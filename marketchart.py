@@ -1,4 +1,6 @@
 """Market chart for the MarketTab controller."""
+from __future__ import annotations
+from typing import TYPE_CHECKING
 from functools import partial
 
 import altdata
@@ -9,9 +11,40 @@ import theme
 from forever_altstatus.market import profit as economics
 import weblinks
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from tkinter import ttk
+    import tkinter as tk
+    from appcore import App
+    from typing import Any
+
 
 class MarketChart:
     """MarketTab operations on the same window-owned state."""
+
+    # What the Market tab has, and this uses.
+    app: App
+    chart: tk.Canvas
+    chart_who: tk.Text
+    chart_note: ttk.Label
+    chart_title: ttk.Label
+    market_tab: Any
+    market_tips_var: tk.BooleanVar
+    chart_state: dict
+    find_wait: dict
+    market_hover: dict
+    market_rows: dict
+    COLOUR_WORD: dict
+    market_name: Callable
+    item_where: Callable
+    any_name: Callable
+    sell_prices: Callable
+    by_colour: Callable
+    under_vendor: Callable
+    fill_market: Callable
+    crafts: Callable
+    change_text: Callable
+    vendor_where: Callable
 
     def show_chart(self, item_id, craft=None):
         self.chart_state.update(item=item_id, craft=craft)
@@ -205,7 +238,7 @@ class MarketChart:
                       for reagent, qty, _, _ in craft["reagents"]]
         # Wowhead's own tooltip for the recipe item, when it has been fetched.
         cached = ((self.app.gear_tab.art["cache"] or {}).get(str(recipe_item)) or {}) \
-            if recipe_item and wowhead else {}
+            if recipe_item else {}
         if len(cached.get("lines") or []) > 1:
             lines += [""] + self.app.panel.tidy_tooltip(cached["lines"][1:])
         return lines

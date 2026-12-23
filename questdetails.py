@@ -1,12 +1,10 @@
 """Quest details for the DetailsPanel controller."""
+from __future__ import annotations
+from typing import TYPE_CHECKING
 import panelpages
 from collections import defaultdict
 import weblinks
 
-try:
-    import gearplan
-except ImportError:
-    gearplan = None
 import errlog
 import questcard
 import queststops
@@ -17,9 +15,26 @@ from questjourney import Choice
 from details import chain_rewards, quest_record
 from forever_altstatus.quests import experience
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from appcore import App
+    from typing import Any
+
 
 class QuestDetails:
     """DetailsPanel operations on the same window-owned state."""
+
+    # What the details panel has, and this uses.
+    app: App
+    nav: dict
+    quest_book: Any
+    trip_wishes: dict
+    atlas_widgets: Any
+    detail_who: Callable
+    item_name: Callable
+    upgrade_row: Callable
+    detail_window: Callable
+    rich_text: Callable
 
     def open_quest(self, quest_id, choice=None, who=None):
         """Prepare the panel before committing its key to the Back stack."""

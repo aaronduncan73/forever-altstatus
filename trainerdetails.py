@@ -1,4 +1,6 @@
 """Trainer details for the DetailsPanel controller."""
+from __future__ import annotations
+from typing import TYPE_CHECKING
 import travel
 from pathlib import Path
 import altdata
@@ -9,21 +11,25 @@ import voidquest
 import whatstraining
 from forever_altstatus.professions.training import next_rank
 
-try:
-    import gearplan
-except ImportError:
-    gearplan = None
-
-try:
-    import wowhead
-except ImportError:
-    wowhead = None
+import gearplan
+import wowhead
 from functools import partial
 from forever_altstatus.professions import trainers, training
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from appcore import App
 
 
 class TrainerDetails:
     """DetailsPanel operations on the same window-owned state."""
+
+    # What the details panel has, and this uses.
+    app: App
+    rich_text: Callable
+    detail_window: Callable
+    close_drawer: Callable
+    item_name: Callable
 
     def item_sources(self, item):
         db, _ = self.app.market_tab.questie_db()
@@ -282,7 +288,7 @@ class TrainingView:
         self.catalogue = self.tab.app.trainer_data
         self.groups = voidquest.training(self.row, self.catalogue)
         self.lessons = self.groups["lessons"]
-        self.side = 2 if gearplan and self.row["race"] in gearplan.HORDE_RACES else 1
+        self.side = 2 if self.row["race"] in gearplan.HORDE_RACES else 1
         self.faction = "Horde" if self.side == 2 else "Alliance"
         self.required_at = {spell: s["level"] for spell, s in self.lessons.items()}
         self.trainers = voidquest.candidates(self.cls, self.side)
@@ -308,7 +314,7 @@ class TrainingView:
         self.render()
         if self.pending:
             self.tab.app.zones_tab.map_task(self.compare, self.found)
-        if wanted and wowhead and self.tab.app.internet.auto_var.get():
+        if wanted and self.tab.app.internet.auto_var.get():
             cache = wowhead.load_cache(wowhead.SPELL_CACHE)
             missing = [i for i in sorted(wanted) if str(i) not in cache]
             if missing:
@@ -329,7 +335,7 @@ class TrainingView:
         if not self.tab.nav["open"] or not self.tab.nav["stack"] or self.tab.nav["stack"][-1] is not self.visit:
             return
         top = self.text.yview()[0]
-        cache = wowhead.load_cache(wowhead.SPELL_CACHE) if wowhead else {}
+        cache = wowhead.load_cache(wowhead.SPELL_CACHE)
 
         def spell_name(i):
             return (cache.get(str(i)) or {}).get("name") or f"spell {i}"

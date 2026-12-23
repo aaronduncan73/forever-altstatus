@@ -1,33 +1,51 @@
 """Gear comparison for the EquipmentTab controller."""
+from __future__ import annotations
 import panelpages
 import safefile
 import theme
 import tkinter as tk
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 from forever_altstatus.facts import DUNGEON_HUBS, SKILL_NAMES, WEAPON_SKILL
 from theme import DOLL_BG, DOLL_DIM, QUALITY
 from tkinter import ttk
 import ownfiles
 import weblinks
 
-try:
-    import gearplan
-except ImportError:
-    gearplan = None
-
-try:
-    import wowhead
-except ImportError:
-    wowhead = None
-
+import gearplan
 try:
     from PIL import ImageTk
 except ImportError:
     ImageTk = None
 
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from appcore import App
+    from forever_ui.jobs import Slot
+    from typing import Any
+
 
 class GearComparison:
     """EquipmentTab operations on the same window-owned state."""
+
+    # What the Equipment tab has, and this uses.
+    app: App
+    _upgrade_table: Any
+    upgrade_note: ttk.Label
+    role_var: tk.StringVar
+    planner: dict
+    upgrade_details: dict
+    art: dict
+    hover: dict
+    custom_weights: dict
+    upgrades: Slot
+    person: str | None
+    NO_ROLE: str
+    STAT_NAMES: dict
+    STAT_ORDER: list
+    WEIGHT_EXTRA: dict
+    rescore_all: Callable
+    show_character: Callable
+    find_upgrades: Callable
 
     def load_raw_roles(self):
         if "roles" in self.app.saving.pending_writes:
@@ -74,7 +92,7 @@ class GearComparison:
         return self.write_roles(raw)
 
     def open_preferences(self, who):
-        if not gearplan or who not in self.app.by_name:
+        if who not in self.app.by_name:
             return
         import gearprefs
         owner = self.app.who.char_key(who)
@@ -312,8 +330,6 @@ class GearComparison:
         return True
 
     def open_weights(self, _event=None):
-        if not gearplan:
-            return
         who = self.picked_character()
         cls = (self.app.by_name.get(who) or {}).get("class") or "Warrior"
         win = self.app.layout.child_window("Stat weights", "weights")
@@ -511,7 +527,7 @@ class ComparisonGrid:
                                     self.tab.app.root.winfo_screenheight() - 120)))
         # Fetch any missing icons; the window fills them in as they arrive.
         missing = [c.item for c in self.columns if c.item and self.tab.icon_for(c.item) is None]
-        if missing and wowhead and ImageTk and self.tab.app.internet.auto_var.get():
+        if missing and ImageTk and self.tab.app.internet.auto_var.get():
             self.tab.app.downloads.run_fetch(missing, True, False)
 
     def stat(self, info, key):

@@ -4,15 +4,8 @@ from functools import partial
 from snapshot import worker_view
 import background
 
-try:
-    import gearplan
-except ImportError:
-    gearplan = None
-
-try:
-    import wowhead
-except ImportError:
-    wowhead = None
+import gearplan
+import wowhead
 
 
 class GearSearch:
@@ -46,7 +39,7 @@ class GearSearch:
         item without stats isn't scored as an empty slot."""
         if download:
             wowhead.prime(ids, progress=progress, with_icons=False)
-        cache = wowhead.load_cache() if wowhead else {}
+        cache = wowhead.load_cache()
         return {i: (cache.get(str(i)) or {}).get("lines") for i in ids}
 
     def keep_reader(self):

@@ -8,15 +8,6 @@ from theme import DOLL_BG
 from tkinter import ttk
 from forever_altstatus.professions import training
 
-try:
-    import gearplan
-except ImportError:
-    gearplan = None
-
-try:
-    import wowhead
-except ImportError:
-    wowhead = None
 
 # The game's reputation bar colours, drawn on the dark doll background.
 STANDING_COLOUR = {"Hated": "#cc2222", "Hostile": "#ff3333", "Unfriendly": "#ee6622",
@@ -64,7 +55,7 @@ class ReputationTab:
                 rank, top = mine[k]
                 parts.append(("%s  %d / %d\n" % (SKILL_NAMES[k], rank, top),
                               "dim" if top and rank >= top else ""))
-        can = training.class_weapon_skills(row["class"]) if gearplan else set()
+        can = training.class_weapon_skills(row["class"])
         missing = [k for k in SKILL_ORDER if k in can and k not in mine and k != 228]
         if not mine:
             parts.append(("\nNo skills recorded yet: log in with the Forever Alt Status "
@@ -187,7 +178,7 @@ class ReputationTab:
             text.yview_moveto(top)
 
         render()
-        if wowhead and self.app.internet.auto_var.get():
+        if self.app.internet.auto_var.get():
             missing = [i for items in voidquest.VENDORS.get(name, {}).values()
                        for i in items if not (self.app.gear_tab.art["cache"] or {}).get(str(i))]
             if missing:

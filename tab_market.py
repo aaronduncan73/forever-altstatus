@@ -13,11 +13,7 @@ import itemsources
 from tkinter import ttk
 import weblinks
 
-try:
-    import gearplan
-except ImportError:
-    gearplan = None
-
+import gearplan
 try:
     from PIL import ImageTk
 except ImportError:
@@ -410,7 +406,7 @@ class MarketTab(MarketChart):
     def questie_db(self):
         if self.app.gear_tab.planner.get("obj") is not None:
             return self.app.gear_tab.planner["obj"].db, self.app.gear_tab.planner["obj"].zones
-        if not self.recipe_places["tried"] and gearplan:
+        if not self.recipe_places["tried"]:
             self.recipe_places["tried"] = True
             try:
                 self.recipe_places["db"] = gearplan.quest_reader(self.app.sv_dir)

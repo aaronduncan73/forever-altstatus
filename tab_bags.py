@@ -12,11 +12,7 @@ from tkinter import ttk
 import weblinks
 import widgets
 
-try:
-    import wowhead
-except ImportError:
-    wowhead = None
-
+import wowhead
 try:
     from PIL import ImageTk
 except ImportError:
@@ -404,7 +400,7 @@ class BagsTab:
         self.inv_canvas.yview(*args)
 
     def bag_icon(self, item_id):
-        if not (wowhead and ImageTk):
+        if ImageTk is None:
             return None
         if item_id in self.bag_photos:
             return self.bag_photos[item_id]
@@ -719,13 +715,13 @@ class BagsTab:
         groups = b["bag_slots"] + (b["bank_slots"] or []) if b else []
         ids = [s["id"] for slots in groups + [cells or []] for s in slots if s and s["id"]]
         missing = [i for i in dict.fromkeys(ids) if self.bag_icon(i) is None]
-        if missing and wowhead and ImageTk and who not in self.bag_state["fetched"] \
+        if missing and ImageTk and who not in self.bag_state["fetched"] \
                 and self.app.internet.auto_var.get():
             # Once per character per session: fetch them straight away. They
             # fill in as they arrive, and are cached for next time.
             self.bag_state["fetched"].add(who)
             self.app.downloads.run_fetch(missing, True, False)
-        if missing and wowhead and ImageTk and not self.app.downloads.fetch_busy():
+        if missing and ImageTk and not self.app.downloads.fetch_busy():
             self.fetch_btn.configure(text="Fetch %d icons" % len(missing),
                                 command=lambda: self.app.downloads.run_fetch(missing, True, False))
             self.fetch_btn.pack(before=self.inv_body, anchor="e", padx=10, pady=(0, 4))

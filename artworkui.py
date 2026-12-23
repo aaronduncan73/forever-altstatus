@@ -7,16 +7,7 @@ import os
 from forever_ui.jobs import Slot
 import ownfiles
 
-try:
-    import armory
-except ImportError:
-    armory = None
-
-try:
-    import wowhead
-except ImportError:
-    wowhead = None
-
+import wowhead
 try:
     from PIL import ImageTk
 except ImportError:
@@ -52,20 +43,16 @@ class ArtworkLoader:
 
     def _build_publish(self):
         self.app.internet.menu()
-        if wowhead:
-            self.app.commands.menu(self.app.data_menu, "artwork", aliases=("wowhead",),
-                          label="Fetch icons and tooltips from Wowhead",
-                                  command=self.fetch_art)
+        self.app.commands.menu(self.app.data_menu, "artwork", aliases=("wowhead",),
+                      label="Fetch icons and tooltips from Wowhead",
+                              command=self.fetch_art)
 
-            self.app.commands.menu(self.app.data_menu, "auto", kind="checkbutton",
-                          label="Download icons, names and quest notes automatically",
-                                      variable=self.app.internet.auto_var, command=self.toggle_auto)
-        else:
-            self.app.commands.menu(self.app.data_menu, "no_wowhead", label="wowhead.py not found", state="disabled")
-        if armory:
-            self.app.commands.menu(self.app.data_menu, "pictures", kind="checkbutton",
-                          label="Show character pictures from the armory",
-                                      variable=self.app.gear_tab.portrait_var, command=self.app.gear_tab.toggle_portraits)
+        self.app.commands.menu(self.app.data_menu, "auto", kind="checkbutton",
+                      label="Download icons, names and quest notes automatically",
+                                  variable=self.app.internet.auto_var, command=self.toggle_auto)
+        self.app.commands.menu(self.app.data_menu, "pictures", kind="checkbutton",
+                      label="Show character pictures from the armory",
+                                  variable=self.app.gear_tab.portrait_var, command=self.app.gear_tab.toggle_portraits)
         if not ImageTk:
             self.app.commands.menu(self.app.data_menu, "no_pillow",
                                       label="Pillow missing - run: python -m pip install pillow",
@@ -219,7 +206,7 @@ class ArtworkLoader:
         """Look up just the recipe items no saved file names - typically
         vendor reagents nobody has carried yet. Each is fetched once and then
         cached, so after the first time this finds nothing to do."""
-        if not wowhead or not self.app.internet.auto_var.get():
+        if not self.app.internet.auto_var.get():
             return
         missing = [i for i in self.recipe_item_ids() + self.market_item_ids()
                    if not self.app.item_names.get(i)]

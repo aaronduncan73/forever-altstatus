@@ -5,10 +5,7 @@ import addonsource
 import theme
 import tkinter as tk
 
-try:
-    import gearplan
-except ImportError:
-    gearplan = None
+import gearplan
 
 
 from tkinter import ttk

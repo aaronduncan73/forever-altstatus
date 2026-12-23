@@ -18,21 +18,9 @@ from tkinter import ttk
 import ownfiles
 import weblinks
 
-try:
-    import gearplan
-except ImportError:
-    gearplan = None
-
-try:
-    import armory
-except ImportError:
-    armory = None
-
-try:
-    import wowhead
-except ImportError:
-    wowhead = None
-
+import gearplan
+import armory
+import wowhead
 try:
     from PIL import ImageTk
 except ImportError:
@@ -165,7 +153,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.grid.pack(fill="both", expand=True, padx=12, pady=(0, 12))
 
         # ---- icons and tooltips, if the cache has been filled -----------------
-        self.art = {"cache": wowhead.load_cache() if wowhead else {}}
+        self.art = {"cache": wowhead.load_cache()}
         self.upgrades = Slot()
         self.app.callbacks.on_close(self.upgrades.clear)
         self.photos = {}                      # item_id -> PhotoImage, kept from the GC
@@ -173,7 +161,7 @@ class EquipmentTab(GearComparison, GearResults):
         # ---- the character's picture, from Blizzard's armory ------------------
         self.portraits = {"photo": {}, "busy": set(), "tried": set(), "failed": {}}
         self.portrait_var = tk.BooleanVar(value=bool(self.app.settings.get("portraits", True)))
-        self.region = armory.region_from_config(game_dir(self.app.sv_dir)) if armory else "us"
+        self.region = armory.region_from_config(game_dir(self.app.sv_dir))
 
         self.PORTRAIT_FILL = 0.82
         self.ARMORY_MIN_LEVEL = 10                # Blizzard's armory skips lower levels
@@ -267,7 +255,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.WEIGHT_EXTRA = {"dps_main": "Main-hand DPS", "dps_off": "Off-hand DPS",
                         "dps_two": "Two-hand DPS", "dps_ranged": "Ranged DPS",
                         "school": "School Spell Power"}
-        self.custom_weights = {"saved": gearplan.load_custom_weights(ownfiles.HERE) if gearplan else {}}
+        self.custom_weights = {"saved": gearplan.load_custom_weights(ownfiles.HERE)}
 
         self.weights_button.configure(command=self.open_weights)
 
@@ -396,7 +384,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.equip_split.sashpos(0, max(360, min(self.doll.winfo_reqwidth(), total - room)))
 
     def icon_for(self, item_id):
-        if not (wowhead and ImageTk):
+        if ImageTk is None:
             return None
         if item_id in self.photos:
             return self.photos[item_id]
@@ -475,7 +463,7 @@ class EquipmentTab(GearComparison, GearResults):
         """The character's armory picture, trimmed to the figure and scaled
         to `height`, on the doll's background. None if there isn't one."""
         full = (self.app.equipment.get(name) or {}).get("full")
-        path = armory.cached(full) if (armory and full) else None
+        path = armory.cached(full) if full else None
         if not path:
             return None
         key = (path, os.path.getmtime(path), height, width)
@@ -515,7 +503,7 @@ class EquipmentTab(GearComparison, GearResults):
         logged out since the saved one (or there is none); redraw the doll
         when it arrives."""
         full = (self.app.equipment.get(name) or {}).get("full")
-        if not (armory and full and self.portrait_var.get()) or name in self.portraits["busy"]:
+        if not (full and self.portrait_var.get()) or name in self.portraits["busy"]:
             return
         if not network.allowed("pictures"):
             if force:
@@ -609,7 +597,7 @@ class EquipmentTab(GearComparison, GearResults):
         gear = self.app.equipment.get(name) or {"slots": {}}
         missing = [item["item_id"] for item in gear["slots"].values()
                    if item and self.icon_for(item["item_id"]) is None]
-        if missing and wowhead and ImageTk and self.app.internet.auto_var.get() \
+        if missing and ImageTk and self.app.internet.auto_var.get() \
                 and name not in self.doll_shown["fetched"]:
             self.doll_shown["fetched"].add(name)
             self.app.downloads.run_fetch(missing, True, False)
@@ -634,10 +622,8 @@ class EquipmentTab(GearComparison, GearResults):
         stale = not row.get("online") and row["offline_seconds"] > STALE_SECONDS
         when = ("online now" if row.get("online") else
                 "as of their logout %s ago" % charread.dur(row["offline_seconds"]))
-        summary = ""
-        if gearplan:
-            import gearprefs
-            summary = gearprefs.summary(self.preferences(name), row["class"], row["level"])
+        import gearprefs
+        summary = gearprefs.summary(self.preferences(name), row["class"], row["level"])
         self.subheading.configure(text="   ".join(bits) + ("\n" + summary if summary else "") + "\n" + when,
                              fg=theme.WARN if stale else DOLL_DIM)
 
@@ -650,7 +636,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.grid.columnconfigure(3, weight=1)
         self.grid.columnconfigure(4, weight=0)
         # The picture is fitted in last, to whatever room the gear leaves.
-        picture = self.full_name(name) and self.portrait_var.get() and armory and \
+        picture = self.full_name(name) and self.portrait_var.get() and \
             armory.cached(self.full_name(name))
         # A fixed row height keeps the two columns level even though only some
         # rows carry an enchant line.
@@ -734,7 +720,7 @@ class EquipmentTab(GearComparison, GearResults):
                 self.grid.columnconfigure(2, minsize=max(220, room) // 2 + 8)
                 tile.grid(row=0, column=2, rowspan=len(LEFT_SLOTS), padx=4, sticky="s")
                 make_room()
-        elif self.portrait_var.get() and armory and self.full_name(name):
+        elif self.portrait_var.get() and self.full_name(name):
             # Say why there's no picture rather than leave a silent gap.
             if row["level"] < self.ARMORY_MIN_LEVEL:
                 why = "No armory picture yet:\nthe armory shows\ncharacters from\nlevel %d" \
