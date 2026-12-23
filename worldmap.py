@@ -3,6 +3,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import errlog
 import maplayers
@@ -486,6 +487,11 @@ def _annotate(page, zones, anchors, enabled):
                          outline="#211138", width=2)
 
 
+def _pixels(picture) -> Any:
+    """Every pixel in turn. Newer versions of Pillow have another name for it."""
+    return (getattr(picture, "get_flattened_data", None) or picture.getdata)()
+
+
 def _continent(atlas, c, zones, width, style, art, preview=False, pins=(), enabled=None):
     from PIL import Image, ImageChops, ImageFilter
     bounds = outdoor.extent(c)
@@ -520,8 +526,7 @@ def _continent(atlas, c, zones, width, style, art, preview=False, pins=(), enabl
         regions = fill_gaps(regions, land)
     ids = {mid: i for i, mid in enumerate(outdoor.ZONES, 1)}
     coverage = Image.new("L", size)
-    coverage.putdata([ids.get(mid, 0) for mid in (getattr(regions, "get_flattened_data", None)
-                                                or regions.getdata)()])
+    coverage.putdata([ids.get(mid, 0) for mid in _pixels(regions)])
     anchors = {}
     thickness = 3 if width < 600 else 5
     for mid, (_, box) in outdoor.ZONES.items():
