@@ -303,7 +303,7 @@ class OpenMap:
         for sub, _map, spot in self.subzones:
             if sub.casefold() == key:
                 return spot
-        for nid, n in self.nodes.items():
+        for n in self.nodes.values():
             if self.short(n[0]).casefold() == key:
                 return n[1], n[2], n[3]
         map_id = outdoor.zone_id(name)
@@ -694,7 +694,7 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
     if side not in om.docks:
         om.docks[side] = _usable_docks(om, side)
     docks = [t for t in om.docks[side] if {t[2][0], t[3][0]} <= allowed]
-    for name, a, b, seconds, faction in om.travel.get("portals", ()):
+    for name, a, b, _seconds, faction in om.travel.get("portals", ()):
         if side & faction == side and {a[0], b[0]} <= allowed:
             docks.append(("portal", name, tuple(a), tuple(b)))
 

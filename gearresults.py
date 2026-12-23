@@ -2,6 +2,7 @@
 from copy import deepcopy
 import datetime as dt
 import errlog
+import itemstats
 from snapshot import worker_view
 import threading
 import tkinter as tk
@@ -590,9 +591,9 @@ class UpgradeSearch:
         if self.itemdb is None:
             self.say("Checking the foreverbuilds item database...")
             with _database_update:
-                status = gearplan.update_item_db(altgui.HERE)
+                status = itemstats.update_item_db(altgui.HERE)
             try:
-                self.itemdb = gearplan.ItemDB(altgui.HERE)
+                self.itemdb = itemstats.ItemDB(altgui.HERE)
                 self.itemdb_note = ("" if status in ("fresh", "updated")
                                     else " (item database not refreshed: %s)" % status)
             except (OSError, ValueError):

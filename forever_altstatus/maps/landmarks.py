@@ -61,7 +61,7 @@ class ZoneMap(MapCanvas):
 
     def instances(self, om, enabled, entrance, entrance_name, place_key):
         hits = self.image.info["instances"] = []
-        for name, where, raid, low, high in om.instances:
+        for name, where, raid, _low, _high in om.instances:
             if ("raids" if raid else "dungeons") not in enabled:
                 continue
             if self.game and entrance and place_key(name) == place_key(entrance_name):

@@ -192,7 +192,7 @@ class RecordedWalks:
                   "ones worth keeping. They are used in the direction you walked them." if found.fresh else
                   "\nAll of it follows known paths.")
         self.note.configure(text=words)
-        for n, path in enumerate(found.fresh):
+        for n in range(len(found.fresh)):
             self.fresh.insert("", "end", iid=str(n))
             self.label(n)
         self.draw()

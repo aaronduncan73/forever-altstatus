@@ -2,6 +2,7 @@
 from copy import deepcopy
 import altgui
 import errlog
+import itemstats
 from snapshot import worker_view
 import instanceref
 import re
@@ -599,7 +600,7 @@ class LootSearch:
             sources = self.sources
             if self.itemdb is None:
                 try:
-                    self.itemdb = gearplan.ItemDB(altgui.HERE)
+                    self.itemdb = itemstats.ItemDB(altgui.HERE)
                 except (OSError, ValueError):
                     self.itemdb = False
             if self.download:

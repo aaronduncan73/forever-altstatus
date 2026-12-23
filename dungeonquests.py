@@ -71,7 +71,7 @@ class DungeonQuests:
         if not prep["paths"]:
             parts.append(("\nNo applicable quest chains recorded.\n", "dim"))
         journal_quests = {q["id"]: q for q in (e.get("fdj") or {}).get("quests", ())}
-        for target, steps in prep["paths"]:
+        for _target, steps in prep["paths"]:
             parts.append(("\n" + steps[-1][1] + "\n", "sub"))
             for i, name, state, either in steps:
                 prefix = ("One of · " if either else "") + ("✓ " if state == "done" else "")

@@ -327,8 +327,8 @@ def _point_on_screen(root, x, y):
             from ctypes import wintypes
             point = wintypes.POINT(int(x), int(y))
             return bool(ctypes.windll.user32.MonitorFromPoint(point, 0))
-        except Exception:
-            pass
+        except (AttributeError, OSError, OverflowError):
+            errlog.note()
     return 0 <= x < root.winfo_screenwidth() and 0 <= y < root.winfo_screenheight()
 
 
@@ -345,9 +345,10 @@ def restore_window(root, saved):
                 and _point_on_screen(root, x + width - 60, y + 10):
             root.geometry("%dx%d+%d+%d" % (width, height, x, y))
     if saved.get("zoomed"):
+        from tkinter import TclError
         try:
             root.state("zoomed")
-        except Exception:                 # not every window manager has it
+        except TclError:                  # not every window manager has it
             pass
 
 
@@ -650,11 +651,11 @@ def log_failures(root, say):
 def launch(sv_dir, session=None):
     try:
         import tkinter as tk
-    except ImportError:
+    except ImportError as err:
         raise SystemExit(
             "--gui needs tkinter, which is missing from this Python install.\n"
             "On Windows, re-run the python.org installer and tick 'tcl/tk and IDLE'.\n"
-            "Everything else in altstatus.py works without it.")
+            "Everything else in altstatus.py works without it.") from err
 
     set_windows_app_id()
     root = tk.Tk()
@@ -662,7 +663,7 @@ def launch(sv_dir, session=None):
         try:
             window, close = create_window(root, sv_dir, session)
         except Unusable as problem:
-            raise SystemExit(str(problem))
+            raise SystemExit(str(problem)) from problem
         log_failures(root, window.say)
         try:
             root.mainloop()

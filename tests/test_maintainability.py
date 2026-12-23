@@ -2,7 +2,7 @@
 import ast
 import json
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from tools import maintainability as quality
 
@@ -35,7 +35,7 @@ class Maintainability(unittest.TestCase):
         self.assertEqual(enforced, {"a": {"lines": 111, "PLR0912": 13}})
         self.assertEqual(quality.blocking(enforced), enforced)
         self.assertEqual(set(quality.LIMITS) - quality.ADVISORY,
-                         {"lines", "module", "depth", "parameters", "PLR0912", "PLR0913", "PLR0915"})
+                         {"lines", "module", "depth", "parameters", "PLR0912", "PLR0913", "PLR0915", *quality.COUNTED})
         self.assertIn("radon", historical["a"])
 
     def test_advice_visible_without_becoming_an_allowance(self):
@@ -83,6 +83,19 @@ class Maintainability(unittest.TestCase):
         with patch.object(quality, "git", side_effect=["sha", "entry", json.dumps(old)]):
             previous = quality.inherited("HEAD", local)
         self.assertTrue(list(quality.regressions(local, previous)))
+
+    def test_counted_findings_belong_to_the_innermost_function(self):
+        spans = {"ui.py": [(1, 20, "ui.py::a"), (5, 9, "ui.py::a.b")]}
+        self.assertEqual([quality.owner(spans, "ui.py", row) for row in (3, 7, 30)],
+                         ["ui.py::a", "ui.py::a.b", "ui.py"])
+        self.assertEqual(quality.owner({}, "new.py", 1), "new.py")
+
+    def test_a_new_rule_starts_from_todays_count_once(self):
+        old, local = {"a": {"lines": 125}}, {"a": {"lines": 130, "BLE001": 2}}
+        for source, allowed in (("LIMITS = {}", 2), ("COUNTED = ()", None)):
+            with patch.object(quality.subprocess, "run", return_value=Mock(stdout=source)):
+                previous = quality.introduced("sha", old, local)
+            self.assertEqual((previous["a"]["lines"], previous["a"].get("BLE001")), (125, allowed))
 
     def test_duplicate_names_and_module_size(self):
         functions = metrics("def view(): pass\ndef view(): pass\n")

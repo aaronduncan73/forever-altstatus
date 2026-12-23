@@ -15,7 +15,11 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = "tools/maintainability.json"
 LIMITS = dict(lines=100, module=1000, depth=4, parameters=7, cognitive=15, radon=15,
-              C901=15, PLR0912=12, PLR0913=7, PLR0915=50, mi_deficit=0)
+              C901=15, PLR0912=12, PLR0913=7, PLR0915=50, mi_deficit=0,
+              BLE001=0, S110=0, S112=0, B=0)
+# How many findings of a rule a function has. Those present when the rule came in are
+# recorded in the baseline, so only new code fails.
+COUNTED = ("BLE001", "S110", "S112", "B")
 ADVISORY = frozenset({"cognitive", "radon", "C901", "mi_deficit"})
 FUNCTION = (ast.FunctionDef, ast.AsyncFunctionDef)
 SCOPES = (*FUNCTION, ast.ClassDef)
@@ -90,13 +94,21 @@ def measure(path, scores, locations):
         scores[key] = values
 
 
+def owner(spans, path, row):
+    """The innermost function a line is in, or the file."""
+    inside = [(last - first, key) for first, last, key in spans.get(path, ()) if first <= row <= last]
+    return min(inside)[1] if inside else path
+
+
 def ruff(paths, scores, locations):
     command = [
         "ruff", "check", "--isolated", "--no-cache", "--ignore-noqa", "--output-format=json",
-        "--select=E9,F,C901,PLR0912,PLR0913,PLR0915",
+        "--select=E9,F,C901,PLR0912,PLR0913,PLR0915," + ",".join(COUNTED), "--ignore=B905",
         "--config=lint.mccabe.max-complexity=15", "--config=lint.pylint.max-args=7",
     ]
-    failures = []
+    failures, spans = [], {}
+    for (path, first), key in locations.items():
+        spans.setdefault(path, []).append((first, first + scores[key]["lines"] - 1, key))
     # Keep each invocation below the Windows command-line limit.
     for start in range(0, len(paths), 50):
         result = subprocess.run([*command, "--", *paths[start:start + 50]],
@@ -108,6 +120,11 @@ def ruff(paths, scores, locations):
             row = issue["location"]["row"]
             rule, message = issue["code"], issue["message"]
             key = locations.get((path, row))
+            counted = next((name for name in COUNTED if name == rule or name == rule[:-3]), None)
+            if counted:
+                found = scores[owner(spans, path, row)]
+                found[counted] = found.get(counted, 0) + 1
+                continue
             match = re.search(r"\((\d+) > \d+\)", message)
             if key and rule in LIMITS and match:
                 scores[key][rule] = int(match[1])
@@ -187,6 +204,20 @@ def inherited(revision, local):
     return json.loads(git("show", f"{commit}:{BASELINE}"))
 
 
+def introduced(revision, previous, local):
+    """A rule the older revision's checker didn't have starts from the ceilings recorded now."""
+    if not revision or revision == "0" * 40:
+        return previous
+    old = subprocess.run(["git", "show", f"{revision}:tools/maintainability.py"], stdout=subprocess.PIPE,
+                         stderr=subprocess.DEVNULL, encoding="utf-8", check=False).stdout
+    if not old or "COUNTED = " in old:
+        return previous
+    merged = {key: dict(values) for key, values in previous.items()}
+    for key, values in local.items():
+        merged.setdefault(key, {}).update({r: n for r, n in values.items() if r in COUNTED})
+    return merged
+
+
 def serialise(data):
     rows = [f"  {json.dumps(key)}: {json.dumps(values, sort_keys=True)}"
             for key, values in sorted(data.items())]
@@ -231,7 +262,7 @@ def check(args):
     current = blocking(findings)
     baseline = Path(BASELINE)
     local = json.loads(baseline.read_text(encoding="utf-8"))
-    previous = blocking(inherited(args.base, local))
+    previous = introduced(args.base, blocking(inherited(args.base, local)), local)
     errors.extend(regressions(current, previous))
     errors.extend(regressions(blocking(local), previous))
     if local != current:

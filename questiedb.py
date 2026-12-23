@@ -7,6 +7,8 @@ import struct
 from collections import defaultdict
 from typing import NamedTuple
 
+import errlog
+
 # --------------------------------------------------------------------------
 # Paths
 # --------------------------------------------------------------------------
@@ -64,6 +66,10 @@ def cbor_loads(data):
     return _cbor(data, 0)[0]
 
 
+# A row that is cut short, or isn't what its key promises. Anything else is a fault here.
+DAMAGED = (ValueError, TypeError, KeyError, IndexError, struct.error, RecursionError)
+
+
 # --------------------------------------------------------------------------
 # QuestieDB
 # --------------------------------------------------------------------------
@@ -119,7 +125,8 @@ class QuestieDB:
                             for i in range(1, int(value.strip("~")) + 1))
         try:
             row = cbor_loads(base64.b64decode(value)) if value else None
-        except Exception:
+        except DAMAGED:
+            errlog.note()
             row = None
         return row if isinstance(row, dict) else {}
 
@@ -177,7 +184,8 @@ class QuestieDB:
     def _safe(self, key):
         try:
             return self._decode(key)
-        except Exception:
+        except DAMAGED:
+            errlog.note()
             return None
 
     def rewards_of(self, quest_id):
@@ -269,7 +277,8 @@ class QuestieDB:
                                 for i in range(1, int(value.strip("~")) + 1))
             try:
                 row = cbor_loads(base64.b64decode(value)) if value else None
-            except Exception:
+            except DAMAGED:
+                errlog.note()
                 row = None
             self._factions[npc_id] = row.get(13) if isinstance(row, dict) else None
         return self._factions[npc_id]
@@ -279,7 +288,8 @@ class QuestieDB:
         if quest_id not in self._starters:
             try:
                 self._starters[quest_id] = self._decode("Quest-%d-2" % quest_id)
-            except Exception:
+            except DAMAGED:
+                errlog.note()
                 self._starters[quest_id] = None
         return self._starters[quest_id]
 

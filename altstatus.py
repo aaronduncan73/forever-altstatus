@@ -498,7 +498,7 @@ def main():
     try:
         rows = read(args.sv)
     except Unusable as problem:
-        raise SystemExit(str(problem))
+        raise SystemExit(str(problem)) from problem
     if not rows:
         raise SystemExit("No characters recorded yet - log each one in and out once.")
     rows = [r for r in rows if r["level"] >= args.min_level]

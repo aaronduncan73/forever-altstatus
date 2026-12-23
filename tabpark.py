@@ -15,6 +15,8 @@ import sys
 import tkinter as tk
 from tkinter import ttk
 
+import errlog
+
 ENABLED = sys.platform == "win32"
 
 
@@ -104,6 +106,7 @@ def install(root, user32=None):
     try:
         keeper = TabPark(root, user32)
     except Exception:
+        errlog.note()
         return None
     for nb in notebooks(root):
         keeper.watch(nb)
@@ -111,6 +114,7 @@ def install(root, user32=None):
         try:
             keeper.shield = MoveShield(root, keeper.park_hwnd)
         except Exception:
+            errlog.note()
             keeper.shield = None
     destroy = root.destroy
 
@@ -181,7 +185,7 @@ class MoveShield:
                 self.shield(False)
                 self.u.SetWindowLongPtrW(hwnd, -4, self.prev)
         except Exception:
-            pass
+            errlog.note()
         return self.u.CallWindowProcW(self.prev, hwnd, msg, wparam, lparam)
 
     def shield(self, on):

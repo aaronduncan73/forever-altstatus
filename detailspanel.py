@@ -1,6 +1,7 @@
 """Window actions for DetailsPanel."""
 from forever_altstatus.market import prices as market_prices
 import errlog
+import itemstats
 import datetime as dt
 import gearsets
 import mapview
@@ -201,7 +202,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         if db is None and gearplan and not self.app.planner.get("itemdb_tried"):
             self.app.planner["itemdb_tried"] = True
             try:
-                db = self.app.planner["itemdb"] = gearplan.ItemDB(altgui.HERE)
+                db = self.app.planner["itemdb"] = itemstats.ItemDB(altgui.HERE)
             except (OSError, ValueError):
                 db = None
         return db or None
@@ -596,7 +597,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                  (selected + "\n", "sub"), (gearsets.progress(row, stock) + "  ·  ", "gain"),
                  (row[5] or "All classes", "dim"), ("\n", "")]
         db, _ = self.app.questie_db()
-        for item, slot, name, quality, *codes in row[6]:
+        for item, slot, name, _quality, *codes in row[6]:
             slot = slot.removeprefix("INVTYPE_").replace("WEAPONMAINHAND", "Main hand").replace(
                 "WEAPONOFFHAND", "Off hand").title()
             parts.extend([("\n" + slot + "  ·  ", "dim"), (name, "", ("item", item)),
@@ -751,7 +752,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         # the item link, worked out as the game does.
         if db and gearplan:
             try:
-                bonus = gearplan.link_bonus_ids(item.get("link"))
+                bonus = itemstats.link_bonus_ids(item.get("link"))
                 with_bonus = db.info(item_id, bonus) if bonus else None
                 plain = db.info(item_id) if with_bonus else None
             except Exception:

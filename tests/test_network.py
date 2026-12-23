@@ -12,7 +12,7 @@ import altgui
 import armory
 import diagnostics
 import errlog
-import gearplan
+import itemstats
 import network
 import questnotes
 import theme
@@ -57,7 +57,7 @@ class Gate(Quiet):
                          lambda: questnotes.fetch_main("delivery.json", 10)):
                 with self.assertRaises(network.Offline):
                     work()
-            self.assertIn("Working offline", gearplan.update_item_db(tmp, force=True))
+            self.assertIn("Working offline", itemstats.update_item_db(tmp, force=True))
             self.assertIsNone(questnotes.refresh(tmp, True))
             with self.assertRaises(network.Offline):
                 updater.stream(lambda *a, **k: self.fail("connected"), "https://github.com/x", 10, None)

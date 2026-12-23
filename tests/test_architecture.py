@@ -117,15 +117,13 @@ class Architecture(unittest.TestCase):
             self.assertFalse(used.intersection({"_getframe", "f_locals"}), path.name)
 
     def test_planning_boundaries_and_packaging(self):
-        spec = ast.parse((ROOT / ".github/ForeverAltStatus.spec").read_text(encoding="utf-8"))
-        hidden = next(ast.literal_eval(n.value) for n in spec.body if isinstance(n, ast.Assign)
-                      and getattr(n.targets[0], "id", None) == "HIDDEN")
-        for path in UI.glob("[!_]*.py"):
-            self.assertIn("forever_ui." + path.stem, hidden)
-        for module in ("quests.groups", "quests.eligibility", "quests.destination", "quests.itinerary",
-                       "quests.paths", "quests.levelling", "equipment.scoring", "maps.request", "journeys.edits",
-                       "journeys.hazards", "journeys.book"):
-            self.assertIn("forever_altstatus." + module, hidden)
+        spec = (ROOT / ".github/ForeverAltStatus.spec").read_text(encoding="utf-8")
+        built = {"SPECPATH": str(ROOT / ".github")}
+        exec(compile(spec.partition("def analyse(")[0], "spec", "exec"), built)     # up to where the build starts
+        hidden = built["HIDDEN"]
+        ours = [*ROOT.glob("*.py"), *PACKAGE.rglob("*.py"), *UI.rglob("*.py")]
+        self.assertEqual(set(hidden), {module_name(path) for path in ours} | {"PIL._tkinter_finder"})
+        self.assertEqual(len(hidden), len(set(hidden)))
         for name in ("forever_altstatus/quests/routes.py", "hearth.py", "preparation.py"):
             tree = ast.parse((ROOT / name).read_text(encoding="utf-8"))
             attrs = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}

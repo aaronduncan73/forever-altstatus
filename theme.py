@@ -4,6 +4,7 @@ the fonts, and the ttk styles that put them on every widget.
 Everything visual comes from here, so restyling the app means changing
 this file, not hunting colours through altgui.py.
 """
+import errlog
 
 APP_NAME = "Forever Alt Status"
 APP_USER_MODEL_ID = "ForeverAltStatus.Window"  # also passed to Inno Setup at build time
@@ -99,7 +100,7 @@ def set_size(root, size):
     """Change the base text size everywhere, at once."""
     global SIZE
     import tkinter.font as tkfont
-    from tkinter import ttk
+    from tkinter import TclError, ttk
     SIZE = int(size)
     for (relative, _bold, _italic), f in _FONTS.items():
         f.configure(size=max(6, SIZE + relative))
@@ -107,8 +108,8 @@ def set_size(root, size):
                   "TkCaptionFont", "TkSmallCaptionFont", "TkIconFont", "TkTooltipFont"):
         try:
             tkfont.nametofont(named).configure(size=SIZE)
-        except Exception:
-            pass
+        except TclError:
+            pass                              # this system has no such font
     ttk.Style(root).configure("Treeview", rowheight=row_height())
     draw_map_picture(root)
     draw_ticks(root)
@@ -227,7 +228,7 @@ def apply(root, size=None):
     if size in SIZES:
         SIZE = size
     import tkinter.font as tkfont
-    from tkinter import ttk
+    from tkinter import TclError, ttk
 
     families = set(tkfont.families(root))
     for name in ("Segoe UI", "Liberation Sans", "Noto Sans", "DejaVu Sans", "Helvetica"):
@@ -238,8 +239,8 @@ def apply(root, size=None):
                   "TkCaptionFont", "TkSmallCaptionFont", "TkIconFont", "TkTooltipFont"):
         try:
             tkfont.nametofont(named).configure(family=FAMILY, size=SIZE)
-        except Exception:
-            pass
+        except TclError:
+            pass                              # this system has no such font
     _ROOT[:] = [root]
 
     root.configure(bg=BG)
@@ -344,8 +345,8 @@ def window_chrome(window):
     import sys
     if sys.platform != "win32":
         return
+    import ctypes
     try:
-        import ctypes
         window.update_idletasks()
         hwnd = ctypes.windll.user32.GetParent(window.winfo_id()) or window.winfo_id()
         dwm = ctypes.windll.dwmapi
@@ -358,8 +359,8 @@ def window_chrome(window):
         put(35, _colorref(BG))                # caption colour (Windows 11)
         put(34, _colorref(BORDER))            # border colour (Windows 11)
         put(36, _colorref(TEXT))              # caption text colour (Windows 11)
-    except Exception:
-        pass
+    except (AttributeError, OSError, ctypes.ArgumentError):
+        errlog.note()
 
 
 def _icon_colour(x, y):

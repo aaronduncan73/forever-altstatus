@@ -276,6 +276,8 @@ class InlineThread:
 # Only the new checks: the base class runs its own in test_map_visits.
 for name in [n for n in dir(InstanceWindow) if n.startswith("test_")]:
     setattr(LinkWindow, name, None)
+for name in [n for n in vars(LinkWindow) if n.startswith("test_") and getattr(LinkWindow, n)]:
+    setattr(UpgradeClickTests, name, None)
 del InstanceWindow
 
 

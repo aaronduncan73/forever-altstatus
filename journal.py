@@ -22,6 +22,7 @@ import json
 import os
 import re
 
+import errlog
 import luasv
 import routeorder
 
@@ -191,7 +192,7 @@ def set_own_picture(folder, name, source):
     except ImportError:
         pass
     except Exception as exc:
-        raise ValueError("That picture can't be read: %s" % exc)
+        raise ValueError("That picture can't be read: %s" % exc) from exc
     os.makedirs(os.path.join(folder, PICTURES_DIR), exist_ok=True)
     target = os.path.join(folder, PICTURES_DIR, picture_slug(name) + ext)
     import shutil
@@ -295,8 +296,8 @@ def open_floor(f):
             with Image.open(f["file"]) as src:
                 return src.convert("RGB").crop((0, 0, max(1, round(src.width * f["right"])),
                                                 max(1, round(src.height * f["bottom"]))))
-        except Exception:  # missing Pillow or unreadable optional picture
-            pass
+        except (ImportError, OSError, ValueError, SyntaxError):  # no Pillow, or a damaged picture
+            errlog.note()
     return None
 
 

@@ -94,7 +94,7 @@ class Requests(TestCase):
         request = self.start()
         tab = request.tab
         with patch("gearplan.Planner") as factory, patch("gearplan.crafted_catalog", return_value={}), \
-                patch("gearplan.update_item_db", return_value="fresh"), patch("gearplan.ItemDB"), \
+                patch("itemstats.update_item_db", return_value="fresh"), patch("itemstats.ItemDB"), \
                 patch("gearresults.wowhead") as web:
             plan = factory.return_value
             plan.candidates.return_value = {}

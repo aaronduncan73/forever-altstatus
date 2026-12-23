@@ -1,6 +1,7 @@
 """Search results and keyboard navigation."""
 import errlog
 import instanceref
+import questiedb
 import re
 import search as finder
 import tkinter as tk
@@ -55,7 +56,8 @@ class SearchBar:
                     if m:
                         try:
                             q = db.quest(int(m.group(1)))
-                        except Exception:
+                        except questiedb.DAMAGED:
+                            errlog.note()
                             q = None
                         if q and q.get("name"):
                             out[int(m.group(1))] = q["name"]

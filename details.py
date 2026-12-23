@@ -31,9 +31,10 @@ class RichLinks:
 
     def click_at(self, event):
         """Open the link under the click, if any."""
+        from tkinter import TclError
         try:
             here = self.widget.tag_names("@%d,%d" % (event.x, event.y))
-        except Exception:
+        except TclError:                      # the text is being replaced or has gone
             return
         target = next((self.targets[t] for t in here if t in self.targets), None)
         if target:

@@ -91,7 +91,7 @@ def choose(settings, kind, choice):
 def ranges(mid, saved, short=False, kinds=None):
     _, req = bundled()
     groups = {}
-    for k, x, y, name in nodes(mid, saved):
+    for k, _x, _y, name in nodes(mid, saved):
         if kinds is not None and k not in kinds:
             continue
         need = req.get(k, {}).get(name)

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import ahprice
 import altdata
-from test_safe_saving import window
+from tests.test_safe_saving import window
 
 
 class Prices(unittest.TestCase):

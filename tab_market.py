@@ -2,6 +2,7 @@
 import altdata
 from forever_altstatus.market import prices as market_prices
 import errlog
+import questiedb
 import os
 import theme
 from forever_altstatus.market import profit as economics
@@ -829,7 +830,8 @@ class MarketTab(MarketChart):
                     try:
                         if not db.item_sources(item_id).get("vendors"):
                             continue
-                    except Exception:
+                    except questiedb.DAMAGED:
+                        errlog.note()
                         continue
                     name = self.any_name(item_id)
                     where = self.vendor_where(item_id)

@@ -8,7 +8,7 @@ from unittest.mock import patch
 import altdata
 import outdoor
 import travel
-from test_travel import EXPLORE, FLIGHTS, PLACES, WALKNET, ZONES
+from tests.test_travel import EXPLORE, FLIGHTS, PLACES, WALKNET, ZONES
 
 
 class KnownFlightsTest(unittest.TestCase):

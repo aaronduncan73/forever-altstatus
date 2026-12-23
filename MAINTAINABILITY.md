@@ -77,6 +77,8 @@ The local cognitive estimate, Radon cyclomatic complexity, Ruff C901, Radon main
 | Ruff PLR0912, PLR0913 and PLR0915 | 12 branches, 7 arguments and 50 statements |
 | Radon maintainability index | Minimum 20, rounded down, recording the shortfall as mi_deficit |
 | Xenon | Repository average rank B or better across .py files |
+| Ruff BLE001, S110, S112 | No new blanket `except Exception`, and none that hides what went wrong. Name the errors you expect, and call `errlog.note()` for the rest |
+| Ruff B | No new common mistakes (flake8-bugbear, without B905) |
 | Ruff E9 and F | No findings, including suppressed ones |
 
 The local cognitive estimate adds one plus enclosing depth for each decision, conditional expression, loop, match or exception handler. Boolean operations, break and continue add one each. It skips nested definitions and lambdas. Each named nested function gets a separate measurement. This estimate helps spot expensive control flow and is not a Sonar score. The independent Ruff and Radon metrics can disagree about nested functions. The .pyw launcher receives every check except Xenon.

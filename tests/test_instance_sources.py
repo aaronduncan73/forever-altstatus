@@ -53,7 +53,7 @@ class InstanceSources(unittest.TestCase):
         tab.loot_search, tab.dj_loot_note = Slot(), Mock()
         request = LootSearch(tab)
         with patch("dungeonloot.threading.Thread"), patch("dungeonloot.wowhead") as web, \
-                patch("gearplan.ItemDB", side_effect=FileNotFoundError):
+                patch("itemstats.ItemDB", side_effect=FileNotFoundError):
             web.load_cache.return_value = {"900": {"lines": ["Cloak", "Back", "+4 Intellect"]}}
             request.run(cave)
             request.work()
