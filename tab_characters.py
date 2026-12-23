@@ -18,6 +18,30 @@ from alerts import STALE_SECONDS, Actions, AlertCells, AlertLinks, Known, char_a
 import companionnotice
 
 
+def rests_slowly(row):
+    """True while rested XP builds at a quarter of the speed: they logged out away from an inn or city."""
+    return bool(row.get("rest_full_seconds")) and not row.get("rested_logout") and not row.get("online")
+
+
+def rested(row):
+    """The Rested cell."""
+    if row["rest_pct_est"] is None:
+        return "-"
+    return "%.0f%%%s" % (row["rest_pct_est"], " slow" if rests_slowly(row) else "")
+
+
+def rest_lines(row):
+    """Rested XP in the summary."""
+    full = row.get("rest_full_seconds")
+    parts = [("Rested %s (%.0f%%)%s\n" % (
+        format(row.get("rest_xp_est") or 0, ","), row.get("rest_pct_est") or 0,
+        ", full" if full == 0 else ", full in %s" % charread.dur(full) if full else ""), "gain" if full == 0 else "")]
+    if rests_slowly(row):
+        parts.append(("Building at a quarter of the speed: they weren't in a rest area when they logged out. "
+                      "Log out at an inn or in a city, where the portrait shows Zzz.\n", "dim"))
+    return parts
+
+
 class CharactersTab:
     """Own the controls and callbacks for one window instance."""
 
@@ -75,7 +99,8 @@ class CharactersTab:
                  "Every character as of their last logout. Click one for a summary in the "
                  "details panel: XP, professions, bags, mail and their quest log. Rested is "
                  "projected forward from logout at vanilla rates, and Full in is how long "
-                 "until it reaches the 150%% cap. iLvl is the average item level of what they "
+                 "until it reaches the 150%% cap. \"slow\" means they logged out away from an inn or city, "
+                 "where it builds at a quarter of the speed. iLvl is the average item level of what they "
                  "wear. Parked is where they logged out (or their hearthstone). Alerts: mail "
                  "running out within %d days, %d or fewer free bag slots, a profession rank "
                  "ready to learn, and rested XP that is full. The strip on top has the picked character's "
@@ -249,7 +274,7 @@ class CharactersTab:
                  "%.1f" % gear["ail"] if gear.get("ail") else "-",
                  "%.0f%%" % row["xp_pct"] if row["xp_pct"] is not None else "-",
                  format(to_level, ",") if to_level is not None else "-",
-                 "%.0f%%" % row["rest_pct_est"] if row["rest_pct_est"] is not None else "-",
+                 rested(row),
                  "-" if full is None else "full" if full == 0 else charread.dur(full),
                  money(row["copper"]), charread.dur(row["played"]),
                  "online" if row.get("online") else charread.dur(row["offline_seconds"]),
@@ -334,11 +359,7 @@ class CharactersTab:
             parts.append(("\n%s / %s XP (%.0f%%), %s to level %d\n" % (
                 format(row["xp"], ","), format(row["max_xp"], ","), row["xp_pct"] or 0,
                 format(row["max_xp"] - row["xp"], ","), row["level"] + 1), ""))
-            full = row.get("rest_full_seconds")
-            parts.append(("Rested %s (%.0f%%)%s\n" % (
-                format(row.get("rest_xp_est") or 0, ","), row.get("rest_pct_est") or 0,
-                ", full" if full == 0 else ", full in %s" % charread.dur(full)
-                if full else ""), "gain" if full == 0 else ""))
+            parts += rest_lines(row)
         parts.append(("%s   ·   played %s" % (money(row["copper"]),
                                              charread.dur(row["played"])), ""))
         if gear.get("ail"):

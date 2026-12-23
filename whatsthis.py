@@ -13,7 +13,8 @@ COLUMNS = {
     "iLvl": "The average item level of what they wear.",
     "XP": "How far through their level they were at logout.",
     "To level": "The XP still needed for the next level.",
-    "Rested": "Rested XP now, worked forward from when they logged out. It stops at one and a half levels.",
+    "Rested": "Rested XP now, worked forward from logout, up to 150%. \"slow\": they logged out away from an inn or "
+              "city, so it builds at a quarter of the speed.",
     "Full in": "How long until rested XP reaches its cap.",
     "Gold": "What they carry.",
     "Played": "Total time played.",

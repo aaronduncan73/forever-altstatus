@@ -22,6 +22,9 @@ you are on. [Dungeons and raids](dungeons.md) and [maps and journeys](maps.md) h
 Level, XP and XP to the next level, rested (stored, estimated now, and how long until it is full), gold,
 played, where they're parked, in class colours.
 
+**slow** beside the rested XP means the character logged out away from an inn or city, where it builds at a
+quarter of the speed.
+
 The **alerts** strip on top is for the character you pick, and the Alerts column has everyone's. It lists mail
 running out within 3 days, bags with 3 or fewer free slots, a profession rank ready to learn (with the nearest
 trainer who teaches it, or for Cooking, First Aid and Fishing the book's vendors and auction price, or the

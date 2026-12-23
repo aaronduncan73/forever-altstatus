@@ -22,6 +22,8 @@
   second addon. This is for people who add street maps to the project: see `tools/citystreets.md`.
 - The Read Me is short now: installing, the addons and what each tab is for. The details moved to pages of their own in
   `docs`, linked from it.
+- Characters: **slow** beside the rested XP marks a character who logged out away from an inn or city, where rested XP
+  builds at a quarter of the speed. Their summary says so too.
 
 ## 1.82.1
 
