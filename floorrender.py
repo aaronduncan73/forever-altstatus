@@ -12,6 +12,7 @@ import strategies
 import theme
 import ownfiles
 from forever_altstatus.maps.request import FloorRequest, Frame
+from forever_ui.canvaskeys import CanvasKeys
 
 try:
     from PIL import ImageTk
@@ -22,6 +23,17 @@ try:
     from PIL import Image
 except ImportError:
     Image = None
+
+
+def boss_keys(canvas, tooltip):
+    """Arrow keys go from boss to boss in the order of their numbers, and Enter does what a click would."""
+    canvas.bosses_drawn = []
+
+    def places():
+        return [(actions, box) for _, actions, box in sorted(canvas.bosses_drawn, key=lambda boss: boss[0])]
+
+    canvas.keys = CanvasKeys(canvas, places, lambda actions: actions[0](None),
+                             hover=lambda event, actions: actions[1](event), leave=tooltip.hide)
 
 
 class FloorRender:
@@ -65,6 +77,7 @@ class FloorRender:
         self.bosses()
         self.legend()
         self.route_note()
+        self.canvas.keys.redrawn()
 
     def reset(self):
         # Deleting canvas items alone leaves Tcl commands and their Python
@@ -72,6 +85,7 @@ class FloorRender:
         for tag, event, handle in getattr(self.canvas, "boss_bindings", ()):
             self.canvas.tag_unbind(tag, event, handle)
         self.canvas.boss_bindings = []
+        self.canvas.bosses_drawn = []
         self.canvas.delete("all")
         self.canvas.floor_box = self.canvas.floor_image = self.canvas.photo = None
         self.canvas.coords_label.configure(text="")
@@ -430,7 +444,8 @@ class FloorRender:
             cx, cy, text=str(n or "?"), fill=theme.WHITE, font=theme.font(-1, True), tags=(tag,)
         )
         self.tab.routes.map_state["markers"].append(spot.get("name"))
-        self.bind_marker(tag, spot.get("name"), b, alt)
+        actions = self.bind_marker(tag, spot.get("name"), b, alt)
+        self.canvas.bosses_drawn.append((n or 99, actions, (cx - size, cy - size, cx + size, cy + size)))
         label = "%s %s" % (n or "?", spot.get("name") or "?")
         if label not in self.labels:
             self.labels.append(label)
@@ -461,6 +476,7 @@ class FloorRender:
         for event, action in (("<Button-1>", select), ("<Enter>", enter), ("<Leave>", leave)):
             handle = canvas.tag_bind(tag, event, action)
             canvas.boss_bindings.append((tag, event, handle))
+        return select, enter
 
     def legend(self):
         floor_info = (

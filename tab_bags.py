@@ -3,6 +3,7 @@ import errlog
 import inventoryfacts
 import macos
 import theme
+from forever_ui.canvaskeys import CanvasKeys
 import tkinter as tk
 from altdata import DOLL_BG, QUALITY, money
 from forever_altstatus.saved.mail import MAIL_WARN_DAYS, inventory_worth, mail_cells, mail_time, slots_worth
@@ -162,6 +163,13 @@ class BagsTab:
         self.inv_canvas.bind("<Map>", self.draw_inventory)
         self.bag_query.trace_add("write", lambda *_: self.draw_inventory())
         self.bag_filter_box.bind("<<ComboboxSelected>>", lambda e: self.draw_inventory())
+
+        # The same from the keyboard: slots here, and one stop for each character in the overview.
+        self.slot_keys = CanvasKeys(
+            self.inv_canvas, lambda: [(cell, self.inv_canvas.coords(target)) for target, cell in self.hit_cells.items()],
+            lambda cell: self.use_cell(None, "open", cell), menu=lambda event, cell: self.use_cell(event, "menu", cell),
+            hover=lambda event, cell: self.use_cell(event, "hover", cell), leave=self.app.tooltip.hide)
+        self.row_keys = CanvasKeys(self.bag_canvas, self.overview_rows, self.show_bags)
 
         self.bag_wheel(self.inv_canvas)
         self.bag_wheel(self.bag_canvas)
@@ -333,9 +341,21 @@ class BagsTab:
             self.bag_state["auto_width"] = min(room, need)
             if at != target:
                 self.bag_split.sashpos(0, target)
+        self.widen_soon(widen)
+        self.draw_inventory()
+        self.row_keys.redrawn()
+
+    def widen_soon(self, widen):
         self.bag_state["widen"] = widen
         self.app.callbacks.after_idle(widen)
-        self.draw_inventory()
+
+    def overview_rows(self):
+        c, rows = self.bag_canvas, []
+        for r, who in enumerate(self.app.who.visible()):
+            box = c.coords("row_%d" % r)
+            if box:
+                rows.append((who, (4, box[1] + 3, c.winfo_width() - 6, box[3] - 3)))
+        return rows
 
     def overview_resized(self, event):
         if event.width < self.bag_canvas.winfo_reqwidth():
@@ -410,9 +430,11 @@ class BagsTab:
 
     def cell_event(self, event, action):
         current = self.inv_canvas.find_withtag("current")
-        if not current or current[0] not in self.hit_cells:
-            return
-        item_id, lines, colour = self.hit_cells[current[0]]
+        if current and current[0] in self.hit_cells:
+            self.use_cell(event, action, self.hit_cells[current[0]])
+
+    def use_cell(self, event, action, cell):
+        item_id, lines, colour = cell
         if action == "hover":
             self.inv_canvas.configure(cursor="hand2" if item_id else "")
             self.app.tooltip.show(event, lines, colour)
@@ -707,6 +729,7 @@ class BagsTab:
             self.fetch_btn.pack(before=self.inv_body, anchor="e", padx=10, pady=(0, 4))
         else:
             self.fetch_btn.pack_forget()
+        self.slot_keys.redrawn()
 
     def redraw_inventory(self):
         self.bag_state["resize"] = None

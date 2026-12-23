@@ -8,6 +8,7 @@ import ownfiles
 import re
 import strategies
 import theme
+from floorrender import boss_keys
 import tkinter as tk
 from tkinter import ttk
 from strategyui import BossCard, RunNotes, StrategyBar, StrategyPage
@@ -48,6 +49,7 @@ class DungeonStrategy:
                                  width=240, height=140)
         strategy_columns.add(strategy_chart, weight=3)
         self.strategy_map.pack(fill="both", expand=True)
+        boss_keys(self.strategy_map, self.app.tooltip)
         self.app.zones_tab.floor_bar_controls(strategy_chart, self.strategy_map)
         self.app.zones_tab.map_controls(strategy_chart, "instance", lambda: self.tab.routes.draw_map())
         self.columns = strategy_columns

@@ -8,7 +8,7 @@ import recommended
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 import ownfiles
-from floorrender import FloorRender
+from floorrender import FloorRender, boss_keys
 
 ROUTE_FILES = [("Map route", "*.route.json"), ("JSON", "*.json")]
 import maplayers
@@ -96,6 +96,7 @@ class DungeonRoutes:
     def _build_map(self):
         self.dj_map = tk.Canvas(self.dj_map_page, bg=theme.PANEL, highlightthickness=0)
         self.dj_map.pack(side="top", fill="both", expand=True)
+        boss_keys(self.dj_map, self.app.tooltip)
         self.app.zones_tab.floor_bar_controls(self.dj_map_page, self.dj_map)
         self.app.zones_tab.map_controls(self.dj_map_page, "instance", lambda: self.draw_map())
         self.dj_legend = tk.Label(self.dj_map_page, bg=theme.BG, fg=theme.TEXT, anchor="w",

@@ -469,9 +469,7 @@ class ZonesTab(ZoneMaps, MapRules):
                  "Hours": hours, "XP/hr": rate,
                  "Upgrades": len(u["slots"]), "Upgrade gain": gain})
             self.zone_rows[iid] = (z, u)
-        self.hide_unused()
-        self.zone_tab.descending["Quest XP"] = False
-        self.zone_tab.sort("Quest XP")
+        self.settle_columns()
         if row["level"] >= experience.MAX_LEVEL:
             note = "%s is level %d: quests give no XP at the level cap. " % (
                 who, row["level"])
@@ -506,8 +504,10 @@ class ZonesTab(ZoneMaps, MapRules):
             self.zone_tab.tree.focus(first[0])
             self.show_zone_quests()
 
-    def hide_unused(self):
-        """The quest list leaves out what no zone has, so its columns stay put from zone to zone."""
+    def settle_columns(self):
+        """The most XP first. The quest list leaves out what no zone has, so its columns stay put from zone to zone."""
+        self.zone_tab.descending["Quest XP"] = False
+        self.zone_tab.sort("Quest XP")
         self.zone_tab.hide_empty("Hours", "XP/hr", "Upgrades", "Upgrade gain")
         self.zone_quests.hide_columns(*(there for there, needs in (
             ("Time", "Hours"), ("XP/hr", "Hours"), ("Upgrade", "Upgrades")) if needs in self.zone_tab.hidden))

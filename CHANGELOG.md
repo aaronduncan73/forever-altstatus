@@ -12,6 +12,8 @@
 - Zones: the maps and What next? stay in view, and the rest of that row is under **More**, including how many levels above
   the character quests may be.
 - Zones: columns with nothing in them are hidden until there is something to show.
+- Dungeon maps and bags work from the keyboard. Press Tab until a blue ring shows, use the arrow keys to move between
+  bosses or items, and Enter to open one. In the bags, Shift+F10 or the menu key opens the right-click menu.
 - A search page in the side panel no longer closes when the saved files are read again.
 - There is a Mac version now: ForeverAltStatus-Mac.dmg, for Apple silicon and Intel.
 

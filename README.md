@@ -386,6 +386,9 @@ together. The **Characters** menu decides who is listed. The program remembers w
 double-click a character on the Characters
 tab to jump to their equipment.
 
+Dungeon maps and the bag pictures work from the keyboard. Press Tab until a blue ring shows, then use the arrow keys
+to go from boss to boss or item to item, and Enter to open one. Shift+F10 or the menu key opens an item's menu.
+
 The window opens where you left it, at the same size, on the same tab and with the dividers inside each tab where you left them (saved in
 `altstatus-settings.json`). If that spot is no longer on a screen, it opens centred instead.
 
