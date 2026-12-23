@@ -150,6 +150,7 @@ class Table:
         # Columns that give up width when the table is narrow (and take
         # any spare). The first column unless told otherwise.
         self.stretch = set(stretch) if stretch else None
+        self.hidden = ()                 # columns left out for now
         self.keys = {}
         self.descending = {}
         self.last_sort = None            # re-applied after a refresh
@@ -226,6 +227,16 @@ class Table:
                              anchor="e" if column in right_aligned else "w")
         if self.last_sort not in columns:
             self.last_sort = None
+        self.share()
+
+    def hide_empty(self, *columns):
+        """Leave out those of `columns` with nothing in any row. They come back once there is something."""
+        rows = self.tree.get_children("")
+        self.hide_columns(*(c for c in columns if not any(self.tree.set(iid, c) for iid in rows)))
+
+    def hide_columns(self, *columns):
+        self.hidden = columns
+        self.tree.configure(displaycolumns=[c for c in self.columns if c not in columns])
         self.share()
 
     def _narrowest(self, column):

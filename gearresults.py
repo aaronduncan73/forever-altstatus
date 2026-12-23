@@ -4,6 +4,7 @@ import panelpages
 from copy import deepcopy
 import datetime as dt
 import itemstats
+import os
 import threading
 import tkinter as tk
 from collections import defaultdict
@@ -90,11 +91,7 @@ class GearResults:
         ahead = self.levels_ahead()
         done = self.planner["results"].get((who, role, ahead))
         if not done:
-            self.upgrade_note.configure(
-                text="Press Find upgrades to check quest rewards, dungeon and raid drops up "
-                     "to level %d. The first time it downloads item stats from "
-                     "foreverbuilds.io, and from Wowhead for any item missing there (a minute "
-                     "or two). After that it is instant." % (row["level"] + ahead))
+            self.upgrade_note.configure(text=self.not_checked(who, row["level"] + ahead))
             return
         all_rows, places, stamp = done
         # A second role: its gain for each item, and items only it wants.
@@ -320,8 +317,38 @@ class GearResults:
                               % (len(z["quests"]) - len(top)), "dim"))
         return parts
 
-    def find_upgrades(self, who=None):
-        return UpgradeSearch(self).run(who)
+    def find_upgrades(self, who=None, *, download=True):
+        return UpgradeSearch(self, download).run(who)
+
+    # ---- Checking without being asked ----------------------------------------------
+    def checks_itself(self):
+        """Upgrades are looked for without a press: item details may be downloaded, or are already saved."""
+        return bool(gearplan and wowhead) and (
+            self.app.internet.auto_var.get() or os.path.exists(itemstats.item_db_path(ownfiles.HERE))
+            or bool(wowhead.load_cache()))
+
+    def not_checked(self, who, level):
+        """What to say in place of upgrades. Starts the check where it needs no press."""
+        key = who, self.role_var.get(), self.levels_ahead()
+        running = self.upgrades.owner
+        if running and running.who == who:
+            return running.note
+        if self.in_equipment() and key not in self.tried and self.checks_itself():
+            self.app.callbacks.after(10, self.app.snapshot.guard(self.check_by_itself), name="own-upgrades")
+            return "Checking what would be an upgrade for %s..." % who
+        return ("Press Find upgrades to check quest rewards, dungeon and raid drops up to level %d. The first time it "
+                "downloads item stats from foreverbuilds.io, and from Wowhead for any item missing there (a minute or "
+                "two). After that it is instant." % level)
+
+    def check_by_itself(self):
+        """Once for each character, role and look-ahead. A search already running goes first."""
+        who = self.picked_character()
+        key = who, self.role_var.get(), self.levels_ahead()
+        if (self.upgrades.owner or not who or key in self.tried or key in self.planner["results"]
+                or not self.in_equipment() or not self.checks_itself()):
+            return
+        self.tried.add(key)
+        self.find_upgrades(who, download=self.app.internet.auto_var.get())
 
     def levels_ahead(self):
         try:
@@ -469,8 +496,8 @@ class GearResults:
 class UpgradeSearch(GearSearch):
     """Keep one background scoring request and its completion handler together."""
 
-    def __init__(self, tab):
-        self.tab = tab
+    def __init__(self, tab, download=True):
+        self.tab, self.download = tab, bool(download)
 
     def run(self, who=None):
         self.who = who
@@ -489,6 +516,9 @@ class UpgradeSearch(GearSearch):
 
         self.capture()
         self.tab.upgrade_button.state(["disabled"])
+        self.note = "Checking what would be an upgrade for %s..." % self.who
+        if self.tab.picked_character() == self.who:
+            self.tab.upgrade_note.configure(text=self.note)
         self.launch(self.tab.upgrades)
         return True
 
@@ -564,6 +594,7 @@ class UpgradeSearch(GearSearch):
                 and self.prefs == self.tab.preferences(self.who))
 
     def report(self, text):
+        self.note = text
         if self.current() and self.same_policy() and self.tab.picked_character() == self.who:
             self.tab.upgrade_note.configure(text=text)
 
@@ -577,9 +608,11 @@ class UpgradeSearch(GearSearch):
         if self.catalog is None:
             self.catalog = gearplan.crafted_catalog(self.folder)
         if self.itemdb is None:
-            self.say("Checking the foreverbuilds item database...")
-            with _database_update:
-                status = itemstats.update_item_db(ownfiles.HERE)
+            status = "fresh"
+            if self.download:
+                self.say("Checking the foreverbuilds item database...")
+                with _database_update:
+                    status = itemstats.update_item_db(ownfiles.HERE)
             try:
                 self.itemdb = itemstats.ItemDB(ownfiles.HERE)
                 self.itemdb_note = ("" if status in ("fresh", "updated")
@@ -596,7 +629,8 @@ class UpgradeSearch(GearSearch):
         if plan.db is not None:
             self.add_crafted(found, plan, itemdb, row["level"], self.ahead)
         ids = list(found) + list(self.worn.values())
-        tips = self.tips(ids, progress=lambda done, total, _item: self.say(
+        self.asked = len(ids)
+        tips = self.tips(ids, download=self.download, progress=lambda done, total, _item: self.say(
             "Fetching item stats from Wowhead: %d of %d..." % (done, total)))
 
         def score(role):
@@ -609,13 +643,18 @@ class UpgradeSearch(GearSearch):
     def finish(self, result, err):
         if not self.tab.upgrades.finish(self):
             return
+        self.settle(result, err)
+        if self.tab.picked_character() != self.who:
+            self.tab.check_by_itself()        # someone else was picked meanwhile
+
+    def settle(self, result, err):
         self.tab.upgrade_button.state(["!disabled"])
         self.tab.app.zones_tab.release_zone_upgrade()
         if self.tab.app.snapshot.epoch != self.epoch:
             return
         if not self.same_policy():
             if self.who in self.tab.app.by_name:
-                self.tab.find_upgrades(self.who)
+                self.tab.find_upgrades(self.who, download=self.download)
             return
         if err is not None and self.tab.app.zones_tab.zone_picked() == self.who:
             self.tab.app.zones_tab.zone_error("Could not check upgrades: %s" % err)
@@ -624,9 +663,20 @@ class UpgradeSearch(GearSearch):
                 self.tab.upgrade_note.configure(text="Could not check upgrades: %s" % err)
             self.tab.app.dungeons_tab.index.dungeon_hook(self.who)
             return
+        if not self.download and result[2] * 2 > self.asked:
+            self.too_little_saved()
+            return
         self.keep_reader()
         self.tab.planner.update(catalog=self.catalog, itemdb=self.itemdb, itemdb_note=self.itemdb_note)
         self.display(result)
+
+    def too_little_saved(self):
+        """Most of what it would score has no details here, so an answer would mislead."""
+        app = self.tab.app
+        if self.tab.picked_character() == self.who:
+            self.tab.show_upgrades(self.who)
+        if app.zones_tab.zone_picked() == self.who:
+            app.zones_tab.show_zones(self.who)
 
     def display(self, result):
         rows, places, missing, second = result
@@ -640,7 +690,8 @@ class UpgradeSearch(GearSearch):
                     self.tab.app.item_names[r["item"]] = self.tab.planner["itemdb"].name(r["item"]) or ""
         stamp = dt.datetime.now().strftime("%H:%M")
         if missing:
-            stamp += " (%d items had no stats and were skipped)" % missing
+            stamp += (" (%d without stats left out)" if self.download else
+                      " (%d left out with no details saved: press Find upgrades to fetch them)") % missing
         stamp += self.tab.planner.get("itemdb_note", "")
         if self.source.db is None:
             stamp += " (drops only · quest data unavailable)"

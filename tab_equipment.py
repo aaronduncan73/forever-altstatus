@@ -52,6 +52,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.app = app
         self.notebook = notebook
         self.person = None
+        self.tried = set()          # what was looked for without a press
 
     def build(self):
         self.target = None
@@ -147,6 +148,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.upgrade_note = ttk.Label(self.upgrade_box, anchor="w", padding=(2, 4), wraplength=480,
                                  justify="left")
         self.upgrade_note.pack(side="top", fill="x")
+        self.upgrade_note.bind("<Configure>", lambda e: self.upgrade_note.configure(wraplength=max(200, e.width - 12)))
         self.upgrade_split = ttk.PanedWindow(self.upgrade_box, orient="vertical")
         self.upgrade_split.pack(side="top", fill="both", expand=True)
         self.app.layout.remember_split("upgrades", self.upgrade_split)
@@ -287,6 +289,7 @@ class EquipmentTab(GearComparison, GearResults):
 
         self.app.snapshot.on_reset(self.reset_planner)
         self.app.snapshot.register_cache(self.planner["results"])
+        self.app.snapshot.register_cache(self.tried)
 
     def _build_publish(self):
         self.app.tab(self.notebook, self.equip_frame, "equipment", self.fill_equipment, select=self.open_equipment)
@@ -329,6 +332,8 @@ class EquipmentTab(GearComparison, GearResults):
     def visit(self, who):
         if who and who != self.app.who.focus["equip"]:
             self.show_character(who)
+        else:
+            self.check_by_itself()
 
     def open_equipment(self, owner=None, item_id=None):
         if owner is None:

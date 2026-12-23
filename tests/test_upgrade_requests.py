@@ -65,7 +65,7 @@ class Requests(TestCase):
             request.finish(([], [], 0, None), None)
             self.assertEqual(tab.planner["results"][key], "new")
             self.assertIsNone(tab.upgrades.owner)
-            tab.find_upgrades.assert_called_once_with("Ada")
+            tab.find_upgrades.assert_called_once_with("Ada", download=True)
             request.finish(None, ValueError("late"))
             tab.find_upgrades.assert_called_once()
 

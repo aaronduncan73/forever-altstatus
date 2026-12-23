@@ -470,6 +470,9 @@ class ZonesTab(ZoneMaps, MapRules):
                  "Hours": hours, "XP/hr": rate,
                  "Upgrades": len(u["slots"]), "Upgrade gain": gain})
             self.zone_rows[iid] = (z, u)
+        self.zone_tab.hide_empty("Hours", "XP/hr", "Upgrades", "Upgrade gain")
+        self.zone_quests.hide_columns(*(there for there, needs in (
+            ("Time", "Hours"), ("XP/hr", "Hours"), ("Upgrade", "Upgrades")) if needs in self.zone_tab.hidden))
         self.zone_tab.descending["Quest XP"] = False
         self.zone_tab.sort("Quest XP")
         if row["level"] >= experience.MAX_LEVEL:
@@ -481,12 +484,12 @@ class ZonesTab(ZoneMaps, MapRules):
                                         row["level"] + above,
                                         sum(1 for z in xp.values() if z["xp"]),
                                         format(total, ",")))
-        if ups is None and self.app.internet.auto_var.get() and wowhead and who not in self.zone_state["tried"]:
-            # Downloads are allowed: check upgrades straight away, once per
+        if ups is None and who not in self.zone_state["tried"] and self.app.gear_tab.checks_itself():
+            # Item details can be had: check upgrades straight away, once per
             # character, rather than wait for the button.
             self.zone_state["tried"].add(who)
-            note += ("Checking which quest rewards beat %s's gear (the first time it "
-                     "fetches item stats, a minute or two)..." % who)
+            note += "Checking which quest rewards beat %s's gear%s..." % (
+                who, " (the first time it fetches item stats, a minute or two)" if self.app.internet.auto_var.get() else "")
             self.app.callbacks.after(10, self.app.snapshot.guard(
                 lambda: self.start_auto_check(who)), name="zone-upgrades")
         elif ups is None:
@@ -606,18 +609,18 @@ class ZonesTab(ZoneMaps, MapRules):
             self.show_zones()
 
     def start_auto_check(self, who):
-        if self.zone_picked() == who and self.in_zones() and self.app.internet.auto_var.get():
-            self.check_zone_upgrades()
+        if self.zone_picked() == who and self.in_zones() and self.app.gear_tab.checks_itself():
+            self.check_zone_upgrades(download=self.app.internet.auto_var.get())
         else:
             self.zone_state["tried"].discard(who)
             if self.app.who.focus["zones"] == who:
                 self.app.who.focus["zones"] = None
 
-    def check_zone_upgrades(self):
+    def check_zone_upgrades(self, *, download=True):
         who = self.zone_picked()
         if not who:
             return
-        if self.app.gear_tab.find_upgrades(who):
+        if self.app.gear_tab.find_upgrades(who, download=download):
             self.zone_button.state(["disabled"])
             self.zone_note.configure(text="Checking quest rewards for %s..." % who)
 
