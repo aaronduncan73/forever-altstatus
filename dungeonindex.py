@@ -39,10 +39,10 @@ class DungeonIndex:
         self.everyone_box = ttk.Checkbutton(dj_index, text="Compare everyone shown", variable=self.everyone,
                                             command=self.toggle_everyone)
         self.everyone_box.pack(anchor="w")
-        self.dungeon_tab = self.app.layout.Table("Dungeons", ("Dungeon", "Levels", "Fit"), (170, 55, 82),
+        self.dungeon_tab = self.app.layout.Table("Dungeons", ("Dungeon", "Levels", "Fit", "Advice"), (150, 55, 82, 92),
                             set(), parent=dj_index, stretch=("Dungeon",))
         self.dungeon_tab.full_names(self.app.tooltip)
-        self.dungeon_tab.minimums(Fit="99 can enter")
+        self.dungeon_tab.minimums(Fit="99 can enter", Advice="Quest instead")
         self.dungeon_tab.frame.pack(fill="both", expand=True)
         self.connect()
 
@@ -351,6 +351,11 @@ class DungeonIndex:
 
     def _instance_rows(self, entries, people, raids, requested):
         shown_rows, pick_iid = 0, None
+        # One character gets advice, and the row's colour says how it fits. A comparison has only the fit.
+        advised = people[0] if len(people) == 1 and not raids else None
+        self.dungeon_tab.hide_columns("Fit" if advised else "Advice")
+        if advised:
+            self.tab.advice.look(advised)
         for e in entries:
             linked = e["name"] == self.tab.dungeon_state.get("linked")
             if not linked and self.dj_search.get().strip().casefold() not in e["name"].casefold():
@@ -378,9 +383,11 @@ class DungeonIndex:
             else:
                 fit = ("%d in range" % len(now) if now else
                        "%d can enter" % len(soon) if soon else "—")
-            iid = self.dungeon_tab.add((e["name"], levels, fit),
+            advice = self.tab.advice.of(e, advised) if advised else None
+            iid = self.dungeon_tab.add((e["name"], levels, fit, advice.short if advice else ""),
                                   {"Dungeon": (low, e["name"].lower()),
-                                   "Levels": (low, high), "Fit": (len(now), len(soon))},
+                                   "Levels": (low, high), "Fit": (len(now), len(soon)),
+                                   "Advice": advice.order if advice else (9, 0, 0)},
                                   tags=(colour,))
             self.dungeon_rows[iid] = e
             if e["name"] == (requested or self.tab.dungeon_state["picked"]):

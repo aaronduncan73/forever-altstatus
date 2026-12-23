@@ -25,7 +25,8 @@ def _instances(kind):
     """The pages Dungeons and Raids share. `kind` is dungeon or raid."""
     first = "Readiness" if kind == "raid" else "Overview"
     choose = ("Choose a " + kind, "show", "dungeons.index.dungeon_tab.tree",
-              "The list is on the left. Its colours show whether the character is in range.")
+              "The list is on the left. " + ("Its colours show whether the character is in range." if kind == "raid"
+                                             else "Advice says whether a run beats questing."))
     who = ("Choose who it is for", "show", "who.button",
            "At the top of the window. Tick Compare everyone shown to see them all.")
     entrance = ("Find the way there", "call", "dungeons.open_entrance",

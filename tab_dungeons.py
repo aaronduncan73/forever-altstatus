@@ -5,6 +5,7 @@ import widgets
 import tkinter as tk
 from functools import partial
 from tkinter import ttk
+from dungeonadvice import DungeonAdvice
 from dungeonloot import DungeonLoot
 from dungeonquests import DungeonQuests
 from dungeonroutes import DungeonRoutes
@@ -24,6 +25,7 @@ class DungeonTab:
         self.dj_clicks = []                       # (table, show) wired up with on_click below
         self.book = DungeonNotes(self)
         self.index = DungeonIndex(self)
+        self.advice = DungeonAdvice(self)
         self.loot = DungeonLoot(self)
         self.quests = DungeonQuests(self)
         self.strategy = DungeonStrategy(self)

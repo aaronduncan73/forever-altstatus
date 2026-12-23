@@ -370,10 +370,10 @@ class RoutePanel:
             return
         minutes = sum(h["minutes"] + h["travel"] for h in stops)
         xp = sum(h["xp"] for h in stops)
-        parts.append(("About %s, %s XP (%.1f levels).\n" % (
+        parts += [("About %s, %s XP (%.1f levels).\n" % (
             "%.1f hours" % (minutes / 60.0) if minutes >= 90 else "%d minutes" % minutes,
             format(xp, ","), experience.levels_worth(row["level"], row.get("xp") or 0, xp)),
-            "dim"))
+            "dim"), *self.app.dungeons_tab.advice.headline(who)]
 
         owner = self.app.who.char_key(who)
         if route.get("chosen"):
@@ -383,7 +383,7 @@ class RoutePanel:
             self.route_first.pop(owner, None)
         self.render_stops(parts, route, journeys_for_route, progress, partial(self.app.zones_tab.open_outdoor, who=who))
         dungeon_note()
-        nearby_instances()
+        nearby_instances((minutes, xp, sum(1 for h in stops for q in h["quests"] if q["upgrade"])))
         alternatives(parts, text, route["others"], self.route_expanded[owner],
                              partial(self.choose_start, who), progress)
         record = self.app.taxi.get(who)
@@ -487,7 +487,8 @@ class RoutePanel:
                     parts.append((label, "", ("quest", pre)) if pre else (label, ""))
                 parts.append(("\n", ""))
 
-    def _nearby_instances(self, who, row, plan, parts):
+    def _nearby_instances(self, who, row, plan, parts, route=None):
+        parts += self.app.dungeons_tab.advice.beside_route(who, route)
         # Never include a dungeon the character cannot enter by faction.
         entries = [e for e in self.app.dungeons_tab.index.dungeon_list() if self.app.dungeons_tab.index.can_enter(e, who) and
                    e["levels"][1] - 3 <= row["level"] <= e["levels"][2] + 3]

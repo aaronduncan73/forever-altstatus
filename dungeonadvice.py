@@ -1,0 +1,189 @@
+"""Dungeon or questing: gather what the verdict on a dungeon needs, and say it on Dungeons and in What next?."""
+from functools import partial
+
+import panelpages
+from questheadway import Progress
+from forever_altstatus.quests import experience
+from forever_altstatus.quests.dungeonworth import (
+    CLOSED, GO, QUESTING, QUESTS, UNKNOWN, WAIT, Case, Prize, Work, about, judge)
+
+STYLES = {GO: "gain", QUESTS: "gain", WAIT: "", QUESTING: "dim", UNKNOWN: "dim", CLOSED: "dim"}
+LIMITS = "XP from kills, the length of a run and finding a group are not counted.\n"
+
+
+class DungeonAdvice:
+    """One answer for each character and dungeon, the same wherever it is shown."""
+
+    def __init__(self, tab):
+        self.tab, self.app = tab, tab.app
+        self.answers = {}
+        self.app.snapshot.register_cache(self.answers)
+
+    # ---- What it goes by --------------------------------------------------------
+    def checked(self, who):
+        """(key, rows) of the last search for upgrades with the role and look-ahead in use, or (None, None)."""
+        gear = self.app.gear_tab
+        key = who, gear.role_for(who, self.app.by_name[who]["class"]), gear.levels_ahead()
+        found = gear.planner["results"].get(key)
+        return (key, found[0]) if found else (None, None)
+
+    def quests(self, e, who):
+        """(Work, the quests whose rewards count and how surely), or (None, {}) without quest data."""
+        plan, zx = self.app.gear_tab.planner.get("obj"), self.app.zones_tab.quest_zone_xp()
+        if plan is None or zx is None or who not in plan.completed:
+            return None, {}
+        row, headway = self.app.by_name[who], Progress(self.app, who)
+        tally = {kind: [0, 0] for kind in ("ready", "first", "later", "done")}
+        rewards, later_at, unpriced = {}, 0, 0
+        for quest in self.tab.quests.quests_of(e, who):
+            state = self.tab.quests.quest_state(quest, who)
+            if not state or state[1] == 4:                  # not for them, or closed to them
+                continue
+            in_log = quest["id"] in (self.app.quest_logs.get(who) or ())
+            done = state[1] == 5 or in_log and headway.quest(quest["id"]).ready
+            kind = "done" if done else ("ready", "ready", "first", "later")[state[1]]
+            tally[kind][0] += 1
+            xp = 0 if done else zx.xp_at(quest["id"], row["level"])
+            tally[kind][1] += xp
+            unpriced += not done and not xp
+            if kind == "later":
+                info = zx.info(quest["id"]) or {}
+                later_at = max(later_at, quest["requires"] or 0, info.get("req") or 0)
+            elif not done:
+                rewards[quest["id"]] = 1.0 if kind == "ready" else .5
+        levels = {kind: experience.levels_worth(row["level"], row.get("xp") or 0, xp)
+                  for kind, (_n, xp) in tally.items()}
+        return Work(tally["ready"][0], levels["ready"], tally["first"][0], levels["first"],
+                    tally["later"][0], levels["later"], later_at, tally["done"][0], unpriced), rewards
+
+    def prizes(self, e, who, rewards):
+        """Upgrades in there, from the search the Equipment tab makes. None when that can't say."""
+        _key, rows = self.checked(who)
+        if rows is None or e["al"] is None:
+            return None
+        found = []
+        for r in rows:
+            if not r.get("best", True):
+                continue
+            here = [s for s in r["sources"] if s["kind"] == "dungeon" and s["name"] == e["al"]["name"]]
+            if here:
+                rates = [s["chance"] / 100 for s in here if s.get("chance")]
+                found.append(Prize(r["item"], r["gain"], r["slot_id"], max(rates, default=None)))
+            sure = max((rewards.get(s.get("id"), 0) for s in r["sources"] if s["kind"] == "quest"), default=0)
+            if sure:
+                found.append(Prize(r["item"], r["gain"], r["slot_id"], sure, True))
+        return tuple(found)
+
+    # ---- The answers ------------------------------------------------------------
+    def of(self, e, who):
+        """The verdict on dungeon `e` for `who`, or None for a raid."""
+        if e.get("raid") or who not in self.app.by_name:
+            return None
+        key, _rows = self.checked(who)
+        plan = self.app.gear_tab.planner.get("obj")
+        about_now = who, e["name"], key, plan is None
+        if about_now not in self.answers:
+            self.answers[about_now] = self._judge(e, who, key)
+        return self.answers[about_now]
+
+    def _judge(self, e, who, key):
+        level = self.app.by_name[who]["level"]
+        if not self.tab.index.can_enter(e, who):
+            return judge(Case(level, e["levels"], None, may_enter=False))
+        work, rewards = self.quests(e, who)
+        return judge(Case(level, e["levels"], self.prizes(e, who, rewards),
+                          self.app.gear_tab.planner.get("worn", {}).get(key, 0), work))
+
+    def scored(self, who):
+        """Their gear was scored again. What next? shows the new answers by itself."""
+        for key in [k for k in self.answers if k[0] == who]:
+            del self.answers[key]
+        panel = self.app.panel
+        page = panel.nav["stack"][-1] if panel.nav["open"] and panel.nav["stack"] else None
+        if page and page.key == ("next", who):
+            panelpages.redraw(panel, page)
+
+    def look(self, who):
+        """Have their upgrades checked if that needs no press: True while it is being done."""
+        gear = self.app.gear_tab
+        if gear.upgrades.owner:
+            return gear.upgrades.owner.who == who
+        key = who, gear.role_for(who, self.app.by_name[who]["class"]), gear.levels_ahead()
+        if key in gear.planner["results"] or key in gear.tried or not gear.checks_itself():
+            return False
+        gear.tried.add(key)
+        self.app.callbacks.after(10, self.app.snapshot.guard(
+            partial(gear.find_upgrades, who, download=self.app.internet.auto_var.get())), name="dungeon-advice")
+        return True
+
+    # ---- In words ---------------------------------------------------------------
+    def explain(self, verdict, who):
+        """The reasons, and how to fill in what is missing."""
+        parts = [(" ".join(verdict.reasons) + "\n", "prose")] if verdict.reasons else []
+        if "loot" in verdict.missing:
+            waiting = self.app.gear_tab.upgrades.owner
+            if waiting and waiting.who == who:
+                parts.append(("Checking gear… the answer may change.\n", "dim"))
+            else:
+                parts += [("This leaves out its loot. ", "dim"),
+                          ("Check upgrades\n", "link", ("call", partial(self.app.gear_tab.find_upgrades, who)))]
+        return parts
+
+    def overview(self, e, who):
+        """What the Overview page says about going."""
+        verdict = self.of(e, who)
+        if verdict is None or verdict.kind == CLOSED:
+            return []
+        parts = [("\nDungeon or questing\n", "sub"), (verdict.text, "gain" if verdict.kind == GO else "head"),
+                 ("  for %s\n" % who, "dim"), *self.explain(verdict, who)]
+        zone = self.best_zone(who)
+        if zone:
+            parts += [("Questing instead: ", "dim"), self.app.links.place(zone["zone"], zone["zone"], "", who),
+                      (" has %d quests for them, worth %s.\n" % (len(zone["quests"]), about(zone["levels"])), "dim")]
+        return [*parts, (LIMITS, "dim")]
+
+    def best_zone(self, who):
+        if self.app.by_name[who]["level"] >= experience.MAX_LEVEL:
+            return None
+        zones = self.app.zones_tab.zone_xp(who, self.app.zones_tab.zone_above()) or {}
+        return max(zones.values(), key=lambda z: z["xp"], default=None)
+
+    def ranked(self, who):
+        """[(entry, verdict)] near their level, best first."""
+        level = self.app.by_name[who]["level"]
+        near = [e for e in self.tab.index.dungeon_list() if e["levels"][1] - 6 <= level <= e["levels"][2] + 3]
+        rows = [(e, self.of(e, who)) for e in near]
+        return sorted(((e, v) for e, v in rows if v and v.kind != CLOSED),
+                      key=lambda r: (r[1].order, r[0]["levels"][1]))
+
+    def headline(self, who):
+        """One line above the route in What next?, or nothing."""
+        now = [e["name"] for e, v in self.ranked(who) if v.kind == GO][:3]
+        if not now:
+            return []
+        parts = [("Dungeons worth a run now: ", "directions")]
+        for name in now:
+            parts += [self.app.links.instance(name, name, "directions", who=who), (", ", "directions")]
+        return [*parts[:-1], (". The reasons are below the route.\n", "directions")]
+
+    def beside_route(self, who, route):
+        """What next?'s section: the route above against the dungeons. `route` is (minutes, xp, upgrades) or None."""
+        self.look(who)
+        rows = self.ranked(who)
+        if not rows:
+            return []
+        good = [(e, v) for e, v in rows if v.kind in (GO, QUESTS)][:3]
+        parts = [("\nDungeon or questing\n", "sub")]
+        if route:
+            minutes, xp, upgrades = route
+            row = self.app.by_name[who]
+            parts.append(("Questing, as above: %s in about %s%s.\n" % (
+                about(experience.levels_worth(row["level"], row.get("xp") or 0, xp)),
+                "%.1f hours" % (minutes / 60) if minutes >= 90 else "%d minutes" % minutes,
+                ", with %d upgrade%s" % (upgrades, "" if upgrades == 1 else "s") if upgrades else ""), "directions"))
+        for e, verdict in good or [r for r in rows if r[1].kind in (WAIT, UNKNOWN)][:1]:
+            parts += [self.app.links.instance(e["name"], e["name"], "", who=who),
+                      (": " + verdict.text + "\n", STYLES[verdict.kind]), *self.explain(verdict, who)]
+        if not good and not any(v.kind == UNKNOWN for _e, v in rows):
+            parts.append(("No dungeon is worth more than questing for %s now.\n" % who, "prose"))
+        return [*parts, (LIMITS, "directions")]

@@ -92,6 +92,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.style_text(self.drawer_text)
         self.drawer_text.tag_configure("hang", lmargin2="80p")    # wrapped lines stay in column
         self.drawer_text.tag_configure("directions", foreground=theme.DIM, lmargin2=0)
+        self.drawer_text.tag_configure("prose", lmargin2=0)
         self.nav = {"stack": [], "open": False}   # stack of Page
         self.visits = Visits()                    # one per page opened, Back included
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Dungeon or questing: Dungeons now has an **Advice** column that says whether a run is worth more to the character than
+  questing: **Go now**, **With quests**, **At 24** (wait until that level) or **Quest instead**. Overview gives the
+  reasons: the upgrades in there and how likely they are, its quests and the levels they are worth, and the best zone
+  to quest in. **What next?** compares its route with the best dungeons. A dungeon below its recommended level is never
+  "Go now", and XP from kills is left out because runs differ too much.
 - Profession plans: choose the crafts you would rather level with, such as bags. Right-click a recipe, or press
   **Choose crafts** in the plan. The plan uses them for as long as you say, and shows how the number of crafts and the
   cost compare with the usual route. **Prefer bags** picks the ordinary bags for a tailor in one click. A star marks a

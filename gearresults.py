@@ -635,10 +635,11 @@ class UpgradeSearch(GearSearch):
 
         def score(role):
             return plan.upgrades(row["class"], row["level"], role, self.worn, tips, found, ahead=self.ahead,
-                                 itemdb=itemdb, links=self.worn_links, prefs=self.prefs)[:2]
-        rows, places = score(self.role)
+                                 itemdb=itemdb, links=self.worn_links, prefs=self.prefs)
+        rows, places, current = score(self.role)
+        self.worn_points = sum(current.values())
         missing = sum(1 for i in ids if not tips.get(i) and not (itemdb and i in itemdb))
-        return rows, places, missing, score(self.role2) if self.role2 else None
+        return rows, places, missing, score(self.role2)[:2] if self.role2 else None
 
     def finish(self, result, err):
         if not self.tab.upgrades.finish(self):
@@ -698,6 +699,8 @@ class UpgradeSearch(GearSearch):
         if self.tab.planner.get("obj") and "AtlasLoot" in self.tab.planner["obj"].missing:
             stamp += " (AtlasLoot not found: dungeon drops left out)"
         self.tab.planner["results"][(self.who, self.role, self.ahead)] = (rows, places, stamp)
+        self.tab.planner.setdefault("worn", {})[(self.who, self.role, self.ahead)] = self.worn_points
+        self.tab.app.dungeons_tab.advice.scored(self.who)
         if second:
             self.tab.planner["results"][(self.who, self.role2, self.ahead)] = (second[0], second[1], stamp)
         if self.tab.picked_character() == self.who:

@@ -375,6 +375,8 @@ class DungeonLoot:
         parts.append(("\n", ""))
 
         who_list = self.tab.index.dj_people()
+        if len(who_list) == 1:
+            parts += self.tab.advice.overview(e, who_list[0])
         self._show_access(e, parts, who_list, bosses)
 
         self._show_gains(e, parts, who_list, bosses)
