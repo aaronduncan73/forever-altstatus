@@ -853,7 +853,6 @@ class ZoneXP:
         travel = routes.Journey.bind(self.travel_minutes, journey)
         if tasks is not None:
             return routes.preparation(self.zone_name, tasks, where, travel, self.HUB_RADIUS)
-
         self.quests()
         import raidquests
         gates = getattr(self, "raid_quests", {})
@@ -863,7 +862,8 @@ class ZoneXP:
         source = self.route_view(in_log, skills, reputations, spells, factions) if rules else self
         todo, counted = source.open_quests(cls, race, level, done, above)
         blocked = source.blocked(todo, level, done, in_log, rewards, where, cls, race)
-        options = routes.RouteOptions(level, pace, rewards, stops, budget, first)
+        options = routes.RouteOptions(level, pace, rewards, stops, budget, first, max(above, 3),
+                                      "H" if race in HORDE_RACES else "A")
         quests = routes.RouteQuests(source.records, source.needed_by(), counted, done, in_log, finished)
         planner = routes.QuestRoute(source, options, quests, travel)
         return planner.plan(where, blocked)

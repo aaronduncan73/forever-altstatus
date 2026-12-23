@@ -10,7 +10,7 @@ try:
 except ImportError:
     gearplan = None
 from questheadway import Progress
-from routeui import Levelling, invitation, title, stops, still_collecting, alternatives
+from routeui import Levelling, invitation, title, stops, left_out, alternatives
 from functools import partial
 from questjourney import Walks
 from stopjourneys import QuestJourneys
@@ -359,7 +359,7 @@ class RoutePanel:
 
         def dungeon_note():
             """Log quests done inside an instance: left out of the route."""
-            still_collecting(parts, route.get("waiting"), progress)
+            left_out(parts, route, who, max(self.app.zone_above(), 3), progress)
             if not route.get("dungeon"):
                 return
             parts.append(("\nIn your log, done inside a dungeon or instance\n", "sub"))

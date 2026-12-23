@@ -214,8 +214,9 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
     together in one zone: the ones in the log, and ones the character can take now.
     Stops are picked for the most XP per hour including travel, with extra credit for
     quests that lead on to more and for rewards that beat their gear. Each quest says
-    who gives it or who to hand it in to, and quests more than 2 levels up are marked
-    harder. Quests whose objectives are done (seen by the companion addon) send you to
+    who gives it or who to hand it in to, and quests with mobs more than 2 levels up are marked
+    harder. Quests in the log with mobs more than 3 levels up are listed below the route, as too hard for now.
+    Quests whose objectives are done (seen by the companion addon) send you to
     hand them in. Quests done inside a dungeon are listed separately, not routed.
     Travel between zones follows the same flights, boats and roads as the entrance
     directions, using only the flight points the character has learned, and each stop

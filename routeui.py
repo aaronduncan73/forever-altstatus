@@ -34,6 +34,24 @@ def still_collecting(parts, waiting, progress):
                       ("  " + progress.quest(qid).summary() + "\n", "dim")])
 
 
+def too_hard(parts, tough, who, reach):
+    """Log quests whose fights are too far above the character, left out of the route."""
+    if not tough:
+        return
+    parts.append(("\nIn your log, too hard for now\n", "sub"))
+    parts.append(("These are more than %d levels above %s, so they are left out of the route. "
+                  "They join it as %s levels up.\n" % (reach, who, who), "dim"))
+    for qid, name, level, mobs in tough:
+        parts.extend([("\t", ""), (name, "", ("quest", qid)),
+                      ("  (level %d%s)\n" % (level, ", mobs from level %d" % mobs if mobs else ""), "dim")])
+
+
+def left_out(parts, route, who, reach, progress):
+    """Unfinished log quests that the route can't use, with the reason."""
+    still_collecting(parts, route.get("waiting"), progress)
+    too_hard(parts, route.get("tough"), who, reach)
+
+
 def quests(parts, h, progress):
     for e in h["quests"]:
         parts.append(("\t", ""))
@@ -52,7 +70,7 @@ def quests(parts, h, progress):
         if e["upgrade"]:
             parts.append(("  +%.1f upgrade" % e["upgrade"], "gain"))
         if e["hard"]:
-            parts.append(("  harder", "bad"))
+            parts.append(("  harder" + (" (level %d mobs)" % e["mobs"] if e.get("mobs") else ""), "bad"))
         parts.append(("\n", ""))
     if h["unlocks"]:
         parts.append(("\tLeads on to: ", "dim"))

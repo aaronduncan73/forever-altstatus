@@ -179,8 +179,9 @@ class ZonesTab(ZoneMaps, MapRules):
                  "travel from where the last stop ended (or where the character last "
                  "handed in a quest), and a few minutes at each stop for hand-ins. Quests "
                  "that lead on to more get extra credit, and so do quest rewards that beat "
-                 "the character's gear (after Check upgrades). Quests more than 2 levels "
-                 "above the character are marked harder and counted at half again the time. "
+                 "the character's gear (after Check upgrades). Quests whose mobs are more than 2 levels "
+                 "above the character are marked harder and counted at half again the time. Those more "
+                 "than 3 above (or the levels you chose, if more) are listed under the route instead. "
                  "Click a quest for its details.")
         self.app.add_help(self.zone_frame, "Zones",
                  "Quest XP is what the quests a character hasn't done (from Questie, or the bundled VoidQuest data without it) are worth "

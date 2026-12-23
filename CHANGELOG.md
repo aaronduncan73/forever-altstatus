@@ -4,6 +4,9 @@
 
 - Every button says what it does when the mouse is over it. To turn this off, open **View > Settings** and
   clear the first tick under **Tooltips**.
+- What next: a quest in the log no longer comes up when its mobs are too far above the character. It goes by the
+  mobs' own levels, and by the quest's level when those aren't known. These quests are listed under the route as
+  "too hard for now", and "harder" quests now show the mobs' level.
 
 ## 1.80.0
 

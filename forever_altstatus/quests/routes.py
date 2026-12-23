@@ -2,7 +2,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from . import eligibility
+from . import danger, eligibility
 from .groups import hubs, settle
 
 from .ranking import choose_start, priority, score_stop, select_quests
@@ -77,6 +77,8 @@ class RouteOptions:
     stops: int
     budget: float
     first: object
+    reach: int = 3          # levels above the character a fight may be
+    friends: str = "A"
 
 
 def destination(places, ready, logged):
@@ -119,6 +121,7 @@ class QuestRoute:
         self.finished = self.log.intersection(quests.finished or ())
         self.short = self.log.intersection(getattr(quests.finished, "short", ()))
         self.waiting = []
+        self.tough = []         # (questID, name, its level, its mobs' level or None)
         self.journey = journey
         self.follow = quests.follow
         self.entries = {}
@@ -149,7 +152,13 @@ class QuestRoute:
         if not zone or zone <= 0 or zone in self.source.instances:
             return None
         level = self.options.level
-        hard = q["level"] > level + 2 and not ready
+        db = getattr(self.source, "db", None)
+        mobs = danger.foes(db, qid, self.options.friends) if db and not ready else None
+        if not ready and danger.demand(q, mobs, places["do"]) > level + self.options.reach:
+            if logged:
+                self.tough.append((qid, q["name"], q["level"], mobs))
+            return None
+        hard = (mobs or q["level"]) > level + 2 and not ready
         if ready:
             minutes, how = 1.0, "hand in"
         else:
@@ -158,7 +167,7 @@ class QuestRoute:
             "id": qid, "name": q["name"], "level": q["level"], "xp": self.source.xp_at(qid, level),
             "minutes": (minutes or 5.0) * (1.5 if hard else 1.0), "how": how,
             "status": "log" if logged else "take", "ready": ready,
-            "upgrade": self.options.rewards.get(qid) or 0, "hard": hard,
+            "upgrade": self.options.rewards.get(qid) or 0, "hard": hard, "mobs": mobs,
             "zone_id": zone, "where": (spot[1], spot[2]) if spot else None,
             "from": (places["start"] or (0, 0, 0, ""))[3],
             "to": (places["end"] or (0, 0, 0, ""))[3]}
@@ -227,4 +236,5 @@ class QuestRoute:
             if elapsed >= self.options.budget:
                 break
         return {"stops": route, "others": others, "chosen": chosen,
-                "dungeon": dungeon, "blocked": blocked, "waiting": sorted(self.waiting, key=lambda w: w[1])}
+                "dungeon": dungeon, "blocked": blocked, "waiting": sorted(self.waiting, key=lambda w: w[1]),
+                "tough": sorted(self.tough, key=lambda t: (t[3] or t[2], t[1]))}
