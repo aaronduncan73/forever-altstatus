@@ -88,6 +88,9 @@ class DungeonTab:
                               aliases=("enlarge", "enlarge map", "floor map"))
 
     def bind_navigation(self, nav):
+        for frame in (self.dungeon_frame, self.raid_frame):
+            nav.visit(frame, lambda _who: self.index.dungeon_tab_shown())
+            self.app.who.compares(frame, self.index.choose_person)
         for table, show in self.dj_clicks:
             local = table in (self.loot.dj_boss_tab, self.quests.dj_quest_tab)
             nav.on_click(table, show, new_trail=not local)

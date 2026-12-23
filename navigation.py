@@ -57,7 +57,7 @@ class Navigation:
             self.app.panel.clear_alert_return()
         visit = self.visits.get(tab)
         if visit:
-            visit(self.app.who.current_character())
+            visit(self.app.who.picked())
 
     def on_click(self, table, show, *, new_trail=True):
         """Clicking a row (or moving onto one with the arrow keys while the

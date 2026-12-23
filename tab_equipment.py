@@ -51,6 +51,7 @@ class EquipmentTab(GearComparison, GearResults):
     def __init__(self, app, notebook):
         self.app = app
         self.notebook = notebook
+        self.person = None
 
     def build(self):
         self.target = None
@@ -74,14 +75,6 @@ class EquipmentTab(GearComparison, GearResults):
                  "click it for their armory page. Find upgrades checks loot and quest rewards up to the levels "
                  "ahead you choose, for the role picked for this character.")
         self.notebook.add(self.equip_frame, text="Equipment")
-
-        gear_people = ttk.Frame(self.equip_frame)
-        gear_people.pack(side="left", fill="y", padx=(0, 10), pady=4)
-        ttk.Button(gear_people, text="Gear sets", command=lambda: self.app.panel.open_sets(self.picked_character())).pack(
-            fill="x", pady=(0, 4))
-        self.chooser = tk.Listbox(gear_people, width=18, exportselection=False,
-                             activestyle="none")
-        self.chooser.pack(fill="y", expand=True)
 
         # The paper doll gets a dark backdrop, like the armory: Blizzard's quality
         # colours are chosen for a dark background, and common (white) items are
@@ -117,6 +110,8 @@ class EquipmentTab(GearComparison, GearResults):
         self.upgrade_button.pack(side="left")
         self.compare_button = ttk.Button(upgrade_bar, text="Compare")
         self.compare_button.pack(side="left", padx=(6, 0))
+        ttk.Button(upgrade_bar, text="Gear sets", command=lambda: self.app.panel.open_sets(self.picked_character())).pack(
+            side="left", padx=(6, 0))
         self.weights_button = ttk.Button(upgrade_bar, text="Weights...")
         self.weights_button.pack(side="left", padx=(6, 0))
         # A second row, so the Equipment tab fits a narrower window.
@@ -144,11 +139,11 @@ class EquipmentTab(GearComparison, GearResults):
                                    width=17, values=list(self.SOURCE_KINDS))
         self.source_pick.pack(side="left", padx=(6, 0))
         self.by_zone_var = tk.BooleanVar(value=True)
-        ttk.Checkbutton(upgrade_bar, text="By zone", variable=self.by_zone_var,
+        ttk.Checkbutton(upgrade_bar2, text="By zone", variable=self.by_zone_var,
                         command=lambda: self.picked_character() and self.show_upgrades(self.picked_character())
                         ).pack(side="left", padx=(14, 0))
         self.wrap_roles = widgets.wrap_controls(upgrade_bar, 2, 2, 1, 1, 1, 1, 1)
-        self.wrap_sources = widgets.wrap_controls(upgrade_bar2, 2, 2, 2)
+        self.wrap_sources = widgets.wrap_controls(upgrade_bar2, 2, 2, 2, 1)
         self.upgrade_note = ttk.Label(self.upgrade_box, anchor="w", padding=(2, 4), wraplength=480,
                                  justify="left")
         self.upgrade_note.pack(side="top", fill="x")
@@ -182,7 +177,6 @@ class EquipmentTab(GearComparison, GearResults):
 
         self.doll_shown = {"name": None, "fetched": set()}
 
-        self.chooser.bind("<<ListboxSelect>>", self.on_pick)
 
     def _build_results(self):
         # Two tables under the role picker: each upgrade, and where to go for them.
@@ -334,7 +328,6 @@ class EquipmentTab(GearComparison, GearResults):
 
     def visit(self, who):
         if who and who != self.app.who.focus["equip"]:
-            self.app.layout.select_in(self.chooser, who)
             self.show_character(who)
 
     def open_equipment(self, owner=None, item_id=None):
@@ -346,7 +339,6 @@ class EquipmentTab(GearComparison, GearResults):
         self.target = (who, item_id) if item_id is not None else None
         self.app.who.choose_character(who)
         self.notebook.select(self.equip_frame)
-        self.app.layout.select_in(self.chooser, who)
         self.show_character(who)
         if self.target and self.upgrades.owner is None and self.app.internet.auto_var.get():
             self.find_upgrades(who)
@@ -602,7 +594,7 @@ class EquipmentTab(GearComparison, GearResults):
     def show_character(self, name):
         if self.target and self.target[0] != name:
             self.target = None
-        self.app.who.focus["equip"] = name
+        self.person = self.app.who.focus["equip"] = name
         self.draw_doll(name)
         if self.app.by_name.get(name):
             self.show_upgrades(name)
@@ -689,36 +681,17 @@ class EquipmentTab(GearComparison, GearResults):
 
         self._draw_portrait(picture, name, make_room, row)
 
-    def on_pick(self, _event=None):
-        picked = self.chooser.curselection()
-        if picked:
-            name = self.chooser.get(picked[0])
-            self.app.who.choose_character(name)
-            if self.app.who.focus["equip"] != name:
-                self.show_character(name)
-                if self.app.panel.nav["open"] and self.app.panel.nav["stack"] and self.app.panel.nav["stack"][-1][0][0] == "sets":
-                    self.app.panel.open_sets(name, replace=True)
-
     def fill_equipment(self):
         self.upgrade_selection(self.app.who.current_character())
-        picked = self.chooser.curselection()
-        current = self.app.who.current_character() or (self.chooser.get(picked[0]) if picked else None)
-        self.chooser.delete(0, "end")
-        names = self.app.who.visible()
-        for name in names:
-            self.chooser.insert("end", name)
-            self.chooser.itemconfig("end", foreground=theme.class_colour(self.app.by_name[name]["class"]))
-        if names:
-            at = names.index(current) if current in names else 0
-            self.chooser.selection_set(at)
-            self.chooser.see(at)
-            self.show_character(names[at])
+        who = self.app.who.picked()
+        if who:
+            self.show_character(who)
         else:
             for child in self.grid.winfo_children():
                 child.destroy()
             self.heading.configure(text="")
             self.subheading.configure(text="No characters selected.")
-            self.app.who.focus["equip"] = self.target = None
+            self.person = self.app.who.focus["equip"] = self.target = None
             self._upgrade_table.clear()
             self.upgrade_details.clear()
             self.places_tab.clear()

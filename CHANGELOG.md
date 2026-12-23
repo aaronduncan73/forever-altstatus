@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Choose a character once, with the new picker at the top of the window. Every tab follows it, so the separate
+  lists on Equipment, Zones, Dungeons, Raids, Professions and Reputation are gone and their tables have more room.
+  Alt+Page Up and Alt+Page Down step through your characters.
+- Dungeons, Raids and Reputation: tick **Compare everyone shown** to see all your characters together.
+- Equipment: **Gear sets** is now beside Compare.
+- A search page in the side panel no longer closes when the saved files are read again.
 - There is a Mac version now: ForeverAltStatus-Mac.dmg, for Apple silicon and Intel.
 
 ## 1.81.0

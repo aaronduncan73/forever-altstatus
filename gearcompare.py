@@ -106,8 +106,8 @@ class GearComparison:
                                             apply_rules))
 
     def picked_character(self):
-        picked = self.chooser.curselection()
-        return self.chooser.get(picked[0]) if picked else None
+        """Who the tab is showing. The picker at the top may have moved on while another tab is open."""
+        return self.person
 
     def skill_note(self, who, info):
         """' (Maces not trained)' / ' (Axes 1/65)' for a weapon upgrade."""

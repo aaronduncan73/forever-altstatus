@@ -78,7 +78,7 @@ class Commands(unittest.TestCase):
         ui.commands.run("settings")
         root.update()
         self.assertFalse(any(hasattr(ui.app, k) for k in (
-            "items_tab", "upgrade_tab", "chars_tab", "drawer_text", "zone_chooser", "dj_pages")))
+            "items_tab", "upgrade_tab", "chars_tab", "drawer_text", "dj_search", "dj_pages")))
 
     def test_equipment_target(self):
         self.launch(self.check_target)

@@ -4,7 +4,6 @@ import errlog
 import fastguide
 from snapshot import worker_view
 import outdoor
-import theme
 import tkinter as tk
 import whatstraining
 import widgets
@@ -37,6 +36,7 @@ class ZonesTab(ZoneMaps, MapRules):
     def __init__(self, app, notebook):
         self.app = app
         self.notebook = notebook
+        self.person = None
 
     def bind_navigation(self, nav):
         nav.on_click(self.zone_quests, lambda iid: self.quest_rows.get(iid) and self.app.panel.open_quest(self.quest_rows[iid]))
@@ -71,8 +71,8 @@ class ZonesTab(ZoneMaps, MapRules):
         return False
 
     def visit(self, who):
-        if who and who != self.zone_picked():
-            self.app.layout.select_in(self.zone_chooser, who)
+        if who:
+            self.person = who
         if self.zone_picked() != self.app.who.focus["zones"]:
             self.show_zones()
 
@@ -100,9 +100,6 @@ class ZonesTab(ZoneMaps, MapRules):
         # in a chain count too), plus the quest rewards that beat their gear.
         self.zone_frame = ttk.Frame(self.notebook)
         self.notebook.add(self.zone_frame, text="Zones")
-        self.zone_chooser = tk.Listbox(self.zone_frame, width=18, exportselection=False,
-                                  activestyle="none")
-        self.zone_chooser.pack(side="left", fill="y", padx=(0, 10), pady=4)
         zone_box = ttk.Frame(self.zone_frame)
         zone_box.pack(side="left", fill="both", expand=True)
         zone_bar = ttk.Frame(zone_box)
@@ -225,7 +222,6 @@ class ZonesTab(ZoneMaps, MapRules):
 
         self.map_follow = outdoor.MapFollower(self.app.callbacks, self.app.panel.nav, self.open_outdoor)
 
-        self.zone_chooser.bind("<<ListboxSelect>>", self.on_zone_pick)
         self.zone_tab.tree.bind("<<TreeviewSelect>>", self.show_zone_quests)
 
     def _build_events(self):
@@ -355,8 +351,8 @@ class ZonesTab(ZoneMaps, MapRules):
         background.start(self.app.callbacks, work, publish, lambda _err: publish("Unable to compare inns."))
 
     def zone_picked(self):
-        picked = self.zone_chooser.curselection()
-        return self.zone_chooser.get(picked[0]) if picked else None
+        """Who the tab is showing. The picker at the top may have moved on while another tab is open."""
+        return self.person
 
     def zone_above(self):
         try:
@@ -604,18 +600,8 @@ class ZonesTab(ZoneMaps, MapRules):
         background.start(self.app.callbacks, work, complete, partial(complete, (None, None)))
 
     def fill_zones(self):
-        current = self.app.who.current_character() or self.zone_picked()
         self.app.who.focus["zones"] = None
-        self.zone_chooser.delete(0, "end")
-        names = self.app.who.visible()
-        for name in names:
-            self.zone_chooser.insert("end", name)
-            self.zone_chooser.itemconfig("end",
-                                    foreground=theme.class_colour(self.app.by_name[name]["class"]))
-        if names:
-            at = names.index(current) if current in names else 0
-            self.zone_chooser.selection_set(at)
-            self.zone_chooser.see(at)
+        self.person = self.app.who.picked()
         if self.notebook.select() == str(self.zone_frame):
             self.show_zones()
 
@@ -634,13 +620,6 @@ class ZonesTab(ZoneMaps, MapRules):
         if self.app.gear_tab.find_upgrades(who):
             self.zone_button.state(["disabled"])
             self.zone_note.configure(text="Checking quest rewards for %s..." % who)
-
-    def on_zone_pick(self, _event=None):
-        who = self.zone_picked()
-        if who:
-            self.app.who.choose_character(who)
-            if who != self.app.who.focus["zones"]:
-                self.show_zones(who)
 
     def zone_quest_open(self, _event=None):
         qid = self.quest_rows.get(self.zone_quests.tree.focus())

@@ -29,7 +29,7 @@ class ItemLinks:
             w.dungeons.index.fill_dungeons()
 
         def reputation():
-            w.reputation.rep_who.set(who)
+            w.reputation.show_one()
             app.navigation.go_to(w.reputation.rep_frame, who)
             w.reputation.fill_reputation()
 

@@ -252,8 +252,8 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   (soulbound items and what the route crafts itself never move), what to buy, and what's
   still missing. Materials can be kept for one character so other plans leave
   them alone; plans are saved in profession-plan.json.
-- **Dungeons**: a journal of every dungeon. Pick a character from the roster at the top
-  left (or Everyone shown), then a dungeon from the searchable list, with its level range
+- **Dungeons**: a journal of every dungeon. Pick a dungeon from the searchable list
+  on the left (tick **Compare everyone shown** to see it for all your characters), with its level range
   and how well it fits. The header shows the recommended levels as a green band with the
   character's level marked. Six pages: **Overview** (entrance, who can go by role, and the
   top three upgrades), **Upgrades** (every drop and quest reward that's an upgrade, sortable),
@@ -319,8 +319,8 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   Dungeon Journal, on the same pages as Dungeons. **Readiness** shows each character's level
   and, for Onyxia, whether the Drakefire Amulet was seen worn, in the bags or in the bank.
   Each raid has a sourced **Default** strategy; write your own boss notes in another set.
-- **Reputation & skills**: reputations, colour-coded by standing, and weapon skills. Pick one
-  character in **Show** (or click a name at the top of the grid) for just theirs, with how
+- **Reputation & skills**: reputations, colour-coded by standing, and weapon skills. Untick
+  **Compare everyone shown** (or click a name at the top of the grid) for just one character, with how
   far each faction is from the next standing. Select a faction to see what its vendors
   sell at each standing, what the character has unlocked and how far away the next
   rewards are. Click a character in the skills list for the
@@ -376,9 +376,11 @@ is for and lists a few things to do there. Press one and it opens, or a gold out
 the control to use. The help changes as you move between tabs and pages. **More about this tab**
 has the full description. Press F1 again or Escape to close it.
 
-Picking a character on one tab also picks them
-on every other tab that shows one character (Everyone shown stays on its own tab), and the
-program remembers who you picked when it closes; double-click a character on the Characters
+Choose a character with the picker at the top of the window, beside the program's name. Every tab
+follows it, and **Alt+Page Up** and **Alt+Page Down** step through the list. Clicking a character in a table
+chooses them too. Dungeons, Raids and Reputation & skills have **Compare everyone shown** to see all of them
+together. The **Characters** menu decides who is listed. The program remembers who you picked when it closes;
+double-click a character on the Characters
 tab to jump to their equipment.
 
 The window opens where you left it, at the same size, on the same tab and with the dividers inside each tab where you left them (saved in

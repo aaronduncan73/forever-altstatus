@@ -23,29 +23,22 @@ class DungeonIndex:
         self.dungeon_rows = {}                    # table row -> dungeon entry
 
     def build(self, split):
-        """The roster, the search and the list."""
+        """The search and the list."""
         self.dungeon_only = tk.BooleanVar(value=True)
         dj_index = ttk.Frame(split)
         split.add(dj_index, weight=1)
-        ttk.Label(dj_index, text="Character", font=theme.font(1, True)).pack(anchor="w")
-        dj_roster_box = ttk.Frame(dj_index)
-        dj_roster_box.pack(fill="x")
-        self.dj_roster = tk.Listbox(dj_roster_box, height=5, exportselection=False,
-                               bg=theme.PANEL, fg=theme.TEXT, selectbackground=theme.SELECT,
-                               font=theme.font(0), activestyle="dotbox")
-        dj_roster_scroll = ttk.Scrollbar(dj_roster_box, command=self.dj_roster.yview)
-        self.dj_roster.configure(yscrollcommand=dj_roster_scroll.set)
-        dj_roster_scroll.pack(side="right", fill="y")
-        self.dj_roster.pack(fill="x", expand=True)
         self.dj_who = tk.StringVar()
-        self.dj_names = []
         self.index_label = ttk.Label(dj_index, text="Find a dungeon")
-        self.index_label.pack(anchor="w", pady=(5, 0))
+        self.index_label.pack(anchor="w")
         self.dj_search = tk.StringVar()
         ttk.Entry(dj_index, textvariable=self.dj_search).pack(fill="x")
         self.level_filter = ttk.Checkbutton(dj_index, text="In range or can enter",
                         variable=self.dungeon_only, command=self.filter_dungeons)
         self.level_filter.pack(anchor="w")
+        self.everyone = tk.BooleanVar()
+        self.everyone_box = ttk.Checkbutton(dj_index, text="Compare everyone shown", variable=self.everyone,
+                                            command=self.toggle_everyone)
+        self.everyone_box.pack(anchor="w")
         self.dungeon_tab = self.app.layout.Table("Dungeons", ("Dungeon", "Levels", "Fit"), (170, 55, 82),
                             set(), parent=dj_index, stretch=("Dungeon",))
         self.dungeon_tab.full_names(self.app.tooltip)
@@ -60,7 +53,6 @@ class DungeonIndex:
         self.dungeon_tab.tree.tag_configure("fit-low", foreground=theme.BAD)
 
         self.tab.notebook.bind("<<NotebookTabChanged>>", self.dungeon_tab_shown, add="+")
-        self.dj_roster.bind("<<ListboxSelect>>", self.on_dj_who)
         self.dj_search.trace_add("write", self.filter_dungeons)
         # Mouse, keyboard and programmatic selection share one path. Unlike a
         # detail link, picking an instance must not clear the drawer history.
@@ -134,8 +126,7 @@ class DungeonIndex:
         return gearplan.in_range(e["levels"], row["level"])
 
     def dj_people(self):
-        """The characters the pages are for: the one picked in For:, or
-        everyone shown."""
+        """The characters the pages are for: the one picked, or everyone shown."""
         who = self.dj_who.get()
         return [who] if who in self.app.by_name and who in self.app.who.visible() else self.app.who.visible()
 
@@ -164,28 +155,13 @@ class DungeonIndex:
         self.tab.loot.sync_dungeon_scores()
         self.tab.dungeon_state["dirty"] = False
         people_shown = self.app.who.visible()
-        names = [self.EVERYONE] + people_shown
-        key = self.tab.dungeon_state.get("person_key")
-        who = self.app.who.current_character(key, self.EVERYONE) or self.app.who.owner_of(key)
-        if key == self.EVERYONE or not people_shown:
-            who = self.EVERYONE
-        elif who not in people_shown:
-            selected = self.app.gear_tab.picked_character()
-            who = selected if selected in people_shown else people_shown[0]
+        everyone = self.tab.dungeon_state.get("person_key") == self.EVERYONE or not people_shown
+        who = self.EVERYONE if everyone else self.app.who.picked()
         self.dj_who.set(who)
+        self.everyone.set(everyone)
+        self.everyone_box.state(["!disabled" if people_shown else "disabled"])
         if people_shown:
-            self.tab.dungeon_state["person_key"] = self.EVERYONE if who == self.EVERYONE else self.app.who.char_key(who)
-        self.dj_names[:] = names
-        self.dj_roster.delete(0, "end")
-        for name in names:
-            row = self.app.by_name.get(name)
-            self.dj_roster.insert("end", "%s   %d" % (name, row["level"]) if row else name)
-            if row:
-                self.dj_roster.itemconfigure("end", foreground=theme.class_colour(row["class"]))
-        idx = names.index(who)
-        self.dj_roster.selection_set(idx)
-        self.dj_roster.activate(idx)
-        self.dj_roster.see(idx)
+            self.tab.dungeon_state["person_key"] = self.EVERYONE if everyone else self.app.who.char_key(who)
         self.dungeon_tab.clear()
         self.dungeon_rows.clear()
         raids = self.tab.dungeon_state.get("raids", False)
@@ -248,7 +224,8 @@ class DungeonIndex:
                 self.dj_search.set(searches.get(raids, ""))
                 self.index_label.configure(text="Find a raid" if raids else "Find a dungeon")
                 self.tab.dungeon_state["dirty"] = True
-            who = self.app.who.current_character(self.tab.dungeon_state.get("person_key"), self.EVERYONE)
+            everyone = self.tab.dungeon_state.get("person_key") == self.EVERYONE
+            who = self.EVERYONE if everyone else self.app.who.picked()
             if self.tab.loot.sync_dungeon_scores() or self.tab.dungeon_state["dirty"] or (who and who != self.dj_who.get()):
                 self.fill_dungeons(True)
         except tk.TclError:
@@ -258,16 +235,13 @@ class DungeonIndex:
         self.tab.dungeon_state["dirty"] = True
         self.dungeon_tab_shown()
 
-    def on_dj_who(self, _event=None):
-        selection = self.dj_roster.curselection()
-        if selection and selection[0] < len(self.dj_names):
-            who = self.dj_names[selection[0]]
-            key = self.EVERYONE if who == self.EVERYONE else self.app.who.char_key(who)
-            if who != self.EVERYONE:
-                self.app.who.choose_character(who)
-            if key != self.tab.dungeon_state.get("person_key"):
-                self.tab.dungeon_state["person_key"] = key
-                self.fill_dungeons(True)
+    def toggle_everyone(self):
+        who = self.app.who.picked()
+        if self.everyone.get():
+            self.tab.dungeon_state["person_key"] = self.EVERYONE
+        elif who:
+            self.choose_person(who)
+        self.fill_dungeons(True)
 
     def picked_entry(self):
         name = self.tab.dungeon_state["picked"]

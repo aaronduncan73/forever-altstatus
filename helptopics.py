@@ -26,8 +26,8 @@ def _instances(kind):
     first = "Readiness" if kind == "raid" else "Overview"
     choose = ("Choose a " + kind, "show", "dungeons.index.dungeon_tab.tree",
               "The list is on the left. Its colours show whether the character is in range.")
-    who = ("Choose who it is for", "show", "dungeons.index.dj_roster",
-           "Pick one character, or Everyone shown to compare them all.")
+    who = ("Choose who it is for", "show", "who.button",
+           "At the top of the window. Tick Compare everyone shown to see them all.")
     entrance = ("Find the way there", "call", "dungeons.open_entrance",
                 "Opens the entrance map, with directions for the selected character.")
     return {
@@ -89,7 +89,7 @@ TOPICS = {
             ("Check what data is missing", "do", "setup", "Which addons were found, and who has data.")))},
     "Equipment": {"": Topic(
         "What a character is wearing, and where to find something better.", (
-            ("Choose a character", "show", "equipment.chooser", "The list on the left."),
+            ("Choose a character", "show", "who.button", "At the top of the window. Every tab follows it."),
             ("Find better gear", "show", "equipment.upgrade_button",
              "Press this to check quest rewards and dungeon loot."),
             ("Choose their role", "show", "equipment.role_pick", "Upgrades are scored for this role."),
@@ -112,13 +112,13 @@ TOPICS = {
             ("See a character's recipes", "show", "professions.prof_tab.tree",
              "Click a rank and the recipes are listed below. ▲ marks a rank they can train now."),
             ("Look at a recipe", "show", "professions.recipe_tab.tree", "Click one for its materials and profit."),
-            ("Choose who to plan for", "show", "professions.plan_who_box", "Then pick a profession beside it."),
+            ("Choose who to plan for", "show", "who.button", "At the top of the window. Then pick a profession on this page."),
             ("Make a levelling plan", "show", "professions.show_plan",
              "Press this once both are chosen. It counts what your other characters can send."),
             ("See what is worth making", "view", "Crafting profit", "Opens the Market tab.")))},
     "Reputation & skills": {"": Topic(
         "Each character's standing with every faction, and their weapon skills.", (
-            ("Show one character", "show", "reputation.rep_pick", "Adds how far each faction is from the next standing."),
+            ("Show one character", "show", "reputation.everyone_box", "Untick this. It adds how far each faction is from the next standing."),
             ("See what a faction sells", "show", "reputation.rep_canvas", "Click a faction's name for its rewards."),
             ("Find a weapon trainer", "show", "reputation.skill_tab.tree",
              "Click a character for the skills they can still learn, and where.")))},

@@ -221,6 +221,11 @@ def style_buttons(style):
                   darkcolor=[("disabled", BG), ("pressed", SELECT), ("active", hover)],
                   foreground=[("disabled", BUTTON_OFF)],
                   bordercolor=[("disabled", BORDER), ("active", GOLD), ("focus", "#ffffff")])
+    # The character picker at the top. Its words take the class colour, so its background stays plain.
+    style.configure("Who.TMenubutton", background=PANEL, bordercolor=BUTTON[1], lightcolor=PANEL, darkcolor=PANEL,
+                    arrowcolor=GOLD, padding=(10, 3), relief="solid", borderwidth=1, font=font(1, True))
+    style.map("Who.TMenubutton", background=[("disabled", BG), ("active", HOVER)],
+              bordercolor=[("disabled", BORDER), ("active", GOLD), ("focus", WHITE)])
 
 
 def class_colour(cls):

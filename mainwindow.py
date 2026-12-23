@@ -64,6 +64,7 @@ class MainWindow:
         self.app.toolbar = self.toolbar
         self.toolbar.pack(fill="x", padx=12, pady=(10, 0))
         ttk.Label(self.toolbar, text=theme.APP_NAME, style="Title.TLabel").pack(side="left")
+        self.who.build_bar(self.toolbar)
         self.loaded_label = ttk.Label(self.toolbar, padding=(14, 4, 0, 0), style="Dim.TLabel")
         self.loaded_label.pack(side="left")
         self.refresh_button = ttk.Button(self.toolbar, text="Refresh (F5)")
@@ -92,6 +93,8 @@ class MainWindow:
         self.app.tooltip = tooltip
         tooltip.controls = bool(self.app.settings.get("button_tooltips", True))
         buttontips.bind(self.app.root, tooltip)
+        tooltip.bind(self.who.button, ["Character", "Every tab follows this. Alt+Page Up and Alt+Page Down step through them.",
+                                       "The Characters menu chooses who is listed."])
         self.status.bind("<Enter>", lambda e: self.status_detail["lines"] and tooltip.show(
             e, [self.status.cget("text")] + list(self.status_detail["lines"])))
         self.status.bind("<Leave>", tooltip.hide)
@@ -284,6 +287,7 @@ class MainWindow:
     def refresh(self, *, published=False):
 
         self.app.legacy_tab.legacy_dirty = True
+        self.who.show_picked()
         self.app.snapshot.refill(published=published)
         self.app.navigation.mark_empty_tabs()
         self.app.callbacks.after_idle(self.keep_flights, name="flights")

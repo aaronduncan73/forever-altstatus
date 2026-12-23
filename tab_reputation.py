@@ -24,16 +24,18 @@ class ReputationTab:
     def __init__(self, app, notebook):
         self.app = app
         self.notebook = notebook
+        self.drawn = None           # whose standings are in view, None for everyone's
 
     def bind_navigation(self, nav):
         self.skill_tab.context_menu()
         nav.on_click(self.skill_tab, lambda iid: self.open_weapon_skills(self.skill_tab.tree.item(iid, "values")[0]))
         nav.visit(self.rep_frame, self.visit)
+        self.app.who.compares(self.rep_frame, self.show_one)
         nav.empty(lambda show: show(self.rep_canvas, None if self.app.reps or voidquest.VENDORS else "reputation"))
         nav.empty(lambda show: show(self.skill_tab.body, None if self.app.skills else "skills"))
 
     def visit(self, who):
-        if who and self.rep_who.get() not in ("Everyone", who):
+        if not self.everyone.get() and who != self.drawn:
             self.fill_reputation()
 
     def open_weapon_skills(self, who):
@@ -92,10 +94,10 @@ class ReputationTab:
         rep_box = ttk.Frame(rep_split)
         rep_bar = ttk.Frame(rep_box)
         rep_bar.pack(side="top", fill="x")
-        ttk.Label(rep_bar, text="Show:", padding=(4, 6)).pack(side="left")
-        self.rep_who = tk.StringVar(value="Everyone")
-        self.rep_pick = ttk.Combobox(rep_bar, textvariable=self.rep_who, state="readonly", width=18)
-        self.rep_pick.pack(side="left", padx=4)
+        self.everyone = tk.BooleanVar(value=True)
+        self.everyone_box = ttk.Checkbutton(rep_bar, text="Compare everyone shown", variable=self.everyone,
+                                            command=self.fill_reputation)
+        self.everyone_box.pack(side="left", padx=(4, 14), pady=5)
         ttk.Label(rep_bar, text="Select a faction for vendor unlocks  ·  " +
                   voidquest.CREDIT).pack(side="left", padx=6)
         rep_body = ttk.Frame(rep_box)
@@ -114,7 +116,7 @@ class ReputationTab:
         self.app.help.add(self.rep_frame, "Reputation",
                  "Reputation from Altoholic (each character as of their last logout), in "
                  "the game's colours; the bar under each is progress through that standing. "
-                 "Pick one character in Show (or click a name at the top) for just theirs, "
+                 "Untick Compare everyone shown (or click a name at the top) for just one character, "
                  "with how far each faction is from the next standing.")
         self.app.help.add(self.rep_frame, "Skills",
                  "Weapon skills and Defense from the Forever Alt Status addon (or AltsForever): "
@@ -125,8 +127,6 @@ class ReputationTab:
         rep_split.add(self.skill_tab.frame, weight=2)
 
     def _build_events(self):
-        self.rep_pick.bind("<<ComboboxSelected>>", self.on_rep_pick)
-
         self.app.tab(self.notebook, self.rep_frame, "reputation", self.fill_reputation)
 
     def rep_text(self, value):
@@ -264,23 +264,16 @@ class ReputationTab:
         c.configure(scrollregion=(0, 0, name_w + group_w + bar_w + self.app.layout.px(200),
                                   self.faction_links(ordered, who, name_w, row_h)))
 
-    def on_rep_pick(self, _event=None):
-        if self.rep_who.get() != "Everyone":
-            self.app.who.choose_character(self.rep_who.get())
-        self.fill_reputation()
+    def show_one(self, _who=None):
+        self.everyone.set(False)
 
     def fill_reputation(self):
-        who_list = [w for w in self.app.who.visible()]
-        self.rep_pick.configure(values=["Everyone"] + who_list)
-        who = self.app.who.current_character(self.rep_who.get(), "Everyone")
-        if who:
-            self.rep_who.set(who)
-        elif self.rep_who.get() not in who_list:
-            self.rep_who.set("Everyone")
+        who_list = self.app.who.visible()
+        self.drawn = None if self.everyone.get() else self.app.who.picked()
         c = self.rep_canvas
         c.delete("all")
-        if self.rep_who.get() != "Everyone":
-            self.fill_one_reputation(self.rep_who.get())
+        if self.drawn:
+            self.fill_one_reputation(self.drawn)
             self.fill_skills(who_list)
             return
         name_w, group_w, cell_w, row_h, pad = self.app.layout.px(190), self.app.layout.px(140), self.app.layout.px(140), self.app.layout.px(30), 3
@@ -295,7 +288,7 @@ class ReputationTab:
                           fill=theme.class_colour(self.app.by_name.get(w, {}).get("class")),
                           font=bold, tags=head)
             c.tag_bind(head, "<Button-1>",
-                       lambda e, w=w: (self.rep_who.set(w), self.on_rep_pick()))
+                       lambda e, w=w: self.app.who.pick(w))
             c.tag_bind(head, "<Enter>", lambda e: c.configure(cursor="hand2"))
             c.tag_bind(head, "<Leave>", lambda e: c.configure(cursor=""))
         ids = {f for w in who_list for f in self.app.reps.get(w, {})}

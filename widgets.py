@@ -567,7 +567,7 @@ class Tooltip:
 
     def bind(self, widget, lines, colour=None):
         """Labels inside a frame swallow <Enter>, so bind the children too."""
-        control = isinstance(widget, (ttk.Button, ttk.Checkbutton, ttk.Entry))
+        control = isinstance(widget, (ttk.Button, ttk.Checkbutton, ttk.Entry, ttk.Menubutton))
         self.own.add(str(widget))
         widget.bind("<Enter>", lambda e: (self.controls or not control) and self.show(e, lines, colour))
         widget.bind("<Leave>", self.hide)

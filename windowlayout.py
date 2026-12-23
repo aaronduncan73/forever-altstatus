@@ -107,14 +107,6 @@ class WindowLayout:
                     tree.see(iid)
                 break
 
-    def select_in(self, listbox, name):
-        names = listbox.get(0, "end")
-        if name in names:
-            at = names.index(name)
-            listbox.selection_clear(0, "end")
-            listbox.selection_set(at)
-            listbox.see(at)
-
     def px(self, n):
         """A canvas distance scaled to the text size (as drawn at size 9)."""
         return int(round(n * theme.SIZE / 9.0))

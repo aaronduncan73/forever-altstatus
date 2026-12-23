@@ -190,8 +190,7 @@ class ProfessionsTab:
         plan_bar.pack(side="top", fill="x", before=self.recipe_heading)
         ttk.Label(plan_bar, text="Levelling plan for", padding=(4, 6)).pack(side="left")
         self.plan_who = tk.StringVar()
-        self.plan_who_box = ttk.Combobox(plan_bar, textvariable=self.plan_who, state="readonly", width=16)
-        self.plan_who_box.pack(side="left", padx=4)
+        ttk.Label(plan_bar, textvariable=self.plan_who, font=theme.font(0, True), foreground=theme.GOLD).pack(side="left")
         ttk.Label(plan_bar, text="in", padding=(4, 6)).pack(side="left")
         self.plan_prof = tk.StringVar()
         plan_prof_box = ttk.Combobox(
@@ -210,8 +209,6 @@ class ProfessionsTab:
         self.plan_data = {"data": self.load_plan_data()}
 
     def _build_events(self):
-        self.plan_who_box.bind("<<ComboboxSelected>>", self.on_plan_pick)
-
         self.plan_holdings_ids = {}
         self.plan_recipe_ids = {}
 
@@ -287,16 +284,9 @@ class ProfessionsTab:
             self.plan_who.set(who)
         self.app.layout.select_row(self.prof_tab, who)
 
-    def on_plan_pick(self, _event):
-        who = self.plan_who.get()
-        if who in self.app.who.visible():
-            self.app.who.choose_character(who)
-            self.follow_profession(who)
-
     def plan_sync(self):
         """Follow the character and profession picked in the grid."""
         names = list(self.app.who.visible())
-        self.plan_who_box.configure(values=names)
         who, prof = self.picked_prof["who"], self.picked_prof["prof"]
         if who in names:
             self.plan_who.set(who)

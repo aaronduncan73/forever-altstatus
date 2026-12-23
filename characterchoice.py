@@ -1,12 +1,16 @@
 """Which characters are shown, and the one every tab is on."""
 import tkinter as tk
+from functools import partial
+from tkinter import ttk
 
 import identity
 import panelpages
+import theme
 
 
 class CharacterChoice:
-    """Own the Characters menu and the shared character. `refresh` repaints every tab."""
+    """Own the Characters menu, and the picker at the top of the window that every tab follows.
+    `refresh` repaints every tab."""
 
     def __init__(self, app, refresh):
         self.app, self.refresh = app, refresh
@@ -16,6 +20,8 @@ class CharacterChoice:
         self.focus = {"key": app.settings.get("current_character"), "equip": None, "zones": None}
         self.picker = tk.Menu(app.menubar, tearoff=False)
         app.menubar.add_cascade(label="Characters", menu=self.picker)
+        self.button = self.choices = None
+        self.singles = {}                       # tab -> what turns off its view of everyone
 
     def char_key(self, who):
         return identity.key(self.app.by_name, who)
@@ -42,12 +48,68 @@ class CharacterChoice:
     def current_character(self, current=None, everyone=None):
         return identity.shared_pick(self.app.by_name, self.focus["key"], self.visible(), current, everyone)
 
+    def picked(self):
+        """Who the tabs are on: the one chosen, or the first one shown."""
+        shown = self.visible()
+        return self.current_character() or (shown[0] if shown else None)
+
     def choose_character(self, who, *, follow=True):
         if who in self.visible():
             self.app.gear_tab.upgrade_selection(who)
             self.focus["key"] = self.char_key(who)
+            self.show_picked()
             if follow:
                 panelpages.follow_character(self.app.panel, who)
+
+    # ---- The picker at the top -------------------------------------------------------
+    def build_bar(self, toolbar):
+        self.button = ttk.Menubutton(toolbar, style="Who.TMenubutton")
+        self.choices = tk.Menu(self.button, tearoff=False, postcommand=self.list_choices)
+        self.button.configure(menu=self.choices)
+        self.button.pack(side="left", padx=(18, 0))
+        self.app.commands.add("next-character", "Next character", partial(self.step, 1), shortcut="Alt+Page Down",
+                              keys=("<Alt-Next>",))
+        self.app.commands.add("previous-character", "Previous character", partial(self.step, -1), shortcut="Alt+Page Up",
+                              keys=("<Alt-Prior>",))
+        self.show_picked()
+
+    def compares(self, frame, single):
+        """The tab `frame` can show everyone. Picking a character there calls single(who) to show just them."""
+        self.singles[str(frame)] = single
+
+    def describe(self, who):
+        row = self.app.by_name[who]
+        return "%s  ·  %d %s" % (who, row["level"], row["class"])
+
+    def show_picked(self):
+        if self.button is None:
+            return
+        who = self.picked()
+        self.button.configure(text=self.describe(who) if who else "No character shown")
+        self.button.state(["!disabled" if who else "disabled"])
+        ttk.Style(self.button).configure(
+            "Who.TMenubutton", foreground=theme.class_colour(self.app.by_name[who]["class"]) if who else theme.FAINT)
+
+    def list_choices(self):
+        self.choices.delete(0, "end")
+        now = self.picked()
+        for who in self.visible():
+            self.choices.add_command(label=("✓  " if who == now else "     ") + self.describe(who),
+                                     foreground=theme.class_colour(self.app.by_name[who]["class"]),
+                                     command=partial(self.pick, who))
+
+    def step(self, by):
+        shown = self.visible()
+        if shown:
+            self.pick(shown[(shown.index(self.picked()) + by) % len(shown)])
+
+    def pick(self, who):
+        """A choice made at the top: the tab in view shows them at once, the others when next opened."""
+        self.choose_character(who)
+        single = self.singles.get(self.app.layout.notebook.select())
+        if single:
+            single(who)
+        self.app.navigation.on_tab_changed()
 
     def set_all(self, value):
         for variable in self.shown.values():
@@ -61,6 +123,7 @@ class CharacterChoice:
             if name not in self.shown:
                 self.shown[name] = tk.BooleanVar(value=True)
         self.app.commands.clear(self.picker)
+        self.show_picked()
         for name in self.app.order:
             self.app.commands.menu(self.picker, "show:" + self.char_key(name), kind="checkbutton",
                           label="%s (%d)" % (name, self.app.by_name[name]["level"]),
