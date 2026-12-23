@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import services
 import shortestpath as sp
+import stopjourneys
 import travel
 
 
@@ -106,7 +107,7 @@ class Journeys(unittest.TestCase):
         for other in (route(mage, 19), route(mage, side=2), route(dict(mage, bags={})),
                       route(dict(mage, known_spells=None)), route({**mage, "class": "Warrior"})):
             self.assertNotIn("teleport", [leg["kind"] for leg in other["legs"]])
-        q = travel.QuestJourneys(self.om, str, 1, 20, None, mage)
+        q = stopjourneys.QuestJourneys(self.om, str, 1, 20, None, mage)
         q.accept({"journey": trip})
         self.assertFalse(list(travel.teleports(self.om, q.character, 1, 20)))
         self.assertEqual(mage["bags"][17031], 1)

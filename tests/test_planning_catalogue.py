@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import gearplan
-import travel
+import stopjourneys
 
 
 def catalogue():
@@ -49,7 +49,7 @@ def upgrades(prefs=None, unknown=False):
         p["name"] for p in places], plan.unknown_slots
 
 
-EXPECTED = [("Westfall", 11, 20, [1, 8], 1500), ("Duskwood", 10, 20, [2], 800),
+EXPECTED = [("Westfall", 10, 20, [1, 8], 1500), ("Duskwood", 10, 20, [2], 800),
             ("Elwynn Forest", 10, 20, [3], 750), ("Wetlands", 65, 70, [9], 500),
             ("Wetlands", 10, 20, [6], 650)]
 BLOCKED = [(2, "Quest 2", [("Quest 1", 1)]), (7, "Quest 7", [("level 21", None)])]
@@ -154,7 +154,7 @@ class PlanningCatalogue(unittest.TestCase):
 
     def test_alternate_spends_only_selected_hearth(self):
         zx = catalogue()
-        journey = travel.QuestJourneys(None, zx.zone_name, 1, 20, set())
+        journey = stopjourneys.QuestJourneys(None, zx.zone_name, 1, 20, set())
         leg = dict(kind="teleport", cooldown=True, spell="hearth", reagents=[])
         seen = []
 

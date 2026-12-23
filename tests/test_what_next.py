@@ -1,11 +1,15 @@
 """What next uses the very same journey for scoring and directions."""
+import math
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
 import altdata
 import gearplan
+import outdoor
+import stopjourneys
 import travel
+from forever_altstatus.quests import routes
 
 
 SAMPLE = str(Path(__file__).parent / "sample-sv")
@@ -19,7 +23,7 @@ class WhatNext(unittest.TestCase):
         self.level = altdata.load_companion(SAMPLE)["chars"]["Ada Lovelace"]["level"]
         self.pos = (1, 42, 62)
         self.hub = dict(zone_id=2, zone="Westfall", x=42, y=50)
-        self.plan = travel.QuestJourneys(self.om, self.zx.zone_name, 1, self.level, None)
+        self.plan = stopjourneys.QuestJourneys(self.om, self.zx.zone_name, 1, self.level, None)
 
     def test_selected_leg_uses_the_original_time_and_flight(self):
         minutes = self.zx.travel_minutes(self.pos, self.hub, self.plan)
@@ -33,7 +37,7 @@ class WhatNext(unittest.TestCase):
 
     def test_learn_is_retained(self):
         known = {node for node, name, _, _ in self.om.flight_points(1) if name == "Sentinel Hill"}
-        plan = travel.QuestJourneys(self.om, self.zx.zone_name, 1, self.level, known)
+        plan = stopjourneys.QuestJourneys(self.om, self.zx.zone_name, 1, self.level, known)
         self.zx.travel_minutes(self.pos, self.hub, plan)
         self.assertIn("Learn the Stormwind flight path", " ".join(plan.directions(self.hub)))
 
@@ -47,6 +51,28 @@ class WhatNext(unittest.TestCase):
                 (self.pos, lambda *_: 4.5, 4.5)]:
             self.assertAlmostEqual(self.zx.travel_minutes(pos, self.hub, fn), expected)
             self.assertEqual(self.plan.directions(self.hub), [])
+
+    def test_a_chosen_stop_follows_the_road(self):
+        """Volkl's way from Darkshire to Stranglethorn was one line across the mountains."""
+        self.zx.zones[4], self.zx.zones[5] = "Duskwood", "Stranglethorn Vale"
+        start = self.om.find("Darkshire")
+        x, y = travel.to_zone(outdoor.zone_id("Duskwood"), *start)
+        pos, hub = (4, x * 100, y * 100), dict(zone_id=5, x=45, y=10)
+        goal = travel.to_world(outdoor.zone_id("Stranglethorn Vale"), .45, .10)
+        bend = start[1], goal[2]        # the road goes round a corner
+        spots = [start[1:], bend, goal[1:]]
+        ways = [(i, i + 1, math.dist(spots[i - 1], spots[i]), math.dist(spots[i - 1], spots[i]), 15) for i in (1, 2)]
+        net = travel.WalkNet([None, *(p[0] for p in spots)], [None, *(p[1] for p in spots)], ways)
+        plan = stopjourneys.QuestJourneys(self.om, self.zx.zone_name, 1, 29, set(), nets={0: net})
+        guess = self.zx.travel_minutes(pos, hub, plan)
+        self.assertNotIn("path", hub["journey"]["legs"][0])
+        routes.Journey.bind(self.zx.travel_minutes, plan).accept(hub, pos)
+        leg, = hub["journey"]["legs"]
+        self.assertTrue(any(math.dist(bend, p) < 1 for p in leg["path"]))
+        self.assertGreater(hub["travel"], guess)
+        self.assertAlmostEqual(hub["travel"], hub["journey"]["seconds"] / 60)
+        for spot, end in ((start, "start"), (goal, "end")):
+            self.assertLess(math.dist(spot[1:], leg[end][1:]), 1)
 
     def test_grid_caches_both_plans_and_misses(self):
         with patch.object(travel, "plan", wraps=travel.plan) as search:

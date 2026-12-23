@@ -33,3 +33,14 @@ def hubs(entries, radius):
             hubs.append({"zone_id": e["zone_id"], "x": 50.0, "y": 50.0,
                          "quests": [e]})
     return hubs
+
+
+def settle(hub):
+    """Move a chosen stop from the middle of its quests, where there may be nothing, to the
+    quest place nearest it. "at" is that quest's name."""
+    placed = [q for q in hub["quests"] if q["where"]]
+    if placed:
+        middle = hub["x"], hub["y"]
+        nearest = min(placed, key=lambda q: math.dist(q["where"], middle))
+        hub["x"], hub["y"] = nearest["where"]
+        hub["at"] = nearest.get("name")

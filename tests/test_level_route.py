@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 import fastguide
 import gearplan
-import travel
+import stopjourneys
 import voidquest
 from forever_altstatus.quests.levelling import Evaluation, Progress, choose
 from tests.test_planning_catalogue import catalogue
@@ -100,7 +100,7 @@ class LevelRoute(unittest.TestCase):
         self.assertEqual((current, entries[1].state, entries[2].state), (1, "Open", "Later"))
         with patch.object(guide.view, "quest_places", return_value=dict(end=None, do=(1, 2, 3, ""))):
             self.assertIsNone(guide.stop(entries[0]))
-        planner = travel.QuestJourneys(None, zx.zone_name, 2, 20, set(), {"bags": {3: 1}})
+        planner = stopjourneys.QuestJourneys(None, zx.zone_name, 2, 20, set(), {"bags": {3: 1}})
         checks = []
 
         def estimate(*args, character, **kwargs):

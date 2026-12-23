@@ -62,6 +62,11 @@ def quests(parts, h, progress):
         parts.append(("\n", ""))
 
 
+def credit(hub):
+    others = len(hub["quests"]) - 1
+    return "Quest stop" + (f" · {others} more quest{'' if others == 1 else 's'} around it" if others else "")
+
+
 def stops(parts, route, journey, progress, show_map):
     hubs = route["stops"]
     parts.append(("\nYour route: %d stop%s in order\n" % (len(hubs), "" if len(hubs) == 1 else "s"), "head"))
@@ -75,7 +80,7 @@ def stops(parts, route, journey, progress, show_map):
             except Exception:
                 errlog.note()
         if directions:
-            stop = (h["x"], h["y"], h["journey"])
+            stop = (h["x"], h["y"], h["journey"], h.get("at") or "Quest stop", credit(h))
             parts.append(("  Map", "link", ("call", partial(show_map, h["zone"], stop=stop))))
         elif any(e.get("action") for e in h["quests"]):
             stop = (h["x"], h["y"], None, "Preparation", "Quest stop")

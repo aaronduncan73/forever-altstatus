@@ -127,6 +127,7 @@ class Guide:
             return None
         journey = routes.Journey.bind(self.view.travel_minutes, planner)
         stop.hub["travel"] = journey.estimate(origin, stop.hub)
+        journey.refine(origin, stop.hub)
         return journey
 
     def forecast(self, stop, journey):
@@ -145,6 +146,8 @@ class Guide:
         following = self.stop(visits[0], view)
         if following and following.hub["zone_id"]:
             planner = journey.planner.at_level(after.level) if journey.planner else None
-            following.hub["travel"] = routes.Journey.bind(view.travel_minutes, planner).estimate(origin, following.hub)
+            onward = routes.Journey.bind(view.travel_minutes, planner)
+            following.hub["travel"] = onward.estimate(origin, following.hub)
+            onward.refine(origin, following.hub)
             return after.level, visits[0], following
         return None

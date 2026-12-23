@@ -6,6 +6,10 @@
   Commons, the Great Forge, the High Seat, all the wards, the Forlorn Cavern, the Hall of Explorers and
   Tinker Town up to the tram are covered. Corners in a few rooms are still rough.
 - Stormwind has another way from the canal into the Trade District, and one across Cathedral Square.
+- What next, dungeon preparation and Levelling route: the way to each stop now follows the roads. It was a
+  straight line, which could cross mountains and made the journey look shorter than it is.
+- The star on a stop's map now sits on one of its quests and names it. It was the middle of the group, where
+  there could be nothing.
 
 ## 1.79.0
 

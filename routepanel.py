@@ -12,6 +12,8 @@ except ImportError:
 from questheadway import Progress
 from routeui import Levelling, invitation, title, stops, still_collecting, alternatives
 from functools import partial
+from questjourney import Walks
+from stopjourneys import QuestJourneys
 import errlog
 import fastguide
 import questiedb
@@ -90,7 +92,12 @@ class RoutePanel:
             return None
         side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
         level = row.get("level") or 1
-        return travel.QuestJourneys(om, zx.zone_name, side, level, self.app.known_fp(om, who), self.traveller(who, row))
+        try:
+            nets = {c: Walks(net) for c, net in self.app.walking(self.app.game_addons, row).items()}
+        except Exception:
+            errlog.note()
+            nets = None
+        return QuestJourneys(om, zx.zone_name, side, level, self.app.known_fp(om, who), self.traveller(who, row), nets)
 
     def last_place(self, who, zx):
         """(zoneID, x, y, name) where `who` last took or handed in a quest,

@@ -3,7 +3,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from . import eligibility
-from .groups import hubs
+from .groups import hubs, settle
 
 from .ranking import choose_start, priority, score_stop, select_quests
 
@@ -19,7 +19,15 @@ class Journey:
         from functools import partial
         return cls(partial(estimate, journey=planner), planner)
 
-    def accept(self, hub):
+    def refine(self, pos, hub):
+        """The real way to a stop that will be shown."""
+        if pos and hasattr(self.planner, "refine"):
+            self.planner.refine(pos, hub)
+
+    def accept(self, hub, pos=None):
+        if "quests" in hub:
+            settle(hub)
+        self.refine(pos, hub)
         if hasattr(self.planner, "accept"):
             self.planner.accept(hub)
         return hub["zone_id"], hub["x"], hub["y"]
@@ -57,7 +65,7 @@ def preparation(zone_name, tasks, where, journey, radius):
         best.update(xp=sum(q["xp"] for q in best["quests"]),
                     minutes=sum(q["minutes"] for q in best["quests"]), unlocks=[])
         route.append(best)
-        where = journey.accept(best)
+        where = journey.accept(best, where)
     return {"stops": route, "others": []}
 
 
@@ -190,9 +198,9 @@ class QuestRoute:
         hub["unlocks"] = [(qid, self.records[qid]["name"]) for qid in unlocks]
         return True
 
-    def accept(self, hub):
+    def accept(self, hub, pos):
         hub["quests"].sort(key=lambda q: (q["status"] != "log", -q["xp"]))
-        pos = self.journey.accept(hub)
+        pos = self.journey.accept(hub, pos)
         ids = {q["id"] for q in hub["quests"]}
         self.used.update(ids)
         self.done.update(ids)
@@ -212,7 +220,7 @@ class QuestRoute:
             best = ranked[0]
             if turn == 0:
                 best, others, chosen = choose_start(ranked, self.options.first)
-            pos = self.accept(best)
+            pos = self.accept(best, pos)
             route.append(best)
             best["start"] = elapsed
             elapsed += best["minutes"] + best["travel"]
