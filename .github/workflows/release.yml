@@ -18,7 +18,7 @@
 # Only the last job may write to the repository, and it runs no code from it: it takes
 # the finished files from the build and attaches them. Actions are pinned to a commit and
 # packages to a version (.github/requirements-*.txt), so a build changes only when we do.
-name: Windows release
+name: Windows/Mac release
 
 on:
   push:
