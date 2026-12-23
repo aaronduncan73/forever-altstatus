@@ -1,10 +1,9 @@
 """Artwork downloads and completion callbacks."""
 from forever_altstatus.market.profit import crafting_profit
-import errlog
+import background
 import itemrefresh
 import network
 import os
-import threading
 from forever_ui.jobs import Slot
 import ownfiles
 
@@ -158,17 +157,10 @@ class ArtworkLoader:
         def work():
             def progress(done, total, item_id):
                 say_later("Wowhead: item %d of %d..." % (done, total))
-            try:
-                got, bad, had = wowhead.prime(ids, progress=None if spells else progress,
-                                              with_icons=with_icons, spells=spells,
-                                              on_item=None if spells else deliver)
-            except Exception as err:
-                errlog.note()
-                self.app.callbacks.post(lambda e=err: finish(None, e))
-                return
-            self.app.callbacks.post(lambda: finish((got, bad, had), None))
+            return wowhead.prime(ids, progress=None if spells else progress,
+                                 with_icons=with_icons, spells=spells, on_item=None if spells else deliver)
 
-        def finish(counts, err):
+        def finish(counts, err=None):
             if not self.fetch.finish(token):
                 return
             self.app.callbacks.post(self.drain_fetch_queue)
@@ -185,7 +177,7 @@ class ArtworkLoader:
                 return
             self.show_fetch(counts, quiet, refresh)
 
-        threading.Thread(target=work, daemon=True).start()
+        background.start(self.app.callbacks, work, finish, lambda err: finish(None, err))
 
     def show_fetch(self, counts, quiet, refresh):
         got, bad, had = counts

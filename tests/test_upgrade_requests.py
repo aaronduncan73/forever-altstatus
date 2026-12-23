@@ -19,13 +19,14 @@ class Requests(TestCase):
         tab.app.loaded = {}
         tab.app.snapshot = Snapshot({})
         tab.planner = {"obj": None, "results": {}}
+        tab.app.gear_tab = tab
         tab.role_for.return_value = "Frost"
         tab.role2_for.return_value = None
         tab.preferences.return_value = {}
         tab.levels_ahead.return_value = 0
         tab.app.recipes = tab.app.prof_rows = {}
         request = UpgradeSearch(tab)
-        with patch("gearresults.threading.Thread"):
+        with patch("background.Thread"):
             request.run("Ada")
         return request
 
@@ -95,7 +96,7 @@ class Requests(TestCase):
         tab = request.tab
         with patch("gearplan.Planner") as factory, patch("gearplan.crafted_catalog", return_value={}), \
                 patch("itemstats.update_item_db", return_value="fresh"), patch("itemstats.ItemDB"), \
-                patch("gearresults.wowhead") as web:
+                patch("gearsearch.wowhead"), patch("gearresults.wowhead") as web:
             plan = factory.return_value
             plan.candidates.return_value = {}
             plan.missing = []
@@ -103,10 +104,9 @@ class Requests(TestCase):
             web.load_cache.return_value = {"12": {"name": "Cloth"}}
             tab.app.item_names = {}
             tab.app.recipes = tab.app.prof_rows = {}
-            request.work()
+            found = request.work()
             self.assertEqual(tab.planner, {"obj": None, "results": {}})
-            callback, *args = tab.app.callbacks.post.call_args.args
-            callback(*args)
+            request.finish(found, None)
             self.assertIs(tab.planner["obj"], plan)
             self.assertIn("itemdb", tab.planner)
             self.assertIsNone(tab.upgrades.owner)
@@ -135,7 +135,7 @@ class Requests(TestCase):
         saved["_prefs"]["guid"]["main"]["hand"] = "two"
         tab.loot.sync_dungeon_scores()
         tab.loot.dj_fits["Cave"] = "current"
-        worker.done(({}, {}, {}), None)
+        worker.finish(({}, {}, {}), None)
         self.assertEqual(tab.loot.dj_fits, {"Cave": "current"})
         self.assertIsNone(tab.loot.loot_search.owner)
         tab.loot.check_loot.assert_called_once_with({"name": "Cave"})

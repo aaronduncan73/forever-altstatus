@@ -48,7 +48,7 @@ class Leftovers(unittest.TestCase):
 
     def test_late_result_cannot_publish(self):
         app = SimpleNamespace(snapshot=Mock(), callbacks=Mock(), bags={}, sv_dir="")
-        with patch("inventoryfacts.Thread"):
+        with patch("background.Thread"):
             facts = inventoryfacts.InventoryFacts(app)
             callback = Mock()
             facts.get(callback)

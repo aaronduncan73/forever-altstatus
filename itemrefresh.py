@@ -1,9 +1,9 @@
 """Item details from Wowhead that have been kept a while are read again, a few at each start."""
+import background
 from datetime import date
 from functools import partial
 import threading
 
-import errlog
 import network
 
 try:
@@ -34,20 +34,16 @@ class ItemRefresh:
 
         def work():
             changed = 0
-            try:
-                for start in range(0, len(ids), BATCH):
-                    if self.stopped.is_set():
-                        break
-                    found, _failed, online = wowhead.refresh(ids[start:start + BATCH])
-                    changed += found
-                    if not online:
-                        break
-            except Exception:
-                errlog.note()
-            if changed:
-                self.app.callbacks.post(self.reload)
+            for start in range(0, len(ids), BATCH):
+                if self.stopped.is_set():
+                    break
+                found, _failed, online = wowhead.refresh(ids[start:start + BATCH])
+                changed += found
+                if not online:
+                    break
+            return changed
         if ids:
-            threading.Thread(target=work, daemon=True).start()
+            background.start(self.app.callbacks, work, lambda changed: changed and self.reload(), lambda _err: self.reload())
 
     def reload(self):
         self.app.gear_tab.art["cache"] = wowhead.load_cache()
@@ -71,16 +67,11 @@ class ItemRefresh:
         self.reading.add(item_id)
         self.app.say("Reading %s from Wowhead..." % self.app.panel.item_name(item_id))
 
-        def work():
-            try:
-                changed, failed, _online = wowhead.refresh([item_id])
-            except Exception:
-                errlog.note()
-                changed, failed = 0, 1
-            self.app.callbacks.post(self.arrived, item_id, changed, failed)
-        threading.Thread(target=work, daemon=True).start()
+        background.start(self.app.callbacks, lambda: wowhead.refresh([item_id]), partial(self.arrived, item_id),
+                         lambda _err: self.arrived(item_id, (0, 1, True)))
 
-    def arrived(self, item_id, changed, failed):
+    def arrived(self, item_id, counts):
+        changed, failed, _online = counts
         self.reading.discard(item_id)
         self.reload()
         self.app.say("Couldn't read it from Wowhead. The details kept before are still shown." if failed else

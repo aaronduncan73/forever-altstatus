@@ -1,10 +1,9 @@
 """Gear results for the EquipmentTab controller."""
+from gearsearch import GearSearch
 import panelpages
 from copy import deepcopy
 import datetime as dt
-import errlog
 import itemstats
-from snapshot import worker_view
 import threading
 import tkinter as tk
 from collections import defaultdict
@@ -467,7 +466,7 @@ class GearResults:
         return second, gain2, all_rows
 
 
-class UpgradeSearch:
+class UpgradeSearch(GearSearch):
     """Keep one background scoring request and its completion handler together."""
 
     def __init__(self, tab):
@@ -489,10 +488,8 @@ class UpgradeSearch:
         self.worn_links = {sid: item.get("link") for sid, item in gear.items()}
 
         self.capture()
-        self.tab.upgrades.start(self)
         self.tab.upgrade_button.state(["disabled"])
-
-        threading.Thread(target=self.work, daemon=True).start()
+        self.launch(self.tab.upgrades)
         return True
 
     def add_crafted(self, found, plan, itemdb, level, ahead):
@@ -544,15 +541,10 @@ class UpgradeSearch:
     def capture(self):
         app, planner = self.tab.app, self.tab.planner
         self.epoch = app.snapshot.epoch
-        self.revision, self.weights = gearplan.scoring_snapshot()
-        self.folder = app.sv_dir
+        self.freeze(app, planner["obj"] or planner.get("drops"))
         self.row = dict(self.row)
-        self.completed = app.loaded.get("completed")
-        self.lockouts = app.loaded.get("lockouts")
         self.recipes, self.prof_rows = app.recipes, app.prof_rows
-        self.source = planner["obj"] or planner.get("drops")
         self.catalog = planner.get("catalog")
-        self.itemdb = planner.get("itemdb")
         self.itemdb_note = planner.get("itemdb_note", "")
 
     def current(self):
@@ -575,19 +567,13 @@ class UpgradeSearch:
         if self.current() and self.same_policy() and self.tab.picked_character() == self.who:
             self.tab.upgrade_note.configure(text=text)
 
-    def scorer(self, source):
-        # Only the request owns the lazy reward index, scoring revision and scratch fields.
-        plan = worker_view(source)
-        plan.role_weights = self.weights
-        return plan
-
     def say(self, text):
         self.tab.app.callbacks.post(self.report, text)
 
     def prepare(self):
         if self.source is None:
             self.say("Reading AtlasLoot and quest data...")
-            self.source = gearplan.loot_planner(self.folder, self.completed, self.lockouts)
+            self.reader()
         if self.catalog is None:
             self.catalog = gearplan.crafted_catalog(self.folder)
         if self.itemdb is None:
@@ -603,36 +589,22 @@ class UpgradeSearch:
                 self.itemdb_note = " (no item database: %s)" % status
 
     def work(self):
-        try:
-            self.prepare()
-            plan = self.scorer(self.source)
-            itemdb = self.itemdb or None
-            found = plan.candidates(self.who, self.row["class"], self.row["race"], self.row["level"],
-                                    ahead=self.ahead)
-            if plan.db is not None:
-                self.add_crafted(found, plan, itemdb, self.row["level"], self.ahead)
-            ids = list(found) + list(self.worn.values())
+        self.prepare()
+        plan, row = self.scorer(self.source), self.row
+        itemdb = self.itemdb or None
+        found = plan.candidates(self.who, row["class"], row["race"], row["level"], ahead=self.ahead)
+        if plan.db is not None:
+            self.add_crafted(found, plan, itemdb, row["level"], self.ahead)
+        ids = list(found) + list(self.worn.values())
+        tips = self.tips(ids, progress=lambda done, total, _item: self.say(
+            "Fetching item stats from Wowhead: %d of %d..." % (done, total)))
 
-            def progress(done, total, item_id):
-                self.say("Fetching item stats from Wowhead: %d of %d..." % (done, total))
-            wowhead.prime(ids, progress=progress, with_icons=False)
-            cache = wowhead.load_cache()
-            tips = {i: (cache.get(str(i)) or {}).get("lines") for i in ids}
-            rows, places, _ = plan.upgrades(self.row["class"], self.row["level"], self.role,
-                                            self.worn, tips, found, ahead=self.ahead,
-                                            itemdb=itemdb, links=self.worn_links, prefs=self.prefs)
-            second = None
-            if self.role2:
-                second = plan.upgrades(self.row["class"], self.row["level"], self.role2,
-                                       self.worn, tips, found, ahead=self.ahead,
-                                       itemdb=itemdb, links=self.worn_links, prefs=self.prefs)[:2]
-            missing = sum(1 for i in ids if not tips.get(i) and
-                          not (itemdb and i in itemdb))
-        except Exception as err:          # missing addon, bad file, no network
-            errlog.note()
-            self.tab.app.callbacks.post(lambda e=err: self.finish(None, e))
-            return
-        self.tab.app.callbacks.post(lambda: self.finish((rows, places, missing, second), None))
+        def score(role):
+            return plan.upgrades(row["class"], row["level"], role, self.worn, tips, found, ahead=self.ahead,
+                                 itemdb=itemdb, links=self.worn_links, prefs=self.prefs)[:2]
+        rows, places = score(self.role)
+        missing = sum(1 for i in ids if not tips.get(i) and not (itemdb and i in itemdb))
+        return rows, places, missing, score(self.role2) if self.role2 else None
 
     def finish(self, result, err):
         if not self.tab.upgrades.finish(self):
@@ -652,8 +624,7 @@ class UpgradeSearch:
                 self.tab.upgrade_note.configure(text="Could not check upgrades: %s" % err)
             self.tab.app.dungeons_tab.index.dungeon_hook(self.who)
             return
-        if self.tab.planner["obj"] is None:
-            self.tab.planner["obj" if self.source.db is not None else "drops"] = self.source
+        self.keep_reader()
         self.tab.planner.update(catalog=self.catalog, itemdb=self.itemdb, itemdb_note=self.itemdb_note)
         self.display(result)
 

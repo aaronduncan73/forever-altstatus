@@ -47,7 +47,7 @@ class Jobs(TestCase):
         def start(who):
             tab.picked_character.return_value = who
             request = UpgradeSearch(tab)
-            with patch("gearresults.threading.Thread"):
+            with patch("background.Thread"):
                 request.run(who)
             return request
 

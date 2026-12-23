@@ -1,5 +1,6 @@
 """One lazy item lookup per published account snapshot, for the Bags controller."""
-from threading import Thread
+import background
+from functools import partial
 
 import errlog
 import gearplan
@@ -54,16 +55,8 @@ class InventoryFacts:
             ids = frozenset(s["id"] for b in self.app.bags.values() if b for s in slots(b))
             token = object()
             self.job.start(token)
-            Thread(target=self._load, args=(token, self.app.sv_dir, ids, self.app.callbacks.post),
-                   daemon=True).start()
-
-    def _load(self, token, folder, ids, post):
-        try:
-            result = read(folder, ids)
-        except Exception:
-            errlog.note("Inventory metadata")
-            result = {}, None
-        post(self.finish, token, result)
+            background.start(self.app.callbacks, partial(read, self.app.sv_dir, ids), partial(self.finish, token),
+                             lambda _err: self.finish(token, ({}, None)))
 
     def finish(self, token, result):
         if self.job.finish(token):

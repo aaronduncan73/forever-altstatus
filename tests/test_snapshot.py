@@ -1,3 +1,4 @@
+from functools import partial
 import tempfile
 import tkinter as tk
 import unittest
@@ -137,7 +138,7 @@ class DisplayNames(unittest.TestCase):
         app.say = MagicMock()
         loader = ArtworkLoader(app, None)
         loader._build_queue()
-        with patch("artworkui.threading.Thread") as thread, patch("artworkui.wowhead") as wow:
+        with patch("background.Thread") as thread, patch("artworkui.wowhead") as wow:
             wow.prime.return_value = (1, 0, 0)
             wow.load_cache.return_value = {"12": {"name": "Cloth"}}
             for late in (True, False):
@@ -197,8 +198,8 @@ class Publication(unittest.TestCase):
         self.app.callbacks = Mock()
         self.app.characters_tab = Mock()
         pending = []
-        self.app.callbacks.post.side_effect = lambda fn: pending.append(fn)
-        with tempfile.TemporaryDirectory() as tmp, patch("mainwindow.threading.Thread") as thread:
+        self.app.callbacks.post.side_effect = lambda fn, *args, **_drop: pending.append(partial(fn, *args))
+        with tempfile.TemporaryDirectory() as tmp, patch("background.Thread") as thread:
             thread.side_effect = lambda target, daemon: SimpleNamespace(start=target)
             self.app.folders = [(n, str(sample(Path(tmp) / n))) for n in ("A", "B")]
             required = Path(self.app.folders[1][1]) / "DataStore_Characters.lua"

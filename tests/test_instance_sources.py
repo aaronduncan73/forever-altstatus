@@ -52,13 +52,14 @@ class InstanceSources(unittest.TestCase):
         tab.dungeon_state = {"picked": None}
         tab.loot.loot_search, tab.loot.dj_loot_note = Slot(), Mock()
         request = LootSearch(tab)
-        with patch("dungeonloot.threading.Thread"), patch("dungeonloot.wowhead") as web, \
+        with patch("background.Thread"), patch("gearsearch.wowhead") as web, patch("dungeonloot.wowhead") as shown, \
                 patch("itemstats.ItemDB", side_effect=FileNotFoundError):
             web.load_cache.return_value = {"900": {"lines": ["Cloak", "Back", "+4 Intellect"]}}
+            shown.load_cache = web.load_cache
             request.run(cave)
-            request.work()
+            found = request.work()
             self.assertFalse(tab.loot.dj_fits)
-            self.app.callbacks.post.call_args.args[0]()
+            request.finish(found, None)
         self.assertGreater(tab.loot.dj_fits["Cave"]["Ada"][900], 0)
         self.assertIsNone(self.app.gear_tab.planner["obj"])
         self.assertIsNone(tab.loot.loot_search.owner)

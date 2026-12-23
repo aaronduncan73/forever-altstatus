@@ -1,13 +1,13 @@
 """Window layout, menus, refresh and shutdown. Imported after Tk is available."""
 from commands import Registry
 import accountchoice
+import background
 import ownfiles
 import buttontips
 import tkinter as tk
 from tkinter import ttk
 import datetime as dt
 import os
-import threading
 from functools import partial
 import whatstraining
 import networkui
@@ -473,16 +473,7 @@ class MainWindow:
         stamp = self.sv_stamp()
         folders = list(self.app.folders)
 
-        def work():
-            try:
-                fresh = accounts.load(folders, load_all, publish_roster=False)
-            except Exception as err:  # incl. a missing file
-                errlog.note()
-                self.app.callbacks.post(lambda e=err: done(None, e))
-                return
-            self.app.callbacks.post(lambda: done(fresh, None))
-
-        def done(fresh, error):
+        def done(fresh, error=None):
             self.busy["loading"] = False
             self.refresh_button.state(["!disabled"])
             self.watch["loaded"] = stamp          # a broken file isn't retried until it changes
@@ -494,7 +485,8 @@ class MainWindow:
                 self.mark_new_data(False)
                 self.apply(fresh)
 
-        threading.Thread(target=work, daemon=True).start()
+        background.start(self.app.callbacks, lambda: accounts.load(folders, load_all, publish_roster=False),
+                         done, lambda error: done(None, error))      # a missing file, too
 
     def capture_window(self):
         saved = dict(self.app.settings.get("window") or {})

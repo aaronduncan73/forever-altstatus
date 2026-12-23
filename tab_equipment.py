@@ -1,12 +1,12 @@
 """Equipment controls and actions for one Forever Alt Status window."""
 import panelpages
 from alerts import STALE_SECONDS
+import background
 import charread
 import errlog
 import network
 import os
 import theme
-import threading
 from forever_ui.jobs import Slot
 import time
 import tkinter as tk
@@ -533,13 +533,9 @@ class EquipmentTab(GearComparison, GearResults):
         def work():
             try:
                 armory.fetch(full, self.region)
-                err = None
-            except LookupError as problem:          # no page or picture
-                err = problem
-            except Exception as problem:            # offline, ...
-                errlog.note()
-                err = problem
-            self.app.callbacks.post(lambda: done(err))
+            except LookupError as problem:          # no page or picture: nothing to log
+                return problem
+            return None
 
         def done(err):
             self.portraits["busy"].discard(name)
@@ -557,7 +553,7 @@ class EquipmentTab(GearComparison, GearResults):
                     self.draw_doll(name)
                 if force and self.picked_character() == name:
                     self.app.say("No armory picture for %s." % name, [str(err)])
-        threading.Thread(target=work, daemon=True).start()
+        background.start(self.app.callbacks, work, done, done)
 
     def portrait_tile(self, parent, name, width):
         height = len(LEFT_SLOTS) * 52 - 8

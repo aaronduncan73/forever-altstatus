@@ -126,7 +126,7 @@ class Window(Quiet):
             app = ui.app
             self.assertFalse(app.internet.auto_var.get())
             self.assertTrue(app.internet.auto_var.chosen())
-            with patch.object(app, "say") as say, patch("threading.Thread", side_effect=REFUSE):
+            with patch.object(app, "say") as say, patch("background.Thread", side_effect=REFUSE):
                 app.downloads.fetch_missing_names()
                 ui.commands.run("artwork")
                 ui.commands.run("update")

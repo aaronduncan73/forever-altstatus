@@ -1,6 +1,7 @@
 """Setup diagnostics, help and update commands."""
 import panelpages
 import addonsource
+import background
 import companion
 import datetime as dt
 import errlog
@@ -11,7 +12,6 @@ import questnotes
 import re
 import sys
 import theme
-import threading
 import time
 import tkinter as tk
 from altdata import BUCKETS
@@ -97,14 +97,8 @@ class HelpMenu:
 
         folder = self.app.panel.quest_book.folder
 
-        def worker():
-            data = None
-            try:
-                data = questnotes.refresh(folder, True)
-            finally:
-                self.app.callbacks.post(apply_notes, data)
-
-        threading.Thread(target=worker, daemon=True).start()
+        background.start(self.app.callbacks, lambda: questnotes.refresh(folder, True),
+                         apply_notes, lambda _err: apply_notes(None))
 
     def check_updates(self, quiet=False):
         """Ask GitHub for the newest published release (not the code on main,
@@ -118,31 +112,27 @@ class HelpMenu:
         if not quiet:
             self.app.say("Checking GitHub for a newer version...")
 
-        def complete(callback):
-            if self.latest_check is request:
-                callback()
-
         def work():
             import urllib.request
-            try:
-                url = "https://api.github.com/repos/%s/releases/latest" % theme.REPO
-                request = urllib.request.Request(url, headers={
-                    "User-Agent": theme.APP_NAME, "Accept": "application/vnd.github+json"})
-                import updater
-                network.check("updates")
-                with urllib.request.urlopen(request, timeout=15) as response:
-                    payload = response.read(2**20 + 1)
-                    if len(payload) > 2**20 or response.geturl() != url:
-                        raise ValueError("Unexpected release metadata")
-                    latest, setup, page = updater.offer(json.loads(payload))
-            except Exception as err:
-                errlog.note()
-                self.app.callbacks.post(complete, lambda e=err: quiet or self.app.say(
-                    "Couldn't check for updates (offline?).", [str(e)]))
-                return
-            self.app.callbacks.post(complete, lambda: done(latest, setup, page))
+            import updater
+            url = "https://api.github.com/repos/%s/releases/latest" % theme.REPO
+            asked = urllib.request.Request(url, headers={
+                "User-Agent": theme.APP_NAME, "Accept": "application/vnd.github+json"})
+            network.check("updates")
+            with urllib.request.urlopen(asked, timeout=15) as response:
+                payload = response.read(2**20 + 1)
+                if len(payload) > 2**20 or response.geturl() != url:
+                    raise ValueError("Unexpected release metadata")
+                return updater.offer(json.loads(payload))
 
-        def done(latest, setup, page):
+        def failed(err):
+            if self.latest_check is request and not quiet:
+                self.app.say("Couldn't check for updates (offline?).", [str(err)])
+
+        def done(offer):
+            if self.latest_check is not request:
+                return
+            latest, setup, page = offer
             self.app.settings["last_update_check"] = time.time()
             self.app.saving.persist_settings()
             if not latest:
@@ -163,7 +153,7 @@ class HelpMenu:
             elif not quiet:
                 self.app.say("You have the latest version (%s)." % theme.VERSION)
 
-        threading.Thread(target=work, daemon=True).start()
+        background.start(self.app.callbacks, work, done, failed)
 
     def hide_update_bar(self):
         self.app.update_bar.clear(self.app.update_bar.APP)
@@ -216,15 +206,6 @@ class HelpMenu:
             self.app.update_bar.show(self.app.update_bar.APP, message,
                             [("Open download page", self.open_download_page), ("Not now", self.hide_update_bar)])
 
-        def work():
-            try:
-                target = updater.download(tag)
-            except Exception:
-                errlog.note()
-                self.app.callbacks.post(lambda: fallback("Update could not be verified. Nothing installed."))
-                return
-            self.app.callbacks.post(run, target, on_drop=lambda: updater.cleanup(target))
-
         def run(target):
             self.update["busy"] = False
             if self.update["setup"] != tag:
@@ -238,7 +219,8 @@ class HelpMenu:
                 errlog.note()
                 fallback("Could not start the installer. The app is still open.")
 
-        threading.Thread(target=work, daemon=True).start()
+        background.start(self.app.callbacks, lambda: updater.download(tag), run,
+                         lambda _err: fallback("Update could not be verified. Nothing installed."), dropped=updater.cleanup)
 
     def open_download_page(self):
         import webbrowser

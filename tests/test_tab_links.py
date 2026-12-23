@@ -71,7 +71,7 @@ class LinkWindow(InstanceWindow):
             rows = [upgrade(2042, "Head", 1, 12.0, DROP), upgrade(1998, "Back", 15, 5.0, QUEST)]
             app.gear_tab.planner["results"]["Ada", app.gear_tab.role_for("Ada", "Mage"), app.gear_tab.levels_ahead()] = rows, [], "now"
             ui.notebook.select(ui.zones.zone_frame)
-            with patch("threading.Thread", InlineThread):
+            with patch("background.Thread", InlineThread):
                 ui.zones.show_zones("Ada")
             app.root.update()
             app.commands.run("tab:Equipment", "Ada")

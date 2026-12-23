@@ -1,14 +1,13 @@
 """What each dungeon drops, and who it would be an upgrade for."""
+from gearsearch import GearSearch
 from copy import deepcopy
 import ownfiles
 import errlog
 from dungeonquests import QUEST_NOTE
 import itemstats
-from snapshot import worker_view
 import instanceref
 import re
 import strategies
-import threading
 import tkinter as tk
 from altdata import SLOT_NAMES
 from collections import defaultdict
@@ -578,7 +577,7 @@ class DungeonLoot:
             parts.append(("View all upgrades\n", "", ("call", lambda: self.tab.dj_pages.select(self.dj_up.frame))))
 
 
-class LootSearch:
+class LootSearch(GearSearch):
     """Score one instance selection and publish only to its originating window."""
 
     def __init__(self, tab):
@@ -602,15 +601,11 @@ class LootSearch:
         self.request = self.tab.loot.score_request(self.name)
         self.tab.loot.dj_loot_note.configure(text="Checking the drops for %s..." % ", ".join(self.people))
         app = self.tab.app
+        self.freeze(app, self.tab.loot.loot_plan())
         self.download = bool(wowhead and app.internet.auto_var.get())
-        self.folder = app.sv_dir
-        self.source = self.tab.loot.loot_plan()
-        self.itemdb = app.gear_tab.planner.get("itemdb")
-        self.completed, self.lockouts = app.loaded["completed"], app.loaded.get("lockouts")
         self.sources = {w: self.tab.loot.dungeon_sources(self.e, w, self.completed.get(w, ())) for w in self.people}
         self.ids = sorted({item for drops in self.sources.values() for item in drops})
         self.rows = {w: dict(app.by_name[w]) for w in self.people}
-        self.revision, self.weights = gearplan.scoring_snapshot()
         self.soon = self.tab.app.gear_tab.levels_ahead()
         saved_prefs = self.tab.app.gear_tab.load_raw_roles().get("_prefs") or {}
         self.prefs = {w: deepcopy(saved_prefs.get(self.tab.app.who.char_key(w))) for w in self.people}
@@ -618,66 +613,50 @@ class LootSearch:
         self.gear_of = {w: self.tab.app.equipment.get(w, {}).get("slots", {}) for w in self.people}
         self.worn_ids = sorted({it["item_id"] for g in self.gear_of.values() for it in g.values()})
 
-        self.tab.loot.loot_search.start(self)
-        threading.Thread(target=self.work, daemon=True).start()
+        self.launch(self.tab.loot.loot_search)
 
     def work(self):
+        plan = self.scorer(self.reader())
+        if self.itemdb is None:
+            try:
+                self.itemdb = itemstats.ItemDB(ownfiles.HERE)
+            except (OSError, ValueError):
+                self.itemdb = False
+        tips = self.tips(self.ids + self.worn_ids, download=self.download)
         fits, later, rows_of = {}, {}, {}
-        try:
-            if self.source is None:
-                self.source = gearplan.loot_planner(self.folder, self.completed, self.lockouts)
-            plan = worker_view(self.source)
-            plan.role_weights = self.weights
-            sources = self.sources
-            if self.itemdb is None:
-                try:
-                    self.itemdb = itemstats.ItemDB(ownfiles.HERE)
-                except (OSError, ValueError):
-                    self.itemdb = False
-            if self.download:
-                wowhead.prime(self.ids + self.worn_ids, with_icons=False)
-            cache = wowhead.load_cache() if wowhead else {}
-            # What they wear too: a worn item without stats isn't scored
-            # as an empty slot.
-            tips = {i: (cache.get(str(i)) or {}).get("lines") for i in self.ids + self.worn_ids}
-            itemdb = self.itemdb or None
-            source = [{"kind": "dungeon", "name": self.name, "boss": ""}]
-            for who in self.people:
-                row = self.rows[who]
-                found = {i: source for i in sources[who]}
-                gear = self.gear_of[who]
-                worn = {sid: it["item_id"] for sid, it in gear.items()}
-                links = {sid: it.get("link") for sid, it in gear.items()}
-                # Upgrades within the usual look-ahead; and, apart, the
-                # ones they can only wear later (by the dungeon's top level).
-                far = max(self.soon, self.e["levels"][2] - row["level"])
-                rows, _places, _cur = plan.upgrades(
-                    row["class"], row["level"], self.roles[who], worn,
-                    tips, found, ahead=far, itemdb=itemdb, links=links, prefs=self.prefs[who])
-                best, late = {}, {}
-                kept = rows_of.setdefault(who, {})
-                for r in rows:
-                    if r["item"] not in found:
-                        continue
-                    r["dungeon_origins"] = sources[who][r["item"]]
-                    kept.setdefault(r["item"], {})[r["slot_id"]] = r
-                    # Moving the worn weapon to the other hand can beat
-                    # either plain swap: count the best way to wear it.
-                    gain = r["gain"]
-                    req = (r.get("info") or {}).get("req") or 0
-                    if req > row["level"] + self.soon:
-                        if gain > late.get(r["item"], (0, 0))[0]:
-                            late[r["item"]] = (gain, req)
-                    else:
-                        best[r["item"]] = max(best.get(r["item"], 0), gain)
-                fits[who], later[who] = best, late
-        except Exception as err:
-            errlog.note()
-            self.tab.app.callbacks.post(lambda err=err: self.done(None, err))
-            return
-        self.tab.app.callbacks.post(lambda: self.done((fits, later, rows_of), None))
+        for who in self.people:
+            fits[who], later[who], rows_of[who] = self.score(plan, who, tips)
+        return fits, later, rows_of
 
-    def done(self, fits, err):
+    def score(self, plan, who, tips):
+        """({item: gain now}, {item: (gain, level)} only wearable later, {item: {slot: row}})"""
+        row, gear = self.rows[who], self.gear_of[who]
+        source = [{"kind": "dungeon", "name": self.name, "boss": ""}]
+        found = {i: source for i in self.sources[who]}
+        worn = {sid: it["item_id"] for sid, it in gear.items()}
+        links = {sid: it.get("link") for sid, it in gear.items()}
+        # Upgrades within the usual look-ahead; and, apart, the
+        # ones they can only wear later (by the dungeon's top level).
+        far = max(self.soon, self.e["levels"][2] - row["level"])
+        rows, _places, _cur = plan.upgrades(row["class"], row["level"], self.roles[who], worn, tips, found, ahead=far,
+                                            itemdb=self.itemdb or None, links=links, prefs=self.prefs[who])
+        best, late, kept = {}, {}, {}
+        for r in rows:
+            if r["item"] not in found:
+                continue
+            r["dungeon_origins"] = self.sources[who][r["item"]]
+            kept.setdefault(r["item"], {})[r["slot_id"]] = r
+            # Moving the worn weapon to the other hand can beat
+            # either plain swap: count the best way to wear it.
+            gain = r["gain"]
+            req = (r.get("info") or {}).get("req") or 0
+            if req <= row["level"] + self.soon:
+                best[r["item"]] = max(best.get(r["item"], 0), gain)
+            elif gain > late.get(r["item"], (0, 0))[0]:
+                late[r["item"]] = (gain, req)
+        return best, late, kept
+
+    def finish(self, fits, err):
         if not self.tab.loot.loot_search.finish(self):
             return
         self.tab.loot.sync_dungeon_scores()
@@ -691,8 +670,7 @@ class LootSearch:
                 self.tab.loot.dj_loot_note.configure(text="Could not check the drops: %s" % err)
             return
         planner = self.tab.app.gear_tab.planner
-        if planner.get("obj") is None:
-            planner["obj" if self.source.db is not None else "drops"] = self.source
+        self.keep_reader()
         if self.itemdb and planner.get("itemdb") is None:
             planner["itemdb"] = self.itemdb
         fits, later, rows_of = fits

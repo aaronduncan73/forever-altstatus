@@ -1,10 +1,10 @@
 """Zones controls and actions for one Forever Alt Status window."""
+import background
 import errlog
 import fastguide
 from snapshot import worker_view
 import outdoor
 import theme
-import threading
 import tkinter as tk
 import whatstraining
 import widgets
@@ -346,17 +346,12 @@ class ZonesTab(ZoneMaps, MapRules):
                     display(result)
 
         def work():
-            result = "Recommended hearth unavailable · no mapped quest XP within two levels."
-            try:
-                hub = hearth.richest(worker_view(zx).route_view(*context), row, done, log, finished)
-                if hub:
-                    result = hearth.recommend(hub, journey, worker_view(plan)) or "No reachable friendly inn found."
-            except Exception:
-                errlog.note()
-                result = "Unable to compare inns."
-            self.app.callbacks.post(publish, result)
+            hub = hearth.richest(worker_view(zx).route_view(*context), row, done, log, finished)
+            if not hub:
+                return "Recommended hearth unavailable · no mapped quest XP within two levels."
+            return hearth.recommend(hub, journey, worker_view(plan)) or "No reachable friendly inn found."
 
-        threading.Thread(target=work, daemon=True).start()
+        background.start(self.app.callbacks, work, publish, lambda _err: publish("Unable to compare inns."))
 
     def zone_picked(self):
         picked = self.zone_chooser.curselection()
@@ -584,19 +579,15 @@ class ZonesTab(ZoneMaps, MapRules):
         completed, lockouts = self.app.loaded.get("completed"), self.app.loaded.get("lockouts")
 
         def work():
-            try:
-                source = plan or gearplan.Planner(folder, completed=completed, lockouts=lockouts)
-                db = worker_view(source).db if plan and not zx else source.db
-                reader = zx or gearplan.ZoneXP(folder, db=db, zones=source.zones, notes=book)
-                if zx is None:
-                    reader.quests()
-            except Exception as err:
-                errlog.note()
-                self.app.callbacks.post(complete, None, None, err)
-                return
-            self.app.callbacks.post(complete, source, reader, None)
+            source = plan or gearplan.Planner(folder, completed=completed, lockouts=lockouts)
+            db = worker_view(source).db if plan and not zx else source.db
+            reader = zx or gearplan.ZoneXP(folder, db=db, zones=source.zones, notes=book)
+            if zx is None:
+                reader.quests()
+            return source, reader
 
-        def done(source, reader, err):
+        def done(read, err=None):
+            source, reader = read
             if self.app.gear_tab.planner["obj"] is None:
                 self.app.gear_tab.planner["obj"] = source
             if self.zone_state["obj"] is None:
@@ -609,7 +600,7 @@ class ZonesTab(ZoneMaps, MapRules):
                 self.show_zones(self.zone_picked())
 
         complete = self.app.snapshot.guard(done)
-        threading.Thread(target=work, daemon=True).start()
+        background.start(self.app.callbacks, work, complete, partial(complete, (None, None)))
 
     def fill_zones(self):
         current = self.app.who.current_character() or self.zone_picked()
