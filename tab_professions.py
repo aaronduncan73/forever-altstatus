@@ -7,7 +7,8 @@ import disenchant
 import skillup
 import theme
 import tkinter as tk
-from altdata import DIFFICULTY, money, next_rank
+from altdata import DIFFICULTY, money
+from forever_altstatus.professions.training import next_rank
 from collections import defaultdict
 from functools import partial
 from tkinter import ttk

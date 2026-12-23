@@ -27,7 +27,7 @@ import os
 import re
 import sys
 import time
-from collections import Counter, defaultdict, deque
+from collections import Counter, defaultdict
 
 import charread
 import errlog
@@ -43,11 +43,10 @@ from forever_altstatus.market.prices import (
     price_basis as price_basis, price_change as price_change, turnover as turnover,
     usual_price as usual_price, vendor_sell_prices as vendor_sell_prices,
 )
-from forever_altstatus.professions import catalogue, recipes as recipe_rules
+from forever_altstatus.professions import catalogue, recipes as recipe_rules, training
 from forever_altstatus.quests import headway
 import theme
-
-_colour_at = recipe_rules.colour_at  # compatibility for callers using the original helper
+from forever_altstatus.saved import mail as mail_rules
 
 try:
     import wowhead                                      # icon + tooltip cache
@@ -55,10 +54,9 @@ except ImportError:
     wowhead = None
 
 ITEM_LINK = re.compile(r"Hitem:(\d+)[^|]*\|h\[([^\]]+)\]")
-ITEM_ID = re.compile(r"Hitem:(\d+)")
 EQUIPPED = re.compile(r"\|cnIQ(\d)[^|]*\|Hitem:(\d+):(\d*):[^|]*\|h\[([^\]]+)\]")
 BUCKETS = ("bags", "bank", "mail")
-SECONDARY = ("Cooking", "First Aid", "Fishing", "Poisons")
+SECONDARY = training.SECONDARY
 
 # AltsForever's recipe colours: the game's Enum.TradeskillRelativeDifficulty.
 DIFFICULTY = {0: "orange", 1: "yellow", 2: "green", 3: "grey"}
@@ -1417,83 +1415,6 @@ def collect_quest_logs(sv_dir, questie=None, *, label=short):
     return out
 
 
-def mail_cells(letters, stacks):
-    """One cell per letter/attachment. None means no mailbox observation.
-
-    Syndicator owns quantities when available, including an explicit empty
-    list. Pair equal stacks once each. Never guess a deadline from item ID
-    alone. Cash and plain letters only exist in DataStore.
-    """
-    if letters is None and stacks is None:
-        return None
-    pending = defaultdict(deque)
-    cells = []
-    for letter in letters or ():
-        item = letter["item_id"]
-        if item and stacks is not None:
-            pending[int(item), letter["count"]].append(letter)
-        else:
-            cells.append(dict(letter, id=item, quality=letter.get("quality", 1),
-                              bound=None))
-    for stack in stacks or ():
-        if not stack:
-            continue
-        matches = pending[stack["id"], stack["count"]]
-        letter = matches.popleft() if matches else {}
-        cell = dict(left=None, returned=False, sender="", money=0)
-        cell.update(letter)
-        cell.update(stack)
-        if letter and stack["quality"] == 1:
-            cell["quality"] = letter.get("quality", 1)
-        if letter and stack["name"] == "item %d" % stack["id"]:
-            cell["name"] = letter["name"]
-        cells.append(cell)
-    # A mixed item/cash letter can outlive its attachment in the other
-    # snapshot. Keep the money even when the item no longer matches.
-    for remaining in pending.values():
-        for letter in remaining:
-            if letter["money"]:
-                cells.append(dict(letter, id=None, name="Mail money", quality=1, bound=None))
-    return sorted(cells, key=lambda s: float("inf") if s["left"] is None else s["left"])
-
-
-def mail_time(days):
-    """Short enough for a cell. Never round an expiring letter up to a day."""
-    if days is None:
-        return "Unknown"
-    if days <= 0:
-        return "Expired?"
-    hours = int(days * 24)
-    if hours >= 24:
-        return "%dd %dh" % divmod(hours, 24)
-    return "%dh" % hours if hours else "<1h"
-
-
-def slots_worth(slot_lists, prices):
-    """Last auction price times quantity. Letter money is already cash."""
-    return sum((prices.get(s["id"]) or 0) * s["count"]
-               for slots in slot_lists or () for s in slots if s and s["id"])
-
-
-def inventory_worth(entry, cells, prices):
-    entry = entry or {}
-    return (slots_worth(entry.get("bag_slots"), prices)
-            + slots_worth(entry.get("bank_slots"), prices)
-            + slots_worth([cells or ()], prices))
-
-
-def _mail_quality(link):
-    # Current clients use named quality tokens, older links use ARGB.
-    token = re.search(r"\|cnIQ(\d)", link)
-    if token:
-        return int(token.group(1))
-    rgb = re.search(r"\|cff([0-9a-fA-F]{6})", link)
-    if rgb:
-        return {"9d9d9d": 0, "1eff00": 2, "0070dd": 3, "a335ee": 4,
-                "ff8000": 5, "e6cc80": 6, "00ccff": 7}.get(rgb.group(1).lower(), 1)
-    return 1
-
-
 def collect_mail(sv_dir, label=short):
     """-> {character: [letter]} from DataStore_Mails: what each letter holds
     and how many days it has left, counted on from when the mailbox was
@@ -1520,7 +1441,7 @@ def collect_mail(sv_dir, label=short):
             link = m.get("link") or ""
             match = ITEM_LINK.search(link)
             letters.append({
-                "quality": _mail_quality(link),
+                "quality": mail_rules.link_quality(link),
                 "left": left,
                 "returned": bool(m.get("returned")),
                 "item_id": m.get("itemID"),
@@ -1538,36 +1459,7 @@ def collect_mail(sv_dir, label=short):
     return out
 
 
-# Profession ranks: the current cap -> (next rank, skill needed, level needed).
-# Vanilla's rules; secondary skills (Cooking, First Aid, Fishing) take a book
-# for Expert and a quest for Artisan instead of a trainer.
-NEXT_RANK = {75: ("Journeyman", 50, 10), 150: ("Expert", 125, 20),
-             225: ("Artisan", 200, 35)}
-MAIL_WARN_DAYS = 3
 BAGS_WARN_FREE = 3
-
-
-def next_rank(profession, rank, maximum, level):
-    """-> None, or (state, text) where state is "ready" (can train now),
-    "level" (skill is there, character is too low) or "soon" (within 10)."""
-    step = NEXT_RANK.get(maximum)
-    if not step:
-        return None
-    name, skill, need_level = step
-    how = "visit a trainer"
-    if profession in SECONDARY and name == "Expert":
-        how = "buy the book"
-    elif profession in SECONDARY and name == "Artisan":
-        how = "do the quest"
-    if rank >= skill and level >= need_level:
-        return "ready", "%s %d/%d: can learn %s now (%s)" % (
-            profession, rank, maximum, name, how)
-    if rank >= skill:
-        return "level", "%s %d/%d: %s needs level %d" % (
-            profession, rank, maximum, name, need_level)
-    if rank >= skill - 10:
-        return "soon", "%s %d/%d: %s at %d" % (profession, rank, maximum, name, skill)
-    return None
 
 
 def newest_logout(characters):

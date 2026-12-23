@@ -334,11 +334,11 @@ class FloorRender:
             flat = [c for p in pts for c in self.at(*p)]
             if len(flat) >= 4:
                 self.canvas.create_line(
-                    *flat, fill="#000000", width=self.tab.app.layout.px(6), capstyle="round", joinstyle="round"
+                    *flat, fill=theme.BLACK, width=self.tab.app.layout.px(6), capstyle="round", joinstyle="round"
                 )
                 self.canvas.create_line(
                     *flat,
-                    fill="#38e1ff",
+                    fill=theme.ROUTE,
                     width=self.tab.app.layout.px(3),
                     capstyle="round",
                     joinstyle="round",
@@ -354,8 +354,8 @@ class FloorRender:
                     cy - self.radius,
                     cx + self.radius,
                     cy + self.radius,
-                    fill="#38e1ff",
-                    outline="#000000",
+                    fill=theme.ROUTE,
+                    outline=theme.BLACK,
                 )
 
     def draw_transitions(self):
@@ -367,10 +367,10 @@ class FloorRender:
                     cy - self.tab.app.layout.px(7),
                     cx + self.tab.app.layout.px(7),
                     cy + self.tab.app.layout.px(7),
-                    fill="#e0b000",
-                    outline="#000000",
+                    fill=theme.STAIRS,
+                    outline=theme.BLACK,
                 )
-                self.canvas.create_text(cx, cy, text=str(t["to"]), fill="#000000", font=theme.font(-1, True))
+                self.canvas.create_text(cx, cy, text=str(t["to"]), fill=theme.BLACK, font=theme.font(-1, True))
         if self.ent and self.ent["floor"] == self.floor:
             cx, cy = self.at(self.ent["x"], self.ent["y"])
             self.canvas.create_oval(
@@ -378,8 +378,8 @@ class FloorRender:
                 cy - self.tab.app.layout.px(8),
                 cx + self.tab.app.layout.px(8),
                 cy + self.tab.app.layout.px(8),
-                fill="#2fbf3a",
-                outline="#000000",
+                fill=theme.ENTRANCE,
+                outline=theme.BLACK,
                 width=2,
             )
 
@@ -421,13 +421,13 @@ class FloorRender:
             cy - size,
             cx + size,
             cy + size,
-            fill="#5a3a30" if alt else "#7a7a7a" if rare else "#c4271f",
-            outline=theme.GOLD if selected else theme.GOOD if useful else "#000000",
+            fill=theme.BOSS_OTHER if alt else theme.BOSS_RARE if rare else theme.BOSS,
+            outline=theme.GOLD if selected else theme.GOOD if useful else theme.BLACK,
             width=3 if useful or selected else 2,
             tags=(tag,),
         )
         self.canvas.create_text(
-            cx, cy, text=str(n or "?"), fill="#ffffff", font=theme.font(-1, True), tags=(tag,)
+            cx, cy, text=str(n or "?"), fill=theme.WHITE, font=theme.font(-1, True), tags=(tag,)
         )
         self.tab.routes.map_state["markers"].append(spot.get("name"))
         self.bind_marker(tag, spot.get("name"), b, alt)

@@ -1,4 +1,5 @@
 """What each dungeon drops, and who it would be an upgrade for."""
+from gearcompare import Column
 from gearsearch import GearSearch
 from copy import deepcopy
 import ownfiles
@@ -402,15 +403,9 @@ class DungeonLoot:
         cached = (self.app.gear_tab.art["cache"] or {}).get(str(item_id)) or {}
         columns = []
         for sid in slots:
-            r = by_slot[sid]
-            worn = gear.get(sid)
-            columns.append(
-                ("Worn: %s" % (worn["name"] if worn else "(empty)"), r.get("replaces_info"),
-                 r.get("base", 0), None, "Worn now", sid,
-                 worn["item_id"] if worn else None, worn["quality"] if worn else None))
-            columns.append(
-                (self.app.panel.item_name(item_id), r.get("info"), r.get("base", 0) + r.get("raw_gain", r["gain"]), r["gain"],
-                 origin, sid, item_id, cached.get("quality")))
+            r = dict(by_slot[sid], slot_id=sid, item=item_id)
+            columns.append(Column.worn(gear.get(sid), r))
+            columns.append(Column.upgrade(self.app.panel.item_name(item_id), r, origin, cached.get("quality")))
         where = " or ".join("%+.1f directly in the %s" % (by_slot[sid].get("direct_gain", by_slot[sid]["gain"]), SLOT_NAMES.get(sid, "?"))
                             for sid in slots)
         intro = [("%s for %s\n" % (self.app.panel.item_name(item_id), who), "head"),

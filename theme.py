@@ -64,7 +64,26 @@ CLASS["Shaman"] = "#2f8fff"     # the game's shaman blue is too dark here
 DIFFICULTY = {0: "#ff8040", 1: "#ffff00", 2: "#40bf40", 3: "#8a8a8a"}
 
 # Coin colours for money.
-COIN = {"g": "#ffd100", "s": "#c7c7cf", "c": "#c8602c"}
+# ---- pictures drawn by the window ---------------------------------------------
+WHITE = "#ffffff"
+BLACK = "#000000"
+ROUTE = "#38e1ff"         # the walk on a dungeon floor
+ROUTE_INK = "#102427"
+STAIRS = "#e0b000"        # the way to another floor
+ENTRANCE = "#2fbf3a"
+BOSS, BOSS_RARE, BOSS_OTHER = "#c4271f", "#7a7a7a", "#5a3a30"
+CAN_ENTER = "#6a5a24"     # the band from the entry level up to the recommended
+DOOR_PICKED = "#4e4031"
+EMPTY_SLOT, EMPTY_TEXT = "#4a4a4a", "#555555"
+ENCHANTED = "#4ad24a"
+# Bags: darker for small ones, brighter for big ones.
+BAG_SIZES = ((4, "#4a2c2c"), (6, "#5a4523"), (8, "#3f5a23"), (10, "#235a3c"), (12, "#23505a"), (16, "#2c3a6b"))
+BAG_BIGGEST = "#4b2c6b"
+BAG_NONE, BAG_OTHER, BAG_PLAIN, BAG_DASH = "#1c1c1c", "#777777", "#888888", "#666666"
+SLOT_BG = "#0d0d0d"
+SLOT_EMPTY, SLOT_EDGE = "#1f1b18", "#2c2723"
+QUEST_MARK, QUEST_RING = "#e5a71b", "#92630a"
+SAFE_BG, SAFE_TEXT = "#153c28", "#bcffce"
 
 # ---- fonts -----------------------------------------------------------------
 FAMILY = "Segoe UI"       # replaced at start-up if this machine lacks it
@@ -205,10 +224,6 @@ def style_buttons(style):
 
 def class_colour(cls):
     return CLASS.get(cls, TEXT)
-
-
-def quality_colour(quality, default=None):
-    return QUALITY.get(quality, default or TEXT)
 
 
 def money(copper):

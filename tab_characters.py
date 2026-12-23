@@ -8,7 +8,9 @@ import theme
 import tkinter as tk
 import travel
 import voidquest
-from altdata import BAGS_WARN_FREE, MAIL_WARN_DAYS, SECONDARY, money, next_rank
+from altdata import BAGS_WARN_FREE, SECONDARY, money
+from forever_altstatus.saved.mail import MAIL_WARN_DAYS
+from forever_altstatus.professions.training import next_rank
 from functools import partial
 from tkinter import ttk
 import accountchoice

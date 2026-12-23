@@ -2,7 +2,8 @@
 import altdata
 import instanceref
 import legacy
-from altdata import SKILL_NAMES, money, next_rank
+from altdata import SKILL_NAMES, money
+from forever_altstatus.professions.training import next_rank
 from collections import defaultdict
 
 try:
@@ -17,6 +18,8 @@ from stopjourneys import QuestJourneys
 import errlog
 import fastguide
 import questiedb
+from forever_altstatus.professions import training
+from forever_altstatus.quests import experience
 
 
 class RoutePanel:
@@ -149,7 +152,7 @@ class RoutePanel:
         cache = self.app.gear_tab.planner.setdefault("rank_hints", {})
         if key not in cache:
             try:
-                cache[key] = gearplan.weapon_trainers(plan.db, skill, faction,
+                cache[key] = training.weapon_trainers(plan.db, skill, faction,
                                                       self.where_is(who))
             except Exception:
                 errlog.note()
@@ -162,8 +165,8 @@ class RoutePanel:
             spot = (" %.1f, %.1f" % (p["x"], p["y"])) if p["x"] is not None else ""
             return "%s, %s%s" % (p["name"], plan.zones.get(p["zone"])
                                  or "zone %d" % p["zone"], spot)
-        cost = money(gearplan.WEAPON_SKILL_COST.get(skill, 1000))
-        need = gearplan.WEAPON_SKILL_LEVEL.get(skill)
+        cost = money(training.WEAPON_SKILL_COST.get(skill, 1000))
+        need = training.WEAPON_SKILL_LEVEL.get(skill)
         return "Learn %s from %s%s (%s%s)" % (
             SKILL_NAMES.get(skill, "it"), place(places[0]),
             "".join(" or " + place(p) for p in places[1:]), cost,
@@ -172,7 +175,7 @@ class RoutePanel:
     def rank_hint(self, who, profession, maximum, *, details=False):
         """How `who` learns the next rank of `profession`: (short text for
         the alerts strip, parts for the details panel), or None."""
-        step = altdata.NEXT_RANK.get(maximum)
+        step = training.NEXT_RANK.get(maximum)
         plan = self.rank_planner()
         row = self.app.by_name.get(who) or {}
         if details and step:
@@ -188,7 +191,7 @@ class RoutePanel:
         cache = self.app.gear_tab.planner.setdefault("rank_hints", {})
         if key not in cache:
             try:
-                cache[key] = gearplan.rank_help(plan.db, profession, step[0], faction,
+                cache[key] = training.rank_help(plan.db, profession, step[0], faction,
                                                 self.where_is(who))
             except Exception:
                 errlog.note()
@@ -200,7 +203,7 @@ class RoutePanel:
         def place(p):
             spot = (" %.1f, %.1f" % (p["x"], p["y"])) if None not in (p["x"], p["y"]) else ""
             far = " (on the other continent)" if p["near"] == "far" and \
-                gearplan.continent(p["zone"]) else ""
+                training.continent(p["zone"]) else ""
             return "%s%s, %s%s%s" % (p["name"], " (%s)" % p["title"] if p["title"] else "", plan.zones.get(p["zone"])
                                         or "zone %d" % p["zone"], spot, far)
         places = found["places"]
@@ -266,7 +269,7 @@ class RoutePanel:
         rank, maximum = self.app.prof_rows.get(who, {}).get(profession, (0, 0))
         step = next_rank(profession, rank, maximum, self.app.by_name[who].get("level") or 0)
         if step:
-            rank_name = altdata.NEXT_RANK[maximum][0]
+            rank_name = training.NEXT_RANK[maximum][0]
             if self.app.panel.profession_trainers(who, profession, rank_name):
                 self.app.panel.open_trainer(who, profession, rank=rank_name)
                 return
@@ -282,7 +285,7 @@ class RoutePanel:
                              partial(self.open_rank, who, profession), who=who)
         if text is None:
             return
-        rank_name = altdata.NEXT_RANK[maximum][0]
+        rank_name = training.NEXT_RANK[maximum][0]
         status = "Ready to learn" if step[0] == "ready" else step[1].split(": ", 1)[-1]
         parts = [(f"{who}  \u00b7  {profession} {rank}/{maximum}\n", "dim"),
                  (f"Next rank  \u00b7  {rank_name}\n", "head"),
@@ -331,7 +334,7 @@ class RoutePanel:
 
         nearby_instances = partial(self._nearby_instances, who, row, plan, parts)
 
-        if row["level"] >= gearplan.MAX_LEVEL:
+        if row["level"] >= experience.MAX_LEVEL:
             parts.append(("%s is level %d: quests give no XP now.\n" % (who, row["level"]),
                           "dim"))
             nearby_instances()
@@ -369,7 +372,7 @@ class RoutePanel:
         xp = sum(h["xp"] for h in stops)
         parts.append(("About %s, %s XP (%.1f levels).\n" % (
             "%.1f hours" % (minutes / 60.0) if minutes >= 90 else "%d minutes" % minutes,
-            format(xp, ","), gearplan.levels_worth(row["level"], row.get("xp") or 0, xp)),
+            format(xp, ","), experience.levels_worth(row["level"], row.get("xp") or 0, xp)),
             "dim"))
 
         owner = self.app.who.char_key(who)

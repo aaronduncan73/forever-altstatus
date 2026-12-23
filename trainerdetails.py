@@ -6,7 +6,7 @@ import outdoor
 import skillup
 import voidquest
 import whatstraining
-from altdata import next_rank
+from forever_altstatus.professions.training import next_rank
 
 try:
     import gearplan
@@ -18,6 +18,7 @@ try:
 except ImportError:
     wowhead = None
 from functools import partial
+from forever_altstatus.professions import training
 
 
 class TrainerDetails:
@@ -108,7 +109,7 @@ class TrainerDetails:
         if rank:
             parts.append((f"Next rank  ·  {rank}\n", "head"))
             step = next_rank(profession, current, maximum, self.app.by_name[who]["level"])
-            if step and altdata.NEXT_RANK[maximum][0] == rank:
+            if step and training.NEXT_RANK[maximum][0] == rank:
                 parts.append((("Ready to learn" if step[0] == "ready" else step[1]) + "\n", "dim"))
         if not chosen:
             parts.append(("No suitable trainer located for this character.\n", "dim"))
@@ -133,9 +134,9 @@ class TrainerDetails:
             parts.append(("\n", ""))
         parts.append(("\nRank training  ·  estimated from title\n", "sub"))
         cap = services.trainers.trainer_cap(title, chosen["name"])
-        for old, (name, need, level) in altdata.NEXT_RANK.items():
-            if (gearplan.RANK_STEP[name] > cap or (profession, name) in gearplan.RANK_BOOKS
-                    or (profession, name) in gearplan.RANK_QUESTS):
+        for old, (name, need, level) in training.NEXT_RANK.items():
+            if (services.trainers.RANK_STEP[name] > cap or (profession, name) in training.RANK_BOOKS
+                    or (profession, name) in training.RANK_QUESTS):
                 continue
             fee = skillup.rank_fee(data, profession, old)
             tag = "  ·  known" if maximum > old else ""

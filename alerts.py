@@ -3,7 +3,9 @@ from collections.abc import Callable, Sequence
 from functools import partial
 from typing import NamedTuple
 
-from altdata import BAGS_WARN_FREE, MAIL_WARN_DAYS, next_rank
+from altdata import BAGS_WARN_FREE
+from forever_altstatus.saved.mail import MAIL_WARN_DAYS
+from forever_altstatus.professions.training import next_rank
 import charread
 import theme
 import voidquest

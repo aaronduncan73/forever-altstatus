@@ -5,11 +5,11 @@ import unittest
 from unittest.mock import patch
 
 import fastguide
-import gearplan
 import stopjourneys
 import voidquest
 from forever_altstatus.quests.levelling import Evaluation, Progress, choose
 from tests.test_planning_catalogue import catalogue
+from forever_altstatus.quests import experience
 
 
 def path(*steps, role="damage"):
@@ -18,7 +18,7 @@ def path(*steps, role="damage"):
 
 
 def player(level=20):
-    return Progress(level, 0, gearplan.XP_TO_LEVEL[level - 1], frozenset(), frozenset(), frozenset())
+    return Progress(level, 0, experience.XP_TO_LEVEL[level - 1], frozenset(), frozenset(), frozenset())
 
 
 class LevelRoute(unittest.TestCase):

@@ -12,6 +12,7 @@ import addonsource
 import journal
 import outdoor
 import travel
+from forever_altstatus.quests import experience
 
 
 NAMES = {1: "Kalimdor", 0: "Eastern Kingdoms"}
@@ -52,7 +53,7 @@ OFFLINE = {
 
 def percentiles(levels):
     """Nearest ranks at 10% and 90%. Keep the full span for tiny samples."""
-    values = sorted(v for v in levels if 0 < v <= gearplan.MAX_LEVEL)
+    values = sorted(v for v in levels if 0 < v <= experience.MAX_LEVEL)
     if not values:
         return None
     n = len(values)
@@ -67,7 +68,7 @@ def recommended(levels):
     Prefer the centre nearest the sample median on ties, then lower levels.
     Never stretch either endpoint beyond a level that actually occurs.
     """
-    values = sorted(v for v in levels if 0 < v <= gearplan.MAX_LEVEL)
+    values = sorted(v for v in levels if 0 < v <= experience.MAX_LEVEL)
     if len(values) < 10:
         return None
     low, high = percentiles(values)

@@ -28,6 +28,7 @@ except ImportError:
 from maprules import MapRules
 import zonestory
 from zonemaps import ZoneMaps
+from forever_altstatus.quests import experience
 
 
 class ZonesTab(ZoneMaps, MapRules):
@@ -475,7 +476,7 @@ class ZonesTab(ZoneMaps, MapRules):
             self.zone_rows[iid] = (z, u)
         self.zone_tab.descending["Quest XP"] = False
         self.zone_tab.sort("Quest XP")
-        if row["level"] >= gearplan.MAX_LEVEL:
+        if row["level"] >= experience.MAX_LEVEL:
             note = "%s is level %d: quests give no XP at the level cap. " % (
                 who, row["level"])
         else:

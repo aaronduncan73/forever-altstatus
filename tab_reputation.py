@@ -5,6 +5,7 @@ import theme
 import tkinter as tk
 from altdata import DOLL_BG, STANDING_COLOUR, standing
 from tkinter import ttk
+from forever_altstatus.professions import training
 
 try:
     import gearplan
@@ -55,7 +56,7 @@ class ReputationTab:
                 rank, top = mine[k]
                 parts.append(("%s  %d / %d\n" % (SKILL_NAMES[k], rank, top),
                               "dim" if top and rank >= top else ""))
-        can = gearplan.class_weapon_skills(row["class"]) if gearplan else set()
+        can = training.class_weapon_skills(row["class"]) if gearplan else set()
         missing = [k for k in SKILL_ORDER if k in can and k not in mine and k != 228]
         if not mine:
             parts.append(("\nNo skills recorded yet: log in with the Forever Alt Status "

@@ -3,6 +3,7 @@ import panelpages
 import safefile
 import theme
 import tkinter as tk
+from typing import NamedTuple
 from altdata import DOLL_BG, DOLL_DIM, DUNGEON_HUBS, QUALITY, SKILL_NAMES, WEAPON_SKILL
 from tkinter import ttk
 import ownfiles
@@ -247,7 +248,7 @@ class GearComparison:
             r = self.upgrade_details[iid][0]
             self.app.tooltip.show(event, self.upgrade_lines(iid),
                      QUALITY.get((self.art["cache"].get(str(r["item"])) or {}).get("quality"),
-                                 "#ffffff"))
+                                 theme.WHITE))
 
     def upgrade_leave(self, _event=None):
         self.hover["row"] = None
@@ -273,7 +274,7 @@ class GearComparison:
             return
         who = self.picked_character()
         gear = (self.app.equipment.get(who) or {}).get("slots", {})
-        columns = []                     # (heading, info, points, gain or None, source, sid)
+        columns = []
         seen_slots = []
         for iid in picked:
             r = self.upgrade_details[iid][0]
@@ -283,20 +284,15 @@ class GearComparison:
             worn = gear.get(sid)
             sample = next(self.upgrade_details[i][0] for i in picked
                           if self.upgrade_details[i][0]["slot_id"] == sid)
-            columns.append(("Worn: %s" % (worn["name"] if worn else "(empty)"),
-                            sample.get("replaces_info"), sample.get("base", 0), None,
-                            "Worn now", sid, worn["item_id"] if worn else None,
-                            worn["quality"] if worn else None))
+            columns.append(Column.worn(worn, sample))
             for iid in picked:
                 r, name, sources, rep_text, pct = self.upgrade_details[iid]
                 if r["slot_id"] != sid:
                     continue
                 label = self.app.panel.item_name(r["item"]) + (" (not your preference)" if r.get("not_preferred") else "")
                 cached = (self.art["cache"] or {}).get(str(r["item"])) or {}
-                columns.append((label, r["info"],
-                                r.get("base", 0) + r.get("raw_gain", r["gain"]), r["gain"],
-                                self.source_text(sources[0]) if sources else "", sid,
-                                r["item"], cached.get("quality")))
+                columns.append(Column.upgrade(label, r, self.source_text(sources[0]) if sources else "",
+                                              cached.get("quality")))
 
         self.compare_view(who, columns, ("compare", who, tuple(picked)),
                      lambda: self.compare_selected(picked=list(picked)), self.role_var.get())
@@ -424,6 +420,30 @@ class GearComparison:
         draw()
 
 
+class Column(NamedTuple):
+    """One item in the comparison. The item worn now has no gain."""
+    name: str
+    info: dict
+    points: float
+    gain: float | None
+    source: str
+    slot: int
+    item: int | None
+    quality: int | None
+
+    @classmethod
+    def worn(cls, worn, r):
+        """What the upgrade `r` would replace: `worn` is None for an empty slot."""
+        worn = worn or {"name": "(empty)", "item_id": None, "quality": None}
+        return cls(worn["name"], r.get("replaces_info") or {}, r.get("base", 0), None, "Worn now", r["slot_id"],
+                   worn["item_id"], worn["quality"])
+
+    @classmethod
+    def upgrade(cls, name, r, source, quality):
+        return cls(name, r.get("info") or {}, r.get("base", 0) + r.get("raw_gain", r["gain"]), r["gain"], source,
+                   r["slot_id"], r["item"], quality)
+
+
 class ComparisonGrid:
     """Render and resize a single equipment comparison."""
 
@@ -452,9 +472,9 @@ class ComparisonGrid:
         self.TEXT, self.DIM = theme.TEXT, DOLL_DIM
 
         self.keys = [k for k in ["dps", "speed"] + self.tab.STAT_ORDER
-                if any(self.stat(self.info_of(c), k) for c in self.columns)]
-        self.keys += sorted({k for c in self.columns for k in (self.info_of(c).get("stats") or {})
-                        if k not in self.keys and k != "school" and self.stat(self.info_of(c), k)})
+                if any(self.stat(c.info, k) for c in self.columns)]
+        self.keys += sorted({k for c in self.columns for k in (c.info.get("stats") or {})
+                        if k not in self.keys and k != "school" and self.stat(c.info, k)})
 
         # A grid of labels rather than a table, so every cell can have its own
         # colour: each upgrade's figure is green above, red below and yellow
@@ -489,12 +509,9 @@ class ComparisonGrid:
                                 min(self.grid.winfo_reqheight() + 90,
                                     self.tab.app.root.winfo_screenheight() - 120)))
         # Fetch any missing icons; the window fills them in as they arrive.
-        missing = [c[6] for c in self.columns if c[6] and self.tab.icon_for(c[6]) is None]
+        missing = [c.item for c in self.columns if c.item and self.tab.icon_for(c.item) is None]
         if missing and wowhead and ImageTk and self.tab.app.internet.auto_var.get():
             self.tab.app.downloads.run_fetch(missing, True, False)
-
-    def info_of(self, c):
-        return c[1] or {}
 
     def stat(self, info, key):
         if key == "dps":
@@ -524,8 +541,8 @@ class ComparisonGrid:
 
         # Headings: icon, name in its quality colour, worn or not.
         for n, c in enumerate(self.columns, 1):
-            colour = QUALITY.get(c[7], "#ffffff")
-            photo = self.tab.icon_for(c[6]) if c[6] else None
+            colour = QUALITY.get(c.quality, theme.WHITE)
+            photo = self.tab.icon_for(c.item) if c.item else None
             if photo is not None:
                 box = tk.Label(self.grid, image=photo, bg=theme.ICON_BG, bd=0,
                                highlightbackground=colour, highlightthickness=2)
@@ -534,9 +551,8 @@ class ComparisonGrid:
                 box = tk.Frame(self.grid, bg=theme.ICON_BG, highlightbackground=colour,
                                highlightthickness=2, width=30, height=30)
             box.grid(row=0, column=n, pady=(0, 4))
-            name = c[0][len("Worn: "):] if c[3] is None else c[0]
-            cell(1, n, name, fg=colour, bold=True, anchor="center")
-            cell(2, n, "worn now" if c[3] is None else "upgrade", fg=self.DIM,
+            cell(1, n, c.name, fg=colour, bold=True, anchor="center")
+            cell(2, n, "worn now" if c.gain is None else "upgrade", fg=self.DIM,
                  anchor="center")
         line = 3
 
@@ -564,14 +580,14 @@ class ComparisonGrid:
             cell(line, 0, label, anchor="w")
             for n, c in enumerate(self.columns, 1):
                 v = value_of(c)
-                if not any(value_of(e) for e in self.columns if e[5] == c[5]):
+                if not any(value_of(e) for e in self.columns if e.slot == c.slot):
                     cell(line, n, "")
                     continue
-                if c[3] is None:
+                if c.gain is None:
                     cell(line, n, as_text(v))
                     continue
                 base = next(value_of(e) for e in self.columns
-                            if e[3] is None and e[5] == c[5])
+                            if e.gain is None and e.slot == c.slot)
                 diff = round(v - base, places)
                 text = as_text(v) if not diff else "%s (%+g)" % (as_text(v), diff)
                 fg = self.TEXT if not coloured else self.UP if diff > 0 else \
@@ -580,23 +596,23 @@ class ComparisonGrid:
             line += 1
 
         section("Item")
-        plain("Slot", [gearplan.SLOT_LABEL.get(c[5], "") for c in self.columns])
-        plain("Type", [self.info_of(c).get("type") or "" for c in self.columns])
-        plain("Requires level", [str(self.info_of(c).get("req") or "") for c in self.columns])
-        plain("Source", [c[4] for c in self.columns])
-        if any(self.info_of(c).get("random") for c in self.columns):
-            plain("Random bonus", ["yes, not counted" if self.info_of(c).get("random")
+        plain("Slot", [gearplan.SLOT_LABEL.get(c.slot, "") for c in self.columns])
+        plain("Type", [c.info.get("type") or "" for c in self.columns])
+        plain("Requires level", [str(c.info.get("req") or "") for c in self.columns])
+        plain("Source", [c.source for c in self.columns])
+        if any(c.info.get("random") for c in self.columns):
+            plain("Random bonus", ["yes, not counted" if c.info.get("random")
                                    else "" for c in self.columns])
         section("Stats")
         for key in self.keys:
             label = {"dps": "Damage per second", "speed": "Speed"}.get(
                 key, self.tab.STAT_NAMES.get(key, key))
             # Speed is neither better nor worse in itself, so it isn't coloured.
-            compared(label, lambda c, k=key: self.stat(self.info_of(c), k),
+            compared(label, lambda c, k=key: self.stat(c.info, k),
                      coloured=key != "speed")
         section("Score for %s" % self.role)
-        plain("Item points", ["%.1f" % c[2] for c in self.columns])
-        plain("Ranked gain", ["" if c[3] is None else "%+.1f" % c[3] for c in self.columns])
+        plain("Item points", ["%.1f" % c.points for c in self.columns])
+        plain("Ranked gain", ["" if c.gain is None else "%+.1f" % c.gain for c in self.columns])
         self.grid.update_idletasks()
         if self.canvas is not None:
             self.canvas.configure(scrollregion=(0, 0, self.grid.winfo_reqwidth(),

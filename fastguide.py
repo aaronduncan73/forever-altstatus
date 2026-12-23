@@ -6,6 +6,7 @@ import outdoor
 import voidquest
 from forever_altstatus.quests import levelling, routes
 from forever_altstatus.quests.groups import hubs
+from forever_altstatus.quests import experience
 
 
 def selection(app, who):
@@ -24,7 +25,7 @@ def why_not(app, who):
     row = app.by_name.get(who)
     if not row:
         return "Choose a character first."
-    if row["level"] >= gearplan.MAX_LEVEL:
+    if row["level"] >= experience.MAX_LEVEL:
         return "%s is level %d, so there is nothing left to level." % (who, row["level"])
     choice, _, _ = selection(app, who)
     return "" if choice.steps else choice.note
@@ -135,7 +136,7 @@ class Guide:
         if not journey or not stop or stop.quest not in self.progress.ready:
             return None
         xp = self.view.xp_at(stop.quest, self.progress.level)
-        after = self.progress.hand_in(stop.quest, xp, gearplan.XP_TO_LEVEL)
+        after = self.progress.hand_in(stop.quest, xp, experience.XP_TO_LEVEL)
         if not after or after.level == self.progress.level or after.level >= 60:
             return None
         origin = journey.accept(stop.hub)

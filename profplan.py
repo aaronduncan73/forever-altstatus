@@ -646,22 +646,3 @@ def set_status(data, who, profession, status, target=None, today=None):
     return entry
 
 
-def reconcile(data, ranks):
-    """Plans next to what the game shows. -> [{who, profession, status,
-    planned, rank, max, target, suggest}] where status is "observed" for a
-    learned profession (the game wins), else the plan's own status, and
-    suggest is "confirm" for a learned profession still marked proposed."""
-    rows = []
-    plans = data.get("plans", {})
-    for who in sorted(set(plans) | set(ranks)):
-        learned = ranks.get(who) or {}
-        planned = plans.get(who) or {}
-        for profession in sorted(set(learned) | set(planned)):
-            entry = planned.get(profession) or {}
-            rank, top = learned.get(profession, (0, 0))
-            status = "observed" if rank else entry.get("status") or "observed"
-            suggest = "confirm" if rank and entry.get("status") == "proposed" else None
-            rows.append({"who": who, "profession": profession, "status": status,
-                         "planned": entry.get("status"), "rank": rank, "max": top,
-                         "target": entry.get("target"), "suggest": suggest})
-    return rows

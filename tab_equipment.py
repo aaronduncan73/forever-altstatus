@@ -417,7 +417,7 @@ class EquipmentTab(GearComparison, GearResults):
     def slot_tile(self, parent, slot_id, item, anchor):
         """One equipment slot: the icon (or a bordered box) plus the slot's
         caption, the item name in its quality colour, and any enchant."""
-        colour = QUALITY.get(item["quality"], "#ffffff") if item else "#4a4a4a"
+        colour = QUALITY.get(item["quality"], theme.WHITE) if item else theme.EMPTY_SLOT
         photo = self.icon_for(item["item_id"]) if item else None
         if photo is not None:
             box = tk.Label(parent, image=photo, bg=theme.ICON_BG, bd=0,
@@ -434,11 +434,11 @@ class EquipmentTab(GearComparison, GearResults):
         tk.Label(text, text=SLOT_NAMES[slot_id], anchor=anchor, bg=DOLL_BG,
                  fg=DOLL_DIM, font=theme.font(-1)).pack(fill="x")
         tk.Label(text, text=item["name"] if item else "empty",
-                 fg=colour if item else "#555555", bg=DOLL_BG, anchor=anchor,
+                 fg=colour if item else theme.EMPTY_TEXT, bg=DOLL_BG, anchor=anchor,
                  font=theme.font(1, True) if item else theme.font(0, False, True)
                  ).pack(fill="x")
         if item and item["enchant"]:
-            tk.Label(text, anchor=anchor, bg=DOLL_BG, fg="#4ad24a",
+            tk.Label(text, anchor=anchor, bg=DOLL_BG, fg=theme.ENCHANTED,
                      font=theme.font(-1),
                      text="Enchanted: %s" % (item["enchant_name"]
                                              or "enchant %d" % item["enchant"])

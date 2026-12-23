@@ -106,7 +106,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.drawer_text.tag_bind("atlas", "<Button-1>", self.atlas_link)
         self.drawer_text.tag_bind("atlas", "<Enter>", lambda e: self.drawer_text.configure(cursor="hand2"))
         self.drawer_text.tag_bind("atlas", "<Leave>", lambda e: self.drawer_text.configure(cursor="arrow"))
-        self.drawer_text.tag_configure("door_choice", background="#4e4031")
+        self.drawer_text.tag_configure("door_choice", background=theme.DOOR_PICKED)
 
         self.alert_back = ttk.Button(self.app.root, command=self.back_from_tab)
 
@@ -191,7 +191,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
 
     def item_colour(self, item_id):
         return QUALITY.get(((self.app.gear_tab.art["cache"] or {}).get(str(item_id)) or {}).get("quality"),
-                           "#ffffff")
+                           theme.WHITE)
 
     def upgrade_row(self, who, item_id):
         """This character's upgrade row for an item, from the last check."""
@@ -700,7 +700,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         if text is None:
             return
         db = self.item_db()                    # None until Find upgrades has downloaded it
-        colour = QUALITY.get(item["quality"], "#ffffff")
+        colour = QUALITY.get(item["quality"], theme.WHITE)
         text.tag_configure("q", foreground=colour, font=theme.font(3, True))
         text.tag_configure("ench", foreground=theme.GOOD)
         parts = [(item["name"] + "\n", "q")]

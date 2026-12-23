@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 SAMPLE = os.path.join(HERE, "sample-sv")
 
 import addonsource
+from forever_altstatus.professions import recipes as recipe_rules
 import altdata          # noqa: E402
 import charread        # noqa: E402
 import gamefolder      # noqa: E402
@@ -25,6 +26,8 @@ import gearplan         # noqa: E402
 import journal          # noqa: E402
 import luasv            # noqa: E402
 import theme            # noqa: E402
+from forever_altstatus.professions import training
+from forever_altstatus.quests import experience
 
 
 class LuaReading(unittest.TestCase):
@@ -61,13 +64,13 @@ class SmallHelpers(unittest.TestCase):
         self.assertEqual(altdata.standing(-3500)[0], "Hostile")
 
     def test_next_rank(self):
-        self.assertEqual(altdata.next_rank("Mining", 57, 75, 11)[0], "ready")
-        self.assertEqual(altdata.next_rank("Mining", 57, 75, 9)[0], "level")
-        self.assertEqual(altdata.next_rank("Mining", 42, 75, 11)[0], "soon")
-        self.assertIsNone(altdata.next_rank("Mining", 20, 75, 11))
-        self.assertIn("buy the book", altdata.next_rank("Cooking", 130, 150, 28)[1])
-        self.assertIn("visit a trainer", altdata.next_rank("Cooking", 60, 75, 12)[1])
-        self.assertIsNone(altdata.next_rank("Mining", 300, 300, 60))
+        self.assertEqual(training.next_rank("Mining", 57, 75, 11)[0], "ready")
+        self.assertEqual(training.next_rank("Mining", 57, 75, 9)[0], "level")
+        self.assertEqual(training.next_rank("Mining", 42, 75, 11)[0], "soon")
+        self.assertIsNone(training.next_rank("Mining", 20, 75, 11))
+        self.assertIn("buy the book", training.next_rank("Cooking", 130, 150, 28)[1])
+        self.assertIn("visit a trainer", training.next_rank("Cooking", 60, 75, 12)[1])
+        self.assertIsNone(training.next_rank("Mining", 300, 300, 60))
 
 
 class SavedFiles(unittest.TestCase):
@@ -176,7 +179,7 @@ class AltoholicData(unittest.TestCase):
 
     def test_recipe_colour(self):
         levels = (1, 45, 65, 85)
-        self.assertEqual([altdata._colour_at(levels, n) for n in (10, 50, 70, 90)],
+        self.assertEqual([recipe_rules.colour_at(levels, n) for n in (10, 50, 70, 90)],
                          [0, 1, 2, 3])
 
     def test_choose_any_folder(self):
@@ -349,7 +352,7 @@ class QuestPace(unittest.TestCase):
                    q(960, "Complete", 2),          # 300s, 2 alone
                    q(9000, "Accept", 3),           # after a long break
                    q(9120, "Complete", 3)]
-        pace = gearplan.quest_pace({"Ada": journey}, zone)
+        pace = experience.quest_pace({"Ada": journey}, zone)
         self.assertEqual(pace["quests"][1], [360.0])     # 60 alone + 300
         self.assertEqual(pace["quests"][2], [600.0])     # 300 + 300
         self.assertEqual(pace["quests"][3], [120.0])
@@ -418,12 +421,12 @@ class BelowVendor(unittest.TestCase):
         self.assertEqual(charread._companion_played(SAMPLE), {"Ada": 9000})
 
     def test_class_weapon_skills(self):
-        rogue = gearplan.class_weapon_skills("Rogue")
+        rogue = training.class_weapon_skills("Rogue")
         self.assertIn(44, rogue)                 # Forever: rogues use one-handed axes
         self.assertNotIn(172, rogue)
-        self.assertIn(229, gearplan.class_weapon_skills("Druid"))
-        taught = set().union(*gearplan.WEAPON_MASTERS.values())
-        self.assertTrue(gearplan.class_weapon_skills("Warrior") <= taught)
+        self.assertIn(229, training.class_weapon_skills("Druid"))
+        taught = set().union(*training.WEAPON_MASTERS.values())
+        self.assertTrue(training.class_weapon_skills("Warrior") <= taught)
 
     def test_dungeon_helpers(self):
         self.assertEqual(gearplan.in_range((10, 17, 26), 17), "in range")
@@ -440,9 +443,6 @@ class BelowVendor(unittest.TestCase):
         self.assertTrue(gearplan.same_dungeon("templeofatalhakkar", "Sunken Temple",
                                               "TheTempleOfAtal'Hakkar"))
         self.assertFalse(gearplan.same_dungeon("deadmines", "Shadowfang Keep"))
-        self.assertTrue(gearplan.dungeon_source(
-            {"kind": "dungeon", "name": "The Deadmines", "boss": "VanCleef"},
-            "The Deadmines"))
 
     def test_cheaper_than_vendor(self):
         market = {1: {"m": 99}, 2: {"m": 300}}
@@ -916,17 +916,12 @@ class ProfessionPlanner(unittest.TestCase):
         self.assertEqual(step["mail"][0]["where"], "mail")
         self.assertEqual(step["short"], {"silverleaf": 1})
 
-    def test_plan_reconciled_with_what_is_learned(self):
+    def test_plan_history(self):
         import datetime as dt
         import profplan as P
         data = {"plans": {}, "reserves": {}}
         P.set_status(data, "Dorn", "Engineering", "proposed", today=dt.date(2026, 12, 1))
         P.set_status(data, "Ada", "Tailoring", "proposed", today=dt.date(2026, 12, 1))
-        rows = {(r["who"], r["profession"]): r for r in P.reconcile(
-            data, {"Dorn": {"Engineering": (30, 75)}})}
-        self.assertEqual(rows[("Dorn", "Engineering")]["status"], "observed")
-        self.assertEqual(rows[("Dorn", "Engineering")]["suggest"], "confirm")
-        self.assertEqual(rows[("Ada", "Tailoring")]["status"], "proposed")
         P.set_status(data, "Dorn", "Engineering", "confirmed", today=dt.date(2026, 12, 9))
         entry = data["plans"]["Dorn"]["Engineering"]
         self.assertEqual(entry["history"], [["2026-12-01", "proposed"],

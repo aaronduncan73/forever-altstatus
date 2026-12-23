@@ -15,6 +15,7 @@ import zonestory
 from forever_altstatus.quests.itinerary import Wishes
 from questjourney import Choice
 from details import chain_rewards, quest_record
+from forever_altstatus.quests import experience
 
 
 class QuestDetails:
@@ -83,7 +84,7 @@ class QuestDetails:
         elif who and row and self.app.zones_tab.loaded_zone_reader() is not None:
             base = self.app.zones_tab.loaded_zone_reader().base_xp.get(quest_id)
             if base:
-                xp = gearplan.quest_xp(base[1], base[0] or q["level"],
+                xp = experience.quest_xp(base[1], base[0] or q["level"],
                                        max(row["level"], q["req"]))
                 if xp:
                     parts.append(("Worth %s XP to %s at level %d\n"

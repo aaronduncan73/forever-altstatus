@@ -3,8 +3,8 @@ import errlog
 import inventoryfacts
 import theme
 import tkinter as tk
-from altdata import (
-    DOLL_BG, MAIL_WARN_DAYS, QUALITY, inventory_worth, mail_cells, mail_time, money, slots_worth)
+from altdata import DOLL_BG, QUALITY, money
+from forever_altstatus.saved.mail import MAIL_WARN_DAYS, inventory_worth, mail_cells, mail_time, slots_worth
 from tkinter import ttk
 import weblinks
 
@@ -199,11 +199,10 @@ class BagsTab:
 
     def size_colour(self, slots):
         """Darker for small bags, brighter for big ones."""
-        for limit, colour in ((4, "#4a2c2c"), (6, "#5a4523"), (8, "#3f5a23"),
-                              (10, "#235a3c"), (12, "#23505a"), (16, "#2c3a6b")):
+        for limit, colour in theme.BAG_SIZES:
             if slots <= limit:
                 return colour
-        return "#4b2c6b"
+        return theme.BAG_BIGGEST
 
     def bag_lines(self, b):
         if b["kind"] == "empty":
@@ -220,20 +219,20 @@ class BagsTab:
         """One bag box; returns its canvas tag for hover binding."""
         tag = "bag%d_%d" % (x, y)
         if b["kind"] == "empty":
-            c.create_rectangle(x, y, x + w, y + h, outline="#555555", dash=(3, 3),
+            c.create_rectangle(x, y, x + w, y + h, outline=theme.EMPTY_TEXT, dash=(3, 3),
                                fill="", tags=tag)
-            c.create_text(x + w / 2, y + h / 2, text="-", fill="#666666",
+            c.create_text(x + w / 2, y + h / 2, text="-", fill=theme.BAG_DASH,
                           font=theme.font(), tags=tag)
         else:
             c.create_rectangle(x, y, x + w, y + h, fill=self.size_colour(b["slots"]),
-                               outline=QUALITY.get(b["quality"], "#888888")
-                               if b["kind"] == "bag" else "#777777", tags=tag)
-            c.create_text(x + w / 2, y + h / 2, text=str(b["slots"]), fill="#ffffff",
+                               outline=QUALITY.get(b["quality"], theme.BAG_PLAIN)
+                               if b["kind"] == "bag" else theme.BAG_OTHER, tags=tag)
+            c.create_text(x + w / 2, y + h / 2, text=str(b["slots"]), fill=theme.WHITE,
                           font=theme.font(2, True), tags=tag)
             if b["bound"]:
                 c.create_polygon(x + w - 12, y + 1, x + w - 1, y + 1, x + w - 1, y + 12,
                                  fill=theme.GOLD, outline="", tags=tag)
-        c.tag_bind(tag, "<Enter>", lambda e, b=b: self.app.tooltip.show(e, self.bag_lines(b), "#ffffff"))
+        c.tag_bind(tag, "<Enter>", lambda e, b=b: self.app.tooltip.show(e, self.bag_lines(b), theme.WHITE))
         c.tag_bind(tag, "<Leave>", self.app.tooltip.hide)
         return tag
 
@@ -429,8 +428,8 @@ class BagsTab:
 
     def draw_coins(self, c, x, y, cash):
         mid = x + self.SLOT_PX / 2
-        c.create_oval(x + 14, y + 3, x + 27, y + 16, fill="#e5a71b", outline=theme.GOLD, width=2)
-        c.create_oval(x + 17, y + 6, x + 24, y + 13, outline="#92630a")
+        c.create_oval(x + 14, y + 3, x + 27, y + 16, fill=theme.QUEST_MARK, outline=theme.GOLD, width=2)
+        c.create_oval(x + 17, y + 6, x + 24, y + 13, outline=theme.QUEST_RING)
         amount = theme.money(cash)
         if cash >= 10000:
             amount = amount.replace(" ", "\n", 1)
@@ -446,8 +445,8 @@ class BagsTab:
         name = s["name"]
         match = (not needle or needle in name.lower() or needle in s.get("sender", "").lower())
         match = match and (self.filter_ok(s) if item else self.bag_filter.get() == self.BAG_FILTERS[0])
-        border = QUALITY.get(s["quality"], "#ffffff") if (s["quality"] or 0) >= 2 else theme.BORDER
-        c.create_rectangle(x, y, x + self.SLOT_PX, y + self.SLOT_PX, fill="#0d0d0d",
+        border = QUALITY.get(s["quality"], theme.WHITE) if (s["quality"] or 0) >= 2 else theme.BORDER
+        c.create_rectangle(x, y, x + self.SLOT_PX, y + self.SLOT_PX, fill=theme.SLOT_BG,
                            outline=border, width=2 if border != theme.BORDER else 1)
         photo = self.bag_icon(item) if item else None
         mid = x + self.SLOT_PX / 2
@@ -461,19 +460,19 @@ class BagsTab:
         else:
             c.create_text(mid, y + self.SLOT_PX / 2 - 2,
                           text="".join(p[0] for p in name.split()[:2]),
-                          fill=QUALITY.get(s["quality"], "#ffffff"),
+                          fill=QUALITY.get(s["quality"], theme.WHITE),
                           font=(theme.FAMILY, 10, "bold"))
         if s["bound"]:
             c.create_polygon(x + self.SLOT_PX - 12, y + 1, x + self.SLOT_PX - 1, y + 1,
                              x + self.SLOT_PX - 1, y + 12, fill=theme.GOLD, outline="")
         if item and s["count"] > 1:
-            for offset, colour in ((0, "#000000"), (1, "#ffffff")):
+            for offset, colour in ((0, theme.BLACK), (1, theme.WHITE)):
                 c.create_text(x + self.SLOT_PX - 2 - offset, y + self.SLOT_PX - 1 - offset, anchor="se",
                               text=str(s["count"]), fill=colour, font=(theme.FAMILY, 8, "bold"))
         lines = [name]
         if why:
-            c.create_rectangle(x + 2, y + 2, x + 30, y + 15, fill="#153c28", outline="")
-            c.create_text(x + 16, y + 8, text="Safe", fill="#bcffce", font=(theme.FAMILY, 8, "bold"))
+            c.create_rectangle(x + 2, y + 2, x + 30, y + 15, fill=theme.SAFE_BG, outline="")
+            c.create_text(x + 16, y + 8, text="Safe", fill=theme.SAFE_TEXT, font=(theme.FAMILY, 8, "bold"))
             lines.extend(["Safe to destroy", *why, "Based on saved quests · VoidQuest"])
         if in_mail:
             days = s["left"]
@@ -495,8 +494,8 @@ class BagsTab:
         self._frame_found(c, x, y, item)
         if not match:
             c.create_rectangle(x, y, x + self.SLOT_PX, y + self.SLOT_PX,
-                               fill="#000000", stipple="gray75", outline="")
-        self.hit_box(c, x, y, self.SLOT_PX, self.SLOT_PX, item, lines, QUALITY.get(s["quality"], "#ffffff"))
+                               fill=theme.BLACK, stipple="gray75", outline="")
+        self.hit_box(c, x, y, self.SLOT_PX, self.SLOT_PX, item, lines, QUALITY.get(s["quality"], theme.WHITE))
 
     def _frame_found(self, c, x, y, item):
         """Frame the item a link asked for, and note where its first stack in that place is."""
@@ -528,7 +527,7 @@ class BagsTab:
         self.drawing = "mail"
         cash = sum(s["money"] for s in letters or ())
         title = "Mail" if cells is None else "Mail · %d letter%s" % (len(cells), "" if len(cells) == 1 else "s")
-        c.create_text(x + 10, y + 14, text=title, anchor="w", fill="#ffffff", font=theme.font(1, True))
+        c.create_text(x + 10, y + 14, text=title, anchor="w", fill=theme.WHITE, font=theme.font(1, True))
         top = y + 34
         if cells is not None:
             amount = theme.money(cash)
@@ -572,7 +571,7 @@ class BagsTab:
             contents = [full + [None] * empty]
         worth = slots_worth(contents, self.bag_prices())
         width = columns * (self.SLOT_PX + self.GAP) - self.GAP + 20
-        c.create_text(x0 + 10, y0 + 12, text=title, anchor="w", fill="#ffffff",
+        c.create_text(x0 + 10, y0 + 12, text=title, anchor="w", fill=theme.WHITE,
                       font=theme.font(1, True))
         # The bags along the top, each with its slot count.
         bx = x0 + 10
@@ -580,15 +579,15 @@ class BagsTab:
             w = 30
             c.create_rectangle(bx, y0 + 26, bx + w, y0 + 26 + w,
                                fill=self.size_colour(b["slots"]) if b["kind"] != "empty"
-                               else "#1c1c1c",
-                               outline=QUALITY.get(b["quality"], "#555555"))
+                               else theme.BAG_NONE,
+                               outline=QUALITY.get(b["quality"], theme.EMPTY_TEXT))
             c.create_text(bx + w / 2, y0 + 26 + w / 2,
                           text=str(b["slots"]) if b["kind"] != "empty" else "",
-                          fill="#ffffff", font=(theme.FAMILY, 8, "bold"))
+                          fill=theme.WHITE, font=(theme.FAMILY, 8, "bold"))
             if b["bound"]:
                 c.create_polygon(bx + w - 9, y0 + 27, bx + w - 1, y0 + 27,
                                  bx + w - 1, y0 + 35, fill=theme.GOLD, outline="")
-            self.hit_box(c, bx, y0 + 26, w, w, None, self.bag_lines(b), "#ffffff")
+            self.hit_box(c, bx, y0 + 26, w, w, None, self.bag_lines(b), theme.WHITE)
             bx += w + 4
         used = sum(1 for slots in contents for s in slots if s)
         total = sum(len(slots) for slots in contents)
@@ -607,7 +606,7 @@ class BagsTab:
                 n += 1
                 if s is None:
                     c.create_rectangle(x, y, x + self.SLOT_PX, y + self.SLOT_PX,
-                                       fill="#1f1b18", outline="#2c2723")
+                                       fill=theme.SLOT_EMPTY, outline=theme.SLOT_EDGE)
                     continue
                 self.draw_cell(c, x, y, s, needle)
         rows_used = (n + columns - 1) // columns

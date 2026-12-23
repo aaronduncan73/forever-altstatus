@@ -4,7 +4,8 @@ import weblinks
 import altdata
 import theme
 import tkinter as tk
-from altdata import BUCKETS, MAIL_WARN_DAYS
+from altdata import BUCKETS
+from forever_altstatus.saved.mail import MAIL_WARN_DAYS
 from collections import defaultdict
 from tkinter import ttk
 

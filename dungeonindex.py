@@ -20,7 +20,6 @@ class DungeonIndex:
     def __init__(self, tab):
         self.tab, self.app = tab, tab.app
         self.EVERYONE = "Everyone shown"
-        self.CAN_ENTER = "#6a5a24"          # the band from the entry level up to the recommended
         self.dungeon_rows = {}                    # table row -> dungeon entry
 
     def build(self, split):
@@ -330,7 +329,7 @@ class DungeonIndex:
         entry_shown = bool(enter and enter < low)
         if entry_shown:
             # Can enter from here, but it's below the recommended range.
-            self.dj_band.create_line(x(enter), y, x(low), y, fill=self.CAN_ENTER, width=self.app.layout.px(7))
+            self.dj_band.create_line(x(enter), y, x(low), y, fill=theme.CAN_ENTER, width=self.app.layout.px(7))
             self.dj_band.create_line(x(enter), y - self.app.layout.px(5), x(enter), y + self.app.layout.px(5),
                                 fill=theme.WARN, width=self.app.layout.px(2))
         self.dj_band.create_line(x(low), y, max(x(low) + 2, x(high)), y,

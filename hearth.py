@@ -1,15 +1,15 @@
 """Pick a place to quest first. Only then compare travel from friendly inns."""
-import gearplan
 from forever_altstatus.quests import eligibility
 from forever_altstatus.quests.groups import hubs
 import outdoor
 import services
 import travel
+from forever_altstatus.quests import experience
 
 
 def richest(zx, row, done, log, finished):
     level = row["level"]
-    if level >= gearplan.MAX_LEVEL:
+    if level >= experience.MAX_LEVEL:
         return None
     todo, _ = zx.open_quests(row["class"], row["race"], level, done, above=2)
     entries = []

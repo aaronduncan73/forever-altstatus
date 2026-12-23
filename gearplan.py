@@ -54,7 +54,7 @@ from collections import defaultdict
 from itemstats import link_bonus_ids, parse_tooltip
 from questdata import quest_reader
 from questiedb import addon_file, bundled
-from forever_altstatus.professions.trainers import RANK_STEP, TRAINER_WORDS, trainer_cap
+from forever_altstatus.quests import experience
 
 # --------------------------------------------------------------------------
 # AtlasLoot
@@ -375,49 +375,7 @@ def crafted_catalog(sv_dir):
 # Best zones: quest XP left per zone, the way the Zone Finder addon counts it
 # (same XP formula as Questie's QuestieXP.lua, Forever's 50% floor).
 # --------------------------------------------------------------------------
-XP_TO_LEVEL = [400, 900, 1400, 2100, 2800, 3600, 4500, 5400, 6500, 7600,
-               8800, 10100, 11400, 12900, 14400, 16000, 17700, 19400, 21300, 23200,
-               25200, 27300, 29400, 31700, 34000, 36400, 38900, 41400, 44300, 47400,
-               50800, 54500, 58600, 62800, 67100, 71600, 76100, 80800, 85700, 90700,
-               95800, 101000, 106300, 111800, 117500, 123200, 129100, 135100, 141200,
-               147500, 153900, 160400, 167100, 173900, 180800, 187900, 195000, 202300,
-               209800]
-MAX_LEVEL = 60
 QF_DAILY, QF_WEEKLY, QF_MONTHLY = 4096, 32768, 65536
-
-
-def _server_round(xp):
-    if xp <= 100:
-        return 5 * int((xp + 2) // 5)
-    if xp <= 500:
-        return 10 * int((xp + 5) // 10)
-    if xp <= 1000:
-        return 25 * int((xp + 12) // 25)
-    return 50 * int((xp + 25) // 50)
-
-
-def quest_xp(base_xp, quest_level, char_level):
-    """XP for one quest at char_level: 100% down to 50% for low quests."""
-    if not base_xp or char_level >= MAX_LEVEL:
-        return 0
-    mult = max(5, min(10, 2 * (quest_level - char_level) + 20))
-    return _server_round(base_xp * mult / 10)
-
-
-def levels_worth(level, into, xp):
-    """How many levels `xp` buys from `level` with `into` XP already earned."""
-    levels = 0.0
-    while xp > 0 and level < MAX_LEVEL:
-        need = max(1, XP_TO_LEVEL[level - 1] - into)
-        if xp >= need:
-            xp -= need
-            levels += 1
-            level += 1
-            into = 0
-        else:
-            levels += xp / need
-            xp = 0
-    return levels
 
 
 def _has(mask, bit):
@@ -854,7 +812,7 @@ class ZoneXP:
         def zone_of(qid):
             q = self.info(qid)
             return self.zone_name(q["zone"]) if q and q["zone"] and q["zone"] > 0 else None
-        return quest_pace(journeys, zone_of)
+        return experience.quest_pace(journeys, zone_of)
 
     def for_character(self, cls, race, level, into, done, above=3):
         """-> list of zones, most XP first: {zone, xp, levels, quests: [
@@ -876,7 +834,7 @@ class ZoneXP:
             z["quests"].sort(key=lambda r: (r[2], r[1]))
             z["lo"] = min(r[2] for r in z["quests"])
             z["hi"] = max(r[2] for r in z["quests"])
-            z["levels"] = levels_worth(level, into, z["xp"])
+            z["levels"] = experience.levels_worth(level, into, z["xp"])
             out.append(z)
         out.sort(key=lambda z: (-z["xp"], z["zone"]))
         return out
@@ -887,7 +845,7 @@ class ZoneXP:
         if not q:
             return 0
         xp_level, base = self.base_xp.get(qid, (q["level"], 0))
-        return quest_xp(base, xp_level or q["level"], max(level, q["req"]))
+        return experience.quest_xp(base, xp_level or q["level"], max(level, q["req"]))
 
     def character_record(self, qid, skills=None, reps=None, spells=None, names=None):
         """Apply one rule without constructing a whole route view for a single list row."""
@@ -942,59 +900,6 @@ class ZoneXP:
                                      getattr(self, "_active", ()), above)
 
 
-PACE_GAP = 20 * 60          # no quest event for this long = a break
-
-
-def quest_pace(journeys, quest_zone, gap=PACE_GAP):
-    """How long quests really took, from Questie's journeys.
-
-    journeys: {character: [event]} (altdata.collect_journeys).
-    quest_zone(questID) -> zone, or None to leave the quest out.
-
-    Play time is the time between journey events, except gaps longer than
-    `gap` (logged off, AFK, doing something else). Each stretch is shared
-    between the quests in the log for the zone of the next quest event
-    (or every quest in the log, or the quest about to be taken, travelling
-    to it). A quest's time is its share from taking it to handing it in.
-
-    -> {"zones": {zone: {"secs", "quests"}}, "quests": {questID: [secs]},
-        "secs", "count"} (the last two over every zone)."""
-    zones, quests = {}, {}
-    for events in journeys.values():
-        active = {}                      # questID -> zone, in the log
-        share = {}                       # questID -> seconds so far
-        prev = None
-        for e in events:
-            t = e.get("Timestamp") or 0
-            qid = e.get("Quest") if e.get("Event") == "Quest" else None
-            zone = quest_zone(qid) if qid else None
-            if prev is not None and 0 < t - prev <= gap:
-                pool = [q for q, z in active.items() if zone is not None and z == zone]
-                pool = pool or list(active) or ([qid] if qid else [])
-                for q in pool:
-                    share[q] = share.get(q, 0.0) + (t - prev) / len(pool)
-            prev = t
-            if not qid:
-                continue
-            kind = e.get("SubType")
-            if kind == "Accept":
-                active[qid] = zone
-                continue
-            took = qid in active
-            active.pop(qid, None)
-            secs = share.pop(qid, 0.0)
-            if zone is None or not took:
-                continue                 # taken before the journey began
-            z = zones.setdefault(zone, {"secs": 0.0, "quests": 0})
-            z["secs"] += secs            # abandoned quests cost time too
-            if kind == "Complete":
-                z["quests"] += 1
-                quests.setdefault(qid, []).append(secs)
-    return {"zones": zones, "quests": quests,
-            "secs": sum(z["secs"] for z in zones.values()),
-            "count": sum(z["quests"] for z in zones.values())}
-
-
 def quest_minutes(pace, qid, zone):
     """Keep the established reader API for the UI and preparation trips."""
     return routes.quest_minutes(pace, qid, zone)
@@ -1014,168 +919,6 @@ def completed_quests(sv_dir):
     if not isinstance(companion, dict):
         companion = {}
     return charread.completion_history(saved("Questie.lua"), companion)[0]
-
-
-# --------------------------------------------------------------------------
-# Where to learn a profession's next rank: the nearest trainer, or for the
-# secondary skills' Expert and Artisan ranks the book's vendors or the quest.
-# Vanilla's rules, checked against Questie's WoW Forever data (Dec 2026).
-# --------------------------------------------------------------------------
-RANK_BOOKS = {("Cooking", "Expert"): 16072, ("First Aid", "Expert"): 16084,
-              ("Fishing", "Expert"): 16083}
-RANK_QUESTS = {("Cooking", "Artisan"): {"A": 6612, "H": 6611},
-               ("First Aid", "Artisan"): {"A": 6625, "H": 6623},
-               ("Fishing", "Artisan"): {"A": 6607, "H": 6607}}
-CAPITALS = {"A": (1519, 1537, 1657), "H": (1637, 1638, 1497)}
-EASTERN_KINGDOMS = {1, 3, 4, 8, 10, 11, 12, 28, 33, 36, 38, 40, 41, 44, 45, 46, 47,
-                    51, 85, 130, 139, 267, 1497, 1519, 1537}
-KALIMDOR = {14, 15, 16, 17, 141, 148, 215, 331, 357, 361, 400, 405, 406, 440, 490,
-            493, 618, 1377, 1637, 1638, 1657}
-
-
-def continent(zone):
-    if zone in EASTERN_KINGDOMS:
-        return "EK"
-    if zone in KALIMDOR:
-        return "K"
-    return None
-
-
-def _skill_trainers(db):
-    """[(npcID, row)] of every NPC that trains something, read once."""
-    if getattr(db, "_trainer_rows", None) is None:
-        rows = []
-        for key in db.npc_meta:
-            if key.startswith("Npc-") and key.endswith("-S"):
-                row = db._small(key)
-                flags = row.get(15)
-                if isinstance(flags, int) and flags & 16 and isinstance(row.get(14), str):
-                    rows.append((int(key[4:-2]), row))
-        db._trainer_rows = rows
-    return db._trainer_rows
-
-
-def nearest_places(db, npc_ids, where, faction, most=2):
-    """The NPCs among npc_ids that `faction` ("A" or "H") can deal with, as
-    [{"id", "name", "title", "zone", "x", "y", "near"}], nearest first:
-    in the same zone (by distance when `where` has a spot), then capital
-    cities and other zones on the same continent, then the rest. `where` is
-    (zoneID, x, y) with x and y possibly None, or None."""
-    here = where[0] if where else None
-    found = []
-    for npc_id in npc_ids:
-        row = db.npc(npc_id)
-        friendly = row.get(13)
-        if friendly and faction and faction not in friendly:
-            continue
-        for zone, x, y in db.npc_places(npc_id, most=3):
-            if here and zone == here:
-                if where[1] is not None and x is not None:
-                    rank, near = (0, math.hypot(where[1] - x, where[2] - y)), "here"
-                else:
-                    rank, near = (0, 0), "here"
-            elif here and continent(zone) and continent(zone) == continent(here):
-                rank = (1 if zone in CAPITALS.get(faction, ()) else 2, 0)
-                near = "same continent"
-            else:
-                rank = (3 if zone in CAPITALS.get(faction, ()) else 4, 0)
-                near = "far"
-            found.append((rank, {"id": npc_id, "name": row.get(1) or "NPC %d" % npc_id,
-                                 "title": row.get(14) or "", "zone": zone, "x": x,
-                                 "y": y, "near": near}))
-    found.sort(key=lambda t: t[0])
-    out, seen = [], set()
-    for _rank, place in found:
-        if place["id"] not in seen:
-            seen.add(place["id"])
-            out.append(place)
-    return out[:most]
-
-
-def rank_help(db, profession, rank_name, faction, where):
-    """How to learn `rank_name` of `profession`: {"kind": "trainer" | "book"
-    | "quest", "places": [...] (nearest_places), "item": itemID (book),
-    "quest": questID (quest)} or None when nothing is known."""
-    key = (profession, rank_name)
-    if key in RANK_BOOKS:
-        item = RANK_BOOKS[key]
-        vendors = db.item_sources(item)["vendors"]
-        return {"kind": "book", "item": item,
-                "places": nearest_places(db, vendors, where, faction, most=3)}
-    if key in RANK_QUESTS:
-        quest = RANK_QUESTS[key].get(faction) or next(iter(RANK_QUESTS[key].values()))
-        start = db.starters(quest)
-        npcs = start[0] if isinstance(start, list) and start and start[0] else []
-        return {"kind": "quest", "quest": quest,
-                "places": nearest_places(db, npcs, where, faction, most=1)}
-    words = TRAINER_WORDS.get(profession)
-    if not words:
-        return None
-    need = RANK_STEP.get(rank_name, 1)
-    ids = []
-    for npc_id, row in _skill_trainers(db):
-        title = row[14]
-        if not any(w in title for w in words):
-            continue
-        if trainer_cap(title, row.get(1)) >= need:
-            ids.append(npc_id)
-    return {"kind": "trainer", "places": nearest_places(db, ids, where, faction)}
-
-
-# Weapon masters and the weapon skills each teaches (skill line IDs, as in
-# altdata.SKILL_NAMES). Questie knows who and where they are, not what they
-# teach; this is from Warcraft Tavern's WoW Forever weapon trainer guide
-# (warcrafttavern.com/forever/guides/weapon-trainers/), the same as Classic.
-WEAPON_MASTERS = {
-    11867: {43, 55, 229, 136, 226, 173},          # Woo Ping, Stormwind
-    13084: {226, 173, 176},                       # Bixi Wobblebonk, Ironforge
-    11865: {473, 46, 44, 172, 54, 160},           # Buliwyf Stonehand, Ironforge
-    11866: {45, 173, 473, 136, 176},              # Ilyenia Moonfire, Darnassus
-    11868: {45, 173, 473, 44, 136, 176, 172},     # Sayoc, Orgrimmar
-    2704: {45, 44, 136, 176, 172},                # Hanashi, Orgrimmar
-    11869: {46, 54, 136, 160},                    # Ansekhwa, Thunder Bluff
-    11870: {226, 173, 43, 55, 229},               # Archibald, Undercity
-}
-WEAPON_SKILL_LEVEL = {229: 20}                    # Polearms from level 20
-WEAPON_SKILL_COST = {229: 10000}                  # copper; the rest 10 silver
-# gearplan weapon type -> (one-handed skill, two-handed skill)
-WEAPON_TYPE_SKILLS = {"Sword": (43, 55), "Axe": (44, 172), "Mace": (54, 160),
-                      "Dagger": (173, None), "Fist Weapon": (473, None),
-                      "Staff": (None, 136), "Polearm": (None, 229), "Bow": (45, None),
-                      "Gun": (46, None), "Crossbow": (226, None), "Thrown": (176, None),
-                      "Wand": (228, None)}
-
-
-def class_weapon_skills(cls):
-    """The weapon skill lines a class can train (vanilla rules, as USABLE
-    and TWO_HANDED); Wands come with the class, not from a trainer."""
-    out = set()
-    usable, two = USABLE.get(cls, {}), TWO_HANDED.get(cls, set())
-    for kind, (one, both) in WEAPON_TYPE_SKILLS.items():
-        if kind not in usable:
-            continue
-        if one and kind not in ("Staff", "Polearm"):
-            out.add(one)
-        if both and kind in two:
-            out.add(both)
-    return out
-
-
-def weapon_trainers(db, skill, faction, where, most=2):
-    """The nearest weapon masters `faction` can use who teach `skill`
-    (nearest_places rows)."""
-    ids = [npc for npc, taught in WEAPON_MASTERS.items() if skill in taught]
-    return nearest_places(db, ids, where, faction, most) if ids else []
-
-
-def dungeon_source(source, dungeon):
-    """True when an upgrade source comes from the dungeon called `dungeon`:
-    one of its bosses, or a quest Questie files under it."""
-    if source.get("kind") in ("dungeon", "raid"):
-        return source.get("name") == dungeon
-    if source.get("kind") == "quest" and source.get("dungeon"):
-        return same_dungeon(_place_key(source.get("zone")), dungeon)
-    return False
 
 
 def same_dungeon(here, dungeon, also=None):

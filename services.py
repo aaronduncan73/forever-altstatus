@@ -1,11 +1,11 @@
 """Nearest reachable service stops, using one search for all categories."""
 import altdata
 import charread
-import gearplan
 import outdoor
 import questiedb
 from forever_altstatus.professions import trainers
 import travel
+from forever_altstatus.professions import training
 
 PROFESSIONS = {**altdata.SKILLUP_PROFESSIONS, 182: "Herbalism", 393: "Skinning", 356: "Fishing"}
 COMMON = ("Innkeeper", "Banker", "Auctioneer", "Flight master", "Food", "Drink")
@@ -62,7 +62,7 @@ def questie(plan, side, cls):
         if flags & 16:
             if cls and cls + " Trainer" in title:
                 kinds.append(cls)
-            kinds.extend(p for p, words in gearplan.TRAINER_WORDS.items() if any(w in title for w in words))
+            kinds.extend(p for p, words in trainers.TRAINER_WORDS.items() if any(w in title for w in words))
         if kinds:
             for zone, x, y in db.npc_places(npc, most=3):
                 if None not in (x, y):
@@ -91,12 +91,12 @@ def nearest(om, start, side, character, known=None, fallback=None):
             cost = min(t + travel.yards(p, spot) * travel.DETOUR / speed for p, t in reach[spot[0]])
             ranks = []
             for skill in kinds:
-                if skill not in gearplan.TRAINER_WORDS:
+                if skill not in trainers.TRAINER_WORDS:
                     continue
                 cap = trainers.trainer_cap(title, name)
-                for rank, step in gearplan.RANK_STEP.items():
+                for rank, step in trainers.RANK_STEP.items():
                     key = skill, rank
-                    if step <= cap and key not in gearplan.RANK_BOOKS and key not in gearplan.RANK_QUESTS:
+                    if step <= cap and key not in training.RANK_BOOKS and key not in training.RANK_QUESTS:
                         ranks.append(key)
             for kind in kinds + ranks:
                 if kind not in best or cost < best[kind][0]:
@@ -118,7 +118,7 @@ def nearest(om, start, side, character, known=None, fallback=None):
 
 def unlisted(db, profession, roster):
     """{npc: (name, title, None)} of Dalaran's trainers, whom Shortest Path doesn't list."""
-    return {npc: (row[1], row[14], None) for npc, row in gearplan._skill_trainers(db)
+    return {npc: (row[1], row[14], None) for npc, row in training.skill_trainers(db)
             if npc not in roster and row.get(1) in trainers.DALARAN and trainers.teaches(profession, row[14])}
 
 
@@ -168,11 +168,11 @@ class Access:
 
     def trainers(self, profession, db=None, zones=None, *, rank=None, teachers=()):
         """Match explicit recipe instructors, or use profession and rank for promotion."""
-        if (profession, rank) in gearplan.RANK_BOOKS or (profession, rank) in gearplan.RANK_QUESTS:
+        if (profession, rank) in training.RANK_BOOKS or (profession, rank) in training.RANK_QUESTS:
             return []
         if self.side not in (1, 2):
             return []
-        need = gearplan.RANK_STEP.get(rank, 0)
+        need = trainers.RANK_STEP.get(rank, 0)
         roles = dict(self.om.travel.get("professions", ()))
         candidates = {}
         roster = set()

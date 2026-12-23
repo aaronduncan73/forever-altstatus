@@ -1,6 +1,8 @@
 """Floor polylines. Work in display pixels after identifying stops on the floor."""
 from math import dist
 
+import theme
+
 
 def arrivals(stops, bosses):
     """Use the same .045 reach as Strategy. Prefer the closest stop in a cluster."""
@@ -58,7 +60,7 @@ def decorations(path, ends, scale):
 
 
 def draw(canvas, path, ends, scale):
-    canvas.create_line(*(v for point, _ in path for v in point), fill="#38e1ff", width=3*scale,
+    canvas.create_line(*(v for point, _ in path for v in point), fill=theme.ROUTE, width=3*scale,
                        joinstyle="round", capstyle="round", tags="floor-path")
     for kind, tip, origin in decorations(path, ends, scale):
         length = dist(tip, origin)
@@ -68,5 +70,5 @@ def draw(canvas, path, ends, scale):
         dx, dy = ((y-x)*size/length for x, y in zip(origin, tip))
         x, y = tip
         canvas.create_polygon(x, y, x-2*dx+dy, y-2*dy-dx, x-dx*1.5, y-dy*1.5,
-                              x-2*dx-dy, y-2*dy+dx, fill="#38e1ff" if kind == "arrival" else "white",
-                              outline="#102427", tags=kind)
+                              x-2*dx-dy, y-2*dy+dx, fill=theme.ROUTE if kind == "arrival" else "white",
+                              outline=theme.ROUTE_INK, tags=kind)

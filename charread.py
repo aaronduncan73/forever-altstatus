@@ -106,10 +106,6 @@ def _companion_played(sv_dir):
     return characters.companion_played(lambda name: _sv_table(sv_dir, name), label)
 
 
-def _guids(sv_dir):
-    return characters.guids(lambda name: _sv_table(sv_dir, name))
-
-
 def _spellbooks(sv_dir):
     return characters.spellbooks(lambda name: _sv_table(sv_dir, name))
 
