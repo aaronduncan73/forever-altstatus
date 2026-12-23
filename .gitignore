@@ -34,3 +34,4 @@ dungeon-maps/
 # Local gathering submissions and reviews
 *.vg.json
 VoidGather.lua
+.coverage

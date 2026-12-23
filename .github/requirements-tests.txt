@@ -1,0 +1,3 @@
+# For running the tests with a count of the code they reach.
+coverage==7.18.0
+pillow==13.0.0

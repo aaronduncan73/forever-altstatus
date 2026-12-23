@@ -62,6 +62,12 @@ python tools/maintainability.py
 
 The checker needs Git metadata. It reads tracked and non-ignored untracked Python files in the working tree. It does not import application modules. Once the tools are installed the checks work offline. For an offline machine, download the packages and dependencies on a matching Python installation with `python -m pip download -r .github/requirements-quality.txt -d wheels` and install with `python -m pip install --no-index --find-links wheels -r .github/requirements-quality.txt`.
 
+# Tests over realistic files
+
+`tests/realistic.py` writes invented characters, items and a dungeon in the layouts the addons and Wowhead really use. Add to it when a real file has a shape the sample lacks: a thin sample hid a fault that stopped every item with a sell price from opening. `tests/test_screens.py` opens the main screens over it. `tests/test_click_through.py` presses things at random, differently on every run, and fails on any fault, also one the window would only log. A failure names its number: set `CLICK_SEED` to take the same walk again and `CLICK_STEPS` for a longer one.
+
+CI fails when the tests reach less than the share of the code named in the workflow. Raise that number when coverage grows. Never lower it.
+
 # What triggers review
 
 The local cognitive estimate, Radon cyclomatic complexity, Ruff C901, Radon maintainability index and Xenon average are advisory. Review the scores alongside changed code. All other limits are enforced. Analysis failures and missing coverage still fail the check. The one-time policy migration drops advisory entries from the saved baseline. This is a classification change, independent of any code improvement.

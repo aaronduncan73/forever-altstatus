@@ -119,7 +119,7 @@ class Architecture(unittest.TestCase):
     def test_planning_boundaries_and_packaging(self):
         spec = (ROOT / ".github/ForeverAltStatus.spec").read_text(encoding="utf-8")
         built = {"SPECPATH": str(ROOT / ".github")}
-        exec(compile(spec.partition("def analyse(")[0], "spec", "exec"), built)     # up to where the build starts
+        exec(compile(spec.partition("def analyse(")[0], "<spec>", "exec"), built)     # up to where the build starts
         hidden = built["HIDDEN"]
         ours = [*ROOT.glob("*.py"), *PACKAGE.rglob("*.py"), *UI.rglob("*.py")]
         self.assertEqual(set(hidden), {module_name(path) for path in ours} | {"PIL._tkinter_finder"})

@@ -51,13 +51,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb xauth lua5.1
-          python -m pip install pillow==13.0.0
+          python -m pip install -r .github/requirements-tests.txt
       - name: Run Python tests and list skips
         shell: bash
         run: |
           set -o pipefail
-          xvfb-run -a -s "-screen 0 1920x1080x24" python -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/tests.log"
+          xvfb-run -a -s "-screen 0 1920x1080x24" python -m coverage run --source=. --omit="tests/*,tools/*" -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/tests.log"
           grep -E ' \.\.\. skipped |^Ran |^OK' "$RUNNER_TEMP/tests.log" >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Keep the share of code the tests reach (raise the floor when it grows, never lower it)
+        shell: bash
+        run: |
+          python -m coverage report -i --format=markdown --sort=cover | head -25 >> "$GITHUB_STEP_SUMMARY"
+          python -m coverage report -i --fail-under=83 | tail -1
       - name: Run all companion checks from the repository root
         if: success() || failure()
         shell: bash
