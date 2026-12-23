@@ -525,13 +525,16 @@ class Tooltip:
     def __init__(self, root):
         self.root = root
         self.window = None
+        self.controls = True        # whether buttons and other controls show theirs
+        self.own = set()            # the widgets with a tooltip of their own
 
     def hide(self, _event=None):
         if self.window:
             self.window.destroy()
             self.window = None
 
-    def show(self, event, lines, colour=None):
+    def show(self, event, lines, colour=None, wrap=0):
+        """`wrap` is the longest a line may be, in pixels at text size 9."""
         self.hide()
         if not lines:
             return
@@ -544,7 +547,8 @@ class Tooltip:
         for position, line in enumerate(lines):
             tk.Label(panel, text=line, bg=theme.TIP_BG, anchor="w", justify="left",
                      fg=(colour or theme.TEXT) if position == 0 else "#dcdcdc",
-                     font=theme.font(1 if position == 0 else -1, position == 0)
+                     font=theme.font(1 if position == 0 else -1, position == 0),
+                     wraplength=round(wrap * theme.SIZE / 9)
                      ).pack(fill="x", padx=9, pady=(6 if position == 0 else 1, 0))
         tk.Frame(panel, bg=theme.TIP_BG, height=7).pack()
         # Keep it on screen: flip to the left or above near the edges.
@@ -560,7 +564,9 @@ class Tooltip:
 
     def bind(self, widget, lines, colour=None):
         """Labels inside a frame swallow <Enter>, so bind the children too."""
-        widget.bind("<Enter>", lambda e: self.show(e, lines, colour))
+        control = isinstance(widget, (ttk.Button, ttk.Checkbutton, ttk.Entry))
+        self.own.add(str(widget))
+        widget.bind("<Enter>", lambda e: (self.controls or not control) and self.show(e, lines, colour))
         widget.bind("<Leave>", self.hide)
         for child in widget.winfo_children():
             self.bind(child, lines, colour)

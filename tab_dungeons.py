@@ -76,7 +76,6 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         ttk.Button(dungeon_bar, text="Import notes + route…", command=lambda: self.import_strategy()).pack(side="right", padx=6)
         entrance = widgets.map_button(dungeon_bar, "Entrance map", self.open_entrance)
         entrance.pack(side="left")
-        self.app.bind_tip(entrance, ["Where the entrance is, with directions for the selected character."])
         self.dungeon_note = ttk.Label(dungeon_bar, anchor="w", padding=(6, 0))
         self.dungeon_note.pack(side="left", fill="x", expand=True)
         self.dungeon_split = ttk.PanedWindow(self.instance_body, orient="horizontal")

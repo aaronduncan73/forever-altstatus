@@ -1,6 +1,7 @@
 """Window layout, menus, refresh and shutdown. Imported after Tk is available."""
 from commands import Registry
 import altgui
+import buttontips
 import tkinter as tk
 from tkinter import ttk
 import datetime as dt
@@ -126,8 +127,10 @@ class MainWindow:
     def _build_help(self):
         tooltip = widgets.Tooltip(self.app.root)
         self.app.tooltip = tooltip
-        hide_tip, show_tip, bind_tip = tooltip.hide, tooltip.show, tooltip.bind
-        self.app.bind_tip = bind_tip
+        tooltip.controls = bool(self.app.settings.get("button_tooltips", True))
+        buttontips.bind(self.app.root, tooltip)
+        hide_tip, show_tip = tooltip.hide, tooltip.show
+        self.app.bind_tip = tooltip.bind
         self.app.hide_tip = hide_tip
         self.app.show_tip = show_tip
         self.status.bind("<Enter>", lambda e: self.status_detail["lines"] and show_tip(
@@ -137,7 +140,6 @@ class MainWindow:
         self.help = HelpPanel(self.app, self)
         help_button = ttk.Button(self.toolbar, text="?  Help", width=0, command=self.help.toggle)
         help_button.pack(side="right", padx=(0, 10))
-        bind_tip(help_button, ["What this page is for and what you can do here (F1)."])
 
     def _build_selection(self):
         STALE_SECONDS = 7 * 24 * 3600        # a week since logout: data may be old

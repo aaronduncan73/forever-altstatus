@@ -109,10 +109,8 @@ class ZonesTab(ZoneMaps, MapRules):
         zone_bar.pack(side="top", fill="x", pady=(4, 2))
         zone_map = widgets.map_button(zone_bar, "Zone map", lambda: self.open_selected_zone())
         zone_map.pack(side="left", padx=(0, 6))
-        self.app.bind_tip(zone_map, ["The map of the zone selected in the list below."])
         world_map = widgets.map_button(zone_bar, "World map", lambda: self.open_world(who=self.zone_picked()))
         world_map.pack(side="left", padx=(0, 14))
-        self.app.bind_tip(world_map, ["The continents, with each zone's quest levels.", "Click a zone to open its map."])
         ttk.Label(zone_bar, text="Quests up to").pack(side="left")
         self.above_var = tk.IntVar(value=3)
         self.above_pick = ttk.Spinbox(zone_bar, from_=0, to=8, width=3, textvariable=self.above_var)
@@ -126,8 +124,6 @@ class ZonesTab(ZoneMaps, MapRules):
         next_button = ttk.Button(zone_bar, text="What next?", style="Accent.TButton", command=lambda: (
             self.app.nav["stack"].clear(), self.app.open_next(self.zone_picked()) if self.zone_picked() else None))
         next_button.pack(side="left", padx=(0, 6))
-        self.app.bind_tip(next_button, ["What next?", "A plan for the next couple of hours, for any character.",
-                                        "It goes by the quest log, what they can take now, travel and XP per hour."])
         self.route_button = ttk.Button(zone_bar, text="Levelling route",
                                        command=lambda: self.app.open_levelling(self.zone_picked()))
         self.route_button.pack(side="left", padx=(0, 6))
@@ -140,7 +136,6 @@ class ZonesTab(ZoneMaps, MapRules):
         hearth_line = ttk.Frame(zone_box)
         hearth_line.pack(side="top", fill="x")
         self.hearth_map = widgets.map_button(hearth_line, "Inn map")
-        self.app.bind_tip(self.hearth_map, ["Where this inn is, on its zone's map."])
         self.hearth_note = ttk.Label(hearth_line, anchor="w", padding=(2, 3), justify="left")
         self.hearth_note.pack(side="left", fill="x", expand=True)
         self.hearth_note.bind("<Configure>", lambda e: self.hearth_note.configure(wraplength=max(160, e.width - 12)))

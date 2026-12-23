@@ -383,7 +383,7 @@ new data (at logout or /reload) the window refreshes by itself a few seconds lat
 
 **View** sets the text size (Ctrl+plus, Ctrl+minus, Ctrl+0 for normal), and it's remembered.
 **View > Settings...** (Ctrl+,) has every setting in one window, including the Market tab's
-hover tooltips.
+hover tooltips and the ones that say what each button does.
 
 ### From a command prompt
 

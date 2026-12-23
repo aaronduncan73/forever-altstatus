@@ -156,9 +156,8 @@ class SettingsWindow:
              account_show_var, toggle_show_account)
         section("Internet")
         self.app.internet.section(body, tick, wowhead, armory)
+        self._tooltip_settings(section, tick)
         section("Market tab")
-        tick("Show tooltips when hovering over Item, Profession and How to learn",
-             self.app.market_tips_var, self.toggle_market_tips)
         ttk.Label(body, text="Above vendor price shows items whose auction price is:",
                   padding=(0, 6, 0, 2)).pack(anchor="w")
         markup_now, profit_now = self.app.flip_limits()
@@ -213,6 +212,17 @@ class SettingsWindow:
         ttk.Button(body, text="Close", command=win.destroy).pack(anchor="e", pady=(10, 0))
         self.keep_on_screen(win)
         win.focus_set()
+
+    def _tooltip_settings(self, section, tick):
+        section("Tooltips")
+        button_tips = tk.BooleanVar(value=self.app.tooltip.controls)
+
+        def toggle_button_tips():
+            self.app.tooltip.controls = self.app.settings["button_tooltips"] = bool(button_tips.get())
+            self.app.persist_settings()
+        tick("Say what a button does when the mouse is over it", button_tips, toggle_button_tips)
+        tick("Show details over the Market tab's Item, Profession and How to learn columns",
+             self.app.market_tips_var, self.toggle_market_tips)
 
     def keep_on_screen(self, win):
         """Move a tall window up so its last row can be reached."""

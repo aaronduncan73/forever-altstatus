@@ -1,5 +1,10 @@
 # What's new
 
+## Unreleased
+
+- Every button says what it does when the mouse is over it. To turn this off, open **View > Settings** and
+  clear the first tick under **Tooltips**.
+
 ## 1.80.0
 
 - Ticked boxes now show a tick instead of a cross.

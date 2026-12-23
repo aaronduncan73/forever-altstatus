@@ -24,7 +24,7 @@ ERRORS = 5
 TAIL = 200_000
 # Settings that are a plain choice: shown only when they hold a true/false, a number or a listed word.
 CHOICES = ("auto_download", "auto_refresh", "check_updates_on_start", "portraits", "text_size",
-           "show_account", "market_tooltips")
+           "show_account", "market_tooltips", "button_tooltips")
 WORDS = {"map_style": ("game", "clean", "terrain"), "map_prefer": ("game", "journal", "atlas"),
          "first_strategy": ("Personal", "Default")}
 QUOTED = re.compile(r"""(["'])(?=[^"'\n]*[\\/])(?:[A-Za-z]:|\\\\|/|~|\.)[^"'\n]*?([^"'\\/\n]*)\1""")
