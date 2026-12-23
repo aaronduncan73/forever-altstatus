@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.79.1
 
 - Walking directions in Ironforge follow its streets, as they already did in Stormwind. The gates, the
   Commons, the Great Forge, the High Seat, all the wards, the Forlorn Cavern, the Hall of Explorers and
