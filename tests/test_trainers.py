@@ -86,6 +86,15 @@ class Trainers(unittest.TestCase):
         self.assertEqual(access.trainers("Tailoring", rank="Journeyman")[0]["name"], "Sellandus")
         self.assertEqual(access.trainers("Tailoring", rank="Expert")[0]["name"], "Georgio Bolero")
 
+    def own_rank_first(self, ui):
+        ui.app.prof_rows["Ada"]["Tailoring"] = (107, 150)
+        lines = []
+        ui.details.trainer_line(lines, "Ada", "Tailoring")
+        self.assertEqual(lines[0][0].strip(), "Sellandus")      # nearer ones teach only up to 75
+        ui.details.open_link(lines[0][2])
+        self.assertNotIn("Next rank", ui.details.drawer_text.get("1.0", "end"))
+        ui.details.close_drawer()
+
     def test_drawer_links(self):
         def check(ui):
             panel = ui.details.drawer_text
@@ -95,8 +104,7 @@ class Trainers(unittest.TestCase):
                 pos = panel.search(label, "1.0")
                 self.assertTrue(pos, label)
                 targets = panel.rich_links.targets
-                tag = next(t for t in panel.tag_names(pos) if t in targets)
-                ui.details.open_link(targets[tag])
+                ui.details.open_link(next(targets[t] for t in panel.tag_names(pos) if t in targets))
 
             ui.app.recipes.setdefault("Ada", {})["Alchemy"] = {"recipes": [{"name": "Elixir of Wisdom"}]}
             ui.professions.open_plan("Ada", "Alchemy")
@@ -145,4 +153,5 @@ class Trainers(unittest.TestCase):
                 'ForeverAltStatusDB = {chars={Ada={level=20,pos={map=1429,x=.425,y=.65},'
                 'professions={Alchemy={rank=121,max=150,line=171}}}}}')
             with opened(self, folder) as ui:
+                self.own_rank_first(ui)
                 check(ui)

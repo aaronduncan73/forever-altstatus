@@ -77,8 +77,16 @@ class TrainerDetails:
                 profession, db, zones, rank=rank, teachers=teachers, skill=None if rank else skill)
         return cache[key]
 
+    def own_rank(self, who, profession):
+        """The rank the character is on, or could start with."""
+        maximum = self.app.prof_rows.get(who, {}).get(profession, (0, 0))[1]
+        return next((name for name, step in trainers.RANK_STEP.items() if maximum <= 75 * (step + 1)), "Artisan")
+
     def trainer_line(self, parts, who, profession, rank=None):
-        places = self.profession_trainers(who, profession, rank)
+        """The nearest trainer of this rank. Without one, whoever teaches the rank the character is on: a Journeyman
+        Tailor has nothing new for a tailor on 105."""
+        rank = rank or self.own_rank(who, profession)
+        places = self.profession_trainers(who, profession, rank) or self.profession_trainers(who, profession)
         if places:
             self.service_line(parts, who, self.app.routes.access_for(who).visit(places[0]),
                          partial(self.open_trainer, who, profession, rank=rank))
@@ -116,7 +124,7 @@ class TrainerDetails:
             if "skill" in lesson:
                 need = lesson["skill"]
                 parts.append((f"Requires {profession} {need}\n", "gain" if current >= need else "warn"))
-        if rank:
+        if rank and rank != self.own_rank(who, profession):
             parts.append((f"Next rank  ·  {rank}\n", "head"))
             step = next_rank(profession, current, maximum, self.app.by_name[who]["level"])
             if step and training.NEXT_RANK[maximum][0] == rank:

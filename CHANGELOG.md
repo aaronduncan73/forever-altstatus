@@ -5,6 +5,7 @@
 - Trainers: the app no longer sends a character to a trainer who will turn them away. An Artisan trainer has nothing
   for a skill below 125, and a Master nothing below 200, not even simple recipes, so recipes and the next rank now point
   to one who will teach at the character's skill. The trainer's page says from which skill they train.
+- Profession plans: "Nearest trainer" is now one who teaches the character's own rank, not the nearest beginners' trainer.
 
 ## 1.82.0
 
