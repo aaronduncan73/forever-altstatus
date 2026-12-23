@@ -10,6 +10,9 @@ Two kinds of positions are used. A **trail** (`/psrec trail on`) has one every y
 wins. **Background** positions, noted whenever `/psrec on` is active, are 10 to 30 yards apart and only fill
 in what the trails leave out. See "Background positions" below.
 
+Walks from the **companion addon** work too, on their own or together with Polestar recordings. See "Walks from
+the companion addon" below.
+
 1. Use `/psrec on` and `/psrec trail on` and walk the streets in both
    directions. Mark the end with `/psrec trail off`. Cover junctions,
    the flight master, destination doorways and the city gates. Avoid
@@ -49,6 +52,27 @@ at the city perimeter connect within 24 yards, and nodes further in connect
 within 5. If only one end is near a street, the route uses the streets and the
 Journal's paths together. Disconnected or uncovered routes use the original
 walking network.
+
+## Walks from the companion addon
+
+Give each walk a name when you start it, such as `/fas walk start Ironforge streets`, and keep it with `/fas walk stop`
+and `/reload`. Then name the walks to use, so that one recorded for something else isn't added to the streets:
+
+```
+python tools/make_citystreets.py --out staging --walk "Ironforge streets" --walk "Military Ward" ForeverAltStatus.lua
+```
+
+Without `--walk` the tool lists the names in the file. Supply every file and name again on each rebuild, as with
+Polestar recordings.
+
+The addon keeps a point only at a bend of over 1.5 yards or after 100 yards, so the tool fills in the straight lines
+between them. It doesn't join a walk across a pause, a flight, a boat, a teleport, a loading screen or a place without
+a map. Things to know:
+
+- A walk that was mounted or swam at any time is refused, because the addon marks only the whole walk.
+- The addon doesn't mark falls. Leave out a walk in which you dropped from a ledge, or pause it (`/fas walk pause`) before
+  the drop. The same goes for Blink, Charge and other jumps of under 45 yards.
+- A walk holds 3,000 points and the addon keeps the newest 30 walks, so copy the file before the oldest are replaced.
 
 ## Background positions
 

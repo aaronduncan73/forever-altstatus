@@ -153,7 +153,7 @@ class CityStreets(unittest.TestCase):
     def test_copies_of_a_recording_count_once(self):
         line = rough(*[(4800+80*i, 5000) for i in range(6)])
         files = [save(self.raw, line), save(self.home/"copy.lua", line, rough((5000, 5000), (5000, 5100)))]
-        self.assertEqual(len(make.chunks_of(files)), 2)
+        self.assertEqual(len(make.chunks_of(make.saved(files)[0])), 2)
 
     def test_stormwind_walk_around_a_block(self):
         self.install([recorder(self.raw, trail((4800, 5400), (4800, 4800), (5200, 4800), (5200, 5400)))])
@@ -196,7 +196,7 @@ class CityStreets(unittest.TestCase):
             for i in range(8, 8+airborne):
                 walk[i] = (*walk[i][:3], 80)
             recorder(self.raw, walk)
-            return make.recordings(make.chunks_of([self.raw]))[CITY]
+            return make.recordings(make.chunks_of(make.saved([self.raw])[0]))[CITY]
         self.assertEqual([len(p) for p in pieces(1)], [20])
         self.assertEqual(len(pieces(3)), 1)
         self.assertEqual(len(pieces(4)), 2)

@@ -1,7 +1,8 @@
-"""Build offline capital streets from the owner's Polestar_Recorder.lua files."""
+"""Build offline capital streets from the owner's recordings: Polestar_Recorder.lua or ForeverAltStatus.lua."""
 import argparse
 from collections import defaultdict
 from datetime import date, datetime, timezone
+from itertools import chain
 import json
 import math
 from pathlib import Path
@@ -10,7 +11,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import citystreets as streets
 import luasv
-from tools import streetfill
+from tools import companionwalks, streetfill
 from tools.streetfill import SNAP, cross, project
 import travel
 
@@ -135,11 +136,17 @@ def background(chunks):
         previous, trail = item, marked
 
 
-def chunks_of(files):
+def saved(files):
+    """(Polestar recordings, companion addon data) in these files."""
+    both = [luasv.load(path.read_text(encoding="utf-8-sig")) for path in files]
+    companion = [data["ForeverAltStatusDB"] for data in both if isinstance(data.get("ForeverAltStatusDB"), dict)]
+    return [data.get("PolestarRecorderDB") for data in both if "ForeverAltStatusDB" not in data], companion
+
+
+def chunks_of(databases):
     """Every chunk once, oldest first. Copies of the recorder file overlap."""
     found = {}
-    for path in files:
-        data = luasv.load(path.read_text(encoding="utf-8-sig")).get("PolestarRecorderDB")
+    for data in databases:
         if not isinstance(data, dict) or data.get("schema") != 2 or not isinstance(data.get("chunks"), dict):
             raise ValueError("Expected a schema 2 recording")
         for chunk in data["chunks"].values():
@@ -149,9 +156,9 @@ def chunks_of(files):
     return sorted(found, key=found.get)
 
 
-def recordings(chunks):
+def recordings(chunks, walks=()):
     paths = defaultdict(list)
-    for mid, points in trails(chunks):
+    for mid, points in chain(trails(chunks), walks):
         if sum(map(math.dist, points, points[1:])) >= 8:
             paths[mid].append(points)
     return paths
@@ -275,9 +282,13 @@ def links(mid, paths):
             yield [(x+(u-x)*i/steps, y+(v-y)*i/steps) for i in range(steps+1)]
 
 
-def build(files, day):
-    result, chunks = {}, chunks_of(files)
-    walks, steps = recordings(chunks), defaultdict(list)
+def build(files, day, names=()):
+    polestar, companion = saved(files)
+    if names and not companion:
+        raise companionwalks.Choice("--walk needs a ForeverAltStatus.lua")
+    result, chunks = {}, chunks_of(polestar)
+    walks = recordings(chunks, companionwalks.paths(companion, names) if companion else ())
+    steps = defaultdict(list)
     for mid, found in background(chunks):
         steps[mid].append(found)
     for mid in sorted({*walks, *steps}):
@@ -307,6 +318,8 @@ def check(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("files", nargs="*", type=Path)
+    parser.add_argument("--walk", action="append", default=[], metavar="NAME",
+                        help="A walk in ForeverAltStatus.lua to use, by its name. Repeat it for more")
     parser.add_argument("--out", type=Path, default=streets.ROOT)
     parser.add_argument("--date", type=date.fromisoformat, help="Source date, defaults to newest file date (UTC)")
     parser.add_argument("--check", action="store_true")
@@ -318,7 +331,7 @@ def main():
         if not args.files:
             parser.error("Supply recorder files together to rebuild the covered cities")
         day = args.date or datetime.fromtimestamp(max(p.stat().st_mtime for p in args.files), timezone.utc).date()
-        docs = build(args.files, day.isoformat())
+        docs = build(args.files, day.isoformat(), args.walk)
         args.out.mkdir(parents=True, exist_ok=True)
         for mid, doc in docs.items():
             target = args.out / f"{mid}.json"
@@ -326,6 +339,8 @@ def main():
             tmp.write_bytes((json.dumps(doc, separators=(",", ":"))+"\n").encode("ascii"))
             tmp.replace(target)
             print(mid, len(doc["nodes"]), "nodes,", len(doc["edges"]), "streets")
+    except companionwalks.Choice as exc:
+        parser.error(str(exc))
     except (OSError, ValueError, OverflowError, RecursionError, TypeError) as exc:
         # Parser errors can include snippets of private SavedVariables.
         parser.error(f"Cannot build or validate streets ({type(exc).__name__}). Check schema, walk and date.")

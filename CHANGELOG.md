@@ -18,6 +18,8 @@
   button, a list, a column heading or a symbol and the app explains it without pressing it. **Search** (Ctrl+K) now also
   finds the help topics and buttons, and takes you to them. Each tab says once, in one line, what it is for; close the
   line and it stays closed. Settings can show them all again.
+- City street maps can now be built from walks recorded with the companion addon, so mapping a capital no longer needs a
+  second addon. This is for people who add street maps to the project: see `tools/citystreets.md`.
 
 ## 1.82.1
 

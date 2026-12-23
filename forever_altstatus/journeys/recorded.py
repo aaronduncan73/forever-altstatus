@@ -55,7 +55,7 @@ def length(points):
     return sum(map(math.dist, points, points[1:]))
 
 
-def _items(value):
+def items(value):
     return [value[k] for k in sorted(value)] if isinstance(value, dict) and all(
         type(k) is int for k in value) else value if isinstance(value, list) else []
 
@@ -64,7 +64,7 @@ def _whole(value, low, high):
     return value if type(value) is int and low <= value <= high else None
 
 
-def _leg(raw, to_world):
+def read_leg(raw, to_world):
     """(continent, points, seconds, gap) of one saved leg, or None."""
     if not isinstance(raw, dict) or type(raw.get("map")) is not int or not isinstance(raw.get("xy"), str):
         return None
@@ -83,8 +83,8 @@ def walk(raw, to_world):
     if not isinstance(raw, dict) or _whole(raw.get("at"), 1, 2**40) is None:
         return None
     found, broken = [], ""
-    for item in _items(raw.get("legs"))[:400]:
-        leg = _leg(item, to_world)
+    for item in items(raw.get("legs"))[:400]:
+        leg = read_leg(item, to_world)
         if leg is None:
             broken = broken or "a place without a map"
             continue
@@ -108,7 +108,7 @@ def walk(raw, to_world):
 def collect(saved, to_world):
     """The walks in the companion addon's saved table, newest first."""
     store = saved.get("walks") if isinstance(saved, dict) else None
-    rows = _items(store.get("rows")) if isinstance(store, dict) else []
+    rows = items(store.get("rows")) if isinstance(store, dict) else []
     return tuple(sorted(filter(None, (walk(r, to_world) for r in rows)), key=lambda w: -w.at))
 
 
