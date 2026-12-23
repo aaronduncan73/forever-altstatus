@@ -1,5 +1,12 @@
 # What's new
 
+## Unreleased
+
+- Profession plans: choose the crafts you would rather level with, such as bags. Right-click a recipe, or press
+  **Choose crafts** in the plan. The plan uses them for as long as you say, and shows how the number of crafts and the
+  cost compare with the usual route. **Prefer bags** picks the ordinary bags for a tailor in one click. A star marks a
+  preferred recipe in the list, and **Use the usual route** turns your choices off without forgetting them.
+
 ## 1.82.1
 
 - Trainers: the app no longer sends a character to a trainer who will turn them away. An Artisan trainer has nothing

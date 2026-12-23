@@ -107,7 +107,7 @@
   "tab_market.py::MarketTab.item_where": {"BLE001": 1},
   "tab_market.py::MarketTab.questie_db": {"BLE001": 1},
   "tab_market.py::MarketTab.source_lines": {"BLE001": 1},
-  "tab_professions.py::PlanSteps.run": {"PLR0912": 19, "PLR0915": 64},
+  "tab_professions.py::PlanSteps.run": {"PLR0912": 19, "PLR0915": 60},
   "tab_professions.py::PlanSteps.supplies": {"PLR0912": 13, "PLR0915": 62},
   "tab_professions.py::ProfessionsTab.open_plan": {"PLR0915": 53},
   "tab_professions.py::ProfessionsTab.show_recipes": {"PLR0912": 18, "PLR0915": 57},

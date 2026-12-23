@@ -14,6 +14,7 @@ from functools import partial
 from tkinter import ttk
 import ownfiles
 import weblinks
+from forever_ui.preferred_crafts import PreferredCrafts
 
 
 class ProfessionsTab:
@@ -22,6 +23,7 @@ class ProfessionsTab:
     def __init__(self, app, notebook):
         self.app = app
         self.notebook = notebook
+        self.preferred = PreferredCrafts(self, coin)
 
     def bind_navigation(self, nav):
         self.SKILL_UP = {0: "always gives a skill point", 1: "usually gives a skill point",
@@ -29,7 +31,7 @@ class ProfessionsTab:
 
         nav.on_click(self.recipe_tab, self.open_recipe)
         self.prof_tab.context_menu()
-        self.recipe_tab.context_menu()
+        self.recipe_tab.context_menu(lambda iid: self.preferred.menu(*self.recipe_rows[iid]))
         nav.visit(self.prof_frame, lambda who: who and self.follow_profession(who))
         nav.empty(lambda show: show(self.prof_tab.body, None if self.app.prof_rows else "professions"))
         nav.empty(lambda show: show(self.recipe_tab.body, None if any(self.app.recipes.values()) else "recipes"))
@@ -234,10 +236,9 @@ class ProfessionsTab:
         """profession-plan.json, with its characters (saved by GUID) turned
         into the names shown; the rest is kept to be saved back untouched."""
         raw = self.raw_plans()
-        plans, plans_rest = self.app.who.by_label(raw.get("plans"))
-        reserves, reserves_rest = self.app.who.by_label(raw.get("reserves"))
-        return {"plans": plans, "reserves": reserves,
-                "_rest": {"plans": plans_rest, "reserves": reserves_rest}}
+        shown = {part: self.app.who.by_label(raw.get(part)) for part in ("plans", "reserves", "preferred")}
+        return dict({part: mine for part, (mine, _rest) in shown.items()},
+                    _rest={part: rest for part, (_mine, rest) in shown.items()})
 
     def migrate_saved(self):
         """Move roles, goals and plans saved under a name (older files) or a
@@ -272,8 +273,9 @@ class ProfessionsTab:
         plans = self.raw_plans()
         new_plans, m1 = identity.migrate(self.app.by_name, plans.get("plans"))
         new_res, m2 = identity.migrate(self.app.by_name, plans.get("reserves"))
-        if m1 or m2:
-            self.write_plans({"plans": new_plans, "reserves": new_res})
+        new_picks, m3 = identity.migrate(self.app.by_name, plans.get("preferred"))
+        if m1 or m2 or m3:
+            self.write_plans({"plans": new_plans, "reserves": new_res, "preferred": new_picks})
 
     def follow_profession(self, who):
         # Keep the chosen profession, including an unlearned levelling plan.
@@ -297,9 +299,8 @@ class ProfessionsTab:
     def save_plan_data(self):
         data = self.plan_data["data"]
         rest = data.get("_rest") or {}
-        return self.write_plans({
-            "plans": self.app.who.by_key(data["plans"], rest.get("plans") or {}),
-            "reserves": self.app.who.by_key(data["reserves"], rest.get("reserves") or {})})
+        return self.write_plans({part: self.app.who.by_key(data[part], rest.get(part) or {})
+                                 for part in ("plans", "reserves", "preferred")})
 
     def plan_target(self, who, prof):
         """Where the plan stops: what was set, else the current cap, else 75."""
@@ -309,12 +310,16 @@ class ProfessionsTab:
         rank, top = self.app.prof_rows.get(who, {}).get(prof, (0, 0))
         return top if top and top > rank else (300 if rank else 75)
 
-    def plan_route(self, who, prof, target=None):
+    def plan_route(self, who, prof, target=None, *, usual=False):
+        """The route with the character's preferred crafts in it, or the guide's own when `usual`."""
         key = profplan.route_key(prof)
         if not key:
             return None
         cls = (self.app.by_name.get(who) or {}).get("class")
-        return profplan.Route(key, to=target or self.plan_target(who, prof), cls=cls)
+        route = profplan.Route(key, to=target or self.plan_target(who, prof), cls=cls)
+        if not usual:
+            self.preferred.apply(route, who, prof)
+        return route
 
     def plan_holdings(self):
         return profplan.Holdings(self.app.items)
@@ -373,9 +378,13 @@ class ProfessionsTab:
                     self.plan_recipe_ids.setdefault(recipe["name"].lower(), recipe["item"])
         return plan_prices
 
+    def _work_out(self, who, holdings, start, reserves, route):
+        route.vendors(self.plan_holdings_ids, self.app.vendor_ids,
+                      lambda item: self.app.panel.item_sources(item).get("vendors"))
+        return profplan.plan(route, who, holdings, start, reserves)
+
     def open_plan(self, who=None, prof=None, again=False):
-        who = who or self.plan_who.get()
-        prof = prof or self.plan_prof.get()
+        who, prof = who or self.plan_who.get(), prof or self.plan_prof.get()
         if not who or not prof:
             return
         route = self.plan_route(who, prof)
@@ -395,8 +404,8 @@ class ProfessionsTab:
         rank, top = self.app.prof_rows.get(who, {}).get(prof, (0, 0))
         level = (self.app.by_name.get(who) or {}).get("level")
         start = max(rank, 1)
-        route.vendors(self.plan_holdings_ids, self.app.vendor_ids, lambda item: self.app.panel.item_sources(item).get("vendors"))
-        result = profplan.plan(route, who, holdings, start, reserves)
+        work_out = partial(self._work_out, who, holdings, start, reserves)
+        result = work_out(route)
         parts = [("%s - %s\n" % (who, prof), "sub")]
 
         places, origin = self.app.routes.nearby(who)
@@ -410,6 +419,8 @@ class ProfessionsTab:
 
         # Plan status next to what the game shows.
         self._plan_status(parts, who, prof, rank, top, start, route)
+        self.preferred.section(parts, who, prof, result, lambda other: PlanSteps(self).totals(
+            work_out(other), who, top, level, plan_prices))
         if prof == "Enchanting":
             self._disenchant(parts, who, reserves, result["steps"])
 
@@ -506,7 +517,7 @@ class ProfessionsTab:
                 ("-" if bought else "(reagents not recorded)")
             bought_text = ", ".join(bought) or "-"
             self.recipe_rows[self.recipe_tab.add(
-                (r["name"] + made, r["category"] or "-",
+                (self.preferred.star(who, prof, r) + r["name"] + made, r["category"] or "-",
                  DIFFICULTY.get(colour, "?"),
                  capacity,
                  gathered_text, bought_text, cost_text),
@@ -766,14 +777,25 @@ class PlanSteps:
     def __init__(self, tab):
         self.tab = tab
 
-    def run(self, parts, result, top, level, data):
-        self.parts = parts
+    def price_up(self, result, who, top, level, data):
         self.level = level
         self.data = data
-        self.route, start, self.who = result["route"], result["start"], result["who"]
-        gates = profplan.training(start, self.route.target, top, self.level)
+        self.route, self.who = result["route"], who
+        gates = profplan.training(result["start"], self.route.target, top, self.level)
         known = [r.get("name") for r in (self.tab.app.recipes.get(self.who, {}).get(self.route.name) or {}).get("recipes", ())]
         self.estimate = skillup.estimate(result, gates, self.data, self.tab.plan_holdings_ids, self.tab.app.vendor_prices, self.tab.app.market, known)
+        return gates
+
+    def totals(self, result, *facts):
+        """(crafts, cost or None when a price is missing) for a whole plan."""
+        self.price_up(result, *facts)
+        return (sum(row["count"] for row in result["steps"] if row["entry"]["kind"] == "step"),
+                None if self.estimate["partial"] else self.estimate["total"])
+
+    def run(self, parts, result, top, level, data):
+        self.parts = parts
+        start = result["start"]
+        gates = self.price_up(result, result["who"], top, level, data)
 
         if self.estimate["points"]:
             incomplete = self.estimate["partial"]

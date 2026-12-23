@@ -26,6 +26,7 @@ import os
 from collections import Counter, defaultdict
 
 import profroutes as R
+from forever_altstatus.professions import preferred
 
 PLACES = ("bags", "bank", "mail")
 PLAN_FILE = "profession-plan.json"
@@ -100,10 +101,33 @@ class Route:
         side = [self._entry(e) for e in data.get("extras", [])] if extras else []
         side = [e for e in side if e["skill"] <= self.target
                 and (not cls or not e.get("classes") or cls in e["classes"])]
+        self._lay_out(kept, side)
+
+    def _lay_out(self, kept, side):
         self.plan = [e for e in side if kept and e["skill"] <= kept[0]["from"]]
         for s in kept:
             self.plan.append(s)
             self.plan += [e for e in side if s["from"] < e["skill"] <= s["to"]]
+
+    def pick(self, craft, reagents, makes, yields, **facts):
+        """A preferred craft in this route's own terms. Reagents are by name."""
+        return preferred.Pick(self._entry({"craft": craft, "reagents": reagents, "makes": makes, "yields": yields,
+                                           "source": "Your choice, %s. The number of crafts is an estimate."
+                                                     % preferred.LABEL[facts["until"]]}), **facts)
+
+    def prefer(self, picks, start):
+        """Put the picks in place of the guide's steps from `start` on. Returns those that found a place."""
+        steps = [e for e in self.plan if e["kind"] != "extra"]
+        new = preferred.rework(steps, picks, start)
+        used = [p for p in picks if any(e.get("pick") is p for e in new)]
+        if used:
+            # Later steps may still need what a replaced step would have left over.
+            wanted = {key for e in new for key in e["reagents"]}
+            for e in steps:
+                if e["makes"] in wanted - self.make.keys() - self.bought:
+                    self.make[e["makes"]] = {"reagents": e["reagents"], "yields": e["yields"], "split": False}
+            self._lay_out(new, [e for e in self.plan if e["kind"] == "extra"])
+        return used
 
     def _k(self, name):
         key = name.lower()
@@ -613,10 +637,12 @@ def reserve_effect(route_for, holdings, reserves, ranks):
 # --------------------------------------------------------------------------
 def load_plans(folder):
     """-> {"reserves": {who: {item: n}}, "plans": {who: {profession:
-    {"status", "target", "history": [[date, status], ...]}}}}"""
+    {"status", "target", "history": [[date, status], ...]}}}, "preferred":
+    {who: {profession: {"crafts": {spell: "orange", "yellow" or "grey"}, "usual": bool}}}}"""
     data = safefile.load(os.path.join(folder, PLAN_FILE))
     data.setdefault("reserves", {})
     data.setdefault("plans", {})
+    data.setdefault("preferred", {})
     return data
 
 
@@ -627,6 +653,9 @@ def save_plans(folder, data):
                      for w, r in data.get("reserves", {}).items() if any(r.values())},
         "plans": {w: p for w, p in data.get("plans", {}).items() if p},
     }
+    chosen = {w: {prof: c for prof, c in p.items() if c.get("crafts")} for w, p in data.get("preferred", {}).items()}
+    if any(chosen.values()):
+        clean["preferred"] = {w: p for w, p in chosen.items() if p}
     path = os.path.join(folder, PLAN_FILE)
     return safefile.write_json(path, clean)
 

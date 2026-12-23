@@ -116,6 +116,9 @@ TOPICS = {
             ("Choose who to plan for", "show", "who.button", "At the top of the window. Then pick a profession on this page."),
             ("Make a levelling plan", "show", "professions.show_plan",
              "Press this once both are chosen. It counts what your other characters can send."),
+            ("Level by making bags, or anything else", "call", "professions.preferred.open_picked",
+             "Choose the crafts you prefer, and the plan uses them while they give skill points. "
+             "You can also right-click a recipe."),
             ("See what is worth making", "view", "Crafting profit", "Opens the Market tab.")))},
     "Reputation & skills": {"": Topic(
         "Each character's standing with every faction, and their weapon skills.", (
