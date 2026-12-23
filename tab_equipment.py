@@ -1,4 +1,4 @@
-"""Equipment controls and actions for one Forever Alt Status window."""
+"""The Equipment tab: what a character wears, and the upgrades for it."""
 import panelpages
 from alerts import STALE_SECONDS
 import background

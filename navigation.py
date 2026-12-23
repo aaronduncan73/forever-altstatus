@@ -1,4 +1,4 @@
-"""Navigation controls and actions for one Forever Alt Status window."""
+"""What happens when a tab is visited, and what an empty one says."""
 import theme
 import tkinter as tk
 

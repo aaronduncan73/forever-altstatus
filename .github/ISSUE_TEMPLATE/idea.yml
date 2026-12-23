@@ -1,0 +1,15 @@
+name: An idea
+description: Something the program could do, or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What would you like to do?
+      description: What you are trying to find out or decide in the game. That often helps more than how it should look.
+    validations:
+      required: true
+  - type: textarea
+    id: now
+    attributes:
+      label: How do you do it now?

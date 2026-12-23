@@ -1,4 +1,4 @@
-"""Professions controls and actions for one Forever Alt Status window."""
+"""The Professions tab: ranks, recipes and the levelling plan."""
 import altdata
 from altdata import coin, money
 from forever_altstatus.facts import DIFFICULTY

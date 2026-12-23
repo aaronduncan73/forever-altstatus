@@ -136,8 +136,8 @@ off](docs/internet-and-files.md#internet).
 
 ## Running from source
 
-For anyone who wants to change the code. It needs **Python 3.12**. [How to set it up, and what each file
-is](docs/source.md). [MAINTAINABILITY.md](MAINTAINABILITY.md) describes how the code is organised.
+It needs **Python 3.12**. [How to set it up](docs/source.md). To change the code, start with
+[Working on Forever Alt Status](CONTRIBUTING.md).
 
 ## Licence
 

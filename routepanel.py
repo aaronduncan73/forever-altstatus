@@ -1,4 +1,4 @@
-"""Window actions for RoutePanel."""
+"""What next? and the levelling route in the details panel."""
 import whereabouts
 import instanceref
 import legacy

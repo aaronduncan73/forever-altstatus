@@ -1,4 +1,4 @@
-"""Zones controls and actions for one Forever Alt Status window."""
+"""The Zones tab: where to quest, and the plans made from there."""
 import background
 import errlog
 import fastguide

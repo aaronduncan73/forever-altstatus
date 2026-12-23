@@ -1,4 +1,4 @@
-"""Bags controls and actions for one Forever Alt Status window."""
+"""The Bags & Mail tab."""
 import errlog
 import inventoryfacts
 import macos

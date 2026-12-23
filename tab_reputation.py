@@ -1,4 +1,4 @@
-"""Reputation controls and actions for one Forever Alt Status window."""
+"""The Reputation & skills tab."""
 import voidquest
 from forever_altstatus.facts import SKILL_NAMES, SKILL_ORDER
 import theme

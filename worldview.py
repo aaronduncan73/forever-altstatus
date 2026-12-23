@@ -1,4 +1,4 @@
-"""Map visits with private callback state."""
+"""The world map's page. Each visit keeps its own callbacks."""
 import panelpages
 import errlog
 import gamemaps

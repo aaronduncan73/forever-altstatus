@@ -1,4 +1,4 @@
-"""Characters controls and actions for one Forever Alt Status window."""
+"""The Characters tab: the list of everyone, and the alerts above it."""
 import accounts
 import charread
 import companion

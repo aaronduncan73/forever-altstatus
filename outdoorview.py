@@ -1,4 +1,4 @@
-"""Map visits with private callback state."""
+"""The zone map's page. Each visit keeps its own callbacks."""
 from dataclasses import replace
 from pathlib import Path
 import errlog

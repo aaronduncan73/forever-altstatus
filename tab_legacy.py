@@ -1,4 +1,4 @@
-"""Legacy controls and actions for one Forever Alt Status window."""
+"""The Legacy tab: account challenges and the quickest points next."""
 from panelpages import Page
 import accounts
 import altdata

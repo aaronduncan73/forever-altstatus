@@ -1,4 +1,4 @@
-"""Items controls and actions for one Forever Alt Status window."""
+"""The Items tab: everything everyone holds."""
 import panelpages
 import weblinks
 import altdata

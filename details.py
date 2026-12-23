@@ -1,4 +1,4 @@
-"""Details controls and actions for one Forever Alt Status window."""
+"""Text, links and pictures for the pages of the details panel."""
 from functools import partial
 
 import errlog

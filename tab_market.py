@@ -1,4 +1,4 @@
-"""Market controls and actions for one Forever Alt Status window."""
+"""The Market tab: what to craft, sell or buy."""
 import altdata
 from forever_altstatus.market import prices as market_prices
 import errlog

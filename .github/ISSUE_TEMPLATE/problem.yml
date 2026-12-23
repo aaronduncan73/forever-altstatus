@@ -1,0 +1,22 @@
+name: Something doesn't work
+description: A fault in the window, the command line or the companion addon
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you saw, and what you expected. A picture helps. Hide names you'd rather not share.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Diagnostic report
+      description: From Help > Diagnostic report. It leaves out your folders and your account, character and realm names.
+      render: text
+  - type: dropdown
+    id: system
+    attributes:
+      label: Where do you run it?
+      options: [Windows (installer), Windows (portable), Mac app, From source]

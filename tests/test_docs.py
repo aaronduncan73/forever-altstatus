@@ -4,7 +4,8 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = [ROOT/name for name in ("README.md", "README-mac.md", "README-windows.md", "MAINTAINABILITY.md")] \
+PAGES = [ROOT/name for name in ("README.md", "README-mac.md", "README-windows.md", "MAINTAINABILITY.md",
+                                    "CONTRIBUTING.md")] \
     + sorted((ROOT/"docs").glob("*.md"))
 
 
@@ -44,6 +45,15 @@ class Pages(unittest.TestCase):
                 reached.add(page)
                 todo.extend(target for _, target, _ in links(page) if target.suffix == ".md")
         self.assertLessEqual(set((ROOT/"docs").glob("*.md")), reached)
+
+    def test_every_module_is_described(self):
+        listed = set(re.findall(r"^\| `([^`]+\.py)` \|", (ROOT/"docs/files.md").read_text(encoding="utf-8"), re.M))
+        ours = {path.name for path in ROOT.glob("*.py")}
+        for package in ("forever_altstatus", "forever_ui", "tools"):
+            ours |= {path.relative_to(ROOT/package).as_posix() for path in (ROOT/package).rglob("*.py")
+                     if path.name != "__init__.py"}
+        self.assertEqual(ours - listed, set(), "Add these to docs/files.md")
+        self.assertEqual(listed - ours, set(), "docs/files.md lists files that have gone")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Window actions for DetailsPanel."""
+"""The panel beside the tabs: opening pages, Back, items, quests and characters."""
 from panelpages import Page
 from forever_altstatus.market import prices as market_prices
 import errlog
