@@ -173,8 +173,8 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   A criterion can still take a long time. Character hints use visible alts.
   Follow a link, then use Back or Alt+Left to return.
 - **Characters**: level, XP and XP to the next level, rested (stored, estimated now, and how
-  long until it is full), gold, played, where they're parked, in class colours. An **alerts**
-  strip on top lists mail running out within 3 days, bags with 3 or fewer free slots, a
+  long until it is full), gold, played, where they're parked, in class colours. The **alerts**
+  strip on top is for the character you pick, and the Alerts column has everyone's. It lists mail running out within 3 days, bags with 3 or fewer free slots, a
   profession rank ready to learn (with the nearest trainer who teaches it, or for
   Cooking, First Aid and Fishing the book's vendors and auction price, or the quest),
   class spells ready to train, and full rested XP. Click a character for a summary in the

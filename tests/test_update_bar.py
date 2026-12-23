@@ -107,7 +107,12 @@ class UpdateBarTests(unittest.TestCase):
                  [("Update now", Mock()), ("Not now", Mock()), ("Skip this version", Mock())],
                  link=("What's new", Mock()))
         root.update()
-        app = bar.grid_slaves(row=bar.APP)[0]
+        app = bar.grid_slaves(row=bar.APP, column=0)[0]
+        self.assertFalse(addon.winfo_ismapped())       # one row until the rest is asked for
+        self.assertEqual(bar.more.cget("text"), "2 notices")
+        bar.toggle()
+        root.update()
+        self.assertEqual(bar.more.cget("text"), "Show less")
         self.assertLessEqual(app.winfo_y() + app.winfo_height(), addon.winfo_y())
         for row in (app, addon):
             label = row.grid_slaves(column=0)[0]

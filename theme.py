@@ -25,7 +25,8 @@ HEAD_ACTIVE = "#332d24"
 BORDER = "#3a342c"
 TEXT = "#ece6d8"
 DIM = "#9d958a"
-FAINT = "#5e584f"
+FAINT = "#8f877b"          # hints: still 4.5 to 1 on every plain background
+CHART_BAR = "#5e584f"     # drawn shapes behind a line, never text
 GOLD = "#ffd100"          # headings, the selected tab, accents
 LINK = "#6fb6ff"
 GOOD = "#3fd04a"
@@ -40,7 +41,7 @@ ICON_BG = "#0d0c0a"       # behind item icons
 BUTTON = ("#453b2b", "#a08a5c", "#fff6e0", "#5c4f39")
 MAIN_BUTTON = ("#5f4808", GOLD, "#fff1b0", "#7d600e")       # the page's main action
 MAP_BUTTON = ("#22405a", "#6fabd8", "#e6f3ff", "#2f5678")   # opens or enlarges a map
-BUTTON_OFF = "#7a7265"    # text of a button that can't be used now
+BUTTON_OFF = "#8a8276"    # text of a button that can't be used now
 MAP_PICTURE = "altstatus-map"
 
 # Item quality (poor .. heirloom), as the game draws item names.
@@ -48,6 +49,7 @@ QUALITY = {0: "#9d9d9d", 1: "#ffffff", 2: "#1eff00", 3: "#0070dd", 4: "#a335ee",
            5: "#ff8000", 6: "#e6cc80", 7: "#00ccff"}
 # Rare blue is hard to read on near-black; the tooltip shade is used instead.
 QUALITY[3] = "#3b9dff"
+QUALITY[4] = "#b566f2"    # and so is epic purple
 
 # Class colours, as in the game's raid frames and chat.
 CLASS = {"Warrior": "#c69b6d", "Paladin": "#f48cba", "Hunter": "#aad372",
@@ -58,7 +60,7 @@ CLASS = {"Warrior": "#c69b6d", "Paladin": "#f48cba", "Hunter": "#aad372",
 CLASS["Shaman"] = "#2f8fff"     # the game's shaman blue is too dark here
 
 # Trade skill difficulty: orange, yellow, green, grey, as the game shows it.
-DIFFICULTY = {0: "#ff8040", 1: "#ffff00", 2: "#40bf40", 3: "#808080"}
+DIFFICULTY = {0: "#ff8040", 1: "#ffff00", 2: "#40bf40", 3: "#8a8a8a"}
 
 # Coin colours for money.
 COIN = {"g": "#ffd100", "s": "#c7c7cf", "c": "#c8602c"}
@@ -109,6 +111,7 @@ def set_size(root, size):
             pass
     ttk.Style(root).configure("Treeview", rowheight=row_height())
     draw_map_picture(root)
+    draw_ticks(root)
 
 
 def draw_map_picture(root):
@@ -129,6 +132,53 @@ def draw_map_picture(root):
     data = io.BytesIO()
     picture.resize((round(height * 7 / 6), height), Image.LANCZOS).save(data, "PNG")
     root.tk.call("image", "create", "photo", MAP_PICTURE, "-data", base64.b64encode(data.getvalue()))
+
+
+TICKS = {   # picture: (border, box, tick or None)
+    "altstatus-box": ("#a08a5c", PANEL, None),
+    "altstatus-box-over": (GOLD, HEAD_ACTIVE, None),
+    "altstatus-box-off": (BORDER, BG, None),
+    "altstatus-tick": ("#a08a5c", PANEL, GOLD),
+    "altstatus-tick-over": (GOLD, HEAD_ACTIVE, GOLD),
+    "altstatus-tick-off": (BORDER, BG, BUTTON_OFF),
+}
+
+
+def draw_ticks(root):
+    """Draw the tick boxes at the current text size, keeping their names. The built-in ones
+    show a cross for on, which reads as off."""
+    import base64
+    import io
+    from PIL import Image, ImageDraw
+    import tkinter.font as tkfont
+    side = max(11, round(tkfont.nametofont("TkDefaultFont", root).metrics("ascent") * 1.05))
+    for name, (edge, back, tick) in TICKS.items():
+        picture = Image.new("RGBA", (60, 48))       # the spare width is the gap before the label
+        draw = ImageDraw.Draw(picture)
+        draw.rectangle((1, 1, 46, 46), fill=back, outline=edge, width=4)
+        if tick:
+            draw.line([(11, 25), (20, 34), (37, 13)], fill=tick, width=7, joint="curve")
+        data = io.BytesIO()
+        picture.resize((round(side * 60 / 48), side), Image.LANCZOS).save(data, "PNG")
+        root.tk.call("image", "create", "photo", name, "-data", base64.b64encode(data.getvalue()))
+
+
+def style_ticks(root, style):
+    draw_ticks(root)
+    if "Tick.indicator" not in style.element_names():
+        style.element_create("Tick.indicator", "image", "altstatus-box",
+                             ("disabled", "selected", "!alternate", "altstatus-tick-off"),
+                             ("disabled", "altstatus-box-off"),
+                             ("selected", "!alternate", "active", "altstatus-tick-over"),
+                             ("selected", "!alternate", "focus", "altstatus-tick-over"),
+                             ("selected", "!alternate", "altstatus-tick"),
+                             ("active", "altstatus-box-over"), ("focus", "altstatus-box-over"))
+    style.layout("TCheckbutton", [("Checkbutton.padding", {"sticky": "nswe", "children": [
+        ("Tick.indicator", {"side": "left", "sticky": ""}),
+        ("Checkbutton.focus", {"side": "left", "sticky": "w", "children": [
+            ("Checkbutton.label", {"sticky": "nswe"})]})]})])
+    style.configure("TCheckbutton", background=BG, foreground=TEXT)
+    style.map("TCheckbutton", background=[("active", BG)], foreground=[("disabled", BUTTON_OFF)])
 
 
 def map_picture(widget):
@@ -244,11 +294,7 @@ def apply(root, size=None):
                   bordercolor=[("focus", GOLD), ("hover", HEAD_ACTIVE)],
                   background=[("active", HEAD_ACTIVE)])
 
-    style.configure("TCheckbutton", background=BG, foreground=TEXT,
-                    indicatorbackground=PANEL, indicatorforeground=GOLD,
-                    indicatorcolor=PANEL, upperbordercolor=BORDER, lowerbordercolor=BORDER)
-    style.map("TCheckbutton", background=[("active", BG)],
-              indicatorcolor=[("selected", GOLD), ("pressed", HEAD)])
+    style_ticks(root, style)
 
     style.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(8, 6, 8, 0))
     style.configure("TNotebook.Tab", background=HEAD, foreground=DIM, padding=(16, 6),

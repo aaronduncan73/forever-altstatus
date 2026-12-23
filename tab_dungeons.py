@@ -104,6 +104,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.level_filter.pack(anchor="w")
         self.dungeon_tab = self.app.Table("Dungeons", ("Dungeon", "Levels", "Fit"), (170, 55, 82),
                             set(), parent=dj_index, stretch=("Dungeon",))
+        self.dungeon_tab.full_names(self.app.tooltip)
         self.dungeon_tab.minimums(Fit="99 can enter")
         self.dungeon_tab.frame.pack(fill="both", expand=True)
 
@@ -111,6 +112,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.dj_up = self.app.Table("Upgrades", ("Item", "Source", "Character", "Gain", "When"),
                       (170, 145, 95, 55, 100), {"Gain"}, parent=self.dj_pages,
                       stretch=("Item", "Source"))
+        self.dj_up.full_names(self.app.tooltip)
         self.dj_pages.add(self.dj_up.frame, text="Upgrades")
         self.dj_up.minimums(Gain="+123.4")
         self.dj_up.footer.pack_forget()
@@ -199,6 +201,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         dj_boss_split.pack(fill="both", expand=True)
         self.dj_boss_tab = self.app.Table("Bosses", ("#", "Boss", "Level"), (30, 190, 50), {"#", "Level"},
                             parent=dj_boss_split, stretch=("Boss",))
+        self.dj_boss_tab.full_names(self.app.tooltip)
         self.dj_boss_tab.footer.pack_forget()
         dj_boss_split.add(self.dj_boss_tab.frame, weight=1)
         self.dj_loot_box = ttk.Frame(dj_boss_split)
@@ -234,6 +237,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.dj_quest_tab = self.app.Table("Dungeon quests", ("Quest", "Level", "Side", "Status"),
                              (230, 55, 70, 220), {"Level"}, parent=dj_quest_split,
                              stretch=("Quest", "Status"))
+        self.dj_quest_tab.full_names(self.app.tooltip)
         self.dj_quest_tab.footer.pack_forget()
         dj_quest_split.add(self.dj_quest_tab.frame, weight=2)
         dj_quest_box, self.dj_quest_text = self.dj_text(dj_quest_split)

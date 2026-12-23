@@ -60,25 +60,55 @@ def wrap_controls(bar, *groups):
 
 
 class UpdateBar(ttk.Frame):
-    """One toolbar neighbour. Each update owns only its numbered row."""
+    """One toolbar neighbour. Each update owns only its slot. The most important notice takes
+    one row, and a link opens the others and their longer explanations."""
 
-    APP, ADDON, REQUIRED, DAMAGED = range(4)
+    DAMAGED, APP, ADDON, REQUIRED = range(4)        # most important first
 
     def __init__(self, root, toolbar):
         super().__init__(root)
         self.toolbar = toolbar
         self.columnconfigure(0, weight=1)
+        self.notices = {}           # slot: (row, its hint or None)
+        self.expanded = False
+        self.more = clickable(self, "", self.toggle)
+
+    def toggle(self):
+        self.expanded = not self.expanded
+        self.arrange()
 
     def clear(self, slot):
-        for row in self.grid_slaves(row=slot):
-            row.destroy()
-        if not self.grid_slaves():
+        if slot in self.notices:
+            self.notices.pop(slot)[0].destroy()
+        self.arrange()
+
+    def arrange(self):
+        if not self.notices:
+            self.expanded = False
             self.pack_forget()
+            return
+        first = min(self.notices)
+        for slot, (row, hint) in self.notices.items():
+            if self.expanded or slot == first:
+                row.grid(row=slot, column=0, sticky="ew", pady=(4, 0))
+            else:
+                row.grid_remove()
+            if hint:
+                (hint.grid if self.expanded else hint.grid_remove)()
+        others = len(self.notices) - 1
+        if others or self.notices[first][1]:
+            self.more.configure(text="Show less" if self.expanded else
+                                "%d notices" % (others + 1) if others else "Details")
+            self.more.grid(row=first, column=1, sticky="ne", padx=(12, 0), pady=(8, 0))
+        else:
+            self.more.grid_remove()
+        if not self.winfo_manager():
+            self.pack(fill="x", padx=12, pady=(2, 0), after=self.toolbar)
 
     def show(self, slot, message, actions, *, colour=theme.GOLD, link=None, hint=None):
-        self.clear(slot)
+        if slot in self.notices:
+            self.notices.pop(slot)[0].destroy()
         row = ttk.Frame(self)
-        row.grid(row=slot, column=0, sticky="ew", pady=(4, 0))
         row.columnconfigure(0, weight=1)
 
         def label(text, foreground, line, span):
@@ -87,6 +117,7 @@ class UpdateBar(ttk.Frame):
             widget = ttk.Label(row, text=text, foreground=foreground, width=1)
             widget.grid(row=line, column=0, columnspan=span, sticky="ew")
             widget.bind("<Configure>", lambda e: widget.configure(wraplength=max(1, e.width - 4)))
+            return widget
 
         controls = ttk.Frame(row)
         controls.grid(row=0, column=1, sticky="e")
@@ -94,15 +125,17 @@ class UpdateBar(ttk.Frame):
         for title, command in actions:
             ttk.Button(controls, text=title, width=0, command=command).pack(side="left", padx=(8, 0))
         if link:
-            title, command = link
-            more = ttk.Label(controls, text=title, foreground=theme.LINK, cursor="hand2", takefocus=True)
-            more.pack(side="left", padx=(12, 0))
-            for event in ("<Button-1>", "<Return>", "<space>"):
-                more.bind(event, lambda _e: command())
-        if hint:
-            label(hint, theme.DIM, 1, 2)
-        if not self.winfo_manager():
-            self.pack(fill="x", padx=12, pady=(2, 0), after=self.toolbar)
+            clickable(controls, *link).pack(side="left", padx=(12, 0))
+        self.notices[slot] = row, label(hint, theme.DIM, 1, 2) if hint else None
+        self.arrange()
+
+
+def clickable(parent, title, command):
+    """A link that also works from the keyboard."""
+    label = ttk.Label(parent, text=title, foreground=theme.LINK, cursor="hand2", takefocus=True)
+    for event in ("<Button-1>", "<Return>", "<space>"):
+        label.bind(event, lambda _e: command())
+    return label
 
 
 class Table:
@@ -157,6 +190,7 @@ class Table:
         self.tree.bind("<Motion>", self._on_motion, add="+")
         self.tree.bind("<Control-c>", lambda e: self.copy_selected(), add="+")
         self.tree.bind("<Leave>", self._on_leave, add="+")
+        self.tree.bind("<Map>", lambda _e: self.unshared and self.share(), add="+")
 
         self.set_columns(columns, widths, right_aligned)
 
@@ -172,21 +206,75 @@ class Table:
         self.columns = columns
         self.heading_labels = {}
         self.samples = {}
+        self.natural = {}               # column: its width before any spare is shared
         self.fit_content = False
         self.tree.configure(columns=columns)
         for column, width in zip(columns, widths):
             self.tree.heading(column, text=column,
                               anchor="e" if column in right_aligned else "w",
                               command=lambda c=column: self.sort(c))
-            stretchy = (column in self.stretch) if self.stretch \
-                else (column == columns[0])
+            # Spare width goes to the named text columns, or else to every column, so that
+            # a name never sits far from its numbers.
+            stretchy = not self.stretch or column in self.stretch
             # Never narrower than the heading itself, sort arrow included.
-            width = max(width, self._heading_width(column + " \u25b2"))
+            least = max(width, self._heading_width(column + " \u25b2"))
+            width = self.natural[column] = max(least, round(width * theme.SIZE / 9))
             self.tree.column(column, width=width, stretch=stretchy,
-                             minwidth=min(width, 40),
+                             minwidth=self._narrowest(column),
                              anchor="e" if column in right_aligned else "w")
         if self.last_sort not in columns:
             self.last_sort = None
+        self.share()
+
+    def _narrowest(self, column):
+        """How far a shortage may narrow a column. Names give up least, headings stay whole."""
+        if self.stretch:
+            return 40
+        if column == self.columns[0]:
+            return round(min(self.natural[column] * 0.9, 150 * theme.SIZE / 9))
+        return max(self._heading_width(column + " \u25b2"), round(self.natural[column] * 0.6))
+
+    def share(self, _event=None):
+        """Fit the columns to the table: spare width is shared out equally, and a shortage
+        comes off the columns that can give it up."""
+        room = self.tree.winfo_width() - 2
+        self.unshared = room < 50 or self.fit_content
+        if self.unshared:
+            return
+        shown = self.tree.cget("displaycolumns")
+        columns = self.columns if shown in ("#all", ("#all",)) else shown
+        if "tree" in str(self.tree.cget("show")):
+            room -= self.tree.column("#0", "width")
+        spare = room - sum(self.natural[c] for c in columns)
+        elastic = [c for c in columns if not self.stretch or c in self.stretch]
+        give = {c: 1 if spare > 0 else max(0, self.natural[c] - self.tree.column(c, "minwidth")) for c in elastic}
+        spare = max(spare, -sum(give.values())) if spare < 0 else spare
+        for c in columns:
+            part = spare * give.get(c, 0) / (sum(give.values()) or 1)
+            self.tree.column(c, width=int(self.natural[c] + part))
+
+    def full_names(self, tooltip):
+        """Show the whole text of a cell that is cut short, while the mouse is over it."""
+        over = [None]
+
+        def moved(event):
+            cell = self.tree.identify_row(event.y), self.tree.identify_column(event.x)
+            if cell == over[0]:
+                return
+            over[0] = cell
+            tooltip.hide()
+            if not all(cell) or cell[1] == "#0" or self.tree.identify_region(event.x, event.y) != "cell":
+                return
+            text = str(self.tree.set(*cell))
+            if int(self.tree.tk.call("font", "measure", theme.font(), text)) + 8 > self.tree.column(cell[1], "width"):
+                tooltip.show(event, [text])
+
+        def left(_event):
+            over[0] = None
+            tooltip.hide()
+        self.tree.bind("<Motion>", moved, add="+")
+        self.tree.bind("<Leave>", left, add="+")
+        self.tree.bind("<ButtonPress>", left, add="+")
 
     def clear(self):
         self.tree.delete(*self.tree.get_children(""))
@@ -249,7 +337,7 @@ class Table:
         excess = sum(widths.values()) - self.tree.winfo_width() + 2
         if excess <= 0:
             return False
-        adjustable = columns if self.fit_content else self.stretch or columns[:1]
+        adjustable = columns if self.fit_content else self.stretch or columns
         spare = {c: max(0, widths[c] - self._floor(c)) for c in adjustable if c in widths}
         remaining = sum(spare.values())
         if not remaining:
@@ -282,11 +370,20 @@ class Table:
             header = self._heading_width(label + " ▲")
             value = int(self.tree.tk.call("font", "measure", theme.font(), sample)) + 14
             width = max(header, value)
+            self.natural[column] = width
             self.tree.column(column, minwidth=width, width=width)
 
     def rescale(self, factor):
         """Widen or narrow every column for a new text size."""
         self.minimums(**self.samples)
+        if not self.fit_content:
+            for column in self.columns:
+                if column not in self.samples:
+                    heading = self._heading_width(column + " \u25b2")
+                    self.natural[column] = max(round(self.natural[column] * factor), heading)
+                    self.tree.column(column, minwidth=self._narrowest(column))
+            self.share()
+            return
         for column in self.columns:
             try:
                 if column in self.samples:

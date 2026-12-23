@@ -45,6 +45,7 @@ class ItemsTab:
         self.items_tab = self.app.Table("Items", ("Item", "Character", "Where", "Count", "Each", "Value",
                                     "Last seen", "Days left"),
                           (270, 120, 70, 70, 110, 110, 118, 80), {"Count", "Each", "Value", "Last seen", "Days left"})
+        self.items_tab.full_names(self.app.tooltip)
         self.items_tab.tree.tag_configure("expiring", foreground=theme.BAD)
         self.app.add_help(self.items_tab.frame, None,
                  "Every stack in bags, bank and mail (bank only where that character has "

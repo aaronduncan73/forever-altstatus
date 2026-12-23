@@ -1,5 +1,16 @@
 # What's new
 
+## Unreleased
+
+- Ticked boxes now show a tick instead of a cross.
+- Upgrades: "Within gear horizon" is now "Now" when the character can already wear the item, or the level they need.
+- Characters: the alerts above the table are for the character you pick. The Alerts column still has everyone's.
+- Wide windows: spare width is shared between a table's columns, so numbers sit closer to the names they belong to.
+- Hints, greyed-out buttons and epic item names are easier to read.
+- Notices at the top of the window take one row. Click "2 notices" or "Details" for the rest.
+- Market chart: a key says what the line, the band and the bars are, and no label covers the last bar.
+- Hover over a name that is cut short to see all of it.
+
 ## 1.79.1
 
 - Walking directions in Ironforge follow its streets, as they already did in Stormwind. The gates, the

@@ -147,6 +147,7 @@ class ProfessionsTab:
                                        "Vendor cost"),
                            (210, 140, 70, 70, 330, 300, 85), {"Can make", "Vendor cost"},
                            parent=self.recipe_box)
+        self.recipe_tab.full_names(self.app.tooltip)
         self.recipe_tab.frame.pack(side="top", fill="both", expand=True)
         for value, colour in DIFFICULTY_FG.items():
             self.recipe_tab.tree.tag_configure("d%d" % value, foreground=colour)

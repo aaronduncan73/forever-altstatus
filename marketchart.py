@@ -56,7 +56,7 @@ class MarketChart:
         if len(days) < 1 or width < 50 or height < 50:
             return
         font = theme.font(-1)
-        left, right, top, bottom = self.app.px(70), width - self.app.px(60), self.app.px(10), height - self.app.px(22)
+        left, right, top, bottom = self.app.px(70), width - self.app.px(16), self.app.px(26), height - self.app.px(22)
         first, last = days[0][0], days[-1][0]
         span = max(1, (last - first).days)
         lo = min(d[1] for d in days)
@@ -77,7 +77,7 @@ class MarketChart:
                 x = x_of(day)
                 bar_h = (bottom - top) * 0.35 * listed / most
                 self.chart.create_rectangle(x - bar_w / 2, bottom - bar_h, x + bar_w / 2, bottom,
-                                       fill=theme.FAINT, outline="")
+                                       fill=theme.CHART_BAR, outline="")
         for price in (lo, (lo + hi) / 2, hi):
             y = y_of(price)
             self.chart.create_line(left, y, right, y, fill=theme.BORDER, dash=(2, 3))
@@ -99,8 +99,8 @@ class MarketChart:
         if span:
             self.chart.create_text(right, bottom + self.app.px(4), anchor="ne", fill=theme.DIM,
                               font=font, text=last.strftime("%d %b"))
-        self.chart.create_text(right + self.app.px(6), bottom, anchor="sw", fill=theme.DIM, font=font,
-                          text="%s listed" % format(most, ",") if most > 1 else "")
+        self.chart_key(left, font, any(d[1] != d[2] for d in days) and len(days) > 1,
+                       max((d[3] or 0) for d in days))
 
         def hover(event):
             nearest = min(days, key=lambda d: abs(x_of(d[0]) - event.x))
@@ -117,6 +117,18 @@ class MarketChart:
                               tags="hover")
         self.chart.bind("<Motion>", hover)
         self.chart.bind("<Leave>", lambda e: self.chart.delete("hover"))
+
+    def chart_key(self, x, font, ranges, most):
+        """What the line, the band and the bars are, above the chart."""
+        px, middle = self.app.px, self.app.px(11)
+        for shown, colour, tall, label in (
+                (True, theme.GOLD, 1, "Price"),
+                (ranges, theme.HEAD_ACTIVE, 5, "Lowest to highest that day"),
+                (most, theme.CHART_BAR, 5, "Number listed (most: %s)" % format(most, ","))):
+            if shown:
+                self.chart.create_rectangle(x, middle - px(tall), x + px(14), middle + px(tall), fill=colour, outline="")
+                text = self.chart.create_text(x + px(19), middle, anchor="w", fill=theme.DIM, font=font, text=label)
+                x = self.chart.bbox(text)[2] + px(18)
 
     def find_typed(self, *_):
         if self.find_wait["job"]:

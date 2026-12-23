@@ -158,6 +158,7 @@ class ZonesTab(ZoneMaps, MapRules):
                          {"Quests", "Quest XP", "Levels' worth", "Hours", "XP/hr",
                           "Upgrades", "Upgrade gain"},
                          parent=self.zone_split)
+        self.zone_tab.full_names(self.app.tooltip)
         pane = ttk.Frame(self.zone_split)
         why = ttk.Frame(pane)
         why.pack(side="top", fill="x")
@@ -169,6 +170,7 @@ class ZonesTab(ZoneMaps, MapRules):
         self.zone_quests = self.app.Table("Quests", ("Quest", "Level", "XP", "Time", "XP/hr", "Upgrade"),
                             (240, 50, 70, 70, 70, 260), {"Level", "XP", "Time", "XP/hr"},
                             parent=pane, stretch=("Quest", "Upgrade"))
+        self.zone_quests.full_names(self.app.tooltip)
         self.zone_split.add(self.zone_tab.frame, weight=3)
         self.zone_quests.frame.pack(side="top", fill="both", expand=True)
         self.zone_split.add(pane, weight=2)

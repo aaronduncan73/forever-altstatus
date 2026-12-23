@@ -193,6 +193,7 @@ class EquipmentTab(GearComparison, GearResults):
                                            "Total gain"),
                            (160, 60, 75, 62, 70), {"Upgrades", "Total gain"},
                            parent=self.upgrade_split)
+        self.places_tab.full_names(self.app.tooltip)
         self.upgrade_split.add(self._upgrade_table.frame, weight=3)
         self.upgrade_split.add(self.places_tab.frame, weight=2)
         # Pick a place and this says why it's worth going: each upgrade there,

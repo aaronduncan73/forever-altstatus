@@ -526,15 +526,18 @@ class MarketTab(MarketChart):
     def _market_columns(self, columns, view):
         crafting = view == "Crafting profit"
         above = view == "Above vendor price"
+        changed = self.market_tab.columns != columns[0] or self.market_tab.unshared
         if self.market_tab.columns != columns[0]:
             self.market_tab.set_columns(*columns)
         if crafting and ImageTk:
             self.market_tab.tree.configure(show=("tree", "headings"))
             self.market_tab.tree.heading("#0", text="Made by", anchor="w",
                                     command=lambda: self.market_tab.sort("Made by"))
-            self.market_tab.tree.column("#0", width=self.app.px(240), stretch=False, minwidth=self.app.px(80))
+            self.market_tab.tree.column("#0", width=self.app.px(170), stretch=False, minwidth=self.app.px(80))
         else:
             self.market_tab.tree.configure(show="headings")
+        if changed:
+            self.market_tab.share()
         if crafting:
             self.market_tick.pack(side="left", padx=(14, 0))
             self.market_learn_tick.pack(side="left", padx=(14, 0))

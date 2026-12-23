@@ -74,7 +74,8 @@ class CharactersTab:
                  "until it reaches the 150%% cap. iLvl is the average item level of what they "
                  "wear. Parked is where they logged out (or their hearthstone). Alerts: mail "
                  "running out within %d days, %d or fewer free bag slots, a profession rank "
-                 "ready to learn, and rested XP that is full. Click an alert in the strip or Alerts column to see "
+                 "ready to learn, and rested XP that is full. The strip on top has the picked character's "
+                 "alerts in full. Click an alert there or in the Alerts column to see "
                  "its details. Use Back or Alt+Left to return. Double-click a character for "
                  "their equipment, or right-click for more. Characters greyed out haven't "
                  "logged out for over a week." % (MAIL_WARN_DAYS, BAGS_WARN_FREE))
@@ -116,7 +117,7 @@ class CharactersTab:
         self.app.persist_settings()
 
     def _build_alerts(self):
-        # The alerts for every shown character, in a strip above the table.
+        # The picked character's alerts in full, in a strip above the table. The Alerts column has everyone's.
         self.alert_text = tk.Text(self.chars_tab.frame, height=1, bg=theme.PANEL, fg=theme.TEXT,
                              relief="flat", wrap="word", padx=8, pady=6, cursor="arrow",
                              font=theme.font(-1))
@@ -127,6 +128,7 @@ class CharactersTab:
         self.alert_links = altgui.AlertLinks(self.alert_text)
 
         self.alert_text.bind("<Configure>", self.fit_alerts)
+        self.chars_tab.tree.bind("<<TreeviewSelect>>", self.fill_alerts, add="+")
 
     def _build_notice(self):
         self.session = self.app.session
@@ -186,26 +188,27 @@ class CharactersTab:
     def install_companion(self):
         self.addon_notice.install(menu=True)
 
-    def fill_alerts(self, names):
+    def fill_alerts(self, _event=None):
+        """The picked character's alerts. Everyone's are in the table's Alerts column."""
+        rows = self.alert_cells.rows
+        picked = self.chars_tab.tree.selection()
+        name = self.chars_tab.tree.set(picked[0], "Character") if picked else self.app.current_character()
         self.alert_text.configure(state="normal")
         self.alert_text.delete("1.0", "end")
         self.alert_links.reset()
-        lines = 0
-        for name in names:
-            found = self.alerts_for(name)
-            if not found:
-                continue
-            if lines:
-                self.alert_text.insert("end", "\n")
+        if name in rows:
             self.alert_links.insert(name, "who", partial(self.app.follow_alert, name, ("char", name)))
             self.alert_text.insert("end", ":  ", "dim")
-            for n, (style, _short, text, *link) in enumerate(found):
+            for n, (style, _short, text, *link) in enumerate(rows[name]):
                 self.alert_text.insert("end", ("   ·   " if n else ""), "dim")
                 action = partial(self.app.follow_alert, name, link[0]) if link else None
                 self.alert_links.insert(text, style, action)
-            lines += 1
-        self.alert_text.configure(state="disabled", height=min(max(lines, 1), 6))
-        if lines:
+            if not rows[name]:
+                self.alert_text.insert("end", "no alerts", "dim")
+        elif any(rows.values()):
+            self.alert_text.insert("end", "Click a character for their alerts in full.", "dim")
+        self.alert_text.configure(state="disabled")
+        if any(rows.values()):
             self.alert_text.pack(side="top", fill="x", before=self.chars_tab.body, pady=(0, 4))
             self.app.callbacks.after_idle(self.fit_alerts)
         else:
@@ -267,7 +270,7 @@ class CharactersTab:
                     theme.money(sum(r["copper"] for r in rows)),
                     altstatus.dur(sum(r["played"] for r in rows))))
         self.chars_tab.resort()
-        self.fill_alerts([accounts.display(r) for r in rows])
+        self.fill_alerts()
 
     def histories(self):
         levels = self.app.loaded.get("levels", {})

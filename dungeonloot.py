@@ -480,6 +480,12 @@ class DungeonLoot:
 
         self.dj_up.clear()
 
+    def wearable(self, dungeon, who, iid):
+        """"Now", or the level they can wear it at, for an upgrade within the look-ahead."""
+        slots = self.dj_scored.get(dungeon, {}).get(who, {}).get(iid, {})
+        need = max([(row.get("info") or {}).get("req") or 0 for row in slots.values()], default=0)
+        return "Level %d" % need if need > self.app.by_name[who]["level"] else "Now"
+
     def _show_gains(self, e, parts, who_list, bosses):
         self.dj_up_rows.clear()
         fits = self.dj_fits.get(e["name"])
@@ -505,7 +511,7 @@ class DungeonLoot:
         ranked = []
         for who in who_list:
             for iid, gain in (fits or {}).get(who, {}).items():
-                ranked.append((0, -gain, iid, who, "Within gear horizon"))
+                ranked.append((0, -gain, iid, who, self.wearable(e["name"], who, iid)))
             for iid, (gain, level) in later.get(who, {}).items():
                 ranked.append((1, -gain, iid, who, "Level %d" % level))
         ranked.sort()
