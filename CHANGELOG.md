@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.83.1
 
 - Dungeons and Raids: the Strategy page no longer stays empty when it opens while another window covers the app.
 - One damaged character record no longer stops the program opening. Everyone else is shown, and the message bar says what couldn't be read.
