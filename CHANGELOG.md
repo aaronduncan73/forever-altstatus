@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.81.0
 
 - Every button says what it does when the mouse is over it. To turn this off, open **View > Settings** and
   clear the first tick under **Tooltips**.
