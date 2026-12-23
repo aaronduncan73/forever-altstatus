@@ -1,5 +1,6 @@
 """Offline checks for lesson selection and the planner's real drawer links."""
 from pathlib import Path
+from forever_altstatus.professions import trainers as ranks
 from tests.window_fixture import opened
 import tempfile
 from types import SimpleNamespace
@@ -35,7 +36,7 @@ class Trainers(unittest.TestCase):
         roster = [(1215, 1, .40), (1246, 2, .42), (1386, 1, .55), (999, 1, .43)]
         om = SimpleNamespace(travel={
             "professions": [(npc, 171) for npc, _, _ in roster],
-            "services": [(npc, str(npc), "Expert Alchemist" if npc == 1386 else "Journeyman Alchemist",
+            "services": [(npc, str(npc), "Artisan Alchemist" if npc == 1386 else "Journeyman Alchemist",
                           side, point(x), 0, []) for npc, side, x in roster]})
         data = skillup.load()
         teachers = skillup.teachers(data, data["recipes"]["Alchemy"]["fire oil"])
@@ -53,6 +54,22 @@ class Trainers(unittest.TestCase):
             db.npc_faction.return_value = "H"
             self.assertFalse(access.trainers("Alchemy", db, {12: "Elwynn Forest"}, teachers=[1215]))
             self.assertFalse(access.trainers("Alchemy", rank="Artisan"))
+
+    def test_titles_are_one_rank_above_what_they_teach(self):
+        """An Expert Alchemist can't teach Expert: Ironforge has none who can."""
+        for title, name, cap in [
+                ("Journeyman Alchemist", "", 0), ("Expert Alchemist", "Tally Berryfizz", 1),
+                ("Artisan Alchemist", "Ainethil", 2), ("Master Alchemist", "Kylanna Windwhisper", 3),
+                ("Alchemist", "Linzy Blackbolt", 2), ("Alchemist", "Nyassa Swiftdraught", 0),
+                ("Master Gnome Engineer", "", 0), ("Mining Trainer", "", 3), ("Cook", "", 3)]:
+            self.assertEqual(ranks.trainer_cap(title, name), cap, title)
+        om = travel.OpenMap(None)
+        access = services.Access(om, om.find("Ironforge"), 1, {"class": "Warrior", "level": 40})
+        for rank, name in [("Expert", "Ainethil"), ("Artisan", "Kylanna Windwhisper")]:
+            self.assertEqual(access.trainers("Alchemy", rank=rank)[0]["name"], name)
+        for skill in ranks.TITLED:       # someone listed for each rank
+            for rank in ("Journeyman", "Expert"):
+                self.assertTrue(access.trainers(skill, rank=rank), (skill, rank))
 
     def test_drawer_links(self):
         def check(ui):

@@ -4,6 +4,7 @@ import altstatus
 import gearplan
 import outdoor
 import questiedb
+from forever_altstatus.professions import trainers
 import travel
 
 PROFESSIONS = {**altdata.SKILLUP_PROFESSIONS, 182: "Herbalism", 393: "Skinning", 356: "Fishing"}
@@ -92,7 +93,7 @@ def nearest(om, start, side, character, known=None, fallback=None):
             for skill in kinds:
                 if skill not in gearplan.TRAINER_WORDS:
                     continue
-                cap = gearplan.TRAINER_CAP.get(title.partition(" ")[0], 3)
+                cap = trainers.trainer_cap(title, name)
                 for rank, step in gearplan.RANK_STEP.items():
                     key = skill, rank
                     if step <= cap and key not in gearplan.RANK_BOOKS and key not in gearplan.RANK_QUESTS:
@@ -113,6 +114,12 @@ def nearest(om, start, side, character, known=None, fallback=None):
             found[kind] = dict(name=name, title=title, zone=outdoor.ZONES[mid][0], mid=mid,
                                x=x, y=y, journey=trips[spot], source=source)
     return found
+
+
+def unlisted(db, profession, roster):
+    """{npc: (name, title, None)} of Dalaran's trainers, whom Shortest Path doesn't list."""
+    return {npc: (row[1], row[14], None) for npc, row in gearplan._skill_trainers(db)
+            if npc not in roster and row.get(1) in trainers.DALARAN and trainers.teaches(profession, row[14])}
 
 
 class Access:
@@ -179,6 +186,8 @@ class Access:
                 continue
             candidates[npc] = (name, title, tuple(spot))
         if db:
+            if not teachers:
+                candidates.update(unlisted(db, profession, roster))
             for npc in teachers:
                 if npc not in roster:
                     row = db.npc(npc)
@@ -187,7 +196,7 @@ class Access:
 
         def locations():
             for npc, (name, title, spot) in candidates.items():
-                if trainer_cap(title) < need:
+                if trainers.trainer_cap(title, name) < need:
                     continue
                 # Explicit quest zones avoid city rectangles overlapping neighbouring towns.
                 if db:
@@ -207,6 +216,3 @@ class Access:
                     yield npc, name, title, travel.zone_at(*spot), spot, "Trainer · Shortest Path"
         return self.ranked(locations())
 
-
-def trainer_cap(title):
-    return gearplan.TRAINER_CAP.get(title.partition(" ")[0], 3)

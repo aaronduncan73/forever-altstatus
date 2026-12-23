@@ -25,7 +25,7 @@
   "gearcompare.py::ComparisonGrid.draw": {"PLR0915": 61},
   "gearcompare.py::GearComparison.open_weights": {"PLR0915": 70},
   "gearcompare.py::GearComparison.places_from": {"PLR0912": 15},
-  "gearplan.py": {"module": 1500},
+  "gearplan.py": {"module": 1486},
   "gearplan.py::Planner.upgrades": {"PLR0913": 12, "parameters": 12},
   "gearplan.py::ZoneXP._questie_places": {"PLR0912": 13, "depth": 5},
   "gearplan.py::ZoneXP.blocked": {"PLR0913": 8, "parameters": 8},

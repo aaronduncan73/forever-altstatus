@@ -52,6 +52,7 @@ import re
 from collections import defaultdict
 
 from questiedb import addon_file, bundled, quest_reader
+from forever_altstatus.professions.trainers import RANK_STEP, TRAINER_WORDS, trainer_cap
 
 # --------------------------------------------------------------------------
 # AtlasLoot
@@ -1290,20 +1291,6 @@ def completed_quests(sv_dir):
 # secondary skills' Expert and Artisan ranks the book's vendors or the quest.
 # Vanilla's rules, checked against Questie's WoW Forever data (Dec 2026).
 # --------------------------------------------------------------------------
-TRAINER_WORDS = {
-    "Alchemy": ("Alchemist", "Alchemy"), "Blacksmithing": ("Blacksmith",),
-    "Enchanting": ("Enchanter", "Enchanting"), "Engineering": ("Engineer",),
-    "Herbalism": ("Herbalis",), "Leatherworking": ("Leatherworker", "Leatherworking"),
-    "Mining": ("Miner", "Mining"), "Skinning": ("Skinner", "Skinning"),
-    "Tailoring": ("Tailor",), "Cooking": ("Cook",),
-    "First Aid": ("First Aid", "Physician", "Trauma"),
-    "Fishing": ("Fisherman", "Fishing"),
-}
-# A trainer titled "Journeyman Tailor" teaches up to Journeyman, "Expert" up
-# to Expert, and so on; plain titles ("Mining Trainer", "Cook") teach every
-# rank. "Junior" trainers are the starting-zone ones that stop at Journeyman.
-RANK_STEP = {"Apprentice": 0, "Journeyman": 1, "Expert": 2, "Artisan": 3}
-TRAINER_CAP = {"Junior": 1, "Journeyman": 1, "Expert": 2, "Artisan": 3, "Master": 3}
 RANK_BOOKS = {("Cooking", "Expert"): 16072, ("First Aid", "Expert"): 16084,
               ("Fishing", "Expert"): 16083}
 RANK_QUESTS = {("Cooking", "Artisan"): {"A": 6612, "H": 6611},
@@ -1400,8 +1387,7 @@ def rank_help(db, profession, rank_name, faction, where):
         title = row[14]
         if not any(w in title for w in words):
             continue
-        cap = TRAINER_CAP.get(title.split(" ")[0], 3)
-        if cap >= need:
+        if trainer_cap(title, row.get(1)) >= need:
             ids.append(npc_id)
     return {"kind": "trainer", "places": nearest_places(db, ids, where, faction)}
 

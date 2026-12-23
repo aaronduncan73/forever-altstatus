@@ -11,6 +11,8 @@
 - Refresh: an open item, recipe, market or other window at the side now shows the new figures. One that
   comes from an earlier Find upgrades says so.
 - Reputation: the sideways scrollbar no longer disappears when the window is short.
+- Training alerts: the trainer named can teach the rank you need. Trainers' titles are one rank above what
+  they teach, so Expert Alchemy is no longer said to be taught by Ironforge's Expert Alchemist.
 
 ## 1.78.1
 

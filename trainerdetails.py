@@ -132,7 +132,7 @@ class TrainerDetails:
                     self.open_trainer, who, profession, craft, rank, other["npc"]))))
             parts.append(("\n", ""))
         parts.append(("\nRank training  ·  estimated from title\n", "sub"))
-        cap = services.trainer_cap(title)
+        cap = services.trainers.trainer_cap(title, chosen["name"])
         for old, (name, need, level) in altdata.NEXT_RANK.items():
             if (gearplan.RANK_STEP[name] > cap or (profession, name) in gearplan.RANK_BOOKS
                     or (profession, name) in gearplan.RANK_QUESTS):
