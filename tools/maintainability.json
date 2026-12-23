@@ -99,7 +99,7 @@
   "tab_bags.py::BagsTab.draw_cell": {"PLR0912": 14},
   "tab_bags.py::BagsTab.fill_bags": {"PLR0915": 69},
   "tab_bags.py::BagsTab.hit_box": {"PLR0913": 8, "parameters": 8},
-  "tab_characters.py::CharactersTab.open_character": {"PLR0915": 61},
+  "tab_characters.py::CharactersTab.open_character": {"PLR0915": 60},
   "tab_equipment.py::EquipmentTab.icon_for": {"BLE001": 1},
   "tab_equipment.py::EquipmentTab.portrait_photo": {"BLE001": 1},
   "tab_items.py::ItemsTab.fill_items": {"PLR0912": 13},

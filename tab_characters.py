@@ -38,7 +38,7 @@ def rest_lines(row):
         ", full" if full == 0 else ", full in %s" % charread.dur(full) if full else ""), "gain" if full == 0 else "")]
     if rests_slowly(row):
         parts.append(("Building at a quarter of the speed: they weren't in a rest area when they logged out. "
-                      "Log out at an inn or in a city, where the portrait shows Zzz.\n", "dim"))
+                      "Log out at an inn or in a city, where the portrait shows Zzz.\n", "directions"))
     return parts
 
 
