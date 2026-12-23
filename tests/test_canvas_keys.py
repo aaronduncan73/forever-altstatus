@@ -2,6 +2,7 @@
 import time
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 from forever_ui.canvaskeys import RING, beside
 from tests import realistic
@@ -50,8 +51,10 @@ class WindowTests(unittest.TestCase):
             ui.app.root.update()
             self.press(ui, bags.slot_keys)
             self.assertTrue(bags.inv_canvas.find_withtag(RING))
-            self.press(ui, bags.slot_keys, "<Right>")
-            self.assertIsNotNone(ui.app.tooltip.window)
+            # Asked for, not still open: the page redraws itself once its size settles, which closes a tooltip.
+            with mock.patch.object(ui.app.tooltip, "show") as shown:
+                self.press(ui, bags.slot_keys, "<Right>")
+            shown.assert_called_once()
             cells = [cell[0] for cell in bags.hit_cells.values()]
             bags.slot_keys.at = next(i for i, item in enumerate(cells) if item)
             item = cells[bags.slot_keys.at]
