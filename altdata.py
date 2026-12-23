@@ -784,6 +784,7 @@ def load_all(sv_dir, *, manifests=None, catalogues=None):
 def _load_all(sv_dir, catalogues):
     import gathering
     characters, label = charread.read_folder(sv_dir, with_spells=True)
+    sv_dir.people = [row["name"] for row in characters]
     # Also cover non-table reads, including absences and Auctionator's cache.
     sv_dir.observe("Syndicator.lua")
     sv_dir.observe("Auctionator.lua")
@@ -827,7 +828,7 @@ def _load_all(sv_dir, catalogues):
         "legacy": part("Legacy progress", {}, legacy_snapshot, sv_dir, fas, af, label=label),
         "journeys": part("quest history", {}, collect_journeys, sv_dir, questie, label=label),
         "mail": mail,
-        **part("companion addon's details", _companion_parts({}, label), _companion_parts, fas, label),
+        **part("companion addon's details", _companion_parts({}), _companion_parts, fas, label=label),
     }
     if warnings:
         data["market_warnings"] = warnings
@@ -836,7 +837,7 @@ def _load_all(sv_dir, catalogues):
     return data
 
 
-def _companion_parts(fas, label):
+def _companion_parts(fas, *, label=short):
     return {"quest_progress": companion_data.quest_progress(fas, label=label),
             "quest_goals": headway.saved_goals(companion_data.characters(fas, label=label)),
             "quest_partial": companion_data.partial_quest_logs(fas, label=label),

@@ -70,8 +70,24 @@ class DamagedFileTests(unittest.TestCase):
                                              'Quest=3,Timestamp="soon"}}}}}')
         data = altdata.load_all(self.sv)
         self.assertEqual(data["quest_logs"], {})
-        self.assertIn("The quest logs couldn't be read.", data["load_warnings"])
+        self.assertIn("The quest logs saved for Ada couldn't be read.", data["load_warnings"])
         self.assertEqual(data["completed"]["Ada"], {7})
+
+    def test_one_damaged_entry_costs_only_that_character(self):
+        saved = {"ForeverAltStatus.lua": "ForeverAltStatusDB = {chars={Ada={skills={[43]={rank=9,max=10}}},"
+                                         "Bram={skills={[43]={rank='x',max=10}}}}}",
+                 "AltsForever.lua": 'AltsForeverDB = {chars={["Ada-X"]={reps={[72]="friendly"}},["Bram-X"]={reps={[72]=500}}}}',
+                 "DataStore.lua": 'DataStore_CharacterIDs = {Set={["Default..Ada"]=1,["Default..Bram"]=2}}',
+                 "DataStore_Inventory.lua": 'DataStore_Inventory_Characters = {{Inventory={}},{Inventory="?"}}'}
+        for name, text in saved.items():
+            (self.sv / name).write_text(text)
+        data = altdata.load_all(self.sv)
+        self.assertEqual(data["skills"], {"Ada": {43: (9, 10)}})
+        self.assertEqual(data["reputation"][1], {"Bram": {72: 500}})
+        self.assertEqual(list(data["equipment"]), ["Ada"])
+        self.assertEqual(data["load_warnings"], [
+            "The equipment saved for Bram couldn't be read.", "The reputation saved for Ada couldn't be read.",
+            "The weapon skills saved for Bram couldn't be read."])
 
     def test_one_damaged_character_record_costs_only_itself(self):
         path = self.sv / "DataStore_Characters.lua"

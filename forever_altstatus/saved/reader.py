@@ -1,6 +1,8 @@
 """One account load. Tables are borrowed by collectors and never mutated."""
 import os
 
+from . import apart
+
 
 class ChangedInput(RuntimeError):
     """Retry the entire load with a fresh reader."""
@@ -45,6 +47,7 @@ class FolderReader:
         self.parse = parse
         self.manifest = Manifest()
         self.missed = []        # the parts whose contents made no sense
+        self.people = []        # full names, once the characters are known
         self._tables = {}
 
     def __fspath__(self):
@@ -143,13 +146,20 @@ class ForgivingReader(FolderReader):
         return found
 
     def part(self, name, empty, collect, *args, **options):
-        """One part of the data, or `empty` when its contents aren't in a shape we know."""
+        """One part of the data, without the characters whose records aren't in a shape we know.
+
+        `empty` when the trouble isn't in one character's record."""
         try:
             return collect(*args, **options)
         except FAULTS:
             self.note()
+        try:
+            found, unread = apart.read(collect, args, options, self.people, FAULTS)
+        except FAULTS:
             self.missed.append(name)
             return empty
+        self.missed += [f"{name} saved for {who}" for who in unread]
+        return found
 
     def warnings(self):
         out = [f"{name} is damaged. Its previous save is shown instead." if saved else

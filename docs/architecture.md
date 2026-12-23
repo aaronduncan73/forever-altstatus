@@ -45,7 +45,8 @@ snapshot's number goes up, caches that were registered with it are emptied, and 
 ## A damaged file
 
 A game that crashes leaves half a file behind. `ForgivingReader` turns that into a warning in the message bar, and
-the rest still loads. A damaged character record costs only that record. Only when no character can be read does the
+the rest still loads. A part that can't be read is tried again
+without the character whose record is wrong (`saved/apart.py`), so one record never empties a list for everyone. Only when no character can be read does the
 program stop, with `Unusable` and a sentence for the player.
 
 ## Threads

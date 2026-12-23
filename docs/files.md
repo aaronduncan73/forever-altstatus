@@ -259,6 +259,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `quests/ranking.py` | Selection and scoring rules for one stop, independent of saved files and Tk. |
 | `quests/routes.py` | One What next calculation. |
 | `quests/stories.py` | Which stories a zone holds for one character, and why its quests fit. |
+| `saved/apart.py` | Finds whose record can't be read, and reads everyone else's. |
 | `saved/cbor.py` | The one CBOR reader. |
 | `saved/characters.py` | Character observations shared by the narrow command line and full account reads. |
 | `saved/companion.py` | What the companion addon saves about each character, checked before use. |
