@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.80.0
 
 - Ticked boxes now show a tick instead of a cross.
 - Upgrades: "Within gear horizon" is now "Now" when the character can already wear the item, or the level they need.
