@@ -34,6 +34,8 @@ class StrategyPage(ttk.Frame):
         self.notes = notes
         self.mode = None
         self.canvas.bind("<Configure>", self.fit)
+        # A canvas that comes back behind another window doesn't put its contents back by itself.
+        self.canvas.bind("<Map>", self.fit)
         notes.bar.bind("<Configure>", self.fit, add="+")
         notes.bind("<<StrategyViewChanged>>", self.fit)
 

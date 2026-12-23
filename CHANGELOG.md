@@ -1,5 +1,9 @@
 # What's new
 
+## Unreleased
+
+- Dungeons and Raids: the Strategy page no longer stays empty when it opens while another window covers the app.
+
 ## 1.83.0
 
 - Dungeon or questing: Dungeons now has an **Advice** column that says whether a run is worth more to the character than
