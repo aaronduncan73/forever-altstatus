@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.83.0
 
 - Dungeon or questing: Dungeons now has an **Advice** column that says whether a run is worth more to the character than
   questing: **Go now**, **With quests**, **At 24** (wait until that level) or **Quest instead**. Overview gives the
