@@ -30,7 +30,7 @@ class QuestCard(ttk.Frame):
     def destroy(self):
         self.cancelled.set()
         if self.old_width is not None and self.panel.nav["open"]:
-            split = self.app.main_split
+            split = self.app.layout.main_split
             split.sashpos(0, split.winfo_width() - self.old_width)
         super().destroy()
 
@@ -38,10 +38,10 @@ class QuestCard(ttk.Frame):
         self.cancelled.set()
         self.cancelled = token = Event()
         who = self.choice.who
-        row = self.app.traveller(who, self.app.by_name.get(who) or {})
-        trip = Journey(self.app.game_addons, row, self.app.journey_position(who),
-                       self.app.taxi.get(who), self.app.map_style(), self.app.walking,
-                       self.app.hazards())
+        row = self.app.routes.traveller(who, self.app.by_name.get(who) or {})
+        trip = Journey(self.app.game_addons, row, self.app.zones_tab.journey_position(who),
+                       self.app.taxi.get(who), self.app.zones_tab.map_style(), self.app.zones_tab.walking,
+                       self.app.zones_tab.hazards())
         trip.reuse(self.choice)
         start, wishes = self.choice.start, self.choice.wishes
 
@@ -53,7 +53,7 @@ class QuestCard(ttk.Frame):
                 self.destination, self.route = result.select(self.facts, self.choice.preferred)
             self.paint(waiting=False)
 
-        self.app.map_task(lambda: trip.calculate(self.facts, start, wishes, token), ready)
+        self.app.zones_tab.map_task(lambda: trip.calculate(self.facts, start, wishes, token), ready)
 
     def paint(self, waiting=True):
         for widget in self.body.winfo_children():
@@ -118,7 +118,7 @@ class QuestCard(ttk.Frame):
     def directions(self):
         route, who = self.route, self.choice.who
         if self.trip.label:
-            prefix = "Chosen start" if self.choice.start else self.app.origin_label(who, "Last quest position")
+            prefix = "Chosen start" if self.choice.start else self.app.routes.origin_label(who, "Last quest position")
             line(self.body, f"{prefix} · {self.trip.label}", theme.DIM)
         if route:
             self.lines = travel.describe(self.trip.om, route, self.destination.place.name)
@@ -165,7 +165,7 @@ class QuestCard(ttk.Frame):
         self.choice.leg = index
 
     def resize(self):
-        split = self.app.main_split
+        split = self.app.layout.main_split
         if self.old_width is None:
             self.old_width = split.winfo_width() - split.sashpos(0)
         width = max(self.old_width, 790) if self.choice.expanded else self.old_width
@@ -180,7 +180,7 @@ class QuestCard(ttk.Frame):
     def map_size(self):
         width = max(170, self.master.winfo_width() - 62)
         if self.choice.expanded:
-            return (max(width, min(720, self.app.main_split.winfo_width() - 390)),
+            return (max(width, min(720, self.app.layout.main_split.winfo_width() - 390)),
                     max(260, self.master.winfo_height() - 342))
         return min(365, width), 205
 

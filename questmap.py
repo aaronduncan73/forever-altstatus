@@ -56,7 +56,7 @@ class LegMap(ttk.Frame):
         self.caption.configure(text=title)
         self.image.configure(image="", text="Loading map…")
         width, height = self.size()
-        artwork = self.app.map_artwork
+        artwork = self.app.zones_tab.artwork
 
         def render(maps):
             if token.is_set():
@@ -77,6 +77,6 @@ class LegMap(ttk.Frame):
             self.image.configure(image=self.photo, text="")
 
         if trip.style == "game" and trip.addons:
-            self.app.request_map(render, ready)
+            self.app.zones_tab.request_map(render, ready)
         else:
-            self.app.map_task(lambda: render(None), ready)
+            self.app.zones_tab.map_task(lambda: render(None), ready)

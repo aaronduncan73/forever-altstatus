@@ -124,19 +124,19 @@ class Window(Quiet):
     def test_offline_is_remembered_and_quiet(self):
         def check(ui, saved, folder):
             app = ui.app
-            self.assertFalse(app.auto_var.get())
-            self.assertTrue(app.auto_var.chosen())
+            self.assertFalse(app.internet.auto_var.get())
+            self.assertTrue(app.internet.auto_var.chosen())
             with patch.object(app, "say") as say, patch("threading.Thread", side_effect=REFUSE):
-                app.fetch_missing_names()
+                app.downloads.fetch_missing_names()
                 ui.commands.run("artwork")
                 ui.commands.run("update")
                 self.assertEqual([c.args[0] for c in say.call_args_list], [network.message("wowhead")]*2)
-                app.toggle_auto()
+                app.downloads.toggle_auto()
             self.assertTrue(saved["auto_download"])         # offline does not change the other ticks
             app.internet.offline.set(False)
             app.internet.toggle()
             self.assertFalse(saved["work_offline"])
-            self.assertTrue(app.auto_var.get())
+            self.assertTrue(app.internet.auto_var.get())
         self.launch({"work_offline": True}, check)
 
     def test_settings_switches(self):

@@ -29,6 +29,7 @@ import sys
 import traceback
 
 import accountchoice
+import companion
 import accounts
 import gamefolder
 from altdata import load_all
@@ -176,6 +177,7 @@ def create_window(root, sv_dir, session=None):
     app.settings = settings
     app.show_account = show_account
     app.sv_dir = sv_dir
+    app.game_addons = companion.addons_dir(sv_dir)
     app.session = session
 
     app.root = root

@@ -42,7 +42,7 @@ class HelpPanel:
         self.shown = None           # (tab, page) in the panel now
         self.buttons = []
         self.pointer = Pointer(app.root, app.callbacks)
-        app.add_help = self.add
+        app.help = self
 
     def add(self, frame, section, text):
         self.texts.setdefault(str(frame), []).append((section, text))
@@ -64,7 +64,7 @@ class HelpPanel:
         return tab, window.market.market_view.get() if tab == "Market" else ""
 
     def is_open(self):
-        nav = self.app.nav
+        nav = self.app.panel.nav
         return bool(nav["open"] and nav["stack"] and nav["stack"][-1][0] == KEY)
 
     def moved(self, *_):
@@ -78,7 +78,7 @@ class HelpPanel:
     # ---- The panel ---------------------------------------------------------------
     def toggle(self):
         if self.is_open():
-            self.app.close_drawer()
+            self.app.panel.close_drawer()
             return
         self.more = False
         self.open()
@@ -86,18 +86,18 @@ class HelpPanel:
 
     def open(self):
         inside = self.app.root.focus_get() in self.buttons
-        text = self.app.detail_window(KEY, "Help", self.open, refresh=True)
+        text = self.app.panel.detail_window(KEY, "Help", self.open, refresh=True)
         self.window.details.clear_atlas()
         self.shown = tab, page = self.where()
         topic = helptopics.find(tab, page)
         text.tag_configure("help", lmargin1=0, lmargin2=0, spacing3=8)
         text.tag_configure("help_note", lmargin1=4, lmargin2=4, spacing1=2, spacing3=10, foreground=theme.DIM)
-        text.tag_configure("help_key", tabs=(self.app.px(110),), lmargin2=self.app.px(110))
+        text.tag_configure("help_key", tabs=(self.app.layout.px(110),), lmargin2=self.app.layout.px(110))
         title = tab if not page or topic is not helptopics.TOPICS[tab].get(page) else "%s  ›  %s" % (tab, page)
-        self.app.rich_text(text, [(title + "\n", "head"), (topic.about + "\n", "help"), ("What you can do here\n", "sub")])
+        self.app.panel.rich_text(text, [(title + "\n", "head"), (topic.about + "\n", "help"), ("What you can do here\n", "sub")])
         text.configure(state="normal")
         self.buttons = [self.task(text, *task) for task in topic.tasks]
-        self.app.keep_widgets(self.buttons)
+        self.app.panel.keep_widgets(self.buttons)
         self.links(text)
         text.configure(state="disabled")
         text.yview_moveto(0)
@@ -125,7 +125,7 @@ class HelpPanel:
         """The long description, the keys and the setup check, behind buttons the keyboard can reach."""
         def button(label, command):
             made = ttk.Button(text, text=label, command=command, width=0)
-            self.app.keep_widget(made)
+            self.app.panel.keep_widget(made)
             self.buttons.append(made)
             self.place(text, made)
             text.insert("end", "\n", "help_note")

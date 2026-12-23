@@ -13,7 +13,7 @@ from floorrender import FloorRender
 class FloorPath(unittest.TestCase):
     def test_one_stroke_per_floor_and_only_arrival_arrows(self):
         tab = Mock()
-        tab.app.px.side_effect = int
+        tab.app.layout.px.side_effect = int
         render = FloorRender(tab)
         render.planning = False
         render.entry = {"name": "Ada"}

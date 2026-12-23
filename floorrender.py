@@ -313,7 +313,7 @@ class FloorRender:
             self.legs = (
                 self.tab.estimate_route(self.journal, self.entry["name"], self.floor) if self.image else []
             )
-        self.radius = self.tab.app.px(3)
+        self.radius = self.tab.app.layout.px(3)
         self.enabled = maplayers.layers(self.tab.app.settings, "instance")
         self.pins = (
             strategies.map_bosses(self.journal, self.entry["name"], self.floor)
@@ -329,22 +329,22 @@ class FloorRender:
             if self.stops:
                 bosses = strategies.map_bosses(self.journal, self.entry["name"], self.floor)
                 path = list(floorpath.spline([self.at(*p) for p in pts], self.smooth))
-                floorpath.draw(self.canvas, path, floorpath.arrivals(pts, bosses), self.tab.app.px(10)/10)
+                floorpath.draw(self.canvas, path, floorpath.arrivals(pts, bosses), self.tab.app.layout.px(10)/10)
                 continue
             flat = [c for p in pts for c in self.at(*p)]
             if len(flat) >= 4:
                 self.canvas.create_line(
-                    *flat, fill="#000000", width=self.tab.app.px(6), capstyle="round", joinstyle="round"
+                    *flat, fill="#000000", width=self.tab.app.layout.px(6), capstyle="round", joinstyle="round"
                 )
                 self.canvas.create_line(
                     *flat,
                     fill="#38e1ff",
-                    width=self.tab.app.px(3),
+                    width=self.tab.app.layout.px(3),
                     capstyle="round",
                     joinstyle="round",
                     arrow="last",
-                    arrowshape=(self.tab.app.px(10), self.tab.app.px(12), self.tab.app.px(5)),
-                    dash=() if ok else (self.tab.app.px(6), self.tab.app.px(4)),
+                    arrowshape=(self.tab.app.layout.px(10), self.tab.app.layout.px(12), self.tab.app.layout.px(5)),
+                    dash=() if ok else (self.tab.app.layout.px(6), self.tab.app.layout.px(4)),
                 )
         if "route" in self.enabled and self.stops and not self.planning and self.tab.dj_edit.get():
             for x, y in self.stops:
@@ -363,10 +363,10 @@ class FloorRender:
             if t["floor"] == self.floor:
                 cx, cy = self.at(t["x"], t["y"])
                 self.canvas.create_rectangle(
-                    cx - self.tab.app.px(7),
-                    cy - self.tab.app.px(7),
-                    cx + self.tab.app.px(7),
-                    cy + self.tab.app.px(7),
+                    cx - self.tab.app.layout.px(7),
+                    cy - self.tab.app.layout.px(7),
+                    cx + self.tab.app.layout.px(7),
+                    cy + self.tab.app.layout.px(7),
                     fill="#e0b000",
                     outline="#000000",
                 )
@@ -374,10 +374,10 @@ class FloorRender:
         if self.ent and self.ent["floor"] == self.floor:
             cx, cy = self.at(self.ent["x"], self.ent["y"])
             self.canvas.create_oval(
-                cx - self.tab.app.px(8),
-                cy - self.tab.app.px(8),
-                cx + self.tab.app.px(8),
-                cy + self.tab.app.px(8),
+                cx - self.tab.app.layout.px(8),
+                cy - self.tab.app.layout.px(8),
+                cx + self.tab.app.layout.px(8),
+                cy + self.tab.app.layout.px(8),
                 fill="#2fbf3a",
                 outline="#000000",
                 width=2,
@@ -402,7 +402,7 @@ class FloorRender:
             self.draw_boss(spot, bosses.get(spot.get("name"), (None, None)))
 
     def marker_radius(self, selected):
-        size = self.tab.app.px(12 if selected else 10)
+        size = self.tab.app.layout.px(12 if selected else 10)
         if self.planning:
             size = min(size, max(6, int(self.frame.height / 28)) + (2 if selected else 0))
         return size
@@ -449,11 +449,11 @@ class FloorRender:
                 people = {who for item in boss["loot"] for who, _ in tab.gains_for(entry, item["id"])}
                 if people:
                     lines.append("Upgrades here for " + ", ".join(sorted(people)))
-            tab.app.show_tip(event, lines)
+            tab.app.tooltip.show(event, lines)
 
         def leave(_event):
             canvas.configure(cursor="")
-            tab.app.hide_tip()
+            tab.app.tooltip.hide()
 
         def select(_event):
             tab.pick_boss_from_map(name, planning)

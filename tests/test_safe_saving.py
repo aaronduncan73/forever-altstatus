@@ -81,10 +81,10 @@ class SafeSaving(unittest.TestCase):
                 ui.apply(accounts.load(ui.app.folders))
                 self.assertEqual(ui.professions.plan_target("Ada", "Alchemy"), 144)
                 self.assertEqual(ui.equipment.load_roles()["Ada"], "Frost")
-                self.assertIn("profession plan", ui.save_warning["text"])
+                self.assertIn("profession plan", ui.saving.save_warning["text"])
                 self.assertFalse(ui.on_close())
                 self.assertTrue(ui.app.root.winfo_exists())
-            self.assertTrue(ui.retry_writes())
+            self.assertTrue(ui.saving.retry_writes())
             self.assertEqual(profplan.load_plans(self.home)["plans"]["Player-1"]["Alchemy"]["target"], 144)
             self.assertEqual(safefile.load(self.home / "roles.json")["Player-1"], "Frost")
 
@@ -115,9 +115,9 @@ class SafeSaving(unittest.TestCase):
             with patch("journal.save_notes", side_effect=OSError("disk full")), \
                     patch("ownfiles.save_settings", side_effect=OSError("disk full")):
                 ui.app.settings["text_size"] = 12
-                self.assertFalse(ui.persist_settings())
+                self.assertFalse(ui.saving.persist_settings())
                 self.assertFalse(ui.on_close(before_destroy=before))
-                self.assertEqual(set(ui.pending_writes), {"settings", "dungeon notes"})
+                self.assertEqual(set(ui.saving.pending_writes), {"settings", "dungeon notes"})
                 ui.apply(accounts.load(ui.app.folders))
                 self.assertEqual(notes.notes()["Cave"]["general"], "first")
                 notes.note_entry("Cave")["general"] = "second"
@@ -129,8 +129,8 @@ class SafeSaving(unittest.TestCase):
                 self.assertFalse(ui.app.callbacks.closed)
                 before.assert_not_called()
             # The retry resolves the writer at call time and reads the latest values.
-            ui.retry_button.invoke()
-            self.assertFalse(ui.pending_writes)
+            ui.saving.retry_button.invoke()
+            self.assertFalse(ui.saving.pending_writes)
             self.assertEqual(journal.load_notes(self.home)["Cave"]["general"], "second")
             self.assertEqual(safefile.load(self.home / "settings.json")["text_size"], 13)
             with patch("ownfiles.save_settings", wraps=saved) as writer:
@@ -142,19 +142,19 @@ class SafeSaving(unittest.TestCase):
 
     def test_final_write_failure_does_not_commit_a_switch(self):
         def check(ui):
-            ui.choose_character("Ada")
+            ui.who.choose_character("Ada")
             with patch("ownfiles.save_settings", return_value=False):
                 ui.switch_to(str(self.home / "Bram"))
                 self.assertIsNone(ui.reopen["sv"])
                 self.assertTrue(ui.app.root.winfo_exists())
-                self.assertIn("settings", ui.pending_writes)
+                self.assertIn("settings", ui.saving.pending_writes)
                 self.assertNotIn("sv_path", ui.app.settings)
                 self.assertFalse(ui.on_close(next_sv=ui.app.sv_dir))
-            ui.retry_button.invoke()
+            ui.saving.retry_button.invoke()
             self.assertNotIn("sv_path", safefile.load(self.home / "settings.json"))
             self.assertTrue(ui.on_close(next_sv=ui.app.sv_dir))
             data = safefile.load(self.home / "settings.json")
-            self.assertEqual(data["current_character"], ui.char_key("Ada"))
+            self.assertEqual(data["current_character"], ui.who.char_key("Ada"))
             self.assertIn("tab", data["window"])
             self.assertIn("sashes", data["window"])
 
@@ -167,8 +167,8 @@ class SafeSaving(unittest.TestCase):
             with patch("journal.save_notes", return_value=False):
                 self.assertFalse(ui.on_close())
                 self.assertTrue(ui.app.root.winfo_exists())
-                self.assertEqual(ui.discard_button.winfo_manager(), "pack")
-                ui.discard_button.invoke()
+                self.assertEqual(ui.saving.discard_button.winfo_manager(), "pack")
+                ui.saving.discard_button.invoke()
                 self.assertTrue(ui.app.callbacks.closed)
             self.assertFalse((self.home / journal.NOTES_FILE).exists())
 
@@ -278,7 +278,7 @@ class GearPreferences(unittest.TestCase):
             other = accounts.load(ui.app.folders)
             other["characters"][0]["guid"] = "Player-2"
             ui.apply(other)
-            self.assertEqual(ui.char_key("Ada"), "Player-2")
+            self.assertEqual(ui.who.char_key("Ada"), "Player-2")
             self.assertFalse(ui.equipment.preferences("Ada"))
             ui.apply(accounts.load(ui.app.folders))
             self.assertEqual(ui.equipment.preferences("Ada"), rules)

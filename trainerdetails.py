@@ -24,10 +24,10 @@ class TrainerDetails:
     """DetailsPanel operations on the same window-owned state."""
 
     def item_sources(self, item):
-        db, _ = self.app.questie_db()
+        db, _ = self.app.market_tab.questie_db()
         if not item or not db:
             return {}
-        cache = self.app.planner.setdefault("nearby", {})
+        cache = self.app.gear_tab.planner.setdefault("nearby", {})
         key = ("sources", item)
         if key not in cache:
             cache[key] = db.item_sources(item)
@@ -37,11 +37,11 @@ class TrainerDetails:
         sellers = self.item_sources(item).get("vendors")
         if not sellers:
             return []
-        cache = self.app.planner.setdefault("nearby", {})
+        cache = self.app.gear_tab.planner.setdefault("nearby", {})
         key = ("vendors", who, item)
         if key not in cache:
-            db, zones = self.app.questie_db()
-            cache[key] = self.app.access_for(who).vendors(db, zones, sellers)
+            db, zones = self.app.market_tab.questie_db()
+            cache[key] = self.app.routes.access_for(who).vendors(db, zones, sellers)
         return cache[key]
 
     def service_line(self, parts, who, place, details=None):
@@ -61,22 +61,22 @@ class TrainerDetails:
                     duration += " if ready"
         name = (place["name"] + "   ", "link", ("call", details)) if details else (place["name"] + "   ", "")
         parts.extend([name,
-                      ("Map", "link", ("call", lambda: self.app.open_outdoor(
+                      ("Map", "link", ("call", lambda: self.app.zones_tab.open_outdoor(
                           zone=place["zone"], who=who, stop=dest))),
                       (f"\n{place['zone']}  {x:.1f}, {y:.1f}   ·   {duration}\n", "dim")])
 
     def profession_trainers(self, who, profession, rank=None, teachers=()):
         key = ("teachers", who, profession, rank, tuple(teachers))
-        cache = self.app.planner.setdefault("nearby", {})
+        cache = self.app.gear_tab.planner.setdefault("nearby", {})
         if key not in cache:
-            db, zones = self.app.questie_db()
-            cache[key] = self.app.access_for(who).trainers(profession, db, zones, rank=rank, teachers=teachers)
+            db, zones = self.app.market_tab.questie_db()
+            cache[key] = self.app.routes.access_for(who).trainers(profession, db, zones, rank=rank, teachers=teachers)
         return cache[key]
 
     def trainer_line(self, parts, who, profession, rank=None):
         places = self.profession_trainers(who, profession, rank)
         if places:
-            self.service_line(parts, who, self.app.access_for(who).visit(places[0]),
+            self.service_line(parts, who, self.app.routes.access_for(who).visit(places[0]),
                          partial(self.open_trainer, who, profession, rank=rank))
         return bool(places)
 
@@ -116,8 +116,8 @@ class TrainerDetails:
             return
         title = chosen["title"] or profession + " trainer"
         parts.append(("\n" + title + "\n", "sub"))
-        self.service_line(parts, who, self.app.access_for(who).visit(chosen))
-        side = "Horde" if self.app.access_for(who).side == 2 else "Alliance"
+        self.service_line(parts, who, self.app.routes.access_for(who).visit(chosen))
+        side = "Horde" if self.app.routes.access_for(who).side == 2 else "Alliance"
         parts.append((f"For {side}  ·  {chosen['source']}\n", "dim"))
         if not self.app.taxi.get(who):
             parts.append(("Travel assumes friendly flight points are known.\n", "dim"))
@@ -163,7 +163,7 @@ class TrainerDetails:
         if text is None:
             return
         data = skillup.load(self.app.game_addons)
-        db, zones = self.app.questie_db()
+        db, zones = self.app.market_tab.questie_db()
         info = self.item_sources(item)
         label = (db.item(item) or {}).get("name") if db else None
         label = label or self.item_name(item)
@@ -179,7 +179,7 @@ class TrainerDetails:
             if not sellers:
                 parts.append(("No suitable vendor located.\n", "dim"))
             for seller in sellers[:3]:
-                self.service_line(parts, who, self.app.access_for(who).visit(seller))
+                self.service_line(parts, who, self.app.routes.access_for(who).visit(seller))
             parts.append(("Stock and personal discounts may vary.\n", "dim"))
         source = data.get("sources", {}).get(str(item), {})
         rates = dict(source.get("drops", ()))
@@ -218,7 +218,7 @@ class TrainerDetails:
         text = self.detail_window(("services", who), "Nearest services", lambda: self.open_services(who))
         if text is None:
             return
-        found, origin = self.app.nearby(who)
+        found, origin = self.app.routes.nearby(who)
         parts = [(who + "  ·  Nearest services\n", "head")]
         if not found:
             parts.append(("No reachable services from the recorded position. Check the logout zone "
@@ -267,9 +267,9 @@ class TrainingView:
         self.faction = "Horde" if self.side == 2 else "Alliance"
         self.required_at = {spell: s["level"] for spell, s in self.lessons.items()}
         self.trainers = voidquest.candidates(self.cls, self.side)
-        places, self.origin = self.tab.app.nearby(self.who)
+        places, self.origin = self.tab.app.routes.nearby(self.who)
         self.closest = places.get(self.cls)
-        self.start = self.tab.app.journey_position(self.who) if self.trainers and not self.closest else None
+        self.start = self.tab.app.zones_tab.journey_position(self.who) if self.trainers and not self.closest else None
         self.addons = Path(self.tab.app.game_addons) if self.tab.app.game_addons else None
         self.route = None
         self.pending = bool(self.start)
@@ -288,12 +288,12 @@ class TrainingView:
 
         self.render()
         if self.pending:
-            self.tab.app.map_task(self.compare, self.found)
-        if wanted and wowhead and self.tab.app.auto_var.get():
+            self.tab.app.zones_tab.map_task(self.compare, self.found)
+        if wanted and wowhead and self.tab.app.internet.auto_var.get():
             cache = wowhead.load_cache(wowhead.SPELL_CACHE)
             missing = [i for i in sorted(wanted) if str(i) not in cache]
             if missing:
-                self.tab.app.run_fetch(missing, False, True, refresh=self.render, spells=True)
+                self.tab.app.downloads.run_fetch(missing, False, True, refresh=self.render, spells=True)
 
     def location(self, parts, trainer, journey):
         name, mid, x, y, _ = trainer
@@ -302,7 +302,7 @@ class TrainingView:
                       (f"{zone or mid}  {x*100:.1f}, {y*100:.1f}  ", "")])
         if zone:
             stop = (x * 100, y * 100, journey, name)
-            parts.append(("Map", "link", ("call", lambda: self.tab.app.open_outdoor(
+            parts.append(("Map", "link", ("call", lambda: self.tab.app.zones_tab.open_outdoor(
                 zone=zone, who=self.who, stop=stop))))
         parts.append(("\n", ""))
 
@@ -393,7 +393,7 @@ class TrainingView:
     def compare(self):
         om = travel.OpenMap(self.addons)
         known = om.known_ids(self.flights[0]) if self.flights and om else None
-        return voidquest.quickest(om, self.trainers, self.start, self.tab.app.outdoor_name(self.start) or "last position",
+        return voidquest.quickest(om, self.trainers, self.start, self.tab.app.zones_tab.outdoor_name(self.start) or "last position",
                                   self.side, self.level, known)
 
     def found(self, result):
@@ -413,7 +413,7 @@ class TrainingView:
         elif self.route:
             trainer, journey = self.route
             parts.append(("\nQuickest trainer  ·  " + travel.minutes(journey["seconds"])
-                          + " from " + self.tab.app.origin_label(self.who, "last quest position") + "\n", "gain"))
+                          + " from " + self.tab.app.routes.origin_label(self.who, "last quest position") + "\n", "gain"))
             self.location(parts, trainer, journey)
             if not self.flights:
                 parts.append(("Assumes all flight points are known.\n", "dim"))

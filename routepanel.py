@@ -36,28 +36,12 @@ class RoutePanel:
         self.route_first, self.route_expanded = {}, defaultdict(set)
 
     def _build_publish(self):
-        self.app.commands.add("next", "What next?", lambda: self.open_next(self.app.detail_who()),
-                     aliases=("route", "levelling"), enabled=lambda: bool(self.app.detail_who()))
+        self.app.commands.add("next", "What next?", lambda: self.open_next(self.app.panel.detail_who()),
+                     aliases=("route", "levelling"), enabled=lambda: bool(self.app.panel.detail_who()))
 
-        # Interfaces used by the other pages.
-        self.app.access_for = self.access_for
-        self.app.nearby = self.nearby
-        self.app.open_next = self.open_next
-        self.app.open_levelling = self.open_levelling
         self.app.commands.add("levelling-route", "Levelling route",
-                              lambda: self.open_levelling(self.app.detail_who()),
-                              aliases=("fast level",), enabled=lambda: not fastguide.why_not(self.app, self.app.detail_who()))
-        self.app.open_rank = self.open_rank
-        self.app.origin_label = self.origin_label
-        self.app.quest_journey = self.quest_journey
-        self.app.quest_planner = self.quest_planner
-        self.app.rank_hint = self.rank_hint
-        self.app.rank_planner = self.rank_planner
-        self.app.recorded_origin = self.recorded_origin
-        self.app.traveller = self.traveller
-        self.app.legacy_of = self.legacy_of
-        self.app.weapon_hint = self.weapon_hint
-        self.app.where_is = self.where_is
+                              lambda: self.open_levelling(self.app.panel.detail_who()),
+                              aliases=("fast level",), enabled=lambda: not fastguide.why_not(self.app, self.app.panel.detail_who()))
 
     def traveller(self, who, row):
         """Snapshot carried items only. Neither bank nor mail can pay a cast."""
@@ -93,11 +77,11 @@ class RoutePanel:
         side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
         level = row.get("level") or 1
         try:
-            nets = {c: Walks(net) for c, net in self.app.walking(self.app.game_addons, row).items()}
+            nets = {c: Walks(net) for c, net in self.app.zones_tab.walking(self.app.game_addons, row).items()}
         except Exception:
             errlog.note()
             nets = None
-        return QuestJourneys(om, zx.zone_name, side, level, self.app.known_fp(om, who), self.traveller(who, row), nets)
+        return QuestJourneys(om, zx.zone_name, side, level, self.app.zones_tab.known_fp(om, who), self.traveller(who, row), nets)
 
     def last_place(self, who, zx):
         """(zoneID, x, y, name) where `who` last took or handed in a quest,
@@ -115,9 +99,9 @@ class RoutePanel:
         plan = self.rank_planner()
         if not plan:
             return None
-        names = self.app.planner.setdefault("zone_ids", {v: k for k, v in plan.zones.items()})
+        names = self.app.gear_tab.planner.setdefault("zone_ids", {v: k for k, v in plan.zones.items()})
         return altdata.saved_origin(pos, self.app.journeys.get(who) or (), names,
-                                    self.app.quest_zone_xp() if pos.get("instance") else None)
+                                    self.app.zones_tab.quest_zone_xp() if pos.get("instance") else None)
 
     def origin_label(self, who, fallback):
         saved = self.recorded_origin(who)
@@ -129,13 +113,13 @@ class RoutePanel:
         if plan is None:
             return None
         row = self.app.by_name.get(who) or {}
-        names = self.app.planner.setdefault("zone_ids", {v: k for k, v in plan.zones.items()})
+        names = self.app.gear_tab.planner.setdefault("zone_ids", {v: k for k, v in plan.zones.items()})
         saved = self.recorded_origin(who)
         if saved:
             return saved[0]
         zone = names.get(row.get("zone"))
         spot = None
-        zx = self.app.quest_zone_xp()
+        zx = self.app.zones_tab.quest_zone_xp()
         if zx is not None:
             try:
                 spot = self.last_place(who, zx)
@@ -145,13 +129,13 @@ class RoutePanel:
 
     def rank_planner(self):
         """Questie's data for where to train, loaded on first use."""
-        if self.app.planner.get("obj") is None and gearplan:
+        if self.app.gear_tab.planner.get("obj") is None and gearplan:
             try:
-                self.app.planner["obj"] = self.new_quest_planner()
+                self.app.gear_tab.planner["obj"] = self.new_quest_planner()
             except Exception:
                 errlog.note()
                 return None
-        return self.app.planner.get("obj")
+        return self.app.gear_tab.planner.get("obj")
 
     def weapon_hint(self, who, skill):
         """Where `who` learns weapon skill line `skill`: text naming the
@@ -162,7 +146,7 @@ class RoutePanel:
             return ""
         faction = "H" if row.get("race") in gearplan.HORDE_RACES else "A"
         key = ("weapon", who, skill)
-        cache = self.app.planner.setdefault("rank_hints", {})
+        cache = self.app.gear_tab.planner.setdefault("rank_hints", {})
         if key not in cache:
             try:
                 cache[key] = gearplan.weapon_trainers(plan.db, skill, faction,
@@ -195,13 +179,13 @@ class RoutePanel:
             place = self.nearby(who)[0].get((profession, step[0]))
             if place:
                 parts = [("Quickest trainer\n", "sub")]
-                self.app.service_line(parts, who, place)
+                self.app.panel.service_line(parts, who, place)
                 return place["name"], parts
         if not step or plan is None:
             return None
         faction = "H" if row.get("race") in gearplan.HORDE_RACES else "A"
         key = ("rank", who, profession, maximum)
-        cache = self.app.planner.setdefault("rank_hints", {})
+        cache = self.app.gear_tab.planner.setdefault("rank_hints", {})
         if key not in cache:
             try:
                 cache[key] = gearplan.rank_help(plan.db, profession, step[0], faction,
@@ -232,17 +216,17 @@ class RoutePanel:
                 parts.append(("\n\nAnother trainer\n" if i else "Nearest trainer\n", "sub"))
                 parts.append((place(p), ""))
                 zone = plan.zones.get(p["zone"])
-                if self.app.outdoor_zone_id(zone):
+                if self.app.zones_tab.outdoor_zone_id(zone):
                     stop = None
                     if p["x"] is not None and p["y"] is not None:
                         stop = (p["x"], p["y"], None, p["name"], "Profession trainer  ·  " + questiedb.source(plan.db))
                     parts.append(("  Map", "link", ("call", partial(
-                        self.app.open_outdoor, zone=zone, who=who, stop=stop))))
+                        self.app.zones_tab.open_outdoor, zone=zone, who=who, stop=stop))))
             parts.append(("\n", ""))
             return short_text, parts
         if found["kind"] == "book":
             item = found["item"]
-            book = self.app.item_name(item)
+            book = self.app.panel.item_name(item)
             bits = []
             if places:
                 bits.append("from " + " or ".join(place(p) for p in places))
@@ -276,25 +260,25 @@ class RoutePanel:
     def open_rank(self, who, profession):
         """Re-read the rank on click or Back. A refresh may have changed it."""
         if who not in self.app.by_name:
-            self.app.close_drawer()
+            self.app.panel.close_drawer()
             return
-        self.app.choose_character(who)
+        self.app.who.choose_character(who)
         rank, maximum = self.app.prof_rows.get(who, {}).get(profession, (0, 0))
         step = next_rank(profession, rank, maximum, self.app.by_name[who].get("level") or 0)
         if step:
             rank_name = altdata.NEXT_RANK[maximum][0]
-            if self.app.profession_trainers(who, profession, rank_name):
-                self.app.open_trainer(who, profession, rank=rank_name)
+            if self.app.panel.profession_trainers(who, profession, rank_name):
+                self.app.panel.open_trainer(who, profession, rank=rank_name)
                 return
         hint = self.rank_hint(who, profession, maximum, details=True) if step else None
         if not hint:
-            self.app.close_drawer()
-            self.app.picked_prof.update(who=who, prof=profession if profession in self.app.prof_names else None)
-            self.app.go_professions(who)
-            self.app.show_recipes()
-            self.app.plan_sync()
+            self.app.panel.close_drawer()
+            self.app.professions_tab.picked_prof.update(who=who, prof=profession if profession in self.app.prof_names else None)
+            self.app.professions_tab.go_professions(who)
+            self.app.professions_tab.show_recipes()
+            self.app.professions_tab.plan_sync()
             return
-        text = self.app.detail_window(("rank", who, profession), profession,
+        text = self.app.panel.detail_window(("rank", who, profession), profession,
                              partial(self.open_rank, who, profession))
         if text is None:
             return
@@ -303,13 +287,13 @@ class RoutePanel:
         parts = [(f"{who}  \u00b7  {profession} {rank}/{maximum}\n", "dim"),
                  (f"Next rank  \u00b7  {rank_name}\n", "head"),
                  (status + "\n\n", "gain" if step[0] == "ready" else "")]
-        self.app.rich_text(text, parts + hint[1])
+        self.app.panel.rich_text(text, parts + hint[1])
         text.tag_remove("hang", "1.0", "end")
 
     def choose_start(self, who, first):
         if who in self.app.by_name:
-            self.route_first[self.app.char_key(who)] = first
-            self.app.nav["stack"].pop()
+            self.route_first[self.app.who.char_key(who)] = first
+            self.app.panel.nav["stack"].pop()
             self.open_next(who)
 
     def open_levelling(self, who, full=False):
@@ -319,18 +303,18 @@ class RoutePanel:
         """A route of quest stops for `who`'s next couple of hours."""
         row = self.app.by_name.get(who)
         plan = self.quest_planner()  # F5 invalidates the old planner, even outside Zones.
-        zx = self.app.quest_zone_xp()
-        text = self.app.detail_window(("next", who), "What next for %s" % who,
+        zx = self.app.zones_tab.quest_zone_xp()
+        text = self.app.panel.detail_window(("next", who), "What next for %s" % who,
                              lambda: self.open_next(who))
         if text is None:
             return
         if not row or zx is None or plan is None:
             message = "What next? needs the quest data: open the Zones tab first."
-            self.app.rich_text(text, (invitation(self.app, who) if row else []) + [(message, "dim")])
+            self.app.panel.rich_text(text, (invitation(self.app, who) if row else []) + [(message, "dim")])
             self.app.say(message)
             return
         rewards = {}
-        ups, _note = self.app.zone_upgrades(who)
+        ups, _note = self.app.zones_tab.zone_upgrades(who)
         for z in (ups or {}).values():
             for qid, gives in z["quests"].items():
                 rewards[qid] = max([g for _i, g, _s in gives] + [rewards.get(qid, 0)])
@@ -340,7 +324,7 @@ class RoutePanel:
 
         except Exception as err:
             errlog.note()
-            self.app.rich_text(text, [("What next for %s\n" % who, "head"),
+            self.app.panel.rich_text(text, [("What next for %s\n" % who, "head"),
                              ("Could not plan a route: %s\n" % err, "bad")])
             return
         parts = invitation(self.app, who)
@@ -351,7 +335,7 @@ class RoutePanel:
             parts.append(("%s is level %d: quests give no XP now.\n" % (who, row["level"]),
                           "dim"))
             nearby_instances()
-            self.app.rich_text(text, parts)
+            self.app.panel.rich_text(text, parts)
             return
         stops = route["stops"]
         progress = Progress(self.app, who)
@@ -359,7 +343,7 @@ class RoutePanel:
 
         def dungeon_note():
             """Log quests done inside an instance: left out of the route."""
-            left_out(parts, route, who, max(self.app.zone_above(), 3), progress)
+            left_out(parts, route, who, max(self.app.zones_tab.zone_above(), 3), progress)
             if not route.get("dungeon"):
                 return
             parts.append(("\nIn your log, done inside a dungeon or instance\n", "sub"))
@@ -376,10 +360,10 @@ class RoutePanel:
 
         if not stops:
             parts.append(("\nNo quests to plan: nothing in the log and nothing to take "
-                          "up to level %d.\n" % (row["level"] + self.app.zone_above()), ""))
+                          "up to level %d.\n" % (row["level"] + self.app.zones_tab.zone_above()), ""))
             dungeon_note()
             nearby_instances()
-            self.app.rich_text(text, parts)
+            self.app.panel.rich_text(text, parts)
             return
         minutes = sum(h["minutes"] + h["travel"] for h in stops)
         xp = sum(h["xp"] for h in stops)
@@ -388,13 +372,13 @@ class RoutePanel:
             format(xp, ","), gearplan.levels_worth(row["level"], row.get("xp") or 0, xp)),
             "dim"))
 
-        owner = self.app.char_key(who)
+        owner = self.app.who.char_key(who)
         if route.get("chosen"):
             parts.append(("\nRoute starts at %s (your choice) · " % title(stops[0]), "sub"))
             parts.append(("Back to the suggested route\n", "link", ("call", partial(self.choose_start, who, None))))
         else:
             self.route_first.pop(owner, None)
-        self.render_stops(parts, route, journeys_for_route, progress, partial(self.app.open_outdoor, who=who))
+        self.render_stops(parts, route, journeys_for_route, progress, partial(self.app.zones_tab.open_outdoor, who=who))
         dungeon_note()
         nearby_instances()
         alternatives(parts, text, route["others"], self.route_expanded[owner],
@@ -408,20 +392,20 @@ class RoutePanel:
                       "between zones the directions use approximate positions, %s. "
                       "Without a route, travel time is an estimate.\n" % flights,
                       "dim"))
-        self.app.rich_text(text, parts)
+        self.app.panel.rich_text(text, parts)
 
     def new_quest_planner(self):
         return gearplan.Planner(self.app.sv_dir, completed=self.app.loaded.get("completed"), lockouts=self.app.loaded.get("lockouts"))
 
     def quest_planner(self):
         """Questie's data (gearplan.Planner), read on first use."""
-        if self.app.planner.get("obj") is None and gearplan:
+        if self.app.gear_tab.planner.get("obj") is None and gearplan:
             try:
-                self.app.planner["obj"] = self.new_quest_planner()
+                self.app.gear_tab.planner["obj"] = self.new_quest_planner()
             except Exception:
                 errlog.note()
                 return None
-        return self.app.planner.get("obj")
+        return self.app.gear_tab.planner.get("obj")
 
     def nearby(self, who):
         """One shared result for character details, training and profession plans."""
@@ -430,14 +414,14 @@ class RoutePanel:
         row = self.app.by_name.get(who)
         if not row or not gearplan:
             return {}, ""
-        cache = self.app.planner.setdefault("nearby", {})
+        cache = self.app.gear_tab.planner.setdefault("nearby", {})
         if who not in cache:
             om = travel.OpenMap(self.app.game_addons)
-            pos = self.app.journey_position(who)
-            start, label = self.app.journey_start(om, row, pos)
+            pos = self.app.zones_tab.journey_position(who)
+            start, label = self.app.zones_tab.journey_start(om, row, pos)
             side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
-            found = services.nearest(om, start, side, self.traveller(who, row), self.app.known_fp(om, who),
-                                     self.app.planner.get("obj"))
+            found = services.nearest(om, start, side, self.traveller(who, row), self.app.zones_tab.known_fp(om, who),
+                                     self.app.gear_tab.planner.get("obj"))
             origin = (self.origin_label(who, "last quest position") if pos else "approximate position in " + label) if start else ""
             cache[who] = found, origin
         return cache[who]
@@ -445,17 +429,17 @@ class RoutePanel:
     def access_for(self, who):
         import services
         import travel
-        cache = self.app.planner.setdefault("nearby", {})
+        cache = self.app.gear_tab.planner.setdefault("nearby", {})
         key = ("access", who)
         if key not in cache:
             row = self.app.by_name[who]
             om = travel.OpenMap(self.app.game_addons)
-            start, _ = self.app.journey_start(om, row, self.app.journey_position(who))
+            start, _ = self.app.zones_tab.journey_start(om, row, self.app.zones_tab.journey_position(who))
             if not start:
                 pos = self.app.positions.get(who) or {}
                 start = travel.to_world(pos.get("map"), pos.get("x"), pos.get("y"))
             side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
-            cache[key] = services.Access(om, start, side, self.traveller(who, row), self.app.known_fp(om, who))
+            cache[key] = services.Access(om, start, side, self.traveller(who, row), self.app.zones_tab.known_fp(om, who))
         return cache[key]
 
     def _plan_next(self, zx, who, row, done, rewards):
@@ -463,13 +447,13 @@ class RoutePanel:
         where = self.where_is(who)
         journeys_for_route = self.quest_journey(zx, row, who)
         route = zx.plan_route(row["class"], row["race"], row["level"], done,
-                              self.app.quest_logs.get(who, set()), self.app.zone_pace(), where,
-                              rewards, above=self.app.zone_above(),
+                              self.app.quest_logs.get(who, set()), self.app.zones_tab.zone_pace(), where,
+                              rewards, above=self.app.zones_tab.zone_above(),
                               finished=Progress(self.app, who).finished(
                                   self.app.quest_logs.get(who, ())),
                               journey=journeys_for_route, skills=self.app.prof_rows.get(who),
                               reputations=self.app.reps.get(who), spells=row.get("known_spells"),
-                              factions=self.app.factions, first=self.route_first.get(self.app.char_key(who)),
+                              factions=self.app.factions, first=self.route_first.get(self.app.who.char_key(who)),
                               lockouts=self.app.loaded.get("lockouts", {}).get(who))
         return where, journeys_for_route, route
 
@@ -502,12 +486,12 @@ class RoutePanel:
 
     def _nearby_instances(self, who, row, plan, parts):
         # Never include a dungeon the character cannot enter by faction.
-        entries = [e for e in self.app.dungeon_list() if self.app.can_enter(e, who) and
+        entries = [e for e in self.app.dungeons_tab.dungeon_list() if self.app.dungeons_tab.can_enter(e, who) and
                    e["levels"][1] - 3 <= row["level"] <= e["levels"][2] + 3]
         if row["level"] >= 57:
-            entries.extend(instanceref.raid_entries(self.app.the_journal(), plan.dungeons))
+            entries.extend(instanceref.raid_entries(self.app.dungeons_tab.the_journal(), plan.dungeons))
         if entries:
             parts.append(("\nInstance preparation\n", "sub"))
             for e in entries:
                 parts.append(("Prepare for " + e["name"] + "\n", "link",
-                              ("call", partial(self.app.open_prep, who, e))))
+                              ("call", partial(self.app.dungeons_tab.open_prep, who, e))))

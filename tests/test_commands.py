@@ -29,7 +29,7 @@ class Commands(unittest.TestCase):
             return [None if menu.type(i) == "separator" else menu.entrycget(i, "label")
                     for i in range(menu.index("end") + 1)]
 
-        self.assertEqual(labels(ui.picker), ["Ada (20)", None, "Show all", "Show none"])
+        self.assertEqual(labels(ui.who.picker), ["Ada (20)", None, "Show all", "Show none"])
         data = ["Refresh from the saved files", "Refresh when the game saves new data", None,
                 "Choose WoW folder...", "Bring settings from another copy...",
                 "Flight times…", "Check Altoholic installation", "Install companion addon", None,
@@ -85,22 +85,22 @@ class Commands(unittest.TestCase):
 
     def check_target(self, root, ui):
         tab = ui.commands.actions["tab:Equipment"].handler.__self__
-        owner = ui.char_key("Ada")
+        owner = ui.who.char_key("Ada")
         role = tab.role_for("Ada", ui.app.by_name["Ada"]["class"])
         rows = [dict(item=i, slot="Head", slot_id=1, gain=30-i, info=dict(random=False, req=1),
                      sources=[dict(kind="worn")], replaces_random=False, pct=None) for i in range(1, 26)]
         tab.planner["results"]["Ada", role, tab.levels_ahead()] = rows, [], "now"
         with patch.object(tab, "places_from", return_value=[]), patch.object(tab, "skill_note", return_value=""), \
-                patch.object(tab, "source_text", return_value=""), patch.object(ui.app, "item_name", side_effect=str):
+                patch.object(tab, "source_text", return_value=""), patch.object(ui.app.panel, "item_name", side_effect=str):
             for item in (24, 2):
-                ui.set_all(False)
+                ui.who.set_all(False)
                 tab.slot_var.set("Feet")
                 if item == 24:
                     ui.details.follow_alert("Ada", ("equip", owner, item))
                 else:
                     ui.commands.run("tab:Equipment", owner, item)
                 root.update()
-                self.assertEqual(ui.current_character(), "Ada")
+                self.assertEqual(ui.who.current_character(), "Ada")
                 self.assertEqual(ui.notebook.select(), str(tab.equip_frame))
                 tree = tab._upgrade_table.tree
                 self.assertEqual(tree.selection(), (tree.focus(),))
@@ -109,7 +109,7 @@ class Commands(unittest.TestCase):
                     ui.commands.run("back")
                     root.update()
                     self.assertEqual(ui.notebook.index("current"), 0)
-            ui.set_all(False)
+            ui.who.set_all(False)
             self.assertFalse(tab._upgrade_table.tree.get_children())
             self.assertFalse(tab.upgrade_details)
 
@@ -137,9 +137,9 @@ class Commands(unittest.TestCase):
                 self.assertEqual(commands.matches(query)[0][0], action)
         for action, key in (("gear-sets", "sets"), ("gear-preferences", "preferences"), ("next", "next")):
             commands.run(action)
-            owner = app.char_key("Ada") if key == "preferences" else "Ada"
-            self.assertEqual(app.nav["stack"][-1][0][:2], (key, owner))
-        with patch.object(app, "open_world") as world:
+            owner = app.who.char_key("Ada") if key == "preferences" else "Ada"
+            self.assertEqual(app.panel.nav["stack"][-1][0][:2], (key, owner))
+        with patch.object(app.zones_tab, "open_world") as world:
             commands.run("world")
             world.assert_called_once()
         commands.run("tab:Legacy")
@@ -152,11 +152,11 @@ class Commands(unittest.TestCase):
 
     def check_instances(self, root, ui):
         app, commands = ui.app, ui.commands
-        tab = app.open_dungeon_named.__self__
+        tab = app.dungeons_tab.open_dungeon_named.__self__
         entry = ui.search.search_entry
         entry.insert(0, "Barrow Deeps")
         entry.focus_force()
-        with patch.object(app, "rich_text") as output, patch.object(app, "dungeon_list", return_value=[]):
+        with patch.object(app.panel, "rich_text") as output, patch.object(app.dungeons_tab, "dungeon_list", return_value=[]):
             entry.event_generate("<Return>")
             root.update()
             parts = output.call_args.args[1]

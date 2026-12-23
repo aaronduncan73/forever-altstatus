@@ -36,7 +36,7 @@ class DungeonIndex:
                     self.dungeon_state["journal"] = journal.Journal(path)
                     self.dungeon_state["journal"].pictures = ownfiles.HERE
                     self.dungeon_state["journal"].chosen = _MapPicks(self.notes)
-                    self.app.apply_map_prefer(self.dungeon_state["journal"])
+                    self.app.zones_tab.apply_map_prefer(self.dungeon_state["journal"])
                 except Exception:
                     errlog.note()
         return self.dungeon_state["journal"]
@@ -107,13 +107,13 @@ class DungeonIndex:
             # or when the window closes.
             errlog.note()
             self.dungeon_state["unsaved"] = True
-            self.app.track_save("dungeon notes", None, lambda _: self.flush_notes(), False)
+            self.app.saving.track_save("dungeon notes", None, lambda _: self.flush_notes(), False)
             self.dungeon_note.configure(text="Could not save your notes (they're kept "
                                         "until it works): %s" % err)
             return False
         if self.dungeon_state.pop("unsaved", False):
             self.dungeon_note.configure(text="Your notes are saved.")
-            self.app.track_save("dungeon notes", None, None, True)
+            self.app.saving.track_save("dungeon notes", None, None, True)
         return True
 
     def flush_notes(self):
@@ -125,7 +125,7 @@ class DungeonIndex:
         except tk.TclError:
             errlog.note()
             self.dungeon_state["unsaved"] = True
-            self.app.track_save("dungeon notes", None, lambda _: self.flush_notes(), False)
+            self.app.saving.track_save("dungeon notes", None, lambda _: self.flush_notes(), False)
             return False
         pending = self.dungeon_state.get("saving")
         if pending:
@@ -138,7 +138,7 @@ class DungeonIndex:
         return True
 
     def loot_plan(self):
-        planner = self.app.planner
+        planner = self.app.gear_tab.planner
         if planner.get("obj") is not None:
             return planner["obj"]
         if "drops" not in planner and gearplan:
@@ -198,10 +198,10 @@ class DungeonIndex:
         """The characters the pages are for: the one picked in For:, or
         everyone shown."""
         who = self.dj_who.get()
-        return [who] if who in self.app.by_name and who in self.app.visible() else self.app.visible()
+        return [who] if who in self.app.by_name and who in self.app.who.visible() else self.app.who.visible()
 
     def entrance_text(self, e):
-        zx = self.app.quest_zone_xp()
+        zx = self.app.zones_tab.quest_zone_xp()
         if zx is None:
             return ""
         try:
@@ -224,18 +224,18 @@ class DungeonIndex:
             return
         self.sync_dungeon_scores()
         self.dungeon_state["dirty"] = False
-        people_shown = self.app.visible()
+        people_shown = self.app.who.visible()
         names = [self.EVERYONE] + people_shown
         key = self.dungeon_state.get("person_key")
-        who = self.app.current_character(key, self.EVERYONE) or self.app.owner_of(key)
+        who = self.app.who.current_character(key, self.EVERYONE) or self.app.who.owner_of(key)
         if key == self.EVERYONE or not people_shown:
             who = self.EVERYONE
         elif who not in people_shown:
-            selected = self.app.picked_character()
+            selected = self.app.gear_tab.picked_character()
             who = selected if selected in people_shown else people_shown[0]
         self.dj_who.set(who)
         if people_shown:
-            self.dungeon_state["person_key"] = self.EVERYONE if who == self.EVERYONE else self.app.char_key(who)
+            self.dungeon_state["person_key"] = self.EVERYONE if who == self.EVERYONE else self.app.who.char_key(who)
         self.dj_names[:] = names
         self.dj_roster.delete(0, "end")
         for name in names:
@@ -275,7 +275,7 @@ class DungeonIndex:
         else:
             self.save_strategy()
             self.run_notes.save()
-            self.app.map_follow.select("instance", None)
+            self.app.zones_tab.map_follow.select("instance", None)
             self.boss_card.clear()
             self.dungeon_state.update(picked=None, boss=None, quest=None)
             self.strategy_bar.cancel()
@@ -309,7 +309,7 @@ class DungeonIndex:
                 self.dj_search.set(searches.get(raids, ""))
                 self.index_label.configure(text="Find a raid" if raids else "Find a dungeon")
                 self.dungeon_state["dirty"] = True
-            who = self.app.current_character(self.dungeon_state.get("person_key"), self.EVERYONE)
+            who = self.app.who.current_character(self.dungeon_state.get("person_key"), self.EVERYONE)
             if self.sync_dungeon_scores() or self.dungeon_state["dirty"] or (who and who != self.dj_who.get()):
                 self.fill_dungeons(True)
         except tk.TclError:
@@ -323,9 +323,9 @@ class DungeonIndex:
         selection = self.dj_roster.curselection()
         if selection and selection[0] < len(self.dj_names):
             who = self.dj_names[selection[0]]
-            key = self.EVERYONE if who == self.EVERYONE else self.app.char_key(who)
+            key = self.EVERYONE if who == self.EVERYONE else self.app.who.char_key(who)
             if who != self.EVERYONE:
-                self.app.choose_character(who)
+                self.app.who.choose_character(who)
             if key != self.dungeon_state.get("person_key"):
                 self.dungeon_state["person_key"] = key
                 self.fill_dungeons(True)
@@ -343,7 +343,7 @@ class DungeonIndex:
             self.dj_pages.pack(side="top", fill="both", expand=True, padx=(6, 0), pady=(4, 0))
         changed = self.dungeon_state["picked"] != e["name"]
         self.dungeon_state["picked"] = e["name"]
-        self.app.map_follow.select("instance", e["name"])
+        self.app.zones_tab.map_follow.select("instance", e["name"])
         enter, low, high = e["levels"]
         self.dj_title.configure(text=e["name"])
         sub = ("Level %d" % low) if low == high else "Recommended %d–%d" % (low, high)
@@ -382,22 +382,22 @@ class DungeonIndex:
         who = self.dj_who.get()
         level = self.app.by_name.get(who, {}).get("level")
         end = max(60, high, level or 1)
-        left, right = self.app.px(14), max(self.app.px(90), self.dj_band.winfo_width() - self.app.px(16))
-        y = self.app.px(19)
+        left, right = self.app.layout.px(14), max(self.app.layout.px(90), self.dj_band.winfo_width() - self.app.layout.px(16))
+        y = self.app.layout.px(19)
         def x(n):
             return left + (right - left) * (n - 1) / (end - 1)
-        self.dj_band.create_line(left, y, right, y, fill=theme.BORDER, width=self.app.px(3))
+        self.dj_band.create_line(left, y, right, y, fill=theme.BORDER, width=self.app.layout.px(3))
         entry_shown = bool(enter and enter < low)
         if entry_shown:
             # Can enter from here, but it's below the recommended range.
-            self.dj_band.create_line(x(enter), y, x(low), y, fill=self.CAN_ENTER, width=self.app.px(7))
-            self.dj_band.create_line(x(enter), y - self.app.px(5), x(enter), y + self.app.px(5),
-                                fill=theme.WARN, width=self.app.px(2))
+            self.dj_band.create_line(x(enter), y, x(low), y, fill=self.CAN_ENTER, width=self.app.layout.px(7))
+            self.dj_band.create_line(x(enter), y - self.app.layout.px(5), x(enter), y + self.app.layout.px(5),
+                                fill=theme.WARN, width=self.app.layout.px(2))
         self.dj_band.create_line(x(low), y, max(x(low) + 2, x(high)), y,
-                            fill=theme.GOOD, width=self.app.px(7))
+                            fill=theme.GOOD, width=self.app.layout.px(7))
         if level:
-            self.dj_band.create_line(x(level), y - self.app.px(7), x(level), y + self.app.px(6),
-                                fill=theme.GOLD, width=self.app.px(2))
+            self.dj_band.create_line(x(level), y - self.app.layout.px(7), x(level), y + self.app.layout.px(6),
+                                fill=theme.GOLD, width=self.app.layout.px(2))
         # Labels, most important first; one that would overlap a label
         # already placed tries the other side of the line, else is left out.
         labels = []
@@ -412,7 +412,7 @@ class DungeonIndex:
         placed = []
         for n, text, colour, side in labels:
             for where in (side, "below" if side == "above" else "above"):
-                ty, anchor = (y + self.app.px(6), "n") if where == "below" else (y - self.app.px(6), "s")
+                ty, anchor = (y + self.app.layout.px(6), "n") if where == "below" else (y - self.app.layout.px(6), "s")
                 item = self.dj_band.create_text(x(n), ty, anchor=anchor, text=text,
                                            fill=colour, font=theme.font(-1))
                 x1, y1, x2, y2 = self.dj_band.bbox(item)
@@ -421,7 +421,7 @@ class DungeonIndex:
                 elif x2 > self.dj_band.winfo_width():
                     self.dj_band.move(item, self.dj_band.winfo_width() - x2, 0)
                 x1, y1, x2, y2 = self.dj_band.bbox(item)
-                if any(x1 < b[2] + self.app.px(4) and b[0] < x2 + self.app.px(4) and y1 < b[3] and b[1] < y2
+                if any(x1 < b[2] + self.app.layout.px(4) and b[0] < x2 + self.app.layout.px(4) and y1 < b[3] and b[1] < y2
                        for b in placed):
                     self.dj_band.delete(item)
                     continue
@@ -432,7 +432,7 @@ class DungeonIndex:
         selected = self.dungeon_tab.tree.selection()
         entry = self.dungeon_rows.get(selected[0]) if selected else None
         if not entry:
-            self.app.map_follow.select("instance", None)
+            self.app.zones_tab.map_follow.select("instance", None)
         elif entry["name"] != self.dungeon_state["picked"]:
             self.show_dungeon(entry)
 

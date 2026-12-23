@@ -41,7 +41,7 @@ class DungeonRoutes:
                 self.show_map(e)
 
         reference = j.source_floors(name, "journal")
-        self.app.request_map(lambda maps: maps.floors(name, reference), loaded)
+        self.app.zones_tab.request_map(lambda maps: maps.floors(name, reference), loaded)
 
     def show_map(self, e):
         j = self.the_journal()
@@ -114,7 +114,7 @@ class DungeonRoutes:
             j._routes[key] = legs or []
             self.draw_map()
 
-        self.app.map_task(lambda: journal.trace(journal.build_grid(img), points, lambda: visit.ended),
+        self.app.zones_tab.map_task(lambda: journal.trace(journal.build_grid(img), points, lambda: visit.ended),
                           finished, visit)
         return []
 

@@ -21,16 +21,16 @@ class LevelWindow(unittest.TestCase):
         app = ui.app
         zx = catalogue()
         ui.zones.zone_state["obj"] = zx
-        app.planner["obj"] = SimpleNamespace(completed={"Ada": set()}, zones=zx.zones,
+        app.gear_tab.planner["obj"] = SimpleNamespace(completed={"Ada": set()}, zones=zx.zones,
                                              instance_zones=set(), db=zx.db, dungeons={})
-        app.where_is = lambda _: (1, 10, 20)
-        app.quest_journey = lambda *_: None
-        app.zone_upgrades = lambda _: ({}, "")
-        app.zone_pace = lambda: None
-        app.choose_character("Ada", follow=False)
+        app.routes.where_is = lambda _: (1, 10, 20)
+        app.routes.quest_journey = lambda *_: None
+        app.zones_tab.zone_upgrades = lambda _: ({}, "")
+        app.zones_tab.zone_pace = lambda: None
+        app.who.choose_character("Ada", follow=False)
         row = app.by_name["Ada"]
         row.update(race="Orc", **{"class": "Warrior"})
-        app.write_roles({"_prefs": {"Player-1": {"example": True}}})
+        app.gear_tab.write_roles({"_prefs": {"Player-1": {"example": True}}})
         ui.commands.run("levelling-route")
         text = ui.details.drawer_text
 
@@ -46,28 +46,28 @@ class LevelWindow(unittest.TestCase):
         picker.event_generate("<<ComboboxSelected>>")
         app.root.update()
         self.assertIn("Quest 3  ·  pick up", body())
-        raw = app.load_raw_roles()
+        raw = app.gear_tab.load_raw_roles()
         self.assertEqual(raw["_route_roles"], {"Player-1": "tank"})
         self.assertTrue(raw["_prefs"]["Player-1"]["example"])
-        app.open_levelling("Ada", True)
+        app.routes.open_levelling("Ada", True)
         self.assertIn("Jump to current", body())
         self.assertIn("Level 20 · Tank", body())
-        tab = app.show_zones.__self__
+        tab = app.zones_tab.show_zones.__self__
         iid = tab.zone_tab.add(("Westfall",) + ("",) * 8, {"Zone": "westfall"})
         tab.zone_rows[iid] = ({"zone": "Westfall"}, {})
         self.assertIn("Elwynn Forest → Westfall", tab.mark_route("Ada", row))
         self.assertEqual(tab.zone_tab.tree.set(iid, "Zone"), "2 · Westfall")
         self.assertEqual(tab.zone_rows[iid][0]["zone"], "Westfall")
-        app.close_drawer()
+        app.panel.close_drawer()
         row.update(race="Human", **{"class": "Mage"})
-        app.open_levelling("Ada")
+        app.routes.open_levelling("Ada")
         self.assertIn("No levelling route for Human Mage", body())
         self.assertIn("Your route", body())
         self.check_button(app, tab, row)
 
     def check_button(self, app, tab, row):
         tips = {}
-        app.bind_tip = lambda widget, lines: tips.update({widget: " ".join(lines)})
+        app.tooltip.bind = lambda widget, lines: tips.update({widget: " ".join(lines)})
         for race, level, reason in (("Human", 20, "No levelling route for Human"), ("Orc", 60, "level 60"), ("Orc", 20, "")):
             row.update(race=race, level=level, **{"class": "Warrior"})
             tab.show_zones("Ada")

@@ -58,9 +58,9 @@ class ZoneMaps:
         self.map_task(lambda: work(gamemaps.local(self.game_addons, ownfiles.HERE)), finished, visit)
 
     def up_to(self, continent, who):
-        stack = self.app.nav["stack"]
+        stack = self.app.panel.nav["stack"]
         if len(stack) > 1 and stack[-2][0][:2] == ("world", continent):
-            self.app.drawer_back()
+            self.app.panel.drawer_back()
         else:
             self.open_world(continent, who)
 
@@ -71,27 +71,27 @@ class ZoneMaps:
         addons = Path(self.game_addons) if self.game_addons else None
         om = travel.OpenMap(addons)
         pins = []
-        for name in self.app.visible():
+        for name in self.app.who.visible():
             row = self.app.by_name[name]
 
             def estimate():
-                place = self.app.where_is(name)
+                place = self.app.routes.where_is(name)
                 if place:
                     zone, x, y = place[:3]
-                    mid = outdoor.zone_id(self.app.planner["obj"].zones.get(zone))
+                    mid = outdoor.zone_id(self.app.gear_tab.planner["obj"].zones.get(zone))
                     if mid and x is not None and y is not None:
                         return travel.to_world(mid, x / 100, y / 100)
                 return om.find(row["zone"]) or om.find(row.get("parent_zone") or row.get("bind"))
 
             def entrance(instance):
-                doors = outdoor.entrances(self.app.the_journal(), addons, instance)
+                doors = outdoor.entrances(self.app.dungeons_tab.the_journal(), addons, instance)
                 if doors:
                     mid, (x, y, _), _source = doors[0]
                     return travel.to_world(mid, x, y)
-                origin = self.app.recorded_origin(name)
+                origin = self.app.routes.recorded_origin(name)
                 if origin:
                     zone, x, y = origin[0]
-                    mid = outdoor.zone_id(self.app.planner["obj"].zones.get(zone))
+                    mid = outdoor.zone_id(self.app.gear_tab.planner["obj"].zones.get(zone))
                     return travel.to_world(mid, x / 100, y / 100)
                 return next((spot for title, spot, *_ in om.instances
                              if addonsource.same_place(title, instance)), None)
@@ -116,7 +116,7 @@ class ZoneMaps:
             image = canvas.floor_image
             if image is None or not canvas.floor_box:
                 return
-            self.app.hide_tip()
+            self.app.tooltip.hide()
             scene = mapview.floor_scene(canvas, canvas.floor_box)
             mapview.LargeMap(self.app.root, canvas.floor_title, lambda done, _visit: done((image, (0, 0, 1, 1))),
                              scene, "Floor %")
@@ -137,8 +137,8 @@ class ZoneMaps:
             value = options[key].get()
             maplayers.set_layer(self.app.settings, kind, key, value)
             if kind == "instance" and key == "route" and not value:
-                self.app.stop_route_edit()
-            self.app.persist_settings()
+                self.app.dungeons_tab.stop_route_edit()
+            self.app.saving.persist_settings()
             redraw()
 
         def sync():
@@ -154,7 +154,7 @@ class ZoneMaps:
                 selected = None if auto else [k for k, var in button.filters.items() if var.get()]
                 gathering.choose(self.app.settings, kind, selected)
                 maplayers.set_layer(self.app.settings, kind, "gathering", True)
-                self.app.persist_settings()
+                self.app.saving.persist_settings()
                 redraw()
 
             for k in gathering.available(self.app.loaded.get("gathering", {})):
@@ -185,7 +185,7 @@ class ZoneMaps:
 
     def set_map_style(self, style):
         self.app.settings["map_style"] = style
-        self.app.persist_settings()
+        self.app.saving.persist_settings()
 
     def apply_map_prefer(self, j):
         """Tell the journal which dungeon map source to show first."""
@@ -194,8 +194,8 @@ class ZoneMaps:
 
     def set_map_prefer(self, value):
         self.app.settings["map_prefer"] = value
-        self.app.persist_settings()
-        self.app.reset_floor_source()
+        self.app.saving.persist_settings()
+        self.app.dungeons_tab.reset_floor_source()
 
     def terrain_ready(self, addons):
         import outdoor
@@ -231,8 +231,8 @@ class ZoneMaps:
 
     def journey_position(self, who):
         import travel
-        place = self.app.where_is(who)
-        plan = self.app.rank_planner()
+        place = self.app.routes.where_is(who)
+        plan = self.app.routes.rank_planner()
         if place and place[1] is not None and plan is not None:
             map_id = self.outdoor_zone_id(plan.zones.get(place[0], ""))
             return travel.to_world(map_id, place[1] / 100, place[2] / 100) if map_id else None
@@ -301,7 +301,7 @@ class ZoneMaps:
             flights += {True: ", faster with Frequent Flier", False: "",
                         None: ". Frequent Flier isn't recorded, so flights are timed without it"}[row.get("flier")]
         parts.append(("Starts from %s. %s; ground speed "
-                      "is %s. Times are approximate.\n" % (self.app.origin_label(who, f"where {who} last logged out or quested"),
+                      "is %s. Times are approximate.\n" % (self.app.routes.origin_label(who, f"where {who} last logged out or quested"),
                                                    flights, mount), "dim"))
         return shown, side
 

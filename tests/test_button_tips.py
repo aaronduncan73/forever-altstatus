@@ -105,7 +105,7 @@ class WindowTests(LinkWindow):
                 if isinstance(button, (ttk.Button, ttk.Menubutton)) and str(button) not in ui.app.tooltip.own:
                     if button.cget("text"):
                         self.assertTrue(buttontips.lines(button), button.cget("text"))
-            with patch.object(ui.app, "persist_settings"):
+            with patch.object(ui.app.saving, "persist_settings"):
                 ui.app.commands.run("settings")
                 ui.app.root.update()
                 tick = next(w for w in descendants(ui.app.root) if isinstance(w, ttk.Checkbutton)

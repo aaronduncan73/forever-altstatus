@@ -47,7 +47,7 @@ class OutdoorRequest:
         if not self.title:
             return
         if self.instance:
-            self.who = self.who or self.tab.app.instance_owner() or None
+            self.who = self.who or self.tab.app.dungeons_tab.instance_owner() or None
             if self.who not in self.tab.app.by_name:
                 self.who = None
         map_key = ("outdoor", self.zone, self.instance, self.who, self.pick)
@@ -57,19 +57,19 @@ class OutdoorRequest:
             map_key += (self.follow,)
             previous = self.tab.map_follow.top(self.follow)
             if previous and previous[0] != map_key:
-                self.tab.app.nav["stack"].pop()  # the whole list visit occupies one Back step
+                self.tab.app.panel.nav["stack"].pop()  # the whole list visit occupies one Back step
         suffix = " — entrance map" if self.instance else " — outdoor map"
-        self.text = self.tab.app.detail_window(map_key, self.title + suffix,
+        self.text = self.tab.app.panel.detail_window(map_key, self.title + suffix,
                              lambda: self.tab.open_outdoor(self.zone, self.instance, self.who, self.pick, follow=self.follow, stop=self.stop))
         if self.text is None:
             return
-        self.visit = self.tab.app.nav["visit"]
+        self.visit = self.tab.app.panel.nav["visit"]
         self.visit.on_end(lambda: setattr(self.text, "outdoor_photo", None))
         self.text.update_idletasks()
         self.width = min(720, max(240, self.text.winfo_width() - 35))
-        self.preference = (self.tab.app.notes().get(self.instance) or {}).get("entrance_source") if self.instance else None
+        self.preference = (self.tab.app.dungeons_tab.notes().get(self.instance) or {}).get("entrance_source") if self.instance else None
 
-        self.tab.app.rich_text(self.text, [(self.title + "\n", "head"), ("Loading map…", "dim")])
+        self.tab.app.panel.rich_text(self.text, [(self.title + "\n", "head"), ("Loading map…", "dim")])
         if self.instance:
             self.tab.map_task(self.lookup, self.ready, self.visit)
         else:
@@ -85,7 +85,7 @@ class OutdoorRequest:
 
     def display(self, body, available, selected="outdoor"):
         """Insert the source choice once, below the title, on the Tk thread."""
-        self.tab.app.rich_text(self.text, body)
+        self.tab.app.panel.rich_text(self.text, body)
         if not available:
             return
         options = journal.ENTRANCE_SOURCES
@@ -99,13 +99,13 @@ class OutdoorRequest:
             source = options[picker.current()][0]
             if source == selected and source == (self.preference or "outdoor"):
                 return
-            journal.set_entrance_source(self.tab.app.note_entry(self.instance), source)
-            self.tab.app.save_notes_soon()
-            self.tab.app.nav["stack"].pop()
+            journal.set_entrance_source(self.tab.app.dungeons_tab.note_entry(self.instance), source)
+            self.tab.app.dungeons_tab.save_notes_soon()
+            self.tab.app.panel.nav["stack"].pop()
             self.tab.open_outdoor(self.zone, self.instance, self.who, self.pick, follow=self.follow)
 
         picker.bind("<<ComboboxSelected>>", switch)
-        self.tab.app.keep_widget(picker)
+        self.tab.app.panel.keep_widget(picker)
         self.text.configure(state="normal")
         self.text.insert("2.0", "Map source  \n")
         self.text.window_create("2.end", window=picker, pady=4)
@@ -127,7 +127,7 @@ class OutdoorRequest:
             self.text.outdoor_photo = ImageTk.PhotoImage(image, master=self.text)
             self.text.configure(state="normal")
             panel = ttk.Frame(self.text)
-            self.tab.app.keep_widget(panel)
+            self.tab.app.panel.keep_widget(panel)
             picture = tk.Label(panel, image=self.text.outdoor_photo, bd=0, highlightthickness=0)
             picture.pack()
 
@@ -145,15 +145,15 @@ class OutdoorRequest:
             self.text.yview_moveto(0)
             return
         # Snapshot account state before computing positions on the worker.
-        self.row = row = self.tab.app.traveller(self.who, self.tab.app.by_name.get(self.who) or {})
+        self.row = row = self.tab.app.routes.traveller(self.who, self.tab.app.by_name.get(self.who) or {})
         note_spot = self.stop and len(self.stop) > 4 and self.stop[4] in (
             "Quest notes", "Quest destination", maprules.SAVED)
         route_to = self.who and (self.instance or note_spot)
         start = self.tab.journey_position(self.who) if route_to else None
-        j = self.tab.app.the_journal() if self.instance else None
+        j = self.tab.app.dungeons_tab.the_journal() if self.instance else None
         # Whose flight points to show: the instance's character, else the
         # one picked in the Zones tab.
-        fp_who = self.who if self.who in self.tab.app.by_name else (self.tab.app.current_character() or self.tab.zone_picked())
+        fp_who = self.who if self.who in self.tab.app.by_name else (self.tab.app.who.current_character() or self.tab.zone_picked())
         fp_row = dict(self.tab.app.by_name.get(fp_who) or {})
 
         def prepare():
@@ -266,7 +266,7 @@ class OutdoorView:
                 outdoor.ZONES.get(other_map, ("?",))[0], other_spot[0] * 100, other_spot[1] * 100,
                 other_source), "dim"))
             self.parts.append(("show this one\n", "link", ("call", lambda i=i: (
-                self.tab.app.nav["stack"].pop() if self.tab.app.nav["stack"] else None,
+                self.tab.app.panel.nav["stack"].pop() if self.tab.app.panel.nav["stack"] else None,
                 self.tab.open_outdoor(self.zone, self.instance, self.who, i, follow=self.follow)))))
         self.parts.extend(directions)
         if self.map_id in outdoor.ZONES:
@@ -278,7 +278,7 @@ class OutdoorView:
         self.kinds = gathering.selection(self.tab.app.settings, "outdoor", skills, gathering.available(saved))
         self.enabled = maplayers.layers(self.tab.app.settings, "outdoor", self.kinds)
         self.pins, self.unexplored = self.tab.chart_characters(self.enabled), self.left_to_explore()
-        self.features = maplayers.notes(self.tab.app.quest_book, self.map_id) if "notes" in self.enabled else ()
+        self.features = maplayers.notes(self.tab.app.panel.quest_book, self.map_id) if "notes" in self.enabled else ()
         if "gathering" in self.enabled:
             nodes = tuple(gathering.features(self.map_id, saved, skills, self.kinds))
             self.features += nodes
@@ -300,7 +300,7 @@ class OutdoorView:
             return
         request = self.map_request()
         if self.style == "game" and self.tab.game_addons:
-            self.tab.app.rich_text(self.text, self.parts + [("Loading game map…\n", "dim")])
+            self.tab.app.panel.rich_text(self.text, self.parts + [("Loading game map…\n", "dim")])
             def map_loaded(image):
                 if not self.active():
                     return
@@ -332,7 +332,7 @@ class OutdoorView:
         who = self.fp_who
         if "unexplored" not in self.enabled or not self.om or who not in self.tab.app.by_name:
             return frozenset()
-        left = exploration.unexplored(self.om, self.tab.app.legacy_of(who), who)
+        left = exploration.unexplored(self.om, self.tab.app.routes.legacy_of(who), who)
         line = exploration.summary(self.om, self.map_id, left, who)
         if line:
             self.parts.append((line + "\n", "dim"))
@@ -413,26 +413,26 @@ class OutdoorView:
         walk = layer and not pin and not quest and not door and layer.hover(event.x, event.y)
         event.widget.configure(cursor="hand2" if pin or quest or door or walk else "arrow")
         if pin and click:
-            app.choose_character(pin.name, follow=False)
-            app.select_character_row(pin.name)
+            app.who.choose_character(pin.name, follow=False)
+            app.characters_tab.select_character_row(pin.name)
             redraw(pin.name)
         elif pin:
-            app.show_tip(event, [pin.hint()])
+            app.tooltip.show(event, [pin.hint()])
         elif quest and click:
-            app.hide_tip()
-            app.open_quest(quest)
+            app.tooltip.hide()
+            app.panel.open_quest(quest)
         elif door and click:
-            app.hide_tip()
+            app.tooltip.hide()
             app.links.open_dungeon(*door, who=self.who)
         elif door:
-            app.show_tip(event, [door[0], "Click to open the " + ("raid" if door[1] else "dungeon")])
+            app.tooltip.show(event, [door[0], "Click to open the " + ("raid" if door[1] else "dungeon")])
         elif walk and click:
-            app.hide_tip()
+            app.tooltip.hide()
             layer.press(event)
         elif nearby:
-            app.show_tip(event, list(dict.fromkeys(item.label for item in nearby)))
+            app.tooltip.show(event, list(dict.fromkeys(item.label for item in nearby)))
         else:
-            app.hide_tip()
+            app.tooltip.hide()
 
     def shows_goal(self):
         layer = self.goal_layer()
@@ -488,7 +488,7 @@ class OutdoorView:
             chosen = styles[picker.current()][0]
             if self.active() and (chosen != self.style or chosen != actual):
                 self.tab.set_map_style(chosen)
-                self.tab.app.nav["stack"].pop()
+                self.tab.app.panel.nav["stack"].pop()
                 self.tab.open_outdoor(self.zone, self.instance, self.who, self.pick, follow=self.follow, stop=self.stop)
 
         update_styles(ready)
@@ -496,19 +496,19 @@ class OutdoorView:
         self.text.window_create("end", window=picker)
         self.text.insert("end", "\n")
         panel = ttk.Frame(self.text)
-        self.tab.app.keep_widgets((picker, panel))
+        self.tab.app.panel.keep_widgets((picker, panel))
         picture, layer = self.picture(panel, image)
 
         def redraw(person=self.who):
             if self.active():
-                self.tab.app.hide_tip()
-                self.tab.app.nav["stack"].pop()
+                self.tab.app.tooltip.hide()
+                self.tab.app.panel.nav["stack"].pop()
                 self.tab.open_outdoor(self.zone, self.instance, person, self.pick, follow=self.follow, stop=self.stop)
 
         zone_bounds = outdoor.ZONES[self.map_id][1]
 
         def large(view=None):
-            self.tab.app.hide_tip()
+            self.tab.app.tooltip.hide()
             request = self.map_request()
 
             def load(done, visit):
@@ -541,7 +541,7 @@ class OutdoorView:
         normalised = mapview.zone_box(image.info["bounds"], outdoor.ZONES[self.map_id][1])
         mapview.track(picture, coords, lambda x, y: mapview.coordinates(
             x, y, (0, 0, image.width, image.height), normalised), lambda e: self.point(e, image, layer, redraw))
-        picture.bind("<Leave>", lambda e: self.tab.app.hide_tip())
+        picture.bind("<Leave>", lambda e: self.tab.app.tooltip.hide())
         picture.bind("<Button-1>", lambda e: self.point(e, image, layer, redraw, click=True))
         picture.bind("<MouseWheel>", lambda e: self.text.yview_scroll(-3 if e.delta > 0 else 3, "units"))
         if self.walk:
@@ -581,7 +581,7 @@ class OutdoorView:
             toggle(True)
 
     def fallback(self):
-        self.tab.app.rich_text(self.text, self.parts + [("Drawing map…\n", "dim")])
+        self.tab.app.panel.rich_text(self.text, self.parts + [("Drawing map…\n", "dim")])
         request = self.map_request()
         if self.style == "game":
             request = replace(request, style="clean")

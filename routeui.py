@@ -143,7 +143,7 @@ def invitation(app, who):
         return parts
     choice, _, _ = fastguide.selection(app, who)
     if choice.steps:
-        parts.extend([("Levelling route", "link", ("call", partial(app.open_levelling, who))),
+        parts.extend([("Levelling route", "link", ("call", partial(app.routes.open_levelling, who))),
                       (f"  ·  {choice.role.title()}  ·  {len(choice.steps)} steps\n", "dim")])
     else:
         parts.append((choice.note + " Showing What next suggestions.\n", "dim"))
@@ -162,7 +162,7 @@ def role_picker(app, text, selected, changed):
     text.configure(state="normal")
     text.window_create("2.0", window=box, pady=4)
     text.configure(state="disabled")
-    app.keep_widget(box)
+    app.panel.keep_widget(box)
 
 
 class Levelling:
@@ -180,15 +180,15 @@ class Levelling:
             return
         choice, selected, equipment = fastguide.selection(app, who)
         if fastguide.why_not(app, who):
-            app.open_next(who)
+            app.routes.open_next(who)
             return
-        plan = app.quest_planner()
-        zx = app.quest_zone_xp()
-        self.text = app.detail_window(self.key, f"Levelling route · {who}", self.open)
+        plan = app.routes.quest_planner()
+        zx = app.zones_tab.quest_zone_xp()
+        self.text = app.panel.detail_window(self.key, f"Levelling route · {who}", self.open)
         if self.text is None:
             return
         if plan is None or zx is None:
-            app.rich_text(self.text, [("Levelling route\n", "head"),
+            app.panel.rich_text(self.text, [("Levelling route\n", "head"),
                                       ("Open Zones to load quest names and eligibility.", "dim")])
             return
         self.guide = fastguide.Guide(app, who, choice)
@@ -205,21 +205,21 @@ class Levelling:
         if choice.note:
             self.parts.append((choice.note + "\n", "dim"))
         self.parts.append((f"VoidQuest · {choice.source} · {len(choice.steps)} steps\n", "dim"))
-        if self.who not in self.app.planner["obj"].completed:
+        if self.who not in self.app.gear_tab.planner["obj"].completed:
             self.parts.append(("History unknown. Unconfirmed quests may appear again.\n", "bad"))
         self.navigation()
         if not self.current:
             self.parts.append(("\nNo open step at this level. Check the full route for requirements.\n", "dim"))
         for visit in visits:
             self.show_visit(visit)
-        self.app.rich_text(self.text, self.parts)
+        self.app.panel.rich_text(self.text, self.parts)
         role_picker(self.app, self.text, selected, self.change_role)
         self.text.yview_moveto(0)
 
     def navigation(self):
         label = "Current + next five" if self.full else "Full route"
-        self.parts.extend([("\n" + label, "link", ("call", partial(self.app.open_levelling, self.who, not self.full))),
-                           ("   What next?", "link", ("call", partial(self.app.open_next, self.who)))])
+        self.parts.extend([("\n" + label, "link", ("call", partial(self.app.routes.open_levelling, self.who, not self.full))),
+                           ("   What next?", "link", ("call", partial(self.app.routes.open_next, self.who)))])
         if self.full and self.current:
             self.parts.append(("   Jump to current", "link", ("call", self.jump)))
         self.parts.append(("\n", ""))
@@ -232,13 +232,13 @@ class Levelling:
     def change_role(self, role):
         import fastguide
         app = self.app
-        if not app.nav["stack"] or app.nav["stack"][-1][0] != self.key:
+        if not app.panel.nav["stack"] or app.panel.nav["stack"][-1][0] != self.key:
             return
         fastguide.save_role(app, self.who, role)
-        app.nav["stack"].pop()
+        app.panel.nav["stack"].pop()
         self.open()
-        if app.focus.get("zones") == self.who:
-            app.show_zones(self.who)
+        if app.who.focus.get("zones") == self.who:
+            app.zones_tab.show_zones(self.who)
 
     def show_visit(self, visit):
         step = visit.step
@@ -264,7 +264,7 @@ class Levelling:
                 action = "planned"
             elif allowed and qid in step.pickups:
                 action = "also pick up"
-            self.parts.extend([(name, "link", ("call", partial(self.app.open_quest, qid, who=self.who))),
+            self.parts.extend([(name, "link", ("call", partial(self.app.panel.open_quest, qid, who=self.who))),
                                (f"  ·  {action}\n", "dim")])
         if now or step.point or (not self.full and visit.state == "Open"):
             self.location(visit, now)
@@ -285,10 +285,10 @@ class Levelling:
         h = stop.hub
         trip = None
         if now:
-            origin = self.app.where_is(self.who)
-            planner = self.app.quest_journey(self.guide.view, self.guide.row, self.who) if origin else None
+            origin = self.app.routes.where_is(self.who)
+            planner = self.app.routes.quest_journey(self.guide.view, self.guide.row, self.who) if origin else None
             trip = self.guide.estimate(stop, origin, planner)
-        action = partial(self.app.open_outdoor, zone=stop.zone, who=self.who, stop=stop.pin())
+        action = partial(self.app.zones_tab.open_outdoor, zone=stop.zone, who=self.who, stop=stop.pin())
         self.parts.extend([(f"{stop.zone} · {h['x']:.1f}, {h['y']:.1f}   ", ""),
                            ("Map", "link", ("call", action)), ("\n", "")])
         if now:

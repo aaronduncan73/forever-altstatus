@@ -17,7 +17,7 @@ class ItemsTab:
 
     def bind_navigation(self, nav):
         self.item_rows = {}
-        nav.on_click(self.items_tab, lambda iid: self.item_rows.get(iid) and self.app.open_item(self.item_rows[iid]))
+        nav.on_click(self.items_tab, lambda iid: self.item_rows.get(iid) and self.app.panel.open_item(self.item_rows[iid]))
         self.items_tab.context_menu(self.items_menu)
         self.wowhead_link = nav.wowhead_link
         nav.empty(lambda show: show(self.items_tab.body, None if self.app.items else "items"))
@@ -29,11 +29,11 @@ class ItemsTab:
         who, places = self.items_tab.tree.set(iid, "Character"), self.items_tab.tree.set(iid, "Where")
         more = []
         if who in self.app.by_name:         # a grouped row can name several
-            more.append(("Show in " + self.app.bag_label, lambda: self.app.item_links.bags(
+            more.append(("Show in " + self.app.bags_tab.bag_label, lambda: self.app.item_links.bags(
                 who, item, places.split(", ")[0])))
         if item in self.app.market:
             more.append(("Show in Market", lambda: self.app.item_links.market(item)))
-        return [("Item details", lambda: self.app.open_item(item)), *more,
+        return [("Item details", lambda: self.app.panel.open_item(item)), *more,
                 ("Open on Wowhead", self.wowhead_link(weblinks.WOWHEAD_ITEM_PAGE, item))]
 
     def build(self):
@@ -42,12 +42,12 @@ class ItemsTab:
 
     def _build_controls(self):
         # ---- Items ------------------------------------------------------------
-        self.items_tab = self.app.Table("Items", ("Item", "Character", "Where", "Count", "Each", "Value",
+        self.items_tab = self.app.layout.Table("Items", ("Item", "Character", "Where", "Count", "Each", "Value",
                                     "Last seen", "Days left"),
                           (270, 120, 70, 70, 110, 110, 118, 80), {"Count", "Each", "Value", "Last seen", "Days left"})
         self.items_tab.full_names(self.app.tooltip)
         self.items_tab.tree.tag_configure("expiring", foreground=theme.BAD)
-        self.app.add_help(self.items_tab.frame, None,
+        self.app.help.add(self.items_tab.frame, None,
                  "Every stack in bags, bank and mail (bank only where that character has "
                  "opened it), from Altoholic or Syndicator, valued at the last known Auctionator "
                  "buyout. Type in Find to filter by name, pick Bags, Bank or Mail to see one "
@@ -103,9 +103,9 @@ class ItemsTab:
 
     def auction_help(self, _event=None):
         import capabilities
-        text = self.app.detail_window(("auction-help",), "Auctionator", self.auction_help)
+        text = self.app.panel.detail_window(("auction-help",), "Auctionator", self.auction_help)
         if text is not None:
-            self.app.rich_text(text, [("Auctionator prices\n", "head"),
+            self.app.panel.rich_text(text, [("Auctionator prices\n", "head"),
                              ("Enable Auctionator, run a full scan at the auction house, then "
                               "log out or /reload and press F5. Last seen is the date of the "
                               "item listing. The newest scan can be later. Items without "
@@ -119,7 +119,7 @@ class ItemsTab:
 
         needle = self.query.get().strip().lower()
         place = self.where_var.get().lower()
-        allowed = set(self.app.visible())
+        allowed = set(self.app.who.visible())
         self.items_tab.clear()
         self.item_rows.clear()
         picked = []

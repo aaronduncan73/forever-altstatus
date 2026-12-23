@@ -12,8 +12,6 @@ class Navigation:
 
         self.visits = {}
         self.empty_checks = []
-        self.app.go_to = self.go_to
-        self.app.mark_empty_tabs = self.mark_empty_tabs
         self.notebook.bind("<<NotebookTabChanged>>", self.on_tab_changed, add="+")
         self.empty_notes = {}
         self.EMPTY = {
@@ -47,7 +45,7 @@ class Navigation:
 
     def go_to(self, frame, who):
         """Show `who` on a character-aware tab."""
-        self.app.choose_character(who)
+        self.app.who.choose_character(who)
         if self.notebook.select() == str(frame):
             self.on_tab_changed()
         else:
@@ -55,11 +53,11 @@ class Navigation:
 
     def on_tab_changed(self, _event=None):
         tab = self.notebook.select()
-        if self.app.nav.get("alert_tab") and self.app.nav["alert_tab"][0] != tab:
-            self.app.clear_alert_return()
+        if self.app.panel.nav.get("alert_tab") and self.app.panel.nav["alert_tab"][0] != tab:
+            self.app.panel.clear_alert_return()
         visit = self.visits.get(tab)
         if visit:
-            visit(self.app.current_character())
+            visit(self.app.who.current_character())
 
     def on_click(self, table, show, *, new_trail=True):
         """Clicking a row (or moving onto one with the arrow keys while the
@@ -72,14 +70,14 @@ class Navigation:
             iid = tree.identify_row(event.y)
             if iid:
                 if new_trail:
-                    self.app.nav["stack"].clear()
+                    self.app.panel.nav["stack"].clear()
                 show(iid)
 
         def keyed(_event):
             iid = tree.focus()
-            if iid and self.app.nav["open"]:
+            if iid and self.app.panel.nav["open"]:
                 if new_trail:
-                    self.app.nav["stack"].clear()
+                    self.app.panel.nav["stack"].clear()
                 show(iid)
         tree.bind("<ButtonRelease-1>", clicked, add="+")
         for key in ("<KeyRelease-Up>", "<KeyRelease-Down>", "<KeyRelease-Prior>",
@@ -104,7 +102,7 @@ class Navigation:
                             font=theme.font(0, False, True), padx=18, pady=14)
             self.empty_notes[widget] = note
         note.configure(text=self.EMPTY[key] + "\n\nHelp > Setup check shows what was found.",
-                       wraplength=self.app.px(420))
+                       wraplength=self.app.layout.px(420))
         note.place(relx=0.5, rely=0.3, anchor="n")
         note.lift()
 

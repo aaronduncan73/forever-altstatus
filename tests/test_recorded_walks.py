@@ -232,7 +232,8 @@ class Review(unittest.TestCase):
 class Bundled(unittest.TestCase):
     def rules(self, mine=Book()):
         tab = maprules.MapRules()
-        tab.app = SimpleNamespace(settings={}, persist_settings=lambda: True, persist=lambda *_: True)
+        tab.app = SimpleNamespace(settings={}, saving=SimpleNamespace(
+            persist_settings=lambda: True, persist=lambda *_: True))
         tab.book = mine
         return tab
 

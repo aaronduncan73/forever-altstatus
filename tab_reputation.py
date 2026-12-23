@@ -41,7 +41,7 @@ class ReputationTab:
         row = self.app.by_name.get(who)
         if not row:
             return
-        text = self.app.detail_window(("weapons", who), "%s's weapon skills" % who,
+        text = self.app.panel.detail_window(("weapons", who), "%s's weapon skills" % who,
                              lambda: self.open_weapon_skills(who))
         if text is None:
             return
@@ -64,7 +64,7 @@ class ReputationTab:
             parts.append(("\nNot trained yet\n", "sub"))
             for k in missing:
                 parts.append((SKILL_NAMES[k] + "\n", ""))
-                hint = self.app.weapon_hint(who, k)
+                hint = self.app.routes.weapon_hint(who, k)
                 parts.append(("   %s\n" % (hint[len("Learn %s " % SKILL_NAMES[k]):]
                                            if hint else "no trainer known"), "dim"))
         else:
@@ -72,19 +72,18 @@ class ReputationTab:
                           "gain"))
         parts.append(("\nWho teaches what is from Warcraft Tavern's Forever weapon "
                       "trainer guide; where they stand is from the quest data (Questie, or VoidQuest without it).\n", "dim"))
-        self.app.rich_text(text, parts)
+        self.app.panel.rich_text(text, parts)
 
     def build(self):
         self._build_controls()
         self._build_events()
-        self._build_publish()
 
     def _build_controls(self):
         # ---- Reputation & skills ----------------------------------------------
         self.rep_frame = ttk.Frame(self.notebook)
         self.notebook.add(self.rep_frame, text="Reputation & skills")
         rep_split = ttk.PanedWindow(self.rep_frame, orient="vertical")
-        self.app.remember_split("reputation", rep_split)
+        self.app.layout.remember_split("reputation", rep_split)
         rep_split.pack(fill="both", expand=True)
         # Reputation is drawn on a canvas (a Treeview can't colour single cells):
         # each cell is a dark box with a bar for progress through the standing,
@@ -109,14 +108,14 @@ class ReputationTab:
         rep_ybar.pack(side="right", fill="y")
         self.rep_canvas.bind("<MouseWheel>",
                         lambda e: self.rep_canvas.yview_scroll(-1 if e.delta > 0 else 1, "units"))
-        self.skill_tab = self.app.Table("Skills", ("Character", "Lvl"), (130, 45), {"Lvl"}, parent=rep_split)
+        self.skill_tab = self.app.layout.Table("Skills", ("Character", "Lvl"), (130, 45), {"Lvl"}, parent=rep_split)
         self.skill_tab.footer.pack_forget()
-        self.app.add_help(self.rep_frame, "Reputation",
+        self.app.help.add(self.rep_frame, "Reputation",
                  "Reputation from Altoholic (each character as of their last logout), in "
                  "the game's colours; the bar under each is progress through that standing. "
                  "Pick one character in Show (or click a name at the top) for just theirs, "
                  "with how far each faction is from the next standing.")
-        self.app.add_help(self.rep_frame, "Skills",
+        self.app.help.add(self.rep_frame, "Skills",
                  "Weapon skills and Defense from the Forever Alt Status addon (or AltsForever): "
                  "skill / cap; blank = not trained. Missing for a character until they've "
                  "logged in with it on. Click a character for the weapon skills they can "
@@ -129,28 +128,24 @@ class ReputationTab:
 
         self.app.tab(self.notebook, self.rep_frame, "reputation", self.fill_reputation)
 
-    def _build_publish(self):
-        # Interfaces used by the other pages.
-        self.app.open_reputation = self.open_reputation
-
     def rep_text(self, value):
         name, into, size = standing(value)
         return name if name == "Exalted" else "%s %d/%d" % (name, into, size)
 
     def open_reputation(self, name, who, fid):
         key = ("reputation", name, who, fid)
-        text = self.app.detail_window(key, name, lambda: self.open_reputation(name, who, fid))
+        text = self.app.panel.detail_window(key, name, lambda: self.open_reputation(name, who, fid))
         if text is None:
             return
 
-        visit = self.app.nav["stack"][-1]
+        visit = self.app.panel.nav["stack"][-1]
 
         def render():
-            if not self.app.nav["open"] or not self.app.nav["stack"] or self.app.nav["stack"][-1] is not visit:
+            if not self.app.panel.nav["open"] or not self.app.panel.nav["stack"] or self.app.panel.nav["stack"][-1] is not visit:
                 return
             top = text.yview()[0]
             parts = [(name + "\n", "head")]
-            people = [who] if who else list(self.app.visible())
+            people = [who] if who else list(self.app.who.visible())
             for person in people:
                 value = self.app.reps.get(person, {}).get(fid)
                 progress = voidquest.progress(name, value)
@@ -177,19 +172,19 @@ class ReputationTab:
                         parts.append(("   " + ", ".join(met), "gain"))
                 parts.append(("\n" if items else "   ·   No items\n", "dim"))
                 for item in items:
-                    colour = self.app.item_colour(item)
+                    colour = self.app.panel.item_colour(item)
                     tag = "vendor" + colour
                     text.tag_configure(tag, foreground=colour)
-                    parts.extend([("    ", ""), (self.app.item_name(item), tag, ("item", item)), ("\n", "")])
-            self.app.rich_text(text, parts)
+                    parts.extend([("    ", ""), (self.app.panel.item_name(item), tag, ("item", item)), ("\n", "")])
+            self.app.panel.rich_text(text, parts)
             text.yview_moveto(top)
 
         render()
-        if wowhead and self.app.auto_var.get():
+        if wowhead and self.app.internet.auto_var.get():
             missing = [i for items in voidquest.VENDORS.get(name, {}).values()
-                       for i in items if not (self.app.art["cache"] or {}).get(str(i))]
+                       for i in items if not (self.app.gear_tab.art["cache"] or {}).get(str(i))]
             if missing:
-                self.app.run_fetch(missing, False, True, refresh=render)
+                self.app.downloads.run_fetch(missing, False, True, refresh=render)
 
     def faction_links(self, ordered, who, width, row_h):
         """Use canvas coordinates so the entire row works after scrolling."""
@@ -230,7 +225,7 @@ class ReputationTab:
         """One character's reputations, a wide bar each, best first in each group."""
         c = self.rep_canvas
         c.delete("all")
-        name_w, group_w, bar_w, row_h = self.app.px(230), self.app.px(140), self.app.px(360), self.app.px(30)
+        name_w, group_w, bar_w, row_h = self.app.layout.px(230), self.app.layout.px(140), self.app.layout.px(360), self.app.layout.px(30)
         font, bold = theme.font(-1), theme.font(-1, True)
         mine = self.app.reps.get(who, {})
         for x, text in ((6, "Faction"), (name_w + 6, "Group"),
@@ -242,7 +237,7 @@ class ReputationTab:
         for r, f in enumerate(ordered, 1):
             y, value = r * row_h, mine[f]
             if r % 2:
-                c.create_rectangle(0, y, name_w + group_w + bar_w + self.app.px(200), y + row_h,
+                c.create_rectangle(0, y, name_w + group_w + bar_w + self.app.layout.px(200), y + row_h,
                                    fill=theme.STRIPE, width=0)
             c.create_text(6, y + row_h / 2, anchor="w", fill=theme.TEXT, font=font,
                           text=self.app.factions.get(f) or "faction %d" % f)
@@ -265,18 +260,18 @@ class ReputationTab:
             c.create_text(6, row_h * 1.5, anchor="w", fill=theme.DIM, font=font,
                           text="No reputations saved for %s yet: log in once with "
                                "Altoholic on." % who)
-        c.configure(scrollregion=(0, 0, name_w + group_w + bar_w + self.app.px(200),
+        c.configure(scrollregion=(0, 0, name_w + group_w + bar_w + self.app.layout.px(200),
                                   self.faction_links(ordered, who, name_w, row_h)))
 
     def on_rep_pick(self, _event=None):
         if self.rep_who.get() != "Everyone":
-            self.app.choose_character(self.rep_who.get())
+            self.app.who.choose_character(self.rep_who.get())
         self.fill_reputation()
 
     def fill_reputation(self):
-        who_list = [w for w in self.app.visible()]
+        who_list = [w for w in self.app.who.visible()]
         self.rep_pick.configure(values=["Everyone"] + who_list)
-        who = self.app.current_character(self.rep_who.get(), "Everyone")
+        who = self.app.who.current_character(self.rep_who.get(), "Everyone")
         if who:
             self.rep_who.set(who)
         elif self.rep_who.get() not in who_list:
@@ -287,7 +282,7 @@ class ReputationTab:
             self.fill_one_reputation(self.rep_who.get())
             self.fill_skills(who_list)
             return
-        name_w, group_w, cell_w, row_h, pad = self.app.px(190), self.app.px(140), self.app.px(140), self.app.px(30), 3
+        name_w, group_w, cell_w, row_h, pad = self.app.layout.px(190), self.app.layout.px(140), self.app.layout.px(140), self.app.layout.px(30), 3
         font, bold = theme.font(-1), theme.font(-1, True)
         fg, dim = theme.TEXT, theme.DIM
         c.create_text(6, row_h / 2, text="Faction", anchor="w", fill=theme.GOLD, font=bold)

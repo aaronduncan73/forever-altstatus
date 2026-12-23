@@ -29,6 +29,7 @@ class ArtworkLoader:
 
     def __init__(self, app, notebook):
         self.app = app
+        app.downloads = self
         self.notebook = notebook
 
     def build(self):
@@ -39,9 +40,11 @@ class ArtworkLoader:
         self.arrived = {"ids": {}, "queued": False}
         self.fetch = Slot()
         self.queue = []
-        self.app.fetch_busy = lambda: self.fetch.owner is not None
         self.app.snapshot.on_reset(self.invalidate_artwork)
         self.app.callbacks.on_close(self.invalidate_artwork)
+
+    def fetch_busy(self):
+        return self.fetch.owner is not None
 
     def invalidate_artwork(self):
         self.arrived = {"ids": {}, "queued": False}
@@ -57,28 +60,24 @@ class ArtworkLoader:
 
             self.app.commands.menu(self.app.data_menu, "auto", kind="checkbutton",
                           label="Download icons, names and quest notes automatically",
-                                      variable=self.app.auto_var, command=self.toggle_auto)
+                                      variable=self.app.internet.auto_var, command=self.toggle_auto)
         else:
             self.app.commands.menu(self.app.data_menu, "no_wowhead", label="wowhead.py not found", state="disabled")
         if armory:
             self.app.commands.menu(self.app.data_menu, "pictures", kind="checkbutton",
                           label="Show character pictures from the armory",
-                                      variable=self.app.portrait_var, command=self.app.toggle_portraits)
+                                      variable=self.app.gear_tab.portrait_var, command=self.app.gear_tab.toggle_portraits)
         if not ImageTk:
             self.app.commands.menu(self.app.data_menu, "no_pillow",
                                       label="Pillow missing - run: python -m pip install pillow",
                 state="disabled")
 
-        # Interfaces used by the other pages.
-        self.app.fetch_missing_names = self.fetch_missing_names
-        self.app.run_fetch = self.run_fetch
-        self.app.toggle_auto = self.toggle_auto
         itemrefresh.build(self.app)
 
     def toggle_auto(self):
-        self.app.settings["auto_download"] = self.app.auto_var.chosen()
-        self.app.persist_settings()
-        self.app.say("Automatic downloads %s." % ("on" if self.app.auto_var.chosen() else "off"),
+        self.app.settings["auto_download"] = self.app.internet.auto_var.chosen()
+        self.app.saving.persist_settings()
+        self.app.say("Automatic downloads %s." % ("on" if self.app.internet.auto_var.chosen() else "off"),
             ["Saved in %s" % os.path.basename(ownfiles.SETTINGS_FILE)])
 
     def recipe_item_ids(self):
@@ -116,12 +115,12 @@ class ArtworkLoader:
         self.arrived["queued"] = False
         # The cache file is only written every so often, so take the new
         # entries straight from the fetch rather than re-reading it.
-        cache = dict(self.app.art["cache"] or {})
+        cache = dict(self.app.gear_tab.art["cache"] or {})
         arrivals = self.arrived["ids"]
         cache.update((str(item), info) for item, info in arrivals.items())
-        self.app.art["cache"] = cache
-        self.app.bag_icons(arrivals)
-        self.app.equipment_icons(arrivals)
+        self.app.gear_tab.art["cache"] = cache
+        self.app.bags_tab.refresh_icons(arrivals)
+        self.app.gear_tab.refresh_icons(arrivals)
         arrivals.clear()
 
     def drain_fetch_queue(self):
@@ -135,7 +134,7 @@ class ArtworkLoader:
         Tk is not thread-safe. One fetch at a time, since both write the cache.
         `quiet` (the automatic name lookup) keeps failures out of the way: no
         network just leaves the "item 1234" fallback showing."""
-        if refresh and not self.app.auto_var.get():
+        if refresh and not self.app.internet.auto_var.get():
             self.app.callbacks.post(self.drain_fetch_queue)
             return
         if not ids:
@@ -148,7 +147,7 @@ class ArtworkLoader:
         say = self.app.snapshot.guard(self.app.say)
         token = object()
         self.fetch.start(token)
-        self.app.show_recipes()                  # the hint says a lookup is running
+        self.app.professions_tab.show_recipes()                  # the hint says a lookup is running
 
         def say_later(text):
             self.app.callbacks.post(say, text)
@@ -176,13 +175,13 @@ class ArtworkLoader:
             if self.app.snapshot.epoch != epoch:
                 return
             if spells:
-                self.app.show_recipes()
+                self.app.professions_tab.show_recipes()
                 if refresh:
                     refresh()
                 return
             if err is not None:
                 self.app.say("Wowhead fetch failed (offline?).", [str(err)])
-                self.app.show_recipes()
+                self.app.professions_tab.show_recipes()
                 return
             self.show_fetch(counts, quiet, refresh)
 
@@ -190,10 +189,10 @@ class ArtworkLoader:
 
     def show_fetch(self, counts, quiet, refresh):
         got, bad, had = counts
-        self.app.art["cache"] = wowhead.load_cache()
-        self.app.clear_equipment_icons()
+        self.app.gear_tab.art["cache"] = wowhead.load_cache()
+        self.app.gear_tab.clear_icons()
         # Only fill gaps: a name already known came from the saved files.
-        for key, entry in self.app.art["cache"].items():
+        for key, entry in self.app.gear_tab.art["cache"].items():
             if isinstance(entry, dict) and entry.get("name"):
                 if not self.app.item_names.get(int(key)):
                     self.app.item_names[int(key)] = entry["name"]
@@ -207,11 +206,11 @@ class ArtworkLoader:
             text = "Wowhead: %d new, %d cached, %d failed." % (got, had, bad)
             detail = ["Cached in %s" % wowhead.CACHE_FILE]
         self.app.say(text, detail)
-        self.app.fill_equipment()
-        self.app.show_recipes()
-        self.app.fill_market()
-        self.app.redraw_bag_windows()
-        self.app.rename_loot_rows()
+        self.app.gear_tab.fill_equipment()
+        self.app.professions_tab.show_recipes()
+        self.app.market_tab.fill_market()
+        self.app.bags_tab.redraw_bag_windows()
+        self.app.dungeons_tab.rename_loot_rows()
         if refresh:
             refresh()
 
@@ -228,7 +227,7 @@ class ArtworkLoader:
         """Look up just the recipe items no saved file names - typically
         vendor reagents nobody has carried yet. Each is fetched once and then
         cached, so after the first time this finds nothing to do."""
-        if not wowhead or not self.app.auto_var.get():
+        if not wowhead or not self.app.internet.auto_var.get():
             return
         missing = [i for i in self.recipe_item_ids() + self.market_item_ids()
                    if not self.app.item_names.get(i)]

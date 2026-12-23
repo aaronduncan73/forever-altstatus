@@ -24,16 +24,16 @@ class InstanceSources(unittest.TestCase):
                               '\t\t{ name = "Onyxia", {1, 901}, },\n}\n')
         self.app = Mock()
         self.app.sv_dir = str(game / "WTF/Account/Ada/SavedVariables")
-        self.app.planner = {"obj": None}
+        self.app.gear_tab.planner = {"obj": None}
         self.app.loaded = {"completed": {"Ada": set()}}
-        self.app.visible.return_value = ["Ada"]
+        self.app.who.visible.return_value = ["Ada"]
         self.app.by_name = {"Ada": dict(level=20, race="Human", **{"class": "Mage"})}
         self.app.equipment = {}
-        self.app.art = {}
-        self.app.auto_var.get.return_value = False
-        self.app.role_for.return_value = "Frost"
-        self.app.levels_ahead.return_value = 0
-        self.app.load_raw_roles.return_value = {}
+        self.app.gear_tab.art = {}
+        self.app.internet.auto_var.get.return_value = False
+        self.app.gear_tab.role_for.return_value = "Frost"
+        self.app.gear_tab.levels_ahead.return_value = 0
+        self.app.gear_tab.load_raw_roles.return_value = {}
         self.tab = DungeonTab(self.app, None)
         self.tab.the_journal = lambda: None
         # A damaged copy of the program: neither QuestieDB nor the bundled quest data.
@@ -45,7 +45,7 @@ class InstanceSources(unittest.TestCase):
         from forever_ui.jobs import Slot
         tab = self.tab
         cave, = tab.dungeon_list()
-        self.assertIsNone(self.app.planner["obj"])
+        self.assertIsNone(self.app.gear_tab.planner["obj"])
         self.assertEqual(tab.quests_of(cave), [])
         self.assertEqual(tab.bosses_of(tab.raid_list()[-1])[0]["loot"][0]["id"], 901)
         tab.dj_fits, tab.dj_later, tab.dj_scored, tab.loot_gains = {}, {}, {}, {}
@@ -60,7 +60,7 @@ class InstanceSources(unittest.TestCase):
             self.assertFalse(tab.dj_fits)
             self.app.callbacks.post.call_args.args[0]()
         self.assertGreater(tab.dj_fits["Cave"]["Ada"][900], 0)
-        self.assertIsNone(self.app.planner["obj"])
+        self.assertIsNone(self.app.gear_tab.planner["obj"])
         self.assertIsNone(tab.loot_search.owner)
 
     def test_quest_rewards_require_quest_data(self):
@@ -71,13 +71,13 @@ class InstanceSources(unittest.TestCase):
         path = addonsource.reference(self.addons, "QuestieDB")
         path.parent.mkdir()
         path.write_text("## Interface: 16001\n")
-        self.app.planner = {"obj": None}
+        self.app.gear_tab.planner = {"obj": None}
         self.assertIsNotNone(self.tab.loot_plan().db)
         self.assertIn(902, self.tab.dungeon_sources(journal, "Ada", set()))
         self.assertNotIn(902, self.tab.dungeon_sources(journal, "Ada", {12}))
         zx = SimpleNamespace(dungeon_quests=lambda *a, **kw: [(12, "ready")],
                              info=lambda _: dict(name="Trial"), db=SimpleNamespace(rewards_of=lambda _: [902]))
-        self.app.quest_zone_xp.return_value = zx
+        self.app.zones_tab.quest_zone_xp.return_value = zx
         self.assertEqual(set(self.tab.dungeon_sources(cave, "Ada", set())), {900, 902})
 
     def test_bundled_quest_data_stands_in_for_questiedb(self):

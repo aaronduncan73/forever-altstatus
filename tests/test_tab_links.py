@@ -69,7 +69,7 @@ class LinkWindow(InstanceWindow):
             app = ui.app
             app.by_name["Ada"].update(level=24, race="Human", **{"class": "Mage"})
             rows = [upgrade(2042, "Head", 1, 12.0, DROP), upgrade(1998, "Back", 15, 5.0, QUEST)]
-            app.planner["results"]["Ada", app.role_for("Ada", "Mage"), app.levels_ahead()] = rows, [], "now"
+            app.gear_tab.planner["results"]["Ada", app.gear_tab.role_for("Ada", "Mage"), app.gear_tab.levels_ahead()] = rows, [], "now"
             ui.notebook.select(ui.zones.zone_frame)
             with patch("threading.Thread", InlineThread):
                 ui.zones.show_zones("Ada")
@@ -88,7 +88,7 @@ class LinkWindow(InstanceWindow):
         panel = ui.details.drawer_text
         for tag, target in panel.rich_links.targets.items():
             if text in panel.get(*panel.tag_ranges(tag)[:2]):
-                ui.app.open_link(target)
+                ui.app.panel.open_link(target)
                 ui.app.root.update()
                 return
         self.fail("no link says " + text)
@@ -110,7 +110,7 @@ class LinkWindow(InstanceWindow):
             self.assertEqual((tab.dungeon_state["picked"], tab.dungeon_state["boss"]), (CELLAR, "Rat King"))
             self.assertEqual(tab.dj_pages.select(), str(tab.dj_boss_page))
             self.assertEqual(tab.dj_who.get(), "Ada")
-            self.assertFalse(ui.app.nav["open"])
+            self.assertFalse(ui.app.panel.nav["open"])
             self.assertEqual((tab.dj_search.get(), tab.dungeon_only.get()), ("nothing like it", True))
             self.assertEqual(ui.details.alert_back.cget("text"), "‹  Back to Equipment")
             self.back(ui)
@@ -131,7 +131,7 @@ class LinkWindow(InstanceWindow):
             self.back(ui)
             self.double_click(ui, places[CELLAR])
             self.assertEqual(self.tab(ui), "Dungeons")
-            self.assertFalse(ui.app.nav["open"])
+            self.assertFalse(ui.app.panel.nav["open"])
             self.back(ui)
             zone = next(iid for iid, p in ui.equipment.place_rows.items() if p["kind"] == "zone")
             self.double_click(ui, zone)
@@ -169,11 +169,11 @@ class LinkWindow(InstanceWindow):
 
     def test_quest_and_missing_zone(self):
         def check(ui, _tab):
-            ui.app.open_quest(20, who="Ada")
+            ui.app.panel.open_quest(20, who="Ada")
             self.follow(ui, "Redridge Mountains")
             self.assertEqual(ui.zones.selected_zone_row()[0]["zone"], "Redridge Mountains")
             self.back(ui)
-            self.assertEqual(ui.app.nav["stack"][-1][0][:2], ("quest", 20))
+            self.assertEqual(ui.app.panel.nav["stack"][-1][0][:2], ("quest", 20))
             ui.app.links.open_zone("Moonglade", "Ada")
             self.assertIn("no quests left in Moonglade", ui.status.cget("text"))
             ui.app.links.open_dungeon("Elsewhere")
@@ -186,7 +186,8 @@ class LinkWindow(InstanceWindow):
             app = ui.app
             ui.notebook.select(ui.zones.zone_frame)
             app.root.update()
-            app.open_outdoor(zone="Dustwallow Marsh", who="Ada")
+            del app.zones_tab.map_task, app.zones_tab.request_map          # the real ones: this map is drawn
+            app.zones_tab.open_outdoor(zone="Dustwallow Marsh", who="Ada")
             canvas = self.map_shown(ui)
             tab.dungeon_state["dirty"] = True
             with patch.object(tab, "raid_list", return_value=[{**self.raid(tab), "name": "Onyxia's Lair"}]):
@@ -196,10 +197,10 @@ class LinkWindow(InstanceWindow):
                 self.assertEqual((self.tab(ui), tab.dungeon_state["picked"]), ("Raids", "Onyxia's Lair"))
                 self.back(ui)
             self.assertEqual(self.tab(ui), "Zones")
-            app.open_outdoor(zone="Redridge Mountains", who="Ada")
+            app.zones_tab.open_outdoor(zone="Redridge Mountains", who="Ada")
             self.map_shown(ui)
             self.follow(ui, "Quests in this zone")
-            self.assertTrue(app.nav["open"])                # the list is beside the map
+            self.assertTrue(app.panel.nav["open"])                # the list is beside the map
             self.assertEqual(ui.zones.selected_zone_row()[0]["zone"], "Redridge Mountains")
 
         import zoneart
@@ -256,12 +257,12 @@ class UpgradeClickTests(LinkWindow):
             d.dungeon_state["dirty"] = True
             d.fill_dungeons(True, requested=CELLAR)
             app.root.update()
-            app.close_drawer()
-            app.art["cache"] = {
+            app.panel.close_drawer()
+            app.gear_tab.art["cache"] = {
                 "5001": {"name": "Hood", "quality": 2, "lines": ["Hood", "Head", "Durability 30 / 30Sell Price: 1 64"]},
                 "5002": {"name": "Cap", "quality": 1, "lines": ["Cap", "Sell Price: 2 3 4Dropped by a rat"]}}
             self.click(ui, d.dj_up, d.dj_up.tree.get_children()[0])
-            self.assertTrue(app.nav["open"])
+            self.assertTrue(app.panel.nav["open"])
             shown = ui.details.drawer_text.get("1.0", "end")
             for words in ("Sell price: 1s 64c", "Worn now", "Dropped by a rat", "Comparison"):
                 self.assertIn(words, shown)

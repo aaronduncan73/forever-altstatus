@@ -157,7 +157,7 @@ class SavedJourneys:
         self.fill(j.id)
 
     def quest(self):
-        self.owner.app.open_quest(self.chosen.quest)
+        self.owner.app.panel.open_quest(self.chosen.quest)
 
     def delete(self):
         from tkinter import messagebox

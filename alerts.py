@@ -8,6 +8,8 @@ import charread
 import theme
 import voidquest
 
+STALE_SECONDS = 7 * 24 * 3600        # a week since logout: data may be old
+
 
 class Known(NamedTuple):
     """What the alerts look at for one character."""

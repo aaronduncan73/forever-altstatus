@@ -69,7 +69,7 @@ class ItemLinkWindow(base.LinkWindow):
 
     def test_item_panel_leads_to_the_bank_market_and_recipe_and_back(self):
         def check(ui, app):
-            app.open_item(CLOTH)
+            app.panel.open_item(CLOTH)
             self.follow(ui, "9 in bank")
             self.assertEqual(self.tab(ui), ui.bags.bag_label)
             state = ui.bags.bag_state
@@ -81,7 +81,7 @@ class ItemLinkWindow(base.LinkWindow):
             self.follow(ui, "Show in Market")
             self.assertEqual((self.tab(ui), ui.market.chart_state["item"]), ("Market", CLOTH))
             self.back(ui)
-            app.open_item(SHIRT)
+            app.panel.open_item(SHIRT)
             self.follow(ui, "Ada (Tailoring)")
             self.assertIn("Sew Shirt", ui.details.drawer_text.get("1.0", "2.0"))
             self.assertIn("profit", ui.details.drawer_text.get("1.0", "end"))
@@ -117,13 +117,13 @@ class ItemLinkWindow(base.LinkWindow):
         def check(ui, app):
             for label, show in app.item_links.tabs("Ada"):
                 ui.notebook.select(ui.characters.chars_tab.frame)
-                app.open_character("Ada")
+                app.characters_tab.open_character("Ada")
                 show()
                 wanted = "Reputation & skills" if label == "Reputation" else label
                 self.assertEqual(self.tab(ui), wanted)
                 self.back(ui)
                 self.assertEqual(self.tab(ui), "Characters")
-                self.assertTrue(app.nav["open"])
+                self.assertTrue(app.panel.nav["open"])
             labels = [row[0] for row in ui.characters.char_menu(ui.characters.chars_tab.tree.get_children()[0])]
             self.assertIn("Professions", labels)
         self.stocked(check)
@@ -133,7 +133,7 @@ class ItemLinkWindow(base.LinkWindow):
             app.catalog[3915] = dict(recipe_name="Sew Shirt", item=SHIRT, profession="Tailoring", skill=1, source="trainer")
             ui.search.open_search("sew shirt")
             self.follow(ui, "Sew Shirt")
-            self.assertEqual(app.nav["stack"][-1][0], ("recipe", "Ada", "Tailoring", "Sew Shirt"))
+            self.assertEqual(app.panel.nav["stack"][-1][0], ("recipe", "Ada", "Tailoring", "Sew Shirt"))
         self.stocked(check)
 
     def test_items_menu(self):
@@ -141,7 +141,7 @@ class ItemLinkWindow(base.LinkWindow):
             rows = ui.items
             iid = next(i for i, item in rows.item_rows.items() if item == CLOTH)
             menu = dict(rows.items_menu(iid))
-            menu["Show in " + app.bag_label]()
+            menu["Show in " + app.bags_tab.bag_label]()
             self.assertEqual(ui.bags.bag_state["place"], "bank")
             self.assertIn("Show in Market", menu)
         self.stocked(check)

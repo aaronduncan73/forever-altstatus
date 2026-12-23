@@ -28,7 +28,7 @@ class FlightTimes:
     def __init__(self, app):
         self.app = app
         self.report = None
-        self.window = app.child_window("Flight times")
+        self.window = app.layout.child_window("Flight times")
         pages = ttk.Notebook(self.window)
         pages.pack(fill="both", expand=True)
         self.pages = pages
@@ -143,7 +143,7 @@ class NextFlights:
         self.note.pack(anchor="w", pady=(0, 6))
         self.list = listing(box, (("#0", "Flight", 290), ("now", "Now", 80), ("mine", "Yours", 65),
                                   ("detail", "Your flights", 170), ("last", "Last flown", 85), ("next", "", 220)), 18)
-        who = app.current_character() or app.zone_picked()
+        who = app.who.current_character() or app.zones_tab.zone_picked()
         row = app.by_name.get(who) or {}
         self.side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
         record = app.taxi.get(who)

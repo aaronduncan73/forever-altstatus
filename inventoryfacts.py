@@ -90,7 +90,7 @@ def leftovers(app, who, refresh):
     result = {}
     for i in {s["id"] for s in slots(app.bags.get(who) or {})}:
         kind = items.get(i, {}).get("class")
-        tip = (app.art["cache"].get(str(i)) or {}).get("lines") or ()
+        tip = (app.gear_tab.art["cache"].get(str(i)) or {}).get("lines") or ()
         if kind == 12 or (kind is None and "Quest Item" in tip):
             if why := reasons(i, index, active, done, race, cls):
                 result[i] = why

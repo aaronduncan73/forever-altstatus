@@ -27,19 +27,19 @@ class GearComparison:
     """EquipmentTab operations on the same window-owned state."""
 
     def load_raw_roles(self):
-        if "roles" in self.app.pending_writes:
-            return self.app.pending_writes["roles"][0]
+        if "roles" in self.app.saving.pending_writes:
+            return self.app.saving.pending_writes["roles"][0]
         return safefile.load(ownfiles.ROLES_FILE)
 
     def write_roles(self, data):
-        return self.app.persist("roles", data, lambda raw: safefile.write_json(ownfiles.ROLES_FILE, raw))
+        return self.app.saving.persist("roles", data, lambda raw: safefile.write_json(ownfiles.ROLES_FILE, raw))
 
     def load_roles(self):
         """{name shown: role, "_second": {name shown: role}} from the file,
         which keeps them by character GUID."""
         raw = self.load_raw_roles()
-        mine, _rest = self.app.by_label({k: v for k, v in raw.items() if not k.startswith("_")})
-        second, _rest2 = self.app.by_label(raw.get("_second") or {})
+        mine, _rest = self.app.who.by_label({k: v for k, v in raw.items() if not k.startswith("_")})
+        second, _rest2 = self.app.who.by_label(raw.get("_second") or {})
         mine["_second"] = {who: role for who, role in second.items() if role is not None}
         return mine
 
@@ -47,8 +47,8 @@ class GearComparison:
         """The role picked for a character; second=True for the second role
         (kept under "_second", so older files still read)."""
         raw = self.load_raw_roles()
-        firsts, rest = self.app.by_label({k: v for k, v in raw.items() if not k.startswith("_")})
-        seconds, rest2 = self.app.by_label(raw.get("_second") or {})
+        firsts, rest = self.app.who.by_label({k: v for k, v in raw.items() if not k.startswith("_")})
+        seconds, rest2 = self.app.who.by_label(raw.get("_second") or {})
         if second:
             if role and role != self.NO_ROLE:
                 seconds[who] = role
@@ -57,49 +57,49 @@ class GearComparison:
         else:
             firsts[who] = role
         roles = {k: v for k, v in raw.items() if k.startswith("_")}
-        roles.update(self.app.by_key(firsts, rest))
-        roles["_second"] = self.app.by_key(seconds, rest2)
+        roles.update(self.app.who.by_key(firsts, rest))
+        roles["_second"] = self.app.who.by_key(seconds, rest2)
         return self.write_roles(roles)
 
     def preferences(self, who):
-        rules = (self.load_raw_roles().get("_prefs") or {}).get(self.app.char_key(who))
+        rules = (self.load_raw_roles().get("_prefs") or {}).get(self.app.who.char_key(who))
         return rules if isinstance(rules, dict) else {}
 
     def save_preferences(self, who, rules):
         raw = self.load_raw_roles()
-        raw.setdefault("_prefs", {})[self.app.char_key(who)] = rules
+        raw.setdefault("_prefs", {})[self.app.who.char_key(who)] = rules
         return self.write_roles(raw)
 
     def open_preferences(self, who):
         if not gearplan or who not in self.app.by_name:
             return
         import gearprefs
-        owner = self.app.char_key(who)
-        text = self.app.detail_window(("preferences", owner), "Preferences", lambda: self.open_preferences(who))
+        owner = self.app.who.char_key(who)
+        text = self.app.panel.detail_window(("preferences", owner), "Preferences", lambda: self.open_preferences(who))
         if text is None:
             return
 
         def apply_rules(rules):
-            if who not in self.app.by_name or self.app.char_key(who) != owner:
-                self.app.close_drawer()
+            if who not in self.app.by_name or self.app.who.char_key(who) != owner:
+                self.app.panel.close_drawer()
                 return
             self.save_preferences(who, rules)
             checked = [key for key in self.planner["results"] if key[0] == who]
             for key in checked:
                 del self.planner["results"][key]
-            self.app.sync_dungeon_scores()
-            self.app.close_drawer()
+            self.app.dungeons_tab.sync_dungeon_scores()
+            self.app.panel.close_drawer()
             if self.picked_character() == who:
                 self.show_character(who)
             if checked and self.upgrades.owner is None:
                 self.find_upgrades(who)
 
         row = self.app.by_name[who]
-        self.app.rich_text(text, [("Preferences for %s\n" % who, "head"),
+        self.app.panel.rich_text(text, [("Preferences for %s\n" % who, "head"),
                          ("Prefer keeps %.0f%% of the gain for other items. Strict hides them. "
                           "Leave types unticked for any type. Off hand applies with a one-hander.\n"
                           % (100 * gearplan.PREFERENCE_FACTOR), "dim")])
-        self.app.keep_widgets(gearprefs.panel(text, self.preferences(who), row["class"], row["level"],
+        self.app.panel.keep_widgets(gearprefs.panel(text, self.preferences(who), row["class"], row["level"],
                                             apply_rules))
 
     def picked_character(self):
@@ -206,9 +206,9 @@ class GearComparison:
         r, notes, sources, rep_text, pct = self.upgrade_details[iid]
         info = r["info"]
         cached = (self.art["cache"] or {}).get(str(r["item"])) or {}
-        lines = [self.app.item_name(r["item"])]
+        lines = [self.app.panel.item_name(r["item"])]
         if len(cached.get("lines") or []) > 1:
-            lines += self.app.tidy_tooltip(cached["lines"][1:])   # Wowhead's own tooltip text
+            lines += self.app.panel.tidy_tooltip(cached["lines"][1:])   # Wowhead's own tooltip text
         else:
             kind = " ".join(x for x in (info.get("type"), r["slot"]) if x)
             if kind:
@@ -227,7 +227,7 @@ class GearComparison:
         who = self.picked_character()
         skill = WEAPON_SKILL.get((info.get("type"), info.get("slot") == "twohand"))
         if who and skill and skill not in (self.app.skills.get(who) or {}) and self.app.skills.get(who):
-            hint = self.app.weapon_hint(who, skill)
+            hint = self.app.routes.weapon_hint(who, skill)
             if hint:
                 lines.append(hint)
         lines.append("From:")
@@ -240,16 +240,16 @@ class GearComparison:
         if iid == self.hover["row"]:
             return
         self.hover["row"] = iid
-        self.app.hide_tip()
+        self.app.tooltip.hide()
         if iid in self.upgrade_details:
             r = self.upgrade_details[iid][0]
-            self.app.show_tip(event, self.upgrade_lines(iid),
+            self.app.tooltip.show(event, self.upgrade_lines(iid),
                      QUALITY.get((self.art["cache"].get(str(r["item"])) or {}).get("quality"),
                                  "#ffffff"))
 
     def upgrade_leave(self, _event=None):
         self.hover["row"] = None
-        self.app.hide_tip()
+        self.app.tooltip.hide()
 
     def upgrade_open(self, _event=None):
         picked = self._upgrade_table.tree.focus()
@@ -263,7 +263,7 @@ class GearComparison:
         for one slot fit in the details panel; more get a window."""
         if picked is None:              # from the button: a fresh start in the panel
             picked = [i for i in self._upgrade_table.tree.selection() if i in self.upgrade_details]
-            self.app.nav["stack"].clear()
+            self.app.panel.nav["stack"].clear()
         picked = [i for i in picked if i in self.upgrade_details]
         if not picked:
             self.upgrade_note.configure(text="Select one or more upgrades first (Ctrl-click or "
@@ -289,7 +289,7 @@ class GearComparison:
                 r, name, sources, rep_text, pct = self.upgrade_details[iid]
                 if r["slot_id"] != sid:
                     continue
-                label = self.app.item_name(r["item"]) + (" (not your preference)" if r.get("not_preferred") else "")
+                label = self.app.panel.item_name(r["item"]) + (" (not your preference)" if r.get("not_preferred") else "")
                 cached = (self.art["cache"] or {}).get(str(r["item"])) or {}
                 columns.append((label, r["info"],
                                 r.get("base", 0) + r.get("raw_gain", r["gain"]), r["gain"],
@@ -317,7 +317,7 @@ class GearComparison:
             return
         who = self.picked_character()
         cls = (self.app.by_name.get(who) or {}).get("class") or "Warrior"
-        win = self.app.child_window("Stat weights", "weights")
+        win = self.app.layout.child_window("Stat weights", "weights")
         body = ttk.Frame(win, padding=12)
         body.pack(fill="both", expand=True)
         top = ttk.Frame(body)
@@ -391,7 +391,7 @@ class GearComparison:
             c, r = cls_var.get(), role_box_var.get()
             saved = self.custom_weights["saved"]
             (saved.get(c) or {}).pop(r, None)
-            if self.app.persist("weights", saved, self.write_weights):
+            if self.app.saving.persist("weights", saved, self.write_weights):
                 self.app.say("%s %s weights back to the defaults." % (r, c))
             self.rescore_all()
             draw()
@@ -416,7 +416,7 @@ class GearComparison:
                 return
         saved = self.custom_weights["saved"]
         saved.setdefault(c, {})[r] = values
-        if self.app.persist("weights", saved, self.write_weights):
+        if self.app.saving.persist("weights", saved, self.write_weights):
             self.app.say("Saved the %s %s weights." % (r, c))
         self.rescore_all()
         draw()
@@ -438,12 +438,12 @@ class ComparisonGrid:
                   "Stats: foreverbuilds item database, or Wowhead's "
                   "tooltip.")
         if self.in_panel:
-            text = self.tab.app.detail_window(key, "Compare", reopen)
+            text = self.tab.app.panel.detail_window(key, "Compare", reopen)
             if text is None:
                 return
-            self.tab.app.rich_text(text, intro or [("Compare for %s\n" % who, "head")])
+            self.tab.app.panel.rich_text(text, intro or [("Compare for %s\n" % who, "head")])
         else:
-            win = self.tab.app.child_window("Compare - %s" % who)
+            win = self.tab.app.layout.child_window("Compare - %s" % who)
             win.configure(bg=DOLL_BG)
             self.tab.compare_windows.append(win)
         self.UP, self.DOWN, self.SAME = theme.GOOD, theme.BAD, theme.GOLD     # increase / decrease / same
@@ -488,8 +488,8 @@ class ComparisonGrid:
                                     self.tab.app.root.winfo_screenheight() - 120)))
         # Fetch any missing icons; the window fills them in as they arrive.
         missing = [c[6] for c in self.columns if c[6] and self.tab.icon_for(c[6]) is None]
-        if missing and wowhead and ImageTk and self.tab.app.auto_var.get():
-            self.tab.app.run_fetch(missing, True, False)
+        if missing and wowhead and ImageTk and self.tab.app.internet.auto_var.get():
+            self.tab.app.downloads.run_fetch(missing, True, False)
 
     def info_of(self, c):
         return c[1] or {}

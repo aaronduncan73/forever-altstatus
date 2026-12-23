@@ -11,7 +11,7 @@ QUEST_ITEM = 12     # item class: worth asking which quest gives it. The bundled
 
 def _stock(app):
     """Every stack by item and by name, rebuilt only when the items are."""
-    cached = app.planner.get("stock")
+    cached = app.gear_tab.planner.get("stock")
     if cached and cached[0] is app.items:
         return cached[1:]
     by_id, names = {}, {}
@@ -19,7 +19,7 @@ def _stock(app):
         if row.get("id"):
             by_id.setdefault(row["id"], []).append(row)
             names.setdefault((row.get("item") or "").casefold(), row["id"])
-    app.planner["stock"] = app.items, by_id, names
+    app.gear_tab.planner["stock"] = app.items, by_id, names
     return by_id, names
 
 
@@ -32,7 +32,7 @@ class Progress:
         self.uncertain = who in app.loaded.get("quest_partial", {})
         self.goals = app.loaded.get("quest_goals", {}).get(who) or {}
         self.stock, self.names = _stock(app)
-        plan = app.planner.get("obj")
+        plan = app.gear_tab.planner.get("obj")
         self.db = plan.db if plan else None
         self.horde = (app.by_name.get(who) or {}).get("race") in gearplan.HORDE_RACES
         self.found = {}

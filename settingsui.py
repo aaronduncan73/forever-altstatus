@@ -32,15 +32,15 @@ class SettingsWindow:
     def _build_commands(self):
         self.app.view_menu.add_separator()
         self.app.commands.menu(self.app.view_menu, "world", aliases=("outdoor", "atlas", "map"),
-                      label="World map", command=lambda: self.app.open_world(who=self.app.zone_picked()))
+                      label="World map", command=lambda: self.app.zones_tab.open_world(who=self.app.zones_tab.zone_picked()))
         self.app.commands.menu(self.app.view_menu, "settings", keys=("<Control-comma>",), aliases=("options", "preferences"),
                       label="Settings...", accelerator="Ctrl+,", command=self.open_settings)
 
     # ---- Settings window: every setting in one place -----------------------
     def toggle_market_tips(self):
-        self.app.settings["market_tooltips"] = bool(self.app.market_tips_var.get())
-        self.app.persist_settings()
-        self.app.market_leave()
+        self.app.settings["market_tooltips"] = bool(self.app.market_tab.market_tips_var.get())
+        self.app.saving.persist_settings()
+        self.app.market_tab.market_leave()
 
     def map_cache_controls(self, parent):
         from pathlib import Path
@@ -115,7 +115,7 @@ class SettingsWindow:
                 if mode:
                     # Even if Settings closed or only part of the cache was cleared,
                     # retry on the next view. Keep any displayed source and route.
-                    j = self.app.loaded_journal()
+                    j = self.app.dungeons_tab.loaded_journal()
                     if j:
                         j.game_requests = set()
                 show(info)
@@ -123,12 +123,12 @@ class SettingsWindow:
             reset()
             if mode:
                 ttk.Label(actions, text="Clearing game map pictures…").pack(side="left")
-            self.app.map_task(work, done)
+            self.app.zones_tab.map_task(work, done)
 
         start()
 
     def open_settings(self):
-        win = self.app.child_window("Settings")
+        win = self.app.layout.child_window("Settings")
         win.resizable(False, False)
         body = ttk.Frame(win, padding=(18, 14, 18, 16))
         body.pack(fill="both", expand=True)
@@ -148,7 +148,7 @@ class SettingsWindow:
 
         def toggle_show_account():
             self.app.settings["show_account"] = bool(account_show_var.get())
-            self.app.persist_settings()
+            self.app.saving.persist_settings()
             if not self.app.combined:
                 # The Characters columns are built when the window opens.
                 self.app.on_close(next_sv=accounts.restored(self.app.settings, self.app.sv_dir))
@@ -160,7 +160,7 @@ class SettingsWindow:
         section("Market tab")
         ttk.Label(body, text="Above vendor price shows items whose auction price is:",
                   padding=(0, 6, 0, 2)).pack(anchor="w")
-        markup_now, profit_now = self.app.flip_limits()
+        markup_now, profit_now = self.app.market_tab.flip_limits()
         markup_var = tk.StringVar(value="%g" % round(markup_now * 100))
         profit_var = tk.StringVar(value="%g" % (profit_now / 100))
 
@@ -170,8 +170,8 @@ class SettingsWindow:
                 self.app.settings["flip_min_profit"] = max(0.0, float(profit_var.get()))
             except ValueError:
                 return                        # half-typed number: wait for the rest
-            self.app.persist_settings()
-            self.app.refresh_markup()
+            self.app.saving.persist_settings()
+            self.app.market_tab.refresh_markup()
 
         for label, variable, unit, top in (
                 ("at least", markup_var, "% above the vendor's price", 500),
@@ -194,7 +194,7 @@ class SettingsWindow:
 
         def first_strategy():
             self.app.settings["first_strategy"] = first.get()
-            self.app.persist_settings()
+            self.app.saving.persist_settings()
 
         for value, label in (("Personal", "Personal"), ("Default", "Default when available")):
             ttk.Radiobutton(choices, text=label, value=value, variable=first,
@@ -203,8 +203,8 @@ class SettingsWindow:
         sizes = ttk.Frame(body)
         sizes.pack(anchor="w")
         for size in theme.SIZES:
-            ttk.Radiobutton(sizes, text=str(size), value=size, variable=self.app.size_var,
-                            command=lambda s=size: self.app.set_text_size(s)).pack(
+            ttk.Radiobutton(sizes, text=str(size), value=size, variable=self.app.layout.size_var,
+                            command=lambda s=size: self.app.layout.set_text_size(s)).pack(
                 side="left", padx=(0, 12))
         ttk.Label(body, text="Saved in %s" % os.path.basename(ownfiles.SETTINGS_FILE),
                   foreground=theme.FAINT, font=theme.font(-1)).pack(anchor="w",
@@ -219,10 +219,10 @@ class SettingsWindow:
 
         def toggle_button_tips():
             self.app.tooltip.controls = self.app.settings["button_tooltips"] = bool(button_tips.get())
-            self.app.persist_settings()
+            self.app.saving.persist_settings()
         tick("Say what a button does when the mouse is over it", button_tips, toggle_button_tips)
         tick("Show details over the Market tab's Item, Profession and How to learn columns",
-             self.app.market_tips_var, self.toggle_market_tips)
+             self.app.market_tab.market_tips_var, self.toggle_market_tips)
 
     def keep_on_screen(self, win):
         """Move a tall window up so its last row can be reached."""
@@ -233,14 +233,14 @@ class SettingsWindow:
 
     def _map_settings(self, section, body):
         section("Outdoor maps")
-        style_var = tk.StringVar(value=self.app.map_style())
+        style_var = tk.StringVar(value=self.app.zones_tab.map_style())
         styles = ttk.Frame(body)
         styles.pack(anchor="w")
         for value, text in (("game", "Game (in-game map)"),
                             ("clean", "Clean (drawn, easy to read)"),
                             ("terrain", "Terrain (OpenMap's painted terrain)")):
             ttk.Radiobutton(styles, text=text, value=value, variable=style_var,
-                            command=lambda v=value: self.app.set_map_style(v)).pack(side="left", padx=(0, 12))
+                            command=lambda v=value: self.app.zones_tab.set_map_style(v)).pack(side="left", padx=(0, 12))
         self.map_cache_controls(body)
         section("Dungeon maps")
         prefer_var = tk.StringVar(value=gamemaps.preference(self.app.settings))
@@ -250,7 +250,7 @@ class SettingsWindow:
                             ("journal", "Dungeon Journal's maps first"),
                             ("atlas", "Atlas maps first")):
             ttk.Radiobutton(prefers, text=text, value=value, variable=prefer_var,
-                            command=lambda v=value: self.app.set_map_prefer(v)).pack(side="left", padx=(0, 12))
+                            command=lambda v=value: self.app.zones_tab.set_map_prefer(v)).pack(side="left", padx=(0, 12))
         ttk.Label(body, text="Pick another map for one dungeon with Map on its Map page.",
                   foreground=theme.FAINT, font=theme.font(-1)).pack(anchor="w")
 

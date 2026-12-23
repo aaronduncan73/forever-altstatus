@@ -82,8 +82,8 @@ class ZoneStory:
 
 
 def read(app, who, zone):
-    zx, row = app.loaded_zone_reader(), app.by_name.get(who)
-    plan = app.planner["obj"]
+    zx, row = app.zones_tab.loaded_zone_reader(), app.by_name.get(who)
+    plan = app.gear_tab.planner["obj"]
     if not zx or not row or not plan or not zone["quests"]:
         return None
     log = app.quest_logs.get(who, set())
@@ -134,7 +134,7 @@ def monsters(story, show):
 
 def open_page(app, who, zone):
     name = zone["zone"]
-    text = app.detail_window(("zonestory", name, who), name, lambda: open_page(app, who, zone))
+    text = app.panel.detail_window(("zonestory", name, who), name, lambda: open_page(app, who, zone))
     if text is None:
         return
     parts = [(f"{name} for {who}\n", "head")]
@@ -146,10 +146,10 @@ def open_page(app, who, zone):
             parts.append(("\nWhy this zone fits\n", "head"))
             parts += [(f"{reason}.\n", "") for reason in story.reasons()]
             parts += chapters(story)
-            parts += monsters(story, lambda spot, label: app.open_outdoor(
+            parts += monsters(story, lambda spot, label: app.zones_tab.open_outdoor(
                 zone=name, who=who, stop=(*spot, None, label, "Quest monster")))
             parts.append((f"\nWorked out from {questiedb.source(story.zx.db)}. Zone stories are an idea from Adventure Guide Forever.\n", "dim"))
     except Exception:
         errlog.note()
         parts.append(("Could not read the quest data.\n", "bad"))
-    app.rich_text(text, parts)
+    app.panel.rich_text(text, parts)

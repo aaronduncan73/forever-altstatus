@@ -56,7 +56,7 @@ class MarketTab(MarketChart):
         makers = [(f"{who}'s {craft['profession']} recipes", partial(
             self.app.item_links.profession, who, craft["profession"], item))
             for who, _colour in craft["makers"][:4]] if craft else []
-        return [("Item details", lambda: (self.app.nav["stack"].clear(),
+        return [("Item details", lambda: (self.app.panel.nav["stack"].clear(),
                                           self.open_market_item(*self.market_rows[iid]))),
                 *makers,
                 ("Look it up on wow-forever.gg", self.wowhead_link(weblinks.FOREVER_GG_ITEM, item)),
@@ -78,12 +78,12 @@ class MarketTab(MarketChart):
         # selling, and how one item's price has moved.
         self.market_frame = ttk.Frame(self.notebook)
         self.notebook.add(self.market_frame, text="Market")
-        self.app.add_help(self.market_frame, None,
+        self.app.help.add(self.market_frame, None,
                  "Prices come from Auctionator's scans at the auction house. One scan can "
                  "catch an odd price, so this tab goes by each item's usual price: the middle "
                  "of its cheapest listings over the last week of scans. Scan more often for "
                  "fresher numbers.")
-        self.app.add_help(self.market_frame, "Crafting profit",
+        self.app.help.add(self.market_frame, "Crafting profit",
                  "Everything your shown characters can make that sells at the auction house. "
                  "Find matches the item, recipe, profession, how to learn it and who makes "
                  "it; every word typed must match (try: tailoring vendor). "
@@ -101,12 +101,12 @@ class MarketTab(MarketChart):
                  "learn says who sells or drops a recipe item and where. Hover over Item, "
                  "Profession or How to learn for the item, the recipe with your characters' "
                  "skill in that profession, or the recipe (View > Settings turns these off).")
-        self.app.add_help(self.market_frame, "Selling",
+        self.app.help.add(self.market_frame, "Selling",
                  "What your shown characters hold in bags, bank and mail that has an auction "
                  "price, most valuable first, at the usual price. Listed is how many were up "
                  "for sale at the last scan; 7-day compares the last scan's price with the "
                  "week before it, so a big number may just be one odd scan.")
-        self.app.add_help(self.market_frame, "Below sell-to-vendor price",
+        self.app.help.add(self.market_frame, "Below sell-to-vendor price",
                  "Items listed on the auction house, at the last scan, for less than a vendor "
                  "pays for them: buy them and sell them to any vendor. These rows have a "
                  "green background, and so do rows in Crafting profit and Selling whose "
@@ -114,13 +114,13 @@ class MarketTab(MarketChart):
                  "the Wowhead tooltips the window has fetched (hover items, or Data > Fetch "
                  "icons and tooltips, to learn more). The last scan's cheapest listing may be "
                  "a single item, and the deal may have gone since.")
-        self.app.add_help(self.market_frame, "Below buy-from-vendor price",
+        self.app.help.add(self.market_frame, "Below buy-from-vendor price",
                  "Items a vendor sells that are listed on the auction house, at the last "
                  "scan, for less than the vendor charges: if you need one, buy it there "
                  "rather than from the vendor. Saving each is the vendor's price less the "
                  "cheapest listing. Vendor prices are only known for vendors visited with the "
                  "Forever Alt Status addon; Vendor says which vendor and where.")
-        self.app.add_help(self.market_frame, "Above vendor price",
+        self.app.help.add(self.market_frame, "Above vendor price",
                  "Items a vendor sells that usually sell on the auction house for well over "
                  "the vendor's price: buy them from the vendor and sell them at the auction "
                  f"house. Profit each is the usual price less the auction house's {economics.CUT_LABEL} cut and "
@@ -141,7 +141,7 @@ class MarketTab(MarketChart):
                  "It's a hint (partial scans and reposts move the numbers too) and gets "
                  "better the more often you scan. Rows that seem to sell are green. Hide "
                  "white items leaves out common (white) items.")
-        self.app.add_help(self.market_frame, "Price history",
+        self.app.help.add(self.market_frame, "Price history",
                  "Click a row (or type a name in Find) for that item's price over the days "
                  "Auctionator scanned it: the gold line is each day's cheapest listing, the "
                  "grey bars how many were listed.")
@@ -183,7 +183,7 @@ class MarketTab(MarketChart):
 
     def _build_split(self):
         self.market_split = ttk.PanedWindow(self.market_frame, orient="vertical")
-        self.app.remember_split("market", self.market_split)
+        self.app.layout.remember_split("market", self.market_split)
         self.market_split.pack(fill="both", expand=True)
 
     def _build_columns(self):
@@ -216,7 +216,7 @@ class MarketTab(MarketChart):
                 for part in self.CRAFT_COLUMNS[:2]) + (self.CRAFT_COLUMNS[2],)
 
     def _build_table(self):
-        self.market_tab = self.app.Table("Market", *self.CRAFT_COLUMNS, parent=self.market_split)
+        self.market_tab = self.app.layout.Table("Market", *self.CRAFT_COLUMNS, parent=self.market_split)
         self.market_tab.tree.tag_configure("loss", foreground=theme.BAD)
         self.market_tab.tree.tag_configure("gain", foreground=theme.GOOD)
         self.market_tab.tree.tag_configure("learnable", font=theme.font(0, False, True))
@@ -247,7 +247,7 @@ class MarketTab(MarketChart):
         self.chart_note.bind("<Configure>", lambda e: self.chart_note.configure(
             wraplength=max(200, e.width - 12)))
         self.chart = tk.Canvas(chart_box, background=theme.PANEL, highlightthickness=0,
-                          height=self.app.px(170))
+                          height=self.app.layout.px(170))
         self.chart.pack(side="top", fill="both", expand=True, padx=4, pady=(0, 4))
 
         self.market_rows = {}                     # table row -> (itemID, crafting row or None)
@@ -295,28 +295,19 @@ class MarketTab(MarketChart):
     def _build_publish(self):
         self.app.tab(self.notebook, self.market_frame, "market", self.fill_market)
 
-        # Interfaces used by the other pages.
-        self.app.fill_market = self.fill_market
-        self.app.flip_limits = self.flip_limits
-        self.app.item_where = self.item_where
-        self.app.market_leave = self.market_leave
-        self.app.refresh_markup = self.refresh_markup
-        self.app.market_tips_var = self.market_tips_var
-        self.app.questie_db = self.questie_db
-
     def toggle_hide_white(self):
         self.app.settings["flip_hide_white"] = bool(self.market_hide_white.get())
-        self.app.persist_settings()
+        self.app.saving.persist_settings()
         self.fill_market()
 
     def sell_prices(self):
         """What a vendor pays for each item, from the cached Wowhead tooltips
         (worked out again only when the cache grows)."""
-        cache = self.app.art["cache"] or {}
-        if self.app.planner.get("sell_size") != len(cache):
-            self.app.planner["sell_prices"] = market_prices.vendor_sell_prices(cache)
-            self.app.planner["sell_size"] = len(cache)
-        return self.app.planner.get("sell_prices") or {}
+        cache = self.app.gear_tab.art["cache"] or {}
+        if self.app.gear_tab.planner.get("sell_size") != len(cache):
+            self.app.gear_tab.planner["sell_prices"] = market_prices.vendor_sell_prices(cache)
+            self.app.gear_tab.planner["sell_size"] = len(cache)
+        return self.app.gear_tab.planner.get("sell_prices") or {}
 
     def under_vendor(self, item_id):
         """True when the last scan's cheapest listing is below what a vendor pays."""
@@ -327,7 +318,7 @@ class MarketTab(MarketChart):
     def any_name(self, item_id):
         name = self.market_name(item_id)
         if name.startswith("item "):
-            name = ((self.app.art["cache"] or {}).get(str(item_id)) or {}).get("name") or name
+            name = ((self.app.gear_tab.art["cache"] or {}).get(str(item_id)) or {}).get("name") or name
         return name
 
     def open_forever_gg(self, _event=None):
@@ -377,10 +368,10 @@ class MarketTab(MarketChart):
         # Kept inside the Made by column (the picture would spill over Item):
         # names that don't fit end in "...", and the tooltip lists them all.
         try:
-            limit = int(self.market_tab.tree.column("#0", "width")) - self.app.px(26)
+            limit = int(self.market_tab.tree.column("#0", "width")) - self.app.layout.px(26)
         except tk.TclError:
-            limit = self.app.px(214)
-        limit = max(limit, self.app.px(40))
+            limit = self.app.layout.px(214)
+        limit = max(limit, self.app.layout.px(40))
         key = (tuple(parts), theme.SIZE, limit)
         if key not in self.name_pictures:
             font = self.names_font()
@@ -417,8 +408,8 @@ class MarketTab(MarketChart):
         return "; ".join(bits)
 
     def questie_db(self):
-        if self.app.planner.get("obj") is not None:
-            return self.app.planner["obj"].db, self.app.planner["obj"].zones
+        if self.app.gear_tab.planner.get("obj") is not None:
+            return self.app.gear_tab.planner["obj"].db, self.app.gear_tab.planner["obj"].zones
         if not self.recipe_places["tried"] and gearplan:
             self.recipe_places["tried"] = True
             try:
@@ -456,7 +447,7 @@ class MarketTab(MarketChart):
         db, zones = self.questie_db()
         if db is None:
             return None, []
-        horde = [(self.app.by_name.get(w) or {}).get("race") in gearplan.HORDE_RACES for w in self.app.visible()]
+        horde = [(self.app.by_name.get(w) or {}).get("race") in gearplan.HORDE_RACES for w in self.app.who.visible()]
         side = "H" if horde and sum(horde) * 2 > len(horde) else "A"
         return itemsources.Sources(db, zones, side).find(item_id)
 
@@ -503,7 +494,7 @@ class MarketTab(MarketChart):
         self.market_tab.clear()
         self.market_rows.clear()
         if view == "Crafting profit":
-            self._craft_profits(set(self.app.visible()), needle)
+            self._craft_profits(set(self.app.who.visible()), needle)
         elif view == "Above vendor price":
             self.fill_above(needle)
         elif view == "Below buy-from-vendor price":
@@ -511,7 +502,7 @@ class MarketTab(MarketChart):
         elif view == "Below sell-to-vendor price":
             self._below_sell(needle)
         else:
-            self._holdings(set(self.app.visible()), needle)
+            self._holdings(set(self.app.who.visible()), needle)
         self._sort_market(best)
         self._chart_result(needle)
 
@@ -534,7 +525,7 @@ class MarketTab(MarketChart):
             self.market_tab.tree.configure(show=("tree", "headings"))
             self.market_tab.tree.heading("#0", text="Made by", anchor="w",
                                     command=lambda: self.market_tab.sort("Made by"))
-            self.market_tab.tree.column("#0", width=self.app.px(170), stretch=False, minwidth=self.app.px(80))
+            self.market_tab.tree.column("#0", width=self.app.layout.px(170), stretch=False, minwidth=self.app.layout.px(80))
         else:
             self.market_tab.tree.configure(show="headings")
         if changed:
@@ -791,7 +782,7 @@ class MarketTab(MarketChart):
 
         def white(item_id):
             return self.market_hide_white.get() and \
-                ((self.app.art["cache"] or {}).get(str(item_id)) or {}).get("quality") == 1
+                ((self.app.gear_tab.art["cache"] or {}).get(str(item_id)) or {}).get("quality") == 1
 
         def selling(item_id):
             word, _scans = market_prices.turnover((self.app.market.get(item_id) or {}).get("days") or [])

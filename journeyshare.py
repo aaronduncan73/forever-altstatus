@@ -109,7 +109,7 @@ class Sharing:
 
     def pack(self, chosen, credit, reuse, scrub):
         self.app.settings["share_credit"] = credit
-        self.app.persist_settings()
+        self.app.saving.persist_settings()
         return exchange.pack(chosen, credit, reuse, scrub, travel.zone_at)
 
     def save(self, window, doc):
@@ -152,8 +152,8 @@ class Sharing:
 
 
 def share(tab):
-    return ShareJourneys(tab.app.child_window("Share journeys and hazards"), Sharing(tab))
+    return ShareJourneys(tab.app.layout.child_window("Share journeys and hazards"), Sharing(tab))
 
 
 def bring(tab):
-    return ImportJourneys(tab.app.child_window("Import journeys and hazards"), Sharing(tab))
+    return ImportJourneys(tab.app.layout.child_window("Import journeys and hazards"), Sharing(tab))

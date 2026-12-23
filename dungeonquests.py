@@ -14,13 +14,13 @@ class DungeonQuests:
     def show_preparation(self, e):
         people = self.dj_people()
         if not e or not people:
-            self.app.rich_text(self.prep_text, [("Choose an instance and a character.", "dim")])
+            self.app.panel.rich_text(self.prep_text, [("Choose an instance and a character.", "dim")])
             return
-        who = self.app.current_character()
+        who = self.app.who.current_character()
         self.render_preparation(self.prep_text, e, who if who in people else people[0])
 
     def open_prep(self, who, e):
-        text = self.app.detail_window(("prep", who, e["name"]), "Prepare for " + e["name"],
+        text = self.app.panel.detail_window(("prep", who, e["name"]), "Prepare for " + e["name"],
                              lambda: self.open_prep(who, e))
         if text is not None:
             self.render_preparation(text, e, who, build=True)
@@ -29,15 +29,15 @@ class DungeonQuests:
         import preparation
         import routeui
         row = self.app.by_name.get(who)
-        plan = self.app.quest_planner()
-        zx = self.app.quest_zone_xp()
+        plan = self.app.routes.quest_planner()
+        zx = self.app.zones_tab.quest_zone_xp()
         parts = [(f"{e['name']} · {who}\n", "head")]
         if not build:
             parts.append(("Choose a different character in the list on the left.\n", "dim"))
         if not row or zx is None or plan is None or not self.can_enter(e, who):
             parts.append(("This faction cannot enter." if not self.can_enter(e, who) else
                           "Preparation needs a character and quest data.", "bad"))
-            self.app.rich_text(text, parts)
+            self.app.panel.rich_text(text, parts)
             return
         done = plan.completed.get(who, set())
         log = self.app.quest_logs.get(who, set())
@@ -45,15 +45,15 @@ class DungeonQuests:
         view = zx.route_view(log, self.app.prof_rows.get(who), self.app.reps.get(who), row.get("known_spells"), self.app.factions)
         prep = preparation.guide(view, e, row, done, log, finished, self.app.bags.get(who), self.app.equipment.get(who))
         if build:
-            journey = self.app.quest_journey(view, row, who)
-            tasks = preparation.tasks(view, prep, row["level"], log, self.app.zone_pace())
+            journey = self.app.routes.quest_journey(view, row, who)
+            tasks = preparation.tasks(view, prep, row["level"], log, self.app.zones_tab.zone_pace())
             route = view.plan_route(row["class"], row["race"], row["level"], done, log,
-                                    where=self.app.where_is(who), journey=journey, tasks=tasks)
+                                    where=self.app.routes.where_is(who), journey=journey, tasks=tasks)
             if tasks:
                 parts.append(("Open outdoor steps · XP is for completing the quest. "
                               "After logout or /reload, press F5 for the next steps.\n", "dim"))
                 routeui.stops(parts, route, journey, Progress(self.app, who),
-                              partial(self.app.open_outdoor, who=who))
+                              partial(self.app.zones_tab.open_outdoor, who=who))
             else:
                 parts.append(("No open outdoor steps with known locations. Check the chains below.\n", "dim"))
         else:
@@ -87,7 +87,7 @@ class DungeonQuests:
                     pin = (x, y, None, person or name, "Preparation")
                     parts.append(("    " + action + " · " + (person + ", " if person else "") +
                                   f"{label} {x:.0f},{y:.0f}  ", ""))
-                    parts.append(("Map\n", "link", ("call", partial(self.app.open_outdoor, label, who=who, stop=pin))))
+                    parts.append(("Map\n", "link", ("call", partial(self.app.zones_tab.open_outdoor, label, who=who, stop=pin))))
                 elif action == "Inside instance":
                     parts.append(("    Continue inside the instance.\n", "dim"))
                 else:
@@ -101,7 +101,7 @@ class DungeonQuests:
                     places = detail.get("starts" if action == "Pick up" else "ends") or []
                     label = ", ".join(filter(None, places[0][2:4])) if places and action != "Objective" else ""
                     parts.append((f"    {action} · {label or 'location unconfirmed'} · no map pin\n", "dim"))
-        self.app.rich_text(text, parts)
+        self.app.panel.rich_text(text, parts)
 
     def character_quest(self, zx, qid, who, row):
         if not zx:
@@ -113,7 +113,7 @@ class DungeonQuests:
 
     def quest_state(self, q, who):
         """(status text, sort key, style) for one character."""
-        plan = self.app.planner.get("obj")
+        plan = self.app.gear_tab.planner.get("obj")
         row = self.app.by_name.get(who) or {}
         done = plan.completed.get(who, set()) if plan else set()
         if q["id"] in done:
@@ -127,7 +127,7 @@ class DungeonQuests:
             return None
         if row.get("level", 0) < (q["requires"] or 0):
             return "needs level %d" % q["requires"], 3, "dim"
-        zx = self.app.quest_zone_xp()
+        zx = self.app.zones_tab.quest_zone_xp()
         info = self.character_quest(zx, q["id"], who, row)
         if q.get("unavailable"):
             return "unavailable", 4, "dim"
@@ -174,17 +174,17 @@ class DungeonQuests:
     def quests_of(self, e, who=None):
         """[{id, name, level, requires, faction, ...}]: the journal's quests,
         or the quest data's dungeon quests without it."""
-        if self.app.planner.get("obj") is None:
+        if self.app.gear_tab.planner.get("obj") is None:
             return []
         if e["fdj"]:
             return [q for q in e["fdj"]["quests"] if not q["hidden"]]
-        zx = self.app.quest_zone_xp()
+        zx = self.app.zones_tab.quest_zone_xp()
         if zx is None:
             return []
         out, seen = [], set()
         for w in ([who] if who else self.dj_people()):
             row = self.app.by_name[w]
-            plan = self.app.planner.get("obj")
+            plan = self.app.gear_tab.planner.get("obj")
             try:
                 found = zx.dungeon_quests(e["al"]["name"] if e["al"] else e["name"],
                                           row["class"], row["race"], row["level"],
@@ -209,8 +209,8 @@ class DungeonQuests:
     def show_quests(self, e):
         self.dj_quest_tab.clear()
         self.dj_quest_rows.clear()
-        if self.app.planner.get("obj") is None:
-            self.app.rich_text(self.dj_quest_text, [(self.QUEST_NOTE, "dim")])
+        if self.app.gear_tab.planner.get("obj") is None:
+            self.app.panel.rich_text(self.dj_quest_text, [(self.QUEST_NOTE, "dim")])
             return
         people = self.dj_people()
         keep = None
@@ -248,7 +248,7 @@ class DungeonQuests:
             self.dj_quest_tab.tree.selection_set(keep)
             self.show_dj_quest(self.dj_quest_rows[keep])
         else:
-            self.app.rich_text(self.dj_quest_text, [("No quests here for %s." % (
+            self.app.panel.rich_text(self.dj_quest_text, [("No quests here for %s." % (
                 people[0] if len(people) == 1 else "the characters shown"), "dim")])
 
     def _state_rank(self, text):
@@ -271,7 +271,7 @@ class DungeonQuests:
             bits.append(", ".join(q["classes"]) + " only")
         if bits:
             parts.append((", ".join(bits) + "\n", "dim"))
-        zx = self.app.quest_zone_xp()
+        zx = self.app.zones_tab.quest_zone_xp()
         info = (zx.info(q["id"]) or {}) if zx else {}
         j, origin = self.the_journal(), questiedb.source(zx.db if zx else None)
         lead = j.lead_in(q["id"]) if j else []
@@ -308,13 +308,13 @@ class DungeonQuests:
         # who hasn't done it.
         who = next((w for w in people if (self.quest_state(q, w) or ("done",))[0] != "done"),
                    people[0] if people else None)
-        plan = self.app.planner.get("obj")
+        plan = self.app.gear_tab.planner.get("obj")
         if who and plan and not lead:
-            chain = self.app.quest_chain(q["id"], who, plan.completed.get(who, set()),
+            chain = self.app.panel.quest_chain(q["id"], who, plan.completed.get(who, set()),
                                 self.app.quest_logs.get(who, set()))
             if chain:
                 parts += chain
-        self.app.rich_text(self.dj_quest_text, parts)
+        self.app.panel.rich_text(self.dj_quest_text, parts)
 
     def _quest_places(self, q, parts, zx):
         """Where to pick it up and hand it in, then the journal's notes."""
@@ -336,7 +336,7 @@ class DungeonQuests:
         parts = []
         for role, key, note in (("start", "starts", "start"), ("end", "ends", "hand in")):
             for person in details.get(key, ())[:2]:
-                link = self.app.person_link(zx, person, self.dj_people()[0] if self.dj_people() else None, role)
+                link = self.app.panel.person_link(zx, person, self.dj_people()[0] if self.dj_people() else None, role)
                 if link:
                     parts += [(", " if parts else "On the map: ", "" if parts else "sub"),
                               (person[2], "", link), (" (%s)" % note, "dim")]
@@ -354,7 +354,7 @@ class DungeonQuests:
             for r in q["reward_items"]:
                 parts.append(("   ", ""))
                 origin = "Quest: %s" % q["name"]
-                parts.append((r["name"] or self.app.item_name(r["id"]), "",
+                parts.append((r["name"] or self.app.panel.item_name(r["id"]), "",
                               ("call", lambda i=r["id"], o=origin: self.open_dj_item(e, i, o))))
                 gains = self.gains_for(e, r["id"]) if e else []
                 if gains:
@@ -371,7 +371,7 @@ class DungeonQuests:
     def _quest_prerequisites(self, lead, parts, people):
         if lead:
             parts.append(("\nLead-in · ForeverDungeonJournal\n", "sub"))
-            plan = self.app.planner.get("obj")
+            plan = self.app.gear_tab.planner.get("obj")
             who = people[0] if len(people) == 1 else None
             for n, step in enumerate(lead, 1):
                 qid = step["id"]

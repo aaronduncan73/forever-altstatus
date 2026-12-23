@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 import theme
 import travel
 from detailspanel import DetailsPanel
-from mainwindow import MainWindow
+from characterchoice import CharacterChoice
 from questcard import QuestCard
 from questjourney import duration
 
@@ -34,23 +34,22 @@ class QuestVisit(unittest.TestCase):
         self.log = {6609}
         self.progress = {6609: 1}
         origin = travel.OpenMap(None).find("Menethil Harbor")
-        self.app = SimpleNamespace(root=root, main_split=split, planner={}, loaded={}, items=[], loaded_zone_reader=lambda: None,
+        zones = SimpleNamespace(
+            loaded_zone_reader=lambda: None, zone_upgrades=lambda _: ({}, {}), artwork=None, hazards=tuple,
+            journey_position=lambda who: origin, map_style=lambda: "clean",
+            walking=lambda addons, row: travel.walknets(addons), map_task=lambda work, ready: self.queue.append((work, ready)))
+        routes = SimpleNamespace(traveller=lambda who, row: row, origin_label=lambda who, default: "Last saved position")
+        self.app = SimpleNamespace(root=root, loaded={}, items=[], quest_spots={}, positions={}, taxi={}, game_addons=None,
                                    by_name={"Ada": dict(level=35, race="Human"), "Bram": dict(level=35)},
-                                   quest_logs={"Ada": self.log, "Bram": {6607}},
-                                   quest_progress={"Ada": self.progress}, quest_spots={}, positions={},
-                                   snapshot=SimpleNamespace(epoch=0), map_artwork=None,
-                                   zone_upgrades=lambda _: ({}, {}), hide_tip=Mock(), taxi={}, game_addons=None, char_key=lambda who: who,
-                                   traveller=lambda who, row: row, journey_position=lambda who: origin,
-                                   origin_label=lambda who, default: "Last saved position", map_style=lambda: "clean",
-                                   walking=lambda addons, row: travel.walknets(addons), hazards=tuple,
-                                   map_task=lambda work, ready: self.queue.append((work, ready)))
+                                   quest_logs={"Ada": self.log, "Bram": {6607}}, quest_progress={"Ada": self.progress},
+                                   snapshot=SimpleNamespace(epoch=0), tooltip=Mock(), zones_tab=zones, routes=routes,
+                                   layout=SimpleNamespace(main_split=split), gear_tab=SimpleNamespace(planner={}),
+                                   who=SimpleNamespace(char_key=lambda who: who))
         panel = self.panel = DetailsPanel(self.app, notebook)
         panel._build_drawer()
         panel.atlas_links = {}
         self.addCleanup(panel.close_drawer)
-        self.app.open_quest = panel.open_quest
-        self.app.editing_form = panel.editing_form
-        self.app.nav = panel.nav
+        self.app.panel = panel
         self.setup_records()
 
     def setup_records(self):
@@ -60,18 +59,18 @@ class QuestVisit(unittest.TestCase):
                       for mid, x, y, label in [(1435, 90.3, 73.1, "Mahi Mahi"), (1443, 40, 22, "Striker"),
                                               (1444, 63, 53, "Ahi"), (1434, 34.9, 32.6, "Sailfin")]]
         from questnotes import Book, document
-        book = self.panel.quest_book = self.app.quest_book = Book.__new__(Book)
+        book = self.panel.quest_book = Book.__new__(Book)
         book.personal, book.shared, book.problem = document(), document(), ""
         book.personal["notes"]["6607"] = dict(spots=self.spots, tip="", by="", checked="2026-12-21")
         db = SimpleNamespace(quest_details=self.record, npc_places=lambda *a, **kw: self.points,
                              item_sources=lambda _: {})
         plan = SimpleNamespace(db=db, zones={15: "Dustwallow Marsh"}, completed={})
-        self.app.planner["obj"] = plan
-        self.app.quest_planner = lambda: plan
+        self.app.gear_tab.planner["obj"] = plan
+        self.app.routes.quest_planner = lambda: plan
         zx = SimpleNamespace(db=db, chain_line=lambda *a: [(6609, 1, "lead"), (6607, 1, "")],
                              other_endings=lambda *a: [], info=lambda i: self.record(i), top_zone=lambda i: i,
                              zone_name=plan.zones.get)
-        self.app.quest_zone_xp = lambda: zx
+        self.app.zones_tab.quest_zone_xp = lambda: zx
 
     def record(self, qid, zones=None):
         return dict(name="Nat Pagle, Angler Extreme" if qid == 6607 else "I Got Nothin' Left!",
@@ -108,7 +107,7 @@ class QuestVisit(unittest.TestCase):
         self.assertEqual(self.panel.atlas_widgets[-1].choice.leg, 1)
 
     def test_unknown_origin_missing_art_and_manual_start(self):
-        self.app.journey_position = lambda who: None
+        self.app.zones_tab.journey_position = lambda who: None
         card = self.open()
         self.finish()
         self.assertIsNone(card.route)
@@ -138,7 +137,7 @@ class QuestVisit(unittest.TestCase):
         self.assertIsNone(old.trip)
         self.finish()
         late_map = self.queue.pop()[1]
-        MainWindow.follow_quest(SimpleNamespace(app=self.app), "Bram")
+        CharacterChoice.follow_quest(SimpleNamespace(app=self.app), "Bram")
         late_map(Mock())
         self.assertTrue(current.cancelled.is_set())
         self.assertEqual(self.panel.nav["stack"][-1][0], ("quest", 6609, "Bram"))
@@ -195,7 +194,7 @@ class QuestVisit(unittest.TestCase):
         self.finish()
         places = {o.key: o.places[0] for o in card.trip.plan.objectives}
         nat = places.pop(("end",))
-        origin, om = self.app.journey_position("Bram"), card.trip.om
+        origin, om = self.app.zones_tab.journey_position("Bram"), card.trip.om
 
         def seconds(a, b):
             return travel.plan(om, a, b, 1, 35, card.trip.nets)["seconds"]

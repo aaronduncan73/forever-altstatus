@@ -50,8 +50,8 @@ class ColumnSizes(unittest.TestCase):
 
     def test_restart_and_restore_all(self):
         def build():
-            app = SimpleNamespace(settings=ownfiles.load_settings(), commands=Registry(self.root))
-            app.persist_settings = lambda: ownfiles.save_settings(app.settings)
+            app = SimpleNamespace(settings=ownfiles.load_settings(), commands=Registry(self.root), saving=SimpleNamespace())
+            app.saving.persist_settings = lambda: ownfiles.save_settings(app.settings)
             tab = CharactersTab(app, self.book)
             cols = ("Character", "Account", "Class", "Race", "Played", "Parked", "Alerts")
             tab.chars_tab = Table(self.book, "Characters", cols, (85,) * len(cols), set())

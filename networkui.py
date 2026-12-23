@@ -21,7 +21,7 @@ class Internet:
     def __init__(self, app):
         self.app = app
         network.configure(app.settings)
-        app.auto_var = AutoDownload(value=bool(app.settings.get("auto_download", True)))
+        self.auto_var = AutoDownload(value=bool(app.settings.get("auto_download", True)))
         self.offline = tk.BooleanVar(value=network.offline())
         self.waiting = []           # ticks that mean nothing while offline
         app.internet = self
@@ -40,7 +40,7 @@ class Internet:
 
     def changed(self):
         network.configure(self.app.settings)
-        self.app.persist_settings()
+        self.app.saving.persist_settings()
         self.waiting = [box for box in self.waiting if box.winfo_exists()]
         for box in self.waiting:
             box.state(["disabled" if network.offline() else "!disabled"])
@@ -62,16 +62,16 @@ class Internet:
 
         def toggle_updates():
             app.settings["check_updates_on_start"] = bool(updates.get())
-            app.persist_settings()
+            app.saving.persist_settings()
 
         tick("Work offline (nothing is downloaded)", self.offline, self.toggle)
         self.waiting = [tick("Check for a new version when it starts", updates, toggle_updates)]
         if wowhead:
             self.waiting.append(tick("Download icons, names and quest notes automatically",
-                                     app.auto_var, app.toggle_auto))
+                                     app.internet.auto_var, app.downloads.toggle_auto))
         if armory:
-            self.waiting.append(tick("Show character pictures from the armory", app.portrait_var,
-                                     app.toggle_portraits))
+            self.waiting.append(tick("Show character pictures from the armory", app.gear_tab.portrait_var,
+                                     app.gear_tab.toggle_portraits))
         row = ttk.Frame(body)
         row.pack(anchor="w", pady=2)
         ttk.Label(row, text="Allow:").pack(side="left", padx=(0, 8))
@@ -80,6 +80,6 @@ class Internet:
             box = ttk.Checkbutton(row, text=network.PURPOSES[purpose][1], variable=variable,
                                   command=lambda p=purpose, v=variable: self.switch(p, v))
             box.pack(side="left", padx=(0, 12))
-            self.app.bind_tip(box, ["Downloaded from " + network.PURPOSES[purpose][0]])
+            self.app.tooltip.bind(box, ["Downloaded from " + network.PURPOSES[purpose][0]])
             self.waiting.append(box)
         self.changed()

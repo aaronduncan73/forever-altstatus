@@ -25,17 +25,17 @@ class ItemLinks:
 
         def dungeons():
             w.dungeons.choose_person(who)
-            app.go_to(w.dungeons.dungeon_frame, who)
+            app.navigation.go_to(w.dungeons.dungeon_frame, who)
             w.dungeons.fill_dungeons()
 
         def reputation():
             w.reputation.rep_who.set(who)
-            app.go_to(w.reputation.rep_frame, who)
+            app.navigation.go_to(w.reputation.rep_frame, who)
             w.reputation.fill_reputation()
 
-        found = (("Equipment", lambda: app.commands.run("tab:Equipment", who)), ("Zones", lambda: app.go_zones(who)),
-                 ("Dungeons", dungeons), ("Professions", lambda: app.go_professions(who)),
-                 ("Reputation", reputation), (app.bag_label, lambda: app.open_baganator(who)))
+        found = (("Equipment", lambda: app.commands.run("tab:Equipment", who)), ("Zones", lambda: app.zones_tab.go_zones(who)),
+                 ("Dungeons", dungeons), ("Professions", lambda: app.professions_tab.go_professions(who)),
+                 ("Reputation", reputation), (app.bags_tab.bag_label, lambda: app.bags_tab.open_baganator(who)))
         return [(label, partial(self.go, show)) for label, show in found]
 
     def foot(self, who):
@@ -94,7 +94,7 @@ class ItemLinks:
         kind, number, name = target
         if kind == "quest":
             return "quest", number
-        db, zones = self.app.questie_db()
+        db, zones = self.app.market_tab.questie_db()
         try:
             if kind == "npc":
                 zone = zones.get(db.npc(number).get(9)) or ""
@@ -110,9 +110,9 @@ class ItemLinks:
 
     def show_place(self, target):
         details = self.window.details
-        if self.app.quest_planner() is None:
+        if self.app.routes.quest_planner() is None:
             return
-        link = details.person_link(self.app.quest_zone_xp(), target, details.detail_who(), "end")
+        link = details.person_link(self.app.zones_tab.quest_zone_xp(), target, details.detail_who(), "end")
         if link:
             link[1]()
         else:
@@ -122,7 +122,7 @@ class ItemLinks:
     def recipes(self, item_id=None, spell=None):
         """[(character, profession, recipe)] among those shown who know how to make it."""
         found = []
-        for who in self.app.visible():
+        for who in self.app.who.visible():
             for prof, entry in self.app.recipes.get(who, {}).items():
                 found += [(who, prof, r) for r in entry["recipes"]
                           if (item_id and r.get("item") == item_id) or (spell and r.get("spell") == spell)][:1]
@@ -141,7 +141,7 @@ class ItemLinks:
             back()
 
         title, back = self.app.links.leave()
-        self.app.go_professions(who)
+        self.app.professions_tab.go_professions(who)
         tab.pick(who, prof)
         tab.select_recipe(item_id)
         self.window.details.tab_return(title, partial(restore, back))

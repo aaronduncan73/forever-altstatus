@@ -177,7 +177,7 @@ class Stored(unittest.TestCase):
     def test_saving_reopening_and_a_damaged_file(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(maprules.ownfiles, "HERE", folder), \
                 patch.object(maprules.errlog, "note"):
-            app = SimpleNamespace(commands=Mock(), persist=lambda _label, data, write: write(data))
+            app = SimpleNamespace(commands=Mock(), saving=SimpleNamespace(persist=lambda _label, data, write: write(data)))
             rules = maprules.MapRules()
             rules.app = app
             rules.load_rules()

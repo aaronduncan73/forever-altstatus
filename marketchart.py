@@ -56,7 +56,7 @@ class MarketChart:
         if len(days) < 1 or width < 50 or height < 50:
             return
         font = theme.font(-1)
-        left, right, top, bottom = self.app.px(70), width - self.app.px(16), self.app.px(26), height - self.app.px(22)
+        left, right, top, bottom = self.app.layout.px(70), width - self.app.layout.px(16), self.app.layout.px(26), height - self.app.layout.px(22)
         first, last = days[0][0], days[-1][0]
         span = max(1, (last - first).days)
         lo = min(d[1] for d in days)
@@ -71,7 +71,7 @@ class MarketChart:
         def y_of(price):
             return bottom - (bottom - top) * (price - lo) / (hi - lo)
 
-        bar_w = max(2, min(self.app.px(14), (right - left) / max(span, 1) * 0.6))
+        bar_w = max(2, min(self.app.layout.px(14), (right - left) / max(span, 1) * 0.6))
         for day, _, _, listed in days:
             if listed:
                 x = x_of(day)
@@ -81,7 +81,7 @@ class MarketChart:
         for price in (lo, (lo + hi) / 2, hi):
             y = y_of(price)
             self.chart.create_line(left, y, right, y, fill=theme.BORDER, dash=(2, 3))
-            self.chart.create_text(left - self.app.px(6), y, anchor="e", fill=theme.DIM, font=font,
+            self.chart.create_text(left - self.app.layout.px(6), y, anchor="e", fill=theme.DIM, font=font,
                               text=altdata.price_text(price))
         band = [(x_of(d[0]), y_of(d[1])) for d in days] + \
             [(x_of(d[0]), y_of(d[2])) for d in reversed(days)]
@@ -94,10 +94,10 @@ class MarketChart:
                               width=2)
         for x, y in points:
             self.chart.create_oval(x - 3, y - 3, x + 3, y + 3, fill=theme.GOLD, outline="")
-        self.chart.create_text(left, bottom + self.app.px(4), anchor="nw", fill=theme.DIM, font=font,
+        self.chart.create_text(left, bottom + self.app.layout.px(4), anchor="nw", fill=theme.DIM, font=font,
                           text=first.strftime("%d %b"))
         if span:
-            self.chart.create_text(right, bottom + self.app.px(4), anchor="ne", fill=theme.DIM,
+            self.chart.create_text(right, bottom + self.app.layout.px(4), anchor="ne", fill=theme.DIM,
                               font=font, text=last.strftime("%d %b"))
         self.chart_key(left, font, any(d[1] != d[2] for d in days) and len(days) > 1,
                        max((d[3] or 0) for d in days))
@@ -112,7 +112,7 @@ class MarketChart:
                 text += " (as low as %s)" % altdata.price_text(nearest[1])
             if nearest[3]:
                 text += ", %s listed" % format(nearest[3], ",")
-            self.chart.create_text(min(max(x, left + self.app.px(90)), right - self.app.px(90)), top,
+            self.chart.create_text(min(max(x, left + self.app.layout.px(90)), right - self.app.layout.px(90)), top,
                               anchor="n", fill=theme.TEXT, font=font, text=text,
                               tags="hover")
         self.chart.bind("<Motion>", hover)
@@ -120,7 +120,7 @@ class MarketChart:
 
     def chart_key(self, x, font, ranges, most):
         """What the line, the band and the bars are, above the chart."""
-        px, middle = self.app.px, self.app.px(11)
+        px, middle = self.app.layout.px, self.app.layout.px(11)
         for shown, colour, tall, label in (
                 (True, theme.GOLD, 1, "Price"),
                 (ranges, theme.HEAD_ACTIVE, 5, "Lowest to highest that day"),
@@ -149,7 +149,7 @@ class MarketChart:
         colours = dict(craft["makers"] + craft.get("learners", []))
         lines = self.recipe_lines(craft, wowhead=False) + ["", prof]
         heading = len(lines)
-        for who in self.app.visible():
+        for who in self.app.who.visible():
             rank = (self.app.prof_rows.get(who) or {}).get(prof)
             if not rank:
                 continue
@@ -204,17 +204,17 @@ class MarketChart:
             lines += ["  %d x %s" % (qty, self.market_name(reagent))
                       for reagent, qty, _, _ in craft["reagents"]]
         # Wowhead's own tooltip for the recipe item, when it has been fetched.
-        cached = ((self.app.art["cache"] or {}).get(str(recipe_item)) or {}) \
+        cached = ((self.app.gear_tab.art["cache"] or {}).get(str(recipe_item)) or {}) \
             if recipe_item and wowhead else {}
         if len(cached.get("lines") or []) > 1:
-            lines += [""] + self.app.tidy_tooltip(cached["lines"][1:])
+            lines += [""] + self.app.panel.tidy_tooltip(cached["lines"][1:])
         return lines
 
     def current_craft(self, craft):
         """The same craft worked out from the data shown now."""
         if not craft:
             return craft
-        rows = self.crafts(set(self.app.visible()), True)
+        rows = self.crafts(set(self.app.who.visible()), True)
         return next((r for r in rows if (r["item"], r["profession"]) == (craft["item"], craft["profession"])), craft)
 
     def open_market_item(self, item_id, craft=None):
@@ -222,12 +222,12 @@ class MarketChart:
         auction prices and vendor prices, then (for a crafting row) the
         profit and the recipe with each shown character's skill."""
         key = ("market", item_id, craft["profession"] if craft else None)
-        text = self.app.detail_window(key, self.any_name(item_id),
+        text = self.app.panel.detail_window(key, self.any_name(item_id),
                              lambda: self.open_market_item(item_id, self.current_craft(craft)))
         if text is None:
             return
-        text.tag_configure("q", foreground=self.app.item_colour(item_id), font=theme.font(3, True))
-        lines = self.app.item_lines(item_id)
+        text.tag_configure("q", foreground=self.app.panel.item_colour(item_id), font=theme.font(3, True))
+        lines = self.app.panel.item_lines(item_id)
         title = lines[0] if lines and not lines[0].startswith("item ") else self.any_name(item_id)
         parts = [(title + "\n", "q")]
         parts += [(line + "\n", "") for line in lines[1:]]
@@ -279,12 +279,12 @@ class MarketChart:
         parts += [("\n", ""), ("Open on Wowhead", "", ("url", weblinks.WOWHEAD_ITEM_PAGE % item_id)),
                   ("   ", ""), ("Look it up on wow-forever.gg", "",
                                 ("url", weblinks.FOREVER_GG_ITEM % item_id))]
-        self.app.rich_text(text, parts)
-        self.app.add_item_picture(text, item_id, key)
+        self.app.panel.rich_text(text, parts)
+        self.app.panel.add_item_picture(text, item_id, key)
 
     def market_leave(self, _event=None):
         self.market_hover["key"] = None
-        self.app.hide_tip()
+        self.app.tooltip.hide()
 
     def market_motion(self, event):
         if not self.market_tips_var.get():
@@ -307,8 +307,8 @@ class MarketChart:
                     lines += ["  %s%s" % (who, " (%s)" % self.COLOUR_WORD[c] if c in self.COLOUR_WORD
                                           else "") for who, c in self.by_colour(people)]
             if lines:
-                self.app.show_tip(event, [self.market_name(self.market_rows[iid][0])] + lines,
-                         self.app.item_colour(self.market_rows[iid][0]))
+                self.app.tooltip.show(event, [self.market_name(self.market_rows[iid][0])] + lines,
+                         self.app.panel.item_colour(self.market_rows[iid][0]))
             return
         index = int(column[1:]) - 1
         if not 0 <= index < len(self.market_tab.columns):
@@ -316,13 +316,13 @@ class MarketChart:
         name = self.market_tab.columns[index]
         item_id, craft = self.market_rows[iid]
         if name == "Item":
-            self.app.show_tip(event, self.app.item_lines(item_id), self.app.item_colour(item_id))
+            self.app.tooltip.show(event, self.app.panel.item_lines(item_id), self.app.panel.item_colour(item_id))
         elif craft and name == "Profession":
             lines = self.profession_lines(craft)
             if lines:
-                self.app.show_tip(event, lines, theme.GOLD)
+                self.app.tooltip.show(event, lines, theme.GOLD)
         elif craft and name == "How to learn" and tree.set(iid, "How to learn"):
-            self.app.show_tip(event, self.recipe_lines(craft), theme.GOLD)
+            self.app.tooltip.show(event, self.recipe_lines(craft), theme.GOLD)
 
     def _price_summary(self, craft):
         if craft:
@@ -351,7 +351,7 @@ class MarketChart:
                     where = self.item_where(craft["recipe_item"])[1]
                     bits = [where[0][0].lower() + where[0][1:]] if where else \
                         [how] if named and how != "a recipe item" else []
-                    hint = self.app.drop_hint(skillup.load(self.app.game_addons), craft["recipe_item"])
+                    hint = self.app.professions_tab.drop_hint(skillup.load(self.app.game_addons), craft["recipe_item"])
                     if hint:
                         bits.append(hint)
                     if self.app.vendor_prices.get(craft["recipe_item"]):

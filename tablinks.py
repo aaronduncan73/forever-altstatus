@@ -48,12 +48,12 @@ class TabLinks:
         if source["kind"] in ("dungeon", "raid"):
             return self.instance(text, source["name"], style, who=who, boss=source.get("boss"))
         if source["kind"] == "quest" and source.get("id"):
-            return text, style, ("call", partial(self.app.open_quest, source["id"], who=who))
+            return text, style, ("call", partial(self.app.panel.open_quest, source["id"], who=who))
         return text, style
 
     def sources(self, lines, sources, who):
         """Tooltip lines as text, with each "From" line a link."""
-        links = {"  " + self.app.source_text(s): s for s in sources}
+        links = {"  " + self.app.gear_tab.source_text(s): s for s in sources}
         parts = []
         for line in lines:
             if line in links:
@@ -69,8 +69,8 @@ class TabLinks:
             self.app.say("%s isn't in the dungeon data." % name)
             return
         title, back = self.leave()
-        if who in self.app.visible():
-            self.app.choose_character(who, follow=False)
+        if who in self.app.who.visible():
+            self.app.who.choose_character(who, follow=False)
             self.dungeons.choose_person(who)
         self.dungeons.open_dungeon_named(entry["name"], bool(entry.get("raid")), page=page)
         if boss:
@@ -81,20 +81,20 @@ class TabLinks:
 
     def open_zone(self, name, who=None):
         """The zone's row on the Zones tab, with its quests listed below it."""
-        who = who if who in self.app.visible() else self.zones.zone_picked() or self.app.current_character()
-        if self.app.in_zones() and who == self.zones.zone_picked():
+        who = who if who in self.app.who.visible() else self.zones.zone_picked() or self.app.who.current_character()
+        if self.app.zones_tab.in_zones() and who == self.zones.zone_picked():
             self.zones.reveal_zone(name, who)         # the list is already beside the panel
             return
         title, back = self.leave()
-        self.app.go_zones(who)
+        self.app.zones_tab.go_zones(who)
         self.zones.visit(who)
         self.zones.reveal_zone(name, who)
         self.details.tab_return(title, back)
 
     def leave(self):
         """Close the panel. -> (name of what was showing, what puts it all back)."""
-        nav, panel = self.app.nav, self.details
-        tab, who = self.notebook.select(), self.app.current_character()
+        nav, panel = self.app.panel.nav, self.details
+        tab, who = self.notebook.select(), self.app.who.current_character()
         history = nav["stack"][:] if nav["open"] else []
         top = panel.drawer_text.yview()[0]
         earlier = nav.get("alert_tab") and (panel.alert_back.title, nav["alert_tab"][1])
@@ -102,8 +102,8 @@ class TabLinks:
 
         def restore():
             panel.clear_alert_return()
-            if who in self.app.visible():
-                self.app.choose_character(who, follow=False)
+            if who in self.app.who.visible():
+                self.app.who.choose_character(who, follow=False)
             if instance:
                 self.dungeons.show_again(instance)
             else:

@@ -31,8 +31,10 @@ class Leftovers(unittest.TestCase):
 
     def test_only_quest_items_with_known_log(self):
         app = Mock(loaded={"completed": {"Ada": {10}}}, quest_logs={"Ada": set()},
-                   quest_progress={}, by_name={"Ada": {}}, art={"cache": {}},
+                   quest_progress={}, by_name={"Ada": {}},
                    bags={"Ada": {"bank_slots": [[{"id": 2, "bound": True}]]}})
+        app.gear_tab.planner = {}
+        app.gear_tab.art = {"cache": {}}
         items = {2: {"class": 7}}
         app.inventory.get.return_value = items, self.index
         self.assertFalse(inventoryfacts.leftovers(app, "Ada", None))

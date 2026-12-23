@@ -83,11 +83,11 @@ class Requests(TestCase):
             if refresh:
                 self.assertIsNone(tab.upgrades.owner)
                 tab.upgrade_button.state.assert_called_once_with(["!disabled"])
-                tab.app.release_zone_upgrade.assert_called_once()
+                tab.app.zones_tab.release_zone_upgrade.assert_called_once()
             else:
                 self.assertIsNotNone(tab.upgrades.owner)
                 tab.upgrade_button.state.assert_not_called()
-                tab.app.release_zone_upgrade.assert_not_called()
+                tab.app.zones_tab.release_zone_upgrade.assert_not_called()
             tab.app.callbacks.post.assert_not_called()
 
     def test_worker_publishes_only_at_completion(self):
@@ -119,10 +119,10 @@ class Requests(TestCase):
         tab = DungeonLoot()
         tab.app = Mock()
         tab.app.by_name = {"Ada": {"class": "Mage"}}
-        tab.app.visible.return_value = ["Ada"]
-        tab.app.char_key.return_value = "guid"
+        tab.app.who.visible.return_value = ["Ada"]
+        tab.app.who.char_key.return_value = "guid"
         saved = {"_prefs": {"guid": {"main": {"hand": "one"}}}}
-        tab.app.load_raw_roles.return_value = saved
+        tab.app.gear_tab.load_raw_roles.return_value = saved
         tab.dungeon_state = {}
         tab.dj_fits, tab.dj_later, tab.dj_scored, tab.loot_gains = {}, {}, {}, {}
         tab.sync_dungeon_scores()

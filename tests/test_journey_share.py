@@ -160,7 +160,7 @@ class Windows(unittest.TestCase):
             self.skipTest("Needs a Tk display")
         self.addCleanup(self.root.destroy)
         self.tab = SimpleNamespace(book=Book((CAMP,), (WALK,)), app=SimpleNamespace(
-            settings={}, persist_settings=lambda: None, local_names=lambda: {"Ada"}))
+            settings={}, saving=SimpleNamespace(persist_settings=lambda: None), local_names=lambda: {"Ada"}))
         self.tab.keep_book = lambda changed: setattr(self.tab, "book", changed)
         self.owner = journeyshare.Sharing(self.tab)
         self.owner.preview = lambda *_: None

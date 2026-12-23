@@ -36,7 +36,7 @@ class SearchBar:
         search_label.pack(side="left")
         self.search_entry.pack(side="left", fill="x", expand=True)
         for control in (search_label, self.search_entry):
-            self.app.bind_tip(control, ["Search commands, characters, items, quests, recipes, dungeons and raids (Ctrl+K)"])
+            self.app.tooltip.bind(control, ["Search commands, characters, items, quests, recipes, dungeons and raids (Ctrl+K)"])
         self.search_state = {"quests": None}
 
     def _build_actions(self):
@@ -49,7 +49,7 @@ class SearchBar:
         """{questID: name} from Questie, read once."""
         if self.search_state["quests"] is None:
             out = {}
-            db, _zones = self.app.questie_db()
+            db, _zones = self.app.market_tab.questie_db()
             if db is not None:
                 for key in db.meta:
                     m = re.match(r"Quest-(\d+)-S$", key)
@@ -66,10 +66,10 @@ class SearchBar:
 
     def item_entries(self):
         names = dict(self.app.item_names)
-        for key, entry in (self.app.art["cache"] or {}).items():
+        for key, entry in (self.app.gear_tab.art["cache"] or {}).items():
             if isinstance(entry, dict) and entry.get("name"):
                 names.setdefault(int(key), entry["name"])
-        db = self.app.item_db()
+        db = self.app.panel.item_db()
         if db:
             for item_id, entry in db.items.items():
                 if entry.get("name"):
@@ -79,18 +79,18 @@ class SearchBar:
     def open_search(self, query=None, _event=None):
         query = self.search_var.get() if query is None else query
         key = ("search", query.strip().lower())
-        text = self.app.detail_window(key, "Search: %s" % query.strip() if query.strip()
+        text = self.app.panel.detail_window(key, "Search: %s" % query.strip() if query.strip()
                              else "Search", lambda: self.open_search(query))
         if text is None:
             return
         parts = []
-        goals = self.app.goal_list()
+        goals = self.app.panel.goal_list()
         if goals:
             parts.append(("Goals\n", "sub"))
-            for g in sorted(goals, key=lambda g: (g["who"], self.app.item_name(g["item"]))):
-                has = self.app.goal_has(g["who"], g["item"])
+            for g in sorted(goals, key=lambda g: (g["who"], self.app.panel.item_name(g["item"]))):
+                has = self.app.panel.goal_has(g["who"], g["item"])
                 parts.append(("%s: " % g["who"], ""))
-                parts.append((self.app.item_name(g["item"]), "", ("item", g["item"])))
+                parts.append((self.app.panel.item_name(g["item"]), "", ("item", g["item"])))
                 parts.append(("  %s, pinned %s\n" % (
                     {"worn": "wearing it", "held": "has it"}.get(has, "not yet"),
                     g.get("added", "?")), "gain" if has else "dim"))
@@ -99,7 +99,7 @@ class SearchBar:
             parts.append(("Type a name or ID in the search box and press Enter: items, "
                           "quests, recipes (by name or spell ID), dungeons, raids, characters and commands. "
                           "Open an item to pin it as a goal for a character.\n", "dim"))
-            self.app.rich_text(text, parts)
+            self.app.panel.rich_text(text, parts)
             return
         found_any = False
 
@@ -125,7 +125,7 @@ class SearchBar:
         made_names = {}
         recipe_rows = []
         for spell, rec in (self.app.catalog or {}).items():
-            name = rec.get("recipe_name") or (self.app.item_name(rec["item"]) if rec.get("item")
+            name = rec.get("recipe_name") or (self.app.panel.item_name(rec["item"]) if rec.get("item")
                                               else "")
             made_names[spell] = rec
             recipe_rows.append((spell, name))
@@ -139,7 +139,7 @@ class SearchBar:
         section("Quests", quests,
                 lambda r: [(r[1], "", ("quest", r[0])), ("  #%d" % r[0], "dim")])
         try:
-            dungeons = [(e["name"], e["name"]) for e in self.app.dungeon_list()]
+            dungeons = [(e["name"], e["name"]) for e in self.app.dungeons_tab.dungeon_list()]
         except Exception:
             errlog.note()
             dungeons = []
@@ -149,7 +149,7 @@ class SearchBar:
                 lambda r: [(r[1], "", ("call", partial(self.app.links.open_dungeon, r[0], r[0] in raids)))])
         if not found_any:
             parts.append(("Nothing found for '%s'.\n" % query.strip(), "dim"))
-        self.app.rich_text(text, parts)
+        self.app.panel.rich_text(text, parts)
 
     def _recipe_link(self, name, spell, item_id):
         """The recipe of someone who knows it, else what it makes."""
@@ -159,7 +159,7 @@ class SearchBar:
         return (name, "", ("item", item_id)) if item_id else (name, "")
 
     def run_search(self, _event=None):
-        if self.quests_needed() and self.app.planner.get("obj") is None and gearplan:
+        if self.quests_needed() and self.app.gear_tab.planner.get("obj") is None and gearplan:
             self.app.say("Reading Questie for quest names...")
             self.app.root.update_idletasks()
         self.open_search()

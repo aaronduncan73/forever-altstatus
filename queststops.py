@@ -65,7 +65,7 @@ def _label(text):
 
 
 def _spots(app, qid, role, targets):
-    for source, note in app.quest_book.layers(qid):
+    for source, note in app.panel.quest_book.layers(qid):
         for spot in note["spots"]:
             kind = "do" if spot["kind"] == "object" else spot["kind"]
             if kind == role:
@@ -110,6 +110,6 @@ def facts(chain, who, record):
         related += [(s.quest, "end") for s in line if s.lead_for == dest.quest and s.ready]
         for key, role in related:
             if key not in records:
-                records[key] = quest_record(key, app.planner.get("obj"), chain.zx)
+                records[key] = quest_record(key, app.gear_tab.planner.get("obj"), chain.zx)
             places[key, role] = locations(app, chain.zx, key, records[key], role)
     return qid, line, places

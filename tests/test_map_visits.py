@@ -154,8 +154,8 @@ FDJ.ORDER = { "Gloomy Cellar" }
             tab = ui.dungeons
             self.queue = []
             # Hold traced routes until the test delivers them, as a slow computer would.
-            tab.app.map_task = lambda work, done, visit=None: self.queue.append((work, done, visit))
-            tab.app.request_map = lambda *_args, **_options: None
+            tab.app.zones_tab.map_task = lambda work, done, visit=None: self.queue.append((work, done, visit))
+            tab.app.zones_tab.request_map = lambda *_args, **_options: None
             check(ui, tab)
 
     def open(self, ui, tab, name, floor=1, raid=False):

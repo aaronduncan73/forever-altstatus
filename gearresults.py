@@ -30,7 +30,7 @@ class GearResults:
     def rescore_all(self):
         """New weights: drop the old scores, re-score whoever is showing."""
         self.planner["results"].clear()
-        self.app.sync_dungeon_scores()
+        self.app.dungeons_tab.sync_dungeon_scores()
         who = self.picked_character()
         if who:
             self.show_upgrades(who)
@@ -65,7 +65,7 @@ class GearResults:
         self.upgrade_details.clear()
         self.places_tab.clear()
         self.place_rows.clear()
-        self.app.rich_text(self.place_text, [("Select a place under Where to go to see why it is worth "
+        self.app.panel.rich_text(self.place_text, [("Select a place under Where to go to see why it is worth "
                          "going: the upgrades there and, for quests, the quests that "
                          "give them and the XP on offer. Double-click a place for "
                          "all of it in the details panel. Click an item or a quest for its "
@@ -203,10 +203,10 @@ class GearResults:
         self.show_place_details(p, who)
 
     def show_place_details(self, p, who):
-        text = self.app.detail_window(("place", who, p["label"]), p["label"],
+        text = self.app.panel.detail_window(("place", who, p["label"]), p["label"],
                              lambda: self.show_place_details(p, who))
         if text is not None:
-            self.app.rich_text(text, self.place_parts(p, who, 99, 999))
+            self.app.panel.rich_text(text, self.place_parts(p, who, 99, 999))
 
     def place_name(self, p, who, style=""):
         """The place's name, with each dungeon, zone and quest in it a link."""
@@ -234,20 +234,20 @@ class GearResults:
         p, who = self.place_rows.get(iid), self.picked_character()
         links = [part[2] for part in self.place_name(p, who) if len(part) > 2] if p and who else []
         if links:
-            self.app.open_link(links[0] if p["kind"] == "quest" else links[-1])
+            self.app.panel.open_link(links[0] if p["kind"] == "quest" else links[-1])
 
     def place_menu(self, iid):
         p, who = self.place_rows.get(iid), self.picked_character()
         if not p or not who:
             return []
         return [("Details", self.open_place)] + [
-            ("Open " + part[0], partial(self.app.open_link, part[2])) for part in self.place_name(p, who) if len(part) > 2]
+            ("Open " + part[0], partial(self.app.panel.open_link, part[2])) for part in self.place_name(p, who) if len(part) > 2]
 
     def source_menu(self, iid):
         """The dungeons and quests an upgrade comes from."""
         links = [self.app.links.source(s["boss"] + " in " + s["name"] if s.get("boss") else s.get("name", ""), s,
                                        self.picked_character()) for s in self.upgrade_details[iid][2][:4]]
-        return [("Open " + part[0], partial(self.app.open_link, part[2])) for part in links if len(part) > 2]
+        return [("Open " + part[0], partial(self.app.panel.open_link, part[2])) for part in links if len(part) > 2]
 
     def place_parts(self, p, who, per_slot, max_quests):
         parts = [*self.place_name(p, who, "head"),
@@ -273,7 +273,7 @@ class GearResults:
                 row_iid = next((i for i, d in self.upgrade_details.items()
                                 if d[0] is r or (d[0]["item"] == r["item"]
                                                  and d[0]["slot_id"] == r["slot_id"])), None)
-                parts.append((self.app.item_name(r["item"]), "",
+                parts.append((self.app.panel.item_name(r["item"]), "",
                               ("compare", row_iid) if row_iid else ("item", r["item"])))
                 parts.append(("  +%.1f  " % r["gain"], "gain"))
                 if s["kind"] == "quest" and s.get("id"):
@@ -297,7 +297,7 @@ class GearResults:
         elif p["kind"] == "quest" and p["detail"].get("zone") \
                 and not p["detail"].get("dungeon"):
             zones = [p["detail"]["zone"]]
-        xp = self.app.zone_xp(who, compute=bool(zones)) if zones else None
+        xp = self.app.zones_tab.zone_xp(who, compute=bool(zones)) if zones else None
         for zone in zones:
             z = (xp or {}).get(zone)
             if not z:
@@ -363,7 +363,7 @@ class GearResults:
         for r in rows:
             # The table stays to name, level, gain and source; the rest of
             # what is known about a row goes in its hover tooltip.
-            name = self.app.item_name(r["item"])
+            name = self.app.panel.item_name(r["item"])
             notes = []
             if r.get("not_preferred"):
                 name += " (not your preference)"
@@ -480,7 +480,7 @@ class UpgradeSearch:
         self.role = self.tab.role_for(self.who, self.row["class"])
         self.role2 = self.tab.role2_for(self.who, self.row["class"])
         self.prefs = deepcopy(self.tab.preferences(self.who))
-        self.owner = self.tab.app.char_key(self.who)
+        self.owner = self.tab.app.who.char_key(self.who)
         self.ahead = self.tab.levels_ahead()
         gear = self.tab.app.equipment.get(self.who, {}).get("slots", {})
         self.worn = {sid: item["item_id"] for sid, item in gear.items()}
@@ -561,7 +561,7 @@ class UpgradeSearch:
         if self.revision != gearplan.SCORING_REVISION:
             return False
         row = self.tab.app.by_name.get(self.who)
-        if not row or self.owner != self.tab.app.char_key(self.who):
+        if not row or self.owner != self.tab.app.who.char_key(self.who):
             return False
         cls = row["class"]
         return (self.role == self.tab.role_for(self.who, cls)
@@ -636,19 +636,19 @@ class UpgradeSearch:
         if not self.tab.upgrades.finish(self):
             return
         self.tab.upgrade_button.state(["!disabled"])
-        self.tab.app.release_zone_upgrade()
+        self.tab.app.zones_tab.release_zone_upgrade()
         if self.tab.app.snapshot.epoch != self.epoch:
             return
         if not self.same_policy():
             if self.who in self.tab.app.by_name:
                 self.tab.find_upgrades(self.who)
             return
-        if err is not None and self.tab.app.zone_picked() == self.who:
-            self.tab.app.zone_error("Could not check upgrades: %s" % err)
+        if err is not None and self.tab.app.zones_tab.zone_picked() == self.who:
+            self.tab.app.zones_tab.zone_error("Could not check upgrades: %s" % err)
         if err is not None:
             if self.tab.picked_character() == self.who:
                 self.tab.upgrade_note.configure(text="Could not check upgrades: %s" % err)
-            self.tab.app.upgrades_finished(self.who)
+            self.tab.app.dungeons_tab.dungeon_hook(self.who)
             return
         if self.tab.planner["obj"] is None:
             self.tab.planner["obj" if self.source.db is not None else "drops"] = self.source
@@ -678,6 +678,6 @@ class UpgradeSearch:
             self.tab.planner["results"][(self.who, self.role2, self.ahead)] = (second[0], second[1], stamp)
         if self.tab.picked_character() == self.who:
             self.tab.show_upgrades(self.who)
-        if self.tab.app.zone_picked() == self.who:
-            self.tab.app.show_zones(self.who)
-        self.tab.app.upgrades_finished(self.who)
+        if self.tab.app.zones_tab.zone_picked() == self.who:
+            self.tab.app.zones_tab.show_zones(self.who)
+        self.tab.app.dungeons_tab.dungeon_hook(self.who)

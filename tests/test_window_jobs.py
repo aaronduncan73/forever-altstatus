@@ -37,10 +37,10 @@ class Jobs(TestCase):
         tab.app.snapshot = Snapshot({})
         tab.app.by_name = {w: {"class": "Mage"} for w in ("Ada", "Bram")}
         tab.app.equipment = tab.app.loaded = {}
-        tab.app.char_key.side_effect = lambda who: who
+        tab.app.who.char_key.side_effect = lambda who: who
         tab.preferences.return_value = {}
         hook = Mock()
-        tab.app.upgrades_finished = hook
+        tab.app.dungeons_tab.dungeon_hook = hook
         box = Mailbox()
         tab.app.callbacks.post = box.post
 
@@ -72,7 +72,7 @@ class Jobs(TestCase):
             box.drain()
             self.assertIsNone(tab.upgrades.owner)
             tab.upgrade_button.state.assert_called_once_with(["!disabled"])
-            tab.app.release_zone_upgrade.assert_called_once()
+            tab.app.zones_tab.release_zone_upgrade.assert_called_once()
             if refresh:
                 tab.upgrade_note.configure.assert_not_called()
                 hook.assert_not_called()

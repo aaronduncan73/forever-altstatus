@@ -77,7 +77,7 @@ class HelpMenu:
         return tuple(int(x) for x in re.findall(r"\d+", text)[:3])
 
     def wants_notes(self):
-        return self.app.auto_var.chosen() and network.allowed("notes")
+        return self.app.internet.auto_var.chosen() and network.allowed("notes")
 
     def check_notes(self):
         if not self.wants_notes() or self.notes_check["active"]:
@@ -86,15 +86,15 @@ class HelpMenu:
 
         def apply_notes(data):
             self.notes_check["active"] = False
-            if not data or not self.wants_notes() or data["version"] <= self.app.quest_book.shared["version"]:
+            if not data or not self.wants_notes() or data["version"] <= self.app.panel.quest_book.shared["version"]:
                 return
-            self.app.quest_book.shared = data
-            self.app.planner.pop("nearby", None)
-            if self.app.nav["open"] and self.app.nav["stack"] and self.app.nav["stack"][-1][0][0] == "quest":
-                if not self.app.editing_form():
-                    self.app.nav["stack"].pop()[2]()
+            self.app.panel.quest_book.shared = data
+            self.app.gear_tab.planner.pop("nearby", None)
+            if self.app.panel.nav["open"] and self.app.panel.nav["stack"] and self.app.panel.nav["stack"][-1][0][0] == "quest":
+                if not self.app.panel.editing_form():
+                    self.app.panel.nav["stack"].pop()[2]()
 
-        folder = self.app.quest_book.folder
+        folder = self.app.panel.quest_book.folder
 
         def worker():
             data = None
@@ -143,7 +143,7 @@ class HelpMenu:
 
         def done(latest, setup, page):
             self.app.settings["last_update_check"] = time.time()
-            self.app.persist_settings()
+            self.app.saving.persist_settings()
             if not latest:
                 if not quiet:
                     self.app.say("Couldn't read the latest version on GitHub.")
@@ -180,7 +180,7 @@ class HelpMenu:
 
         def skip():
             self.app.settings["skip_version"] = latest
-            self.app.persist_settings()
+            self.app.saving.persist_settings()
             self.hide_update_bar()
             self.app.say("Version %s skipped. Help > Check for updates still offers it." % latest)
 
@@ -291,7 +291,7 @@ class HelpMenu:
 
     def text_window(self, title, width=92, height=30):
         """A child window holding a read-only text area. -> (window, text)."""
-        win = self.app.child_window(title)
+        win = self.app.layout.child_window(title)
         height = min(height, max(12, (self.app.root.winfo_screenheight() - 160) // theme.row_height()))
         box = ttk.Frame(win)
         box.pack(fill="both", expand=True, padx=10, pady=10)
@@ -311,10 +311,10 @@ class HelpMenu:
         return win, text
 
     def toggle_setup(self, title):
-        y = self.app.drawer_scroll()[0]
+        y = self.app.panel.drawer_scroll()[0]
         self.setup_expanded.symmetric_difference_update({title})
         self.open_setup_check()
-        self.app.drawer_scroll("moveto", y)
+        self.app.panel.drawer_scroll("moveto", y)
 
     def open_setup_check(self, first=False):
         """Which addons the window can use, which were found, and which
@@ -322,7 +322,7 @@ class HelpMenu:
         import capabilities
         addons = companion.addons_dir(self.app.sv_dir)
         required = companion.altoholic(self.app.sv_dir)
-        text = self.app.detail_window(("setup",), "Setup check", self.open_setup_check, refresh=True)
+        text = self.app.panel.detail_window(("setup",), "Setup check", self.open_setup_check, refresh=True)
         if text is None:
             return
         parts = [("What you can do now\n", "head"),
@@ -331,17 +331,17 @@ class HelpMenu:
             parts.append(("Welcome. Reopen this list under Help → Setup check.\n", "dim"))
         states = {"Ready": ("✓ Ready", "gain"), "Partial": ("~ Partial", "sub"),
                   "Missing": ("– Missing", "bad")}
-        text.tag_configure("cap", tabs=(self.app.px(184),), spacing1=6, font=theme.font(0, True))
+        text.tag_configure("cap", tabs=(self.app.layout.px(184),), spacing1=6, font=theme.font(0, True))
         self._capability_sections(capabilities, addons, required, parts, states)
 
-        self.app.rich_text(text, parts)
+        self.app.panel.rich_text(text, parts)
         text.configure(state="normal")
         text.tag_configure("h", font=theme.font(2, True), foreground=theme.GOLD, spacing1=10)
         text.tag_configure("ok", foreground=theme.GOOD)
         text.tag_configure("b", font=theme.font(0, True))
-        text.tag_configure("addon", tabs=(self.app.px(170), self.app.px(330)))
-        text.tag_configure("chars", tabs=(self.app.px(170), self.app.px(290), self.app.px(390), self.app.px(470),
-                                          self.app.px(570), self.app.px(640)))
+        text.tag_configure("addon", tabs=(self.app.layout.px(170), self.app.layout.px(330)))
+        text.tag_configure("chars", tabs=(self.app.layout.px(170), self.app.layout.px(290), self.app.layout.px(390), self.app.layout.px(470),
+                                          self.app.layout.px(570), self.app.layout.px(640)))
         text.insert("end", "Completed quests\n", "h")
         text.insert("end", "Each completed quest counts once.\n", "dim")
         for name in self.app.order:
@@ -391,7 +391,7 @@ class HelpMenu:
         text.configure(state="disabled")
         if first:
             self.app.settings["setup_shown"] = True
-            self.app.persist_settings()
+            self.app.saving.persist_settings()
         text.focus_set()
 
     def open_about(self):
@@ -416,7 +416,7 @@ class HelpMenu:
             if cap.hint:
                 parts.append((cap.hint + ("\n" if cap.action else "  "), ""))
                 if cap.action == "companion":
-                    parts.append(("Install / update addon", "link", ("call", self.app.install_companion)))
+                    parts.append(("Install / update addon", "link", ("call", self.app.characters_tab.install_companion)))
                 elif cap.action:
                     parts.append(("Open download page", "link", ("url", capabilities.PAGES[cap.action])))
                 else:
@@ -468,7 +468,7 @@ class HelpMenu:
     def _character_checks(self, text):
         for name in self.app.order:
             row = self.app.by_name[name]
-            when = dt.datetime.fromtimestamp(self.app.logout_time(name)).strftime("%d %b %Y")
+            when = dt.datetime.fromtimestamp(self.app.gear_tab.logout_time(name)).strftime("%d %b %Y")
             text.insert("end", "%s (%d)\t%s" % (name, row["level"], when), "chars")
             for data in (self.app.prof_rows, self.app.recipes, self.app.reps, self.app.bags, self.app.skills):
                 got = bool(data.get(name))

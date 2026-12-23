@@ -20,16 +20,16 @@ class WorldView:
         self.who = who
         import worldmap
         self.atlas = worldmap
-        self.players = [self.tab.app.EVERYONE] + self.tab.app.visible()
-        self.who = self.who if self.who in self.players else self.tab.app.EVERYONE
+        self.players = [self.tab.app.dungeons_tab.EVERYONE] + self.tab.app.who.visible()
+        self.who = self.who if self.who in self.players else self.tab.app.dungeons_tab.EVERYONE
         title = self.atlas.NAMES.get(self.continent, "World map")
-        self.stack = self.tab.app.nav["stack"]
+        self.stack = self.tab.app.panel.nav["stack"]
         if self.stack and self.stack[-1][0][:2] == ("world", self.continent):
             self.stack.pop()  # changing player or rechecking the level cap replaces this page
-        self.text = self.tab.app.detail_window(("world", self.continent, self.who), title, lambda: self.tab.open_world(self.continent, self.who))
+        self.text = self.tab.app.panel.detail_window(("world", self.continent, self.who), title, lambda: self.tab.open_world(self.continent, self.who))
         if self.text is None:
             return
-        self.visit = self.tab.app.nav["visit"]
+        self.visit = self.tab.app.panel.nav["visit"]
         self.style = self.tab.map_style()
         self.above = self.tab.zone_above()
         self.row = dict(self.tab.app.by_name.get(self.who) or {})
@@ -42,7 +42,7 @@ class WorldView:
         if self.continent is not None:
             self.heading.append(("   ↑ World map", "link", ("call", lambda: self.tab.up_to(None, self.who))))
         self.heading.append(("\n", None))
-        self.tab.app.rich_text(self.text, self.heading + [("Drawing map…", "dim")])
+        self.tab.app.panel.rich_text(self.text, self.heading + [("Drawing map…", "dim")])
         self.text.update_idletasks()
         self.width = min(600, max(260, self.text.winfo_width() - 35))
 
@@ -77,8 +77,8 @@ class WorldView:
             return
         kind, value = target
         if kind == "character":
-            self.tab.app.choose_character(value.name, follow=False)
-            self.tab.app.select_character_row(value.name)
+            self.tab.app.who.choose_character(value.name, follow=False)
+            self.tab.app.characters_tab.select_character_row(value.name)
             self.tab.open_world(self.continent, value.name)
         elif kind == "continent":
             self.tab.open_world(value, self.who)
@@ -106,7 +106,7 @@ class WorldView:
         if not self.active():
             return
         if not result:
-            self.tab.app.rich_text(self.text, self.heading + [("Could not draw this map. Try Clean in Settings.", "dim")])
+            self.tab.app.panel.rich_text(self.text, self.heading + [("Could not draw this map. Try Clean in Settings.", "dim")])
             return
         from PIL import ImageTk
 
@@ -133,7 +133,7 @@ class WorldView:
         parts.append(("\n", None))
         self.places(zones, image_line, parts, personal, page)
 
-        self.tab.app.rich_text(self.text, parts)
+        self.tab.app.panel.rich_text(self.text, parts)
         self.text.configure(state="normal")
         self.text.tag_remove("hang", "1.0", "end")
         bar = ttk.Frame(self.text)
@@ -149,7 +149,7 @@ class WorldView:
             picker.bind("<<ComboboxSelected>>", self.change)
         self.text.window_create("2.0", window=bar, pady=3)
         panel = tk.Frame(self.text, bg=self.text.cget("bg"))
-        self.tab.app.keep_widgets((bar, panel))
+        self.tab.app.panel.keep_widgets((bar, panel))
         photo = ImageTk.PhotoImage(page.image, master=self.text)
         picture = tk.Label(panel, image=photo, bd=0, highlightthickness=0)
         picture.photo = photo
@@ -186,7 +186,7 @@ class WorldView:
     def places(self, zones, image_line, parts, personal, page):
         if self.continent is None:
             island = zones[2521]
-            self.tab.app.bind_atlas_link(image_line + 1, lambda: self.choose(("zone", island.mid)))
+            self.tab.app.panel.bind_atlas_link(image_line + 1, lambda: self.choose(("zone", island.mid)))
             parts.extend([(island.details(), "atlas"), ("\n", None)])
             parts.append(("Choose a continent or open the island directly.\n", None))
             if personal:
@@ -208,13 +208,13 @@ class WorldView:
             line = 1 + sum(p[0].count("\n") for p in parts)
             for z in sorted(zones.values(), key=lambda z: z.name):
                 if outdoor.ZONES[z.mid][1][0] == self.continent:
-                    self.tab.app.bind_atlas_link(line, lambda mid=z.mid: self.choose(("zone", mid)))
+                    self.tab.app.panel.bind_atlas_link(line, lambda mid=z.mid: self.choose(("zone", mid)))
                     parts.extend([(z.details(), "atlas"),
                                   ("  " + z.status if personal else "", z.status), ("\n", None)])
                     line += 1
                     for area, parent in outdoor.PARENT_MAPS.items():
                         if z.mid == parent:
-                            self.tab.app.bind_atlas_link(line, lambda name=area: self.tab.open_outdoor(zone=name, who=self.who))
+                            self.tab.app.panel.bind_atlas_link(line, lambda name=area: self.tab.open_outdoor(zone=name, who=self.who))
                             parts.append((f"   ↳ {area} · parent map\n", "atlas"))
                             line += 1
             if page.markers:
@@ -223,7 +223,7 @@ class WorldView:
             for _, _, doors in page.markers:
                 self.door_lines[tuple(doors)] = f"{line}.0"
                 for name, raid in doors:
-                    self.tab.app.bind_atlas_link(line, lambda n=name, r=raid: self.tab.app.links.open_dungeon(n, r, who=self.who))
+                    self.tab.app.panel.bind_atlas_link(line, lambda n=name, r=raid: self.tab.app.links.open_dungeon(n, r, who=self.who))
                     parts.extend([("◆ ", "raid_door" if raid else "dungeon_door"),
                                   (name + "\n", "atlas")])
                     line += 1

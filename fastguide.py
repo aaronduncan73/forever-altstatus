@@ -10,10 +10,10 @@ from forever_altstatus.quests.groups import hubs
 
 def selection(app, who):
     row = app.by_name[who]
-    raw = app.load_raw_roles()
-    saved = (raw.get("_route_roles") or {}).get(app.char_key(who))
+    raw = app.gear_tab.load_raw_roles()
+    saved = (raw.get("_route_roles") or {}).get(app.who.char_key(who))
     override = saved if saved in ("tank", "damage") else ""
-    role = app.role_for(who, row["class"])
+    role = app.gear_tab.role_for(who, row["class"])
     choice = levelling.choose(voidquest.fast_paths(app.game_addons), row["race"], row["class"],
                               gearplan.group_role(role), override)
     return choice, override, role
@@ -31,21 +31,21 @@ def why_not(app, who):
 
 
 def save_role(app, who, role):
-    raw = app.load_raw_roles()
+    raw = app.gear_tab.load_raw_roles()
     roles = raw.setdefault("_route_roles", {})
-    owner = app.char_key(who)
+    owner = app.who.char_key(who)
     if role:
         roles[owner] = role
     else:
         roles.pop(owner, None)
-    return app.write_roles(raw)
+    return app.gear_tab.write_roles(raw)
 
 
 def progress(app, who, row):
     active = frozenset(app.quest_logs.get(who) or ())
     ready = frozenset(i for i, value in (app.quest_progress.get(who) or {}).items()
                       if value == 1 and who not in app.loaded.get("quest_partial", {}))
-    done = frozenset(app.planner["obj"].completed.get(who) or ())
+    done = frozenset(app.gear_tab.planner["obj"].completed.get(who) or ())
     return levelling.Progress(row["level"], row.get("xp"), row.get("max_xp") or 0, done, active, ready)
 
 
@@ -69,7 +69,7 @@ class Guide:
         self.choice = choice
         self.row = app.by_name[who]
         self.progress = progress(app, who, self.row)
-        self.reader = app.loaded_zone_reader()
+        self.reader = app.zones_tab.loaded_zone_reader()
         self.context = (app.prof_rows.get(who), app.reps.get(who), self.row.get("known_spells"), app.factions)
         self.view = self.reader.route_view(self.progress.active, *self.context)
         self.zones = {outdoor.zone_id(name): key for key, name in self.view.zones.items()

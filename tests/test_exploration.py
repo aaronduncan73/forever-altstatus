@@ -126,9 +126,9 @@ class Window(unittest.TestCase):
                         app.root.update()
                         time.sleep(.01)
                     self.assertEqual(draw.call_args.args[0].unexplored, left)
-                    text = app.nav["stack"] and self.words(app.root)
+                    text = app.panel.nav["stack"] and self.words(app.root)
                     self.assertEqual("Left: Twilight Grove." in text, layer)
-                    app.nav["stack"].pop()
+                    app.panel.nav["stack"].pop()
 
     def words(self, widget):
         own = widget.get("1.0", "end") if widget.winfo_class() == "Text" else ""

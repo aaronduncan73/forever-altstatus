@@ -12,29 +12,29 @@ BEFORE = "From before the last refresh."
 
 def follow(window):
     """Redraw the panel on show from the new data, where the reader left it."""
-    app, stack = window.app, window.app.nav["stack"]
-    if not app.nav["open"] or not stack:
+    app, stack = window.app, window.app.panel.nav["stack"]
+    if not app.panel.nav["open"] or not stack:
         return
     key, _title, reopen = stack[-1]
     kind = key[0]
     if kind == "quest_trip":
-        app.drawer_back()
+        app.panel.drawer_back()
     elif kind in OWN:
         reopen()
     elif kind in CHECKED:
         outdated(window, "press %s" % CHECKED[kind])
-    elif kind not in AS_IS and not app.editing_form():
+    elif kind not in AS_IS and not app.panel.editing_form():
         place = PERSON.get(kind, 1)
         person = key[place] if place is not None and len(key) > place else None
         if person and person not in app.by_name:
-            app.close_drawer()
+            app.panel.close_drawer()
         else:
             again(window)
 
 
 def again(window):
     """Open the panel on show once more, keeping its place in Back and how far it is scrolled."""
-    nav, text = window.app.nav, window.details.drawer_text
+    nav, text = window.app.panel.nav, window.details.drawer_text
     entry, visit, top = nav["stack"].pop(), nav.get("visit"), text.yview()[0]
     try:
         entry[2]()
@@ -59,12 +59,12 @@ def outdated(window, action):
 def damaged_files(app, warnings):
     """One line at the top of the window until it is dismissed or the files read well again."""
     bar = app.update_bar
-    if not warnings or app.nav.get("damage_seen") == warnings:
+    if not warnings or app.panel.nav.get("damage_seen") == warnings:
         bar.clear(bar.DAMAGED)
         return
 
     def dismiss():
-        app.nav["damage_seen"] = warnings
+        app.panel.nav["damage_seen"] = warnings
         bar.clear(bar.DAMAGED)
     more = " (and %d more)" % (len(warnings) - 1) if len(warnings) > 1 else ""
     bar.show(bar.DAMAGED, warnings[0] + more, [("Not now", dismiss)],

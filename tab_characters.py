@@ -12,7 +12,7 @@ from altdata import BAGS_WARN_FREE, MAIL_WARN_DAYS, SECONDARY, money, next_rank
 from functools import partial
 from tkinter import ttk
 import accountchoice
-from alerts import Actions, AlertCells, AlertLinks, Known, char_alerts, summary_alerts
+from alerts import STALE_SECONDS, Actions, AlertCells, AlertLinks, Known, char_alerts, summary_alerts
 import companionnotice
 
 
@@ -37,18 +37,18 @@ class CharactersTab:
 
     def select_character_row(self, who):
         if who:
-            self.app.select_row(self.chars_tab, who)
+            self.app.layout.select_row(self.chars_tab, who)
 
     def char_menu(self, iid):
         who = self.chars_tab.tree.set(iid, "Character")
-        return [("Summary and quest log", lambda: (self.app.nav["stack"].clear(),
+        return [("Summary and quest log", lambda: (self.app.panel.nav["stack"].clear(),
                                                     self.open_character(who))),
                 *self.app.item_links.tabs(who)]
 
     def character_keyed(self, _event):
         iid = self.chars_tab.tree.focus()
         if iid and iid in self.chars_tab.tree.selection():
-            self.app.choose_character(self.chars_tab.tree.set(iid, "Character"))
+            self.app.who.choose_character(self.chars_tab.tree.set(iid, "Character"))
 
     def build(self):
         self._build_roster()
@@ -60,7 +60,7 @@ class CharactersTab:
         # ---- Characters -------------------------------------------------------
         account_columns = ("Account",) if self.app.show_account else ()
         account_widths = (105,) if self.app.show_account else ()
-        self.chars_tab = self.app.Table("Characters",
+        self.chars_tab = self.app.layout.Table("Characters",
                           ("Character",) + account_columns + ("Lvl", "Class", "Race", "iLvl", "XP", "To level",
                            "Rested", "Full in", "Gold", "Played", "Offline", "Parked",
                            "Alerts"),
@@ -69,7 +69,7 @@ class CharactersTab:
                            "Played", "Offline"},
                           stretch=("Parked", "Alerts"))
         self.chars_tab.fit_content = True
-        self.app.add_help(self.chars_tab.frame, None,
+        self.app.help.add(self.chars_tab.frame, None,
                  "Every character as of their last logout. Click one for a summary in the "
                  "details panel: XP, professions, bags, mail and their quest log. Rested is "
                  "projected forward from logout at vanilla rates, and Full in is how long "
@@ -116,7 +116,7 @@ class CharactersTab:
     def save_columns(self):
         self.apply_columns()
         self.app.settings["compact_characters"] = self.compact.get()
-        self.app.persist_settings()
+        self.app.saving.persist_settings()
 
     def _build_alerts(self):
         # The picked character's alerts in full, in a strip above the table. The Alerts column has everyone's.
@@ -138,22 +138,21 @@ class CharactersTab:
             self.session = {}
         self.addon_notice = companionnotice.CompanionNotice(self.app.update_bar, self.app.sv_dir, self.app.say, self.session)
 
-        self.alert_cells = AlertCells(self.chars_tab.tree, self.app.tooltip, lambda who, link: self.app.follow_alert(who, link))
+        self.alert_cells = AlertCells(self.chars_tab.tree, self.app.tooltip, lambda who, link: self.app.panel.follow_alert(who, link))
 
         self.parked_places = travel.OpenMap(companion.addons_dir(self.app.sv_dir)).subzones
 
     def _build_publish(self):
         self.app.tab(self.notebook, self.chars_tab.frame, "characters", self.refill_characters)
 
-        # Interfaces used by the other pages.
-        self.app.refresh_notice = self.addon_notice.refresh
-        self.app.open_character = self.open_character
-        self.app.select_character_row = self.select_character_row
-        self.app.go_characters = lambda who: self.app.go_to(self.chars_tab.frame, who)
-        self.app.alert_scroll = self.alert_text.yview
-        self.app.character_columns = self.column_menu
-        self.app.check_required = self.check_required
-        self.app.install_companion = self.install_companion
+    def refresh_notice(self):
+        self.addon_notice.refresh()
+
+    def go_characters(self, who):
+        self.app.navigation.go_to(self.chars_tab.frame, who)
+
+    def alert_scroll(self, *place):
+        return self.alert_text.yview(*place)
 
     def fit_alerts(self, _event=None):
         # One character can have several lines of wrapped alerts.
@@ -167,7 +166,7 @@ class CharactersTab:
         app = self.app
         known = Known(app.by_name.get(name) or {}, app.mail.get(name) or (), app.bags.get(name),
                       app.prof_rows.get(name) or {})
-        return char_alerts(name, known, Actions(app.rank_hint, app.open_training, app.open_rank), app.trainer_data)
+        return char_alerts(name, known, Actions(app.routes.rank_hint, app.panel.open_training, app.routes.open_rank), app.trainer_data)
 
     def defer_required(self):
         self.session["altoholic_later"] = True
@@ -195,16 +194,16 @@ class CharactersTab:
         """The picked character's alerts. Everyone's are in the table's Alerts column."""
         rows = self.alert_cells.rows
         picked = self.chars_tab.tree.selection()
-        name = self.chars_tab.tree.set(picked[0], "Character") if picked else self.app.current_character()
+        name = self.chars_tab.tree.set(picked[0], "Character") if picked else self.app.who.current_character()
         self.alert_text.configure(state="normal")
         self.alert_text.delete("1.0", "end")
         self.alert_links.reset()
         if name in rows:
-            self.alert_links.insert(name, "who", partial(self.app.follow_alert, name, ("char", name)))
+            self.alert_links.insert(name, "who", partial(self.app.panel.follow_alert, name, ("char", name)))
             self.alert_text.insert("end", ":  ", "dim")
             for n, (style, _short, text, *link) in enumerate(rows[name]):
                 self.alert_text.insert("end", ("   ·   " if n else ""), "dim")
-                action = partial(self.app.follow_alert, name, link[0]) if link else None
+                action = partial(self.app.panel.follow_alert, name, link[0]) if link else None
                 self.alert_links.insert(text, style, action)
             if not rows[name]:
                 self.alert_text.insert("end", "no alerts", "dim")
@@ -222,7 +221,7 @@ class CharactersTab:
         self.chars_tab.clear()
         # Keep every alert reachable via the table's existing horizontal scrollbar.
         widths = {col: self.chars_tab._heading_width(col + " ▲") for col in ("Parked", "Alerts")}
-        rows = [self.app.by_name[n] for n in self.app.visible()]
+        rows = [self.app.by_name[n] for n in self.app.who.visible()]
         if self.app.show_account:
             if self.account_filter.get() != "All accounts":
                 rows = [r for r in rows if r["account"] == self.account_filter.get()]
@@ -232,7 +231,7 @@ class CharactersTab:
         for row in rows:
             name = accounts.display(row)
             gear = self.app.equipment.get(name) or {}
-            stale = not row.get("online") and row["offline_seconds"] > self.app.STALE_SECONDS
+            stale = not row.get("online") and row["offline_seconds"] > STALE_SECONDS
             to_level = (row["max_xp"] - row["xp"]) if row.get("max_xp") else None
             full = row.get("rest_full_seconds")
             alerts = self.alerts_for(name)
@@ -264,7 +263,7 @@ class CharactersTab:
                  "Parked": parked_key,
                  "Alerts": -len(alerts)},
                 tags=("dim",) if stale else ("cls_" + row["class"],))
-        widths["Parked"] = min(widths["Parked"], self.app.px(250))
+        widths["Parked"] = min(widths["Parked"], self.app.layout.px(250))
         for col, width in widths.items():
             self.chars_tab.tree.column(col, minwidth=width)
         self.chars_tab.footer.configure(
@@ -277,30 +276,30 @@ class CharactersTab:
 
     def histories(self):
         levels = self.app.loaded.get("levels", {})
-        return {n: levels[n] for n in self.app.visible() if levels.get(n)}
+        return {n: levels[n] for n in self.app.who.visible() if levels.get(n)}
 
     def compare_levels(self):
-        text = self.app.detail_window(("levelling",), "Compare levelling", self.compare_levels)
+        text = self.app.panel.detail_window(("levelling",), "Compare levelling", self.compare_levels)
         if text is None:
             return
         series = self.histories()
         if len(series) < 2:
-            self.app.rich_text(text, [("Two visible characters with level-ups are needed.", "dim")])
+            self.app.panel.rich_text(text, [("Two visible characters with level-ups are needed.", "dim")])
             return
-        self.app.rich_text(text, [("Total /played at each level  ·  h:mm:ss\n\n\n", "head"),
+        self.app.panel.rich_text(text, [("Total /played at each level  ·  h:mm:ss\n\n\n", "head"),
                          ("A dash means no time was recorded.", "dim")])
-        self.app.keep_widget(levelling.grid(text, "2.0", levelling.compare(series), 15))
+        self.app.panel.keep_widget(levelling.grid(text, "2.0", levelling.compare(series), 15))
 
     def open_character(self, name, *, show_log=False):
         """A character at a glance in the details panel."""
         row = self.app.by_name.get(name)
         if not row:
             return
-        self.app.choose_character(name, follow=False)
-        text = self.app.detail_window(("char", name), name, lambda: self.open_character(name, show_log=show_log))
+        self.app.who.choose_character(name, follow=False)
+        text = self.app.panel.detail_window(("char", name), name, lambda: self.open_character(name, show_log=show_log))
         if text is None:
             if show_log:
-                self.app.drawer_scroll("quest_log")
+                self.app.panel.drawer_scroll("quest_log")
             return
         text.tag_configure("cls", foreground=theme.class_colour(row["class"]),
                            font=theme.font(4, True))
@@ -314,7 +313,7 @@ class CharactersTab:
         snapshot = self.app.loaded["legacies"][row["account"]] if self.app.combined else self.app.legacy_state
         if snapshot.get("achievements"):
             parts.append(("Account Legacy · " + legacy.recorded(snapshot) + "\n",
-                          "link", ("call", lambda: self.app.return_to_legacy(row["account"]))))
+                          "link", ("call", lambda: self.app.legacy_tab.return_to_legacy(row["account"]))))
         parts.append(("%s\n" % ("Online now" if row.get("online") else
                                  "Logged out %s ago, at %s" % (
                                      charread.dur(row["offline_seconds"]),
@@ -343,13 +342,13 @@ class CharactersTab:
             table_line = 1 + sum(part[0].count("\n") for part in parts)
             parts.append(("\n", ""))
         parts.append(("\n", ""))
-        parts.append(("Spells to train", "link", ("call", lambda: self.app.open_training(name))))
+        parts.append(("Spells to train", "link", ("call", lambda: self.app.panel.open_training(name))))
         parts.append(("   ·   " + voidquest.CREDIT + "\n", "dim"))
-        parts.append(("Nearest services\n", "link", ("call", lambda: self.app.open_services(name))))
+        parts.append(("Nearest services\n", "link", ("call", lambda: self.app.panel.open_services(name))))
         alerts = self.alerts_for(name)
         if alerts:
             parts.append(("\nAlerts\n", "sub"))
-            parts.extend(summary_alerts(name, alerts, self.app.follow_alert))
+            parts.extend(summary_alerts(name, alerts, self.app.panel.follow_alert))
 
         profs = self.app.prof_rows.get(name) or {}
         self._character_professions(profs, parts, row, name)
@@ -361,23 +360,23 @@ class CharactersTab:
         self._character_inventory(b, parts, name)
 
         parts.append(("\nQuest log (%d)\n" % len(self.app.quest_logs.get(name) or ()), "sub"))
-        parts += self.app.quest_log_parts(name)
+        parts += self.app.panel.quest_log_parts(name)
         parts += self.app.item_links.foot(name)
-        self.app.rich_text(text, parts)
+        self.app.panel.rich_text(text, parts)
         if history:
-            self.app.keep_widget(levelling.grid(text, f"{table_line}.0", levelling.detail(history)))
-        self.app.nav["show_log"] = show_log
+            self.app.panel.keep_widget(levelling.grid(text, f"{table_line}.0", levelling.detail(history)))
+        self.app.panel.nav["show_log"] = show_log
         text.mark_set("quest_log", text.search("\nQuest log (", "1.0") + " + 1c")
         if show_log:
             text.yview("quest_log")
 
     def refill_characters(self):
-        who = self.app.current_character()
+        who = self.app.who.current_character()
         if who:
-            self.app.focus["key"] = self.app.char_key(who)  # upgrade a provisional name after Refresh
+            self.app.who.focus["key"] = self.app.who.char_key(who)  # upgrade a provisional name after Refresh
         self.fill_characters()
         if who:
-            self.app.select_row(self.chars_tab, who)
+            self.app.layout.select_row(self.chars_tab, who)
 
     def _character_professions(self, profs, parts, row, name):
         if profs:
@@ -392,7 +391,7 @@ class CharactersTab:
                                   "gain" if step[0] == "ready" else "dim"))
                 parts.append(("\n", ""))
                 if step and step[0] in ("ready", "level"):
-                    hint = self.app.rank_hint(name, profession, maximum)
+                    hint = self.app.routes.rank_hint(name, profession, maximum)
                     if hint:
                         parts += hint[1]
 

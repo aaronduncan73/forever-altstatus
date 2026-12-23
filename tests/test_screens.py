@@ -49,7 +49,7 @@ class Screens(unittest.TestCase):
         panel = self.ui.details.drawer_text
         for tag, target in panel.rich_links.targets.items():
             if words in panel.get(*panel.tag_ranges(tag)[:2]):
-                self.app.open_link(target)
+                self.app.panel.open_link(target)
                 self.hand.settle()
                 return
         self.fail("no link says " + words)
@@ -96,9 +96,9 @@ class Screens(unittest.TestCase):
     def test_what_next_and_levelling(self):
         def check():
             for who in ("Ada", "Cora", "Bram"):
-                self.app.open_next(who)
+                self.app.routes.open_next(who)
                 self.wait(lambda who=who: "What next for " + who in self.panel(), who)
-            self.app.open_character("Ada")
+            self.app.characters_tab.open_character("Ada")
             self.hand.settle()
             self.assertIn("Ada", self.panel())
         self.open(check)
@@ -124,12 +124,12 @@ class Screens(unittest.TestCase):
         def check():
             panel = self.ui.details
             for who, craft in (("Ada", "Tailoring"), ("Bram", "Alchemy"), ("Cora", "Cooking")):
-                self.app.open_trainer(who, craft)
+                self.app.panel.open_trainer(who, craft)
                 self.hand.settle()
                 self.assertIn(craft, self.panel())
-            self.app.open_training("Ada")
+            self.app.panel.open_training("Ada")
             self.hand.settle(.2)
-            self.app.open_services("Ada")
+            self.app.panel.open_services("Ada")
             self.hand.settle(.2)
             self.assertTrue(panel.drawer_text.get("1.0", "end").strip())
         self.open(check)
@@ -152,7 +152,7 @@ class Screens(unittest.TestCase):
 
     def test_a_worn_item(self):
         def check():
-            self.app.open_worn("Ada", 1)
+            self.app.panel.open_worn("Ada", 1)
             self.hand.settle()
             self.assertIn(ITEMS[900004][0], self.panel())
         self.open(check)
@@ -166,7 +166,7 @@ class Screens(unittest.TestCase):
                          replaces_info=replaces, replaces_random=False, best=True, sources=[drop])
                     for item, slot, slot_id, gain, replaces in ((900001, "Main hand", 16, 9.5, tip[900006]),
                                                                 (900002, "Head", 1, 6.0, None))]
-            app.planner["results"]["Ada", app.role_for("Ada", "Mage"), app.levels_ahead()] = rows, [], "now"
+            app.gear_tab.planner["results"]["Ada", app.gear_tab.role_for("Ada", "Mage"), app.gear_tab.levels_ahead()] = rows, [], "now"
             app.commands.run("tab:Equipment", "Ada")
             self.hand.settle()
             tree = gear._upgrade_table.tree

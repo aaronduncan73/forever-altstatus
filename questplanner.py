@@ -48,7 +48,7 @@ class Planner:
                 self.render("The new order could not be planned. Showing the last one.")
 
         self.render("Working out the new order…")
-        self.app.map_task(lambda: journey.arrange(facts, wishes, token), ready)
+        self.app.zones_tab.map_task(lambda: journey.arrange(facts, wishes, token), ready)
 
     def link(self, label, action, *args):
         return (label, "link", ("call", lambda: action(*args)))

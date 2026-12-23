@@ -72,7 +72,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         # window, with Back to retrace the links followed and x (or Escape) to
         # close it again.
         self.DRAWER_WIDTH = 440
-        self.drawer = tk.Frame(self.app.main_split, bg=theme.PANEL, highlightthickness=1,
+        self.drawer = tk.Frame(self.app.layout.main_split, bg=theme.PANEL, highlightthickness=1,
                           highlightbackground=theme.BORDER)
         self.drawer_head = tk.Frame(self.drawer, bg=theme.HEAD)
         self.drawer_head.pack(side="top", fill="x")
@@ -121,63 +121,29 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.quest_book = questnotes.Book(os.path.dirname(ownfiles.SETTINGS_FILE))
 
     def _build_quest_book(self):
-        self.quest_book.notify = lambda dirty: self.app.track_save("quest notes", self.quest_book, self.retry_personal, not dirty)
+        self.quest_book.notify = lambda dirty: self.app.saving.track_save("quest notes", self.quest_book, self.retry_personal, not dirty)
 
     def _build_publish(self):
-        # Interfaces used by the other pages.
-        self.app.add_item_picture = self.add_item_picture
-        self.app.bind_atlas_link = self.bind_atlas_link
-        self.app.keep_widget = self.atlas_widgets.append
-        self.app.keep_widgets = self.atlas_widgets.extend
-        self.app.editing_form = self.editing_form
-        self.app.clear_alert_return = self.clear_alert_return
-        self.app.close_drawer = self.close_drawer
-        self.app.detail_who = self.detail_who
-        self.app.detail_window = self.detail_window
-        self.app.drawer_back = self.drawer_back
-        self.app.follow_alert = self.follow_alert
-        self.app.goal_has = self.goal_has
-        self.app.goal_list = self.goal_list
-        self.app.item_colour = self.item_colour
-        self.app.item_db = self.item_db
-        self.app.item_lines = self.item_lines
-        self.app.item_name = self.item_name
-        self.app.item_sources = self.item_sources
-        self.app.nav = self.nav
         self.app.callbacks.on_close(self.visits.end)
-        self.app.open_item = self.open_item
-        self.app.open_link = self.open_link
-        self.app.open_quest = self.open_quest
-        self.app.open_recipe_source = self.open_recipe_source
-        self.app.open_services = self.open_services
-        self.app.open_sets = self.open_sets
-        self.app.open_trainer = self.open_trainer
-        self.app.open_training = self.open_training
-        self.app.open_worn = self.open_worn
-        self.app.profession_trainers = self.profession_trainers
-        self.app.quest_book = self.quest_book
-        self.app.quest_chain = self.quest_chain
-        self.app.person_link = self.person_link
-        self.app.quest_log_parts = self.quest_log_parts
-        self.app.rich_text = self.rich_text
-        self.app.service_line = self.service_line
-        self.app.tidy_tooltip = self.tidy_tooltip
-        self.app.trainer_line = self.trainer_line
-        self.app.vendor_places = self.vendor_places
-        self.app.wm_geometry = self.wm_geometry
-        self.app.style_text = self.style_text
-        self.app.drawer_scroll = self.drawer_text.yview
-        self.app.tab_return = self.tab_return
-        self.app.follow_drawer = self.follow_drawer
+
+    def keep_widget(self, widget):
+        """A control inside the text, destroyed when the panel shows something else."""
+        self.atlas_widgets.append(widget)
+
+    def keep_widgets(self, widgets):
+        self.atlas_widgets.extend(widgets)
+
+    def drawer_scroll(self, *place):
+        return self.drawer_text.yview(*place)
 
     def follow_drawer(self, who):
-        navigation.follow_character(self.nav, who, self.drawer_text, self.app.open_next, self.app.open_character)
+        navigation.follow_character(self.nav, who, self.drawer_text, self.app.routes.open_next, self.app.characters_tab.open_character)
 
     def tab_return(self, title, restore):
         self.nav["alert_tab"] = self.notebook.select(), restore
         self.alert_back.title = title
         self.alert_back.configure(text="‹  Back to " + title)
-        self.alert_back.pack(before=self.app.main_split, anchor="w", padx=8)
+        self.alert_back.pack(before=self.app.layout.main_split, anchor="w", padx=8)
 
     def style_text(self, widget, dark=True):
         """The tags rich_text() uses."""
@@ -193,18 +159,18 @@ class DetailsPanel(QuestDetails, TrainerDetails):
     def rich_text(self, widget, parts):
         """Fill a Text with (text, style[, link]) parts and item tooltips."""
         if not hasattr(widget, "rich_links"):
-            widget.rich_links = RichLinks(widget, self.open_link, self.app.hide_tip, lambda e, i:
-                                          self.app.show_tip(e, self.item_lines(i), self.item_colour(i)))
+            widget.rich_links = RichLinks(widget, self.open_link, self.app.tooltip.hide, lambda e, i:
+                                          self.app.tooltip.show(e, self.item_lines(i), self.item_colour(i)))
         widget.rich_links.fill(parts, note_writer)
 
     def item_db(self):
         """foreverbuilds' item database, loaded the first time it's wanted
         (None until Find upgrades has downloaded it)."""
-        db = self.app.planner.get("itemdb")
-        if db is None and gearplan and not self.app.planner.get("itemdb_tried"):
-            self.app.planner["itemdb_tried"] = True
+        db = self.app.gear_tab.planner.get("itemdb")
+        if db is None and gearplan and not self.app.gear_tab.planner.get("itemdb_tried"):
+            self.app.gear_tab.planner["itemdb_tried"] = True
             try:
-                db = self.app.planner["itemdb"] = itemstats.ItemDB(ownfiles.HERE)
+                db = self.app.gear_tab.planner["itemdb"] = itemstats.ItemDB(ownfiles.HERE)
             except (OSError, ValueError):
                 db = None
         return db or None
@@ -214,12 +180,12 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         item database, Questie), so names show without a connection."""
         names = self.app.item_names
         name = names.get(item_id) or \
-            ((self.app.art["cache"] or {}).get(str(item_id)) or {}).get("name")
+            ((self.app.gear_tab.art["cache"] or {}).get(str(item_id)) or {}).get("name")
         if not name:
             db = self.item_db()
             name = db.name(item_id) if db else None
         if not name:
-            questie = self.app.planner["obj"].db if self.app.planner.get("obj") else None
+            questie = self.app.gear_tab.planner["obj"].db if self.app.gear_tab.planner.get("obj") else None
             name = (questie.item(item_id) or {}).get("name") if questie else None
         if name:
             names.setdefault(item_id, name)
@@ -227,14 +193,14 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         return "item %d" % item_id
 
     def item_colour(self, item_id):
-        return QUALITY.get(((self.app.art["cache"] or {}).get(str(item_id)) or {}).get("quality"),
+        return QUALITY.get(((self.app.gear_tab.art["cache"] or {}).get(str(item_id)) or {}).get("quality"),
                            "#ffffff")
 
     def upgrade_row(self, who, item_id):
         """This character's upgrade row for an item, from the last check."""
-        results = self.app.planner["results"]
+        results = self.app.gear_tab.planner["results"]
         row = self.app.by_name.get(who) or {}
-        key = (who, self.app.role_for(who, row["class"]), self.app.levels_ahead()) if row else None
+        key = (who, self.app.gear_tab.role_for(who, row["class"]), self.app.gear_tab.levels_ahead()) if row else None
         keys = ([key] if key in results else []) + [k for k in results if k[0] == who]
         for k in keys:
             for r in results[k][0]:
@@ -268,12 +234,12 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         stats we know, plus the upgrade it would be for `who`."""
         who = who or self.detail_who()
         r = self.upgrade_row(who, item_id) if who else None
-        cached = (self.app.art["cache"] or {}).get(str(item_id)) or {}
+        cached = (self.app.gear_tab.art["cache"] or {}).get(str(item_id)) or {}
         lines = [self.item_name(item_id)]
         info = (r or {}).get("info")
-        if info is None and self.app.planner.get("itemdb"):
+        if info is None and self.app.gear_tab.planner.get("itemdb"):
             try:
-                info = self.app.planner["itemdb"].info(item_id)
+                info = self.app.gear_tab.planner["itemdb"].info(item_id)
             except Exception:
                 errlog.note()
                 info = None
@@ -288,7 +254,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                     info["dps"], ", speed %.2f" % info["speed"] if info.get("speed") else ""))
             for stat, value in sorted((info.get("stats") or {}).items()):
                 if value and stat != "school":      # shown per school instead
-                    lines.append("+%g %s" % (value, self.app.STAT_NAMES.get(stat, stat)))
+                    lines.append("+%g %s" % (value, self.app.gear_tab.STAT_NAMES.get(stat, stat)))
             if info.get("req"):
                 lines.append("Requires level %d" % info["req"])
         else:
@@ -299,17 +265,17 @@ class DetailsPanel(QuestDetails, TrainerDetails):
             lines += ["", "Upgrade for %s: +%.1f points%s over %s" % (
                 who, r["gain"], pct, worn["name"] if worn else "(empty)")]
             lines.append("From:")
-            lines += ["  " + self.app.source_text(x) for x in r["sources"]]
+            lines += ["  " + self.app.gear_tab.source_text(x) for x in r["sources"]]
         return lines
 
     def detail_who(self):
         """The character the detail windows are about: the one picked on
         whichever of the Equipment or Zones tabs is showing."""
-        if self.app.in_zones():
-            return self.app.zone_picked() or self.app.picked_character()
-        if self.app.in_equipment():
-            return self.app.picked_character() or self.app.zone_picked()
-        return self.app.current_character() or self.app.picked_character() or self.app.zone_picked()
+        if self.app.zones_tab.in_zones():
+            return self.app.zones_tab.zone_picked() or self.app.gear_tab.picked_character()
+        if self.app.gear_tab.in_equipment():
+            return self.app.gear_tab.picked_character() or self.app.zones_tab.zone_picked()
+        return self.app.who.current_character() or self.app.gear_tab.picked_character() or self.app.zones_tab.zone_picked()
 
     def head_button(self, text, command):
         label = tk.Label(self.drawer_head, text=text, bg=theme.BUTTON[0], fg=theme.BUTTON[2],
@@ -344,9 +310,9 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                 self.nav["grown"] = grow
                 self.nav["moved_from"] = self.wm_geometry()[2]
                 self.app.root.geometry("%dx%d+%d+%d" % (width + grow, height, x, y))
-        self.app.main_split.add(self.drawer, weight=0)
+        self.app.layout.main_split.add(self.drawer, weight=0)
         self.app.root.update_idletasks()
-        self.app.main_split.sashpos(0, max(420, self.app.main_split.winfo_width() - self.DRAWER_WIDTH))
+        self.app.layout.main_split.sashpos(0, max(420, self.app.layout.main_split.winfo_width() - self.DRAWER_WIDTH))
 
     def bind_atlas_link(self, line, action):
         self.atlas_links[line] = action
@@ -366,11 +332,11 @@ class DetailsPanel(QuestDetails, TrainerDetails):
             action()
 
     def close_drawer(self, _event=None):
-        self.app.hide_tip()
+        self.app.tooltip.hide()
         self.visits.end()
         self.clear_atlas()
         if self.nav["open"]:
-            self.app.main_split.forget(self.drawer)
+            self.app.layout.main_split.forget(self.drawer)
             self.nav["open"] = False
             if self.nav.get("grown") and self.app.root.state() == "normal":
                 width, height, _x, y = self.wm_geometry()
@@ -383,16 +349,16 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         """Return from a details panel or a tab, including the original summary."""
         self.clear_alert_return()
         self.notebook.select(source)
-        if who in self.app.visible():
-            self.app.choose_character(who)
-            self.app.select_character_row(who)
+        if who in self.app.who.visible():
+            self.app.who.choose_character(who)
+            self.app.characters_tab.select_character_row(who)
             if history:
                 self.nav["stack"][:] = history[:-1]
-                self.app.open_character(who)
+                self.app.characters_tab.open_character(who)
                 self.drawer_text.yview_moveto(top)
                 return
         self.close_drawer()
-        self.app.alert_scroll("moveto", top)
+        self.app.characters_tab.alert_scroll("moveto", top)
 
     def clear_alert_return(self):
         self.nav.pop("alert_tab", None)
@@ -400,14 +366,14 @@ class DetailsPanel(QuestDetails, TrainerDetails):
 
     def follow_alert(self, who, link, summary=False):
         if link[0] == "equip":
-            who = self.app.reveal_owner(who)
-        if who not in self.app.visible():
+            who = self.app.who.reveal_owner(who)
+        if who not in self.app.who.visible():
             return
-        self.app.choose_character(who)
-        self.app.select_character_row(who)
+        self.app.who.choose_character(who)
+        self.app.characters_tab.select_character_row(who)
         source = self.notebook.select()
         history = self.nav["stack"][:] if summary else []
-        top = (self.drawer_text.yview if summary else self.app.alert_scroll)()[0]
+        top = (self.drawer_text.yview if summary else self.app.characters_tab.alert_scroll)()[0]
         restore = partial(self.return_to_alerts, source, who, history, top)
         if history:
             # Preserve the summary's scroll position as well as its earlier trail.
@@ -415,7 +381,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         else:
             self.nav["stack"][:] = [(("alerts", who), "Alerts", restore)]
         self.open_link(link)
-        fallback = not self.nav["open"] and self.app.in_professions()
+        fallback = not self.nav["open"] and self.app.professions_tab.in_professions()
         if link[0] in ("bags", "mail", "equip") or fallback:
             # Tab targets need a way back even after the drawer has closed.
             self.close_drawer()
@@ -460,7 +426,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         else:
             self.back_button.pack_forget()
         self.open_drawer()
-        self.app.hide_tip()
+        self.app.tooltip.hide()
         self.drawer_text.yview_moveto(0)
         return self.drawer_text
 
@@ -471,18 +437,18 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         elif kind == "quest":
             self.open_quest(value)
         elif kind == "compare":
-            self.app.compare_selected(picked=[value])
+            self.app.gear_tab.compare_selected(picked=[value])
         elif kind == "char":
-            self.app.open_character(value)
+            self.app.characters_tab.open_character(value)
         elif kind == "bags":
-            self.app.open_baganator(value)
+            self.app.bags_tab.open_baganator(value)
         elif kind == "mail":
             self.close_drawer()
-            self.app.open_baganator(value, to_mail=True)
+            self.app.bags_tab.open_baganator(value, to_mail=True)
         elif kind == "equip":
             self.app.commands.run("tab:Equipment", *link[1:])
         elif kind == "zones":
-            self.app.go_zones(value)
+            self.app.zones_tab.go_zones(value)
         elif kind == "call":
             value()
         elif kind == "url":
@@ -494,7 +460,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         if not (wowhead and ImageTk):
             return None
         if self.big_photos.get(item_id) is None:
-            path = wowhead.icon_file(item_id, self.app.art["cache"])
+            path = wowhead.icon_file(item_id, self.app.gear_tab.art["cache"])
             if path:
                 try:
                     self.big_photos[item_id] = ImageTk.PhotoImage(
@@ -510,8 +476,8 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         and redraw the panel when it arrives (if it still shows this)."""
         photo = self.big_icon(item_id)
         if photo is None:
-            if wowhead and ImageTk and self.app.auto_var.get() and not self.app.fetch_busy():
-                self.app.run_fetch([item_id], True, True)
+            if wowhead and ImageTk and self.app.internet.auto_var.get() and not self.app.downloads.fetch_busy():
+                self.app.downloads.run_fetch([item_id], True, True)
                 waited = {"n": 0}
 
                 def check():
@@ -553,11 +519,11 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.app.links.open_dungeon(place, boss=boss)
 
     def set_vendor(self, who, name):
-        db, zones = self.app.questie_db()
+        db, zones = self.app.market_tab.questie_db()
         if not db or questiedb.bundled(db):          # the bundled data doesn't list vendors
             self.app.say("Install Questie to locate " + name)
             return
-        cache = self.app.planner.setdefault("nearby", {})
+        cache = self.app.gear_tab.planner.setdefault("nearby", {})
         if "set_npcs" not in cache:
             names = defaultdict(list)
             for key in db.npc_meta:
@@ -565,14 +531,14 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                     npc = int(key[4:-2])
                     names[db.npc(npc).get(1)].append(npc)
             cache["set_npcs"] = names
-        access = self.app.access_for(who)
+        access = self.app.routes.access_for(who)
         places = access.vendors(db, zones, cache["set_npcs"].get(name, ()))
         if not places:
             self.app.say("No reachable location recorded for " + name)
             return
         place = access.visit(places[0])
         stop = place["x"] * 100, place["y"] * 100, place["journey"], name, "Gear sets"
-        self.app.open_outdoor(zone=place["zone"], who=who, stop=stop)
+        self.app.zones_tab.open_outdoor(zone=place["zone"], who=who, stop=stop)
 
     def open_sets(self, who, selected=None, all_classes=False, replace=False):
         if who not in self.app.by_name:
@@ -598,7 +564,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         parts = [(f"Gear sets  ·  {who}\n", "head"), ("\n", ""),
                  (selected + "\n", "sub"), (gearsets.progress(row, stock) + "  ·  ", "gain"),
                  (row[5] or "All classes", "dim"), ("\n", "")]
-        db, _ = self.app.questie_db()
+        db, _ = self.app.market_tab.questie_db()
         for item, slot, name, _quality, *codes in row[6]:
             slot = slot.removeprefix("INVTYPE_").replace("WEAPONMAINHAND", "Main hand").replace(
                 "WEAPONOFFHAND", "Off hand").title()
@@ -606,7 +572,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                           ("  ·  " + stock.get(item, "missing") + "\n", "gain" if stock.get(item) else "warn")])
             count = 0
             for code in codes:
-                source = gearsets.source(code, self.app.faction_of(who))
+                source = gearsets.source(code, self.app.dungeons_tab.faction_of(who))
                 if not source:
                     continue
                 count += 1
@@ -671,12 +637,12 @@ class DetailsPanel(QuestDetails, TrainerDetails):
             for n, (where, count) in enumerate(places.items()):
                 words = "%d in %s" % (count, where)
                 parts += [(", " if n else "", ""), (words, "", ("call", partial(links.bags, who, item_id, where)))
-                          if who in self.app.visible() else (words, "")]
+                          if who in self.app.who.visible() else (words, "")]
             parts.append(("\n", ""))
         parts += links.price(item_id) + links.makers(item_id)
         sources = links.sources(item_id)
         if sources:
-            parts.append((f"\nHow to get it ({questiedb.source(self.app.questie_db()[0])})\n", "sub"))
+            parts.append((f"\nHow to get it ({questiedb.source(self.app.market_tab.questie_db()[0])})\n", "sub"))
             parts += sources
         goals = [g for g in self.goal_list() if g["item"] == item_id]
         parts.append(("\nGoal\n", "sub"))
@@ -698,7 +664,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         for g in self.app.settings.get("goals", []):
             if not isinstance(g, dict) or not g.get("item"):
                 continue
-            who = self.app.owner_of(g.get("char") or g.get("who"))
+            who = self.app.who.owner_of(g.get("char") or g.get("who"))
             if who:
                 out.append(dict(g, who=who))
         return out
@@ -713,15 +679,15 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         return None
 
     def set_goal(self, who, item_id, on):
-        key = self.app.char_key(who)
+        key = self.app.who.char_key(who)
         goals = [g for g in self.app.settings.get("goals", []) if not (
             g.get("item") == item_id and
-            (g.get("char") == key or self.app.owner_of(g.get("char") or g.get("who")) == who))]
+            (g.get("char") == key or self.app.who.owner_of(g.get("char") or g.get("who")) == who))]
         if on:
             goals.append({"char": key, "who": who, "item": item_id,
                           "added": dt.date.today().strftime("%d %b %Y")})
         self.app.settings["goals"] = goals
-        self.app.persist_settings()
+        self.app.saving.persist_settings()
         if self.nav["stack"] and self.nav["stack"][-1][0] == ("item", item_id):
             self.nav["stack"].pop()
         self.open_item(item_id)
@@ -742,7 +708,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         text.tag_configure("q", foreground=colour, font=theme.font(3, True))
         text.tag_configure("ench", foreground=theme.GOOD)
         parts = [(item["name"] + "\n", "q")]
-        cached = (self.app.art["cache"] or {}).get(str(item_id)) or {}
+        cached = (self.app.gear_tab.art["cache"] or {}).get(str(item_id)) or {}
         lines = cached.get("lines") or []
         if len(lines) > 1:
             parts += [(line + "\n", "") for line in self.tidy_tooltip(lines[1:])
@@ -765,7 +731,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                 for stat, value in sorted(with_bonus["stats"].items()):
                     gained = value - (plain["stats"].get(stat, 0) if plain else 0)
                     if gained >= 0.5 and stat != "school":
-                        extra.append("+%g %s" % (round(gained, 1), self.app.STAT_NAMES.get(stat, stat)))
+                        extra.append("+%g %s" % (round(gained, 1), self.app.gear_tab.STAT_NAMES.get(stat, stat)))
                 if extra:
                     parts.append(("Random bonus (%s): %s\n"
                                   % (with_bonus["suffix"], ", ".join(extra)), "ench"))
@@ -778,10 +744,10 @@ class DetailsPanel(QuestDetails, TrainerDetails):
 
         # The best upgrades already found for this slot, if Find upgrades ran.
         row = self.app.by_name.get(who) or {}
-        found_key = (who, self.app.role_for(who, row["class"]), self.app.levels_ahead()) if row else None
-        results = self.app.planner["results"].get(found_key)
+        found_key = (who, self.app.gear_tab.role_for(who, row["class"]), self.app.gear_tab.levels_ahead()) if row else None
+        results = self.app.gear_tab.planner["results"].get(found_key)
         if results is None:
-            results = next((v for k, v in self.app.planner["results"].items() if k[0] == who), None)
+            results = next((v for k, v in self.app.gear_tab.planner["results"].items() if k[0] == who), None)
         if results is not None:
             better = [r for r in results[0] if r.get("slot_id") == slot_id][:5]
             parts.append(("\nBetter for this slot\n", "sub"))
@@ -791,7 +757,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                 parts.append((self.item_name(r["item"]), "", ("item", r["item"])))
                 parts.append(("  +%.1f\n" % r["gain"], "gain"))
                 if r.get("sources"):
-                    parts += [("    ", ""), self.app.links.source(self.app.source_text(r["sources"][0]), r["sources"][0],
+                    parts += [("    ", ""), self.app.links.source(self.app.gear_tab.source_text(r["sources"][0]), r["sources"][0],
                                                                   who, "dim"), ("\n", "")]
         else:
             parts.append(("\nFind upgrades lists better choices for this slot.\n", "dim"))

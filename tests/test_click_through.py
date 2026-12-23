@@ -70,7 +70,7 @@ class Hand:
         if not links:
             return False
         target = self.chance.choice(list(links.values()))
-        self.ui.app.open_link(target)
+        self.ui.app.panel.open_link(target)
         return target
 
     def choose(self, box):
@@ -188,7 +188,7 @@ class ClickThrough(unittest.TestCase):
         with realistic_window(self) as (ui, faults):
             hand = Hand(ui, random.Random(1))
             for item, (name, _quality, _lines) in realistic.ITEMS.items():
-                ui.app.open_link(("item", item))
+                ui.app.panel.open_link(("item", item))
                 hand.settle()
                 shown = ui.details.drawer_text.get("1.0", "end")
                 self.assertIn(name, shown)

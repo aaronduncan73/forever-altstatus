@@ -40,7 +40,7 @@ class ProfessionsTab:
             parts.append(("Not recorded yet: open the profession window in game.\n", "dim"))
         for item_id, qty, have in r["reagents"]:
             parts.append(("\t%d x\t" % qty, ""))
-            parts.append((self.app.item_name(item_id), "", ("item", item_id)))
+            parts.append((self.app.panel.item_name(item_id), "", ("item", item_id)))
             parts.append(("   have %d" % have, "gain" if have >= qty else "bad"))
             if item_id in self.app.vendor_ids:
                 each = self.app.vendor_prices.get(item_id)
@@ -54,6 +54,12 @@ class ProfessionsTab:
         if any(i in self.app.vendor_ids for i, _q, _h in r["reagents"]):
             parts.append(("\nVendor reagents cost %s per craft\n" %
                           altdata.recipe_vendor_cost(total, known), ""))
+
+    def go_professions(self, who):
+        self.app.navigation.go_to(self.prof_frame, who)
+
+    def in_professions(self):
+        return self.notebook.select() == str(self.prof_frame)
 
     def refresh_columns(self, old_profs):
         self.plan_data["data"] = self.load_plan_data()
@@ -86,7 +92,7 @@ class ProfessionsTab:
         return next((x for x in known["recipes"] if (x["name"], x["item"]) == (r["name"], r["item"])), r)
 
     def show_recipe(self, r, who, prof):
-        text = self.app.detail_window(("recipe", who, prof, r["name"]), r["name"],
+        text = self.app.panel.detail_window(("recipe", who, prof, r["name"]), r["name"],
                              lambda: self.show_recipe(self.current(r, who, prof), who, prof))
         if text is None:
             return
@@ -103,7 +109,7 @@ class ProfessionsTab:
         if r["item"]:
             parts.append(("Makes: ", "sub"))
             parts.append((("%d x " % r["made"]) if r["made"] > 1 else "", ""))
-            parts.append((self.app.item_name(r["item"]), "", ("item", r["item"])))
+            parts.append((self.app.panel.item_name(r["item"]), "", ("item", r["item"])))
             parts.append(("\n", ""))
         if r["can_make"] is not None:
             parts.append(("%s can make %d now (bags and bank)\n" % (who, r["can_make"]),
@@ -113,15 +119,14 @@ class ProfessionsTab:
         if r["item"]:
             parts += [("\n", ""), ("Open what it makes on Wowhead", "",
                                    ("url", weblinks.WOWHEAD_ITEM_PAGE % r["item"]))]
-        self.app.rich_text(text, parts)
+        self.app.panel.rich_text(text, parts)
         if r["item"]:
-            self.app.add_item_picture(text, r["item"], ("recipe", who, prof, r["name"]))
+            self.app.panel.add_item_picture(text, r["item"], ("recipe", who, prof, r["name"]))
 
     def build(self):
         self._build_recipes()
         self._build_planner()
         self._build_events()
-        self._build_publish()
 
     def _build_recipes(self):
         # ---- Professions ------------------------------------------------------
@@ -130,10 +135,10 @@ class ProfessionsTab:
         self.prof_frame = ttk.Frame(self.notebook)
         self.notebook.add(self.prof_frame, text="Professions")
         prof_split = ttk.PanedWindow(self.prof_frame, orient="vertical")
-        self.app.remember_split("professions", prof_split)
+        self.app.layout.remember_split("professions", prof_split)
         prof_split.pack(fill="both", expand=True)
 
-        self.prof_tab = self.app.Table("Professions", ("Character",) + tuple(self.app.prof_names),
+        self.prof_tab = self.app.layout.Table("Professions", ("Character",) + tuple(self.app.prof_names),
                          (150,) + (105,) * len(self.app.prof_names), set(self.app.prof_names),
                          parent=prof_split)
         prof_split.add(self.prof_tab.frame, weight=1)
@@ -143,7 +148,7 @@ class ProfessionsTab:
         self.recipe_heading = ttk.Label(self.recipe_box, anchor="w", padding=(4, 8, 4, 2),
                                    font=theme.font(1, True))
         self.recipe_heading.pack(side="top", fill="x")
-        self.recipe_tab = self.app.Table("Recipes", ("Recipe", "Category", "Skill-up", "Can make",
+        self.recipe_tab = self.app.layout.Table("Recipes", ("Recipe", "Category", "Skill-up", "Can make",
                                        "Gathered / crafted (have)", "Vendor (have, each)",
                                        "Vendor cost"),
                            (210, 140, 70, 70, 330, 300, 85), {"Can make", "Vendor cost"},
@@ -157,16 +162,16 @@ class ProfessionsTab:
         # keeps to the columns worth scanning and sorting.
         self.recipe_tab.tree.configure(displaycolumns=("Recipe", "Category", "Skill-up", "Can make",
                                                   "Vendor cost"))
-        self.app.add_help(self.prof_frame, "Ranks",
+        self.app.help.add(self.prof_frame, "Ranks",
                  "▲ means you can train now. Journeyman, Expert and Artisan can be learned "
                  "at 50, 125 and 200 (levels 10, 20 and 35). You need them to go past "
                  "75, 150 and 225 respectively. Secondary skills may need a book or quest.")
-        self.app.add_help(self.prof_frame, "Recipes",
+        self.app.help.add(self.prof_frame, "Recipes",
                  "Click a profession, then a recipe for reagents. Can make counts bags and "
                  "bank. — means reagents are unknown, 0 means materials are short. "
                  "+ ? means some vendor prices are missing. Orange always gives a skill "
                  "point, yellow usually, green sometimes and grey never.")
-        self.app.add_help(self.prof_frame, "Levelling plan",
+        self.app.help.add(self.prof_frame, "Levelling plan",
                  "Choose a character and profession, then Show plan. It also counts that "
                  "character's mailbox. Follow the Forever guide to your cap or change the "
                  "target. The account estimate lists what others can send, excluding "
@@ -213,18 +218,6 @@ class ProfessionsTab:
 
         self.app.tab(self.notebook, self.prof_frame, "professions", self.fill_professions)
 
-    def _build_publish(self):
-        self.app.refresh_professions = self.refresh_columns
-        self.app.go_professions = lambda who: self.app.go_to(self.prof_frame, who)
-        self.app.in_professions = lambda: self.notebook.select() == str(self.prof_frame)
-        # Interfaces used by the other pages.
-        self.app.drop_hint = self.drop_hint
-        self.app.migrate_saved = self.migrate_saved
-        self.app.open_plan = self.open_plan
-        self.app.picked_prof = self.picked_prof
-        self.app.plan_sync = self.plan_sync
-        self.app.show_recipes = self.show_recipes
-
     def select_route(self, prof):
         selected, notice = profplan.plan_sync(prof, self.plan_prof.get())
         self.plan_prof.set(selected)
@@ -232,19 +225,19 @@ class ProfessionsTab:
         self.show_plan.state(["disabled"] if notice or not self.plan_who.get() else ["!disabled"])
 
     def raw_plans(self):
-        if "profession plan" in self.app.pending_writes:
-            return self.app.pending_writes["profession plan"][0]
+        if "profession plan" in self.app.saving.pending_writes:
+            return self.app.saving.pending_writes["profession plan"][0]
         return profplan.load_plans(ownfiles.HERE)
 
     def write_plans(self, data):
-        return self.app.persist("profession plan", data, lambda raw: profplan.save_plans(ownfiles.HERE, raw))
+        return self.app.saving.persist("profession plan", data, lambda raw: profplan.save_plans(ownfiles.HERE, raw))
 
     def load_plan_data(self):
         """profession-plan.json, with its characters (saved by GUID) turned
         into the names shown; the rest is kept to be saved back untouched."""
         raw = self.raw_plans()
-        plans, plans_rest = self.app.by_label(raw.get("plans"))
-        reserves, reserves_rest = self.app.by_label(raw.get("reserves"))
+        plans, plans_rest = self.app.who.by_label(raw.get("plans"))
+        reserves, reserves_rest = self.app.who.by_label(raw.get("reserves"))
         return {"plans": plans, "reserves": reserves,
                 "_rest": {"plans": plans_rest, "reserves": reserves_rest}}
 
@@ -254,7 +247,7 @@ class ProfessionsTab:
         still belongs to one character, so they aren't stranded when a second
         character with that name turns up. Files are only written if
         something moved."""
-        raw = self.app.load_raw_roles()
+        raw = self.app.gear_tab.load_raw_roles()
         if raw:
             top = {k: v for k, v in raw.items() if not k.startswith("_")}
             top, moved = identity.migrate(self.app.by_name, top)
@@ -270,14 +263,14 @@ class ProfessionsTab:
                     out["_prefs"] = prefs
                 if paths:
                     out["_route_roles"] = paths
-                self.app.write_roles(out)
+                self.app.gear_tab.write_roles(out)
         previous = self.app.settings.get("goals", [])
         goals, conflicts = identity.migrate_goals(self.app.by_name, previous)
         if goals != previous:
             self.app.settings["goals"] = goals
             if conflicts:
                 self.app.settings.setdefault("goal_conflicts", []).extend(conflicts)
-            self.app.persist_settings()
+            self.app.saving.persist_settings()
         plans = self.raw_plans()
         new_plans, m1 = identity.migrate(self.app.by_name, plans.get("plans"))
         new_res, m2 = identity.migrate(self.app.by_name, plans.get("reserves"))
@@ -291,17 +284,17 @@ class ProfessionsTab:
             self.show_recipes()
         if who != self.plan_who.get():
             self.plan_who.set(who)
-        self.app.select_row(self.prof_tab, who)
+        self.app.layout.select_row(self.prof_tab, who)
 
     def on_plan_pick(self, _event):
         who = self.plan_who.get()
-        if who in self.app.visible():
-            self.app.choose_character(who)
+        if who in self.app.who.visible():
+            self.app.who.choose_character(who)
             self.follow_profession(who)
 
     def plan_sync(self):
         """Follow the character and profession picked in the grid."""
-        names = list(self.app.visible())
+        names = list(self.app.who.visible())
         self.plan_who_box.configure(values=names)
         who, prof = self.picked_prof["who"], self.picked_prof["prof"]
         if who in names:
@@ -314,8 +307,8 @@ class ProfessionsTab:
         data = self.plan_data["data"]
         rest = data.get("_rest") or {}
         return self.write_plans({
-            "plans": self.app.by_key(data["plans"], rest.get("plans") or {}),
-            "reserves": self.app.by_key(data["reserves"], rest.get("reserves") or {})})
+            "plans": self.app.who.by_key(data["plans"], rest.get("plans") or {}),
+            "reserves": self.app.who.by_key(data["reserves"], rest.get("reserves") or {})})
 
     def plan_target(self, who, prof):
         """Where the plan stops: what was set, else the current cap, else 75."""
@@ -364,7 +357,7 @@ class ProfessionsTab:
 
     def drop_hint(self, data, item):
         def npc_name(npc):
-            db, _ = self.app.questie_db()
+            db, _ = self.app.market_tab.questie_db()
             return db.npc(npc).get(1) if db else None
         return skillup.drop_source(data.get("sources", {}).get(str(item), {}), npc_name)
 
@@ -399,9 +392,9 @@ class ProfessionsTab:
             self.app.say("There's no levelling route for %s yet." % prof)
             return
         key = ("plan", who, prof)
-        if again and self.app.nav["stack"] and self.app.nav["stack"][-1][0] == key:
-            self.app.nav["stack"].pop()
-        text = self.app.detail_window(key, "%s plan: %s" % (prof, who),
+        if again and self.app.panel.nav["stack"] and self.app.panel.nav["stack"][-1][0] == key:
+            self.app.panel.nav["stack"].pop()
+        text = self.app.panel.detail_window(key, "%s plan: %s" % (prof, who),
                              lambda: self.open_plan(who, prof))
         if text is None:
             return
@@ -411,18 +404,18 @@ class ProfessionsTab:
         rank, top = self.app.prof_rows.get(who, {}).get(prof, (0, 0))
         level = (self.app.by_name.get(who) or {}).get("level")
         start = max(rank, 1)
-        route.vendors(self.plan_holdings_ids, self.app.vendor_ids, lambda item: self.app.item_sources(item).get("vendors"))
+        route.vendors(self.plan_holdings_ids, self.app.vendor_ids, lambda item: self.app.panel.item_sources(item).get("vendors"))
         result = profplan.plan(route, who, holdings, start, reserves)
         parts = [("%s - %s\n" % (who, prof), "sub")]
 
-        places, origin = self.app.nearby(who)
+        places, origin = self.app.routes.nearby(who)
         if prof in places:
             parts.append(("Nearest " + prof + " trainer from " + origin + "\n", "sub"))
-            if not self.app.trainer_line(parts, who, prof):
-                self.app.service_line(parts, who, places[prof])
+            if not self.app.panel.trainer_line(parts, who, prof):
+                self.app.panel.service_line(parts, who, places[prof])
             parts.append(("Check rank requirements below before travelling.\n\n", "dim"))
         else:
-            parts.append(("Nearest services\n", "link", ("call", lambda: self.app.open_services(who))))
+            parts.append(("Nearest services\n", "link", ("call", lambda: self.app.panel.open_services(who))))
 
         # Plan status next to what the game shows.
         self._plan_status(parts, who, prof, rank, top, start, route)
@@ -457,7 +450,7 @@ class ProfessionsTab:
         if route.source:
             parts += [("\n", ""), ("Route from wow-professions.com", "",
                                    ("url", route.source)), ("\n", "")]
-        self.app.rich_text(text, parts)
+        self.app.panel.rich_text(text, parts)
         # The normal two-column hanging indent wastes space on long recipes.
         text.tag_remove("hang", "1.0", "end")
         text.tag_configure("plan_wrap", lmargin2="10p")
@@ -467,9 +460,9 @@ class ProfessionsTab:
         self.recipe_tab.clear()
         self.recipe_rows.clear()
         who, prof = self.picked_prof["who"], self.picked_prof["prof"]
-        if not who or who not in self.app.visible():
+        if not who or who not in self.app.who.visible():
             # Nobody picked yet: the first character shown with recipes saved.
-            who = next((w for w in self.app.visible() if self.app.recipes.get(w)), None)
+            who = next((w for w in self.app.who.visible() if self.app.recipes.get(w)), None)
             prof = next((p for p in self.app.prof_names if p in self.app.recipes.get(who, {})), None) \
                 if who else None
             self.picked_prof.update(who=who, prof=prof)
@@ -548,7 +541,7 @@ class ProfessionsTab:
         if unnamed:
             bits.append("%d unnamed reagent%s: %s" % (
                 unnamed, "" if unnamed == 1 else "s",
-                "looking them up on Wowhead..." if self.app.fetch_busy()
+                "looking them up on Wowhead..." if self.app.downloads.fetch_busy()
                 else "Data > Fetch from Wowhead names them"))
         self.recipe_heading.configure(text="   ·   ".join(bits))
         # Default order is the game's: category, then name.
@@ -573,14 +566,14 @@ class ProfessionsTab:
                 or next(iter(self.app.prof_rows.get(who, {})), None)
         else:
             prof = self.prof_tab.columns[index]
-        self.app.choose_character(who)
+        self.app.who.choose_character(who)
         self.picked_prof.update(who=who, prof=prof)
         self.show_recipes()
         self.plan_sync()
 
     def fill_professions(self):
         self.prof_tab.clear()
-        for who in self.app.visible():
+        for who in self.app.who.visible():
             entry = self.app.prof_rows.get(who, {})
             values, sort_values = [who], {"Character": who.lower()}
             for profession in self.app.prof_names:
@@ -606,10 +599,10 @@ class ProfessionsTab:
         else:
             self.prof_tab.footer.pack_forget()
         self.prof_tab.resort()
-        who = self.app.current_character()
+        who = self.app.who.current_character()
         if who:
             self.picked_prof["who"] = who
-            self.app.select_row(self.prof_tab, who)
+            self.app.layout.select_row(self.prof_tab, who)
         self.show_recipes()
         self.plan_sync()
 
@@ -655,7 +648,7 @@ class ProfessionsTab:
 
         def toggle():
             self.app.settings[disenchant.SETTING] = not enabled
-            self.app.persist_settings()
+            self.app.saving.persist_settings()
             self.open_plan(who, "Enchanting", again=True)
 
         label = "Hide disenchanting estimate" if enabled else "Show disenchanting estimate"
@@ -870,17 +863,17 @@ class PlanSteps:
         for craft, lesson in sources:
             if "fee" in lesson:
                 self.parts.append((f"Learn {craft}", "link", ("call", partial(
-                    self.tab.app.open_trainer, self.who, self.route.name, craft))))
+                    self.tab.app.panel.open_trainer, self.who, self.route.name, craft))))
                 self.parts.append((f"  ·  {self.price(lesson['fee'])}\n", "dim"))
             item = lesson.get("item")
             if item:
-                label = self.tab.app.item_name(item)
+                label = self.tab.app.panel.item_name(item)
                 if label == f"item {item}":
                     label = f"Recipe for {craft} (#{item})"
                 hint = self.tab.drop_hint(self.data, item)
                 prompt = "Or use " if "fee" in lesson else "Learn from "
                 self.parts.append((prompt + label, "link", ("call", partial(
-                    self.tab.app.open_recipe_source, self.who, craft, item))))
+                    self.tab.app.panel.open_recipe_source, self.who, craft, item))))
                 self.parts.append(((" · " + hint if hint else "") + "\n", "dim"))
 
     def ingredients(self, counts, factor=1):
@@ -896,7 +889,7 @@ class PlanSteps:
             rank, cap, need, "" if ready else ", %s is %s" % (self.who, self.level),
             self.price(self.estimate["ranks"][cap])),
             "sub" if ready else "bad"))
-        self.tab.app.trainer_line(self.parts, self.who, self.route.name, rank)
+        self.tab.app.panel.trainer_line(self.parts, self.who, self.route.name, rank)
 
     def supplies(self, row):
         actual = row["actual"]
@@ -956,9 +949,9 @@ class PlanSteps:
             each = self.tab.vendor_each(self.route, key, self.data)
             cost = self.price(n * each if each is not None else None)
             self.parts.append((f"Buy {n} {self.route.show(key)}  ·  {cost}\n", "gain"))
-            places = self.tab.app.vendor_places(self.who, self.tab.plan_holdings_ids.get(key))
+            places = self.tab.app.panel.vendor_places(self.who, self.tab.plan_holdings_ids.get(key))
             if places:
-                self.tab.app.service_line(self.parts, self.who, self.tab.app.access_for(self.who).visit(places[0]))
+                self.tab.app.panel.service_line(self.parts, self.who, self.tab.app.routes.access_for(self.who).visit(places[0]))
             else:
                 self.parts.append(("No suitable vendor located.\n", "dim"))
 

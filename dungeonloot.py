@@ -49,7 +49,7 @@ class DungeonLoot:
         return []
 
     def loot_quests(self, e, who=None):
-        if self.app.planner.get("obj") is None:
+        if self.app.gear_tab.planner.get("obj") is None:
             return ()
         if e["fdj"]:
             return [q for q in e["fdj"]["quests"] if not q.get("hidden")]
@@ -74,11 +74,11 @@ class DungeonLoot:
     def sync_dungeon_scores(self):
         """Forget scores made with another look-ahead, role or roster:
         True when they were thrown away."""
-        prefs = self.app.load_raw_roles().get("_prefs") or {}
+        prefs = self.app.gear_tab.load_raw_roles().get("_prefs") or {}
         revision = gearplan.SCORING_REVISION if gearplan else None
-        people = tuple((self.app.char_key(w), self.app.role_for(w, self.app.by_name[w]["class"]),
-                        deepcopy(prefs.get(self.app.char_key(w)))) for w in self.app.visible())
-        signature = (revision, self.app.levels_ahead(), people)
+        people = tuple((self.app.who.char_key(w), self.app.gear_tab.role_for(w, self.app.by_name[w]["class"]),
+                        deepcopy(prefs.get(self.app.who.char_key(w)))) for w in self.app.who.visible())
+        signature = (revision, self.app.gear_tab.levels_ahead(), people)
         if signature != self.dungeon_state.get("score_inputs"):
             self.dungeon_state["score_inputs"] = signature
             self.dungeon_state["epoch"] = self.dungeon_state.get("epoch", 0) + 1
@@ -224,7 +224,7 @@ class DungeonLoot:
                 try:
                     with Image.open(path) as image:
                         face = image.convert("RGBA")
-                        face.thumbnail((self.app.px(96), self.app.px(96)), Image.LANCZOS)
+                        face.thumbnail((self.app.layout.px(96), self.app.layout.px(96)), Image.LANCZOS)
                         photo = ImageTk.PhotoImage(face)
                 except (OSError, ValueError):
                     pass
@@ -249,7 +249,7 @@ class DungeonLoot:
             later = self.later_for(e, it["id"])
             if self.dj_useful_only.get() and not gains and not later:
                 continue
-            name = it.get("name") or self.app.item_name(it["id"])
+            name = it.get("name") or self.app.panel.item_name(it["id"])
             text = self.gains_text(gains)
             if later:
                 text += ("; " if text else "") + "later: " + self.later_text(later)
@@ -268,7 +268,7 @@ class DungeonLoot:
         others = strategies.also_has(name, entry, boss)
         hint = "   ·   Also in " + ", ".join(others) if others else ""
         cls = self.app.by_name.get(self.dj_who.get(), {}).get("class")
-        role = strategies.viewer_role(cls, self.app.role_for(self.dj_who.get(), cls)) if cls else None
+        role = strategies.viewer_role(cls, self.app.gear_tab.role_for(self.dj_who.get(), cls)) if cls else None
         fallback = self.app.settings.get("strategy_role")
         self.boss_card.show((name, key, boss), entry, data,
                        key == strategies.DEFAULT or bool(self.dungeon_state.get("notes_blocked")),
@@ -294,24 +294,24 @@ class DungeonLoot:
         if e and who:
             self.open_dj_upgrade(item_id, who, e["name"], origin)
         else:
-            self.app.open_item(item_id)
+            self.app.panel.open_item(item_id)
 
     def name_unknown_loot(self, ids):
         """Raid loot from AtlasLoot comes without names: look up the ones no
         offline source knows (once each, when automatic downloads are on)."""
         asked = self.dungeon_state.setdefault("named", set())
         missing = [i for i in dict.fromkeys(ids)
-                   if i not in asked and self.app.item_name(i) == "item %d" % i]
-        if missing and wowhead and self.app.auto_var.get():
+                   if i not in asked and self.app.panel.item_name(i) == "item %d" % i]
+        if missing and wowhead and self.app.internet.auto_var.get():
             asked.update(missing)
-            self.app.run_fetch(missing, False, True)
+            self.app.downloads.run_fetch(missing, False, True)
 
     def rename_loot_rows(self):
         """After a Wowhead lookup: put the new names on the loot list."""
         for iid, item_id in self.dj_loot_rows.items():
             try:
                 if self.dj_loot_tab.tree.set(iid, "Item").startswith("item "):
-                    self.dj_loot_tab.tree.set(iid, "Item", self.app.item_name(item_id))
+                    self.dj_loot_tab.tree.set(iid, "Item", self.app.panel.item_name(item_id))
             except tk.TclError:
                 pass
 
@@ -337,7 +337,7 @@ class DungeonLoot:
         rares = [b for b in bosses if b["rare"]]
         if rares:
             parts.append((", %d rare" % len(rares), "dim"))
-        if self.app.planner.get("obj") is None:
+        if self.app.gear_tab.planner.get("obj") is None:
             parts.append(("\n" + self.QUEST_NOTE, "dim"))
         elif e["fdj"]:
             parts.append((", %d quests" % len(self.loot_quests(e)), "dim"))
@@ -353,7 +353,7 @@ class DungeonLoot:
                       "link", ("call", lambda: self.dj_pages.select(self.strategy_page))))
         if own.get("general"):
             parts.append((own["general"].strip() + "\n", "note"))
-        self.app.rich_text(self.dj_over, parts)
+        self.app.panel.rich_text(self.dj_over, parts)
 
     def open_dj_upgrade(self, item_id, who, dungeon, origin):
         """A dungeon upgrade beside what it would replace: both items' details,
@@ -362,14 +362,14 @@ class DungeonLoot:
         wearing it (moving the worn weapon across too) are added up."""
         by_slot = (self.dj_scored.get(dungeon) or {}).get(who, {}).get(item_id)
         if not by_slot:
-            self.app.open_item(item_id)               # not scored for them: plain details
+            self.app.panel.open_item(item_id)               # not scored for them: plain details
             return
         slots = sorted(by_slot, key=lambda sid: (sid not in (16, 17), sid))
         if not any(sid in (16, 17) for sid in slots):
             slots = sorted(by_slot, key=lambda sid: -by_slot[sid]["gain"])[:1]
         top = max((by_slot[sid] for sid in slots), key=lambda r: r["gain"])
         gear = (self.app.equipment.get(who) or {}).get("slots", {})
-        cached = (self.app.art["cache"] or {}).get(str(item_id)) or {}
+        cached = (self.app.gear_tab.art["cache"] or {}).get(str(item_id)) or {}
         columns = []
         for sid in slots:
             r = by_slot[sid]
@@ -379,24 +379,24 @@ class DungeonLoot:
                  r.get("base", 0), None, "Worn now", sid,
                  worn["item_id"] if worn else None, worn["quality"] if worn else None))
             columns.append(
-                (self.app.item_name(item_id), r.get("info"), r.get("base", 0) + r.get("raw_gain", r["gain"]), r["gain"],
+                (self.app.panel.item_name(item_id), r.get("info"), r.get("base", 0) + r.get("raw_gain", r["gain"]), r["gain"],
                  origin, sid, item_id, cached.get("quality")))
         where = " or ".join("%+.1f directly in the %s" % (by_slot[sid].get("direct_gain", by_slot[sid]["gain"]), SLOT_NAMES.get(sid, "?"))
                             for sid in slots)
-        intro = [("%s for %s\n" % (self.app.item_name(item_id), who), "head"),
+        intro = [("%s for %s\n" % (self.app.panel.item_name(item_id), who), "head"),
                  ("%s points, from %s\n" % (where, dungeon), "dim"),
                  ("Not your preference · gain adjusted\n" if top.get("not_preferred") else "", "dim"),
-                 ("\nThe upgrade: %s\n" % self.app.item_name(item_id), "sub")]
-        intro += [(line + "\n", "") for line in self.app.item_lines(item_id, who)[1:]
+                 ("\nThe upgrade: %s\n" % self.app.panel.item_name(item_id), "sub")]
+        intro += [(line + "\n", "") for line in self.app.panel.item_lines(item_id, who)[1:]
                   if line and not line.startswith(("Upgrade for", "From:", "  "))]
         for sid in slots:
             worn = gear.get(sid)
             intro.append((("\nWorn now (%s): " % SLOT_NAMES.get(sid, "?")) if len(slots) > 1
                           else "\nWorn now: ", "sub"))
             if worn:
-                intro.append((worn["name"], "", ("call", lambda sid=sid: self.app.open_worn(who, sid))))
+                intro.append((worn["name"], "", ("call", lambda sid=sid: self.app.panel.open_worn(who, sid))))
                 intro.append(("\n", ""))
-                intro += [(line + "\n", "") for line in self.app.item_lines(worn["item_id"], who)[1:]
+                intro += [(line + "\n", "") for line in self.app.panel.item_lines(worn["item_id"], who)[1:]
                           if line and "<Random enchantment>" not in line
                           and not line.startswith(("Upgrade for", "From:", "  "))]
                 if " of " in worn["name"]:
@@ -423,15 +423,15 @@ class DungeonLoot:
                     "gain" if n == 0 and h["gain"] > 0 else "" if h["gain"] > 0 else "dim"))
         intro.append(("\nComparison\n", "sub"))
         row = self.app.by_name.get(who) or {}
-        self.app.compare_view(who, columns, ("dj-compare", who, dungeon, item_id),
+        self.app.gear_tab.compare_view(who, columns, ("dj-compare", who, dungeon, item_id),
                      lambda: self.open_dj_upgrade(item_id, who, dungeon, origin),
-                     self.app.role_for(who, row.get("class") or "Warrior"), intro,
+                     self.app.gear_tab.role_for(who, row.get("class") or "Warrior"), intro,
                      panel_max=4)
 
     def _show_access(self, e, parts, who_list, bosses):
         if e.get("raid"):
             parts.append(("\nReadiness\n", "sub"))
-            plan = self.app.planner.get("obj")
+            plan = self.app.gear_tab.planner.get("obj")
             for who in who_list:
                 parts.append(("%s · level %s\n" % (who, self.app.by_name[who]["level"]), ""))
                 if e["raid"] == "ONYXIA":
@@ -452,7 +452,7 @@ class DungeonLoot:
         groups = defaultdict(list)
         for w in now:
             row = self.app.by_name[w]
-            role = self.app.role_for(w, row["class"])
+            role = self.app.gear_tab.role_for(w, row["class"])
             groups[gearplan.group_role(role)].append((w, row, role))
         for kind in ("Tank", "Healer", "Damage"):
             if groups.get(kind):
@@ -517,7 +517,7 @@ class DungeonLoot:
                 ranked.append((1, -gain, iid, who, "Level %d" % level))
         ranked.sort()
         for late, neg, iid, who, when in ranked:
-            name = local_names.get(iid) or self.app.item_name(iid)
+            name = local_names.get(iid) or self.app.panel.item_name(iid)
             origin = origin_for(who, iid)
             row = self.dj_up.add((name, origin, who, "%.1f" % -neg, when),
                             {"Item": name.lower(), "Source": origin, "Character": who,
@@ -539,7 +539,7 @@ class DungeonLoot:
         parts.append((summary + "\n", ""))
         if ranked:
             for late, neg, iid, who, when in (ranked[:3] if len(who_list) == 1 else []):
-                parts.append((local_names.get(iid) or self.app.item_name(iid), "",
+                parts.append((local_names.get(iid) or self.app.panel.item_name(iid), "",
                               ("call", lambda iid=iid, who=who: self.open_dj_upgrade(
                                   iid, who, e["name"], origin_for(who, iid)))))
                 parts.append(("  +%.1f  ·  %s%s\n" % (-neg, origin_for(who, iid),
@@ -562,7 +562,7 @@ class LootSearch:
         if self.name in self.tab.dj_fits or not gearplan or self.tab.checking(self.name):
             self.tab.show_fit_note(self.e)
             return
-        self.people = [w for w in self.tab.app.visible() if self.tab.can_enter(self.e, w) and
+        self.people = [w for w in self.tab.app.who.visible() if self.tab.can_enter(self.e, w) and
                   self.tab.app.by_name[w]["level"] >= self.e["levels"][1] - 6]
         if not self.people:
             self.tab.dj_fits[self.name] = {}
@@ -571,19 +571,19 @@ class LootSearch:
         self.request = self.tab.score_request(self.name)
         self.tab.dj_loot_note.configure(text="Checking the drops for %s..." % ", ".join(self.people))
         app = self.tab.app
-        self.download = bool(wowhead and app.auto_var.get())
+        self.download = bool(wowhead and app.internet.auto_var.get())
         self.folder = app.sv_dir
         self.source = self.tab.loot_plan()
-        self.itemdb = app.planner.get("itemdb")
+        self.itemdb = app.gear_tab.planner.get("itemdb")
         self.completed, self.lockouts = app.loaded["completed"], app.loaded.get("lockouts")
         self.sources = {w: self.tab.dungeon_sources(self.e, w, self.completed.get(w, ())) for w in self.people}
         self.ids = sorted({item for drops in self.sources.values() for item in drops})
         self.rows = {w: dict(app.by_name[w]) for w in self.people}
         self.revision, self.weights = gearplan.scoring_snapshot()
-        self.soon = self.tab.app.levels_ahead()
-        saved_prefs = self.tab.app.load_raw_roles().get("_prefs") or {}
-        self.prefs = {w: deepcopy(saved_prefs.get(self.tab.app.char_key(w))) for w in self.people}
-        self.roles = {w: self.tab.app.role_for(w, self.tab.app.by_name[w]["class"]) for w in self.people}
+        self.soon = self.tab.app.gear_tab.levels_ahead()
+        saved_prefs = self.tab.app.gear_tab.load_raw_roles().get("_prefs") or {}
+        self.prefs = {w: deepcopy(saved_prefs.get(self.tab.app.who.char_key(w))) for w in self.people}
+        self.roles = {w: self.tab.app.gear_tab.role_for(w, self.tab.app.by_name[w]["class"]) for w in self.people}
         self.gear_of = {w: self.tab.app.equipment.get(w, {}).get("slots", {}) for w in self.people}
         self.worn_ids = sorted({it["item_id"] for g in self.gear_of.values() for it in g.values()})
 
@@ -659,7 +659,7 @@ class LootSearch:
             if self.tab.picked_entry() and self.tab.picked_entry()["name"] == self.name:
                 self.tab.dj_loot_note.configure(text="Could not check the drops: %s" % err)
             return
-        planner = self.tab.app.planner
+        planner = self.tab.app.gear_tab.planner
         if planner.get("obj") is None:
             planner["obj" if self.source.db is not None else "drops"] = self.source
         if self.itemdb and planner.get("itemdb") is None:
@@ -672,7 +672,7 @@ class LootSearch:
             for item_id, gain in best.items():
                 self.tab.loot_gains.setdefault(item_id, {})[who] = gain
         if wowhead:
-            self.tab.app.art["cache"] = wowhead.load_cache()
+            self.tab.app.gear_tab.art["cache"] = wowhead.load_cache()
         if self.tab.dungeon_state["picked"] == self.name:
             current = self.tab.picked_entry()
             if current:

@@ -27,10 +27,10 @@ class ItemRefresh:
 
     def oldest(self):
         """Quietly bring the oldest details up to date, what the characters wear first."""
-        if not self.app.auto_var.get():
+        if not self.app.internet.auto_var.get():
             return
         worn = {i["item_id"] for gear in self.app.equipment.values() for i in gear["slots"].values()}
-        ids = wowhead.aged(self.app.art["cache"] or {}, worn)[:AT_ONCE]
+        ids = wowhead.aged(self.app.gear_tab.art["cache"] or {}, worn)[:AT_ONCE]
 
         def work():
             changed = 0
@@ -50,11 +50,11 @@ class ItemRefresh:
             threading.Thread(target=work, daemon=True).start()
 
     def reload(self):
-        self.app.art["cache"] = wowhead.load_cache()
+        self.app.gear_tab.art["cache"] = wowhead.load_cache()
 
     def line(self, item_id):
         """When the details in an item's panel were read, and a link to read them again."""
-        kept = (self.app.art["cache"] or {}).get(str(item_id)) if wowhead else None
+        kept = (self.app.gear_tab.art["cache"] or {}).get(str(item_id)) if wowhead else None
         if not kept:
             return []
         when = kept.get("read")
@@ -69,7 +69,7 @@ class ItemRefresh:
         if item_id in self.reading:
             return
         self.reading.add(item_id)
-        self.app.say("Reading %s from Wowhead..." % self.app.item_name(item_id))
+        self.app.say("Reading %s from Wowhead..." % self.app.panel.item_name(item_id))
 
         def work():
             try:
@@ -85,8 +85,8 @@ class ItemRefresh:
         self.reload()
         self.app.say("Couldn't read it from Wowhead. The details kept before are still shown." if failed else
                      "Item details updated." if changed else "Item details are the same as before.")
-        stack = self.app.nav["stack"]
-        if self.app.nav["open"] and stack and stack[-1][0] == ("item", item_id):
+        stack = self.app.panel.nav["stack"]
+        if self.app.panel.nav["open"] and stack and stack[-1][0] == ("item", item_id):
             stack.pop()[2]()
 
 

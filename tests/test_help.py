@@ -138,13 +138,13 @@ class HelpWindow(base.ItemLinkWindow):
             root.focus_force()
             root.event_generate("<Escape>")
             root.update()
-            self.assertFalse(app.nav["open"])
+            self.assertFalse(app.panel.nav["open"])
             ui.notebook.select(3)                             # closed help stays closed
             root.update()
-            self.assertFalse(app.nav["open"])
+            self.assertFalse(app.panel.nav["open"])
             app.commands.run("help")
             app.commands.run("help")
-            self.assertFalse(app.nav["open"])
+            self.assertFalse(app.panel.nav["open"])
         self.stocked(check)
 
     def test_buttons_fit_at_the_largest_text(self):

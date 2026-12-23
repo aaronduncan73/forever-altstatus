@@ -23,12 +23,12 @@ class QuestDetails:
         """Prepare the panel before committing its key to the Back stack."""
         who = who or self.detail_who()
         if not choice or choice.who != who:
-            choice = Choice(who, self.trip_wishes.get((self.app.char_key(who), quest_id), Wishes()))
+            choice = Choice(who, self.trip_wishes.get((self.app.who.char_key(who), quest_id), Wishes()))
         key = ("quest", quest_id, who)
         if self.nav["open"] and self.nav["stack"] and self.nav["stack"][-1][0] == key:
             return
-        plan = self.app.quest_planner()
-        q = quest_record(quest_id, plan, self.app.quest_zone_xp())
+        plan = self.app.routes.quest_planner()
+        q = quest_record(quest_id, plan, self.app.zones_tab.quest_zone_xp())
         row = self.app.by_name.get(who) or {}
         parts = [(q["name"] + "\n\n", "head")]
         self._quest_header(parts, q, quest_id, who, plan, row)
@@ -37,7 +37,7 @@ class QuestDetails:
 
         def show_spot(zone, spot):
             label = spot.get("label") or q["name"]
-            self.app.open_outdoor(zone=zone, who=who, stop=(spot["x"], spot["y"], None, label, "Quest notes"))
+            self.app.zones_tab.open_outdoor(zone=zone, who=who, stop=(spot["x"], spot["y"], None, label, "Quest notes"))
 
         parts.extend(self.quest_book.details(quest_id, show_spot))
         editor_index = "%d.0" % (1 + sum(p[0].count("\n") for p in parts))
@@ -78,8 +78,8 @@ class QuestDetails:
             found = Progress(self.app, who).quest(quest_id, q)
             state = "objectives done, hand it in" if found.ready else found.summary()
             parts.append(("In %s's quest log: %s.\n" % (who, state), "gain"))
-        elif who and row and self.app.loaded_zone_reader() is not None:
-            base = self.app.loaded_zone_reader().base_xp.get(quest_id)
+        elif who and row and self.app.zones_tab.loaded_zone_reader() is not None:
+            base = self.app.zones_tab.loaded_zone_reader().base_xp.get(quest_id)
             if base:
                 xp = gearplan.quest_xp(base[1], base[0] or q["level"],
                                        max(row["level"], q["req"]))
@@ -91,12 +91,12 @@ class QuestDetails:
         from questnotesui import Editor, embed
 
         def redraw():
-            self.app.planner.pop("nearby", None)
+            self.app.gear_tab.planner.pop("nearby", None)
             self.nav["stack"].pop()
             self.open_quest(quest_id, choice)
 
         candidates = self.quest_book.suggestions(quest_id, self.app.quest_spots.get(quest_id),
-                                                self.app.quest_zone_xp(), q["targets"])
+                                                self.app.zones_tab.quest_zone_xp(), q["targets"])
         editor = Editor(text, self.quest_book, quest_id, self.app.positions.get(choice.who), redraw, candidates)
         self.atlas_widgets.append(editor)
         embed(text, editor, index)
@@ -105,7 +105,7 @@ class QuestDetails:
     def set_wishes(self, choice, quest_id, wishes):
         """Remember a trip's order while the program is open, for this character only."""
         choice.wishes = wishes
-        self.trip_wishes[self.app.char_key(choice.who), quest_id] = wishes
+        self.trip_wishes[self.app.who.char_key(choice.who), quest_id] = wishes
 
     def person_link(self, zx, person, who, role):
         place = next(queststops.known(zx, person, role), None)
@@ -114,7 +114,7 @@ class QuestDetails:
 
         def show():
             import outdoor
-            self.app.open_outdoor(zone=outdoor.ZONES[place.map_id][0], who=who,
+            self.app.zones_tab.open_outdoor(zone=outdoor.ZONES[place.map_id][0], who=who,
                                   stop=(place.x, place.y, None, place.name, "Quest destination"))
         return "call", show
 
@@ -130,8 +130,8 @@ class QuestDetails:
         if not log:
             return [("No quests in the log (or Questie and DataStore_Quests "
                      "haven't seen it).\n", "dim")]
-        plan = self.app.quest_planner()
-        zx = self.app.quest_zone_xp() if plan else None
+        plan = self.app.routes.quest_planner()
+        zx = self.app.zones_tab.quest_zone_xp() if plan else None
         if plan is None:
             return [("%d quests in the log. The quest data to name them couldn't be read.\n" % len(log),
                      "dim")]
@@ -281,7 +281,7 @@ class QuestChain:
         self.quest_id = quest_id
         self.done = done
         self.in_log = in_log
-        self.zx = self.tab.app.quest_zone_xp()
+        self.zx = self.tab.app.zones_tab.quest_zone_xp()
         row = self.tab.app.by_name.get(who) or {}
         if self.zx is None:
             return []
@@ -315,7 +315,7 @@ class QuestChain:
         self.states = {qid: self.state(qid) for qid, _step in self.steps}
         count = len({step for _q, step in self.steps})
         current_step = dict(self.steps).get(self.quest_id)
-        upgrades = self.tab.app.zone_upgrades(who)[0] if row else None
+        upgrades = self.tab.app.zones_tab.zone_upgrades(who)[0] if row else None
         self.inline, self.payoff = chain_rewards(upgrades, self.steps, self.states, current_step, self.tab.item_name)
         self.parts = [("\nQuest chain", "sub")]
         if current_step:
@@ -332,7 +332,7 @@ class QuestChain:
 
     def guidance(self, who):
         # Where to go from here.
-        self.plan = self.tab.app.planner["obj"]
+        self.plan = self.tab.app.gear_tab.planner["obj"]
         current = [qid for qid, _s in self.steps if self.states[qid] == "log"]
         ready = [qid for qid, _s in self.steps if self.states[qid] == "open" and self.kind_of[qid] != "lead"]
         ready += [qid for qid, _s in self.steps if self.states[qid] == "open" and self.kind_of[qid] == "lead"]

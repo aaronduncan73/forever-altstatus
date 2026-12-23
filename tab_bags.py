@@ -62,16 +62,16 @@ class BagsTab:
         self.bag_frame = ttk.Frame(self.notebook)
         self.bag_label = "Bags & Mail"
         self.notebook.add(self.bag_frame, text=self.bag_label)
-        self.app.add_help(self.bag_frame, "Overview",
+        self.app.help.add(self.bag_frame, "Overview",
                  "Each box is one bag: the number is its slots, brighter = bigger, and a "
                  "gold corner means it is soulbound. Hover a bag for its name. Click a "
                  "character for their bags, bank and mail. A red Mail count means a letter "
                  "may expire within %d days. Click the count to jump to the mailbox." % MAIL_WARN_DAYS)
-        self.app.add_help(self.bag_frame, "Inventory",
+        self.app.help.add(self.bag_frame, "Inventory",
                  "Search by item or mail sender. Safe marks finished or unavailable quest items. Hover for reasons. Click an item "
                  "for details or right-click for Wowhead. Worth uses the last auction scan "
                  "for items only. Mail money is shown separately.")
-        self.app.add_help(self.bag_frame, "Mail",
+        self.app.help.add(self.bag_frame, "Mail",
                  "Soonest first unless sorted by quality. Red means under %d days, amber "
                  "under 7. Hover for the sender and return status. Returned mail is deleted "
                  "at expiry. Reopen the mailbox with Altoholic loaded and log out to update "
@@ -90,7 +90,7 @@ class BagsTab:
 
         self.inv_box = tk.Frame(self.bag_split, bg=theme.BG)
         self.bag_split.add(self.inv_box, weight=1)
-        self.app.remember_split("bags", self.bag_split,
+        self.app.layout.remember_split("bags", self.bag_split,
                        lambda total: self.bag_state["widen"]())
         self.inv_top = tk.Frame(self.inv_box, bg=theme.BG)
         self.inv_top.pack(fill="x", padx=10, pady=(8, 4))
@@ -118,7 +118,7 @@ class BagsTab:
         self.bag_sorted = tk.BooleanVar(value=bool(self.app.settings.get("bags_sorted", False)))
         self.sort_button = ttk.Checkbutton(inv_tools, text="Sort by quality and name", variable=self.bag_sorted,
                                       command=lambda: (self.app.settings.__setitem__("bags_sorted", self.bag_sorted.get()),
-                                                       self.app.persist_settings(), self.draw_inventory()))
+                                                       self.app.saving.persist_settings(), self.draw_inventory()))
 
         inv_tools.bind("<Configure>", self.fit_tools)
         self.bag_worth = tk.Label(self.inv_box, text="", bg=theme.BG, fg=theme.GOLD,
@@ -155,7 +155,7 @@ class BagsTab:
         for sequence, action in (("<Enter>", "hover"), ("<ButtonRelease-1>", "open"),
                                  ("<Button-3>", "menu"), ("<Button-2>", "menu")):
             self.inv_canvas.tag_bind("cell", sequence, lambda e, a=action: self.cell_event(e, a))
-        self.inv_canvas.tag_bind("cell", "<Leave>", lambda e: (self.inv_canvas.configure(cursor=""), self.app.hide_tip()))
+        self.inv_canvas.tag_bind("cell", "<Leave>", lambda e: (self.inv_canvas.configure(cursor=""), self.app.tooltip.hide()))
 
         self.inv_canvas.bind("<Configure>", self.inv_resized)
         self.inv_canvas.bind("<Map>", self.draw_inventory)
@@ -168,14 +168,8 @@ class BagsTab:
     def _build_publish(self):
         self.app.tab(self.notebook, self.bag_frame, "bags", self.fill_bags)
 
-        # Interfaces used by the other pages.
-        self.app.bag_label = self.bag_label
-        self.app.bag_icons = self.refresh_icons
-        self.app.open_baganator = self.open_baganator
-        self.app.redraw_bag_windows = self.redraw_bag_windows
-
     def fit_tools(self, event):
-        if event.width < self.app.px(430):
+        if event.width < self.app.layout.px(430):
             self.sort_button.grid(row=1, column=0, columnspan=2, sticky="w", pady=(3, 0))
         else:
             self.sort_button.grid(row=0, column=2, columnspan=1, sticky="e", pady=0)
@@ -239,8 +233,8 @@ class BagsTab:
             if b["bound"]:
                 c.create_polygon(x + w - 12, y + 1, x + w - 1, y + 1, x + w - 1, y + 12,
                                  fill=theme.GOLD, outline="", tags=tag)
-        c.tag_bind(tag, "<Enter>", lambda e, b=b: self.app.show_tip(e, self.bag_lines(b), "#ffffff"))
-        c.tag_bind(tag, "<Leave>", self.app.hide_tip)
+        c.tag_bind(tag, "<Enter>", lambda e, b=b: self.app.tooltip.show(e, self.bag_lines(b), "#ffffff"))
+        c.tag_bind(tag, "<Leave>", self.app.tooltip.hide)
         return tag
 
     def pick_mail(self, _event):
@@ -253,9 +247,9 @@ class BagsTab:
         """The overview: one row per character, their bags as boxes."""
         c = self.bag_canvas
         c.delete("all")
-        self.app.hide_tip()
-        names = self.app.visible()
-        who = self.app.current_character()
+        self.app.tooltip.hide()
+        names = self.app.who.visible()
+        who = self.app.who.current_character()
         if who:
             if who != self.bag_state["who"]:
                 self.bag_state.pop("jump", None)
@@ -264,16 +258,16 @@ class BagsTab:
         elif self.bag_state["who"] not in names:
             self.bag_state["who"] = names[0] if names else None
         fg, dim, bold = theme.TEXT, theme.DIM, theme.font(-1, True)
-        row_h = max(40, self.app.px(30) + 10)
-        box_w = max(28, self.app.measure("20", 2, True) + 6)
-        x_lvl = 20 + max(self.app.measure("Character", -1, True),
-                         max((self.app.measure(n, 1, True) for n in names), default=0))
-        x_bags = x_lvl + max(self.app.measure("Lvl", -1, True), self.app.measure("60")) + 12
-        x_free = x_bags + 5 * (box_w + 3) + self.app.measure("Free", -1, True) + 5
+        row_h = max(40, self.app.layout.px(30) + 10)
+        box_w = max(28, self.app.layout.measure("20", 2, True) + 6)
+        x_lvl = 20 + max(self.app.layout.measure("Character", -1, True),
+                         max((self.app.layout.measure(n, 1, True) for n in names), default=0))
+        x_bags = x_lvl + max(self.app.layout.measure("Lvl", -1, True), self.app.layout.measure("60")) + 12
+        x_free = x_bags + 5 * (box_w + 3) + self.app.layout.measure("Free", -1, True) + 5
         x_bank = x_free + 12
-        x_mail = x_bank + max(self.app.measure("Bank free", -1, True), self.app.measure("120 of 120")) + 12
-        x_mail += max(self.app.measure("Mail", -1, True), self.app.measure("100", 1, True))
-        x_worth = x_mail + self.app.measure("9999g 99s") + 14
+        x_mail = x_bank + max(self.app.layout.measure("Bank free", -1, True), self.app.layout.measure("120 of 120")) + 12
+        x_mail += max(self.app.layout.measure("Mail", -1, True), self.app.layout.measure("100", 1, True))
+        x_worth = x_mail + self.app.layout.measure("9999g 99s") + 14
         for x, text, anchor in ((10, "Character", "w"), (x_lvl, "Lvl", "w"),
                                 (x_bags, "Bags", "w"), (x_free, "Free", "e"),
                                 (x_bank, "Bank free", "w"), (x_mail, "Mail", "e"),
@@ -332,7 +326,7 @@ class BagsTab:
                 return
             # Leave a usable item grid when a larger font or the drawer
             # constrains the overview. All columns remain reachable.
-            room = max(120, self.bag_split.winfo_width() - max(320, self.app.px(214)))
+            room = max(120, self.bag_split.winfo_width() - max(320, self.app.layout.px(214)))
             need = x_worth + 10 + self.bag_ybar.winfo_reqwidth()
             at = self.bag_split.sashpos(0)
             target = min(room, need if at == self.bag_state.get("auto_width") else max(at, need))
@@ -352,7 +346,7 @@ class BagsTab:
 
     def show_bags(self, who):
         """Publish a character choice across tabs."""
-        self.app.choose_character(who)
+        self.app.who.choose_character(who)
         for key in ("jump", "found", "found_y"):
             self.bag_state.pop(key, None)
         if self.bag_state["who"] != who:
@@ -392,7 +386,7 @@ class BagsTab:
             return None
         if item_id in self.bag_photos:
             return self.bag_photos[item_id]
-        path = wowhead.icon_file(item_id, self.app.art["cache"])
+        path = wowhead.icon_file(item_id, self.app.gear_tab.art["cache"])
         photo = None
         if path:
             try:
@@ -407,10 +401,10 @@ class BagsTab:
     def item_menu(self, event, item_id):
         m = tk.Menu(self.inv_canvas, tearoff=False)
         m.add_command(label="Item details", command=lambda: (
-            self.app.nav["stack"].clear(), self.app.open_item(item_id)))
+            self.app.panel.nav["stack"].clear(), self.app.panel.open_item(item_id)))
         if item_id in self.app.market:
             m.add_command(label="Show in Market", command=lambda: self.app.item_links.market(item_id))
-        m.add_command(label="Open on Wowhead", command=lambda: self.app.open_link(
+        m.add_command(label="Open on Wowhead", command=lambda: self.app.panel.open_link(
             ("url", weblinks.WOWHEAD_ITEM_PAGE % item_id)))
         m.tk_popup(event.x_root, event.y_root)
 
@@ -421,11 +415,11 @@ class BagsTab:
         item_id, lines, colour = self.hit_cells[current[0]]
         if action == "hover":
             self.inv_canvas.configure(cursor="hand2" if item_id else "")
-            self.app.show_tip(event, lines, colour)
+            self.app.tooltip.show(event, lines, colour)
         elif item_id and action == "open":
-            self.app.hide_tip()
-            self.app.nav["stack"].clear()
-            self.app.open_item(item_id)
+            self.app.tooltip.hide()
+            self.app.panel.nav["stack"].clear()
+            self.app.panel.open_item(item_id)
         elif item_id:
             self.item_menu(event, item_id)
 
@@ -538,8 +532,8 @@ class BagsTab:
         top = y + 34
         if cells is not None:
             amount = theme.money(cash)
-            if self.app.measure(title, 1, True) + self.app.measure(amount) + 36 > width:
-                top += self.app.px(20)
+            if self.app.layout.measure(title, 1, True) + self.app.layout.measure(amount) + 36 > width:
+                top += self.app.layout.px(20)
             c.create_text(x + width - 10, top - 20, text=amount, anchor="e", fill=theme.GOLD)
         note = ""
         if cells is None:
@@ -553,7 +547,7 @@ class BagsTab:
                                 width=width - 20, font=theme.font(-1))
             top = c.bbox(msg)[3] + 8
         if cells:
-            step = max(62, self.app.measure("Unknown", -1, True) + 10)
+            step = max(62, self.app.layout.measure("Unknown", -1, True) + 10)
             cols = max(1, (width - 12) // step)
             row_h = self.SLOT_PX + int(self.app.root.tk.call("font", "metrics", theme.font(-1, True), "-linespace")) + 12
             needle = self.bag_query.get().strip().lower()
@@ -599,7 +593,7 @@ class BagsTab:
         used = sum(1 for slots in contents for s in slots if s)
         total = sum(len(slots) for slots in contents)
         count = "%d/%d" % (used, total)
-        extra = self.app.px(18) if bx + self.app.measure(count, -1) + 10 > x0 + width else 0
+        extra = self.app.layout.px(18) if bx + self.app.layout.measure(count, -1) + 10 > x0 + width else 0
         c.create_text(x0 + width - 10, y0 + (58 + extra // 2 if extra else 41),
                       anchor="e", fill=theme.DIM, text=count, font=theme.font(-1))
         # The items, bag after bag, in one grid.
@@ -623,12 +617,12 @@ class BagsTab:
             c.create_text(x0 + 10, y0 + height, anchor="nw", fill=theme.DIM,
                           text=value, font=theme.font(-1))
         if money_text is not None:
-            if self.app.measure(value, -1) + self.app.measure(money_text, -1) + 30 > width:
-                height += self.app.px(18)
+            if self.app.layout.measure(value, -1) + self.app.layout.measure(money_text, -1) + 30 > width:
+                height += self.app.layout.px(18)
             c.create_text(x0 + width - 10, y0 + height, anchor="ne",
                           fill=theme.GOLD, text=money_text, font=theme.font(-1))
         if worth or money_text is not None:
-            height += self.app.px(20)
+            height += self.app.layout.px(20)
         c.create_rectangle(x0, y0, x0 + width, y0 + height, outline=theme.BORDER)
         return width, height
 
@@ -643,7 +637,7 @@ class BagsTab:
         c.delete("all")
         c.configure(cursor="")
         self.hit_cells.clear()
-        self.app.hide_tip()
+        self.app.tooltip.hide()
         who = self.bag_state["who"]
         room = max(210, c.winfo_width() - 8)
         self.bag_state.update(width=c.winfo_width(), found_y=None)
@@ -683,7 +677,7 @@ class BagsTab:
             msg = c.create_text(12, y, anchor="nw", width=room - 16, fill=theme.DIM,
                                 text="No bags or bank recorded for %s yet." % who)
             y = c.bbox(msg)[3] + 12
-        if room + 4 - x < max(240, self.app.px(188)):
+        if room + 4 - x < max(240, self.app.layout.px(188)):
             x, y = 4, bottom + 12
         width = min(room + 4 - x, 620)
         h = self.mail_panel(c, x, y, width, cells, self.app.mail.get(who))
@@ -702,14 +696,14 @@ class BagsTab:
         ids = [s["id"] for slots in groups + [cells or []] for s in slots if s and s["id"]]
         missing = [i for i in dict.fromkeys(ids) if self.bag_icon(i) is None]
         if missing and wowhead and ImageTk and who not in self.bag_state["fetched"] \
-                and self.app.auto_var.get():
+                and self.app.internet.auto_var.get():
             # Once per character per session: fetch them straight away. They
             # fill in as they arrive, and are cached for next time.
             self.bag_state["fetched"].add(who)
-            self.app.run_fetch(missing, True, False)
-        if missing and wowhead and ImageTk and not self.app.fetch_busy():
+            self.app.downloads.run_fetch(missing, True, False)
+        if missing and wowhead and ImageTk and not self.app.downloads.fetch_busy():
             self.fetch_btn.configure(text="Fetch %d icons" % len(missing),
-                                command=lambda: self.app.run_fetch(missing, True, False))
+                                command=lambda: self.app.downloads.run_fetch(missing, True, False))
             self.fetch_btn.pack(before=self.inv_body, anchor="e", padx=10, pady=(0, 4))
         else:
             self.fetch_btn.pack_forget()

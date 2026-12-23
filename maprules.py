@@ -85,11 +85,11 @@ class MapRules:
             return
         off = set(self.app.settings.get("journeys_off", ())) ^ {item.id}
         self.app.settings["journeys_off"] = sorted(off)
-        self.app.persist_settings()
+        self.app.saving.persist_settings()
 
     def keep_book(self, changed):
         self.book = changed
-        return self.app.persist("hazards and journeys", book.document(changed),
+        return self.app.saving.persist("hazards and journeys", book.document(changed),
                                 lambda data: safefile.write_json(Path(ownfiles.HERE) / book.FILE, data, read))
 
     # ---- planning, also used on the map worker
@@ -157,7 +157,7 @@ class MapRules:
 
     def reopen(self):
         """Draw the current drawer page again."""
-        stack = self.app.nav["stack"]
+        stack = self.app.panel.nav["stack"]
         if stack:
             stack.pop()[2]()
 
@@ -192,7 +192,7 @@ class MapRules:
         return next((j for j in self.shown("journeys") if j.id == id), None)
 
     def open_journeys(self):
-        return SavedJourneys(self.app.child_window(SAVED + "s"), self)
+        return SavedJourneys(self.app.layout.child_window(SAVED + "s"), self)
 
     def open_walks(self):
         import recordedwalks
@@ -215,7 +215,7 @@ class MapRules:
                            walk.plan.trip.points, walk.plan.trip.roads)
         old = self.named(id) if id else None
         rules = tuple(r for r in self.book.hazards if r.continent == start[0] and r.on)
-        return SaveJourney(self.app.child_window("Save journey"), fresh, old, rules, self.store_journey)
+        return SaveJourney(self.app.layout.child_window("Save journey"), fresh, old, rules, self.store_journey)
 
     def store_journey(self, named):
         self.keep_book(self.book.put("journeys", named))
@@ -225,13 +225,13 @@ class MapRules:
 
     def show_journey(self, named):
         """Open the map of a saved journey for the character in use. The saved one stays as it is."""
-        who = self.app.current_character() or self.zone_picked()
+        who = self.app.who.current_character() or self.zone_picked()
         mid = travel.zone_at(*named.end)
         if not mid:
             return
         x, y = travel.to_zone(mid, *named.end)
         self.walk_changes[who, named.end] = (named.start, named.end), named.trip
-        self.app.nav["stack"].clear()
+        self.app.panel.nav["stack"].clear()
         self.open_outdoor(outdoor.ZONES[mid][0], who=who,
                           stop=(round(x*100, 2), round(y*100, 2), None, named.name, SAVED, named.id))
 

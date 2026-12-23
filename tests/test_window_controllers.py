@@ -15,7 +15,7 @@ from tab_market import MarketTab
 def instance_tab():
     tab = MagicMock()
     tab.app.settings = {}
-    tab.app.px.side_effect = int
+    tab.app.layout.px.side_effect = int
     tab.map_state = {}
     tab.floor_bar.winfo_width.return_value = 800
     tab.picked_entry.return_value = {"name": "Example", "fdj": True}
@@ -64,7 +64,7 @@ class Floors(unittest.TestCase):
         handlers["<Button-1>"](None)
         tab.pick_boss_from_map.assert_called_once_with("Boss", False)
         handlers["<Enter>"](None)
-        tab.app.show_tip.assert_called_once_with(None, ["Boss", "Level 20"])
+        tab.app.tooltip.show.assert_called_once_with(None, ["Boss", "Level 20"])
 
     def test_strategy_does_not_clear_other_canvas(self, _picture):
         tab = instance_tab()
@@ -101,7 +101,7 @@ class JournalSelection(unittest.TestCase):
             tab.dungeon_state["notes"] = {"Example": {"map_source": "own"}}
             self.assertEqual(tab.the_journal().chosen.get("Example"), "own")
             reader.assert_called_once_with("folder")
-            tab.app.apply_map_prefer.assert_called_once_with(journal)
+            tab.app.zones_tab.apply_map_prefer.assert_called_once_with(journal)
 
 
 class Market(unittest.TestCase):
@@ -160,7 +160,7 @@ class WindowIsolation(unittest.TestCase):
         app = MagicMock()
         with patch("artworkui.wowhead", None):
             ArtworkLoader(app, None).build()
-        self.assertTrue(callable(app.toggle_auto))
+        self.assertTrue(callable(app.downloads.toggle_auto))
         names = [call.args[1] for call in app.commands.menu.call_args_list]
         self.assertIn("no_wowhead", names)
         self.assertNotIn("auto", names)
@@ -178,7 +178,7 @@ class WindowIsolation(unittest.TestCase):
         pages.begin()
         self.assertFalse(view.active())
         view.show(None, False)
-        tab.app.rich_text.assert_not_called()
+        tab.app.panel.rich_text.assert_not_called()
 
     def test_second_role_keeps_first_role_results_unchanged(self):
         first = [dict(item=1, slot_id=7, gain=4)]

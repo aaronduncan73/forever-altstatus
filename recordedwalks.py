@@ -33,7 +33,7 @@ class Walks:
 
     def __init__(self, tab):
         self.tab, self.app = tab, tab.app
-        self.who = self.app.current_character() or tab.zone_picked()
+        self.who = self.app.who.current_character() or tab.zone_picked()
         self.row = dict(self.app.by_name.get(self.who) or {})
 
     def walks(self):
@@ -118,4 +118,4 @@ class Walks:
 
 
 def show(tab):
-    return RecordedWalks(tab.app.child_window("Recorded walks"), Walks(tab))
+    return RecordedWalks(tab.app.layout.child_window("Recorded walks"), Walks(tab))

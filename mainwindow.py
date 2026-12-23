@@ -18,11 +18,13 @@ import theme
 import widgets
 import errlog
 import flightlog
-import identity
 import tabpark
 from altdata import load_all, newest_logout
 from details import quest_record
+from characterchoice import CharacterChoice
 from helppanel import HelpPanel
+from saving import Saving
+from windowlayout import WindowLayout
 
 
 class MainWindow:
@@ -32,12 +34,10 @@ class MainWindow:
         self.app = app
 
     def build(self):
-        self._build_identity()
         self._build_toolbar()
         self._build_save_banner()
         self._build_layout()
         self._build_help()
-        self._build_selection()
         self._build_tabs()
         self._build_data_menu()
         self._build_view_menu()
@@ -49,25 +49,15 @@ class MainWindow:
         """Release a window once. Saving and destroying the root belong to the caller."""
         self.app.callbacks.close()
 
-    def _build_identity(self):
-        self.app.char_key = self.char_key
-        self.app.owner_of = self.owner_of
-        self.app.by_label = self.by_label
-        self.app.by_key = self.by_key
-
     def _build_toolbar(self):
         networkui.Internet(self.app)
-
-        # ---- which characters are shown, on every tab at once -----------------
-        self.shown = {name: tk.BooleanVar(value=True) for name in self.app.order}
 
         self.commands = Registry(self.app.root)
         self.app.commands = self.commands
         self.menubar = widgets.MenuBar(self.app.root)          # dark, unlike Windows' own menu bar
         self.app.menubar = self.menubar
         self.menubar.pack(side="top", fill="x")
-        self.picker = tk.Menu(self.menubar, tearoff=False)
-        self.menubar.add_cascade(label="Characters", menu=self.picker)
+        self.app.who = self.who = CharacterChoice(self.app, self.refresh)
 
         self.toolbar = ttk.Frame(self.app.root, name="toolbar")
         self.app.toolbar = self.toolbar
@@ -89,40 +79,11 @@ class MainWindow:
         self.app.say = self.say
 
     def _build_save_banner(self):
-        # Pending values use disk keys (GUIDs), so F5 can relabel them safely.
-        self.pending_writes = {}
-        self.app.pending_writes = self.pending_writes
-        self.save_bar = ttk.Frame(self.app.root)
-        self.save_warning = ttk.Label(self.save_bar, foreground=theme.BAD, padding=(12, 3))
-        self.save_warning.pack(side="left")
-        self.discard_button = ttk.Button(self.save_bar, text="Discard and close",
-                                    command=lambda: self.on_close(discard=True))
-        self.retry_button = ttk.Button(self.save_bar, text="Retry save", command=self.retry_writes)
-        self.retry_button.pack(side="right")
-
-        self.app.track_save = self.track_save
-        self.app.persist = self.persist
-        self.app.persist_settings = self.persist_settings
+        self.app.saving = self.saving = Saving(self.app, self.on_close)
 
     def _build_layout(self):
-        # The tabs on the left; the details panel (items, quests, places) opens
-        # on the right of the same window rather than in windows of its own.
-        self.main_split = ttk.PanedWindow(self.app.root, orient="horizontal")
-        self.app.main_split = self.main_split
-        self.main_split.pack(fill="both", expand=True, padx=8, pady=(6, 0))
-        self.notebook = ttk.Notebook(self.main_split, style="Main.TNotebook")
-
-        # Keep all top-level labels readable without compressing nested tabs.
-        self.tab_style = ttk.Style(self.app.root)
-        self.tab_padding = None
-
-        self.app.measure = self.measure
-
-        self.notebook.bind("<Configure>", self.fit_tabs)
-        self.main_split.add(self.notebook, weight=1)
-        theme.window_chrome(self.app.root)
-
-        self.app.child_window = self.child_window
+        self.app.layout = self.layout = WindowLayout(self.app, self.refresh)
+        self.notebook = self.layout.notebook
         self.app.local_names = self.local_names
 
     def _build_help(self):
@@ -130,44 +91,13 @@ class MainWindow:
         self.app.tooltip = tooltip
         tooltip.controls = bool(self.app.settings.get("button_tooltips", True))
         buttontips.bind(self.app.root, tooltip)
-        hide_tip, show_tip = tooltip.hide, tooltip.show
-        self.app.bind_tip = tooltip.bind
-        self.app.hide_tip = hide_tip
-        self.app.show_tip = show_tip
-        self.status.bind("<Enter>", lambda e: self.status_detail["lines"] and show_tip(
+        self.status.bind("<Enter>", lambda e: self.status_detail["lines"] and tooltip.show(
             e, [self.status.cget("text")] + list(self.status_detail["lines"])))
-        self.status.bind("<Leave>", hide_tip)
+        self.status.bind("<Leave>", tooltip.hide)
 
         self.help = HelpPanel(self.app, self)
         help_button = ttk.Button(self.toolbar, text="?  Help", width=0, command=self.help.toggle)
         help_button.pack(side="right", padx=(0, 10))
-
-    def _build_selection(self):
-        STALE_SECONDS = 7 * 24 * 3600        # a week since logout: data may be old
-        self.app.STALE_SECONDS = STALE_SECONDS
-
-        self.app.visible = self.visible
-        self.app.reveal_owner = self.reveal_owner
-
-        # The dividers inside tabs come back where they were left (saved with
-        # the window in altstatus-settings.json), once each tab is first shown.
-        self.splits = {}                          # name -> [pane, shown yet]
-        self.saved_sashes = dict((self.app.settings.get("window") or {}).get("sashes") or {})
-
-        self.app.remember_split = self.remember_split
-
-        # Only user choices publish a key. Rebuilding a hidden tab must not
-        # turn its temporary first-row fallback into a new shared selection.
-        self.focus = {"key": self.app.settings.get("current_character"), "equip": None, "zones": None}
-        self.app.focus = self.focus
-        self.app.choose_character = self.choose_character
-        self.app.current_character = self.current_character
-        self.app.select_row = self.select_row
-        self.app.select_in = self.select_in
-        self.app.px = self.px
-        self.app.Table = self.Table
-
-        self.all_tables = []
 
     def _build_tabs(self):
         from navigation import Navigation
@@ -186,39 +116,39 @@ class MainWindow:
         from itemlinks import ItemLinks
         from tablinks import TabLinks
 
-        self.characters = CharactersTab(self.app, self.notebook)
+        self.app.characters_tab = self.characters = CharactersTab(self.app, self.notebook)
         self.characters.build()
-        self.equipment = EquipmentTab(self.app, self.notebook)
+        self.app.gear_tab = self.equipment = EquipmentTab(self.app, self.notebook)
         self.equipment.build()
-        self.details = DetailsPanel(self.app, self.notebook)
+        self.app.panel = self.details = DetailsPanel(self.app, self.notebook)
         self.details.build()
-        self.routeui = RoutePanel(self.app, self.notebook)
+        self.app.routes = self.routeui = RoutePanel(self.app, self.notebook)
         self.routeui.build()
-        self.zones = ZonesTab(self.app, self.notebook)
+        self.app.zones_tab = self.zones = ZonesTab(self.app, self.notebook)
         self.zones.build()
-        self.dungeons = DungeonTab(self.app, self.notebook)
+        self.app.dungeons_tab = self.dungeons = DungeonTab(self.app, self.notebook)
         self.dungeons.build()
-        self.professions = ProfessionsTab(self.app, self.notebook)
+        self.app.professions_tab = self.professions = ProfessionsTab(self.app, self.notebook)
         self.professions.build()
-        self.reputation = ReputationTab(self.app, self.notebook)
+        self.app.reputation_tab = self.reputation = ReputationTab(self.app, self.notebook)
         self.reputation.build()
-        self.bags = BagsTab(self.app, self.notebook)
+        self.app.bags_tab = self.bags = BagsTab(self.app, self.notebook)
         self.bags.build()
         self.items = ItemsTab(self.app, self.notebook)
         self.items.build()
-        self.market = MarketTab(self.app, self.notebook)
+        self.app.market_tab = self.market = MarketTab(self.app, self.notebook)
         self.market.build()
-        self.legacy = LegacyTab(self.app, self.notebook)
+        self.app.legacy_tab = self.legacy = LegacyTab(self.app, self.notebook)
         self.legacy.build()
 
         self.app.links = TabLinks(self.app, self.notebook, self.details, self.dungeons, self.zones)
         self.app.item_links = ItemLinks(self.app, self)
-        nav = Navigation(self.app, self.notebook)
+        self.app.navigation = nav = Navigation(self.app, self.notebook)
         for tab in (self.characters, self.equipment, self.zones, self.dungeons, self.professions,
                     self.reputation, self.bags, self.items, self.market, self.legacy):
             tab.bind_navigation(nav)
         self.help.follow()
-        self.build_picker()
+        self.who.build_picker()
 
     def _build_data_menu(self):
         # ---- Data menu: fill the icon and tooltip cache from Wowhead ----------
@@ -237,9 +167,9 @@ class MainWindow:
         self.commands.menu(self.data_menu, "flights", label="Flight times…", command=self.flight_times,
                            aliases=("inflight", "flight timings"))
         self.commands.menu(self.data_menu, "altoholic",
-                      label="Check Altoholic installation", command=partial(self.app.check_required, True))
+                      label="Check Altoholic installation", command=partial(self.app.characters_tab.check_required, True))
         self.commands.menu(self.data_menu, "install", aliases=("addon", "fas"),
-                      label="Install companion addon", command=self.app.install_companion)
+                      label="Install companion addon", command=self.app.characters_tab.install_companion)
         self.available = accounts.siblings(self.app.sv_dir)
         self.active_account = accounts.COMBINED if self.app.combined else os.path.normcase(self.app.sv_dir)
         if len(self.available) > 1 or (self.app.show_account and self.available):
@@ -266,26 +196,23 @@ class MainWindow:
         self.view_menu = tk.Menu(self.menubar, tearoff=False)
         self.app.view_menu = self.view_menu
         self.menubar.add_cascade(label="View", menu=self.view_menu)
-        self.size_var = tk.IntVar(value=theme.SIZE)
-        self.app.size_var = self.size_var
-        self.app.set_text_size = self.set_text_size
 
         self.commands.menu(self.view_menu, "larger", keys=("<Control-plus>", "<Control-equal>", "<Control-KP_Add>"),
                       label="Larger text", accelerator="Ctrl++",
-                              command=lambda: self.step_text_size(1))
+                              command=lambda: self.layout.step_text_size(1))
         self.commands.menu(self.view_menu, "smaller", keys=("<Control-minus>", "<Control-KP_Subtract>"),
                       label="Smaller text", accelerator="Ctrl+-",
-                              command=lambda: self.step_text_size(-1))
+                              command=lambda: self.layout.step_text_size(-1))
         self.commands.menu(self.view_menu, "normal", keys=("<Control-Key-0>",),
                       label="Normal text size", accelerator="Ctrl+0",
-                              command=lambda: self.set_text_size(9))
+                              command=lambda: self.layout.set_text_size(9))
         self.view_menu.add_separator()
         for size in theme.SIZES:
             self.commands.menu(self.view_menu, "text:%d" % size, kind="radiobutton",
-                          label="Text size %d" % size, variable=self.size_var,
-                                      value=size, command=lambda s=size: self.set_text_size(s))
+                          label="Text size %d" % size, variable=self.layout.size_var,
+                                      value=size, command=lambda s=size: self.layout.set_text_size(s))
 
-        self.app.character_columns(self.view_menu)
+        self.app.characters_tab.column_menu(self.view_menu)
 
     def _build_help_menu(self):
         import helpui
@@ -320,7 +247,7 @@ class MainWindow:
         # ---- remember where the window was ------------------------------------
         saved_tab = (self.app.settings.get("window") or {}).get("tab")
         for tab_id in self.notebook.tabs():
-            if self.notebook.tab(tab_id, "text") == (self.app.bag_label if saved_tab == "Bags" else saved_tab):
+            if self.notebook.tab(tab_id, "text") == (self.app.bags_tab.bag_label if saved_tab == "Bags" else saved_tab):
                 self.notebook.select(tab_id)
 
         self.app.on_close = self.on_close
@@ -333,46 +260,19 @@ class MainWindow:
         self.search.build()
 
         self.refresh()
-        self.app.refresh_notice()
-        self.app.check_required()
+        self.app.characters_tab.refresh_notice()
+        self.app.characters_tab.check_required()
         self.describe_load("Read the saved files.")
-        self.app.callbacks.after(500, self.app.fetch_missing_names)
+        self.app.callbacks.after(500, self.app.downloads.fetch_missing_names)
         self.app.callbacks.after(4000, self.watch_files, name="watch")
         tabpark.install(self.app.root)       # hidden tabs out of the way: quick window drags
         if not self.app.settings.get("setup_shown"):
             self.app.callbacks.after(1200, lambda: self.app.open_setup_check(first=True))
 
-    # ---- who a saved setting belongs to (identity.py) -------------------
-    def char_key(self, who):
-        return identity.key(self.app.by_name, who)
-
-    def owner_of(self, saved):
-        return identity.owner(self.app.by_name, saved)
-
-    def by_label(self, mapping):
-        return identity.by_label(self.app.by_name, mapping)
-
-    def by_key(self, mine, rest):
-        return identity.by_key(self.app.by_name, mine, rest)
-
     def say(self, text, detail=None):
         """One short line at the bottom; anything longer shows on hover."""
         self.status.configure(text=text)
         self.status_detail["lines"] = detail
-
-    def track_save(self, label, data, writer, ok):
-        if ok is False:
-            self.pending_writes[label] = (data, writer)
-        else:
-            self.pending_writes.pop(label, None)
-        if self.pending_writes:
-            self.save_warning.configure(text="Couldn’t save " + ", ".join(self.pending_writes) +
-                                   ". Changes kept here. Retry before closing.")
-            self.save_bar.pack(side="bottom", fill="x", before=self.main_split)
-        else:
-            self.discard_button.pack_forget()
-            self.save_bar.pack_forget()
-        return ok is not False
 
     flights_read = None
 
@@ -380,167 +280,11 @@ class MainWindow:
         import flightsui
         return flightsui.open_window(self.app)
 
-    def persist(self, label, data, writer):
-        try:
-            result = writer(data)
-        except OSError:
-            errlog.note()
-            result = False
-        return self.track_save(label, data, writer, result)
-
-    def retry_writes(self, *, closing=False):
-        for label, (data, writer) in list(self.pending_writes.items()):
-            if closing and label == "dungeon notes":  # already flushed
-                continue
-            self.persist(label, data, writer)
-        return not self.pending_writes
-
-    @staticmethod
-    def write_settings(data):
-        return ownfiles.save_settings(data)
-
-    def persist_settings(self):
-        return self.persist("settings", self.app.settings, self.write_settings)
-
-    def measure(self, text, size=0, bold=False):
-        return int(self.app.root.tk.call("font", "measure", theme.font(size, bold), text))
-
-    def fit_tabs(self, _event=None):
-        labels = [self.notebook.tab(t, "text") for t in self.notebook.tabs()]
-        if not labels:
-            return
-        width = self.notebook.winfo_width() - 16
-        offset = 0
-        used = sum(self.measure(label, offset, True) for label in labels)
-        while used + 8 * len(labels) > width and theme.SIZE + offset > 9:
-            offset -= 1
-            used = sum(self.measure(label, offset, True) for label in labels)
-        padding = max(1, min(16, (width - used) // (2 * len(labels)) - 3))
-        if (padding, offset) != self.tab_padding:
-            self.tab_padding = padding, offset
-            self.tab_style.configure("Main.TNotebook.Tab", padding=(padding, 6), font=theme.font(offset, True))
-
-    def child_window(self, title, key=None):
-        """A window that belongs to this one: same icon, same dark frame,
-        kept above the main window and opened over it, Escape to close."""
-        win = tk.Toplevel(self.app.root)
-        win.title("%s  ·  %s" % (title, theme.APP_NAME))
-        win.configure(bg=theme.BG)
-        win.transient(self.app.root)
-        try:
-            win.iconphoto(False, self.app.root.app_icon)
-        except (AttributeError, tk.TclError):
-            pass
-        win.geometry("+%d+%d" % (self.app.root.winfo_rootx() + 60, self.app.root.winfo_rooty() + 70))
-        win.bind("<Escape>", lambda e: win.destroy())
-        theme.window_chrome(win)
-        return win
-
-    def reveal_owner(self, owner):
-        who = owner if owner in self.shown else self.owner_of(owner)
-        if who in self.shown and not self.shown[who].get():
-            self.shown[who].set(True)
-            self.refresh()
-        return who
-
-    def visible(self):
-        return [n for n in self.app.order if self.shown[n].get()]
-
-    def remember_split(self, name, pane, default=None):
-        self.splits[name] = [pane, False]
-
-        def first_show(_event=None):
-            size = pane.winfo_width() if str(pane.cget("orient")) == "horizontal" \
-                else pane.winfo_height()
-            if size < 100:
-                self.app.callbacks.after(50, first_show)
-                return
-            pane.unbind("<Map>")
-            self.splits[name][1] = True
-            positions = self.saved_sashes.get(name)
-            if isinstance(positions, list) and positions:
-                for i, at in enumerate(positions[:len(pane.panes()) - 1]):
-                    try:
-                        pane.sashpos(i, max(40, min(int(at), size - 40)))
-                    except (tk.TclError, ValueError, TypeError):
-                        pass
-            elif default:
-                default(size)
-        pane.bind("<Map>", lambda e: self.app.callbacks.after(50, first_show))
-
-    def sash_positions(self):
-        out = dict(self.saved_sashes)
-        for name, (pane, shown) in self.splits.items():
-            if shown:
-                try:
-                    out[name] = [pane.sashpos(i) for i in range(len(pane.panes()) - 1)]
-                except tk.TclError:
-                    pass
-        return out
-
-    def choose_character(self, who, *, follow=True):
-        if who in self.visible():
-            self.app.upgrade_selection(who)
-            self.focus["key"] = self.char_key(who)
-            if follow:
-                self.follow_quest(who)
-                self.app.follow_drawer(who)
-
-    def follow_quest(self, who):
-        nav = self.app.nav
-        if not nav["open"] or not nav["stack"]:
-            return
-        key = nav["stack"][-1][0]
-        if key[0] == "fast" and key[1] != who:
-            nav["stack"].pop()
-            self.app.open_levelling(who, key[2])
-            return
-        if key[0] not in ("quest", "quest_trip") or key[-1] == who:
-            return
-        if self.app.editing_form():
-            return
-        if key[0] == "quest_trip":
-            nav["stack"].pop()
-        nav["stack"].pop()
-        self.app.open_quest(key[1], who=who)
-
-    def current_character(self, current=None, everyone=None):
-        return identity.shared_pick(self.app.by_name, self.focus["key"], self.visible(), current, everyone)
-
-    def select_row(self, table, who):
-        tree = table.tree
-        for iid in tree.get_children():
-            if tree.set(iid, "Character") == who:
-                if tree.selection() != (iid,):
-                    tree.selection_set(iid)
-                    tree.focus(iid)
-                    tree.see(iid)
-                break
-
-    def select_in(self, listbox, name):
-        names = listbox.get(0, "end")
-        if name in names:
-            at = names.index(name)
-            listbox.selection_clear(0, "end")
-            listbox.selection_set(at)
-            listbox.see(at)
-
-    def px(self, n):
-        """A canvas distance scaled to the text size (as drawn at size 9)."""
-        return int(round(n * theme.SIZE / 9.0))
-
-    def Table(self, *args, **kwargs):
-        """A sortable, striped table: a notebook tab of its own, or inside
-        another tab when given a parent (widgets.Table)."""
-        table = widgets.Table(self.notebook, *args, **kwargs)
-        self.all_tables.append(table)
-        return table
-
     def refresh(self, *, published=False):
 
-        self.app.legacy_dirty = True
+        self.app.legacy_tab.legacy_dirty = True
         self.app.snapshot.refill(published=published)
-        self.app.mark_empty_tabs()
+        self.app.navigation.mark_empty_tabs()
         self.app.callbacks.after_idle(self.keep_flights, name="flights")
 
     def keep_flights(self):
@@ -552,26 +296,6 @@ class MainWindow:
             flightlog.keep((self.app.loaded.get("flights") or {}).get("flights"))
         except (OSError, ValueError, RecursionError):
             errlog.note()       # the addon still has them, so the next read tries again
-
-    def set_all(self, value):
-        for variable in self.shown.values():
-            variable.set(value)
-        self.refresh()
-
-    def build_picker(self):
-        """(Re)build the Characters menu. A new character starts ticked; the
-        ones already there keep whatever you chose."""
-        for name in self.app.order:
-            if name not in self.shown:
-                self.shown[name] = tk.BooleanVar(value=True)
-        self.commands.clear(self.picker)
-        for name in self.app.order:
-            self.commands.menu(self.picker, "show:" + self.char_key(name), kind="checkbutton",
-                          label="%s (%d)" % (name, self.app.by_name[name]["level"]),
-                                   variable=self.shown[name], command=self.refresh)
-        self.picker.add_separator()
-        self.commands.menu(self.picker, "all", label="Show all", command=lambda: self.set_all(True))
-        self.commands.menu(self.picker, "none", label="Show none", command=lambda: self.set_all(False))
 
     def switch_to(self, new_sv):
         """Close and reopen on another folder, unless closing was called off
@@ -633,56 +357,33 @@ class MainWindow:
     def notes_sheet(self, sharing=True):
         from questnotesui import Share, Review, embed
         title = "Share my notes" if sharing else "Import notes"
-        text = self.app.detail_window(("quest-notes", sharing), title, lambda: self.notes_sheet(sharing))
+        text = self.app.panel.detail_window(("quest-notes", sharing), title, lambda: self.notes_sheet(sharing))
         if text is None:
             return
-        self.app.rich_text(text, [(title + "\n", "head")])
+        self.app.panel.rich_text(text, [(title + "\n", "head")])
         if sharing:
             try:
                 names = self.local_names()
             except (OSError, ValueError, TypeError, AttributeError):
-                self.app.rich_text(text, [(title + "\n", "head"),
+                self.app.panel.rich_text(text, [(title + "\n", "head"),
                                  ("Cannot check local names. Check access to SavedVariables.", "dim")])
                 return
             options = []
-            plan = self.app.rank_planner()
-            zx = self.app.quest_zone_xp()
-            personal = self.app.quest_book.personal["notes"]
+            plan = self.app.routes.rank_planner()
+            zx = self.app.zones_tab.quest_zone_xp()
+            personal = self.app.panel.quest_book.personal["notes"]
             for qid in sorted(set(map(int, personal)) | self.app.quest_spots.keys()):
                 info = quest_record(qid, plan, zx)
                 label = f"#{qid} · {info['name']}"
                 if str(qid) in personal:
                     options.append(("Personal · " + label, qid, None))
-                for spot in self.app.quest_book.suggestions(qid, self.app.quest_spots.get(qid), zx, info["targets"]):
+                for spot in self.app.panel.quest_book.suggestions(qid, self.app.quest_spots.get(qid), zx, info["targets"]):
                     options.append((spot["kind"].title() + " · " + label, qid, spot))
-            sheet = Share(text, self.app.quest_book, names, options)
+            sheet = Share(text, self.app.panel.quest_book, names, options)
         else:
-            sheet = Review(text, self.app.quest_book)
-        self.app.keep_widget(sheet)
+            sheet = Review(text, self.app.panel.quest_book)
+        self.app.panel.keep_widget(sheet)
         embed(text, sheet)
-
-    def set_text_size(self, size):
-        size = min(theme.SIZES, key=lambda s: abs(s - size))
-        self.size_var.set(size)
-        if size == theme.SIZE:
-            return
-        old = theme.SIZE
-        theme.set_size(self.app.root, size)
-        self.fit_tabs()
-        for reflow in (self.app.wrap_roles, self.app.wrap_sources, self.app.wrap_zones):
-            self.app.callbacks.after_idle(reflow)
-        for table in self.all_tables:
-            table.rescale(size / float(old))
-        self.app.settings["text_size"] = size
-        self.persist_settings()
-        self.refresh()                        # the canvases redraw at the new size
-        self.say("Text size %d." % size)
-
-    def step_text_size(self, step):
-        sizes = theme.SIZES
-        i = sizes.index(theme.SIZE) if theme.SIZE in sizes else 1
-        self.set_text_size(sizes[max(0, min(len(sizes) - 1, i + step))])
-        return "break"
 
     def describe_load(self, prefix):
         newest = newest_logout(self.app.characters)
@@ -723,13 +424,13 @@ class MainWindow:
                  [str(error), "A file the game was still saving? Try again."])
 
     def repaint(self, old_profs):
-        self.app.migrate_saved()
-        self.app.refresh_professions(old_profs)
-        self.build_picker()
+        self.app.professions_tab.migrate_saved()
+        self.app.professions_tab.refresh_columns(old_profs)
+        self.who.build_picker()
         self.refresh(published=True)
         refreshview.follow(self)
         self.describe_load("Refreshed.")
-        self.app.fetch_missing_names()
+        self.app.downloads.fetch_missing_names()
 
     def sv_stamp(self):
         return accounts.stamp(self.app.folders)
@@ -755,7 +456,7 @@ class MainWindow:
 
     def toggle_autorefresh(self):
         self.app.settings["auto_refresh"] = bool(self.autorefresh_var.get())
-        self.persist_settings()
+        self.saving.persist_settings()
 
     def reload(self, _event=None):
         """Parse on a worker thread (Syndicator's file can be large), then
@@ -783,8 +484,8 @@ class MainWindow:
             self.busy["loading"] = False
             self.refresh_button.state(["!disabled"])
             self.watch["loaded"] = stamp          # a broken file isn't retried until it changes
-            self.app.refresh_notice()
-            self.app.check_required()
+            self.app.characters_tab.refresh_notice()
+            self.app.characters_tab.check_required()
             if error is not None:
                 self.load_failed(error)
             else:
@@ -803,23 +504,23 @@ class MainWindow:
         if not zoomed and self.app.root.state() == "normal":
             # The size without the details panel's extra width, if it is open.
             # The window manager's own numbers, so it opens exactly here again.
-            width, height, x, y = self.app.wm_geometry()
-            if self.app.nav["open"] and self.app.nav.get("grown"):
-                width, x = width - self.app.nav["grown"], self.app.nav["moved_from"]
+            width, height, x, y = self.app.panel.wm_geometry()
+            if self.app.panel.nav["open"] and self.app.panel.nav.get("grown"):
+                width, x = width - self.app.panel.nav["grown"], self.app.panel.nav["moved_from"]
             saved["geometry"] = "%dx%d+%d+%d" % (width, height, x, y)
         try:
             saved["tab"] = self.notebook.tab(self.notebook.select(), "text")
         except tk.TclError:
             pass
-        saved["sashes"] = self.sash_positions()
+        saved["sashes"] = self.layout.sash_positions()
         self.app.settings["window"] = saved
-        if self.focus["key"]:
-            self.app.settings["current_character"] = self.focus["key"]
+        if self.who.focus["key"]:
+            self.app.settings["current_character"] = self.who.focus["key"]
 
     def save_before_exit(self, next_sv=None):
         """Never commit a new account until every edit is durable."""
-        notes_saved = self.app.flush_notes()
-        other_saved = self.retry_writes(closing=True)
+        notes_saved = self.app.dungeons_tab.flush_notes()
+        other_saved = self.saving.retry_writes(closing=True)
         if not notes_saved or not other_saved:
             return False
         self.capture_window()
@@ -837,12 +538,12 @@ class MainWindow:
             saved = False
         # Retry saves the still-open window's latest edits. It cannot silently
         # resume a cancelled switch, restart, settings import or installation.
-        return self.track_save("settings", self.app.settings, self.write_settings, saved)
+        return self.saving.track_save("settings", self.app.settings, self.saving.write_settings, saved)
 
     def on_close(self, next_sv=None, *, discard=False, before_destroy=None):
         """One exit gate for close, switch, restart and the verified installer."""
         if not discard and not self.save_before_exit(next_sv):
-            self.discard_button.pack(side="right")
+            self.saving.discard_button.pack(side="right")
             return False
         return self.finish_exit(next_sv, before_destroy)
 

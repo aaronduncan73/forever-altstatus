@@ -130,11 +130,11 @@ class DisplayNames(unittest.TestCase):
         data["item_names"] = {}
         app = App(Snapshot(data))
         app.read_data()
-        app.art = {}
-        app.clear_equipment_icons = MagicMock()
+        app.gear_tab, app.professions_tab, app.market_tab = MagicMock(), MagicMock(), MagicMock()
+        app.bags_tab, app.dungeons_tab = MagicMock(), MagicMock()
+        app.gear_tab.art = {}
         app.callbacks = MagicMock()
-        app.show_recipes = app.say = app.fill_equipment = app.fill_market = MagicMock()
-        app.redraw_bag_windows = app.rename_loot_rows = MagicMock()
+        app.say = MagicMock()
         loader = ArtworkLoader(app, None)
         loader._build_queue()
         with patch("artworkui.threading.Thread") as thread, patch("artworkui.wowhead") as wow:
@@ -150,7 +150,7 @@ class DisplayNames(unittest.TestCase):
                 finish(*args)
                 self.assertEqual(app.item_names, {} if late else {12: "Cloth"})
                 self.assertEqual(app.snapshot.data["item_names"], {})
-                self.assertFalse(app.fetch_busy())
+                self.assertFalse(app.downloads.fetch_busy())
 
 
 class Publication(unittest.TestCase):
@@ -195,7 +195,7 @@ class Publication(unittest.TestCase):
         self.view.busy, self.view.watch = {"loading": False}, {}
         self.view.refresh_button = Mock()
         self.app.callbacks = Mock()
-        self.app.refresh_notice = self.app.check_required = Mock()
+        self.app.characters_tab = Mock()
         pending = []
         self.app.callbacks.post.side_effect = lambda fn: pending.append(fn)
         with tempfile.TemporaryDirectory() as tmp, patch("mainwindow.threading.Thread") as thread:

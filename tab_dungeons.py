@@ -35,7 +35,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
                 for key in ("Up", "Down", "Prior", "Next"):
                     table.tree.bind("<KeyRelease-%s>" % key,
                                     lambda ev, t=table, cb=show: cb(t.tree.focus())
-                                    if not self.app.nav["open"] and t.tree.focus() else None, add="+")
+                                    if not self.app.panel.nav["open"] and t.tree.focus() else None, add="+")
             table.tree.bind("<Return>", lambda ev, t=table, cb=show: cb(t.tree.focus())
                             if t.tree.focus() else None, add="+")
 
@@ -50,7 +50,6 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self._build_state()
         self._build_events()
         self._build_register()
-        self._build_publish()
 
     def _build_index(self):
         # ---- Dungeons: a journal of every dungeon --------------------------------
@@ -101,14 +100,14 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.level_filter = ttk.Checkbutton(dj_index, text="In range or can enter",
                         variable=self.dungeon_only, command=self.filter_dungeons)
         self.level_filter.pack(anchor="w")
-        self.dungeon_tab = self.app.Table("Dungeons", ("Dungeon", "Levels", "Fit"), (170, 55, 82),
+        self.dungeon_tab = self.app.layout.Table("Dungeons", ("Dungeon", "Levels", "Fit"), (170, 55, 82),
                             set(), parent=dj_index, stretch=("Dungeon",))
         self.dungeon_tab.full_names(self.app.tooltip)
         self.dungeon_tab.minimums(Fit="99 can enter")
         self.dungeon_tab.frame.pack(fill="both", expand=True)
 
     def _build_upgrades(self):
-        self.dj_up = self.app.Table("Upgrades", ("Item", "Source", "Character", "Gain", "When"),
+        self.dj_up = self.app.layout.Table("Upgrades", ("Item", "Source", "Character", "Gain", "When"),
                       (170, 145, 95, 55, 100), {"Gain"}, parent=self.dj_pages,
                       stretch=("Item", "Source"))
         self.dj_up.full_names(self.app.tooltip)
@@ -120,7 +119,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
     def _build_pages(self):
         dj_right = ttk.Frame(self.dungeon_split)
         self.dungeon_split.add(dj_right, weight=3)
-        self.app.remember_split("dungeons", self.dungeon_split,
+        self.app.layout.remember_split("dungeons", self.dungeon_split,
                        lambda size: self.dungeon_split.sashpos(0, max(300, min(430, size // 3))))
         dj_head = tk.Frame(dj_right, bg=theme.BG)
         dj_head.pack(side="top", fill="x", padx=(8, 0))
@@ -130,7 +129,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.dj_sub = tk.Label(dj_head, bg=theme.BG, fg=theme.DIM, anchor="w", justify="left",
                           font=theme.font(0))
         self.dj_sub.pack(side="top", fill="x")
-        self.dj_band = tk.Canvas(dj_head, height=self.app.px(38), bg=theme.BG, highlightthickness=0)
+        self.dj_band = tk.Canvas(dj_head, height=self.app.layout.px(38), bg=theme.BG, highlightthickness=0)
         self.dj_band.pack(fill="x", padx=(0, 8))
         self.dj_pages = ttk.Notebook(dj_right)
         self.dj_pages.pack(side="top", fill="both", expand=True, padx=(6, 0), pady=(4, 0))
@@ -162,8 +161,8 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
                                  width=240, height=140)
         strategy_columns.add(strategy_chart, weight=3)
         self.strategy_map.pack(fill="both", expand=True)
-        self.app.floor_bar_controls(strategy_chart, self.strategy_map)
-        self.app.map_controls(strategy_chart, "instance", lambda: self.draw_map())
+        self.app.zones_tab.floor_bar_controls(strategy_chart, self.strategy_map)
+        self.app.zones_tab.map_controls(strategy_chart, "instance", lambda: self.draw_map())
         list_box = ttk.Frame(strategy_columns)
         strategy_columns.add(list_box, weight=2)
         self.boss_list = ttk.Treeview(list_box, columns=("number", "boss", "summary"), show="headings",
@@ -184,8 +183,8 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         card_box = ttk.Frame(self.strategy_split)
         self.strategy_split.add(card_box, weight=1)
 
-        self.boss_card = BossCard(card_box, self.card_changed, self.remember_role, self.app.rich_text,
-                             lambda: sorted(self.app.visible(), key=str.casefold), self.briefing_order)
+        self.boss_card = BossCard(card_box, self.card_changed, self.remember_role, self.app.panel.rich_text,
+                             lambda: sorted(self.app.who.visible(), key=str.casefold), self.briefing_order)
         self.boss_card.pack(fill="both", expand=True)
 
         self.run_notes = RunNotes(self.strategy_page.content, self.strategy_split, self.briefing_order, self.read_boss,
@@ -198,14 +197,14 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.dj_pages.add(self.dj_boss_page, text="Loot")
         dj_boss_split = ttk.PanedWindow(self.dj_boss_page, orient="horizontal")
         dj_boss_split.pack(fill="both", expand=True)
-        self.dj_boss_tab = self.app.Table("Bosses", ("#", "Boss", "Level"), (30, 190, 50), {"#", "Level"},
+        self.dj_boss_tab = self.app.layout.Table("Bosses", ("#", "Boss", "Level"), (30, 190, 50), {"#", "Level"},
                             parent=dj_boss_split, stretch=("Boss",))
         self.dj_boss_tab.full_names(self.app.tooltip)
         self.dj_boss_tab.footer.pack_forget()
         dj_boss_split.add(self.dj_boss_tab.frame, weight=1)
         self.dj_loot_box = ttk.Frame(dj_boss_split)
         dj_boss_split.add(self.dj_loot_box, weight=3)
-        self.app.remember_split("dungeon bosses", dj_boss_split,
+        self.app.layout.remember_split("dungeon bosses", dj_boss_split,
                        lambda size: dj_boss_split.sashpos(0, max(220, min(300, size // 3))))
         self.dj_portrait = tk.Label(self.dj_loot_box, bg=theme.PANEL, fg=theme.TEXT,
                                anchor="w", justify="left", compound="left", padx=6, pady=3,
@@ -220,7 +219,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
                         variable=self.dj_useful_only, command=lambda: self.show_boss()).pack(side="left")
         self.dj_loot_note = ttk.Label(dj_loot_bar, anchor="w", padding=(10, 0))
         self.dj_loot_note.pack(side="left", fill="x", expand=True)
-        self.dj_loot_tab = self.app.Table("Loot", ("Item", "Slot", "Upgrade for"), (200, 130, 220),
+        self.dj_loot_tab = self.app.layout.Table("Loot", ("Item", "Slot", "Upgrade for"), (200, 130, 220),
                             set(), parent=self.dj_loot_box, stretch=("Item", "Upgrade for"))
         self.dj_loot_tab.footer.pack_forget()
         self.dj_loot_tab.frame.pack(fill="both", expand=True)
@@ -233,7 +232,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.dj_pages.add(self.dj_quest_page, text="Quests")
         dj_quest_split = ttk.PanedWindow(self.dj_quest_page, orient="vertical")
         dj_quest_split.pack(fill="both", expand=True)
-        self.dj_quest_tab = self.app.Table("Dungeon quests", ("Quest", "Level", "Side", "Status"),
+        self.dj_quest_tab = self.app.layout.Table("Dungeon quests", ("Quest", "Level", "Side", "Status"),
                              (230, 55, 70, 220), {"Level"}, parent=dj_quest_split,
                              stretch=("Quest", "Status"))
         self.dj_quest_tab.full_names(self.app.tooltip)
@@ -241,7 +240,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         dj_quest_split.add(self.dj_quest_tab.frame, weight=2)
         dj_quest_box, self.dj_quest_text = self.dj_text(dj_quest_split)
         dj_quest_split.add(dj_quest_box, weight=3)
-        self.app.remember_split("dungeon quests", dj_quest_split)
+        self.app.layout.remember_split("dungeon quests", dj_quest_split)
 
     def _build_floor_picker(self):
         # Map
@@ -265,7 +264,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         ttk.Label(self.variant_bar, text="Route").pack(side="left")
         self.variant_pick = ttk.Combobox(self.variant_bar, state="readonly", width=26)
         self.variant_pick.pack(side="left")
-        self.app.bind_tip(self.variant_pick, ["Estimated routes use a reviewed order where available.",
+        self.app.tooltip.bind(self.variant_pick, ["Estimated routes use a reviewed order where available.",
                                 "Otherwise they follow list order and may double back."])
 
     def _build_map_tools(self):
@@ -306,8 +305,8 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
     def _build_map_help(self):
         self.dj_map = tk.Canvas(self.dj_map_page, bg=theme.PANEL, highlightthickness=0)
         self.dj_map.pack(side="top", fill="both", expand=True)
-        self.app.floor_bar_controls(self.dj_map_page, self.dj_map)
-        self.app.map_controls(self.dj_map_page, "instance", lambda: self.draw_map())
+        self.app.zones_tab.floor_bar_controls(self.dj_map_page, self.dj_map)
+        self.app.zones_tab.map_controls(self.dj_map_page, "instance", lambda: self.draw_map())
         self.dj_legend = tk.Label(self.dj_map_page, bg=theme.BG, fg=theme.TEXT, anchor="w",
                              justify="left", font=theme.font(0))
         self.dj_legend.pack(side="top", fill="x", padx=4, pady=(2, 2))
@@ -316,7 +315,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.strategy_floor.configure(textvariable=self.dj_floor)
         self.strategy_floor.bind("<<ComboboxSelected>>", lambda _: self.draw_map())
 
-        self.app.add_help(self.dungeon_frame, "Dungeons",
+        self.app.help.add(self.dungeon_frame, "Dungeons",
                  "Every dungeon, lowest first, with its recommended levels and how it fits: "
                  "green when the character is within them, yellow (\"can enter\") when they can "
                  "go in but are below them, grey when above them, red when too low to enter. "
@@ -326,11 +325,11 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
                  "time, nothing is copied); without it, AtlasLoot's drops and the quest data's "
                  "quests. Select a character from the roster. Overview previews three upgrades "
                  "and Upgrades lists all scored drops and rewards.")
-        self.app.add_help(self.dungeon_frame, "Upgrades",
+        self.app.help.add(self.dungeon_frame, "Upgrades",
                  "Every drop and quest reward in the dungeon that would be an upgrade, for the "
                  "selected character or everyone shown, scored as Find upgrades does. Sort by "
                  "any column; click a row for the item's details.")
-        self.app.add_help(self.dungeon_frame, "Loot",
+        self.app.help.add(self.dungeon_frame, "Loot",
                  "Each boss in the order the journal lists them, with its loot. Upgrade for "
                  "names the characters a drop would be an upgrade for, scored as Find "
                  "upgrades does (each one's role and stat weights), with the gain in points; "
@@ -339,11 +338,11 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
                  "The first time a dungeon is opened its drops are checked (item stats come "
                  "from the Wowhead cache, fetched if automatic downloads are on). Click a drop "
                  "for its details. Switch to Strategy to plan for the same boss.")
-        self.app.add_help(self.dungeon_frame, "Quests",
+        self.app.help.add(self.dungeon_frame, "Quests",
                  "The dungeon's quests, with where each is picked up and handed in. Status is "
                  "for the selected character or group. Choose a quest to see the journal lead-in, "
                  "Quest requirements, rewards and progress.")
-        self.app.add_help(self.dungeon_frame, "Map",
+        self.app.help.add(self.dungeon_frame, "Map",
                  "The Dungeon Journal's map of each floor: the entrance in green, bosses "
                  "numbered in red (rare spawns in grey), the ways between floors in yellow. "
                  "Default follows the journal's steps where available and estimates a path elsewhere. "
@@ -351,7 +350,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
                  "Select Default at any time to return to the suggested path. Import route and "
                  "Export route exchange a single named route across all its floors.")
         for tab in (self.dungeon_frame, self.raid_frame):
-            self.app.add_help(tab, "Strategy",
+            self.app.help.add(tab, "Strategy",
                      "Run notes shows The way through and Trash. Jump to Trash appears on long plans. "
                      "Choose a boss link for Learn, or Map & bosses for the route and cards. "
                      "Add run notes starts an empty plan. Edit notes changes an existing one. "
@@ -364,14 +363,14 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
                      "type. Export shares the active set and any selected personal main-map route. "
                      "Import offers to add a new set or replace one. Routes remain separate.")
 
-        self.app.add_help(self.raid_frame, "Raids",
+        self.app.help.add(self.raid_frame, "Raids",
                  "Forever's raids from the Dungeon Journal (Barrow Deeps, Hyjal Summit, "
                  "Onyxia's Lair), shown with the same pages as the Dungeons tab. Readiness "
                  "lists each character's level and, for Onyxia, whether the Drakefire Amulet "
                  "was seen worn, in the bags or in the bank. A short guide with its source is "
                  "shown where one has been reviewed. Raid loot appears only where AtlasLoot "
                  "has Forever raid loot.")
-        self.app.add_help(self.raid_frame, "Loot",
+        self.app.help.add(self.raid_frame, "Loot",
                  "Choose a boss for its drops and upgrade scores. Strategy keeps the same selection.")
 
     def _build_state(self):
@@ -466,26 +465,15 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.app.commands.add("large-map", "Large map", partial(self.open_instance_page, large=True),
                               aliases=("enlarge", "enlarge map", "floor map"))
 
-    def _build_publish(self):
-        # Interfaces used by the other pages.
-        self.app.EVERYONE = self.EVERYONE
-        self.app.can_enter = self.can_enter
-        self.app.dungeon_list = self.dungeon_list
-        self.app.reset_floor_source = self.reset_floor_source
-        self.app.stop_route_edit = lambda: self.dj_edit.set(False)
-        self.app.instance_owner = self.dj_who.get
-        self.app.loaded_journal = lambda: self.dungeon_state.get("journal")
-        self.app.faction_of = self.faction_of
-        self.app.flush_notes = self.flush_notes
-        self.app.note_entry = self.note_entry
-        self.app.notes = self.notes
-        self.app.open_dungeon_named = self.open_dungeon_named
-        self.app.open_prep = self.open_prep
-        self.app.rename_loot_rows = self.rename_loot_rows
-        self.app.save_notes_soon = self.save_notes_soon
-        self.app.sync_dungeon_scores = self.sync_dungeon_scores
-        self.app.the_journal = self.the_journal
-        self.app.upgrades_finished = self.dungeon_hook
+    def stop_route_edit(self):
+        self.dj_edit.set(False)
+
+    def instance_owner(self):
+        return self.dj_who.get()
+
+    def loaded_journal(self):
+        """The Dungeon Journal once it has been read, else None."""
+        return self.dungeon_state.get("journal")
 
     def reveal_boss(self, entry, boss):
         if self.picked_entry():
@@ -504,7 +492,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
     def reset_floor_source(self):
         j = self.dungeon_state.get("journal")
         if j:
-            self.app.apply_map_prefer(j)
+            self.app.zones_tab.apply_map_prefer(j)
             e = self.picked_entry()
             if e:
                 self.map_state["personal"] = None
@@ -521,7 +509,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         text.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         text.pack(side="left", fill="both", expand=True)
-        self.app.style_text(text)
+        self.app.panel.style_text(text)
         return box, text
 
     def card_changed(self, owner):
@@ -541,7 +529,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
 
     def remember_role(self, role):
         self.app.settings["strategy_role"] = role
-        self.app.persist_settings()
+        self.app.saving.persist_settings()
 
     def briefing_order(self):
         e = self.picked_entry()
@@ -634,7 +622,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
     def toggle_drawing(self):
         if self.dj_edit.get() and "route" not in maplayers.layers(self.app.settings, "instance"):
             maplayers.set_layer(self.app.settings, "instance", "route", True)
-            self.app.persist_settings()
+            self.app.saving.persist_settings()
         entry = self.picked_entry()
         if entry and self.dj_edit.get() and self.map_source(entry["name"]) == "own":
             own = self.route_entry(entry["name"])
@@ -697,7 +685,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.loot_search.clear()
         self.floor_visits.end()
         self.floor_photos.clear()
-        self.app.planner.pop("dungeon_quests", None)
+        self.app.gear_tab.planner.pop("dungeon_quests", None)
         self.dungeon_state["epoch"] = self.dungeon_state.get("epoch", 0) + 1
         self.dungeon_state["journal_tried"] = False
         self.dungeon_state.pop("named", None)
@@ -722,7 +710,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
             self.app.callbacks.after_idle(self.enlarge_floor, entry["name"])
 
     def open_entrance(self):
-        self.app.open_outdoor(instance=(self.picked_entry() or {}).get("name"), follow="instance")
+        self.app.zones_tab.open_outdoor(instance=(self.picked_entry() or {}).get("name"), follow="instance")
 
     def enlarge_floor(self, name):
         # The shared canvas may still contain the previous instance until mapped.
@@ -743,7 +731,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
         self.fill_dungeons(True)
 
     def choose_person(self, who):
-        self.dungeon_state["person_key"] = self.app.char_key(who)
+        self.dungeon_state["person_key"] = self.app.who.char_key(who)
 
     def page_of(self, name):
         return {"overview": self.dj_over_box, "upgrades": self.dj_up.frame, "loot": self.dj_boss_page,
