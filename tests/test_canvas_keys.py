@@ -1,5 +1,7 @@
 """The dungeon map and the bag pictures from the keyboard."""
+import time
 import unittest
+from types import SimpleNamespace
 
 from forever_ui.canvaskeys import RING, beside
 from tests import realistic
@@ -23,31 +25,43 @@ class BesideTests(unittest.TestCase):
 
 
 class WindowTests(unittest.TestCase):
-    def press(self, ui, canvas, *keys):
-        canvas.focus_force()
-        ui.app.root.update()
-        for key in keys:
-            canvas.event_generate(key)
+    ACTIONS = {"<Right>": "move", "<Left>": "move", "<Down>": "move", "<Return>": "press"}
+
+    def press(self, ui, keys, *names):
+        """What the keys do, called directly: Windows gives them only to the window in front, which on a computer in
+        use may be another one."""
+        keys.enter()
+        for name in names:
+            self.assertTrue(keys.canvas.bind(name), name)
+            getattr(keys, self.ACTIONS[name])(SimpleNamespace(keysym=name.strip("<>")))
             ui.app.root.update()
+
+    def wait(self, ui, ready):
+        end = time.monotonic() + 5
+        while not ready() and time.monotonic() < end:
+            ui.app.root.update()
+            time.sleep(.01)
+        self.assertTrue(ready())
 
     def test_bags(self):
         with realistic.window(self) as ui:
             bags = ui.bags
             ui.notebook.select(bags.bag_frame)
             ui.app.root.update()
-            self.press(ui, bags.inv_canvas)
+            self.press(ui, bags.slot_keys)
             self.assertTrue(bags.inv_canvas.find_withtag(RING))
-            self.press(ui, bags.inv_canvas, "<Right>")
+            self.press(ui, bags.slot_keys, "<Right>")
             self.assertIsNotNone(ui.app.tooltip.window)
             cells = [cell[0] for cell in bags.hit_cells.values()]
             bags.slot_keys.at = next(i for i, item in enumerate(cells) if item)
             item = cells[bags.slot_keys.at]
-            self.press(ui, bags.inv_canvas, "<Return>")
+            self.press(ui, bags.slot_keys, "<Return>")
             self.assertEqual(ui.details.nav["stack"][-1].key, ("item", item))
             bags.draw_inventory()
             self.assertTrue(bags.inv_canvas.find_withtag(RING))
-            self.press(ui, bags.bag_canvas, "<Down>", "<Down>", "<Return>")
+            self.press(ui, bags.row_keys, "<Down>", "<Down>", "<Return>")
             self.assertEqual(ui.who.picked(), ui.who.visible()[2])
+            bags.slot_keys.blur()
             self.assertFalse(bags.inv_canvas.find_withtag(RING))
 
     def test_dungeon_map(self):
@@ -58,13 +72,13 @@ class WindowTests(unittest.TestCase):
             for page, canvas in ((tab.routes.dj_map_page, tab.routes.dj_map),
                                  (tab.strategy.strategy_page, tab.strategy.strategy_map)):
                 tab.dj_pages.select(page)
-                ui.app.root.update()
+                self.wait(ui, canvas.winfo_ismapped)        # nothing is drawn on a page not yet on screen
                 tab.routes.draw_map()
                 first = min(canvas.bosses_drawn, key=lambda boss: boss[0])
-                self.press(ui, canvas)
+                self.press(ui, canvas.keys)
                 self.assertTrue(canvas.find_withtag(RING))
                 tab.dungeon_state["boss"] = None
-                self.press(ui, canvas, "<Left>", "<Return>")
+                self.press(ui, canvas.keys, "<Left>", "<Return>")
                 self.assertIn(tab.dungeon_state["boss"], tab.routes.map_state["markers"], first)
 
 
