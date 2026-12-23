@@ -10,7 +10,7 @@ import macos
 APP_NAME = "Forever Alt Status"
 APP_USER_MODEL_ID = "ForeverAltStatus.Window"  # also passed to Inno Setup at build time
 SOURCE_APP_USER_MODEL_ID = APP_USER_MODEL_ID + ".Source"
-VERSION = "1.82.1"
+VERSION = "1.82.2"
 REPO = "aaronduncan73/forever-altstatus"     # on GitHub: Help > Check for updates
 
 # ---- palette ---------------------------------------------------------------
@@ -244,6 +244,13 @@ def money(copper):
     return "%dc" % c
 
 
+def _start(root):
+    """Fonts belong to one window. The window opened next, for another account say, makes its own."""
+    if _ROOT != [root]:
+        _FONTS.clear()
+        _ROOT[:] = [root]
+
+
 def apply(root, size=None):
     """Put the theme on the whole application. Call once, right after Tk()."""
     global FAMILY, SIZE
@@ -263,7 +270,7 @@ def apply(root, size=None):
             tkfont.nametofont(named).configure(family=FAMILY, size=macos.points(SIZE))
         except TclError:
             pass                              # this system has no such font
-    _ROOT[:] = [root]
+    _start(root)
 
     root.configure(bg=BG)
     # Plain Tk widgets (lists, text areas, menus, canvases, windows).

@@ -353,6 +353,7 @@ class MainWindow:
         self.app.settings.update(ownfiles.load_settings())
         if not accountchoice.sv_usable(self.app.settings.get("sv_path")):    # the game is elsewhere on this computer
             self.app.settings["sv_path"] = self.app.sv_dir
+            ownfiles.save_settings(self.app.settings)
         # The old copy passed the exit guard before import. Do not flush
         # its settings or notes a second time over the imported files.
         choice = accounts.restored(self.app.settings, self.app.settings.get("sv_path") or self.app.sv_dir)

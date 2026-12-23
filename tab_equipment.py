@@ -577,7 +577,7 @@ class EquipmentTab(GearComparison, GearResults):
             m.add_separator()
             m.add_command(label="Hide character pictures",
                           command=lambda: (self.portrait_var.set(False), self.toggle_portraits()))
-            m.tk_popup(event.x_root, event.y_root)
+            widgets.show_menu(m, event.x_root, event.y_root)
         label.bind("<Button-3>", menu)
         label.bind("<Button-2>", menu)
         return label

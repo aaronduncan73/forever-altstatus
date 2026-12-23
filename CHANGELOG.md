@@ -23,6 +23,12 @@
 - The Read Me is short now: installing, the addons and what each tab is for. The details moved to pages of their own in
   `docs`, linked from it.
 
+## 1.82.2
+
+- Mac: bringing settings from another copy, or changing account or WoW folder, no longer ends with "The window could not
+  open". The app opens again by itself, as it does on Windows.
+- Text keeps its font and size when the app opens again for another account or folder.
+
 ## 1.82.1
 
 - Trainers: the app no longer sends a character to a trainer who will turn them away. An Artisan trainer has nothing
