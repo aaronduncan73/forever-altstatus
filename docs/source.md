@@ -59,7 +59,8 @@ source, and each [release](https://github.com/aaronduncan73/forever-altstatus/re
 builds them.
 
 - Tests: `py -m unittest discover tests` checks the file readers against small made-up
-  saved files in `tests\sample-sv`.
+  saved files in `tests\sample-sv`. `py tools\run_tests.py --part 1/3` runs one part of them, which is how
+  the release build shares them between machines.
 - The Windows download is built by `.github\workflows\release.yml` with PyInstaller
   (`.github\ForeverAltStatus.spec`: both .exe files share one `_internal` folder) each
   time a version tag (such as `v1.7.0`) is pushed. The same workflow builds the Mac app and
@@ -80,7 +81,8 @@ builds them.
 | `altdata.py` | Reads every addon's saved file for the window (no tkinter, so it can be tested). |
 | `errlog.py` | Writes the problems the window works around to `altstatus-error.log`. |
 | `tests\` | Tests, with made-up sample saved files. |
-| `.github\workflows\release.yml` | Builds the Windows .exe and the Mac app for each release. |
+| `.github\workflows\release.yml` | Builds the Windows .exe and the Mac app for each release, once every test has passed on both. |
+| `.github\workflows\mac-silicon.yml` | Tries the finished Mac app on Apple silicon, when GitHub has a machine free. |
 | `folders.py`, `macos.py` | Where the program and your files are, and what the window does differently on a Mac. `README-mac.md` is the Mac download's Read Me. |
 | `README-windows.md`, `.github\readme_pdf.py` | The Read Me for the .exe download, and the script that turns it into `Read Me.pdf`. |
 | `theme.py` | The window's look: a dark, WoW-style palette with the game's gold, quality and class colours, fonts and widget styles. Restyle the app here. |

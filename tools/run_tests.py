@@ -12,9 +12,9 @@ import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-# Seconds the slow files take on one machine, to share them out evenly. A file that isn't here counts as 1.
-SECONDS = {"test_click_through": 33, "test_screens": 29, "test_whats_this": 17, "test_help": 16, "test_tab_links": 12,
-           "test_item_links": 10, "test_commands": 7, "test_map_visits": 6, "test_character_picker": 5,
+# Roughly how long the slow files take, to share them out evenly: seconds, with more for those a Mac is slow at. A file that isn't here counts as 1.
+SECONDS = {"test_click_through": 33, "test_screens": 29, "test_whats_this": 32, "test_help": 38, "test_tab_links": 12,
+           "test_item_links": 10, "test_commands": 11, "test_map_visits": 6, "test_character_picker": 5,
            "test_accounts": 4, "test_own_check": 4, "test_app_services": 4, "test_architecture": 4,
            "test_panel_refresh": 4, "test_safe_saving": 3, "test_preferred": 3, "test_canvas_keys": 3,
            "test_quest_visit": 3, "test_maplayers": 3, "test_network": 3}
