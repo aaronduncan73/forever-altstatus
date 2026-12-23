@@ -1,0 +1,37 @@
+# Tries the Mac app of a finished Windows/Mac release on an Apple silicon machine. GitHub often has
+# none free and then cancels this, so it is a run of its own: it says nothing about the release.
+name: Try the Mac app on Apple silicon
+
+on:
+  workflow_run:
+    workflows: ["Windows/Mac release"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The number of the Windows/Mac release run whose app to try
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  try:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: ForeverAltStatus-Mac
+          run-id: ${{ inputs.run || github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+      - run: |
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/image" ForeverAltStatus-Mac.dmg
+          mkdir dist
+          cp -R "$RUNNER_TEMP/image/Forever Alt Status.app" dist/
+          python3 tools/smoke_package.py
