@@ -9,6 +9,7 @@ from altdata import DOLL_BG, QUALITY, money
 from forever_altstatus.saved.mail import MAIL_WARN_DAYS, inventory_worth, mail_cells, mail_time, slots_worth
 from tkinter import ttk
 import weblinks
+import widgets
 
 try:
     import wowhead
@@ -426,7 +427,7 @@ class BagsTab:
             m.add_command(label="Show in Market", command=lambda: self.app.item_links.market(item_id))
         m.add_command(label="Open on Wowhead", command=lambda: self.app.panel.open_link(
             ("url", weblinks.WOWHEAD_ITEM_PAGE % item_id)))
-        m.tk_popup(event.x_root, event.y_root)
+        widgets.show_menu(m, event.x_root, event.y_root)
 
     def cell_event(self, event, action):
         current = self.inv_canvas.find_withtag("current")

@@ -461,8 +461,7 @@ class Table:
                     menu.add_separator()
                 else:
                     menu.add_command(label=entry[0], command=entry[1])
-            menu.tk_popup(event.x_root, event.y_root)
-            menu.grab_release()
+            show_menu(menu, event.x_root, event.y_root)
         self.tree.bind("<Button-3>", popup, add="+")
         self.tree.bind("<Button-2>", popup, add="+")      # macOS right button
 
@@ -485,6 +484,28 @@ class Table:
         values = [str(self.tree.set(iid, c)) for c in columns]
         self.tree.clipboard_clear()
         self.tree.clipboard_append("\t".join(values))
+
+
+def show_menu(menu, x, y):
+    """Open a menu there. A Mac waits here until the menu's command has finished, and that
+    may have closed the window. -> whether the window is still open"""
+    try:
+        try:
+            menu.tk_popup(x, y)
+        finally:
+            menu.grab_release()
+    except tk.TclError:
+        if is_open(menu):
+            raise
+        return False
+    return True
+
+
+def is_open(widget):
+    try:
+        return bool(widget.winfo_exists())
+    except tk.TclError:                       # the whole window has gone
+        return False
 
 
 class MenuBar(tk.Frame):
@@ -525,10 +546,7 @@ class MenuBar(tk.Frame):
         self.open_menu = menu
         button.configure(bg=theme.SELECT)
         x, y = button.winfo_rootx(), button.winfo_rooty() + button.winfo_height()
-        try:
-            menu.tk_popup(x, y)
-        finally:
-            menu.grab_release()
+        if show_menu(menu, x, y):
             self._closed(button, menu)
 
 
