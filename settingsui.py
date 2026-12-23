@@ -156,7 +156,7 @@ class SettingsWindow:
              account_show_var, toggle_show_account)
         section("Internet")
         self.app.internet.section(body, tick, wowhead, armory)
-        self._tooltip_settings(section, tick)
+        self._tooltip_settings(section, tick, body)
         section("Market tab")
         ttk.Label(body, text="Above vendor price shows items whose auction price is:",
                   padding=(0, 6, 0, 2)).pack(anchor="w")
@@ -213,7 +213,7 @@ class SettingsWindow:
         self.keep_on_screen(win)
         win.focus_set()
 
-    def _tooltip_settings(self, section, tick):
+    def _tooltip_settings(self, section, tick, body):
         section("Tooltips")
         button_tips = tk.BooleanVar(value=self.app.tooltip.controls)
 
@@ -223,6 +223,7 @@ class SettingsWindow:
         tick("Say what a button does when the mouse is over it", button_tips, toggle_button_tips)
         tick("Show details over the Market tab's Item, Profession and How to learn columns",
              self.app.market_tab.market_tips_var, self.toggle_market_tips)
+        ttk.Button(body, text="Show the line about each tab again", command=self.app.tab_notes.bring_back).pack(anchor="w", pady=4)
 
     def keep_on_screen(self, win):
         """Move a tall window up so its last row can be reached."""

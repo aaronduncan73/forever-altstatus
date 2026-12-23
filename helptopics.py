@@ -174,7 +174,22 @@ TOPICS = {
             ("Search the challenges", "show", "legacy.legacy_page.find", "By name.")))},
 }
 
-KEYS = (("F1", "open or close this help"), ("Ctrl+K", "search everything"), ("Ctrl+1 to 9", "switch tabs"),
+# One line at the top of each tab until it is closed, and what "What's this?" says about the tab.
+VISITS = {
+    "Characters": "All your characters as they last logged out, with what needs attention.",
+    "Equipment": "What a character wears, and where to find something better.",
+    "Zones": "Where a character should quest next, by the XP and upgrades each zone still has.",
+    "Dungeons": "Which dungeon to run and whether it beats questing, with loot, boss notes, quests and maps.",
+    "Raids": "The same for raids: who is ready, what drops, how to fight each boss and what to prepare.",
+    "Professions": "Every character's professions and recipes, and the cheapest way to level one.",
+    "Reputation & skills": "Everyone's standing with each faction, and their weapon skills.",
+    "Bags & Mail": "What each character carries, banks and has in the mail, and what is about to expire.",
+    "Items": "Every item on every character in one list, with what it is worth.",
+    "Market": "What to craft, sell or buy, from your own auction house scans.",
+    "Legacy": "The account's Legacy challenges, and which give points soonest.",
+}
+
+KEYS = (("F1", "open or close this help"), ("Shift+F1", "ask what something is"), ("Ctrl+K", "search everything"), ("Ctrl+1 to 9", "switch tabs"),
         ("Alt+Left", "go back in this panel"), ("Escape", "close this panel"), ("F5", "read the saved files again"),
         ("Ctrl+F", "search items"), ("Ctrl+C", "copy the selected rows"))
 
@@ -183,3 +198,17 @@ def find(tab, page=""):
     """The topic for a page. The first page answers for one without its own, such as before anything is picked."""
     pages = TOPICS[tab]
     return pages.get(page) or next(iter(pages.values()))
+
+
+def tasks():
+    """Every task once, in the order of the tabs: [(tab, page, task)]."""
+    seen, out = set(), []
+    for tab, pages in TOPICS.items():
+        for page, topic in pages.items():
+            for task in topic.tasks:
+                same = task[0], task[2] if tab == "Raids" else (tab, task[2])
+                if same in seen or tab == "Raids" and any(t[2][2] == task[2] for t in out if t[0] == "Dungeons"):
+                    continue            # Raids repeats what Dungeons has
+                seen.add(same)
+                out.append((tab, page, task))
+    return out

@@ -33,8 +33,7 @@ class LegacyPage(ttk.Frame):
         ttk.Label(filters, text="Find").pack(side="left")
         ttk.Checkbutton(filters, text="Hide done", variable=self.hide).pack(side="right", padx=5)
         self.only = ttk.Checkbutton(filters, text="Show unlisted", variable=self.show_unlisted)
-        ttk.Combobox(filters, textvariable=self.kind, state="readonly", width=23,
-                     values=("All kinds", *legacy.GROUPS)).pack(side="right", padx=5)
+        self.pick_kind(filters)
         self.find = ttk.Entry(filters, textvariable=self.search, width=8)
         self.find.pack(side="left", padx=6, fill="x", expand=True)
         self.split = ttk.Panedwindow(self, orient="horizontal")
@@ -99,6 +98,11 @@ class LegacyPage(ttk.Frame):
         self.targets = {}
         for var in (self.search, self.kind, self.hide, self.show_unlisted, self.character):
             var.trace_add("write", self.redraw)
+
+    def pick_kind(self, filters):
+        self.kind_box = ttk.Combobox(filters, textvariable=self.kind, state="readonly", width=23,
+                                     values=("All kinds", *legacy.GROUPS))
+        self.kind_box.pack(side="right", padx=5)
 
     def load(self, rows, state, source, people=()):
         self.rows = {str(row.id): row for row in rows}

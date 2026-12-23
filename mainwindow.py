@@ -23,7 +23,9 @@ import tabpark
 from altdata import load_all, newest_logout
 from details import quest_record
 from characterchoice import CharacterChoice
+from askabout import AskAbout
 from helppanel import HelpPanel
+from tabnotes import TabNotes
 from saving import Saving
 from windowlayout import WindowLayout
 
@@ -100,6 +102,7 @@ class MainWindow:
         self.status.bind("<Leave>", tooltip.hide)
 
         self.help = HelpPanel(self.app, self)
+        self.ask = AskAbout(self.app, self)
         help_button = ttk.Button(self.toolbar, text="?  Help", width=0, command=self.help.toggle)
         help_button.pack(side="right", padx=(0, 10))
 
@@ -152,6 +155,7 @@ class MainWindow:
                     self.reputation, self.bags, self.items, self.market, self.legacy):
             tab.bind_navigation(nav)
         self.help.follow()
+        self.app.tab_notes = TabNotes(self.app, self.notebook)
         self.who.build_picker()
 
     def _build_data_menu(self):
@@ -220,7 +224,7 @@ class MainWindow:
 
     def _build_help_menu(self):
         import helpui
-        self.help_menu, self.open_setup_check = helpui.build(self.app, self.notebook, self.help.toggle)
+        self.help_menu, self.open_setup_check = helpui.build(self.app, self.notebook, self.help.toggle, self.ask.start)
 
         import artworkui
         artworkui.build(self.app, self.notebook)

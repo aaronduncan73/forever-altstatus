@@ -195,17 +195,17 @@ class ProfessionsTab:
         ttk.Label(plan_bar, textvariable=self.plan_who, font=theme.font(0, True), foreground=theme.GOLD).pack(side="left")
         ttk.Label(plan_bar, text="in", padding=(4, 6)).pack(side="left")
         self.plan_prof = tk.StringVar()
-        plan_prof_box = ttk.Combobox(
+        self.plan_prof_box = ttk.Combobox(
             plan_bar, textvariable=self.plan_prof, state="readonly", width=16,
             values=[profplan.R.ROUTES[k]["name"] for k in sorted(profplan.R.ROUTES)])
-        plan_prof_box.pack(side="left", padx=4)
+        self.plan_prof_box.pack(side="left", padx=4)
         self.show_plan = ttk.Button(plan_bar, text="Show plan", style="Accent.TButton", command=lambda: self.open_plan())
         self.show_plan.pack(side="left", padx=8)
         self.plan_notice = ttk.Label(plan_bar, anchor="w", justify="left")
         self.plan_notice.pack(side="left", fill="x", expand=True)
         self.plan_notice.bind("<Configure>", lambda e: self.plan_notice.configure(wraplength=max(100, e.width - 8)))
 
-        plan_prof_box.bind("<<ComboboxSelected>>", lambda e: self.select_route(self.plan_prof.get()))
+        self.plan_prof_box.bind("<<ComboboxSelected>>", lambda e: self.select_route(self.plan_prof.get()))
 
         self.migrate_saved()
         self.plan_data = {"data": self.load_plan_data()}

@@ -36,7 +36,7 @@ class SearchBar:
         search_label.pack(side="left")
         self.search_entry.pack(side="left", fill="x", expand=True)
         for control in (search_label, self.search_entry):
-            self.app.tooltip.bind(control, ["Search commands, characters, items, quests, recipes, dungeons and raids (Ctrl+K)"])
+            self.app.tooltip.bind(control, ["Search help, commands, characters, items, quests, recipes, dungeons and raids (Ctrl+K)"])
         self.search_state = {"quests": None}
 
     def _build_actions(self):
@@ -97,7 +97,7 @@ class SearchBar:
             parts.append(("\n", ""))
         if not query.strip():
             parts.append(("Type a name or ID in the search box and press Enter: items, "
-                          "quests, recipes (by name or spell ID), dungeons, raids, characters and commands. "
+                          "quests, recipes (by name or spell ID), dungeons, raids, characters, commands and help. "
                           "Open an item to pin it as a goal for a character.\n", "dim"))
             self.app.panel.rich_text(text, parts)
             return
@@ -116,6 +116,8 @@ class SearchBar:
 
         section("Commands", self.app.commands.matches(query),
                 lambda r: [(r[1], "", ("call", partial(self.app.commands.run, r[0])))])
+        tasks, buttons = self.app.help.matches(query)
+        section("Help", tasks, lambda r: [(r[0], "", ("call", r[2])), ("\n" + r[1], "directions")])
         section("Characters", finder.rank(query, [(n, n) for n in self.app.by_name], 10),
                 lambda r: [(r[1], "", ("char", r[0])),
                            ("  level %d %s" % (self.app.by_name[r[0]]["level"],
@@ -147,6 +149,7 @@ class SearchBar:
         dungeons.extend((name, name) for name in raids)
         section("Dungeons", finder.rank(query, dungeons, 10),
                 lambda r: [(r[1], "", ("call", partial(self.app.links.open_dungeon, r[0], r[0] in raids)))])
+        section("Buttons", buttons, lambda r: [(r[0], ""), ("\n" + r[1], "directions")])
         if not found_any:
             parts.append(("Nothing found for '%s'.\n" % query.strip(), "dim"))
         self.app.panel.rich_text(text, parts)

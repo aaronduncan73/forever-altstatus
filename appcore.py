@@ -40,6 +40,7 @@ if TYPE_CHECKING:
     from tab_reputation import ReputationTab
     from tab_zones import ZonesTab
     from tablinks import TabLinks
+    from tabnotes import TabNotes
     from widgets import MenuBar, Tooltip, UpdateBar
     from windowlayout import WindowLayout
 
@@ -70,6 +71,7 @@ class App:
     item_links: ItemLinks
     item_refresh: ItemRefresh
     help: HelpPanel
+    tab_notes: TabNotes
     tooltip: Tooltip
     update_bar: UpdateBar
     toolbar: Frame

@@ -31,7 +31,8 @@ class DungeonIndex:
         self.index_label = ttk.Label(dj_index, text="Find a dungeon")
         self.index_label.pack(anchor="w")
         self.dj_search = tk.StringVar()
-        ttk.Entry(dj_index, textvariable=self.dj_search).pack(fill="x")
+        self.search_box = ttk.Entry(dj_index, textvariable=self.dj_search)
+        self.search_box.pack(fill="x")
         self.level_filter = ttk.Checkbutton(dj_index, text="In range or can enter",
                         variable=self.dungeon_only, command=self.filter_dungeons)
         self.level_filter.pack(anchor="w")

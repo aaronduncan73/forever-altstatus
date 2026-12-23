@@ -5,7 +5,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 # Lower these when a name goes. A new screen is one service, not a handful of loose names.
-MOST_NAMES = 88
+MOST_NAMES = 89
 MOST_FOR_A_SCREEN = 34
 
 
@@ -83,7 +83,7 @@ class Services(unittest.TestCase):
                 if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
                 and ast.unparse(node.value).endswith("(self)")}
         parts = {name: self.members(kind) for name, kind in made.items()}
-        self.assertEqual(len(parts), 6)
+        self.assertEqual(len(parts), 7)
         missing = set()
         for path, tree in self.files:
             inside = path.name.startswith("dungeon") or path.name in ("floorrender.py", "tab_dungeons.py")

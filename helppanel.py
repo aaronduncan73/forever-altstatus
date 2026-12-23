@@ -4,8 +4,10 @@ from operator import attrgetter
 import tkinter as tk
 from tkinter import ttk
 
+import buttontips
 import helptopics
 import panelpages
+import search as finder
 import theme
 import widgets
 
@@ -139,6 +141,8 @@ class HelpPanel:
             for section, paragraph in sorted(parts, key=lambda part: part[0] != self.shown[1]):     # this page first
                 text.insert("end", (section or self.shown[0]) + "\n", "sub")
                 text.insert("end", paragraph + "\n", "help")
+        text.insert("end", "\nNot sure what something is?\n", "sub")
+        button("What's this?", self.window.ask.start)
         text.insert("end", "\nKeys\n", "sub")
         for key, what in helptopics.KEYS:
             text.insert("end", "%s\t%s\n" % (key, what), "help_key")
@@ -153,6 +157,32 @@ class HelpPanel:
         text.update_idletasks()
         text.yview_moveto(top)
         self.more_button.focus_set()
+
+    # ---- From Search -------------------------------------------------------------
+    def matches(self, query):
+        """What Search says under Help: [(label, note, action)]."""
+        tasks = helptopics.tasks()
+        entries = [(i, task[0]) for i, (_tab, _page, task) in enumerate(tasks)]
+        found = finder.rank(query, entries, 8)
+        found += [r for r in finder.rank(query, [(i, "%s %s %s %s" % (tab, page, task[0], task[3]))
+                                                 for i, (tab, page, task) in enumerate(tasks)], 8)
+                  if r[0] not in {f[0] for f in found}]
+        out = []
+        for i, _text in found[:8]:
+            tab, page, (label, kind, target, note) = tasks[i]
+            place = tab if not page else "%s › %s" % (tab, page)
+            out.append((label, "%s. %s" % (place, note), partial(self.do_there, tab, page, kind, target, note)))
+        labels = {label for label, _note, _action in out}
+        said = finder.rank(query, [(name, name) for name in buttontips.TIPS if name not in labels], 10)
+        return out, [(name, buttontips.TIPS[name]) for name, _text in said]
+
+    def do_there(self, tab, page, kind, target, note):
+        """Go to the page a task belongs to, then do it."""
+        self.app.commands.run("tab:" + tab)
+        if page:
+            self.run("view" if tab == "Market" else "page", page)
+        self.app.root.update_idletasks()
+        self.app.callbacks.after(60, partial(self.run, kind, target, note), name="help-from-search")
 
     # ---- Doing it ----------------------------------------------------------------
     def run(self, kind, target, note=""):

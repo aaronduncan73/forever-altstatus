@@ -14,6 +14,10 @@
 - Dungeon maps: the suggested routes for Alcaz Prison and Blackrock Depths follow the corridors instead of cutting
   through rock and lava. On the Atlas map of Blackrock Depths the route now starts with Overmaster Pyron, takes
   Ambassador Flamelash before Panzor, and ends at the Emperor.
+- Help is easier to find. **What's this?** (Shift+F1, or Help > What's this?) turns the pointer into a question: click a
+  button, a list, a column heading or a symbol and the app explains it without pressing it. **Search** (Ctrl+K) now also
+  finds the help topics and buttons, and takes you to them. Each tab says once, in one line, what it is for; close the
+  line and it stays closed. Settings can show them all again.
 
 ## 1.82.1
 

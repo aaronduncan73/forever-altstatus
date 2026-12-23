@@ -155,6 +155,9 @@ TIPS = {
     # Help and Settings
     "More about this tab": "Show the longer description of this tab.",
     "Less about this tab": "Hide the longer description.",
+    "What's this?": "Then click any button, column or symbol to see what it is (Shift+F1).",
+    "Got it": "Close this line for good. View > Settings brings it back.",
+    "Show the line about each tab again": "Bring back the lines you closed at the top of the tabs.",
     "Open Setup check": "See which addons and files were found, and what each one adds.",
     "Clear all": "Clear every choice on this page.",
     "Clear old versions": "Delete map pictures left from older versions of the game or other languages.",

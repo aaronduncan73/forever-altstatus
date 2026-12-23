@@ -539,6 +539,7 @@ class Tooltip:
         self.root = root
         self.window = None
         self.controls = True        # whether buttons and other controls show theirs
+        self.quiet = False          # "What's this?" has an answer on screen
         self.own = set()            # the widgets with a tooltip of their own
 
     def hide(self, _event=None):
@@ -549,7 +550,7 @@ class Tooltip:
     def show(self, event, lines, colour=None, wrap=0):
         """`wrap` is the longest a line may be, in pixels at text size 9."""
         self.hide()
-        if not lines:
+        if not lines or self.quiet:
             return
         window = tk.Toplevel(self.root)
         window.overrideredirect(True)

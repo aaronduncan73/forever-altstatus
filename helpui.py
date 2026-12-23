@@ -25,8 +25,8 @@ import ownfiles
 class HelpMenu:
     """Own the controls and callbacks for one window instance."""
 
-    def __init__(self, app, notebook, toggle_page):
-        self.app, self.toggle_page = app, toggle_page
+    def __init__(self, app, notebook, toggle_page, ask):
+        self.app, self.toggle_page, self.ask = app, toggle_page, ask
         self.notebook = notebook
 
     def build(self):
@@ -52,6 +52,8 @@ class HelpMenu:
 
         self.app.commands.menu(self.help_menu, "help", label="Help for this page", accelerator="F1", keys=("<F1>",),
                                aliases=("how", "what can i do"), command=self.toggle_page)
+        self.app.commands.menu(self.help_menu, "whats-this", label="What's this?", accelerator="Shift+F1",
+                               keys=("<Shift-F1>",), aliases=("ask", "point"), command=self.ask)
         self.help_menu.add_separator()
         self.app.commands.menu(self.help_menu, "update", label="Check for updates", command=self.check_updates)
         self.app.commands.menu(self.help_menu, "download", label="Open the download page", command=self.open_repo)
@@ -478,5 +480,5 @@ class HelpMenu:
             text.insert("end", "    %s: %s\n" % (name, "; ".join(parts)), "dim")
 
 
-def build(app, notebook, toggle_page):
-    return HelpMenu(app, notebook, toggle_page).build()
+def build(app, notebook, toggle_page, ask):
+    return HelpMenu(app, notebook, toggle_page, ask).build()
