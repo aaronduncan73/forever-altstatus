@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.82.0
 
 - Choose a character once, with the new picker at the top of the window. Every tab follows it, so the separate
   lists on Equipment, Zones, Dungeons, Raids, Professions and Reputation are gone and their tables have more room.

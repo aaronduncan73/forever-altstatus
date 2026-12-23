@@ -10,7 +10,7 @@ import macos
 APP_NAME = "Forever Alt Status"
 APP_USER_MODEL_ID = "ForeverAltStatus.Window"  # also passed to Inno Setup at build time
 SOURCE_APP_USER_MODEL_ID = APP_USER_MODEL_ID + ".Source"
-VERSION = "1.81.0"
+VERSION = "1.82.0"
 REPO = "aaronduncan73/forever-altstatus"     # on GitHub: Help > Check for updates
 
 # ---- palette ---------------------------------------------------------------
