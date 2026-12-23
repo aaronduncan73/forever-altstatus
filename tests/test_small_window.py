@@ -1,0 +1,85 @@
+"""Dividers keep their share of the window, lists keep a few rows, and Alerts stays in view."""
+from types import SimpleNamespace
+import tkinter as tk
+from tkinter import ttk
+import unittest
+from unittest.mock import patch
+
+import tab_characters
+import theme
+import widgets
+import windowlayout
+from windowlayout import WindowLayout
+
+
+class Dividers(unittest.TestCase):
+    def setUp(self):
+        try:
+            self.root = tk.Tk()
+        except tk.TclError:
+            self.skipTest("Needs a Tk display")
+        for change in (patch.multiple(theme, _ROOT=[], _FONTS={}),):
+            change.start()
+            self.addCleanup(change.stop)
+        self.addCleanup(self.root.destroy)
+        theme.apply(self.root)
+
+    def split(self, height, window=None):
+        self.root.geometry("900x%d+0+0" % height)
+        app = SimpleNamespace(root=self.root, callbacks=self.root, settings={"window": window} if window else {})
+        with patch.object(WindowLayout, "fit_tabs"):
+            layout = WindowLayout(app, None)
+        layout.main_split.pack_forget()
+        pane = ttk.PanedWindow(self.root, orient="vertical")
+        tables = [widgets.Table(None, "", ("Name",), (100,), set(), parent=pane) for _ in range(2)]
+        for table in tables:
+            pane.add(table.frame, weight=1)
+        layout.remember_split("zones", pane)
+        pane.pack(fill="both", expand=True)
+        self.settle()
+        return layout, pane, tables
+
+    def settle(self):
+        for _ in range(4):
+            done = tk.BooleanVar(self.root)
+            self.root.after(60, done.set, True)
+            self.root.wait_variable(done)
+            self.root.update()
+
+    def test_the_share_is_kept_and_a_list_keeps_its_rows(self):
+        layout, pane, tables = self.split(1000, {"shares": {"zones": [.8]}})
+        self.assertAlmostEqual(pane.sashpos(0) / pane.winfo_height(), .8, delta=.01)
+        self.root.geometry("900x500")
+        self.settle()
+        rows = (tables[1].tree.winfo_height() - theme.row_height()) / theme.row_height()
+        self.assertGreater(rows, windowlayout.ROWS_KEPT - 1)
+        self.assertEqual(layout.sash_shares(), {"zones": [.8]})         # the small window doesn't change it
+        self.root.geometry("900x1000")
+        self.settle()
+        self.assertAlmostEqual(pane.sashpos(0) / pane.winfo_height(), .8, delta=.01)
+
+    def test_distances_from_before_are_read_with_the_window_they_were_for(self):
+        old = {"geometry": "1854x1200+0+0", "sashes": {"zones": [600], "market": [400]}}
+        layout, pane, _tables = self.split(600, old)
+        self.assertAlmostEqual(pane.sashpos(0) / pane.winfo_height(), .5, delta=.02)
+        saved = dict(old, geometry="900x600+0+0")
+        layout.save_into(saved)
+        self.assertEqual(saved["sashes"], {"market": [400]})            # that tab was never opened
+        self.assertEqual(saved["sash_window"], "1854x1200+0+0")
+        self.assertEqual(list(saved["shares"]), ["zones"])
+
+    def test_damaged_settings_are_left_out(self):
+        layout, _pane, _tables = self.split(600, {"shares": {"zones": ["x"], "market": 5, "bags": [7]}, "sashes": []})
+        self.assertEqual(list(layout.shares), [])
+
+
+class Columns(unittest.TestCase):
+    def test_alerts_outlast_the_less_useful_columns(self):
+        floors = {name: 100 for name in ("Character", "Race", "XP", "Played", "Full in", "To level", "Offline", "Alerts")}
+        self.assertEqual(tab_characters.narrow_hides(floors, (), 800), set())
+        self.assertEqual(tab_characters.narrow_hides(floors, (), 650), {"Race", "Full in"})
+        self.assertEqual(tab_characters.narrow_hides(floors, (), 50), set(tab_characters.COMPACT_HIDES))
+
+
+if __name__ == "__main__":
+    unittest.main()

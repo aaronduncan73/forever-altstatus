@@ -274,7 +274,7 @@ class EquipmentTab(GearComparison, GearResults):
                          lambda _e=None: self.picked_character() and self.show_upgrades(self.picked_character()))
         self.ahead_pick.configure(command=self.on_slot_or_levels)
         self.ahead_pick.bind("<Return>", self.on_slot_or_levels)
-        self.upgrade_button.configure(command=lambda: self.find_upgrades())
+        self.upgrade_button.configure(command=self.press_find)
 
         self.app.snapshot.on_reset(self.reset_planner)
         self.app.snapshot.register_cache(self.planner["results"])
@@ -580,6 +580,7 @@ class EquipmentTab(GearComparison, GearResults):
     def upgrade_selection(self, who):
         request = self.upgrades.owner
         if request and request.who != who:
+            self.tried.discard((request.who, request.role, request.ahead))     # it never got its answer
             self.upgrades.clear()
             self.app.callbacks.cancel("zone-upgrades")
             self.upgrade_button.state(["!disabled"])
@@ -674,8 +675,8 @@ class EquipmentTab(GearComparison, GearResults):
         self._draw_portrait(picture, name, make_room, row)
 
     def fill_equipment(self):
-        self.upgrade_selection(self.app.who.current_character())
         who = self.app.who.picked()
+        self.upgrade_selection(who)
         if who:
             self.show_character(who)
         else:

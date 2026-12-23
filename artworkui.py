@@ -159,7 +159,7 @@ class ArtworkLoader:
                     refresh()
                 return
             if err is not None:
-                self.app.say("Wowhead fetch failed (offline?).", [str(err)])
+                self.app.say("Couldn't fetch item details from Wowhead.", [str(err)])
                 self.app.professions_tab.show_recipes()
                 return
             self.show_fetch(counts, quiet, refresh)
@@ -167,7 +167,7 @@ class ArtworkLoader:
         background.start(self.app.callbacks, work, finish, lambda err: finish(None, err))
 
     def show_fetch(self, counts, quiet, refresh):
-        got, bad, had = counts
+        got, bad, _had = counts
         self.app.gear_tab.art["cache"] = wowhead.load_cache()
         self.app.gear_tab.clear_icons()
         # Only fill gaps: a name already known came from the saved files.
@@ -175,15 +175,15 @@ class ArtworkLoader:
             if isinstance(entry, dict) and entry.get("name"):
                 if not self.app.item_names.get(int(key)):
                     self.app.item_names[int(key)] = entry["name"]
-        detail = None
-        if quiet:
-            text = "Named %d item%s from Wowhead." % (got, "" if got == 1 else "s")
-            if bad:
-                text += " %d failed (offline?)." % bad
-                detail = ["Data > Fetch icons and tooltips from Wowhead tries again."]
+        if bad and (not network.allowed("wowhead") or network.resting("wowhead")):
+            text = network.message("wowhead")
+            detail = ["Data > Fetch icons and tooltips from Wowhead tries again."]
         else:
-            text = "Wowhead: %d new, %d cached, %d failed." % (got, had, bad)
-            detail = ["Cached in %s" % wowhead.CACHE_FILE]
+            text = "Saved the details of %d item%s from Wowhead." % (got, "" if got == 1 else "s") if got else (
+                "" if bad else "Every item's details are already saved.")
+            if bad:
+                text = (text + " Wowhead has nothing yet for %d item%s." % (bad, "" if bad == 1 else "s")).strip()
+            detail = None if quiet else ["Kept in %s" % wowhead.CACHE_FILE]
         self.app.say(text, detail)
         self.app.gear_tab.fill_equipment()
         self.app.professions_tab.show_recipes()
@@ -197,6 +197,7 @@ class ArtworkLoader:
         if not network.allowed("wowhead"):
             self.app.say(network.message("wowhead"))
             return
+        network.try_again("wowhead")
         ids = [item["item_id"] for gear in self.app.equipment.values()
                for item in gear["slots"].values()]
         # Plus every reagent and crafted item, so the recipe list can name them.

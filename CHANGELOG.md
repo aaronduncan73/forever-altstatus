@@ -1,5 +1,23 @@
 # What's new
 
+## Unreleased
+
+- One to-do list for all your characters, below the table on Characters. The most pressing comes first: mail running out,
+  full bags, ranks to learn, items you pinned as a goal, spells to train, then full rested XP. Each line says who, what
+  and where, with the nearest trainer. It also suggests who to log in on next, and why. Right-click a line to hide it for
+  a week or for good, such as training on a character that only keeps a bank.
+- What next? fits the time you have: 30 minutes, 1, 2 or 4 hours. Press **Done** or **Skip** at a stop and the rest is
+  planned again. Your place is kept when the program closes. Quests that share a name now say which part of the chain
+  they are, and quests that open up later are listed below the route.
+- Bags & Mail has a **Make room** button. It sorts what a character carries into sell, send, bank and keep, with the
+  reason for each and how many slots it frees. It is advice only.
+- On a poor connection, saved results are shown at once, and new details are added as they arrive. After three failures
+  in a row the program leaves a website alone for five minutes, and says "Can't reach Wowhead. Showing the details saved
+  before."
+- Smaller windows: the dividers keep their share of the window instead of a fixed distance, so no list is squeezed out of
+  sight on a laptop. In a narrow window, Characters leaves out less useful columns before it cuts the alerts short.
+- Upgrades that were being looked for when item pictures arrived are no longer lost.
+
 ## 1.83.1
 
 - Dungeons and Raids: the Strategy page no longer stays empty when it opens while another window covers the app.

@@ -34,13 +34,20 @@ class GearSearch:
         plan.role_weights = self.weights
         return plan
 
-    def tips(self, ids, *, download=True, progress=None):
-        """{item: its tooltip lines}. What is worn belongs in `ids` too: a worn
+    def fetch(self, ids, progress=None):
+        """Download the details not saved yet. -> whether any came."""
+        return bool(wowhead.prime(ids, progress=progress, with_icons=False)[0])
+
+    def tips(self, ids):
+        """{item: its tooltip lines}, as saved. What is worn belongs in `ids` too: a worn
         item without stats isn't scored as an empty slot."""
-        if download:
-            wowhead.prime(ids, progress=progress, with_icons=False)
         cache = wowhead.load_cache()
         return {i: (cache.get(str(i)) or {}).get("lines") for i in ids}
+
+    @staticmethod
+    def without_details(ids, tips, itemdb):
+        """How many of these can't be scored for want of details."""
+        return sum(1 for i in ids if not tips.get(i) and not (itemdb and i in itemdb))
 
     def keep_reader(self):
         """The next search starts from the reader this one opened."""

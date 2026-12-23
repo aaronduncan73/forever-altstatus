@@ -63,7 +63,7 @@ class Source:
 
 def plan(quest, level, quest_level=44, finished=(), source=None, active=True, reach=3):
     record = {"name": "Zanzil's Secret", "level": quest_level, "zone": 33, "req": 35}
-    options = routes.RouteOptions(level, None, {}, 5, 240, None, reach)
+    options = routes.RouteOptions(level, None, {}, routes.Time(), None, reach)
     quests = routes.RouteQuests({quest: record}, {}, set() if active else {quest}, set(),
                                 {quest} if active else set(), set(finished))
     journey = SimpleNamespace(estimate=lambda *_: 5, accept=lambda hub, _pos: (33, hub["x"], hub["y"]))

@@ -1,0 +1,83 @@
+"""One evening with What next?: how long there is, the stops already done and those left for another day."""
+import datetime as dt
+from dataclasses import dataclass, replace
+
+from .routes import Time
+
+CHOICES = (30, "30 min"), (60, "1 hour"), (120, "2 hours"), (240, "4 hours")
+USUAL = 120
+STOPS = 8                       # the most in one route
+LAST = 10                       # minutes: with less than this left, the time is up
+PAUSE = 6 * 3600                # seconds without a tick after which the time starts again
+SKIP_DAYS = 7
+
+
+def chosen(minutes):
+    return next((m for m, _label in CHOICES if m == minutes), USUAL)
+
+
+@dataclass(frozen=True)
+class Sitting:
+    """`seen` is when the game last saved this character. Once it saves again, its own record says what is done."""
+    seen: int = 0
+    when: float = 0             # of the last tick
+    used: float = 0             # minutes
+    done: tuple = ()            # quest IDs
+    at: tuple | None = None     # (zone ID, x, y) of the last stop done
+    stops: int = 0              # done
+    skipped: tuple = ()         # (name, quest IDs, until)
+
+    def ticked(self, hub, now):
+        ids = tuple(q["id"] for q in hub["quests"])
+        return replace(self, when=now, used=self.used + hub["minutes"] + hub["travel"], done=self.done + ids,
+                       at=(hub["zone_id"], hub["x"], hub["y"]), stops=self.stops + 1)
+
+    def skip(self, hub, name, today):
+        until = (today + dt.timedelta(SKIP_DAYS)).isoformat()
+        return replace(self, skipped=(*self.skipped, (name, tuple(q["id"] for q in hub["quests"]), until)))
+
+    def again(self):
+        """The whole time again, from where they are."""
+        return replace(self, used=0, stops=0)
+
+    def restart(self):
+        return Sitting(seen=self.seen, skipped=self.skipped)
+
+    def bring_back(self):
+        return replace(self, skipped=())
+
+    def over(self, minutes):
+        return self.used > 0 and minutes - self.used < LAST
+
+    def time(self, minutes):
+        return Time(max(0, minutes - self.used), 0 if self.over(minutes) else STOPS, frozenset(q for _n, ids, _u in self.skipped for q in ids))
+
+    def saved(self):
+        return dict(seen=self.seen, when=self.when, used=self.used, done=list(self.done), stops=self.stops,
+                    at=list(self.at) if self.at else None,
+                    skipped=[[name, list(ids), until] for name, ids, until in self.skipped])
+
+
+def numbers(values: object, count: int | None = None) -> tuple[float, ...] | None:
+    """These as a tuple when they are all numbers (and `count` of them), else None."""
+    if not isinstance(values, (list, tuple)) or count not in (None, len(values)):
+        return None
+    return tuple(values) if all(isinstance(v, (int, float)) for v in values) else None
+
+
+def read(saved, seen, now):
+    """The sitting to go on with. What is damaged or out of date is left out."""
+    saved = saved if isinstance(saved, dict) else {}
+    today = dt.date.fromtimestamp(now).isoformat()
+    skipped = tuple((str(s[0]), numbers(s[1]), str(s[2])) for s in saved.get("skipped") or ()
+                    if isinstance(s, (list, tuple)) and len(s) == 3 and numbers(s[1]) and str(s[2]) > today)
+    fresh = Sitting(seen=seen, skipped=skipped)
+    times = numbers([saved.get("when"), saved.get("used"), saved.get("stops")])
+    if times is None:
+        return fresh
+    if now - times[0] < PAUSE:
+        when, used, stops = times
+        fresh = replace(fresh, when=when, used=used, stops=int(stops))
+    if saved.get("seen") == seen:
+        fresh = replace(fresh, when=times[0], done=numbers(saved.get("done")) or (), at=numbers(saved.get("at"), 3))
+    return fresh

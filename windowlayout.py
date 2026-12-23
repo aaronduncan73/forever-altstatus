@@ -6,6 +6,25 @@ import theme
 import widgets
 
 
+ROWS_KEPT = 4               # rows a list keeps when the window is small
+
+
+def extent(pane):
+    return pane.winfo_width() if str(pane.cget("orient")) == "horizontal" else pane.winfo_height()
+
+
+def least_height(child, size):
+    """What this part needs for its headings and a few rows, and never more than its fair part of the space."""
+    need, trees = child.winfo_reqheight(), [child]
+    while trees:
+        widget = trees.pop()
+        if isinstance(widget, ttk.Treeview):
+            need -= max(0, int(str(widget.cget("height"))) - ROWS_KEPT) * theme.row_height()
+        elif widget.winfo_manager() or widget is child:
+            trees.extend(widget.winfo_children())
+    return max(40, min(need, int(size * .42)))
+
+
 class WindowLayout:
     """Own what is measured or resized together. `refresh` repaints every tab."""
 
@@ -16,7 +35,11 @@ class WindowLayout:
         # The dividers inside tabs come back where they were left (saved with
         # the window in altstatus-settings.json), once each tab is first shown.
         self.splits = {}                          # name -> [pane, shown yet]
-        self.saved_sashes = dict((app.settings.get("window") or {}).get("sashes") or {})
+        window = app.settings.get("window") or {}
+        self.saved_sashes = dict(window.get("sashes") or {})        # distances, saved before v1.84
+        self.sash_window = window.get("sash_window") or window.get("geometry")
+        self.shares = {name: at for name, at in (window.get("shares") or {}).items()
+                       if isinstance(at, list) and all(isinstance(n, (int, float)) and 0 <= n <= 1 for n in at)}
 
         # The tabs on the left; the details panel (items, quests, places) opens
         # on the right of the same window rather than in windows of its own.
@@ -66,36 +89,86 @@ class WindowLayout:
         return win
 
     def remember_split(self, name, pane, default=None):
+        """Bring this divider back at the same share of the space, whatever the window's size is now."""
         self.splits[name] = [pane, False]
+        upright = str(pane.cget("orient")) == "vertical"
 
         def first_show(_event=None):
-            size = pane.winfo_width() if str(pane.cget("orient")) == "horizontal" \
-                else pane.winfo_height()
+            size = extent(pane)
             if size < 100:
                 self.app.callbacks.after(50, first_show)
                 return
             pane.unbind("<Map>")
             self.splits[name][1] = True
-            positions = self.saved_sashes.get(name)
-            if isinstance(positions, list) and positions:
-                for i, at in enumerate(positions[:len(pane.panes()) - 1]):
-                    try:
-                        pane.sashpos(i, max(40, min(int(at), size - 40)))
-                    except (tk.TclError, ValueError, TypeError):
-                        pass
+            if name not in self.shares and self.saved_sashes.get(name):
+                self.shares[name] = self.from_pixels(self.saved_sashes[name], size, upright)
+            if self.shares.get(name):
+                self.place_split(name, size)
             elif default:
                 default(size)
+            if upright:
+                pane.bind("<Configure>", lambda e: self.app.callbacks.after_idle(
+                    lambda: self.resized(name)), add="+")
+                pane.bind("<ButtonRelease-1>", lambda e: self.note_share(name), add="+")
+                self.place_split(name, size)
         pane.bind("<Map>", lambda e: self.app.callbacks.after(50, first_show))
 
-    def sash_positions(self):
-        out = dict(self.saved_sashes)
+    def from_pixels(self, positions, size, upright):
+        """Shares from the distances older versions saved, using how big the window was then."""
+        try:
+            then = str(self.sash_window).split("+")[0].split("x")[upright]
+            root = self.app.root
+            size += int(then) - (root.winfo_height() if upright else root.winfo_width())
+        except (ValueError, IndexError):
+            pass
+        return [at / size for at in positions if isinstance(at, (int, float))] if size > 100 else []
+
+    def place_split(self, name, size):
+        """Put the dividers at their shares. A list keeps a few rows, however small the window is."""
+        pane = self.splits[name][0]
+        shares = self.shares.get(name)
+        upright = str(pane.cget("orient")) == "vertical"
+        least = [least_height(pane.nametowidget(child), size) if upright else 40 for child in pane.panes()]
+        for i in range(len(least) - 1):
+            try:
+                at = int(shares[i] * size) if shares and i < len(shares) else pane.sashpos(i)
+                wanted = max(sum(least[:i + 1]), min(at, size - sum(least[i + 1:])))
+                if wanted != pane.sashpos(i):
+                    pane.sashpos(i, wanted)
+            except (tk.TclError, ValueError, TypeError):
+                pass
+
+    def resized(self, name):
+        pane = self.splits[name][0]
+        if pane.winfo_exists() and pane.winfo_ismapped() and extent(pane) >= 100:
+            self.place_split(name, extent(pane))
+
+    def note_share(self, name):
+        """Remember where the player left a divider."""
+        pane = self.splits[name][0]
+        size = extent(pane)
+        if size >= 100:
+            self.shares[name] = [round(pane.sashpos(i) / size, 4) for i in range(len(pane.panes()) - 1)]
+
+    def save_into(self, window):
+        """Write the dividers into the saved window settings."""
+        window["shares"] = self.sash_shares()
+        # Tabs not opened since the update still wait to be converted.
+        window["sashes"] = {name: at for name, at in self.saved_sashes.items() if name not in self.shares}
+        if window["sashes"]:
+            window["sash_window"] = self.sash_window
+        else:
+            window.pop("sash_window", None)
+
+    def sash_shares(self):
         for name, (pane, shown) in self.splits.items():
-            if shown:
+            # An upright one is noted when it is dragged. Where it stands now may only suit a small window.
+            if shown and (name not in self.shares or str(pane.cget("orient")) == "horizontal"):
                 try:
-                    out[name] = [pane.sashpos(i) for i in range(len(pane.panes()) - 1)]
+                    self.note_share(name)
                 except tk.TclError:
                     pass
-        return out
+        return dict(self.shares)
 
     def select_row(self, table, who):
         tree = table.tree

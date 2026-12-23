@@ -1,0 +1,210 @@
+"""The to-do list under the table on the Characters tab: everyone's next jobs, the most pressing first."""
+import datetime as dt
+from functools import partial
+import tkinter as tk
+from tkinter import ttk
+
+from alerts import AlertLinks
+from forever_altstatus import todo
+from forever_altstatus.professions.training import NEXT_RANK
+import theme
+import widgets
+
+HIDDEN, CLOSED = "todo_hidden", "todo_closed"       # settings
+ABOUT = {todo.MAIL: "mail running out", todo.BAGS: "full bags", todo.SPELLS: "spells to learn",
+         todo.RESTED: "full rested XP"}
+
+
+def named(task):
+    """What a task is about, for the menus that hide it."""
+    return ABOUT.get(task.kind) or (task.about + " ranks" if task.kind == todo.RANK else "this goal")
+
+
+class TodoList:
+    """Own the list, its heading and what was hidden. `tab` is the Characters tab."""
+
+    def __init__(self, tab):
+        self.tab, self.app = tab, tab.app
+        self.tasks, self.hidden, self.lines = [], [], {}
+        self.waiting = []                       # characters whose nearest class trainer isn't worked out yet
+
+    def build(self, parent):
+        self.frame = ttk.Frame(parent)
+        head = ttk.Frame(self.frame)
+        head.pack(fill="x", pady=(8, 4))
+        self.title = ttk.Label(head, text="To do", font=theme.font(1, True), foreground=theme.GOLD)
+        self.title.pack(side="left", padx=(8, 10))
+        self.toggle = ttk.Button(head, command=self.fold)
+        self.toggle.pack(side="right", padx=(6, 4))
+        self.put_away = ttk.Button(head, command=self.hidden_menu)
+        self.advice = tk.Text(head, height=1, bg=theme.BG, fg=theme.TEXT, relief="flat", wrap="none", padx=2, pady=2,
+                              highlightthickness=0, cursor="arrow", font=theme.font())
+        self.advice.tag_configure("who", font=theme.font(0, True), underline=True)
+        self.advice.tag_configure("dim", foreground=theme.DIM)
+        self.advice.pack(side="left", fill="x", expand=True)
+        self.links = AlertLinks(self.advice)
+        self.table = self.app.layout.Table("To do", ("Character", "To do", "Where"), (110, 330, 420), set(),
+                                           parent=self.frame, stretch=("To do", "Where"))
+        self.table.footer.pack_forget()
+        self.table.full_names(self.app.tooltip)
+        self.table.tree.configure(height=1)
+        for style, colour in (("bad", theme.BAD), ("warn", theme.TEXT), ("gain", theme.GOOD)):
+            self.table.tree.tag_configure(style, foreground=colour)
+        self.table.context_menu(self.menu)
+        self.table.tree.bind("<ButtonRelease-1>", self.clicked, add="+")
+        self.table.tree.bind("<Return>", lambda _e: self.open(self.table.tree.focus()), add="+")
+        self.frame.pack(side="top", fill="both", expand=True)
+
+    # ---- What there is to do ---------------------------------------------------------
+    def fill(self, names, alerts):
+        """`alerts`: character -> their Alerts, as worked out for the table above."""
+        self.waiting = []
+        found = [self.task(name, a) for name in names for a in alerts[name]] + self.goals(names)
+        self.hidden = self.app.settings[HIDDEN] = todo.still_hidden(self.app.settings.get(HIDDEN), dt.date.today())
+        away = {(h["char"], h["task"]) for h in self.hidden}
+        self.tasks = todo.in_order(t for t in found if (self.app.who.char_key(t.who), t.key) not in away)
+        self.draw()
+        if self.waiting:
+            self.app.callbacks.after(30, self.find_trainer, name="todo-trainers")
+
+    def task(self, who, alert):
+        where, pressing = alert.where, alert.amount
+        if alert.kind == todo.SPELLS:
+            pressing = -alert.amount
+            where = "Any %s trainer" % self.app.by_name[who]["class"]
+            self.waiting.append(who)
+        elif alert.kind == todo.RANK:
+            where = self.nearest(who, (alert.about, NEXT_RANK[alert.amount][0])) or where[:1].upper() + where[1:]
+        else:
+            where = "Parked: " + self.tab.parked(self.app.by_name[who])[0]
+        link = ("call", partial(self.app.bags_tab.room.open, who)) if alert.kind == todo.BAGS else alert.link
+        return todo.Task(alert.kind, who, alert.what, where, link, pressing, alert.about, alert.style)
+
+    def goals(self, names):
+        """Pinned items they don't wear yet."""
+        out, panel = [], self.app.panel
+        for goal in panel.goal_list():
+            who, item = goal["who"], goal["item"]
+            has = panel.goal_has(who, item) if who in names else "worn"
+            if has == "worn":
+                continue
+            row = panel.upgrade_row(who, item)
+            sources = [s["name"] for s in (row or {}).get("sources", ()) if s.get("name")]
+            out.append(todo.Task(
+                todo.GOAL, who, ("Put on %s: they have it" if has else "Get %s, a goal") % panel.item_name(item),
+                "In their bags, bank or mail" if has else " or ".join(sources[:2]) or "Click for where it comes from",
+                ("item", item), 0 if has else 1, str(item), "gain" if has else "warn"))
+        return out
+
+    def nearest(self, who, service):
+        place = self.app.routes.nearby(who)[0].get(service)
+        if not place:
+            return ""
+        seconds = (place["journey"] or {}).get("seconds")
+        away = "" if seconds is None else "  ·  %d min away" % max(1, round(seconds / 60))
+        return "%s, %s%s" % (place["name"], place["zone"], away)
+
+    def find_trainer(self):
+        """One character at a time, so that the window opens without waiting for the routes."""
+        if not self.waiting:
+            return
+        who = self.waiting.pop(0)
+        where = self.nearest(who, self.app.by_name[who]["class"])
+        for iid, task in self.lines.items():
+            if where and task.who == who and task.kind == todo.SPELLS:
+                self.table.tree.set(iid, "Where", where)
+                self.table.keys[iid]["Where"] = where.lower()
+        if self.waiting:
+            self.app.callbacks.after(10, self.find_trainer, name="todo-trainers")
+
+    # ---- In the window ---------------------------------------------------------------
+    def draw(self):
+        closed = bool(self.app.settings.get(CLOSED))
+        self.table.clear()
+        self.lines = {}
+        for n, task in enumerate(self.tasks):
+            iid = self.table.add((task.who, task.what, task.where),
+                                 {"Character": task.who.lower(), "To do": n, "Where": task.where.lower()}, (task.style,))
+            self.lines[iid] = task
+        self.table.resort()
+        self.title.configure(text="To do  ·  %d" % len(self.tasks) if self.tasks else "To do")
+        self.toggle.configure(text="Show the list" if closed else "Fold the list")
+        self.put_away.configure(text="Hidden (%d)" % len(self.hidden))
+        if self.hidden:
+            self.put_away.pack(side="right", before=self.advice)
+        else:
+            self.put_away.pack_forget()
+        if closed or not self.tasks:
+            self.table.frame.pack_forget()
+        else:
+            self.table.frame.pack(fill="both", expand=True)
+        self.advise()
+
+    def advise(self):
+        text = self.advice
+        text.configure(state="normal")
+        text.delete("1.0", "end")
+        self.links.reset()
+        best = todo.suggestion(self.tasks)
+        if best:
+            who, reasons = best
+            said = [r.what[0].lower() + r.what[1:] for r in reasons]
+            text.insert("end", "Log in on ")
+            self.links.insert(who, "who", partial(self.tab.pick, who))
+            text.insert("end", " next:  " + ",  then ".join(said), "dim")
+        else:
+            text.insert("end", "Nothing needs doing for the characters shown.", "dim")
+        text.configure(state="disabled")
+
+    def rows(self):
+        """How many rows the list would like."""
+        return 0 if self.app.settings.get(CLOSED) else len(self.tasks)
+
+    def fold(self):
+        self.app.settings[CLOSED] = not self.app.settings.get(CLOSED)
+        self.app.saving.persist_settings()
+        self.draw()
+        self.tab.fit_rows()
+
+    # ---- Using it --------------------------------------------------------------------
+    def clicked(self, event):
+        if self.table.tree.identify_region(event.x, event.y) == "cell":
+            self.open(self.table.tree.identify_row(event.y))
+
+    def open(self, iid):
+        task = self.lines.get(iid)
+        if task:
+            self.app.panel.follow_alert(task.who, task.link)
+
+    def menu(self, iid):
+        task = self.lines[iid]
+        entries = [("Open", partial(self.open, iid)), None,
+                   ("Hide %s for %s for a week" % (named(task), task.who), partial(self.hide, task, True))]
+        if task.kind != todo.MAIL:              # mail is lost when it runs out, so it always comes back
+            entries.append(("Never show %s for %s" % (named(task), task.who), partial(self.hide, task, False)))
+        return [*entries, None, *self.app.item_links.tabs(task.who)]
+
+    def hide(self, task, for_a_week):
+        owner = self.app.who.char_key(task.who)
+        self.keep(todo.put_away(self.hidden, owner, task.key, dt.date.today() if for_a_week else None))
+        self.app.say("Hidden. The Hidden button above the list brings it back.")
+
+    def keep(self, hidden):
+        self.app.settings[HIDDEN] = hidden
+        self.app.saving.persist_settings()
+        self.tab.fill_characters()
+
+    def hidden_menu(self):
+        menu = tk.Menu(self.put_away, tearoff=False)
+        for entry in self.hidden:
+            who = self.app.who.owner_of(entry["char"]) or "someone not read here"
+            kind, _, about = entry["task"].partition(":")
+            what = self.app.panel.item_name(int(about)) if kind == todo.GOAL and about.isdigit() else \
+                named(todo.Task(kind, who, "", about=about))
+            until = "for good" if entry["until"] == todo.FOR_GOOD else \
+                "until " + dt.date.fromisoformat(entry["until"]).strftime("%d %b")
+            menu.add_command(label="Show %s for %s again (hidden %s)" % (what, who, until), command=partial(
+                self.keep, todo.brought_back(self.hidden, entry["char"], entry["task"])))
+        menu.add_separator()
+        menu.add_command(label="Show everything again", command=partial(self.keep, []))
+        widgets.show_menu(menu, self.put_away.winfo_rootx(), self.put_away.winfo_rooty() + self.put_away.winfo_height())

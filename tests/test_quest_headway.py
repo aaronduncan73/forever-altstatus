@@ -122,7 +122,7 @@ class Route(unittest.TestCase):
         records = {q: dict(name=str(q), level=10, zone=1) for q in (50, 338)}
         done = progress({50: 0, 338: 0}, [row(5, "Ada", "bank", 8)]).finished((50, 338))
         self.assertEqual((set(done), set(done.short)), ({50}, {338}))
-        options = routes.RouteOptions(20, None, {}, 5, 240, None)
+        options = routes.RouteOptions(20, None, {}, routes.Time(), None)
         route = routes.QuestRoute(source, options, routes.RouteQuests(records, {}, set(), set(), {50, 338}, done), None)
         self.assertIsNone(route.entry(338, records[338]))
         self.assertEqual(route.waiting, [(338, "338")])

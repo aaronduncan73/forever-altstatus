@@ -99,7 +99,7 @@ def tooltip_lines(markup):
 def _get(url, binary=False):
     network.check("wowhead")
     request = urllib.request.Request(url, headers=HEADERS)
-    with urllib.request.urlopen(request, timeout=20) as response:
+    with network.watched("wowhead"), urllib.request.urlopen(request, timeout=12) as response:
         payload = response.read()
     return payload if binary else payload.decode("utf-8", "replace")
 
@@ -145,6 +145,8 @@ def ensure_icon(name):
         with open(part, "wb") as fh:
             fh.write(blob)
         os.replace(part, path)      # a picture is only ever there in full
+    except network.Offline:
+        return None
     except OSError:                 # no network, or the folder can't be written
         errlog.note()
         return None

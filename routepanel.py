@@ -5,11 +5,12 @@ import legacy
 from altdata import money
 from forever_altstatus.facts import SKILL_NAMES
 from forever_altstatus.professions.training import next_rank
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import gearplan
 from questheadway import Progress
-from routeui import Levelling, invitation, title, stops, left_out, alternatives
+from routeui import Levelling, invitation, title, stops, left_out, alternatives, coming_up, inside
+from whatnext import Evening
 from functools import partial
 from questjourney import Walks
 from stopjourneys import QuestJourneys
@@ -18,6 +19,8 @@ import fastguide
 import questiedb
 from forever_altstatus.professions import training
 from forever_altstatus.quests import experience
+from forever_altstatus.quests.parts import part_name
+from forever_altstatus.quests.sitting import chosen as sitting_minutes
 
 
 class RoutePanel:
@@ -26,6 +29,7 @@ class RoutePanel:
     def __init__(self, app, notebook):
         self.app = app
         self.notebook = notebook
+        self.quest_names = None, Counter()          # quest data -> how many quests have each name
 
     def build(self):
         self._build_links()
@@ -301,7 +305,7 @@ class RoutePanel:
         Levelling(self.app, who, full).open()
 
     def open_next(self, who):
-        """A route of quest stops for `who`'s next couple of hours."""
+        """A route of quest stops for `who`, for as long as they have."""
         row = self.app.by_name.get(who)
         plan = self.quest_planner()  # F5 invalidates the old planner, even outside Zones.
         zx = self.app.zones_tab.quest_zone_xp()
@@ -321,8 +325,8 @@ class RoutePanel:
                 rewards[qid] = max([g for _i, g, _s in gives] + [rewards.get(qid, 0)])
         done = plan.completed.get(who, set())
         try:
-            where, journeys_for_route, route = self._plan_next(zx, who, row, done, rewards)
-
+            evening = Evening(self, who, row)
+            where, journeys_for_route, route = self._plan_next(zx, who, row, done, rewards, evening.sitting)
         except Exception as err:
             errlog.note()
             self.app.panel.rich_text(text, [("What next for %s\n" % who, "head"),
@@ -340,28 +344,18 @@ class RoutePanel:
             return
         stops = route["stops"]
         progress = Progress(self.app, who)
-        self._route_warnings(where, zx, who, parts, row, progress.uncertain, route)
+        self._route_warnings(where, zx, who, parts, row, progress.uncertain, evening.sitting)
 
         def dungeon_note():
-            """Log quests done inside an instance: left out of the route."""
             left_out(parts, route, who, max(self.app.zones_tab.zone_above(), 3), progress)
-            if not route.get("dungeon"):
-                return
-            parts.append(("\nIn your log, done inside a dungeon or instance\n", "sub"))
-            parts.append(("These are left out of the route above until they're done%s.\n"
-                          % ("" if self.app.quest_progress.get(who) else " (the companion addon "
-                             "notes when a quest's objectives are done)"), "dim"))
-            for qid, name, place in route["dungeon"]:
-                parts.append(("\t", ""))
-                parts.append((name, "", ("quest", qid)))
-                if place:
-                    parts.append((": ", "dim"))
-                    parts.append(self.app.links.instance(place, place, "dim", who=who, quest=qid))
-                parts.append(("\n", ""))
+            inside(parts, route.get("dungeon"), self.app.quest_progress.get(who), partial(self.app.links.instance, who=who))
 
+        evening.head(parts)
         if not stops:
-            parts.append(("\nNo quests to plan: nothing in the log and nothing to take "
-                          "up to level %d.\n" % (row["level"] + self.app.zones_tab.zone_above()), ""))
+            if not evening.over():
+                parts.append(("\nNo quests to plan: nothing in the log and nothing to take "
+                              "up to level %d.\n" % (row["level"] + self.app.zones_tab.zone_above()), ""))
+            coming_up(parts, route.get("blocked"), partial(self.quest_label, zx, row))
             dungeon_note()
             nearby_instances()
             self.app.panel.rich_text(text, parts)
@@ -379,7 +373,9 @@ class RoutePanel:
             parts.append(("Back to the suggested route\n", "link", ("call", partial(self.choose_start, who, None))))
         else:
             self.route_first.pop(owner, None)
-        self.render_stops(parts, route, journeys_for_route, progress, partial(self.app.zones_tab.open_outdoor, who=who))
+        self.render_stops(parts, route, journeys_for_route, progress, partial(self.app.zones_tab.open_outdoor, who=who),
+                          evening.links)
+        coming_up(parts, route.get("blocked"), partial(self.quest_label, zx, row))
         dungeon_note()
         nearby_instances((minutes, xp, sum(1 for h in stops for q in h["quests"] if q["upgrade"])))
         alternatives(parts, text, route["others"], self.route_expanded[owner],
@@ -443,25 +439,41 @@ class RoutePanel:
             cache[key] = services.Access(om, start, side, self.traveller(who, row), self.app.zones_tab.known_fp(om, who))
         return cache[key]
 
-    def _plan_next(self, zx, who, row, done, rewards):
+    def quest_label(self, zx, row, quest, name):
+        """Its name, and which part it is when others in its chain have the same."""
+        if self.quest_names[0] is not zx:
+            self.quest_names = zx, Counter(q["name"] for q in zx.records.values())
+        if self.quest_names[1][name] < 2:
+            return name
+        return part_name(name, quest, zx.chain(quest, row["class"], row["race"]), zx.records)
+
+    def _plan_next(self, zx, who, row, done, rewards, sitting):
         zx.quests()
-        where = self.where_is(who)
+        where = sitting.at or self.where_is(who)
+        done = done | set(sitting.done)
         journeys_for_route = self.quest_journey(zx, row, who)
         route = zx.plan_route(row["class"], row["race"], row["level"], done,
-                              self.app.quest_logs.get(who, set()), self.app.zones_tab.zone_pace(), where,
+                              set(self.app.quest_logs.get(who, ())).difference(sitting.done), self.app.zones_tab.zone_pace(), where,
                               rewards, above=self.app.zones_tab.zone_above(),
+                              time=sitting.time(sitting_minutes(self.app.settings.get("route_minutes"))),
                               finished=Progress(self.app, who).finished(
                                   self.app.quest_logs.get(who, ())),
                               journey=journeys_for_route, skills=self.app.prof_rows.get(who),
                               reputations=self.app.reps.get(who), spells=row.get("known_spells"),
                               factions=self.app.factions, first=self.route_first.get(self.app.who.char_key(who)),
                               lockouts=self.app.loaded.get("lockouts", {}).get(who))
+        for hub in route["stops"] + route["others"]:
+            for quest in hub["quests"]:
+                quest["label"] = self.quest_label(zx, row, quest["id"], quest["name"])
+            hub["unlocks"] = [(quest, self.quest_label(zx, row, quest, name)) for quest, name in hub["unlocks"]]
         return where, journeys_for_route, route
 
-    def _route_warnings(self, where, zx, who, parts, row, uncertain, route):
+    def _route_warnings(self, where, zx, who, parts, row, uncertain, sitting):
         if where:
             origin = zx.zone_name(where[0])
-            if self.recorded_origin(who):
+            if sitting.at:
+                origin += " %.0f,%.0f, the last stop you ticked" % where[1:3]
+            elif self.recorded_origin(who):
                 origin = self.origin_label(who, origin) + " %.1f,%.1f" % where[1:3]
             elif None not in where[1:3]:
                 origin += " %.0f,%.0f (last quest location)" % (where[1], where[2])
@@ -473,17 +485,6 @@ class RoutePanel:
 
         if uncertain:
             parts.append(("Last quest log read was incomplete. Check hand-ins in game.\n", "dim"))
-
-        if route.get("blocked"):
-            parts.append(("\nComing up  ·  quest requirements\n", "sub"))
-            for qid, name, reasons in route["blocked"]:
-                parts.append((name, "", ("quest", qid)))
-                parts.append(("\nUnlocks after ", "dim"))
-                for index, (label, pre) in enumerate(reasons):
-                    if index:
-                        parts.append((", ", "dim"))
-                    parts.append((label, "", ("quest", pre)) if pre else (label, ""))
-                parts.append(("\n", ""))
 
     def _nearby_instances(self, who, row, plan, parts, route=None):
         parts += self.app.dungeons_tab.advice.beside_route(who, route)

@@ -14,8 +14,23 @@ from forever_altstatus.professions.training import next_rank
 from functools import partial
 from tkinter import ttk
 import accountchoice
-from alerts import STALE_SECONDS, Actions, AlertCells, AlertLinks, Known, char_alerts, summary_alerts
+from alerts import STALE_SECONDS, Actions, AlertCells, AlertLinks, Known, char_alerts, found, summary_alerts
 import companionnotice
+from forever_altstatus import todo
+from todolist import TodoList
+
+
+COMPACT_HIDES = ("Race", "Full in", "To level", "Played", "XP", "Offline")      # least useful first
+
+
+def narrow_hides(floors, hidden, room):
+    """The columns to leave out so that the rest fit into `room`. `floors`: column -> the least it needs."""
+    hidden = set(hidden)
+    for name in COMPACT_HIDES:
+        if sum(width for column, width in floors.items() if column not in hidden) <= room:
+            break
+        hidden.add(name)
+    return hidden
 
 
 def rests_slowly(row):
@@ -48,6 +63,8 @@ class CharactersTab:
     def __init__(self, app, notebook):
         self.app = app
         self.notebook = notebook
+        self.todo = TodoList(self)
+        self.fitted = None              # the width the columns were last chosen for
 
     def bind_navigation(self, nav):
         self.chars_tab.context_menu(self.char_menu)
@@ -80,6 +97,7 @@ class CharactersTab:
         self._build_roster()
         self._build_alerts()
         self._build_notice()
+        self._build_todo()
         self._build_publish()
 
     def _build_roster(self):
@@ -134,11 +152,22 @@ class CharactersTab:
         self.apply_columns()
 
     def apply_columns(self):
+        """The chosen columns, less those a narrow table has no room for: Alerts matters more than Race."""
         table = self.chars_tab
-        hidden = {"Race", "XP", "To level", "Full in", "Played", "Offline"}
-        compact = [name for name in table.columns if name not in hidden]
-        table.tree.configure(displaycolumns=compact if self.compact.get() else "#all")
-        table.tree.xview_moveto(0)
+        hidden = set(COMPACT_HIDES) if self.compact.get() else set()
+        room = table.tree.winfo_width() - 2
+        self.fitted = room
+        if room > 50 and table.fit_content:
+            floors = {name: table._floor(name) for name in table.columns}
+            hidden = narrow_hides(floors, hidden, room)
+        shown = tuple(name for name in table.columns if name not in hidden) if hidden else "#all"
+        if table.tree.cget("displaycolumns") not in (shown, (shown,)):
+            table.tree.configure(displaycolumns=shown)
+            table.tree.xview_moveto(0)
+
+    def width_changed(self, event):
+        if event.width - 2 != self.fitted:
+            self.apply_columns()
 
     def save_columns(self):
         self.apply_columns()
@@ -158,6 +187,7 @@ class CharactersTab:
 
         self.alert_text.bind("<Configure>", self.fit_alerts)
         self.chars_tab.tree.bind("<<TreeviewSelect>>", self.fill_alerts, add="+")
+        self.chars_tab.tree.bind("<Configure>", self.width_changed, add="+")
 
     def _build_notice(self):
         self.session = self.app.session
@@ -168,6 +198,28 @@ class CharactersTab:
         self.alert_cells = AlertCells(self.chars_tab.tree, self.app.tooltip, lambda who, link: self.app.panel.follow_alert(who, link))
 
         self.parked_places = travel.OpenMap(companion.addons_dir(self.app.sv_dir)).subzones
+
+    def _build_todo(self):
+        # The table takes the rows it needs and the list has the rest, so neither is below the edge of the window.
+        table = self.chars_tab
+        table.body.pack_configure(fill="x", expand=False)
+        table.footer.pack_configure(side="top", after=table.body)
+        self.todo.build(table.frame)
+        table.frame.bind("<Configure>", lambda _e: self.fit_rows(), add="+")
+
+    def fit_rows(self):
+        """Share the height between the characters and what there is to do."""
+        frame, table = self.chars_tab.frame, self.chars_tab
+        if not frame.winfo_ismapped():
+            return
+        row, tasks = theme.row_height(), self.todo.rows()
+        taken = sum(w.winfo_reqheight() for w in frame.pack_slaves() if w not in (table.body, self.todo.frame))
+        heading = table.body.winfo_reqheight() - int(str(table.tree.cget("height"))) * row
+        below = self.todo.title.master.winfo_reqheight() + 12 + (heading if tasks else 0)
+        people = len(table.tree.get_children())
+        rows = max(1, todo.share_rows((frame.winfo_height() - taken - heading - below) // row, people, tasks))
+        if rows != int(str(table.tree.cget("height"))):
+            table.tree.configure(height=rows)
 
     def _build_publish(self):
         self.app.tab(self.notebook, self.chars_tab.frame, "characters", self.refill_characters)
@@ -189,11 +241,27 @@ class CharactersTab:
             if height != int(self.alert_text.cget("height")):
                 self.alert_text.configure(height=height)
 
+    def pick(self, who):
+        """Choose a character and show their summary."""
+        self.app.panel.nav["stack"].clear()
+        self.select_character_row(who)
+        self.open_character(who)
+
+    def parked(self, row):
+        return travel.parked(row, self.app.positions.get(accounts.display(row)), self.parked_places)
+
+    def found_for(self, name):
+        """Their alerts, with what each is about."""
+        return list(found(name, *self.known(name)))
+
     def alerts_for(self, name):
+        return char_alerts(name, *self.known(name))
+
+    def known(self, name):
         app = self.app
         known = Known(app.by_name.get(name) or {}, app.mail.get(name) or (), app.bags.get(name),
                       app.prof_rows.get(name) or {})
-        return char_alerts(name, known, Actions(app.routes.rank_hint, app.panel.open_training, app.routes.open_rank), app.trainer_data)
+        return known, Actions(app.routes.rank_hint, app.panel.open_training, app.routes.open_rank), app.trainer_data
 
     def defer_required(self):
         self.session["altoholic_later"] = True
@@ -255,16 +323,17 @@ class CharactersTab:
             for col, labels in (("Character", self.app.order), ("Account", [n for n, _ in self.app.folders])):
                 widths[col] = max([self.chars_tab._heading_width(col + " ▲")] + [
                     int(self.chars_tab.tree.tk.call("font", "measure", theme.font(), v)) + 16 for v in labels])
+        everyone = {}
         for row in rows:
             name = accounts.display(row)
             gear = self.app.equipment.get(name) or {}
             stale = not row.get("online") and row["offline_seconds"] > STALE_SECONDS
             to_level = (row["max_xp"] - row["xp"]) if row.get("max_xp") else None
             full = row.get("rest_full_seconds")
-            alerts = self.alerts_for(name)
-            self.alert_cells.rows[name] = alerts
+            everyone[name] = self.found_for(name)
+            self.alert_cells.rows[name] = alerts = [(a.style, a.short, a.long, a.link) for a in everyone[name]]
             short_alerts = ", ".join(a[1] for a in alerts)
-            parked, parked_key = travel.parked(row, self.app.positions.get(name), self.parked_places)
+            parked, parked_key = self.parked(row)
             for col, label in (("Parked", parked), ("Alerts", short_alerts)):
                 width = int(self.chars_tab.tree.tk.call("font", "measure", theme.font(), label))
                 widths[col] = max(widths[col], width + 12)
@@ -293,6 +362,7 @@ class CharactersTab:
         widths["Parked"] = min(widths["Parked"], self.app.layout.px(250))
         for col, width in widths.items():
             self.chars_tab.tree.column(col, minwidth=width)
+        self.apply_columns()
         self.chars_tab.footer.configure(
             text="%d of %d characters   ·   %s in total   ·   %s played"
                  % (len(rows), len(self.app.characters),
@@ -300,6 +370,8 @@ class CharactersTab:
                     charread.dur(sum(r["played"] for r in rows))))
         self.chars_tab.resort()
         self.fill_alerts()
+        self.todo.fill(list(everyone), everyone)
+        self.app.callbacks.after_idle(self.fit_rows)
 
     def histories(self):
         levels = self.app.loaded.get("levels", {})

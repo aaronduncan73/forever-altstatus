@@ -517,7 +517,7 @@ class MainWindow:
             saved["tab"] = self.notebook.tab(self.notebook.select(), "text")
         except tk.TclError:
             pass
-        saved["sashes"] = self.layout.sash_positions()
+        self.layout.save_into(saved)
         self.app.settings["window"] = saved
         if self.who.focus["key"]:
             self.app.settings["current_character"] = self.who.focus["key"]

@@ -79,7 +79,8 @@ class HelpWindow(base.ItemLinkWindow):
         self.stocked(check)
         self.assertLessEqual(self.off, {"Make a levelling plan"})      # its note says what to choose first
         # Hidden while empty, and the status line says so. This window has no alerts and no upgrades in the Cellar.
-        self.assertLessEqual(self.missing, {("Upgrades", "Look at an upgrade"), ("", "See what needs your attention")})
+        self.assertLessEqual(self.missing, {("Upgrades", "Look at an upgrade"), ("", "See what needs your attention"),
+                                              ("", "See what to do next on every character")})
 
     def try_task(self, ui, tab, page, label, kind, target, note):
         end = time.monotonic() + 3

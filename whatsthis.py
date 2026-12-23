@@ -38,6 +38,7 @@ COLUMNS = {
     "Quests": "How many quests the character can still do there, follow-ups included.",
     "Quest XP": "The XP those quests give at the character's level now.",
     "Levels' worth": "How many levels that XP comes to.",
+    "To do": "What needs doing, the most pressing first. Click a line to go there, or right-click to hide it.",
     "Hours": "How long those quests should take, from how long quests really took your characters.",
     "XP/hr": "Quest XP divided by that time. It compares places by pace, not size.",
     "Upgrade gain": "The best quest reward for each slot, added up.",
@@ -97,6 +98,7 @@ IN_TABLE = {
     ("Quest", "XP"): "What it gives at the character's level now.",
     ("Quest", "Upgrade"): "A reward that beats what they wear.",
     ("Challenge", "Status"): "Done, still to do, or not fully recorded.",
+    ("Character", "Where"): "Where to do it: the nearest trainer and how long the way takes, or where they are parked.",
     ("Item", "Where"): "Bags, bank or mail. On the Market tab, the vendor and zone.",
 }
 A_RANK = "Skill, and the most it can reach at their rank. ▲ means a trainer can raise that now. Click for the recipes."
@@ -146,6 +148,7 @@ THINGS = {
     "status": ("The status line", "What the program has just done. Hold the mouse over it for more when there is any."),
     "app.update_bar": ("Notices", "New versions, the companion addon and damaged files. Each can be put away."),
     "characters.alert_text": ("Alerts", "What needs attention for the character picked in the list. Click one for details."),
+    "characters.todo.advice": ("Who to log in on", "The character with the most to gain from being played next, and why."),
     "equipment.doll": ("Worn gear", "Click an item for its details and better choices. The border is its quality."),
     "equipment.role_pick": ("Role", "Upgrades are scored for this role's stats."),
     "equipment.role2_pick": ("Second role", "Scores every upgrade for this role too, in its own column."),

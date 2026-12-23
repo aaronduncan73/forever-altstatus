@@ -571,6 +571,7 @@ class LootSearch(GearSearch):
 
     def __init__(self, tab):
         self.tab = tab
+        self.early = None           # the answer from saved details, once there is one
 
     def run(self, e):
         self.e = e
@@ -611,7 +612,17 @@ class LootSearch(GearSearch):
                 self.itemdb = itemstats.ItemDB(ownfiles.HERE)
             except (OSError, ValueError):
                 self.itemdb = False
-        tips = self.tips(self.ids + self.worn_ids, download=self.download)
+        result = self.answer(plan)
+        if not self.download:
+            return result
+        if self.missing * 2 <= len(self.ids):
+            self.early = result
+            self.tab.app.callbacks.post(self.show_early, result)
+        return self.answer(plan) if self.fetch(self.ids + self.worn_ids) else result
+
+    def answer(self, plan):
+        tips = self.tips(self.ids + self.worn_ids)
+        self.missing = self.without_details(self.ids, tips, self.itemdb)
         fits, later, rows_of = {}, {}, {}
         for who in self.people:
             fits[who], later[who], rows_of[who] = self.score(plan, who, tips)
@@ -645,11 +656,19 @@ class LootSearch(GearSearch):
                 late[r["item"]] = (gain, req)
         return best, late, kept
 
+    def out_of_date(self):
+        self.tab.loot.sync_dungeon_scores()
+        return self.request != self.tab.loot.score_request(self.name) or self.revision != gearplan.SCORING_REVISION
+
+    def show_early(self, result):
+        """The answer from saved details, while the rest is still being fetched."""
+        if self.tab.loot.loot_search.owner is self and not self.out_of_date():
+            self.publish(result)
+
     def finish(self, fits, err):
         if not self.tab.loot.loot_search.finish(self):
             return
-        self.tab.loot.sync_dungeon_scores()
-        if self.request != self.tab.loot.score_request(self.name) or self.revision != gearplan.SCORING_REVISION:
+        if self.out_of_date():
             current = self.tab.index.picked_entry()
             if current and current["name"] == self.name:
                 self.tab.loot.check_loot(current)
@@ -658,6 +677,12 @@ class LootSearch(GearSearch):
             if self.tab.index.picked_entry() and self.tab.index.picked_entry()["name"] == self.name:
                 self.tab.loot.dj_loot_note.configure(text="Could not check the drops: %s" % err)
             return
+        if fits is not self.early or self.name not in self.tab.loot.dj_fits:
+            self.publish(fits)
+        elif self.tab.index.picked_entry() and self.tab.index.picked_entry()["name"] == self.name:
+            self.tab.loot.show_fit_note(self.tab.index.picked_entry())
+
+    def publish(self, fits):
         planner = self.tab.app.gear_tab.planner
         self.keep_reader()
         if self.itemdb and planner.get("itemdb") is None:

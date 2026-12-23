@@ -109,6 +109,7 @@ A module missing from this page fails `tests/test_docs.py`.
 |---|---|
 | `tab_characters.py` | The Characters tab. |
 | `alerts.py` | What needs doing for a character. |
+| `todolist.py` | The to-do list for all characters, under the table on the Characters tab. |
 | `tab_equipment.py` | The Equipment tab. |
 | `gearresults.py` | The upgrade list on it. |
 | `gearcompare.py` | Comparing two items on it. |
@@ -126,6 +127,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `whatstraining.py` | What class trainers charge. |
 | `tab_reputation.py` | The Reputation & skills tab. |
 | `tab_bags.py` | The Bags & Mail tab. |
+| `roomui.py` | Make room: what to sell, send, bank or keep. |
 | `tab_items.py` | The Items tab. |
 | `disenchant.py` | What an item may disenchant into. |
 | `tab_market.py` | The Market tab. |
@@ -144,6 +146,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `zonemaps.py` | The maps opened from it. |
 | `zonestory.py` | Story and camps. |
 | `routepanel.py` | What next? and the levelling route in the details panel. |
+| `whatnext.py` | The time there is for What next?, and the stops ticked off or skipped. |
 | `routeui.py` | The text those pages share. |
 | `fastguide.py` | The bundled levelling path, joined to a character. |
 | `stopjourneys.py` | The way between the stops of a route. |
@@ -222,6 +225,8 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `equipment/scoring.py` | Equipment defaults, proficiencies and slot-aware scoring. |
 | `equipment/slots.py` | Equipment positions, unknown slots and valid weapon swaps. |
 | `equipment/upgrades.py` | Score an equipment search, given the character's read and scoring policies. |
+| `makeroom.py` | Full bags: the advice for each item, and why. |
+| `todo.py` | The to-do list: what comes first, what was hidden and who to log in on. |
 | `facts.py` | What the game never saves: names and orders for the numbers in the saved files. |
 | `journeys/book.py` | The player's hazards and saved journeys as one checked JSON document. |
 | `journeys/edits.py` | Send the last walk of a journey through chosen points, or along the roads. |
@@ -257,6 +262,8 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `quests/levelling.py` | Evaluate ordered Fast level steps against one character snapshot, without Tk. |
 | `quests/paths.py` | Literal VoidQuest Fast level data. |
 | `quests/ranking.py` | Selection and scoring rules for one stop, independent of saved files and Tk. |
+| `quests/sitting.py` | One evening with What next?: its length, and the stops done or skipped. |
+| `quests/parts.py` | Tells quests of one name in a chain apart. |
 | `quests/routes.py` | One What next calculation. |
 | `quests/stories.py` | Which stories a zone holds for one character, and why its quests fit. |
 | `saved/apart.py` | Finds whose record can't be read, and reads everyone else's. |

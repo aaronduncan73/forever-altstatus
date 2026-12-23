@@ -1,12 +1,18 @@
 """Selection and scoring rules for one stop, independent of saved files and Tk."""
 
 
-def select_quests(quests, limit, conflict):
-    """Keep log quests even beyond the limit, then compatible pickups by XP/minute."""
+OVERHEAD = 5                # minutes at a stop for talking, selling and looking around
+
+
+def select_quests(quests, limit, conflict, room=float("inf")):
+    """Keep log quests even beyond the limit, then compatible pickups by XP/minute.
+    Past `room`, the time that is left, nothing is added to the first quest."""
     ordered = sorted(quests, key=lambda q: (q["status"] != "log", -q["xp"] / q["minutes"]))
     kept = []
     total = 0.0
     for quest in ordered:
+        if kept and total + quest["minutes"] > room:
+            continue
         if quest["status"] != "log":
             if total + quest["minutes"] > limit:
                 continue
@@ -23,7 +29,7 @@ def score_stop(hub, travel, extra, zone_name):
     xp = sum(q["xp"] for q in quests)
     if not xp:
         return False
-    overhead = 1 if all(q["ready"] for q in quests) else 5
+    overhead = 1 if all(q["ready"] for q in quests) else OVERHEAD
     minutes = sum(q["minutes"] for q in quests) + overhead
     hours = (minutes + travel) / 60.0
     upgrades = sum(1 for q in quests if q["upgrade"])

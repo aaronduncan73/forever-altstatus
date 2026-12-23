@@ -516,7 +516,7 @@ class ZoneXP:
         return self._needed_by
 
     def plan_route(self, cls, race, level, done, in_log, pace=None, where=None,
-                   rewards=None, above=3, stops=5, budget=240, finished=None,
+                   rewards=None, above=3, time=None, finished=None,
                    journey=None, skills=None, reputations=None, spells=None, factions=None, first=None,
                    tasks=None, lockouts=None):
         """What to do next, as a route of stops: each stop is a cluster of
@@ -525,6 +525,7 @@ class ZoneXP:
         stop ended, a few minutes at each stop for hand-ins), with credit
         for quests that lead on to more and for rewards that beat your gear
         (rewards: {questID: best gain}). `where` is (zoneID, x, y) or None.
+        `time` says how long there is and what to leave out.
 
         -> {"stops": [stop], "others": [stop]} ("others" are the next-best
         first stops). stop = {"zone", "zone_id", "x", "y", "quests": [entry],
@@ -551,7 +552,7 @@ class ZoneXP:
         source = self.route_view(in_log, skills, reputations, spells, factions) if rules else self
         todo, counted = source.open_quests(cls, race, level, done, above)
         blocked = source.blocked(todo, level, done, in_log, rewards, where, cls, race)
-        options = routes.RouteOptions(level, pace, rewards, stops, budget, first, max(above, 3),
+        options = routes.RouteOptions(level, pace, rewards, time or routes.Time(), first, max(above, 3),
                                       "H" if race in HORDE_RACES else "A")
         quests = routes.RouteQuests(source.records, source.needed_by(), counted, done, in_log, finished)
         planner = routes.QuestRoute(source, options, quests, travel)

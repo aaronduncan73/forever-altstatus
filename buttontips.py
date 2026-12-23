@@ -18,6 +18,10 @@ TIPS = {
     "Refresh (F5)": "Read the game's saved files again. The game writes them on /reload and at logout.",
     "New data: Refresh (F5)": "The game has saved something new. Click to show it.",
     "Back to": "Return to the page you came from (Alt+Left).",
+    "Make room": "What this character could sell, send or put in the bank, with the reasons. Nothing is changed.",
+    "Fold the list": "Leave only the suggestion, and give the characters the room.",
+    "Show the list": "Show what there is to do for every character.",
+    "Hidden (#)": "What you hid from the to-do list. Choose a line to bring it back.",
     "Retry save": "Try again to save the changes that couldn't be written.",
     "Discard and close": "Close the program without the changes that couldn't be saved.",
     "Install addon": "Copy the companion addon into the game's AddOns folder. Type /reload in game to start it.",
@@ -33,7 +37,7 @@ TIPS = {
     "Zone map": "The map of the zone selected in the list below.",
     "World map": "The continents, with each zone's quest levels. Click a zone to open its map.",
     "Inn map": "Where this inn is, on its zone's map.",
-    "What next?": "A plan for the next couple of hours, for any character. "
+    "What next?": "A plan for the time you have, for any character. "
                   "It goes by the quest log, what they can take now, travel and XP per hour.",
     "More": "The quest log, saved journeys, a levelling route, checking upgrades again, and how hard the quests listed may be.",
     "Story and camps": "The selected zone's quest chains, and the places where several quests start close together.",

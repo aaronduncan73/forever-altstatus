@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from . import danger, eligibility
 from .groups import hubs, settle
 
-from .ranking import choose_start, priority, score_stop, select_quests
+from .ranking import OVERHEAD, choose_start, priority, score_stop, select_quests
 
 
 @dataclass(frozen=True)
@@ -70,12 +70,23 @@ def preparation(zone_name, tasks, where, journey, radius):
 
 
 @dataclass(frozen=True)
+class Time:
+    """How long there is to play, in minutes, and the quests they would rather not do now."""
+    budget: float = 240
+    stops: int = 5
+    skipped: frozenset = frozenset()
+
+    def fits(self, hub, elapsed):
+        """A stop may run a tenth over: every one of these times is a guess."""
+        return elapsed + hub["minutes"] + hub["travel"] <= self.budget * 1.1
+
+
+@dataclass(frozen=True)
 class RouteOptions:
     level: int
     pace: object
     rewards: dict
-    stops: int
-    budget: float
+    time: Time
     first: object
     reach: int = 3          # levels above the character a fight may be
     friends: str = "A"
@@ -125,7 +136,7 @@ class QuestRoute:
         self.journey = journey
         self.follow = quests.follow
         self.entries = {}
-        self.used = set()
+        self.used = set(options.time.skipped)
 
     def separate_instances(self):
         """A finished dungeon quest can still have an outdoor hand-in."""
@@ -194,14 +205,14 @@ class QuestRoute:
                       if self.records[qid]["req"] <= self.options.level + 1
                       and eligibility.ready(self.records[qid], after))
 
-    def evaluate(self, hub, pos):
+    def evaluate(self, hub, pos, left):
         source = self.source
-        quests = select_quests(hub["quests"], source.STOP_MINUTES, source.conflict)
+        travel = self.journey.estimate(pos, hub)
+        quests = select_quests(hub["quests"], source.STOP_MINUTES, source.conflict, max(0, left - travel - OVERHEAD))
         hub["quests"] = quests
         unlocks = self.unlocks({q["id"] for q in quests})
         extra = sum(source.xp_at(qid, self.options.level) for qid in unlocks
                     if source.top_zone(self.records[qid]["zone"]) == hub["zone_id"])
-        travel = self.journey.estimate(pos, hub)
         if not score_stop(hub, travel, extra, source.zone_name):
             return False
         hub["unlocks"] = [(qid, self.records[qid]["name"]) for qid in unlocks]
@@ -216,24 +227,36 @@ class QuestRoute:
         self.log.difference_update(ids)
         return pos
 
+    def ranked(self, pos, elapsed):
+        """Every stop they could make now, the best first. Those that take too long follow, the shortest first."""
+        time = self.options.time
+        found = [h for h in hubs(self.available(), self.source.HUB_RADIUS)
+                 if self.evaluate(h, pos, time.budget - elapsed)]
+
+        def order(hub):
+            if time.fits(hub, elapsed):
+                return 0, *priority(hub, self.source.NEAR_HAND_IN)
+            return 1, hub["minutes"] + hub["travel"], 0
+        return sorted(found, key=order)
+
     def plan(self, pos, blocked):
         dungeon = self.separate_instances()
         route, others, chosen = [], [], False
         elapsed = 0.0
-        for turn in range(self.options.stops):
-            pending = hubs(self.available(), self.source.HUB_RADIUS)
-            ranked = [h for h in pending if self.evaluate(h, pos)]
-            if not ranked:
-                break
-            ranked.sort(key=lambda h: priority(h, self.source.NEAR_HAND_IN))
-            best = ranked[0]
-            if turn == 0:
+        time = self.options.time
+        for turn in range(time.stops):
+            ranked = self.ranked(pos, elapsed)
+            if turn == 0 and ranked:
                 best, others, chosen = choose_start(ranked, self.options.first)
+            else:
+                best = next((h for h in ranked if time.fits(h, elapsed)), None)
+            if best is None:
+                break
             pos = self.accept(best, pos)
             route.append(best)
             best["start"] = elapsed
             elapsed += best["minutes"] + best["travel"]
-            if elapsed >= self.options.budget:
+            if elapsed >= time.budget:
                 break
         return {"stops": route, "others": others, "chosen": chosen,
                 "dungeon": dungeon, "blocked": blocked, "waiting": sorted(self.waiting, key=lambda w: w[1]),

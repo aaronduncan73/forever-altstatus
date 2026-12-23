@@ -4,6 +4,7 @@ import unittest
 from unittest.mock import patch
 
 import gearplan
+from forever_altstatus.quests import routes
 import stopjourneys
 
 
@@ -168,7 +169,7 @@ class PlanningCatalogue(unittest.TestCase):
         with patch("travel.plan", side_effect=estimate), patch.object(journey, "accept",
                                                                       wraps=journey.accept) as accept:
             result = zx.plan_route("Mage", "Human", 20, set(), set(), where=(7, 10, 20),
-                                   first=(5, (5,)), journey=journey, stops=2)
+                                   first=(5, (5,)), journey=journey, time=routes.Time(stops=2))
         self.assertTrue(result["chosen"])
         self.assertEqual([s["travel"] for s in result["stops"]], [1, 10])
         self.assertGreaterEqual(seen.count(False), 2)

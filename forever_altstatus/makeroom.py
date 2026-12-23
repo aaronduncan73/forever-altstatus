@@ -1,0 +1,175 @@
+"""Full bags: what to sell, send, bank or keep, and why. Advice from what is saved. It never decides on a guess."""
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+import math
+from typing import NamedTuple
+
+DESTROY, SELL, SEND, BANK, STACK, KEEP = "destroy", "sell", "send", "bank", "stack", "keep"
+ORDER = DESTROY, SELL, SEND, BANK, STACK, KEEP
+
+AH_KEEPS = .95                  # after the auction house's cut
+TROUBLE = 50                    # copper: an auction has to beat the vendor by this and a fifth
+OUTGROWN = 15                   # levels below the character at which food and potions are too weak
+HOARD = 20                      # so many elsewhere make another character the one to hold them
+
+# Tools and other things that nobody wants to find gone, whatever their price.
+TOOLS = {6948: "it takes you home", 2901: "for mining", 7005: "for skinning", 5956: "for blacksmithing",
+         6219: "for engineering", 9149: "for alchemy", 6218: "for enchanting", 6339: "for enchanting",
+         11130: "for enchanting", 11145: "for enchanting", 16207: "for enchanting", 5060: "for opening locks",
+         5175: "a shaman's totem", 5176: "a shaman's totem", 5177: "a shaman's totem", 5178: "a shaman's totem",
+         6265: "a warlock's spells use them"}
+
+
+@dataclass(frozen=True)
+class Item:
+    """One item in the bags, all its stacks together, and what is known about it."""
+    id: int
+    name: str
+    count: int
+    slots: int
+    quality: int = 1
+    bound: bool = False
+    stack: int | None = None                # how many fit in one slot
+    known: bool = True                      # its tooltip has been saved
+    quest: bool = False
+    leftover: Sequence[str] = ()            # why no quest can ever want it again
+    usable: bool = False                    # food, potions, bandages: something to use up
+    requires: int = 0
+    gear: int = 0                           # its item level, for something to wear
+    worn: int | None = None                 # the item level of the weakest thing worn there
+    tool: str = ""
+
+
+class Use(NamedTuple):
+    """Somebody who has a use for an item. Their own use comes with who == the character."""
+    who: str
+    why: str
+    quest: bool = False
+
+
+@dataclass(frozen=True)
+class Around:
+    """Everything outside the item itself that the advice depends on."""
+    who: str
+    level: int
+    asks: dict = field(default_factory=dict)        # item -> one at the auction house
+    vendor: dict = field(default_factory=dict)      # item -> what a vendor pays for one
+    uses: dict = field(default_factory=dict)        # item -> [Use]
+    held: dict = field(default_factory=dict)        # item -> {other character with room: how many}
+    kept: frozenset = frozenset()                   # names kept for a profession plan
+    bank: dict | None = None                        # item -> how many are in the bank. None: never seen
+    bank_free: int = 0
+
+
+class Line(NamedTuple):
+    action: str
+    item: Item
+    why: str
+    frees: int = 0
+    worth: float = 0            # copper
+    to: str = ""
+
+
+def sale(item: Item, around: Around) -> tuple[str, float] | None:
+    """(where, copper for all of them), whichever pays more. None when neither price is known."""
+    ask = None if item.bound or not item.quality else around.asks.get(item.id)
+    vendor = around.vendor.get(item.id)
+    if ask is None and vendor is None:
+        return None
+    auction, shop = (ask or 0) * item.count * AH_KEEPS, (vendor or 0) * item.count
+    if ask is not None and auction >= shop * 1.2 + TROUBLE:
+        return "auction house", auction
+    return ("any vendor", shop) if vendor is not None else None
+
+
+class Room:
+    """One character's bags, item by item. The bank's free slots are handed out as the list goes on."""
+
+    def __init__(self, around: Around):
+        self.around, self.free = around, around.bank_free
+
+    def advise(self, items: Iterable[Item]) -> list[Line]:
+        """The most room first within each kind, and among equals what is worth least."""
+        found = [self.line(i) for i in sorted(items, key=lambda i: (-i.slots, i.name))]
+        return sorted(found, key=lambda e: (ORDER.index(e.action), -e.frees, e.worth, e.item.name))
+
+    def line(self, item: Item) -> Line:
+        return self.needed(item) or self.gone(item) or self.useful(item) or self.surplus(item)
+
+    def keep(self, item: Item, why: str) -> Line:
+        """It stays, though its stacks may fit into fewer slots."""
+        fewer = item.slots - math.ceil(item.count / item.stack) if item.stack else 0
+        if fewer > 0:
+            return Line(STACK, item, "put the %d stacks together" % item.slots, fewer)
+        return Line(KEEP, item, why)
+
+    def gone(self, item: Item) -> Line | None:
+        if item.leftover:
+            return Line(DESTROY, item, "; ".join(item.leftover), item.slots)
+        if not item.quality:
+            return Line(SELL, item, "junk, to any vendor", item.slots, self.around.vendor.get(item.id, 0) * item.count)
+        return None
+
+    def needed(self, item: Item) -> Line | None:
+        """What stays whatever the price."""
+        tool = item.tool or TOOLS.get(item.id)
+        if tool:
+            return self.keep(item, tool)
+        if item.name.lower() in self.around.kept:
+            return self.keep(item, "kept for a profession plan")
+        if item.leftover:
+            return None
+        quest = next((u for u in self.around.uses.get(item.id, ()) if u.who == self.around.who and u.quest), None)
+        if quest or item.quest:
+            return self.keep(item, quest.why if quest else "a quest item")
+        return None
+
+    def useful(self, item: Item) -> Line | None:
+        """Wanted by somebody, or something to use or wear."""
+        uses = self.around.uses.get(item.id, ())
+        own = next((u for u in uses if u.who == self.around.who), None)
+        if own:
+            return self.bank(item, own.why)
+        if not item.bound:
+            other = next(iter(uses), None)
+            if other:
+                return Line(SEND, item, "to %s, %s" % other[:2], item.slots, to=other.who)
+            hoard = max(self.around.held.get(item.id, {}).items(), key=lambda h: h[1], default=("", 0))
+            if not item.gear and hoard[1] >= max(HOARD, item.count):
+                return Line(SEND, item, "to %s, who has %d" % hoard, item.slots, to=hoard[0])
+        if item.usable and (not item.requires or item.requires > self.around.level - OUTGROWN):
+            return self.keep(item, "to use")
+        if item.gear and item.requires > self.around.level:
+            return self.keep(item, "for level %d" % item.requires)
+        return None
+
+    def surplus(self, item: Item) -> Line:
+        """Nobody here needs it."""
+        found = sale(item, self.around)
+        if item.gear and item.bound:
+            if item.worn is None or item.gear >= item.worn or not found:
+                return self.bank(item, "soulbound gear you may still want")
+            return Line(SELL, item, "to any vendor: you wear better there (item level %d against %d)" % (
+                item.worn, item.gear), item.slots, found[1])
+        if item.bound:
+            return self.bank(item, "soulbound, so only this character can hold it")
+        if not item.known and item.quality < 2:
+            return self.keep(item, "its details haven't been downloaded yet")
+        if not found:
+            return self.bank(item, "no price known")
+        why = "at the auction house" if found[0] == "auction house" else "to any vendor"
+        if item.usable:
+            why += ": weak for level %d" % self.around.level
+        return Line(SELL, item, why, item.slots, found[1])
+
+    def bank(self, item: Item, why: str) -> Line:
+        """Into the bank while there is room, on a stack that is there already if it fits."""
+        if self.around.bank is None:
+            return self.keep(item, why + "; the bank hasn't been opened yet")
+        there = self.around.bank.get(item.id, 0)
+        spare = -there % item.stack if there and item.stack else 0
+        need = math.ceil(max(0, item.count - spare) / item.stack) if item.stack else item.slots
+        if need > self.free:
+            return self.keep(item, why + "; the bank is full")
+        self.free -= need
+        return Line(BANK, item, why + (", onto the stack there" if not need else ""), item.slots)

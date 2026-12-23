@@ -11,6 +11,7 @@ from forever_altstatus.saved.mail import MAIL_WARN_DAYS, inventory_worth, mail_c
 from tkinter import ttk
 import weblinks
 import widgets
+from roomui import MakeRoom
 
 import wowhead
 try:
@@ -30,6 +31,7 @@ class BagsTab:
     def __init__(self, app, notebook):
         self.app = app
         self.notebook = notebook
+        self.room = MakeRoom(self)
 
     def refresh_icons(self, arrivals):
         for item in arrivals:
@@ -99,6 +101,8 @@ class BagsTab:
 
     def _build_inventory(self):
         self.inv_title.pack(side="left")
+        ttk.Button(self.inv_top, text="Make room", command=lambda: self.make_room(self.bag_state["who"])).pack(
+            side="left", padx=(12, 4))
         self.bag_query = tk.StringVar()
         self.bag_search = tk.Entry(self.inv_top, textvariable=self.bag_query, width=8, bg=theme.PANEL,
                               fg=theme.TEXT, insertbackground=theme.TEXT, relief="flat")
@@ -174,6 +178,14 @@ class BagsTab:
 
     def _build_publish(self):
         self.app.tab(self.notebook, self.bag_frame, "bags", self.fill_bags)
+        self.app.commands.add("make-room", "Make room in the bags", lambda: self.make_room(self.app.panel.detail_who()),
+                              aliases=("full bags", "sell", "vendor"), enabled=lambda: bool(self.app.panel.detail_who()))
+
+    def make_room(self, who):
+        """What this character could sell, send or bank."""
+        if who:
+            self.app.panel.nav["stack"].clear()
+            self.room.open(who)
 
     def fit_tools(self, event):
         if event.width < self.app.layout.px(430):

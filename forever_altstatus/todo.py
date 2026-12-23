@@ -1,0 +1,74 @@
+"""One to-do list for every character: what comes first, what was put away and who to log in on."""
+from collections import defaultdict
+from collections.abc import Iterable, Mapping, Sequence
+import datetime as dt
+from typing import NamedTuple
+
+MAIL, BAGS, RANK, GOAL, SPELLS, RESTED = "mail", "bags", "rank", "goal", "spells", "rested"
+WEEK = dt.timedelta(days=7)
+FOR_GOOD = "always"
+
+# Mail and bags can cost you something, training makes a character better, rested XP only waits.
+ORDER = MAIL, BAGS, RANK, GOAL, SPELLS, RESTED
+WORTH = {MAIL: 100, BAGS: 40, RANK: 12, GOAL: 12, SPELLS: 10, RESTED: 6}
+
+
+class Task(NamedTuple):
+    """One thing to do for one character."""
+    kind: str
+    who: str
+    what: str                   # "Learn 6 spells"
+    where: str = ""
+    link: tuple | None = None   # what opens when it is clicked
+    pressing: float = 0         # among tasks of its kind: the lowest first
+    about: str = ""             # which profession or item, where a character can have several
+    style: str = ""
+
+    @property
+    def key(self) -> str:
+        return f"{self.kind}:{self.about}" if self.about else self.kind
+
+
+def in_order(tasks: Iterable[Task]) -> list[Task]:
+    return sorted(tasks, key=lambda t: (ORDER.index(t.kind), t.pressing, t.who))
+
+
+# ---- Put away --------------------------------------------------------------------------------------
+def put_away(hidden: Sequence[Mapping], owner: str, key: str, today: dt.date | None = None) -> list[dict]:
+    """The saved list with this task hidden: for a week from `today`, or for good without it."""
+    until = (today + WEEK).isoformat() if today else FOR_GOOD
+    return [*brought_back(hidden, owner, key), {"char": owner, "task": key, "until": until}]
+
+
+def brought_back(hidden: Sequence[Mapping], owner: str, key: str) -> list[dict]:
+    return [dict(h) for h in hidden if (h.get("char"), h.get("task")) != (owner, key)]
+
+
+def still_hidden(hidden: object, today: dt.date) -> list[dict]:
+    """The saved entries that still count. Anything unreadable, or whose week is over, is dropped."""
+    return [h for h in (hidden if isinstance(hidden, list) else ()) if isinstance(h, dict)
+            and isinstance(h.get("char"), str) and isinstance(h.get("task"), str) and isinstance(h.get("until"), str)
+            and (h["until"] == FOR_GOOD or h["until"] > today.isoformat())]
+
+
+# ---- Who to log in on ------------------------------------------------------------------------------
+def suggestion(tasks: Iterable[Task]) -> tuple[str, list[Task]] | None:
+    """(character, their two best reasons): whoever has the most to gain from being played next."""
+    theirs = defaultdict(list)
+    for task in in_order(tasks):
+        theirs[task.who].append(task)
+    if not theirs:
+        return None
+
+    def worth(who):
+        return sum(WORTH[t.kind] - (min(t.pressing, 9) * 5 if t.kind in (MAIL, BAGS) else 0) for t in theirs[who])
+    best = max(theirs, key=worth)               # the first of equals, as `theirs` is in order
+    return best, theirs[best][:2]
+
+
+# ---- Room ------------------------------------------------------------------------------------------
+def share_rows(total: int, people: int, tasks: int, least: int = 4) -> int:
+    """How many of `total` rows the table of characters gets, with the list of tasks below it."""
+    if people + tasks <= total:
+        return people
+    return max(min(people, least), min(people, max(total - tasks, round(total * .6))))

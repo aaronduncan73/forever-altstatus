@@ -156,7 +156,7 @@ class SafeSaving(unittest.TestCase):
             data = safefile.load(self.home / "settings.json")
             self.assertEqual(data["current_character"], ui.who.char_key("Ada"))
             self.assertIn("tab", data["window"])
-            self.assertIn("sashes", data["window"])
+            self.assertIn("shares", data["window"])
 
         window(self, self.home, check)
 
@@ -197,7 +197,7 @@ class FreshRead(unittest.TestCase):
 
         def check(ui):
             zx = MagicMock()
-            zx.plan_route.return_value = {"stops": []}
+            zx.plan_route.return_value = {"stops": [], "others": []}
             planner = MagicMock(completed={}, zones={}, dungeons=[])
             drawer = ui.details.drawer_text
             with patch.object(gearplan, "Planner", return_value=planner), \

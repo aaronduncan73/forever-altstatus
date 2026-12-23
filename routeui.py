@@ -55,7 +55,7 @@ def left_out(parts, route, who, reach, progress):
 def quests(parts, h, progress):
     for e in h["quests"]:
         parts.append(("\t", ""))
-        parts.append((e["name"], "", ("quest", e["id"])))
+        parts.append((e.get("label") or e["name"], "", ("quest", e["id"])))
         bits = ["%d" % e["level"]]
         if e.get("action") and not e.get("ready"):
             bits.append(e["action"].lower())
@@ -85,7 +85,8 @@ def credit(hub):
     return "Quest stop" + (f" · {others} more quest{'' if others == 1 else 's'} around it" if others else "")
 
 
-def stops(parts, route, journey, progress, show_map):
+def stops(parts, route, journey, progress, show_map, own=None):
+    """`own` gives more links for a stop."""
     hubs = route["stops"]
     parts.append(("\nYour route: %d stop%s in order\n" % (len(hubs), "" if len(hubs) == 1 else "s"), "head"))
     for n, h in enumerate(hubs, 1):
@@ -103,12 +104,44 @@ def stops(parts, route, journey, progress, show_map):
         elif any(e.get("action") for e in h["quests"]):
             stop = (h["x"], h["y"], None, "Preparation", "Quest stop")
             parts.append(("  Map", "link", ("call", partial(show_map, h["zone"], stop=stop))))
+        parts.extend(own(h) if own else ())
         parts.append(("\n%d quest%s · %s XP · about %d min incl. travel\n" %
                       (len(h["quests"]), "" if len(h["quests"]) == 1 else "s",
                        format(h["xp"], ","), round(h["minutes"] + h["travel"])), "dim"))
         if directions:
             parts.append((" ".join(directions) + "\n", "directions"))
         quests(parts, h, progress)
+
+
+def coming_up(parts, blocked, label):
+    """Quests that open up later. `label(quest ID, name)` tells quests of one name apart."""
+    if not blocked:
+        return
+    parts.append(("\nComing up  ·  quest requirements\n", "sub"))
+    for qid, name, reasons in blocked:
+        parts.append((label(qid, name), "", ("quest", qid)))
+        parts.append(("\nUnlocks after ", "dim"))
+        for index, (reason, pre) in enumerate(reasons):
+            if index:
+                parts.append((", ", "dim"))
+            parts.append((label(pre, reason), "", ("quest", pre)) if pre else (reason, ""))
+        parts.append(("\n", ""))
+
+
+def inside(parts, dungeon, known, link):
+    """Log quests done inside an instance: left out of the route."""
+    if not dungeon:
+        return
+    parts.append(("\nIn your log, done inside a dungeon or instance\n", "sub"))
+    parts.append(("These are left out of the route above until they're done%s.\n"
+                  % ("" if known else " (the companion addon notes when a quest's objectives are done)"), "dim"))
+    for qid, name, place in dungeon:
+        parts.append(("\t", ""))
+        parts.append((name, "", ("quest", qid)))
+        if place:
+            parts.append((": ", "dim"))
+            parts.append(link(place, place, "dim", quest=qid))
+        parts.append(("\n", ""))
 
 
 def alternatives(parts, text, others, expanded, choose, progress):

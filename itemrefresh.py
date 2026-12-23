@@ -61,6 +61,7 @@ class ItemRefresh:
         if item_id in self.reading:
             return
         self.reading.add(item_id)
+        network.try_again("wowhead")
         self.app.say("Reading %s from Wowhead..." % self.app.panel.item_name(item_id))
 
         background.start(self.app.callbacks, lambda: wowhead.refresh([item_id]), partial(self.arrived, item_id),

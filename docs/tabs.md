@@ -30,6 +30,15 @@ running out within 3 days, bags with 3 or fewer free slots, a profession rank re
 trainer who teaches it, or for Cooking, First Aid and Fishing the book's vendors and auction price, or the
 quest), class spells ready to train, and full rested XP.
 
+The **to-do list** below the table has the same for everyone at once, the most pressing first: mail running out,
+full bags, ranks to learn, items you pinned as a goal, spells to train, then full rested XP. Each line says who, what
+and where, with the nearest trainer and how far away they are. Click a line to go there. The line above it says who
+to log in on next, and why. Right-click a line to hide it for a week or for good, such as training on a character that
+only keeps a bank. **Hidden** brings it back. Mail can only be hidden for a week.
+
+In a narrow window the table leaves out Race, Full in, To level, Played, XP and Offline, in that order, before the
+alerts are cut short.
+
 Click a character for a summary in the details panel: XP, professions and their next rank, **Spells to train**
 (the spells they can learn now and over the next ten levels, with a map to the nearest class trainer), bags,
 mail with days left, and their **quest log** by zone with each quest's step in its chain and who to hand it in
@@ -69,8 +78,10 @@ Where to quest next.
   the log, and breaks of 20 minutes or more are left out. Each quest in the list below
   shows its usual **Time** and **XP/hr** too ("~" means none of your characters has
   done it yet, so it's your average for the zone).
-- **What next?** plans the next couple of hours as a route of stops, starting where
-  the character last took or handed in a quest. A stop is a group of quests close
+- **What next?** plans the time you have (30 minutes, 1, 2 or 4 hours) as a route of stops, starting where
+  the character last took or handed in a quest. Press **Done** at a stop and the rest is planned again from there, in
+  the time that is left. **Skip** leaves a stop out for a week, or until you bring it back. Your place is kept when the
+  program closes. Ticks count until the character next logs out, when the game's own record takes over. A stop is a group of quests close
   together in one zone: the ones in the log, and ones the character can take now.
   Stops are picked for the most XP per hour including travel, with extra credit for
   quests that lead on to more and for rewards that beat their gear. Each quest says
@@ -137,6 +148,11 @@ mailbox. Open it in game with Altoholic loaded and log out to update the estimat
 has a cell, soonest first. Red means less than 3 days, amber less than 7. Hover for the sender and details.
 **R** marks returned mail, which is deleted at expiry. Letter money is shown separately and excluded from item
 worth.
+
+**Make room** sorts what a character carries: what to **sell**, at the auction house or to a vendor, whichever pays
+more; what to **send** to a character whose quest or profession uses it, or who has a pile already; what to **put in
+the bank** while there is space; and what to **keep**, such as quest items, tools and materials kept for a plan. Each
+line gives its reason. It is advice only, and says so when it doesn't know enough about an item.
 
 Search by item or sender. **Highlight** fades other slots. A gold corner means soulbound. **Sort by quality
 and name** applies to all three panels. Click an item for its details or right-click for Wowhead.

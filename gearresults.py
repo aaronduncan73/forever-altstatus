@@ -6,6 +6,7 @@ import panelpages
 from copy import deepcopy
 import datetime as dt
 import itemstats
+import network
 import os
 import threading
 import tkinter as tk
@@ -162,13 +163,22 @@ class GearResults:
             note += "* the worn item has a random bonus that isn't counted, so it may " \
                     "be better than it scores. "
         if not rows:
-            note = "Nothing up to level %d beats what %s wears%s as %s. " % (
+            note = "Nothing up to level %d beats what %s wears%s as %s, checked %s. " % (
                 row["level"] + ahead, who,
-                "" if slot == "All slots" else " in %s" % slot, role)
+                "" if slot == "All slots" else " in %s" % slot, role, stamp)
         import gearprefs
         note = gearprefs.empty_hint(self.preferences(who), slot, rows, cls, row["level"]) + note
         self.upgrade_note.configure(text=note + "Quests already done are left out; quest "
                                "prerequisites are not checked.")
+
+    def show_upgrades_again(self, who):
+        """New details came in: fill the list again and leave the reader where they were."""
+        table = self._upgrade_table
+        picked = {self.upgrade_details[iid][0]["item"] for iid in table.tree.selection() if iid in self.upgrade_details}
+        top = table.tree.yview()[0]
+        self.show_upgrades(who)
+        table.tree.selection_set([iid for iid, found in self.upgrade_details.items() if found[0]["item"] in picked])
+        table.tree.yview_moveto(top)
 
     def visible_upgrades(self, who, all_rows):
         target = self.target[1] if self.target and self.target[0] == who else None
@@ -348,6 +358,10 @@ class GearResults:
                 parts.append(("\t\t...and %d more (click the place for all)\n"
                               % (len(z["quests"]) - len(top)), "dim"))
         return parts
+
+    def press_find(self):
+        network.try_again()             # they may have a connection again
+        self.find_upgrades()
 
     def find_upgrades(self, who=None, *, download=True):
         return UpgradeSearch(self, download).run(who)
@@ -529,6 +543,8 @@ class UpgradeSearch(GearSearch):
 
     def __init__(self, tab, download=True):
         self.tab, self.download = tab, bool(download)
+        self.early = None                   # the answer from saved details, once there is one
+        self.stamp = ""
 
     def run(self, who=None):
         self.who = who
@@ -639,38 +655,72 @@ class UpgradeSearch(GearSearch):
         if self.catalog is None:
             self.catalog = gearplan.crafted_catalog(self.folder)
         if self.itemdb is None:
-            status = "fresh"
-            if self.download:
-                self.say("Checking the foreverbuilds item database...")
-                with _database_update:
-                    status = itemstats.update_item_db(ownfiles.HERE)
-            try:
-                self.itemdb = itemstats.ItemDB(ownfiles.HERE)
-                self.itemdb_note = ("" if status in ("fresh", "updated")
-                                    else " (item database not refreshed: %s)" % status)
-            except (OSError, ValueError):
-                self.itemdb = False
-                self.itemdb_note = " (no item database: %s)" % status
+            self.read_itemdb()
+
+    def read_itemdb(self, status="fresh"):
+        try:
+            self.itemdb = itemstats.ItemDB(ownfiles.HERE)
+            self.itemdb_note = "" if status in ("fresh", "updated") else " (couldn't check for newer item stats)"
+        except (OSError, ValueError):
+            self.itemdb = False
+            self.itemdb_note = " (no item stats from foreverbuilds.io yet)"
+
+    def fetch_news(self):
+        """Download what isn't saved yet. -> whether that can change the answer."""
+        updated = False
+        if self.first_check:
+            self.progress("Checking the foreverbuilds item database...")
+            with _database_update:
+                status = itemstats.update_item_db(ownfiles.HERE)
+            updated = status == "updated"
+            self.read_itemdb(status)
+        return self.fetch(self.ids, lambda done, total, _item: self.progress(
+            "Fetching item stats from Wowhead: %d of %d..." % (done, total))) or updated
+
+    def progress(self, text):
+        """In place of the list while there is none, and at the bottom of the window once there is."""
+        if self.early is None:
+            self.say(text)
+        else:
+            self.tab.app.callbacks.post(self.report_below, text)
+
+    def report_below(self, text):
+        if self.current():
+            self.tab.app.say(text)
 
     def work(self):
+        """What is saved is shown at once. The downloads, slow or impossible, only add to it."""
+        self.first_check = self.itemdb is None      # nobody looked for a newer item database yet
         self.prepare()
-        plan, row = self.scorer(self.source), self.row
-        itemdb = self.itemdb or None
+        plan = self.scorer(self.source)
+        result = self.answer(plan)
+        if not self.download:
+            return result
+        if result[2] * 2 <= self.asked:
+            self.early = result
+            self.tab.app.callbacks.post(self.show_early, result)
+        return self.answer(plan) if self.fetch_news() else result
+
+    def answer(self, plan):
+        row, itemdb = self.row, self.itemdb or None
         found = plan.candidates(self.who, row["class"], row["race"], row["level"], ahead=self.ahead)
         if plan.db is not None:
             self.add_crafted(found, plan, itemdb, row["level"], self.ahead)
-        ids = list(found) + list(self.worn.values())
+        self.ids = ids = list(found) + list(self.worn.values())
         self.asked = len(ids)
-        tips = self.tips(ids, download=self.download, progress=lambda done, total, _item: self.say(
-            "Fetching item stats from Wowhead: %d of %d..." % (done, total)))
+        tips = self.tips(ids)
 
         def score(role):
             return plan.upgrades(row["class"], row["level"], role, self.worn, tips, found, ahead=self.ahead,
                                  itemdb=itemdb, links=self.worn_links, prefs=self.prefs)
         rows, places, current = score(self.role)
         self.worn_points = sum(current.values())
-        missing = sum(1 for i in ids if not tips.get(i) and not (itemdb and i in itemdb))
-        return rows, places, missing, score(self.role2)[:2] if self.role2 else None
+        return rows, places, self.without_details(ids, tips, itemdb), score(self.role2)[:2] if self.role2 else None
+
+    def show_early(self, result):
+        """The answer from saved details, while the rest is still being fetched."""
+        if self.current() and self.same_policy():
+            self.publish(result)
 
     def finish(self, result, err):
         if not self.tab.upgrades.finish(self):
@@ -691,16 +741,29 @@ class UpgradeSearch(GearSearch):
         if err is not None and self.tab.app.zones_tab.zone_picked() == self.who:
             self.tab.app.zones_tab.zone_error("Could not check upgrades: %s" % err)
         if err is not None:
-            if self.tab.picked_character() == self.who:
+            if self.tab.picked_character() == self.who and not self.early:
                 self.tab.upgrade_note.configure(text="Could not check upgrades: %s" % err)
             self.tab.app.dungeons_tab.index.dungeon_hook(self.who)
             return
         if not self.download and result[2] * 2 > self.asked:
             self.too_little_saved()
             return
+        self.publish(result, last=True)
+
+    def publish(self, result, last=False):
+        """Put the answer in the window. When the downloads changed nothing, only the time of the check changes."""
+        before, self.stamp = self.stamp, self.stamped(result[2], last)
         self.keep_reader()
         self.tab.planner.update(catalog=self.catalog, itemdb=self.itemdb, itemdb_note=self.itemdb_note)
-        self.display(result)
+        if before and result is self.early:
+            self.keep(result)
+            if self.tab.picked_character() == self.who:
+                note = self.tab.upgrade_note
+                note.configure(text=str(note.cget("text")).replace(before, self.stamp))
+        else:
+            self.display(result, again=bool(before))
+        if last and self.early is not None:
+            self.tab.app.say(network.message("wowhead") if network.resting("wowhead") else "Item details are up to date.")
 
     def too_little_saved(self):
         """Most of what it would score has no details here, so an answer would mislead."""
@@ -710,32 +773,44 @@ class UpgradeSearch(GearSearch):
         if app.zones_tab.zone_picked() == self.who:
             app.zones_tab.show_zones(self.who)
 
-    def display(self, result):
-        rows, places, missing, second = result
-        self.tab.art["cache"] = wowhead.load_cache()
-        for key, entry in self.tab.art["cache"].items():
-            if isinstance(entry, dict) and entry.get("name") and not self.tab.app.item_names.get(int(key)):
-                self.tab.app.item_names[int(key)] = entry["name"]
-        if self.tab.planner.get("itemdb"):
-            for r in rows:
-                if not self.tab.app.item_names.get(r["item"]):
-                    self.tab.app.item_names[r["item"]] = self.tab.planner["itemdb"].name(r["item"]) or ""
+    def stamped(self, missing, last):
+        """When and from what this was worked out, for the line above the list."""
         stamp = dt.datetime.now().strftime("%H:%M")
-        if missing:
+        if not last:
+            stamp += " from saved details, still looking for more"
+        elif missing:
             stamp += (" (%d without stats left out)" if self.download else
                       " (%d left out with no details saved: press Find upgrades to fetch them)") % missing
-        stamp += self.tab.planner.get("itemdb_note", "")
+        stamp += self.itemdb_note
         if self.source.db is None:
             stamp += " (drops only · quest data unavailable)"
-        if self.tab.planner.get("obj") and "AtlasLoot" in self.tab.planner["obj"].missing:
+        elif "AtlasLoot" in self.source.missing:
             stamp += " (AtlasLoot not found: dungeon drops left out)"
-        self.tab.planner["results"][(self.who, self.role, self.ahead)] = (rows, places, stamp)
-        self.tab.planner.setdefault("worn", {})[(self.who, self.role, self.ahead)] = self.worn_points
-        self.tab.app.dungeons_tab.advice.scored(self.who)
+        return stamp
+
+    def keep(self, result):
+        rows, places, _missing, second = result
+        planner, key = self.tab.planner, (self.who, self.role, self.ahead)
+        planner["results"][key] = (rows, places, self.stamp)
+        planner.setdefault("worn", {})[key] = self.worn_points
         if second:
-            self.tab.planner["results"][(self.who, self.role2, self.ahead)] = (second[0], second[1], stamp)
+            planner["results"][(self.who, self.role2, self.ahead)] = (second[0], second[1], self.stamp)
+
+    def display(self, result, again=False):
+        rows = result[0]
+        app, planner = self.tab.app, self.tab.planner
+        self.tab.art["cache"] = wowhead.load_cache()
+        for key, entry in self.tab.art["cache"].items():
+            if isinstance(entry, dict) and entry.get("name") and not app.item_names.get(int(key)):
+                app.item_names[int(key)] = entry["name"]
+        if planner.get("itemdb"):
+            for r in rows:
+                if not app.item_names.get(r["item"]):
+                    app.item_names[r["item"]] = planner["itemdb"].name(r["item"]) or ""
+        self.keep(result)
+        app.dungeons_tab.advice.scored(self.who)
         if self.tab.picked_character() == self.who:
-            self.tab.show_upgrades(self.who)
-        if self.tab.app.zones_tab.zone_picked() == self.who:
-            self.tab.app.zones_tab.show_zones(self.who)
-        self.tab.app.dungeons_tab.index.dungeon_hook(self.who)
+            (self.tab.show_upgrades_again if again else self.tab.show_upgrades)(self.who)
+        if app.zones_tab.zone_picked() == self.who:
+            app.zones_tab.show_zones(self.who)
+        app.dungeons_tab.index.dungeon_hook(self.who)

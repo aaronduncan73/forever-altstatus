@@ -86,6 +86,8 @@ TOPICS = {
              "Click one. Double-click for their equipment, or right-click for more."),
             ("See what needs your attention", "show", "characters.alert_text",
              "Alerts, such as mail about to run out. Click one to go to it."),
+            ("See what to do next on every character", "show", "characters.todo.table.tree",
+             "The most pressing first. Click a line to go there, or right-click it to hide it for a week or for good."),
             ("Find anything by name", "do", "search", "Items, quests, recipes, dungeons and characters."),
             ("Check what data is missing", "do", "setup", "Which addons were found, and who has data.")))},
     "Equipment": {"": Topic(
@@ -100,7 +102,7 @@ TOPICS = {
             ("Set what they may wear", "do", "gear-preferences", "Such as the heaviest armour, or a shield.")))},
     "Zones": {"": Topic(
         "Where to quest: how much XP each zone still has for a character, and which rewards are upgrades.", (
-            ("See what to do next", "do", "next", "A route of quest stops for the next couple of hours."),
+            ("See what to do next", "do", "next", "A route of quest stops for the time you have. Tick stops off or skip them as you go."),
             ("Open the selected zone's map", "call", "zones.open_selected_zone", "Its places, flight points and entrances."),
             ("Open the world map", "do", "world", "The continents, with each zone's quest levels."),
             ("See a zone's quests", "show", "zones.zone_tab.tree", "Click a zone and its quests are listed below."),
@@ -131,6 +133,7 @@ TOPICS = {
         "What each character carries, banks and has waiting in the mail.", (
             ("Open a character's bags", "show", "bags.bag_canvas", "Click a character. A red Mail count is about to run out."),
             ("Search their bags", "show", "bags.bag_search", "By item, or by who sent the mail."),
+            ("Make room in full bags", "do", "make-room", "What to sell, send, bank or keep, and why."),
             ("Find things you can destroy", "show", "bags.bag_filter_box", "Choose Safe to destroy only."),
             ("Search every character at once", "do", "find", "Opens the Items tab.")))},
     "Items": {"": Topic(

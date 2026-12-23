@@ -4,8 +4,9 @@ from functools import partial
 from typing import NamedTuple
 
 from altdata import BAGS_WARN_FREE
+from forever_altstatus import todo
 from forever_altstatus.saved.mail import MAIL_WARN_DAYS
-from forever_altstatus.professions.training import next_rank
+from forever_altstatus.professions.training import NEXT_RANK, next_rank
 import charread
 import theme
 import voidquest
@@ -28,43 +29,65 @@ class Actions(NamedTuple):
     open_rank: Callable
 
 
-def char_alerts(name, known, actions, catalogue=None):
-    """-> [(style, short, long[, link])] for one character: "bad" needs doing
-    soon, "warn" is worth knowing."""
+class Alert(NamedTuple):
+    """One thing that needs doing. "bad" needs it soon, "warn" is worth knowing."""
+    kind: str
+    style: str
+    short: str                  # in the Alerts column
+    long: str                   # in the strip and the summary
+    link: tuple
+    amount: float = 0           # spells to learn, free slots or days left
+    what: str = ""              # as something to do
+    where: str = ""
+    about: str = ""             # the profession
+
+
+def found(name, known, actions, catalogue=None):
+    """Every Alert of one character."""
     row, letters, bag, professions = known
-    out = []
     count = len(voidquest.training(row, catalogue)["now"])
     if count:
-        out.append(("warn", f"{count} to train", f"Spells to train now · {count}",
-                    ("call", partial(actions.open_training, name))))
+        yield Alert(todo.SPELLS, "warn", f"{count} to train", f"Spells to train now · {count}",
+                    ("call", partial(actions.open_training, name)), count,
+                    "Learn %d new spell%s" % (count, "" if count == 1 else "s"))
     soon = [one for one in letters if one["left"] <= MAIL_WARN_DAYS]
     if soon:
-        first = soon[0]["left"]
-        gone = first <= 0
-        out.append(("bad", "mail %s" % ("expired?" if gone else
-                                        charread.dur(first * 86400)),
-                    "%d mail item%s %s (soonest: %s)" % (
-                        len(soon), "" if len(soon) == 1 else "s",
-                        "may already have run out" if gone else
-                        "run out within %d days" % MAIL_WARN_DAYS,
-                        soon[0]["name"]), ("mail", name)))
+        yield mail_alert(name, soon)
     if bag:
         free = sum(g["free"] for g in bag["bags"])
         if free <= BAGS_WARN_FREE:
-            out.append(("bad" if free == 0 else "warn", "bags %d free" % free,
-                        "only %d free bag slot%s" % (free, "" if free == 1 else "s"),
-                        ("bags", name)))
+            slots = "%d free bag slot%s" % (free, "" if free == 1 else "s")
+            yield Alert(todo.BAGS, "bad" if free == 0 else "warn", "bags %d free" % free, "only " + slots,
+                        ("bags", name), free, "Make room: " + (slots if free else "the bags are full"))
     for profession, (rank, maximum) in sorted(professions.items()):
         step = next_rank(profession, rank, maximum, row.get("level") or 0)
         if step and step[0] == "ready":
             hint = actions.rank_hint(name, profession, maximum)
-            text = step[1].split(" (")[0] + (" - " + hint[0] if hint else
-                                              " (" + step[1].split(" (", 1)[1])
-            out.append(("warn", "train %s" % profession, text,
-                        ("call", partial(actions.open_rank, name, profession))))
+            text = step[1].split(" (")[0] + (" - " + hint[0] if hint else " (" + step[1].split(" (", 1)[1])
+            yield Alert(todo.RANK, "warn", "train %s" % profession, text,
+                        ("call", partial(actions.open_rank, name, profession)), maximum,
+                        "Learn %s %s" % (NEXT_RANK[maximum][0], profession), hint[0] if hint else "", profession)
     if row.get("rest_full_seconds") == 0 and (row.get("level") or 0) < 60:
-        out.append(("warn", "rested full", "rested XP is full (150%)", ("char", name)))
-    return out
+        yield Alert(todo.RESTED, "warn", "rested full", "rested XP is full (150%)", ("char", name),
+                    what="Play them: rested XP is full")
+
+
+def mail_alert(name, soon):
+    first = soon[0]["left"]
+    count = "%d mail item%s" % (len(soon), "" if len(soon) == 1 else "s")
+    if first <= 0:
+        when, what = "expired?", "Check the mail: %s may already have run out" % count
+    else:
+        when = charread.dur(first * 86400)
+        what = "Collect %s: %s runs out in %s" % (count, "it" if len(soon) == 1 else "the first", when)
+    return Alert(todo.MAIL, "bad", "mail " + when, "%s %s (soonest: %s)" % (
+        count, "may already have run out" if first <= 0 else "run out within %d days" % MAIL_WARN_DAYS,
+        soon[0]["name"]), ("mail", name), first, what)
+
+
+def char_alerts(name, known, actions, catalogue=None):
+    """-> [(style, short, long, link)] for one character, as the Alerts column and the strip show them."""
+    return [(a.style, a.short, a.long, a.link) for a in found(name, known, actions, catalogue)]
 
 
 class AlertCells:
