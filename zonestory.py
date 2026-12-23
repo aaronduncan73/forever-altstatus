@@ -3,6 +3,7 @@
 Everything is worked out from the player's own Questie, or the bundled quest data without it. The idea of zone stories, chapters and
 reasons comes from Adventure Guide Forever (GPL-3.0-or-later). None of its code or data is here.
 """
+import panelpages
 from functools import partial
 
 import errlog
@@ -134,7 +135,8 @@ def monsters(story, show):
 
 def open_page(app, who, zone):
     name = zone["zone"]
-    text = app.panel.detail_window(("zonestory", name, who), name, lambda: open_page(app, who, zone))
+    text = app.panel.detail_window(("zonestory", name, who), name, lambda: open_page(app, who, zone),
+                                   after=panelpages.check_again("Story and camps"))
     if text is None:
         return
     parts = [(f"{name} for {who}\n", "head")]

@@ -1,4 +1,5 @@
 """Window actions for DetailsPanel."""
+from panelpages import Page
 from forever_altstatus.market import prices as market_prices
 import errlog
 import itemstats
@@ -16,7 +17,6 @@ from altdata import QUALITY, SLOT_NAMES, money
 from collections import defaultdict
 from strategyui import note_writer
 from tkinter import ttk
-import navigation
 import ownfiles
 import weblinks
 
@@ -92,7 +92,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.style_text(self.drawer_text)
         self.drawer_text.tag_configure("hang", lmargin2="80p")    # wrapped lines stay in column
         self.drawer_text.tag_configure("directions", foreground=theme.DIM, lmargin2=0)
-        self.nav = {"stack": [], "open": False}   # stack of (key, title, reopen)
+        self.nav = {"stack": [], "open": False}   # stack of Page
         self.visits = Visits()                    # one per page opened, Back included
 
         # Tk discards embedded windows on Text.delete, but Python still owns
@@ -135,9 +135,6 @@ class DetailsPanel(QuestDetails, TrainerDetails):
 
     def drawer_scroll(self, *place):
         return self.drawer_text.yview(*place)
-
-    def follow_drawer(self, who):
-        navigation.follow_character(self.nav, who, self.drawer_text, self.app.routes.open_next, self.app.characters_tab.open_character)
 
     def tab_return(self, title, restore):
         self.nav["alert_tab"] = self.notebook.select(), restore
@@ -377,9 +374,9 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         restore = partial(self.return_to_alerts, source, who, history, top)
         if history:
             # Preserve the summary's scroll position as well as its earlier trail.
-            self.nav["stack"][-1] = (("char", who), who, restore)
+            self.nav["stack"][-1] = Page(("char", who), who, restore, who)
         else:
-            self.nav["stack"][:] = [(("alerts", who), "Alerts", restore)]
+            self.nav["stack"][:] = [Page(("alerts", who), "Alerts", restore, who)]
         self.open_link(link)
         fallback = not self.nav["open"] and self.app.professions_tab.in_professions()
         if link[0] in ("bags", "mail", "equip") or fallback:
@@ -401,17 +398,16 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                     self.back_from_tab()
             return
         stack.pop()
-        _key, _title, reopen = stack.pop()
-        reopen()
+        stack.pop().reopen()
 
-    def detail_window(self, key, title, reopen, *, refresh=False):
+    def detail_window(self, key, title, reopen, *, refresh=False, **behaviour):
         """Show the details panel for `key`, ready to fill: returns its Text,
-        or None when it is already showing that."""
+        or None when it is already showing that. `behaviour`: see panelpages."""
         stack = self.nav["stack"]
         if self.nav["open"] and stack and stack[-1][0] == key:
             return self.drawer_text if refresh else None
         self.clear_atlas()
-        entry = key, title, reopen
+        entry = Page(key, title, reopen, **behaviour)
         epoch = self.app.snapshot.epoch
         self.nav["visit"] = self.visits.begin(
             lambda: self.nav["open"] and stack and stack[-1] is entry and epoch == self.app.snapshot.epoch)
@@ -555,7 +551,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         key = ("sets", who, selected, all_classes)
         if replace and self.nav["stack"] and self.nav["stack"][-1][0][0] == "sets":
             self.nav["stack"].pop()
-        text = self.detail_window(key, "Gear sets · " + who, partial(self.open_sets, *key[1:]))
+        text = self.detail_window(key, "Gear sets · " + who, partial(self.open_sets, *key[1:]), who=who)
         if text is None:
             return
         if not row:
@@ -700,7 +696,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
             return
         item_id = item["item_id"]
         key = ("worn", who, slot_id)
-        text = self.detail_window(key, item["name"], lambda: self.open_worn(who, slot_id))
+        text = self.detail_window(key, item["name"], lambda: self.open_worn(who, slot_id), who=who)
         if text is None:
             return
         db = self.item_db()                    # None until Find upgrades has downloaded it

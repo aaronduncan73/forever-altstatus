@@ -95,7 +95,7 @@ class TrainerDetails:
         places = [] if craft and not teachers else self.profession_trainers(who, profession, rank, teachers)
         chosen = next((p for p in places if p["npc"] == npc), places[0] if places else None)
         key = ("trainer", who, profession, craft, rank, npc)
-        text = self.detail_window(key, profession + " trainer", partial(self.open_trainer, *key[1:]))
+        text = self.detail_window(key, profession + " trainer", partial(self.open_trainer, *key[1:]), who=who)
         if text is None:
             return
         current, maximum = self.app.prof_rows.get(who, {}).get(profession, (0, 0))
@@ -159,7 +159,7 @@ class TrainerDetails:
             self.close_drawer()
             return
         key = ("recipe_source", who, craft, item)
-        text = self.detail_window(key, "Recipe sources", partial(self.open_recipe_source, *key[1:]))
+        text = self.detail_window(key, "Recipe sources", partial(self.open_recipe_source, *key[1:]), who=who)
         if text is None:
             return
         data = skillup.load(self.app.game_addons)
@@ -215,7 +215,7 @@ class TrainerDetails:
         row = self.app.by_name.get(who)
         if not row:
             return
-        text = self.detail_window(("services", who), "Nearest services", lambda: self.open_services(who))
+        text = self.detail_window(("services", who), "Nearest services", lambda: self.open_services(who), who=who)
         if text is None:
             return
         found, origin = self.app.routes.nearby(who)
@@ -255,7 +255,8 @@ class TrainingView:
         self.row = self.tab.app.by_name.get(self.who)
         if not self.row:
             return
-        self.text = self.tab.detail_window(("training", self.who), "Spells to train", lambda: self.tab.open_training(self.who))
+        self.text = self.tab.detail_window(("training", self.who), "Spells to train", lambda: self.tab.open_training(self.who),
+                                           who=self.who)
         if self.text is None:
             return
         self.visit = self.tab.nav["stack"][-1]

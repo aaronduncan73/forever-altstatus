@@ -1,4 +1,5 @@
 """Map visits with private callback state."""
+import panelpages
 import errlog
 import gamemaps
 import gathering
@@ -26,7 +27,8 @@ class WorldView:
         self.stack = self.tab.app.panel.nav["stack"]
         if self.stack and self.stack[-1][0][:2] == ("world", self.continent):
             self.stack.pop()  # changing player or rechecking the level cap replaces this page
-        self.text = self.tab.app.panel.detail_window(("world", self.continent, self.who), title, lambda: self.tab.open_world(self.continent, self.who))
+        self.text = self.tab.app.panel.detail_window(("world", self.continent, self.who), title, lambda: self.tab.open_world(self.continent, self.who),
+                                                         after=panelpages.in_place)
         if self.text is None:
             return
         self.visit = self.tab.app.panel.nav["visit"]

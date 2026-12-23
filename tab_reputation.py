@@ -42,7 +42,7 @@ class ReputationTab:
         if not row:
             return
         text = self.app.panel.detail_window(("weapons", who), "%s's weapon skills" % who,
-                             lambda: self.open_weapon_skills(who))
+                             lambda: self.open_weapon_skills(who), who=who)
         if text is None:
             return
         mine = self.app.skills.get(who) or {}
@@ -134,7 +134,7 @@ class ReputationTab:
 
     def open_reputation(self, name, who, fid):
         key = ("reputation", name, who, fid)
-        text = self.app.panel.detail_window(key, name, lambda: self.open_reputation(name, who, fid))
+        text = self.app.panel.detail_window(key, name, lambda: self.open_reputation(name, who, fid), who=who)
         if text is None:
             return
 

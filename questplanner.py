@@ -1,4 +1,5 @@
 """The full journey planner: every remaining stop of a quest, in an order you can change."""
+import panelpages
 from threading import Event
 
 import travel
@@ -22,7 +23,8 @@ class Planner:
 
     def open(self):
         self.key = "quest_trip", self.facts[0], self.choice.who
-        self.text = self.panel.detail_window(self.key, "Journey", self.panel.drawer_back)
+        self.text = self.panel.detail_window(self.key, "Journey", self.panel.drawer_back, who=self.choice.who,
+                                             after=panelpages.go_back, follow=self.follow)
         if self.text is not None:
             self.visit = self.panel.nav["visit"]
             self.render()
@@ -124,6 +126,11 @@ class Planner:
             index = len(self.views)
             self.views.append((f"Stop {number} · {leg_label(stop.route, i, stop.place.name)}", stop.place, leg))
             parts += [(sentence + "  ", ""), self.link("Map", self.show_leg, index), ("\n", "")]
+
+    def follow(self, who):
+        """Another character: back to the quest itself, for them."""
+        self.panel.nav["stack"].pop()
+        self.panel.open_quest(self.facts[0], who=who)
 
     def controls(self, parts, stop):
         wishes = self.choice.wishes

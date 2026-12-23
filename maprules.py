@@ -159,7 +159,7 @@ class MapRules:
         """Draw the current drawer page again."""
         stack = self.app.panel.nav["stack"]
         if stack:
-            stack.pop()[2]()
+            stack.pop().reopen()
 
     # ---- hazards on the map
 

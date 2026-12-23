@@ -1,50 +1,57 @@
 """Following a character changes the top of the drawer, never its depth."""
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
 
-import navigation
+import panelpages
+from panelpages import Page
+from tab_characters import CharactersTab
 
 
 class FollowTests(unittest.TestCase):
     def setUp(self):
-        self.stack = [(("item", 1), "Item", None)]
-        self.nav = {"stack": self.stack, "open": True}
-        self.text = Mock()
-        self.text.mark_names.return_value = ["quest_log"]
-        self.text.compare.return_value = False
-        self.text.yview.return_value = (0.4, 0.9)
+        self.stack = [Page(("item", 1), "Item", None)]
+        self.panel = SimpleNamespace(nav={"stack": self.stack, "open": True}, editing_form=lambda: False)
 
-    def change(self, kind):
-        self.stack.append(((kind, "Ada"), "Ada", None))
+    def show(self, who, follow=True):
+        def again(other):
+            self.stack.append(Page(("page", other), other, None, other))
+        self.stack.append(Page(("page", who), who, None, who, follow=again if follow else None))
 
-        def show(who, show_log=False):
-            self.stack.append(((kind, who), who, None))
+    def test_the_page_is_replaced(self):
+        self.show("Ada")
+        panelpages.follow_character(self.panel, "Bram")
+        self.assertEqual([p.key for p in self.stack], [("item", 1), ("page", "Bram")])
 
-        route, character = Mock(side_effect=show), Mock(side_effect=show)
-        navigation.follow_character(self.nav, "Bram", self.text, route, character)
-        self.assertEqual(len(self.stack), 2)
-        self.assertEqual(self.stack[0][0], ("item", 1))
-        return route, character
+    def test_their_page_below_is_not_shown_twice(self):
+        self.show("Bram")
+        self.show("Ada")
+        panelpages.follow_character(self.panel, "Bram")
+        self.assertEqual([p.key for p in self.stack], [("item", 1), ("page", "Bram")])
 
-    def test_route(self):
-        route, character = self.change("next")
-        self.assertEqual(self.stack[-1][0], ("next", "Bram"))
-        route.assert_called_once_with("Bram")
-        character.assert_not_called()
+    def test_other_pages_and_a_closed_drawer_are_left_alone(self):
+        self.show("Ada", follow=False)
+        panelpages.follow_character(self.panel, "Bram")
+        self.show("Ada")
+        for blocked in (dict(open=False), dict(open=True)):
+            self.panel.nav.update(blocked)
+            self.panel.editing_form = lambda now=blocked["open"]: now       # a note is being written
+            panelpages.follow_character(self.panel, "Bram")
+        self.assertEqual([p.key for p in self.stack], [("item", 1), ("page", "Ada"), ("page", "Ada")])
 
-    def test_visible_log(self):
-        _, character = self.change("char")
-        self.assertEqual(self.stack[-1][0], ("char", "Bram"))
-        character.assert_called_once_with("Bram", show_log=True)
 
-    def test_summary_stays_at_top(self):
-        self.text.yview.return_value = (0, 0.2)
-        _, character = self.change("char")
-        character.assert_called_once_with("Bram", show_log=False)
+class QuestLogTests(unittest.TestCase):
+    def follow(self, top):
+        text = Mock()
+        text.mark_names.return_value = ["quest_log"]
+        text.compare.return_value = False
+        text.yview.return_value = top
+        tab = SimpleNamespace(open_character=Mock(), app=SimpleNamespace(panel=SimpleNamespace(drawer_text=text, nav={})))
+        CharactersTab.follow_character(tab, "Bram")
+        return tab.open_character
 
-    def test_quest_and_closed_drawer_are_left_alone(self):
-        for kind in ("quest", "next"):
-            self.nav["open"] = kind == "quest"
-            for callback in self.change(kind):
-                callback.assert_not_called()
-            self.assertEqual(self.stack.pop()[0], (kind, "Ada"))
+    def test_the_log_stays_on_show(self):
+        self.follow((.4, .9)).assert_called_once_with("Bram", show_log=True)
+
+    def test_the_summary_stays_at_the_top(self):
+        self.follow((0, .2)).assert_called_once_with("Bram", show_log=False)

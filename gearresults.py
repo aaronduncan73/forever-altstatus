@@ -1,4 +1,5 @@
 """Gear results for the EquipmentTab controller."""
+import panelpages
 from copy import deepcopy
 import datetime as dt
 import errlog
@@ -204,7 +205,8 @@ class GearResults:
 
     def show_place_details(self, p, who):
         text = self.app.panel.detail_window(("place", who, p["label"]), p["label"],
-                             lambda: self.show_place_details(p, who))
+                             lambda: self.show_place_details(p, who),
+                             after=panelpages.check_again("Find upgrades"))
         if text is not None:
             self.app.panel.rich_text(text, self.place_parts(p, who, 99, 999))
 

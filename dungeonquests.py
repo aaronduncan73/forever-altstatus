@@ -21,7 +21,7 @@ class DungeonQuests:
 
     def open_prep(self, who, e):
         text = self.app.panel.detail_window(("prep", who, e["name"]), "Prepare for " + e["name"],
-                             lambda: self.open_prep(who, e))
+                             lambda: self.open_prep(who, e), who=who)
         if text is not None:
             self.render_preparation(text, e, who, build=True)
 

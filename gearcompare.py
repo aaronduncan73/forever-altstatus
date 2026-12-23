@@ -1,4 +1,5 @@
 """Gear comparison for the EquipmentTab controller."""
+import panelpages
 import safefile
 import theme
 import tkinter as tk
@@ -75,7 +76,8 @@ class GearComparison:
             return
         import gearprefs
         owner = self.app.who.char_key(who)
-        text = self.app.panel.detail_window(("preferences", owner), "Preferences", lambda: self.open_preferences(who))
+        text = self.app.panel.detail_window(("preferences", owner), "Preferences", lambda: self.open_preferences(who),
+                                               after=panelpages.keep)
         if text is None:
             return
 
@@ -438,7 +440,7 @@ class ComparisonGrid:
                   "Stats: foreverbuilds item database, or Wowhead's "
                   "tooltip.")
         if self.in_panel:
-            text = self.tab.app.panel.detail_window(key, "Compare", reopen)
+            text = self.tab.app.panel.detail_window(key, "Compare", reopen, after=panelpages.check_again("Find upgrades"))
             if text is None:
                 return
             self.tab.app.panel.rich_text(text, intro or [("Compare for %s\n" % who, "head")])

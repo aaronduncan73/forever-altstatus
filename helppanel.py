@@ -5,6 +5,7 @@ import tkinter as tk
 from tkinter import ttk
 
 import helptopics
+import panelpages
 import theme
 import widgets
 
@@ -86,7 +87,7 @@ class HelpPanel:
 
     def open(self):
         inside = self.app.root.focus_get() in self.buttons
-        text = self.app.panel.detail_window(KEY, "Help", self.open, refresh=True)
+        text = self.app.panel.detail_window(KEY, "Help", self.open, refresh=True, after=panelpages.in_place)
         self.window.details.clear_atlas()
         self.shown = tab, page = self.where()
         topic = helptopics.find(tab, page)

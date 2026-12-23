@@ -279,7 +279,7 @@ class RoutePanel:
             self.app.professions_tab.plan_sync()
             return
         text = self.app.panel.detail_window(("rank", who, profession), profession,
-                             partial(self.open_rank, who, profession))
+                             partial(self.open_rank, who, profession), who=who)
         if text is None:
             return
         rank_name = altdata.NEXT_RANK[maximum][0]
@@ -305,7 +305,7 @@ class RoutePanel:
         plan = self.quest_planner()  # F5 invalidates the old planner, even outside Zones.
         zx = self.app.zones_tab.quest_zone_xp()
         text = self.app.panel.detail_window(("next", who), "What next for %s" % who,
-                             lambda: self.open_next(who))
+                             lambda: self.open_next(who), who=who, follow=self.open_next)
         if text is None:
             return
         if not row or zx is None or plan is None:

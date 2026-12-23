@@ -1,4 +1,5 @@
 """Setup diagnostics, help and update commands."""
+import panelpages
 import addonsource
 import companion
 import datetime as dt
@@ -92,7 +93,7 @@ class HelpMenu:
             self.app.gear_tab.planner.pop("nearby", None)
             if self.app.panel.nav["open"] and self.app.panel.nav["stack"] and self.app.panel.nav["stack"][-1][0][0] == "quest":
                 if not self.app.panel.editing_form():
-                    self.app.panel.nav["stack"].pop()[2]()
+                    self.app.panel.nav["stack"].pop().reopen()
 
         folder = self.app.panel.quest_book.folder
 
@@ -322,7 +323,8 @@ class HelpMenu:
         import capabilities
         addons = companion.addons_dir(self.app.sv_dir)
         required = companion.altoholic(self.app.sv_dir)
-        text = self.app.panel.detail_window(("setup",), "Setup check", self.open_setup_check, refresh=True)
+        text = self.app.panel.detail_window(("setup",), "Setup check", self.open_setup_check, refresh=True,
+                                               after=panelpages.in_place)
         if text is None:
             return
         parts = [("What you can do now\n", "head"),

@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 import theme
 import travel
 from detailspanel import DetailsPanel
-from characterchoice import CharacterChoice
+import panelpages
 from questcard import QuestCard
 from questjourney import duration
 
@@ -137,7 +137,7 @@ class QuestVisit(unittest.TestCase):
         self.assertIsNone(old.trip)
         self.finish()
         late_map = self.queue.pop()[1]
-        CharacterChoice.follow_quest(SimpleNamespace(app=self.app), "Bram")
+        panelpages.follow_character(self.panel, "Bram")
         late_map(Mock())
         self.assertTrue(current.cancelled.is_set())
         self.assertEqual(self.panel.nav["stack"][-1][0], ("quest", 6609, "Bram"))

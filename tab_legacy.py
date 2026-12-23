@@ -1,4 +1,5 @@
 """Legacy controls and actions for one Forever Alt Status window."""
+from panelpages import Page
 import accounts
 import altdata
 import instanceref
@@ -75,7 +76,7 @@ class LegacyTab:
         kind, value = target[:2]
         self.app.panel.close_drawer()
         self.app.panel.clear_alert_return()
-        self.app.panel.nav["stack"].append((("legacy",), "Legacy", self.return_to_legacy))
+        self.app.panel.nav["stack"].append(Page(("legacy",), "Legacy", self.return_to_legacy))
         if kind == "zone":
             self.app.zones_tab.open_outdoor(zone=value, who=self.app.who.current_character())
         elif kind == "instance":

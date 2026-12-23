@@ -7,7 +7,7 @@ from unittest.mock import patch
 import accounts
 import ownfiles
 import charread
-import refreshview
+import panelpages
 from tests.window_fixture import opened
 from tools.smoke_package import sample
 
@@ -52,7 +52,7 @@ class PanelRefreshTests(unittest.TestCase):
                 window.equipment.show_place_details(place, "Ada")
                 for _ in range(2):
                     window.apply(self.read())
-            self.assertEqual(self.text(window).count(refreshview.BEFORE), 1)
+            self.assertEqual(self.text(window).count(panelpages.BEFORE), 1)
             self.assertIn("Two upgrades", self.text(window))
             self.assertEqual(len(app.panel.nav["stack"]), 1)
 
@@ -68,7 +68,7 @@ class PanelRefreshTests(unittest.TestCase):
             shown[0] = False
             window.apply(self.read())
             self.assertIn("Kept", self.text(window))
-            self.assertIn(refreshview.BEFORE, self.text(window))
+            self.assertIn(panelpages.BEFORE, self.text(window))
             self.assertEqual(window.app.panel.nav["stack"][-1][0], ("gone", "Ada"))
 
     def test_a_character_who_has_gone_closes_the_panel(self):
@@ -79,6 +79,13 @@ class PanelRefreshTests(unittest.TestCase):
             path.write_text('DataStore_Characters_Info = {{name="Ada",BaseInfo=3117}}')
             window.apply(self.read())
             self.assertFalse(window.app.panel.nav["open"])
+
+    def test_a_search_stays_open(self):
+        with opened(self, self.sv) as window:
+            window.search.open_search("linen")
+            window.apply(self.read())
+            self.assertTrue(window.app.panel.nav["open"])
+            self.assertEqual(window.app.panel.nav["stack"][-1].key, ("search", "linen"))
 
     def test_reputation_keeps_its_sideways_bar_when_short(self):
         with opened(self, self.sv) as window:

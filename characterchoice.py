@@ -2,6 +2,7 @@
 import tkinter as tk
 
 import identity
+import panelpages
 
 
 class CharacterChoice:
@@ -46,26 +47,7 @@ class CharacterChoice:
             self.app.gear_tab.upgrade_selection(who)
             self.focus["key"] = self.char_key(who)
             if follow:
-                self.follow_quest(who)
-                self.app.panel.follow_drawer(who)
-
-    def follow_quest(self, who):
-        nav = self.app.panel.nav
-        if not nav["open"] or not nav["stack"]:
-            return
-        key = nav["stack"][-1][0]
-        if key[0] == "fast" and key[1] != who:
-            nav["stack"].pop()
-            self.app.routes.open_levelling(who, key[2])
-            return
-        if key[0] not in ("quest", "quest_trip") or key[-1] == who:
-            return
-        if self.app.panel.editing_form():
-            return
-        if key[0] == "quest_trip":
-            nav["stack"].pop()
-        nav["stack"].pop()
-        self.app.panel.open_quest(key[1], who=who)
+                panelpages.follow_character(self.app.panel, who)
 
     def set_all(self, value):
         for variable in self.shown.values():

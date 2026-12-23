@@ -93,7 +93,7 @@ class ProfessionsTab:
 
     def show_recipe(self, r, who, prof):
         text = self.app.panel.detail_window(("recipe", who, prof, r["name"]), r["name"],
-                             lambda: self.show_recipe(self.current(r, who, prof), who, prof))
+                             lambda: self.show_recipe(self.current(r, who, prof), who, prof), who=who)
         if text is None:
             return
         colour = r["colour"]
@@ -395,7 +395,7 @@ class ProfessionsTab:
         if again and self.app.panel.nav["stack"] and self.app.panel.nav["stack"][-1][0] == key:
             self.app.panel.nav["stack"].pop()
         text = self.app.panel.detail_window(key, "%s plan: %s" % (prof, who),
-                             lambda: self.open_plan(who, prof))
+                             lambda: self.open_plan(who, prof), who=who)
         if text is None:
             return
         holdings = self.plan_holdings()

@@ -12,6 +12,7 @@ from functools import partial
 import whatstraining
 import networkui
 import questnotes
+import panelpages
 import refreshview
 import accounts
 import theme
@@ -357,7 +358,8 @@ class MainWindow:
     def notes_sheet(self, sharing=True):
         from questnotesui import Share, Review, embed
         title = "Share my notes" if sharing else "Import notes"
-        text = self.app.panel.detail_window(("quest-notes", sharing), title, lambda: self.notes_sheet(sharing))
+        text = self.app.panel.detail_window(("quest-notes", sharing), title, lambda: self.notes_sheet(sharing),
+                                               after=panelpages.keep)
         if text is None:
             return
         self.app.panel.rich_text(text, [(title + "\n", "head")])
@@ -428,7 +430,7 @@ class MainWindow:
         self.app.professions_tab.refresh_columns(old_profs)
         self.who.build_picker()
         self.refresh(published=True)
-        refreshview.follow(self)
+        panelpages.refresh(self.app.panel)
         self.describe_load("Refreshed.")
         self.app.downloads.fetch_missing_names()
 

@@ -92,7 +92,6 @@
   "questdetails.py::QuestDetails.quest_log_parts": {"BLE001": 2},
   "questheadway.py::Progress.quest": {"BLE001": 1},
   "queststops.py::known": {"BLE001": 1},
-  "refreshview.py::again": {"BLE001": 1},
   "routepanel.py::RoutePanel.open_next": {"BLE001": 1, "PLR0915": 62},
   "routepanel.py::RoutePanel.quest_journey": {"BLE001": 2},
   "routepanel.py::RoutePanel.quest_planner": {"BLE001": 1},

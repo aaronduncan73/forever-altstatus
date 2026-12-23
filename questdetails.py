@@ -1,4 +1,5 @@
 """Quest details for the DetailsPanel controller."""
+import panelpages
 from collections import defaultdict
 import weblinks
 
@@ -52,7 +53,8 @@ class QuestDetails:
             person = choice.who if choice.who in self.app.by_name else self.detail_who()
             self.open_quest(quest_id, choice, person)
 
-        text = self.detail_window(key, q["name"], reopen)
+        text = self.detail_window(key, q["name"], reopen, who=key[-1], after=panelpages.redraw,
+                                  follow=lambda other: self.open_quest(quest_id, who=other))
         self.rich_text(text, parts)
         editor = self._quest_editor(text, quest_id, q, choice, editor_index)
         questcard.attach(self, queststops.facts(chain, who, q), choice, editor)

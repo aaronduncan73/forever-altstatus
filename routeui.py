@@ -184,7 +184,8 @@ class Levelling:
             return
         plan = app.routes.quest_planner()
         zx = app.zones_tab.quest_zone_xp()
-        self.text = app.panel.detail_window(self.key, f"Levelling route · {who}", self.open)
+        self.text = app.panel.detail_window(self.key, f"Levelling route · {who}", self.open, who=who,
+                                             follow=lambda other: app.routes.open_levelling(other, self.full))
         if self.text is None:
             return
         if plan is None or zx is None:

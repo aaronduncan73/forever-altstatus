@@ -290,13 +290,23 @@ class CharactersTab:
                          ("A dash means no time was recorded.", "dim")])
         self.app.panel.keep_widget(levelling.grid(text, "2.0", levelling.compare(series), 15))
 
+    def follow_character(self, who):
+        """Their page, at the quest log if that is the part on show."""
+        text, nav = self.app.panel.drawer_text, self.app.panel.nav
+        log = "quest_log" in text.mark_names() and (
+            nav.get("show_log", False) or
+            text.compare("@0,0", ">=", "quest_log") or
+            (text.yview()[0] > 0 and text.dlineinfo("quest_log") is not None))
+        self.open_character(who, show_log=log)
+
     def open_character(self, name, *, show_log=False):
         """A character at a glance in the details panel."""
         row = self.app.by_name.get(name)
         if not row:
             return
         self.app.who.choose_character(name, follow=False)
-        text = self.app.panel.detail_window(("char", name), name, lambda: self.open_character(name, show_log=show_log))
+        text = self.app.panel.detail_window(("char", name), name, lambda: self.open_character(name, show_log=show_log), who=name,
+                                               follow=self.follow_character)
         if text is None:
             if show_log:
                 self.app.panel.drawer_scroll("quest_log")

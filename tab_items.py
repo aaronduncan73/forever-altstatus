@@ -1,4 +1,5 @@
 """Items controls and actions for one Forever Alt Status window."""
+import panelpages
 import weblinks
 import altdata
 import theme
@@ -103,7 +104,7 @@ class ItemsTab:
 
     def auction_help(self, _event=None):
         import capabilities
-        text = self.app.panel.detail_window(("auction-help",), "Auctionator", self.auction_help)
+        text = self.app.panel.detail_window(("auction-help",), "Auctionator", self.auction_help, after=panelpages.keep)
         if text is not None:
             self.app.panel.rich_text(text, [("Auctionator prices\n", "head"),
                              ("Enable Auctionator, run a full scan at the auction house, then "

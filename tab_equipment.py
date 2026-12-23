@@ -1,4 +1,5 @@
 """Equipment controls and actions for one Forever Alt Status window."""
+import panelpages
 from alerts import STALE_SECONDS
 import charread
 import errlog
@@ -357,7 +358,7 @@ class EquipmentTab(GearComparison, GearResults):
         who = self.picked_character()
         item = r["item"]
         text = self.app.panel.detail_window(("upgrade", who, iid), self.app.panel.item_name(item),
-                             lambda: self.open_upgrade(iid))
+                             lambda: self.open_upgrade(iid), after=panelpages.check_again("Find upgrades"))
         if text is None:
             return
         text.tag_configure("q", foreground=self.app.panel.item_colour(item), font=theme.font(3, True))
