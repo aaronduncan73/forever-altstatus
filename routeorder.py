@@ -28,11 +28,12 @@ ORDER = {
             "Hedrum the Creeper", "Fineous Darkvire", "Lord Incendius"],
         2: ["Pyromancer Loregrain", "Warder Stilgiss", "Fineous Darkvire", "Lord Incendius",
             "General Angerforge", "Golem Lord Argelmach", "Hurley Blackbreath", "Phalanx"],
-        "atlas:1": ["Lord Roccor", "Kharan Mighthammer", "Commander Gor'shak", "Marshal Windsor",
+        "atlas:1": ["Overmaster Pyron", "Lord Roccor", "Kharan Mighthammer", "Commander Gor'shak", "Marshal Windsor",
                     "High Interrogator Gerstahn", "Ring of Law", "Pyromancer Loregrain",
                     "Warder Stilgiss", "Fineous Darkvire", "Lord Incendius", "Bael'Gar",
                     "The Shadowforge Lock", "General Angerforge", "Golem Lord Argelmach",
-                    "Hurley Blackbreath", "Panzor the Invincible"],
+                    "Blacksmithing Plans", "Hurley Blackbreath", "Ambassador Flamelash",
+                    "Panzor the Invincible"],
     },
     "City of Dalaran": {
         2: ["Arcane Anomaly", "Arcanic Enigma", "Unstable Sentinel"],
@@ -139,6 +140,9 @@ SOURCES = {
 }
 RETURN = {(SITE, 1), (SITE, "atlas:1")}
 
+# Places worth a pin that a run doesn't walk to: the suggested path leaves them out.
+ASIDE = {("Blackrock Depths", "atlas:1"): {"The Black Forge", "The Molten Core"}}
+
 
 def label(authored, force_estimate=False):
     if authored and not force_estimate:
@@ -154,6 +158,13 @@ def floor_key(source, floor, info):
     return floor if source == "journal" else None
 
 
+def boss_name(key, title):
+    """The name alone: an Atlas pin also has a number and perhaps a hint."""
+    if isinstance(key, str):
+        return re.sub(r"^\d+\s+", "", title).partition(" (")[0]
+    return title
+
+
 def arrange(name, key, items, title):
     """Stable sort, including ties for different spawns of the same boss."""
     names = ORDER.get(name, {}).get(key)
@@ -162,15 +173,14 @@ def arrange(name, key, items, title):
     rank = {boss: i for i, boss in enumerate(names)}
 
     def priority(item):
-        boss = title(item)
-        if isinstance(key, str):  # Atlas numbers and optional location hints
-            boss = re.sub(r"^\d+\s+", "", boss).partition(" (")[0]
-        return rank.get(boss, len(rank))
+        return rank.get(boss_name(key, title(item)), len(rank))
 
     return sorted(items, key=priority)
 
 
 def visits(name, key, start, bosses, onward=()):
+    aside = ASIDE.get((name, key), ())
+    bosses = [b for b in bosses if boss_name(key, b[2]) not in aside]
     out = start + arrange(name, key, bosses, lambda b: b[2])
     if start and bosses and not onward and (name, key) in RETURN:
         out.append(start[0])
@@ -205,3 +215,51 @@ def recorded(name, source, floor, stops):
         if abs(x-a) > tolerance or abs(y-b) > tolerance:
             return None
     return [([a, *turns, b], True) for a, turns, b in zip(points, _BENDS, points[1:])]
+
+
+# Turns read off the map where the shading leads the corridor tracer over rock
+# or lava: from, its spot, to, its spot, and the turns between them.
+_ATLAS_HALL = ((.436, .670), (.436, .465), (.640, .457))
+_HIGHWAY = ((.440, .525), (.386, .593), (.314, .664), (.214, .686), (.143, .657))
+TURNS = {
+    ("Alcaz Prison", 1): (
+        ("Entrance", (.353, .160), "Tidemistress Ca'zass", (.356, .715), ()),
+        ("Tidemistress Ca'zass", (.356, .715), "Overseer Wrex", (.643, .339), ((.355, .340),)),
+        ("Overseer Wrex", (.643, .339), "The Questioner", (.247, .173), ((.248, .340),)),
+        ("The Questioner", (.247, .173), "To floor 2", (.331, .553), ((.248, .553),)),
+    ),
+    ("Alcaz Prison", 2): (
+        ("Katerina the Cleaner", (.390, .715), "Blazeroar", (.662, .714), ()),
+    ),
+    ("Alcaz Prison", "atlas:1"): (
+        ("Tidemistress Ca'zass", (.402, .721), "Overseer Wrex", (.711, .449), _ATLAS_HALL),
+        ("Overseer Wrex", (.711, .449), "Katerina the Cleaner", (.443, .719), _ATLAS_HALL[::-1]),
+    ),
+    ("Blackrock Depths", 1): (
+        ("Hedrum the Creeper", (.501, .636), "Fineous Darkvire", (.635, .211),
+         ((.457, .665), (.415, .690), (.375, .655), (.362, .620), (.485, .425), (.565, .312))),
+        ("Fineous Darkvire", (.635, .211), "Lord Incendius", (.565, .312), ()),
+    ),
+    ("Blackrock Depths", "atlas:1"): (
+        ("Pyromancer Loregrain", (.467, .752), "Warder Stilgiss", (.543, .535),
+         ((.470, .690), (.483, .665), (.482, .600), (.505, .560))),
+        ("Fineous Darkvire", (.553, .424), "Lord Incendius", (.467, .477), ()),
+        ("Lord Incendius", (.467, .477), "Bael'Gar", (.090, .613), _HIGHWAY),
+        ("Bael'Gar", (.090, .613), "The Shadowforge Lock", (.311, .709), _HIGHWAY[:2:-1]),
+        ("Panzor the Invincible", (.383, .283), "Summoner's Tomb", (.436, .182), ((.410, .235),)),
+        ("Summoner's Tomb", (.436, .182), "The Lyceum", (.582, .096), ((.530, .160),)),
+        ("The Lyceum", (.582, .096), "Magmus", (.744, .096), ()),
+        ("Magmus", (.744, .096), "Emperor Dagran Thaurissan", (.871, .098), ()),
+    ),
+}
+
+
+def with_turns(name, key, stops, legs):
+    """The traced legs, with known turns wherever both pins still stand where they were read."""
+    known = {(a, b): (p, q, turns) for a, p, b, q, turns in TURNS.get((name, key), ())}
+    out = []
+    for (x, y, start), (u, v, end), leg in zip(stops, stops[1:], legs):
+        p, q, turns = known.get((boss_name(key, start), boss_name(key, end)), (None, None, ()))
+        near = p and max(abs(x-p[0]), abs(y-p[1]), abs(u-q[0]), abs(v-q[1])) <= .02
+        out.append(([(x, y), *turns, (u, v)], True) if near else leg)
+    return out

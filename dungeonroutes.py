@@ -346,7 +346,7 @@ class DungeonRoutes:
         def finished(legs):
             if not self.trace.finish(job) or j._images.get(key) is not img:
                 return  # another floor took over, or the picture was rebuilt
-            j._routes[key] = legs or []
+            j._routes[key] = j.with_turns(name, floor, suggested, legs or [])
             self.draw_map()
 
         self.app.zones_tab.map_task(lambda: journal.trace(journal.build_grid(img), points, lambda: visit.ended),

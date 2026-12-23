@@ -662,6 +662,11 @@ class Journal:
             self._grids[key] = build_grid(img) if img else None
         return self._grids[key]
 
+    def with_turns(self, name, floor, suggested, legs):
+        """The traced legs of the suggested stops, put right where the tracer is known to stray."""
+        key = routeorder.floor_key(self.source(name), floor, self.floors(name)[floor - 1])
+        return routeorder.with_turns(name, key, suggested, legs)
+
     def route(self, name, floor, stops=None):
         """A walking route through `stops` ([(x, y), ...] in 0..1; the
         suggested stops when None): [(points, found)] per leg, where points
@@ -672,8 +677,8 @@ class Journal:
             if key not in self._routes:
                 suggested = self.stops(name, floor)
                 import recommended
-                self._routes[key] = recommended.estimate(self, name, floor, suggested) or self.route(
-                    name, floor, [(x, y) for x, y, _label in suggested])
+                self._routes[key] = recommended.estimate(self, name, floor, suggested) or self.with_turns(
+                    name, floor, suggested, self.route(name, floor, [(x, y) for x, y, _label in suggested]))
             return self._routes[key]
         legs = trace(self._grid(name, floor), stops)
         apart = self.floors(name)[floor - 1].get("apart", ()) if legs else ()

@@ -41,6 +41,29 @@ class Defaults(unittest.TestCase):
         self.assertIsNone(ro.recorded(ro.SITE, "journal", 1, stops))
         self.assertIsNone(ro.recorded(ro.SITE, "journal", 1, stops[1:]))
 
+    def test_pins_off_the_path(self):
+        pins = [(.6, .2, "22 The Black Forge"), (.4, .4, "16 Ambassador Flamelash"),
+                (.4, .3, "17 Panzor the Invincible (Rare, Wanders)"), (.2, .9, "24 Overmaster Pyron")]
+        got = [p[2][:2] for p in ro.visits("Blackrock Depths", "atlas:1", [], pins)]
+        self.assertEqual(got, ["24", "16", "17"])
+
+    def test_known_turns_replace_a_stray_leg_until_a_pin_moves(self):
+        stops = [(.355, .160, "Entrance"), (.356, .715, "Tidemistress Ca'zass"), (.643, .339, "Overseer Wrex")]
+        legs = [([(0, 0), (1, 1)], False)] * 2
+        got = ro.with_turns("Alcaz Prison", 1, stops, legs)
+        self.assertEqual(got[0], ([(.355, .160), (.356, .715)], True))
+        self.assertEqual(got[1], ([(.356, .715), (.355, .340), (.643, .339)], True))
+        moved = [*stops[:2], (.70, .339, "Overseer Wrex")]
+        self.assertEqual(ro.with_turns("Alcaz Prison", 1, moved, legs)[1], legs[1])
+        self.assertEqual(ro.with_turns("Alcaz Prison", None, stops, legs), legs)
+
+    def test_known_turns_follow_the_order(self):
+        for (name, key), rows in ro.TURNS.items():
+            for start, a, end, b, turns in rows:
+                with self.subTest(name=name, key=key, start=start):
+                    self.assertTrue(all(0 <= v <= 1 for p in (a, *turns, b) for v in p))
+                    self.assertFalse({start, end} & ro.ASIDE.get((name, key), set()))
+
     def test_installed_excavation(self):
         folder = Path(os.environ.get("FDJ_DIR", addonsource.FOLDER))
         if not (folder / "Data" / "Dungeons.lua").is_file():

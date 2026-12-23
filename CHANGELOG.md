@@ -6,6 +6,9 @@
   **Choose crafts** in the plan. The plan uses them for as long as you say, and shows how the number of crafts and the
   cost compare with the usual route. **Prefer bags** picks the ordinary bags for a tailor in one click. A star marks a
   preferred recipe in the list, and **Use the usual route** turns your choices off without forgetting them.
+- Dungeon maps: the suggested routes for Alcaz Prison and Blackrock Depths follow the corridors instead of cutting
+  through rock and lava. On the Atlas map of Blackrock Depths the route now starts with Overmaster Pyron, takes
+  Ambassador Flamelash before Panzor, and ends at the Emperor.
 
 ## 1.82.1
 
