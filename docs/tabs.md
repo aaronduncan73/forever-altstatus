@@ -1,0 +1,242 @@
+# The tabs
+
+[Back to the Read Me](../README.md)
+
+What each tab shows and what you can do there. The same help is in the program: press **F1** or **? Help** for the page
+you are on. [Dungeons and raids](dungeons.md) and [maps and journeys](maps.md) have pages of their own.
+
+- [Characters](#characters)
+- [Equipment](#equipment)
+- [Zones](#zones)
+- [Professions](#professions)
+- [Reputation & skills](#reputation--skills)
+- [Bags & Mail](#bags--mail)
+- [Items](#items)
+- [Market](#market)
+- [Legacy](#legacy)
+- [Search](#search)
+- [Finding your way around](#finding-your-way-around)
+
+## Characters
+
+Level, XP and XP to the next level, rested (stored, estimated now, and how long until it is full), gold,
+played, where they're parked, in class colours.
+
+The **alerts** strip on top is for the character you pick, and the Alerts column has everyone's. It lists mail
+running out within 3 days, bags with 3 or fewer free slots, a profession rank ready to learn (with the nearest
+trainer who teaches it, or for Cooking, First Aid and Fishing the book's vendors and auction price, or the
+quest), class spells ready to train, and full rested XP.
+
+Click a character for a summary in the details panel: XP, professions and their next rank, **Spells to train**
+(the spells they can learn now and over the next ten levels, with a map to the nearest class trainer), bags,
+mail with days left, and their **quest log** by zone with each quest's step in its chain and who to hand it in
+to (the **Quest log** under **More** on the Zones tab opens the same; a quest's **Full journey planner**
+orders its remaining stops, hand-in included, and lets you reorder or leave out any of them).
+
+## Equipment
+
+A paper doll for any character, with the character's picture from Blizzard's armory in the middle (click it
+for their armory page; the armory only lists characters from level 10). Click a worn item for its details: its
+stats, the random bonus it rolled ("of the Monkey"), its enchant, and the best upgrades found for that slot.
+
+**Find upgrades** lists quest rewards, dungeon drops and craftable items near the character's level that beat
+what they're wearing, grouped by zone or dungeon. Pick the character's role in the box beside it, and a second
+role if they play two (the 2nd role column shows each item's gain for it).
+
+Click an upgrade for its stats and where it comes from, double-click it for its Wowhead page, or Ctrl-click
+several and press **Compare** for a side-by-side table against what each would replace (in the details panel
+for one or two, a window of its own for more).
+
+Click a place under **Where to go** to see why it's worth the trip: each upgrade there with the boss that
+drops it or the quest that gives it, and for quest zones the quest XP on offer, all in the details panel,
+where each item and quest can be clicked for its details. Click a dungeon or zone name there, or double-click
+its row, to open it on its own tab, on the right page; **Back** returns you to where you were. Drag the
+divider beside the paper doll to give the lists more room.
+
+## Zones
+
+Where to quest next.
+
+- **The zone list** ranks each zone by the XP of the quests the character hasn't done
+  yet, up to a few levels above them (follow-up quests in a chain count too), the way
+  the Zone Finder addon does it, with how many levels that XP is worth.
+- **Hours** and **XP/hr** show how long a zone's quests should take and how fast they
+  level you, from how long quests really took your own characters. Questie notes when
+  each quest is taken and handed in; the time between is shared among the quests in
+  the log, and breaks of 20 minutes or more are left out. Each quest in the list below
+  shows its usual **Time** and **XP/hr** too ("~" means none of your characters has
+  done it yet, so it's your average for the zone).
+- **What next?** plans the next couple of hours as a route of stops, starting where
+  the character last took or handed in a quest. A stop is a group of quests close
+  together in one zone: the ones in the log, and ones the character can take now.
+  Stops are picked for the most XP per hour including travel, with extra credit for
+  quests that lead on to more and for rewards that beat their gear. Each quest says
+  who gives it or who to hand it in to, and quests with mobs more than 2 levels up are marked
+  harder. Quests in the log with mobs more than 3 levels up are listed below the route, as too hard for now.
+  Quests whose objectives are done (seen by the companion addon) send you to
+  hand them in. Quests done inside a dungeon are listed separately, not routed.
+  Travel between zones follows the same flights, boats and roads as the entrance
+  directions, using only the flight points the character has learned, and each stop
+  shows the walks, flights and crossings behind its travel time, with a **Map** link
+  to see the route. A few other good places to start are listed at the end, and
+  the route is compared with the dungeons worth running now ([Dungeon or questing](dungeons.md#dungeon-or-questing)).
+- **Upgrades** counts the quest rewards in each zone that beat their gear. They are looked for by themselves when
+  item details may be downloaded or are already saved; **More > Check upgrades** looks again.
+- **More** also has the quest log, saved journeys, the levelling route, and how many levels above the character
+  the quests listed may be.
+- Click a zone to list its quests, and click a quest for its details: who gives it,
+  objectives, rewards (hover one for its stats) and reputation. If the quest is part of
+  a chain, the details show the whole chain with where the character is up to (done, in
+  the quest log, can take now, or needs a level) and what to do next: who to hand the
+  current quest in to, or who to see to pick the chain up.
+- The quest log comes from DataStore_Quests or Questie's journey, whichever is newer.
+  Dungeon, repeatable and profession quests, and the other faction's quests, are left
+  out.
+
+## Professions
+
+Every character's ranks in one grid (▲ marks a next rank they can learn now). The first character's recipes
+show straight away; click a rank to list another's, and click a recipe for its reagents (what they have of
+each, and vendor prices) and what it makes.
+
+**Levelling plan** walks a profession's route (Alchemy, Blacksmithing, Enchanting, Engineering,
+Leatherworking, Tailoring, from the wow-professions.com Forever guides) from a character's rank. **Steps**
+comes first: for each skill range, what to craft and how many, the reagents for each, and what's short. Below
+that: how far their own materials go, how far the whole account's go, what to mail them and from whom
+(soulbound items and what the route crafts itself never move), what to buy, and what's still missing.
+
+Materials can be kept for one character so other plans leave them alone; plans are saved in
+profession-plan.json.
+
+**Choose crafts** in the plan, or a right-click on a recipe, picks what you would rather level with, such as bags. The
+plan uses it for as long as you say and compares the number of crafts and the cost with the usual route. **Prefer bags**
+picks a tailor's ordinary bags in one click, and a star marks preferred recipes in the list. **Use the usual route** turns
+your choices off and keeps them for later.
+
+## Reputation & skills
+
+Reputations, colour-coded by standing, and weapon skills. Untick **Compare everyone shown** (or click a name
+at the top of the grid) for just one character, with how far each faction is from the next standing.
+
+Select a faction to see what its vendors sell at each standing, what the character has unlocked and how far
+away the next rewards are.
+
+Click a character in the skills list for the weapon skills they can still learn and the nearest weapon master
+who teaches each.
+
+## Bags & Mail
+
+Shows each character's bags, bank free space, mail count and item worth at the last Auctionator scan. Click a
+character to see their inventory.
+
+Click a mail count, an expiring mail alert or the **Mail** heading in a character's summary to jump to their
+mailbox. Open it in game with Altoholic loaded and log out to update the estimates. Each letter or attachment
+has a cell, soonest first. Red means less than 3 days, amber less than 7. Hover for the sender and details.
+**R** marks returned mail, which is deleted at expiry. Letter money is shown separately and excluded from item
+worth.
+
+Search by item or sender. **Highlight** fades other slots. A gold corner means soulbound. **Sort by quality
+and name** applies to all three panels. Click an item for its details or right-click for Wowhead.
+
+## Items
+
+Search every bag, bank and mailbox at once. Pick Bags, Bank or Mail to see one place, tick **Group by item**
+for one row per item with totals across characters, and see how many days each piece of mail has left (red
+under 3).
+
+## Market
+
+Needs Auctionator.
+
+**Crafting profit** lists everything your characters can make that sells at the auction house, with what one
+craft sells for, what its reagents cost (vendor price where a vendor sells them) and the profit, with each
+maker's skill-up colour, plus recipes your characters could learn now and how to learn them (from SkillUp
+Forever and AtlasLoot's recipe data).
+
+How to learn says "trainer" when a profession trainer teaches it (seen by the companion addon or SkillUp
+Forever), or which recipe item to get, with who sells it, which quest gives it or what drops it and where,
+from Questie. The names in **Made by** are in each maker's skill-up colour; hover them when there are too many
+to fit.
+
+**Selling** lists what your characters hold that has an auction price, most valuable first, with what a vendor
+pays for it. Click any row for its details panel: prices, vendors and, for crafts, the recipe and your skill.
+
+**Below sell-to-vendor price** lists items whose cheapest listing at the last scan was less than a vendor pays
+for them (buy and sell to a vendor); those rows are green in every Market view. **Below buy-from-vendor
+price** lists items a vendor sells that are cheaper at the auction house, so if you need one you know to buy
+it there. What a vendor pays is known once the item's tooltip has been downloaded.
+
+**Above vendor price** is the reverse: items a vendor sells that usually sell at the auction house for well
+over the vendor's price, with the profit each and which vendor sells them where. Set the smallest markup and
+profit worth the trip in **View > Settings**.
+
+**Selling?** guesses from the last week of scans whether the listings actually sell, and a tick box hides
+white items. Click a row for its price history and a **Look it up on wow-forever.gg** link. Prices are each
+item's usual price over the last week of scans, so one odd scan doesn't throw them.
+
+**Find** matches every word you type against the item, recipe, profession, how to learn it and who makes it
+("tailoring vendor"). Hover the Item, Profession or How to learn column for a tooltip: the item, the recipe
+with each character's skill, or how to get the recipe (turn them off in Settings).
+
+## Legacy
+
+Shows account challenges. With the companion addon installed, log in, log out or `/reload`, then press F5.
+Until a scan, the catalogue uses IDs for missing titles. The client supplies names, criteria and Legacy
+currency. **Show unlisted** adds variants outside the game's list. The account totals exclude those variants
+regardless of the filters. A plus indicates an incomplete read. Sort within a group by clicking a heading.
+
+**Quickest points next** ranks open challenges with complete criteria by fewest left, then most points. A
+criterion can still take a long time. Character hints use visible alts. Follow a link, then use Back or
+Alt+Left to return.
+
+## Search
+
+Top right, or Ctrl+K. It finds items, quests, recipes, spells, dungeons, raids and characters by name or ID.
+
+Search for a tab or feature such as **Gear sets**, **Preferences** (equipment), **World map** or **What
+next?**. **Preparation** and **Large map** use the current dungeon or raid. Try **lockout** for Raids.
+
+An item's details say who holds it and how to get it, and an item can be pinned as a goal for a character.
+
+It also finds help topics and buttons. Pick one, and the program goes to the page and outlines the control.
+
+## Finding your way around
+
+Click an upgrade, a place, a quest or an item and its details open in a panel on the right of the window.
+Follow the links in it, use **‹** to go back, and **✕** or Escape to close it. Right-click a row in any table
+for what you can do with it (and to copy it).
+
+Press **? Help** beside Refresh, or F1, for help with the page you're on. It says what the page is for and
+lists a few things to do there. Press one and it opens, or a gold outline shows you the control to use. The
+help changes as you move between tabs and pages. **More about this tab** has the full description. Press F1
+again or Escape to close it.
+
+**What's this?** (Shift+F1, or in the **Help** menu) turns the pointer into a question. Click a button, a
+list, a column heading or a symbol, and a card says what it is without pressing it. Escape stops. Each tab
+also says in one line what it is for until you close the line. **View > Settings** brings the lines back.
+
+Choose a character with the picker at the top of the window, beside the program's name. Every tab follows it,
+and **Alt+Page Up** and **Alt+Page Down** step through the list. Clicking a character in a table chooses them
+too. Dungeons, Raids and Reputation & skills have **Compare everyone shown** to see all of them together. The
+**Characters** menu decides who is listed. The program remembers who you picked when it closes; double-click a
+character on the Characters tab to jump to their equipment.
+
+Dungeon maps and the bag pictures work from the keyboard. Press Tab until a blue ring shows, then use the
+arrow keys to go from boss to boss or item to item, and Enter to open one. Shift+F10 or the menu key opens an
+item's menu.
+
+The window opens where you left it, at the same size, on the same tab and with the dividers inside each tab
+where you left them (saved in `altstatus-settings.json`). If that spot is no longer on a screen, it opens
+centred instead.
+
+F5 re-reads everything, so you can leave the window open while you play. When the game saves new data (at
+logout or /reload) the window refreshes by itself a few seconds later; untick **Data > Refresh when the game
+saves new data** and the Refresh button lights up instead.
+
+**View** sets the text size (Ctrl+plus, Ctrl+minus, Ctrl+0 for normal), and it's remembered. **View >
+Settings...** (Ctrl+,) has every setting in one window, including the Market tab's hover tooltips and the ones
+that say what each button does.
+
+Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+9 switch tabs, Ctrl+K searches everything, Ctrl+F searches
+items, Ctrl+plus and Ctrl+minus change the text size, Ctrl+C copies the selected rows, Escape closes the
+details panel and Alt+Left goes back in it.

@@ -1,0 +1,50 @@
+"""The Read Me and its pages: every link goes somewhere, and every page can be reached."""
+from pathlib import Path
+import re
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+PAGES = [ROOT/name for name in ("README.md", "README-mac.md", "README-windows.md", "MAINTAINABILITY.md")] \
+    + sorted((ROOT/"docs").glob("*.md"))
+
+
+def prose(path):
+    """The page without code blocks and `code`, where a bracket isn't a link."""
+    text = re.sub(r"^```.*?^```", "", path.read_text(encoding="utf-8"), flags=re.M | re.S)
+    return re.sub(r"`[^`\n]*`", "code", text)
+
+
+def anchors(path):
+    """The addresses GitHub gives the headings of a page."""
+    heads = re.findall(r"^#+ (.+)$", re.sub(r"^```.*?^```", "", path.read_text(encoding="utf-8"), flags=re.M | re.S), re.M)
+    return {re.sub(r"[^\w\- ]", "", head.lower()).strip().replace(" ", "-") for head in heads}
+
+
+def links(path):
+    """(link, file, heading) of each link to something in the project."""
+    for link in re.findall(r"\]\(([^)\s]+)\)", prose(path)):
+        if not re.match(r"[a-z]+:", link):
+            name, _, heading = link.partition("#")
+            yield link, (path.parent/name).resolve() if name else path, heading
+
+
+class Pages(unittest.TestCase):
+    def test_every_link_goes_somewhere(self):
+        for path in PAGES:
+            for link, target, heading in links(path):
+                with self.subTest(page=path.name, link=link):
+                    self.assertTrue(target.exists())
+                    self.assertTrue(not heading or heading in anchors(target))
+
+    def test_the_read_me_leads_to_every_page(self):
+        reached, todo = set(), [ROOT/"README.md"]
+        while todo:
+            page = todo.pop()
+            if page not in reached:
+                reached.add(page)
+                todo.extend(target for _, target, _ in links(page) if target.suffix == ".md")
+        self.assertLessEqual(set((ROOT/"docs").glob("*.md")), reached)
+
+
+if __name__ == "__main__":
+    unittest.main()

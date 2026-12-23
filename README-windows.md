@@ -105,8 +105,9 @@ Legacy Forever by cjber and contributors (see `data/legacy/NOTICE.txt`).
 
 ## Good to know
 
-- Each tab has a **?** button beside Refresh that explains it. If a tab is empty, it
-  says which addon it needs.
+- **? Help** beside Refresh (or F1) explains the page you're on. **Help > What's this?**
+  (Shift+F1) explains any button, column or symbol you click. If a tab is empty, it says
+  which addon it needs.
 - On the **Zones** tab, **Hours** and **XP/hr** show how long each zone's quests should
   take, from how long quests really took your own characters, and **What next?** plans
   the next couple of hours as a route of quest stops close together, picked for XP per
