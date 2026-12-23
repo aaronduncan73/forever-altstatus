@@ -108,24 +108,16 @@ class ZonesTab(ZoneMaps, MapRules):
         zone_map.pack(side="left", padx=(0, 6))
         world_map = widgets.map_button(zone_bar, "World map", lambda: self.open_world(who=self.zone_picked()))
         world_map.pack(side="left", padx=(0, 14))
-        ttk.Label(zone_bar, text="Quests up to").pack(side="left")
-        self.above_var = tk.IntVar(value=3)
-        self.above_pick = ttk.Spinbox(zone_bar, from_=0, to=8, width=3, textvariable=self.above_var)
-        self.above_pick.pack(side="left", padx=6)
-        ttk.Label(zone_bar, text="levels above the character").pack(side="left", padx=(0, 14))
-        self.zone_button = ttk.Button(zone_bar, text="Check upgrades")
-        self.zone_button.pack(side="left", padx=(0, 6))
-        quest_log_button = ttk.Button(zone_bar, text="Quest log", command=lambda: (
-            self.app.panel.nav["stack"].clear(), self.app.characters_tab.open_character(self.zone_picked(), show_log=True) if self.zone_picked() else None))
-        quest_log_button.pack(side="left", padx=(0, 6))
         next_button = ttk.Button(zone_bar, text="What next?", style="Accent.TButton", command=lambda: (
             self.app.panel.nav["stack"].clear(), self.app.routes.open_next(self.zone_picked()) if self.zone_picked() else None))
         next_button.pack(side="left", padx=(0, 6))
-        self.route_button = ttk.Button(zone_bar, text="Levelling route",
-                                       command=lambda: self.app.routes.open_levelling(self.zone_picked()))
-        self.route_button.pack(side="left", padx=(0, 6))
-        ttk.Button(zone_bar, text="Saved journeys", command=lambda: self.open_journeys()).pack(side="left")
-        self.wrap_zones = widgets.wrap_controls(zone_bar, 1, 1, 3, 1, 1, 1, 1, 1)
+        self.above_var = tk.IntVar(value=3)
+        self.checking = False                         # looking for upgrades now
+        self.more_button = ttk.Menubutton(zone_bar, text="More")
+        self.more_menu = tk.Menu(self.more_button, tearoff=False, postcommand=self.fill_more)
+        self.above_menu = tk.Menu(self.more_menu, tearoff=False)
+        self.more_button.configure(menu=self.more_menu)
+        self.more_button.pack(side="left")
         self.zone_note = ttk.Label(zone_box, anchor="w", padding=(2, 4), justify="left")
         self.zone_note.pack(side="top", fill="x")
         self.zone_note.bind("<Configure>", lambda e: self.zone_note.configure(
@@ -176,17 +168,17 @@ class ZonesTab(ZoneMaps, MapRules):
                  "travel from where the last stop ended (or where the character last "
                  "handed in a quest), and a few minutes at each stop for hand-ins. Quests "
                  "that lead on to more get extra credit, and so do quest rewards that beat "
-                 "the character's gear (after Check upgrades). Quests whose mobs are more than 2 levels "
+                 "the character's gear (once they have been checked). Quests whose mobs are more than 2 levels "
                  "above the character are marked harder and counted at half again the time. Those more "
-                 "than 3 above (or the levels you chose, if more) are listed under the route instead. "
+                 "than 3 above (or the levels you chose under More, if more) are listed under the route instead. "
                  "Click a quest for its details.")
         self.app.help.add(self.zone_frame, "Zones",
                  "Quest XP is what the quests a character hasn't done (from Questie, or the bundled VoidQuest data without it) are worth "
                  "at their level now, the way Zone Finder works it out: full XP for quests at "
                  "or above their level, less for lower ones. Dungeon quests, repeatable and "
                  "profession quests, and the other faction's quests are left out. Upgrades "
-                 "are quest rewards there that beat what they wear, from Check upgrades (or "
-                 "Find upgrades on the Equipment tab).\n\n"
+                 "are quest rewards there that beat what they wear, found by themselves when item "
+                 "details are at hand, or with More > Check upgrades.\n\n"
                  "Hours is how long the zone's quests should take, from how long quests "
                  "really took your characters (Questie notes when each quest is taken and "
                  "handed in; breaks of 20 minutes or more don't count). XP/hr is the quest "
@@ -227,9 +219,9 @@ class ZonesTab(ZoneMaps, MapRules):
     def _build_events(self):
         self.zone_quests.tree.bind("<Double-1>", self.zone_quest_open)
         self.zone_quests.tree.bind("<Return>", self.zone_quest_open)
-        self.above_pick.configure(command=lambda: self.show_zones())
-        self.above_pick.bind("<Return>", lambda _e: self.show_zones())
-        self.zone_button.configure(command=lambda: self.check_zone_upgrades())
+        for above in range(9):
+            self.above_menu.add_radiobutton(label=("Their own level" if not above else "%d level%s above" % (
+                above, "" if above == 1 else "s")), variable=self.above_var, value=above, command=self.show_zones)
 
         self.app.snapshot.on_reset(self.reset_zones)
         self.app.snapshot.register_cache(self.zone_state["cache"])
@@ -250,7 +242,7 @@ class ZonesTab(ZoneMaps, MapRules):
         return (*self.book.hazards, *self.shown("paths"))
 
     def release_zone_upgrade(self):
-        self.zone_button.state(["!disabled"])
+        self.checking = False
 
     def zone_error(self, message):
         self.zone_note.configure(text=message)
@@ -402,20 +394,27 @@ class ZonesTab(ZoneMaps, MapRules):
                 self.zone_tab.tree.set(iid, "Zone", f"{rank} · {name}")
         return ("Levelling route · " + " → ".join(names) + ". ") if names else ""
 
-    def show_route_button(self, who):
-        """Off for a character with no route, with the reason in its tooltip."""
+    def fill_more(self):
+        """What the row has no room for. A route or a check that can't be had now is grey, with the reason."""
+        menu, who = self.more_menu, self.zone_picked()
+        menu.delete(0, "end")
+
+        def quest_log():
+            self.app.panel.nav["stack"].clear()
+            self.app.characters_tab.open_character(who, show_log=True)
+
+        menu.add_command(label="Quest log", command=quest_log, state="normal" if who else "disabled")
+        menu.add_command(label="Saved journeys", command=self.open_journeys)
         reason = fastguide.why_not(self.app, who)
-        self.route_button.state(["disabled" if reason else "!disabled"])
-        lines = ["Levelling route", "A fixed path, quest by quest, for a race, class and role. From VoidQuest."]
-        if reason:
-            lines += ["", reason]
-            if who in self.app.by_name:
-                lines.append("Use What next? instead.")
-        self.app.tooltip.bind(self.route_button, lines)
+        menu.add_command(label="Levelling route" + (" (%s)" % reason.rstrip(".").replace("No levelling route", "none") if reason else ""),
+                         command=lambda: self.app.routes.open_levelling(who), state="disabled" if reason else "normal")
+        menu.add_command(label="Checking upgrades..." if self.checking else "Check upgrades",
+                         command=self.check_zone_upgrades, state="disabled" if self.checking or not who else "normal")
+        menu.add_separator()
+        menu.add_cascade(label="Show quests up to", menu=self.above_menu)
 
     def start_page(self, who):
         """Empty the page for `who` before their zones are worked out."""
-        self.show_route_button(who)
         self.hearth_note.configure(text="")
         self.hearth_map.pack_forget()
         self.zone_tab.clear()
@@ -470,9 +469,7 @@ class ZonesTab(ZoneMaps, MapRules):
                  "Hours": hours, "XP/hr": rate,
                  "Upgrades": len(u["slots"]), "Upgrade gain": gain})
             self.zone_rows[iid] = (z, u)
-        self.zone_tab.hide_empty("Hours", "XP/hr", "Upgrades", "Upgrade gain")
-        self.zone_quests.hide_columns(*(there for there, needs in (
-            ("Time", "Hours"), ("XP/hr", "Hours"), ("Upgrade", "Upgrades")) if needs in self.zone_tab.hidden))
+        self.hide_unused()
         self.zone_tab.descending["Quest XP"] = False
         self.zone_tab.sort("Quest XP")
         if row["level"] >= experience.MAX_LEVEL:
@@ -493,7 +490,7 @@ class ZonesTab(ZoneMaps, MapRules):
             self.app.callbacks.after(10, self.app.snapshot.guard(
                 lambda: self.start_auto_check(who)), name="zone-upgrades")
         elif ups is None:
-            note += ("Press Check upgrades to add the quest rewards that beat %s's gear "
+            note += ("Choose More > Check upgrades to add the quest rewards that beat %s's gear "
                      "(the first time it fetches item stats, a minute or two)." % who)
         else:
             note += up_note
@@ -508,6 +505,12 @@ class ZonesTab(ZoneMaps, MapRules):
             self.zone_tab.tree.selection_set(first[0])
             self.zone_tab.tree.focus(first[0])
             self.show_zone_quests()
+
+    def hide_unused(self):
+        """The quest list leaves out what no zone has, so its columns stay put from zone to zone."""
+        self.zone_tab.hide_empty("Hours", "XP/hr", "Upgrades", "Upgrade gain")
+        self.zone_quests.hide_columns(*(there for there, needs in (
+            ("Time", "Hours"), ("XP/hr", "Hours"), ("Upgrade", "Upgrades")) if needs in self.zone_tab.hidden))
 
     def selected_zone_row(self):
         picked = self.zone_tab.tree.selection()
@@ -621,7 +624,7 @@ class ZonesTab(ZoneMaps, MapRules):
         if not who:
             return
         if self.app.gear_tab.find_upgrades(who, download=download):
-            self.zone_button.state(["disabled"])
+            self.checking = True
             self.zone_note.configure(text="Checking quest rewards for %s..." % who)
 
     def zone_quest_open(self, _event=None):

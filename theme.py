@@ -212,7 +212,7 @@ def map_picture(widget):
 def style_buttons(style):
     """Plain, main (gold) and map (blue) buttons. All go flat and grey when off."""
     for name, (back, edge, text, hover) in (
-            ("TButton", BUTTON), ("Accent.TButton", MAIN_BUTTON), ("Map.TButton", MAP_BUTTON)):
+            ("TButton", BUTTON), ("TMenubutton", BUTTON), ("Accent.TButton", MAIN_BUTTON), ("Map.TButton", MAP_BUTTON)):
         style.configure(name, background=back, foreground=text, bordercolor=edge,
                         lightcolor=back, darkcolor=back, padding=(10, 3), relief="solid", borderwidth=1)
         style.map(name,
@@ -221,6 +221,7 @@ def style_buttons(style):
                   darkcolor=[("disabled", BG), ("pressed", SELECT), ("active", hover)],
                   foreground=[("disabled", BUTTON_OFF)],
                   bordercolor=[("disabled", BORDER), ("active", GOLD), ("focus", "#ffffff")])
+    style.configure("TMenubutton", arrowcolor=GOLD)
     # The character picker at the top. Its words take the class colour, so its background stays plain.
     style.configure("Who.TMenubutton", background=PANEL, bordercolor=BUTTON[1], lightcolor=PANEL, darkcolor=PANEL,
                     arrowcolor=GOLD, padding=(10, 3), relief="solid", borderwidth=1, font=font(1, True))

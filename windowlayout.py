@@ -126,7 +126,7 @@ class WindowLayout:
         old = theme.SIZE
         theme.set_size(self.app.root, size)
         self.fit_tabs()
-        for reflow in (self.app.gear_tab.wrap_roles, self.app.gear_tab.wrap_sources, self.app.zones_tab.wrap_zones):
+        for reflow in (self.app.gear_tab.wrap_roles, self.app.gear_tab.wrap_sources):
             self.app.callbacks.after_idle(reflow)
         for table in self.all_tables:
             table.rescale(size / float(old))

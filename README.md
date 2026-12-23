@@ -188,7 +188,7 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
   they can learn now and over the next ten levels, with a map to the nearest class
   trainer), bags, mail with days left, and their
   **quest log** by zone with each quest's step in its chain and who to hand it in to (the
-  Zones tab's **Quest log** button opens the same; a quest's **Full journey planner** orders
+  **Quest log** under **More** on the Zones tab opens the same; a quest's **Full journey planner** orders
   its remaining stops, hand-in included, and lets you reorder or leave out any of them).
 - **Equipment**: a paper doll for any character, with the character's picture from
   Blizzard's armory in the middle (click it for their armory page; the armory only lists characters from level 10). Click a worn item for
@@ -228,7 +228,10 @@ Double-click **Forever Alt Status.exe** for the window. The window has these tab
     directions, using only the flight points the character has learned, and each stop
     shows the walks, flights and crossings behind its travel time, with a **Map** link
     to see the route. A few other good places to start are listed at the end.
-  - **Check upgrades** adds the quest rewards in each zone that beat their gear.
+  - **Upgrades** counts the quest rewards in each zone that beat their gear. They are looked for by themselves when
+    item details may be downloaded or are already saved; **More > Check upgrades** looks again.
+  - **More** also has the quest log, saved journeys, the levelling route, and how many levels above the character
+    the quests listed may be.
   - Click a zone to list its quests, and click a quest for its details: who gives it,
     objectives, rewards (hover one for its stats) and reputation. If the quest is part of
     a chain, the details show the whole chain with where the character is up to (done, in

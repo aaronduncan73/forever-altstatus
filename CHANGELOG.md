@@ -9,6 +9,8 @@
 - Equipment: **Gear sets** is now beside Compare.
 - Equipment and Zones look for upgrades by themselves when item details may be downloaded or are already saved. It works
   offline too, from what is saved, and says how many items it had to leave out.
+- Zones: the maps and What next? stay in view, and the rest of that row is under **More**, including how many levels above
+  the character quests may be.
 - Zones: columns with nothing in them are hidden until there is something to show.
 - A search page in the side panel no longer closes when the saved files are read again.
 - There is a Mac version now: ForeverAltStatus-Mac.dmg, for Apple silicon and Intel.

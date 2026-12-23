@@ -33,12 +33,9 @@ TIPS = {
     "Zone map": "The map of the zone selected in the list below.",
     "World map": "The continents, with each zone's quest levels. Click a zone to open its map.",
     "Inn map": "Where this inn is, on its zone's map.",
-    "Check upgrades": "Look through each zone's quest rewards for better gear, and fill the two Upgrade columns.",
-    "Quest log": "The quests this character has, by zone, with who to hand each one in to.",
     "What next?": "A plan for the next couple of hours, for any character. "
                   "It goes by the quest log, what they can take now, travel and XP per hour.",
-    "Levelling route": "A fixed path, quest by quest, for a race, class and role.",
-    "Saved journeys": "Walks you have saved, to open, change or share.",
+    "More": "The quest log, saved journeys, a levelling route, checking upgrades again, and how hard the quests listed may be.",
     "Story and camps": "The selected zone's quest chains, and the places where several quests start close together.",
     # Maps
     "Enlarge map": "Open this map larger, to see more of it.",

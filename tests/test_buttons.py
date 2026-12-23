@@ -44,7 +44,7 @@ class MapButtons(base.LinkWindow):
             ui.notebook.select(ui.zones.zone_frame)
             ui.app.root.update()
             self.assertLess(buttons["Zone map"].winfo_rootx(), buttons["World map"].winfo_rootx())
-            self.assertLess(buttons["World map"].winfo_rootx(), buttons["Check upgrades"].winfo_rootx())
+            self.assertLess(buttons["World map"].winfo_rootx(), buttons["What next?"].winfo_rootx())
             ui.notebook.select(ui.dungeons.dungeon_frame)
             ui.app.root.update()
             self.assertLess(buttons["Entrance map"].winfo_rootx(), buttons["Import notes + route…"].winfo_rootx())
