@@ -1,10 +1,10 @@
 # What's new
 
-## Unreleased
+## 1.79.0
 
 - One damaged addon file no longer stops the program opening. Its previous save is used if there is one, a
   line at the top names the file, and everything else is shown as usual.
-- Items: details from Wowhead are read again once they are a month old, a few each time you open the
+- Items: details from Wowhead are read again once they are a month old, up to 100 each time you open the
   program. An item's window says when they were read, with Read again beside it.
 - Items: details are kept when an icon can't be saved, and a picture cut short by a lost connection is
   downloaded again.
