@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.82.1
 
 - Trainers: the app no longer sends a character to a trainer who will turn them away. An Artisan trainer has nothing
   for a skill below 125, and a Master nothing below 200, not even simple recipes, so recipes and the next rank now point
