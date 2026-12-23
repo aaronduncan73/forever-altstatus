@@ -93,10 +93,9 @@ def nearest(om, start, side, character, known=None, fallback=None):
             for skill in kinds:
                 if skill not in trainers.TRAINER_WORDS:
                     continue
-                cap = trainers.trainer_cap(title, name)
-                for rank, step in trainers.RANK_STEP.items():
+                for rank in trainers.RANK_STEP:
                     key = skill, rank
-                    if step <= cap and key not in training.RANK_BOOKS and key not in training.RANK_QUESTS:
+                    if trainers.teaches_rank(title, name, rank) and key not in training.RANK_BOOKS and key not in training.RANK_QUESTS:
                         ranks.append(key)
             for kind in kinds + ranks:
                 if kind not in best or cost < best[kind][0]:
@@ -166,13 +165,13 @@ class Access:
                         yield npc, info.get(1) or f"NPC {npc}", info.get(14) or "", mid, spot, "Vendor · " + questiedb.source(db)
         return self.ranked(locations())
 
-    def trainers(self, profession, db=None, zones=None, *, rank=None, teachers=()):
-        """Match explicit recipe instructors, or use profession and rank for promotion."""
+    def trainers(self, profession, db=None, zones=None, *, rank=None, teachers=(), skill=None):
+        """Match explicit recipe instructors, or use profession and rank for promotion. With `skill`, leave out those
+        who train only from a higher one."""
         if (profession, rank) in training.RANK_BOOKS or (profession, rank) in training.RANK_QUESTS:
             return []
         if self.side not in (1, 2):
             return []
-        need = trainers.RANK_STEP.get(rank, 0)
         roles = dict(self.om.travel.get("professions", ()))
         candidates = {}
         roster = set()
@@ -196,7 +195,9 @@ class Access:
 
         def locations():
             for npc, (name, title, spot) in candidates.items():
-                if trainers.trainer_cap(title, name) < need:
+                if rank and not trainers.teaches_rank(title, name, rank):
+                    continue
+                if skill is not None and trainers.trains_from(title) > skill:
                     continue
                 # Explicit quest zones avoid city rectangles overlapping neighbouring towns.
                 if db:

@@ -129,7 +129,7 @@
   "tools/make_voidgather.py::generate": {"PLR0912": 20, "PLR0913": 10, "parameters": 10},
   "tools/make_voidgather.py::merge": {"depth": 5},
   "trainerdetails.py::TrainerDetails.open_recipe_source": {"PLR0912": 13},
-  "trainerdetails.py::TrainerDetails.open_trainer": {"PLR0912": 15, "PLR0915": 58},
+  "trainerdetails.py::TrainerDetails.open_trainer": {"PLR0912": 15, "PLR0915": 55},
   "trainerdetails.py::TrainingView.render": {"PLR0912": 18, "PLR0915": 57, "depth": 5},
   "travel.py::WalkNet.field": {"PLR0912": 13},
   "travel.py::clean_base": {"PLR0912": 13, "PLR0915": 55},

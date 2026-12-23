@@ -18,7 +18,7 @@ try:
 except ImportError:
     wowhead = None
 from functools import partial
-from forever_altstatus.professions import training
+from forever_altstatus.professions import trainers, training
 
 
 class TrainerDetails:
@@ -66,12 +66,15 @@ class TrainerDetails:
                           zone=place["zone"], who=who, stop=dest))),
                       (f"\n{place['zone']}  {x:.1f}, {y:.1f}   ·   {duration}\n", "dim")])
 
-    def profession_trainers(self, who, profession, rank=None, teachers=()):
-        key = ("teachers", who, profession, rank, tuple(teachers))
+    def profession_trainers(self, who, profession, rank=None, teachers=(), need=0):
+        """The nearest first, of those who will train this character once they have the skill `need`."""
+        skill = max(self.app.prof_rows.get(who, {}).get(profession, (0, 0))[0], need)
+        key = ("teachers", who, profession, rank, tuple(teachers), skill)
         cache = self.app.gear_tab.planner.setdefault("nearby", {})
         if key not in cache:
             db, zones = self.app.market_tab.questie_db()
-            cache[key] = self.app.routes.access_for(who).trainers(profession, db, zones, rank=rank, teachers=teachers)
+            cache[key] = self.app.routes.access_for(who).trainers(
+                profession, db, zones, rank=rank, teachers=teachers, skill=None if rank else skill)
         return cache[key]
 
     def trainer_line(self, parts, who, profession, rank=None):
@@ -84,8 +87,14 @@ class TrainerDetails:
     def fee_text(self, value):
         return "no price" if value is None else altdata.coin(value) if value else "0c"
 
+    def whom_they_train(self, parts, who, profession, place):
+        least = trainers.trains_from(place["title"])
+        if least:
+            parts.append((f"Trains {profession} from {least}\n", "dim"))
+        side = "Horde" if self.app.routes.access_for(who).side == 2 else "Alliance"
+        parts.append((f"For {side}  ·  {place['source']}\n", "dim"))
+
     def open_trainer(self, who, profession, craft=None, rank=None, npc=None):
-        import services
         if who not in self.app.by_name:
             self.close_drawer()
             return
@@ -93,7 +102,8 @@ class TrainerDetails:
         lesson = data.get("recipes", {}).get(profession, {}).get((craft or "").lower(), {})
         teachers = skillup.teachers(data, lesson)
         # An old or incomplete catalogue cannot identify a specific recipe teacher.
-        places = [] if craft and not teachers else self.profession_trainers(who, profession, rank, teachers)
+        places = [] if craft and not teachers else self.profession_trainers(
+            who, profession, rank, teachers, lesson.get("skill", 0))
         chosen = next((p for p in places if p["npc"] == npc), places[0] if places else None)
         key = ("trainer", who, profession, craft, rank, npc)
         text = self.detail_window(key, profession + " trainer", partial(self.open_trainer, *key[1:]), who=who)
@@ -118,8 +128,7 @@ class TrainerDetails:
         title = chosen["title"] or profession + " trainer"
         parts.append(("\n" + title + "\n", "sub"))
         self.service_line(parts, who, self.app.routes.access_for(who).visit(chosen))
-        side = "Horde" if self.app.routes.access_for(who).side == 2 else "Alliance"
-        parts.append((f"For {side}  ·  {chosen['source']}\n", "dim"))
+        self.whom_they_train(parts, who, profession, chosen)
         if not self.app.taxi.get(who):
             parts.append(("Travel assumes friendly flight points are known.\n", "dim"))
         parts.append(("SkillUp base fees · personal discount unknown\n", "dim"))
@@ -133,9 +142,8 @@ class TrainerDetails:
                     self.open_trainer, who, profession, craft, rank, other["npc"]))))
             parts.append(("\n", ""))
         parts.append(("\nRank training  ·  estimated from title\n", "sub"))
-        cap = services.trainers.trainer_cap(title, chosen["name"])
         for old, (name, need, level) in training.NEXT_RANK.items():
-            if (services.trainers.RANK_STEP[name] > cap or (profession, name) in training.RANK_BOOKS
+            if (not trainers.teaches_rank(title, chosen["name"], name) or (profession, name) in training.RANK_BOOKS
                     or (profession, name) in training.RANK_QUESTS):
                 continue
             fee = skillup.rank_fee(data, profession, old)

@@ -1,5 +1,11 @@
 # What's new
 
+## Unreleased
+
+- Trainers: the app no longer sends a character to a trainer who will turn them away. An Artisan trainer has nothing
+  for a skill below 125, and a Master nothing below 200, not even simple recipes, so recipes and the next rank now point
+  to one who will teach at the character's skill. The trainer's page says from which skill they train.
+
 ## 1.82.0
 
 - Choose a character once, with the new picker at the top of the window. Every tab follows it, so the separate

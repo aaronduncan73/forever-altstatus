@@ -7,7 +7,7 @@ WoW Forever data (Dec 2026).
 import math
 
 from forever_altstatus.equipment.scoring import TWO_HANDED, USABLE
-from forever_altstatus.professions.trainers import RANK_STEP, TRAINER_WORDS, trainer_cap
+from forever_altstatus.professions.trainers import RANK_STEP, TRAINER_WORDS, teaches_rank
 
 SECONDARY = ("Cooking", "First Aid", "Fishing", "Poisons")
 # Profession ranks: the current cap -> (next rank, skill needed, level needed).
@@ -130,13 +130,13 @@ def rank_help(db, profession, rank_name, faction, where):
     words = TRAINER_WORDS.get(profession)
     if not words:
         return None
-    need = RANK_STEP.get(rank_name, 1)
+    rank_name = rank_name if rank_name in RANK_STEP else "Journeyman"
     ids = []
     for npc_id, row in skill_trainers(db):
         title = row[14]
         if not any(w in title for w in words):
             continue
-        if trainer_cap(title, row.get(1)) >= need:
+        if teaches_rank(title, row.get(1), rank_name):
             ids.append(npc_id)
     return {"kind": "trainer", "places": nearest_places(db, ids, where, faction)}
 

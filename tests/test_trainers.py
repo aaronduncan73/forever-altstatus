@@ -71,6 +71,21 @@ class Trainers(unittest.TestCase):
             for rank in ("Journeyman", "Expert"):
                 self.assertTrue(access.trainers(skill, rank=rank), (skill, rank))
 
+    def test_a_high_trainer_turns_away_a_low_skill(self):
+        """Seen in game: Georgio Bolero, Artisan Tailor, had nothing for a tailor on 107, not even silk bolts."""
+        for title, skill in [("Journeyman Tailor", 0), ("Expert Tailor", 50), ("Artisan Tailor", 125),
+                             ("Master Tailor", 200), ("Master Shadoweave Tailor", 0), ("Tailor", 0),
+                             ("Mining Trainer", 0), ("Cook", 0)]:
+            self.assertEqual(ranks.trains_from(title), skill, title)
+        data = skillup.load()
+        silk = skillup.teachers(data, data["recipes"]["Tailoring"]["bolt of silk cloth"])
+        om = travel.OpenMap(None)
+        access = services.Access(om, om.find("Stormwind City"), 1, {"class": "Mage", "level": 23})
+        self.assertEqual(access.trainers("Tailoring", teachers=silk, skill=107)[0]["name"], "Sellandus")
+        self.assertIn("Georgio Bolero", [p["name"] for p in access.trainers("Tailoring", teachers=silk, skill=125)])
+        self.assertEqual(access.trainers("Tailoring", rank="Journeyman")[0]["name"], "Sellandus")
+        self.assertEqual(access.trainers("Tailoring", rank="Expert")[0]["name"], "Georgio Bolero")
+
     def test_drawer_links(self):
         def check(ui):
             panel = ui.details.drawer_text
