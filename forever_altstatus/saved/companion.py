@@ -1,0 +1,141 @@
+"""What the companion addon saves about each character, checked before use.
+
+`fas` is its whole saved table (ForeverAltStatusDB). `label` turns a saved name into the name shown.
+"""
+import math
+import time
+
+from ..quests import headway
+
+
+def characters(fas, *, label=str):
+    """{short name: record} from the companion addon."""
+    return {label(k): c for k, c in (fas.get("chars") or {}).items() if isinstance(c, dict)}
+
+
+def quest_progress(fas, *, label=str):
+    """-> {character: {questID: 1 objectives done, 0 not yet, -1 failed}}
+    from the companion addon (1.4.0 on), read whenever the quest log changes."""
+    out = {}
+    for who, c in characters(fas, label=label).items():
+        if isinstance(c.get("quests"), (dict, list)):
+            out[who] = {qid: v for qid, v in headway.numbered(c["quests"]) if isinstance(v, int)}
+    return out
+
+
+def lockouts(fas, *, label=str):
+    """Only recorded raid names and future reset timestamps. No raid IDs."""
+    out = {}
+    now = time.time()
+    for who, c in characters(fas, label=label).items():
+        rows = c.get("raidLockouts")
+        if isinstance(rows, dict):
+            current = {name: reset for name, reset in rows.items()
+                       if isinstance(name, str) and type(reset) in (int, float)
+                       and now < reset <= now + 31 * 86400}
+            if current:
+                out[who] = current
+    return out
+
+
+def partial_quest_logs(fas, *, label=str):
+    """A clean scan clears the marker, including after same-second retries."""
+    result = {}
+    for who, record in characters(fas, label=label).items():
+        stamp, clean = record.get("questsPartial"), record.get("questsAt")
+        if type(stamp) is int and stamp > 0 and (type(clean) is not int or stamp >= clean):
+            result[who] = stamp
+    return result
+
+
+def quest_spots(fas):
+    """Return bounded outdoor observations in percent, with no owner metadata."""
+    out, count = {}, 0
+    groups = fas.get("questSpots")
+    if not isinstance(groups, dict):
+        return out
+    for qid, rows in groups.items():
+        if type(qid) is not int or not 0 < qid <= 2147483647:
+            continue
+        if isinstance(rows, dict):
+            rows = [rows.get(i) for i in range(1, 21)]
+        if not isinstance(rows, list):
+            continue
+        for row in rows[:20]:
+            if not isinstance(row, dict) or row.get("kind") not in ("start", "end", "object"):
+                continue
+            mid, stamp, item = row.get("map"), row.get("at"), row.get("item")
+            if type(mid) is not int or mid <= 0 or type(stamp) is not int or not 0 < stamp < 10**11:
+                continue
+            if item is not None and (type(item) is not int or item <= 0 or row["kind"] != "object"):
+                continue
+            if not all(type(row.get(k)) in (int, float) and 0 <= row[k] <= 1 for k in ("x", "y")):
+                continue
+            if not (row["x"] or row["y"]):
+                continue
+            s = dict(kind=row["kind"], zone=mid, x=round(row["x"] * 100, 3), y=round(row["y"] * 100, 3))
+            out.setdefault(qid, []).append((s, item))
+            count += 1
+            if count >= 2000:
+                return out
+    return out
+
+
+def levels(fas, *, label=str):
+    """Keep partial level-ups, without inventing elapsed or total play time."""
+    def seconds(v):
+        if type(v) in (int, float) and 0 <= v < 10**10:
+            return int(v)
+
+    result = {}
+    for who, c in characters(fas, label=label).items():
+        saved = c.get("levels")
+        if not isinstance(saved, dict):
+            continue
+        rows = {n: {key: seconds(row.get(key)) for key in ("at", "played", "took")}
+                for n, row in saved.items() if type(n) is int and 1 <= n <= 60
+                and isinstance(row, dict) and any(seconds(row.get(k)) is not None
+                                                  for k in ("at", "played", "took"))}
+        if rows:
+            result[who] = dict(rows=rows, level=c.get("level"), elapsed=seconds(c.get("playedLevel")))
+    return result
+
+
+def positions(fas, *, label=str):
+    """Read independent inside/outside observations, keyed like the taxi reader."""
+    def valid(pos):
+        if not isinstance(pos, dict):
+            return False
+        stamp = pos.get("at")
+        if type(stamp) not in (int, float) or not 0 < stamp < 10**11:
+            return False
+        if isinstance(pos.get("instance"), str) and pos["instance"].strip():
+            return True
+        return (not pos.get("instance") and type(pos.get("map")) is int and pos["map"] > 0
+                and all(type(pos.get(k)) in (int, float) and 0 <= pos[k] <= 1
+                        and math.isfinite(pos[k]) for k in ("x", "y"))
+                and bool(pos["x"] or pos["y"]))
+
+    out = {}
+    for who, c in characters(fas, label=label).items():
+        if valid(c.get("pos")):
+            pos = dict(c["pos"])
+            outside = c.get("posOutside")
+            if pos.get("instance") and valid(outside) and not outside.get("instance"):
+                pos["outside"] = outside
+            out[who] = pos
+    return out
+
+
+def taxi(fas, *, label=str):
+    """-> {character: ({flight point name: node ID or True}, when read)} from
+    the companion addon (1.5.0 on), read when a flight master's map opens."""
+    out = {}
+    for who, c in characters(fas, label=label).items():
+        nodes = c.get("taxi")
+        if isinstance(nodes, dict) and nodes:
+            # "zz..." names are retired nodes the client still lists.
+            out[who] = ({str(k): v for k, v in nodes.items() if isinstance(v, (int, bool))
+                         and not str(k).startswith("zz")},
+                        c.get("taxiAt"))
+    return out

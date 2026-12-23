@@ -62,6 +62,8 @@ CLASS = {"Warrior": "#c69b6d", "Paladin": "#f48cba", "Hunter": "#aad372",
 CLASS["Shaman"] = "#2f8fff"     # the game's shaman blue is too dark here
 
 # Trade skill difficulty: orange, yellow, green, grey, as the game shows it.
+DOLL_BG = PANEL            # behind the paper doll: quality colours are chosen for a dark background
+DOLL_DIM = DIM
 DIFFICULTY = {0: "#ff8040", 1: "#ffff00", 2: "#40bf40", 3: "#8a8a8a"}
 
 # Coin colours for money.

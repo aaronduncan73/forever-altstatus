@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import altdata
+from forever_altstatus.saved import companion as companion_data
 import outdoor
 import travel
 from tests.drawn import draw_map
@@ -65,7 +65,7 @@ class KnownFlightsTest(unittest.TestCase):
         fas = {"chars": {"Bram": {"taxi": {"Capital, Westland": 2, "Harbour, Westland": True,
                                             "bad": "x", "zzOLDHarbour, Westland": 9}, "taxiAt": 1000},
                          "Ada": {"level": 3}}}
-        found = altdata.collect_taxi(fas)
+        found = companion_data.taxi(fas)
         self.assertEqual(found, {"Bram": ({"Capital, Westland": 2, "Harbour, Westland": True},
                                            1000)})
 

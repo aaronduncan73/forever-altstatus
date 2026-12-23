@@ -9,6 +9,7 @@ import unittest
 
 import accounts
 import altdata
+from forever_altstatus.professions import addons
 import profplan
 from tools.smoke_package import sample, sample_market
 
@@ -133,7 +134,7 @@ class Economy(unittest.TestCase):
         (self.sv / "SkillUpForever.lua").write_text(
             "SkillUpForeverDB={trainer={Tailoring={[2385]={77,35}}}}")
         folders = [("A", str(self.sv)), ("B", str(other))]
-        with patch.object(altdata, "skillup_data", wraps=altdata.skillup_data) as build:
+        with patch.object(addons, "skillup_data", wraps=addons.skillup_data) as build:
             plain = accounts.load(folders)["catalog"][2385]
             first = accounts.load(folders[::-1])["catalog"][2385]
             self.assertEqual(build.call_count, 2)

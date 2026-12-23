@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import charread
+from forever_altstatus.saved import characters
 import outdoor
 import travel
 import wowhead
@@ -73,8 +74,7 @@ class Training(unittest.TestCase):
     def test_missing_partial_or_different_format(self):
         records = [{"Spells": {"General": [20736]}}, {"Spells": {"Fire": [34048, "133|1"]}},
                    {"Spells": {"Fire": [36614]}}, {"Spells": {"Fire": [34048]}}]
-        with patch.object(charread, "_sv_table", return_value={"DataStore_Spells_Characters": records}):
-            self.assertEqual(charread._spellbooks(""), {4: {133}})
+        self.assertEqual(characters.spellbooks(lambda _name: {"DataStore_Spells_Characters": records}), {4: {133}})
         groups = v.training({"class": "Mage", "race": "Human", "level": 14})
         self.assertFalse(groups["now"])
         self.assertTrue(groups["unknown"])

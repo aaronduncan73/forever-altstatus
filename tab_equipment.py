@@ -11,8 +11,9 @@ from forever_ui.jobs import Slot
 import time
 import tkinter as tk
 import widgets
-from altdata import (
-    BOTTOM_SLOTS, DOLL_BG, DOLL_DIM, LEFT_SLOTS, QUALITY, RIGHT_SLOTS, SLOT_NAMES, _game_dir)
+from forever_altstatus.facts import BOTTOM_SLOTS, LEFT_SLOTS, RIGHT_SLOTS, SLOT_NAMES
+from theme import DOLL_BG, DOLL_DIM, QUALITY
+from questiedb import game_dir
 from tkinter import ttk
 import ownfiles
 import weblinks
@@ -172,7 +173,7 @@ class EquipmentTab(GearComparison, GearResults):
         # ---- the character's picture, from Blizzard's armory ------------------
         self.portraits = {"photo": {}, "busy": set(), "tried": set(), "failed": {}}
         self.portrait_var = tk.BooleanVar(value=bool(self.app.settings.get("portraits", True)))
-        self.region = armory.region_from_config(_game_dir(self.app.sv_dir)) if armory else "us"
+        self.region = armory.region_from_config(game_dir(self.app.sv_dir)) if armory else "us"
 
         self.PORTRAIT_FILL = 0.82
         self.ARMORY_MIN_LEVEL = 10                # Blizzard's armory skips lower levels

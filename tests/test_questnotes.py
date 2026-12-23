@@ -108,10 +108,10 @@ class Documents(unittest.TestCase):
         self.assertEqual(book.path.read_bytes(), b"{")
 
     def test_companion_requires_matching_objective_and_missing_endpoint(self):
-        import altdata
+        from forever_altstatus.saved import companion as companion_data
         from types import SimpleNamespace
         row = dict(kind="start", map=1434, x=.42, y=.55, at=100)
-        rows = altdata.collect_quest_spots({"questSpots": {8: {
+        rows = companion_data.quest_spots({"questSpots": {8: {
             1: row, 2: dict(row, kind="end"), 3: dict(row, kind="object", item=42),
             4: dict(row, x=float("nan")), 5: dict(row, y=True)}}})[8]
         self.assertEqual(len(rows), 3)

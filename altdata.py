@@ -43,75 +43,21 @@ from forever_altstatus.market.prices import (
     price_basis as price_basis, price_change as price_change, turnover as turnover,
     usual_price as usual_price, vendor_sell_prices as vendor_sell_prices,
 )
-from forever_altstatus.professions import catalogue, recipes as recipe_rules, training
+from forever_altstatus.facts import ENCHANTS, FACTION_GROUPS, FACTIONS, VENDOR_REAGENTS
+from forever_altstatus.professions import addons as addon_recipes, recipes as recipe_rules, training
 from forever_altstatus.quests import headway
 import theme
-from forever_altstatus.saved import mail as mail_rules
+from forever_altstatus.saved import companion as companion_data, datastore, mail as mail_rules
+from questiedb import addon_file
 
 try:
     import wowhead                                      # icon + tooltip cache
 except ImportError:
     wowhead = None
 
-ITEM_LINK = re.compile(r"Hitem:(\d+)[^|]*\|h\[([^\]]+)\]")
 EQUIPPED = re.compile(r"\|cnIQ(\d)[^|]*\|Hitem:(\d+):(\d*):[^|]*\|h\[([^\]]+)\]")
 BUCKETS = ("bags", "bank", "mail")
 SECONDARY = training.SECONDARY
-
-# AltsForever's recipe colours: the game's Enum.TradeskillRelativeDifficulty.
-DIFFICULTY = {0: "orange", 1: "yellow", 2: "green", 3: "grey"}
-DIFFICULTY_FG = theme.DIFFICULTY
-
-# Colours all come from theme.py; these names are kept for the code below.
-QUALITY = theme.QUALITY
-DOLL_BG = theme.PANEL
-DOLL_DIM = theme.DIM
-
-# Inventory slot IDs, and the armory's arrangement of them.
-SLOT_NAMES = {1: "Head", 2: "Neck", 3: "Shoulder", 4: "Shirt", 5: "Chest",
-              6: "Waist", 7: "Legs", 8: "Feet", 9: "Wrist", 10: "Hands",
-              11: "Finger 1", 12: "Finger 2", 13: "Trinket 1", 14: "Trinket 2",
-              15: "Back", 16: "Main Hand", 17: "Off Hand", 18: "Ranged",
-              19: "Tabard"}
-LEFT_SLOTS = (1, 2, 3, 15, 5, 4, 19, 9)
-RIGHT_SLOTS = (10, 6, 7, 8, 11, 12, 13, 14)
-BOTTOM_SLOTS = (16, 17, 18)
-
-# Enchant IDs are not names anywhere in the saved files, so anything missing
-# here is shown as its number. Add a line whenever you identify one.
-ENCHANTS = {
-    66: "Stamina +3",
-    783: "Armor +10",
-    8481: "Stamina +2 and Armor +16",
-}
-
-
-# Vendor-bought reagents. Nobody has to carry one for it to appear in a
-# recipe, so its name may be in none of the saved files. This is only the
-# offline fallback: Skillet's vendor list, the Wowhead cache and Syndicator's
-# links all win over it, and the window looks up anything still unnamed on
-# Wowhead by itself. Add a line if an "item 1234" ever shows up offline.
-VENDOR_REAGENTS = {
-    # Tailoring: thread, dye, bleach
-    2320: "Coarse Thread", 2321: "Fine Thread", 4291: "Silken Thread",
-    8343: "Heavy Silken Thread", 14341: "Rune Thread",
-    2324: "Bleach", 2325: "Black Dye", 2604: "Red Dye", 2605: "Green Dye",
-    4340: "Gray Dye", 4341: "Yellow Dye", 4342: "Purple Dye",
-    6260: "Blue Dye", 6261: "Orange Dye", 10290: "Pink Dye",
-    # Cooking
-    159: "Refreshing Spring Water", 1179: "Ice Cold Milk",
-    2596: "Skin of Dwarven Stout", 2665: "Stormwind Seasoning Herbs",
-    2678: "Mild Spices", 2692: "Hot Spices", 2894: "Rhapsody Malt",
-    3713: "Soothing Spices", 30817: "Simple Flour",
-    # Alchemy, Leatherworking, Blacksmithing, Engineering, Enchanting
-    3371: "Empty Vial", 3372: "Leaded Vial", 8925: "Crystal Vial",
-    18256: "Imbued Vial", 4289: "Salt", 2880: "Weak Flux", 3466: "Strong Flux",
-    3857: "Coal", 4399: "Wooden Stock", 4400: "Heavy Stock",
-    6217: "Copper Rod", 4470: "Simple Wood",
-    # Poisons
-    2928: "Dust of Decay", 2930: "Essence of Pain", 3777: "Lethargy Root",
-    5173: "Deathweed", 8924: "Dust of Deterioration",
-}
 
 
 # --------------------------------------------------------------------------
@@ -137,8 +83,7 @@ def collect_equipment(sv_dir, *, label=short):
     like "Default..Name Surname".
     """
     index = _load(sv_dir, "DataStore.lua")
-    ids = (index.get("DataStore_CharacterIDs") or {}).get("Set") or {}
-    names = {number: key.split("..", 1)[-1] for key, number in ids.items()}
+    names = _datastore_names(sv_dir, str)
 
     guild_list = (index.get("DataStore_GuildIDs") or {}).get("List") or []
     char_guild = index.get("DataStore_CharacterGuilds") or {}
@@ -196,276 +141,9 @@ def load_companion(sv_dir):
     return data if isinstance(data, dict) else {}
 
 
-def _companion_chars(fas, *, label=short):
-    """{short name: record} from the companion addon."""
-    return {label(k): c for k, c in (fas.get("chars") or {}).items() if isinstance(c, dict)}
-
-
-def collect_quest_progress(fas, *, label=short):
-    """-> {character: {questID: 1 objectives done, 0 not yet, -1 failed}}
-    from the companion addon (1.4.0 on), read whenever the quest log changes."""
-    out = {}
-    for who, c in _companion_chars(fas, label=label).items():
-        if isinstance(c.get("quests"), (dict, list)):
-            out[who] = {qid: v for qid, v in headway.numbered(c["quests"]) if isinstance(v, int)}
-    return out
-
-
-def collect_lockouts(fas, *, label=short):
-    """Only recorded raid names and future reset timestamps. No raid IDs."""
-    out = {}
-    now = time.time()
-    for who, c in _companion_chars(fas, label=label).items():
-        rows = c.get("raidLockouts")
-        if isinstance(rows, dict):
-            current = {name: reset for name, reset in rows.items()
-                       if isinstance(name, str) and type(reset) in (int, float)
-                       and now < reset <= now + 31 * 86400}
-            if current:
-                out[who] = current
-    return out
-
-
-def partial_quest_logs(fas, *, label=short):
-    """A clean scan clears the marker, including after same-second retries."""
-    result = {}
-    for who, record in _companion_chars(fas, label=label).items():
-        stamp, clean = record.get("questsPartial"), record.get("questsAt")
-        if type(stamp) is int and stamp > 0 and (type(clean) is not int or stamp >= clean):
-            result[who] = stamp
-    return result
-
-
-def collect_quest_spots(fas):
-    """Return bounded outdoor observations in percent, with no owner metadata."""
-    out, count = {}, 0
-    groups = fas.get("questSpots")
-    if not isinstance(groups, dict):
-        return out
-    for qid, rows in groups.items():
-        if type(qid) is not int or not 0 < qid <= 2147483647:
-            continue
-        if isinstance(rows, dict):
-            rows = [rows.get(i) for i in range(1, 21)]
-        if not isinstance(rows, list):
-            continue
-        for row in rows[:20]:
-            if not isinstance(row, dict) or row.get("kind") not in ("start", "end", "object"):
-                continue
-            mid, stamp, item = row.get("map"), row.get("at"), row.get("item")
-            if type(mid) is not int or mid <= 0 or type(stamp) is not int or not 0 < stamp < 10**11:
-                continue
-            if item is not None and (type(item) is not int or item <= 0 or row["kind"] != "object"):
-                continue
-            if not all(type(row.get(k)) in (int, float) and 0 <= row[k] <= 1 for k in ("x", "y")):
-                continue
-            if not (row["x"] or row["y"]):
-                continue
-            s = dict(kind=row["kind"], zone=mid, x=round(row["x"] * 100, 3), y=round(row["y"] * 100, 3))
-            out.setdefault(qid, []).append((s, item))
-            count += 1
-            if count >= 2000:
-                return out
-    return out
-
-
-def collect_levels(fas, *, label=short):
-    """Keep partial level-ups, without inventing elapsed or total play time."""
-    def seconds(v):
-        if type(v) in (int, float) and 0 <= v < 10**10:
-            return int(v)
-
-    result = {}
-    for who, c in _companion_chars(fas, label=label).items():
-        levels = c.get("levels")
-        if not isinstance(levels, dict):
-            continue
-        rows = {n: {key: seconds(row.get(key)) for key in ("at", "played", "took")}
-                for n, row in levels.items() if type(n) is int and 1 <= n <= 60
-                and isinstance(row, dict) and any(seconds(row.get(k)) is not None
-                                                  for k in ("at", "played", "took"))}
-        if rows:
-            result[who] = dict(rows=rows, level=c.get("level"), elapsed=seconds(c.get("playedLevel")))
-    return result
-
-
-def collect_positions(fas, *, label=short):
-    """Read independent inside/outside observations, keyed like the taxi reader."""
-    import math
-
-    def valid(pos):
-        if not isinstance(pos, dict):
-            return False
-        stamp = pos.get("at")
-        if type(stamp) not in (int, float) or not 0 < stamp < 10**11:
-            return False
-        if isinstance(pos.get("instance"), str) and pos["instance"].strip():
-            return True
-        return (not pos.get("instance") and type(pos.get("map")) is int and pos["map"] > 0
-                and all(type(pos.get(k)) in (int, float) and 0 <= pos[k] <= 1
-                        and math.isfinite(pos[k]) for k in ("x", "y"))
-                and bool(pos["x"] or pos["y"]))
-
-    out = {}
-    for who, c in _companion_chars(fas, label=label).items():
-        if valid(c.get("pos")):
-            pos = dict(c["pos"])
-            outside = c.get("posOutside")
-            if pos.get("instance") and valid(outside) and not outside.get("instance"):
-                pos["outside"] = outside
-            out[who] = pos
-    return out
-
-
-def last_quest_time(events):
-    # collect_journeys sorts observations oldest first.
-    return next((e["Timestamp"] for e in reversed(events) if e.get("Event") == "Quest"), 0)
-
-
-def estimated_origin(pos, events, zone, spot):
-    """A newer known quest beats a stale logout zone. Keep pre-1.9 guesses otherwise."""
-    if spot and (spot[0] == zone or (pos and last_quest_time(events) > pos["at"])):
-        return spot[:3]
-    if zone:
-        return zone, None, None
-    return spot[:3] if spot else None
-
-
-def saved_origin(pos, events, zones, zx):
-    """Return ((AreaTable ID, percent x, percent y), display name) or None."""
-    if not pos:
-        return None
-    import outdoor
-    last = last_quest_time(events)
-    if pos["at"] <= last:
-        return None
-
-    def point(record):
-        mid = record["map"]
-        if mid not in outdoor.ZONES:
-            return None
-        label = outdoor.ZONES[mid][0]
-        # Prefer the actual parent over a sub-zone sharing its map.
-        zone = zones.get(label)
-        if not zone:
-            zone = next((z for name, z in zones.items() if outdoor.zone_id(name) == mid), None)
-        if zone:
-            return (zone, record["x"] * 100, record["y"] * 100), label
-        return None
-
-    if not pos.get("instance"):
-        return point(pos)
-    doors = zx.entrance(pos["instance"]) if zx else []
-    outside = pos.get("outside")
-    old = point(outside) if outside else None
-    if doors:
-        door = doors[0]
-        if old:
-            z, x, y = old[0]
-            door = min(doors, key=lambda p: (p[0] != z, (p[1]-x)**2 + (p[2]-y)**2 if p[0] == z else 0))
-        return door, pos["instance"] + " entrance"
-    # An old outdoor fix isn't evidence of the current instance entrance.
-    return None
-
-
-def collect_taxi(fas, *, label=short):
-    """-> {character: ({flight point name: node ID or True}, when read)} from
-    the companion addon (1.5.0 on), read when a flight master's map opens."""
-    out = {}
-    for who, c in _companion_chars(fas, label=label).items():
-        taxi = c.get("taxi")
-        if isinstance(taxi, dict) and taxi:
-            # "zz..." names are retired nodes the client still lists.
-            out[who] = ({str(k): v for k, v in taxi.items() if isinstance(v, (int, bool))
-                         and not str(k).startswith("zz")},
-                        c.get("taxiAt"))
-    return out
-
-
 def load_altsforever(sv_dir):
     """AltsForever's whole saved table, or {} if the addon isn't installed."""
     return _load(sv_dir, "AltsForever.lua").get("AltsForeverDB") or {}
-
-
-# The questing zones that feed each dungeon (where its quests are picked up
-# and its prerequisite chains run) - classic geography, both factions.
-DUNGEON_HUBS = {
-    "The Deadmines": ["Westfall"],
-    "Wailing Caverns": ["The Barrens"],
-    "Shadowfang Keep": ["Silverpine Forest"],
-    "Blackfathom Deeps": ["Ashenvale", "Darkshore"],
-    "The Stockade": ["Stormwind City", "Elwynn Forest", "Redridge Mountains"],
-    "Ragefire Chasm": ["Orgrimmar"],
-    "Gnomeregan": ["Dun Morogh"],
-    "Razorfen Kraul": ["The Barrens"],
-    "Razorfen Downs": ["The Barrens", "Thousand Needles"],
-    "Scarlet Monastery": ["Tirisfal Glades"],
-    "Uldaman": ["Badlands", "Loch Modan"],
-    "Zul'Farrak": ["Tanaris"],
-    "Maraudon": ["Desolace"],
-    "Sunken Temple": ["Swamp of Sorrows"],
-}
-
-# Reputation standings (classic): the lowest value of each, from Hated up.
-STANDINGS = [(42000, "Exalted"), (21000, "Revered"), (9000, "Honored"),
-             (3000, "Friendly"), (0, "Neutral"), (-3000, "Unfriendly"),
-             (-6000, "Hostile"), (-42000, "Hated")]
-# The game's reputation bar colours, drawn on the dark doll background.
-STANDING_COLOUR = {"Hated": "#cc2222", "Hostile": "#ff3333", "Unfriendly": "#ee6622",
-                   "Neutral": "#ffff00", "Friendly": "#00ff00", "Honored": "#00ff88",
-                   "Revered": "#00ffcc", "Exalted": "#00ffff"}
-STANDING_TOP = {"Exalted": 43000, "Revered": 42000, "Honored": 21000,
-                "Friendly": 9000, "Neutral": 3000, "Unfriendly": 0,
-                "Hostile": -3000, "Hated": -6000}
-
-# Weapon and armour skill lines (C_SkillInfo IDs), as AltsForever records them.
-SKILL_NAMES = {43: "Swords", 55: "2H Swords", 44: "Axes", 172: "2H Axes",
-               54: "Maces", 160: "2H Maces", 173: "Daggers", 473: "Fist Weapons",
-               136: "Staves", 229: "Polearms", 162: "Unarmed", 45: "Bows",
-               46: "Guns", 226: "Crossbows", 176: "Thrown", 228: "Wands",
-               95: "Defense"}
-SKILL_ORDER = [43, 55, 44, 172, 54, 160, 173, 473, 136, 229, 162, 45, 46, 226, 176,
-               228, 95]
-# gearplan's weapon type (and whether two-handed) -> skill line
-WEAPON_SKILL = {("Sword", False): 43, ("Sword", True): 55, ("Axe", False): 44,
-                ("Axe", True): 172, ("Mace", False): 54, ("Mace", True): 160,
-                ("Dagger", False): 173, ("Fist Weapon", False): 473,
-                ("Staff", True): 136, ("Polearm", True): 229, ("Bow", False): 45,
-                ("Gun", False): 46, ("Crossbow", False): 226, ("Thrown", False): 176,
-                ("Wand", False): 228}
-
-
-def standing(value):
-    """Reputation value -> (standing name, into it, size of it)."""
-    for low, name in STANDINGS:
-        if value >= low:
-            return name, value - low, STANDING_TOP[name] - low
-    return "Hated", value + 42000, 36000
-
-
-# Faction names and the heading each sits under, for when AltsForever (which
-# saves them as it meets them) isn't installed: DataStore saves only the IDs.
-# 0 = no heading ("Other"). AltsForever's own names win where it has them.
-FACTIONS = {
-    469: "Alliance", 67: "Horde", 169: "Steamwheedle Cartel", 0: "Other",
-    72: "Stormwind", 47: "Ironforge", 54: "Gnomeregan Exiles", 69: "Darnassus",
-    76: "Orgrimmar", 68: "Undercity", 81: "Thunder Bluff", 530: "Darkspear Trolls",
-    21: "Booty Bay", 369: "Gadgetzan", 470: "Ratchet", 577: "Everlook",
-    529: "Argent Dawn", 609: "Cenarion Circle", 59: "Thorium Brotherhood",
-    576: "Timbermaw Hold", 909: "Darkmoon Faire", 270: "Zandalar Tribe",
-    749: "Hydraxian Waterlords", 349: "Ravenholdt", 87: "Bloodsail Buccaneers",
-    92: "Gelkis Clan Centaur", 93: "Magram Clan Centaur", 589: "Wintersaber Trainers",
-    471: "Wildhammer Clan", 70: "Syndicate", 910: "Brood of Nozdormu",
-    809: "Shen'dralar", 730: "Stormpike Guard", 729: "Frostwolf Clan",
-    890: "Silverwing Sentinels", 889: "Warsong Outriders",
-    509: "The League of Arathor", 510: "The Defilers",
-    2586: "Azeroth Commerce Authority", 2740: "Kirin Tor", 2779: "High Order",
-    2758: "Nightclaw Druids",
-}
-FACTION_GROUPS = {
-    72: 469, 47: 469, 54: 469, 69: 469, 76: 67, 68: 67, 81: 67, 530: 67,
-    21: 169, 369: 169, 470: 169, 577: 169,
-}
 
 
 def _datastore_names(sv_dir, label=short, suffix=""):
@@ -498,16 +176,9 @@ def collect_reputation(sv_dir, af=None, *, label=short):
     for key, c in (af.get("chars") or {}).items():
         if isinstance(c, dict) and isinstance(c.get("reps"), dict) and c["reps"]:
             reps[label(key)] = {int(f): int(v) for f, v in c["reps"].items()}
-    index = _load(sv_dir, "DataStore.lua")
-    ids = (index.get("DataStore_CharacterIDs") or {}).get("Set") or {}
-    who_by_number = {n: label(k.split("..", 1)[-1]) for k, n in ids.items()}
-    records = _load(sv_dir, "DataStore_Reputations.lua").get(
-        "DataStore_Reputations_Characters") or {}
-    if isinstance(records, list):
-        records = dict(enumerate(records, 1))
-    for number, record in records.items():
-        who = who_by_number.get(number)
-        if not who or who in reps or not isinstance(record, dict):
+    for who, record in _datastore_records(sv_dir, "DataStore_Reputations.lua",
+                                          "DataStore_Reputations_Characters", label):
+        if who in reps:
             continue
         factions = record.get("Factions") or {}
         reps[who] = {int(f): int(v) >> 8 for f, v in factions.items()
@@ -528,7 +199,7 @@ def collect_skills(af, fas=None, *, label=short):
     """{short name: {skillID: (rank, max)}}: the companion addon's
     {rank, max} records first, then AltsForever's (rank*1000 + max)."""
     out = {}
-    for who, c in _companion_chars(fas or {}, label=label).items():
+    for who, c in companion_data.characters(fas or {}, label=label).items():
         skills = c.get("skills")
         if isinstance(skills, dict) and skills:
             out[who] = {int(k): (int(v.get("rank") or 0), int(v.get("max") or 0))
@@ -602,7 +273,7 @@ def collect_professions(sv_dir, af=None, fas=None, *, label=short):
         af = load_altsforever(sv_dir)
     if fas is None:
         fas = load_companion(sv_dir)
-    return recipe_rules.ranks(_companion_chars(fas, label=label), af,
+    return recipe_rules.ranks(companion_data.characters(fas, label=label), af,
                               _datastore_professions(sv_dir, label=label),
                               _skillet_professions(sv_dir, label=label), label, SECONDARY)
 
@@ -613,7 +284,7 @@ def syndicator_names(sv_dir):
     names = {}
     if os.path.exists(path):
         with open(path, encoding="utf-8", errors="replace") as fh:
-            for match in ITEM_LINK.finditer(fh.read()):
+            for match in datastore.ITEM_LINK.finditer(fh.read()):
                 names.setdefault(int(match.group(1)), match.group(2))
     return names
 
@@ -651,19 +322,7 @@ def wowhead_names():
                     names[int(key)] = entry["name"]
         except Exception:
             errlog.note()
-            pass
     return names
-
-
-SKILLET_VENDOR_LIST = os.path.join(
-    "Interface", "AddOns", "Skillet", "Libs", "LibPeriodicTable-3.1",
-    "LibPeriodicTable-3.1-Tradeskill", "LibPeriodicTable-3.1-Tradeskill.lua")
-PT_VENDOR = re.compile(r'\["Tradeskill\.Mat\.BySource\.Vendor"\]\s*=\s*"([\d,]*)"')
-
-
-def _game_dir(sv_dir):
-    """_forever_ from ..._forever_/WTF/Account/<account>/SavedVariables."""
-    return os.path.normpath(os.path.join(sv_dir, os.pardir, os.pardir, os.pardir, os.pardir))
 
 
 def collect_vendor(sv_dir):
@@ -676,15 +335,7 @@ def collect_vendor(sv_dir):
     Prices come only from what a vendor actually charged in game: the
     companion addon and VendorPrices first, then the few Skillet records that
     carry one."""
-    vendor = set(VENDOR_REAGENTS)
-    path = os.path.join(_game_dir(sv_dir), SKILLET_VENDOR_LIST)
-    try:
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            match = PT_VENDOR.search(fh.read())
-        if match:
-            vendor.update(int(i) for i in match.group(1).split(",") if i)
-    except OSError:
-        pass
+    vendor = set(VENDOR_REAGENTS) | addon_recipes.vendor_items(addon_file(sv_dir))
 
     def find(node, key):
         if isinstance(node, dict):
@@ -732,7 +383,7 @@ def collect_recipes(sv_dir, af=None, fas=None, professions=None, *, label=short,
         professions = collect_professions(sv_dir, af, fas, label=label)[1]
 
     stock = _datastore_stock(sv_dir, label=label)
-    out = recipe_rules.learned(af, fas, _companion_chars(fas, label=label), professions, names, stock, label)
+    out = recipe_rules.learned(af, fas, companion_data.characters(fas, label=label), professions, names, stock, label)
     crafts = _load(sv_dir, "DataStore_Crafts.lua")
     records = _datastore_records(sv_dir, "DataStore_Crafts.lua", "DataStore_Crafts_Characters", label=label)
     db = _skillet_recipe_db(sv_dir)
@@ -778,39 +429,6 @@ def _datastore_containers(sv_dir, label=short):
         sv_dir, "DataStore_Containers.lua", "DataStore_Containers_Characters", label)}
 
 
-def _ds_slot(bag, index):
-    """One slot of a DataStore bag: None or {id, count, quality, name, bound}.
-    Each slot packs count (bits 0-15) and item ID (bits 16+)."""
-    packed = (bag.get("items") or {}).get(index)
-    if not packed:
-        return None
-    packed = int(packed)
-    link = (bag.get("links") or {}).get(index) or ""
-    found = ITEM_LINK.search(link)
-    quality = re.search(r"\|cnIQ(\d)", link)
-    return {"id": packed >> 16, "count": packed & 0xFFFF or 1,
-            "quality": int(quality.group(1)) if quality else 1,
-            "name": found.group(2) if found else "item %d" % (packed >> 16),
-            "bound": None}                   # Altoholic doesn't record it: unknown
-
-
-def _ds_bag(bag, kind):
-    """(bag summary, slots) for one DataStore bag. bag.info packs rarity
-    (bits 0-2), size (bits 3-9) and free slots (bits 10-16)."""
-    info = int(bag.get("info") or 0)
-    occupied = (i for i in (bag.get("items") or {}) if type(i) is int and 1 <= i <= 127)
-    size = max((info >> 3) & 127, max(occupied, default=0))
-    slots = [_ds_slot(bag, i) for i in range(1, size + 1)]
-    link = bag.get("link") if isinstance(bag.get("link"), str) else ""
-    found = ITEM_LINK.search(link)
-    summary = {"name": found.group(2) if found else None, "slots": size,
-               "free": sum(1 for x in slots if x is None), "bound": None,
-               "quality": info & 7 if found else None,
-               "item_id": int(found.group(1)) if found else None,
-               "kind": kind if found or kind in ("backpack", "bank") else "empty"}
-    return summary, slots
-
-
 # DataStore's bag numbers: 0 the backpack, 1-4 the bags, 6-11 Forever's bank
 # tabs (6 being the bank itself).
 DS_BAGS, DS_BANK = (0, 1, 2, 3, 4), (6, 7, 8, 9, 10, 11)
@@ -822,14 +440,14 @@ def _datastore_bags(sv_dir, label=short):
     for who, containers in _datastore_containers(sv_dir, label).items():
         bags, bag_slots = [], []
         for n in DS_BAGS:
-            summary, slots = _ds_bag(containers.get(n) or {}, "backpack" if n == 0 else "bag")
+            summary, slots = datastore.bag_contents(containers.get(n) or {}, "backpack" if n == 0 else "bag")
             if n == 0:
                 summary["name"] = "Backpack"
             bags.append(summary)
             bag_slots.append(slots)
         bank, bank_slots = [], []
         for tab_id, n in enumerate(DS_BANK, 1):
-            summary, slots = _ds_bag(containers.get(n) or {}, "bank" if tab_id == 1 else "bag")
+            summary, slots = datastore.bag_contents(containers.get(n) or {}, "bank" if tab_id == 1 else "bag")
             if not slots:
                 continue
             summary.update(tab_id=tab_id, source="Altoholic",
@@ -878,87 +496,6 @@ def vendor_places(sv_dir):
     return out
 
 
-ATLAS_SPELL = re.compile(r"^\s*\[(\d+)\]\s*=\s*\{\s*(nil|\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,"
-                         r"\s*(\d+)\s*,\s*(\d+)\s*,\s*\{([\d,\s]*)\}\s*,\s*\{([\d,\s]*)\}"
-                         r"\s*(?:,\s*(\d+))?", re.M)
-ATLAS_RECIPE = re.compile(r"^\s*\[(\d+)\]\s*=\s*\{\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\}"
-                          r"\s*,?\s*(?:--\s*(.*))?$", re.M)
-PT_RECIPE = re.compile(r'\["Tradeskill\.Recipe\.[^".]+\.(Vendor|Drop|Quest|Crafted|Other)"\]'
-                       r'\s*=\s*"([\d:,]*)"')
-
-
-def _classic_block(text, table):
-    """The CLASSIC part of an AtlasLoot data table: up to the BCC one."""
-    start = text.find(table + ".CLASSIC")
-    if start < 0:
-        return ""
-    end = text.find(table + ".BCC", start)
-    return text[start:end if end > 0 else len(text)]
-
-
-# SkillUp Forever's professions (skill line IDs) by the names used here.
-SKILLUP_PROFESSIONS = {129: "First Aid", 164: "Blacksmithing", 165: "Leatherworking",
-                       171: "Alchemy", 185: "Cooking", 186: "Mining", 197: "Tailoring",
-                       202: "Engineering", 333: "Enchanting"}
-SKILLUP_RECIPE = re.compile(r"^\t\[(\d+)\] = \{ skillLine = (\d+), (.*)$", re.M)
-SKILLUP_PART = re.compile(r"itemID = (\d+), quantity = ([\d.]+)")
-SKILLUP_PAIR = re.compile(r"^\t\[(\d+)\] = \{ (\d+), (\d+) \}", re.M)
-SKILLUP_LEVELS = re.compile(r"^\t\[(\d+)\] = \{ (\d+), (\d+), (\d+), (\d+) \}", re.M)
-
-
-def _lua_table(text, name):
-    """The body of `ns.<name> = { ... }` in a SkillUp Forever data file."""
-    start = text.find("ns.%s = {" % name)
-    if start < 0:
-        return ""
-    end = text.find("\n}", start)
-    return text[start:end if end > 0 else len(text)]
-
-
-def skillup_data(sv_dir):
-    """What SkillUp Forever (GPL-3, read from the user's own copy) knows about
-    Forever's recipes, from this Forever build's game data:
-    {"recipes": {spell: (profession, made item or None, made, [(id, qty)])},
-     "trainer": {spell: (fee in copper, skill to learn)},
-     "scrolls": {spell: (recipe item, skill to use it)},
-     "levels": {spell: (orange, yellow, green, grey)}}, or {} without it.
-    Orange is 1 where the game data has no real value."""
-    data = os.path.join(_game_dir(sv_dir), "Interface", "AddOns", "SkillUpForever", "Data")
-
-    def read(name):
-        try:
-            with open(os.path.join(data, name), encoding="utf-8", errors="replace") as fh:
-                return fh.read()
-        except OSError:
-            return ""
-
-    recipes_text = read("Recipes.lua")
-    if not recipes_text:
-        return {}
-    recipes = {}
-    for spell, line, rest in SKILLUP_RECIPE.findall(_lua_table(recipes_text, "RecipeData")):
-        prof = SKILLUP_PROFESSIONS.get(int(line))
-        if not prof:
-            continue
-        reagents_part, _, output = rest.partition("output =")
-        made_item, made = None, 1
-        out = SKILLUP_PART.search(output)
-        if out:
-            made_item, made = int(out.group(1)), float(out.group(2))
-            made = int(made) if made.is_integer() else made
-        recipes[int(spell)] = (prof, made_item, made,
-                               [(int(i), int(float(q)))
-                                for i, q in SKILLUP_PART.findall(reagents_part)])
-    pairs = lambda text: {int(a): (int(b), int(c)) for a, b, c in SKILLUP_PAIR.findall(text)}
-    return {
-        "recipes": recipes,
-        "trainer": pairs(_lua_table(read("Trainer.lua"), "TrainerFees")),
-        "scrolls": pairs(_lua_table(recipes_text, "RecipeScrolls")),
-        "levels": {int(s): tuple(int(x) for x in rest) for s, *rest in
-                   SKILLUP_LEVELS.findall(_lua_table(read("Thresholds.lua"), "Thresholds"))},
-    }
-
-
 def recipe_catalog(sv_dir, catalogues=None):
     """Every recipe AtlasLoot or SkillUp Forever knows for the classic game
     (Forever's own additions included): {spellID: {item, profession, skill
@@ -971,39 +508,12 @@ def recipe_catalog(sv_dir, catalogues=None):
     SkillUp Forever's learn levels and skill-up colours are this Forever
     build's, so they win over AtlasLoot's (Classic's). {} with neither."""
     shared = {} if catalogues is None else catalogues
-    root = os.path.normcase(os.path.abspath(_game_dir(sv_dir)))
+    root = os.path.normcase(os.path.abspath(addon_file(sv_dir)))
     if root not in shared:
-        shared[root] = _static_catalogue(sv_dir)
+        shared[root] = addon_recipes.static_catalogue(addon_file(sv_dir))
     sv = _load(sv_dir, "SkillUpForever.lua").get("SkillUpForeverDB")
     observed = sv.get("trainer") if isinstance(sv, dict) else None
     return shared[root].for_account(observed or {}, load_companion(sv_dir).get("trainers") or {})
-
-
-def _static_catalogue(sv_dir):
-    data = os.path.join(_game_dir(sv_dir), "Interface", "AddOns", "AtlasLootClassic", "Data")
-    try:
-        with open(os.path.join(data, "Profession.lua"), encoding="utf-8",
-                  errors="replace") as fh:
-            spells_text = _classic_block(fh.read(), "PROFESSION_DATA")
-        with open(os.path.join(data, "Recipe.lua"), encoding="utf-8",
-                  errors="replace") as fh:
-            recipes_text = _classic_block(fh.read(), "RECIPE_DATA")
-    except OSError:
-        spells_text = recipes_text = ""
-    sources = {}
-    try:
-        with open(os.path.join(_game_dir(sv_dir), SKILLET_VENDOR_LIST), encoding="utf-8",
-                  errors="replace") as fh:
-            listings = PT_RECIPE.findall(fh.read())
-    except OSError:
-        listings = []
-    for kind, body in listings:
-        for pair in body.split(","):
-            item = pair.partition(":")[0]
-            if item.isdigit():
-                sources.setdefault(int(item), kind)
-    return catalogue.build(ATLAS_RECIPE.findall(recipes_text), ATLAS_SPELL.findall(spells_text),
-                           sources, skillup_data(sv_dir))
 
 
 def collect_prices(sv_dir):
@@ -1124,7 +634,7 @@ def _bag_counts(containers, names):
     for n in DS_BAGS:
         bag = containers.get(n) or {}
         for index in (bag.get("items") or {}):
-            slot = _ds_slot(bag, index)
+            slot = datastore.slot(bag, index)
             if slot:
                 counts[slot["id"], None] += slot["count"]
                 names.setdefault(slot["id"], slot["name"])
@@ -1215,7 +725,7 @@ def legacy_snapshot(sv_dir, fas, af, *, label=short):
     result["ranks"] = _legacy_ranks(sv_dir, fas, af, label=label)
     result["allocations"] = {
         who: {k: c[k] for k in ("legacySpent", "legacySpentAt", "legacyNodes", "legacyPoints") if k in c}
-        for who, c in _companion_chars(fas, label=label).items() if isinstance(c.get("legacySpent"), dict)}
+        for who, c in companion_data.characters(fas, label=label).items() if isinstance(c.get("legacySpent"), dict)}
     return result
 
 
@@ -1331,14 +841,14 @@ def _load_all(sv_dir, catalogues):
 
 
 def _companion_parts(fas, label):
-    return {"quest_progress": collect_quest_progress(fas, label=label),
-            "quest_goals": headway.saved_goals(_companion_chars(fas, label=label)),
-            "quest_partial": partial_quest_logs(fas, label=label),
-            "lockouts": collect_lockouts(fas, label=label),
-            "quest_spots": collect_quest_spots(fas),
-            "levels": collect_levels(fas, label=label),
-            "positions": collect_positions(fas, label=label),
-            "taxi": collect_taxi(fas, label=label),
+    return {"quest_progress": companion_data.quest_progress(fas, label=label),
+            "quest_goals": headway.saved_goals(companion_data.characters(fas, label=label)),
+            "quest_partial": companion_data.partial_quest_logs(fas, label=label),
+            "lockouts": companion_data.lockouts(fas, label=label),
+            "quest_spots": companion_data.quest_spots(fas),
+            "levels": companion_data.levels(fas, label=label),
+            "positions": companion_data.positions(fas, label=label),
+            "taxi": companion_data.taxi(fas, label=label),
             **flightlog.recordings(fas)}
 
 
@@ -1372,22 +882,13 @@ def collect_quest_logs(sv_dir, questie=None, *, label=short):
       abandoned as it happens.
     """
     out, when = {}, {}
-    index = _load(sv_dir, "DataStore.lua")
-    ids = (index.get("DataStore_CharacterIDs") or {}).get("Set") or {}
-    names = {number: key.split("..", 1)[-1] for key, number in ids.items()}
-    records = _load(sv_dir, "DataStore_Quests.lua").get("DataStore_Quests_Characters") or {}
-    if not isinstance(records, dict):
-        records = dict(enumerate(_as_list(records), 1))
-    for number, record in records.items():
-        who = names.get(number)
-        if not who or not isinstance(record, dict):
-            continue
+    for who, record in _datastore_records(sv_dir, "DataStore_Quests.lua", "DataStore_Quests_Characters", label):
         log = set()
         for packed in _as_list(record.get("Quests")):
             if isinstance(packed, int) and packed % 2 == 0 and packed >= 64:
                 log.add((packed >> 6) & 0x3FFFF)
-        out[label(who)] = log
-        when[label(who)] = record.get("lastUpdate") or 0
+        out[who] = log
+        when[who] = record.get("lastUpdate") or 0
 
     if questie is None:
         questie = _load(sv_dir, "Questie.lua")
@@ -1420,18 +921,9 @@ def collect_mail(sv_dir, label=short):
     and how many days it has left, counted on from when the mailbox was
     last opened. A letter with "returned" set is deleted when it runs out,
     not sent back."""
-    index = _load(sv_dir, "DataStore.lua")
-    ids = (index.get("DataStore_CharacterIDs") or {}).get("Set") or {}
-    names = {number: key.split("..", 1)[-1] for key, number in ids.items()}
-    records = _load(sv_dir, "DataStore_Mails.lua").get("DataStore_Mails_Characters") or {}
-    if not isinstance(records, dict):
-        records = dict(enumerate(_as_list(records), 1))
     now = time.time()
     out = {}
-    for number, record in records.items():
-        who = names.get(number)
-        if not who or not isinstance(record, dict):
-            continue
+    for who, record in _datastore_records(sv_dir, "DataStore_Mails.lua", "DataStore_Mails_Characters", label):
         letters = []
         for m in _as_list(record.get("Mails")):
             if not isinstance(m, dict) or m.get("daysLeft") is None:
@@ -1439,7 +931,7 @@ def collect_mail(sv_dir, label=short):
             checked = m.get("lastCheck") or record.get("lastUpdate") or now
             left = float(m["daysLeft"]) - max(0, now - checked) / 86400.0
             link = m.get("link") or ""
-            match = ITEM_LINK.search(link)
+            match = datastore.ITEM_LINK.search(link)
             letters.append({
                 "quality": mail_rules.link_quality(link),
                 "left": left,
@@ -1455,7 +947,7 @@ def collect_mail(sv_dir, label=short):
         attached = {round(l["left"], 3) for l in letters if l["item_id"]}
         letters = [l for l in letters if l["item_id"] or l["money"]
                    or round(l["left"], 3) not in attached]
-        out[label(who)] = sorted(letters, key=lambda l: l["left"])
+        out[who] = sorted(letters, key=lambda l: l["left"])
     return out
 
 
@@ -1465,8 +957,3 @@ BAGS_WARN_FREE = 3
 def newest_logout(characters):
     """Latest real logout; a character saved while online doesn't count."""
     return max((r["logout"] for r in characters if not r.get("online")), default=0)
-
-
-# --------------------------------------------------------------------------
-# Window
-# --------------------------------------------------------------------------

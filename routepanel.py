@@ -1,8 +1,9 @@
 """Window actions for RoutePanel."""
-import altdata
+import whereabouts
 import instanceref
 import legacy
-from altdata import SKILL_NAMES, money
+from altdata import money
+from forever_altstatus.facts import SKILL_NAMES
 from forever_altstatus.professions.training import next_rank
 from collections import defaultdict
 
@@ -103,7 +104,7 @@ class RoutePanel:
         if not plan:
             return None
         names = self.app.gear_tab.planner.setdefault("zone_ids", {v: k for k, v in plan.zones.items()})
-        return altdata.saved_origin(pos, self.app.journeys.get(who) or (), names,
+        return whereabouts.saved_origin(pos, self.app.journeys.get(who) or (), names,
                                     self.app.zones_tab.quest_zone_xp() if pos.get("instance") else None)
 
     def origin_label(self, who, fallback):
@@ -128,7 +129,7 @@ class RoutePanel:
                 spot = self.last_place(who, zx)
             except Exception:
                 errlog.note()
-        return altdata.estimated_origin(self.app.positions.get(who), self.app.journeys.get(who) or (), zone, spot)
+        return whereabouts.estimated_origin(self.app.positions.get(who), self.app.journeys.get(who) or (), zone, spot)
 
     def rank_planner(self):
         """Questie's data for where to train, loaded on first use."""

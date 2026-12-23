@@ -1,5 +1,5 @@
 """Nearest reachable service stops, using one search for all categories."""
-import altdata
+from forever_altstatus.professions.addons import SKILLUP_PROFESSIONS
 import charread
 import outdoor
 import questiedb
@@ -7,7 +7,7 @@ from forever_altstatus.professions import trainers
 import travel
 from forever_altstatus.professions import training
 
-PROFESSIONS = {**altdata.SKILLUP_PROFESSIONS, 182: "Herbalism", 393: "Skinning", 356: "Fishing"}
+PROFESSIONS = {**SKILLUP_PROFESSIONS, 182: "Herbalism", 393: "Skinning", 356: "Fishing"}
 COMMON = ("Innkeeper", "Banker", "Auctioneer", "Flight master", "Food", "Drink")
 
 

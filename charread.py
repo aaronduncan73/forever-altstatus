@@ -102,14 +102,6 @@ def _sv_table(sv_dir, filename):
     return FolderReader(sv_dir, luasv.load).table(filename)
 
 
-def _companion_played(sv_dir):
-    return characters.companion_played(lambda name: _sv_table(sv_dir, name), label)
-
-
-def _spellbooks(sv_dir):
-    return characters.spellbooks(lambda name: _sv_table(sv_dir, name))
-
-
 def read_folder(reader, *, with_spells=False):
     filename = "DataStore_Characters.lua"
     path = os.path.join(reader, filename)

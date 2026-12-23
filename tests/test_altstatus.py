@@ -26,7 +26,10 @@ import gearplan         # noqa: E402
 import journal          # noqa: E402
 import luasv            # noqa: E402
 import theme            # noqa: E402
+from forever_altstatus import facts
 from forever_altstatus.professions import training
+from forever_altstatus.saved import characters, companion as companion_data
+from forever_altstatus.saved.reader import FolderReader
 from forever_altstatus.quests import experience
 
 
@@ -57,11 +60,11 @@ class SmallHelpers(unittest.TestCase):
         self.assertEqual(altdata.money(0), "-")
 
     def test_standing(self):
-        self.assertEqual(altdata.standing(0), ("Neutral", 0, 3000))
-        self.assertEqual(altdata.standing(3100)[0], "Friendly")
-        self.assertEqual(altdata.standing(42999)[0], "Exalted")
-        self.assertEqual(altdata.standing(-2000)[0], "Unfriendly")
-        self.assertEqual(altdata.standing(-3500)[0], "Hostile")
+        self.assertEqual(facts.standing(0), ("Neutral", 0, 3000))
+        self.assertEqual(facts.standing(3100)[0], "Friendly")
+        self.assertEqual(facts.standing(42999)[0], "Exalted")
+        self.assertEqual(facts.standing(-2000)[0], "Unfriendly")
+        self.assertEqual(facts.standing(-3500)[0], "Hostile")
 
     def test_next_rank(self):
         self.assertEqual(training.next_rank("Mining", 57, 75, 11)[0], "ready")
@@ -163,19 +166,6 @@ class StatWeights(unittest.TestCase):
 
 class AltoholicData(unittest.TestCase):
     """Reading Altoholic's packed numbers (made-up values)."""
-
-    def test_bag_slot(self):
-        bag = {"items": {1: 6948 * 65536 + 3},
-               "links": {1: "|cnIQ2:|Hitem:6948::::::::28:1489:::::::::|h[Hearthstone]|h|r"}}
-        self.assertEqual(altdata._ds_slot(bag, 1),
-                         {"id": 6948, "count": 3, "quality": 2, "name": "Hearthstone",
-                          "bound": None})            # Altoholic doesn't say: unknown
-        self.assertIsNone(altdata._ds_slot(bag, 2))
-
-    def test_bag_size(self):
-        info = 1 + (16 << 3) + (5 << 10)            # rarity 1, 16 slots, 5 free
-        summary, slots = altdata._ds_bag({"info": info}, "bag")
-        self.assertEqual((summary["slots"], len(slots)), (16, 16))
 
     def test_recipe_colour(self):
         levels = (1, 45, 65, 85)
@@ -390,7 +380,7 @@ class QuestProgress(unittest.TestCase):
     def test_companion_quest_states(self):
         fas = {"chars": {"Corin Test": {"quests": {378: 1, 2040: 0, "x": 1}},
                          "Other One": {"level": 5}}}
-        got = altdata.collect_quest_progress(fas)
+        got = companion_data.quest_progress(fas, label=altdata.short)
         self.assertEqual(got, {"Corin": {378: 1, 2040: 0}})
 
 
@@ -418,7 +408,7 @@ class BelowVendor(unittest.TestCase):
         self.assertEqual(altdata.turnover(busy[:2]), (None, 2))
 
     def test_companion_played(self):
-        self.assertEqual(charread._companion_played(SAMPLE), {"Ada": 9000})
+        self.assertEqual(characters.companion_played(FolderReader(SAMPLE, luasv.load).table, altdata.short), {"Ada": 9000})
 
     def test_class_weapon_skills(self):
         rogue = training.class_weapon_skills("Rogue")

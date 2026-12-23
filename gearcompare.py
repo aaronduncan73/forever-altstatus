@@ -4,7 +4,8 @@ import safefile
 import theme
 import tkinter as tk
 from typing import NamedTuple
-from altdata import DOLL_BG, DOLL_DIM, DUNGEON_HUBS, QUALITY, SKILL_NAMES, WEAPON_SKILL
+from forever_altstatus.facts import DUNGEON_HUBS, SKILL_NAMES, WEAPON_SKILL
+from theme import DOLL_BG, DOLL_DIM, QUALITY
 from tkinter import ttk
 import ownfiles
 import weblinks

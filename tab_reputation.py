@@ -1,9 +1,10 @@
 """Reputation controls and actions for one Forever Alt Status window."""
 import voidquest
-from altdata import SKILL_NAMES, SKILL_ORDER
+from forever_altstatus.facts import SKILL_NAMES, SKILL_ORDER
 import theme
 import tkinter as tk
-from altdata import DOLL_BG, STANDING_COLOUR, standing
+from forever_altstatus.facts import standing
+from theme import DOLL_BG
 from tkinter import ttk
 from forever_altstatus.professions import training
 
@@ -16,6 +17,11 @@ try:
     import wowhead
 except ImportError:
     wowhead = None
+
+# The game's reputation bar colours, drawn on the dark doll background.
+STANDING_COLOUR = {"Hated": "#cc2222", "Hostile": "#ff3333", "Unfriendly": "#ee6622",
+                   "Neutral": "#ffff00", "Friendly": "#00ff00", "Honored": "#00ff88",
+                   "Revered": "#00ffcc", "Exalted": "#00ffff"}
 
 
 class ReputationTab:

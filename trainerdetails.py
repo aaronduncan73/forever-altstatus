@@ -2,6 +2,7 @@
 import travel
 from pathlib import Path
 import altdata
+from forever_altstatus import facts
 import outdoor
 import skillup
 import voidquest
@@ -352,7 +353,7 @@ class TrainingView:
             if not fid:
                 return 0
             name = self.tab.app.factions.get(fid) or f"Faction {fid}"
-            standing = altdata.standing(self.tab.app.reps[self.who][fid])[0]
+            standing = facts.standing(self.tab.app.reps[self.who][fid])[0]
             parts.append((f"10% off at {name} trainers ({standing}).\n", "gain"))
             return 10
 

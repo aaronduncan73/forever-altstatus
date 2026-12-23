@@ -6,7 +6,8 @@ from pathlib import Path
 import charread
 import folders
 import whatstraining
-from altdata import STANDINGS
+from forever_altstatus.facts import STANDINGS, standing
+from forever_altstatus.professions.addons import SKILLUP_PROFESSIONS
 
 DATA = Path(folders.PROGRAM)
 DATA = DATA / "data" / "voidquest"
@@ -142,7 +143,6 @@ def merge_rule(quest, rule):
 
 def requirements(rule, skills, reps, spells, names):
     """Return a missing requirement or False for permanently ineligible."""
-    from altdata import SKILLUP_PROFESSIONS, standing
     if "sk" in rule:
         line, need = rule["sk"]
         name = SKILLUP_PROFESSIONS.get(line) or {182: "Herbalism", 356: "Fishing",

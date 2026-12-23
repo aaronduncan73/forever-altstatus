@@ -13,7 +13,9 @@ import re
 import theme
 import tkinter as tk
 import voidquest
-from altdata import QUALITY, SLOT_NAMES, money
+from altdata import money
+from forever_altstatus.facts import SLOT_NAMES
+from theme import QUALITY
 from collections import defaultdict
 from strategyui import note_writer
 from tkinter import ttk
@@ -464,7 +466,6 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                         Image.open(path).resize((56, 56), Image.LANCZOS))
                 except Exception:
                     errlog.note()
-                    pass
         return self.big_photos.get(item_id)
 
     def add_item_picture(self, text, item_id, key):

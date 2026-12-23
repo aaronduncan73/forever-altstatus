@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-import altdata
+from forever_altstatus.saved import companion as companion_data
 import gearplan
 import raidquests
 
@@ -31,7 +31,7 @@ class RaidGates(unittest.TestCase):
         self.assertEqual(raidquests.missing(self.rows, 3, {2}, rules={3: {"pa": [2]}}), "A")
         fas = {"chars": {"Ada": {"raidLockouts": {**self.open, "B": 1, "C": "bad"}},
                          "Bram": {"raidLockouts": []}}}
-        self.assertEqual(altdata.collect_lockouts(fas), {"Ada": self.open})
+        self.assertEqual(companion_data.lockouts(fas), {"Ada": self.open})
 
     def test_installed_override_and_bundled_chain(self):
         with tempfile.TemporaryDirectory() as d:

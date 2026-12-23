@@ -5,7 +5,8 @@ import macos
 import theme
 from forever_ui.canvaskeys import CanvasKeys
 import tkinter as tk
-from altdata import DOLL_BG, QUALITY, money
+from altdata import money
+from theme import DOLL_BG, QUALITY
 from forever_altstatus.saved.mail import MAIL_WARN_DAYS, inventory_worth, mail_cells, mail_time, slots_worth
 from tkinter import ttk
 import weblinks

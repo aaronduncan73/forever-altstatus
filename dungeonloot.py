@@ -10,7 +10,7 @@ import instanceref
 import re
 import strategies
 import tkinter as tk
-from altdata import SLOT_NAMES
+from forever_altstatus.facts import SLOT_NAMES
 from collections import defaultdict
 
 try:

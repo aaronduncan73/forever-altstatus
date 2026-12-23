@@ -141,7 +141,7 @@ def rank_help(db, profession, rank_name, faction, where):
     return {"kind": "trainer", "places": nearest_places(db, ids, where, faction)}
 
 # Weapon masters and the weapon skills each teaches (skill line IDs, as in
-# altdata.SKILL_NAMES). Questie knows who and where they are, not what they
+# facts.SKILL_NAMES). Questie knows who and where they are, not what they
 # teach; this is from Warcraft Tavern's WoW Forever weapon trainer guide
 # (warcrafttavern.com/forever/guides/weapon-trainers/), the same as Classic.
 WEAPON_MASTERS = {

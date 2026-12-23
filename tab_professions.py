@@ -1,13 +1,14 @@
 """Professions controls and actions for one Forever Alt Status window."""
 import altdata
-from altdata import DIFFICULTY_FG, coin
+from altdata import coin, money
+from forever_altstatus.facts import DIFFICULTY
 import identity
 import profplan
 import disenchant
 import skillup
 import theme
 import tkinter as tk
-from altdata import DIFFICULTY, money
+from theme import DIFFICULTY as DIFFICULTY_FG
 from forever_altstatus.professions.training import next_rank
 from collections import defaultdict
 from functools import partial
