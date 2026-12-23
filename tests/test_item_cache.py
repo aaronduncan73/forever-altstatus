@@ -74,3 +74,21 @@ class ItemCacheTests(unittest.TestCase):
         self.broken = {1: urllib.error.URLError("offline")}
         self.assertEqual(wowhead.refresh([1, 3]), (0, 1, False))        # stops at once
         self.assertEqual(wowhead.load_cache(), cache)
+
+    def test_a_cache_of_the_wrong_shape_is_an_empty_one(self):
+        for text, kept in (("[1, 2]", {}), ('"x"', {}), ('{"1": {"name": "Ore"}, "2": 5}', {"1": {"name": "Ore"}})):
+            Path(wowhead.CACHE_FILE).write_text(text)
+            self.assertEqual(wowhead.load_cache(), kept)
+
+    def test_only_an_icon_name_becomes_a_file_name(self):
+        for bad in ("../../outside", "a/b", "c:\\x", "", None, 5):
+            self.assertEqual(wowhead.icon_name(bad), "")
+            self.assertIsNone(wowhead.ensure_icon(bad))
+        self.assertEqual(wowhead.icon_name("inv_glove_leather-1.2"), "inv_glove_leather-1.2")
+
+    def test_an_answer_without_a_name_is_not_kept_and_still_counts_as_progress(self):
+        steps = []
+        with patch.object(wowhead, "_get", lambda *_a, **_k: '{"name": ""}'):
+            self.assertEqual(wowhead.prime([1, 2], progress=lambda *step: steps.append(step)), (0, 2, 0))
+        self.assertEqual(sorted(step[0] for step in steps), [1, 2])
+        self.assertEqual(wowhead.load_cache(), {})

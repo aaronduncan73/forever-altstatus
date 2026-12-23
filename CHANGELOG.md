@@ -3,6 +3,11 @@
 ## Unreleased
 
 - Dungeons and Raids: the Strategy page no longer stays empty when it opens while another window covers the app.
+- One damaged character record no longer stops the program opening. Everyone else is shown, and the message bar says what couldn't be read.
+- Opening the program just as a character logs out no longer fails. It waits for the game to finish saving.
+- A damaged Questie entry, or a damaged file of saved item details, no longer stops a page from opening.
+- The progress of an item download counts items that Wowhead doesn't know.
+- Saved files and auction prices are read about a third faster.
 
 ## 1.83.0
 

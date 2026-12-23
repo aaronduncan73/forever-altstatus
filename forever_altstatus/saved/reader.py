@@ -44,6 +44,7 @@ class FolderReader:
         self.folder = os.fspath(folder)
         self.parse = parse
         self.manifest = Manifest()
+        self.missed = []        # the parts whose contents made no sense
         self._tables = {}
 
     def __fspath__(self):
@@ -111,7 +112,6 @@ class ForgivingReader(FolderReader):
         super().__init__(folder, parse)
         self.note = note
         self.damaged = {}       # file name -> whether its backup was read instead
-        self.missed = []        # the parts whose contents made no sense
 
     def table(self, filename):
         path = os.path.join(self.folder, filename)

@@ -1,11 +1,13 @@
 """Keep the current ask, scan-window basis and CLI history distinct."""
 from collections import Counter
 import datetime as dt
+from functools import lru_cache
 import re
 
 SCAN_DAY_0 = dt.date(2020, 1, 1)
 
 
+@lru_cache(maxsize=4000)
 def day_to_date(day):
     return SCAN_DAY_0 + dt.timedelta(days=int(day))
 

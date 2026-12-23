@@ -1,0 +1,124 @@
+"""The one CBOR reader. The standard library has none, and both QuestieDB and Auctionator save it.
+
+Only what those two write: numbers, text, true, false, nil, lists and tables, with or without a
+length given up front. Byte strings come back as text, because Lua doesn't tell the two apart.
+"""
+import struct
+
+INTEGERS = {24: 1, 25: 2, 26: 4, 27: 8}
+FLOATS = {25: struct.Struct(">e"), 26: struct.Struct(">f"), 27: struct.Struct(">d")}
+SIMPLE = {20: False, 21: True}          # anything else is nil
+OPEN = 31                               # no length given: a list or table runs until BREAK
+BREAK = 0xFF
+
+
+def loads(data):
+    """The first value in `data`. Raises ValueError or IndexError when it is cut short."""
+    return _item(data, 0)[0]
+
+
+def tables(data):
+    """Every table in `data`, one after the other, merged into one."""
+    found, at = {}, 0
+    while at < len(data):
+        value, at = _item(data, at)
+        if isinstance(value, dict):
+            found.update(value)
+    return found
+
+
+def _number(data, at, info):
+    """-> (the length or whole number that `info` announces, where the next byte is)."""
+    if info < 24:
+        return info, at
+    size = INTEGERS.get(info)
+    if size is None:
+        raise ValueError(f"CBOR length {info} isn't supported")
+    end = at + size
+    if end > len(data):
+        raise ValueError("CBOR is cut short")
+    return int.from_bytes(data[at:end], "big"), end
+
+
+def _text(data, at, info):
+    if info == OPEN:
+        parts = []
+        while data[at] != BREAK:
+            part, at = _item(data, at)
+            parts.append(str(part))
+        return "".join(parts), at + 1
+    size, at = _number(data, at, info)
+    end = at + size
+    if end > len(data):
+        raise ValueError("CBOR is cut short")
+    return data[at:end].decode("utf-8", "replace"), end
+
+
+def _list(data, at, info):
+    out = []
+    if info == OPEN:
+        while data[at] != BREAK:
+            value, at = _item(data, at)
+            out.append(value)
+        return out, at + 1
+    count, at = _number(data, at, info)
+    for _ in range(count):
+        value, at = _item(data, at)
+        out.append(value)
+    return out, at
+
+
+def _table(data, at, info):
+    out = {}
+    if info == OPEN:
+        while data[at] != BREAK:
+            key, at = _item(data, at)
+            out[key], at = _item(data, at)
+        return out, at + 1
+    count, at = _number(data, at, info)
+    for _ in range(count):
+        # An auction house scan is a hundred thousand short names with a number each, so
+        # those two are read here rather than with a call apiece.
+        head = data[at]
+        if 0x40 <= head < 0x58 or 0x60 <= head < 0x78:
+            end = at + 1 + (head & 31)
+            key, at = data[at + 1:end].decode("utf-8", "replace"), end
+        else:
+            key, at = _item(data, at)
+        head = data[at]
+        if head < 24:
+            out[key] = head
+            at += 1
+        elif head == 0x19:
+            out[key] = data[at + 1] << 8 | data[at + 2]
+            at += 3
+        else:
+            out[key], at = _item(data, at)
+    return out, at
+
+
+def _item(data, at):
+    head = data[at]
+    kind, info = head >> 5, head & 31
+    at += 1
+    if kind == 5:
+        return _table(data, at, info)
+    if kind == 0:
+        return _number(data, at, info)
+    if kind == 1:
+        value, at = _number(data, at, info)
+        return -1 - value, at
+    if kind in (2, 3):
+        return _text(data, at, info)
+    if kind == 4:
+        return _list(data, at, info)
+    if kind == 6:                       # a tag: only what it marks matters
+        return _item(data, _number(data, at, info)[1])
+    if info in FLOATS:
+        form = FLOATS[info]
+        if at + form.size > len(data):
+            raise ValueError("CBOR is cut short")
+        return form.unpack_from(data, at)[0], at + form.size
+    if info == OPEN:
+        raise ValueError("CBOR ends where a value should be")
+    return SIMPLE.get(info), _number(data, at, info)[1]

@@ -3,13 +3,14 @@ import unittest
 from unittest.mock import Mock
 
 import details
+from forever_altstatus.saved import cbor
 import questiedb
 
 
 class Reputation(unittest.TestCase):
     def test_binary16_does_not_change_unsigned_integers_or_nulls(self):
         # CBOR array with fractional gains, a loss, unsigned 4096 and null.
-        self.assertEqual(questiedb.cbor_loads(bytes.fromhex("85 f94cb0 f950b0 f9ca40 191000 f6")),
+        self.assertEqual(cbor.loads(bytes.fromhex("85 f94cb0 f950b0 f9ca40 191000 f6")),
                          [18.75, 37.5, -12.5, 4096, None])
 
     def test_reputation_keeps_fractions_and_ignores_bad_pairs(self):

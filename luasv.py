@@ -10,6 +10,8 @@ import re
 _NUMBER = re.compile(r'-?(?:0[xX][0-9a-fA-F]+|\d+\.?\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|inf|nan)')
 _INT = re.compile(r'-?\d+')
 _NAME_KEY = re.compile(r'([A-Za-z_]\w*)\s*=(?!=)')
+_USUAL_KEY = re.compile(r'\[(?:"([^"\\]*)"|(-?\d+))\]\s*=\s*')
+_SPACE = re.compile(r'[ \t\r\n,;]*')
 _GLOBAL = re.compile(r'([A-Za-z_]\w*)\s*=')
 _LONG_OPEN = re.compile(r'\[(=*)\[')
 _KEYWORD = re.compile(r'(true|false|nil)\b')
@@ -45,18 +47,15 @@ class _P:
 
     def ws(self):
         s = self.s
-        while self.i < len(s):
-            if s[self.i] in ' \t\r\n,;':
-                self.i += 1
-            elif s.startswith('--', self.i):
-                self.i += 2
-                if _LONG_OPEN.match(s, self.i):
-                    self.long_bracket()
-                else:
-                    j = s.find('\n', self.i)
-                    self.i = len(s) if j < 0 else j
+        self.i = _SPACE.match(s, self.i).end()
+        while s.startswith('--', self.i):
+            self.i += 2
+            if _LONG_OPEN.match(s, self.i):
+                self.long_bracket()
             else:
-                break
+                j = s.find('\n', self.i)
+                self.i = len(s) if j < 0 else j
+            self.i = _SPACE.match(s, self.i).end()
 
     def value(self):
         self.ws()
@@ -159,6 +158,13 @@ class _P:
             if c == '}':
                 self.i += 1
                 return d
+            # Nearly every line the game writes is ["name"] = or [number] =.
+            m = _USUAL_KEY.match(self.s, self.i)
+            if m:
+                self.i = m.end()
+                k = m.group(1)
+                d[int(m.group(2)) if k is None else k] = self.value()
+                continue
             if c == '[' and not _LONG_OPEN.match(self.s, self.i):
                 self.i += 1
                 k = self.value()

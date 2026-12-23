@@ -1,4 +1,5 @@
 """Character observations shared by the narrow command line and full account reads."""
+import math
 import time
 
 
@@ -53,7 +54,7 @@ def companion_played(table, label):
     out = {}
     chars = db.get("chars")
     for name, c in chars.items() if isinstance(chars, dict) else ():
-        if isinstance(c, dict) and isinstance(c.get("played"), (int, float)):
+        if isinstance(c, dict) and _amount(c.get("played")):
             out[label(name)] = c["played"]
     return out
 
@@ -107,7 +108,26 @@ def spellbooks(table):
     return books
 
 
-def records(info):
+AMOUNTS = ("XP", "maxXP", "restXP", "lastLogoutTimestamp", "lastUpdate", "money", "played")
+TEXTS = ("zone", "subZone", "bindLocation")
+
+
+def _amount(value):
+    return type(value) in (int, float) and math.isfinite(value) and value >= 0
+
+
+def sound(row):
+    """-> (the record without the fields that aren't what they should be, the names of those)."""
+    wrong = [k for k in AMOUNTS if row.get(k) is not None and not _amount(row[k])]
+    wrong += [k for k in TEXTS if row.get(k) is not None and not isinstance(row[k], str)]
+    if row.get("BaseInfo") is not None and (type(row["BaseInfo"]) is not int or row["BaseInfo"] < 0):
+        wrong.append("BaseInfo")
+    return ({k: v for k, v in row.items() if k not in wrong} if wrong else row), wrong
+
+
+def records(info, missed):
+    """-> (DataStore numbers, records). One damaged record costs only itself: what had to be
+    left out goes in `missed`, in words that fit "The ... couldn't be read"."""
     if isinstance(info, dict):
         keys = sorted(info, key=str)
         rows = [info[k] for k in keys]
@@ -115,10 +135,18 @@ def records(info):
         keys, rows = range(1, len(info) + 1), info
     else:
         raise ValueError("Invalid DataStore character table")
-    if not rows or not all(isinstance(row, dict) and isinstance(row.get("name"), str)
-                           and row["name"].strip() for row in rows):
-        raise ValueError("Invalid DataStore character record")
-    return keys, rows
+    kept = []
+    for number, row in zip(keys, rows):
+        if not (isinstance(row, dict) and isinstance(row.get("name"), str) and row["name"].strip()):
+            missed.append("saved record of one character")
+            continue
+        row, wrong = sound(row)
+        if wrong:
+            missed.append(f"{', '.join(wrong)} saved for {row['name']}")
+        kept.append((number, row))
+    if not kept:
+        raise ValueError("Invalid DataStore character records")
+    return [number for number, _ in kept], [row for _, row in kept]
 
 
 def observations(table, records, label, with_spells):

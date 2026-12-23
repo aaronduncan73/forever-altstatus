@@ -91,12 +91,14 @@ def _get(url, binary=False):
 
 
 def picture_url(page):
-    """The full-length picture's address from an armory page, or None."""
+    """The full-length picture's address from an armory page, or None. Only Blizzard's own."""
     m = FOREGROUND.search(page)
     if m:
-        return m.group(1)
+        parts = urllib.parse.urlsplit(m.group(1))
+        own = (parts.hostname or "").endswith((".worldofwarcraft.com", ".blizzard.com"))
+        return parts._replace(scheme="https").geturl() if own else None
     m = AVATAR.search(page)                 # same picture, other suffix
-    return m.group(1) + "-main-raw.png" if m else None
+    return re.sub("^http:", "https:", m.group(1)) + "-main-raw.png" if m else None
 
 
 def fetch(full_name, region="us"):

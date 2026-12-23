@@ -9,7 +9,7 @@ import accounts
 import altdata
 import ownfiles
 import charread
-from forever_altstatus.saved.reader import Unusable
+from forever_altstatus.saved.reader import ChangedInput, Unusable
 from tests.window_fixture import opened
 from tools.smoke_package import sample, sample_market
 
@@ -72,6 +72,29 @@ class DamagedFileTests(unittest.TestCase):
         self.assertEqual(data["quest_logs"], {})
         self.assertIn("The quest logs couldn't be read.", data["load_warnings"])
         self.assertEqual(data["completed"]["Ada"], {7})
+
+    def test_one_damaged_character_record_costs_only_itself(self):
+        path = self.sv / "DataStore_Characters.lua"
+        good = path.read_text()
+        path.write_text('DataStore_Characters_Info = {{name="Ada", BaseInfo=24, zone={}, maxXP="many", money=50},'
+                        ' 7, {name="Bram", BaseInfo="?", restXP={}}}')
+        data = altdata.load_all(self.sv)
+        ada, bram = data["characters"]
+        self.assertEqual((ada["level"], ada["zone"], ada["copper"], bram["level"]), (24, "", 50, 0))
+        self.assertEqual(data["load_warnings"], [
+            "The maxXP, zone saved for Ada couldn't be read.", "The saved record of one character couldn't be read.",
+            "The restXP, BaseInfo saved for Bram couldn't be read."])
+        path.write_text(good)
+        self.assertNotIn("load_warnings", altdata.load_all(self.sv))
+
+    def test_the_first_load_waits_for_the_game_to_finish_saving(self):
+        folders = [("MAIN", str(self.sv))]
+        with patch.object(accounts, "load", side_effect=[ChangedInput("x"), "data"]) as load:
+            self.assertEqual(accounts.load_settled(folders, wait=0), "data")
+        self.assertEqual(load.call_count, 2)
+        with patch.object(accounts, "load", side_effect=ChangedInput("x")), \
+                self.assertRaisesRegex(Unusable, "still saving"):
+            accounts.load_settled(folders, tries=2, wait=0)
 
     def test_the_window_opens_and_says_so(self):
         (self.sv / "ForeverAltStatus.lua").write_text("ForeverAltStatusDB = {")

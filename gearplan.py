@@ -403,7 +403,8 @@ class ZoneXP:
         self._followers = None
 
     def _field(self, qid, index):
-        return self.db._decode("Quest-%d-%d" % (qid, index))
+        found = self.db._safe("Quest-%d-%d" % (qid, index))
+        return found if isinstance(found, list) else None
 
     def top_zone(self, zone):
         """A sub-zone's zone (the one with a map and a name)."""
@@ -595,7 +596,7 @@ class ZoneXP:
                 if not m:
                     continue
                 qid = int(m.group(1))
-                row = self.db._decode(key)
+                row = self.db._safe(key)
                 if not isinstance(row, dict):
                     continue
                 present = row.get("p") or 0

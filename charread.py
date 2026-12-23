@@ -118,7 +118,11 @@ def read_folder(reader, *, with_spells=False):
     info = reader.table(filename).get("DataStore_Characters_Info")
     if not info:
         raise Unusable("No DataStore_Characters_Info in %s - is Altoholic installed?" % path)
-    records = characters.records(info)
+    try:
+        records = characters.records(info, reader.missed)
+    except ValueError as error:
+        raise Unusable("No character in %s can be read. Log one in and out to have the game write "
+                       "it again." % path) from error
     local = roster.for_names(c["name"] for c in records[1])
     return characters.observations(reader.table, records, local, with_spells), local
 

@@ -47,6 +47,7 @@ COMMENT = re.compile(r"<!--.*?-->", re.S)
 # runs the two together if only the closing tags are treated as breaks.
 BREAK = re.compile(r"<br\s*/?>|</?t[dhr]\b[^>]*>|</?table\b[^>]*>", re.I)
 TAG = re.compile(r"<[^>]+>")
+ICON_NAME = re.compile(r"[\w-]+(?:\.[\w-]+)*")
 
 
 # --------------------------------------------------------------------------
@@ -55,9 +56,10 @@ TAG = re.compile(r"<[^>]+>")
 def load_cache(path=None):
     try:
         with open(path or CACHE_FILE, encoding="utf-8") as fh:
-            return json.load(fh)
+            cache = json.load(fh)
     except (OSError, ValueError):
         return {}
+    return {k: v for k, v in cache.items() if isinstance(v, dict)} if isinstance(cache, dict) else {}
 
 
 def save_cache(cache, path=None):
@@ -102,13 +104,20 @@ def _get(url, binary=False):
     return payload if binary else payload.decode("utf-8", "replace")
 
 
+def icon_name(value):
+    """The icon's name if it is one. It becomes a file name, so nothing else will do."""
+    return value if isinstance(value, str) and ICON_NAME.fullmatch(value) else ""
+
+
 def fetch(item_id):
     """One item from Wowhead. Raises on anything other than a clean answer."""
     data = json.loads(_get(TOOLTIP_URL % int(item_id)))
+    if not isinstance(data, dict) or not isinstance(data.get("name"), str) or not data["name"].strip():
+        raise ValueError("No item name returned")
     return {
-        "name": data.get("name") or "",
+        "name": data["name"],
         "quality": data.get("quality"),
-        "icon": data.get("icon") or "",
+        "icon": icon_name(data.get("icon")),
         "lines": tooltip_lines(data.get("tooltip") or ""),
         "read": int(time.time()),
     }
@@ -122,17 +131,17 @@ def fetch_spell(spell_id):
     return {"name": name}
 
 
-def ensure_icon(icon_name):
+def ensure_icon(name):
     """Download one icon if it isn't already on disk. -> path, or None."""
-    if not icon_name:
+    if not icon_name(name):
         return None
-    path = os.path.join(ICON_DIR, icon_name + ".jpg")
+    path = os.path.join(ICON_DIR, name + ".jpg")
     if whole(path):
         return path
     part = "%s.%d.tmp" % (path, threading.get_ident())
     try:
         os.makedirs(ICON_DIR, exist_ok=True)
-        blob = _get(ICON_URL % icon_name, binary=True)
+        blob = _get(ICON_URL % name, binary=True)
         with open(part, "wb") as fh:
             fh.write(blob)
         os.replace(part, path)      # a picture is only ever there in full
@@ -211,6 +220,9 @@ def _prime(item_ids, progress=None, with_icons=True, on_item=None, *, spells=Fal
                 with lock:
                     counts["failed"] += 1
                     counts["done"] += 1
+                    done = counts["done"]
+                if progress:
+                    progress(done, len(jobs), item_id)
                 if not isinstance(err, network.Offline):
                     time.sleep(THROTTLE)
                 return
@@ -263,8 +275,6 @@ def refresh(item_ids):
             old = cache.get(str(item_id)) or {}
             try:
                 new = fetch(item_id)
-                if not new["name"]:
-                    raise ValueError("No item name returned")
             except (urllib.error.HTTPError, ValueError):       # an answer, but not about this item
                 failed += 1
                 cache[str(item_id)] = dict(old, tried=int(time.time()))

@@ -3,12 +3,14 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 import os
 import threading
+import time
 
 import altdata
 import gamefolder
 import charread
 import flightlog
 from forever_altstatus.market.prices import market, merge_vendors
+from forever_altstatus.saved.reader import ChangedInput, Unusable
 
 COMBINED = "combined"
 ALL = "Combined (all accounts)"
@@ -197,6 +199,18 @@ def merge(parts, mtimes):
     out["prof_names"] = sorted(professions.difference(altdata.SECONDARY))
     out["prof_names"].extend(p for p in altdata.SECONDARY if p in professions)
     return out
+
+
+def load_settled(folders, tries=8, wait=0.5):
+    """The first load, before there is a window to say anything in. The game writes its
+    files one after another when a character logs out: wait for it to finish."""
+    for attempt in range(tries):
+        try:
+            return load(folders, publish_roster=False)
+        except ChangedInput:
+            if attempt == tries - 1:
+                raise Unusable("The game is still saving its files. Try again in a moment.") from None
+            time.sleep(wait)
 
 
 def load(folders, reader=altdata.load_all, *, publish_roster=True):

@@ -3,11 +3,11 @@ import base64
 import math
 import os
 import re
-import struct
 from collections import defaultdict
 from typing import NamedTuple
 
 import errlog
+from forever_altstatus.saved import cbor
 
 # --------------------------------------------------------------------------
 # Paths
@@ -21,53 +21,8 @@ def addon_file(sv_dir, *parts):
     return os.path.join(game_dir(sv_dir), "Interface", "AddOns", *parts)
 
 
-# --------------------------------------------------------------------------
-# A small CBOR reader: QuestieDB stores its rows as base64 CBOR in its .toc,
-# and the standard library has no CBOR. Only the parts QuestieDB uses.
-# --------------------------------------------------------------------------
-INTEGERS = {24: ">B", 25: ">H", 26: ">I", 27: ">Q"}
-FLOATS = {25: ">e", 26: ">f", 27: ">d"}         # binary16 holds Questie's fractional reputation gains
-SIMPLE = {20: False, 21: True, 22: None}
-
-
-def _cbor(data, pos=0):
-    head = data[pos]
-    major, info = head >> 5, head & 31
-    pos += 1
-    value = info
-    if info >= 24:
-        form = (FLOATS if major == 7 else INTEGERS).get(info)
-        if form is None:
-            raise ValueError("indefinite CBOR not supported")
-        value, = struct.unpack_from(form, data, pos)
-        pos += struct.calcsize(form)
-    if major == 7:
-        return (SIMPLE.get(info) if info < 24 else value), pos
-    if major == 0:
-        return value, pos
-    if major == 1:
-        return -1 - value, pos
-    if major in (2, 3):
-        return data[pos:pos + value].decode("utf-8", "replace"), pos + value
-    if major == 6:
-        return _cbor(data, pos)            # tag: take the tagged value
-    return _cbor_items(data, pos, value, major == 5)
-
-
-def _cbor_items(data, pos, count, pairs):
-    out = []
-    for _ in range(count * 2 if pairs else count):
-        item, pos = _cbor(data, pos)
-        out.append(item)
-    return (dict(zip(out[::2], out[1::2])) if pairs else out), pos
-
-
-def cbor_loads(data):
-    return _cbor(data, 0)[0]
-
-
 # A row that is cut short, or isn't what its key promises. Anything else is a fault here.
-DAMAGED = (ValueError, TypeError, KeyError, IndexError, struct.error, RecursionError)
+DAMAGED = (ValueError, TypeError, KeyError, IndexError, RecursionError)
 
 
 # --------------------------------------------------------------------------
@@ -116,7 +71,7 @@ class QuestieDB:
 
     def _decode(self, key):
         value = self._get(key)
-        return cbor_loads(base64.b64decode(value)) if value else None
+        return cbor.loads(base64.b64decode(value)) if value else None
 
     def _small(self, key):
         value = self.npc_meta.get(key)
@@ -124,7 +79,7 @@ class QuestieDB:
             value = "".join(self.npc_meta.get(key + "-%d" % i, "")
                             for i in range(1, int(value.strip("~")) + 1))
         try:
-            row = cbor_loads(base64.b64decode(value)) if value else None
+            row = cbor.loads(base64.b64decode(value)) if value else None
         except DAMAGED:
             errlog.note()
             row = None
@@ -270,27 +225,13 @@ class QuestieDB:
     def npc_faction(self, npc_id):
         """'A', 'H', 'AH' or None: who the NPC is friendly to."""
         if npc_id not in self._factions:
-            key = "Npc-%d-S" % npc_id
-            value = self.npc_meta.get(key)
-            if value and value.startswith("~"):          # split over several keys
-                value = "".join(self.npc_meta.get(key + "-%d" % i, "")
-                                for i in range(1, int(value.strip("~")) + 1))
-            try:
-                row = cbor_loads(base64.b64decode(value)) if value else None
-            except DAMAGED:
-                errlog.note()
-                row = None
-            self._factions[npc_id] = row.get(13) if isinstance(row, dict) else None
+            self._factions[npc_id] = self.npc(npc_id).get(13)
         return self._factions[npc_id]
 
     def starters(self, quest_id):
         """[npcIDs, objectIDs, itemIDs] that start the quest, or None."""
         if quest_id not in self._starters:
-            try:
-                self._starters[quest_id] = self._decode("Quest-%d-2" % quest_id)
-            except DAMAGED:
-                errlog.note()
-                self._starters[quest_id] = None
+            self._starters[quest_id] = self._safe("Quest-%d-2" % quest_id)
         return self._starters[quest_id]
 
     def other_faction(self, quest_id, horde):
@@ -312,17 +253,18 @@ class QuestieDB:
 
     def item(self, item_id):
         if item_id not in self._items:
-            row = self._decode("Item-%d-S" % item_id)
+            row = self._safe("Item-%d-S" % item_id)
             info = None
             if isinstance(row, dict):
                 info = {k: row.get(i) for k, i in self.ITEM.items() if i != 6}
-                info["quest_rewards"] = self._decode("Item-%d-6" % item_id) or []
+                rewards = self._safe("Item-%d-6" % item_id)
+                info["quest_rewards"] = rewards if isinstance(rewards, list) else []
             self._items[item_id] = info
         return self._items[item_id]
 
     def quest(self, quest_id):
         if quest_id not in self._quests:
-            row = self._decode("Quest-%d-S" % quest_id)
+            row = self._safe("Quest-%d-S" % quest_id)
             self._quests[quest_id] = {k: row.get(i) for k, i in self.QUEST.items()} \
                 if isinstance(row, dict) else None
         return self._quests[quest_id]

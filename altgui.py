@@ -32,7 +32,6 @@ import accountchoice
 import companion
 import accounts
 import gamefolder
-from altdata import load_all
 import errlog
 from forever_altstatus.saved.reader import Unusable
 import macos
@@ -174,7 +173,7 @@ def create_window(root, sv_dir, session=None):
     # Settings can show the account even when this install has only one.
     show_account = combined or bool(settings.get("show_account"))
     from snapshot import Callbacks, Snapshot
-    snapshot = Snapshot(accounts.load(folders, load_all, publish_roster=False))
+    snapshot = Snapshot(accounts.load_settled(folders))
     app = App(snapshot)
     app.read_data()
     app.combined = combined
