@@ -10,21 +10,23 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import citystreets as streets
 import luasv
+from tools import streetfill
+from tools.streetfill import SNAP, cross, project
 import travel
 
-SNAP = 2
 JUMP = 12         # tenths of a second. A jump on the level takes about eight
 CELL = 20
 
 
-def sample(fields):
+def sample(fields, trail=True):
+    """(tenths, map, spot) of an on-foot position. Without `trail`, also one noted outside a trail."""
     # Schema 2: pos, tenths of seconds, uiMapID, hundredths of a percent, flags, speed.
     try:
         tick, mid, x, y, flags = map(int, fields[1:6])
     except ValueError:
         return None
     if (mid not in streets.CAPITALS or not 0 <= x <= 10000 or not 0 <= y <= 10000
-            or tick < 0 or flags < 0 or not flags & 64 or flags & 59):
+            or tick < 0 or flags < 0 or trail and not flags & 64 or flags & 59):
         return None
     return tick, mid, streets.world(mid, x/10000, y/10000)
 
@@ -55,18 +57,25 @@ def header(chunk):
     return (session, int(number)) if session and number.isdigit() else None
 
 
+def began(chunk):
+    """The second a chunk was started, or 0 when it doesn't say."""
+    fields = chunk.partition("\n")[0].split("\t")
+    return int(fields[3]) if fields[0] == "chunk" and len(fields) > 3 and fields[3].isdigit() else 0
+
+
 def records(chunks):
     """The fields of every record, in order. Chunks that carry straight on are joined
     by shifting their clock, which restarts at zero in each chunk."""
-    last, clock = None, 0
+    last, clock, start, second = None, 0, 0, 0
     for chunk in chunks:
-        now, start = header(chunk), 0
+        now = header(chunk)
         joined = now and follows(last, now)
         if joined:
-            start = clock
+            start = max(clock, start + 10*(began(chunk)-second))
         else:
+            start = 0
             yield ["break"]
-        last = now
+        last, second = now, began(chunk)
         for line in chunk.splitlines():
             fields = line.split("\t")
             if joined and fields[0] in ("chunk", "session"):
@@ -100,26 +109,52 @@ def trails(chunks):
         yield previous[1], path
 
 
-def recordings(files):
-    paths = defaultdict(list)
+def speed(fields):
+    """Yards a second. The recorder writes tenths of that."""
+    return int(fields[6])/10 if len(fields) > 6 and fields[6].isdigit() else 7
+
+
+def elsewhere(fields, mid):
+    """A new area on another map, or one without a map such as the tram."""
+    return fields[0] == "zone" and (len(fields) < 3 or fields[2] != str(mid))
+
+
+def background(chunks):
+    """(map, step) between positions where at least one was noted without a trail."""
+    previous, trail = None, False
+    for fields in records(chunks):
+        if fields[0] in ("break", "logout") or previous and elsewhere(fields, previous[1]):
+            previous = None
+        if fields[0] != "pos":
+            continue
+        item = sample(fields, False)
+        marked = bool(item) and bool(int(fields[5]) & 64)
+        found = item and previous and not (trail and marked) and streetfill.step(previous, item, speed(fields))
+        if found:
+            yield item[1], found
+        previous, trail = item, marked
+
+
+def chunks_of(files):
+    """Every chunk once, oldest first. Copies of the recorder file overlap."""
+    found = {}
     for path in files:
         data = luasv.load(path.read_text(encoding="utf-8-sig")).get("PolestarRecorderDB")
         if not isinstance(data, dict) or data.get("schema") != 2 or not isinstance(data.get("chunks"), dict):
             raise ValueError("Expected a schema 2 recording")
-        chunks = list(data["chunks"].values())
-        if not all(isinstance(chunk, str) for chunk in chunks):
-            raise ValueError("Invalid recording")
-        for mid, points in trails(chunks):
-            if sum(map(math.dist, points, points[1:])) >= 8:
-                paths[mid].append(points)
+        for chunk in data["chunks"].values():
+            if not isinstance(chunk, str):
+                raise ValueError("Invalid recording")
+            found.setdefault(chunk, (began(chunk), (header(chunk) or ("", 0))[1]))
+    return sorted(found, key=found.get)
+
+
+def recordings(chunks):
+    paths = defaultdict(list)
+    for mid, points in trails(chunks):
+        if sum(map(math.dist, points, points[1:])) >= 8:
+            paths[mid].append(points)
     return paths
-
-
-def project(p, a, b):
-    x, y = b[0]-a[0], b[1]-a[1]
-    t = ((p[0]-a[0])*x + (p[1]-a[1])*y) / max(x*x+y*y, 1e-12)
-    t = min(1, max(0, t))
-    return a[0]+t*x, a[1]+t*y
 
 
 def simplify(points):
@@ -141,19 +176,6 @@ def simplify(points):
         keep.add(split)
         todo.extend([(start, split), (split, end)])
     return [points[i] for i in sorted(keep)]
-
-
-def cross(a, b, c, d):
-    x, y = b[0]-a[0], b[1]-a[1]
-    u, v = d[0]-c[0], d[1]-c[1]
-    det = x*v-y*u
-    if abs(det) < 1e-9:
-        return None
-    t = ((c[0]-a[0])*v - (c[1]-a[1])*u)/det
-    s = ((c[0]-a[0])*y - (c[1]-a[1])*x)/det
-    if 0 <= t <= 1 and 0 <= s <= 1:
-        return a[0]+t*x, a[1]+t*y
-    return None
 
 
 def cells(a, b, size):
@@ -254,11 +276,15 @@ def links(mid, paths):
 
 
 def build(files, day):
-    result = {}
-    for mid, trails_in_city in recordings(files).items():
+    result, chunks = {}, chunks_of(files)
+    walks, steps = recordings(chunks), defaultdict(list)
+    for mid, found in background(chunks):
+        steps[mid].append(found)
+    for mid in sorted({*walks, *steps}):
         graph = Graph()
-        for piece in segments(trails_in_city + list(links(mid, trails_in_city))):
+        for piece in segments(walks[mid] + list(links(mid, walks[mid]))):
             graph.add(piece)
+        graph.points, graph.edges = streetfill.fill(graph.points, graph.edges, steps[mid])
         if graph.edges:
             result[mid] = graph.document(mid, day)
             nodes = [streets.world(mid, *p) for p in result[mid]["nodes"]]
@@ -267,7 +293,7 @@ def build(files, day):
             if doors:
                 result[mid]["doors"] = doors
     if not result:
-        raise ValueError("No usable on-foot city trails")
+        raise ValueError("No usable on-foot city walks")
     return result
 
 

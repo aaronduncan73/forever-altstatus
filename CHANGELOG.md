@@ -1,5 +1,12 @@
 # What's new
 
+## Unreleased
+
+- Walking directions in Ironforge follow its streets, as they already did in Stormwind. The gates, the
+  Commons, the Great Forge, the High Seat, all the wards, the Forlorn Cavern, the Hall of Explorers and
+  Tinker Town up to the tram are covered. Corners in a few rooms are still rough.
+- Stormwind has another way from the canal into the Trade District, and one across Cathedral Square.
+
 ## 1.79.0
 
 - One damaged addon file no longer stops the program opening. Its previous save is used if there is one, a

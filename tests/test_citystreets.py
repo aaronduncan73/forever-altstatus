@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 import citystreets as streets
-from tools import make_citystreets as make
+from tools import make_citystreets as make, streetfill
 import travel
 
 
@@ -30,15 +30,25 @@ def trail(*corners):
     return result
 
 
+def rough(*corners, gap=20, flags=0):
+    """What the recorder notes without a trail: a corner every `gap` tenths of a second."""
+    return "\n".join(["chunk\t0\t1\t100\tAda", "session\t0\tBram"] + [
+        f"pos\t{i*gap}\t{CITY}\t{x}\t{y}\t{flags}\t70" for i, (x, y) in enumerate(corners)])
+
+
+def save(path, *chunks):
+    path.write_text("PolestarRecorderDB = {schema=2, chunks={" + ",".join(map(json.dumps, chunks)) + "}}")
+    return path
+
+
 def recorder(path, *walks):
     chunks = []
     for walk in walks:
         lines = ["chunk\t0\t1\t100\tAda", "session\t0\tBram"]
         lines.extend(f"pos\t{i*3}\t{m}\t{x}\t{y}\t{flags}\t70"
                      for i, (m, x, y, flags) in enumerate(walk))
-        chunks.append(json.dumps("\n".join(lines)))
-    path.write_text("PolestarRecorderDB = {schema=2, chunks={" + ",".join(chunks) + "}}")
-    return path
+        chunks.append("\n".join(lines))
+    return save(path, *chunks)
 
 
 def world(x, y):
@@ -96,6 +106,55 @@ class CityStreets(unittest.TestCase):
         with self.assertRaises(ValueError):
             streets.validate(data, CITY)
 
+    def test_positions_without_a_trail_make_streets_too(self):
+        # 80 units are 14 yards across the map, which takes two seconds.
+        line = [(4800+80*i, 5000) for i in range(6)]
+        doc = self.install([save(self.raw, rough(*line))])
+        self.assertAlmostEqual(sum(e[2] for e in doc["edges"]), 5*.8*17.375, delta=.1)
+        for flags in (1, 2, 8, 16, 32):
+            with self.assertRaises(ValueError):
+                make.build([save(self.raw, rough(*line, flags=flags))], DAY)
+        with self.assertRaises(ValueError):         # further than anyone walks in two seconds
+            make.build([save(self.raw, rough((4800, 5000), (5000, 5000), (5200, 5000)))], DAY)
+
+    def test_a_trail_is_kept_and_only_added_to(self):
+        course = trail((4800, 5000), (5200, 5000))
+        alone = make.build([recorder(self.raw, course)], DAY)[CITY]
+        beside = save(self.home/"beside.lua", rough(*[(4810+80*i, 5010) for i in range(5)]))
+        self.assertEqual(make.build([self.raw, beside], DAY)[CITY], alone)
+        turning = save(self.home/"turning.lua", rough((4920, 5010), (5000, 5010), (5000, 5130), (5000, 5250)))
+        doc = make.build([self.raw, turning], DAY)[CITY]
+        self.assertLessEqual({tuple(p) for p in alone["nodes"]}, {tuple(p) for p in doc["nodes"]})
+        (self.folder/"1453.json").write_text(json.dumps(doc))
+        yards, _ = travel.walknets(None)[0].route(1, world(5200, 5000)[1:], world(5000, 5250)[1:])
+        self.assertAlmostEqual(yards, 2*17.375 + 2.5*11.583, delta=3)
+
+    def test_a_better_walk_replaces_a_cut_corner(self):
+        # One walk was noted only before and after the corner, the other at the corner too.
+        def step(a, b, tenths):
+            return streetfill.step((0, CITY, a), (tenths, CITY, b), 7)
+        before, corner, after = (0, 0), (20, 0), (20, 10)
+        cut = step(before, after, 43)
+        around = [step(before, corner, 29), step(corner, after, 15)]
+        self.assertEqual(streetfill.fill([], set(), [cut])[0][0], before)
+        self.assertNotIn(corner, streetfill.fill([], set(), [cut])[0])
+        points, edges = streetfill.fill([], set(), [cut, *around])
+        length = sum(math.dist(points[a], points[b]) for a, b in edges)
+        self.assertAlmostEqual(length, 30)      # round the corner, without the short cut
+
+    def test_an_area_without_a_map_ends_a_walk(self):
+        line = rough(*[(4800+80*i, 5000) for i in range(6)]).splitlines()
+        whole = list(make.background(["\n".join(line)]))
+        cut = list(make.background(["\n".join([*line[:5], "zone\t45\t\t\t\tDeeprun Tram", *line[5:]])]))
+        self.assertEqual((len(whole), len(cut)), (5, 4))
+        same = list(make.background(["\n".join([*line[:5], f"zone\t45\t{CITY}\t1\t1\tHere", *line[5:]])]))
+        self.assertEqual(same, whole)
+
+    def test_copies_of_a_recording_count_once(self):
+        line = rough(*[(4800+80*i, 5000) for i in range(6)])
+        files = [save(self.raw, line), save(self.home/"copy.lua", line, rough((5000, 5000), (5000, 5100)))]
+        self.assertEqual(len(make.chunks_of(files)), 2)
+
     def test_stormwind_walk_around_a_block(self):
         self.install([recorder(self.raw, trail((4800, 5400), (4800, 4800), (5200, 4800), (5200, 5400)))])
         a, b = world(4800, 5400), world(5200, 5400)
@@ -137,7 +196,7 @@ class CityStreets(unittest.TestCase):
             for i in range(8, 8+airborne):
                 walk[i] = (*walk[i][:3], 80)
             recorder(self.raw, walk)
-            return make.recordings([self.raw])[CITY]
+            return make.recordings(make.chunks_of([self.raw]))[CITY]
         self.assertEqual([len(p) for p in pieces(1)], [20])
         self.assertEqual(len(pieces(3)), 1)
         self.assertEqual(len(pieces(4)), 2)
@@ -220,6 +279,17 @@ class CityStreets(unittest.TestCase):
             net = streets.attach({}, travel.WalkNet)[0]
         north, south = world(3178, 1819)[1:], world(3159, 4179)[1:]
         self.assertLess(net.route(1, north, south)[0], 1.1*math.dist(north, south))
+
+    def test_ironforge_is_walked_along_its_streets(self):
+        with patch.object(streets, "ROOT", ROOT/"data/citystreets"):
+            net = streets.attach({}, travel.WalkNet)[0]
+        flight, tram = (-4821.8, -1155.4), (-4840.26, -1330.46)
+        gate, priest = streets.world(1455, .15, .86), streets.world(1455, .247, .082)
+        for a, b, low, high in ((flight, tram, 300, 400), (gate, flight, 450, 600), (gate, priest, 430, 560)):
+            for start, end in ((a, b), (b, a)):
+                yards, path = net.route(1, start, end)
+                self.assertTrue(low < yards < high, yards)
+                self.assertTrue(all(streets.inside(1455, p) for p in path))
 
     def test_no_data_or_broken_graph_preserves_original_network(self):
         base = {0: road((0, 0), (1, 1))}

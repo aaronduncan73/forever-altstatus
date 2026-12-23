@@ -104,6 +104,7 @@ jobs:
           Copy-Item -Recurse addon release\addon
           Copy-Item -Recurse data release\data
           if (!(Test-Path "release\data\citystreets\1453.json")) { throw "Missing Stormwind streets" }
+          if (!(Test-Path "release\data\citystreets\1455.json")) { throw "Missing Ironforge streets" }
           foreach ($file in '0.png', '1.png') {
             if (!(Test-Path "release\data\zoneborders\$file")) { throw "Missing zone borders $file" }
           }
