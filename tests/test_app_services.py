@@ -77,6 +77,26 @@ class Services(unittest.TestCase):
                         missing.add(f"{path.name}:{node.lineno} app.{node.value.attr}.{node.attr}")
         self.assertFalse(missing)
 
+    def test_the_parts_of_the_dungeons_tab(self):
+        """`self.tab.loot.bosses_of`: the part has it, whichever file asks."""
+        made = {node.targets[0].attr: node.value.func.id for node in ast.walk(self.classes["DungeonTab"])
+                if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call)
+                and ast.unparse(node.value).endswith("(self)")}
+        parts = {name: self.members(kind) for name, kind in made.items()}
+        self.assertEqual(len(parts), 6)
+        missing = set()
+        for path, tree in self.files:
+            inside = path.name.startswith("dungeon") or path.name in ("floorrender.py", "tab_dungeons.py")
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Attribute) or not isinstance(node.value, ast.Attribute):
+                    continue
+                owner = ast.unparse(node.value.value)
+                asked = owner.endswith("dungeons_tab") or inside and owner == "self.tab" or \
+                    path.name == "tab_dungeons.py" and owner == "self"
+                if asked and node.attr not in parts.get(node.value.attr, {node.attr}):
+                    missing.add(f"{path.name}:{node.lineno} {node.value.attr}.{node.attr}")
+        self.assertFalse(missing)
+
     def test_the_list_does_not_grow(self):
         self.assertLessEqual(len(self.declared), MOST_NAMES)
         used = {}

@@ -30,7 +30,7 @@ class FloorPath(unittest.TestCase):
             render.canvas = Mock()
             render.stops = [(i/50, .2) for i in range(45)]
             render.legs = [(render.stops, True)]
-            tab.dj_edit.get.return_value = floor == 2
+            tab.routes.dj_edit.get.return_value = floor == 2
             render.path()
             render.canvas.create_line.assert_called_once()
             self.assertEqual(render.canvas.create_oval.call_count, 45 if floor == 2 else 0)

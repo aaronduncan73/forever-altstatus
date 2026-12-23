@@ -40,7 +40,7 @@ class Jobs(TestCase):
         tab.app.who.char_key.side_effect = lambda who: who
         tab.preferences.return_value = {}
         hook = Mock()
-        tab.app.dungeons_tab.dungeon_hook = hook
+        tab.app.dungeons_tab.index.dungeon_hook = hook
         box = Mailbox()
         tab.app.callbacks.post = box.post
 
@@ -112,14 +112,14 @@ class Jobs(TestCase):
                 self.assertTrue(started.wait(5))
                 queued = ui.zones.map_worker.submit(done)
                 ui.equipment.upgrades.start(object())
-                ui.dungeons.loot_search.start(object())
+                ui.dungeons.loot.loot_search.start(object())
                 ui.app.callbacks.post(done)
                 self.assertTrue(ui.on_close())
                 self.assertTrue(queued.cancelled())
                 ui.dispose()
                 self.assertFalse(ui.app.callbacks._jobs)
                 self.assertIsNone(ui.equipment.upgrades.owner)
-                self.assertIsNone(ui.dungeons.loot_search.owner)
+                self.assertIsNone(ui.dungeons.loot.loot_search.owner)
                 ui.app.callbacks.post(done)
                 ui.app.callbacks.poll()
                 done.assert_not_called()

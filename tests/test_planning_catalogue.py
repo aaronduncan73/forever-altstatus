@@ -92,9 +92,9 @@ class PlanningCatalogue(unittest.TestCase):
                               quest_progress={}, quest_logs={}, loaded={}, items=[],
                               gear_tab=SimpleNamespace(planner={
                                   "obj": SimpleNamespace(db=None, completed={"Ada": set(), "Bram": set()})}))
-        tab = DungeonQuests()
-        tab.app, tab.item_name = app, str
-        tab.the_journal, tab.faction_of = lambda: None, lambda _: "A"
+        tab = DungeonQuests(SimpleNamespace(app=app, book=SimpleNamespace(the_journal=lambda: None),
+                                            index=SimpleNamespace(faction_of=lambda _: "A", can_enter=lambda *_: True)))
+        tab.item_name = str
         for who, expected in (("Ada", True), ("Bram", False)):
             view = zx.route_view(set(), app.prof_rows.get(who))
             zones = view.for_character("Mage", "Human", 20, 0, set())

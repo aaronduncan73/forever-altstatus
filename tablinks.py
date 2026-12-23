@@ -17,9 +17,9 @@ class TabLinks:
     def entries(self):
         """Dungeons then raids, listed again only when their data changes."""
         tab = self.dungeons
-        key = tab.loot_plan(), tab.the_journal()
+        key = tab.loot.loot_plan(), tab.book.the_journal()
         if self.listed[0] is None or any(a is not b for a, b in zip(key, self.listed[0])):
-            self.listed = key, tab.dungeon_list() + tab.raid_list()
+            self.listed = key, tab.index.dungeon_list() + tab.index.raid_list()
         return self.listed[1]
 
     def find(self, name, raid=None, boss=None):
@@ -27,7 +27,7 @@ class TabLinks:
         found = [e for e in self.entries() if addonsource.same_place(e["name"], name)
                  and (raid is None or bool(e.get("raid")) == raid)]
         exact = [e for e in found if e["name"] == name]
-        has_boss = [e for e in exact + found if boss and any(b["name"] == boss for b in self.dungeons.bosses_of(e))]
+        has_boss = [e for e in exact + found if boss and any(b["name"] == boss for b in self.dungeons.loot.bosses_of(e))]
         return next(iter(has_boss + exact + found), None)
 
     # ---- Pieces of text for the details panel ------------------------------------
@@ -71,7 +71,7 @@ class TabLinks:
         title, back = self.leave()
         if who in self.app.who.visible():
             self.app.who.choose_character(who, follow=False)
-            self.dungeons.choose_person(who)
+            self.dungeons.index.choose_person(who)
         self.dungeons.open_dungeon_named(entry["name"], bool(entry.get("raid")), page=page)
         if boss:
             self.dungeons.reveal_boss(entry, boss)

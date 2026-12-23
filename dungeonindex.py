@@ -1,11 +1,9 @@
-"""Dungeon index for the DungeonTab controller."""
+"""The dungeon list: who it is for, what fits them, and which one is picked."""
 import errlog
 import instanceref
 import addonsource
-import journal
 import theme
 import tkinter as tk
-import ownfiles
 
 try:
     import gearplan
@@ -13,155 +11,97 @@ except ImportError:
     gearplan = None
 
 
-class _MapPicks:
-    """Resolve saved choices lazily so a refresh sees the latest notes."""
-
-    def __init__(self, notes):
-        self.notes = notes
-
-    def get(self, name, default=None):
-        return (self.notes().get(name) or {}).get("map_source", default)
+from tkinter import ttk
 
 
 class DungeonIndex:
-    """DungeonTab operations on the same window-owned state."""
+    """The roster, the list and the heading over the pages."""
 
-    def the_journal(self):
-        """The Dungeon Journal addon's data, read on first use (None without it)."""
-        if not self.dungeon_state["journal_tried"]:
-            self.dungeon_state["journal_tried"] = True
-            path = journal.find(self.app.sv_dir)
-            if path:
-                try:
-                    self.dungeon_state["journal"] = journal.Journal(path)
-                    self.dungeon_state["journal"].pictures = ownfiles.HERE
-                    self.dungeon_state["journal"].chosen = _MapPicks(self.notes)
-                    self.app.zones_tab.apply_map_prefer(self.dungeon_state["journal"])
-                except Exception:
-                    errlog.note()
-        return self.dungeon_state["journal"]
+    def __init__(self, tab):
+        self.tab, self.app = tab, tab.app
+        self.EVERYONE = "Everyone shown"
+        self.CAN_ENTER = "#6a5a24"          # the band from the entry level up to the recommended
+        self.dungeon_rows = {}                    # table row -> dungeon entry
 
-    def notes(self):
-        if self.dungeon_state["notes"] is None:
-            try:
-                self.dungeon_state["notes"] = journal.load_notes(ownfiles.HERE, strict=True)
-            except OSError as err:
-                errlog.note()
-                self.dungeon_state["notes"] = {}
-                self.dungeon_state["notes_blocked"] = str(err)
-        return self.dungeon_state["notes"]
+    def build(self, split):
+        """The roster, the search and the list."""
+        self.dungeon_only = tk.BooleanVar(value=True)
+        dj_index = ttk.Frame(split)
+        split.add(dj_index, weight=1)
+        ttk.Label(dj_index, text="Character", font=theme.font(1, True)).pack(anchor="w")
+        dj_roster_box = ttk.Frame(dj_index)
+        dj_roster_box.pack(fill="x")
+        self.dj_roster = tk.Listbox(dj_roster_box, height=5, exportselection=False,
+                               bg=theme.PANEL, fg=theme.TEXT, selectbackground=theme.SELECT,
+                               font=theme.font(0), activestyle="dotbox")
+        dj_roster_scroll = ttk.Scrollbar(dj_roster_box, command=self.dj_roster.yview)
+        self.dj_roster.configure(yscrollcommand=dj_roster_scroll.set)
+        dj_roster_scroll.pack(side="right", fill="y")
+        self.dj_roster.pack(fill="x", expand=True)
+        self.dj_who = tk.StringVar()
+        self.dj_names = []
+        self.index_label = ttk.Label(dj_index, text="Find a dungeon")
+        self.index_label.pack(anchor="w", pady=(5, 0))
+        self.dj_search = tk.StringVar()
+        ttk.Entry(dj_index, textvariable=self.dj_search).pack(fill="x")
+        self.level_filter = ttk.Checkbutton(dj_index, text="In range or can enter",
+                        variable=self.dungeon_only, command=self.filter_dungeons)
+        self.level_filter.pack(anchor="w")
+        self.dungeon_tab = self.app.layout.Table("Dungeons", ("Dungeon", "Levels", "Fit"), (170, 55, 82),
+                            set(), parent=dj_index, stretch=("Dungeon",))
+        self.dungeon_tab.full_names(self.app.tooltip)
+        self.dungeon_tab.minimums(Fit="99 can enter")
+        self.dungeon_tab.frame.pack(fill="both", expand=True)
+        self.connect()
 
-    def store_notes(self, data):
-        if self.dungeon_state.get("notes_blocked"):
-            raise journal.NotSaved(self.dungeon_state["notes_blocked"] + " Reopen after repair.")
-        try:
-            saved = journal.save_notes(ownfiles.HERE, data)
-        except OSError as err:
-            raise journal.NotSaved("Could not write dungeon-notes.json (%s)." % (err.strerror or err)) from err
-        if saved is False:
-            raise journal.NotSaved("The notes writer did not confirm the save.")
+    def connect(self):
+        self.dungeon_tab.tree.tag_configure("fit-in", foreground=theme.GOOD)
+        self.dungeon_tab.tree.tag_configure("fit-enter", foreground=theme.GOLD)
+        self.dungeon_tab.tree.tag_configure("fit-above", foreground=theme.DIM)
+        self.dungeon_tab.tree.tag_configure("fit-low", foreground=theme.BAD)
 
-    def note_entry(self, name):
-        return self.notes().setdefault(name, {})
+        self.tab.notebook.bind("<<NotebookTabChanged>>", self.dungeon_tab_shown, add="+")
+        self.dj_roster.bind("<<ListboxSelect>>", self.on_dj_who)
+        self.dj_search.trace_add("write", self.filter_dungeons)
+        # Mouse, keyboard and programmatic selection share one path. Unlike a
+        # detail link, picking an instance must not clear the drawer history.
+        self.dungeon_tab.tree.bind("<<TreeviewSelect>>", self.dungeon_picked)
 
-    def map_source(self, name):
-        """Which map source the Map page shows for an instance (None without one)."""
-        j = self.the_journal()
-        return j.source(name) if j else None
+    def build_heading(self, parent):
+        """What is picked, and its levels against everyone's."""
+        dj_head = tk.Frame(parent, bg=theme.BG)
+        dj_head.pack(side="top", fill="x", padx=(8, 0))
+        self.dj_title = tk.Label(dj_head, bg=theme.BG, fg=theme.GOLD, anchor="w",
+                            font=theme.font(4, True), text="Pick a dungeon")
+        self.dj_title.pack(side="top", fill="x")
+        self.dj_sub = tk.Label(dj_head, bg=theme.BG, fg=theme.DIM, anchor="w", justify="left",
+                          font=theme.font(0))
+        self.dj_sub.pack(side="top", fill="x")
+        self.dj_band = tk.Canvas(dj_head, height=self.app.layout.px(38), bg=theme.BG, highlightthickness=0)
+        self.dj_band.pack(fill="x", padx=(0, 8))
+        self.dj_band.bind("<Configure>", self.draw_level_band)
 
-    def route_entry(self, name):
-        """Where an instance's drawn routes live for the map source in use: the
-        notes themselves for its main map, else notes["maps"][source], so a
-        route drawn on one map never shows on another."""
-        j = self.the_journal()
-        entry = self.note_entry(name)
-        source = j.source(name) if j else None
-        if not j or not source or source == j.main_source(name):
-            return entry
-        return entry.setdefault("maps", {}).setdefault(source, {})
+    def instance_owner(self):
+        return self.dj_who.get()
 
-    def with_route_entry(self, name, source, routes):
-        """Replace routes on the picture whose signature the import checked."""
-        updated = dict(self.notes())
-        j = self.the_journal()
-        if not j or not source or source == j.main_source(name):
-            updated[name] = routes
-        else:
-            entry = dict(updated.get(name) or {})
-            entry["maps"] = dict(entry.get("maps") or {})
-            entry["maps"][source] = routes
-            updated[name] = entry
-        return updated
+    def filter_dungeons(self, *_):
+        """The search box or level filter changed: a dungeon a link opened no longer stays in the list."""
+        self.tab.dungeon_state["linked"] = None
+        self.fill_dungeons(True)
 
-    def save_notes_soon(self):
-        if self.dungeon_state.get("saving"):
-            self.app.callbacks.after_cancel(self.dungeon_state["saving"])
-        self.dungeon_state["saving"] = self.app.callbacks.after(800, self.save_notes_now)
-
-    def save_notes_now(self):
-        self.dungeon_state["saving"] = None
-        try:
-            self.store_notes(self.notes())
-        except (OSError, ValueError, TypeError, RecursionError) as err:
-            # The edits stay in memory and are tried again on the next change
-            # or when the window closes.
-            errlog.note()
-            self.dungeon_state["unsaved"] = True
-            self.app.saving.track_save("dungeon notes", None, lambda _: self.flush_notes(), False)
-            self.dungeon_note.configure(text="Could not save your notes (they're kept "
-                                        "until it works): %s" % err)
-            return False
-        if self.dungeon_state.pop("unsaved", False):
-            self.dungeon_note.configure(text="Your notes are saved.")
-            self.app.saving.track_save("dungeon notes", None, None, True)
-        return True
-
-    def flush_notes(self):
-        """Save a note being typed straight away (closing, Refresh).
-        -> False if it couldn't be saved (the edits are still in memory)."""
-        try:
-            self.save_strategy()
-            self.run_notes.save()
-        except tk.TclError:
-            errlog.note()
-            self.dungeon_state["unsaved"] = True
-            self.app.saving.track_save("dungeon notes", None, lambda _: self.flush_notes(), False)
-            return False
-        pending = self.dungeon_state.get("saving")
-        if pending:
-            try:
-                self.app.callbacks.after_cancel(pending)
-            except tk.TclError:
-                pass
-        if pending or self.dungeon_state.get("unsaved"):
-            return self.save_notes_now()
-        return True
-
-    def loot_plan(self):
-        planner = self.app.gear_tab.planner
-        if planner.get("obj") is not None:
-            return planner["obj"]
-        if "drops" not in planner and gearplan:
-            try:
-                source = gearplan.loot_planner(self.app.sv_dir, self.app.loaded["completed"],
-                                               self.app.loaded.get("lockouts"))
-            except (ValueError, OSError):
-                errlog.note()
-                return None
-            planner["obj" if source.db is not None else "drops"] = source
-            return source
-        return planner.get("drops")
+    def choose_person(self, who):
+        self.tab.dungeon_state["person_key"] = self.app.who.char_key(who)
 
     def raid_list(self):
-        plan = self.loot_plan()
-        return instanceref.raid_entries(self.the_journal(), plan.dungeons if plan else ())
+        plan = self.tab.loot.loot_plan()
+        return instanceref.raid_entries(self.tab.book.the_journal(), plan.dungeons if plan else ())
 
     def dungeon_list(self):
         """[entry] for every dungeon: name, key, levels (enter, low, high),
         forever, al (AtlasLoot's dungeon or None), fdj (the journal's or None)."""
-        plan = self.loot_plan()
+        plan = self.tab.loot.loot_plan()
         al = [d for d in plan.dungeons if not d["raid"]] if plan else []
-        j = self.the_journal()
+        j = self.tab.book.the_journal()
         out, used = [], set()
         for name in (j.order if j else ()):
             rec = j.dungeons[name]
@@ -216,17 +156,17 @@ class DungeonIndex:
 
     def fill_dungeons(self, force=False, requested=None):
         try:
-            showing = self.notebook.select() in (str(self.dungeon_frame), str(self.raid_frame))
+            showing = self.tab.notebook.select() in (str(self.tab.dungeon_frame), str(self.tab.raid_frame))
         except tk.TclError:
             showing = False
         if not showing and not force:
-            self.dungeon_state["dirty"] = True
+            self.tab.dungeon_state["dirty"] = True
             return
-        self.sync_dungeon_scores()
-        self.dungeon_state["dirty"] = False
+        self.tab.loot.sync_dungeon_scores()
+        self.tab.dungeon_state["dirty"] = False
         people_shown = self.app.who.visible()
         names = [self.EVERYONE] + people_shown
-        key = self.dungeon_state.get("person_key")
+        key = self.tab.dungeon_state.get("person_key")
         who = self.app.who.current_character(key, self.EVERYONE) or self.app.who.owner_of(key)
         if key == self.EVERYONE or not people_shown:
             who = self.EVERYONE
@@ -235,7 +175,7 @@ class DungeonIndex:
             who = selected if selected in people_shown else people_shown[0]
         self.dj_who.set(who)
         if people_shown:
-            self.dungeon_state["person_key"] = self.EVERYONE if who == self.EVERYONE else self.app.who.char_key(who)
+            self.tab.dungeon_state["person_key"] = self.EVERYONE if who == self.EVERYONE else self.app.who.char_key(who)
         self.dj_names[:] = names
         self.dj_roster.delete(0, "end")
         for name in names:
@@ -249,7 +189,7 @@ class DungeonIndex:
         self.dj_roster.see(idx)
         self.dungeon_tab.clear()
         self.dungeon_rows.clear()
-        raids = self.dungeon_state.get("raids", False)
+        raids = self.tab.dungeon_state.get("raids", False)
         if raids:
             entries = self.raid_list()
         else:
@@ -261,8 +201,8 @@ class DungeonIndex:
             self.dungeon_tab.sort("Levels", toggle=False)
         else:
             self.dungeon_tab.resort()
-        j = self.the_journal()
-        self.dungeon_note.configure(text="%d %s%s" % (
+        j = self.tab.book.the_journal()
+        self.tab.dungeon_note.configure(text="%d %s%s" % (
             shown_rows, "raids" if raids else "dungeons", "" if j else "   ·   install the Dungeon Journal addon for "
             "bosses, quests and maps"))
         if pick_iid:
@@ -273,14 +213,14 @@ class DungeonIndex:
             self.dungeon_tab.tree.selection_set(first)
             self.show_dungeon(self.dungeon_rows[first])
         else:
-            self.save_strategy()
-            self.run_notes.save()
+            self.tab.strategy.save_strategy()
+            self.tab.strategy.run_notes.save()
             self.app.zones_tab.map_follow.select("instance", None)
-            self.boss_card.clear()
-            self.dungeon_state.update(picked=None, boss=None, quest=None)
-            self.strategy_bar.cancel()
-            self.strategy_bar.pack_forget()
-            self.dj_pages.pack_forget()
+            self.tab.strategy.boss_card.clear()
+            self.tab.dungeon_state.update(picked=None, boss=None, quest=None)
+            self.tab.strategy.strategy_bar.cancel()
+            self.tab.strategy.strategy_bar.pack_forget()
+            self.tab.dj_pages.pack_forget()
             self.dj_title.configure(text="No matching dungeons" if entries else "Dungeon data unavailable")
             self.dj_sub.configure(text="Clear the search or widen the level filter." if entries else
                              "Install ForeverDungeonJournal or AtlasLoot.")
@@ -288,35 +228,35 @@ class DungeonIndex:
 
     def dungeon_tab_shown(self, _event=None):
         try:
-            selected = self.notebook.select()
-            if selected not in (str(self.dungeon_frame), str(self.raid_frame)):
+            selected = self.tab.notebook.select()
+            if selected not in (str(self.tab.dungeon_frame), str(self.tab.raid_frame)):
                 return
-            raids = selected == str(self.raid_frame)
-            if raids != self.dungeon_state.get("raids", False):
-                self.save_strategy()
-                self.run_notes.save()
-                self.dungeon_state["raids"] = raids
+            raids = selected == str(self.tab.raid_frame)
+            if raids != self.tab.dungeon_state.get("raids", False):
+                self.tab.strategy.save_strategy()
+                self.tab.strategy.run_notes.save()
+                self.tab.dungeon_state["raids"] = raids
                 self.dungeon_tab.heading_labels["Dungeon"] = "Raid" if raids else "Dungeon"
-                self.dungeon_state["picked"] = None
-                self.instance_body.pack_forget()
-                self.instance_body.pack(in_=self.raid_frame if raids else self.dungeon_frame, fill="both", expand=True)
-                self.instance_body.lift()
+                self.tab.dungeon_state["picked"] = None
+                self.tab.instance_body.pack_forget()
+                self.tab.instance_body.pack(in_=self.tab.raid_frame if raids else self.tab.dungeon_frame, fill="both", expand=True)
+                self.tab.instance_body.lift()
                 self.level_filter.state(["disabled"] if raids else ["!disabled"])
-                self.dj_pages.tab(self.dj_over_box, text="Readiness" if raids else "Overview")
-                self.dj_pages.select(self.dj_over_box)
-                searches = self.dungeon_state.setdefault("searches", {})      # each tab keeps its own
+                self.tab.dj_pages.tab(self.tab.loot.dj_over_box, text="Readiness" if raids else "Overview")
+                self.tab.dj_pages.select(self.tab.loot.dj_over_box)
+                searches = self.tab.dungeon_state.setdefault("searches", {})      # each tab keeps its own
                 searches[not raids] = self.dj_search.get()
                 self.dj_search.set(searches.get(raids, ""))
                 self.index_label.configure(text="Find a raid" if raids else "Find a dungeon")
-                self.dungeon_state["dirty"] = True
-            who = self.app.who.current_character(self.dungeon_state.get("person_key"), self.EVERYONE)
-            if self.sync_dungeon_scores() or self.dungeon_state["dirty"] or (who and who != self.dj_who.get()):
+                self.tab.dungeon_state["dirty"] = True
+            who = self.app.who.current_character(self.tab.dungeon_state.get("person_key"), self.EVERYONE)
+            if self.tab.loot.sync_dungeon_scores() or self.tab.dungeon_state["dirty"] or (who and who != self.dj_who.get()):
                 self.fill_dungeons(True)
         except tk.TclError:
             pass
 
     def dungeon_hook(self, _who):
-        self.dungeon_state["dirty"] = True
+        self.tab.dungeon_state["dirty"] = True
         self.dungeon_tab_shown()
 
     def on_dj_who(self, _event=None):
@@ -326,23 +266,23 @@ class DungeonIndex:
             key = self.EVERYONE if who == self.EVERYONE else self.app.who.char_key(who)
             if who != self.EVERYONE:
                 self.app.who.choose_character(who)
-            if key != self.dungeon_state.get("person_key"):
-                self.dungeon_state["person_key"] = key
+            if key != self.tab.dungeon_state.get("person_key"):
+                self.tab.dungeon_state["person_key"] = key
                 self.fill_dungeons(True)
 
     def picked_entry(self):
-        name = self.dungeon_state["picked"]
+        name = self.tab.dungeon_state["picked"]
         return next((e for e in self.dungeon_rows.values() if e["name"] == name), None)
 
     def show_dungeon(self, e, keep=False):
         """Fill every page for dungeon entry `e`."""
-        if not keep or self.dungeon_state["picked"] != e["name"]:
-            self.dungeon_state["boss"] = self.dungeon_state["quest"] = None
-        self.run_notes.save()
-        if not self.dj_pages.winfo_manager():
-            self.dj_pages.pack(side="top", fill="both", expand=True, padx=(6, 0), pady=(4, 0))
-        changed = self.dungeon_state["picked"] != e["name"]
-        self.dungeon_state["picked"] = e["name"]
+        if not keep or self.tab.dungeon_state["picked"] != e["name"]:
+            self.tab.dungeon_state["boss"] = self.tab.dungeon_state["quest"] = None
+        self.tab.strategy.run_notes.save()
+        if not self.tab.dj_pages.winfo_manager():
+            self.tab.dj_pages.pack(side="top", fill="both", expand=True, padx=(6, 0), pady=(4, 0))
+        changed = self.tab.dungeon_state["picked"] != e["name"]
+        self.tab.dungeon_state["picked"] = e["name"]
         self.app.zones_tab.map_follow.select("instance", e["name"])
         enter, low, high = e["levels"]
         self.dj_title.configure(text=e["name"])
@@ -360,18 +300,18 @@ class DungeonIndex:
             sub += "   ·   %s, level %d" % (who, self.app.by_name[who]["level"])
         self.dj_sub.configure(text=sub)
         self.draw_level_band()
-        self.load_notes_for(e)
-        self.show_overview(e)
-        self.show_bosses(e)
-        self.show_quests(e)
-        if self.dj_pages.select() == str(self.prep_box):
-            self.show_preparation(e)
+        self.tab.strategy.load_notes_for(e)
+        self.tab.loot.show_overview(e)
+        self.tab.loot.show_bosses(e)
+        self.tab.quests.show_quests(e)
+        if self.tab.dj_pages.select() == str(self.tab.quests.prep_box):
+            self.tab.quests.show_preparation(e)
         if changed:
-            self.map_state["personal"] = None
-            self.dj_edit.set(False)
-            self.dj_floor.set("")
-        self.show_map(e)
-        self.check_loot(e)
+            self.tab.routes.map_state["personal"] = None
+            self.tab.routes.dj_edit.set(False)
+            self.tab.routes.dj_floor.set("")
+        self.tab.routes.show_map(e)
+        self.tab.loot.check_loot(e)
 
     def draw_level_band(self, _event=None):
         self.dj_band.delete("all")
@@ -433,13 +373,13 @@ class DungeonIndex:
         entry = self.dungeon_rows.get(selected[0]) if selected else None
         if not entry:
             self.app.zones_tab.map_follow.select("instance", None)
-        elif entry["name"] != self.dungeon_state["picked"]:
+        elif entry["name"] != self.tab.dungeon_state["picked"]:
             self.show_dungeon(entry)
 
     def _instance_rows(self, entries, people, raids, requested):
         shown_rows, pick_iid = 0, None
         for e in entries:
-            linked = e["name"] == self.dungeon_state.get("linked")
+            linked = e["name"] == self.tab.dungeon_state.get("linked")
             if not linked and self.dj_search.get().strip().casefold() not in e["name"].casefold():
                 continue
             here = [(w, self.standing_for(e, w)) for w in people]
@@ -470,7 +410,7 @@ class DungeonIndex:
                                    "Levels": (low, high), "Fit": (len(now), len(soon))},
                                   tags=(colour,))
             self.dungeon_rows[iid] = e
-            if e["name"] == (requested or self.dungeon_state["picked"]):
+            if e["name"] == (requested or self.tab.dungeon_state["picked"]):
                 pick_iid = iid
             shown_rows += 1
         return shown_rows, pick_iid

@@ -47,7 +47,7 @@ class OutdoorRequest:
         if not self.title:
             return
         if self.instance:
-            self.who = self.who or self.tab.app.dungeons_tab.instance_owner() or None
+            self.who = self.who or self.tab.app.dungeons_tab.index.instance_owner() or None
             if self.who not in self.tab.app.by_name:
                 self.who = None
         map_key = ("outdoor", self.zone, self.instance, self.who, self.pick)
@@ -67,7 +67,7 @@ class OutdoorRequest:
         self.visit.on_end(lambda: setattr(self.text, "outdoor_photo", None))
         self.text.update_idletasks()
         self.width = min(720, max(240, self.text.winfo_width() - 35))
-        self.preference = (self.tab.app.dungeons_tab.notes().get(self.instance) or {}).get("entrance_source") if self.instance else None
+        self.preference = (self.tab.app.dungeons_tab.book.notes().get(self.instance) or {}).get("entrance_source") if self.instance else None
 
         self.tab.app.panel.rich_text(self.text, [(self.title + "\n", "head"), ("Loading map…", "dim")])
         if self.instance:
@@ -99,8 +99,8 @@ class OutdoorRequest:
             source = options[picker.current()][0]
             if source == selected and source == (self.preference or "outdoor"):
                 return
-            journal.set_entrance_source(self.tab.app.dungeons_tab.note_entry(self.instance), source)
-            self.tab.app.dungeons_tab.save_notes_soon()
+            journal.set_entrance_source(self.tab.app.dungeons_tab.book.note_entry(self.instance), source)
+            self.tab.app.dungeons_tab.book.save_notes_soon()
             self.tab.app.panel.nav["stack"].pop()
             self.tab.open_outdoor(self.zone, self.instance, self.who, self.pick, follow=self.follow)
 
@@ -150,7 +150,7 @@ class OutdoorRequest:
             "Quest notes", "Quest destination", maprules.SAVED)
         route_to = self.who and (self.instance or note_spot)
         start = self.tab.journey_position(self.who) if route_to else None
-        j = self.tab.app.dungeons_tab.the_journal() if self.instance else None
+        j = self.tab.app.dungeons_tab.book.the_journal() if self.instance else None
         # Whose flight points to show: the instance's character, else the
         # one picked in the Zones tab.
         fp_who = self.who if self.who in self.tab.app.by_name else (self.tab.app.who.current_character() or self.tab.zone_picked())

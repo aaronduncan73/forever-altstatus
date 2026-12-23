@@ -16,21 +16,21 @@ def instance_tab():
     tab = MagicMock()
     tab.app.settings = {}
     tab.app.layout.px.side_effect = int
-    tab.map_state = {}
-    tab.floor_bar.winfo_width.return_value = 800
-    tab.picked_entry.return_value = {"name": "Example", "fdj": True}
-    tab.dj_pages.select.return_value = str(tab.dj_map_page)
-    for canvas in (tab.dj_map, tab.strategy_map):
+    tab.routes.map_state = {}
+    tab.strategy.floor_bar.winfo_width.return_value = 800
+    tab.index.picked_entry.return_value = {"name": "Example", "fdj": True}
+    tab.dj_pages.select.return_value = str(tab.routes.dj_map_page)
+    for canvas in (tab.routes.dj_map, tab.strategy.strategy_map):
         canvas.boss_bindings = []
         canvas.winfo_width.return_value = 400
         canvas.winfo_height.return_value = 300
         canvas.tag_bind.side_effect = lambda tag, event, action: action
-    tab.route_entry.return_value = {}
-    tab.current_floor.return_value = 1
-    tab.default_source.get.return_value = "Journal"
-    tab.own_route.return_value = []
-    tab.encounters.return_value = {"Boss": {"rare": False, "loot": [], "level": 20}}
-    journal = tab.the_journal.return_value
+    tab.book.route_entry.return_value = {}
+    tab.routes.current_floor.return_value = 1
+    tab.routes.default_source.get.return_value = "Journal"
+    tab.routes.own_route.return_value = []
+    tab.strategy.encounters.return_value = {"Boss": {"rare": False, "loot": [], "level": 20}}
+    journal = tab.book.the_journal.return_value
     journal.source.return_value = "journal"
     journal.wants_game.return_value = False
     journal.floors.return_value = [{}]
@@ -49,57 +49,57 @@ class Floors(unittest.TestCase):
         tab = instance_tab()
         with patch("floorrender.strategies.boss_order", return_value=["Boss"]):
             FloorRender(tab).draw()
-            first = tab.dj_map.boss_bindings
+            first = tab.routes.dj_map.boss_bindings
             self.assertEqual(len(first), 3)
             FloorRender(tab).draw()
-        self.assertEqual(tab.map_state["markers"], ["Boss"])
-        self.assertEqual(tab.dj_map.create_rectangle.call_count, 2)
-        self.assertEqual(tab.dj_map.create_line.call_count, 4)
-        self.assertEqual(tab.dj_map.create_line.call_args.args, (0, 0, 200, 150))
-        self.assertIsNone(tab.map_state["box"])
-        self.assertEqual(tab.dj_map.tag_unbind.call_count, 3)
+        self.assertEqual(tab.routes.map_state["markers"], ["Boss"])
+        self.assertEqual(tab.routes.dj_map.create_rectangle.call_count, 2)
+        self.assertEqual(tab.routes.dj_map.create_line.call_count, 4)
+        self.assertEqual(tab.routes.dj_map.create_line.call_args.args, (0, 0, 200, 150))
+        self.assertIsNone(tab.routes.map_state["box"])
+        self.assertEqual(tab.routes.dj_map.tag_unbind.call_count, 3)
         for previous in first:
-            tab.dj_map.tag_unbind.assert_any_call(*previous)
-        handlers = {event: fn for _, event, fn in tab.dj_map.boss_bindings}
+            tab.routes.dj_map.tag_unbind.assert_any_call(*previous)
+        handlers = {event: fn for _, event, fn in tab.routes.dj_map.boss_bindings}
         handlers["<Button-1>"](None)
-        tab.pick_boss_from_map.assert_called_once_with("Boss", False)
+        tab.strategy.pick_boss_from_map.assert_called_once_with("Boss", False)
         handlers["<Enter>"](None)
         tab.app.tooltip.show.assert_called_once_with(None, ["Boss", "Level 20"])
 
     def test_strategy_does_not_clear_other_canvas(self, _picture):
         tab = instance_tab()
-        tab.dj_pages.select.return_value = str(tab.strategy_page)
-        tab.refresh_strategy_list.return_value = {"Boss": (1, tab.encounters()["Boss"])}
+        tab.dj_pages.select.return_value = str(tab.strategy.strategy_page)
+        tab.strategy.refresh_strategy_list.return_value = {"Boss": (1, tab.strategy.encounters()["Boss"])}
         tab.app.settings = {"map_layers": {"instance": {"route": False}}}
-        pins = tab.the_journal().markers()["bosses"]
+        pins = tab.book.the_journal().markers()["bosses"]
         with patch("floorrender.strategies.map_bosses", return_value=pins):
             FloorRender(tab).draw()
-        tab.strategy_map.create_line.assert_not_called()
-        tab.dj_map.delete.assert_not_called()
-        self.assertEqual(tab.map_state["markers"], ["Boss"])
-        tab.strategy_map.boss_bindings[0][2](None)
-        tab.pick_boss_from_map.assert_called_once_with("Boss", True)
+        tab.strategy.strategy_map.create_line.assert_not_called()
+        tab.routes.dj_map.delete.assert_not_called()
+        self.assertEqual(tab.routes.map_state["markers"], ["Boss"])
+        tab.strategy.strategy_map.boss_bindings[0][2](None)
+        tab.strategy.pick_boss_from_map.assert_called_once_with("Boss", True)
 
     def test_missing_journal_clears_previous_selection(self, _picture):
         tab = instance_tab()
-        tab.the_journal.return_value = None
-        tab.map_state.update(markers=["Old"], box=(1, 2, 3, 4))
+        tab.book.the_journal.return_value = None
+        tab.routes.map_state.update(markers=["Old"], box=(1, 2, 3, 4))
         FloorRender(tab).draw()
-        self.assertIsNone(tab.map_state["box"])
-        self.assertEqual(tab.map_state["markers"], [])
-        tab.dj_edit.set.assert_called_with(False)
-        tab.route_export.state.assert_called_with(["disabled"])
+        self.assertIsNone(tab.routes.map_state["box"])
+        self.assertEqual(tab.routes.map_state["markers"], [])
+        tab.routes.dj_edit.set.assert_called_with(False)
+        tab.routes.route_export.state.assert_called_with(["disabled"])
 
 
 class JournalSelection(unittest.TestCase):
     def test_source_tracks_notes_after_account_refresh(self):
         tab = DungeonTab(MagicMock(), None)
-        tab.dungeon_state = dict(journal_tried=False, notes={"Example": {"map_source": "game"}})
+        tab.book.saved_notes = {"Example": {"map_source": "game"}}
         with patch("journal.find", return_value="folder"), patch("journal.Journal") as reader:
-            journal = tab.the_journal()
+            journal = tab.book.the_journal()
             self.assertEqual(journal.chosen.get("Example"), "game")
-            tab.dungeon_state["notes"] = {"Example": {"map_source": "own"}}
-            self.assertEqual(tab.the_journal().chosen.get("Example"), "own")
+            tab.book.saved_notes = {"Example": {"map_source": "own"}}
+            self.assertEqual(tab.book.the_journal().chosen.get("Example"), "own")
             reader.assert_called_once_with("folder")
             tab.app.zones_tab.apply_map_prefer.assert_called_once_with(journal)
 

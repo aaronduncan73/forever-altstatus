@@ -114,30 +114,28 @@ class Requests(TestCase):
 
 
     def test_dungeon_result_cannot_publish_after_preference_change(self):
-        from dungeonloot import DungeonLoot, LootSearch
+        from dungeonloot import LootSearch
+        from tab_dungeons import DungeonTab
 
-        tab = DungeonLoot()
-        tab.app = Mock()
+        tab = DungeonTab(Mock(), None)
         tab.app.by_name = {"Ada": {"class": "Mage"}}
         tab.app.who.visible.return_value = ["Ada"]
         tab.app.who.char_key.return_value = "guid"
         saved = {"_prefs": {"guid": {"main": {"hand": "one"}}}}
         tab.app.gear_tab.load_raw_roles.return_value = saved
-        tab.dungeon_state = {}
-        tab.dj_fits, tab.dj_later, tab.dj_scored, tab.loot_gains = {}, {}, {}, {}
-        tab.sync_dungeon_scores()
+        tab.loot.sync_dungeon_scores()
         worker = LootSearch(tab)
         worker.name, worker.download = "Cave", False
         worker.revision = gearplan.SCORING_REVISION
-        worker.request = tab.score_request(worker.name)
-        tab.picked_entry = Mock(return_value={"name": "Cave"})
-        tab.check_loot = Mock()
-        tab.loot_search = Slot()
-        tab.loot_search.start(worker)
+        worker.request = tab.loot.score_request(worker.name)
+        tab.index.picked_entry = Mock(return_value={"name": "Cave"})
+        tab.loot.check_loot = Mock()
+        tab.loot.loot_search = Slot()
+        tab.loot.loot_search.start(worker)
         saved["_prefs"]["guid"]["main"]["hand"] = "two"
-        tab.sync_dungeon_scores()
-        tab.dj_fits["Cave"] = "current"
+        tab.loot.sync_dungeon_scores()
+        tab.loot.dj_fits["Cave"] = "current"
         worker.done(({}, {}, {}), None)
-        self.assertEqual(tab.dj_fits, {"Cave": "current"})
-        self.assertIsNone(tab.loot_search.owner)
-        tab.check_loot.assert_called_once_with({"name": "Cave"})
+        self.assertEqual(tab.loot.dj_fits, {"Cave": "current"})
+        self.assertIsNone(tab.loot.loot_search.owner)
+        tab.loot.check_loot.assert_called_once_with({"name": "Cave"})

@@ -31,19 +31,19 @@ class FloorRender:
         self.tab = tab
 
     def draw(self):
-        self.planning = self.tab.dj_pages.select() == str(self.tab.strategy_page)
-        self.canvas = self.tab.strategy_map if self.planning else self.tab.dj_map
+        self.planning = self.tab.dj_pages.select() == str(self.tab.strategy.strategy_page)
+        self.canvas = self.tab.strategy.strategy_map if self.planning else self.tab.routes.dj_map
         if (
-            not self.planning and self.tab.dj_pages.select() != str(self.tab.dj_map_page)
+            not self.planning and self.tab.dj_pages.select() != str(self.tab.routes.dj_map_page)
         ) or not self.canvas.winfo_ismapped():
             return
         self.reset()
-        self.entry = self.tab.picked_entry()
-        self.journal = self.tab.the_journal()
+        self.entry = self.tab.index.picked_entry()
+        self.journal = self.tab.book.the_journal()
         self.source_controls()
         if self.planning and self.entry:
-            self.ordered = self.tab.refresh_strategy_list(self.entry)
-            self.tab.strategy_source.configure(text="No interior map")
+            self.ordered = self.tab.strategy.refresh_strategy_list(self.entry)
+            self.tab.strategy.strategy_source.configure(text="No interior map")
         if (
             not self.entry
             or not self.journal
@@ -76,36 +76,36 @@ class FloorRender:
         self.canvas.floor_box = self.canvas.floor_image = self.canvas.photo = None
         self.canvas.coords_label.configure(text="")
         self.canvas.coords_label.button.state(["disabled"])
-        self.tab.smooth_button.pack_forget()
-        self.tab.copy_walk.pack_forget()
-        self.tab.variant_pick.set("")
-        self.tab.variant_pick.configure(values=())
-        self.tab.map_state["box"] = None
-        self.tab.route_text.configure(text="")
-        self.tab.route_step.configure(values=())
-        self.tab.route_step.set("")
-        self.tab.route_step.pack_forget()
-        self.tab.map_state["markers"] = []
+        self.tab.routes.smooth_button.pack_forget()
+        self.tab.routes.copy_walk.pack_forget()
+        self.tab.routes.variant_pick.set("")
+        self.tab.routes.variant_pick.configure(values=())
+        self.tab.routes.map_state["box"] = None
+        self.tab.routes.route_text.configure(text="")
+        self.tab.routes.route_step.configure(values=())
+        self.tab.routes.route_step.set("")
+        self.tab.routes.route_step.pack_forget()
+        self.tab.routes.map_state["markers"] = []
 
     def source_controls(self):
         if self.entry and self.journal:
-            self.tab.request_game_floors(self.journal, self.entry["name"])
+            self.tab.routes.request_game_floors(self.journal, self.entry["name"])
         own_pic = bool(self.entry and journal.own_picture(ownfiles.HERE, self.entry["name"]))
         self.source = self.journal.source(self.entry["name"]) if self.entry and self.journal else None
         self.source_status()
         if self.source == "journal":
-            self.tab.default_source_pick.pack(side="left", after=self.tab.dj_floor_pick)
+            self.tab.routes.default_source_pick.pack(side="left", after=self.tab.routes.dj_floor_pick)
         else:
-            self.tab.default_source_pick.pack_forget()
+            self.tab.routes.default_source_pick.pack_forget()
         if self.entry and self.journal:
-            self.tab.picture_button.configure(text="Change picture…" if own_pic else "Use a picture…")
-            self.tab.picture_button.pack(side="right")
+            self.tab.routes.picture_button.configure(text="Change picture…" if own_pic else "Use a picture…")
+            self.tab.routes.picture_button.pack(side="right")
         else:
-            self.tab.picture_button.pack_forget()
+            self.tab.routes.picture_button.pack_forget()
         if own_pic and self.source == "own":
-            self.tab.unpicture_button.pack(side="right", padx=(0, 4))
+            self.tab.routes.unpicture_button.pack(side="right", padx=(0, 4))
         else:
-            self.tab.unpicture_button.pack_forget()
+            self.tab.routes.unpicture_button.pack_forget()
 
     def source_status(self):
         status = ""
@@ -122,16 +122,16 @@ class FloorRender:
             status = "Loading Game map…" if loading else "Game map unavailable."
             if self.source:
                 status += " Showing %s." % dict(self.journal.SOURCES)[self.source]
-        self.tab.map_status.configure(text=status)
+        self.tab.routes.map_status.configure(text=status)
 
     def missing_map(self):
-        self.tab.floor_visits.end()
-        for control in (self.tab.edit_button, self.tab.dj_reset, self.tab.route_export):
+        self.tab.routes.floor_visits.end()
+        for control in (self.tab.routes.edit_button, self.tab.routes.dj_reset, self.tab.routes.route_export):
             control.state(["disabled"])
-        self.tab.default_source_pick.configure(state="disabled")
-        self.tab.dj_edit.set(False)
-        self.tab.dj_legend.configure(text="")
-        self.tab.dj_map_note.configure(text="")
+        self.tab.routes.default_source_pick.configure(state="disabled")
+        self.tab.routes.dj_edit.set(False)
+        self.tab.routes.dj_legend.configure(text="")
+        self.tab.routes.dj_map_note.configure(text="")
         self.canvas.create_text(
             20,
             20,
@@ -144,22 +144,22 @@ class FloorRender:
         )
 
     def route_controls(self):
-        entry_notes = self.tab.route_entry(self.entry["name"])
+        entry_notes = self.tab.book.route_entry(self.entry["name"])
         active = entry_notes.get("active_route", "My route")
         names = sorted(dungeonshare.variants(entry_notes), key=str.casefold)
         self.personal = (
-            self.tab.map_state.get("personal")
-            == (self.entry["name"], self.tab.map_source(self.entry["name"]), active)
+            self.tab.routes.map_state.get("personal")
+            == (self.entry["name"], self.tab.book.map_source(self.entry["name"]), active)
             and active in names
         )
         self.active = active
         self.package, self.mismatch = recommended.match(self.journal, self.entry["name"])
-        selected = self.tab.map_state.get("personal")
+        selected = self.tab.routes.map_state.get("personal")
         self.recommended = self.package if selected == (self.entry["name"], self.source, None) else None
-        self.floor = self.tab.current_floor()
+        self.floor = self.tab.routes.current_floor()
         self.steps = self.journal.itinerary(self.entry["name"]) if self.source == "journal" else []
         self.authored = [s for s in self.steps if s["floor"] == self.floor]
-        self.forced = self.tab.default_source.get() == "Estimated"
+        self.forced = self.tab.routes.default_source.get() == "Estimated"
         default_label = routeorder.label(self.authored, self.forced)
         if self.planning:
             label = dict(self.journal.SOURCES).get(self.source, "No interior map")
@@ -167,47 +167,47 @@ class FloorRender:
             if self.recommended:
                 route = "Recommended · " + self.recommended["header"]["author"]
             credit = "  ·  " + journal.ATLAS_CREDIT if self.source == "atlas" else ""
-            self.tab.strategy_source.configure(
+            self.tab.strategy.strategy_source.configure(
                 text=f"{label}  ·  {route}{credit}",
-                wraplength=max(150, self.tab.floor_bar.winfo_width() - 340),
+                wraplength=max(150, self.tab.strategy.floor_bar.winfo_width() - 340),
             )
         self.variant_controls(entry_notes, names, active, default_label)
 
     def variant_controls(self, entry_notes, names, active, default_label):
         self.smooth = self.personal and dungeonshare.smooth(entry_notes)
         if self.personal:
-            self.tab.route_smooth.set(self.smooth)
-            self.tab.smooth_button.pack(side="right", before=self.tab.dj_map_note)
+            self.tab.routes.route_smooth.set(self.smooth)
+            self.tab.routes.smooth_button.pack(side="right", before=self.tab.routes.dj_map_note)
         if self.recommended:
             self.smooth = self.recommended.get("smooth", False)
-            self.tab.copy_walk.pack(side="right", before=self.tab.dj_map_note)
+            self.tab.routes.copy_walk.pack(side="right", before=self.tab.routes.dj_map_note)
         self.empty_picture = self.source == "own" and not names and not self.package
-        self.tab.variant_pick.configure(
+        self.tab.routes.variant_pick.configure(
             values=["Draw your route" if self.empty_picture else default_label]
             + (["Recommended"] if self.package else []) + ["Personal: " + n for n in names],
             state="disabled" if self.empty_picture else "readonly",
         )
         offset = 2 if self.package else 1
-        self.tab.variant_pick.current(names.index(active) + offset if self.personal else int(bool(self.recommended)))
-        self.tab.route_export.state(
+        self.tab.routes.variant_pick.current(names.index(active) + offset if self.personal else int(bool(self.recommended)))
+        self.tab.routes.route_export.state(
             ["!disabled"] if self.personal and any(entry_notes.get("routes", {}).values()) else ["disabled"]
         )
-        self.tab.edit_button.state(["!disabled"] if self.personal or self.empty_picture else ["disabled"])
-        self.tab.default_source_pick.configure(
+        self.tab.routes.edit_button.state(["!disabled"] if self.personal or self.empty_picture else ["disabled"])
+        self.tab.routes.default_source_pick.configure(
             state="disabled" if self.personal or self.recommended or self.source != "journal" else "readonly"
         )
         if not self.personal:
-            self.tab.dj_edit.set(False)
+            self.tab.routes.dj_edit.set(False)
 
     def missing_floor(self):
-        self.tab.floor_visits.end()
-        self.tab.edit_button.state(["disabled"])
-        self.tab.dj_edit.set(False)
-        self.tab.dj_map_note.configure(
+        self.tab.routes.floor_visits.end()
+        self.tab.routes.edit_button.state(["disabled"])
+        self.tab.routes.dj_edit.set(False)
+        self.tab.routes.dj_map_note.configure(
             text="Interior floor map unavailable. Use Entrance map, top left, to see the outdoor approach."
         )
-        self.tab.dj_reset.state(["disabled"])
-        self.tab.dj_legend.configure(text="")
+        self.tab.routes.dj_reset.state(["disabled"])
+        self.tab.routes.dj_legend.configure(text="")
         canvas_text = (
             "The Dungeon Journal has no interior map of this %s. If you have a "
             "picture of one (a map from a guide or wiki, saved to your computer), "
@@ -243,7 +243,7 @@ class FloorRender:
         else:
             box = Frame.fit((cw, ch), self.image.size)
             self.canvas.create_image(*box[:2], anchor="nw", image=self.photo(box[2:]))
-        self.tab.map_state["box"] = box if self.image else None
+        self.tab.routes.map_state["box"] = box if self.image else None
         if Image:
             # Some Journal floors supply positions without artwork. Preserve
             # that vector view without enabling route editing on a blank floor.
@@ -260,15 +260,15 @@ class FloorRender:
                  else ("suggested", self.forced))
         self.request = FloorRequest(name, self.source, self.floor,
                                     self.journal.floor_revision(name, self.floor), route)
-        self.tab.open_floor(self.request)
+        self.tab.routes.open_floor(self.request)
 
     def photo(self, size):
         """The scaled picture, shared by the Map and Strategy pages and kept without any overlay."""
         key = self.request.artwork, size
-        photo = self.tab.floor_photos.get(key)
+        photo = self.tab.routes.floor_photos.get(key)
         if photo is None:
             photo = ImageTk.PhotoImage(self.image.resize(size, Image.LANCZOS), master=self.tab.app.root)
-            self.tab.floor_photos.put(key, photo)
+            self.tab.routes.floor_photos.put(key, photo)
         self.canvas.photo = photo       # Tk needs a reference for as long as it is drawn
         return photo
 
@@ -284,7 +284,7 @@ class FloorRender:
 
     def route_steps(self):
         self.markers = self.journal.markers(self.entry["name"], self.floor)
-        self.own = self.tab.own_route(self.entry["name"], self.floor)
+        self.own = self.tab.routes.own_route(self.entry["name"], self.floor)
         if self.recommended:
             self.own = recommended.points(self.recommended).get(str(self.floor))
         self.show_own = self.personal or bool(self.recommended)
@@ -292,15 +292,15 @@ class FloorRender:
         self.stops = [tuple(p) for p in self.own] if self.own and self.show_own else None
         if self.use_authored and self.steps:
             labels = [self.step_label(i, step) for i, step in enumerate(self.steps, 1)]
-            self.tab.route_step.pack(fill="x", before=self.tab.variant_bar)
-            self.tab.route_step.configure(values=labels)
-            index = self.tab.map_state.get("step", 0)
+            self.tab.routes.route_step.pack(fill="x", before=self.tab.routes.variant_bar)
+            self.tab.routes.route_step.configure(values=labels)
+            index = self.tab.routes.map_state.get("step", 0)
             if not 0 <= index < len(self.steps) or self.steps[index]["floor"] != self.floor:
                 index = next((i for i, s in enumerate(self.steps) if s["floor"] == self.floor), -1)
             if index >= 0:
-                self.tab.route_step.current(index)
-                self.tab.route_text.configure(text=self.steps[index]["instruction"])
-        self.tab.map_state["steps"] = self.steps
+                self.tab.routes.route_step.current(index)
+                self.tab.routes.route_text.configure(text=self.steps[index]["instruction"])
+        self.tab.routes.map_state["steps"] = self.steps
 
     def layers(self):
         if self.stops:
@@ -311,7 +311,7 @@ class FloorRender:
             self.legs = [(s["points"], True) for s in self.authored if not s.get("teleport")]
         else:
             self.legs = (
-                self.tab.estimate_route(self.journal, self.entry["name"], self.floor) if self.image else []
+                self.tab.routes.estimate_route(self.journal, self.entry["name"], self.floor) if self.image else []
             )
         self.radius = self.tab.app.layout.px(3)
         self.enabled = maplayers.layers(self.tab.app.settings, "instance")
@@ -346,7 +346,7 @@ class FloorRender:
                     arrowshape=(self.tab.app.layout.px(10), self.tab.app.layout.px(12), self.tab.app.layout.px(5)),
                     dash=() if ok else (self.tab.app.layout.px(6), self.tab.app.layout.px(4)),
                 )
-        if "route" in self.enabled and self.stops and not self.planning and self.tab.dj_edit.get():
+        if "route" in self.enabled and self.stops and not self.planning and self.tab.routes.dj_edit.get():
             for x, y in self.stops:
                 cx, cy = self.at(x, y)
                 self.canvas.create_oval(
@@ -387,7 +387,7 @@ class FloorRender:
         if self.planning:
             bosses = self.ordered
         else:
-            cards = self.tab.encounters(self.entry)
+            cards = self.tab.strategy.encounters(self.entry)
             order = (
                 cards
                 if self.personal
@@ -412,10 +412,10 @@ class FloorRender:
         cx, cy = self.at(spot["x"], spot["y"])
         alt = bool(spot.get("alt"))
         rare = bool(b and b["rare"])
-        useful = bool(b and any(self.tab.gains_for(self.entry, it["id"]) for it in b["loot"]))
+        useful = bool(b and any(self.tab.loot.gains_for(self.entry, it["id"]) for it in b["loot"]))
         selected = self.planning and spot.get("name") == self.tab.dungeon_state["boss"]
         size = self.marker_radius(selected) * (0.75 if alt else 1)
-        tag = "boss%d" % len(self.tab.map_state["markers"])
+        tag = "boss%d" % len(self.tab.routes.map_state["markers"])
         self.canvas.create_oval(
             cx - size,
             cy - size,
@@ -429,7 +429,7 @@ class FloorRender:
         self.canvas.create_text(
             cx, cy, text=str(n or "?"), fill="#ffffff", font=theme.font(-1, True), tags=(tag,)
         )
-        self.tab.map_state["markers"].append(spot.get("name"))
+        self.tab.routes.map_state["markers"].append(spot.get("name"))
         self.bind_marker(tag, spot.get("name"), b, alt)
         label = "%s %s" % (n or "?", spot.get("name") or "?")
         if label not in self.labels:
@@ -446,7 +446,7 @@ class FloorRender:
             if boss and boss.get("level"):
                 lines.append("Level %s" % boss["level"])
             if boss:
-                people = {who for item in boss["loot"] for who, _ in tab.gains_for(entry, item["id"])}
+                people = {who for item in boss["loot"] for who, _ in tab.loot.gains_for(entry, item["id"])}
                 if people:
                     lines.append("Upgrades here for " + ", ".join(sorted(people)))
             tab.app.tooltip.show(event, lines)
@@ -456,7 +456,7 @@ class FloorRender:
             tab.app.tooltip.hide()
 
         def select(_event):
-            tab.pick_boss_from_map(name, planning)
+            tab.strategy.pick_boss_from_map(name, planning)
 
         for event, action in (("<Button-1>", select), ("<Enter>", enter), ("<Leave>", leave)):
             handle = canvas.tag_bind(tag, event, action)
@@ -474,9 +474,9 @@ class FloorRender:
                 f"{label} {name}".strip()
                 for label, name in journal.atlas_rows(floor_info.get("legend") or [])
             ]
-            self.tab.dj_legend.configure(text=journal.ATLAS_CREDIT + "\n" + "   ".join(self.labels))
+            self.tab.routes.dj_legend.configure(text=journal.ATLAS_CREDIT + "\n" + "   ".join(self.labels))
         else:
-            self.tab.dj_legend.configure(
+            self.tab.routes.dj_legend.configure(
                 text="   ".join(
                     sorted(
                         self.labels,
@@ -490,8 +490,8 @@ class FloorRender:
 
     def route_note(self):
         hint = self.mismatch if not self.personal else ""
-        self.tab.dj_map_note.configure(text=(self.route_description() + " " + hint).strip())
-        self.tab.dj_reset.state(["!disabled"] if self.personal and self.own else ["disabled"])
+        self.tab.routes.dj_map_note.configure(text=(self.route_description() + " " + hint).strip())
+        self.tab.routes.dj_reset.state(["!disabled"] if self.personal and self.own else ["disabled"])
 
     def route_description(self):
         if "route" not in self.enabled:
@@ -515,7 +515,7 @@ class FloorRender:
         return self.estimate_description()
 
     def personal_description(self):
-        editing = self.tab.dj_edit.get()
+        editing = self.tab.routes.dj_edit.get()
         if not self.stops:
             return "Click the map to begin." if editing else "No drawn stops on this floor."
         text = "Your route (%d stops)." % len(self.own)

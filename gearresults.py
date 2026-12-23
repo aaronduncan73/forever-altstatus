@@ -31,7 +31,7 @@ class GearResults:
     def rescore_all(self):
         """New weights: drop the old scores, re-score whoever is showing."""
         self.planner["results"].clear()
-        self.app.dungeons_tab.sync_dungeon_scores()
+        self.app.dungeons_tab.loot.sync_dungeon_scores()
         who = self.picked_character()
         if who:
             self.show_upgrades(who)
@@ -650,7 +650,7 @@ class UpgradeSearch:
         if err is not None:
             if self.tab.picked_character() == self.who:
                 self.tab.upgrade_note.configure(text="Could not check upgrades: %s" % err)
-            self.tab.app.dungeons_tab.dungeon_hook(self.who)
+            self.tab.app.dungeons_tab.index.dungeon_hook(self.who)
             return
         if self.tab.planner["obj"] is None:
             self.tab.planner["obj" if self.source.db is not None else "drops"] = self.source
@@ -682,4 +682,4 @@ class UpgradeSearch:
             self.tab.show_upgrades(self.who)
         if self.tab.app.zones_tab.zone_picked() == self.who:
             self.tab.app.zones_tab.show_zones(self.who)
-        self.tab.app.dungeons_tab.dungeon_hook(self.who)
+        self.tab.app.dungeons_tab.index.dungeon_hook(self.who)

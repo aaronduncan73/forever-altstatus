@@ -20,7 +20,6 @@
   "detailspanel.py::DetailsPanel.open_worn": {"BLE001": 1, "PLR0912": 17, "PLR0915": 56},
   "dungeonindex.py::DungeonIndex.entrance_text": {"BLE001": 1},
   "dungeonindex.py::DungeonIndex.fill_dungeons": {"PLR0912": 14, "PLR0915": 64},
-  "dungeonindex.py::DungeonIndex.the_journal": {"BLE001": 1},
   "dungeonloot.py::DungeonLoot._show_access": {"PLR0912": 16},
   "dungeonloot.py::DungeonLoot._show_gains": {"PLR0912": 18},
   "dungeonloot.py::LootSearch.work": {"BLE001": 1, "depth": 5},

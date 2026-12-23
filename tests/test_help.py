@@ -49,7 +49,7 @@ class HelpWindow(base.ItemLinkWindow):
 
     def test_help_follows_every_page(self):
         def check(ui, app):
-            ui.dungeons.dungeon_only.set(False)
+            ui.dungeons.index.dungeon_only.set(False)
             ui.notebook.select(0)
             app.commands.run("help")
             seen = set()
@@ -65,7 +65,7 @@ class HelpWindow(base.ItemLinkWindow):
 
     def test_every_task_does_something_real(self):
         def check(ui, app):
-            ui.dungeons.dungeon_only.set(False)
+            ui.dungeons.index.dungeon_only.set(False)
             with patch.object(app, "say") as say:
                 for tab, page in list(self.pages(ui)):
                     for task in helptopics.TOPICS[tab][page].tasks:

@@ -115,7 +115,7 @@ class SettingsWindow:
                 if mode:
                     # Even if Settings closed or only part of the cache was cleared,
                     # retry on the next view. Keep any displayed source and route.
-                    j = self.app.dungeons_tab.loaded_journal()
+                    j = self.app.dungeons_tab.book.loaded_journal()
                     if j:
                         j.game_requests = set()
                 show(info)

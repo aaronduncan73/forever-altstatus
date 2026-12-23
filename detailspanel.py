@@ -568,7 +568,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                           ("  ·  " + stock.get(item, "missing") + "\n", "gain" if stock.get(item) else "warn")])
             count = 0
             for code in codes:
-                source = gearsets.source(code, self.app.dungeons_tab.faction_of(who))
+                source = gearsets.source(code, self.app.dungeons_tab.index.faction_of(who))
                 if not source:
                     continue
                 count += 1

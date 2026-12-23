@@ -108,8 +108,8 @@ class SafeSaving(unittest.TestCase):
 
         def check(ui):
             notes = ui.dungeons
-            notes.note_entry("Cave")["general"] = "first"
-            notes.save_notes_soon()
+            notes.book.note_entry("Cave")["general"] = "first"
+            notes.book.save_notes_soon()
             saved = ownfiles.save_settings
             before = Mock()
             with patch("journal.save_notes", side_effect=OSError("disk full")), \
@@ -119,9 +119,9 @@ class SafeSaving(unittest.TestCase):
                 self.assertFalse(ui.on_close(before_destroy=before))
                 self.assertEqual(set(ui.saving.pending_writes), {"settings", "dungeon notes"})
                 ui.apply(accounts.load(ui.app.folders))
-                self.assertEqual(notes.notes()["Cave"]["general"], "first")
-                notes.note_entry("Cave")["general"] = "second"
-                notes.save_notes_soon()
+                self.assertEqual(notes.book.notes()["Cave"]["general"], "first")
+                notes.book.note_entry("Cave")["general"] = "second"
+                notes.book.save_notes_soon()
                 ui.app.settings["text_size"] = 13
                 ui.switch_to(other)
                 self.assertFalse(ui.on_close(next_sv=ui.app.sv_dir))
@@ -162,8 +162,8 @@ class SafeSaving(unittest.TestCase):
 
     def test_only_explicit_discard_can_bypass_failed_notes(self):
         def check(ui):
-            ui.dungeons.note_entry("Cave")["general"] = "unsaved"
-            ui.dungeons.save_notes_soon()
+            ui.dungeons.book.note_entry("Cave")["general"] = "unsaved"
+            ui.dungeons.book.save_notes_soon()
             with patch("journal.save_notes", return_value=False):
                 self.assertFalse(ui.on_close())
                 self.assertTrue(ui.app.root.winfo_exists())

@@ -61,23 +61,23 @@ class Recommended(unittest.TestCase):
     def test_read_only_and_copy_is_independent(self):
         tab = DungeonTab(Mock(), None)
         e = dict(name=self.name)
-        tab.the_journal = lambda: self.reader
-        tab.picked_entry = lambda: e
-        tab.dungeon_state = {"notes": {self.name: {"general": "Ada"}}}
-        tab.flush_notes = lambda: True
-        tab.dj_edit = Mock()
-        tab.dj_edit.get.return_value = True
-        tab.draw_map = tab.store_notes = Mock()
-        tab.map_state = {"personal": (self.name, "journal", None)}
-        self.assertFalse(tab.selected_personal(e))
-        tab.map_undo()
-        tab.reset_route()
-        self.assertFalse(tab.store_notes.called)
-        tab.copy_recommended()
-        self.assertTrue(tab.selected_personal(e))
-        tab.own_route(self.name, 1).pop()
+        tab.book.the_journal = lambda: self.reader
+        tab.index.picked_entry = lambda: e
+        tab.book.saved_notes = {self.name: {"general": "Ada"}}
+        tab.book.flush_notes = lambda: True
+        tab.routes.dj_edit = Mock()
+        tab.routes.dj_edit.get.return_value = True
+        tab.routes.draw_map = tab.book.store_notes = Mock()
+        tab.routes.map_state = {"personal": (self.name, "journal", None)}
+        self.assertFalse(tab.routes.selected_personal(e))
+        tab.routes.map_undo()
+        tab.routes.reset_route()
+        self.assertFalse(tab.book.store_notes.called)
+        tab.routes.copy_recommended()
+        self.assertTrue(tab.routes.selected_personal(e))
+        tab.routes.own_route(self.name, 1).pop()
         self.assertEqual(rec.match(self.reader, self.name)[0], self.doc)
-        self.assertEqual(tab.note_entry(self.name)["general"], "Ada")
+        self.assertEqual(tab.book.note_entry(self.name)["general"], "Ada")
 
     def test_check_rejects_invalid_file(self):
         make_routes.check(self.home)

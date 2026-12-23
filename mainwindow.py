@@ -521,7 +521,7 @@ class MainWindow:
 
     def save_before_exit(self, next_sv=None):
         """Never commit a new account until every edit is durable."""
-        notes_saved = self.app.dungeons_tab.flush_notes()
+        notes_saved = self.app.dungeons_tab.book.flush_notes()
         other_saved = self.saving.retry_writes(closing=True)
         if not notes_saved or not other_saved:
             return False

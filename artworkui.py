@@ -210,7 +210,7 @@ class ArtworkLoader:
         self.app.professions_tab.show_recipes()
         self.app.market_tab.fill_market()
         self.app.bags_tab.redraw_bag_windows()
-        self.app.dungeons_tab.rename_loot_rows()
+        self.app.dungeons_tab.loot.rename_loot_rows()
         if refresh:
             refresh()
 

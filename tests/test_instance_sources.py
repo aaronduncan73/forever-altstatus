@@ -35,7 +35,7 @@ class InstanceSources(unittest.TestCase):
         self.app.gear_tab.levels_ahead.return_value = 0
         self.app.gear_tab.load_raw_roles.return_value = {}
         self.tab = DungeonTab(self.app, None)
-        self.tab.the_journal = lambda: None
+        self.tab.book.the_journal = lambda: None
         # A damaged copy of the program: neither QuestieDB nor the bundled quest data.
         self.bundle = patch("questdata.BundledDB", side_effect=FileNotFoundError)
         self.bundle.start()
@@ -44,45 +44,45 @@ class InstanceSources(unittest.TestCase):
     def test_atlas_only_scores_and_keeps_quest_reader_empty(self):
         from forever_ui.jobs import Slot
         tab = self.tab
-        cave, = tab.dungeon_list()
+        cave, = tab.index.dungeon_list()
         self.assertIsNone(self.app.gear_tab.planner["obj"])
-        self.assertEqual(tab.quests_of(cave), [])
-        self.assertEqual(tab.bosses_of(tab.raid_list()[-1])[0]["loot"][0]["id"], 901)
-        tab.dj_fits, tab.dj_later, tab.dj_scored, tab.loot_gains = {}, {}, {}, {}
+        self.assertEqual(tab.quests.quests_of(cave), [])
+        self.assertEqual(tab.loot.bosses_of(tab.index.raid_list()[-1])[0]["loot"][0]["id"], 901)
+        tab.loot.dj_fits, tab.loot.dj_later, tab.loot.dj_scored, tab.loot.loot_gains = {}, {}, {}, {}
         tab.dungeon_state = {"picked": None}
-        tab.loot_search, tab.dj_loot_note = Slot(), Mock()
+        tab.loot.loot_search, tab.loot.dj_loot_note = Slot(), Mock()
         request = LootSearch(tab)
         with patch("dungeonloot.threading.Thread"), patch("dungeonloot.wowhead") as web, \
                 patch("itemstats.ItemDB", side_effect=FileNotFoundError):
             web.load_cache.return_value = {"900": {"lines": ["Cloak", "Back", "+4 Intellect"]}}
             request.run(cave)
             request.work()
-            self.assertFalse(tab.dj_fits)
+            self.assertFalse(tab.loot.dj_fits)
             self.app.callbacks.post.call_args.args[0]()
-        self.assertGreater(tab.dj_fits["Cave"]["Ada"][900], 0)
+        self.assertGreater(tab.loot.dj_fits["Cave"]["Ada"][900], 0)
         self.assertIsNone(self.app.gear_tab.planner["obj"])
-        self.assertIsNone(tab.loot_search.owner)
+        self.assertIsNone(tab.loot.loot_search.owner)
 
     def test_quest_rewards_require_quest_data(self):
-        cave, = self.tab.dungeon_list()
+        cave, = self.tab.index.dungeon_list()
         journal = dict(cave, fdj=dict(bosses=[], quests=[dict(id=12, name="Trial", faction="Both",
                        classes=None, reward_items=[{"id": 902}])]))
-        self.assertFalse(self.tab.dungeon_sources(journal, "Ada", set()))
+        self.assertFalse(self.tab.loot.dungeon_sources(journal, "Ada", set()))
         path = addonsource.reference(self.addons, "QuestieDB")
         path.parent.mkdir()
         path.write_text("## Interface: 16001\n")
         self.app.gear_tab.planner = {"obj": None}
-        self.assertIsNotNone(self.tab.loot_plan().db)
-        self.assertIn(902, self.tab.dungeon_sources(journal, "Ada", set()))
-        self.assertNotIn(902, self.tab.dungeon_sources(journal, "Ada", {12}))
+        self.assertIsNotNone(self.tab.loot.loot_plan().db)
+        self.assertIn(902, self.tab.loot.dungeon_sources(journal, "Ada", set()))
+        self.assertNotIn(902, self.tab.loot.dungeon_sources(journal, "Ada", {12}))
         zx = SimpleNamespace(dungeon_quests=lambda *a, **kw: [(12, "ready")],
                              info=lambda _: dict(name="Trial"), db=SimpleNamespace(rewards_of=lambda _: [902]))
         self.app.zones_tab.quest_zone_xp.return_value = zx
-        self.assertEqual(set(self.tab.dungeon_sources(cave, "Ada", set())), {900, 902})
+        self.assertEqual(set(self.tab.loot.dungeon_sources(cave, "Ada", set())), {900, 902})
 
     def test_bundled_quest_data_stands_in_for_questiedb(self):
         self.bundle.stop()
-        plan = self.tab.loot_plan()
+        plan = self.tab.loot.loot_plan()
         self.assertTrue(plan.db.bundled)
         self.assertEqual(plan.missing, [])
         found = plan.candidates("Ada", "Mage", "Human", 20)
@@ -91,5 +91,5 @@ class InstanceSources(unittest.TestCase):
 
     def test_no_sources(self):
         self.atlas.unlink()
-        self.assertEqual(self.tab.dungeon_list(), [])
-        self.assertIn("AtlasLoot", self.tab.loot_plan().missing)
+        self.assertEqual(self.tab.index.dungeon_list(), [])
+        self.assertIn("AtlasLoot", self.tab.loot.loot_plan().missing)

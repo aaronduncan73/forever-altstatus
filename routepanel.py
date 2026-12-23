@@ -486,12 +486,12 @@ class RoutePanel:
 
     def _nearby_instances(self, who, row, plan, parts):
         # Never include a dungeon the character cannot enter by faction.
-        entries = [e for e in self.app.dungeons_tab.dungeon_list() if self.app.dungeons_tab.can_enter(e, who) and
+        entries = [e for e in self.app.dungeons_tab.index.dungeon_list() if self.app.dungeons_tab.index.can_enter(e, who) and
                    e["levels"][1] - 3 <= row["level"] <= e["levels"][2] + 3]
         if row["level"] >= 57:
-            entries.extend(instanceref.raid_entries(self.app.dungeons_tab.the_journal(), plan.dungeons))
+            entries.extend(instanceref.raid_entries(self.app.dungeons_tab.book.the_journal(), plan.dungeons))
         if entries:
             parts.append(("\nInstance preparation\n", "sub"))
             for e in entries:
                 parts.append(("Prepare for " + e["name"] + "\n", "link",
-                              ("call", partial(self.app.dungeons_tab.open_prep, who, e))))
+                              ("call", partial(self.app.dungeons_tab.quests.open_prep, who, e))))

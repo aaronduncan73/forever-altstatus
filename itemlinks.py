@@ -24,9 +24,9 @@ class ItemLinks:
         w, app = self.window, self.app
 
         def dungeons():
-            w.dungeons.choose_person(who)
+            w.dungeons.index.choose_person(who)
             app.navigation.go_to(w.dungeons.dungeon_frame, who)
-            w.dungeons.fill_dungeons()
+            w.dungeons.index.fill_dungeons()
 
         def reputation():
             w.reputation.rep_who.set(who)

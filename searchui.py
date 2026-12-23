@@ -139,7 +139,7 @@ class SearchBar:
         section("Quests", quests,
                 lambda r: [(r[1], "", ("quest", r[0])), ("  #%d" % r[0], "dim")])
         try:
-            dungeons = [(e["name"], e["name"]) for e in self.app.dungeons_tab.dungeon_list()]
+            dungeons = [(e["name"], e["name"]) for e in self.app.dungeons_tab.index.dungeon_list()]
         except Exception:
             errlog.note()
             dungeons = []

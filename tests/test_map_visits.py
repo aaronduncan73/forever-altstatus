@@ -161,27 +161,27 @@ FDJ.ORDER = { "Gloomy Cellar" }
     def open(self, ui, tab, name, floor=1, raid=False):
         tab.open_dungeon_named(name, raid)
         ui.app.root.update()
-        tab.dj_pages.select(tab.dj_map_page)
+        tab.dj_pages.select(tab.routes.dj_map_page)
         ui.app.root.update()
         self.floor(ui, tab, floor)
 
     def floor(self, ui, tab, number):
-        tab.dj_floor_pick.current(number - 1)
-        tab.draw_map()
+        tab.routes.dj_floor_pick.current(number - 1)
+        tab.routes.draw_map()
         ui.app.root.update()
 
     def variant(self, tab, label):
-        tab.variant_pick.set(label)
-        tab.choose_variant()
+        tab.routes.variant_pick.set(label)
+        tab.routes.choose_variant()
 
     def new_route(self, tab, name):
         with patch("tkinter.simpledialog.askstring", return_value=name):
-            tab.choose_variant(True)
+            tab.routes.choose_variant(True)
 
     def click(self, tab, x, y):
-        left, top = tab.map_state["box"].at(x, y)
-        tab.dj_edit.set(True)
-        tab.map_click(SimpleNamespace(x=round(left), y=round(top)))
+        left, top = tab.routes.map_state["box"].at(x, y)
+        tab.routes.dj_edit.set(True)
+        tab.routes.map_click(SimpleNamespace(x=round(left), y=round(top)))
 
     def deliver(self, item):
         work, done, visit = item
@@ -193,7 +193,7 @@ FDJ.ORDER = { "Gloomy Cellar" }
     def test_floors_routes_and_late_results(self):
         def check(ui, tab):
             self.open(ui, tab, CELLAR)
-            j = tab.the_journal()
+            j = tab.book.the_journal()
             late = self.queue[-1]
             self.floor(ui, tab, 2)
             self.assertFalse(late[2].active())
@@ -212,23 +212,23 @@ FDJ.ORDER = { "Gloomy Cellar" }
             self.new_route(tab, "Right")
             self.floor(ui, tab, 1)
             self.click(tab, .5, .5)
-            routes = dungeonshare.variants(tab.note_entry(CELLAR))
+            routes = dungeonshare.variants(tab.book.note_entry(CELLAR))
             self.assertEqual({k: sorted(v) for k, v in routes.items()}, {"Left": ["1", "2"], "Right": ["1"]})
-            self.assertIn("Personal: Left", tab.variant_pick.cget("values"))
+            self.assertIn("Personal: Left", tab.routes.variant_pick.cget("values"))
 
             # The picker already says floor 2 while floor 1 is still drawn.
-            tab.dj_floor_pick.current(1)
+            tab.routes.dj_floor_pick.current(1)
             self.click(tab, .9, .5)
-            tab.map_undo()
-            self.assertEqual(dungeonshare.variants(tab.note_entry(CELLAR)), routes)
-            tab.draw_map()
+            tab.routes.map_undo()
+            self.assertEqual(dungeonshare.variants(tab.book.note_entry(CELLAR)), routes)
+            tab.routes.draw_map()
 
-            suggested = next(v for v in tab.variant_pick.cget("values") if not v.startswith("Personal: "))
+            suggested = next(v for v in tab.routes.variant_pick.cget("values") if not v.startswith("Personal: "))
             self.variant(tab, suggested)
-            self.assertIsNone(tab.map_state["personal"])
+            self.assertIsNone(tab.routes.map_state["personal"])
             self.variant(tab, "Personal: Left")
-            self.assertEqual(sorted(tab.note_entry(CELLAR)["routes"]), ["1", "2"])
-            self.assertTrue(tab.flush_notes())
+            self.assertEqual(sorted(tab.book.note_entry(CELLAR)["routes"]), ["1", "2"])
+            self.assertTrue(tab.book.flush_notes())
 
         self.window(check)
         saved = journal.load_notes(self.home, strict=True)[CELLAR]
@@ -240,7 +240,7 @@ FDJ.ORDER = { "Gloomy Cellar" }
                 strategies.create(entry, title)
                 strategies.editable(entry).update(
                     general=text, bosses={"Chillhowl": {"summary": "Spread", "slots": {"Tank 1": "Face away"}}})
-            tab.apply_strategy(name, tab.note_entry(name)["active_strategy"], change)
+            tab.strategy.apply_strategy(name, tab.book.note_entry(name)["active_strategy"], change)
 
         def check(ui, tab):
             self.open(ui, tab, CELLAR)
@@ -250,15 +250,15 @@ FDJ.ORDER = { "Gloomy Cellar" }
             self.open(ui, tab, RAID, raid=True)
             self.assertFalse(left[2].active())
             make(tab, RAID, "Raid night", "Meet early")
-            entry = tab.note_entry(RAID)
+            entry = tab.book.note_entry(RAID)
             strategies.assign(entry, "2026-12-22", "Raid night", "Chillhowl", "Tank 1", "Ada")
-            tab.save_notes_soon()
+            tab.book.save_notes_soon()
             self.open(ui, tab, CELLAR)
-            self.assertEqual(tab.note_entry(CELLAR)["active_strategy"], "Fast")
-            self.assertEqual(strategies.active(CELLAR, tab.note_entry(CELLAR))["general"], "Skip the rats")
+            self.assertEqual(tab.book.note_entry(CELLAR)["active_strategy"], "Fast")
+            self.assertEqual(strategies.active(CELLAR, tab.book.note_entry(CELLAR))["general"], "Skip the rats")
             self.open(ui, tab, RAID, raid=True)
-            self.assertEqual(strategies.active(RAID, tab.note_entry(RAID))["general"], "Meet early")
-            self.assertTrue(tab.flush_notes())
+            self.assertEqual(strategies.active(RAID, tab.book.note_entry(RAID))["general"], "Meet early")
+            self.assertTrue(tab.book.flush_notes())
 
         self.window(check)
         saved = journal.load_notes(self.home, strict=True)
@@ -270,14 +270,14 @@ FDJ.ORDER = { "Gloomy Cellar" }
             self.open(ui, tab, CELLAR)
             self.new_route(tab, "Mine")
             self.click(tab, .3, .5)
-            self.assertTrue(tab.flush_notes())
-            floors = tab.the_journal().floors(CELLAR)
+            self.assertTrue(tab.book.flush_notes())
+            floors = tab.book.the_journal().floors(CELLAR)
             file = self.home / "friend.route.json"
             dungeonshare.write(file, dungeonshare.pack_route(
                 CELLAR, {"active_route": "Friend", "routes": {"1": [[.2, .5], [.6, .5]]}}, floors),
                 dungeonshare.validate_route)
             notes = self.home / journal.NOTES_FILE
-            before, memory = notes.read_bytes(), json.dumps(tab.notes(), sort_keys=True)
+            before, memory = notes.read_bytes(), json.dumps(tab.book.notes(), sort_keys=True)
             real, results = journal.save_notes, [OSError("locked"), None]
 
             def save_second_time(folder, data):
@@ -291,15 +291,15 @@ FDJ.ORDER = { "Gloomy Cellar" }
                 ask.askokcancel.return_value = True
                 ask.askretrycancel.return_value = False
                 with patch("safefile.os.replace", side_effect=OSError(28, "No space left on device")):
-                    tab.exchange_route(False)
+                    tab.routes.exchange_route(False)
                 self.assertIn("No space left", ask.askretrycancel.call_args.args[1])
                 ask.showerror.assert_not_called()
                 self.assertEqual(notes.read_bytes(), before)
-                self.assertEqual(json.dumps(tab.notes(), sort_keys=True), memory)
+                self.assertEqual(json.dumps(tab.book.notes(), sort_keys=True), memory)
 
                 ask.askretrycancel.return_value = True
                 with patch("journal.save_notes", side_effect=save_second_time):
-                    tab.exchange_route(False)
+                    tab.routes.exchange_route(False)
                 self.assertFalse(results)
                 saved = journal.load_notes(self.home, strict=True)[CELLAR]
                 self.assertEqual(sorted(dungeonshare.variants(saved)), ["Friend", "Mine"])
@@ -307,7 +307,7 @@ FDJ.ORDER = { "Gloomy Cellar" }
                 # An invalid file is a different problem, and retrying cannot help.
                 file.write_text("{}")
                 ask.reset_mock()
-                tab.exchange_route(False)
+                tab.routes.exchange_route(False)
                 ask.askretrycancel.assert_not_called()
                 ask.showerror.assert_called_once()
 
@@ -316,22 +316,22 @@ FDJ.ORDER = { "Gloomy Cellar" }
     def test_strategy_preview_survives_a_failed_write(self):
         def check(ui, tab):
             self.open(ui, tab, CELLAR)
-            tab.dj_pages.select(tab.strategy_page)
+            tab.dj_pages.select(tab.strategy.strategy_page)
             ui.app.root.update()
-            bar = tab.strategy_bar
+            bar = tab.strategy.strategy_bar
             doc = dungeonshare.validate({
                 "format": dungeonshare.FORMAT, "version": 2, "dungeon": CELLAR, "set": "Guild",
                 "notes": {"general": "Mind the cheese"}, "routes": {}})
-            bar.preview(doc, tab.strategy_floors(tab.picked_entry()))
+            bar.preview(doc, tab.routes.strategy_floors(tab.index.picked_entry()))
             accept = next(b for row in bar.panel.winfo_children() for b in row.winfo_children()
                           if b.winfo_class() == "TButton" and b.cget("text") == "Import")
             with patch("journal.save_notes", side_effect=OSError(28, "No space left on device")):
                 accept.invoke()
-            self.assertNotIn("Guild", tab.note_entry(CELLAR)["strategies"])
+            self.assertNotIn("Guild", tab.book.note_entry(CELLAR)["strategies"])
             self.assertIn("Nothing was changed", bar.error.cget("text"))
             self.assertTrue(accept.winfo_exists())
             accept.invoke()
-            self.assertEqual(tab.note_entry(CELLAR)["active_strategy"], "Guild")
+            self.assertEqual(tab.book.note_entry(CELLAR)["active_strategy"], "Guild")
             self.assertFalse(bar.panel.winfo_children())
 
         self.window(check)

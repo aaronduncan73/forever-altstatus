@@ -102,8 +102,8 @@ def points(doc):
 
 
 def selected(tab, name):
-    reader = tab.the_journal()
-    if reader and tab.map_state.get("personal") == (name, reader.source(name), None):
+    reader = tab.book.the_journal()
+    if reader and tab.routes.map_state.get("personal") == (name, reader.source(name), None):
         return match(reader, name)[0]
     return None
 

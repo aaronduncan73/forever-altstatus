@@ -1,18 +1,47 @@
-"""Dungeon quests for the DungeonTab controller."""
+"""A dungeon's quests, and what to do before going in."""
 import errlog
 import questiedb
 from questheadway import Progress
 from forever_altstatus.quests import eligibility
 from collections import defaultdict
 from functools import partial
+from tkinter import ttk
+import theme
+
+QUEST_NOTE = "Quest data unavailable · quest rewards and quest guidance are hidden."
 
 
 class DungeonQuests:
-    """DungeonTab operations on the same window-owned state."""
+    """The Preparation and Quests pages."""
+
+    def __init__(self, tab):
+        self.tab, self.app = tab, tab.app
+        self.dj_quest_rows = {}
+
+    def build(self):
+        self.prep_box, self.prep_text = self.tab.dj_text(self.tab.dj_pages)
+        self.tab.dj_pages.add(self.prep_box, text="Preparation")
+        self.prep_box.bind("<Map>", lambda _: self.show_preparation(self.tab.index.picked_entry()))
+        self.dj_quest_page = ttk.Frame(self.tab.dj_pages)
+        self.tab.dj_pages.add(self.dj_quest_page, text="Quests")
+        dj_quest_split = ttk.PanedWindow(self.dj_quest_page, orient="vertical")
+        dj_quest_split.pack(fill="both", expand=True)
+        self.dj_quest_tab = self.app.layout.Table("Dungeon quests", ("Quest", "Level", "Side", "Status"),
+                             (230, 55, 70, 220), {"Level"}, parent=dj_quest_split,
+                             stretch=("Quest", "Status"))
+        self.dj_quest_tab.full_names(self.app.tooltip)
+        self.dj_quest_tab.footer.pack_forget()
+        dj_quest_split.add(self.dj_quest_tab.frame, weight=2)
+        dj_quest_box, self.dj_quest_text = self.tab.dj_text(dj_quest_split)
+        dj_quest_split.add(dj_quest_box, weight=3)
+        self.app.layout.remember_split("dungeon quests", dj_quest_split)
+        self.dj_quest_tab.tree.tag_configure("gain", foreground=theme.GOOD)
+        self.dj_quest_tab.tree.tag_configure("dim", foreground=theme.DIM)
+        self.tab.dj_clicks.append((self.dj_quest_tab, self.dj_quest_picked))
 
     # ---- Quests -----------------------------------------------------------------
     def show_preparation(self, e):
-        people = self.dj_people()
+        people = self.tab.index.dj_people()
         if not e or not people:
             self.app.panel.rich_text(self.prep_text, [("Choose an instance and a character.", "dim")])
             return
@@ -34,8 +63,8 @@ class DungeonQuests:
         parts = [(f"{e['name']} · {who}\n", "head")]
         if not build:
             parts.append(("Choose a different character in the list on the left.\n", "dim"))
-        if not row or zx is None or plan is None or not self.can_enter(e, who):
-            parts.append(("This faction cannot enter." if not self.can_enter(e, who) else
+        if not row or zx is None or plan is None or not self.tab.index.can_enter(e, who):
+            parts.append(("This faction cannot enter." if not self.tab.index.can_enter(e, who) else
                           "Preparation needs a character and quest data.", "bad"))
             self.app.panel.rich_text(text, parts)
             return
@@ -120,7 +149,7 @@ class DungeonQuests:
             return "done", 5, "dim"
         if q["id"] in (self.app.quest_logs.get(who) or ()):
             return "in the log, " + self._headway(q["id"], who), 0, "gain"
-        side = "H" if self.faction_of(who) == "H" else "A"
+        side = "H" if self.tab.index.faction_of(who) == "H" else "A"
         if q["faction"] in ("Alliance", "Horde") and q["faction"][0] != side:
             return None
         if q["classes"] and row.get("class") not in q["classes"]:
@@ -133,7 +162,7 @@ class DungeonQuests:
             return "unavailable", 4, "dim"
         if not plan or who not in plan.completed:
             return "history unknown", 2, "dim"
-        j = self.the_journal()
+        j = self.tab.book.the_journal()
         lead = j.lead_in(q["id"]) if j else []
         if info:
             fits = zx.applies(row.get("class"), row.get("race"))(q["id"], info)
@@ -169,8 +198,6 @@ class DungeonQuests:
             return prefix + first + (" +%d" % (len(ids)-1) if len(ids)>1 else ""), 2, "dim"
         return info.get("gate") or "unavailable", 2, "dim"
 
-    QUEST_NOTE = "Quest data unavailable · quest rewards and quest guidance are hidden."
-
     def quests_of(self, e, who=None):
         """[{id, name, level, requires, faction, ...}]: the journal's quests,
         or the quest data's dungeon quests without it."""
@@ -182,7 +209,7 @@ class DungeonQuests:
         if zx is None:
             return []
         out, seen = [], set()
-        for w in ([who] if who else self.dj_people()):
+        for w in ([who] if who else self.tab.index.dj_people()):
             row = self.app.by_name[w]
             plan = self.app.gear_tab.planner.get("obj")
             try:
@@ -210,9 +237,9 @@ class DungeonQuests:
         self.dj_quest_tab.clear()
         self.dj_quest_rows.clear()
         if self.app.gear_tab.planner.get("obj") is None:
-            self.app.panel.rich_text(self.dj_quest_text, [(self.QUEST_NOTE, "dim")])
+            self.app.panel.rich_text(self.dj_quest_text, [(QUEST_NOTE, "dim")])
             return
-        people = self.dj_people()
+        people = self.tab.index.dj_people()
         keep = None
         for q in self.quests_of(e):
             states = [(w, self.quest_state(q, w)) for w in people]
@@ -236,7 +263,7 @@ class DungeonQuests:
                                     "Side": side, "Status": (best, status)},
                                    tags=(style,))
             self.dj_quest_rows[iid] = q
-            if q["id"] == self.dungeon_state["quest"]:
+            if q["id"] == self.tab.dungeon_state["quest"]:
                 keep = iid
         if not self.dj_quest_tab.last_sort:
             self.dj_quest_tab.sort("Level", toggle=False)
@@ -257,8 +284,8 @@ class DungeonQuests:
         return next((n for n, k in enumerate(order) if text.startswith(k)), 9)
 
     def show_dj_quest(self, q):
-        self.dungeon_state["quest"] = q["id"]
-        e = self.picked_entry()
+        self.tab.dungeon_state["quest"] = q["id"]
+        e = self.tab.index.picked_entry()
         parts = [(q["name"], "head", ("quest", q["id"])), ("\n", "")]
         bits = []
         if q["level"]:
@@ -273,7 +300,7 @@ class DungeonQuests:
             parts.append((", ".join(bits) + "\n", "dim"))
         zx = self.app.zones_tab.quest_zone_xp()
         info = (zx.info(q["id"]) or {}) if zx else {}
-        j, origin = self.the_journal(), questiedb.source(zx.db if zx else None)
+        j, origin = self.tab.book.the_journal(), questiedb.source(zx.db if zx else None)
         lead = j.lead_in(q["id"]) if j else []
         if lead or info.get("pre_all") or info.get("pre_any"):
             heading = ("Requires all · " + origin if info.get("pre_all") else
@@ -289,7 +316,7 @@ class DungeonQuests:
         self._quest_places(q, parts, zx)
         self._quest_rewards(q, parts, e)
 
-        people = self.dj_people()
+        people = self.tab.index.dj_people()
         for w in people:
             s = self.quest_state(q, w)
             if s:
@@ -336,7 +363,7 @@ class DungeonQuests:
         parts = []
         for role, key, note in (("start", "starts", "start"), ("end", "ends", "hand in")):
             for person in details.get(key, ())[:2]:
-                link = self.app.panel.person_link(zx, person, self.dj_people()[0] if self.dj_people() else None, role)
+                link = self.app.panel.person_link(zx, person, self.tab.index.dj_people()[0] if self.tab.index.dj_people() else None, role)
                 if link:
                     parts += [(", " if parts else "On the map: ", "" if parts else "sub"),
                               (person[2], "", link), (" (%s)" % note, "dim")]
@@ -355,15 +382,15 @@ class DungeonQuests:
                 parts.append(("   ", ""))
                 origin = "Quest: %s" % q["name"]
                 parts.append((r["name"] or self.app.panel.item_name(r["id"]), "",
-                              ("call", lambda i=r["id"], o=origin: self.open_dj_item(e, i, o))))
-                gains = self.gains_for(e, r["id"]) if e else []
+                              ("call", lambda i=r["id"], o=origin: self.tab.loot.open_dj_item(e, i, o))))
+                gains = self.tab.loot.gains_for(e, r["id"]) if e else []
                 if gains:
                     parts.append(("  upgrade for ", "gain"))
                     for n, (w, g) in enumerate(gains):
                         parts.append((", " if n else "", "gain"))
                         parts.append(("%s +%.1f" % (w, g), "",
                                       ("call", lambda i=r["id"], o=origin, w=w:
-                                       self.open_dj_item(e, i, o, w))))
+                                       self.tab.loot.open_dj_item(e, i, o, w))))
                 parts.append(("\n", ""))
         elif q["rewards"]:
             parts.append(("\nRewards: %s\n" % q["rewards"].replace("\n", ", "), "dim"))

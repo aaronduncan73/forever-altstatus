@@ -21,8 +21,8 @@ class WorldView:
         self.who = who
         import worldmap
         self.atlas = worldmap
-        self.players = [self.tab.app.dungeons_tab.EVERYONE] + self.tab.app.who.visible()
-        self.who = self.who if self.who in self.players else self.tab.app.dungeons_tab.EVERYONE
+        self.players = [self.tab.app.dungeons_tab.index.EVERYONE] + self.tab.app.who.visible()
+        self.who = self.who if self.who in self.players else self.tab.app.dungeons_tab.index.EVERYONE
         title = self.atlas.NAMES.get(self.continent, "World map")
         self.stack = self.tab.app.panel.nav["stack"]
         if self.stack and self.stack[-1][0][:2] == ("world", self.continent):

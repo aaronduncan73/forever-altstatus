@@ -21,9 +21,9 @@ def upgrade(item, slot, slot_id, gain, source):
 class NameTests(unittest.TestCase):
     def links(self, *entries):
         tab = Mock()
-        tab.dungeon_list.return_value = [e for e in entries if not e.get("raid")]
-        tab.raid_list.return_value = [e for e in entries if e.get("raid")]
-        tab.bosses_of.side_effect = lambda e: [{"name": b} for b in e.get("bosses", ())]
+        tab.index.dungeon_list.return_value = [e for e in entries if not e.get("raid")]
+        tab.index.raid_list.return_value = [e for e in entries if e.get("raid")]
+        tab.loot.bosses_of.side_effect = lambda e: [{"name": b} for b in e.get("bosses", ())]
         return TabLinks(Mock(), Mock(), Mock(), tab, Mock())
 
     def test_a_boss_picks_the_wing(self):
@@ -44,10 +44,10 @@ class NameTests(unittest.TestCase):
     def test_the_list_is_read_again_when_its_data_changes(self):
         links = self.links({"name": CELLAR})
         links.find(CELLAR), links.find(CELLAR)
-        self.assertEqual(links.dungeons.dungeon_list.call_count, 1)
-        links.dungeons.loot_plan.return_value = object()
+        self.assertEqual(links.dungeons.index.dungeon_list.call_count, 1)
+        links.dungeons.loot.loot_plan.return_value = object()
         links.find(CELLAR)
-        self.assertEqual(links.dungeons.dungeon_list.call_count, 2)
+        self.assertEqual(links.dungeons.index.dungeon_list.call_count, 2)
 
     def test_entrance_under_the_pointer(self):
         image = SimpleNamespace(info={"instances": [(50, 50, CELLAR, False), (56, 50, RAID, True)]})
@@ -100,25 +100,25 @@ class LinkWindow(InstanceWindow):
 
     def test_upgrade_opens_the_boss_and_back_restores_the_panel(self):
         def check(ui, tab):
-            tab.dungeon_only.set(True)
-            tab.dj_search.set("nothing like it")
+            tab.index.dungeon_only.set(True)
+            tab.index.dj_search.set("nothing like it")
             iid = next(i for i, d in ui.equipment.upgrade_details.items() if d[0]["item"] == 2042)
             ui.equipment.open_upgrade(iid)
             before = ui.details.drawer_text.get("1.0", "end")
             self.follow(ui, "Rat King")
             self.assertEqual(self.tab(ui), "Dungeons")
             self.assertEqual((tab.dungeon_state["picked"], tab.dungeon_state["boss"]), (CELLAR, "Rat King"))
-            self.assertEqual(tab.dj_pages.select(), str(tab.dj_boss_page))
-            self.assertEqual(tab.dj_who.get(), "Ada")
+            self.assertEqual(tab.dj_pages.select(), str(tab.loot.dj_boss_page))
+            self.assertEqual(tab.index.dj_who.get(), "Ada")
             self.assertFalse(ui.app.panel.nav["open"])
-            self.assertEqual((tab.dj_search.get(), tab.dungeon_only.get()), ("nothing like it", True))
+            self.assertEqual((tab.index.dj_search.get(), tab.index.dungeon_only.get()), ("nothing like it", True))
             self.assertEqual(ui.details.alert_back.cget("text"), "‹  Back to Equipment")
             self.back(ui)
             self.assertEqual(self.tab(ui), "Equipment")
             self.assertEqual(ui.details.drawer_text.get("1.0", "end"), before)
             self.assertFalse(ui.details.alert_back.winfo_manager())
-            tab.dj_search.set("still nothing")          # a filter you change applies to the linked dungeon too
-            self.assertFalse(tab.dungeon_rows)
+            tab.index.dj_search.set("still nothing")          # a filter you change applies to the linked dungeon too
+            self.assertFalse(tab.index.dungeon_rows)
         self.linked(check)
 
     def test_where_to_go(self):
@@ -127,7 +127,7 @@ class LinkWindow(InstanceWindow):
             ui.equipment.open_place_row(places[CELLAR])
             self.assertEqual(self.tab(ui), "Equipment")     # one click keeps the list
             self.follow(ui, CELLAR)
-            self.assertEqual((self.tab(ui), tab.dj_pages.select()), ("Dungeons", str(tab.dj_up.frame)))
+            self.assertEqual((self.tab(ui), tab.dj_pages.select()), ("Dungeons", str(tab.loot.dj_up.frame)))
             self.back(ui)
             self.double_click(ui, places[CELLAR])
             self.assertEqual(self.tab(ui), "Dungeons")
@@ -162,7 +162,7 @@ class LinkWindow(InstanceWindow):
             self.back(ui)
             self.assertEqual((self.tab(ui), tab.dungeon_state["picked"], tab.dungeon_state["boss"]),
                              ("Dungeons", CELLAR, "Rat King"))
-            self.assertEqual(tab.dj_pages.select(), str(tab.dj_boss_page))
+            self.assertEqual(tab.dj_pages.select(), str(tab.loot.dj_boss_page))
             self.back(ui)
             self.assertEqual(self.tab(ui), "Equipment")
         self.linked(check)
@@ -190,7 +190,7 @@ class LinkWindow(InstanceWindow):
             app.zones_tab.open_outdoor(zone="Dustwallow Marsh", who="Ada")
             canvas = self.map_shown(ui)
             tab.dungeon_state["dirty"] = True
-            with patch.object(tab, "raid_list", return_value=[{**self.raid(tab), "name": "Onyxia's Lair"}]):
+            with patch.object(tab.index, "raid_list", return_value=[{**self.raid(tab), "name": "Onyxia's Lair"}]):
                 x, y = next((a, b) for a, b, name, _ in self.image["instances"] if name == "Onyxia's Lair")
                 canvas.event_generate("<Button-1>", x=x, y=y)
                 app.root.update()
@@ -214,7 +214,7 @@ class LinkWindow(InstanceWindow):
             self.linked(check)
 
     def raid(self, tab):
-        return next(e for e in tab.raid_list() if e["name"] == RAID)
+        return next(e for e in tab.index.raid_list() if e["name"] == RAID)
 
     def map_shown(self, ui):
         """Wait for the zone's data and its picture."""
@@ -250,18 +250,18 @@ class UpgradeClickTests(LinkWindow):
             app.equipment["Ada"] = {"slots": {1: dict(item_id=5002, name="Cap", quality=1, enchant=None)}}
             app.links.open_dungeon(CELLAR, who="Ada", page="upgrades")
             end = time.monotonic() + 20
-            while d.checking(CELLAR) and time.monotonic() < end:      # its own answer: nothing here
+            while d.loot.checking(CELLAR) and time.monotonic() < end:      # its own answer: nothing here
                 app.root.update()
-            d.dj_scored[CELLAR] = {"Ada": {5001: {1: upgrade(5001, "Head", 1, 12.0, DROP)}}}
-            d.dj_fits[CELLAR] = {"Ada": {5001: 12.0}}
+            d.loot.dj_scored[CELLAR] = {"Ada": {5001: {1: upgrade(5001, "Head", 1, 12.0, DROP)}}}
+            d.loot.dj_fits[CELLAR] = {"Ada": {5001: 12.0}}
             d.dungeon_state["dirty"] = True
-            d.fill_dungeons(True, requested=CELLAR)
+            d.index.fill_dungeons(True, requested=CELLAR)
             app.root.update()
             app.panel.close_drawer()
             app.gear_tab.art["cache"] = {
                 "5001": {"name": "Hood", "quality": 2, "lines": ["Hood", "Head", "Durability 30 / 30Sell Price: 1 64"]},
                 "5002": {"name": "Cap", "quality": 1, "lines": ["Cap", "Sell Price: 2 3 4Dropped by a rat"]}}
-            self.click(ui, d.dj_up, d.dj_up.tree.get_children()[0])
+            self.click(ui, d.loot.dj_up, d.loot.dj_up.tree.get_children()[0])
             self.assertTrue(app.panel.nav["open"])
             shown = ui.details.drawer_text.get("1.0", "end")
             for words in ("Sell price: 1s 64c", "Worn now", "Dropped by a rat", "Comparison"):

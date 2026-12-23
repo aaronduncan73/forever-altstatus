@@ -89,7 +89,7 @@ class GearComparison:
             checked = [key for key in self.planner["results"] if key[0] == who]
             for key in checked:
                 del self.planner["results"][key]
-            self.app.dungeons_tab.sync_dungeon_scores()
+            self.app.dungeons_tab.loot.sync_dungeon_scores()
             self.app.panel.close_drawer()
             if self.picked_character() == who:
                 self.show_character(who)

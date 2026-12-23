@@ -108,14 +108,14 @@ class Screens(unittest.TestCase):
             tab = self.ui.dungeons
             for page in ("quests", "loot", "upgrades"):
                 self.app.links.open_dungeon(CAVE, who="Ada", page=page)
-                self.wait(lambda: not tab.checking(CAVE), "upgrades")
+                self.wait(lambda: not tab.loot.checking(CAVE), "upgrades")
                 self.hand.settle(.1)
             self.app.links.open_dungeon(CAVE, who="Ada", page="quests")
-            quests = [q["name"] for q in tab.quests_of(next(e for e in tab.dungeon_list() if e["name"] == CAVE))]
+            quests = [q["name"] for q in tab.quests.quests_of(next(e for e in tab.index.dungeon_list() if e["name"] == CAVE))]
             self.assertIn("A Full Larder", quests)
-            for which, _row in enumerate(tab.dj_quest_tab.tree.get_children()):
-                self.hand.row(tab.dj_quest_tab.tree, which)
-            shown = tab.dj_quest_text.get("1.0", "end")
+            for which, _row in enumerate(tab.quests.dj_quest_tab.tree.get_children()):
+                self.hand.row(tab.quests.dj_quest_tab.tree, which)
+            shown = tab.quests.dj_quest_text.get("1.0", "end")
             for words in ("A Full Larder", "Find the cheese.", "Damp Pantry Hood"):
                 self.assertIn(words, shown)
         self.open(check)

@@ -111,7 +111,7 @@ class LegacyTab:
         except (OSError, ValueError):
             self.legacy_page.info.configure(text="Legacy catalogue unavailable. Restore data/legacy and refresh.")
             return
-        dungeons = self.app.dungeons_tab.dungeon_list()
+        dungeons = self.app.dungeons_tab.index.dungeon_list()
         instances = {e["name"]: False for e in dungeons}
         instances.update({r[0]: True for r in instanceref.RAIDS.values()})
         account = self.legacy_account.get()

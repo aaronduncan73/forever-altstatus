@@ -84,7 +84,7 @@ class ZoneMaps:
                 return om.find(row["zone"]) or om.find(row.get("parent_zone") or row.get("bind"))
 
             def entrance(instance):
-                doors = outdoor.entrances(self.app.dungeons_tab.the_journal(), addons, instance)
+                doors = outdoor.entrances(self.app.dungeons_tab.book.the_journal(), addons, instance)
                 if doors:
                     mid, (x, y, _), _source = doors[0]
                     return travel.to_world(mid, x, y)
@@ -137,7 +137,7 @@ class ZoneMaps:
             value = options[key].get()
             maplayers.set_layer(self.app.settings, kind, key, value)
             if kind == "instance" and key == "route" and not value:
-                self.app.dungeons_tab.stop_route_edit()
+                self.app.dungeons_tab.routes.stop_route_edit()
             self.app.saving.persist_settings()
             redraw()
 
@@ -195,7 +195,7 @@ class ZoneMaps:
     def set_map_prefer(self, value):
         self.app.settings["map_prefer"] = value
         self.app.saving.persist_settings()
-        self.app.dungeons_tab.reset_floor_source()
+        self.app.dungeons_tab.routes.reset_floor_source()
 
     def terrain_ready(self, addons):
         import outdoor

@@ -156,7 +156,7 @@ class Commands(unittest.TestCase):
         entry = ui.search.search_entry
         entry.insert(0, "Barrow Deeps")
         entry.focus_force()
-        with patch.object(app.panel, "rich_text") as output, patch.object(app.dungeons_tab, "dungeon_list", return_value=[]):
+        with patch.object(app.panel, "rich_text") as output, patch.object(app.dungeons_tab.index, "dungeon_list", return_value=[]):
             entry.event_generate("<Return>")
             root.update()
             parts = output.call_args.args[1]
@@ -167,7 +167,7 @@ class Commands(unittest.TestCase):
             if part[0] == "Barrow Deeps":
                 links[section] = part[2][1]
         self.assertEqual(set(links), {"Commands", "Dungeons"})
-        table = tab.dungeon_tab
+        table = tab.index.dungeon_tab
         for invoke in links.values():
             commands.run("tab:Dungeons")
             root.update()
@@ -175,12 +175,12 @@ class Commands(unittest.TestCase):
             invoke()
             root.update()
             self.assertEqual(ui.notebook.select(), str(tab.raid_frame))
-            self.assertEqual(tab.picked_entry()["name"], "Barrow Deeps")
+            self.assertEqual(tab.index.picked_entry()["name"], "Barrow Deeps")
             table.sort("Dungeon")
             self.assertEqual(table.tree.heading("Dungeon", "text").split()[0], "Raid")
         commands.run("preparation")
         root.update()
-        self.assertEqual(tab.dj_pages.select(), str(tab.prep_box))
+        self.assertEqual(tab.dj_pages.select(), str(tab.quests.prep_box))
         with patch.object(app, "say") as status, patch("mapview.LargeMap") as view:
             commands.run("large-map")
             root.update()
@@ -191,7 +191,7 @@ class Commands(unittest.TestCase):
         self.check_large_map(root, tab, commands)
 
     def check_large_map(self, root, tab, commands):
-        canvas = tab.dj_map
+        canvas = tab.routes.dj_map
 
         def paint():
             canvas.floor_box = (0, 0, 50, 50)
@@ -199,10 +199,10 @@ class Commands(unittest.TestCase):
             canvas.floor_title = "Barrow Deeps"
             canvas.coords_label.button.state(["!disabled"])
 
-        with patch.object(tab, "draw_map", paint), patch("mapview.floor_scene"), patch("mapview.LargeMap") as view:
+        with patch.object(tab.routes, "draw_map", paint), patch("mapview.floor_scene"), patch("mapview.LargeMap") as view:
             commands.run("large-map")
             root.update()
-            self.assertEqual(tab.dj_pages.select(), str(tab.dj_map_page))
+            self.assertEqual(tab.dj_pages.select(), str(tab.routes.dj_map_page))
             view.assert_called_once()
             self.assertEqual(view.call_args.args[1], "Barrow Deeps")
 

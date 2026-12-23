@@ -24,9 +24,9 @@ class Topic:
 def _instances(kind):
     """The pages Dungeons and Raids share. `kind` is dungeon or raid."""
     first = "Readiness" if kind == "raid" else "Overview"
-    choose = ("Choose a " + kind, "show", "dungeons.dungeon_tab.tree",
+    choose = ("Choose a " + kind, "show", "dungeons.index.dungeon_tab.tree",
               "The list is on the left. Its colours show whether the character is in range.")
-    who = ("Choose who it is for", "show", "dungeons.dj_roster",
+    who = ("Choose who it is for", "show", "dungeons.index.dj_roster",
            "Pick one character, or Everyone shown to compare them all.")
     entrance = ("Find the way there", "call", "dungeons.open_entrance",
                 "Opens the entrance map, with directions for the selected character.")
@@ -39,19 +39,19 @@ def _instances(kind):
                 ("Get ready to go", "page", "Preparation", "What to finish or bring before you set off."))),
         "Upgrades": Topic(
             "Everything in this %s that would be an upgrade, for one character or for everyone shown." % kind, (
-                ("Look at an upgrade", "show", "dungeons.dj_up.tree", "Click a row for the item's details."),
+                ("Look at an upgrade", "show", "dungeons.loot.dj_up.tree", "Click a row for the item's details."),
                 who,
                 ("See which boss drops it", "page", "Loot", "The same items, listed by boss."))),
         "Strategy": Topic(
             "Notes for the run and for each boss. The Default set is ready to read. Your own sets can be changed.", (
-                ("Read the run notes", "show", "dungeons.run_notes.notes_button", "The way through and the trash."),
-                ("Choose a set of notes", "show", "dungeons.strategy_bar.pick", "Switch between Default and your own."),
+                ("Read the run notes", "show", "dungeons.strategy.run_notes.notes_button", "The way through and the trash."),
+                ("Choose a set of notes", "show", "dungeons.strategy.strategy_bar.pick", "Switch between Default and your own."),
                 ("Share your notes and route", "show", "dungeons.export_button", "Import, beside it, brings someone else's in."),
                 ("See the floor map", "page", "Map", "The route is changed there."))),
         "Loot": Topic(
             "Each boss in order, what it drops, and who each drop would be an upgrade for.", (
-                ("Choose a boss", "show", "dungeons.dj_boss_tab.tree", "Its drops are listed beside it."),
-                ("Look at a drop", "show", "dungeons.dj_loot_tab.tree", "Click one for its details and who can use it."),
+                ("Choose a boss", "show", "dungeons.loot.dj_boss_tab.tree", "Its drops are listed beside it."),
+                ("Look at a drop", "show", "dungeons.loot.dj_loot_tab.tree", "Click one for its details and who can use it."),
                 ("Plan for these bosses", "page", "Strategy", "Notes and roles for the same bosses."))),
         "Preparation": Topic(
             "What to finish, collect or bring before this %s." % kind, (
@@ -60,16 +60,16 @@ def _instances(kind):
                 entrance)),
         "Quests": Topic(
             "This %s's quests: where each starts and ends, and how far the character is." % kind, (
-                ("Look at a quest", "show", "dungeons.dj_quest_tab.tree", "Click one for its steps, rewards and progress."),
+                ("Look at a quest", "show", "dungeons.quests.dj_quest_tab.tree", "Click one for its steps, rewards and progress."),
                 who, entrance)),
         "Map": Topic(
             "The map of each floor, with the entrance in green, numbered bosses in red and a suggested route.", (
                 ("Make the map bigger", "do", "large-map", "Fills the window, to zoom and drag."),
-                ("Change floor", "show", "dungeons.dj_floor_pick", "For a %s with more than one floor." % kind),
-                ("Draw your own route", "show", "dungeons.new_route",
+                ("Change floor", "show", "dungeons.routes.dj_floor_pick", "For a %s with more than one floor." % kind),
+                ("Draw your own route", "show", "dungeons.routes.new_route",
                  "Name it, tick Draw my own route, then click the map to add stops."),
-                ("Switch to another route", "show", "dungeons.variant_pick", "Default is the suggested one."),
-                ("Change the style of map", "show", "dungeons.map_source_pick", "The game's own map, the Journal's or the Atlas."),
+                ("Switch to another route", "show", "dungeons.routes.variant_pick", "Default is the suggested one."),
+                ("Change the style of map", "show", "dungeons.routes.map_source_pick", "The game's own map, the Journal's or the Atlas."),
                 ("Find the way there", "call", "dungeons.open_entrance", "This one shows the outdoor way in, not the floors."))),
     }
 
