@@ -147,7 +147,9 @@ class LinkWindow(InstanceWindow):
         tree.see(iid)
         ui.app.root.update()
         x, y, _, height = tree.bbox(iid)
-        for at in (100, 200):
+        # Well after the last one: in a low window both rows can scroll to the same spot, and quick clicks there add up.
+        self.clock = getattr(self, "clock", 0) + 5000
+        for at in (self.clock, self.clock + 100):
             for event in ("<ButtonPress-1>", "<ButtonRelease-1>"):
                 tree.event_generate(event, x=x + 5, y=y + height // 2, time=at)
         ui.app.root.update()
