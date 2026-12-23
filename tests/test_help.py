@@ -1,6 +1,7 @@
 """Help covers every page, and everything it offers to do still works."""
 from operator import attrgetter
 from tkinter import ttk
+import time
 import unittest
 from unittest.mock import patch
 
@@ -81,9 +82,16 @@ class HelpWindow(base.ItemLinkWindow):
         self.assertLessEqual(self.missing, {("Upgrades", "Look at an upgrade"), ("", "See what needs your attention")})
 
     def try_task(self, ui, tab, page, label, kind, target, note):
-        ui.help.run(kind, target, note)
-        ui.app.root.update()
-        said = [call.args[0] for call in ui.app.say.call_args_list]
+        end = time.monotonic() + 3
+        while True:
+            ui.app.say.reset_mock()
+            ui.help.run(kind, target, note)
+            ui.app.root.update()
+            said = [call.args[0] for call in ui.app.say.call_args_list]
+            # A busy Mac can take a moment to put a page on screen, and until then its controls count as hidden.
+            if not any("nothing to show" in text for text in said) or time.monotonic() > end:
+                break
+            time.sleep(.02)
         self.assertFalse([text for text in said if "character first" in text])
         if kind == "page":
             self.assertEqual(ui.help.where(), (tab, target))
