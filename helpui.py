@@ -5,6 +5,7 @@ import background
 import companion
 import datetime as dt
 import errlog
+import folders
 import json
 import network
 import os
@@ -180,7 +181,9 @@ class HelpMenu:
                    ("Not now", self.hide_update_bar), ("Skip this version", skip)]
         hint = None
         if not one_step:
-            hint = ("Run ForeverAltStatus-Setup.exe from the page, or unzip the portable zip over "
+            hint = ("Open ForeverAltStatus-Mac.dmg from the page, then drag the app over the old one in Applications."
+                    if folders.MAC_APP else
+                    "Run ForeverAltStatus-Setup.exe from the page, or unzip the portable zip over "
                     "this folder (your settings stay)." if getattr(sys, "frozen", False) else
                     "On the page: Code > Download ZIP, then copy the files over these.")
         link = ("What's new", self.open_download_page) if self.update["page"] else None

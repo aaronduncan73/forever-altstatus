@@ -4,6 +4,7 @@ game-style tooltip, and a small "?" help button."""
 import tkinter as tk
 from tkinter import ttk
 
+import macos
 import theme
 
 
@@ -188,7 +189,8 @@ class Table:
         self.tree.tag_configure("hover", background=theme.HOVER)
         self.tree.tag_configure("dim", foreground=theme.DIM)
         self.tree.bind("<Motion>", self._on_motion, add="+")
-        self.tree.bind("<Control-c>", lambda e: self.copy_selected(), add="+")
+        for key in macos.keys(("<Control-c>",)):
+            self.tree.bind(key, lambda e: self.copy_selected(), add="+")
         self.tree.bind("<Leave>", self._on_leave, add="+")
         self.tree.bind("<Map>", lambda _e: self.unshared and self.share(), add="+")
 
@@ -540,6 +542,7 @@ class Tooltip:
             return
         window = tk.Toplevel(self.root)
         window.overrideredirect(True)
+        macos.tooltip(window)
         window.attributes("-topmost", True)
         panel = tk.Frame(window, bg=theme.TIP_BG, highlightbackground=theme.BORDER,
                          highlightthickness=1)

@@ -16,6 +16,7 @@ other name standing for a value is taken as nil.
 Notes the user writes (boss and trash strategies, a route of their own)
 live in dungeon-notes.json beside this program: load_notes / save_notes.
 """
+import folders
 import safefile
 import heapq
 import json
@@ -44,10 +45,7 @@ def own_picture(folder, name):
 
 def _atlas_dir():
     """data/atlasmaps beside the program (beside the .exe when built)."""
-    import sys
-    here = os.path.dirname(os.path.abspath(
-        sys.executable if getattr(sys, "frozen", False) else __file__))
-    return os.path.join(here, "data", "atlasmaps")
+    return os.path.join(folders.PROGRAM, "data", "atlasmaps")
 
 
 ATLAS = _atlas_dir()

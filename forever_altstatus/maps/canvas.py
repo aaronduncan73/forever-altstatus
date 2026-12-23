@@ -4,8 +4,8 @@ import math
 
 def font(size, bold=False):
     from PIL import ImageFont
-    names = (("segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf") if bold
-             else ("segoeui.ttf", "arial.ttf", "DejaVuSans.ttf"))
+    names = (("segoeuib.ttf", "arialbd.ttf", "Arial Bold.ttf", "DejaVuSans-Bold.ttf") if bold
+             else ("segoeui.ttf", "arial.ttf", "Arial.ttf", "DejaVuSans.ttf"))
     for name in names:
         try:
             return ImageFont.truetype(name, size)

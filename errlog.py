@@ -11,10 +11,8 @@ import os
 import sys
 import traceback
 
-if getattr(sys, "frozen", False):             # the PyInstaller .exe
-    HERE = os.path.dirname(os.path.abspath(sys.executable))
-else:
-    HERE = os.path.dirname(os.path.abspath(__file__))
+from folders import HERE
+
 LOG_FILE = os.path.join(HERE, "altstatus-error.log")
 LIMIT = 200 * 1024
 _seen = set()

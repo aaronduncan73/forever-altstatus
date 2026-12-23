@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 
 
@@ -50,16 +51,26 @@ def check_prices(cli, sv, env):
     print("Frozen prices passed: ask 12, holdings 336, second realm 196")
 
 
-def check(root, build):
-    sv = sample(root)
+def install(root, build):
+    """Copy the program. -> its settings folder, both programs, and what to add to the environment."""
+    if sys.platform == "darwin":
+        bundle = shutil.copytree(build.with_suffix(".app"), root / "Forever Alt Status.app", symlinks=True)
+        app = root / "Library/Application Support/Forever Alt Status"
+        app.mkdir(parents=True)
+        programs = bundle / "Contents/MacOS"
+        return app, programs / "altstatus-cmdline", programs / "Forever Alt Status", {"HOME": str(root)}
     app = root / "app"
     shutil.copytree(build / "_internal", app / "_internal")
-    cli = shutil.copy2(build / "altstatus-cmdline.exe", app)
-    gui = shutil.copy2(build / "Forever Alt Status.exe", app)
+    return app, shutil.copy2(build / "altstatus-cmdline.exe", app), shutil.copy2(build / "Forever Alt Status.exe", app), {}
+
+
+def check(root, build):
+    sv = sample(root)
+    app, cli, gui, home = install(root, build)
     opts = dict(auto_download=False, portraits=False, setup_shown=True,
                 check_updates_on_start=False, auto_refresh=False)
     (app / "altstatus-settings.json").write_text(json.dumps(opts), encoding="utf-8")
-    env = dict(os.environ, ALTSTATUS_SV=str(sv), ALTSTATUS_SMOKE="")
+    env = dict(os.environ, ALTSTATUS_SV=str(sv), ALTSTATUS_SMOKE="", **home)
     result = subprocess.run([cli, "--sv", sv, "--json"], cwd=app, env=env,
                             timeout=60, capture_output=True)
     names = ["Ada", "Bram"]

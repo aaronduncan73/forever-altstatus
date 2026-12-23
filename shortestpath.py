@@ -4,11 +4,11 @@ import json
 import math
 from pathlib import Path
 import re
-import sys
 
+import folders
 import luasv
 
-DATA = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+DATA = Path(folders.PROGRAM)
 BUNDLE = DATA / "data/shortestpath/travel.json"
 VERSION = (1, 59, 4)
 FILES = ("Taxi", "Routes", "Transports", "Portals", "Teleports", "TravelSpeeds", "Services")

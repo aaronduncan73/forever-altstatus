@@ -4,13 +4,13 @@ import hashlib
 import json
 import math
 from pathlib import Path
-import sys
 
 import dungeonshare as share
 import addonsource
+import folders
 import routeorder
 
-ROOT = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent / "data/routes"
+ROOT = Path(folders.PROGRAM) / "data/routes"
 
 
 def fingerprint(pins):

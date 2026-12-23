@@ -2,12 +2,12 @@
 from functools import lru_cache
 import json
 from pathlib import Path
-import sys
 
+import folders
 import maplayers
 import travel
 
-DATA = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+DATA = Path(folders.PROGRAM)
 DATA = DATA / "data" / "voidgather" / "nodes.json"
 KINDS = {"herb": "h", "mining": "m", "skin": "s", "lumber": "l"}
 SKILLS = {"h": "Herbalism", "m": "Mining", "s": "Skinning", "l": "Lumber"}

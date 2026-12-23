@@ -39,6 +39,7 @@ try:
     from gamefolder import DEFAULT_SV               # same search as Get-AltStatus
 except ImportError:
     DEFAULT_SV = None
+import folders
 from forever_altstatus.market import auctionator, prices
 
 # Item IDs worth watching. Add freely: the key is the ID, the value the name.
@@ -142,7 +143,7 @@ def name_for(item_id):
         return ALIASES[item_id]
     if "names" not in _CACHE:
         _CACHE["names"] = {}
-        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "wowhead-cache.json")
+        path = os.path.join(folders.HERE, "wowhead-cache.json")
         try:
             with open(path, encoding="utf-8") as fh:
                 entries = json.load(fh)

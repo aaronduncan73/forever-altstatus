@@ -59,7 +59,7 @@ class WindowsIdentityTests(unittest.TestCase):
     def test_both_binaries_use_the_generated_crest(self):
         spec = contents(".github/ForeverAltStatus.spec")
         self.assertIn('ICON = os.path.join(ROOT, "ForeverAltStatus.ico")', spec)
-        self.assertEqual(len(re.findall(r"\bicon=ICON\b", spec)), 2)
+        self.assertEqual(len(re.findall(r"\bicon=ICON\b", spec)), 3)      # and the Mac app
         workflow = contents(".github/workflows/release.yml")
         self.assertLess(workflow.index("theme.write_ico('ForeverAltStatus.ico')"),
                         workflow.index("pyinstaller --noconfirm"))

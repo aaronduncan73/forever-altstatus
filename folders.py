@@ -1,0 +1,35 @@
+"""Where the program is, and where it keeps your files. Imports nothing of ours.
+
+Both are the folder the scripts are in, or the folder of the .exe when built
+with PyInstaller. A Mac app may not change once it is signed, and an update
+replaces it whole, so there the data that comes with the program is inside the
+app and your settings, notes and caches are in
+~/Library/Application Support/Forever Alt Status.
+"""
+import os
+import sys
+
+FROZEN = bool(getattr(sys, "frozen", False))
+MAC_APP = FROZEN and sys.platform == "darwin"
+
+
+def personal(program, home):
+    """The folder for settings, notes, caches and the error log. `home` is None except for a Mac app."""
+    if home is None:
+        return program
+    folder = os.path.join(home, "Library", "Application Support", "Forever Alt Status")
+    os.makedirs(folder, exist_ok=True)
+    return folder
+
+
+def trust_store():
+    """A Mac app has no certificates for https of its own: use the ones packed with it."""
+    if MAC_APP and not os.environ.get("SSL_CERT_FILE"):
+        import certifi
+        os.environ["SSL_CERT_FILE"] = certifi.where()
+
+
+PROGRAM = (sys._MEIPASS if MAC_APP                  # inside the app
+           else os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__)))
+HERE = personal(PROGRAM, os.path.expanduser("~") if MAC_APP else None)
+trust_store()

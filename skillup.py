@@ -5,13 +5,13 @@ import json
 import math
 from pathlib import Path
 import re
-import sys
 
+import folders
 import luasv
 import profroutes
 
 
-ROOT = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+ROOT = Path(folders.PROGRAM)
 BUNDLE = ROOT / "data" / "skillup" / "skillup.json"
 FILES = ("Trainer", "Recipes", "Vendor", "Sources")
 PIN = "ad2a9e40aded54cd4496d71566d4062d3f8b6dcf"

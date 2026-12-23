@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from typing import Callable
 
+import macos
 import search
 
 
@@ -26,7 +27,7 @@ class Registry:
             raise ValueError("Duplicate command " + id)
         action = Command(id, label, handler, aliases, shortcut, enabled)
         self.actions[id] = action
-        for key in keys:
+        for key in macos.keys(keys):
             self.root.bind(key, lambda event, name=id: self.run(name))
         return action
 
@@ -60,7 +61,7 @@ class Registry:
                           keys=keys, enabled=enabled)
         self.menus.setdefault(menu, []).append(id)
         if accelerator:
-            options["accelerator"] = accelerator
+            options["accelerator"] = macos.shortcut(accelerator)
         if command:
             options["command"] = lambda: command() if action.enabled() else None
         if index == "end":

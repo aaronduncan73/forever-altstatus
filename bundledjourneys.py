@@ -2,14 +2,14 @@
 from functools import lru_cache
 import json
 from pathlib import Path
-import sys
 
 import errlog
+import folders
 import travel
 from forever_altstatus.journeys import exchange
 from forever_altstatus.journeys.book import Book
 
-PATH = (Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+PATH = (Path(folders.PROGRAM)
         / "data/journeys/journeys.json")
 
 

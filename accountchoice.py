@@ -6,6 +6,7 @@ import accounts
 import gamefolder
 import companion
 import errlog
+import macos
 import ownfiles
 import theme
 
@@ -130,6 +131,7 @@ class FirstRun:
         set_windows_app_id()
         self.root = root = tk.Tk()
         root.title(theme.APP_NAME)
+        macos.prepare(root)
         theme.apply(root, ownfiles.load_settings().get("text_size"))
         try:
             root.app_icon = theme.icon_image(root)

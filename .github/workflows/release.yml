@@ -9,6 +9,12 @@
 # "Run workflow" on the Actions tab builds it without a release, as a
 # downloadable artifact, to try it first.
 #
+# The Mac job builds the same program as "Forever Alt Status.app" in a disk image. One
+# download runs on Apple silicon and on Intel. It is signed on the spot, not notarised by
+# Apple. It is built on an Intel machine, as GitHub often has no Apple silicon ones free;
+# mac-silicon then tries the result on one, and nothing waits for that. If the Mac job
+# fails, the Windows downloads are still released.
+#
 # Only the last job may write to the repository, and it runs no code from it: it takes
 # the finished files from the build and attaches them. Actions are pinned to a commit and
 # packages to a version (.github/requirements-*.txt), so a build changes only when we do.
@@ -200,10 +206,105 @@ jobs:
           if-no-files-found: error
           path: notes.md
 
+  mac:
+    name: Mac app
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    env:
+      IMAGE: ForeverAltStatus-Mac.dmg
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install python.org's Python, which holds both kinds of Mac program
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/python.pkg" https://www.python.org/ftp/python/3.12.10/python-3.12.10-macos11.pkg
+          pkgutil --check-signature "$RUNNER_TEMP/python.pkg" | tee /dev/stderr | grep -q "Python Software Foundation (BMM5U3QVKW)"
+          sudo installer -pkg "$RUNNER_TEMP/python.pkg" -target /
+          /Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12 -m venv "$RUNNER_TEMP/python"
+          echo "$RUNNER_TEMP/python/bin" >> "$GITHUB_PATH"
+
+      - name: Install PyInstaller, and Pillow for both kinds
+        run: |
+          python -m pip install -r .github/requirements-build-mac.txt
+          pillow=$(grep '^pillow==' .github/requirements-build-mac.txt)
+          for chip in x86_64 arm64
+          do
+              python -m pip download --no-deps --only-binary=:all: --dest wheels \
+                  --platform macosx_11_0_$chip --platform macosx_10_15_$chip --platform macosx_10_13_$chip "$pillow"
+          done
+          delocate-merge -w both wheels/*.whl
+          python -m pip install --force-reinstall --no-deps both/*.whl
+
+      - name: Run the tests
+        run: python -m unittest discover tests
+
+      - name: Draw the icon
+        run: python tools/make_icns.py ForeverAltStatus.icns
+
+      - name: Build the app
+        run: pyinstaller --noconfirm .github/ForeverAltStatus.spec
+
+      - name: Check it is whole and signed
+        run: |
+          app="dist/Forever Alt Status.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          find "$app" -type f \( -perm +111 -o -name '*.so' -o -name '*.dylib' \) | while read -r file
+          do
+              if file -b "$file" | grep -q Mach-O && ! lipo "$file" -verify_arch x86_64 arm64
+              then echo "Not for both kinds of Mac: $file"; exit 1; fi
+          done
+          for file in data/citystreets/1453.json data/zoneborders/0.png data/shortestpath/travel.json \
+                      data/questnotes/questnotes.json data/legacy/legacy.json data/voidquest/quests.json \
+                      data/voidgather/nodes.json data/skillup/skillup.json addon/ForeverAltStatus/LegacyIDs.lua
+          do
+              test -s "$app/Contents/Resources/$file" || { echo "Missing $file"; exit 1; }
+          done
+
+      - name: Launch both packaged programs with synthetic characters
+        run: python tools/smoke_package.py
+
+      - name: Make the disk image
+        run: |
+          mkdir image
+          cp -R "dist/Forever Alt Status.app" image/
+          cp README-mac.md "image/Read Me.txt"
+          cp LICENSE CHANGELOG.md image/
+          ln -s /Applications image/Applications
+          hdiutil create -volname "Forever Alt Status" -srcfolder image -format UDZO -ov "$IMAGE"
+          shasum -a 256 "$IMAGE" > "$IMAGE.sha256"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: ForeverAltStatus-Mac
+          if-no-files-found: error
+          path: |
+            *.dmg
+            *.dmg.sha256
+
+  mac-silicon:
+    name: Try the Mac app on Apple silicon
+    needs: mac
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: ForeverAltStatus-Mac
+      - run: |
+          hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/image" ForeverAltStatus-Mac.dmg
+          mkdir dist
+          cp -R "$RUNNER_TEMP/image/Forever Alt Status.app" dist/
+          python3 tools/smoke_package.py
+
   publish:
     name: Attach to the release (tags)
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.build.result == 'success'
+    needs: [build, mac]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -214,7 +315,16 @@ jobs:
           merge-multiple: true
       - name: Check the files arrived whole
         run: |
+          shopt -s nullglob
+          for sum in *.dmg.sha256; do cat "$sum" >> SHA256SUMS; done
           tr -d '\r' < SHA256SUMS | sha256sum --check --strict -
+      - name: Say which Mac download is which
+        run: |
+          ls *.dmg >/dev/null 2>&1 || exit 0
+          { echo "**On a Mac**, download ForeverAltStatus-Mac.dmg, open it and drag the app to Applications."
+            echo
+            cat notes.md; } > with-mac.md
+          mv with-mac.md notes.md
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65  # v2.6.2
         with:
           fail_on_unmatched_files: true
@@ -222,5 +332,6 @@ jobs:
             ForeverAltStatus-portable.zip
             ForeverAltStatus-Setup.exe
             SHA256SUMS
+            ${{ needs.mac.result == 'success' && '*.dmg' || 'SHA256SUMS' }}
           body_path: notes.md
           append_body: true

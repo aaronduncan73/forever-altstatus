@@ -1,0 +1,10 @@
+# What the Mac release is built with. Keep the shared versions the same as requirements-build.txt.
+altgraph==0.17.5
+certifi==2026.11.20
+delocate==0.13.0
+macholib==1.16.4
+packaging==26.4
+pillow==13.0.0
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.11
+setuptools==84.2.1

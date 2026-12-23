@@ -29,9 +29,8 @@ import urllib.request
 import errlog
 import network
 
-# Beside the scripts, or beside the .exe when built with PyInstaller.
-HERE = os.path.dirname(os.path.abspath(
-    sys.executable if getattr(sys, "frozen", False) else __file__))
+from folders import HERE
+
 CACHE_FILE = os.path.join(HERE, "wowhead-cache.json")
 SPELL_CACHE = os.path.join(HERE, "wowhead-spells-cache.json")
 ICON_DIR = os.path.join(HERE, "icons")

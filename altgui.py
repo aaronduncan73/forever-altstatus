@@ -35,6 +35,7 @@ import gamefolder
 from altdata import load_all
 import errlog
 from forever_altstatus.saved.reader import Unusable
+import macos
 import ownfiles
 import theme
 
@@ -145,6 +146,7 @@ def launch(sv_dir, session=None):
         except Unusable as problem:
             raise SystemExit(str(problem)) from problem
         log_failures(root, window.say)
+        macos.connect(root, window.on_close)
         try:
             root.mainloop()
         finally:
@@ -188,6 +190,7 @@ def create_window(root, sv_dir, session=None):
     scope = "Combined" if combined else accounts.account(sv_dir)
     app.scope = scope
     root.title(f"{theme.APP_NAME}  ·  {scope}")
+    macos.prepare(root)
     theme.apply(root, settings.get("text_size"))
     try:
         root.app_icon = theme.icon_image(root)

@@ -1,5 +1,9 @@
 # What's new
 
+## Unreleased
+
+- There is a Mac version now: ForeverAltStatus-Mac.dmg, for Apple silicon and Intel.
+
 ## 1.81.0
 
 - Every button says what it does when the mouse is over it. To turn this off, open **View > Settings** and

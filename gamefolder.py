@@ -1,6 +1,7 @@
 """Finding WoW Forever's saved files on this computer."""
 import glob
 import os
+import sys
 
 from ownfiles import HERE, SETTINGS_FILE
 import safefile
@@ -11,6 +12,7 @@ WOW_FOLDERS = ("World of Warcraft",
                os.path.join("Program Files", "World of Warcraft"),
                os.path.join("Games", "World of Warcraft"),
                os.path.join("Blizzard", "World of Warcraft"))
+MAC_FOLDERS = ("/Applications", "~/Applications", "~", "~/Games", "~/Documents")
 
 
 def _accounts(wow):
@@ -87,6 +89,16 @@ def _saved_choice():
     return value if isinstance(value, str) and value.strip() else None
 
 
+def _usual_places():
+    """Where the game is normally installed on this kind of computer."""
+    if sys.platform == "darwin":
+        return [os.path.join(os.path.expanduser(f), WOW_FOLDERS[0]) for f in MAC_FOLDERS]
+    if os.name != "nt":
+        return []
+    drives = [letter + ":\\" for letter in "CDEFGHIJKLMNOPQRSTUVWXYZ"]
+    return [os.path.join(drive, f) for drive in drives if os.path.exists(drive) for f in WOW_FOLDERS]
+
+
 def _default_sv():
     r"""Find the SavedVariables folder, so no account name or drive letter is
     baked in. In order:
@@ -96,6 +108,7 @@ def _default_sv():
       3. a World of Warcraft folder this script sits inside
       4. the install folder Battle.net recorded in the registry
       5. <drive>:\World of Warcraft and the other usual places, every drive
+         (on a Mac, Applications or your home folder)
     The WoW folder holds _forever_\WTF\Account\<ACCOUNT>\SavedVariables. With
     several accounts, the one whose DataStore_Characters.lua was written most
     recently wins. Returns None if nothing is found."""
@@ -124,11 +137,7 @@ def _default_sv():
     reg = _registry_wow()
     if reg:
         candidates.append(reg)
-    if os.name == "nt":
-        for letter in "CDEFGHIJKLMNOPQRSTUVWXYZ":
-            drive = letter + ":\\"
-            if os.path.exists(drive):
-                candidates.extend(os.path.join(drive, f) for f in WOW_FOLDERS)
+    candidates.extend(_usual_places())
 
     for wow in candidates:
         hits = _accounts(wow)

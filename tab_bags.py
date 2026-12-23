@@ -1,6 +1,7 @@
 """Bags controls and actions for one Forever Alt Status window."""
 import errlog
 import inventoryfacts
+import macos
 import theme
 import tkinter as tk
 from altdata import DOLL_BG, QUALITY, money
@@ -434,7 +435,7 @@ class BagsTab:
         if cash >= 10000:
             amount = amount.replace(" ", "\n", 1)
         c.create_text(mid, y + 29, text=amount, fill=theme.GOLD,
-                      font=(theme.FAMILY, 7, "bold"), justify="center")
+                      font=(theme.FAMILY, macos.points(7), "bold"), justify="center")
 
     def draw_cell(self, c, x, y, s, needle, in_mail=False):
         item = s["id"]
@@ -461,7 +462,7 @@ class BagsTab:
             c.create_text(mid, y + self.SLOT_PX / 2 - 2,
                           text="".join(p[0] for p in name.split()[:2]),
                           fill=QUALITY.get(s["quality"], theme.WHITE),
-                          font=(theme.FAMILY, 10, "bold"))
+                          font=(theme.FAMILY, macos.points(10), "bold"))
         if s["bound"]:
             c.create_polygon(x + self.SLOT_PX - 12, y + 1, x + self.SLOT_PX - 1, y + 1,
                              x + self.SLOT_PX - 1, y + 12, fill=theme.GOLD, outline="")

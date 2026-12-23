@@ -1,10 +1,10 @@
 """Strict, data-only quest notes. All coordinates are percentages on a UiMap."""
 from datetime import date
+import folders
 import safefile
 import json
 from pathlib import Path
 import re
-import sys
 from urllib.parse import urlsplit
 
 import errlog
@@ -13,8 +13,8 @@ import notemarkup
 FORMAT = "forever-altstatus.quest-notes"
 LIMIT = 512 * 1024
 KINDS = ("start", "do", "end", "object")
-HERE = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
-BUNDLE = HERE / "data/questnotes/questnotes.json"
+HERE = Path(folders.HERE).resolve()
+BUNDLE = Path(folders.PROGRAM) / "data/questnotes/questnotes.json"
 CACHE = "quest-notes-cache.json"
 
 

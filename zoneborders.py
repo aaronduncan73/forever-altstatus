@@ -2,12 +2,12 @@
 same artwork and border at every zoom, in either direction of a walk."""
 from functools import lru_cache
 from pathlib import Path
-import sys
 
+import folders
 import outdoor
 import travel
 
-ROOT = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent / "data/zoneborders"
+ROOT = Path(folders.PROGRAM) / "data/zoneborders"
 FIRST = 1400            # the pictures store map ID minus this
 NEW = {2482: 200, 2521: 201, 2548: 202, 2652: 203}      # Forever's own zones, whose IDs don't fit
 _STORED = {value: mid for mid, value in NEW.items()}

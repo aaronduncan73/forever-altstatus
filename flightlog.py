@@ -10,15 +10,15 @@ import math
 from pathlib import Path
 import re
 from statistics import median
-import sys
 
+import folders
 import outdoor
 import safefile
 import travel
 from forever_altstatus.journeys import recorded
 
 FILE = "flight-log.json"
-PATH = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent / FILE
+PATH = Path(folders.HERE).resolve() / FILE
 MOST = 20_000
 AT_STOP = 300       # yards from the flight master where a landing still counts
 ODD = .05           # further than this from the usual time stands out

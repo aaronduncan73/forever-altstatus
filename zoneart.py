@@ -8,12 +8,12 @@ picture, then paints the request's layers on a copy.
 """
 from dataclasses import replace
 from pathlib import Path
-import sys
 from typing import Callable, NamedTuple
 
 import errlog
 import exploration
 import addonsource
+import folders
 import maplayers
 import outdoor
 import travel
@@ -138,8 +138,7 @@ def _game(sources, request, bounds):
     maps = sources.game
     if maps is None:
         import gamemaps
-        home = Path(sys.executable if getattr(sys, "frozen", False) else __file__).parent
-        maps = gamemaps.local(sources.addons, home)
+        maps = gamemaps.local(sources.addons, folders.HERE)
     art = maps.render_bounds(request.map_id, bounds, request.width, cities(request))
     if art.getextrema()[3][0] < 255:
         from PIL import Image

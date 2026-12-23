@@ -10,13 +10,13 @@ from functools import lru_cache
 import hashlib
 from pathlib import Path
 import re
-import sys
 
+import folders
 import luasv
 import safefile
 
 FILE = "flight-times.json"
-PATH = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent / FILE
+PATH = Path(folders.HERE).resolve() / FILE
 LIMIT = 8 * 1024 * 1024
 SIDES = {"Alliance": 1, "Horde": 2}
 PACE = 25, 35       # yards a second. Known Forever flights keep to 28-30

@@ -5,11 +5,11 @@ from functools import lru_cache
 import json
 import math
 from pathlib import Path
-import sys
 
+import folders
 import outdoor
 
-ROOT = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent / "data/citystreets"
+ROOT = Path(folders.PROGRAM) / "data/citystreets"
 CAPITALS = range(1453, 1459)
 REACH = 12      # yards from a street to a spot that is on it
 SIDE = 40       # and to a shop or doorway beside it, if no Journal path is nearer

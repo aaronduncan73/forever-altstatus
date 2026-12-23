@@ -14,7 +14,8 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(
     sys.executable if getattr(sys, "frozen", False) else __file__))
 sys.path.insert(0, HERE)
-LOG = os.path.join(HERE, "altstatus-error.log")
+import folders  # noqa: E402  (needs the path above)
+LOG = os.path.join(folders.HERE, "altstatus-error.log")
 
 
 def complain(title, text):

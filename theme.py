@@ -5,6 +5,7 @@ Everything visual comes from here, so restyling the app means changing
 this file, not hunting colours through the window's files.
 """
 import errlog
+import macos
 
 APP_NAME = "Forever Alt Status"
 APP_USER_MODEL_ID = "ForeverAltStatus.Window"  # also passed to Inno Setup at build time
@@ -104,7 +105,7 @@ def font(size=0, bold=False, italic=False):
     key = (size, bool(bold), bool(italic))
     if key not in _FONTS:
         import tkinter.font as tkfont
-        _FONTS[key] = tkfont.Font(root=_ROOT[0], family=FAMILY, size=max(6, SIZE + size),
+        _FONTS[key] = tkfont.Font(root=_ROOT[0], family=FAMILY, size=macos.points(max(6, SIZE + size)),
                                   weight="bold" if bold else "normal",
                                   slant="italic" if italic else "roman")
     return _FONTS[key].name
@@ -122,11 +123,11 @@ def set_size(root, size):
     from tkinter import TclError, ttk
     SIZE = int(size)
     for (relative, _bold, _italic), f in _FONTS.items():
-        f.configure(size=max(6, SIZE + relative))
+        f.configure(size=macos.points(max(6, SIZE + relative)))
     for named in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont",
                   "TkCaptionFont", "TkSmallCaptionFont", "TkIconFont", "TkTooltipFont"):
         try:
-            tkfont.nametofont(named).configure(size=SIZE)
+            tkfont.nametofont(named).configure(size=macos.points(SIZE))
         except TclError:
             pass                              # this system has no such font
     ttk.Style(root).configure("Treeview", rowheight=row_height())
@@ -246,14 +247,14 @@ def apply(root, size=None):
     from tkinter import TclError, ttk
 
     families = set(tkfont.families(root))
-    for name in ("Segoe UI", "Liberation Sans", "Noto Sans", "DejaVu Sans", "Helvetica"):
+    for name in ("Segoe UI", "Helvetica Neue", "Liberation Sans", "Noto Sans", "DejaVu Sans", "Helvetica"):
         if name in families:
             FAMILY = name
             break
     for named in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont",
                   "TkCaptionFont", "TkSmallCaptionFont", "TkIconFont", "TkTooltipFont"):
         try:
-            tkfont.nametofont(named).configure(family=FAMILY, size=SIZE)
+            tkfont.nametofont(named).configure(family=FAMILY, size=macos.points(SIZE))
         except TclError:
             pass                              # this system has no such font
     _ROOT[:] = [root]
@@ -356,8 +357,9 @@ def _colorref(colour):
 def window_chrome(window):
     """Dark title bar on Windows, coloured like the window itself, so a
     window and its title bar read as one dark frame (Windows 10 takes the
-    dark mode, Windows 11 the exact colours). Does nothing elsewhere."""
+    dark mode, Windows 11 the exact colours). A Mac has a dark one of its own."""
     import sys
+    macos.dark(window)
     if sys.platform != "win32":
         return
     import ctypes

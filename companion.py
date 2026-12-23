@@ -10,16 +10,15 @@ actually comes from. What the addon records is in WTF and is never touched.
 import os
 import re
 import shutil
-import sys
+
+import folders
 
 NAME = "ForeverAltStatus"
 
 
 def bundled_dir():
     """addon/ForeverAltStatus beside the program (beside the .exe when built)."""
-    here = os.path.dirname(os.path.abspath(
-        sys.executable if getattr(sys, "frozen", False) else __file__))
-    return os.path.join(here, "addon", NAME)
+    return os.path.join(folders.PROGRAM, "addon", NAME)
 
 
 def addons_dir(sv_dir, *, existing=True):

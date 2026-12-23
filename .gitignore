@@ -10,6 +10,7 @@ foreverbuilds-db.json.gz
 icons/
 portraits/
 ForeverAltStatus.ico
+ForeverAltStatus.icns
 altstatus-error.log
 *.csv
 

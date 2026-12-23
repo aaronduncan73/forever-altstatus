@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.parse import quote_plus
 
 import addonsource
+import folders
 
 # Forever UI-map regions (continent, south, east, north, west) in world yards.
 # Source: https://foreverwowmap.com/data/maps.js . Exclude city and indoor maps.
@@ -105,9 +106,7 @@ class MapFollower:
 def _terrain():
     """data/terrain beside the program (beside the .exe when built): OpenMap's
     terrain tiles, bundled (tools/make_terrain.py)."""
-    import sys
-    here = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
-    return here / "data" / "terrain"
+    return Path(folders.PROGRAM) / "data" / "terrain"
 
 
 TERRAIN = _terrain()

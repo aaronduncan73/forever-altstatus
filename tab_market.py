@@ -341,7 +341,7 @@ class MarketTab(MarketChart):
                          os.path.join(windows, "arial.ttf"),
                          "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
                          "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-                         "/Library/Fonts/Arial.ttf"):
+                         "/System/Library/Fonts/Supplemental/Arial.ttf"):
                 try:
                     self.picture_font[size] = ImageFont.truetype(path, size)
                     break

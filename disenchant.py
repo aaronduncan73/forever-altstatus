@@ -2,12 +2,12 @@
 from functools import lru_cache
 import json
 from pathlib import Path
-import sys
 
+import folders
 from inventoryfacts import slots
 
 SETTING = "estimate_disenchant"
-ROOT = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+ROOT = Path(folders.PROGRAM)
 
 
 @lru_cache(maxsize=1)

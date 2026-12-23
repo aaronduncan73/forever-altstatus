@@ -1,12 +1,9 @@
 """The program's own folder, and the settings it keeps there."""
 import os
-import sys
 
 import safefile
 
-# Beside the scripts, or beside the .exe when built with PyInstaller.
-HERE = os.path.dirname(os.path.abspath(
-    sys.executable if getattr(sys, "frozen", False) else __file__))
+from folders import HERE
 ROLES_FILE = os.path.join(HERE, "gear-roles.json")       # role picked per character
 SETTINGS_FILE = os.path.join(HERE, "altstatus-settings.json")
 # auto_download: look up missing icons and item names on Wowhead without being

@@ -2,13 +2,13 @@
 from functools import lru_cache
 import json
 from pathlib import Path
-import sys
 
 import charread
+import folders
 import whatstraining
 from altdata import STANDINGS
 
-DATA = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+DATA = Path(folders.PROGRAM)
 DATA = DATA / "data" / "voidquest"
 CREDIT = "VoidQuest · GPL-3.0"
 

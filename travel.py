@@ -22,6 +22,7 @@ from pathlib import Path
 
 import citystreets
 import flighttimes
+import folders
 import outdoor
 import shortestpath
 from forever_altstatus.maps import canvas, geometry, landmarks
@@ -195,9 +196,7 @@ _OUTLINES = {}
 
 def _bundled():
     """data/openmap beside the program (beside the .exe when built)."""
-    import sys
-    here = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
-    return here / "data" / "openmap"
+    return Path(folders.PROGRAM) / "data" / "openmap"
 
 
 BUNDLED = _bundled()

@@ -3,11 +3,11 @@ from datetime import date
 import json
 from pathlib import Path
 import re
-import sys
 
+import folders
 import luasv
 
-ROOT = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+ROOT = Path(folders.PROGRAM)
 BUNDLE = ROOT / "data" / "legacy" / "legacy.json"
 
 

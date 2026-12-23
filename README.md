@@ -67,6 +67,12 @@ download page instead: unzip the new one over the old folder. If Windows SmartSc
 (On the releases page, ignore the "Source code" zips: they're the developer files
 described under [Running from source](#running-from-source).)
 
+## Download (Mac)
+
+From the [latest release](https://github.com/aaronduncan73/forever-altstatus/releases/latest), take
+**ForeverAltStatus-Mac.dmg**, for Apple silicon and Intel. Open it and drag the app to **Applications**. The app isn't registered with Apple, so the first start may need **System Settings >
+Privacy & Security > Open Anyway**. The steps are in [README-mac.md](README-mac.md).
+
 ## Addons you need in game
 
 The window reads what these addons save. Only Altoholic is required; each of the others
@@ -581,7 +587,8 @@ builds them.
   saved files in `tests\sample-sv`.
 - The Windows download is built by `.github\workflows\release.yml` with PyInstaller
   (`.github\ForeverAltStatus.spec`: both .exe files share one `_internal` folder) each
-  time a version tag (such as `v1.7.0`) is pushed.
+  time a version tag (such as `v1.7.0`) is pushed. The same workflow builds the Mac app and
+  puts it in a disk image; it runs on Apple silicon and Intel.
 
 ## Files
 
@@ -598,7 +605,8 @@ builds them.
 | `altdata.py` | Reads every addon's saved file for the window (no tkinter, so it can be tested). |
 | `errlog.py` | Writes the problems the window works around to `altstatus-error.log`. |
 | `tests\` | Tests, with made-up sample saved files. |
-| `.github\workflows\release.yml` | Builds the Windows .exe for each release. |
+| `.github\workflows\release.yml` | Builds the Windows .exe and the Mac app for each release. |
+| `folders.py`, `macos.py` | Where the program and your files are, and what the window does differently on a Mac. `README-mac.md` is the Mac download's Read Me. |
 | `README-windows.md`, `.github\readme_pdf.py` | The Read Me for the .exe download, and the script that turns it into `Read Me.pdf`. |
 | `theme.py` | The window's look: a dark, WoW-style palette with the game's gold, quality and class colours, fonts and widget styles. Restyle the app here. |
 | `appcore.py`, `characterchoice.py`, `saving.py`, `windowlayout.py` | What the tabs share: the loaded data, the character every tab is on, saving, and the window's frame and text size. |

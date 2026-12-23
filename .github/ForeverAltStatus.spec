@@ -1,10 +1,12 @@
-# PyInstaller build of the Windows download: two programs sharing one folder.
+# PyInstaller build of the downloads: two programs sharing one folder, which on a Mac
+# is the inside of "Forever Alt Status.app" (names without .exe).
 #   Forever Alt Status.exe  the window, no console (double-click it)
 #   altstatus-cmdline.exe   the same program for a command prompt: the console
 #                           table, CSV/JSON and auction prices; no options opens
 #                           the window, like the other one
 # Built by .github/workflows/release.yml:  pyinstaller --noconfirm .github/ForeverAltStatus.spec
 import os
+import sys
 
 ROOT = os.path.abspath(os.path.join(SPECPATH, os.pardir))
 ICON = os.path.join(ROOT, "ForeverAltStatus.ico")
@@ -26,18 +28,36 @@ def modules():
 HIDDEN = sorted(modules()) + ["PIL._tkinter_finder"]    # Pillow pictures in tkinter (not found by itself)
 
 
+MAC = sys.platform == "darwin"
+CHIPS = "universal2" if MAC else None        # Apple silicon and Intel in one
+if MAC:
+    ICON = os.path.join(ROOT, "ForeverAltStatus.icns")
+
+
 def analyse(script):
-    return Analysis([os.path.join(ROOT, script)], pathex=[ROOT], hiddenimports=HIDDEN)
+    # Windows keeps data and addon beside the .exe. A Mac app has to carry them inside.
+    packed = [(os.path.join(ROOT, name), name) for name in ("data", "addon")] if MAC else []
+    return Analysis([os.path.join(ROOT, script)], pathex=[ROOT], datas=packed,
+                    hiddenimports=HIDDEN + ["certifi"] * MAC)
 
 
 window = analyse("Forever Alt Status.pyw")
 console = analyse("altstatus.py")
 
 window_exe = EXE(PYZ(window.pure), window.scripts, [], exclude_binaries=True,
-                 name="Forever Alt Status", icon=ICON, console=False)
+                 name="Forever Alt Status", icon=ICON, console=False, target_arch=CHIPS)
 console_exe = EXE(PYZ(console.pure), console.scripts, [], exclude_binaries=True,
-                  name="altstatus-cmdline", icon=ICON, console=True)
+                  name="altstatus-cmdline", icon=ICON, console=True, target_arch=CHIPS)
 
-COLLECT(window_exe, window.binaries, window.datas,
-        console_exe, console.binaries, console.datas,
-        name="Forever Alt Status")
+folder = COLLECT(window_exe, window.binaries, window.datas,
+                 console_exe, console.binaries, console.datas,
+                 name="Forever Alt Status")
+
+if MAC:
+    sys.path.insert(0, ROOT)
+    import theme
+    BUNDLE(folder, name="Forever Alt Status.app", icon=ICON, version=theme.VERSION,
+           bundle_identifier="io.github.aaronduncan73.forever-altstatus",
+           info_plist={"CFBundleExecutable": "Forever Alt Status", "CFBundleVersion": theme.VERSION,
+                       "NSHighResolutionCapable": True, "NSRequiresAquaSystemAppearance": False,
+                       "LSApplicationCategoryType": "public.app-category.utilities"})

@@ -3,11 +3,11 @@ from functools import lru_cache
 import json
 from pathlib import Path
 import re
-import sys
 
+import folders
 import luasv
 
-ROOT = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+ROOT = Path(folders.PROGRAM)
 BUNDLE = ROOT / "data/whatstraining/whatstraining.json"
 PIN = "11abb23383f87fc6b7434418ca735630fb6baa28"
 CLASSES = "Druid Hunter Mage Paladin Priest Rogue Shaman Warlock Warrior".split()
