@@ -16,7 +16,9 @@ from altdata import QUALITY, SLOT_NAMES, money
 from collections import defaultdict
 from strategyui import note_writer
 from tkinter import ttk
-import altgui
+import navigation
+import ownfiles
+import weblinks
 
 try:
     import gearplan
@@ -116,7 +118,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
 
         self.big_photos = {}
 
-        self.quest_book = questnotes.Book(os.path.dirname(altgui.SETTINGS_FILE))
+        self.quest_book = questnotes.Book(os.path.dirname(ownfiles.SETTINGS_FILE))
 
     def _build_quest_book(self):
         self.quest_book.notify = lambda dirty: self.app.track_save("quest notes", self.quest_book, self.retry_personal, not dirty)
@@ -169,7 +171,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.app.follow_drawer = self.follow_drawer
 
     def follow_drawer(self, who):
-        altgui.follow_character(self.nav, who, self.drawer_text, self.app.open_next, self.app.open_character)
+        navigation.follow_character(self.nav, who, self.drawer_text, self.app.open_next, self.app.open_character)
 
     def tab_return(self, title, restore):
         self.nav["alert_tab"] = self.notebook.select(), restore
@@ -202,7 +204,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         if db is None and gearplan and not self.app.planner.get("itemdb_tried"):
             self.app.planner["itemdb_tried"] = True
             try:
-                db = self.app.planner["itemdb"] = itemstats.ItemDB(altgui.HERE)
+                db = self.app.planner["itemdb"] = itemstats.ItemDB(ownfiles.HERE)
             except (OSError, ValueError):
                 db = None
         return db or None
@@ -651,7 +653,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         parts += self.app.links.sources(lines[1:], row["sources"] if row else (), self.detail_who())
         parts += self.set_summary(self.detail_who(), item_id)
         parts += self.item_research(item_id)
-        parts += [("\n", ""), ("Open on Wowhead", "", ("url", altgui.WOWHEAD_ITEM_PAGE % item_id)),
+        parts += [("\n", ""), ("Open on Wowhead", "", ("url", weblinks.WOWHEAD_ITEM_PAGE % item_id)),
                   ("  (its View in 3D button shows what it looks like)", "dim")]
         parts += self.app.item_refresh.line(item_id)
         self.rich_text(text, parts)
@@ -793,7 +795,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                                                                   who, "dim"), ("\n", "")]
         else:
             parts.append(("\nFind upgrades lists better choices for this slot.\n", "dim"))
-        parts += [("\n", ""), ("Open on Wowhead", "", ("url", altgui.WOWHEAD_ITEM_PAGE % item_id)),
+        parts += [("\n", ""), ("Open on Wowhead", "", ("url", weblinks.WOWHEAD_ITEM_PAGE % item_id)),
                   ("  (its View in 3D button shows what it looks like)", "dim")]
         self.rich_text(text, parts)
         self.add_item_picture(text, item_id, key)

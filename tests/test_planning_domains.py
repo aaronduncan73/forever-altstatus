@@ -4,6 +4,7 @@ from unittest.mock import Mock
 
 import gearplan
 from forever_altstatus.quests import ranking
+from tests.drawn import draw_map
 
 
 class RoutePlanning(unittest.TestCase):
@@ -84,8 +85,8 @@ class OutdoorDrawing(unittest.TestCase):
         zone = outdoor.zone_id("Elwynn Forest")
         om = travel.OpenMap(None)
         selected = {"flights", "zones"}
-        expected = travel.draw_map(None, om, zone, 320, enabled=frozenset(selected))
-        actual = travel.draw_map(None, om, zone, 320, journey={"legs": []}, enabled=selected)
+        expected = draw_map(None, om, zone, 320, layers=frozenset(selected))
+        actual = draw_map(None, om, zone, 320, journey={"legs": []}, layers=selected)
         self.assertEqual(actual.info, expected.info)
         self.assertEqual(actual.tobytes(), expected.tobytes())
         self.assertEqual(selected, {"flights", "zones"})

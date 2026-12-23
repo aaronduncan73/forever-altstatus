@@ -10,7 +10,7 @@ import recommended
 import routeorder
 import strategies
 import theme
-import altgui
+import ownfiles
 from forever_altstatus.maps.request import FloorRequest, Frame
 
 try:
@@ -90,7 +90,7 @@ class FloorRender:
     def source_controls(self):
         if self.entry and self.journal:
             self.tab.request_game_floors(self.journal, self.entry["name"])
-        own_pic = bool(self.entry and journal.own_picture(altgui.HERE, self.entry["name"]))
+        own_pic = bool(self.entry and journal.own_picture(ownfiles.HERE, self.entry["name"]))
         self.source = self.journal.source(self.entry["name"]) if self.entry and self.journal else None
         self.source_status()
         if self.source == "journal":

@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 
 import dungeonshare as share
-import journal
+import addonsource
 import routeorder
 
 ROOT = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent / "data/routes"
@@ -83,7 +83,7 @@ def load(path, stamp):
 
 
 def match(reader, name):
-    path = ROOT / (journal.picture_slug(name) + ".json")
+    path = ROOT / (addonsource.picture_slug(name) + ".json")
     if not path.is_file():
         return None, ""
     try:

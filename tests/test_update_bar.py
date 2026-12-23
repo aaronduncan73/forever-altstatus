@@ -4,7 +4,7 @@ from tkinter import ttk
 import unittest
 from unittest.mock import Mock, patch
 
-import altgui
+import companionnotice
 import companion
 import widgets
 
@@ -16,7 +16,7 @@ def status(state):
 class AddonNoticeTests(unittest.TestCase):
     def setUp(self):
         self.bar, self.say, self.session = Mock(), Mock(), {}
-        self.notice = altgui.CompanionNotice(self.bar, "Ada", self.say, self.session)
+        self.notice = companionnotice.CompanionNotice(self.bar, "Ada", self.say, self.session)
         check = patch.object(companion, "status", return_value=status("older"))
         install = patch.object(companion, "install", return_value=status("same"))
         self.check, self.install = check.start(), install.start()
@@ -61,14 +61,14 @@ class AddonNoticeTests(unittest.TestCase):
         self.actions()["Not now"]()
         self.bar.reset_mock()
         self.notice.refresh()
-        other = altgui.CompanionNotice(self.bar, "Bram", self.say, self.session)
+        other = companionnotice.CompanionNotice(self.bar, "Bram", self.say, self.session)
         other.refresh()
         self.bar.show.assert_not_called()
         other.install(menu=True)
         self.install.assert_called_once_with("Bram")
         self.bar.show.assert_not_called()
         self.assertIn("/reload", self.say.call_args.args[0])
-        altgui.CompanionNotice(self.bar, "Ada", self.say, {}).refresh()
+        companionnotice.CompanionNotice(self.bar, "Ada", self.say, {}).refresh()
         self.assertIn("Update addon", self.actions())
 
     def test_external_update_between_offer_and_click_is_left_alone(self):
@@ -99,7 +99,7 @@ class UpdateBarTests(unittest.TestCase):
         toolbar = ttk.Frame(root)
         toolbar.pack(fill="x")
         bar = widgets.UpdateBar(root, toolbar)
-        notice = altgui.CompanionNotice(bar, "Ada", Mock(), {})
+        notice = companionnotice.CompanionNotice(bar, "Ada", Mock(), {})
         with patch.object(companion, "status", return_value=status("missing")):
             notice.refresh()
         addon = bar.grid_slaves(row=bar.ADDON)[0]

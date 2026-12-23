@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import Mock
 
-import altgui
+import details
 import questiedb
 
 
@@ -29,7 +29,7 @@ class PartialDetails(unittest.TestCase):
         plan.db.rewards_of.return_value = [5815, 17046]
         zx.info.return_value = dict(name="Raene's Cleansing", zone=331, level=30, req=18)
         zx.zone_name.return_value = "Ashenvale"
-        q = altgui.quest_record(1046, plan, zx)
+        q = details.quest_record(1046, plan, zx)
         self.assertTrue(q["partial"])
         self.assertEqual((q["name"], q["zone"], q["level"], q["req"]),
                          ("Raene's Cleansing", "Ashenvale", 30, 18))
@@ -37,7 +37,7 @@ class PartialDetails(unittest.TestCase):
         self.assertFalse(q["targets"])
 
     def test_no_planner_or_index_still_identifies_the_quest(self):
-        self.assertEqual(altgui.quest_record(1046, None, None)["name"], "Quest 1046")
+        self.assertEqual(details.quest_record(1046, None, None)["name"], "Quest 1046")
 
 
 class ChainRewards(unittest.TestCase):
@@ -52,7 +52,7 @@ class ChainRewards(unittest.TestCase):
 
     def rewards(self, step):
         names = {5815: "Glacial Stone", 17046: "Gutterblade"}
-        return altgui.chain_rewards(self.upgrades, self.steps, self.states, step,
+        return details.chain_rewards(self.upgrades, self.steps, self.states, step,
                                     lambda i: names.get(i, str(i)))
 
     def test_sorted_unique_links_and_payoff(self):
@@ -87,7 +87,7 @@ class DrawerLinks(unittest.TestCase):
         self.text.pack()
         self.open_quest = Mock()
         self.item_tip = Mock()
-        self.links = altgui.RichLinks(self.text, self.open_link, Mock(), self.item_tip)
+        self.links = details.RichLinks(self.text, self.open_link, Mock(), self.item_tip)
         self.errors = []
         self.root.report_callback_exception = lambda _, err, tb: self.errors.append(err)
 

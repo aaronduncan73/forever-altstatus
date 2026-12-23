@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-import altgui
+import ownfiles
 import errlog
 import outdoor
 import questnotes
@@ -53,7 +53,7 @@ def write(path, doc):
     """Save beside nothing: an existing file is never replaced."""
     path = Path(path)
     data = encode(doc)
-    if path.name in (book.FILE, altgui.SETTINGS_FILE):
+    if path.name in (book.FILE, ownfiles.SETTINGS_FILE):
         raise ValueError("Choose another name.")
     try:
         with path.open("xb") as stream:

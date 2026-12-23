@@ -4,7 +4,8 @@ import theme
 import tkinter as tk
 from altdata import DOLL_BG, DOLL_DIM, DUNGEON_HUBS, QUALITY, SKILL_NAMES, WEAPON_SKILL
 from tkinter import ttk
-import altgui
+import ownfiles
+import weblinks
 
 try:
     import gearplan
@@ -28,10 +29,10 @@ class GearComparison:
     def load_raw_roles(self):
         if "roles" in self.app.pending_writes:
             return self.app.pending_writes["roles"][0]
-        return safefile.load(altgui.ROLES_FILE)
+        return safefile.load(ownfiles.ROLES_FILE)
 
     def write_roles(self, data):
-        return self.app.persist("roles", data, lambda raw: safefile.write_json(altgui.ROLES_FILE, raw))
+        return self.app.persist("roles", data, lambda raw: safefile.write_json(ownfiles.ROLES_FILE, raw))
 
     def load_roles(self):
         """{name shown: role, "_second": {name shown: role}} from the file,
@@ -254,7 +255,7 @@ class GearComparison:
         picked = self._upgrade_table.tree.focus()
         if picked in self.upgrade_details:
             import webbrowser
-            webbrowser.open(altgui.WOWHEAD_ITEM_PAGE % self.upgrade_details[picked][0]["item"])
+            webbrowser.open(weblinks.WOWHEAD_ITEM_PAGE % self.upgrade_details[picked][0]["item"])
 
     def compare_selected(self, _event=None, picked=None):
         """Compare the selected upgrades with what each would replace: one
@@ -305,7 +306,7 @@ class GearComparison:
         return ComparisonGrid(self).run(who, columns, key, reopen, role, intro, panel_max)
 
     def write_weights(self, saved):
-        result = gearplan.save_custom_weights(altgui.HERE, saved)
+        result = gearplan.save_custom_weights(ownfiles.HERE, saved)
         if result is False:
             return False
         self.custom_weights["saved"] = result

@@ -13,7 +13,7 @@ import tkinter as tk
 from functools import partial
 from strategyui import BossCard, RunNotes, StrategyBar, StrategyPage
 from tkinter import filedialog, messagebox, ttk
-import altgui
+import ownfiles
 from dungeonloot import DungeonLoot
 from dungeonquests import DungeonQuests
 from dungeonroutes import DungeonRoutes
@@ -666,7 +666,7 @@ class DungeonTab(DungeonLoot, DungeonQuests, DungeonRoutes, DungeonIndex):
             if not source:
                 return
         try:
-            journal.set_own_picture(altgui.HERE, name, source)
+            journal.set_own_picture(ownfiles.HERE, name, source)
         except (OSError, ValueError) as exc:
             messagebox.showerror("Map picture", str(exc), parent=self.app.root)
             return

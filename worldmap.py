@@ -8,6 +8,7 @@ import errlog
 import maplayers
 import gearplan
 import instanceref
+import addonsource
 import journal
 import outdoor
 import travel
@@ -15,7 +16,7 @@ import travel
 
 NAMES = {1: "Kalimdor", 0: "Eastern Kingdoms"}
 CITIES = range(1453, 1459)
-BY_NAME = {journal.place_key(name): mid for mid, (name, _) in outdoor.ZONES.items()}
+BY_NAME = {addonsource.place_key(name): mid for mid, (name, _) in outdoor.ZONES.items()}
 COLOURS = {"In range": "#7ee8a4", "Can do": "#ffd276", "Too high": "#ff8982",
            "No XP": "#b3b6bb", "All": "#f6e8bd"}
 # Generated 2026-12-14 by tools/make_world_bands.py from QuestieDB (both factions).
@@ -47,15 +48,6 @@ OFFLINE = {
     2482: ((56, 60), (56, 60)), 2521: ((4, 12), (4, 12)),
     2548: ((38, 44), (38, 44)), 2652: ((42, 45), (42, 45)),
 }
-
-
-def extent(continent):
-    """Union of the UI rectangles in world yards, without the continent's ocean."""
-    boxes = [b for _, b in outdoor.ZONES.values() if b[0] == continent]
-    if not boxes:
-        raise ValueError("No outdoor maps on this continent")
-    return (continent, min(b[1] for b in boxes), min(b[2] for b in boxes),
-            max(b[3] for b in boxes), max(b[4] for b in boxes))
 
 
 def percentiles(levels):
@@ -107,7 +99,7 @@ def samples(zx, horde=None):
         # Ignore class errands and zero-XP turn-ins where XP data is present.
         if q["classes"] or (zx.base_xp and not zx.base_xp.get(qid, (0, 0))[1]):
             continue
-        mid = BY_NAME.get(journal.place_key(zx.zone_name(zx.top_zone(q["zone"]))))
+        mid = BY_NAME.get(addonsource.place_key(zx.zone_name(zx.top_zone(q["zone"]))))
         if mid is None:
             continue
         if horde is not None and ((q["races"] and not q["races"] & mask)
@@ -207,7 +199,7 @@ class Atlas:
                 done = self.plan.completed.get(who, set())
                 found = zx.for_character(row["class"], race, row["level"], row.get("xp") or 0,
                                          done, above=above)
-                remaining = {BY_NAME.get(journal.place_key(z["zone"])): z for z in found
+                remaining = {BY_NAME.get(addonsource.place_key(z["zone"])): z for z in found
                              if gearplan._place_key(z["zone"]) not in self.plan.instance_zones}
         result = {}
         for mid in outdoor.ZONES:
@@ -227,7 +219,7 @@ class Atlas:
             return self.doors
         addon = None
         if self.addons:
-            path = self.addons / journal.FOLDER
+            path = self.addons / addonsource.FOLDER
             if path.is_dir():
                 try:
                     addon = journal.Journal(str(path))
@@ -235,7 +227,7 @@ class Atlas:
                     errlog.note()
         names = list(addon.order) if addon else []
         for d in self.plan.dungeons if self.plan else ():
-            if not d["raid"] and not any(journal.same_place(n, d["name"]) for n in names):
+            if not d["raid"] and not any(addonsource.same_place(n, d["name"]) for n in names):
                 names.append(d["name"])
         raids = [row[0] for row in instanceref.RAIDS.values()]
         result = []
@@ -245,14 +237,14 @@ class Atlas:
                       in outdoor.entrances(addon, self.addons, name) if mid in outdoor.ZONES]
             if not points and self.zx:
                 for key, doors in self.zx.entrances.items():
-                    if journal.same_place(name, key):
+                    if addonsource.same_place(name, key):
                         for zone, x, y in doors:
-                            mid = BY_NAME.get(journal.place_key(self.zx.zone_name(zone)))
+                            mid = BY_NAME.get(addonsource.place_key(self.zx.zone_name(zone)))
                             if mid and 0 <= x <= 100 and 0 <= y <= 100:
                                 points.append(travel.to_world(mid, x / 100, y / 100))
             if not points:
                 points = [spot for title, spot, is_raid, *_ in self.om.instances
-                          if raid == is_raid and journal.same_place(title, name)]
+                          if raid == is_raid and addonsource.same_place(title, name)]
             result.extend((spot, name, raid) for spot in points)
         self.doors = result
         return result
@@ -495,7 +487,7 @@ def _annotate(page, zones, anchors, enabled):
 
 def _continent(atlas, c, zones, width, style, art, preview=False, pins=(), enabled=None):
     from PIL import Image, ImageChops, ImageFilter
-    bounds = extent(c)
+    bounds = outdoor.extent(c)
     _, s, e, n, w = bounds
     height = round(width * (n - s) / (w - e))
     size = width, height

@@ -5,6 +5,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
+import addonsource
 import journal
 import routeorder as ro
 import strategies
@@ -41,7 +42,7 @@ class Defaults(unittest.TestCase):
         self.assertIsNone(ro.recorded(ro.SITE, "journal", 1, stops[1:]))
 
     def test_installed_excavation(self):
-        folder = Path(os.environ.get("FDJ_DIR", journal.FOLDER))
+        folder = Path(os.environ.get("FDJ_DIR", addonsource.FOLDER))
         if not (folder / "Data" / "Dungeons.lua").is_file():
             self.skipTest("Set FDJ_DIR to the installed ForeverDungeonJournal directory")
         j = journal.Journal(str(folder))

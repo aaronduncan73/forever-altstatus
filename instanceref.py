@@ -1,6 +1,6 @@
 """Forever raid catalogue and editorial reference cards (reviewed 2026-12-11)."""
 import defaultstrategies
-import journal
+import addonsource
 
 REVIEWED = "2026-12-11"
 BLIZZARD = "https://news.blizzard.com/en-gb/article/24303009/world-of-warcraft-forever-raid-overviewlocations-raid-sizes-and-attunement"
@@ -49,11 +49,11 @@ ITINERARIES = {
 
 def raid_entries(j, atlas=()):
     rows = j.literal("Systems/Raids.lua", r"^local RAIDS = \{") if j else {}
-    records = {r["key"]: r for r in journal._list(rows) if isinstance(r, dict) and "key" in r}
+    records = {r["key"]: r for r in addonsource._list(rows) if isinstance(r, dict) and "key" in r}
     out = []
     for key, (name, size, location) in RAIDS.items():
         record = records.get(key, {})
-        names = journal._list(record.get("bosses")) or (["Onyxia"] if key == "ONYXIA" else [])
+        names = addonsource._list(record.get("bosses")) or (["Onyxia"] if key == "ONYXIA" else [])
         bosses = [dict(name=b, hidden=False, rare=False, trash=False, loot=[], description="")
                   for b in names]
         aliases = {"BARROW": ("Barrow Deeps",), "HYJAL": ("Mount Hyjal", "Hyjal Summit"),

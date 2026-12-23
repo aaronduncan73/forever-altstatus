@@ -88,7 +88,7 @@ class QuestieDB:
         self._factions = {}
         self._starters = {}
         self.sv_dir = sv_dir
-        from capabilities import reference
+        from addonsource import reference
         path = reference(addon_file(sv_dir), "QuestieDB")
         with open(path, encoding="utf-8", errors="replace") as fh:
             for line in fh:
@@ -398,12 +398,3 @@ def bundled(db):
 def source(db):
     """The name to show beside a fact."""
     return "VoidQuest" if bundled(db) else "Questie"
-
-
-def quest_reader(sv_dir):
-    """The installed QuestieDB, else the quest data that comes with the program."""
-    try:
-        return QuestieDB(sv_dir)
-    except FileNotFoundError:
-        import questdata
-        return questdata.BundledDB()

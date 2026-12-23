@@ -14,7 +14,7 @@ these. Be a good citizen: downloads are throttled, and an item is looked up agai
 only when its details are a month old or someone asks.
 
     python wowhead.py 273876        # fetch one item and print what came back
-    python wowhead.py --equipped    # fill the cache for everything worn
+    python tools/fetch_worn.py      # fill the cache for everything worn
 """
 import html
 import json
@@ -282,34 +282,10 @@ def refresh(item_ids):
         return changed, failed, online
 
 
-# --------------------------------------------------------------------------
-def _equipped_ids():
-    sys.path.insert(0, HERE)
-    import altdata
-    import altstatus
-    ids = []
-    for gear in altdata.collect_equipment(altstatus.require_sv(altstatus.DEFAULT_SV)).values():
-        ids += [item["item_id"] for item in gear["slots"].values()]
-    return ids
-
-
 if __name__ == "__main__":
-    if "--equipped" in sys.argv:
-        ids = _equipped_ids()
-        print("%d equipped items, %d distinct" % (len(ids), len(set(ids))))
-
-        def show(done, total, item_id):
-            sys.stdout.write("\r  fetching %d/%d (item %d)   " % (done, total, item_id))
-            sys.stdout.flush()
-
-        got, bad, had = prime(ids, progress=show)
-        print("\ncached %d new, %d already there, %d failed" % (got, had, bad))
-        print("cache: %s" % CACHE_FILE)
-        print("icons: %s" % ICON_DIR)
-    else:
-        one = int(sys.argv[1]) if len(sys.argv) > 1 else 273876
-        info = fetch(one)
-        print(json.dumps({k: v for k, v in info.items() if k != "lines"}, indent=2))
-        for line in info["lines"]:
-            print("   %s" % line)
-        print("icon file: %s" % ensure_icon(info["icon"]))
+    one = int(sys.argv[1]) if len(sys.argv) > 1 else 273876
+    info = fetch(one)
+    print(json.dumps({k: v for k, v in info.items() if k != "lines"}, indent=2))
+    for line in info["lines"]:
+        print("   %s" % line)
+    print("icon file: %s" % ensure_icon(info["icon"]))

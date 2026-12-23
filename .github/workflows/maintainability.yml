@@ -61,7 +61,7 @@ jobs:
       - name: Keep the share of code the tests reach (raise the floor when it grows, never lower it)
         shell: bash
         run: |
-          python -m coverage report -i --format=markdown --sort=cover | head -25 >> "$GITHUB_STEP_SUMMARY"
+          python -m coverage report -i --format=markdown --sort=cover | sed -n 1,25p >> "$GITHUB_STEP_SUMMARY"
           python -m coverage report -i --fail-under=83 | tail -1
       - name: Run all companion checks from the repository root
         if: success() || failure()

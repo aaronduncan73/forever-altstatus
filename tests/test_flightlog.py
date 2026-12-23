@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import altgui
+import ownfiles
 import flightlog as fl
 import flightsui
 import flighttimes as ft
@@ -149,7 +149,7 @@ class Flights(unittest.TestCase):
                        'land={map=%d,x=%f,y=%f}},' % (n, *self.stop(3276)) for n in (1000, 2000, 3000))
         opts = dict(setup_shown=True, auto_download=False, portraits=False, check_updates_on_start=False)
         with patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
-                patch.multiple(altgui, HERE=str(self.home), SETTINGS_FILE=str(self.home / "s.json"),
+                patch.multiple(ownfiles, HERE=str(self.home), SETTINGS_FILE=str(self.home / "s.json"),
                                ROLES_FILE=str(self.home / "r.json"), load_settings=lambda: opts):
             (self.home / "DataStore_Characters.lua").write_text('DataStore_Characters_Info = {{name="Ada",BaseInfo=3092}}')
             (self.home / "ForeverAltStatus.lua").write_text(

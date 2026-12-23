@@ -4,7 +4,7 @@ from outdoorview import OutdoorRequest
 import errlog
 import gamemaps
 import gathering
-import journal
+import addonsource
 import maplayers
 import mapview
 import outdoor
@@ -14,7 +14,7 @@ import travel
 import widgets
 from forever_altstatus.journeys.book import Named
 from tkinter import ttk
-import altgui
+import ownfiles
 
 try:
     import gearplan
@@ -55,7 +55,7 @@ class ZoneMaps:
         self.app.callbacks.after(25, check)
 
     def request_map(self, work, finished, visit=None):
-        self.map_task(lambda: work(gamemaps.local(self.game_addons, altgui.HERE)), finished, visit)
+        self.map_task(lambda: work(gamemaps.local(self.game_addons, ownfiles.HERE)), finished, visit)
 
     def up_to(self, continent, who):
         stack = self.app.nav["stack"]
@@ -94,7 +94,7 @@ class ZoneMaps:
                     mid = outdoor.zone_id(self.app.planner["obj"].zones.get(zone))
                     return travel.to_world(mid, x / 100, y / 100)
                 return next((spot for title, spot, *_ in om.instances
-                             if journal.same_place(title, instance)), None)
+                             if addonsource.same_place(title, instance)), None)
 
             pin = maplayers.character(name, row, self.app.positions.get(name), entrance, estimate)
             if pin:

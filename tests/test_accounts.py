@@ -15,7 +15,9 @@ from tools.smoke_package import sample
 
 import accounts
 import altdata
+import ownfiles
 import altstatus
+import charread
 import carryover
 import identity
 
@@ -51,9 +53,9 @@ class Accounts(unittest.TestCase):
         self.home = Path(temp.name)
         self.anchor = fixture(self.home)
         self.folders = accounts.siblings(self.anchor)
-        old = altstatus._SHARED_FIRST.copy()
-        self.addCleanup(lambda: altstatus._SHARED_FIRST.update(old))
-        self.addCleanup(altstatus._SHARED_FIRST.clear)
+        old = charread._SHARED_FIRST.copy()
+        self.addCleanup(lambda: charread._SHARED_FIRST.update(old))
+        self.addCleanup(charread._SHARED_FIRST.clear)
 
     def test_completion_union_is_local_to_each_account(self):
         for name, path in self.folders:
@@ -72,7 +74,7 @@ class Accounts(unittest.TestCase):
         self.assertEqual([c.args[0] for c in reader.call_args_list], [p for _, p in self.folders])
         rows = {accounts.display(r): r for r in data["characters"]}
         self.assertEqual(set(rows), {"Ada North", "Ada South", "Bram (MAIN)", "Bram (BANK)"})
-        self.assertEqual(altstatus.label("Ada North"), "Ada North")
+        self.assertEqual(charread.label("Ada North"), "Ada North")
         self.assertEqual(rows["Ada South"]["account"], "MAIN")
         self.assertEqual(data["completed"], {"Bram (BANK)": {1}, "Bram (MAIN)": {2}})
         self.assertEqual(len(data["quest_spots"][17]), 2)
@@ -133,10 +135,10 @@ class Accounts(unittest.TestCase):
             return altdata.load_all(path)
 
         reader = Mock(side_effect=read)
-        altstatus.set_roster(["Ada North", "Ada South"])
+        charread.set_roster(["Ada North", "Ada South"])
         with self.assertRaises(OSError):
             accounts.load(self.folders, reader)
-        self.assertEqual(altstatus.label("Ada North"), "Ada North")
+        self.assertEqual(charread.label("Ada North"), "Ada North")
 
     def test_combined_level_owners_and_shared_gathering(self):
         for i, (_, folder) in enumerate(self.folders, 1):
@@ -269,7 +271,7 @@ class Accounts(unittest.TestCase):
         original = snapshot(self.folders)
         with patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
                 patch.object(tk.Tk, "mainloop", check), \
-                patch.multiple(altgui, HERE=str(self.home), SETTINGS_FILE=str(self.home / "settings.json"),
+                patch.multiple(ownfiles, HERE=str(self.home), SETTINGS_FILE=str(self.home / "settings.json"),
                                ROLES_FILE=str(self.home / "roles.json"),
                                load_settings=lambda: settings, save_settings=lambda _: None):
             self.assertEqual(altgui.launch(self.anchor), self.anchor)
@@ -316,12 +318,12 @@ class ShowAccountSetting(unittest.TestCase):
             finally:
                 root.destroy()
 
-        old = altstatus._SHARED_FIRST.copy()
-        self.addCleanup(lambda: altstatus._SHARED_FIRST.update(old))
-        self.addCleanup(altstatus._SHARED_FIRST.clear)
+        old = charread._SHARED_FIRST.copy()
+        self.addCleanup(lambda: charread._SHARED_FIRST.update(old))
+        self.addCleanup(charread._SHARED_FIRST.clear)
         with patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
                 patch.object(tk.Tk, "mainloop", check), \
-                patch.multiple(altgui, HERE=str(home), SETTINGS_FILE=str(home / "settings.json"),
+                patch.multiple(ownfiles, HERE=str(home), SETTINGS_FILE=str(home / "settings.json"),
                                ROLES_FILE=str(home / "roles.json"),
                                load_settings=lambda: settings, save_settings=lambda _: None):
             altgui.launch(anchor)
@@ -343,20 +345,20 @@ class RosterIsolation(unittest.TestCase):
         from concurrent.futures import ThreadPoolExecutor
 
         def failing_reader(path):
-            altstatus.set_roster(["Ada Sky", "Ada Moon"])
-            self.assertEqual(altstatus.label("Ada Sky"), "Ada Sky")
+            charread.set_roster(["Ada Sky", "Ada Moon"])
+            self.assertEqual(charread.label("Ada Sky"), "Ada Sky")
             raise ValueError("late failure")
 
-        self.addCleanup(altstatus.set_roster, [])
-        altstatus.set_roster(["Ada Sky"])
+        self.addCleanup(charread.set_roster, [])
+        charread.set_roster(["Ada Sky"])
         with ThreadPoolExecutor(max_workers=1) as pool:
             job = pool.submit(accounts.load, [("A", ".")], failing_reader)
             with self.assertRaisesRegex(ValueError, "late failure"):
                 job.result()
-        self.assertEqual(altstatus.label("Ada Sky"), "Ada")
+        self.assertEqual(charread.label("Ada Sky"), "Ada")
         with self.assertRaisesRegex(ValueError, "late failure"):
             accounts.load([("A", ".")], failing_reader)
-        self.assertEqual(altstatus.label("Ada Sky"), "Ada")
+        self.assertEqual(charread.label("Ada Sky"), "Ada")
 
 
 class AccountBaseline(unittest.TestCase):
@@ -364,7 +366,7 @@ class AccountBaseline(unittest.TestCase):
         home = tempfile.TemporaryDirectory()
         self.addCleanup(home.cleanup)
         self.sv = sample(Path(home.name))
-        self.addCleanup(altstatus.set_roster, [])
+        self.addCleanup(charread.set_roster, [])
 
     def test_one_parse_per_file(self):
         opened, parsed = Counter(), Counter()

@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import dungeonshare
-import journal
+import addonsource
 import recommended as rec
 import routeorder
 from tab_dungeons import DungeonTab
@@ -33,7 +33,7 @@ class Recommended(unittest.TestCase):
                      [.087, .415], [.326, .686], [.886, .258]]
         notes = {self.name: dict(routes={"1": self.path}, active_route="Ada", general="Bram")}
         self.doc = make_routes.export(self.reader, notes, self.name, "Ada", "Community walk")
-        self.dest = self.home / (journal.picture_slug(self.name) + ".json")
+        self.dest = self.home / (addonsource.picture_slug(self.name) + ".json")
         dungeonshare.write(self.dest, self.doc, rec.validate)
         root = patch.object(rec, "ROOT", self.home)
         root.start()

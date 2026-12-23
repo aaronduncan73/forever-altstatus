@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-import capabilities
+import addonsource
 from dungeonloot import LootSearch
 from tab_dungeons import DungeonTab
 
@@ -68,7 +68,7 @@ class InstanceSources(unittest.TestCase):
         journal = dict(cave, fdj=dict(bosses=[], quests=[dict(id=12, name="Trial", faction="Both",
                        classes=None, reward_items=[{"id": 902}])]))
         self.assertFalse(self.tab.dungeon_sources(journal, "Ada", set()))
-        path = capabilities.reference(self.addons, "QuestieDB")
+        path = addonsource.reference(self.addons, "QuestieDB")
         path.parent.mkdir()
         path.write_text("## Interface: 16001\n")
         self.app.planner = {"obj": None}

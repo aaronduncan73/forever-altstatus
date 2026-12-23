@@ -13,7 +13,7 @@ from typing import Callable, NamedTuple
 
 import errlog
 import exploration
-import journal
+import addonsource
 import maplayers
 import outdoor
 import travel
@@ -209,7 +209,7 @@ def paint(request, om, art, walk):
         canvas.flights(om, request.side, request.known)
     if request.shows("boats"):
         canvas.transports(om, outdoor, travel.zone_at)
-    canvas.instances(om, request.layers, goal, request.goal_name, journal.place_key)
+    canvas.instances(om, request.layers, goal, request.goal_name, addonsource.place_key)
     canvas.zone_labels(om, request.map_id, request.layers, outdoor.ZONES, worldmap)
     canvas.north_arrow()
     image = canvas.image

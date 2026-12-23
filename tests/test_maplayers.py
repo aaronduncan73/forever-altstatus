@@ -5,6 +5,7 @@ import maplayers as ml
 import outdoor
 import travel
 import worldmap
+from tests.drawn import draw_map
 
 try:
     from PIL import Image
@@ -39,11 +40,11 @@ class Positions(unittest.TestCase):
         ml.project(bounds, (201, 101), pins, enabled | {"new_layer"})
         self.assertEqual(ml.project.cache_info().misses, misses + 1)
         om = travel.OpenMap(None)
-        img = travel.draw_map(None, om, 1429, 400, pins=pins, enabled=enabled)
+        img = draw_map(None, om, 1429, 400, pins=pins, layers=enabled)
         hits = img.info["pin_hits"]
         self.assertEqual({p.name for _, p in hits}, {"Ada", "Bram"})
         self.assertNotEqual(hits[0][0], hits[2][0])
-        hidden = travel.draw_map(None, om, 1429, 400, pins=pins, enabled=off)
+        hidden = draw_map(None, om, 1429, 400, pins=pins, layers=off)
         self.assertFalse(hidden.info["pin_hits"])
         with patch.object(worldmap.gearplan, "Planner", side_effect=FileNotFoundError):
             atlas = worldmap.Atlas("unused", None)
@@ -54,7 +55,7 @@ class Positions(unittest.TestCase):
             (x, y, r, b), who = page.image.info["pin_hits"][0]
             self.assertEqual(page.hit((x+r)//2, (y+b)//2), ("character", who))
             if continent == 0:
-                px, py = worldmap.project(worldmap.extent(0), *page.image.size, *pin.spot[1:])
+                px, py = worldmap.project(outdoor.extent(0), *page.image.size, *pin.spot[1:])
                 rect = page.image.info["pin_hits"][1][0]
                 self.assertLessEqual(abs(px - rect[0] - 6), 1)
                 self.assertLessEqual(abs(py - rect[1] - 6), 1)
@@ -90,7 +91,7 @@ class Controls(unittest.TestCase):
             dict(zone=1429, x=80, y=20, kind="do")]}}}, shared={"notes": {}})
 
         def render(enabled):
-            return travel.draw_map(None, om, 1429, 391, enabled=frozenset(enabled),
+            return draw_map(None, om, 1429, 391, layers=frozenset(enabled),
                                    journey={"legs": [dict(kind="walk", start=point, end=other)]},
                                    features=ml.notes(book, 1429))
 

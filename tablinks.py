@@ -1,7 +1,7 @@
 """Links from one tab to a dungeon, raid or zone on another: the right page, boss, quest and character, and a way back."""
 from functools import partial
 
-import journal
+import addonsource
 import outdoor
 
 
@@ -24,7 +24,7 @@ class TabLinks:
 
     def find(self, name, raid=None, boss=None):
         """The dungeon or raid a source, quest or map calls `name`, or None. A wing that has the boss comes first."""
-        found = [e for e in self.entries() if journal.same_place(e["name"], name)
+        found = [e for e in self.entries() if addonsource.same_place(e["name"], name)
                  and (raid is None or bool(e.get("raid")) == raid)]
         exact = [e for e in found if e["name"] == name]
         has_boss = [e for e in exact + found if boss and any(b["name"] == boss for b in self.dungeons.bosses_of(e))]

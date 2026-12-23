@@ -20,7 +20,7 @@ from forever_altstatus.maps.request import ZoneRequest
 from forever_ui.hazard_edit import HazardLayer, HazardPanel
 from forever_ui.route_edit import Layers, WalkBar, WalkEdit, WalkLayer
 from tkinter import ttk
-import altgui
+import ownfiles
 
 try:
     import gearplan
@@ -513,7 +513,7 @@ class OutdoorView:
 
             def load(done, visit):
                 def build():
-                    maps = gamemaps.local(self.addons, altgui.HERE) if actual == "game" else None
+                    maps = gamemaps.local(self.addons, ownfiles.HERE) if actual == "game" else None
                     # Redraw the original layers at source scale, not a stretched drawer bitmap.
                     bounds = image.info["bounds"]
                     span = (bounds[4] - bounds[2]) / (zone_bounds[4] - zone_bounds[2])

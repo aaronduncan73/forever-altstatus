@@ -1,6 +1,7 @@
 """Window layout, menus, refresh and shutdown. Imported after Tk is available."""
 from commands import Registry
-import altgui
+import accountchoice
+import ownfiles
 import buttontips
 import tkinter as tk
 from tkinter import ttk
@@ -396,7 +397,7 @@ class MainWindow:
 
     @staticmethod
     def write_settings(data):
-        return altgui.save_settings(data)
+        return ownfiles.save_settings(data)
 
     def persist_settings(self):
         return self.persist("settings", self.app.settings, self.write_settings)
@@ -587,7 +588,7 @@ class MainWindow:
 
     def choose_folder(self):
         start = os.path.normpath(os.path.join(self.app.sv_dir, *[os.pardir] * 5))
-        self.switch_to(altgui.choose_sv(self.app.root, start))
+        self.switch_to(accountchoice.choose_sv(self.app.root, start))
 
     def bring_settings(self):
         """Settings, notes, caches and pictures from another copy (an older
@@ -611,12 +612,12 @@ class MainWindow:
         if not self.save_before_exit():
             return
         try:
-            carryover.carry_over(source, altgui.HERE)
+            carryover.carry_over(source, ownfiles.HERE)
         except (OSError, ValueError, RecursionError) as err:
             self.say("Couldn’t bring settings. Check the source and retry.", [str(err)])
             return
         self.app.settings.clear()
-        self.app.settings.update(altgui.load_settings())
+        self.app.settings.update(ownfiles.load_settings())
         # The old copy passed the exit guard before import. Do not flush
         # its settings or notes a second time over the imported files.
         choice = accounts.restored(self.app.settings, self.app.settings.get("sv_path") or self.app.sv_dir)
@@ -830,7 +831,7 @@ class MainWindow:
                     proposed.pop("current_character", None)
             accounts.remember(proposed, next_sv)
         try:
-            saved = altgui.save_settings(proposed)
+            saved = ownfiles.save_settings(proposed)
         except OSError:
             errlog.note()
             saved = False

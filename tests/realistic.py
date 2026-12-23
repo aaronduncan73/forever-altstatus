@@ -10,8 +10,8 @@ from pathlib import Path
 import tempfile
 from unittest.mock import patch
 
-import altgui
-import altstatus
+import ownfiles
+import gamefolder
 import armory
 import questnotes
 from tests.window_fixture import opened
@@ -237,9 +237,9 @@ def window(test):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         home = Path(folder) / "tools"
         sv = write(home)
-        with patch.multiple(altgui, HERE=str(home), ROLES_FILE=str(home / "roles.json"),
+        with patch.multiple(ownfiles, HERE=str(home), ROLES_FILE=str(home / "roles.json"),
                             SETTINGS_FILE=str(home / "settings.json"), load_settings=lambda: settings), \
-                patch.multiple(altstatus, SV_FILE=str(home / "sv-path.txt"), SETTINGS_FILE=str(home / "settings.json")), \
+                patch.multiple(gamefolder, SV_FILE=str(home / "sv-path.txt"), SETTINGS_FILE=str(home / "settings.json")), \
                 patch.multiple(wowhead, HERE=str(home), CACHE_FILE=str(home / "wowhead-cache.json"),
                                SPELL_CACHE=str(home / "spells.json"), ICON_DIR=str(home / "icons")), \
                 patch.object(questnotes, "HERE", home), patch.object(armory, "PORTRAIT_DIR", str(home / "portraits")), \

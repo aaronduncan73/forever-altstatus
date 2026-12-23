@@ -11,7 +11,8 @@ from altdata import DIFFICULTY, money, next_rank
 from collections import defaultdict
 from functools import partial
 from tkinter import ttk
-import altgui
+import ownfiles
+import weblinks
 
 
 class ProfessionsTab:
@@ -111,7 +112,7 @@ class ProfessionsTab:
         parts += self.app.item_links.recipe_value(who, prof, r)
         if r["item"]:
             parts += [("\n", ""), ("Open what it makes on Wowhead", "",
-                                   ("url", altgui.WOWHEAD_ITEM_PAGE % r["item"]))]
+                                   ("url", weblinks.WOWHEAD_ITEM_PAGE % r["item"]))]
         self.app.rich_text(text, parts)
         if r["item"]:
             self.app.add_item_picture(text, r["item"], ("recipe", who, prof, r["name"]))
@@ -233,10 +234,10 @@ class ProfessionsTab:
     def raw_plans(self):
         if "profession plan" in self.app.pending_writes:
             return self.app.pending_writes["profession plan"][0]
-        return profplan.load_plans(altgui.HERE)
+        return profplan.load_plans(ownfiles.HERE)
 
     def write_plans(self, data):
-        return self.app.persist("profession plan", data, lambda raw: profplan.save_plans(altgui.HERE, raw))
+        return self.app.persist("profession plan", data, lambda raw: profplan.save_plans(ownfiles.HERE, raw))
 
     def load_plan_data(self):
         """profession-plan.json, with its characters (saved by GUID) turned

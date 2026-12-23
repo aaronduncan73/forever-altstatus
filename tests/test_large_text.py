@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 import altgui
+import ownfiles
 import theme
 
 
@@ -62,8 +63,8 @@ class LargeText(unittest.TestCase):
                 root.destroy()
 
         with tempfile.TemporaryDirectory() as folder, patch.object(tk.Tk, "mainloop", check), \
-                patch.object(altgui, "load_settings", return_value=settings), \
-                patch.object(altgui, "save_settings"), patch.object(altgui, "HERE", folder):
+                patch.object(ownfiles, "load_settings", return_value=settings), \
+                patch.object(ownfiles, "save_settings"), patch.object(ownfiles, "HERE", folder):
             (Path(folder) / "DataStore_Characters.lua").write_text(
                 'DataStore_Characters_Info = {{ name="Ada", BaseInfo=3117 }}')
             altgui.launch(folder)

@@ -11,7 +11,7 @@ from collections import defaultdict
 from functools import partial
 import itemsources
 from tkinter import ttk
-import altgui
+import weblinks
 
 try:
     import gearplan
@@ -59,8 +59,8 @@ class MarketTab(MarketChart):
         return [("Item details", lambda: (self.app.nav["stack"].clear(),
                                           self.open_market_item(*self.market_rows[iid]))),
                 *makers,
-                ("Look it up on wow-forever.gg", self.wowhead_link(altgui.FOREVER_GG_ITEM, item)),
-                ("Open on Wowhead", self.wowhead_link(altgui.WOWHEAD_ITEM_PAGE, item))]
+                ("Look it up on wow-forever.gg", self.wowhead_link(weblinks.FOREVER_GG_ITEM, item)),
+                ("Open on Wowhead", self.wowhead_link(weblinks.WOWHEAD_ITEM_PAGE, item))]
 
     def build(self):
         self._build_help()
@@ -333,7 +333,7 @@ class MarketTab(MarketChart):
     def open_forever_gg(self, _event=None):
         import webbrowser
         if self.chart_state["item"]:
-            webbrowser.open(altgui.FOREVER_GG_ITEM % self.chart_state["item"])
+            webbrowser.open(weblinks.FOREVER_GG_ITEM % self.chart_state["item"])
 
     def market_name(self, item_id):
         names = dict(self.app.item_names)

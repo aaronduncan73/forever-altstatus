@@ -1,6 +1,6 @@
 """Dungeon loot for the DungeonTab controller."""
 from copy import deepcopy
-import altgui
+import ownfiles
 import errlog
 import itemstats
 from snapshot import worker_view
@@ -600,7 +600,7 @@ class LootSearch:
             sources = self.sources
             if self.itemdb is None:
                 try:
-                    self.itemdb = itemstats.ItemDB(altgui.HERE)
+                    self.itemdb = itemstats.ItemDB(ownfiles.HERE)
                 except (OSError, ValueError):
                     self.itemdb = False
             if self.download:

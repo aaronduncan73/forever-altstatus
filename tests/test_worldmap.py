@@ -92,10 +92,10 @@ class QuestBands(unittest.TestCase):
         self.assertEqual(wm.fit((10, 20), 21, None), "All")
 
     def test_union_crops_both_full_frames(self):
-        self.assertEqual(wm.extent(1), (1, -10475., -8347.916, 11831.25, 5441.667))
-        self.assertEqual(wm.extent(0), (0, -15422.916, -6741.666, 3837.5, 3450.))
+        self.assertEqual(outdoor.extent(1), (1, -10475., -8347.916, 11831.25, 5441.667))
+        self.assertEqual(outdoor.extent(0), (0, -15422.916, -6741.666, 3837.5, 3450.))
         for c in wm.NAMES:
-            bounds = wm.extent(c)
+            bounds = outdoor.extent(c)
             _, s, e, n, w = bounds
             self.assertEqual(wm.project(bounds, 500, 800, n, w), (0, 0))
             self.assertEqual(wm.project(bounds, 500, 800, s, e), (500, 800))
@@ -131,7 +131,7 @@ class BrowserMaps(unittest.TestCase):
                 self.assertEqual(page.hit((l+r)//2, (t+b)//2), target)
             for mid in expected.intersection(wm.CITIES):
                 x, y = travel.to_world(mid, .5, .5)[1:]
-                point = wm.project(wm.extent(c), *page.image.size, x, y)
+                point = wm.project(outdoor.extent(c), *page.image.size, x, y)
                 self.assertEqual(page.regions.getpixel(point), mid)
 
     def test_shared_markers_and_missing_styles(self):

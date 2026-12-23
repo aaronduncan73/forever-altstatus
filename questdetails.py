@@ -1,6 +1,6 @@
 """Quest details for the DetailsPanel controller."""
 from collections import defaultdict
-import altgui
+import weblinks
 
 try:
     import gearplan
@@ -47,7 +47,7 @@ class QuestDetails:
         parts.extend(chain_parts)
         self._quest_objectives(parts, q, None if quest_id in done else who, chain.zx)
         self._quest_rewards(q, plan, who, quest_id, parts, chain_parts, done)
-        parts += [("\n", ""), ("Open on Wowhead", "", ("url", altgui.WOWHEAD_QUEST_PAGE % quest_id))]
+        parts += [("\n", ""), ("Open on Wowhead", "", ("url", weblinks.WOWHEAD_QUEST_PAGE % quest_id))]
         def reopen():
             person = choice.who if choice.who in self.app.by_name else self.detail_who()
             self.open_quest(quest_id, choice, person)

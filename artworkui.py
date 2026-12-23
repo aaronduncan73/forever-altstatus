@@ -6,7 +6,7 @@ import network
 import os
 import threading
 from forever_ui.jobs import Slot
-import altgui
+import ownfiles
 
 try:
     import armory
@@ -79,7 +79,7 @@ class ArtworkLoader:
         self.app.settings["auto_download"] = self.app.auto_var.chosen()
         self.app.persist_settings()
         self.app.say("Automatic downloads %s." % ("on" if self.app.auto_var.chosen() else "off"),
-            ["Saved in %s" % os.path.basename(altgui.SETTINGS_FILE)])
+            ["Saved in %s" % os.path.basename(ownfiles.SETTINGS_FILE)])
 
     def recipe_item_ids(self):
         """Every reagent and crafted item in the recipe lists."""

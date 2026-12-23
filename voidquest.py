@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import sys
 
-import altstatus
+import charread
 import whatstraining
 from altdata import STANDINGS
 
@@ -54,7 +54,7 @@ def progress(name, value):
 TRAINING = load("trainers")
 SPELLS = TRAINING.get("TrainerSpells", {})
 TRAINERS = TRAINING.get("Trainers", {})
-RACE_IDS = {name: number for number, name in altstatus.RACES.items()}
+RACE_IDS = {name: number for number, name in charread.RACES.items()}
 
 
 def eligible(mask, race_id):

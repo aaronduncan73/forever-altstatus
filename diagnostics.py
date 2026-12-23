@@ -12,7 +12,7 @@ import sys
 import tkinter as tk
 from tkinter import filedialog, ttk
 
-import altgui
+import addonsource
 import capabilities
 import companion
 import errlog
@@ -87,8 +87,8 @@ def report(app):
     own = companion.status(app.sv_dir)
     lines += ["", "Addons", f"Companion: {own['state']}, {own['installed'] or 'none'} installed, "
               f"{own['bundled'] or 'none'} bundled"]
-    lines += [f"{name}: {'found' if capabilities.installed(addons, folder) else 'not found'}"
-              for name, folder, *_ in altgui.ADDONS]
+    lines += [f"{name}: {'found' if addonsource.installed(addons, folder) else 'not found'}"
+              for name, folder, *_ in capabilities.ADDONS]
     lines += ["", "Loaded", f"Accounts: {len(app.folders)}", f"Characters: {len(app.by_name)}"]
     rows = capabilities.rows(addons, app.loaded, app.by_name, app.trainer_data, companion.altoholic(app.sv_dir))
     lines += [f"{row.title}: {row.state}" for row in rows]

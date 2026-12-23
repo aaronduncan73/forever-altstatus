@@ -1,4 +1,5 @@
 """Setup diagnostics, help and update commands."""
+import addonsource
 import companion
 import datetime as dt
 import errlog
@@ -16,7 +17,7 @@ from altdata import BUCKETS
 from collections import defaultdict
 from functools import partial
 from tkinter import ttk
-import altgui
+import ownfiles
 
 
 class HelpMenu:
@@ -39,7 +40,7 @@ class HelpMenu:
         self.app.menubar.add_cascade(label="Help", menu=self.help_menu)
         self.REPO_PAGE = "https://github.com/%s" % theme.REPO
 
-        self.INSTALLED = getattr(sys, "frozen", False) and os.path.exists(os.path.join(altgui.HERE, "unins000.exe"))
+        self.INSTALLED = getattr(sys, "frozen", False) and os.path.exists(os.path.join(ownfiles.HERE, "unins000.exe"))
         self.update = {"latest": None, "setup": None, "page": None}
 
         self.notes_check = {"active": False}
@@ -397,7 +398,7 @@ class HelpMenu:
         win, text = self.text_window("About", width=72, height=14)
         text.insert("end", "%s %s\n" % (theme.APP_NAME, theme.VERSION), "h")
         for label, value in (("Account", self.app.scope), ("Saved data", "\n    ".join(p for _, p in self.app.folders)),
-                             ("Settings", altgui.SETTINGS_FILE), ("Error log", errlog.LOG_FILE),
+                             ("Settings", ownfiles.SETTINGS_FILE), ("Error log", errlog.LOG_FILE),
                              ("Home page", self.REPO_PAGE)):
             text.insert("end", "%s\n" % label, "b")
             text.insert("end", "    %s\n" % value, "dim")
@@ -431,8 +432,8 @@ class HelpMenu:
         parts.append(("\nSource details\n", "head"))
 
     def _addon_sections(self, capabilities, addons, required, text):
-        for name, folder, saved, need, what in altgui.ADDONS:
-            installed = capabilities.installed(addons, folder)
+        for name, folder, saved, need, what in capabilities.ADDONS:
+            installed = addonsource.installed(addons, folder)
             if need == "Older" and not installed:
                 continue
             files = [(n, os.path.join(p, saved)) for n, p in self.app.folders

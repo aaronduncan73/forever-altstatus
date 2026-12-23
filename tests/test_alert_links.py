@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
-import altgui
+from alerts import Actions, AlertLinks, Known, char_alerts, summary_alerts
 
 
 class Alerts(unittest.TestCase):
@@ -16,9 +16,9 @@ class Alerts(unittest.TestCase):
         self.skills = {"Tailoring": (75, 75), "Cooking": (150, 150)}
 
     def alerts(self, name="Ada", train=2):
-        with patch.object(altgui.voidquest, "training", return_value={"now": [1] * train}):
-            return altgui.char_alerts(name, self.row, self.mail, self.bag,
-                                      self.skills, self.hint, self.training, self.rank)
+        with patch("voidquest.training", return_value={"now": [1] * train}):
+            return char_alerts(name, Known(self.row, self.mail, self.bag, self.skills),
+                               Actions(self.hint, self.training, self.rank))
 
     def test_table_text_and_strip_destinations(self):
         alerts = self.alerts()
@@ -69,7 +69,7 @@ class Alerts(unittest.TestCase):
     def test_summary_reuses_destinations_except_its_own_link(self):
         follow = Mock()
         alerts = self.alerts()
-        parts = altgui.summary_alerts("Ada", alerts, follow)
+        parts = summary_alerts("Ada", alerts, follow)
         for _, _, label, link in alerts[:-1]:
             part = next(p for p in parts if p[0] == label)
             self.assertEqual(part[2][0], "call")
@@ -81,7 +81,7 @@ class Alerts(unittest.TestCase):
 class StripBindings(unittest.TestCase):
     def setUp(self):
         self.text = Mock()
-        self.links = altgui.AlertLinks(self.text)
+        self.links = AlertLinks(self.text)
 
     def test_separate_click_handlers_share_only_the_visual_style(self):
         mail, bags = Mock(), Mock()

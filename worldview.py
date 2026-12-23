@@ -6,7 +6,7 @@ import maplayers
 import outdoor
 import tkinter as tk
 from tkinter import ttk
-import altgui
+import ownfiles
 
 
 class WorldView:
@@ -66,7 +66,7 @@ class WorldView:
         art = None
         if self.style == "game" and self.tab.game_addons:
             try:
-                art = gamemaps.local(self.tab.game_addons, altgui.HERE).continent
+                art = gamemaps.local(self.tab.game_addons, ownfiles.HERE).continent
             except Exception:
                 errlog.note()
         recorded = atlas.plan and self.who in atlas.plan.completed

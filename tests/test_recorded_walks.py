@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-import altgui
+import ownfiles
 import bundledjourneys
 import journeyshare
 import maprules
@@ -264,7 +264,7 @@ class Window(unittest.TestCase):
         (home / "ForeverAltStatus.lua").write_text(
             'ForeverAltStatusDB = {walks={rows={{at=1000,name="Short cut",side=1,level=30,legs={%s}}}}}' % legs)
         with patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
-                patch.multiple(altgui, HERE=str(home), SETTINGS_FILE=str(home / "s.json"),
+                patch.multiple(ownfiles, HERE=str(home), SETTINGS_FILE=str(home / "s.json"),
                                ROLES_FILE=str(home / "r.json"), load_settings=lambda: opts), \
                 opened(self, home) as ui, \
                 patch.object(travel, "_cached", side_effect=lambda path, build: {0: NET} if "WalkNet" in str(path) else None), \

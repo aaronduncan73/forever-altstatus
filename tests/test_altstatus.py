@@ -16,8 +16,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 SAMPLE = os.path.join(HERE, "sample-sv")
 
+import addonsource
 import altdata          # noqa: E402
-import altstatus        # noqa: E402
+import charread        # noqa: E402
+import gamefolder      # noqa: E402
 import armory           # noqa: E402
 import gearplan         # noqa: E402
 import journal          # noqa: E402
@@ -184,8 +186,8 @@ class AltoholicData(unittest.TestCase):
             os.makedirs(sv)
             open(os.path.join(sv, "DataStore_Characters.lua"), "w").close()
             for start in (root, os.path.join(root, "_forever_"), os.path.dirname(sv), sv):
-                self.assertEqual(altstatus.resolve_sv(start), [os.path.normpath(sv)])
-            self.assertEqual(altstatus.resolve_sv(tempfile.gettempdir() + "/nothing-here"), [])
+                self.assertEqual(gamefolder.resolve_sv(start), [os.path.normpath(sv)])
+            self.assertEqual(gamefolder.resolve_sv(tempfile.gettempdir() + "/nothing-here"), [])
         finally:
             shutil.rmtree(root)
 
@@ -413,7 +415,7 @@ class BelowVendor(unittest.TestCase):
         self.assertEqual(altdata.turnover(busy[:2]), (None, 2))
 
     def test_companion_played(self):
-        self.assertEqual(altstatus._companion_played(SAMPLE), {"Ada": 9000})
+        self.assertEqual(charread._companion_played(SAMPLE), {"Ada": 9000})
 
     def test_class_weapon_skills(self):
         rogue = gearplan.class_weapon_skills("Rogue")
@@ -560,12 +562,10 @@ FDJ.ORDER = { "Leaky Sewer", "Gloomy Cellar" }
         self.assertGreater(max(y for _x, y in points), 0.75)    # went down and round
 
     def test_same_place_and_notes(self):
-        self.assertTrue(journal.same_place("Stratholme", "Stratholme: Living"))
-        self.assertTrue(journal.same_place("Sunken Temple (Atal'Hakkar)",
-                                           "Sunken Temple"))
-        self.assertTrue(journal.same_place("The Shapers Terrace Forever",
-                                           "Shaper's Terrace"))
-        self.assertFalse(journal.same_place("Gnomeregan", "Uldaman"))
+        self.assertTrue(addonsource.same_place("Stratholme", "Stratholme: Living"))
+        self.assertTrue(addonsource.same_place("Sunken Temple (Atal'Hakkar)", "Sunken Temple"))
+        self.assertTrue(addonsource.same_place("The Shapers Terrace Forever", "Shaper's Terrace"))
+        self.assertFalse(addonsource.same_place("Gnomeregan", "Uldaman"))
         journal.save_notes(self.tmp, {"Gloomy Cellar": {"trash": "Pull slowly.",
                                                         "bosses": {"Big Rat": ""}},
                                       "Leaky Sewer": {"general": ""}})
@@ -577,19 +577,19 @@ class ReviewFixes(unittest.TestCase):
     """The first round of fixes from the December 2026 review."""
 
     def tearDown(self):
-        altstatus.set_roster([])
+        charread.set_roster([])
 
     def test_same_first_name_stays_apart(self):
-        altstatus.set_roster(["Ada North", "Ada South", "Bram North"])
-        self.assertEqual(altstatus.label("Ada North"), "Ada North")
-        self.assertEqual(altstatus.label("Ada South-Forever"), "Ada South")
-        self.assertEqual(altstatus.label("Bram North"), "Bram")
+        charread.set_roster(["Ada North", "Ada South", "Bram North"])
+        self.assertEqual(charread.label("Ada North"), "Ada North")
+        self.assertEqual(charread.label("Ada South-Forever"), "Ada South")
+        self.assertEqual(charread.label("Bram North"), "Bram")
         self.assertEqual(altdata.short("Bram North-Forever"), "Bram")
-        altstatus.set_roster(["Ada North", "Bram North"])
-        self.assertEqual(altstatus.label("Ada North"), "Ada")
+        charread.set_roster(["Ada North", "Bram North"])
+        self.assertEqual(charread.label("Ada North"), "Ada")
 
     def test_horde_skyborne(self):
-        self.assertEqual(altstatus.RACES[96], "Skyborne (Horde)")
+        self.assertEqual(charread.RACES[96], "Skyborne (Horde)")
         self.assertIn("Skyborne (Horde)", gearplan.HORDE_RACES)
         self.assertNotIn("Skyborne", gearplan.HORDE_RACES)
         self.assertEqual(gearplan.RACE_BIT["Skyborne (Horde)"], 1 << 33)

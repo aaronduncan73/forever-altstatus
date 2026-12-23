@@ -7,8 +7,8 @@ from unittest.mock import patch
 
 import accounts
 import altdata
-import altgui
-import altstatus
+import ownfiles
+import charread
 from forever_altstatus.saved.reader import Unusable
 from tests.window_fixture import opened
 from tools.smoke_package import sample, sample_market
@@ -20,7 +20,7 @@ class DamagedFileTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.addCleanup(altstatus.set_roster, [])
+        self.addCleanup(charread.set_roster, [])
         self.sv = sample(Path(tmp.name))
         (self.sv / "ForeverAltStatus.lua").write_text(SKILLS)
         sample_market(self.sv)
@@ -75,8 +75,8 @@ class DamagedFileTests(unittest.TestCase):
 
     def test_the_window_opens_and_says_so(self):
         (self.sv / "ForeverAltStatus.lua").write_text("ForeverAltStatusDB = {")
-        settings = dict(altgui.DEFAULT_SETTINGS, auto_download=False, setup_shown=True)
-        with patch.object(altgui, "load_settings", lambda: dict(settings)), opened(self, self.sv) as window:
+        settings = dict(ownfiles.DEFAULT_SETTINGS, auto_download=False, setup_shown=True)
+        with patch.object(ownfiles, "load_settings", lambda: dict(settings)), opened(self, self.sv) as window:
             bar = window.app.update_bar
             row = bar.grid_slaves(row=bar.DAMAGED)[0]
             words = [w.cget("text") for w in row.winfo_children() if w.winfo_class() == "TLabel"]

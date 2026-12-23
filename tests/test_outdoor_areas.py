@@ -3,7 +3,7 @@ import unittest
 
 import outdoor
 import travel
-import worldmap
+from tests.drawn import draw_map
 
 try:
     from PIL import Image
@@ -23,10 +23,10 @@ class OutdoorAreaTests(unittest.TestCase):
             self.assertEqual(travel.zone_at(*spot), mid)
         self.assertNotIn(16169, outdoor.ZONES)
         self.assertNotIn(146, outdoor.ZONES)
-        self.assertEqual(worldmap.extent(2991), (2991, 1247.917, -1331.25, 4956.25, 4231.25))
+        self.assertEqual(outdoor.extent(2991), (2991, 1247.917, -1331.25, 4956.25, 4231.25))
         self.assertIsNone(travel.zone_at(9999, 0, 0))
         with self.assertRaises(ValueError):
-            worldmap.extent(9999)
+            outdoor.extent(9999)
 
     def test_island_airships(self):
         om = travel.OpenMap(None)
@@ -41,7 +41,7 @@ class OutdoorAreaTests(unittest.TestCase):
         om = travel.OpenMap(None)
         for mid in (1432, 1440, 2521):
             for style in ("clean", "terrain"):
-                image = travel.draw_map(None, om, mid, 320, style=style)
+                image = draw_map(None, om, mid, 320, style=style)
                 self.assertIsNotNone(image)
                 if mid == 2521:
                     self.assertTrue(image.info.get("schematic"))

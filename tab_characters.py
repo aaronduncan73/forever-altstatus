@@ -1,6 +1,6 @@
 """Characters controls and actions for one Forever Alt Status window."""
 import accounts
-import altstatus
+import charread
 import companion
 import legacy
 import levelling
@@ -11,7 +11,9 @@ import voidquest
 from altdata import BAGS_WARN_FREE, MAIL_WARN_DAYS, SECONDARY, money, next_rank
 from functools import partial
 from tkinter import ttk
-import altgui
+import accountchoice
+from alerts import Actions, AlertCells, AlertLinks, Known, char_alerts, summary_alerts
+import companionnotice
 
 
 class CharactersTab:
@@ -125,7 +127,7 @@ class CharactersTab:
         self.alert_text.tag_configure("bad", foreground=theme.BAD)
         self.alert_text.tag_configure("dim", foreground=theme.DIM)
         self.alert_text.tag_configure("who", font=theme.font(-1, True))
-        self.alert_links = altgui.AlertLinks(self.alert_text)
+        self.alert_links = AlertLinks(self.alert_text)
 
         self.alert_text.bind("<Configure>", self.fit_alerts)
         self.chars_tab.tree.bind("<<TreeviewSelect>>", self.fill_alerts, add="+")
@@ -134,9 +136,9 @@ class CharactersTab:
         self.session = self.app.session
         if self.session is None:
             self.session = {}
-        self.addon_notice = altgui.CompanionNotice(self.app.update_bar, self.app.sv_dir, self.app.say, self.session)
+        self.addon_notice = companionnotice.CompanionNotice(self.app.update_bar, self.app.sv_dir, self.app.say, self.session)
 
-        self.alert_cells = altgui.AlertCells(self.chars_tab.tree, self.app.tooltip, lambda who, link: self.app.follow_alert(who, link))
+        self.alert_cells = AlertCells(self.chars_tab.tree, self.app.tooltip, lambda who, link: self.app.follow_alert(who, link))
 
         self.parked_places = travel.OpenMap(companion.addons_dir(self.app.sv_dir)).subzones
 
@@ -162,9 +164,10 @@ class CharactersTab:
                 self.alert_text.configure(height=height)
 
     def alerts_for(self, name):
-        return altgui.char_alerts(name, self.app.by_name.get(name) or {}, self.app.mail.get(name) or (),
-                           self.app.bags.get(name), self.app.prof_rows.get(name) or {}, self.app.rank_hint,
-                           self.app.open_training, self.app.open_rank, self.app.trainer_data)
+        app = self.app
+        known = Known(app.by_name.get(name) or {}, app.mail.get(name) or (), app.bags.get(name),
+                      app.prof_rows.get(name) or {})
+        return char_alerts(name, known, Actions(app.rank_hint, app.open_training, app.open_rank), app.trainer_data)
 
     def defer_required(self):
         self.session["altoholic_later"] = True
@@ -181,7 +184,7 @@ class CharactersTab:
             if manual:
                 self.app.say(info["message"])
             return
-        actions = [("Open download page", altgui.altoholic_page), ("Check again", partial(self.check_required, True)),
+        actions = [("Open download page", accountchoice.altoholic_page), ("Check again", partial(self.check_required, True)),
                    ("Not now", self.defer_required)]
         self.app.update_bar.show(self.app.update_bar.REQUIRED, info["message"], actions, hint=info["hint"])
 
@@ -246,9 +249,9 @@ class CharactersTab:
                  "%.0f%%" % row["xp_pct"] if row["xp_pct"] is not None else "-",
                  format(to_level, ",") if to_level is not None else "-",
                  "%.0f%%" % row["rest_pct_est"] if row["rest_pct_est"] is not None else "-",
-                 "-" if full is None else "full" if full == 0 else altstatus.dur(full),
-                 money(row["copper"]), altstatus.dur(row["played"]),
-                 "online" if row.get("online") else altstatus.dur(row["offline_seconds"]),
+                 "-" if full is None else "full" if full == 0 else charread.dur(full),
+                 money(row["copper"]), charread.dur(row["played"]),
+                 "online" if row.get("online") else charread.dur(row["offline_seconds"]),
                  parked, short_alerts),
                 {"Character": name.lower(), "Account": row["account"].lower(), "Lvl": row["level"],
                  "Class": row["class"].lower(), "Race": row["race"].lower(),
@@ -268,7 +271,7 @@ class CharactersTab:
             text="%d of %d characters   ·   %s in total   ·   %s played"
                  % (len(rows), len(self.app.characters),
                     theme.money(sum(r["copper"] for r in rows)),
-                    altstatus.dur(sum(r["played"] for r in rows))))
+                    charread.dur(sum(r["played"] for r in rows))))
         self.chars_tab.resort()
         self.fill_alerts()
 
@@ -314,7 +317,7 @@ class CharactersTab:
                           "link", ("call", lambda: self.app.return_to_legacy(row["account"]))))
         parts.append(("%s\n" % ("Online now" if row.get("online") else
                                  "Logged out %s ago, at %s" % (
-                                     altstatus.dur(row["offline_seconds"]),
+                                     charread.dur(row["offline_seconds"]),
                                      row["zone"] or row["bind"] or "?")), "dim"))
         if row.get("max_xp"):
             parts.append(("\n%s / %s XP (%.0f%%), %s to level %d\n" % (
@@ -323,10 +326,10 @@ class CharactersTab:
             full = row.get("rest_full_seconds")
             parts.append(("Rested %s (%.0f%%)%s\n" % (
                 format(row.get("rest_xp_est") or 0, ","), row.get("rest_pct_est") or 0,
-                ", full" if full == 0 else ", full in %s" % altstatus.dur(full)
+                ", full" if full == 0 else ", full in %s" % charread.dur(full)
                 if full else ""), "gain" if full == 0 else ""))
         parts.append(("%s   ·   played %s" % (money(row["copper"]),
-                                             altstatus.dur(row["played"])), ""))
+                                             charread.dur(row["played"])), ""))
         if gear.get("ail"):
             parts.append(("   ·   item level %.1f" % gear["ail"], ""))
         parts.append(("\n", ""))
@@ -346,7 +349,7 @@ class CharactersTab:
         alerts = self.alerts_for(name)
         if alerts:
             parts.append(("\nAlerts\n", "sub"))
-            parts.extend(altgui.summary_alerts(name, alerts, self.app.follow_alert))
+            parts.extend(summary_alerts(name, alerts, self.app.follow_alert))
 
         profs = self.app.prof_rows.get(name) or {}
         self._character_professions(profs, parts, row, name)
@@ -425,7 +428,7 @@ class CharactersTab:
                 left = l["left"]
                 parts.append(("  %s%s\n" % (
                     "may have run out" if left <= 0 else
-                    "%s left" % altstatus.dur(left * 86400),
+                    "%s left" % charread.dur(left * 86400),
                     ", then deleted" if l["returned"] else ""),
                     "bad" if left <= MAIL_WARN_DAYS else "dim"))
             if len(letters) > 6:

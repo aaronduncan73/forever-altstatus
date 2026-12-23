@@ -11,6 +11,7 @@ from unittest.mock import Mock, patch
 import outdoor
 import travel
 from forever_altstatus.journeys import search
+from tests.drawn import draw_map
 
 FLIGHTS = '''ns.MapFlights = {
 	nodes = {
@@ -203,13 +204,13 @@ class TravelTest(unittest.TestCase):
             import_module("PIL")
         except ImportError:
             self.skipTest("Pillow unavailable")
-        clean = travel.draw_map(self.dir.name, self.om, 9001, 300)
+        clean = draw_map(self.dir.name, self.om, 9001, 300)
         self.assertEqual(clean.size, (300, 450))
         # Asking for terrain without OpenMap's tiles falls back to the clean map.
-        self.assertEqual(travel.draw_map(self.dir.name, self.om, 9001, 300, style="terrain").size,
+        self.assertEqual(draw_map(self.dir.name, self.om, 9001, 300, style="terrain").size,
                          (300, 450))
         empty = travel.OpenMap(None, bundled=self.dir.name + "/none")
-        self.assertIsNone(travel.draw_map(self.dir.name, empty, 9001, 300))
+        self.assertIsNone(draw_map(self.dir.name, empty, 9001, 300))
 
     def test_game_fallback_and_entrance_position(self):
         try:
@@ -219,13 +220,13 @@ class TravelTest(unittest.TestCase):
         maps = Mock()
         maps.render_bounds.return_value = Image.new("RGBA", (300, 450), "white")
         goal = travel.to_world(9001, 0.25, 0.6)
-        image = travel.draw_map(self.dir.name, self.om, 9001, 300, goal, "Cave",
+        image = draw_map(self.dir.name, self.om, 9001, 300, goal=goal, goal_name="Cave",
                                 style="game", game_maps=maps)
         self.assertEqual(image.info["map_style"], "game")
         self.assertEqual(image.getpixel((75, 270))[:3], (255, 220, 82))
         maps.render_bounds.side_effect = ValueError("Unknown layout")
         with patch("errlog.note") as note:
-            fallback = travel.draw_map(self.dir.name, self.om, 9001, 300,
+            fallback = draw_map(self.dir.name, self.om, 9001, 300,
                                        style="game", game_maps=maps)
         self.assertEqual(fallback.info["map_style"], "clean")
         note.assert_called_once()
@@ -262,8 +263,8 @@ class TravelTest(unittest.TestCase):
                 Image.new("RGB", (256, 256), (60, 90, 40)).save(base / f"1_4_{col}_{row}.tga")
         journey = travel.plan(self.om, (0, 3000.0, 0.0), (1, -1500.0, 0.0), side=1,
                               nets=self.nets)
-        image = travel.draw_map(self.dir.name, self.om, 9002, 400, (1, -1500.0, 0.0),
-                                "Dragon Den", journey, 1, style="terrain")
+        image = draw_map(self.dir.name, self.om, 9002, 400, goal=(1, -1500.0, 0.0),
+                                goal_name="Dragon Den", journey=journey, side=1, style="terrain")
         self.assertEqual(image.width, 400)
         colours = {image.getpixel((x, y))[:3] for x in range(0, 400, 3) for y in range(0, image.height, 3)}
         self.assertIn((56, 232, 255), colours)   # the cyan walk

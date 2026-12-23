@@ -8,6 +8,7 @@ from unittest.mock import patch
 import altdata
 import outdoor
 import travel
+from tests.drawn import draw_map
 from tests.test_travel import EXPLORE, FLIGHTS, PLACES, WALKNET, ZONES
 
 
@@ -55,9 +56,9 @@ class KnownFlightsTest(unittest.TestCase):
                             for line in lines))
 
     def test_unknown_points_are_hollow(self):
-        drawn = travel.draw_map(self.dir.name, self.om, 9001, 400, side=1, known={2})
+        drawn = draw_map(self.dir.name, self.om, 9001, 400, side=1, known={2})
         self.assertTrue(drawn.info.get("unknown_fp"))
-        plain = travel.draw_map(self.dir.name, self.om, 9001, 400, side=1)
+        plain = draw_map(self.dir.name, self.om, 9001, 400, side=1)
         self.assertFalse(plain.info.get("unknown_fp"))
 
     def test_collect_taxi(self):

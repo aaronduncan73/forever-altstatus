@@ -9,7 +9,7 @@ import recommended
 import strategies
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
-import altgui
+import ownfiles
 from floorrender import FloorRender
 
 ROUTE_FILES = [("Map route", "*.route.json"), ("JSON", "*.json")]
@@ -268,7 +268,7 @@ class DungeonRoutes:
 
     def check_export_path(self, path):
         from pathlib import Path
-        if Path(path).resolve() == (Path(altgui.HERE) / journal.NOTES_FILE).resolve():
+        if Path(path).resolve() == (Path(ownfiles.HERE) / journal.NOTES_FILE).resolve():
             raise ValueError("Choose an export file other than dungeon-notes.json.")
 
     def exchange_route(self, export):
@@ -419,7 +419,7 @@ class DungeonRoutes:
                 self.strategy_bar.cancel()
                 self.dungeon_note.configure(text="Exported " + title)
 
-            self.strategy_bar.file_row(os.path.join(altgui.HERE, filename), write_file, export=True)
+            self.strategy_bar.file_row(os.path.join(ownfiles.HERE, filename), write_file, export=True)
             ttk.Checkbutton(self.strategy_bar.row(), variable=compatible,
                             text="For older versions (omit boss authors)").pack(anchor="w")
         except (OSError, ValueError) as err:

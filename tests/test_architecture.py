@@ -1,6 +1,6 @@
 """Keep domain imports independent of the application launchers and UI."""
 import ast
-from graphlib import TopologicalSorter
+from graphlib import CycleError, TopologicalSorter
 from importlib import import_module
 from importlib.util import find_spec, resolve_name
 from pathlib import Path
@@ -91,6 +91,19 @@ class Architecture(unittest.TestCase):
                 self.assertFalse(violations(name, targets))
             graph.add(name, *targets.intersection(modules))
         graph.prepare()
+
+    def test_no_import_loops(self):
+        """Each file can be read, tested and moved on its own. Imports inside functions count."""
+        modules = {module_name(p): p for p in (*ROOT.glob("*.py"), *PACKAGE.rglob("*.py"), *UI.rglob("*.py"))}
+        graph = TopologicalSorter()
+        for name, path in modules.items():
+            tree = ast.parse(path.read_text(encoding="utf-8-sig"))
+            targets = set(dependencies(tree, module_name(path.parent / "__init__.py"), modules))
+            graph.add(name, *targets.intersection(modules) - {name})
+        try:
+            graph.prepare()
+        except CycleError as error:
+            self.fail("These files import each other: " + " <- ".join(error.args[1]))
 
     def test_forbidden_edges(self):
         tree = ast.parse("def deferred():\n import altgui\n from tkinter import ttk\n import forever_ui.jobs")

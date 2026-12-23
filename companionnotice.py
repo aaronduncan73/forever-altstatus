@@ -1,0 +1,70 @@
+"""The notice that installs or updates the companion addon."""
+import companion
+import theme
+
+
+class CompanionNotice:
+    """The local addon check is independent of GitHub and the app's skip setting."""
+
+    def __init__(self, bar, sv_dir, say, session):
+        self.bar, self.sv_dir, self.say, self.session = bar, sv_dir, say, session
+        self.installed = None
+
+    def close(self):
+        self.installed = None
+        self.bar.clear(self.bar.ADDON)
+
+    def later(self):
+        self.session["addon_later"] = True
+        self.close()
+
+    def refresh(self):
+        if self.session.get("addon_later"):
+            return
+        try:
+            info = companion.status(self.sv_dir)
+        except (OSError, ValueError):
+            self.close()
+            return
+        state = info["state"]
+        if state == "same" and self.installed and self.installed == info["installed"]:
+            return  # Leave the /reload reminder until Close.
+        self.installed = None
+        if state == "missing":
+            message = ("The companion addon isn't installed. It records weapon skills, recipes, "
+                       "vendor prices, quest progress and Legacy.")
+            action = "Install addon"
+        elif state == "older":
+            message = "Companion addon %s is ready (you have %s)." % (info["bundled"], info["installed"])
+            action = "Update addon"
+        else:
+            self.close()
+            return
+        self.bar.show(self.bar.ADDON, message, [(action, self.install), ("Not now", self.later)])
+
+    def install(self, *, menu=False):
+        """Only a button or the existing Data menu command can copy files."""
+        try:
+            # The user might have updated the addon elsewhere since startup.
+            if not menu and companion.status(self.sv_dir)["state"] not in ("older", "missing"):
+                self.refresh()
+                return
+            done = companion.install(self.sv_dir)
+            if done["state"] != "same":
+                raise ValueError("Couldn't verify the installed version. Check the AddOns folder.")
+        except (ValueError, OSError) as err:
+            message = "Companion addon: %s" % err
+            if menu:
+                self.say(message)
+            else:
+                self.bar.show(self.bar.ADDON, message, [("Retry", self.install), ("Not now", self.later)],
+                              colour=theme.WARN)
+            return
+        self.installed = done["installed"]
+        message = ("Companion addon %s installed. Type /reload in game, or log in, to start using it."
+                   % self.installed)
+        if menu:
+            self.say(message)
+            self.close()
+        else:
+            self.bar.show(self.bar.ADDON, message, [("Close", self.close)], colour=theme.GOOD)

@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from altgui import AlertCells
+from alerts import AlertCells
 
 
 class AlertCellTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class AlertCellTests(unittest.TestCase):
         self.cells.rows["Ada"] = [("bad", "mail", "mail soon", ("mail", "Ada")),
                                   ("bad", "bags", "two slots", ("bags", "Ada"))]
         self.event = SimpleNamespace(x=20 + 2 + 7 * 9, y=13)
-        font = patch("altgui.theme.font", return_value="sample")
+        font = patch("alerts.theme.font", return_value="sample")
         font.start()
         self.addCleanup(font.stop)
 

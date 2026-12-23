@@ -60,7 +60,7 @@ def leftovers(owners, size, boxes):
 
 
 def build(continent):
-    bounds = worldmap.extent(continent)
+    bounds = outdoor.extent(continent)
     _, south, east, north, west = bounds
     size = WIDTH, round(WIDTH*(north-south)/(west-east))
     shapes = worldmap.geometry(travel.OpenMap(None), bounds, *size)

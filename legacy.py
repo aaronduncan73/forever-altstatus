@@ -6,7 +6,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 import re
 
-import altstatus
+import addonsource
+import charread
 import outdoor
 import profplan
 
@@ -143,7 +144,7 @@ def trade_text(text):
 
 
 def shown_name(state, name):
-    label = altstatus.label(name, state.get("_local"))
+    label = charread.label(name, state.get("_local"))
     return state.get("_labels", {}).get(label, label)
 
 
@@ -339,13 +340,12 @@ def unique(rows):
 
 def dungeon_evidence(rows, people, completed, zone_of, ranges):
     """Only positive progress with a unique instance and no stronger evidence."""
-    import journal
     counts = defaultdict(lambda: defaultdict(int))
     for who in people:
         for quest in completed.get(who, ()):
             zone = zone_of(quest)
             if zone:
-                counts[journal.place_key(ALIASES.get(zone, zone))][who] += 1
+                counts[addonsource.place_key(ALIASES.get(zone, zone))][who] += 1
     for row in rows:
         doors = [p for p in row.places if destination(p)]
         for c in row.criteria or [None]:
@@ -362,7 +362,7 @@ def dungeon_evidence(rows, people, completed, zone_of, ranges):
             if len(names) != 1:
                 continue
             name = names.pop()
-            scores = counts.get(journal.place_key(name))
+            scores = counts.get(addonsource.place_key(name))
             if not scores:
                 continue
             low, high = ranges.get(name, (0, 100))

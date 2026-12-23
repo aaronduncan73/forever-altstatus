@@ -7,7 +7,7 @@ from forever_altstatus.market import prices as market_prices
 import skillup
 import theme
 from forever_altstatus.market import profit as economics
-import altgui
+import weblinks
 
 
 class MarketChart:
@@ -276,9 +276,9 @@ class MarketChart:
                               "", ("item", recipe_item)))
                 parts.append(("\n", ""))
 
-        parts += [("\n", ""), ("Open on Wowhead", "", ("url", altgui.WOWHEAD_ITEM_PAGE % item_id)),
+        parts += [("\n", ""), ("Open on Wowhead", "", ("url", weblinks.WOWHEAD_ITEM_PAGE % item_id)),
                   ("   ", ""), ("Look it up on wow-forever.gg", "",
-                                ("url", altgui.FOREVER_GG_ITEM % item_id))]
+                                ("url", weblinks.FOREVER_GG_ITEM % item_id))]
         self.app.rich_text(text, parts)
         self.app.add_item_picture(text, item_id, key)
 

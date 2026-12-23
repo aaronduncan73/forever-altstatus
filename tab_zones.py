@@ -15,7 +15,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from tkinter import ttk
-import altgui
+import weblinks
 
 try:
     import gearplan
@@ -81,7 +81,7 @@ class ZonesTab(ZoneMaps, MapRules):
         if not qid:
             return []
         return [("Quest details", lambda: self.app.open_quest(qid)),
-                ("Open on Wowhead", self.wowhead_link(altgui.WOWHEAD_QUEST_PAGE, qid))]
+                ("Open on Wowhead", self.wowhead_link(weblinks.WOWHEAD_QUEST_PAGE, qid))]
 
     def build(self):
         self._build_filters()

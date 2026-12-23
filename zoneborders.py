@@ -4,8 +4,8 @@ from functools import lru_cache
 from pathlib import Path
 import sys
 
+import outdoor
 import travel
-import worldmap
 
 ROOT = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent / "data/zoneborders"
 FIRST = 1400            # the pictures store map ID minus this
@@ -40,7 +40,7 @@ def owner(continent, north, west):
     owners = territory(continent)
     if owners is None:
         return None
-    _, s, e, n, w = worldmap.extent(continent)
+    _, s, e, n, w = outdoor.extent(continent)
     x, y = int((w - west) * owners.width / (w - e)), int((n - north) * owners.height / (n - s))
     value = owners.getpixel((x, y)) if 0 <= x < owners.width and 0 <= y < owners.height else 0
     return map_id(value) if value else None
@@ -53,7 +53,7 @@ def _shares(bounds, size):
     if owners is None:
         return
     _, south, east, north, west = bounds
-    _, s, e, n, w = worldmap.extent(bounds[0])
+    _, s, e, n, w = outdoor.extent(bounds[0])
     kx, ky = owners.width / (w - e), owners.height / (n - s)
     left, top, right, bottom = (w - west) * kx, (n - north) * ky, (w - east) * kx, (n - south) * ky
     edge = SOFT * 3

@@ -2,7 +2,7 @@
 the fonts, and the ttk styles that put them on every widget.
 
 Everything visual comes from here, so restyling the app means changing
-this file, not hunting colours through altgui.py.
+this file, not hunting colours through the window's files.
 """
 import errlog
 

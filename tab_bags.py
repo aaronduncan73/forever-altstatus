@@ -6,7 +6,7 @@ import tkinter as tk
 from altdata import (
     DOLL_BG, MAIL_WARN_DAYS, QUALITY, inventory_worth, mail_cells, mail_time, money, slots_worth)
 from tkinter import ttk
-import altgui
+import weblinks
 
 try:
     import wowhead
@@ -411,7 +411,7 @@ class BagsTab:
         if item_id in self.app.market:
             m.add_command(label="Show in Market", command=lambda: self.app.item_links.market(item_id))
         m.add_command(label="Open on Wowhead", command=lambda: self.app.open_link(
-            ("url", altgui.WOWHEAD_ITEM_PAGE % item_id)))
+            ("url", weblinks.WOWHEAD_ITEM_PAGE % item_id)))
         m.tk_popup(event.x_root, event.y_root)
 
     def cell_event(self, event, action):

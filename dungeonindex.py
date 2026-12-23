@@ -1,10 +1,11 @@
 """Dungeon index for the DungeonTab controller."""
 import errlog
 import instanceref
+import addonsource
 import journal
 import theme
 import tkinter as tk
-import altgui
+import ownfiles
 
 try:
     import gearplan
@@ -33,7 +34,7 @@ class DungeonIndex:
             if path:
                 try:
                     self.dungeon_state["journal"] = journal.Journal(path)
-                    self.dungeon_state["journal"].pictures = altgui.HERE
+                    self.dungeon_state["journal"].pictures = ownfiles.HERE
                     self.dungeon_state["journal"].chosen = _MapPicks(self.notes)
                     self.app.apply_map_prefer(self.dungeon_state["journal"])
                 except Exception:
@@ -43,7 +44,7 @@ class DungeonIndex:
     def notes(self):
         if self.dungeon_state["notes"] is None:
             try:
-                self.dungeon_state["notes"] = journal.load_notes(altgui.HERE, strict=True)
+                self.dungeon_state["notes"] = journal.load_notes(ownfiles.HERE, strict=True)
             except OSError as err:
                 errlog.note()
                 self.dungeon_state["notes"] = {}
@@ -54,7 +55,7 @@ class DungeonIndex:
         if self.dungeon_state.get("notes_blocked"):
             raise journal.NotSaved(self.dungeon_state["notes_blocked"] + " Reopen after repair.")
         try:
-            saved = journal.save_notes(altgui.HERE, data)
+            saved = journal.save_notes(ownfiles.HERE, data)
         except OSError as err:
             raise journal.NotSaved("Could not write dungeon-notes.json (%s)." % (err.strerror or err)) from err
         if saved is False:
@@ -164,14 +165,14 @@ class DungeonIndex:
         out, used = [], set()
         for name in (j.order if j else ()):
             rec = j.dungeons[name]
-            match = next((d for d in al if journal.same_place(d["name"], name) and
+            match = next((d for d in al if addonsource.same_place(d["name"], name) and
                           d["key"] not in used), None)
             if match:
                 used.add(match["key"])
             low, high = rec["levels"] or (match["levels"][1:] if match else (1, 60))
             enter = min(match["levels"][0], low) if match else low
             out.append({"name": name, "key": match["key"] if match else
-                        journal.place_key(name), "levels": (enter, low, high),
+                        addonsource.place_key(name), "levels": (enter, low, high),
                         "forever": match["forever"] if match else False,
                         "al": match, "fdj": rec})
         for d in al:

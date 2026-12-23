@@ -6,6 +6,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import dungeonshare as share
+import addonsource
 import journal
 import recommended as rec
 
@@ -30,7 +31,7 @@ def check(folder):
         raise ValueError("No packaged routes")
     for path in paths:
         doc = share.read(path, rec.validate)
-        if path.stem != journal.picture_slug(doc["dungeon"]):
+        if path.stem != addonsource.picture_slug(doc["dungeon"]):
             raise ValueError("Wrong dungeon filename")
     print(len(paths), "packaged route(s) checked")
 
@@ -56,7 +57,7 @@ def main():
         notes = json.loads(args.notes.read_text(encoding="utf-8-sig"))
         doc = export(reader, notes, args.dungeon, args.route, args.credit)
         args.out.mkdir(exist_ok=True, parents=True)
-        share.write(args.out / (journal.picture_slug(args.dungeon) + ".json"), doc, rec.validate)
+        share.write(args.out / (addonsource.picture_slug(args.dungeon) + ".json"), doc, rec.validate)
     except (KeyError, ValueError, OSError, TypeError) as exc:
         parser.error(f"Cannot verify dungeon route ({type(exc).__name__}). Check the map, name and route data.")
 

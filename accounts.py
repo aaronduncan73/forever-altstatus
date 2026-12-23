@@ -5,7 +5,8 @@ import os
 import threading
 
 import altdata
-import altstatus
+import gamefolder
+import charread
 import flightlog
 from forever_altstatus.market.prices import market, merge_vendors
 
@@ -48,7 +49,7 @@ def siblings(anchor):
     if os.path.basename(parent).lower() != "account":
         return []
     found = []
-    for name, path in altstatus.account_folders(anchor):
+    for name, path in gamefolder.account_folders(anchor):
         real = os.path.realpath(path)
         if (os.path.normcase(os.path.dirname(os.path.dirname(real))) == os.path.normcase(parent)
                 and os.path.normcase(account(real)) == os.path.normcase(name)):
@@ -88,7 +89,7 @@ def stamp(folders):
 
 
 def display(row):
-    return row.get("display") or altstatus.label(row["name"])
+    return row.get("display") or charread.label(row["name"])
 
 
 PERSONAL = ("equipment", "prof_rows", "recipes", "skills", "bags", "quest_logs", "quest_progress",
@@ -99,18 +100,18 @@ PERSONAL = ("equipment", "prof_rows", "recipes", "skills", "bags", "quest_logs",
 def _names(parts):
     """Translate keys produced by each local reader to globally unique labels."""
     rows = [row for _, data in parts for row in data["characters"]]
-    shared = altstatus.shared_first_names(r["name"] for r in rows)
-    counts = Counter(altstatus.label(r["name"], shared) for r in rows)
+    shared = charread.shared_first_names(r["name"] for r in rows)
+    counts = Counter(charread.label(r["name"], shared) for r in rows)
     guids = Counter(r.get("guid") for r in rows if r.get("guid"))
     maps, owners, extra = {}, defaultdict(set), {}
     for name, data in parts:
-        local = altstatus.shared_first_names(r["name"] for r in data["characters"])
+        local = charread.shared_first_names(r["name"] for r in data["characters"])
         labels = maps[name] = {}
         for r in data["characters"]:
-            key = altstatus.label(r["name"], local)
+            key = charread.label(r["name"], local)
             if key in labels:
                 raise ValueError("Duplicate character in one account")
-            label = altstatus.label(r["name"], shared)
+            label = charread.label(r["name"], shared)
             if counts[label] > 1:
                 label = f"{label} ({name})"
             labels[key] = label
@@ -149,9 +150,9 @@ def merge(parts, mtimes):
         for mid, spots in data.get("gathering", {}).items():
             out["gathering"].setdefault(mid, set()).update(spots)
         names = labels[name]
-        local = altstatus.shared_first_names(r["name"] for r in data["characters"])
+        local = charread.shared_first_names(r["name"] for r in data["characters"])
         for row in data["characters"]:
-            label = names[altstatus.label(row["name"], local)]
+            label = names[charread.label(row["name"], local)]
             row = dict(row, display=label, account=name)
             if guids[row.get("guid")] > 1 or (not row.get("guid") and label.endswith(f" ({name})")):
                 row["owner_key"] = "name:" + row["name"] + f" ({name})"
@@ -206,17 +207,17 @@ def load(folders, reader=altdata.load_all, *, publish_roster=True):
         reader = partial(reader, manifests=manifests, catalogues={})
     if len(folders) == 1:
         name, path = folders[0]
-        with altstatus.local_roster():
+        with charread.local_roster():
             data = reader(path)
             for row in data["characters"]:
                 row["account"] = name
         # Background reads publish only when Tk accepts the whole snapshot.
         if publish_roster and threading.current_thread() is threading.main_thread():
-            altstatus.set_roster(r["name"] for r in data["characters"])
+            charread.set_roster(r["name"] for r in data["characters"])
         return data
     parts, mtimes = [], {}
     for name, path in folders:
-        with altstatus.local_roster():
+        with charread.local_roster():
             parts.append((name, reader(path)))
         try:
             mtimes[name] = os.stat(os.path.join(path, "Auctionator.lua")).st_mtime_ns
@@ -226,5 +227,5 @@ def load(folders, reader=altdata.load_all, *, publish_roster=True):
     for manifest in manifests:
         manifest.verify()
     if publish_roster and threading.current_thread() is threading.main_thread():
-        altstatus.set_roster(r["name"] for r in data["characters"])
+        charread.set_roster(r["name"] for r in data["characters"])
     return data

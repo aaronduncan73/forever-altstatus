@@ -1,6 +1,6 @@
 """Nearest reachable service stops, using one search for all categories."""
 import altdata
-import altstatus
+import charread
 import gearplan
 import outdoor
 import questiedb
@@ -24,7 +24,7 @@ def roles(flags, title, name):
 
 
 def candidates(data, side, cls, level):
-    trainers = {n: (altstatus.CLASSES.get(c), cap) for n, c, cap in data.get("trainers", ())}
+    trainers = {n: (charread.CLASSES.get(c), cap) for n, c, cap in data.get("trainers", ())}
     professions = dict(data.get("professions", ()))
     food, drink = set(data.get("food", ())), set(data.get("drink", ()))
     for npc, name, title, faction, spot, flags, stock in data.get("services", ()):

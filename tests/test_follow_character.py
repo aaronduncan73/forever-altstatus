@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import Mock
 
-import altgui
+import navigation
 
 
 class FollowTests(unittest.TestCase):
@@ -21,7 +21,7 @@ class FollowTests(unittest.TestCase):
             self.stack.append(((kind, who), who, None))
 
         route, character = Mock(side_effect=show), Mock(side_effect=show)
-        altgui.follow_character(self.nav, "Bram", self.text, route, character)
+        navigation.follow_character(self.nav, "Bram", self.text, route, character)
         self.assertEqual(len(self.stack), 2)
         self.assertEqual(self.stack[0][0], ("item", 1))
         return route, character

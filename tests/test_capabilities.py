@@ -2,6 +2,7 @@ import tempfile
 from pathlib import Path
 import unittest
 
+import addonsource
 import capabilities as cap
 
 
@@ -17,7 +18,7 @@ class Capabilities(unittest.TestCase):
                          legacy={"active": True})
 
     def install(self, name):
-        path = self.home / cap.REFERENCES.get(name, (name + "/" + name + ".toc",))[0]
+        path = self.home / addonsource.REFERENCES.get(name, (name + "/" + name + ".toc",))[0]
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("## Interface: 16001")
 
@@ -32,7 +33,7 @@ class Capabilities(unittest.TestCase):
         self.assertEqual(self.rows()["Upgrades"].source, "Bundled quest data + AtlasLoot")
 
     def test_all_and_no_auctionator(self):
-        for key in (*cap.REFERENCES, "ForeverAltStatus", "Auctionator", "Altoholic"):
+        for key in (*addonsource.REFERENCES, "ForeverAltStatus", "Auctionator", "Altoholic"):
             self.install(key)
         self.assertEqual({r.state for r in self.rows().values()}, {"Ready"})
         (self.home / "Auctionator/Auctionator.toc").unlink()

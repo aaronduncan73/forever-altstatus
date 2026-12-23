@@ -54,8 +54,8 @@ class Start(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp, patch.object(tk.Tk, "mainloop", inspect), \
                 patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
-                patch("webbrowser.open") as browser, patch("altgui.load_settings", return_value={}), \
-                patch("altgui.remember_sv", side_effect=lambda p: p), \
+                patch("webbrowser.open") as browser, patch("ownfiles.load_settings", return_value={}), \
+                patch("accountchoice.remember_sv", side_effect=lambda p: p), \
                 patch("altgui.launch", return_value=None) as launch:
             game = Path(tmp) / "_forever_"
             sv = game / "WTF/Account/Ada/SavedVariables"

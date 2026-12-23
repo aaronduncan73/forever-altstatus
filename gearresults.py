@@ -8,7 +8,7 @@ import threading
 import tkinter as tk
 from collections import defaultdict
 from functools import partial
-import altgui
+import ownfiles
 
 try:
     import gearplan
@@ -591,9 +591,9 @@ class UpgradeSearch:
         if self.itemdb is None:
             self.say("Checking the foreverbuilds item database...")
             with _database_update:
-                status = itemstats.update_item_db(altgui.HERE)
+                status = itemstats.update_item_db(ownfiles.HERE)
             try:
-                self.itemdb = itemstats.ItemDB(altgui.HERE)
+                self.itemdb = itemstats.ItemDB(ownfiles.HERE)
                 self.itemdb_note = ("" if status in ("fresh", "updated")
                                     else " (item database not refreshed: %s)" % status)
             except (OSError, ValueError):

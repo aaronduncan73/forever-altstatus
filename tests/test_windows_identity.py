@@ -41,9 +41,10 @@ class WindowsIdentityTests(unittest.TestCase):
             self.assertRegex(value, r"^[A-Za-z0-9.]+$")
 
     def test_identity_precedes_both_tk_roots(self):
-        gui = contents("altgui.py")
-        for name in ("first_run", "launch"):
-            body = gui.split("def " + name + "(", 1)[1].split("\ndef ", 1)[0]
+        gui, first = contents("altgui.py"), contents("accountchoice.py")
+        for name, start in (("run", first.split("class FirstRun", 1)[1].split("def run(", 1)[1].split("\n    def ", 1)[0]),
+                            ("launch", gui.split("def launch(", 1)[1])):
+            body = start.split("\ndef ", 1)[0]
             self.assertLess(body.index("set_windows_app_id()"), body.index("tk.Tk()"))
             if name == "launch":
                 call = body.index("create_window(root, sv_dir, session)")
@@ -52,7 +53,7 @@ class WindowsIdentityTests(unittest.TestCase):
                 body = gui.split("def create_window(", 1)[1].split("\ndef ", 1)[0]
                 self.assertLess(body.index("root.iconphoto("), body.index("_build_window("))
             self.assertIn("root.iconphoto(True, root.app_icon)", body)
-        self.assertRegex(gui, r"theme.APP_USER_MODEL_ID if getattr\(sys, .frozen., False\)"
+        self.assertRegex(first, r"theme.APP_USER_MODEL_ID if getattr\(sys, .frozen., False\)"
                               r"\s+else theme.SOURCE_APP_USER_MODEL_ID")
 
     def test_both_binaries_use_the_generated_crest(self):

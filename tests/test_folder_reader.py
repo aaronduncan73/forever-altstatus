@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 import accounts
 import altdata
-import altstatus
+import charread
 from forever_altstatus.saved.reader import ChangedInput, FolderReader, Unusable
 import luasv
 from tools.smoke_package import sample
@@ -18,7 +18,7 @@ class FolderTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
         self.a, self.b = sample(root / "A"), sample(root / "B")
-        self.addCleanup(altstatus.set_roster, [])
+        self.addCleanup(charread.set_roster, [])
 
     def test_interleaved_readers_reuse_only_their_own_tables(self):
         parse = Mock(wraps=luasv.load)
@@ -65,16 +65,16 @@ class FolderTests(unittest.TestCase):
         (self.a / "ForeverAltStatus.lua").write_text(
             'ForeverAltStatusDB={chars={["Ada North"]={played=7,completed={12}},'
             '["Ada South"]={played=8,completed={13}}}}')
-        altstatus.set_roster(["Ada North"])
+        charread.set_roster(["Ada North"])
         real = altdata.collect_professions
         def nested(*args, **kwargs):
-            altstatus.read(self.b)
+            charread.read(self.b)
             return real(*args, **kwargs)
         with patch.object(altdata, "collect_professions", nested):
             data = altdata.load_all(self.a)
         self.assertEqual(data["completed"], {"Ada North": {12}, "Ada South": {13}, "Bram": {7}})
         self.assertEqual([r["played"] for r in data["characters"]], [7, 8])
-        self.assertEqual(altstatus.label("Ada North"), "Ada")
+        self.assertEqual(charread.label("Ada North"), "Ada")
 
     def test_required_rows_and_optional_absence(self):
         self.assertTrue(all(row["known_spells"] is None for row in altdata.load_all(self.a)["characters"]))
@@ -90,6 +90,6 @@ class FolderTests(unittest.TestCase):
     def test_cli_read_does_not_pull_in_window_or_full_collectors(self):
         import subprocess
         import sys
-        code = ("import altstatus,sys; altstatus.read(sys.argv[1]); "
+        code = ("import charread,sys; charread.read(sys.argv[1]); "
                 "assert not set(sys.modules).intersection({'altgui','altdata','tkinter','mainwindow'})")
         subprocess.run([sys.executable, "-c", code, str(self.a)], check=True, timeout=30)

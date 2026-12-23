@@ -107,3 +107,24 @@ class Navigation:
                        wraplength=self.app.px(420))
         note.place(relx=0.5, rely=0.3, anchor="n")
         note.lift()
+
+
+def follow_character(nav, who, text, open_next, open_character):
+    """Replace only a visible character-dependent page, preserving prior history."""
+    stack = nav["stack"]
+    if not nav["open"] or not stack:
+        return
+    key = stack[-1][0]
+    if key[0] not in ("next", "char") or key[1] == who:
+        return
+    log = key[0] == "char" and "quest_log" in text.mark_names() and (
+        nav.get("show_log", False) or
+        text.compare("@0,0", ">=", "quest_log") or
+        (text.yview()[0] > 0 and text.dlineinfo("quest_log") is not None))
+    stack.pop()
+    if stack and stack[-1][0] == (key[0], who):
+        stack.pop()  # Repaint even if the entry below already points there.
+    if key[0] == "next":
+        open_next(who)
+    else:
+        open_character(who, show_log=log)

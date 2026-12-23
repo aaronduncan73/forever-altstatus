@@ -1,5 +1,5 @@
 """Items controls and actions for one Forever Alt Status window."""
-import altgui
+import weblinks
 import altdata
 import theme
 import tkinter as tk
@@ -34,7 +34,7 @@ class ItemsTab:
         if item in self.app.market:
             more.append(("Show in Market", lambda: self.app.item_links.market(item)))
         return [("Item details", lambda: self.app.open_item(item)), *more,
-                ("Open on Wowhead", self.wowhead_link(altgui.WOWHEAD_ITEM_PAGE, item))]
+                ("Open on Wowhead", self.wowhead_link(weblinks.WOWHEAD_ITEM_PAGE, item))]
 
     def build(self):
         self._build_controls()

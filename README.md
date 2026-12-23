@@ -591,7 +591,10 @@ builds them.
 | `Forever Alt Status.pyw` | Opens the window with no console (what the shortcut runs). |
 | `Install-Shortcut.ps1` | Makes the Start menu and desktop shortcuts. |
 | `altstatus.py` | The command line (`altstatus-cmdline.exe` in the download): the window, the console table, `price`, and the SavedVariables search. |
-| `altgui.py` | The window. |
+| `altgui.py` | Starts the window. `mainwindow.py` puts it together, and each `tab_*.py` is one tab. |
+| `gamefolder.py`, `accountchoice.py`, `ownfiles.py` | Finding the game's saved files, choosing an account, and where the program keeps its own settings. |
+| `charread.py`, `addonsource.py` | Characters from Altoholic's files, and the tables and files of other addons. |
+| `alerts.py`, `companionnotice.py`, `weblinks.py`, `itemstats.py` | Alerts for a character, the companion addon's notice, addresses of websites, and the stats in an item's tooltip. |
 | `altdata.py` | Reads every addon's saved file for the window (no tkinter, so it can be tested). |
 | `errlog.py` | Writes the problems the window works around to `altstatus-error.log`. |
 | `tests\` | Tests, with made-up sample saved files. |

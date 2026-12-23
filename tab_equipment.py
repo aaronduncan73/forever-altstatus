@@ -1,5 +1,5 @@
 """Equipment controls and actions for one Forever Alt Status window."""
-import altstatus
+import charread
 import errlog
 import network
 import os
@@ -12,7 +12,8 @@ import widgets
 from altdata import (
     BOTTOM_SLOTS, DOLL_BG, DOLL_DIM, LEFT_SLOTS, QUALITY, RIGHT_SLOTS, SLOT_NAMES, _game_dir)
 from tkinter import ttk
-import altgui
+import ownfiles
+import weblinks
 
 try:
     import gearplan
@@ -267,7 +268,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.WEIGHT_EXTRA = {"dps_main": "Main-hand DPS", "dps_off": "Off-hand DPS",
                         "dps_two": "Two-hand DPS", "dps_ranged": "Ranged DPS",
                         "school": "School Spell Power"}
-        self.custom_weights = {"saved": gearplan.load_custom_weights(altgui.HERE) if gearplan else {}}
+        self.custom_weights = {"saved": gearplan.load_custom_weights(ownfiles.HERE) if gearplan else {}}
 
         self.weights_button.configure(command=self.open_weights)
 
@@ -389,7 +390,7 @@ class EquipmentTab(GearComparison, GearResults):
                 parts.append((s.get("name") or "quest %d" % s["id"], "", ("quest", s["id"])))
             parts.append(("\n", ""))
         parts += [("\n", ""), ("Compare with what is worn", "", ("compare", iid)),
-                  ("     ", ""), ("Open on Wowhead", "", ("url", altgui.WOWHEAD_ITEM_PAGE % item)),
+                  ("     ", ""), ("Open on Wowhead", "", ("url", weblinks.WOWHEAD_ITEM_PAGE % item)),
                   ("\n(Wowhead's View in 3D button shows what it looks like)", "dim")]
         self.app.rich_text(text, parts)
         self.app.add_item_picture(text, item, ("upgrade", who, iid))
@@ -406,7 +407,7 @@ class EquipmentTab(GearComparison, GearResults):
         return [("Item details", lambda: self.app.open_item(item)),
                 ("Compare with what is worn", self.compare_selected),
                 *self.source_menu(iid),
-                ("Open on Wowhead", self.wowhead_link(altgui.WOWHEAD_ITEM_PAGE, item))]
+                ("Open on Wowhead", self.wowhead_link(weblinks.WOWHEAD_ITEM_PAGE, item))]
 
     def place_divider(self, total):
         """Give larger text more space without overriding a saved sash."""
@@ -585,7 +586,7 @@ class EquipmentTab(GearComparison, GearResults):
         label.image = photo
         drawn = os.path.getmtime(armory.cached(full))
         self.app.bind_tip(label, [name, "As the armory drew them %s ago"
-                         % altstatus.dur(max(0, time.time() - drawn)),
+                         % charread.dur(max(0, time.time() - drawn)),
                          "Click to open their armory page",
                          "Right-click to download it again"], theme.class_colour(
                              self.app.by_name[name]["class"]))
@@ -655,7 +656,7 @@ class EquipmentTab(GearComparison, GearResults):
             bits.append("item level %.1f" % gear["ail"])
         stale = not row.get("online") and row["offline_seconds"] > self.app.STALE_SECONDS
         when = ("online now" if row.get("online") else
-                "as of their logout %s ago" % altstatus.dur(row["offline_seconds"]))
+                "as of their logout %s ago" % charread.dur(row["offline_seconds"]))
         summary = ""
         if gearplan:
             import gearprefs

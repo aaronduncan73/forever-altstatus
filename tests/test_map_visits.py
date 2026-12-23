@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-import altgui
+import ownfiles
 import dungeonshare
 import journal
 import outdoor
@@ -146,7 +146,7 @@ FDJ.ORDER = { "Gloomy Cellar" }
 
     def window(self, check):
         with patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
-                patch.multiple(altgui, HERE=str(self.home), ROLES_FILE=str(self.home / "roles.json"),
+                patch.multiple(ownfiles, HERE=str(self.home), ROLES_FILE=str(self.home / "roles.json"),
                                SETTINGS_FILE=str(self.home / "settings.json"),
                                load_settings=lambda: dict(SETTINGS)), \
                 patch("errlog.note"), opened(self, self.sv) as ui:

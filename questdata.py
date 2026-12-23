@@ -108,3 +108,11 @@ class BundledDB(QuestieDB):
                 x, y = travel.to_zone(mid, *spot)
                 doors.setdefault(name, []).append((areas[outdoor.ZONES[mid][0]], x * 100, y * 100))
         return doors
+
+
+def quest_reader(sv_dir):
+    """The installed QuestieDB, else the quest data that comes with the program."""
+    try:
+        return QuestieDB(sv_dir)
+    except FileNotFoundError:
+        return BundledDB()

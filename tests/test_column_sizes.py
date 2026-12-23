@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-import altgui
+import ownfiles
 from commands import Registry
 import theme
 from tab_characters import CharactersTab
@@ -50,8 +50,8 @@ class ColumnSizes(unittest.TestCase):
 
     def test_restart_and_restore_all(self):
         def build():
-            app = SimpleNamespace(settings=altgui.load_settings(), commands=Registry(self.root))
-            app.persist_settings = lambda: altgui.save_settings(app.settings)
+            app = SimpleNamespace(settings=ownfiles.load_settings(), commands=Registry(self.root))
+            app.persist_settings = lambda: ownfiles.save_settings(app.settings)
             tab = CharactersTab(app, self.book)
             cols = ("Character", "Account", "Class", "Race", "Played", "Parked", "Alerts")
             tab.chars_tab = Table(self.book, "Characters", cols, (85,) * len(cols), set())
@@ -60,7 +60,7 @@ class ColumnSizes(unittest.TestCase):
             return tab.chars_tab.tree, menu.nametowidget(menu.entrycget("end", "menu"))
 
         with tempfile.TemporaryDirectory() as folder, patch.object(
-                altgui, "SETTINGS_FILE", str(Path(folder) / "settings.json")):
+                ownfiles, "SETTINGS_FILE", str(Path(folder) / "settings.json")):
             tree, menu = build()
             menu.invoke("Compact")
             expected = ("Character", "Account", "Class", "Parked", "Alerts")

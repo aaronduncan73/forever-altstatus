@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import altstatus
+import charread
 import outdoor
 import travel
 import wowhead
@@ -65,16 +65,16 @@ class Training(unittest.TestCase):
                 'DataStore_Spells_Characters = {'
                 '[2]={Spells={Arms={19968,25600}}},'
                 '[8]={Spells={General={20736},Frost={29696},Fire={34048,36614}}}}')
-            rows = altstatus.read(tmp, with_spells=True)
+            rows = charread.read(tmp, with_spells=True)
             self.assertEqual({r["name"]: r["known_spells"] for r in rows},
                              {"Ada": {81, 116, 133}, "Bram": {78, 100}})
-            self.assertNotIn("known_spells", altstatus.read(tmp)[0])
+            self.assertNotIn("known_spells", charread.read(tmp)[0])
 
     def test_missing_partial_or_different_format(self):
         records = [{"Spells": {"General": [20736]}}, {"Spells": {"Fire": [34048, "133|1"]}},
                    {"Spells": {"Fire": [36614]}}, {"Spells": {"Fire": [34048]}}]
-        with patch.object(altstatus, "_sv_table", return_value={"DataStore_Spells_Characters": records}):
-            self.assertEqual(altstatus._spellbooks(""), {4: {133}})
+        with patch.object(charread, "_sv_table", return_value={"DataStore_Spells_Characters": records}):
+            self.assertEqual(charread._spellbooks(""), {4: {133}})
         groups = v.training({"class": "Mage", "race": "Human", "level": 14})
         self.assertFalse(groups["now"])
         self.assertTrue(groups["unknown"])

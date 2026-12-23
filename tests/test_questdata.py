@@ -93,11 +93,11 @@ class Choice(unittest.TestCase):
     def test_installed_questiedb_comes_first(self):
         with tempfile.TemporaryDirectory() as tmp:
             sv = str(Path(tmp) / "WTF/Account/Ada/SavedVariables")
-            self.assertTrue(questiedb.quest_reader(sv).bundled)
+            self.assertTrue(questdata.quest_reader(sv).bundled)
             toc = Path(tmp) / "Interface/AddOns/QuestieDB/QuestieDB.toc"
             toc.parent.mkdir(parents=True)
             toc.write_text("## Interface: 16001\n")
-            self.assertFalse(questiedb.quest_reader(sv).bundled)
+            self.assertFalse(questdata.quest_reader(sv).bundled)
 
 
 class Bundle(unittest.TestCase):

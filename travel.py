@@ -25,7 +25,6 @@ import flighttimes
 import outdoor
 import shortestpath
 from forever_altstatus.maps import canvas, geometry, landmarks
-from forever_altstatus.maps.request import ZoneRequest
 from forever_altstatus.journeys import hazards, network, search, tracks as walked
 
 RUN = 7.0          # yards a second on foot
@@ -923,14 +922,3 @@ def clean_base(om, bounds, width, map_id, nets=None):
                 continue
             draw.line([px(X[a], Y[a]), px(X[b], Y[b])], fill=ROAD, width=2)
     return image
-
-
-def draw_map(addons, om, map_id, width, entrance=None, entrance_name="", journey=None, side=3,
-             style="clean", game_maps=None, known=None, pins=(), enabled=None, features=(), target_layer=None):
-    """The map around a zone with landmarks and the journey's final walk, for callers
-    without a request (see zoneart.draw, which this only translates to)."""
-    import zoneart
-    request = ZoneRequest(map_id, width, style, None if enabled is None else frozenset(enabled), entrance,
-                          entrance_name, target_layer, journey, side,
-                          None if known is None else frozenset(known), tuple(pins), tuple(features))
-    return zoneart.draw(request, zoneart.Sources(addons, om, game_maps))

@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-import altgui
+import ownfiles
 import services
 import skillup
 import theme
@@ -122,8 +122,8 @@ class Trainers(unittest.TestCase):
         settings = dict(setup_shown=True, auto_download=False, check_updates_on_start=False, portraits=False)
         with tempfile.TemporaryDirectory() as folder, \
                 patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
-                patch.object(altgui, "load_settings", return_value=settings), \
-                patch.object(altgui, "save_settings"), patch.object(altgui, "HERE", folder):
+                patch.object(ownfiles, "load_settings", return_value=settings), \
+                patch.object(ownfiles, "save_settings"), patch.object(ownfiles, "HERE", folder):
             (Path(folder) / "DataStore_Characters.lua").write_text(
                 'DataStore_Characters_Info = {{name="Ada", BaseInfo=3092, zone="Elwynn Forest"}}')
             (Path(folder) / "ForeverAltStatus.lua").write_text(

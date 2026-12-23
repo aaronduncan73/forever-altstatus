@@ -4,7 +4,7 @@ import math
 from pathlib import Path
 from urllib.parse import quote_plus
 
-import journal
+import addonsource
 
 # Forever UI-map regions (continent, south, east, north, west) in world yards.
 # Source: https://foreverwowmap.com/data/maps.js . Exclude city and indoor maps.
@@ -154,20 +154,20 @@ def entrance(journal_data, addons, name):
             for key, row in journal_data.literal(path, pattern).items():
                 if isinstance(row, dict):
                     title = str(row.get("label", "")).removesuffix(" Entrance")
-                    if journal.same_place(str(key), name) or journal.same_place(title, name):
+                    if addonsource.same_place(str(key), name) or addonsource.same_place(title, name):
                         result = marker(row, "ForeverDungeonJournal", 1)
                         if result:
                             return result
     if addons:
         path = addons / "HandyNotes_DungeonRaidLocations-Forever/Data/Entrances.lua"
-        tables = journal._blocks(journal._read(path), r"^ns\.Entrances = \{")
+        tables = addonsource._blocks(addonsource._read(path), r"^ns\.Entrances = \{")
         if tables:
             try:
-                rows = journal._list(journal._table(tables[0][1]))
+                rows = addonsource._list(addonsource._table(tables[0][1]))
             except (TypeError, ValueError, IndexError, ZeroDivisionError):
                 rows = []
             for row in rows:
-                if isinstance(row, dict) and journal.same_place(str(row.get("name") or row.get("key")), name):
+                if isinstance(row, dict) and addonsource.same_place(str(row.get("name") or row.get("key")), name):
                     result = marker(row, "HandyNotes", 100)
                     if result:
                         return result
@@ -189,7 +189,7 @@ def entrances(journal_data, addons, name):
     if first[0] is not None:
         found.append(first)
     for key, extra in EXTRA_ENTRANCES.items():
-        if journal.same_place(key, name):
+        if addonsource.same_place(key, name):
             for map_id, x, y, source in extra:
                 if not any(m == map_id and abs(s[0] - x) < 0.02 and abs(s[1] - y) < 0.02
                            for m, s, _src in found):
@@ -241,3 +241,12 @@ def render_bounds(addons, bounds, max_width=640):
         return image
     height = max(1, round(image.height * max_width / image.width))
     return image.resize((max_width, height), Image.Resampling.LANCZOS)
+
+
+def extent(continent):
+    """Union of the UI rectangles in world yards, without the continent's ocean."""
+    boxes = [b for _, b in ZONES.values() if b[0] == continent]
+    if not boxes:
+        raise ValueError("No outdoor maps on this continent")
+    return (continent, min(b[1] for b in boxes), min(b[2] for b in boxes),
+            max(b[3] for b in boxes), max(b[4] for b in boxes))

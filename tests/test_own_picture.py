@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from importlib import import_module
 
+import addonsource
 import journal
 
 
@@ -23,8 +24,8 @@ class OwnPictureTest(unittest.TestCase):
         return path
 
     def test_slug(self):
-        self.assertEqual(journal.picture_slug("Onyxia's Lair"), "onyxia-s-lair")
-        self.assertEqual(journal.picture_slug("!!"), "map")
+        self.assertEqual(addonsource.picture_slug("Onyxia's Lair"), "onyxia-s-lair")
+        self.assertEqual(addonsource.picture_slug("!!"), "map")
 
     def test_set_replace_remove(self):
         self.assertIsNone(journal.own_picture(self.folder, "Onyxia's Lair"))

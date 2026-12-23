@@ -51,9 +51,9 @@ import math
 import os
 import re
 from collections import defaultdict
-
 from itemstats import link_bonus_ids, parse_tooltip
-from questiedb import addon_file, bundled, quest_reader
+from questdata import quest_reader
+from questiedb import addon_file, bundled
 from forever_altstatus.professions.trainers import RANK_STEP, TRAINER_WORDS, trainer_cap
 
 # --------------------------------------------------------------------------
@@ -62,7 +62,7 @@ from forever_altstatus.professions.trainers import RANK_STEP, TRAINER_WORDS, tra
 def atlasloot_dungeons(sv_dir):
     """-> list of {key, name, forever, levels (enter, min, max), bosses:
     [{name, npc, items: [itemID]}]}. Includes raid records."""
-    from capabilities import reference
+    from addonsource import reference
     path = reference(addon_file(sv_dir), "AtlasLootClassic")
     with open(path, encoding="utf-8", errors="replace") as fh:
         text = fh.read()
@@ -1002,18 +1002,18 @@ def quest_minutes(pace, qid, zone):
 
 def completed_quests(sv_dir):
     """Standalone planners use the same history as the desktop snapshot."""
-    import altstatus
+    import charread
 
     def saved(name):
         try:
-            return altstatus._sv_table(sv_dir, name)
+            return charread._sv_table(sv_dir, name)
         except (OSError, ValueError):
             return {}
 
     companion = saved("ForeverAltStatus.lua").get("ForeverAltStatusDB")
     if not isinstance(companion, dict):
         companion = {}
-    return altstatus.completion_history(saved("Questie.lua"), companion)[0]
+    return charread.completion_history(saved("Questie.lua"), companion)[0]
 
 
 # --------------------------------------------------------------------------

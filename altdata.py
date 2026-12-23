@@ -29,7 +29,7 @@ import sys
 import time
 from collections import Counter, defaultdict, deque
 
-import altstatus
+import charread
 import errlog
 import flightlog
 import inventory                                # noqa: E402
@@ -121,8 +121,8 @@ VENDOR_REAGENTS = {
 # --------------------------------------------------------------------------
 def short(name):
     """'Name Surname-Realm' -> 'Name' (the full name when another character
-    shares the first name: altstatus.label)."""
-    return altstatus.label(name)
+    shares the first name: charread.label)."""
+    return charread.label(name)
 
 
 def _load(sv_dir, filename):
@@ -1160,8 +1160,8 @@ def holdings_stock(folder):
     names.extend(_datastore_names(sv_dir, label=str).values())
     # DataStore can contain a bare first name for a character whose
     # Syndicator entry gives the surname. Only distinct full names prove a collision.
-    shared = altstatus.shared_first_names(n for n in names if " " in n.split("-")[0])
-    rows = collect_items(sv_dir, prices={}, label=lambda n: altstatus.label(n, shared))
+    shared = charread.shared_first_names(n for n in names if " " in n.split("-")[0])
+    rows = collect_items(sv_dir, prices={}, label=lambda n: charread.label(n, shared))
     sv_dir.manifest.verify()
     return rows
 
@@ -1279,7 +1279,7 @@ def load_all(sv_dir, *, manifests=None, catalogues=None):
 
 def _load_all(sv_dir, catalogues):
     import gathering
-    characters, label = altstatus.read_folder(sv_dir, with_spells=True)
+    characters, label = charread.read_folder(sv_dir, with_spells=True)
     # Also cover non-table reads, including absences and Auctionator's cache.
     sv_dir.observe("Syndicator.lua")
     sv_dir.observe("Auctionator.lua")
@@ -1297,7 +1297,7 @@ def _load_all(sv_dir, catalogues):
     mail = part("mail", {}, collect_mail, sv_dir, label=label)
     warnings = []
     market = collect_market(sv_dir, warnings=warnings)
-    completed, sources = part("completed quests", ({}, {}), altstatus.completion_history, questie, fas, label=label)
+    completed, sources = part("completed quests", ({}, {}), charread.completion_history, questie, fas, label=label)
     data = {
         "characters": characters,
         "equipment": part("equipment", {}, collect_equipment, sv_dir, label=label),

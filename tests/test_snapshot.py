@@ -5,6 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import altgui
+import ownfiles
 import theme
 from snapshot import Callbacks, Snapshot
 
@@ -96,7 +97,7 @@ class SnapshotTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, patch.object(Snapshot, "publish", check), \
                 patch.object(tk.Tk, "mainloop", run), \
                 patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
-                patch.multiple(altgui, HERE=tmp, SETTINGS_FILE=str(Path(tmp)/"settings.json"),
+                patch.multiple(ownfiles, HERE=tmp, SETTINGS_FILE=str(Path(tmp)/"settings.json"),
                                ROLES_FILE=str(Path(tmp)/"roles.json"), load_settings=lambda: opts):
             (Path(tmp)/"DataStore_Characters.lua").write_text(
                 'DataStore_Characters_Info = {{name="Ada",BaseInfo=3092}}')

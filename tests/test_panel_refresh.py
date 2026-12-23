@@ -5,8 +5,8 @@ import unittest
 from unittest.mock import patch
 
 import accounts
-import altgui
-import altstatus
+import ownfiles
+import charread
 import refreshview
 from tests.window_fixture import opened
 from tools.smoke_package import sample
@@ -16,11 +16,11 @@ class PanelRefreshTests(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.addCleanup(altstatus.set_roster, [])
+        self.addCleanup(charread.set_roster, [])
         self.sv = sample(Path(tmp.name))
 
-        settings = dict(altgui.DEFAULT_SETTINGS, auto_download=False, setup_shown=True)
-        patcher = patch.object(altgui, "load_settings", lambda: dict(settings))
+        settings = dict(ownfiles.DEFAULT_SETTINGS, auto_download=False, setup_shown=True)
+        patcher = patch.object(ownfiles, "load_settings", lambda: dict(settings))
         patcher.start()
         self.addCleanup(patcher.stop)
 

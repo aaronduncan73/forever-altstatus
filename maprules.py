@@ -4,7 +4,7 @@ from functools import partial
 from pathlib import Path
 import shutil
 
-import altgui
+import ownfiles
 import bundledjourneys
 import errlog
 import outdoor
@@ -52,7 +52,7 @@ class MapRules:
     """Uses the tab's app, open_outdoor and walk_changes."""
 
     def load_rules(self):
-        self.book = load(altgui.HERE)
+        self.book = load(ownfiles.HERE)
         self.allowed = {}           # (character, destination) -> Allowed
         self.hazards_open = False
         self.hazard_view = None     # (message, scroll position, Large map view) while a map is drawn again
@@ -90,7 +90,7 @@ class MapRules:
     def keep_book(self, changed):
         self.book = changed
         return self.app.persist("hazards and journeys", book.document(changed),
-                                lambda data: safefile.write_json(Path(altgui.HERE) / book.FILE, data, read))
+                                lambda data: safefile.write_json(Path(ownfiles.HERE) / book.FILE, data, read))
 
     # ---- planning, also used on the map worker
 

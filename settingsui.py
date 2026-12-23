@@ -6,7 +6,7 @@ import theme
 from forever_altstatus.market import profit as economics
 import tkinter as tk
 from tkinter import ttk
-import altgui
+import ownfiles
 
 try:
     import armory
@@ -108,8 +108,8 @@ class SettingsWindow:
                 else:
                     raise ValueError("Cannot locate the game directory")
                 if mode is None:
-                    return gamemaps.cache_info(altgui.HERE, game)
-                return gamemaps.clear_cache(altgui.HERE, game, all_versions=mode == "all")
+                    return gamemaps.cache_info(ownfiles.HERE, game)
+                return gamemaps.clear_cache(ownfiles.HERE, game, all_versions=mode == "all")
 
             def done(info):
                 if mode:
@@ -206,7 +206,7 @@ class SettingsWindow:
             ttk.Radiobutton(sizes, text=str(size), value=size, variable=self.app.size_var,
                             command=lambda s=size: self.app.set_text_size(s)).pack(
                 side="left", padx=(0, 12))
-        ttk.Label(body, text="Saved in %s" % os.path.basename(altgui.SETTINGS_FILE),
+        ttk.Label(body, text="Saved in %s" % os.path.basename(ownfiles.SETTINGS_FILE),
                   foreground=theme.FAINT, font=theme.font(-1)).pack(anchor="w",
                                                                     pady=(14, 0))
         ttk.Button(body, text="Close", command=win.destroy).pack(anchor="e", pady=(10, 0))

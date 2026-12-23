@@ -1,17 +1,11 @@
 """Setup uses the same file choices as the readers and the loaded account snapshot."""
-from pathlib import Path
 from typing import NamedTuple
 
+from addonsource import installed
 import companion
 import gathering
 import gearsets
 
-# Alternative entry points in reader priority order.
-REFERENCES = {
-    "QuestieDB": ("QuestieDB/QuestieDB_Forever.toc", "QuestieDB/QuestieDB.toc"),
-    "AtlasLootClassic": ("AtlasLootClassic_DungeonsAndRaids/data.lua",),
-    "ForeverDungeonJournal": ("ForeverDungeonJournal/Data/Dungeons.lua",),
-}
 PAGES = {
     "Altoholic": companion.ALTOHOLIC_PAGE,
     "QuestieDB": "https://www.curseforge.com/wow/addons/questie/files/all",
@@ -21,19 +15,38 @@ PAGES = {
 }
 
 
-def reference(addons, key):
-    choices = [Path(addons) / path for path in REFERENCES[key]]
-    return next((p for p in choices if p.is_file()), choices[-1])
-
-
-def installed(addons, folder):
-    if not addons:
-        return False
-    if folder in REFERENCES:
-        return reference(addons, folder).is_file()
-    directory = Path(addons) / folder
-    return any((directory / (folder + suffix)).is_file()
-               for suffix in (".toc", "_Forever.toc", "_Classic.toc"))
+# What the Setup check lists: (name, AddOns folder, saved file or None,
+# how much it matters, what it gives the window). The first is required;
+# "Older" rows are listed only when that addon is installed.
+ADDONS = (
+    ("Altoholic", "Altoholic", "DataStore_Characters.lua", "Required",
+     "Characters, gear, quests, mail, professions, reputations, bags and bank"),
+    ("Forever Alt Status", "ForeverAltStatus", "ForeverAltStatus.lua", "Recommended",
+     "Completed quests, weapon skills, recipe names and reagents, and what vendors charge "
+     "(the addon folder of this download)"),
+    ("Questie", "Questie", "Questie.lua", "Optional",
+     "How long your quests took, and fallback completion history"),
+    ("QuestieDB", "QuestieDB", None, "Optional",
+     "Used ahead of the bundled quest data: adds quest text, vendors, item types and monster levels"),
+    ("AtlasLoot Classic", "AtlasLootClassic", None, "For upgrades",
+     "Dungeon and raid drops"),
+    ("Dungeon Journal", "ForeverDungeonJournal", None, "For Dungeons",
+     "Each dungeon's bosses, loot, quests and maps"),
+    ("SkillUp Forever", "SkillUpForever", None, "Optional",
+     "When Forever's recipes can be learned, from a trainer or a recipe item"),
+    ("Skillet", "Skillet", "Skillet.lua", "Optional",
+     "Which reagents vendors sell, and recipe names for characters the companion "
+     "addon hasn't seen yet"),
+    ("AltsForever", "AltsForever", "AltsForever.lua", "Optional",
+     "Another source of professions, recipes, reputations and weapon skills"),
+    ("Baganator", "Baganator", "Syndicator.lua", "Optional",
+     "Which bag items are soulbound, and more item names"),
+    ("Auctionator", "Auctionator", "Auctionator.lua", "Optional",
+     "Auction house prices"),
+    ("VendorPrices", "VendorPrices", "VendorPrices.lua", "Older",
+     "Replaced by the Forever Alt Status addon (its prices are still read; "
+     "you can remove it)"),
+)
 
 
 class Row(NamedTuple):

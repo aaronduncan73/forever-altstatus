@@ -9,6 +9,7 @@ from unittest.mock import Mock, patch
 import urllib.request
 
 import altgui
+import ownfiles
 import armory
 import diagnostics
 import errlog
@@ -111,7 +112,7 @@ class Window(Quiet):
         with tempfile.TemporaryDirectory() as tmp, \
                 patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
                 patch.object(errlog, "LOG_FILE", str(Path(tmp)/"error.log")), \
-                patch.multiple(altgui, HERE=tmp, SETTINGS_FILE=str(Path(tmp)/"settings.json"),
+                patch.multiple(ownfiles, HERE=tmp, SETTINGS_FILE=str(Path(tmp)/"settings.json"),
                                ROLES_FILE=str(Path(tmp)/"roles.json"), load_settings=lambda: saved):
             folder = Path(tmp)/"HIDDENACCOUNT"/"SavedVariables"
             folder.mkdir(parents=True)

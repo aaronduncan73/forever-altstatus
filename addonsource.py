@@ -1,0 +1,104 @@
+"""What other addons keep in their folders: which are here, their tables, and place names."""
+from pathlib import Path
+import re
+
+import luasv
+
+FOLDER = "ForeverDungeonJournal"
+# Alternative entry points in reader priority order.
+REFERENCES = {
+    "QuestieDB": ("QuestieDB/QuestieDB_Forever.toc", "QuestieDB/QuestieDB.toc"),
+    "AtlasLootClassic": ("AtlasLootClassic_DungeonsAndRaids/data.lua",),
+    "ForeverDungeonJournal": ("ForeverDungeonJournal/Data/Dungeons.lua",),
+}
+
+
+def reference(addons, key):
+    choices = [Path(addons) / path for path in REFERENCES[key]]
+    return next((p for p in choices if p.is_file()), choices[-1])
+
+
+def installed(addons, folder):
+    if not addons:
+        return False
+    if folder in REFERENCES:
+        return reference(addons, folder).is_file()
+    directory = Path(addons) / folder
+    return any((directory / (folder + suffix)).is_file()
+               for suffix in (".toc", "_Forever.toc", "_Classic.toc"))
+
+
+def _closing(text, start):
+    """Where the table opening at `start` closes, passing over strings and comments."""
+    depth, at, end = 0, start, len(text)
+    while at < end:
+        c = text[at]
+        if c in "\"'":
+            at += 1
+            while at < end and text[at] != c:
+                at += 2 if text[at] == "\\" else 1
+        elif text.startswith("--", at):
+            at = text.find("\n", at)
+            if at < 0:
+                return at
+        elif c in "{}":
+            depth += 1 if c == "{" else -1
+            if not depth:
+                return at
+        at += 1
+    return at
+
+
+def _blocks(text, head):
+    """(match, "{...}") for each assignment matching the regex `head`, which
+    must end at (or just before) the table's opening brace."""
+    found = ((m, text.find("{", m.end() - 1)) for m in re.finditer(head, text, re.M))
+    return [(m, text[i:_closing(text, i) + 1]) for m, i in found if i >= 0]
+
+
+_DIVIDE = re.compile(r"(?<![\w\"'])(-?\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)(?![\w\"'])")
+_NAME_VALUE = re.compile(r"(=\s*)([A-Za-z_][\w.]*)(?=\s*[,}\n;])")
+
+
+def _table(text):
+    """A Lua table literal from addon source as Python (arrays as dicts from 1,
+    like luasv)."""
+    text = _DIVIDE.sub(lambda m: repr(float(m.group(1)) / float(m.group(2))), text)
+    text = _NAME_VALUE.sub(lambda m: m.group(1) + (
+        m.group(2) if m.group(2) in ("true", "false", "nil") else "nil"), text)
+    return luasv.load("x = " + text)["x"]
+
+
+def _list(value):
+    """A Lua array (dict keyed 1..n) as a list; anything else as []."""
+    if isinstance(value, dict):
+        keys = sorted(k for k in value if isinstance(k, int))
+        return [value[k] for k in keys]
+    return value if isinstance(value, list) else []
+
+
+def _read(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def place_key(name):
+    """'The Shapers Terrace Forever', "Shaper's Terrace" -> 'shapersterrace'."""
+    key = re.sub(r"[^a-z]", "", (name or "").lower().replace("forever", ""))
+    return key[3:] if key.startswith("the") else key
+
+
+def same_place(a, b):
+    """Whether two dungeon names mean the same place ("Stratholme" and
+    "Stratholme: Living" do; so do "Sunken Temple" and "Sunken Temple
+    (Atal'Hakkar)")."""
+    ka, kb = place_key(a), place_key(b)
+    return bool(ka and kb) and (ka == kb or ka.startswith(kb) or kb.startswith(ka))
+
+
+def picture_slug(name):
+    """A file name for an instance's own picture: "Onyxia's Lair" -> "onyxia-s-lair"."""
+    return re.sub(r"[^a-z0-9]+", "-", str(name).casefold()).strip("-") or "map"

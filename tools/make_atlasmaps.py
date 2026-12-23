@@ -13,16 +13,16 @@ import sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-import journal                                  # noqa: E402
+import addonsource                               # noqa: E402
 from PIL import Image                            # noqa: E402
 
 OUT = os.path.join(HERE, "data", "atlasmaps")
 
 
 def main(voidmap):
-    text = journal._read(os.path.join(voidmap, "Dungeon", "Data", "Atlas.lua"))
-    blocks = journal._blocks(text, r"^ns\.Atlas = \{")
-    atlas = journal._table(blocks[0][1])
+    text = addonsource._read(os.path.join(voidmap, "Dungeon", "Data", "Atlas.lua"))
+    blocks = addonsource._blocks(text, r"^ns\.Atlas = \{")
+    atlas = addonsource._table(blocks[0][1])
     os.makedirs(OUT, exist_ok=True)
     legend = {}
     for key in sorted(atlas):
@@ -34,11 +34,11 @@ def main(voidmap):
             im.convert("RGB").save(os.path.join(OUT, key + ".jpg"), quality=88,
                                    optimize=True)
         rows = []
-        for row in journal._list(entry.get("rows")):
-            row = journal._list(row)
+        for row in addonsource._list(entry.get("rows")):
+            row = addonsource._list(row)
             if len(row) < 4:
                 continue
-            spots = [float(v) / 512 for v in journal._list(row[3])]
+            spots = [float(v) / 512 for v in addonsource._list(row[3])]
             rows.append({"label": str(row[0]), "name": str(row[1]), "kind": str(row[2]),
                          "spots": [spots[i:i + 2] for i in range(0, len(spots) - 1, 2)]})
         legend[key] = {k: entry[k] for k in ("zone", "loc", "lv", "prev", "next") if entry.get(k)}

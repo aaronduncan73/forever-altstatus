@@ -22,19 +22,13 @@ import json
 import os
 import re
 
+from addonsource import FOLDER, _blocks, _list, _read, _table, installed, picture_slug
 import errlog
-import luasv
 import routeorder
 
-FOLDER = "ForeverDungeonJournal"
 NOTES_FILE = "dungeon-notes.json"
 PICTURES_DIR = "dungeon-maps"        # your own map pictures, beside this program
 PICTURE_TYPES = (".png", ".jpg", ".jpeg", ".tga", ".blp", ".webp", ".gif", ".bmp")
-
-
-def picture_slug(name):
-    """A file name for an instance's own picture: "Onyxia's Lair" -> "onyxia-s-lair"."""
-    return re.sub(r"[^a-z0-9]+", "-", str(name).casefold()).strip("-") or "map"
 
 
 def own_picture(folder, name):
@@ -211,72 +205,12 @@ def find(sv_dir):
     game = os.path.normpath(os.path.join(sv_dir, os.pardir, os.pardir, os.pardir,
                                          os.pardir))
     path = os.path.join(game, "Interface", "AddOns", FOLDER)
-    from capabilities import installed
     return path if installed(os.path.dirname(path), FOLDER) else None
 
 
 # --------------------------------------------------------------------------
 # Lua source -> Python
 # --------------------------------------------------------------------------
-def _blocks(text, head):
-    """(match, "{...}") for each assignment matching the regex `head`, which
-    must end at (or just before) the table's opening brace."""
-    out = []
-    for m in re.finditer(head, text, re.M):
-        i = text.find("{", m.end() - 1)
-        if i < 0:
-            continue
-        depth, j, n = 0, i, len(text)
-        while j < n:
-            c = text[j]
-            if c in "\"'":
-                j += 1
-                while j < n and text[j] != c:
-                    j += 2 if text[j] == "\\" else 1
-            elif text.startswith("--", j):
-                j = text.find("\n", j)
-                if j < 0:
-                    break
-            elif c == "{":
-                depth += 1
-            elif c == "}":
-                depth -= 1
-                if depth == 0:
-                    break
-            j += 1
-        out.append((m, text[i:j + 1]))
-    return out
-
-
-_DIVIDE = re.compile(r"(?<![\w\"'])(-?\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)(?![\w\"'])")
-_NAME_VALUE = re.compile(r"(=\s*)([A-Za-z_][\w.]*)(?=\s*[,}\n;])")
-
-
-def _table(text):
-    """A Lua table literal from addon source as Python (arrays as dicts from 1,
-    like luasv)."""
-    text = _DIVIDE.sub(lambda m: repr(float(m.group(1)) / float(m.group(2))), text)
-    text = _NAME_VALUE.sub(lambda m: m.group(1) + (
-        m.group(2) if m.group(2) in ("true", "false", "nil") else "nil"), text)
-    return luasv.load("x = " + text)["x"]
-
-
-def _list(value):
-    """A Lua array (dict keyed 1..n) as a list; anything else as []."""
-    if isinstance(value, dict):
-        keys = sorted(k for k in value if isinstance(k, int))
-        return [value[k] for k in keys]
-    return value if isinstance(value, list) else []
-
-
-def _read(path):
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            return f.read()
-    except OSError:
-        return ""
-
-
 def _levels(text):
     """"13-20" -> (13, 20); "60" -> (60, 60); None when unreadable."""
     nums = [int(n) for n in re.findall(r"\d+", str(text or ""))]
@@ -864,23 +798,6 @@ def _simplify(points, tolerance):
     if far <= tolerance:
         return [points[0], points[-1]]
     return _simplify(points[:at + 1], tolerance)[:-1] + _simplify(points[at:], tolerance)
-
-
-# --------------------------------------------------------------------------
-# Matching the journal's dungeons with AtlasLoot's
-# --------------------------------------------------------------------------
-def place_key(name):
-    """'The Shapers Terrace Forever', "Shaper's Terrace" -> 'shapersterrace'."""
-    key = re.sub(r"[^a-z]", "", (name or "").lower().replace("forever", ""))
-    return key[3:] if key.startswith("the") else key
-
-
-def same_place(a, b):
-    """Whether two dungeon names mean the same place ("Stratholme" and
-    "Stratholme: Living" do; so do "Sunken Temple" and "Sunken Temple
-    (Atal'Hakkar)")."""
-    ka, kb = place_key(a), place_key(b)
-    return bool(ka and kb) and (ka == kb or ka.startswith(kb) or kb.startswith(ka))
 
 
 # --------------------------------------------------------------------------

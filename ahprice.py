@@ -36,7 +36,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    from altstatus import DEFAULT_SV                # same search as Get-AltStatus
+    from gamefolder import DEFAULT_SV               # same search as Get-AltStatus
 except ImportError:
     DEFAULT_SV = None
 from forever_altstatus.market import auctionator, prices

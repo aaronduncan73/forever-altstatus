@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 import gamemaps
-import worldmap
+import outdoor
 
 try:
     from PIL import Image
@@ -39,13 +39,13 @@ class ContinentArt(unittest.TestCase):
                                  for c, (mid, *box) in gamemaps.CONTINENTS.items()}
         maps._picture = Mock(return_value=Image.new("RGBA", (1002, 668)))
         for c, mid in ((1, 1414), (0, 1415)):
-            pic = maps.continent(c, worldmap.extent(c), 384)
+            pic = maps.continent(c, outdoor.extent(c), 384)
             maps._picture.assert_called_with(mid)
             self.assertGreater(pic.height, pic.width)
             with self.assertRaises(ValueError):
-                maps.continent(c, worldmap.extent(1-c), 384)
+                maps.continent(c, outdoor.extent(1-c), 384)
             with self.assertRaises(ValueError):
                 maps.continent(c, (c, -20000, 0, 1000, 20), 384)
         maps.continent_bounds.clear()
         with self.assertRaises(KeyError):
-            maps.continent(0, worldmap.extent(0), 384)
+            maps.continent(0, outdoor.extent(0), 384)

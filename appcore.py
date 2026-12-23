@@ -1,7 +1,7 @@
 """Explicit state shared by the builders of one main window."""
 from functools import partial
 
-import altstatus
+import charread
 
 
 class App:
@@ -12,8 +12,8 @@ class App:
     def prepare(data):
         """Resolve every binding before invalidating the visible generation."""
         rows = data["characters"]
-        shared = altstatus.shared_first_names(row["name"] for row in rows)
-        names = {row.get("display") or altstatus.label(row["name"], shared): row for row in rows}
+        shared = charread.shared_first_names(row["name"] for row in rows)
+        names = {row.get("display") or charread.label(row["name"], shared): row for row in rows}
         if not names or len(names) != len(rows):
             raise ValueError("Empty or ambiguous character roster")
         order = sorted(names, key=lambda who: (-names[who]["level"], who.lower()))
@@ -31,7 +31,7 @@ class App:
     def read_data(self, prepared=None):
         """Install the validated bindings together, without yielding to Tk."""
         fields = prepared if prepared is not None else self.prepare(self.snapshot.data)
-        altstatus.set_roster(row["name"] for row in fields["characters"])
+        charread.set_roster(row["name"] for row in fields["characters"])
         self.__dict__.update(fields)
 
     def publish(self, prepared):
