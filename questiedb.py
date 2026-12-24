@@ -31,7 +31,7 @@ DAMAGED = (ValueError, TypeError, KeyError, IndexError, RecursionError)
 class QuestieDB:
     """Reads items and quests from QuestieDB's baked .toc metadata."""
 
-    ITEM = {"name": 1, "quest_rewards": 6, "item_level": 9, "req_level": 10,
+    ITEM = {"name": 1, "starts": 5, "quest_rewards": 6, "item_level": 9, "req_level": 10,
             "class": 12, "subclass": 13}
     bundled = False
     QUEST = {"name": 1, "req_level": 4, "level": 5, "races": 6, "classes": 7,

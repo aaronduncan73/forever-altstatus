@@ -70,7 +70,14 @@ class ItemLinks:
         price = market_prices.usual_price(record)
         return [("\nAuction house\n", "sub"), ("Usual price %s  ·  " % altdata.price_text(price), ""),
                 ("Show in Market", "link", ("call", partial(self.market, item_id))), ("\n", ""),
-                *self.window.characters.todo.watch.parts(item_id)]
+                *self.window.characters.todo.watch.parts(item_id), *self.shop(item_id)]
+
+    def shop(self, item_id):
+        """The way onto the shopping list, or how many are on it."""
+        count = self.app.shopping.wanted().get(item_id)
+        if count:
+            return [("%d on the " % count, "gain"), ("shopping list", "link", ("call", self.app.shopping.open)), ("\n", "")]
+        return [self.app.shopping.link([(item_id, 1)]), ("\n", "")]
 
     def makers(self, item_id):
         """Each character who can make it, linked to their recipe."""

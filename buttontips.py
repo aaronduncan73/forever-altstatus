@@ -21,6 +21,8 @@ TIPS = {
     "Errands": "One trip for everything this character has to train, sell or put in the bank.",
     "Bigger bags": "How many slots better bags would give each character, and the cheapest way to get them.",
     "What's new": "The change notes since the version you had.",
+    "Copy the whole list": "Every row with its headings, ready to paste into a spreadsheet.",
+    "Shopping list": "What you want to buy, with a line to paste into Auctionator.",
     "Make room": "What this character could sell, send or put in the bank, with the reasons. Nothing is changed.",
     "Fold the list": "Leave only the suggestion, and give the characters the room.",
     "Show the list": "Show what there is to do for every character.",

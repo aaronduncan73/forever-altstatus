@@ -39,7 +39,7 @@ class QuestVisit(unittest.TestCase):
             journey_position=lambda who: origin, map_style=lambda: "clean",
             walking=lambda addons, row: travel.walknets(addons), map_task=lambda work, ready: self.queue.append((work, ready)))
         routes = SimpleNamespace(traveller=lambda who, row: row, origin_label=lambda who, default: "Last saved position")
-        self.app = SimpleNamespace(root=root, loaded={}, items=[], quest_spots={}, positions={}, taxi={}, game_addons=None,
+        self.app = SimpleNamespace(root=root, settings={}, loaded={}, items=[], quest_spots={}, positions={}, taxi={}, game_addons=None,
                                    by_name={"Ada": dict(level=35, race="Human"), "Bram": dict(level=35)},
                                    quest_logs={"Ada": self.log, "Bram": {6607}}, quest_progress={"Ada": self.progress},
                                    snapshot=SimpleNamespace(epoch=0), tooltip=Mock(), zones_tab=zones, routes=routes,

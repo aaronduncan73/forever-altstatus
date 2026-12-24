@@ -6,12 +6,14 @@ from typing import NamedTuple
 
 MAIL, BAGS, NOTE, PRICE, RANK, GOAL, GEAR = "mail", "bags", "note", "price", "rank", "goal", "gear"
 SPELLS, SUPPLIES, SEND, RESTED = "spells", "supplies", "send", "rested"
+HAND_IN, BEGIN, SAVED, LOCKED = "hand-in", "begin", "saved", "locked"
 WEEK = dt.timedelta(days=7)
 FOR_GOOD = "always"
 
 # Mail and bags can cost you something, training makes a character better, rested XP only waits.
-ORDER = MAIL, BAGS, NOTE, PRICE, RANK, GOAL, GEAR, SPELLS, SUPPLIES, SEND, RESTED
-WORTH = {MAIL: 100, BAGS: 40, NOTE: 13, PRICE: 13, RANK: 12, GOAL: 12, GEAR: 11, SPELLS: 10, SUPPLIES: 7, SEND: 7, RESTED: 6}
+ORDER = MAIL, BAGS, NOTE, SAVED, PRICE, HAND_IN, RANK, GOAL, GEAR, SPELLS, BEGIN, SUPPLIES, SEND, LOCKED, RESTED
+WORTH = {MAIL: 100, BAGS: 40, NOTE: 13, SAVED: 13, PRICE: 13, HAND_IN: 13, RANK: 12, GOAL: 12, GEAR: 11, SPELLS: 10, BEGIN: 8,
+         SUPPLIES: 7, SEND: 7, LOCKED: 5, RESTED: 6}
 
 
 class Task(NamedTuple):

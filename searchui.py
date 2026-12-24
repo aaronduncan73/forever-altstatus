@@ -32,7 +32,7 @@ class SearchBar:
         search_label.pack(side="left")
         self.search_entry.pack(side="left", fill="x", expand=True)
         for control in (search_label, self.search_entry):
-            self.app.tooltip.bind(control, ["Search help, commands, characters, items, quests, recipes, dungeons and raids (Ctrl+K)"])
+            self.app.tooltip.bind(control, ["Search help, commands, characters, items, quests, recipes, dungeons and raids (Ctrl+K). Press Enter with nothing typed for the pages you looked at last"])
         self.search_state = {"quests": None}
 
     def _build_actions(self):
@@ -40,6 +40,8 @@ class SearchBar:
 
         self.app.commands.add("search", "Search", self.focus_search, shortcut="Ctrl+K",
                      keys=("<Control-k>", "<Control-K>"))
+
+        self.app.commands.add("recent", "Pages you looked at last", lambda: self.open_search(""), aliases=("history", "recent", "visited"))
 
     def quest_names(self):
         """{questID: name} from Questie, read once."""
@@ -92,9 +94,9 @@ class SearchBar:
                     g.get("added", "?")), "gain" if has else "dim"))
             parts.append(("\n", ""))
         if not query.strip():
-            parts.append(("Type a name or ID in the search box and press Enter: items, "
+            parts += [("Type a name or ID in the search box and press Enter: items, "
                           "quests, recipes (by name or spell ID), dungeons, raids, characters, commands and help. "
-                          "Open an item to pin it as a goal for a character.\n", "dim"))
+                          "Open an item to pin it as a goal for a character.\n", "dim"), *self.app.panel.recent.parts()]
             self.app.panel.rich_text(text, parts)
             return
         found_any = False

@@ -36,6 +36,7 @@ from details import RichLinks, plain_text
 from forever_ui.visits import Visits
 from functools import partial
 from questdetails import QuestDetails
+from recentpages import RecentPages
 from trainerdetails import TrainerDetails
 
 
@@ -91,6 +92,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.drawer_text.tag_configure("prose", lmargin2=0)
         self.nav = {"stack": [], "open": False}   # stack of Page
         self.visits = Visits()                    # one per page opened, Back included
+        self.recent = RecentPages(self)
 
         # Tk discards embedded windows on Text.delete, but Python still owns
         # their bindings and PhotoImages. Release those before changing pages.
@@ -419,6 +421,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.nav["visit"] = self.visits.begin(
             lambda: self.nav["open"] and stack and stack[-1] is entry and epoch == self.app.snapshot.epoch)
         stack.append(entry)
+        self.recent.note(entry)
         del stack[:-40]
         if len(stack) > 1:
             previous = stack[-2][1]

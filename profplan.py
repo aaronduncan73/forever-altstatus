@@ -26,7 +26,7 @@ import os
 from collections import Counter, defaultdict
 
 import profroutes as R
-from forever_altstatus.professions import preferred
+from forever_altstatus.professions import practice, preferred
 
 PLACES = ("bags", "bank", "mail")
 PLAN_FILE = "profession-plan.json"
@@ -36,10 +36,10 @@ STATUSES = ("proposed", "confirmed", "superseded")
 def plan_sync(picked, current=""):
     """Show the grid pick even without a route. Only an empty grid may
     retain an explicit choice from the route selector."""
-    prof = picked or (current if route_key(current) else "")
+    prof = picked or (current if route_key(current) or current in practice.PROFESSIONS else "")
     if not prof:
         return "", "Choose a profession."
-    if not route_key(prof):
+    if not route_key(prof) and prof not in practice.PROFESSIONS:
         return prof, "No levelling route for %s yet." % prof
     return prof, ""
 

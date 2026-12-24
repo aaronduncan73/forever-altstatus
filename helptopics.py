@@ -75,7 +75,8 @@ def _instances(kind):
     }
 
 
-_MARKET_CHOICE = ("See another list", "show", "market.market_box", "Five lists: crafting, selling and three kinds of bargain.")
+_MARKET_CHOICE = ("See another list", "show", "market.market_box", "Six lists: crafting, selling, three kinds of bargain, and gear to disenchant.")
+_MARKET_LIST = ("Open your shopping list", "do", "shopping", "Things to buy, with a line to paste into Auctionator.")
 _MARKET_ROW = ("Look at an item", "show", "market.market_tab.tree", "Click a row for its prices over time.")
 
 TOPICS = {
@@ -87,8 +88,9 @@ TOPICS = {
             ("See what needs your attention", "show", "characters.alert_text",
              "Alerts, such as mail about to run out. Click one to go to it."),
             ("See what to do next on every character", "show", "characters.todo.table.tree",
-             "The most pressing first. Click a line to go there. Add a reminder puts your own words in it."),
-            ("Find anything by name", "do", "search", "Items, quests, recipes, dungeons and characters."),
+             "The most pressing first. Click a line to go there. Below are your own reminders, and gold to save up."),
+            ("Find anything by name", "do", "search", "Items, quests, recipes, dungeons and characters. "
+             "Press Enter with nothing typed for the pages you looked at last."),
             ("Check what data is missing", "do", "setup", "Which addons were found, and who has data.")))},
     "Equipment": {"": Topic(
         "What a character is wearing, and where to find something better.", (
@@ -114,7 +116,7 @@ TOPICS = {
     "Professions": {"": Topic(
         "Every character's profession ranks, the recipes they know, and a plan for levelling one.", (
             ("See a character's recipes", "show", "professions.prof_tab.tree",
-             "Click a rank and the recipes are listed below. ▲ marks a rank they can train now."),
+             "Click a rank and the recipes are listed below, where Find looks for one. ▲ marks a rank they can train now."),
             ("Look at a recipe", "show", "professions.recipe_tab.tree", "Click one for its materials, who has them, and the profit."),
             ("See what they could learn now", "show", "professions.learn.switch",
              "Can learn now lists the recipes they have the skill for, with where to get each and the cost."),
@@ -153,7 +155,7 @@ TOPICS = {
                 _MARKET_CHOICE, _MARKET_ROW,
                 ("Show only what makes money", "show", "market.market_tick", "Hides anything made at a loss."),
                 ("Search the list", "show", "market.market_find", "Try a profession, an item or a character."),
-                ("See what you could sell now", "view", "Selling", "Things already in bags, bank and mail."))),
+                ("See what you could sell now", "view", "Selling", "Things already in bags, bank and mail."), _MARKET_LIST)),
         "Selling": Topic(
             "What your characters already hold that sells at the auction house, most valuable first.", (
                 _MARKET_CHOICE, _MARKET_ROW,
@@ -172,7 +174,12 @@ TOPICS = {
                 _MARKET_ROW,
                 ("Include items with no price yet", "show", "market.market_unpriced_tick", "Shows which vendors to visit."),
                 ("Change the smallest profit shown", "do", "settings", "In Settings, under the Market heading."),
-                _MARKET_CHOICE))},
+                _MARKET_CHOICE)),
+        "Sell or disenchant": Topic(
+            "Green and blue gear nobody would wear: what it sells for, against the materials it gives.", (
+                _MARKET_ROW, _MARKET_CHOICE,
+                ("Search the list", "show", "market.market_find", "By item or character."),
+                ("See everything you could sell", "view", "Selling", "Things already in bags, bank and mail.")))},
     "Legacy": {"": Topic(
         "Your account's Legacy challenges: what is done, and what gives points soonest.", (
             ("See the quickest points", "show", "legacy.legacy_page.quick", "The open challenges closest to done."),

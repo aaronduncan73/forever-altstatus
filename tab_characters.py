@@ -215,6 +215,8 @@ class CharactersTab:
         self.progress_link.place(relx=1, rely=.5, x=-8, anchor="e")
         self.remind_link = widgets.clickable(table.footer, "Add a reminder", self.todo.reminders.ask)
         self.remind_link.place(in_=self.progress_link, relx=0, rely=.5, x=-18, anchor="e")
+        self.save_link = widgets.clickable(table.footer, "Saving up", self.todo.savings.open)
+        self.save_link.place(in_=self.remind_link, relx=0, rely=.5, x=-18, anchor="e")
         self.todo.build(table.frame)
         table.frame.bind("<Configure>", lambda _e: self.fit_rows(), add="+")
 
@@ -452,7 +454,8 @@ class CharactersTab:
 
         history = self.app.loaded.get("levels", {}).get(name)
         parts += [("\nLevelling", "head"), ("    Progress", "link", ("call", self.progress.open)),
-                  ("    Next levels", "link", ("call", partial(self.coming_up.open, name)))]
+                  ("    Next levels", "link", ("call", partial(self.coming_up.open, name))),
+                  ("    Saving up", "link", ("call", self.todo.savings.open))]
         if len(self.histories()) >= 2:
             parts.append(("    Compare alts", "link", ("call", self.compare_levels)))
         parts.append(("\n" + levelling.summary(history, row["level"]) + "\n", "dim"))

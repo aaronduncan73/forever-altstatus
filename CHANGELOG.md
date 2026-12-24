@@ -46,6 +46,20 @@
 - Items can show one character's things. **Spread out** lists what is kept in several places, and the slots that one place
   for each would free. Dates read as "yesterday" or "6 days ago".
 - **Help > What's new** has these notes in the program, and the first start after an update offers them.
+- The to-do list says which quests are ready to hand in, to whom, and the XP they give, with a note when that is enough for the
+  next level. It also names items in a character's bags that start a quest they haven't had, and locked boxes that one of your
+  rogues could open.
+- **Shopping list** on Market. Add things from an item's page, a recipe or a levelling plan, then copy the list and paste it into
+  Auctionator.
+- **Cooking** and **First Aid** have a levelling plan: the cheapest things to make for each stretch of skill, using what your
+  characters have first.
+- **Saving up**, below the characters, keeps count of the gold for something you want, such as a mount, and says about how long
+  the rest will take.
+- Professions opens on a profession the character has, instead of an empty list. **Find** looks for a recipe by its name or a
+  material.
+- **Sell or disenchant** on Market compares what spare green and blue gear sells for with the worth of its materials.
+- Search with nothing typed lists the pages you looked at last.
+- Lists remember how you sorted them. **Copy the whole list**, with a right-click, copies every row for a spreadsheet.
 - In a narrow window the alerts wrap instead of being cut off, and the wings of Scarlet Monastery and Dire Maul can be told
   apart in the list of dungeons.
 

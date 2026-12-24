@@ -25,6 +25,7 @@ if TYPE_CHECKING:
     from helppanel import HelpPanel
     from inventoryfacts import InventoryFacts
     from itemlinks import ItemLinks
+    from shoppinglist import ShoppingList
     from itemrefresh import ItemRefresh
     from navigation import Navigation
     from networkui import Internet
@@ -71,6 +72,7 @@ class App:
     navigation: Navigation
     links: TabLinks
     item_links: ItemLinks
+    shopping: ShoppingList
     item_refresh: ItemRefresh
     help: HelpPanel
     tab_notes: TabNotes

@@ -24,6 +24,7 @@ try:
 except ImportError:
     Image = None
 from marketchart import MarketChart
+import marketsalvage
 
 DOUBT = " ?"                # after a price that may be far out: the chart says why
 
@@ -34,6 +35,7 @@ class MarketTab(MarketChart):
     def __init__(self, app, notebook):
         self.app = app
         self.notebook = notebook
+        self.salvage = marketsalvage.Salvage(self)
 
     def bind_navigation(self, nav):
         nav.on_click(self.market_tab, lambda iid: iid in self.market_rows and self.open_market_item(
@@ -140,6 +142,11 @@ class MarketTab(MarketChart):
                  "It's a hint (partial scans and reposts move the numbers too) and gets "
                  "better the more often you scan. Rows that seem to sell are green. Hide "
                  "white items leaves out common (white) items.")
+        self.app.help.add(self.market_frame, marketsalvage.VIEW,
+                 "Green and blue gear in your characters' bags, banks and mail, when one of them knows Enchanting. Sells for "
+                 "is the better of the auction house and a vendor. Disenchanted is the average worth of the materials, from "
+                 "Classic's odds. A single item can turn out better or worse. Gear that one of your characters could wear "
+                 "is left out.")
         self.app.help.add(self.market_frame, "Price history",
                  "Click a row (or type a name in Find) for that item's price over the days "
                  "Auctionator scanned it: the gold line is each day's cheapest listing, the "
@@ -154,12 +161,14 @@ class MarketTab(MarketChart):
                                   width=26, values=("Crafting profit", "Selling",
                                                     "Below sell-to-vendor price",
                                                     "Below buy-from-vendor price",
-                                                    "Above vendor price"))
+                                                    "Above vendor price", marketsalvage.VIEW))
         self.market_box.pack(side="left")
         ttk.Label(market_bar, text="Find:", padding=(14, 6, 4, 6)).pack(side="left")
         self.market_query = tk.StringVar()
         self.market_find = ttk.Entry(market_bar, textvariable=self.market_query, width=30)
         self.market_find.pack(side="left")
+        self.shopping_button = ttk.Button(market_bar, text="Shopping list", command=lambda: self.app.shopping.open())
+        self.shopping_button.pack(side="right", padx=(8, 4))
         self.market_profitable = tk.BooleanVar(value=False)
         self.market_tick = ttk.Checkbutton(market_bar, text="Only profitable",
                                       variable=self.market_profitable,
@@ -501,6 +510,8 @@ class MarketTab(MarketChart):
             self._below_buy(needle)
         elif view == "Below sell-to-vendor price":
             self._below_sell(needle)
+        elif view == marketsalvage.VIEW:
+            self.salvage.fill(needle)
         else:
             self._holdings(set(self.app.who.visible()), needle)
         self._sort_market(best)
@@ -513,6 +524,7 @@ class MarketTab(MarketChart):
             "Above vendor price": (self.ABOVE_COLUMNS, "Profit each"),
             "Below buy-from-vendor price": (self.CHEAPER_COLUMNS, "Saving each"),
             "Below sell-to-vendor price": (self.BELOW_COLUMNS, "Gain each"),
+            marketsalvage.VIEW: (marketsalvage.COLUMNS, "Gain each"),
         }.get(view, (self.SELL_COLUMNS, "Total"))
 
     def _market_columns(self, columns, view):

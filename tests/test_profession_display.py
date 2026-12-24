@@ -7,7 +7,7 @@ import profplan
 
 class ProfessionDisplayTests(unittest.TestCase):
     def test_plan_sync_without_route_never_keeps_previous_profession(self):
-        for name in ("Cooking", "First Aid", "Mining", "Herbalism", "Skinning", "Fishing"):
+        for name in ("Mining", "Herbalism", "Skinning", "Fishing"):
             for previous in ("", "Tailoring"):
                 with self.subTest(profession=name, previous=previous):
                     value, message = profplan.plan_sync(name, previous)
@@ -17,6 +17,7 @@ class ProfessionDisplayTests(unittest.TestCase):
 
     def test_plan_sync_restores_supported_choice_and_has_no_implicit_default(self):
         self.assertEqual(profplan.plan_sync("Alchemy", "Cooking"), ("Alchemy", ""))
+        self.assertEqual(profplan.plan_sync("First Aid", "Tailoring"), ("First Aid", ""))
         self.assertEqual(profplan.plan_sync(None, "Tailoring"), ("Tailoring", ""))
         name, message = profplan.plan_sync(None)
         self.assertEqual(name, "")

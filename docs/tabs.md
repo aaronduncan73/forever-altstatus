@@ -45,6 +45,15 @@ Click the line for the list and where each thing is.
 **Buy** lines come up when a character runs short: reagents for the spells they know, ammunition for a hunter's weapon, and
 the tool for mining, skinning or blacksmithing. The line names the nearest vendor, or says that it waits in the bank or mail.
 
+**Hand in** lines are for quests whose objectives are done, with the XP they give and to whom. They come from the companion
+addon, or from the items a quest asks for. **Starts a quest** lines are for items in a character's bags, bank or mail that begin
+a quest they haven't had. **Open** lines are for locked boxes, when one of your rogues knows Pick Lock. How far they have
+practised it isn't recorded, so the line says what the box needs.
+
+**Saving up**, below the characters and on a character's page, is for gold to put by for something, such as a mount. Write it like
+"90g for a mount". The page shows how far along it is, and about how long the rest takes at the pace of the last two weeks. The
+to-do list says when there is enough, your other characters' gold included.
+
 **Flight points to pick up**, on a character's page, lists the ones they haven't learned, with the travel time and a map.
 Those in zones with quests for them come first. It needs the companion addon and one look at a flight master's map.
 
@@ -166,6 +175,13 @@ still give skill points first. Each has the nearest trainer or vendor, the cheap
 your characters already holds the recipe, or what drops it. Click one for directions. Recipes with no known source are
 left out, and the line above the list says how many. Specialities aren't recorded, so a recipe may need one.
 
+**Find**, above the recipes, looks for a word in their name, their category or a material. The list opens on a profession that
+the character has.
+
+**Cooking and First Aid** have a plan of their own under **Levelling plan**: what to make for each stretch of skill, the cheapest
+first, with what your characters have already used up on the way. It counts recipes to buy or learn too, and links what is missing
+to the shopping list. The numbers of crafts are averages.
+
 **Levelling plan** walks a profession's route (Alchemy, Blacksmithing, Enchanting, Engineering,
 Leatherworking, Tailoring, from the wow-professions.com Forever guides) from a character's rank. **Steps**
 comes first: for each skill range, what to craft and how many, the reagents for each, and what's short. Below
@@ -253,6 +269,14 @@ it there. What a vendor pays is known once the item's tooltip has been downloade
 over the vendor's price, with the profit each and which vendor sells them where. Set the smallest markup and
 profit worth the trip in **View > Settings**.
 
+**Sell or disenchant** lists green and blue gear in bags, banks and mail that nobody would wear, when one of your characters knows
+Enchanting. It compares what a piece sells for with what its materials are worth on average, from Classic's odds. Rows where
+disenchanting brings more are green.
+
+**Shopping list**, at the top right, is what you want to buy. Add things from an item's page, a recipe or a levelling plan. It says
+what each costs, which a vendor sells and how many your characters have already. **Copy for Auctionator** puts it on the
+clipboard: in Auctionator's Shopping tab, press Import and paste it.
+
 **Selling?** guesses from the last week of scans whether the listings actually sell, and a tick box hides
 white items. Click a row for its price history and a **Look it up on wow-forever.gg** link. Prices are each
 item's usual price over the last week of scans, so one odd scan doesn't throw them.
@@ -283,6 +307,8 @@ Top right, or Ctrl+K. It finds items, quests, recipes, spells, dungeons, raids a
 
 Search for a tab or feature such as **Gear sets**, **Preferences** (equipment), **World map** or **What
 next?**. **Preparation** and **Large map** use the current dungeon or raid. Try **lockout** for Raids.
+
+Press Enter with nothing typed for the pages you looked at last. Items and quests are still there the next time you start.
 
 An item's details say who holds it and how to get it, and an item can be pinned as a goal for a character.
 
@@ -330,6 +356,9 @@ that say what each button does.
 Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+9 switch tabs, Ctrl+K searches everything, Ctrl+F searches
 items, Ctrl+plus and Ctrl+minus change the text size, Ctrl+C copies the selected rows, Escape closes the
 details panel and Alt+Left goes back in it.
+
+Click a heading to sort a list by it. Most lists come back in that order the next time you start. **Copy the whole list**, in the
+menu of a right-click on a row, copies every row with its headings, ready to paste into a spreadsheet.
 
 **Copy**, at the top of the details panel, puts the whole page on the clipboard as text, to paste into a message or a
 note.

@@ -59,10 +59,11 @@ class LearnList:
             bits.append("%d left out: no source is known" % missing)
         return "   ·   ".join(bits)
 
-    def lessons(self, who, prof):
+    def lessons(self, who, prof, skill=None):
+        """`skill`: as if they were that far already."""
         known = ((self.app.recipes.get(who) or {}).get(prof) or {"recipes": ()})["recipes"]
         taught = skillup.load(self.app.game_addons).get("recipes", {}).get(prof, {})
-        person = self.app.prof_rows[who][prof][0], self.app.by_name[who].get("level") or 0
+        person = skill or self.app.prof_rows[who][prof][0], self.app.by_name[who].get("level") or 0
         return learnable.lessons(prof, person, known, self.app.catalog, taught, self.app.panel.item_name)
 
     def fill(self, who, prof):
@@ -71,6 +72,8 @@ class LearnList:
         self.rows.clear()
         missing = 0
         for lesson in self.lessons(who, prof):
+            if not self.tab.find.matches(lesson.name):
+                continue
             found = self.way(who, prof, lesson)
             if not found:
                 missing += 1

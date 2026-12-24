@@ -18,6 +18,9 @@ import weblinks
 from forever_ui.preferred_crafts import PreferredCrafts
 from sharedstock import SharedStock
 from learnlist import LearnList
+from practiceplan import PracticePlan
+from recipefind import RecipeFind
+from forever_altstatus.professions import practice
 
 
 class ProfessionsTab:
@@ -27,7 +30,7 @@ class ProfessionsTab:
         self.app = app
         self.notebook = notebook
         self.preferred = PreferredCrafts(self, coin)
-        self.learn = LearnList(self)
+        self.learn, self.practice, self.find = LearnList(self), PracticePlan(self), RecipeFind(self)
         self.shared = SharedStock(app)
 
     def bind_navigation(self, nav):
@@ -42,28 +45,6 @@ class ProfessionsTab:
         nav.visit(self.prof_frame, lambda who: who and self.follow_profession(who))
         nav.empty(lambda show: show(self.prof_tab.body, None if self.app.prof_rows else "professions"))
         nav.empty(lambda show: show(self.recipe_tab.body, None if any(self.app.recipes.values()) else "recipes"))
-
-    def add_reagents(self, parts, r):
-        parts.append(("\nReagents\n", "sub"))
-        total, known = 0, True
-        if not r["reagents"]:
-            parts.append(("Not recorded yet: open the profession window in game.\n", "dim"))
-        for item_id, qty, have in r["reagents"]:
-            parts.append(("\t%d x\t" % qty, ""))
-            parts.append((self.app.panel.item_name(item_id), "", ("item", item_id)))
-            parts.append(("   have %d" % have, "gain" if have >= qty else "bad"))
-            if item_id in self.app.vendor_ids:
-                each = self.app.vendor_prices.get(item_id)
-                if each is None:
-                    known = False
-                    parts.append(("   vendor, price not seen yet", "dim"))
-                else:
-                    total += each * qty
-                    parts.append(("   vendor %s each" % coin(each), "dim"))
-            parts.append(("\n", ""))
-        if any(i in self.app.vendor_ids for i, _q, _h in r["reagents"]):
-            parts.append(("\nVendor reagents cost %s per craft\n" %
-                          altdata.recipe_vendor_cost(total, known), ""))
 
     def go_professions(self, who):
         self.app.navigation.go_to(self.prof_frame, who)
@@ -124,8 +105,10 @@ class ProfessionsTab:
         if r["can_make"] is not None:
             parts.append(("%s can make %d now (bags and bank)\n" % (who, r["can_make"]),
                           "gain" if r["can_make"] else "dim"))
-        self.add_reagents(parts, r)
+        self.shared.reagents(parts, r)
         self.shared.words(parts, who, r)
+        if r["reagents"]:
+            parts += [self.app.shopping.for_recipe(who, r), ("\n", "")]
         parts += self.app.item_links.recipe_value(who, prof, r)
         if r["item"]:
             parts += [("\n", ""), ("Open what it makes on Wowhead", "",
@@ -159,6 +142,7 @@ class ProfessionsTab:
         self.recipe_head = ttk.Frame(self.recipe_box)
         self.recipe_head.pack(side="top", fill="x")
         self.learn.build_switch(self.recipe_head)
+        self.find.build(self.recipe_head)
         self.recipe_heading = ttk.Label(self.recipe_head, anchor="w", padding=(4, 8, 4, 2), font=theme.font(1, True))
         self.recipe_heading.pack(side="left", fill="x", expand=True)
         self.learn.build(self.recipe_box)
@@ -191,7 +175,7 @@ class ProfessionsTab:
                  "professions proposed or confirmed. Learning one supersedes the plan.")
 
     def _build_planner(self):
-        self.picked_prof = {"who": None, "prof": None}
+        self.picked_prof, self.plan_picked = {"who": None, "prof": None}, False
 
         self.recipe_rows = {}                     # recipe list row -> (recipe, who, profession)
 
@@ -206,7 +190,7 @@ class ProfessionsTab:
         self.plan_prof = tk.StringVar()
         self.plan_prof_box = ttk.Combobox(
             plan_bar, textvariable=self.plan_prof, state="readonly", width=16,
-            values=[profplan.R.ROUTES[k]["name"] for k in sorted(profplan.R.ROUTES)])
+            values=[*(profplan.R.ROUTES[k]["name"] for k in sorted(profplan.R.ROUTES)), *practice.PROFESSIONS])
         self.plan_prof_box.pack(side="left", padx=4)
         self.show_plan = ttk.Button(plan_bar, text="Show plan", style="Accent.TButton", command=lambda: self.open_plan())
         self.show_plan.pack(side="left", padx=8)
@@ -214,7 +198,7 @@ class ProfessionsTab:
         self.plan_notice.pack(side="left", fill="x", expand=True)
         self.plan_notice.bind("<Configure>", lambda e: self.plan_notice.configure(wraplength=max(100, e.width - 8)))
 
-        self.plan_prof_box.bind("<<ComboboxSelected>>", lambda e: self.select_route(self.plan_prof.get()))
+        self.plan_prof_box.bind("<<ComboboxSelected>>", lambda e: self.pick_plan())
 
         self.migrate_saved()
         self.plan_data = {"data": self.load_plan_data()}
@@ -226,6 +210,11 @@ class ProfessionsTab:
         self.prof_tab.tree.bind("<ButtonRelease-1>", self.on_prof_click)
 
         self.app.tab(self.notebook, self.prof_frame, "professions", self.fill_professions)
+
+    def pick_plan(self):
+        """Chosen from the list, so it stays when the character changes, learned or not."""
+        self.plan_picked = True
+        self.select_route(self.plan_prof.get())
 
     def select_route(self, prof):
         selected, notice = profplan.plan_sync(prof, self.plan_prof.get())
@@ -287,12 +276,14 @@ class ProfessionsTab:
             self.write_plans({"plans": new_plans, "reserves": new_res, "preferred": new_picks})
 
     def follow_profession(self, who):
-        # Keep the chosen profession, including an unlearned levelling plan.
+        # Keep the chosen profession where they have it, and the levelling plan's either way.
         if who != self.picked_prof["who"]:
-            self.picked_prof["who"] = who
+            self.picked_prof.update(who=who, prof=self.find.theirs(who, self.picked_prof["prof"]))
             self.show_recipes()
         if who != self.plan_who.get():
             self.plan_who.set(who)
+            if not self.plan_picked:
+                self.select_route(self.picked_prof["prof"])
         self.app.layout.select_row(self.prof_tab, who)
 
     def plan_sync(self):
@@ -397,6 +388,9 @@ class ProfessionsTab:
         if not who or not prof:
             return
         route = self.plan_route(who, prof)
+        if prof in practice.PROFESSIONS:
+            self.practice.open(who, prof)
+            return
         if route is None:
             self.app.say("There's no levelling route for %s yet." % prof)
             return
@@ -424,7 +418,7 @@ class ProfessionsTab:
         self.preferred.section(parts, who, prof, result, lambda other: PlanSteps(self).totals(
             work_out(other), who, top, level, plan_prices))
         if prof == "Enchanting":
-            self._disenchant(parts, who, reserves, result["steps"])
+            parts += disenchant.section(self.app, who, reserves, result["steps"], partial(self.open_plan, who, prof, again=True))
 
         def jump(heading):
             index = text.search("\n" + heading + "\n", "1.0", stopindex="end")
@@ -493,7 +487,7 @@ class ProfessionsTab:
 
         unnamed = 0
         unpriced = set()
-        for r in entry["recipes"]:
+        for r in self.find.shown(entry["recipes"]):
             gathered, bought = [], []
             cost, cost_known = 0, True
             for item_id, qty, have in r["reagents"]:
@@ -538,7 +532,7 @@ class ProfessionsTab:
                 tags=("d%d" % colour,) if colour is not None else ())] = (r, who, prof)
 
         bits = ["%s - %s %d/%d" % (who, prof, entry["skill"], entry["max"]),
-                "%d recipes" % len(entry["recipes"])]
+                self.find.count(self.recipe_rows, entry["recipes"])]
         if entry["read_at"] is not None and entry["read_at"] != entry["skill"]:
             bits.append("colours as of skill %d - open the window in game to update"
                         % entry["read_at"])
@@ -610,7 +604,8 @@ class ProfessionsTab:
         self.prof_tab.resort()
         who = self.app.who.current_character()
         if who:
-            self.picked_prof["who"] = who
+            self.picked_prof.update(who=who, prof=self.find.theirs(who, self.picked_prof["prof"]) if who != self.picked_prof["who"]
+                                    else self.picked_prof["prof"])
             self.app.layout.select_row(self.prof_tab, who)
         self.show_recipes()
         self.plan_sync()
@@ -663,19 +658,6 @@ class ProfessionsTab:
                 who, prof, target=c))))
             parts.append(("  ", ""))
         parts.append(("\n", ""))
-
-    def _disenchant(self, parts, who, reserves, steps):
-        enabled = disenchant.enabled(self.app.settings)
-
-        def toggle():
-            self.app.settings[disenchant.SETTING] = not enabled
-            self.app.saving.persist_settings()
-            self.open_plan(who, "Enchanting", again=True)
-
-        label = "Hide disenchanting estimate" if enabled else "Show disenchanting estimate"
-        parts.append(("\n" + label + "\n", "link", ("call", toggle)))
-        if enabled:
-            parts.append((disenchant.summary(who, self.app.bags, reserves, steps) + "\n", "dim"))
 
     def _plan_coverage(self, parts, jump, who, result, route):
         def reach(label, sim):
@@ -763,7 +745,7 @@ class ProfessionsTab:
             parts.append(self.item_link(route, k, short[k]))
             parts.append(("   ", ""))
         if short:
-            parts.append(("\n", ""))
+            parts += [("\n", ""), self.app.shopping.link([(self.plan_holdings_ids.get(k), n) for k, n in short.items()]), ("\n", "")]
 
         parts.append(("\nKept for %s\n" % who, "sub"))
         parts.append(("Kept materials stay out of everyone else's plans.\n", "dim"))

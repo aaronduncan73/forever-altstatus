@@ -118,6 +118,14 @@ A module missing from this page fails `tests/test_docs.py`.
 | `learnlist.py` | Professions, **Can learn now**: recipes to learn, where and for how much. |
 | `reminderui.py` | Your own reminders in the to-do list. |
 | `sending.py` | What your characters could send each other: quest items and recipes. |
+| `questfinds.py` | Quests to hand in, and items that start a quest, for the to-do list. |
+| `lockboxes.py` | Locked boxes, and the rogue who could open them. |
+| `savingup.py` | Gold to save up for something. |
+| `shoppinglist.py` | The shopping list, and the line to paste into Auctionator. |
+| `practiceplan.py` | Professions: what to make next to level Cooking and First Aid. |
+| `recipefind.py` | The Find box on Professions, and which profession to open there. |
+| `marketsalvage.py` | Market, **Sell or disenchant**. |
+| `recentpages.py` | The pages of the details panel you looked at last. |
 | `supplies.py` | Reagents, ammunition and tools that are running out. |
 | `pricewatch.py` | Prices to watch, set on an item's page. |
 | `flightgaps.py` | Flight points a character hasn't learned yet. |
@@ -243,6 +251,8 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `bagsize.py` | The size of a bag, and which better ones are worth getting. |
 | `parcels.py` | Who should mail what to whom. |
 | `spread.py` | The slots one place for an item would free. |
+| `locks.py` | How much Lockpicking a box takes, and who could open it. |
+| `savings.py` | What characters save up for, and how long the rest should take. |
 | `stocks.py` | Reagents, tools and ammunition, and when they are low. |
 | `equipment/held.py` | Gear the characters already hold: who can get each piece, and who gains most. |
 | `equipment/scoring.py` | Equipment defaults, proficiencies and slot-aware scoring. |
@@ -265,6 +275,8 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `maps/landmarks.py` | Draw one layer at a time, preserving the marker priority of the map. |
 | `maps/request.py` | The inputs of one map picture. |
 | `market/auctionator.py` | Auctionator's Lua strings and CBOR blocks. |
+| `market/salvage.py` | What disenchanting an item brings on average. |
+| `market/shopping.py` | What is on the shopping list, and Auctionator's text for it. |
 | `market/watch.py` | Prices you asked to be told about. |
 | `market/prices.py` | Keep the current ask, scan-window basis and CLI history distinct. |
 | `market/profit.py` | Net sale proceeds, vendor thresholds and per-definition craft projections. |
@@ -273,6 +285,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `professions/catalogue.py` | Build one catalogue per installation. |
 | `professions/learnable.py` | Recipes a character has the skill for and doesn't know yet. |
 | `professions/pooled.py` | How many of a recipe could be made with what several characters hold. |
+| `professions/practice.py` | The cheapest way up for a profession that no guide covers. |
 | `professions/preferred.py` | Crafts a player would rather level with: how long each stays in a plan, and where it fits. |
 | `professions/recipes.py` | Rules for choosing current ranks and learned recipes from decoded observations. |
 | `professions/trainers.py` | Which rank a profession trainer teaches, from their title. |

@@ -165,6 +165,8 @@ class Table:
         self.keys = {}
         self.descending = {}
         self.last_sort = None            # re-applied after a refresh
+        self.kept_as = title             # the name its order is saved under
+        self.chosen = {}                 # the order the player asked for by clicking a heading: column -> descending
         self._hover = None
 
         # With a parent the table sits inside another tab (the recipe list
@@ -228,7 +230,7 @@ class Table:
         for column, width in zip(columns, widths):
             self.tree.heading(column, text=column,
                               anchor="e" if column in right_aligned else "w",
-                              command=lambda c=column: self.sort(c))
+                              command=lambda c=column: self.sort_by_hand(c))
             # Spare width goes to the named text columns, or else to every column, so that
             # a name never sits far from its numbers.
             stretchy = not self.stretch or column in self.stretch
@@ -323,6 +325,18 @@ class Table:
             if iid == self._hover:
                 tags.append("hover")
             self.tree.item(iid, tags=tags)
+
+    def sort_by_hand(self, column):
+        """A click on a heading: this is the order to come back to next time."""
+        self.sort(column)
+        self.chosen = {column: self.descending[column]}
+
+    def start_sorted(self, saved):
+        """Put back the order that was chosen in an earlier session, once there are rows."""
+        for column, down in saved.items():
+            if column in self.columns and isinstance(down, bool):
+                self.chosen, self.last_sort = {column: down}, column
+                self.descending[column] = down
 
     def sort(self, column, toggle=True):
         if toggle:
@@ -474,6 +488,7 @@ class Table:
         if entries and entries[-1] is not None:
             entries.append(None)
         entries.append(("Copy row", lambda: self.copy(iid)))
+        entries.append(("Copy the whole list", self.copy_all))
         for entry in entries:
             if entry is None:
                 menu.add_separator()
@@ -487,6 +502,14 @@ class Table:
         if rows:
             self.tree.clipboard_clear()
             self.tree.clipboard_append("\n".join(rows))
+
+    def copy_all(self):
+        """Every row below its headings, ready to paste into a spreadsheet."""
+        shown = self.tree.cget("displaycolumns")
+        columns = self.columns if shown in ("#all", ("#all",)) else shown
+        rows = ["\t".join(self.heading_labels.get(c, c) for c in columns), *map(self._row_text, self.tree.get_children(""))]
+        self.tree.clipboard_clear()
+        self.tree.clipboard_append("\n".join(rows))
 
     def _row_text(self, iid):
         shown = self.tree.cget("displaycolumns")

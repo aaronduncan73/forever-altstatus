@@ -1,0 +1,70 @@
+"""Market, **Sell or disenchant**: green and blue gear nobody wears, sold against taken apart."""
+import altdata
+import disenchant
+from forever_altstatus.market import prices, salvage
+from forever_altstatus.market.profit import net
+import heldgear
+import inventoryfacts
+
+VIEW = "Sell or disenchant"
+COLUMNS = (("Item", "Held by", "Sells for", "Disenchanted", "Gain each", "Most likely"),
+           (250, 150, 95, 105, 95, 230), {"Sells for", "Disenchanted", "Gain each"})
+
+
+class Salvage:
+    """Fill the view. `tab` is the Market tab."""
+
+    def __init__(self, tab):
+        self.tab, self.app = tab, tab.app
+
+    def enchanters(self):
+        return [w for w in self.app.who.visible() if "Enchanting" in (self.app.prof_rows.get(w) or {})]
+
+    def pieces(self):
+        """(holder, slot, outcomes) for what an enchanter has, or could be sent, and nobody would rather wear."""
+        wanted, enchanters = self.app.held.wanted(), self.enchanters()
+        for who in self.app.who.visible():
+            for _where, slot in inventoryfacts.placed(self.app.bags.get(who) or {}):
+                helped = who in enchanters or any(e in heldgear.family(self.app, who) for e in enchanters)
+                found = disenchant.outcomes(slot, who not in enchanters) if helped and slot["id"] not in wanted else ()
+                if found:
+                    yield who, slot, found
+
+    def price(self, names):
+        ids = {name: item for item, name in self.app.item_names.items() if name in names}
+
+        def one(name):
+            record = self.app.market.get(ids.get(name))
+            return prices.usual_price(record) if record else None
+        return one
+
+    def sells(self, item):
+        """What selling one brings: at the auction house after its cut, or to a vendor."""
+        record = self.app.market.get(item)
+        known = [net(prices.usual_price(record)) if record else None, self.tab.sell_prices().get(item)]
+        return max((p for p in known if p is not None), default=None)
+
+    def fill(self, needle):
+        table, rows = self.tab.market_tab, self.tab.market_rows
+        pieces = list(self.pieces())
+        price, better = self.price({o[0] for _who, _slot, found in pieces for o in found}), 0
+        for who, slot, found in pieces:
+            result = salvage.expected(found, price)
+            if result is None or needle and not self.tab.matches(slot["name"], who):
+                continue
+            sells, (material, chance, low, high) = self.sells(slot["id"]), result.likeliest
+            gain = result.worth - (sells or 0)
+            better += gain > 0
+            likely = "%s %s, %d%%" % (low if low == high else "%d–%d" % (low, high), material, round(chance))
+            rows[table.add((slot["name"], who, "?" if sells is None else altdata.price_text(sells), altdata.price_text(result.worth),
+                            ("-" if gain < 0 else "") + altdata.price_text(abs(gain)), likely),
+                           {"Item": slot["name"].lower(), "Held by": who.lower(), "Sells for": sells or 0, "Disenchanted": result.worth,
+                            "Gain each": gain, "Most likely": material.lower()}, ("gain",) if gain > 0 else ())] = slot["id"], None
+        table.footer.configure(text=self.summary(len(rows), better))
+
+    def summary(self, count, better):
+        enchanters = self.enchanters()
+        if not enchanters:
+            return "None of the characters shown knows Enchanting."
+        return ("%d of %d pieces bring more when %s disenchants them   ·   averages from Classic's odds, at the usual prices after the "
+                "cut   ·   gear that somebody could wear, and soulbound gear of others, is left out" % (better, count, " or ".join(enchanters)))

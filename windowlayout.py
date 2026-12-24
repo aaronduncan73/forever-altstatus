@@ -41,6 +41,8 @@ class WindowLayout:
         self.shares = {name: at for name, at in (window.get("shares") or {}).items()
                        if isinstance(at, list) and all(isinstance(n, (int, float)) and 0 <= n <= 1 for n in at)}
 
+        self.sorts = {name: order for name, order in (window.get("sorts") or {}).items() if isinstance(order, dict)}
+
         # The tabs on the left; the details panel (items, quests, places) opens
         # on the right of the same window rather than in windows of its own.
         self.main_split = ttk.PanedWindow(app.root, orient="horizontal")
@@ -153,6 +155,7 @@ class WindowLayout:
     def save_into(self, window):
         """Write the dividers into the saved window settings."""
         window["shares"] = self.sash_shares()
+        window["sorts"] = self.sorts | {table.kept_as: table.chosen for table in self.all_tables if table.chosen}
         # Tabs not opened since the update still wait to be converted.
         window["sashes"] = {name: at for name, at in self.saved_sashes.items() if name not in self.shares}
         if window["sashes"]:
@@ -189,6 +192,9 @@ class WindowLayout:
         another tab when given a parent (widgets.Table)."""
         table = widgets.Table(self.notebook, *args, **kwargs)
         self.all_tables.append(table)
+        # Lists can share a title, so the first heading tells them apart.
+        table.kept_as = "%s: %s" % (args[0], table.columns[0])
+        table.start_sorted(self.sorts.get(table.kept_as) or {})
         return table
 
     def set_text_size(self, size):

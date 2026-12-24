@@ -83,3 +83,16 @@ def summary(who, bags, reserves, steps):
     return (f"If all {count} eligible items are spare · " + ", ".join(ranges) +
             "\n" + coverage(steps, totals) +
             "\nClassicDB · bags and bank, including alts’ BoE. Outcomes compete. Nothing counted as stock.")
+
+
+def section(app, who, reserves, steps, reopen):
+    """The estimate in an Enchanting plan, and the link that shows or hides it."""
+    on = enabled(app.settings)
+
+    def toggle():
+        app.settings[SETTING] = not on
+        app.saving.persist_settings()
+        reopen()
+
+    parts = [("\n" + ("Hide" if on else "Show") + " disenchanting estimate\n", "link", ("call", toggle))]
+    return [*parts, (summary(who, app.bags, reserves, steps) + "\n", "dim")] if on else parts

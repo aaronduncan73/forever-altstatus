@@ -26,6 +26,7 @@ from characterchoice import CharacterChoice
 from askabout import AskAbout
 from helppanel import HelpPanel
 from tabnotes import TabNotes
+from shoppinglist import ShoppingList
 from saving import Saving
 from windowlayout import WindowLayout
 
@@ -152,6 +153,7 @@ class MainWindow:
 
         self.app.links = TabLinks(self.app, self.notebook, self.details, self.dungeons, self.zones)
         self.app.item_links = ItemLinks(self.app, self)
+        self.app.shopping = ShoppingList(self.app)
         self.app.navigation = nav = Navigation(self.app, self.notebook)
         for tab in (self.characters, self.equipment, self.zones, self.dungeons, self.professions,
                     self.reputation, self.bags, self.items, self.market, self.legacy):
