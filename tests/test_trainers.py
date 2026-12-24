@@ -94,6 +94,23 @@ class Trainers(unittest.TestCase):
         ui.details.open_link(lines[0][2])
         self.assertNotIn("Next rank", ui.details.drawer_text.get("1.0", "end"))
         ui.details.close_drawer()
+        self.one_answer(ui)
+
+    def one_answer(self, ui):
+        """Alerts, the to-do list, Errands and the plan name the same trainer."""
+        ui.app.prof_rows["Ada"]["Alchemy"] = (130, 150)
+        ui.app.by_name["Ada"]["level"] = 40
+        place = ui.details.rank_trainer("Ada", "Alchemy", "Expert")
+        alert = next(a for a in ui.characters.found_for("Ada") if a.about == "Alchemy")
+        self.assertIn(services.place_words(place), alert.where)
+        self.assertEqual(ui.characters.todo.task("Ada", alert).where, services.place_words(place))
+        self.assertEqual(ui.details.rank_ready("Ada", "Alchemy"), "Expert")
+        lines = []
+        ui.details.trainer_line(lines, "Ada", "Alchemy")
+        self.assertEqual(lines[0][0].strip(), place["name"])
+        ui.app.prof_rows["Ada"]["Alchemy"] = (121, 150)
+        self.assertIsNone(ui.details.rank_ready("Ada", "Alchemy"))
+        ui.app.by_name["Ada"]["level"] = 20
 
     def test_drawer_links(self):
         def check(ui):

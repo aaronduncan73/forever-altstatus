@@ -1,5 +1,18 @@
 # What's new
 
+## Unreleased
+
+- **Can learn now** on Professions lists the recipes a character has the skill for and doesn't know yet, with the nearest
+  trainer or vendor, the auction price, or what drops it. It says so when one of your characters already holds the recipe.
+- **Progress this week**, below the characters, shows the gold, levels, skills and time played gained today, in 7 days or
+  in 30, for each character and together. Counting starts when you first open this version. Levels go further back.
+- One nearest trainer everywhere. Alerts, the to-do list, Errands and the levelling plan could each name a different one
+  for the same rank. They now all name the nearest who teaches it, with the travel time.
+- Legacy shows how close each level challenge is, such as 23/25 for "Reach level 25 on a Mage". **Quickest points next**
+  now puts the challenges closest to done first.
+- **Copy**, at the top of the details panel, copies the whole page as text, such as a trip or a shopping list. Long lines
+  in the panel now continue below the words they belong to.
+
 ## 1.84.0
 
 - One to-do list for all your characters, below the table on Characters. The most pressing comes first: mail running out,

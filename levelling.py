@@ -53,6 +53,7 @@ def grid(text, index, rows, limit=6):
     import theme
 
     frame = ttk.Frame(text)
+    frame.copied_rows = rows  # pyright: ignore[reportAttributeAccessIssue]
     face = theme.font(0)
     bold = theme.font(0, True)
     measure = font.Font(font=bold)

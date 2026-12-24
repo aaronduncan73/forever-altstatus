@@ -100,6 +100,14 @@ class Challenge:
         return self.complete / self.total
 
     @property
+    def left(self):
+        if self.total == 1 and self.criteria and self.criteria[0].get("required"):
+            c = self.criteria[0]
+            more = max(0, c["required"] - (number(c.get("quantity")) or 0))
+            return "%d level%s to go" % (more, "" if more == 1 else "s") if c.get("estimated") else f"{more:,} to go"
+        return f"{self.total - self.complete} left"
+
+    @property
     def progress(self):
         if self.done:
             return "100%"
@@ -270,6 +278,19 @@ def suggest(row, text, people, professions, factions):
                 row.links.append((name, ("reputation", name, fid)))
 
 
+def level_criterion(row, people):
+    """The game records nothing to count for "Reach level 25 on a Warrior", so take the level of whoever is nearest.
+    Only the game says when it's done."""
+    goal = re.search(r"\breach level (\d+)\b", row.description, re.I)
+    if not goal or row.criteria or row.total or row.done is not False or row.candidate not in people:
+        return
+    level, required = people[row.candidate].get("level") or 0, int(goal[1])
+    row.criteria.append(dict(index=1, text=f"Level of {row.candidate}", quantity=min(level, required), required=required,
+                             done=False, kind=5, asset=None, estimated=True,
+                             evidence="From your characters' levels. The game keeps no count for this one."))
+    row.total = 1
+
+
 def challenges(data, state, people=None, professions=None, factions=None, instances=None):
     records = table(state.get("achievements"))
     scope = table(state.get("listed"))
@@ -307,6 +328,7 @@ def challenges(data, state, people=None, professions=None, factions=None, instan
             else:
                 row.evidence = label
             row.contributors.update(names)
+        level_criterion(row, people or {})
         if row.group == "Exploration":
             # A supporting sighting belongs in the filter, but never proves
             # completion of a different, account-wide parent criterion.
@@ -390,8 +412,9 @@ def destination(p):
 def quickest(rows):
     # Never recommend incomplete reads, hidden variants or unknown rewards.
     eligible = (r for r in rows if r.listed and r.verified and r.done is False and r.points
-                and r.known == r.total and r.total > r.complete)
-    return sorted(eligible, key=lambda r: (r.total - r.complete, -r.points, -r.fraction,
+                and r.known == r.total and r.total > r.complete and r.fraction < 1)
+    # Nearly alike counts as alike, so that a tenth of the way doesn't outweigh the points.
+    return sorted(eligible, key=lambda r: (-round(r.fraction, 1), -r.points, -r.fraction,
                                            r.name.casefold(), r.id))[:5]
 
 

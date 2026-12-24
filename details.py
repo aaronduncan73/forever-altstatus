@@ -1,8 +1,27 @@
 """Text, links and pictures for the pages of the details panel."""
 from functools import partial
+import re
 
 import errlog
 import theme
+
+
+NOT_COPIED = "not_copied"       # words that only make sense on screen
+
+
+def plain_text(widget):
+    """What a page says, for the clipboard: links as their words, and tables with a tab between the columns."""
+    out, skip = [], False
+    for kind, value, _index in widget.dump("1.0", "end-1c", text=True, window=True, tag=True):
+        if value == NOT_COPIED:
+            skip = kind == "tagon"
+        elif kind == "text" and not skip:
+            out.append(re.sub(r"(?<=[^\n\t])\t+", "  ", value).replace("\t", "    "))
+        elif kind == "window" and value:
+            rows = getattr(widget.nametowidget(value), "copied_rows", ())
+            out += ["\t".join(row) + "\n" for row in rows]
+    lines = [line.rstrip() for line in "".join(out).split("\n")]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip() + "\n"
 
 
 class RichLinks:
@@ -75,10 +94,19 @@ class RichLinks:
             if len(part) > 3:
                 tags += (part[3],)
             if text.strip() == "Map" and "link" in tags:
+                tags += (NOT_COPIED,)
                 text = self.map_picture(text, tags)
             widget.insert("end", text, tags)
-        widget.tag_add("hang", "1.0", "end")
+        self.hang()
         widget.configure(state="disabled")
+
+    def hang(self):
+        """Wrapped lines go on below the words they belong to: the last tab stop the line uses, or the edge."""
+        for n, line in enumerate(self.widget.get("1.0", "end-1c").split("\n"), 1):
+            tabs = line.count("\t")
+            if tabs or line.startswith("  "):
+                first = tabs <= 1 and line[0] in "\t "
+                self.widget.tag_add("hang_first" if first else "hang", "%d.0" % n, "%d.0" % (n + 1))
 
 
 def chain_rewards(upgrades, steps, states, current_step, item_name):

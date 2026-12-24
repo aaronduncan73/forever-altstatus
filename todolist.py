@@ -7,6 +7,7 @@ from tkinter import ttk
 from alerts import AlertLinks
 from forever_altstatus import todo
 from forever_altstatus.professions.training import NEXT_RANK
+from services import place_words
 import theme
 import widgets
 
@@ -78,7 +79,8 @@ class TodoList:
             where = "Any %s trainer" % self.app.by_name[who]["class"]
             self.waiting.append(who)
         elif alert.kind == todo.RANK:
-            where = self.nearest(who, (alert.about, NEXT_RANK[alert.amount][0])) or where[:1].upper() + where[1:]
+            place = self.app.panel.rank_trainer(who, alert.about, NEXT_RANK[alert.amount][0])
+            where = place_words(place) if place else where[:1].upper() + where[1:]
         else:
             where = "Parked: " + self.tab.parked(self.app.by_name[who])[0]
         link = ("call", partial(self.app.bags_tab.room.open, who)) if alert.kind == todo.BAGS else alert.link
@@ -120,11 +122,7 @@ class TodoList:
 
     def nearest(self, who, service):
         place = self.app.routes.nearby(who)[0].get(service)
-        if not place:
-            return ""
-        seconds = (place["journey"] or {}).get("seconds")
-        away = "" if seconds is None else "  ·  %d min away" % max(1, round(seconds / 60))
-        return "%s, %s%s" % (place["name"], place["zone"], away)
+        return place_words(place) if place else ""
 
     def find_trainer(self):
         """One character at a time, so that the window opens without waiting for the routes."""

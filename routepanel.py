@@ -18,6 +18,7 @@ import errlog
 from errands import Errands
 import fastguide
 import questiedb
+from services import place_words
 from forever_altstatus.professions import training
 from forever_altstatus.quests import experience
 from forever_altstatus.quests.parts import part_name
@@ -183,12 +184,12 @@ class RoutePanel:
         step = training.NEXT_RANK.get(maximum)
         plan = self.rank_planner()
         row = self.app.by_name.get(who) or {}
-        if details and step:
-            place = self.nearby(who)[0].get((profession, step[0]))
-            if place:
-                parts = [("Quickest trainer\n", "sub")]
-                self.app.panel.service_line(parts, who, place)
-                return place["name"], parts
+        nearest = self.app.panel.rank_trainer(who, profession, step[0]) if step and row else None
+        if nearest:
+            parts = [("Quickest trainer\n", "sub")] if details else [("\t\tTrainer: %s\n" % place_words(nearest), "dim")]
+            if details:
+                self.app.panel.service_line(parts, who, nearest)
+            return "nearest trainer: " + place_words(nearest), parts
         if not step or plan is None:
             return None
         faction = "H" if row.get("race") in gearplan.HORDE_RACES else "A"

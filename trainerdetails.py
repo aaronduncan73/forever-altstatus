@@ -89,10 +89,23 @@ class TrainerDetails:
         maximum = self.app.prof_rows.get(who, {}).get(profession, (0, 0))[1]
         return next((name for name, step in trainers.RANK_STEP.items() if maximum <= 75 * (step + 1)), "Artisan")
 
+    def rank_trainer(self, who, profession, rank):
+        """The nearest who teaches this rank, with the way there, or None. Alerts, the to-do list, Errands and the
+        plans all ask here, so that they name the same trainer."""
+        places = self.profession_trainers(who, profession, rank)
+        return self.app.routes.access_for(who).visit(places[0]) if places else None
+
+    def rank_ready(self, who, profession):
+        """The next rank, when a trainer would teach it to the character now, or None."""
+        skill, maximum = self.app.prof_rows.get(who, {}).get(profession, (0, 0))
+        step = training.next_rank(profession, skill, maximum, self.app.by_name[who].get("level") or 0)
+        rank = training.NEXT_RANK[maximum][0] if step and step[0] == "ready" else None
+        return rank if rank and self.profession_trainers(who, profession, rank) else None
+
     def trainer_line(self, parts, who, profession, rank=None):
-        """The nearest trainer of this rank. Without one, whoever teaches the rank the character is on: a Journeyman
-        Tailor has nothing new for a tailor on 105."""
-        rank = rank or self.own_rank(who, profession)
+        """The nearest trainer of this rank. Without one, whoever teaches the rank that can be learned now, or the rank
+        the character is on: a Journeyman Tailor has nothing new for a tailor on 105."""
+        rank = rank or self.rank_ready(who, profession) or self.own_rank(who, profession)
         places = self.profession_trainers(who, profession, rank) or self.profession_trainers(who, profession)
         if places:
             self.service_line(parts, who, self.app.routes.access_for(who).visit(places[0]),
@@ -194,6 +207,7 @@ class TrainerDetails:
         parts = [(f"Learn {craft}\n", "head"), (label + "\n", "", ("item", item))]
         if label.startswith(("Recipe:", "Formula:", "Plans:", "Pattern:")) and craft.lower() not in label.lower():
             parts.append(("Source names differ. Verify the recipe before buying.\n", "warn"))
+        parts += self.app.item_links.price(item)
         sellers = self.vendor_places(who, item)
         base = next((fee for i, fee in data.get("vendors", {}).values() if i == item), None)
         cost = self.app.vendor_prices.get(item, base)

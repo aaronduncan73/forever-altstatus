@@ -56,8 +56,8 @@ def found(name, known, actions, catalogue=None):
     if bag:
         free = sum(g["free"] for g in bag["bags"])
         if free <= BAGS_WARN_FREE:
-            slots = "%d free bag slot%s" % (free, "" if free == 1 else "s")
-            yield Alert(todo.BAGS, "bad" if free == 0 else "warn", "bags %d free" % free, "only " + slots,
+            slots = "%s free bag slot%s" % (free or "no", "" if free == 1 else "s")
+            yield Alert(todo.BAGS, "bad" if free == 0 else "warn", "bags %d free" % free, ("only " if free else "") + slots,
                         ("bags", name), free, "Make room: " + (slots if free else "the bags are full"))
     for profession, (rank, maximum) in sorted(professions.items()):
         step = next_rank(profession, rank, maximum, row.get("level") or 0)

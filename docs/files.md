@@ -109,6 +109,8 @@ A module missing from this page fails `tests/test_docs.py`.
 |---|---|
 | `tab_characters.py` | The Characters tab. |
 | `alerts.py` | What needs doing for a character. |
+| `progressui.py` | The Progress page, and the file with how each character was at every logout. |
+| `learnlist.py` | Professions, **Can learn now**: recipes to learn, where and for how much. |
 | `todolist.py` | The to-do list for all characters, under the table on the Characters tab. |
 | `errands.py` | Errands: everything a character has to do in town, as one trip. |
 | `tab_equipment.py` | The Equipment tab. |
@@ -251,6 +253,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `market/scan.py` | The newest usable Auctionator scan of one account. |
 | `professions/addons.py` | Recipes from the data files of AtlasLoot, SkillUp Forever and Skillet, read as text. |
 | `professions/catalogue.py` | Build one catalogue per installation. |
+| `professions/learnable.py` | Recipes a character has the skill for and doesn't know yet. |
 | `professions/preferred.py` | Crafts a player would rather level with: how long each stays in a plan, and where it fits. |
 | `professions/recipes.py` | Rules for choosing current ranks and learned recipes from decoded observations. |
 | `professions/trainers.py` | Which rank a profession trainer teaches, from their title. |
@@ -277,6 +280,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `saved/companion.py` | What the companion addon saves about each character, checked before use. |
 | `saved/datastore.py` | Altoholic's DataStore packs a bag slot, and a bag, into one number each. |
 | `saved/mail.py` | What is in a mailbox, when each letter runs out, and what it is worth. |
+| `saved/progress.py` | What a character gained since a given day, from the records of their logouts. |
 | `saved/reader.py` | One account load. |
 | `saved/roster.py` | Presentation of full character names in one known roster. |
 

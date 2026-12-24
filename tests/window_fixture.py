@@ -5,13 +5,15 @@ import tkinter as tk
 from unittest.mock import patch
 
 import altgui
+import progressui
 import theme
 
 
 @contextmanager
 def opened(test, folder):
     """Fonts belong to a root, so the next test must not find this one's."""
-    with patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY):
+    with patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
+            patch.object(progressui, "path", lambda: str(folder) + "/progress.json"):
         yield from _opened(test, folder)
 
 

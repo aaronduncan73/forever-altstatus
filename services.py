@@ -11,6 +11,13 @@ PROFESSIONS = {**SKILLUP_PROFESSIONS, 182: "Herbalism", 393: "Skinning", 356: "F
 COMMON = ("Innkeeper", "Banker", "Auctioneer", "Flight master", "Food", "Drink")
 
 
+def place_words(place):
+    """One line for a place that Access.visit or nearest gave."""
+    seconds = (place["journey"] or {}).get("seconds")
+    away = "" if seconds is None else "  ·  %d min away" % max(1, round(seconds / 60))
+    return "%s, %s%s" % (place["name"], place["zone"], away)
+
+
 def roles(flags, title, name):
     # Several mount merchants also carry the innkeeper flag in classic-db.
     if flags & 128 and "Innkeeper" in (title + name):

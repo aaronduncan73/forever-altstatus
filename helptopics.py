@@ -116,9 +116,10 @@ TOPICS = {
             ("See a character's recipes", "show", "professions.prof_tab.tree",
              "Click a rank and the recipes are listed below. ▲ marks a rank they can train now."),
             ("Look at a recipe", "show", "professions.recipe_tab.tree", "Click one for its materials and profit."),
-            ("Choose who to plan for", "show", "who.button", "At the top of the window. Then pick a profession on this page."),
+            ("See what they could learn now", "show", "professions.learn.switch",
+             "Can learn now lists the recipes they have the skill for, with where to get each and the cost."),
             ("Make a levelling plan", "show", "professions.show_plan",
-             "Press this once both are chosen. It counts what your other characters can send."),
+             "Choose the character at the top and a profession here first. It counts what your other characters can send."),
             ("Level by making bags, or anything else", "call", "professions.preferred.open_picked",
              "Choose the crafts you prefer, and the plan uses them while they give skill points. "
              "You can also right-click a recipe."),
@@ -171,7 +172,7 @@ TOPICS = {
                 _MARKET_CHOICE))},
     "Legacy": {"": Topic(
         "Your account's Legacy challenges: what is done, and what gives points soonest.", (
-            ("See the quickest points", "show", "legacy.legacy_page.quick", "Challenges with the least left to do."),
+            ("See the quickest points", "show", "legacy.legacy_page.quick", "The open challenges closest to done."),
             ("Look at a challenge", "show", "legacy.legacy_page.tree", "Click one to see what remains."),
             ("Follow one character", "show", "legacy.legacy_page.choice", "Or leave it on All characters."),
             ("Search the challenges", "show", "legacy.legacy_page.find", "By name.")))},

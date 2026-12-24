@@ -17,7 +17,9 @@ import accountchoice
 from alerts import STALE_SECONDS, Actions, AlertCells, AlertLinks, Known, char_alerts, found, summary_alerts
 import companionnotice
 from forever_altstatus import todo
+from progressui import ProgressBook
 from todolist import TodoList
+import widgets
 
 
 COMPACT_HIDES = ("Race", "Full in", "To level", "Played", "XP", "Offline")      # least useful first
@@ -64,6 +66,7 @@ class CharactersTab:
         self.app = app
         self.notebook = notebook
         self.todo = TodoList(self)
+        self.progress = ProgressBook(app)
         self.fitted = None              # the width the columns were last chosen for
 
     def bind_navigation(self, nav):
@@ -204,6 +207,8 @@ class CharactersTab:
         table = self.chars_tab
         table.body.pack_configure(fill="x", expand=False)
         table.footer.pack_configure(side="top", after=table.body)
+        self.progress_link = widgets.clickable(table.footer, "Progress this week", self.progress.open)
+        self.progress_link.place(relx=1, rely=.5, x=-8, anchor="e")
         self.todo.build(table.frame)
         table.frame.bind("<Configure>", lambda _e: self.fit_rows(), add="+")
 
@@ -439,7 +444,7 @@ class CharactersTab:
         parts.append(("\n", ""))
 
         history = self.app.loaded.get("levels", {}).get(name)
-        parts.append(("\nLevelling", "head"))
+        parts += [("\nLevelling", "head"), ("    Progress", "link", ("call", self.progress.open))]
         if len(self.histories()) >= 2:
             parts.append(("    Compare alts", "link", ("call", self.compare_levels)))
         parts.append(("\n" + levelling.summary(history, row["level"]) + "\n", "dim"))

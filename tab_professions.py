@@ -16,6 +16,7 @@ from tkinter import ttk
 import ownfiles
 import weblinks
 from forever_ui.preferred_crafts import PreferredCrafts
+from learnlist import LearnList
 
 
 class ProfessionsTab:
@@ -25,12 +26,15 @@ class ProfessionsTab:
         self.app = app
         self.notebook = notebook
         self.preferred = PreferredCrafts(self, coin)
+        self.learn = LearnList(self)
 
     def bind_navigation(self, nav):
         self.SKILL_UP = {0: "always gives a skill point", 1: "usually gives a skill point",
                     2: "sometimes gives a skill point", 3: "no longer gives skill points"}
 
         nav.on_click(self.recipe_tab, self.open_recipe)
+        nav.on_click(self.learn.table, self.learn.open)
+        self.learn.table.context_menu()
         self.prof_tab.context_menu()
         self.recipe_tab.context_menu(lambda iid: self.preferred.menu(*self.recipe_rows[iid]))
         nav.visit(self.prof_frame, lambda who: who and self.follow_profession(who))
@@ -149,9 +153,12 @@ class ProfessionsTab:
 
         self.recipe_box = ttk.Frame(prof_split)
         prof_split.add(self.recipe_box, weight=2)
-        self.recipe_heading = ttk.Label(self.recipe_box, anchor="w", padding=(4, 8, 4, 2),
-                                   font=theme.font(1, True))
-        self.recipe_heading.pack(side="top", fill="x")
+        self.recipe_head = ttk.Frame(self.recipe_box)
+        self.recipe_head.pack(side="top", fill="x")
+        self.learn.build_switch(self.recipe_head)
+        self.recipe_heading = ttk.Label(self.recipe_head, anchor="w", padding=(4, 8, 4, 2), font=theme.font(1, True))
+        self.recipe_heading.pack(side="left", fill="x", expand=True)
+        self.learn.build(self.recipe_box)
         self.recipe_tab = self.app.layout.Table("Recipes", ("Recipe", "Category", "Skill-up", "Can make",
                                        "Gathered / crafted (have)", "Vendor (have, each)",
                                        "Vendor cost"),
@@ -190,7 +197,7 @@ class ProfessionsTab:
         # -- Levelling plan: a profession's route for one character, with what
         # the rest of the account can send them (profplan.py).
         plan_bar = ttk.Frame(self.recipe_box)
-        plan_bar.pack(side="top", fill="x", before=self.recipe_heading)
+        plan_bar.pack(side="top", fill="x", before=self.recipe_head)
         ttk.Label(plan_bar, text="Levelling plan for", padding=(4, 6)).pack(side="left")
         self.plan_who = tk.StringVar()
         ttk.Label(plan_bar, textvariable=self.plan_who, font=theme.font(0, True), foreground=theme.GOLD).pack(side="left")
@@ -409,14 +416,7 @@ class ProfessionsTab:
         result = work_out(route)
         parts = [("%s - %s\n" % (who, prof), "sub")]
 
-        places, origin = self.app.routes.nearby(who)
-        if prof in places:
-            parts.append(("Nearest " + prof + " trainer from " + origin + "\n", "sub"))
-            if not self.app.panel.trainer_line(parts, who, prof):
-                self.app.panel.service_line(parts, who, places[prof])
-            parts.append(("Check rank requirements below before travelling.\n\n", "dim"))
-        else:
-            parts.append(("Nearest services\n", "link", ("call", lambda: self.app.panel.open_services(who))))
+        self._plan_trainer(parts, who, prof)
 
         # Plan status next to what the game shows.
         self._plan_status(parts, who, prof, rank, top, start, route)
@@ -459,7 +459,17 @@ class ProfessionsTab:
         text.tag_configure("plan_wrap", lmargin2="10p")
         text.tag_add("plan_wrap", "1.0", "end")
 
+    def _instead_of_recipes(self, who, prof, rank, entry):
+        """The heading where there are no known recipes to list, or the ones to learn are listed instead."""
+        if not rank:
+            return "%s doesn't know %s." % (who, prof)
+        if entry is None:
+            return ("%s - %s %d/%d. No recipes recorded yet: open the %s window on %s once in game with the Forever Alt Status "
+                    "addon on." % (who, prof, rank[0], rank[1], prof, who))
+        return self.learn.show(who, prof, rank) if self.learn.learning() else ""
+
     def show_recipes(self):
+        self.learn.arrange()
         self.recipe_tab.clear()
         self.recipe_rows.clear()
         who, prof = self.picked_prof["who"], self.picked_prof["prof"]
@@ -475,14 +485,9 @@ class ProfessionsTab:
             return
         rank = self.app.prof_rows.get(who, {}).get(prof)
         entry = self.app.recipes.get(who, {}).get(prof)
-        if not rank:
-            self.recipe_heading.configure(text="%s doesn't know %s." % (who, prof))
-            return
-        if entry is None:
-            self.recipe_heading.configure(
-                text="%s - %s %d/%d. No recipes recorded yet: open the %s window on %s "
-                     "once in game with the Forever Alt Status addon on."
-                     % (who, prof, rank[0], rank[1], prof, who))
+        other = self._instead_of_recipes(who, prof, rank, entry)
+        if other:
+            self.recipe_heading.configure(text=other)
             return
 
         unnamed = 0
@@ -608,6 +613,18 @@ class ProfessionsTab:
             self.app.layout.select_row(self.prof_tab, who)
         self.show_recipes()
         self.plan_sync()
+
+    def _plan_trainer(self, parts, who, prof):
+        places, origin = self.app.routes.nearby(who)
+        if prof in places:
+            ready = self.app.panel.rank_ready(who, prof)
+            parts.append(("Nearest trainer for %s from %s\n" % (" ".join(filter(None, (ready, prof))), origin), "sub"))
+            if not self.app.panel.trainer_line(parts, who, prof):
+                self.app.panel.service_line(parts, who, places[prof])
+            parts.append(("%s\n\n" % ("You can learn it now." if ready else
+                                      "Check rank requirements below before travelling."), "gain" if ready else "dim"))
+        else:
+            parts.append(("Nearest services\n", "link", ("call", lambda: self.app.panel.open_services(who))))
 
     def _plan_status(self, parts, who, prof, rank, top, start, route):
         entry = (self.plan_data["data"]["plans"].get(who) or {}).get(prof) or {}

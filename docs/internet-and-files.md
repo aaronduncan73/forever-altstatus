@@ -52,7 +52,7 @@ from a command prompt, `--sv "D:\...\SavedVariables"` reads another folder.
 The files these tools create (`sv-path.txt`, `altstatus-settings.json`, `gear-roles.json`,
 `wowhead-cache.json`, `foreverbuilds-db.json.gz`, `wowhead-spells-cache.json`, `icons\`,
 `ForeverAltStatus.ico`, `altstatus-error.log`, `stat-weights.json`, `dungeon-notes.json`,
-`profession-plan.json`, `flight-times.json`, `flight-log.json`, `dungeon-maps\`) are personal or caches, and
+`profession-plan.json`, `flight-times.json`, `flight-log.json`, `progress.json`, `dungeon-maps\`) are personal or caches, and
 `.gitignore` keeps them out of git.
 
 If the shortcut's window doesn't open, the reason is shown in a message box and saved in

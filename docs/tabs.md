@@ -44,6 +44,10 @@ and gives the travel time, a map link for each stop, and whatever it knows no pl
 piece goes to whoever gains most, and soulbound ones only count for their holder. Click the line for the pieces, where
 they are and what they replace.
 
+**Progress this week**, below the table, shows what each character gained today, in 7 days or in 30: gold, levels,
+profession skills and time played, with the total for everyone. The program keeps a record of every logout it reads, so
+the counts start from the first one. Levels go further back where the companion addon noted them.
+
 In a narrow window the table leaves out Race, Full in, To level, Played, XP and Offline, in that order, before the
 alerts are cut short.
 
@@ -123,6 +127,11 @@ Where to quest next.
 Every character's ranks in one grid (▲ marks a next rank they can learn now). The first character's recipes
 show straight away; click a rank to list another's, and click a recipe for its reagents (what they have of
 each, and vendor prices) and what it makes.
+
+**Can learn now**, above the recipes, lists those the character has the skill for and doesn't know yet, the ones that
+still give skill points first. Each has the nearest trainer or vendor, the cheapest auction at the last scan, who among
+your characters already holds the recipe, or what drops it. Click one for directions. Recipes with no known source are
+left out, and the line above the list says how many. Specialities aren't recorded, so a recipe may need one.
 
 **Levelling plan** walks a profession's route (Alchemy, Blacksmithing, Enchanting, Engineering,
 Leatherworking, Tailoring, from the wow-professions.com Forever guides) from a character's rank. **Steps**
@@ -219,8 +228,9 @@ Until a scan, the catalogue uses IDs for missing titles. The client supplies nam
 currency. **Show unlisted** adds variants outside the game's list. The account totals exclude those variants
 regardless of the filters. A plus indicates an incomplete read. Sort within a group by clicking a heading.
 
-**Quickest points next** ranks open challenges with complete criteria by fewest left, then most points. A
-criterion can still take a long time. Character hints use visible alts. Follow a link, then use Back or
+**Quickest points next** ranks open challenges with complete criteria by how close to done they are, then most points.
+The last part can still take a long time. The game keeps no count for challenges such as "Reach level 25 on a Mage", so
+those use the level of your nearest character. Character hints use visible alts. Follow a link, then use Back or
 Alt+Left to return.
 
 ## Search
@@ -274,3 +284,6 @@ that say what each button does.
 Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+9 switch tabs, Ctrl+K searches everything, Ctrl+F searches
 items, Ctrl+plus and Ctrl+minus change the text size, Ctrl+C copies the selected rows, Escape closes the
 details panel and Alt+Left goes back in it.
+
+**Copy**, at the top of the details panel, puts the whole page on the clipboard as text, to paste into a message or a
+note.

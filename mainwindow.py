@@ -307,6 +307,7 @@ class MainWindow:
             flightlog.keep((self.app.loaded.get("flights") or {}).get("flights"))
         except (OSError, ValueError, RecursionError):
             errlog.note()       # the addon still has them, so the next read tries again
+        self.app.characters_tab.progress.keep()
 
     def switch_to(self, new_sv):
         """Close and reopen on another folder, unless closing was called off

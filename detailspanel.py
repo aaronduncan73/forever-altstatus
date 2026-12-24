@@ -32,7 +32,7 @@ try:
     from PIL import Image
 except ImportError:
     Image = None
-from details import RichLinks
+from details import RichLinks, plain_text
 from forever_ui.visits import Visits
 from functools import partial
 from questdetails import QuestDetails
@@ -73,6 +73,8 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.back_button = self.head_button("\u2039  Back", lambda: self.drawer_back())
         close_button = self.head_button("\u2715", lambda: self.close_drawer())
         close_button.pack(side="right")
+        self.copy_button = self.head_button("Copy", self.copy_page)
+        self.copy_button.pack(side="right", padx=(0, 4))
         self.drawer_title = tk.Frame(self.drawer_head, bg=theme.HEAD)      # spacer
         self.drawer_title.pack(side="left", fill="x", expand=True)
         self.drawer_text = tk.Text(self.drawer, width=50, wrap="word", relief="flat", padx=14, pady=10,
@@ -84,6 +86,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.drawer_text.pack(side="left", fill="both", expand=True)
         self.style_text(self.drawer_text)
         self.drawer_text.tag_configure("hang", lmargin2="80p")    # wrapped lines stay in column
+        self.drawer_text.tag_configure("hang_first", lmargin2="14p")
         self.drawer_text.tag_configure("directions", foreground=theme.DIM, lmargin2=0)
         self.drawer_text.tag_configure("prose", lmargin2=0)
         self.nav = {"stack": [], "open": False}   # stack of Page
@@ -275,6 +278,16 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         label.bind("<Enter>", lambda e: label.configure(fg=theme.GOLD, bg=theme.BUTTON[3]))
         label.bind("<Leave>", lambda e: label.configure(fg=theme.BUTTON[2], bg=theme.BUTTON[0]))
         return label
+
+    def copy_page(self):
+        """The whole page as text, to paste into a message or a note."""
+        stack = self.nav["stack"]
+        words, title = plain_text(self.drawer_text), stack[-1].title if stack else ""
+        if title.casefold() not in words[:200].casefold():
+            words = title + "\n\n" + words
+        self.app.root.clipboard_clear()
+        self.app.root.clipboard_append(words)
+        self.app.say("Copied this page%s. Paste it wherever you like." % (": " + title if title else ""))
 
     def wm_geometry(self):
         """(width, height, x, y) as the window manager has them: placing the

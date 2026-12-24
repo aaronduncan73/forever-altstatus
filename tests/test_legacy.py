@@ -156,6 +156,20 @@ class CatalogueTests(unittest.TestCase):
                                 ("Fourth", 27, 8, 2), ("Fifth", 27, 6, 2), ("Sixth", 27, 2, 2))
         self.assertEqual([r.id for r in legacy.quickest(legacy.challenges(data, state))], [3, 2, 1, 6, 7])
 
+    def test_level_challenges_use_the_nearest_character(self):
+        records = {n: dict(name=name, points=5, done=done, criteria={}, description=f"Reach level {level} for the first time on a {cls}.")
+                   for n, (name, cls, level, done) in enumerate((
+                       ("Novice Mage", "Mage", 25, False), ("Novice Warrior", "Warrior", 25, False), ("Novice Druid", "Druid", 25, False),
+                       ("Old Warrior", "Warrior", 45, True), ("Novice Rogue", "Rogue", 25, None)), 1)}
+        data = dict(rewards=list(records), feeds={}, places=[], factions={})
+        people = {"Ada": dict(level=23, **{"class": "Mage"}), "Bram": dict(level=26, **{"class": "Warrior"}), "Cora": dict(level=9, **{"class": "Rogue"})}
+        rows = {r.name: r for r in legacy.challenges(data, dict(achievements=records, who="Ada", updated=1797296400), people)}
+        mage = rows["Novice Mage"]
+        self.assertEqual((mage.progress, mage.status, mage.left), ("23/25", "In progress", "2 levels to go"))
+        self.assertEqual(rows["Novice Warrior"].progress, "25/25")              # the game hasn't said it's done
+        self.assertEqual([rows[n].progress for n in ("Novice Druid", "Old Warrior", "Novice Rogue")], ["—", "100%", "—"])
+        self.assertEqual([r.name for r in legacy.quickest(rows.values())], ["Novice Mage"])
+
     def test_all_groups_and_best_eligible_character(self):
         data, state = state_for(("Explore", 43, 5, 2), ("Dungeon", 165, 5, 2), ("Rare", 0, 5, 1),
                                 ("Quest", 27, 5, 1), ("Alchemy", 7, 10, 1), ("Mage", 5, 5, 2),

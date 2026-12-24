@@ -115,7 +115,7 @@ TIPS = {
     "Fetch # icons": "Download the pictures these items are missing, from Wowhead.",
     "Fetch icons": "Download the pictures these items are missing, from Wowhead.",
     "Auctionator help": "How to scan the auction house, so that prices show up here.",
-    "Quickest points next": "The unfinished challenges with the least left to do. Click to open or close the list.",
+    "Quickest points next": "The open challenges closest to done. Click to open or close the list.",
     # Quest notes
     "Full journey planner": "All of this quest's remaining stops in order. You can reorder them or leave some out.",
     "Use recommended order": "Go back to the suggested order of stops.",

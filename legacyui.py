@@ -274,11 +274,11 @@ class LegacyPage(ttk.Frame):
                 put(line + "\n")
             put("Includes probable contributions and area sightings. Totals are account-wide.\n\n", "dim")
         if self.expanded:
-            put("Fewest criteria left, then most points.\n", "dim")
+            put("Closest to done first, then most points.\n", "dim")
             for r in self.picks:
                 put(f"+{r.points}   ", "head")
                 link(r.name, ("pick", str(r.id)))
-                put(f"   {r.total - r.complete} left" + ("  ·  " + r.best if r.best else "") + "\n", "dim")
+                put(f"   {r.left}" + ("  ·  " + r.best if r.best else "") + "\n", "dim")
             if not self.picks:
                 put("No open challenges with both points and complete progress data.\n", "dim")
             put("\n")
