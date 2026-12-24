@@ -126,6 +126,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.ahead_pick.pack(side="left", padx=(6, 0))
         ttk.Label(upgrade_bar2, text="Source:").pack(side="left", padx=(8, 0))
         self.SOURCE_KINDS = {"All sources": None, "Already yours": "held",
+                        "Auction house": "auction",
                         "Quests (outdoors)": "quest",
                         "Dungeon quests": "dquest", "Dungeons": "dungeon",
                         "Raids": "raid", "Crafted by my alts": "crafted",
@@ -226,7 +227,7 @@ class EquipmentTab(GearComparison, GearResults):
                      "your AtlasLoot addon and the quest data. Stat weights and class proficiencies "
                      "are vanilla rules of thumb (see gearplan.py), not data.")
 
-        self.planner = {"obj": None, "results": {}}      # results[(who, role)] = (rows, places)
+        self.planner = {"obj": None, "results": {}, "sale": {}}      # results[(who, role)] = (rows, places)
 
     def _build_comparison(self):
         # ---- item details for an upgrade row: hover for a tooltip, double-click
@@ -288,6 +289,7 @@ class EquipmentTab(GearComparison, GearResults):
 
         self.app.snapshot.on_reset(self.reset_planner)
         self.app.snapshot.register_cache(self.planner["results"])
+        self.app.snapshot.register_cache(self.planner["sale"])
         self.app.snapshot.register_cache(self.tried)
 
     def _build_publish(self):

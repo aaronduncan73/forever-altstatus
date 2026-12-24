@@ -44,6 +44,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `whereabouts.py` | Where a character is, for a route to start from. |
 | `snapshot.py` | How long loaded data, caches and timers live. |
 | `refreshview.py` | Tells the player which of the game's files were damaged. |
+| `questlog.py` | A character's quest log, sorted into hand in, still to do and little left to gain. |
 | `questheadway.py` | One character's quest progress, from what is loaded. |
 
 ## The player's own files
@@ -111,6 +112,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `alerts.py` | What needs doing for a character. |
 | `progressui.py` | The Progress page, and the file with how each character was at every logout. |
 | `learnlist.py` | Professions, **Can learn now**: recipes to learn, where and for how much. |
+| `reminderui.py` | Your own reminders in the to-do list. |
 | `todolist.py` | The to-do list for all characters, under the table on the Characters tab. |
 | `errands.py` | Errands: everything a character has to do in town, as one trip. |
 | `tab_equipment.py` | The Equipment tab. |
@@ -227,6 +229,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 
 | File | What it is |
 |---|---|
+| `equipment/forsale.py` | Gear at the auction house: listed lately, and within what the characters can pay. |
 | `equipment/held.py` | Gear the characters already hold: who can get each piece, and who gains most. |
 | `equipment/scoring.py` | Equipment defaults, proficiencies and slot-aware scoring. |
 | `equipment/slots.py` | Equipment positions, unknown slots and valid weapon swaps. |

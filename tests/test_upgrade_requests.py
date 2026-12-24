@@ -14,13 +14,14 @@ class Requests(TestCase):
         tab.art = {}
         tab.upgrades = Slot()
         tab.picked_character.return_value = "Ada"
-        tab.app.by_name = {"Ada": {"class": "Mage", "race": "Human", "level": 20}}
+        tab.app.by_name = {"Ada": {"class": "Mage", "race": "Human", "level": 20, "copper": 0}}
+        tab.app.who.visible.return_value = ["Ada"]
         tab.app.equipment = {}
-        tab.app.loaded = {}
+        tab.app.loaded = tab.app.market = {}
         tab.app.snapshot = Snapshot({})
         tab.app.dungeons_tab.book.the_journal.return_value = None
         tab.app.held.reach.return_value = []
-        tab.planner = {"obj": None, "results": {}}
+        tab.planner = {"obj": None, "results": {}, "sale": {}}
         tab.app.gear_tab = tab
         tab.role_for.return_value = "Frost"
         tab.role2_for.return_value = None
@@ -107,7 +108,7 @@ class Requests(TestCase):
             tab.app.item_names = {}
             tab.app.recipes = tab.app.prof_rows = {}
             found = request.work()
-            self.assertEqual(tab.planner, {"obj": None, "results": {}})
+            self.assertEqual(tab.planner, {"obj": None, "results": {}, "sale": {}})
             request.finish(found, None)
             self.assertIs(tab.planner["obj"], plan)
             self.assertIn("itemdb", tab.planner)

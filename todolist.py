@@ -7,6 +7,7 @@ from tkinter import ttk
 from alerts import AlertLinks
 from forever_altstatus import todo
 from forever_altstatus.professions.training import NEXT_RANK
+from reminderui import Reminders
 from services import place_words
 import theme
 import widgets
@@ -14,7 +15,7 @@ import widgets
 HIDDEN, CLOSED = "todo_hidden", "todo_closed"       # settings
 ABOUT = {todo.MAIL: "mail running out", todo.BAGS: "full bags", todo.SPELLS: "spells to learn",
          todo.GEAR: "gear they could wear",
-         todo.RESTED: "full rested XP"}
+         todo.RESTED: "full rested XP", todo.NOTE: "this reminder"}
 
 
 def named(task):
@@ -28,6 +29,7 @@ class TodoList:
     def __init__(self, tab):
         self.tab, self.app = tab, tab.app
         self.tasks, self.hidden, self.lines = [], [], {}
+        self.reminders = Reminders(tab)
         self.waiting = []                       # characters whose nearest class trainer isn't worked out yet
 
     def build(self, parent):
@@ -65,6 +67,7 @@ class TodoList:
         self.waiting = []
         self.app.held.look(self.gear_found)
         found = [self.task(name, a) for name in names for a in alerts[name]] + self.goals(names) + self.gear(names)
+        found += self.reminders.tasks(names)
         self.hidden = self.app.settings[HIDDEN] = todo.still_hidden(self.app.settings.get(HIDDEN), dt.date.today())
         away = {(h["char"], h["task"]) for h in self.hidden}
         self.tasks = todo.in_order(t for t in found if (self.app.who.char_key(t.who), t.key) not in away)
@@ -193,17 +196,21 @@ class TodoList:
 
     def open(self, iid):
         task = self.lines.get(iid)
-        if task:
+        if task and task.kind == todo.NOTE:             # it opens nothing, so a click offers what can be done with it
+            self.table.popup(iid, self.menu)
+        elif task:
             self.app.panel.follow_alert(task.who, task.link)
 
     def menu(self, iid):
         task = self.lines[iid]
-        entries = [("Open", partial(self.open, iid)), None,
+        first = self.reminders.entries(task) if task.kind == todo.NOTE else [("Open", partial(self.open, iid))]
+        entries = [*first, None,
                    ("Hide %s for %s for a week" % (named(task), task.who), partial(self.hide, task, True))]
-        if task.kind != todo.MAIL:              # mail is lost when it runs out, so it always comes back
+        if task.kind not in (todo.MAIL, todo.NOTE):              # mail is lost when it runs out, so it always comes back
             entries.append(("Never show %s for %s" % (named(task), task.who), partial(self.hide, task, False)))
         if task.kind in (todo.RANK, todo.SPELLS, todo.BAGS):
             entries.insert(1, ("All %s's errands in one trip" % task.who, partial(self.app.routes.errands.open, task.who)))
+        entries.append(("Add a reminder for %s" % task.who, partial(self.reminders.ask, task.who)))
         return [*entries, None, *self.app.item_links.tabs(task.who)]
 
     def hide(self, task, for_a_week):

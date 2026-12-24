@@ -222,6 +222,8 @@ class Table:
         self.samples = {}
         self.natural = {}               # column: its width before any spare is shared
         self.fit_content = False
+        self.hidden = ()
+        self.tree.configure(displaycolumns="#all")          # it may name a column that is about to go
         self.tree.configure(columns=columns)
         for column, width in zip(columns, widths):
             self.tree.heading(column, text=column,
@@ -457,24 +459,27 @@ class Table:
         (None for a separator) for that row; "Copy" is always added."""
         def popup(event):
             iid = self.tree.identify_row(event.y)
-            if not iid:
-                return
-            if iid not in self.tree.selection():
-                self.tree.selection_set(iid)
-            self.tree.focus(iid)
-            menu = tk.Menu(self.tree, tearoff=False)
-            entries = list(build(iid) or []) if build else []
-            if entries and entries[-1] is not None:
-                entries.append(None)
-            entries.append(("Copy row", lambda: self.copy(iid)))
-            for entry in entries:
-                if entry is None:
-                    menu.add_separator()
-                else:
-                    menu.add_command(label=entry[0], command=entry[1])
-            show_menu(menu, event.x_root, event.y_root)
+            if iid:
+                self.popup(iid, build)
         self.tree.bind("<Button-3>", popup, add="+")
         self.tree.bind("<Button-2>", popup, add="+")      # macOS right button
+
+    def popup(self, iid, build=None):
+        """Open that menu for a row, at the pointer."""
+        if iid not in self.tree.selection():
+            self.tree.selection_set(iid)
+        self.tree.focus(iid)
+        menu = tk.Menu(self.tree, tearoff=False)
+        entries = list(build(iid) or []) if build else []
+        if entries and entries[-1] is not None:
+            entries.append(None)
+        entries.append(("Copy row", lambda: self.copy(iid)))
+        for entry in entries:
+            if entry is None:
+                menu.add_separator()
+            else:
+                menu.add_command(label=entry[0], command=entry[1])
+        show_menu(menu, *self.tree.winfo_pointerxy())
 
     def copy_selected(self):
         """Ctrl+C: every selected row, one per line."""

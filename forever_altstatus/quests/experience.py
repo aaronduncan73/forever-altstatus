@@ -31,6 +31,11 @@ def quest_xp(base_xp, quest_level, char_level):
     return _server_round(base_xp * mult / 10)
 
 
+def far_below(quest_level, char_level):
+    """Low enough to give half its XP, the least a quest can. Nothing is at the level cap, where no quest gives XP."""
+    return char_level < MAX_LEVEL and quest_level <= char_level - 8
+
+
 def levels_worth(level, into, xp):
     """How many levels `xp` buys from `level` with `into` XP already earned."""
     levels = 0.0

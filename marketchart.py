@@ -2,7 +2,6 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 from functools import partial
-import math
 
 import altdata
 from forever_altstatus.professions.recipes import colour_at
@@ -402,10 +401,10 @@ class MarketChart:
     def paid_back(self, craft):
         """How many crafts earn back what the recipe costs to buy, or ""."""
         item, profit = craft["recipe_item"], craft["profit"]
-        price = self.app.vendor_prices.get(item) or market_prices.usual_price(self.app.market.get(item) or {})
-        if not price or not economics.profitable(profit):
+        way = craft.get("way") or (True, self.app.vendor_prices.get(item) or (self.app.market.get(item) or {}).get("m"))
+        times = economics.repaid(way[1], profit)
+        if times is None:
             return ""
-        times = math.ceil(price / profit)
         return ", paid back after %s craft%s" % (format(times, ","), "" if times == 1 else "s")
 
     def _maker_link(self, who, craft):

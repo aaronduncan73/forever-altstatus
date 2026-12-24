@@ -12,6 +12,16 @@
   now puts the challenges closest to done first.
 - **Copy**, at the top of the details panel, copies the whole page as text, such as a trip or a shopping list. Long lines
   in the panel now continue below the words they belong to.
+- Equipment has a new source, **Auction house**: gear in this week's Auctionator scans that beats what the character wears,
+  at a price your characters can pay. It is a list of its own, so it doesn't crowd out what you can earn.
+- Market shows how many sales earn back a recipe your characters could learn (**Repaid after**). Crafts whose recipe has no
+  known source are grey and come after the rest, instead of leading the list.
+- Zones leaves out zones where every quest is so low that it gives half its XP, unless one has an upgrade. It says how
+  many, and **More > Show easy zones** brings them back.
+- Your own reminders in the to-do list. **Add a reminder**, below the characters, or right-click a line. Click the reminder
+  to mark it done or change it.
+- The quest log is sorted: what to hand in now, what is left to do by zone, then low quests with little left to gain, which
+  are the first to drop when the log is full. Each quest says how much XP it gives, and whether it gives an upgrade.
 
 ## 1.84.0
 

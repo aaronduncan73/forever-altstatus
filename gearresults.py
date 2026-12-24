@@ -16,7 +16,9 @@ from collections import defaultdict
 from functools import partial
 import ownfiles
 
+from forever_altstatus.equipment import forsale
 import gearplan
+import heldgear
 import wowhead
 
 
@@ -71,6 +73,7 @@ class GearResults:
     def rescore_all(self):
         """New weights: drop the old scores, re-score whoever is showing."""
         self.planner["results"].clear()
+        self.planner["sale"].clear()
         self.app.dungeons_tab.loot.sync_dungeon_scores()
         who = self.picked_character()
         if who:
@@ -131,7 +134,7 @@ class GearResults:
         if not done:
             self.upgrade_note.configure(text=self.not_checked(who, row["level"] + ahead))
             return
-        all_rows, places, stamp = done
+        all_rows, places, stamp = self.sold_or_found((who, role, ahead), done)
         # A second role: its gain for each item, and items only it wants.
         second, gain2, all_rows = self._second_role(who, role2, ahead, all_rows)
 
@@ -173,8 +176,23 @@ class GearResults:
                 "" if slot == "All slots" else " in %s" % slot, role, stamp)
         import gearprefs
         note = gearprefs.empty_hint(self.preferences(who), slot, rows, cls, row["level"]) + note
-        self.upgrade_note.configure(text=note + "Quests already done are left out; quest "
-                               "prerequisites are not checked.")
+        self.upgrade_note.configure(text=note + self.last_words(who, (who, role, ahead)))
+
+    def at_auction(self):
+        return self.SOURCE_KINDS.get(self.source_var.get()) == "auction"
+
+    def sold_or_found(self, key, done):
+        """What is for sale is a list of its own: it would crowd out what can be earned."""
+        return (self.planner["sale"].get(key, []), done[1], done[2]) if self.at_auction() else done
+
+    def last_words(self, who, key):
+        purse = theme.money(heldgear.purse(self.app, who))
+        if self.at_auction():
+            return ("These were listed in this week's Auctionator scans at a price within the %s that %s and the characters "
+                    "who can send them gold hold. Random bonuses are not counted." % (purse, who))
+        text = "Quests already done are left out; quest prerequisites are not checked."
+        count = len({r["item"] for r in self.planner["sale"].get(key, ())})
+        return text + (" %d for sale within %s: choose Auction house under Source." % (count, purse) if count else "")
 
     def show_upgrades_again(self, who):
         """New details came in: fill the list again and leave the reader where they were."""
@@ -474,7 +492,8 @@ class GearResults:
                  src, rep_text),
                 {"Slot": r["slot_id"], "Upgrade": name.lower(), "Req": req or 0,
                  "Gain": -1 if r.get("second_only") else r["gain"],
-                 "2nd role": -1 if g2 is None else g2, "Source": src.lower(),
+                 "2nd role": -1 if g2 is None else g2,
+                 "Source": "auction %012d" % sources[0]["price"] if sources[0]["kind"] == "auction" else src.lower(),
                  "Replaces": rep_text.lower()})
             self.upgrade_details[iid] = (r, notes, sources, rep_text, pct)
 
@@ -640,6 +659,7 @@ class UpgradeSearch(GearSearch):
         self.journal = app.dungeons_tab.book.the_journal()
         self.recipes, self.prof_rows = app.recipes, app.prof_rows
         self.catalog = planner.get("catalog")
+        self.offers = forsale.offers(app.market, heldgear.purse(app, self.who))
         self.itemdb_note = planner.get("itemdb_note", "")
 
     def current(self):
@@ -735,7 +755,23 @@ class UpgradeSearch(GearSearch):
                                  itemdb=itemdb, links=self.worn_links, prefs=self.prefs)
         rows, places, current = score(self.role)
         self.worn_points = sum(current.values())
+        self.sale = self.for_sale(plan, itemdb)
         return rows, places, self.without_details(ids, tips, itemdb), score(self.role2)[:2] if self.role2 else None
+
+    def for_sale(self, plan, itemdb):
+        """Upgrades at the auction house, from saved details alone: thousands are listed, so none are downloaded."""
+        cache = wowhead.load_cache()
+
+        def needs(item):
+            lines = (cache.get(str(item)) or {}).get("lines")
+            known = plan.db.item(item) if plan.db else None
+            return known and known.get("req_level") or lines and itemstats.parse_tooltip(lines)["req"]
+        found = forsale.wearable_soon(self.offers, needs, self.row["level"] + self.ahead)
+        plan.item_links = {}
+        rows = plan.upgrades(self.row["class"], self.row["level"], self.role, self.worn,
+                             self.tips([*found, *self.worn.values()]), found, ahead=self.ahead, itemdb=itemdb,
+                             links=self.worn_links, prefs=self.prefs)[0]
+        return [r for r in rows if r["item"] in found]
 
     def show_early(self, result):
         """The answer from saved details, while the rest is still being fetched."""
@@ -812,6 +848,7 @@ class UpgradeSearch(GearSearch):
         rows, places, _missing, second = result
         planner, key = self.tab.planner, (self.who, self.role, self.ahead)
         planner["results"][key] = (rows, places, self.stamp)
+        planner["sale"][key] = self.sale
         planner.setdefault("worn", {})[key] = self.worn_points
         if second:
             planner["results"][(self.who, self.role2, self.ahead)] = (second[0], second[1], self.stamp)
@@ -824,7 +861,7 @@ class UpgradeSearch(GearSearch):
             if isinstance(entry, dict) and entry.get("name") and not app.item_names.get(int(key)):
                 app.item_names[int(key)] = entry["name"]
         if planner.get("itemdb"):
-            for r in rows:
+            for r in (*rows, *self.sale):
                 if not app.item_names.get(r["item"]):
                     app.item_names[r["item"]] = planner["itemdb"].name(r["item"]) or ""
         self.keep(result)

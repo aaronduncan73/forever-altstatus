@@ -115,6 +115,21 @@ class LearnList:
             return WAYS[kind], lines[0], None
         return (OLD_WAYS[lesson.source], "Not recorded", None) if lesson.source in OLD_WAYS else None
 
+    def price(self, craft, held):
+        """For a craft on the Market tab nobody knows yet: (whether there is a known way to learn it, its cost in copper
+        or None). `held` is every item your characters have."""
+        source, scroll = craft.get("source"), craft.get("recipe_item")
+        if source == learnable.TRAINER:
+            return True, craft.get("fee")
+        if source == learnable.UNKNOWN or not scroll:
+            return False, None
+        if scroll in held:
+            return True, 0
+        kind = self.app.market_tab.item_where(scroll)[0]
+        prices = [self.vendor_price(scroll) if kind == "vendor" else None, (self.app.market.get(scroll) or {}).get("m")]
+        asked = [p for p in prices if p is not None]
+        return bool(asked or kind or source in OLD_WAYS), min(asked, default=None)
+
     def vendor_price(self, item):
         base = next((fee for i, fee in skillup.load(self.app.game_addons).get("vendors", {}).values() if i == item), None)
         return self.app.vendor_prices.get(item, base)

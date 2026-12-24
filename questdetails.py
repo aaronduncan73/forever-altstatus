@@ -7,6 +7,7 @@ import weblinks
 
 import errlog
 import questcard
+from questlog import QuestLog
 import queststops
 from questheadway import Progress
 import zonestory
@@ -142,56 +143,8 @@ class QuestDetails:
         return QuestChain(self).run(quest_id, who, done, in_log)
 
     def quest_log_parts(self, who):
-        """The character's quest log for the details panel, by zone: each
-        quest with its place in a chain and who to hand it in to."""
-        log = sorted(self.app.quest_logs.get(who) or ())
-        if not log:
-            return [("No quests in the log (or Questie and DataStore_Quests "
-                     "haven't seen it).\n", "dim")]
-        plan = self.app.routes.quest_planner()
-        zx = self.app.zones_tab.quest_zone_xp() if plan else None
-        if plan is None:
-            return [("%d quests in the log. The quest data to name them couldn't be read.\n" % len(log),
-                     "dim")]
-        row = self.app.by_name.get(who) or {}
-        done = plan.completed.get(who, set())
-        progress = Progress(self.app, who)
-        by_zone = defaultdict(list)
-        for qid in log:
-            try:
-                d = plan.db.quest_details(qid, plan.zones) or {}
-            except Exception:
-                errlog.note()
-                d = {}
-            by_zone[d.get("zone") or "Elsewhere"].append((qid, d))
-        parts = []
-        for zone in sorted(by_zone, key=lambda z: (z == "Elsewhere", z)):
-            parts.append(("%s\n" % zone, "sub"))
-            for qid, d in sorted(by_zone[zone], key=lambda t: t[1].get("level") or 0):
-                parts.append(("\t", ""))
-                parts.append((d.get("name") or "quest %d" % qid, "", ("quest", qid)))
-                bits = ["[%d]" % d["level"]] if d.get("level") else []
-                try:
-                    steps = zx.chain(qid, row.get("class"), row.get("race")) if zx else []
-                except Exception:
-                    errlog.note()
-                    steps = []
-                if steps:
-                    depth = dict(steps)
-                    bits.append("step %d of %d" % (depth.get(qid, 1), max(depth.values())))
-                end = next((p for p in d.get("ends", ()) if p[0] == "npc"), None)
-                if end:
-                    parts.append((("  hand in to " if progress.quest(qid, d).ready else "  returns to ") + end[2], "dim", self.person_link(zx, end, who, "end")))
-                if qid in done:
-                    bits.append("done")
-                found = progress.quest(qid, d)
-                if found.ready:
-                    bits.append("probably done, hand in (incomplete log read)"
-                                if progress.uncertain else "objectives done: hand it in")
-                elif qid not in done:
-                    bits.append(found.summary())
-                parts.append(("  " + "  ·  ".join(bits) + "\n", "dim"))
-        return parts
+        """The character's quest log for the details panel: see questlog.py."""
+        return QuestLog(self.app, who).parts()
 
     def _quest_objectives(self, parts, q, who, zx):
         def people(label, givers):

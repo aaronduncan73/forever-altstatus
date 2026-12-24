@@ -4,13 +4,13 @@ from collections.abc import Iterable, Mapping, Sequence
 import datetime as dt
 from typing import NamedTuple
 
-MAIL, BAGS, RANK, GOAL, GEAR, SPELLS, RESTED = "mail", "bags", "rank", "goal", "gear", "spells", "rested"
+MAIL, BAGS, NOTE, RANK, GOAL, GEAR, SPELLS, RESTED = "mail", "bags", "note", "rank", "goal", "gear", "spells", "rested"
 WEEK = dt.timedelta(days=7)
 FOR_GOOD = "always"
 
 # Mail and bags can cost you something, training makes a character better, rested XP only waits.
-ORDER = MAIL, BAGS, RANK, GOAL, GEAR, SPELLS, RESTED
-WORTH = {MAIL: 100, BAGS: 40, RANK: 12, GOAL: 12, GEAR: 11, SPELLS: 10, RESTED: 6}
+ORDER = MAIL, BAGS, NOTE, RANK, GOAL, GEAR, SPELLS, RESTED
+WORTH = {MAIL: 100, BAGS: 40, NOTE: 13, RANK: 12, GOAL: 12, GEAR: 11, SPELLS: 10, RESTED: 6}
 
 
 class Task(NamedTuple):
@@ -49,6 +49,27 @@ def still_hidden(hidden: object, today: dt.date) -> list[dict]:
     return [h for h in (hidden if isinstance(hidden, list) else ()) if isinstance(h, dict)
             and isinstance(h.get("char"), str) and isinstance(h.get("task"), str) and isinstance(h.get("until"), str)
             and (h["until"] == FOR_GOOD or h["until"] > today.isoformat())]
+
+
+# ---- Their own reminders ---------------------------------------------------------------------------
+LONGEST = 200                   # letters
+
+
+def reminders(saved: object) -> list[dict]:
+    """The saved reminders that can be read: {"char", "text", "added"}."""
+    return [r for r in (saved if isinstance(saved, list) else ()) if isinstance(r, dict)
+            and isinstance(r.get("char"), str) and isinstance(r.get("text"), str) and r["text"].strip()]
+
+
+def remind(saved: object, owner: str, text: str, today: dt.date) -> list[dict]:
+    """The list with this reminder at its end. The same words for the same character are kept once."""
+    text = " ".join(text.split())[:LONGEST]
+    others = forget(saved, owner, text)
+    return [*others, {"char": owner, "text": text, "added": today.isoformat()}] if text else others
+
+
+def forget(saved: object, owner: str, text: str) -> list[dict]:
+    return [r for r in reminders(saved) if (r["char"], r["text"]) != (owner, text)]
 
 
 # ---- Who to log in on ------------------------------------------------------------------------------

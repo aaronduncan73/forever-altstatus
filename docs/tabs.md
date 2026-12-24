@@ -36,6 +36,9 @@ rested XP. Each line says who, what and where, with the nearest trainer and how 
 to log in on next, and why. Right-click a line to hide it for a week or for good, such as training on a character that
 only keeps a bank. **Hidden** brings it back. Mail can only be hidden for a week.
 
+**Add a reminder**, below the characters, puts your own words in the list for the picked character. Click the reminder to
+mark it done or change it. Right-click it to hide it for a week.
+
 **Errands** plans one trip for the picked character: class spells and profession ranks to train, what
 **Make room** would sell at the auction house, and what it would put in the bank. It picks places close to each other,
 and gives the travel time, a map link for each stop, and whatever it knows no place for.
@@ -69,6 +72,10 @@ role if they play two (the 2nd role column shows each item's gain for it).
 
 The source **Already yours** shows only gear that your characters hold already.
 
+The source **Auction house** lists gear from this week's Auctionator scans that beats what they're wearing, with the
+cheapest listing at the last scan. It counts items up to the gold that the character has or could be sent by your others on
+the same account and side. Items whose required level isn't known are left out, and random bonuses aren't counted.
+
 Click an upgrade for its stats and where it comes from, double-click it for its Wowhead page, or Ctrl-click
 several and press **Compare** for a side-by-side table against what each would replace (in the details panel
 for one or two, a window of its own for more).
@@ -86,7 +93,9 @@ Where to quest next.
 
 - **The zone list** ranks each zone by the XP of the quests the character hasn't done
   yet, up to a few levels above them (follow-up quests in a chain count too), the way
-  the Zone Finder addon does it, with how many levels that XP is worth.
+  the Zone Finder addon does it, with how many levels that XP is worth. Zones where every quest
+  is 8 or more levels below the character, and so gives half its XP, are left out unless one gives an
+  upgrade. **More > Show easy zones** brings them back.
 - **Hours** and **XP/hr** show how long a zone's quests should take and how fast they
   level you, from how long quests really took your own characters. Questie notes when
   each quest is taken and handed in; the time between is shared among the quests in
@@ -194,7 +203,9 @@ Forever and AtlasLoot's recipe data).
 
 How to learn says "trainer" when a profession trainer teaches it (seen by the companion addon or SkillUp
 Forever), or which recipe item to get, with who sells it, which quest gives it or what drops it and where,
-from Questie. The names in **Made by** are in each maker's skill-up colour; hover them when there are too many
+from Questie. **Repaid after** is how many sales earn back the cheapest known price of the recipe, from a trainer, a
+vendor or the auction house. Crafts in grey have no known way to learn them, and come after the rest.
+The names in **Made by** are in each maker's skill-up colour; hover them when there are too many
 to fit.
 
 **Selling** lists what your characters hold that has an auction price, most valuable first, with what a vendor

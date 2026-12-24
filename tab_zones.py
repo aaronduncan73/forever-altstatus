@@ -104,6 +104,8 @@ class ZonesTab(ZoneMaps, MapRules):
             self.app.panel.nav["stack"].clear(), self.app.routes.open_next(self.zone_picked()) if self.zone_picked() else None))
         next_button.pack(side="left", padx=(0, 6))
         self.above_var = tk.IntVar(value=3)
+        self.easy_var = tk.BooleanVar(value=bool(self.app.settings.get("zones_easy")))
+        self.easy_hidden = 0
         self.checking = False                         # looking for upgrades now
         self.more_button = ttk.Menubutton(zone_bar, text="More")
         self.more_menu = tk.Menu(self.more_button, tearoff=False, postcommand=self.fill_more)
@@ -404,6 +406,7 @@ class ZonesTab(ZoneMaps, MapRules):
                          command=self.check_zone_upgrades, state="disabled" if self.checking or not who else "normal")
         menu.add_separator()
         menu.add_cascade(label="Show quests up to", menu=self.above_menu)
+        menu.add_checkbutton(label="Show easy zones", variable=self.easy_var, command=self.show_easy)
 
     def start_page(self, who):
         """Empty the page for `who` before their zones are worked out."""
@@ -433,8 +436,8 @@ class ZonesTab(ZoneMaps, MapRules):
             return
         self.show_hearth(who, row)
         ups, up_note = self.zone_upgrades(who)
-        names = set(xp) | set(ups or {})
-        total = 0
+        names = self.zones_shown(who, row["level"], xp, ups or {})
+        total = sum(z["xp"] for z in xp.values())
         for name in names:
             z = xp.get(name) or {"zone": name, "xp": 0, "quests": [], "levels": 0}
             u = (ups or {}).get(name) or {"slots": {}, "quests": {}}
@@ -444,7 +447,6 @@ class ZonesTab(ZoneMaps, MapRules):
             else:
                 lo, levels = 0, "-"
             gain = sum(u["slots"].values())
-            total += z["xp"]
             mins = [self.quest_time(q[0], name, 0)[0] for q in z["quests"]]
             hours = sum(mins) / 60.0 if mins and None not in mins else 0
             rate = z["xp"] / hours if hours and z["xp"] else 0
@@ -488,12 +490,32 @@ class ZonesTab(ZoneMaps, MapRules):
             note += (" Hours and XP/hr come from %d quests your characters have done "
                      "(%.1f minutes each on average)." % (
                          pace["count"], pace["secs"] / pace["count"] / 60.0))
-        self.zone_note.configure(text=self.mark_route(who, row) + note)
+        self.zone_note.configure(text=self.mark_route(who, row) + self.easy_words() + note)
         first = self.zone_tab.tree.get_children("")
         if first and not self.pick_target(who):
             self.zone_tab.tree.selection_set(first[0])
             self.zone_tab.tree.focus(first[0])
             self.show_zone_quests()
+
+    def zones_shown(self, who, level, xp, ups):
+        """Every zone, but for those whose quests are all far below the character. One with an upgrade stays, and so does
+        the one a link asked for."""
+        target = self.zone_target[1] if self.zone_target and self.zone_target[0] == who else None
+        easy = set() if self.easy_var.get() else {
+            name for name, z in xp.items() if z["quests"] and experience.far_below(z["hi"], level) and name not in ups and name != target}
+        names = (set(xp) | set(ups)) - easy
+        self.easy_hidden = len(easy) if names else 0
+        return names or easy
+
+    def easy_words(self):
+        count = self.easy_hidden
+        return "" if not count else "%d zone%s far below them %s hidden (More > Show easy zones). " % (
+            count, "" if count == 1 else "s", "is" if count == 1 else "are")
+
+    def show_easy(self):
+        self.app.settings["zones_easy"] = self.easy_var.get()
+        self.app.saving.persist_settings()
+        self.show_zones()
 
     def settle_columns(self):
         """The most XP first. The quest list leaves out what no zone has, so its columns stay put from zone to zone."""

@@ -40,6 +40,22 @@ class Doubt(unittest.TestCase):
             tab.open_market_item(2568, None)
             self.assertIn("Doubtful price: seen on only one", ui.app.panel.drawer_text.get("1.0", "end"))
 
+    def test_no_known_way_to_learn_comes_last(self):
+        with realistic.window(self) as ui:
+            tab, learn = ui.app.market_tab, ui.app.professions_tab.learn
+            ui.app.market[77] = {"m": 900}
+            sold = {"item": 2568, "makers": [], "source": "a recipe item", "recipe_item": 77, "profit": 300}
+            lost = dict(sold, recipe_item=78, profit=9000)
+            self.assertEqual(learn.price(sold, set()), (True, 900))
+            self.assertEqual(learn.price(lost, set()), (False, None))
+            self.assertEqual(learn.price(lost, {78}), (True, 0))
+            self.assertEqual(learn.price({"source": "trainer", "fee": 50}, set()), (True, 50))
+            tab._with_ways([sold, lost])
+            self.assertEqual(tab._repaid(sold), (3, "3 sales"))
+            self.assertEqual(tab._repaid(lost), (None, ""))
+            self.assertGreater(tab._worth(sold, True), tab._worth(lost, False))
+            self.assertGreater(tab._worth(lost, False), 0)
+
     def test_when_a_recipe_pays_for_itself(self):
         with realistic.window(self) as ui:
             tab = ui.app.market_tab

@@ -87,7 +87,7 @@ TOPICS = {
             ("See what needs your attention", "show", "characters.alert_text",
              "Alerts, such as mail about to run out. Click one to go to it."),
             ("See what to do next on every character", "show", "characters.todo.table.tree",
-             "The most pressing first. Click a line to go there. Errands plans one trip to town for the selected character."),
+             "The most pressing first. Click a line to go there. Add a reminder puts your own words in it."),
             ("Find anything by name", "do", "search", "Items, quests, recipes, dungeons and characters."),
             ("Check what data is missing", "do", "setup", "Which addons were found, and who has data.")))},
     "Equipment": {"": Topic(
@@ -107,7 +107,7 @@ TOPICS = {
             ("Open the world map", "do", "world", "The continents, with each zone's quest levels."),
             ("See a zone's quests", "show", "zones.zone_tab.tree", "Click a zone and its quests are listed below."),
             ("See their quest log or a levelling route", "show", "zones.more_button",
-             "More also has saved journeys, and how far above the character quests may be."),
+             "More also has the zones far below them, and how far above them quests may be."),
             ("Reuse a journey you saved", "do", "saved-journeys", "Walks and hazards you kept from a map.")))},
     "Dungeons": _instances("dungeon"),
     "Raids": _instances("raid"),

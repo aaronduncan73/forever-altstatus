@@ -51,8 +51,36 @@ class Room(unittest.TestCase):
         self.assertEqual(todo.share_rows(20, 40, 3), 17)
         self.assertEqual(todo.share_rows(3, 11, 24), 4)
 
+    def test_reminders(self):
+        kept = todo.remind(todo.remind(None, "a", " buy \n bags ", DAY), "b", "buy bags", DAY)
+        self.assertEqual([(r["char"], r["text"]) for r in kept], [("a", "buy bags"), ("b", "buy bags")])
+        self.assertEqual(todo.remind(kept, "a", "buy bags", DAY), [kept[1], kept[0]])
+        self.assertEqual(todo.forget(kept, "a", "buy bags"), kept[1:])
+        self.assertEqual(todo.remind(kept, "a", "  ", DAY), kept)
+        self.assertEqual(todo.reminders([1, {"char": "a"}, {"char": "a", "text": " "}]), [])
+
 
 class InTheWindow(unittest.TestCase):
+    def test_a_reminder_of_your_own(self):
+        with realistic.window(self) as ui, patch.object(ui.app.saving, "persist_settings"):
+            box = ui.characters.todo
+            with patch("reminderui.simpledialog.askstring", return_value="Buy a mount"):
+                box.reminders.ask("Ada")
+            task, = [t for t in box.tasks if t.kind == todo.NOTE]
+            self.assertEqual((task.who, task.what), ("Ada", "Buy a mount"))
+            iid = next(i for i, t in box.lines.items() if t is task)
+            with patch.object(box.table, "popup") as menu:
+                box.open(iid)
+            menu.assert_called_once()
+            with patch("reminderui.simpledialog.askstring", return_value="Buy a fast mount"):
+                box.reminders.ask("Ada", task.about)
+            task, = [t for t in box.tasks if t.kind == todo.NOTE]
+            self.assertEqual(task.what, "Buy a fast mount")
+            labels = [e[0] for e in box.menu(next(i for i, t in box.lines.items() if t is task)) if e]
+            self.assertEqual(labels[:3], ["Done", "Change it", "Hide this reminder for Ada for a week"])
+            box.reminders.done(task)
+            self.assertFalse([t for t in box.tasks if t.kind == todo.NOTE])
+
     def test_hiding_bringing_back_and_opening(self):
         catalogue = {"now": [1, 2], "next": []}
         with patch("voidquest.training", return_value=catalogue), realistic.window(self) as ui, \

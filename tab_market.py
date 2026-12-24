@@ -96,7 +96,8 @@ class MarketTab(MarketChart):
                  "Recipes they could learn to hide them. Look it up on wow-forever.gg "
                  "(under the table, or right-click a row) opens the item on that site, which "
                  "says where Forever's own recipes come from. Where Questie knows, How to "
-                 "learn says who sells or drops a recipe item and where. Hover over Item, "
+                 "learn says who sells or drops a recipe item and where. Repaid after is how many sales earn "
+                 "back what the recipe costs. Grey rows come last: no way to learn them is known. Hover over Item, "
                  "Profession or How to learn for the item, the recipe with your characters' "
                  "skill in that profession, or the recipe (View > Settings turns these off).")
         self.app.help.add(self.market_frame, "Selling",
@@ -186,9 +187,9 @@ class MarketTab(MarketChart):
 
     def _build_columns(self):
         self.CRAFT_COLUMNS = (("Item", "Profession", "Made by", "How to learn", "Sells for",
-                          "Reagents", "Profit", "Listed", "7-day"),
-                         (230, 100, 230, 100, 85, 85, 85, 65, 60),
-                         {"Sells for", "Reagents", "Profit", "Listed", "7-day"})
+                          "Reagents", "Profit", "Repaid after", "Listed", "7-day"),
+                         (230, 100, 230, 100, 85, 85, 85, 90, 65, 60),
+                         {"Sells for", "Reagents", "Profit", "Repaid after", "Listed", "7-day"})
         self.SELL_COLUMNS = (("Item", "Count", "Held by", "Each", "Total", "Last scan",
                          "Vendor pays", "Listed", "7-day"),
                         (250, 60, 200, 90, 100, 90, 90, 70, 70),
@@ -562,7 +563,7 @@ class MarketTab(MarketChart):
             {who: self.app.prof_rows.get(who, {}) for who in allowed})
 
     def _craft_profits(self, allowed, needle):
-        rows = self.crafts(allowed, self.market_learn.get())
+        rows = self._with_ways(self.crafts(allowed, self.market_learn.get()))
         shown_rows = 0
         for row in rows:
             name = self._matching_craft(row, needle)
@@ -574,11 +575,36 @@ class MarketTab(MarketChart):
         good = [r for r in rows if economics.profitable(r["profit"])]
         doubtful = sum(1 for r in good if self.doubt(r["item"]))
         known = sum(1 for r in rows if r["makers"])
+        lost = sum(1 for r in good if self.out_of_reach(r))
+        self.market_tab.hide_empty("Repaid after")
         self.market_tab.footer.configure(
             text="%d of %d items with an auction price (%d known, %d could be "
                  "learned)   ·   %d make a profit%s" % (
                      shown_rows, len(rows), known, len(rows) - known, len(good),
-                     ", %d of them at a doubtful price (?), listed last" % doubtful if doubtful else ""))
+                     ", %d of them at a doubtful price (?), listed last" % doubtful if doubtful else "") +
+            ("   ·   %d grey: no known way to learn the recipe" % lost if lost else ""))
+
+    def _with_ways(self, rows):
+        """Each craft nobody knows yet with its way to learn it: (whether one is known, cost)."""
+        held, learn = {r.get("id") for r in self.app.items}, self.app.professions_tab.learn
+        for row in rows:
+            row["way"] = (True, None) if row["makers"] else learn.price(row, held)
+        return rows
+
+    def out_of_reach(self, row):
+        return not row["makers"] and (not row["way"][0] or self.market_name(row["item"]).startswith("item "))
+
+    def _repaid(self, row):
+        """-> (how many sales earn back the recipe, or None; in words)"""
+        times = None if row["makers"] or self.out_of_reach(row) else economics.repaid(row["way"][1], row["profit"])
+        return times, "" if times is None else "%s sale%s" % (format(times, ","), "" if times == 1 else "s")
+
+    def _worth(self, row, doubtful):
+        """The order by profit: sound prices, doubtful ones, recipes with no known way to learn them, then losses."""
+        if row["profit"] is None:
+            return -1e12
+        lost = self.out_of_reach(row)
+        return market_prices.rank(market_prices.rank(row["profit"], doubtful or lost), lost)
 
     def doubt(self, item_id):
         return market_prices.doubt(self.app.market.get(item_id) or {})
@@ -595,6 +621,8 @@ class MarketTab(MarketChart):
         tags = ("loss",) if profit is not None and profit < 0 else ("gain",) if profit else ()
         if tags == ("gain",) and self.doubt(row["item"]):
             tags = ("doubt",)
+        if self.out_of_reach(row):
+            tags = ("unpriced",)
         if not row["makers"]:
             tags += ("learnable",)
         if self.under_vendor(row["item"]):
@@ -614,9 +642,10 @@ class MarketTab(MarketChart):
         learn = "" if row["makers"] else self.learn_text(row)
         tags = self._craft_tags(row, profit)
         doubtful = self.doubt(row["item"])
+        times, repaid = self._repaid(row)
         cells = (label, row["profession"], who_text, learn, altdata.price_text(row["sells"]) + DOUBT * bool(doubtful),
                  "?" if row["cost"] is None else altdata.price_text(row["cost"]),
-                 self._profit_text(profit),
+                 self._profit_text(profit), repaid,
                  "" if listed is None else format(listed, ","), self.change_text(change))
         picture = self.names_picture(row)
         if picture:
@@ -627,7 +656,7 @@ class MarketTab(MarketChart):
              "Made by": (not row["makers"], who_text.lower()),
              "How to learn": learn, "Sells for": row["sells"],
              "Reagents": row["cost"] if row["cost"] is not None else 1e12,
-             "Profit": market_prices.rank(profit, doubtful) if profit is not None else -1e12,
+             "Profit": self._worth(row, doubtful), "Repaid after": 1e12 if times is None else times,
              "Listed": listed or 0, "7-day": change if change is not None else -9},
             tags=tags)
         if picture:

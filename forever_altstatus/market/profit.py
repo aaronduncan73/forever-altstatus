@@ -1,5 +1,6 @@
 """Net sale proceeds, vendor thresholds and per-definition craft projections."""
 from collections import defaultdict
+import math
 import re
 
 from ..professions.recipes import colour_at
@@ -16,6 +17,11 @@ def net(gross):
 
 def profitable(value):
     return (value or 0) > 0
+
+
+def repaid(cost, profit):
+    """How many sales earn back what a recipe costs, or None when either isn't known, it's free or it never does."""
+    return math.ceil(cost / profit) if cost and profitable(profit) else None
 
 
 def clears_thresholds(sells, charges, markup, min_profit):

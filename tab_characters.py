@@ -209,6 +209,8 @@ class CharactersTab:
         table.footer.pack_configure(side="top", after=table.body)
         self.progress_link = widgets.clickable(table.footer, "Progress this week", self.progress.open)
         self.progress_link.place(relx=1, rely=.5, x=-8, anchor="e")
+        self.remind_link = widgets.clickable(table.footer, "Add a reminder", self.todo.reminders.ask)
+        self.remind_link.place(in_=self.progress_link, relx=0, rely=.5, x=-18, anchor="e")
         self.todo.build(table.frame)
         table.frame.bind("<Configure>", lambda _e: self.fit_rows(), add="+")
 

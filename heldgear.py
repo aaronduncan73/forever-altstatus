@@ -25,6 +25,11 @@ def family(app, who):
             and (everyone[w]["race"] in gearplan.HORDE_RACES) == horde]
 
 
+def purse(app, who):
+    """The gold, in copper, that `who` has or could be sent."""
+    return sum(app.by_name[w]["copper"] or 0 for w in (who, *family(app, who)))
+
+
 class Person(NamedTuple):
     """What the scoring needs to know about one character, copied on the window's thread."""
     cls: str
