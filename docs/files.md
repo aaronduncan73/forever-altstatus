@@ -111,6 +111,9 @@ A module missing from this page fails `tests/test_docs.py`.
 | `tab_characters.py` | The Characters tab. |
 | `alerts.py` | What needs doing for a character. |
 | `progressui.py` | The Progress page, and the file with how each character was at every logout. |
+| `sharedstock.py` | Materials across characters: the From everyone column on Professions. |
+| `trainingcost.py` | What training costs, whether the character can pay, and who could send the rest. |
+| `comingup.py` | The Next levels page: spells, dungeons, ranks and gear for the next ten levels. |
 | `learnlist.py` | Professions, **Can learn now**: recipes to learn, where and for how much. |
 | `reminderui.py` | Your own reminders in the to-do list. |
 | `todolist.py` | The to-do list for all characters, under the table on the Characters tab. |
@@ -230,6 +233,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | File | What it is |
 |---|---|
 | `equipment/forsale.py` | Gear at the auction house: listed lately, and within what the characters can pay. |
+| `equipment/behind.py` | Which worn pieces are furthest behind the character's level. |
 | `equipment/held.py` | Gear the characters already hold: who can get each piece, and who gains most. |
 | `equipment/scoring.py` | Equipment defaults, proficiencies and slot-aware scoring. |
 | `equipment/slots.py` | Equipment positions, unknown slots and valid weapon swaps. |
@@ -257,6 +261,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `professions/addons.py` | Recipes from the data files of AtlasLoot, SkillUp Forever and Skillet, read as text. |
 | `professions/catalogue.py` | Build one catalogue per installation. |
 | `professions/learnable.py` | Recipes a character has the skill for and doesn't know yet. |
+| `professions/pooled.py` | How many of a recipe could be made with what several characters hold. |
 | `professions/preferred.py` | Crafts a player would rather level with: how long each stays in a plan, and where it fits. |
 | `professions/recipes.py` | Rules for choosing current ranks and learned recipes from decoded observations. |
 | `professions/trainers.py` | Which rank a profession trainer teaches, from their title. |

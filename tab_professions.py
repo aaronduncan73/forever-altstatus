@@ -16,6 +16,7 @@ from tkinter import ttk
 import ownfiles
 import weblinks
 from forever_ui.preferred_crafts import PreferredCrafts
+from sharedstock import SharedStock
 from learnlist import LearnList
 
 
@@ -27,6 +28,7 @@ class ProfessionsTab:
         self.notebook = notebook
         self.preferred = PreferredCrafts(self, coin)
         self.learn = LearnList(self)
+        self.shared = SharedStock(app)
 
     def bind_navigation(self, nav):
         self.SKILL_UP = {0: "always gives a skill point", 1: "usually gives a skill point",
@@ -123,6 +125,7 @@ class ProfessionsTab:
             parts.append(("%s can make %d now (bags and bank)\n" % (who, r["can_make"]),
                           "gain" if r["can_make"] else "dim"))
         self.add_reagents(parts, r)
+        self.shared.words(parts, who, r)
         parts += self.app.item_links.recipe_value(who, prof, r)
         if r["item"]:
             parts += [("\n", ""), ("Open what it makes on Wowhead", "",
@@ -159,11 +162,10 @@ class ProfessionsTab:
         self.recipe_heading = ttk.Label(self.recipe_head, anchor="w", padding=(4, 8, 4, 2), font=theme.font(1, True))
         self.recipe_heading.pack(side="left", fill="x", expand=True)
         self.learn.build(self.recipe_box)
-        self.recipe_tab = self.app.layout.Table("Recipes", ("Recipe", "Category", "Skill-up", "Can make",
-                                       "Gathered / crafted (have)", "Vendor (have, each)",
-                                       "Vendor cost"),
-                           (210, 140, 70, 70, 330, 300, 85), {"Can make", "Vendor cost"},
-                           parent=self.recipe_box)
+        self.recipe_tab = self.app.layout.Table(
+            "Recipes", ("Recipe", "Category", "Skill-up", "Can make", "From everyone", "Gathered / crafted (have)",
+                        "Vendor (have, each)", "Vendor cost"),
+            (210, 140, 70, 70, 95, 330, 300, 85), {"Can make", "From everyone", "Vendor cost"}, parent=self.recipe_box)
         self.recipe_tab.full_names(self.app.tooltip)
         self.recipe_tab.frame.pack(side="top", fill="both", expand=True)
         for value, colour in DIFFICULTY_FG.items():
@@ -171,8 +173,7 @@ class ProfessionsTab:
         self.recipe_tab.footer.pack_forget()
         # The reagents are in the details panel now (click a recipe), so the list
         # keeps to the columns worth scanning and sorting.
-        self.recipe_tab.tree.configure(displaycolumns=("Recipe", "Category", "Skill-up", "Can make",
-                                                  "Vendor cost"))
+        self.recipe_tab.tree.configure(displaycolumns=("Recipe", "Category", "Skill-up", "Can make", "From everyone", "Vendor cost"))
         self.app.help.add(self.prof_frame, "Ranks",
                  "▲ means you can train now. Journeyman, Expert and Artisan can be learned "
                  "at 50, 125 and 200 (levels 10, 20 and 35). You need them to go past "
@@ -180,7 +181,7 @@ class ProfessionsTab:
         self.app.help.add(self.prof_frame, "Recipes",
                  "Click a profession, then a recipe for reagents. Can make counts bags and "
                  "bank. — means reagents are unknown, 0 means materials are short. "
-                 "+ ? means some vendor prices are missing. Orange always gives a skill "
+                 "From everyone adds what the others could send. + ? means some vendor prices are missing. Orange always gives a skill "
                  "point, yellow usually, green sometimes and grey never.")
         self.app.help.add(self.prof_frame, "Levelling plan",
                  "Choose a character and profession, then Show plan. It also counts that "
@@ -525,12 +526,12 @@ class ProfessionsTab:
             self.recipe_rows[self.recipe_tab.add(
                 (self.preferred.star(who, prof, r) + r["name"] + made, r["category"] or "-",
                  DIFFICULTY.get(colour, "?"),
-                 capacity,
+                 capacity, self.shared.shown(who, r)[0],
                  gathered_text, bought_text, cost_text),
                 {"Recipe": r["name"].lower(),
                  "Category": (r["category_order"], r["category"].lower(), r["name"].lower()),
                  "Skill-up": (9 if colour is None else colour, r["name"].lower()),
-                 "Can make": capacity_sort,
+                 "Can make": capacity_sort, "From everyone": self.shared.shown(who, r)[1],
                  "Gathered / crafted (have)": gathered_text.lower(),
                  "Vendor (have, each)": bought_text.lower(),
                  "Vendor cost": cost_sort},

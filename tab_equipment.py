@@ -1,4 +1,5 @@
 """The Equipment tab: what a character wears, and the upgrades for it."""
+import re
 import panelpages
 from alerts import STALE_SECONDS
 import background
@@ -12,6 +13,7 @@ from forever_ui.jobs import Slot
 import time
 import tkinter as tk
 import widgets
+from forever_altstatus.equipment import behind
 from forever_altstatus.facts import BOTTOM_SLOTS, LEFT_SLOTS, RIGHT_SLOTS, SLOT_NAMES
 from theme import DOLL_BG, DOLL_DIM, QUALITY
 from questiedb import game_dir
@@ -155,7 +157,9 @@ class EquipmentTab(GearComparison, GearResults):
         self.heading.pack(fill="x", pady=(10, 0))
         self.subheading = tk.Label(self.doll, anchor="w", justify="left", bg=DOLL_BG, fg=DOLL_DIM, padx=12,
                               font=theme.font(-1))
-        self.subheading.pack(fill="x", pady=(2, 10))
+        self.subheading.pack(fill="x", pady=(2, 2))
+        self.weakest = tk.Frame(self.doll, bg=DOLL_BG)
+        self.weakest.pack(fill="x", padx=12, pady=(0, 8))
         self.grid = tk.Frame(self.doll, bg=DOLL_BG)
         self.grid.pack(fill="both", expand=True, padx=12, pady=(0, 12))
         self.fitted = DollFit(self.grid, self.app.layout.px)
@@ -617,6 +621,30 @@ class EquipmentTab(GearComparison, GearResults):
         if self.app.internet.auto_var.get() and (self.app.by_name.get(name) or {}).get("level", 0) >= self.ARMORY_MIN_LEVEL:
             self.fetch_portrait(name)
 
+    def show_weakest(self, level, worn):
+        """The pieces furthest behind, each a link to the upgrades for its slot."""
+        for child in self.weakest.winfo_children():
+            child.destroy()
+        cache = self.art["cache"] or {}
+
+        def item_level(item):
+            lines = (cache.get(str(item["item_id"])) or {}).get("lines") or ()
+            return next((int(m[1]) for line in lines if (m := re.match(r"Item Level (\d+)", line))), None)
+        found = behind.furthest(level, {s: (item_level(i), i.get("quality")) for s, i in worn.items() if i}) if worn else ()
+        if found:
+            tk.Label(self.weakest, text="Furthest behind:", bg=DOLL_BG, fg=DOLL_DIM, font=theme.font(-1)).pack(side="left")
+        for slot, at in found:
+            label = gearplan.SLOT_LABEL[slot]
+            link = tk.Label(self.weakest, text="%s %s" % (label, at or "empty"), bg=DOLL_BG, fg=theme.LINK, cursor="hand2",
+                            font=theme.font(-1), takefocus=True)
+            link.pack(side="left", padx=(6, 0))
+            for event in ("<Button-1>", "<Return>", "<space>"):
+                link.bind(event, lambda _e, label=label: self.pick_slot(label))
+
+    def pick_slot(self, label):
+        self.slot_var.set(label)
+        self.on_slot_or_levels()
+
     def draw_doll(self, name):
         self.fitted.clear()
         self.fitted.natural = 0
@@ -641,6 +669,7 @@ class EquipmentTab(GearComparison, GearResults):
         summary = gearprefs.summary(self.preferences(name), row["class"], row["level"])
         self.subheading.configure(text="   ".join(bits) + ("\n" + summary if summary else "") + "\n" + when,
                              fg=theme.WARN if stale else DOLL_DIM)
+        self.show_weakest(row["level"], gear["slots"])
 
         # Only the two text columns stretch. Giving the right-hand box column
         # weight pushes the boxes out to the window edge, away from their items.
@@ -723,6 +752,7 @@ class EquipmentTab(GearComparison, GearResults):
                 child.destroy()
             self.heading.configure(text="")
             self.subheading.configure(text="No characters selected.")
+            self.show_weakest(0, {})
             self.person = self.app.who.focus["equip"] = self.target = None
             self._upgrade_table.clear()
             self.upgrade_details.clear()

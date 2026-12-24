@@ -95,6 +95,10 @@ class ReputationTab:
         self.everyone_box = ttk.Checkbutton(rep_bar, text="Compare everyone shown", variable=self.everyone,
                                             command=self.fill_reputation)
         self.everyone_box.pack(side="left", padx=(4, 14), pady=5)
+        self.closest = tk.BooleanVar(value=False)
+        self.closest_box = ttk.Checkbutton(rep_bar, text="Closest to the next standing first", variable=self.closest,
+                                           command=self.by_closest)
+        self.closest_box.pack(side="left", padx=(0, 14), pady=5)
         ttk.Label(rep_bar, text="Select a faction for vendor unlocks  ·  " +
                   voidquest.CREDIT).pack(side="left", padx=6)
         rep_body = ttk.Frame(rep_box)
@@ -224,18 +228,19 @@ class ReputationTab:
         c = self.rep_canvas
         c.delete("all")
         name_w, group_w, bar_w, row_h = self.app.layout.px(230), self.app.layout.px(140), self.app.layout.px(360), self.app.layout.px(30)
+        left_w, whole = self.app.layout.px(130), self.app.layout.px(840) + self.app.layout.px(420)
         font, bold = theme.font(-1), theme.font(-1, True)
         mine = self.app.reps.get(who, {})
         for x, text in ((6, "Faction"), (name_w + 6, "Group"),
                         (name_w + group_w + 6, "%s's standing" % who),
-                        (name_w + group_w + bar_w + 16, "To next standing")):
+                        (name_w + group_w + bar_w + 16, "To next standing"),
+                        (name_w + group_w + bar_w + left_w, "Vendors sell next")):
             c.create_text(x, row_h / 2, text=text, anchor="w", fill=theme.GOLD, font=bold)
-        ordered = sorted(mine, key=lambda f: (self.app.faction_groups.get(f) or "~", -mine[f],
-                                              self.app.factions.get(f) or ""))
+        ordered = self.in_order(mine)
         for r, f in enumerate(ordered, 1):
             y, value = r * row_h, mine[f]
             if r % 2:
-                c.create_rectangle(0, y, name_w + group_w + bar_w + self.app.layout.px(200), y + row_h,
+                c.create_rectangle(0, y, whole, y + row_h,
                                    fill=theme.STRIPE, width=0)
             c.create_text(6, y + row_h / 2, anchor="w", fill=theme.TEXT, font=font,
                           text=self.app.factions.get(f) or "faction %d" % f)
@@ -254,12 +259,41 @@ class ReputationTab:
                           text=self.rep_text(value))
             c.create_text(right + 10, y + row_h / 2, anchor="w", fill=theme.DIM, font=font,
                           text="" if name == "Exalted" else "%s more" % format(size - into, ","))
+            c.create_text(right + left_w, y + row_h / 2, anchor="w", fill=theme.DIM, font=font,
+                          text=self.next_goods(self.app.factions.get(f), value))
         if not ordered:
             c.create_text(6, row_h * 1.5, anchor="w", fill=theme.DIM, font=font,
                           text="No reputations saved for %s yet: log in once with "
                                "Altoholic on." % who)
-        c.configure(scrollregion=(0, 0, name_w + group_w + bar_w + self.app.layout.px(200),
+        c.configure(scrollregion=(0, 0, whole,
                                   self.faction_links(ordered, who, name_w, row_h)))
+
+    def in_order(self, mine):
+        """By group, best first, or those closest to their next standing first."""
+        names = self.app.factions
+        if self.closest.get():
+            def left(f):
+                name, into, size = standing(mine[f])
+                return name == "Exalted", size - into, names.get(f) or ""
+            return sorted(mine, key=left)
+        return sorted(mine, key=lambda f: (self.app.faction_groups.get(f) or "~", -mine[f], names.get(f) or ""))
+
+    def next_goods(self, name, value):
+        """What the faction's vendors sell at the next standing that adds anything: "Friendly: Soggy Boots and 2 more"."""
+        for label, gap, items in voidquest.standings(name, value):
+            if items and gap:
+                named = [n for n in map(self.app.panel.item_name, items[:2]) if not n.startswith("item ")]
+                more = len(items) - len(named)
+                if not named:
+                    return "%s: %d item%s" % (label, more, "" if more == 1 else "s")
+                return label + ": " + ", ".join(named) + (" and %d more" % more if more else "")
+        return ""
+
+    def by_closest(self):
+        """The order is for one character's list, so show that."""
+        if self.closest.get():
+            self.everyone.set(False)
+        self.fill_reputation()
 
     def show_one(self, _who=None):
         self.everyone.set(False)

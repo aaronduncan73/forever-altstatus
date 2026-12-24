@@ -36,6 +36,12 @@ rested XP. Each line says who, what and where, with the nearest trainer and how 
 to log in on next, and why. Right-click a line to hide it for a week or for good, such as training on a character that
 only keeps a bank. **Hidden** brings it back. Mail can only be hidden for a week.
 
+Training lines say what it costs, how much the character is short, and who could send the rest.
+
+**Next levels**, on a character's page, lists what the next ten levels bring: spells to train and their cost, dungeons,
+profession ranks, and better gear they have, can make or can get from a quest but can't wear yet. The gear comes from
+**Find upgrades**, so it reaches as far as **Levels ahead** there.
+
 **Add a reminder**, below the characters, puts your own words in the list for the picked character. Click the reminder to
 mark it done or change it. Right-click it to hide it for a week.
 
@@ -69,6 +75,9 @@ stats, the random bonus it rolled ("of the Monkey"), its enchant, and the best u
 **Find upgrades** lists quest rewards, dungeon drops and craftable items near the character's level that beat
 what they're wearing, grouped by zone or dungeon. Pick the character's role in the box beside it, and a second
 role if they play two (the 2nd role column shows each item's gain for it).
+
+**Furthest behind**, under the character's name, names up to three worn pieces whose item level is well below the
+character's level, and slots with nothing in them. Click one for that slot's upgrades.
 
 The source **Already yours** shows only gear that your characters hold already.
 
@@ -136,6 +145,9 @@ Where to quest next.
 Every character's ranks in one grid (▲ marks a next rank they can learn now). The first character's recipes
 show straight away; click a rank to list another's, and click a recipe for its reagents (what they have of
 each, and vendor prices) and what it makes.
+
+**Can make** counts the character's own bags and bank. **From everyone** adds what your characters on the same account and
+side could send, mail included, and buys what a vendor sells. The recipe's page says who has what.
 
 **Can learn now**, above the recipes, lists those the character has the skill for and doesn't know yet, the ones that
 still give skill points first. Each has the nearest trainer or vendor, the cheapest auction at the last scan, who among

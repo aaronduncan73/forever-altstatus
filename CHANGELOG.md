@@ -22,6 +22,16 @@
   to mark it done or change it.
 - The quest log is sorted: what to hand in now, what is left to do by zone, then low quests with little left to gain, which
   are the first to drop when the log is full. Each quest says how much XP it gives, and whether it gives an upgrade.
+- The to-do list says what training costs. When a character can't pay, it says how much is missing and which of your
+  characters could send it.
+- **From everyone**, beside Can make on Professions, counts what a character could make with materials from all your
+  characters. Click a recipe to see who has what.
+- **Next levels**, on a character's page, shows what the next ten levels bring: spells and what they cost, dungeons,
+  profession ranks, and better gear waiting for a level.
+- Equipment names the three worn pieces that are furthest behind the character's level, empty slots included. Click one for
+  the upgrades for that slot.
+- Reputation shows what a faction's vendors sell at the next standing. Tick **Closest to the next standing first** to see
+  what is nearly there.
 
 ## 1.84.0
 

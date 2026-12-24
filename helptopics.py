@@ -115,7 +115,7 @@ TOPICS = {
         "Every character's profession ranks, the recipes they know, and a plan for levelling one.", (
             ("See a character's recipes", "show", "professions.prof_tab.tree",
              "Click a rank and the recipes are listed below. ▲ marks a rank they can train now."),
-            ("Look at a recipe", "show", "professions.recipe_tab.tree", "Click one for its materials and profit."),
+            ("Look at a recipe", "show", "professions.recipe_tab.tree", "Click one for its materials, who has them, and the profit."),
             ("See what they could learn now", "show", "professions.learn.switch",
              "Can learn now lists the recipes they have the skill for, with where to get each and the cost."),
             ("Make a levelling plan", "show", "professions.show_plan",
@@ -126,7 +126,8 @@ TOPICS = {
             ("See what is worth making", "view", "Crafting profit", "Opens the Market tab.")))},
     "Reputation & skills": {"": Topic(
         "Each character's standing with every faction, and their weapon skills.", (
-            ("Show one character", "show", "reputation.everyone_box", "Untick this. It adds how far each faction is from the next standing."),
+            ("Show one character", "show", "reputation.everyone_box", "Untick this. It adds how far the next standing is, and what it unlocks."),
+            ("See what is nearly there", "show", "reputation.closest_box", "Tick this for the factions closest to their next standing."),
             ("See what a faction sells", "show", "reputation.rep_canvas", "Click a faction's name for its rewards."),
             ("Find a weapon trainer", "show", "reputation.skill_tab.tree",
              "Click a character for the skills they can still learn, and where.")))},

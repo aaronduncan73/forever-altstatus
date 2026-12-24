@@ -10,6 +10,7 @@ from forever_altstatus.professions.training import NEXT_RANK
 from reminderui import Reminders
 from services import place_words
 import theme
+import trainingcost
 import widgets
 
 HIDDEN, CLOSED = "todo_hidden", "todo_closed"       # settings
@@ -76,18 +77,20 @@ class TodoList:
             self.app.callbacks.after(30, self.find_trainer, name="todo-trainers")
 
     def task(self, who, alert):
-        where, pressing = alert.where, alert.amount
+        where, pressing, what = alert.where, alert.amount, alert.what
         if alert.kind == todo.SPELLS:
             pressing = -alert.amount
+            what += trainingcost.spells(self.app, who).words()
             where = "Any %s trainer" % self.app.by_name[who]["class"]
             self.waiting.append(who)
         elif alert.kind == todo.RANK:
             place = self.app.panel.rank_trainer(who, alert.about, NEXT_RANK[alert.amount][0])
             where = place_words(place) if place else where[:1].upper() + where[1:]
+            what += trainingcost.rank(self.app, who, alert.about, alert.amount).words()
         else:
             where = "Parked: " + self.tab.parked(self.app.by_name[who])[0]
         link = ("call", partial(self.app.bags_tab.room.open, who)) if alert.kind == todo.BAGS else alert.link
-        return todo.Task(alert.kind, who, alert.what, where, link, pressing, alert.about, alert.style)
+        return todo.Task(alert.kind, who, what, where, link, pressing, alert.about, alert.style)
 
     def goals(self, names):
         """Pinned items they don't wear yet."""
