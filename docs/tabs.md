@@ -31,10 +31,18 @@ trainer who teaches it, or for Cooking, First Aid and Fishing the book's vendors
 quest), class spells ready to train, and full rested XP.
 
 The **to-do list** below the table has the same for everyone at once, the most pressing first: mail running out,
-full bags, ranks to learn, items you pinned as a goal, spells to train, then full rested XP. Each line says who, what
-and where, with the nearest trainer and how far away they are. Click a line to go there. The line above it says who
+full bags, ranks to learn, items you pinned as a goal, better gear they already have, spells to train, then full
+rested XP. Each line says who, what and where, with the nearest trainer and how far away they are. Click a line to go there. The line above it says who
 to log in on next, and why. Right-click a line to hide it for a week or for good, such as training on a character that
 only keeps a bank. **Hidden** brings it back. Mail can only be hidden for a week.
+
+**Errands** plans one trip for the picked character: class spells and profession ranks to train, what
+**Make room** would sell at the auction house, and what it would put in the bank. It picks places close to each other,
+and gives the travel time, a map link for each stop, and whatever it knows no place for.
+
+**Better things you have** are pieces in anyone's bags, bank or mail that beat what a character wears in their role. Each
+piece goes to whoever gains most, and soulbound ones only count for their holder. Click the line for the pieces, where
+they are and what they replace.
 
 In a narrow window the table leaves out Race, Full in, To level, Played, XP and Offline, in that order, before the
 alerts are cut short.
@@ -55,6 +63,8 @@ stats, the random bonus it rolled ("of the Monkey"), its enchant, and the best u
 what they're wearing, grouped by zone or dungeon. Pick the character's role in the box beside it, and a second
 role if they play two (the 2nd role column shows each item's gain for it).
 
+The source **Already yours** shows only gear that your characters hold already.
+
 Click an upgrade for its stats and where it comes from, double-click it for its Wowhead page, or Ctrl-click
 several and press **Compare** for a side-by-side table against what each would replace (in the details panel
 for one or two, a window of its own for more).
@@ -63,7 +73,8 @@ Click a place under **Where to go** to see why it's worth the trip: each upgrade
 drops it or the quest that gives it, and for quest zones the quest XP on offer, all in the details panel,
 where each item and quest can be clicked for its details. Click a dungeon or zone name there, or double-click
 its row, to open it on its own tab, on the right page; **Back** returns you to where you were. Drag the
-divider beside the paper doll to give the lists more room.
+divider beside the paper doll to give the lists more room. When there isn't room for the names and the character's
+picture, the picture makes way, and in a narrow list **Replaces** is only in the upgrade's details.
 
 ## Zones
 
@@ -192,6 +203,10 @@ profit worth the trip in **View > Settings**.
 **Selling?** guesses from the last week of scans whether the listings actually sell, and a tick box hides
 white items. Click a row for its price history and a **Look it up on wow-forever.gg** link. Prices are each
 item's usual price over the last week of scans, so one odd scan doesn't throw them.
+
+A **?** after a price means it may be far out: the item was seen on only one scan day this week, went up or down four
+times over, or hasn't been listed this week. Profits at such a price come after the sound ones, and the item's details
+say what is wrong with it.
 
 **Find** matches every word you type against the item, recipe, profession, how to learn it and who makes it
 ("tailoring vendor"). Hover the Item, Profession or How to learn column for a tooltip: the item, the recipe

@@ -9,7 +9,9 @@ import itemstats
 import network
 import os
 import threading
+import theme
 import tkinter as tk
+from tkinter import font as tkfont
 from collections import defaultdict
 from functools import partial
 import ownfiles
@@ -18,6 +20,7 @@ import gearplan
 import wowhead
 
 
+ROOMY = 620                 # the width, in 96 dpi pixels, from which the list also shows Replaces
 _database_update = threading.Lock()
 
 if TYPE_CHECKING:
@@ -76,22 +79,24 @@ class GearResults:
 
     def layout_upgrade_columns(self, one_slot):
         """With one slot picked, Slot and Replaces would say the same thing on
-        every row, so hide them and share their room out."""
+        every row, so hide them and share their room out. A narrow list leaves
+        Replaces to the details, so that the names and places can be read."""
         tree = self._upgrade_table.tree
         two = self.upgrade_view["two"]
+        total = max(tree.winfo_width(), 420) - 4
+        roomy = total >= self.app.layout.px(ROOMY)
         shown = ["Upgrade", "Req", "Gain"] + (["2nd role"] if two else []) + ["Source"]
         if not one_slot:
-            shown = ["Slot"] + shown + ["Replaces"]
+            shown = ["Slot"] + shown + (["Replaces"] if roomy else [])
         tree.configure(displaycolumns=shown)
-        total = max(tree.winfo_width(), 420) - 4
         fixed = {name: tree.column(name, "minwidth") for name in ("Req", "Gain")}
         if two:
             fixed["2nd role"] = 78
         if one_slot:
             share = {"Upgrade": 0.45, "Source": 0.55}
         else:
-            fixed["Slot"] = 66
-            share = {"Upgrade": 0.34, "Source": 0.36, "Replaces": 0.30}
+            fixed["Slot"] = tkfont.Font(font=theme.font(0)).measure("Main Hand") + 12
+            share = {"Upgrade": 0.48, "Source": 0.52} if not roomy else {"Upgrade": 0.34, "Source": 0.36, "Replaces": 0.30}
         spare = total - sum(fixed.values())
         for column, width in fixed.items():
             tree.column(column, width=width)
@@ -454,7 +459,7 @@ class GearResults:
             if r["replaces_random"]:
                 rep_text += " *"
             pct = " (+%.0f%%)" % r["pct"] if r["pct"] is not None else ""
-            sources = sorted(r["sources"], key=lambda s: (s["kind"] != "worn",
+            sources = sorted(r["sources"], key=lambda s: (s["kind"] != "worn", s["kind"] != "held",
                                                           s["kind"] != "quest"))
             src = self.source_text(sources[0])
             if len(sources) > 1 and sources[0]["kind"] != "worn":
@@ -561,6 +566,7 @@ class UpgradeSearch(GearSearch):
         self.worn = {sid: item["item_id"] for sid, item in gear.items()}
         self.worn_links = {sid: item.get("link") for sid, item in gear.items()}
 
+        self.held = self.tab.app.held.reach(self.who)
         self.capture()
         self.tab.upgrade_button.state(["disabled"])
         self.note = "Checking what would be an upgrade for %s..." % self.who
@@ -568,6 +574,17 @@ class UpgradeSearch(GearSearch):
             self.tab.upgrade_note.configure(text=self.note)
         self.launch(self.tab.upgrades)
         return True
+
+    def add_held(self, found, plan):
+        """Gear that is already in somebody's bags, bank or mail. -> {item: its link}, for its random bonus"""
+        cache, links = wowhead.load_cache(), {}
+        for copy in self.held:
+            lines = (cache.get(str(copy.item)) or {}).get("lines")
+            info = plan.db.item(copy.item) if plan.db else None
+            if (itemstats.parse_tooltip(lines)["slot"] if lines else (info or {}).get("class") in (2, 4)):
+                found[copy.item].append(copy.source(self.who))
+                links.setdefault(copy.item, copy.link)
+        return links
 
     def add_crafted(self, found, plan, itemdb, level, ahead):
         """Gear your characters can make: recipes they are known to have
@@ -620,6 +637,7 @@ class UpgradeSearch(GearSearch):
         self.epoch = app.snapshot.epoch
         self.freeze(app, planner["obj"] or planner.get("drops"))
         self.row = dict(self.row)
+        self.journal = app.dungeons_tab.book.the_journal()
         self.recipes, self.prof_rows = app.recipes, app.prof_rows
         self.catalog = planner.get("catalog")
         self.itemdb_note = planner.get("itemdb_note", "")
@@ -706,11 +724,13 @@ class UpgradeSearch(GearSearch):
         found = plan.candidates(self.who, row["class"], row["race"], row["level"], ahead=self.ahead)
         if plan.db is not None:
             self.add_crafted(found, plan, itemdb, row["level"], self.ahead)
+        links = self.add_held(found, plan)
         self.ids = ids = list(found) + list(self.worn.values())
         self.asked = len(ids)
         tips = self.tips(ids)
 
         def score(role):
+            plan.item_links = links
             return plan.upgrades(row["class"], row["level"], role, self.worn, tips, found, ahead=self.ahead,
                                  itemdb=itemdb, links=self.worn_links, prefs=self.prefs)
         rows, places, current = score(self.role)

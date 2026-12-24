@@ -3,6 +3,7 @@ import panelpages
 from alerts import STALE_SECONDS
 import background
 import charread
+from dollfit import DollFit
 import errlog
 import network
 import os
@@ -81,6 +82,10 @@ class EquipmentTab(GearComparison, GearResults):
         self.equip_split.add(self.upgrade_box, weight=1)
 
         self.app.layout.remember_split("equipment", self.equip_split, self.place_divider)
+        self.squeezed = None                    # where the divider was before the details panel took its room
+        self.equip_split.bind("<Configure>", lambda _e: self.app.callbacks.after_idle(self.share_room), add="+")
+        # Once the saved divider is back in its place.
+        self.equip_split.bind("<Map>", lambda _e: self.app.callbacks.after(150, self.make_room), add="+")
 
     def _build_filters(self):
         upgrade_bar = ttk.Frame(self.upgrade_box, name="upgrade_bar")
@@ -120,7 +125,8 @@ class EquipmentTab(GearComparison, GearResults):
         self.ahead_pick = ttk.Spinbox(upgrade_bar2, from_=0, to=15, width=4, textvariable=self.ahead_var)
         self.ahead_pick.pack(side="left", padx=(6, 0))
         ttk.Label(upgrade_bar2, text="Source:").pack(side="left", padx=(8, 0))
-        self.SOURCE_KINDS = {"All sources": None, "Quests (outdoors)": "quest",
+        self.SOURCE_KINDS = {"All sources": None, "Already yours": "held",
+                        "Quests (outdoors)": "quest",
                         "Dungeon quests": "dquest", "Dungeons": "dungeon",
                         "Raids": "raid", "Crafted by my alts": "crafted",
                         "Crafted (recipes to learn)": "learn"}
@@ -151,6 +157,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.subheading.pack(fill="x", pady=(2, 10))
         self.grid = tk.Frame(self.doll, bg=DOLL_BG)
         self.grid.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+        self.fitted = DollFit(self.grid, self.app.layout.px)
 
         # ---- icons and tooltips, if the cache has been filled -----------------
         self.art = {"cache": wowhead.load_cache()}
@@ -176,12 +183,15 @@ class EquipmentTab(GearComparison, GearResults):
                             (62, 120, 34, 46, 56, 130, 90), {"Req", "Gain", "2nd role"},
                             parent=self.upgrade_split,
                             stretch=("Upgrade", "Source", "Replaces"))
+        self._upgrade_table.tree.bind("<Configure>", lambda _e: self.layout_upgrade_columns(
+            self.slot_var.get() != "All slots"), add="+")
         self._upgrade_table.minimums(Req="60", Gain="+123.4")
         self.places_tab = self.app.layout.Table("Where to go", ("Where to go", "Type", "Levels", "Upgrades",
                                            "Total gain"),
                            (160, 60, 75, 62, 70), {"Upgrades", "Total gain"},
                            parent=self.upgrade_split)
         self.places_tab.full_names(self.app.tooltip)
+        self.places_tab.tree.bind("<Configure>", self.fit_places, add="+")
         self.upgrade_split.add(self._upgrade_table.frame, weight=3)
         self.upgrade_split.add(self.places_tab.frame, weight=2)
         # Pick a place and this says why it's worth going: each upgrade there,
@@ -381,7 +391,7 @@ class EquipmentTab(GearComparison, GearResults):
     def place_divider(self, total):
         """Give larger text more space without overriding a saved sash."""
         room = max(600, min(800, theme.SIZE * 56))
-        self.equip_split.sashpos(0, max(360, min(self.doll.winfo_reqwidth(), total - room)))
+        self.equip_split.sashpos(0, max(360, min(self.fitted.natural or self.doll.winfo_reqwidth(), total - room)))
 
     def icon_for(self, item_id):
         if ImageTk is None:
@@ -606,6 +616,8 @@ class EquipmentTab(GearComparison, GearResults):
             self.fetch_portrait(name)
 
     def draw_doll(self, name):
+        self.fitted.clear()
+        self.fitted.natural = 0
         for child in self.grid.winfo_children():
             child.destroy()
         self.app.tooltip.hide()
@@ -648,31 +660,56 @@ class EquipmentTab(GearComparison, GearResults):
             box, text = self.slot_tile(self.grid, slot_id, gear["slots"].get(slot_id), "w")
             box.grid(row=line, column=0, padx=(0, 8), pady=2, sticky="nw")
             text.grid(row=line, column=1, sticky="nwe", pady=2)
+            self.fitted.add(box, text)
         for line, slot_id in enumerate(RIGHT_SLOTS):
             box, text = self.slot_tile(self.grid, slot_id, gear["slots"].get(slot_id), "e")
             text.grid(row=line, column=3, sticky="nwe", pady=2,
                       padx=(8 if picture else 24, 8))
             box.grid(row=line, column=4, padx=(0, 0), pady=2, sticky="ne")
+            self.fitted.add(box, text)
 
         weapons = tk.Frame(self.grid, bg=DOLL_BG)
         weapons.grid(row=len(LEFT_SLOTS), column=0, columnspan=5, pady=(18, 4))
         for slot_id in BOTTOM_SLOTS:
             cell = tk.Frame(weapons, bg=DOLL_BG)
-            cell.pack(side="left", padx=18)
+            cell.pack(side="left", padx=11)
             box, text = self.slot_tile(cell, slot_id, gear["slots"].get(slot_id), "center")
             box.pack()
             text.pack()
+            self.fitted.add(box, text, weapon=True)
 
-        def make_room():
-            # Move the divider so the gear names beside the middle column
-            # aren't cut short.
-            self.doll.update_idletasks()
-            want = self.doll.winfo_reqwidth()
-            total = self.equip_split.winfo_width()
-            if total >= 100 and self.equip_split.sashpos(0) < want:
-                self.equip_split.sashpos(0, max(360, min(want, total - 600)))
+        self._draw_portrait(picture, name, row)
+        self.doll.update_idletasks()
+        self.fitted.natural = self.doll.winfo_reqwidth()        # with every name on one line
+        self.fitted.fit(self.grid.winfo_width())
 
-        self._draw_portrait(picture, name, make_room, row)
+    def fit_places(self, event):
+        """A narrow list drops the kind of place, so that the names and the gain can be read."""
+        shown = [c for c in self.places_tab.columns if c != "Type" or event.width >= self.app.layout.px(520)]
+        if list(self.places_tab.tree.cget("displaycolumns")) != shown:
+            self.places_tab.tree.configure(displaycolumns=shown)
+
+    def share_room(self):
+        """When the tab narrows, the gear gives way before the lists do. It gets its room back afterwards."""
+        total, at = self.equip_split.winfo_width(), self.equip_split.sashpos(0)
+        if total < 100:
+            return
+        most = max(360, total - 600)
+        if at > most:
+            self.squeezed = self.squeezed or at
+            self.equip_split.sashpos(0, most)
+        elif self.squeezed and at < most:
+            self.equip_split.sashpos(0, min(self.squeezed, most))
+            if self.squeezed <= most:
+                self.squeezed = None
+
+    def make_room(self):
+        """Move the divider so the picture has room beside the gear names, if the lists can spare it."""
+        self.doll.update_idletasks()
+        want = max(self.fitted.natural, self.doll.winfo_reqwidth())
+        total = self.equip_split.winfo_width()
+        if total >= 100 and self.equip_split.sashpos(0) < want:
+            self.equip_split.sashpos(0, max(360, min(want, total - 600)))
 
     def fill_equipment(self):
         who = self.app.who.picked()
@@ -703,7 +740,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.planner.pop("nearby", None)
         self.planner.pop("rank_hints", None)
 
-    def _draw_portrait(self, picture, name, make_room, row):
+    def _draw_portrait(self, picture, name, row):
         if picture:
             # Widen the doll's side of the divider for it if the upgrade
             # lists can spare the room (they keep 600 pixels); otherwise
@@ -720,7 +757,8 @@ class EquipmentTab(GearComparison, GearResults):
                 # with each figure's width.
                 self.grid.columnconfigure(2, minsize=max(220, room) // 2 + 8)
                 tile.grid(row=0, column=2, rowspan=len(LEFT_SLOTS), padx=4, sticky="s")
-                make_room()
+                self.fitted.show(tile, max(tile.winfo_reqwidth(), max(220, room) // 2) + 8)
+                self.make_room()
         elif self.portrait_var.get() and self.full_name(name):
             # Say why there's no picture rather than leave a silent gap.
             if row["level"] < self.ARMORY_MIN_LEVEL:
@@ -736,7 +774,8 @@ class EquipmentTab(GearComparison, GearResults):
                 note = tk.Label(self.grid, text=why, bg=DOLL_BG, fg=DOLL_DIM,
                                 font=theme.font(-1, False, True), justify="center")
                 note.grid(row=0, column=2, rowspan=len(LEFT_SLOTS), padx=12)
-                make_room()
+                self.fitted.show(note, note.winfo_reqwidth() + 24)
+                self.make_room()
                 if name in self.portraits["failed"]:
                     self.app.tooltip.bind(note, ["No armory picture for %s" % name,
                                     self.portraits["failed"][name],

@@ -77,10 +77,17 @@ def _numbers_line(line, out):
     return True
 
 
+def teaches(lines):
+    """Whether this is a recipe or a book, whose tooltip goes on with the item that it teaches how to make."""
+    return any(line.strip().startswith("Use: Teaches you") for line in lines)
+
+
 def parse_tooltip(lines):
     """Wowhead tooltip lines -> {slot, type, stats{}, dps, classes, req, random, special}."""
     out = {"slot": None, "type": None, "stats": defaultdict(float), "dps": 0.0,
            "speed": 0.0, "classes": None, "req": 0, "random": False, "special": False}
+    if teaches(lines):                      # the rest describes what the recipe makes
+        return dict(out, special=True)
     for raw in lines[1:]:
         line = raw.strip()
         if line in SLOTS and out["slot"] is None:

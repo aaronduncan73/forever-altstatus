@@ -150,7 +150,7 @@ class GearComparison:
             if not r.get("best", True) and not both_hands:
                 continue                      # one item can't fill both hands
             for s in r["sources"]:
-                if s["kind"] == "worn":
+                if s["kind"] in ("worn", "held"):
                     continue                  # already owned: nowhere to go
                 if by_zone and s["kind"] == "quest" and s.get("zone"):
                     key = ("zone", s["zone"])
@@ -198,6 +198,8 @@ class GearComparison:
     def source_text(self, s):
         if s["kind"] == "worn":
             return "Worn now"
+        if s["kind"] == "held":
+            return "Yours: in " + self.app.held.place(s)
         if s["kind"] == "crafted":
             if s.get("known", True):
                 return "Crafted: %s (%s)" % (s["prof"], s["who"])

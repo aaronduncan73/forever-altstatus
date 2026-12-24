@@ -92,10 +92,7 @@ class DungeonIndex:
         al = [d for d in plan.dungeons if not d["raid"]] if plan else []
         j = self.tab.book.the_journal()
         out, used = [], set()
-        for name in (j.order if j else ()):
-            rec = j.dungeons[name]
-            match = next((d for d in al if addonsource.same_place(d["name"], name) and
-                          d["key"] not in used), None)
+        for name, rec, match in addonsource.paired(j, al):
             if match:
                 used.add(match["key"])
             low, high = rec["levels"] or (match["levels"][1:] if match else (1, 60))

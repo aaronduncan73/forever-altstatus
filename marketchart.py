@@ -2,6 +2,7 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 from functools import partial
+import math
 
 import altdata
 from forever_altstatus.professions.recipes import colour_at
@@ -394,8 +395,18 @@ class MarketChart:
                         bits.append("%s at the auction house" % altdata.price_text(market_prices.usual_price(recipe)))
                     how = (recipe_name if named else "a recipe item") + (
                         " (%s)" % ", ".join(bits) if bits else "")
+                    how += self.paid_back(craft)
                 self.chart_who.insert("end", "How to learn ", "label")
                 self.chart_who.insert("end", how + "    ")
+
+    def paid_back(self, craft):
+        """How many crafts earn back what the recipe costs to buy, or ""."""
+        item, profit = craft["recipe_item"], craft["profit"]
+        price = self.app.vendor_prices.get(item) or market_prices.usual_price(self.app.market.get(item) or {})
+        if not price or not economics.profitable(profit):
+            return ""
+        times = math.ceil(price / profit)
+        return ", paid back after %s craft%s" % (format(times, ","), "" if times == 1 else "s")
 
     def _maker_link(self, who, craft):
         """A tag that opens this character's recipes at the craft."""
@@ -406,6 +417,17 @@ class MarketChart:
         text.tag_bind(tag, "<Enter>", lambda _e: text.configure(cursor="hand2"))
         text.tag_bind(tag, "<Leave>", lambda _e: text.configure(cursor=""))
         return tag
+
+    @staticmethod
+    def doubt_text(record):
+        """Why this price carries a question mark, or ""."""
+        found = market_prices.doubt(record)
+        if not found or found[0] == "old":          # the line above already says that it is old
+            return ""
+        kind, low, high = found
+        return "Doubtful price: " + (
+            "seen on only one scan day this week" if kind == "once" else
+            "it went from %s to %s this week" % (altdata.price_text(low), altdata.price_text(high)))
 
     def _price_history(self, record, parts):
         if record.get("m") is not None:
@@ -423,6 +445,9 @@ class MarketChart:
                                   basis["last"].strftime("%d %b")), "dim"))
             else:
                 parts.append(("\n", ""))
+            why = self.doubt_text(record)
+            if why:
+                parts.append((why + "\n", "bad"))
             if basis["seen"]:
                 parts.append(("Cheapest listing when last seen (%s): %s\n" % (
                     basis["seen"].strftime("%d %b"), altdata.price_text(basis["ask"])), ""))

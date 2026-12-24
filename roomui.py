@@ -3,7 +3,7 @@ from collections import defaultdict
 from functools import partial
 import re
 
-import gearplan
+import heldgear
 import inventoryfacts
 import itemstats
 import theme
@@ -49,19 +49,27 @@ class MakeRoom:
         about = itemstats.parse_tooltip(lines) if lines else {}
         slot = about.get("slot")
         tool = "for fishing" if "fishing pole" in " ".join([first["name"], *lines]).lower() else ""
+        if any(r["item"] == first["id"] for r in self.app.held.shared.get(who, ())):
+            tool = "better than what they wear"
+        recipe = itemstats.teaches(lines)
+        if recipe:
+            tool = self.to_learn(who, first["name"], lines)
         return Item(
             first["id"], first["name"], sum(s["count"] for s in stacks), len(stacks),
             1 if first["quality"] is None else first["quality"], bool(first["bound"]),
             number(lines, "Max Stack") or (1 if slot else None), bool(lines), "Quest Item" in lines, leftover,
-            not slot and any(x.startswith("Use:") for x in lines), number(lines, "Requires Level") or 0,
+            not slot and not recipe and any(x.startswith("Use:") for x in lines), number(lines, "Requires Level") or 0,
             (number(lines, "Item Level") or 0) if slot else 0, self.worn(who, slot) if slot else None, tool)
 
-    def family(self, who):
-        """The characters that `who` can send mail to."""
-        row, everyone = self.app.by_name[who], self.app.by_name
-        horde = row["race"] in gearplan.HORDE_RACES
-        return [w for w in self.app.who.visible() if w != who and everyone[w].get("account") == row.get("account")
-                and (everyone[w]["race"] in gearplan.HORDE_RACES) == horde]
+    def to_learn(self, who, name, lines):
+        """Why to keep a recipe: they have its profession and don't know it yet."""
+        needs = next((m[1] for line in lines if (m := re.match(r"Requires ([A-Z][A-Za-z ]+) \(\d+\)$", line))), None)
+        if not needs or needs not in (self.app.prof_rows.get(who) or {}):
+            return ""
+        book = (self.app.recipes.get(who) or {}).get(needs) or {}
+        makes = name.partition(": ")[2].lower()
+        known = any((r.get("name") or "").lower() == makes for r in book.get("recipes") or ())
+        return "" if known else "a recipe for their " + needs
 
     def uses(self, who, family):
         """item -> who wants it and why: quests in the log first, then goals, then professions by skill."""
@@ -73,6 +81,9 @@ class MakeRoom:
         for goal in self.app.panel.goal_list():
             if goal["who"] == who or goal["who"] in family:
                 out[goal["item"]].append(Use(goal["who"], "a goal you pinned"))
+        for item, w in self.app.held.wanted().items():
+            if w in family:
+                out[item].append(Use(w, "better than what they wear"))
         crafts = []
         for w in (who, *family):
             for prof, book in (self.app.recipes.get(w) or {}).items():
@@ -117,7 +128,7 @@ class MakeRoom:
 
     def around(self, who):
         app, bags = self.app, self.app.bags[who]
-        family = self.family(who)
+        family = heldgear.family(self.app, who)
         held, bank = defaultdict(dict), defaultdict(int)
         for row in app.items:
             other, item = row["character"], row.get("id")
@@ -151,6 +162,7 @@ class MakeRoom:
 
     def open(self, who):
         panel = self.app.panel
+        self.app.held.look(self.facts_came)
         text = panel.detail_window(("room", who), "Make room", partial(self.open, who), who=who, follow=self.open)
         if text is None:
             return

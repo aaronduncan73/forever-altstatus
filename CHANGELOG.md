@@ -16,6 +16,19 @@
   before."
 - Smaller windows: the dividers keep their share of the window instead of a fixed distance, so no list is squeezed out of
   sight on a laptop. In a narrow window, Characters leaves out less useful columns before it cuts the alerts short.
+- **Errands**, above the to-do list, plans one trip for everything a character has to train, sell at the auction house or
+  put in the bank. It picks trainers that are close together, and gives the travel time and a map link for each stop.
+- Gear you already have: the to-do list says when something in your characters' bags, banks or mail is better than what
+  one of them wears. Each piece goes to whoever gains most from it, and Make room says to send it there. In Equipment it
+  is the source "Already yours".
+- Upgrades: a recipe no longer counts as the gear it makes, and Equipment now knows the same new dungeon drops as Dungeons,
+  including those well below the character's level.
+- Market: a question mark shows a price that may be far out, because the item was seen on one day only, moved a lot this
+  week, or hasn't been listed lately. Profits at such a price are listed after the sound ones, and the item's details say
+  why. A recipe's price now comes with how many crafts pay it back.
+- Equipment on a laptop: item names are shown in full on two lines, and the character's picture makes way for them when
+  there is no room. The lists keep their width when the details panel opens.
+- The nearest trainer is found for a character who logged out in an inn too.
 - Upgrades that were being looked for when item pictures arrived are no longer lost.
 
 ## 1.83.1

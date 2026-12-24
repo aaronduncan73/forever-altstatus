@@ -4,13 +4,13 @@ from collections.abc import Iterable, Mapping, Sequence
 import datetime as dt
 from typing import NamedTuple
 
-MAIL, BAGS, RANK, GOAL, SPELLS, RESTED = "mail", "bags", "rank", "goal", "spells", "rested"
+MAIL, BAGS, RANK, GOAL, GEAR, SPELLS, RESTED = "mail", "bags", "rank", "goal", "gear", "spells", "rested"
 WEEK = dt.timedelta(days=7)
 FOR_GOOD = "always"
 
 # Mail and bags can cost you something, training makes a character better, rested XP only waits.
-ORDER = MAIL, BAGS, RANK, GOAL, SPELLS, RESTED
-WORTH = {MAIL: 100, BAGS: 40, RANK: 12, GOAL: 12, SPELLS: 10, RESTED: 6}
+ORDER = MAIL, BAGS, RANK, GOAL, GEAR, SPELLS, RESTED
+WORTH = {MAIL: 100, BAGS: 40, RANK: 12, GOAL: 12, GEAR: 11, SPELLS: 10, RESTED: 6}
 
 
 class Task(NamedTuple):

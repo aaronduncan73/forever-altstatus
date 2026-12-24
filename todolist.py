@@ -12,6 +12,7 @@ import widgets
 
 HIDDEN, CLOSED = "todo_hidden", "todo_closed"       # settings
 ABOUT = {todo.MAIL: "mail running out", todo.BAGS: "full bags", todo.SPELLS: "spells to learn",
+         todo.GEAR: "gear they could wear",
          todo.RESTED: "full rested XP"}
 
 
@@ -36,6 +37,8 @@ class TodoList:
         self.title.pack(side="left", padx=(8, 10))
         self.toggle = ttk.Button(head, command=self.fold)
         self.toggle.pack(side="right", padx=(6, 4))
+        self.trip = ttk.Button(head, text="Errands", command=lambda: self.app.routes.errands.open(self.app.who.picked()))
+        self.trip.pack(side="right", padx=(6, 0))
         self.put_away = ttk.Button(head, command=self.hidden_menu)
         self.advice = tk.Text(head, height=1, bg=theme.BG, fg=theme.TEXT, relief="flat", wrap="none", padx=2, pady=2,
                               highlightthickness=0, cursor="arrow", font=theme.font())
@@ -59,7 +62,8 @@ class TodoList:
     def fill(self, names, alerts):
         """`alerts`: character -> their Alerts, as worked out for the table above."""
         self.waiting = []
-        found = [self.task(name, a) for name in names for a in alerts[name]] + self.goals(names)
+        self.app.held.look(self.gear_found)
+        found = [self.task(name, a) for name in names for a in alerts[name]] + self.goals(names) + self.gear(names)
         self.hidden = self.app.settings[HIDDEN] = todo.still_hidden(self.app.settings.get(HIDDEN), dt.date.today())
         away = {(h["char"], h["task"]) for h in self.hidden}
         self.tasks = todo.in_order(t for t in found if (self.app.who.char_key(t.who), t.key) not in away)
@@ -94,6 +98,24 @@ class TodoList:
                 todo.GOAL, who, ("Put on %s: they have it" if has else "Get %s, a goal") % panel.item_name(item),
                 "In their bags, bank or mail" if has else " or ".join(sources[:2]) or "Click for where it comes from",
                 ("item", item), 0 if has else 1, str(item), "gain" if has else "warn"))
+        return out
+
+    def gear_found(self):
+        """What the characters hold was scored, a moment after the list was filled."""
+        self.tab.fill_characters()
+
+    def gear(self, names):
+        """Better gear that is already in somebody's bags, bank or mail."""
+        out, held = [], self.app.held
+        for who in names:
+            rows = held.shared.get(who)
+            if rows:
+                first = "%s, in %s" % (held.name(rows[0]), held.places(rows[0]))
+                more = ", ".join(held.name(r) for r in rows[1:3]) + (" and %d more" % (len(rows) - 3) if rows[3:] else "")
+                out.append(todo.Task(
+                    todo.GEAR, who, "Put on something better you have" if not more else
+                    "Put on %d better things you have" % len(rows), first + ("  ·  " + more if more else ""),
+                    ("call", partial(held.open, who)), -sum(r["gain"] for r in rows), style="gain"))
         return out
 
     def nearest(self, who, service):
@@ -182,6 +204,8 @@ class TodoList:
                    ("Hide %s for %s for a week" % (named(task), task.who), partial(self.hide, task, True))]
         if task.kind != todo.MAIL:              # mail is lost when it runs out, so it always comes back
             entries.append(("Never show %s for %s" % (named(task), task.who), partial(self.hide, task, False)))
+        if task.kind in (todo.RANK, todo.SPELLS, todo.BAGS):
+            entries.insert(1, ("All %s's errands in one trip" % task.who, partial(self.app.routes.errands.open, task.who)))
         return [*entries, None, *self.app.item_links.tabs(task.who)]
 
     def hide(self, task, for_a_week):

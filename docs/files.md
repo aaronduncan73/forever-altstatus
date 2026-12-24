@@ -110,7 +110,10 @@ A module missing from this page fails `tests/test_docs.py`.
 | `tab_characters.py` | The Characters tab. |
 | `alerts.py` | What needs doing for a character. |
 | `todolist.py` | The to-do list for all characters, under the table on the Characters tab. |
+| `errands.py` | Errands: everything a character has to do in town, as one trip. |
 | `tab_equipment.py` | The Equipment tab. |
+| `dollfit.py` | The worn gear on it, fitted to the room there is. |
+| `heldgear.py` | Gear in somebody's bags, bank or mail that would be an upgrade. |
 | `gearresults.py` | The upgrade list on it. |
 | `gearcompare.py` | Comparing two items on it. |
 | `gearsearch.py` | What the two upgrade searches share. |
@@ -222,6 +225,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 
 | File | What it is |
 |---|---|
+| `equipment/held.py` | Gear the characters already hold: who can get each piece, and who gains most. |
 | `equipment/scoring.py` | Equipment defaults, proficiencies and slot-aware scoring. |
 | `equipment/slots.py` | Equipment positions, unknown slots and valid weapon swaps. |
 | `equipment/upgrades.py` | Score an equipment search, given the character's read and scoring policies. |
@@ -230,6 +234,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `facts.py` | What the game never saves: names and orders for the numbers in the saved files. |
 | `journeys/book.py` | The player's hazards and saved journeys as one checked JSON document. |
 | `journeys/edits.py` | Send the last walk of a journey through chosen points, or along the roads. |
+| `journeys/errands.py` | Several errands in one trip: which place to use for each, and in which order. |
 | `journeys/exchange.py` | Hazards and saved journeys as a file for another player, and what importing one would change. |
 | `journeys/hazards.py` | Areas and barriers the player marked on the map, and what they mean for one character. |
 | `journeys/network.py` | Build one journey graph with explicit movement and transport rules. |

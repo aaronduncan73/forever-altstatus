@@ -209,6 +209,18 @@ def loot_planner(sv_dir, completed, lockouts):
 class Planner:
     """Loads the addon data once; then .candidates() and .upgrades() per character."""
 
+    role_weights = None         # the player's own, or the standard ones
+    item_links = None           # {itemID: its link}, for a piece somebody holds with its random bonus
+    journal = None              # dungeon -> [(boss, items)] from the Dungeon Journal, which has Forever's new loot
+    dungeons = ()
+
+    @classmethod
+    def scorer(cls, role_weights, db):
+        """Only .upgrades(), which needs no addon's data."""
+        plan = cls.__new__(cls)
+        plan.role_weights, plan.db = role_weights, db
+        return plan
+
     def __init__(self, sv_dir, completed=None, lockouts=None, *, drops_only=False):
         self.lockouts = lockouts or {}
         self.sv_dir = sv_dir
@@ -240,11 +252,19 @@ class Planner:
         """The item's facts when this class could ever wear it, or None. {} when nothing is
         known yet: the item's own stats decide later."""
         info = self.db.item(item_id) if self.db else None
-        if not self.db or bundled(self.db):          # neither says what kind of item it is
+        if not info or bundled(self.db):             # neither says what kind of item it is
             return info or {}
-        return info if info and info.get("class") in (2, 4) and worth_fetching(cls, level, info) else None
+        return info if info.get("class") in (2, 4) and worth_fetching(cls, level, info) else None
 
-    def _add_drops(self, found, cls, race, level, ahead, lo):
+    def bosses(self, dungeon):
+        """AtlasLoot's bosses with their drops, then the drops that only the Dungeon Journal lists."""
+        listed = {item for boss in dungeon["bosses"] for item in boss["items"]}
+        rates = {boss["name"]: boss["rates"] for boss in dungeon["bosses"]}
+        return [*((b["name"], b["items"], b["rates"]) for b in dungeon["bosses"]), *(
+            (name, [i for i in items if i not in listed], rates.get(name, {}))
+            for name, items in (self.journal or {}).get(dungeon["name"], ()))]
+
+    def _add_drops(self, found, cls, race, level, ahead):
         hi = level + ahead
         # Dungeons whose recommended range touches [level-2, level+ahead]
         horde = race in HORDE_RACES
@@ -254,27 +274,24 @@ class Planner:
             enter, rmin, rmax = d["levels"]
             if enter > level + ahead or rmin > level + ahead or rmax < level - 2:
                 continue
-            for boss in d["bosses"]:
-                for item_id in boss["items"]:
+            for boss, items, rates in self.bosses(d):
+                for item_id in items:
                     info = self._gear(item_id, cls, level)
-                    if info is None:
-                        continue
-                    req = info.get("req_level") or 0
-                    if req > hi or (req and req < lo):
+                    if info is None or (info.get("req_level") or 0) > hi:
                         continue
                     found[item_id].append({
                         "kind": "raid" if d["raid"] else "dungeon",
-                        "name": d["name"], "boss": boss["name"],
+                        "name": d["name"], "boss": boss,
                         "levels": d["levels"], "forever": d["forever"],
-                        "chance": boss["rates"].get(item_id)})
+                        "chance": rates.get(item_id)})
 
-    def candidates(self, who, cls, race, level, ahead=4, behind=6):
+    def candidates(self, who, cls, race, level, ahead=4):
         """{itemID: [source, ...]} for gear this character could get soon.
         Sources are dicts: kind 'quest' or 'dungeon'."""
         found = defaultdict(list)
-        lo, hi = level - behind, level + ahead
+        hi = level + ahead
         horde = race in HORDE_RACES
-        self._add_drops(found, cls, race, level, ahead, lo)
+        self._add_drops(found, cls, race, level, ahead)
         # Quest rewards
         if self._reward_ids is None:
             self._reward_ids = self.db.reward_items()
@@ -284,8 +301,7 @@ class Planner:
             info = self._gear(item_id, cls, level)
             if not info:
                 continue
-            req = info.get("req_level") or 0
-            if req > hi or (req and req < lo):
+            if (info.get("req_level") or 0) > hi:
                 continue
             for quest_id in info["quest_rewards"]:
                 q = self.db.quest(quest_id)
@@ -312,11 +328,12 @@ class Planner:
         """-> (rows, places, current). rows: one per upgrade, best first.
         equipped: {slotID: itemID}; tooltips: {itemID: [lines]};
         itemdb: an ItemDB or None; links: {slotID: worn item link}."""
-        weights = getattr(self, "role_weights", ROLE_WEIGHTS).get(cls, {}).get(role) or scoring.CASTER
+        weights = (ROLE_WEIGHTS if self.role_weights is None else self.role_weights).get(cls, {}).get(role) or scoring.CASTER
         links = links or {}
         parsed = {}
 
         def info_for(item_id, link=None):
+            link = link or (self.item_links or {}).get(item_id)
             key = (item_id, link)
             if key not in parsed:
                 lines = tooltips.get(item_id)

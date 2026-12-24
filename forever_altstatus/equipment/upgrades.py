@@ -12,7 +12,7 @@ def ranked_places(rows):
         if not row["best"]:
             continue
         for source in row["sources"]:
-            if source["kind"] == "worn":
+            if source["kind"] in ("worn", "held"):
                 continue
             key = source["kind"], source["name"]
             place = places.setdefault(key, dict(kind=key[0], name=key[1], detail=source, slots={}))

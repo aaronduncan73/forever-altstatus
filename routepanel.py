@@ -15,6 +15,7 @@ from functools import partial
 from questjourney import Walks
 from stopjourneys import QuestJourneys
 import errlog
+from errands import Errands
 import fastguide
 import questiedb
 from forever_altstatus.professions import training
@@ -29,10 +30,12 @@ class RoutePanel:
     def __init__(self, app, notebook):
         self.app = app
         self.notebook = notebook
+        self.errands = Errands(app)
         self.quest_names = None, Counter()          # quest data -> how many quests have each name
 
     def build(self):
         self._build_links()
+        self.errands.build()
         self._build_publish()
 
     def _build_links(self):

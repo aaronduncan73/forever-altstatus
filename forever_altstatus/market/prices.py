@@ -98,6 +98,29 @@ def price_basis(record, span=7):
             "stale": stale}
 
 
+WILD = 4                    # the dearest day of the week against the cheapest
+
+
+def doubt(record, span=7):
+    """Why the usual price may be far out, as (kind, its lowest and highest cheapest listing), or None:
+    "old" (not listed this week), "once" (seen on one scan day only) or "wild" (it moved a lot)."""
+    days = record.get("days") or []
+    if not days:
+        return None
+    today = record.get("today") or days[-1][0]
+    lows = [d[1] for d in days if (today - d[0]).days < span]
+    if not lows:
+        return "old", days[-1][1], days[-1][1]
+    if len(lows) < 2:
+        return "once", lows[0], lows[0]
+    return ("wild", min(lows), max(lows)) if max(lows) >= WILD * max(1, min(lows)) else None
+
+
+def rank(value, doubtful):
+    """A sort key that puts every gain at a doubtful price after the sound ones, and before the losses."""
+    return value / 1e12 if doubtful and value > 0 else value
+
+
 def usual_price(record, span=7):
     """An item's usual price (see price_basis)."""
     return price_basis(record, span)["price"]

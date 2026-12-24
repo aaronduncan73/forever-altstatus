@@ -107,6 +107,7 @@ class MainWindow:
         help_button.pack(side="right", padx=(0, 10))
 
     def _build_tabs(self):
+        from heldgear import HeldGear
         from navigation import Navigation
         from tab_characters import CharactersTab
         from tab_equipment import EquipmentTab
@@ -127,6 +128,7 @@ class MainWindow:
         self.characters.build()
         self.app.gear_tab = self.equipment = EquipmentTab(self.app, self.notebook)
         self.equipment.build()
+        self.app.held = HeldGear(self.app)
         self.app.panel = self.details = DetailsPanel(self.app, self.notebook)
         self.details.build()
         self.app.routes = self.routeui = RoutePanel(self.app, self.notebook)

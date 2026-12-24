@@ -17,6 +17,15 @@ def slots(bags):
                     yield slot
 
 
+def placed(bags):
+    """(where, slot) for everything one character holds: "bags", "bank" or "mail"."""
+    for where, groups in (("bags", bags.get("bag_slots")), ("bank", bags.get("bank_slots")), ("mail", [bags.get("mail_slots")])):
+        for group in groups or ():
+            for slot in group or ():
+                if slot and slot.get("id"):
+                    yield where, slot
+
+
 def read(sv_dir, ids):
     items = {}
     index = None

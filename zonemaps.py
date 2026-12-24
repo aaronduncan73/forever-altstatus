@@ -255,8 +255,13 @@ class ZoneMaps:
     def journey_start(self, om, row, start):
         start_label = (om.place_name(start) or self.outdoor_name(start)) if start else ""
         if start is None and row.get("zone"):
-            start = om.find(row["zone"])
             start_label = row["zone"]
+            # An inn isn't on any map: the zone around it is near enough to choose a trainer by.
+            for name in (row["zone"], row.get("parent_zone")):
+                start = om.find(name)
+                if start:
+                    start_label = name
+                    break
         return start, start_label
 
     def outdoor_journey(self, om, addons, who, goal, instance, parts, row, origin):

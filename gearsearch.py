@@ -4,12 +4,15 @@ from functools import partial
 from snapshot import worker_view
 import background
 
+import addonsource
 import gearplan
 import wowhead
 
 
 class GearSearch:
     """One scoring request. It works from copies taken on the window's thread and answers in `finish`."""
+
+    journal = None                          # the Dungeon Journal, for the search that lists dungeon drops
 
     def freeze(self, app, source):
         """Take what the thread needs. `source` is the loot reader so far, if any."""
@@ -32,6 +35,8 @@ class GearSearch:
         # Only the request owns the lazy reward index, scoring revision and scratch fields.
         plan = worker_view(source)
         plan.role_weights = self.weights
+        plan.journal = {listed["name"]: [(b["name"], [i["id"] for i in b["loot"]]) for b in rec["bosses"] if not b["hidden"]]
+                        for _name, rec, listed in addonsource.paired(self.journal, plan.dungeons) if listed}
         return plan
 
     def fetch(self, ids, progress=None):

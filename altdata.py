@@ -540,7 +540,7 @@ def collect_bags(sv_dir, label=short, *, observed=None):
         if st is None:
             return None
         return {"id": st.item_id, "count": st.count, "quality": st.quality,
-                "name": st.name, "bound": st.bound}
+                "name": st.name, "bound": st.bound, "link": st.link}
 
     def bag_of(entry, slots, kind):
         item = slot_of(inventory.stack(entry))

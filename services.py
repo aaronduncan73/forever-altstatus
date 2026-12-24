@@ -145,6 +145,20 @@ class Access:
                                   x=x, y=y, source=source, spot=spot, estimate=cost))
         return sorted(found, key=lambda p: (p["estimate"], p["name"], p["spot"]))
 
+    def serving(self, kind):
+        """Everyone who offers this: a class for its trainers, or one of COMMON."""
+        cls = kind if kind not in COMMON else None
+        return self.ranked((None, name, title, travel.zone_at(*spot), spot, "Shortest Path Forever + classic-db")
+                           for name, title, spot, kinds in candidates(self.om.travel, self.side, cls, self.params["level"])
+                           if kind in kinds)
+
+    def seconds(self, start, spots):
+        """{spot: seconds to get there from `start`}, for those that can be reached."""
+        reach = {}
+        travel.plan(self.om, start, start, reach=reach, **self.params)  # pyright: ignore[reportArgumentType]
+        return {spot: min(t + travel.yards(p, spot) * travel.DETOUR / self.speed for p, t in reach[spot[0]])
+                for spot in spots if reach.get(spot[0])}
+
     def visit(self, place):
         spot = place["spot"]
         if spot not in self.trips:

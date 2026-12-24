@@ -18,6 +18,8 @@ class Requests(TestCase):
         tab.app.equipment = {}
         tab.app.loaded = {}
         tab.app.snapshot = Snapshot({})
+        tab.app.dungeons_tab.book.the_journal.return_value = None
+        tab.app.held.reach.return_value = []
         tab.planner = {"obj": None, "results": {}}
         tab.app.gear_tab = tab
         tab.role_for.return_value = "Frost"

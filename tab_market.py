@@ -25,6 +25,8 @@ except ImportError:
     Image = None
 from marketchart import MarketChart
 
+DOUBT = " ?"                # after a price that may be far out: the chart says why
+
 
 class MarketTab(MarketChart):
     """Own the controls and callbacks for one window instance."""
@@ -215,6 +217,7 @@ class MarketTab(MarketChart):
         self.market_tab = self.app.layout.Table("Market", *self.CRAFT_COLUMNS, parent=self.market_split)
         self.market_tab.tree.tag_configure("loss", foreground=theme.BAD)
         self.market_tab.tree.tag_configure("gain", foreground=theme.GOOD)
+        self.market_tab.tree.tag_configure("doubt", foreground=theme.WARN)
         self.market_tab.tree.tag_configure("learnable", font=theme.font(0, False, True))
         self.market_tab.tree.tag_configure("cheap", background=theme.CHEAP_BG)
         self.market_tab.solid_tags.add("cheap")
@@ -568,12 +571,17 @@ class MarketTab(MarketChart):
 
             self._craft_row(row, name)
             shown_rows += 1
-        good = sum(1 for r in rows if economics.profitable(r["profit"]))
+        good = [r for r in rows if economics.profitable(r["profit"])]
+        doubtful = sum(1 for r in good if self.doubt(r["item"]))
         known = sum(1 for r in rows if r["makers"])
         self.market_tab.footer.configure(
             text="%d of %d items with an auction price (%d known, %d could be "
-                 "learned)   ·   %d make a profit" % (
-                     shown_rows, len(rows), known, len(rows) - known, good))
+                 "learned)   ·   %d make a profit%s" % (
+                     shown_rows, len(rows), known, len(rows) - known, len(good),
+                     ", %d of them at a doubtful price (?), listed last" % doubtful if doubtful else ""))
+
+    def doubt(self, item_id):
+        return market_prices.doubt(self.app.market.get(item_id) or {})
 
     @staticmethod
     def _profit_text(profit):
@@ -585,6 +593,8 @@ class MarketTab(MarketChart):
 
     def _craft_tags(self, row, profit):
         tags = ("loss",) if profit is not None and profit < 0 else ("gain",) if profit else ()
+        if tags == ("gain",) and self.doubt(row["item"]):
+            tags = ("doubt",)
         if not row["makers"]:
             tags += ("learnable",)
         if self.under_vendor(row["item"]):
@@ -603,7 +613,8 @@ class MarketTab(MarketChart):
             label += " · " + row["variant"]
         learn = "" if row["makers"] else self.learn_text(row)
         tags = self._craft_tags(row, profit)
-        cells = (label, row["profession"], who_text, learn, altdata.price_text(row["sells"]),
+        doubtful = self.doubt(row["item"])
+        cells = (label, row["profession"], who_text, learn, altdata.price_text(row["sells"]) + DOUBT * bool(doubtful),
                  "?" if row["cost"] is None else altdata.price_text(row["cost"]),
                  self._profit_text(profit),
                  "" if listed is None else format(listed, ","), self.change_text(change))
@@ -616,7 +627,7 @@ class MarketTab(MarketChart):
              "Made by": (not row["makers"], who_text.lower()),
              "How to learn": learn, "Sells for": row["sells"],
              "Reagents": row["cost"] if row["cost"] is not None else 1e12,
-             "Profit": profit if profit is not None else -1e12,
+             "Profit": market_prices.rank(profit, doubtful) if profit is not None else -1e12,
              "Listed": listed or 0, "7-day": change if change is not None else -9},
             tags=tags)
         if picture:
@@ -721,12 +732,12 @@ class MarketTab(MarketChart):
         count_text = "%d" % h["count"] + (" +%d?" % h["unknown"] if h["unknown"]
                                            else "")
         self.market_rows[self.market_tab.add(
-            (h["name"], count_text, who_text, altdata.price_text(each), altdata.price_text(value),
+            (h["name"], count_text, who_text, altdata.price_text(each) + DOUBT * bool(self.doubt(item_id)), altdata.price_text(value),
              altdata.price_text(record["m"]), altdata.price_text(pays) if pays else "",
              "" if listed is None else format(listed, ","),
              self.change_text(change)),
             {"Item": h["name"].lower(), "Count": h["count"],
-             "Held by": who_text.lower(), "Each": each, "Total": value,
+             "Held by": who_text.lower(), "Each": each, "Total": market_prices.rank(value, self.doubt(item_id)),
              "Last scan": record["m"], "Vendor pays": pays or 0,
              "Listed": listed or 0,
              "7-day": change if change is not None else -9},
@@ -795,15 +806,17 @@ class MarketTab(MarketChart):
                 continue
             listed = listed_of(r["item"])
             sold, order = selling(r["item"])
+            doubtful = self.doubt(r["item"])
             self.market_rows[self.market_tab.add(
-                (name, altdata.price_text(r["charges"]), altdata.price_text(r["sells"]), altdata.price_text(r["profit"]),
+                (name, altdata.price_text(r["charges"]), altdata.price_text(r["sells"]) + DOUBT * bool(doubtful),
+                 altdata.price_text(r["profit"]),
                  "%d%%" % round(r["markup"] * 100),
                  "" if listed is None else format(listed, ","), sold, where),
                 {"Item": name.lower(), "Vendor charges": r["charges"],
-                 "Usual price": r["sells"], "Profit each": r["profit"],
+                 "Usual price": r["sells"], "Profit each": market_prices.rank(r["profit"], doubtful),
                  "Markup": r["markup"], "Listed": listed or 0, "Selling?": order,
                  "Where": where.lower()},
-                tags=("gain",) if order >= 2 else ())] = (r["item"], None)
+                tags=("doubt",) if doubtful else ("gain",) if order >= 2 else ())] = (r["item"], None)
         unpriced = 0
         if self.market_unpriced.get():
             db, _zones = self.questie_db()

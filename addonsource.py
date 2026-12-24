@@ -99,6 +99,17 @@ def same_place(a, b):
     return bool(ka and kb) and (ka == kb or ka.startswith(kb) or kb.startswith(ka))
 
 
+def paired(journal, dungeons):
+    """[(name, the Dungeon Journal's record, AtlasLoot's dungeon or None)], each of AtlasLoot's used once."""
+    out, used = [], set()
+    for name in (journal.order if journal else ()):
+        match = next((d for d in dungeons if same_place(d["name"], name) and d["key"] not in used and not d["raid"]), None)
+        if match:
+            used.add(match["key"])
+        out.append((name, journal.dungeons[name], match))
+    return out
+
+
 def picture_slug(name):
     """A file name for an instance's own picture: "Onyxia's Lair" -> "onyxia-s-lair"."""
     return re.sub(r"[^a-z0-9]+", "-", str(name).casefold()).strip("-") or "map"

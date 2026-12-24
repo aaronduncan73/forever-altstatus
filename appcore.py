@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from characterchoice import CharacterChoice
     from commands import Registry
     from detailspanel import DetailsPanel
+    from heldgear import HeldGear
     from helppanel import HelpPanel
     from inventoryfacts import InventoryFacts
     from itemlinks import ItemLinks
@@ -91,6 +92,7 @@ class App:
     routes: RoutePanel
     characters_tab: CharactersTab
     gear_tab: EquipmentTab
+    held: HeldGear
     zones_tab: ZonesTab
     dungeons_tab: DungeonTab
     professions_tab: ProfessionsTab
