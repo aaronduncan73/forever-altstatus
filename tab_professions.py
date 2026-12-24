@@ -15,6 +15,7 @@ from functools import partial
 from tkinter import ttk
 import ownfiles
 import weblinks
+import widgets
 from forever_ui.preferred_crafts import PreferredCrafts
 from sharedstock import SharedStock
 from learnlist import LearnList
@@ -145,6 +146,7 @@ class ProfessionsTab:
         self.find.build(self.recipe_head)
         self.recipe_heading = ttk.Label(self.recipe_head, anchor="w", padding=(4, 8, 4, 2), font=theme.font(1, True))
         self.recipe_heading.pack(side="left", fill="x", expand=True)
+        widgets.on_width(self.recipe_heading, lambda width: self.recipe_heading.configure(wraplength=max(200, width - 12)))
         self.learn.build(self.recipe_box)
         self.recipe_tab = self.app.layout.Table(
             "Recipes", ("Recipe", "Category", "Skill-up", "Can make", "From everyone", "Gathered / crafted (have)",

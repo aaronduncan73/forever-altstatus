@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.85.0
 
 - **Can learn now** on Professions lists the recipes a character has the skill for and doesn't know yet, with the nearest
   trainer or vendor, the auction price, or what drops it. It says so when one of your characters already holds the recipe.
