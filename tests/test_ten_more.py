@@ -198,6 +198,9 @@ class InTheWindow(unittest.TestCase):
                 shown.reset_mock()
                 news.first_time()
                 shown.assert_not_called()
+            with patch("folders.PROGRAM", "nowhere"), patch("errlog.note") as noted:
+                self.assertEqual(news.read(), [])
+                noted.assert_not_called()
             news.open()
             self.assertIn("What's new", page())
 

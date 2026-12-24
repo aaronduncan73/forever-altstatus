@@ -58,9 +58,12 @@ def install(root, build):
         app = root / "Library/Application Support/Forever Alt Status"
         app.mkdir(parents=True)
         programs = bundle / "Contents/MacOS"
+        if not (bundle / "Contents/Resources/CHANGELOG.md").is_file():
+            raise RuntimeError("Help > What's new has no change notes")
         return app, programs / "altstatus-cmdline", programs / "Forever Alt Status", {"HOME": str(root)}
     app = root / "app"
     shutil.copytree(build / "_internal", app / "_internal")
+    shutil.copy2("CHANGELOG.md", app)               # the release puts it beside the program
     return app, shutil.copy2(build / "altstatus-cmdline.exe", app), shutil.copy2(build / "Forever Alt Status.exe", app), {}
 
 

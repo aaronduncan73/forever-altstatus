@@ -59,6 +59,8 @@ class WhatsNew:
         try:
             with open(os.path.join(folders.PROGRAM, "CHANGELOG.md"), encoding="utf-8") as notes:
                 return sections(notes.read())
+        except FileNotFoundError:               # only the program files were copied: the page says so
+            return []
         except (OSError, UnicodeDecodeError):
             errlog.note()
             return []
