@@ -1,6 +1,8 @@
 """The worn gear beside the character's picture: names in full, in whatever room there is."""
 import tkinter as tk
 
+import widgets
+
 NAME_ROOM = 118             # the narrowest a name column may be, in 96 dpi pixels, before the picture gives way
 AROUND = 24                 # beside each weapon under the picture
 
@@ -12,7 +14,7 @@ class DollFit:
         self.grid, self.px = grid, px
         self.names, self.weapons, self.boxes = [], [], []
         self.picture, self.picture_room, self.natural = None, 0, 0
-        grid.bind("<Configure>", lambda event: self.fit(event.width), add="+")
+        widgets.on_width(grid, self.fit)
 
     def clear(self):
         self.names, self.weapons, self.boxes = [], [], []

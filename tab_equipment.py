@@ -83,7 +83,7 @@ class EquipmentTab(GearComparison, GearResults):
 
         self.app.layout.remember_split("equipment", self.equip_split, self.place_divider)
         self.squeezed = None                    # where the divider was before the details panel took its room
-        self.equip_split.bind("<Configure>", lambda _e: self.app.callbacks.after_idle(self.share_room), add="+")
+        widgets.on_width(self.equip_split, lambda _w: self.app.callbacks.after_idle(self.share_room))
         # Once the saved divider is back in its place.
         self.equip_split.bind("<Map>", lambda _e: self.app.callbacks.after(150, self.make_room), add="+")
 
@@ -183,15 +183,15 @@ class EquipmentTab(GearComparison, GearResults):
                             (62, 120, 34, 46, 56, 130, 90), {"Req", "Gain", "2nd role"},
                             parent=self.upgrade_split,
                             stretch=("Upgrade", "Source", "Replaces"))
-        self._upgrade_table.tree.bind("<Configure>", lambda _e: self.layout_upgrade_columns(
-            self.slot_var.get() != "All slots"), add="+")
+        widgets.on_width(self._upgrade_table.tree, lambda _w: self.layout_upgrade_columns(
+            self.slot_var.get() != "All slots"))
         self._upgrade_table.minimums(Req="60", Gain="+123.4")
         self.places_tab = self.app.layout.Table("Where to go", ("Where to go", "Type", "Levels", "Upgrades",
                                            "Total gain"),
                            (160, 60, 75, 62, 70), {"Upgrades", "Total gain"},
                            parent=self.upgrade_split)
         self.places_tab.full_names(self.app.tooltip)
-        self.places_tab.tree.bind("<Configure>", self.fit_places, add="+")
+        widgets.on_width(self.places_tab.tree, self.fit_places)
         self.upgrade_split.add(self._upgrade_table.frame, weight=3)
         self.upgrade_split.add(self.places_tab.frame, weight=2)
         # Pick a place and this says why it's worth going: each upgrade there,
@@ -683,9 +683,9 @@ class EquipmentTab(GearComparison, GearResults):
         self.fitted.natural = self.doll.winfo_reqwidth()        # with every name on one line
         self.fitted.fit(self.grid.winfo_width())
 
-    def fit_places(self, event):
+    def fit_places(self, width):
         """A narrow list drops the kind of place, so that the names and the gain can be read."""
-        shown = [c for c in self.places_tab.columns if c != "Type" or event.width >= self.app.layout.px(520)]
+        shown = [c for c in self.places_tab.columns if c != "Type" or width >= self.app.layout.px(520)]
         if list(self.places_tab.tree.cget("displaycolumns")) != shown:
             self.places_tab.tree.configure(displaycolumns=shown)
 

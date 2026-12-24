@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 from dollfit import DollFit
 from tests import realistic
+import widgets
 
 
 class Fit(unittest.TestCase):
@@ -54,6 +55,16 @@ class Fit(unittest.TestCase):
                 sizes["at"] = 500                       # moved by hand
                 gear.share_room()
                 self.assertEqual(sizes["at"], 500)
+
+    def test_a_handler_is_only_called_for_a_new_width(self):
+        # Its own changes to the widget came back as events, and on Windows and the Mac they never ended.
+        with realistic.window(self) as ui:
+            frame, seen = tk.Frame(ui.app.root), []
+            widgets.on_width(frame, seen.append)
+            for width, height in ((200, 50), (200, 60), (200, 70), (300, 70)):
+                frame.place(x=0, y=0, width=width, height=height)
+                ui.app.root.update()
+            self.assertEqual(seen, [200, 300])
 
 
 if __name__ == "__main__":

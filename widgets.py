@@ -8,6 +8,17 @@ import macos
 import theme
 
 
+def on_width(widget, handler):
+    """handler(width) when the width really changed. What it changes in the widget can't call it again for ever."""
+    last = {"width": widget.winfo_width()}
+
+    def changed(event):
+        if event.width != last["width"]:
+            last["width"] = event.width
+            handler(event.width)
+    widget.bind("<Configure>", changed, add="+")
+
+
 def wrap_controls(bar, *groups):
     """Wrap left-packed controls at group boundaries, keeping labels with their inputs."""
     controls = bar.pack_slaves()
