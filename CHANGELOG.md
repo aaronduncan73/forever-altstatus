@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.84.0
 
 - One to-do list for all your characters, below the table on Characters. The most pressing comes first: mail running out,
   full bags, ranks to learn, items you pinned as a goal, spells to train, then full rested XP. Each line says who, what
