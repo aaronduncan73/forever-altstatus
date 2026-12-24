@@ -272,6 +272,7 @@ class MainWindow:
         self.refresh()
         self.app.characters_tab.refresh_notice()
         self.app.characters_tab.check_required()
+        self.app.whats_new.first_time()
         self.describe_load("Read the saved files.")
         self.app.callbacks.after(500, self.app.downloads.fetch_missing_names)
         self.app.callbacks.after(4000, self.watch_files, name="watch")

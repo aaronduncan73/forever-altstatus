@@ -404,6 +404,8 @@ class ZonesTab(ZoneMaps, MapRules):
                          command=lambda: self.app.routes.open_levelling(who), state="disabled" if reason else "normal")
         menu.add_command(label="Checking upgrades..." if self.checking else "Check upgrades",
                          command=self.check_zone_upgrades, state="disabled" if self.checking or not who else "normal")
+        menu.add_command(label="Flight points to pick up", command=lambda: self.app.characters_tab.flights.open(who),
+                         state="normal" if who else "disabled")
         menu.add_separator()
         menu.add_cascade(label="Show quests up to", menu=self.above_menu)
         menu.add_checkbutton(label="Show easy zones", variable=self.easy_var, command=self.show_easy)

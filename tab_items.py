@@ -7,7 +7,30 @@ import tkinter as tk
 from altdata import BUCKETS
 from forever_altstatus.saved.mail import MAIL_WARN_DAYS
 from collections import defaultdict
+from forever_altstatus.spread import freed
 from tkinter import ttk
+import roomui
+
+EVERYONE = "Everyone"
+
+
+def grouped(picked):
+    """One row for each item, with who has how many, the most valuable first. "rows" are the stacks it is made of."""
+    groups = {}
+    for r in picked:
+        g = groups.setdefault(r.get("id") or r["item"], {
+            "item": r["item"], "id": r.get("id"), "unit": r["unit"], "count": 0, "value": None, "who": defaultdict(int),
+            "where": set(), "left": None, "rows": []})
+        g["count"] += r["count"]
+        if r["value"] is not None:
+            g["value"] = (g["value"] or 0) + r["value"]
+            g["unit"] = r["unit"]
+        g["who"][r["character"]] += r["count"]
+        g["where"].add(r["where"])
+        g["rows"].append(r)
+        if r["left"] is not None:
+            g["left"] = r["left"] if g["left"] is None else min(g["left"], r["left"])
+    return sorted(groups.values(), key=lambda g: (-(g["value"] or 0), g["item"].lower()))
 
 
 class ItemsTab:
@@ -45,15 +68,16 @@ class ItemsTab:
     def _build_controls(self):
         # ---- Items ------------------------------------------------------------
         self.items_tab = self.app.layout.Table("Items", ("Item", "Character", "Where", "Count", "Each", "Value",
-                                    "Last seen", "Days left"),
-                          (270, 120, 70, 70, 110, 110, 118, 80), {"Count", "Each", "Value", "Last seen", "Days left"})
+                                    "Last seen", "Days left", "Frees"),
+                          (270, 120, 70, 70, 110, 110, 118, 80, 60), {"Count", "Each", "Value", "Last seen", "Days left", "Frees"})
         self.items_tab.full_names(self.app.tooltip)
         self.items_tab.tree.tag_configure("expiring", foreground=theme.BAD)
         self.app.help.add(self.items_tab.frame, None,
                  "Every stack in bags, bank and mail (bank only where that character has "
                  "opened it), from Altoholic or Syndicator, valued at the last known Auctionator "
                  "buyout. Type in Find to filter by name, pick Bags, Bank or Mail to see one "
-                 "place, and tick Group by item for one row per item with totals. Days left "
+                 "place, and tick Group by item for one row per item with totals. Spread out has "
+                 "only what is kept in several places, and how many slots one place would free. Days left "
                  "is how long mail has before it runs out (from DataStore_Mails, counted from "
                  "when the mailbox was last opened); under %d days it shows red. Right-click "
                  "a row to copy it or open the item." % MAIL_WARN_DAYS)
@@ -69,9 +93,16 @@ class ItemsTab:
         self.where_box = ttk.Combobox(search, textvariable=self.where_var, state="readonly", width=11,
                                  values=("Everywhere", "Bags", "Bank", "Mail"))
         self.where_box.pack(side="left")
+        ttk.Label(search, text="Whose:", padding=(12, 6, 4, 6)).pack(side="left")
+        self.whose_var = tk.StringVar(value=EVERYONE)
+        self.whose_box = ttk.Combobox(search, textvariable=self.whose_var, state="readonly", width=13)
+        self.whose_box.pack(side="left")
         self.group_var = tk.BooleanVar(value=False)
+        self.spread_var = tk.BooleanVar(value=False)
         ttk.Checkbutton(search, text="Group by item", variable=self.group_var,
                         command=lambda: self.fill_items()).pack(side="left", padx=(14, 0))
+        self.spread_box = ttk.Checkbutton(search, text="Spread out", variable=self.spread_var, command=self.fill_items)
+        self.spread_box.pack(side="left", padx=(14, 0))
 
         price_footer = ttk.Frame(self.items_tab.frame)
         price_footer.pack(side="bottom", fill="x", before=self.items_tab.body)
@@ -84,7 +115,8 @@ class ItemsTab:
         self.query.trace_add("write", self.fill_items)
 
     def _build_publish(self):
-        self.where_box.bind("<<ComboboxSelected>>", self.fill_items)
+        for box in (self.where_box, self.whose_box):
+            box.bind("<<ComboboxSelected>>", self.fill_items)
 
         self.app.commands.add("find", "Find items", self.find_items, shortcut="Ctrl+F",
                      keys=("<Control-f>", "<Control-F>"))
@@ -114,84 +146,85 @@ class ItemsTab:
                               "a recorded price are excluded from the subtotal.\n\n", ""),
                              ("Open download page", "link", ("url", capabilities.PAGES["Auctionator"]))])
 
-    def fill_items(self, *_):
-        def seen(i):
-            days = (self.app.market.get(i) or {}).get("days")
-            return days[-1][0].isoformat() if days else "-"
+    # ---- The list -----------------------------------------------------------------------
+    def seen(self, item):
+        """The day of its last auction listing, or None."""
+        days = (self.app.market.get(item) or {}).get("days")
+        return days[-1][0] if days else None
 
+    def picked(self, needle):
+        """The stacks that match the controls, each with the days left on mail."""
+        place, person = self.where_var.get().lower(), self.whose()
+        allowed = {person} if person else set(self.app.who.visible())
+        for row in self.app.items:
+            if (row["character"] in allowed and (place not in BUCKETS or row["where"] == place)
+                    and (not needle or needle in row["item"].lower())):
+                yield dict(row, left=self.mail_days(row["character"], row.get("id")) if row["where"] == "mail" else None)
+
+    def whose(self):
+        """The character chosen in the list, or None for everyone. One who is no longer shown counts as everyone."""
+        who = self.whose_var.get()
+        return who if who in self.app.who.visible() else None
+
+    def fill_items(self, *_):
         needle = self.query.get().strip().lower()
-        place = self.where_var.get().lower()
-        allowed = set(self.app.who.visible())
+        self.whose_box.configure(values=(EVERYONE, *self.app.who.visible()))
+        if not self.whose():
+            self.whose_var.set(EVERYONE)
         self.items_tab.clear()
         self.item_rows.clear()
-        picked = []
-        for row in self.app.items:
-            if row["character"] not in allowed:
-                continue
-            if place in BUCKETS and row["where"] != place:
-                continue
-            if needle and needle not in row["item"].lower():
-                continue
-            left = self.mail_days(row["character"], row.get("id")) if row["where"] == "mail" \
-                else None
-            picked.append(dict(row, left=left))
+        picked = list(self.picked(needle))
+        spread = self.spread_var.get()
+        if spread or self.group_var.get():
+            rows = grouped(picked)
+            for row in rows:
+                row["frees"] = freed(row["rows"], self.stack_of(row["id"])) if spread else 0
+            rows = [row for row in rows if row["frees"] or not spread]
+            counted = "%d items in %d stacks" % (len(rows), sum(len(row["rows"]) for row in rows))
+            if spread:
+                counted += "   ·   one place for each would free %d slots" % sum(row["frees"] for row in rows)
+        else:
+            rows = sorted(({**row, "who": {row["character"]: row["count"]}, "where": {row["where"]}, "frees": 0} for row in picked),
+                          key=lambda r: (-(r["value"] or 0), r["item"].lower()))
+            counted = "%d of %d stacks" % (len(picked), len(self.app.items))
+        if needle:
+            counted += " matching '%s'" % needle
+        for row in rows:
+            self.add_row(row)
+        self.items_tab.hide_columns(*(() if spread else ("Frees",)))
+        self.show_totals(picked if not spread else [r for row in rows for r in row["rows"]], counted)
+        self.items_tab.resort()
+
+    def add_row(self, row):
+        people = sorted(row["who"].items(), key=lambda kv: -kv[1])
+        who = people[0][0] if len(people) == 1 else ", ".join("%s %d" % pair for pair in people)
+        where = ", ".join(b for b in BUCKETS if b in row["where"])
+        left, seen = row["left"], self.seen(row.get("id"))
+        iid = self.items_tab.add(
+            (row["item"], who, where, row["count"], altdata.price_text(row["unit"]), altdata.price_text(row["value"]),
+             altdata.day_words(seen), self.days_text(left), row["frees"] or ""),
+            {"Item": row["item"].lower(), "Character": (-len(people), who.lower()), "Where": where, "Count": row["count"],
+             "Each": row["unit"], "Last seen": seen.isoformat() if seen else "-", "Value": row["value"],
+             "Days left": 999 if left is None else left, "Frees": row["frees"]},
+            tags=("expiring",) if left is not None and left < MAIL_WARN_DAYS else ())
+        self.item_rows[iid] = row.get("id")
+
+    def stack_of(self, item):
+        """How many fit in one slot, from its saved tooltip."""
+        return roomui.number((self.app.gear_tab.art["cache"].get(str(item)) or {}).get("lines") or (), "Max Stack")
+
+    def show_totals(self, picked, counted):
+        """The line below the list."""
         if self.app.market is not self.scan_cache.get("source"):
             self.scan_cache.update(source=self.app.market, date=max(
                 (r["today"] for r in self.app.market.values() if r.get("today")), default=None))
-
-        if self.group_var.get():
-            groups = {}
-            for r in picked:
-                g = groups.setdefault(r.get("id") or r["item"], {
-                    "item": r["item"], "id": r.get("id"), "unit": r["unit"], "count": 0,
-                    "value": None, "who": defaultdict(int), "where": set(), "left": None})
-                g["count"] += r["count"]
-                if r["value"] is not None:
-                    g["value"] = (g["value"] or 0) + r["value"]
-                    g["unit"] = r["unit"]
-                g["who"][r["character"]] += r["count"]
-                g["where"].add(r["where"])
-                if r["left"] is not None:
-                    g["left"] = r["left"] if g["left"] is None else min(g["left"], r["left"])
-            rows = sorted(groups.values(), key=lambda g: (-(g["value"] or 0), g["item"].lower()))
-            for g in rows:
-                people = sorted(g["who"].items(), key=lambda kv: -kv[1])
-                who_text = people[0][0] if len(people) == 1 else \
-                    ", ".join("%s %d" % kv for kv in people)
-                where = ", ".join(b for b in BUCKETS if b in g["where"])
-                self.item_rows[self.items_tab.add(
-                    (g["item"], who_text, where, g["count"], altdata.price_text(g["unit"]),
-                     altdata.price_text(g["value"]), seen(g.get("id")), self.days_text(g["left"])),
-                    {"Item": g["item"].lower(), "Character": (-len(people), who_text.lower()),
-                     "Where": where, "Count": g["count"], "Each": g["unit"], "Last seen": seen(g.get("id")),
-                     "Value": g["value"], "Days left": 999 if g["left"] is None else g["left"]},
-                    tags=("expiring",) if g["left"] is not None and g["left"] < MAIL_WARN_DAYS
-                    else ())] = g["id"]
-            counted = "%d items in %d stacks" % (len(rows), len(picked))
-        else:
-            for row in sorted(picked, key=lambda r: (-(r["value"] or 0), r["item"].lower())):
-                left = row["left"]
-                self.item_rows[self.items_tab.add(
-                    (row["item"], row["character"], row["where"], row["count"],
-                     altdata.price_text(row["unit"]), altdata.price_text(row["value"]), seen(row.get("id")), self.days_text(left)),
-                    {"Item": row["item"].lower(), "Character": row["character"].lower(),
-                     "Where": row["where"], "Count": row["count"],
-                     "Each": row["unit"], "Last seen": seen(row.get("id")), "Value": row["value"],
-                     "Days left": 999 if left is None else left},
-                    tags=("expiring",) if left is not None and left < MAIL_WARN_DAYS
-                    else ())] = row.get("id")
-            counted = "%d of %d stacks" % (len(picked), len(self.app.items))
         older = sorted({r["character"] for r in picked if "Altoholic" in r.get("source", "")})
         if older:
-            names = ", ".join(older[:4]) + (" and %d more" % (len(older) - 4)
-                                            if len(older) > 4 else "")
-            older = "   ·   Altoholic's copy for %s (Help > Setup check)" % names
+            counted += "   ·   Altoholic's copy for %s (Help > Setup check)" % (
+                ", ".join(older[:4]) + (" and %d more" % (len(older) - 4) if len(older) > 4 else ""))
         scan = self.scan_cache["date"]
-        stamp = " · Newest scan " + scan.isoformat() if scan else ""
-        self.items_tab.footer.configure(
-            text=altdata.coverage(picked) + stamp + "\n" + counted +
-            (" matching '%s'" % needle if needle else "") + (older or ""))
-        self.items_tab.resort()
+        stamp = " · Newest scan " + altdata.day_words(scan) if scan else ""
+        self.items_tab.footer.configure(text=altdata.coverage(picked) + stamp + "\n" + counted)
 
     def find_items(self, _event=None):
         self.notebook.select(self.items_tab.frame)

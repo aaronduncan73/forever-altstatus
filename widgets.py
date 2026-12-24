@@ -75,7 +75,7 @@ class UpdateBar(ttk.Frame):
     """One toolbar neighbour. Each update owns only its slot. The most important notice takes
     one row, and a link opens the others and their longer explanations."""
 
-    DAMAGED, APP, ADDON, REQUIRED = range(4)        # most important first
+    DAMAGED, APP, ADDON, REQUIRED, NEWS = range(5)  # most important first
 
     def __init__(self, root, toolbar):
         super().__init__(root)

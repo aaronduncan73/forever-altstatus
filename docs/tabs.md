@@ -38,6 +38,16 @@ only keeps a bank. **Hidden** brings it back. Mail can only be hidden for a week
 
 Training lines say what it costs, how much the character is short, and who could send the rest.
 
+**Send** lines are for what one character could mail another: items missing from a quest in the log, when somebody can
+spare all that is missing, and recipes that another character has the skill for. A sender keeps what their own quests need.
+Click the line for the list and where each thing is.
+
+**Buy** lines come up when a character runs short: reagents for the spells they know, ammunition for a hunter's weapon, and
+the tool for mining, skinning or blacksmithing. The line names the nearest vendor, or says that it waits in the bank or mail.
+
+**Flight points to pick up**, on a character's page, lists the ones they haven't learned, with the travel time and a map.
+Those in zones with quests for them come first. It needs the companion addon and one look at a flight master's map.
+
 **Next levels**, on a character's page, lists what the next ten levels bring: spells to train and their cost, dungeons,
 profession ranks, and better gear they have, can make or can get from a quest but can't wear yet. The gear comes from
 **Find upgrades**, so it reaches as far as **Levels ahead** there.
@@ -71,6 +81,8 @@ orders its remaining stops, hand-in included, and lets you reorder or leave out 
 A paper doll for any character, with the character's picture from Blizzard's armory in the middle (click it
 for their armory page; the armory only lists characters from level 10). Click a worn item for its details: its
 stats, the random bonus it rolled ("of the Monkey"), its enchant, and the best upgrades found for that slot.
+
+Below a weapon is their skill with it, in yellow when it is more than 25 points behind the most it can be.
 
 **Find upgrades** lists quest rewards, dungeon drops and craftable items near the character's level that beat
 what they're wearing, grouped by zone or dungeon. Pick the character's role in the box beside it, and a second
@@ -195,14 +207,23 @@ more; what to **send** to a character whose quest or profession uses it, or who 
 the bank** while there is space; and what to **keep**, such as quest items, tools and materials kept for a plan. Each
 line gives its reason. It is advice only, and says so when it doesn't know enough about an item.
 
+**Bigger bags** shows, for everyone, the slots better bags would add. It counts bags you have already, bags one of your
+characters can make from everyone's materials, and the cheapest at the last auction scan that they can pay for. Each line is
+a choice of its own. It knows the size of a bag that somebody wears or whose details have been saved.
+
 Search by item or sender. **Highlight** fades other slots. A gold corner means soulbound. **Sort by quality
 and name** applies to all three panels. Click an item for its details or right-click for Wowhead.
 
 ## Items
 
 Search every bag, bank and mailbox at once. Pick Bags, Bank or Mail to see one place, tick **Group by item**
-for one row per item with totals across characters, and see how many days each piece of mail has left (red
+for one row per item with totals across characters, choose a name under **Whose**, and see how many days each piece of mail has left (red
 under 3).
+
+**Spread out** lists only what is kept in several places, with the bag and bank slots that one place for it would free.
+
+An item's page can watch its price. Say what you would buy it for, or sell it for, and the to-do list tells you when it was
+listed at that price in a scan of the last week. A price to sell at only counts while the character has some.
 
 ## Market
 
@@ -277,6 +298,8 @@ Press **? Help** beside Refresh, or F1, for help with the page you're on. It say
 lists a few things to do there. Press one and it opens, or a gold outline shows you the control to use. The
 help changes as you move between tabs and pages. **More about this tab** has the full description. Press F1
 again or Escape to close it.
+
+**Help > What's new** has the change notes. The first time the program opens after an update, a line at the top offers them.
 
 **What's this?** (Shift+F1, or in the **Help** menu) turns the pointer into a question. Click a button, a
 list, a column heading or a symbol, and a card says what it is without pressing it. Escape stops. Each tab

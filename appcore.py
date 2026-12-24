@@ -40,6 +40,7 @@ if TYPE_CHECKING:
     from tab_professions import ProfessionsTab
     from tab_reputation import ReputationTab
     from tab_zones import ZonesTab
+    from whatsnew import WhatsNew
     from tablinks import TabLinks
     from tabnotes import TabNotes
     from widgets import MenuBar, Tooltip, UpdateBar
@@ -93,6 +94,7 @@ class App:
     characters_tab: CharactersTab
     gear_tab: EquipmentTab
     held: HeldGear
+    whats_new: WhatsNew
     zones_tab: ZonesTab
     dungeons_tab: DungeonTab
     professions_tab: ProfessionsTab

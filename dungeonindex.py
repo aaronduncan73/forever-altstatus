@@ -4,11 +4,18 @@ import instanceref
 import addonsource
 import theme
 import tkinter as tk
+import widgets
 
 import gearplan
 
 
 from tkinter import ttk
+
+
+def wing(name):
+    """"SM: Library" for "Scarlet Monastery: Library"."""
+    place, colon, part = name.partition(": ")
+    return "".join(word[0] for word in place.split()) + colon + part if colon else name
 
 
 class DungeonIndex:
@@ -42,6 +49,7 @@ class DungeonIndex:
         self.dungeon_tab.full_names(self.app.tooltip)
         self.dungeon_tab.minimums(Fit="99 can enter", Advice="Quest instead")
         self.dungeon_tab.frame.pack(fill="both", expand=True)
+        widgets.on_width(self.dungeon_tab.tree, lambda _width: self.app.callbacks.after_idle(self.fit_names))
         self.connect()
 
     def connect(self):
@@ -55,6 +63,15 @@ class DungeonIndex:
         # Mouse, keyboard and programmatic selection share one path. Unlike a
         # detail link, picking an instance must not clear the drawer history.
         self.dungeon_tab.tree.bind("<<TreeviewSelect>>", self.dungeon_picked)
+
+    def fit_names(self):
+        """In a narrow list the wings of one place keep the end of their name, which tells them apart."""
+        tree = self.dungeon_tab.tree
+        room = tree.column("Dungeon", "width") - 8
+        for iid, entry in self.dungeon_rows.items():
+            name = entry["name"]
+            if tree.exists(iid):
+                tree.set(iid, "Dungeon", name if self.app.layout.measure(name) <= room else wing(name))
 
     def build_heading(self, parent):
         """What is picked, and its levels against everyone's."""
@@ -388,4 +405,5 @@ class DungeonIndex:
             if e["name"] == (requested or self.tab.dungeon_state["picked"]):
                 pick_iid = iid
             shown_rows += 1
+        self.fit_names()
         return shown_rows, pick_iid

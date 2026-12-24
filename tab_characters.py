@@ -18,6 +18,7 @@ from alerts import STALE_SECONDS, Actions, AlertCells, AlertLinks, Known, char_a
 import companionnotice
 from forever_altstatus import todo
 from comingup import ComingUp
+from flightgaps import FlightGaps
 from progressui import ProgressBook
 from todolist import TodoList
 import widgets
@@ -68,7 +69,7 @@ class CharactersTab:
         self.notebook = notebook
         self.todo = TodoList(self)
         self.progress = ProgressBook(app)
-        self.coming_up = ComingUp(app)
+        self.coming_up, self.flights = ComingUp(app), FlightGaps(app)
         self.fitted = None              # the width the columns were last chosen for
 
     def bind_navigation(self, nav):
@@ -190,7 +191,8 @@ class CharactersTab:
         self.alert_text.tag_configure("who", font=theme.font(-1, True))
         self.alert_links = AlertLinks(self.alert_text)
 
-        self.alert_text.bind("<Configure>", self.fit_alerts)
+        for event in ("<Configure>", "<Map>"):          # the first width comes before it can be measured
+            self.alert_text.bind(event, self.fit_alerts)
         self.chars_tab.tree.bind("<<TreeviewSelect>>", self.fill_alerts, add="+")
         self.chars_tab.tree.bind("<Configure>", self.width_changed, add="+")
 
@@ -245,8 +247,9 @@ class CharactersTab:
     def fit_alerts(self, _event=None):
         # One character can have several lines of wrapped alerts.
         if self.alert_text.winfo_ismapped():
-            rows = self.alert_text.count("1.0", "end", "displaylines")
-            height = max(1, min(6, rows[0] if rows else 1))
+            # "update" waits for the wrapping. The answer is a number or a tuple, depending on the version of Python.
+            rows = self.alert_text.count("1.0", "end", "update", "displaylines") or 1
+            height = max(1, min(6, rows[0] if isinstance(rows, tuple) else rows))
             if height != int(self.alert_text.cget("height")):
                 self.alert_text.configure(height=height)
 
@@ -459,7 +462,8 @@ class CharactersTab:
         parts.append(("\n", ""))
         parts.append(("Spells to train", "link", ("call", lambda: self.app.panel.open_training(name))))
         parts.append(("   ·   " + voidquest.CREDIT + "\n", "dim"))
-        parts.append(("Nearest services\n", "link", ("call", lambda: self.app.panel.open_services(name))))
+        parts += [("Nearest services", "link", ("call", lambda: self.app.panel.open_services(name))), ("   ·   ", "dim"),
+                  ("Flight points to pick up", "link", ("call", partial(self.flights.open, name))), ("\n", "")]
         alerts = self.alerts_for(name)
         if alerts:
             parts.append(("\nAlerts\n", "sub"))

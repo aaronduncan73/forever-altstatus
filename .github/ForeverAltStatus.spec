@@ -37,6 +37,7 @@ if MAC:
 def analyse(script):
     # Windows keeps data and addon beside the .exe. A Mac app has to carry them inside.
     packed = [(os.path.join(ROOT, name), name) for name in ("data", "addon")] if MAC else []
+    packed += [(os.path.join(ROOT, "CHANGELOG.md"), ".")] * MAC     # Help > What's new
     return Analysis([os.path.join(ROOT, script)], pathex=[ROOT], datas=packed,
                     hiddenimports=HIDDEN + ["certifi"] * MAC)
 

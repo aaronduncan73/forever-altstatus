@@ -1,4 +1,5 @@
 """The Bags & Mail tab."""
+from biggerbags import BiggerBags
 import errlog
 import inventoryfacts
 import macos
@@ -32,6 +33,7 @@ class BagsTab:
         self.app = app
         self.notebook = notebook
         self.room = MakeRoom(self)
+        self.bigger = BiggerBags(app)
 
     def refresh_icons(self, arrivals):
         for item in arrivals:
@@ -103,6 +105,7 @@ class BagsTab:
         self.inv_title.pack(side="left")
         ttk.Button(self.inv_top, text="Make room", command=lambda: self.make_room(self.bag_state["who"])).pack(
             side="left", padx=(12, 4))
+        ttk.Button(self.inv_top, text="Bigger bags", command=self.bigger.open).pack(side="left", padx=4)
         self.bag_query = tk.StringVar()
         self.bag_search = tk.Entry(self.inv_top, textvariable=self.bag_query, width=8, bg=theme.PANEL,
                               fg=theme.TEXT, insertbackground=theme.TEXT, relief="flat")

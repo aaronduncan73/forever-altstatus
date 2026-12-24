@@ -82,6 +82,12 @@ def teaches(lines):
     return any(line.strip().startswith("Use: Teaches you") for line in lines)
 
 
+def described(item, cache, itemdb=None):
+    """What an item is, from its saved tooltip or else the item database. Empty when neither has it."""
+    lines = ((cache or {}).get(str(item)) or {}).get("lines")
+    return parse_tooltip(lines) if lines else (itemdb.info(item) if itemdb else None) or {}
+
+
 def parse_tooltip(lines):
     """Wowhead tooltip lines -> {slot, type, stats{}, dps, classes, req, random, special}."""
     out = {"slot": None, "type": None, "stats": defaultdict(float), "dps": 0.0,

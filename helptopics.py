@@ -137,13 +137,15 @@ TOPICS = {
             ("Search their bags", "show", "bags.bag_search", "By item, or by who sent the mail."),
             ("Make room in full bags", "do", "make-room", "What to sell, send, bank or keep, and why."),
             ("Find things you can destroy", "show", "bags.bag_filter_box", "Choose Safe to destroy only."),
-            ("Search every character at once", "do", "find", "Opens the Items tab.")))},
+            ("See who could have bigger bags", "do", "bigger-bags", "The slots each would gain, and the cheapest way.")))},
     "Items": {"": Topic(
         "Every item on every character, with what it is worth.", (
             ("Find an item", "show", "items.box", "Type part of its name."),
             ("Show only bags, bank or mail", "show", "items.where_box", "Mail also shows the days left."),
+            ("Show one character's things", "show", "items.whose_box", "Or leave it on Everyone."),
+            ("See what is kept in several places", "show", "items.spread_box", "Tick Spread out for the slots one place would free."),
             ("Look at an item", "show", "items.items_tab.tree",
-             "Click a row for its details. Right-click to see it in the Market or in their bags."),
+             "Click a row for its details, and to watch for a price. Right-click to see it in the Market or in their bags."),
             ("See what would sell", "view", "Selling", "Opens the Market tab.")))},
     "Market": {
         "Crafting profit": Topic(

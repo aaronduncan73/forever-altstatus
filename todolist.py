@@ -7,8 +7,11 @@ from tkinter import ttk
 from alerts import AlertLinks
 from forever_altstatus import todo
 from forever_altstatus.professions.training import NEXT_RANK
+from pricewatch import PriceWatch
 from reminderui import Reminders
+from sending import Sending
 from services import place_words
+from supplies import Supplies
 import theme
 import trainingcost
 import widgets
@@ -16,6 +19,7 @@ import widgets
 HIDDEN, CLOSED = "todo_hidden", "todo_closed"       # settings
 ABOUT = {todo.MAIL: "mail running out", todo.BAGS: "full bags", todo.SPELLS: "spells to learn",
          todo.GEAR: "gear they could wear",
+         todo.PRICE: "this price", todo.SUPPLIES: "this supply", todo.SEND: "what they could send",
          todo.RESTED: "full rested XP", todo.NOTE: "this reminder"}
 
 
@@ -31,6 +35,8 @@ class TodoList:
         self.tab, self.app = tab, tab.app
         self.tasks, self.hidden, self.lines = [], [], {}
         self.reminders = Reminders(tab)
+        self.watch = PriceWatch(tab)
+        self.sending, self.supplies = Sending(self.app), Supplies(self.app)
         self.waiting = []                       # characters whose nearest class trainer isn't worked out yet
 
     def build(self, parent):
@@ -68,7 +74,8 @@ class TodoList:
         self.waiting = []
         self.app.held.look(self.gear_found)
         found = [self.task(name, a) for name in names for a in alerts[name]] + self.goals(names) + self.gear(names)
-        found += self.reminders.tasks(names)
+        for more in (self.reminders, self.watch, self.supplies, self.sending):
+            found += more.tasks(names)
         self.hidden = self.app.settings[HIDDEN] = todo.still_hidden(self.app.settings.get(HIDDEN), dt.date.today())
         away = {(h["char"], h["task"]) for h in self.hidden}
         self.tasks = todo.in_order(t for t in found if (self.app.who.char_key(t.who), t.key) not in away)

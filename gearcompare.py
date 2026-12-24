@@ -5,6 +5,7 @@ import safefile
 import theme
 import tkinter as tk
 from typing import TYPE_CHECKING, NamedTuple
+from forever_altstatus.equipment import behind
 from forever_altstatus.facts import DUNGEON_HUBS, SKILL_NAMES, WEAPON_SKILL
 from theme import DOLL_BG, DOLL_DIM, QUALITY
 from tkinter import ttk
@@ -12,6 +13,7 @@ import ownfiles
 import weblinks
 
 import gearplan
+import itemstats
 try:
     from PIL import ImageTk
 except ImportError:
@@ -128,11 +130,22 @@ class GearComparison:
         """Who the tab is showing. The picker at the top may have moved on while another tab is open."""
         return self.person
 
+    @staticmethod
+    def weapon_skill(info):
+        """The skill line a weapon needs, or None for anything else."""
+        return WEAPON_SKILL.get((info.get("type"), info.get("slot") == "twohand"))
+
+    def worn_skill(self, who, item):
+        """(words, whether it holds them back) for a worn weapon: ("Maces 46/180", True). None when it isn't known."""
+        skill = self.weapon_skill(itemstats.described(item["item_id"], self.art["cache"], self.planner.get("itemdb")))
+        rank, top = (self.app.skills.get(who) or {}).get(skill, (None, None))
+        if skill is None or not rank or not top:
+            return None
+        return "%s %d/%d" % (SKILL_NAMES[skill], rank, top), behind.unpractised(rank, top)
+
     def skill_note(self, who, info):
         """' (Maces not trained)' / ' (Axes 1/65)' for a weapon upgrade."""
-        mine = self.app.skills.get(who)
-        key = (info.get("type"), info.get("slot") == "twohand")
-        skill = WEAPON_SKILL.get(key)
+        mine, skill = self.app.skills.get(who), self.weapon_skill(info)
         if not mine or skill is None:
             return ""
         if skill not in mine:

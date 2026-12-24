@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
+import network
 import updater as u
 
 
@@ -19,6 +20,8 @@ class Update(unittest.TestCase):
         where = patch.object(tempfile, "tempdir", tmp.name)
         where.start()
         self.addCleanup(where.stop)
+        network.configure({})                   # another test's window may have left it offline
+        self.addCleanup(network.configure, {})
         self.content = b"installer" * 10000
         self.digest = hashlib.sha256(self.content).hexdigest()
         self.length = len(self.content)

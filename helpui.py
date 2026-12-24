@@ -20,6 +20,7 @@ from collections import defaultdict
 from functools import partial
 from tkinter import ttk
 import ownfiles
+from whatsnew import WhatsNew
 
 
 class HelpMenu:
@@ -38,6 +39,7 @@ class HelpMenu:
 
     def _build_commands(self):
         # ---- Help menu: version and updates -----------------------------------
+        self.app.whats_new = WhatsNew(self.app)
         self.help_menu = tk.Menu(self.app.menubar, tearoff=False)
         self.app.menubar.add_cascade(label="Help", menu=self.help_menu)
         self.REPO_PAGE = "https://github.com/%s" % theme.REPO
@@ -54,6 +56,8 @@ class HelpMenu:
                                aliases=("how", "what can i do"), command=self.toggle_page)
         self.app.commands.menu(self.help_menu, "whats-this", label="What's this?", accelerator="Shift+F1",
                                keys=("<Shift-F1>",), aliases=("ask", "point"), command=self.ask)
+        self.app.commands.menu(self.help_menu, "whats-new", label="What's new", aliases=("changes", "release notes", "version"),
+                               command=self.app.whats_new.open)
         self.help_menu.add_separator()
         self.app.commands.menu(self.help_menu, "update", label="Check for updates", command=self.check_updates)
         self.app.commands.menu(self.help_menu, "download", label="Open the download page", command=self.open_repo)

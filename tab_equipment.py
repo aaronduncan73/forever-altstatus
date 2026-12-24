@@ -439,12 +439,8 @@ class EquipmentTab(GearComparison, GearResults):
                  fg=colour if item else theme.EMPTY_TEXT, bg=DOLL_BG, anchor=anchor,
                  font=theme.font(1, True) if item else theme.font(0, False, True)
                  ).pack(fill="x")
-        if item and item["enchant"]:
-            tk.Label(text, anchor=anchor, bg=DOLL_BG, fg=theme.ENCHANTED,
-                     font=theme.font(-1),
-                     text="Enchanted: %s" % (item["enchant_name"]
-                                             or "enchant %d" % item["enchant"])
-                     ).pack(fill="x")
+        if item:
+            self.tile_notes(text, slot_id, item, anchor)
 
         if item:
             info = self.art["cache"].get(str(item["item_id"])) or {}
@@ -465,6 +461,17 @@ class EquipmentTab(GearComparison, GearResults):
                 widget.bind("<ButtonRelease-1>",
                             lambda e, w=who, s=slot_id: (self.app.tooltip.hide(), self.app.panel.open_worn(w, s)))
         return box, text
+
+    def tile_notes(self, text, slot_id, item, anchor):
+        """Below the name: its enchant, and how practised they are with a weapon."""
+        notes = []
+        if item["enchant"]:
+            notes.append(("Enchanted: %s" % (item["enchant_name"] or "enchant %d" % item["enchant"]), theme.ENCHANTED))
+        skill = self.worn_skill(self.doll_shown["name"], item) if slot_id in BOTTOM_SLOTS else None
+        if skill:
+            notes.append((skill[0], theme.WARN if skill[1] else DOLL_DIM))
+        for words, colour in notes:
+            tk.Label(text, text=words, anchor=anchor, bg=DOLL_BG, fg=colour, font=theme.font(-1)).pack(fill="x")
 
     def logout_time(self, name):
         row = self.app.by_name.get(name) or {}

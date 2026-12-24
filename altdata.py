@@ -23,6 +23,7 @@ Sources:
                                addon folder, Interface/AddOns/Skillet)
     Auctionator.lua            prices                           (Auctionator CBOR)
 """
+import datetime as dt
 import os
 import re
 import sys
@@ -683,6 +684,16 @@ def coverage(rows):
         return "No auction prices · %d stack%s unpriced" % (len(rows), "" if len(rows) == 1 else "s")
     return "Priced subtotal %s · %d of %d stacks priced" % (
         price_text(sum(priced)), len(priced), len(rows))
+
+
+def day_words(day, today=None):
+    """A date as you would say it: today, yesterday, 5 days ago, or 23 Nov once it is over two weeks old."""
+    if day is None:
+        return "-"
+    ago = ((today or dt.date.today()) - day).days
+    if 0 <= ago < 2:
+        return ("today", "yesterday")[ago]
+    return "%d days ago" % ago if 0 < ago <= 14 else day.strftime("%d %b")
 
 
 def money(copper):

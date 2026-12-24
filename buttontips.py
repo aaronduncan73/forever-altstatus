@@ -19,6 +19,8 @@ TIPS = {
     "New data: Refresh (F5)": "The game has saved something new. Click to show it.",
     "Back to": "Return to the page you came from (Alt+Left).",
     "Errands": "One trip for everything this character has to train, sell or put in the bank.",
+    "Bigger bags": "How many slots better bags would give each character, and the cheapest way to get them.",
+    "What's new": "The change notes since the version you had.",
     "Make room": "What this character could sell, send or put in the bank, with the reasons. Nothing is changed.",
     "Fold the list": "Leave only the suggestion, and give the characters the room.",
     "Show the list": "Show what there is to do for every character.",

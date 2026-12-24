@@ -69,7 +69,8 @@ class ItemLinks:
             return []
         price = market_prices.usual_price(record)
         return [("\nAuction house\n", "sub"), ("Usual price %s  ·  " % altdata.price_text(price), ""),
-                ("Show in Market", "link", ("call", partial(self.market, item_id))), ("\n", "")]
+                ("Show in Market", "link", ("call", partial(self.market, item_id))), ("\n", ""),
+                *self.window.characters.todo.watch.parts(item_id)]
 
     def makers(self, item_id):
         """Each character who can make it, linked to their recipe."""

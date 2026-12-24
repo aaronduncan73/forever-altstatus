@@ -83,6 +83,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | File | What it is |
 |---|---|
 | `helpui.py` | The Help menu: setup check, updates and reports. |
+| `whatsnew.py` | Help > What's new, and the notice after an update. |
 | `helppanel.py` | Help for the page that is showing. |
 | `helptopics.py` | The words and tasks for each page. |
 | `askabout.py` | What's this?: the question pointer. |
@@ -116,6 +117,11 @@ A module missing from this page fails `tests/test_docs.py`.
 | `comingup.py` | The Next levels page: spells, dungeons, ranks and gear for the next ten levels. |
 | `learnlist.py` | Professions, **Can learn now**: recipes to learn, where and for how much. |
 | `reminderui.py` | Your own reminders in the to-do list. |
+| `sending.py` | What your characters could send each other: quest items and recipes. |
+| `supplies.py` | Reagents, ammunition and tools that are running out. |
+| `pricewatch.py` | Prices to watch, set on an item's page. |
+| `flightgaps.py` | Flight points a character hasn't learned yet. |
+| `biggerbags.py` | Bags & Mail, **Bigger bags**: what each character could carry instead. |
 | `todolist.py` | The to-do list for all characters, under the table on the Characters tab. |
 | `errands.py` | Errands: everything a character has to do in town, as one trip. |
 | `tab_equipment.py` | The Equipment tab. |
@@ -234,6 +240,10 @@ No window code and no imports from the top level, so all of it can be tested by 
 |---|---|
 | `equipment/forsale.py` | Gear at the auction house: listed lately, and within what the characters can pay. |
 | `equipment/behind.py` | Which worn pieces are furthest behind the character's level. |
+| `bagsize.py` | The size of a bag, and which better ones are worth getting. |
+| `parcels.py` | Who should mail what to whom. |
+| `spread.py` | The slots one place for an item would free. |
+| `stocks.py` | Reagents, tools and ammunition, and when they are low. |
 | `equipment/held.py` | Gear the characters already hold: who can get each piece, and who gains most. |
 | `equipment/scoring.py` | Equipment defaults, proficiencies and slot-aware scoring. |
 | `equipment/slots.py` | Equipment positions, unknown slots and valid weapon swaps. |
@@ -255,6 +265,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `maps/landmarks.py` | Draw one layer at a time, preserving the marker priority of the map. |
 | `maps/request.py` | The inputs of one map picture. |
 | `market/auctionator.py` | Auctionator's Lua strings and CBOR blocks. |
+| `market/watch.py` | Prices you asked to be told about. |
 | `market/prices.py` | Keep the current ask, scan-window basis and CLI history distinct. |
 | `market/profit.py` | Net sale proceeds, vendor thresholds and per-definition craft projections. |
 | `market/scan.py` | The newest usable Auctionator scan of one account. |

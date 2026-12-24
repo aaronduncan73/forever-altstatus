@@ -32,6 +32,22 @@
   the upgrades for that slot.
 - Reputation shows what a faction's vendors sell at the next standing. Tick **Closest to the next standing first** to see
   what is nearly there.
+- The to-do list says what your characters could send each other: items missing from a quest, when somebody can spare all of
+  them, and recipes another character can learn now.
+- It also says when a character is short of something: the runes, seeds, Ankhs and other reagents their spells use, ammunition
+  for a hunter, or the tool for mining, skinning or blacksmithing.
+- **Bigger bags** on Bags & Mail shows how many slots each character would gain from better bags: ones you have, ones a
+  character can make, or the cheapest at the last auction scan.
+- Equipment shows the weapon skill below each weapon, in yellow when it is far behind.
+- **Flight points to pick up**, on a character's page and under **More** on Zones, lists those they haven't learned, with the
+  zones where they have quests first.
+- Watch a price: on an item's page, say what you would buy or sell it for. The to-do list tells you when it was listed at
+  that price.
+- Items can show one character's things. **Spread out** lists what is kept in several places, and the slots that one place
+  for each would free. Dates read as "yesterday" or "6 days ago".
+- **Help > What's new** has these notes in the program, and the first start after an update offers them.
+- In a narrow window the alerts wrap instead of being cut off, and the wings of Scarlet Monastery and Dire Maul can be told
+  apart in the list of dungeons.
 
 ## 1.84.0
 

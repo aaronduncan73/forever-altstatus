@@ -98,7 +98,6 @@
   "tab_characters.py::CharactersTab.open_character": {"PLR0915": 60},
   "tab_equipment.py::EquipmentTab.icon_for": {"BLE001": 1},
   "tab_equipment.py::EquipmentTab.portrait_photo": {"BLE001": 1},
-  "tab_items.py::ItemsTab.fill_items": {"PLR0912": 13},
   "tab_market.py::MarketTab.fill_above": {"PLR0912": 13, "depth": 5},
   "tab_market.py::MarketTab.item_where": {"BLE001": 1},
   "tab_market.py::MarketTab.questie_db": {"BLE001": 1},
