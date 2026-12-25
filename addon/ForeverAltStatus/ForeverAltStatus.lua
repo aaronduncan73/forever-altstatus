@@ -549,6 +549,7 @@ end
 
 -- The game's own count for each objective, such as 3 of 8. Any line that can't
 -- be read drops the whole answer, so an old one is kept rather than half a one.
+-- So does an empty list: the game can give one for a quest that has objectives.
 local function Objectives(id, line)
     local out = {}
     if C_QuestLog and C_QuestLog.GetQuestObjectives then
@@ -560,7 +561,7 @@ local function Objectives(id, line)
             if not text or not have or not need then return end
             out[i] = { kind = Str(row.type), text = text, have = have, need = need }
         end
-        return out
+        if #out > 0 then return out end
     end
     if GetNumQuestLeaderBoards and GetQuestLogLeaderBoard then
         local ok, n = pcall(GetNumQuestLeaderBoards, line)
@@ -572,7 +573,7 @@ local function Objectives(id, line)
             if not text then return end
             out[i] = { kind = Str(kind), text = text }     -- the count is in the text
         end
-        return out
+        if #out > 0 then return out end
     end
 end
 

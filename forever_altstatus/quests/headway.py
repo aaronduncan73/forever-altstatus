@@ -111,7 +111,7 @@ class Headway:
         elif self.items and all(n.need for n in self.items):
             yield f"{sum(n.met for n in self.items)} of {len(self.items)} items"
         elif self.items:
-            yield f"some of {sum(n.held > 0 for n in self.items)} of {len(self.items)} items held"
+            yield f"{sum(n.held > 0 for n in self.items)} of {len(self.items)} items started"
         parts = self._parts()
         if parts:
             yield f"{sum(p.met for p in parts)} of {len(parts)} parts for the rest"
@@ -167,7 +167,7 @@ def numbered(table):
 
 
 def saved_goals(characters):
-    """-> {character: {questID: (Goal, ...)}} from the companion addon (1.16.0 on)."""
+    """-> {character: {questID: (Goal, ...)}} from the companion addon (1.16.0 on, reliably from 1.17.0)."""
     out = {}
     for who, c in characters.items():
         for qid, lines in numbered(c.get("objectives")):
@@ -211,5 +211,11 @@ def _amount(name, text):
     if answer and best >= max(1, (len(wanted) + 1) // 2):
         return answer
     # "a Mo'grosh Crystal", "the Wooden Figurine": one. A bare plural could be any number.
-    single = re.search(r"\b(?:a|an|the)\s+" + re.escape(name) + r"\b", text, re.IGNORECASE)
+    single = re.search(r"\b(?:a|an|the)\s+" + re.escape(name) + r"\b", text, re.IGNORECASE) or _listed(name, text)
     return 1 if single and not name.casefold().endswith("s") else None
+
+
+def _listed(name, text):
+    """A line of its own that starts with the name and gives no number, such as "Red Fish from the Long Lake."."""
+    line = re.search(r"^\W*" + re.escape(name) + r"\b.*$", text, re.IGNORECASE | re.MULTILINE)
+    return line and not _AMOUNT.search(line[0])

@@ -62,7 +62,7 @@ class Progress:
         return (self.db.quest_details(qid) if self.db else None) or {}
 
     def _needs(self, targets, record, counted=(), deep=False):
-        amounts = headway.amounts([t[2] for t in targets], " ".join(record.get("text") or ()))
+        amounts = headway.amounts([t[2] for t in targets], "\n".join(record.get("text") or ()))
         needs = []
         for i, (_kind, item, name) in enumerate(targets):
             line = next((g for g in counted if headway.same_name(g.name, name)), None)

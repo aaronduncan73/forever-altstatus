@@ -1,5 +1,14 @@
 # What's new
 
+## Unreleased
+
+- A quest in the log opens with a checklist: how many objectives are done, a tick for each finished one, then what is left
+  in the order to do it, with the travel time and where each one comes from, and the hand-in last. **Copy** includes it.
+- The next step, its map and the Full journey planner no longer send a character back for something they already have,
+  such as one of the four fish for Nat Pagle.
+- Quests that list what to bring one per line, such as Nat Pagle's, now know they need one of each.
+- Companion addon 1.17.0: the game's own objective counts could be saved as empty. They are now kept.
+
 ## 1.85.0
 
 - **Can learn now** on Professions lists the recipes a character has the skill for and doesn't know yet, with the nearest

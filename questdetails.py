@@ -7,6 +7,7 @@ import weblinks
 
 import errlog
 import questcard
+import questchecklist
 from questlog import QuestLog
 import queststops
 from questheadway import Progress
@@ -74,7 +75,8 @@ class QuestDetails:
                                   follow=lambda other: self.open_quest(quest_id, who=other))
         self.rich_text(text, parts)
         editor = self._quest_editor(text, quest_id, q, choice, editor_index)
-        questcard.attach(self, queststops.facts(chain, who, q), choice, editor)
+        checklist = questchecklist.read(Progress(self.app, who), quest_id, q) if quest_id in in_log - done else None
+        questcard.attach(self, queststops.facts(chain, who, q), choice, editor, checklist)
 
     def _quest_header(self, parts, q, quest_id, who, plan, row):
         where = "Level %d" % q["level"] if q["level"] else "Level ?"

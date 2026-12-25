@@ -72,6 +72,15 @@ assert(line.kind == "item" and line.have == 3 and line.need == 8 and line.text =
 C_QuestLog.GetQuestObjectives = function() return {{text="Crystal Fang", type="item"}} end
 scan(156)
 assert(c.objectives[111][1].have == 3)
+-- An empty answer, as while logging out, never wipes a count.
+C_QuestLog.GetQuestObjectives = function() return {} end
+frame:send("PLAYER_LOGOUT")
+assert(c.objectives[111][1].have == 3)
+function GetNumQuestLeaderBoards() return 1 end
+function GetQuestLogLeaderBoard() return "Crystal Fang: 5/8", "item", nil end
+scan(156)
+assert(c.objectives[111][1].text == "Crystal Fang: 5/8")
+GetNumQuestLeaderBoards, GetQuestLogLeaderBoard = nil, nil
 C_QuestLog.GetQuestObjectives = function() error("busy") end
 rows = {false, {questID=222}}
 scan(157)

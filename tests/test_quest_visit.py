@@ -31,6 +31,7 @@ class QuestVisit(unittest.TestCase):
         root.geometry("1100x820")
         root.update_idletasks()
         self.queue = []
+        self.words = []
         self.log = {6609}
         self.progress = {6609: 1}
         origin = travel.OpenMap(None).find("Menethil Harbor")
@@ -63,7 +64,7 @@ class QuestVisit(unittest.TestCase):
         book.personal, book.shared, book.problem = document(), document(), ""
         book.personal["notes"]["6607"] = dict(spots=self.spots, tip="", by="", checked="2026-12-21")
         db = SimpleNamespace(quest_details=self.record, npc_places=lambda *a, **kw: self.points,
-                             item_sources=lambda _: {})
+                             item=lambda _: {}, npc=lambda _: {}, item_sources=lambda _: {})
         plan = SimpleNamespace(db=db, zones={15: "Dustwallow Marsh"}, completed={})
         self.app.gear_tab.planner["obj"] = plan
         self.app.routes.quest_planner = lambda: plan
@@ -76,7 +77,7 @@ class QuestVisit(unittest.TestCase):
         return dict(name="Nat Pagle, Angler Extreme" if qid == 6607 else "I Got Nothin' Left!",
                     starts=self.people, ends=self.people, level=45, req=35, zone="", next=6607,
                     targets=[("item", i, p["label"]) for i, p in enumerate(self.spots, 1)],
-                    rewards=[], rep=[], text=[])
+                    rewards=[], rep=[], text=self.words)
 
     def open(self, who="Ada", qid=6607):
         self.panel.open_quest(qid, who=who)
@@ -246,6 +247,29 @@ class QuestVisit(unittest.TestCase):
         self.planner(again)
         self.click("Use recommended order")
         self.assertEqual(self.headings(self.latest()), before)
+
+    def test_caught_fish_are_ticked_and_left_out_of_the_trip(self):
+        names = [p["label"] for p in self.spots]
+        self.words = ["Catch these fish:", *(name + " from the Long Shore." for name in names)]
+        self.app.quest_progress["Bram"] = {6607: 0}
+        self.app.items = [dict(id=4, item="Sailfin", character="Bram", where="bags", count=1)]
+        card = self.open("Bram")
+        self.assertEqual(card.copied_rows[:2], [("Bram · 1 of 4 objectives done",), ("✓ Sailfin · 1 of 1", "")])
+        self.assertEqual([row[0][0] for row in card.copied_rows[2:]], ["○"] * 4)
+        self.finish()
+        stops = [s.name for s in card.trip.trip.stops]
+        self.assertEqual((len(stops), "Sailfin" in stops, stops[-1]), (4, False, "Nat Pagle"))
+        self.assertEqual([row[0] for row in card.copied_rows[2:]],
+                         [f"{n}. {name} · 0 of 1" for n, name in enumerate(stops[:-1], 1)] + ["4. Hand in to Nat Pagle"])
+        self.assertIn("from the Long Shore", card.copied_rows[2][1])
+        self.assertIn("Already done: Sailfin", self.planner(card))
+
+    def test_everything_held_but_not_ready_keeps_the_spots(self):
+        self.words = [p["label"] + " from the Long Shore." for p in self.spots]
+        self.app.quest_progress["Bram"] = {6607: 0}
+        self.app.items = [dict(id=i, item=p["label"], character="Bram", where="bags", count=1)
+                          for i, p in enumerate(self.spots, 1)]
+        self.assertEqual(len(self.open("Bram").destination.alternatives), 4)
 
     def test_choices_belong_to_one_character(self):
         card = self.open("Bram")

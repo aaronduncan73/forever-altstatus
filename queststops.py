@@ -4,6 +4,7 @@ import outdoor
 import questiedb
 from questheadway import Progress
 from details import quest_record
+from forever_altstatus.quests import checklist
 from forever_altstatus.quests.destination import Place, Step, resolve
 
 
@@ -97,6 +98,13 @@ def locations(app, zx, qid, record, role):
     return tuple(results)
 
 
+def _unfinished(app, who, qid, record, places):
+    """The spots still worth a visit. All of them when the log knows of more to do than the counts show."""
+    done = checklist.finished(Progress(app, who).quest(qid, record), record["targets"])
+    left = tuple(p for p in places if p.target not in done)
+    return left if any(not p.unmatched for p in left) else places
+
+
 def facts(chain, who, record):
     app = chain.tab.app
     qid = chain.quest_id
@@ -111,5 +119,6 @@ def facts(chain, who, record):
         for key, role in related:
             if key not in records:
                 records[key] = quest_record(key, app.gear_tab.planner.get("obj"), chain.zx)
-            places[key, role] = locations(app, chain.zx, key, records[key], role)
+            found = locations(app, chain.zx, key, records[key], role)
+            places[key, role] = _unfinished(app, who, key, records[key], found) if role == "do" else found
     return qid, line, places

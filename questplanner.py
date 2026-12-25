@@ -14,9 +14,9 @@ ROLES = {"start": "Pick up from ", "do": "", "end": "Hand in to "}
 class Planner:
     """One drawer page. Edits plan again in the background; only the newest answer is shown."""
 
-    def __init__(self, panel, facts, choice, journey):
+    def __init__(self, panel, facts, choice, journey, checklist=None):
         self.panel, self.facts, self.choice, self.journey = panel, facts, choice, journey
-        self.app = panel.app
+        self.app, self.held = panel.app, checklist.held if checklist else []
         self.token = Event()
         self.view = 0
         self.map = None
@@ -95,6 +95,8 @@ class Planner:
         start = self.journey.label or "an unknown position"
         parts = [("Full journey planner\n", "head"), (dest.action + "\n", "sub"),
                  (f"{self.choice.who} · from {start}\n", "dim")]
+        if self.held:
+            parts.append(("Already done: " + ", ".join(self.held) + "\n", "gain"))
         if message:
             parts.append((message + "\n", "dim"))
         lines = summary(self.journey.plan)

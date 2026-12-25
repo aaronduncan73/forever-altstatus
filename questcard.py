@@ -13,10 +13,10 @@ from widgets import map_button
 
 
 class QuestCard(ttk.Frame):
-    def __init__(self, panel, facts, choice, editor):
+    def __init__(self, panel, facts, choice, editor, checklist=None):
         super().__init__(panel.drawer_text)
         self.panel, self.facts, self.choice, self.editor = panel, facts, choice, editor
-        self.app = panel.app
+        self.app, self.checklist = panel.app, checklist
         self.cancelled = Event()
         self.old_width = None
         self.trip = self.route = self.map = None
@@ -58,6 +58,7 @@ class QuestCard(ttk.Frame):
     def paint(self, waiting=True):
         for widget in self.body.winfo_children():
             widget.destroy()
+        self.progress()
         dest = self.destination
         line(self.body, f"Next step · {self.choice.who or 'Choose a character'}",
              theme.GOLD).configure(font=theme.font(1, True))
@@ -78,6 +79,21 @@ class QuestCard(ttk.Frame):
             line(self.body, "Travel data unavailable. Time unknown.", theme.DIM)
         else:
             self.directions()
+
+    def progress(self):
+        """What is done and what is left, numbered in the order of the trip."""
+        self.copied_rows = []
+        if not self.checklist:
+            return
+        title = f"{self.choice.who} · {self.checklist.title}"
+        line(self.body, title, theme.GOLD).configure(font=theme.font(1, True))
+        self.copied_rows.append((title,))
+        for entry in self.checklist.lines(self.trip.trip if self.trip else None):
+            line(self.body, f"{entry.mark} {entry.text}", theme.GOOD if entry.met else theme.TEXT)
+            if entry.detail:
+                line(self.body, entry.detail, theme.DIM).pack_configure(padx=(18, 0), pady=(0, 2))
+            self.copied_rows.append((f"{entry.mark} {entry.text}", entry.detail))
+        ttk.Separator(self.body).pack(fill="x", pady=6)
 
     def choices(self):
         dest = self.destination
@@ -189,10 +205,10 @@ class QuestCard(ttk.Frame):
             self.map.draw()
 
     def planner(self):
-        questplanner.Planner(self.panel, self.facts, self.choice, self.trip).open()
+        questplanner.Planner(self.panel, self.facts, self.choice, self.trip, self.checklist).open()
 
 
-def attach(panel, facts, choice, editor):
-    card = QuestCard(panel, facts, choice, editor)
+def attach(panel, facts, choice, editor, checklist=None):
+    card = QuestCard(panel, facts, choice, editor, checklist)
     panel.atlas_widgets.append(card)
     embed(panel.drawer_text, card, "2.0")

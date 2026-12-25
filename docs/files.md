@@ -102,6 +102,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `questdetails.py` | A quest's page. |
 | `trainerdetails.py` | Trainers and what they teach. |
 | `questcard.py` | The next stop of a quest, with its map. |
+| `questchecklist.py` | What a quest in the log still asks for, in words: done, left, and how to get each. |
 | `questmap.py` | One leg of a quest's journey on a small map. |
 | `itemsources.py` | Who sells, gives or drops an item. |
 
@@ -290,6 +291,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `professions/recipes.py` | Rules for choosing current ranks and learned recipes from decoded observations. |
 | `professions/trainers.py` | Which rank a profession trainer teaches, from their title. |
 | `professions/training.py` | Where to learn a profession's next rank or a weapon skill, and when. |
+| `quests/checklist.py` | One row for each thing a quest asks for: how much is done, and what is left. |
 | `quests/danger.py` | How hard a quest's fights are, from the levels of what it asks you to kill. |
 | `quests/destination.py` | Select the next quest visit from explicit chain states, places and journey times. |
 | `quests/dungeonworth.py` | Is a dungeon worth a run for one character, or is questing the better use of the time?. |

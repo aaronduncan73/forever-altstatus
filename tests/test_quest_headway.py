@@ -56,6 +56,11 @@ class Amounts(unittest.TestCase):
         names = ["Green Hills - Page 1", "Green Hills - Page 8"]
         self.assertEqual(headway.amounts(names, "Bring pages 1 and 8 of The Green Hills to Barnil."), [1, 1])
 
+    def test_a_line_that_starts_with_the_item_means_one(self):
+        text = "Catch these fish:\nRed Fish from the Long Lake.\nBlue Fish: 12 will do.\nOld Boots from anywhere."
+        self.assertEqual(headway.amounts(["Red Fish", "Old Boots", "Long Lake"], text), [1, None, 1])
+        self.assertEqual(headway.amounts(["Blue Fish"], "Blue Fish: 12 will do."), [None])
+
     def test_unknown_stays_unknown(self):
         self.assertEqual(headway.amounts(["Dust Devil Debris"], "Bring Dust Devil Debris."), [None])
         self.assertEqual(headway.amounts(["Lion Hide"], ""), [None])
