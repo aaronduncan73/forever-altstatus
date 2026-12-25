@@ -143,7 +143,7 @@ class MacUpdate(unittest.TestCase):
         self.assertTrue(self.app.is_dir())
 
     def test_the_new_app_does_not_inherit_the_old_ones_files(self):
-        ours = {"HOME": "/Users/ada", "SSL_CERT_FILE": f"{self.app}/Contents/Frameworks/certifi/cacert.pem",
+        ours = {"HOME": "/Users/ada", "SSL_CERT_FILE": f"{self.app.as_posix()}/Contents/Frameworks/certifi/cacert.pem",
                 "_PYI_PARENT_PROCESS_LEVEL": "1"}
         with patch.dict(os.environ, ours, clear=True):
             self.assertEqual(m.environment(self.app), {"HOME": "/Users/ada"})
