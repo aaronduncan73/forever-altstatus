@@ -1,0 +1,108 @@
+name: Mac trial
+on:
+  push:
+    branches: [claude/project-thread-qbkd11]
+permissions:
+  contents: read
+jobs:
+  mac:
+    name: Mac app
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    env:
+      IMAGE: ForeverAltStatus-Mac.dmg
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install python.org's Python, which holds both kinds of Mac program
+        run: bash .github/mac_python.sh
+
+      - name: Install PyInstaller, and Pillow for both kinds
+        run: |
+          python -m pip install -r .github/requirements-build-mac.txt
+          pillow=$(grep '^pillow==' .github/requirements-build-mac.txt)
+          for chip in x86_64 arm64
+          do
+              python -m pip download --no-deps --only-binary=:all: --dest wheels \
+                  --platform macosx_11_0_$chip --platform macosx_10_15_$chip --platform macosx_10_13_$chip "$pillow"
+          done
+          delocate-merge -w both wheels/*.whl
+          python -m pip install --force-reinstall --no-deps both/*.whl
+
+      - name: Draw the icon
+        run: python tools/make_icns.py ForeverAltStatus.icns
+
+      - name: Build the app
+        run: pyinstaller --noconfirm .github/ForeverAltStatus.spec
+
+      - name: Check it is whole and signed
+        run: |
+          app="dist/Forever Alt Status.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          find "$app" -type f \( -perm +111 -o -name '*.so' -o -name '*.dylib' \) | while read -r file
+          do
+              if file -b "$file" | grep -q Mach-O && ! lipo "$file" -verify_arch x86_64 arm64
+              then echo "Not for both kinds of Mac: $file"; exit 1; fi
+          done
+          for file in data/citystreets/1453.json data/zoneborders/0.png data/shortestpath/travel.json \
+                      data/questnotes/questnotes.json data/legacy/legacy.json data/voidquest/quests.json \
+                      data/voidgather/nodes.json data/skillup/skillup.json addon/ForeverAltStatus/LegacyIDs.lua
+          do
+              test -s "$app/Contents/Resources/$file" || { echo "Missing $file"; exit 1; }
+          done
+
+      - name: Launch both packaged programs with synthetic characters
+        run: python tools/smoke_package.py
+
+      - name: Make the disk image
+        run: |
+          mkdir image
+          cp -R "dist/Forever Alt Status.app" image/
+          cp README-mac.md "image/Read Me.txt"
+          cp LICENSE CHANGELOG.md image/
+          ln -s /Applications image/Applications
+          # The machine's own scanning can hold the new disk for a moment: "Resource busy".
+          for try in 1 2 3 4 5
+          do
+              hdiutil create -volname "Forever Alt Status" -srcfolder image -format UDZO -ov "$IMAGE" && break
+              test "$try" -lt 5 || exit 1
+              sleep $((try * 10))
+          done
+          shasum -a 256 "$IMAGE" > "$IMAGE.sha256"
+
+      - name: Update a copy of the app from the disk image, as "Update now" does
+        run: python tools/smoke_mac_update.py
+
+      - name: Build the old one
+        run: |
+          python .github/trial_hook.py
+          rm -rf dist build
+          pyinstaller --noconfirm .github/ForeverAltStatus.spec
+          ditto -c -k --keepParent "dist/Forever Alt Status.app" old.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: ForeverAltStatus-Mac
+          if-no-files-found: error
+          path: |
+            old.zip
+            *.dmg
+            *.dmg.sha256
+
+  update:
+    needs: mac
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [macos-15-intel, macos-15, macos-26]
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: ForeverAltStatus-Mac
+      - run: |
+          mkdir /tmp/old; ditto -x -k old.zip /tmp/old
+          bash .github/trial.sh "/tmp/old/Forever Alt Status.app"
