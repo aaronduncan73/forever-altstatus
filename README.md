@@ -60,7 +60,7 @@ A shortcut to Python opens the separate source copy.
 **View > Settings**), or use **Help > Check for updates**. When one is out, a line under the
 toolbar offers **Update now**, **Not now** or **Skip this version**, with a **What's new**
 link. In an installed copy, **Update now** downloads the new installer, closes the program,
-updates it and opens it again; your settings and notes stay. The portable copy opens the
+updates it and opens it again; your settings and notes stay. The Mac app does the same when it is in **Applications**. The portable copy opens the
 download page instead: unzip the new one over the old folder. If Windows SmartScreen warns about an unrecognised app, choose
 **More info > Run anyway**.
 

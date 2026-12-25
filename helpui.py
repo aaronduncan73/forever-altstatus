@@ -7,6 +7,7 @@ import datetime as dt
 import errlog
 import folders
 import json
+import macupdate
 import network
 import os
 import questnotes
@@ -44,7 +45,9 @@ class HelpMenu:
         self.app.menubar.add_cascade(label="Help", menu=self.help_menu)
         self.REPO_PAGE = "https://github.com/%s" % theme.REPO
 
-        self.INSTALLED = getattr(sys, "frozen", False) and os.path.exists(os.path.join(ownfiles.HERE, "unins000.exe"))
+        # A copy that can put a newer one in its place: the installed one on Windows, the app on a Mac.
+        self.INSTALLED = (macupdate.possible() if folders.MAC_APP else
+                          getattr(sys, "frozen", False) and os.path.exists(os.path.join(ownfiles.HERE, "unins000.exe")))
         self.update = {"latest": None, "setup": None, "page": None}
 
         self.notes_check = {"active": False}
@@ -187,7 +190,8 @@ class HelpMenu:
                    ("Not now", self.hide_update_bar), ("Skip this version", skip)]
         hint = None
         if not one_step:
-            hint = ("Open ForeverAltStatus-Mac.dmg from the page, then drag the app over the old one in Applications."
+            hint = ("Open ForeverAltStatus-Mac.dmg from the page, then drag the app over the old one in Applications. "
+                    "From there it can update itself."
                     if folders.MAC_APP else
                     "Run ForeverAltStatus-Setup.exe from the page, or unzip the portable zip over "
                     "this folder (your settings stay)." if getattr(sys, "frozen", False) else
@@ -197,6 +201,7 @@ class HelpMenu:
 
     def install_update(self):
         import updater
+        steps = macupdate if folders.MAC_APP else updater
         if self.update.get("busy"):
             return
         if not network.allowed("updates"):
@@ -215,21 +220,28 @@ class HelpMenu:
             self.app.update_bar.show(self.app.update_bar.APP, message,
                             [("Open download page", self.open_download_page), ("Not now", self.hide_update_bar)])
 
+        def refused(error):
+            if folders.MAC_APP and isinstance(error, PermissionError):
+                return ("macOS didn't let the app be replaced. Allow it in System Settings > Privacy & Security > "
+                        "App Management, then try again.")
+            return None
+
         def run(target):
             self.update["busy"] = False
             if self.update["setup"] != tag:
-                updater.cleanup(target)
+                steps.cleanup(target)
                 fallback("The available version changed. Check for updates again.")
                 return
             try:
-                if not updater.finish(target, self.app.on_close):
+                if not steps.finish(target, self.app.on_close):
                     fallback("Update cancelled. Save your changes before updating.")
-            except Exception:
+            except Exception as error:
                 errlog.note()
-                fallback("Could not start the installer. The app is still open.")
+                fallback(refused(error) or "Could not start the installer. The app is still open.")
 
-        background.start(self.app.callbacks, lambda: updater.download(tag), run,
-                         lambda _err: fallback("Update could not be verified. Nothing installed."), dropped=updater.cleanup)
+        background.start(self.app.callbacks, lambda: steps.download(tag), run,
+                         lambda error: fallback(refused(error) or "Update could not be verified. Nothing installed."),
+                         dropped=steps.cleanup)
 
     def open_download_page(self):
         import webbrowser

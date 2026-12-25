@@ -19,6 +19,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `ownfiles.py` | The folder with the player's own files, and the settings in it. |
 | `macos.py` | What is different on a Mac. Every function does nothing elsewhere. |
 | `updater.py` | Checks for a new version, and verifies one before it is installed. |
+| `macupdate.py` | Puts a newer Mac app in place of the running one and opens it. |
 | `companion.py` | Installs and updates the companion addon. |
 | `companionnotice.py` | The notice that offers that. |
 | `carryover.py` | Brings settings, notes and caches over from another copy of the program. |
@@ -367,6 +368,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `make_zoneborders.py` | Builds which zone owns each spot. |
 | `run_tests.py` | Run the tests, or one part of them, so that several machines can share the work. |
 | `smoke_package.py` | Opens the built programs on invented characters. |
+| `smoke_mac_update.py` | Updates a copy of the built Mac app from the built disk image. |
 | `streetfill.py` | Streets from positions the recorder noted without a trail running. |
 | `update_flights.py` | Compare the flight times in use with an installed InFlight addon, and store the better ones. |
 

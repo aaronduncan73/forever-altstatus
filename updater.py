@@ -10,10 +10,11 @@ import time
 import urllib.parse
 import urllib.request
 
+import folders
 import network
 import theme
 
-EXE = "ForeverAltStatus-Setup.exe"
+EXE = "ForeverAltStatus-Mac.dmg" if folders.MAC_APP else "ForeverAltStatus-Setup.exe"
 SUMS = "SHA256SUMS"
 PREFIX = "ForeverAltStatus-Setup-"
 LIMIT = 200 * 1024 * 1024
