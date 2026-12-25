@@ -309,6 +309,9 @@ jobs:
           done
           shasum -a 256 "$IMAGE" > "$IMAGE.sha256"
 
+      - name: Update a copy of the app from the disk image, as "Update now" does
+        run: python tools/smoke_mac_update.py
+
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: ForeverAltStatus-Mac

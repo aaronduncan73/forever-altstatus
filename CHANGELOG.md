@@ -8,6 +8,8 @@
   such as one of the four fish for Nat Pagle.
 - Quests that list what to bring one per line, such as Nat Pagle's, now know they need one of each.
 - Companion addon 1.17.0: the game's own objective counts could be saved as empty. They are now kept.
+- The Mac app updates itself. **Update now** downloads and checks the new version, puts it in place of the old one and opens
+  it again, as on Windows. Install this version by hand, in Applications. Later ones can then update themselves.
 
 ## 1.85.0
 
