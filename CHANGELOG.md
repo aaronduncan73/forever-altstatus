@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.86.0
 
 - A quest in the log opens with a checklist: how many objectives are done, a tick for each finished one, then what is left
   in the order to do it, with the travel time and where each one comes from, and the hand-in last. **Copy** includes it.
