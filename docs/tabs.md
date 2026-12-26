@@ -19,6 +19,8 @@ you are on. [Dungeons and raids](dungeons.md) and [maps and journeys](maps.md) h
 
 ## Characters
 
+![A table of all characters with level, class, rested XP, gold, where they are parked and what needs doing. Below it is one to-do list for all of them.](characters.png)
+
 Level, XP and XP to the next level, rested (stored, estimated now, and how long until it is full), gold,
 played, where they're parked, in class colours.
 
@@ -73,6 +75,8 @@ mark it done or change it. Right-click it to hide it for a week.
 **Make room** would sell at the auction house, and what it would put in the bank. It picks places close to each other,
 and gives the travel time, a map link for each stop, and whatever it knows no place for.
 
+![Errands for Ada: 3 things to do, about 15 minutes of travel. Two stops in Ironforge and one in Ashenvale, each with a map link, then what the training costs and the letters to collect on the way.](errands.png)
+
 **Better things you have** are pieces in anyone's bags, bank or mail that beat what a character wears in their role. Each
 piece goes to whoever gains most, and soulbound ones only count for their holder. Click the line for the pieces, where
 they are and what they replace.
@@ -91,7 +95,11 @@ mail with days left, and their **quest log** by zone with each quest's step in i
 to (the **Quest log** under **More** on the Zones tab opens the same; a quest's **Full journey planner**
 orders its remaining stops, hand-in included, and lets you reorder or leave out any of them).
 
+![The summary of one character: XP, alerts, professions with what can be learned now, free bag slots, and letters with the days they have left.](summary.png)
+
 ## Equipment
+
+![A rogue's gear on the left, with the slots that are furthest behind. On the right 85 upgrades with their gain and source, and below them the places to go, ranked by total gain.](equipment.png)
 
 A paper doll for any character, with the character's picture from Blizzard's armory in the middle (click it
 for their armory page; the armory only lists characters from level 10). Click a worn item for its details: its
@@ -135,6 +143,8 @@ divider beside the paper doll to give the lists more room. When there isn't room
 picture, the picture makes way, and in a narrow list **Replaces** is only in the upgrade's details.
 
 ## Zones
+
+![Zones ranked by the quest XP that is left, with hours and XP per hour. Beside them What next? lists a route of 6 stops, each with its quests, XP and travel.](zones-what-next.png)
 
 Where to quest next.
 
@@ -181,6 +191,8 @@ Where to quest next.
 
 ## Professions
 
+![Everyone's ranks in one grid, a mage's tailoring recipes below it, and beside them a plan from 105 to 150: what to craft at each step, how many, and which materials are missing.](professions.png)
+
 Every character's ranks in one grid (▲ marks a next rank they can learn now). The first character's recipes
 show straight away; click a rank to list another's, and click a recipe for its reagents (what they have of
 each, and vendor prices) and what it makes.
@@ -216,6 +228,8 @@ your choices off and keeps them for later.
 
 ## Reputation & skills
 
+![Factions in rows and characters in columns, each cell with the standing and the points. Below it everyone's weapon skills.](reputation.png)
+
 Reputations, colour-coded by standing, and weapon skills. Untick **Compare everyone shown** (or click a name
 at the top of the grid) for just one character, with how far each faction is from the next standing.
 
@@ -226,6 +240,8 @@ Click a character in the skills list for the weapon skills they can still learn 
 who teaches each.
 
 ## Bags & Mail
+
+![On the left everyone's bag sizes, free slots, letters and worth. On the right the items in one character's bags and bank, with a coloured edge around the better ones.](bags.png)
 
 Shows each character's bags, bank free space, mail count and what the items are worth at their usual auction prices. Click a
 character to see their inventory.
@@ -259,6 +275,8 @@ and name** applies to all three panels. Click an item for its details or right-c
 
 ## Items
 
+![One list of everything that everyone holds, with who has it, where, how many and what it is worth.](items.png)
+
 Search every bag, bank and mailbox at once. Pick Bags, Bank or Mail to see one place, tick **Group by item**
 for one row per item with totals across characters, choose a name under **Whose**, and see how many days each piece of mail has left (red
 under 3).
@@ -275,6 +293,8 @@ An item's page can watch its price. Say what you would buy it for, or sell it fo
 listed at that price in a scan of the last week. A price to sell at only counts while the character has some.
 
 ## Market
+
+![Crafts ranked by profit, with who makes or could learn each, the selling price and the cost of its reagents. Below them the price history of the chosen one.](market.png)
 
 Needs Auctionator. Alliance and Horde have their own auction house: every page uses the prices of the side a character is
 on, and Market follows the picked character. The price is an item's **usual price** everywhere: the middle of its cheapest
@@ -371,13 +391,13 @@ also says in one line what it is for until you close the line. **View > Settings
 A **Find** box leaves only the rows with what you type. It says how much of the list that is, such as "23 of 651", and
 its **×** or Escape clears it. On Bags & Mail it fades the rest instead.
 
-Choose a character with the picker at the top of the window, beside the program's name. Every tab follows it,
-and **Alt+Page Up** and **Alt+Page Down** step through the list. Clicking a character in a table chooses them
+Choose a character with the picker at the top of the window, beside the program's name. Most tabs follow it (Items,
+Market and Legacy show everyone), and **Alt+Page Up** and **Alt+Page Down** step through the list. Clicking a character in a table chooses them
 too, and so does a right-click on the Characters tab. Dungeons, Raids and Reputation & skills have **Compare everyone shown** to see all of them together. The
 **Characters** menu decides who is listed. The program remembers who you picked when it closes; double-click a
 character on the Characters tab to jump to their equipment.
 
-Everything works from the keyboard. Press Tab until a blue ring shows around a list, a dungeon map or the bag
+Nearly everything works from the keyboard. Press Tab until a blue ring shows around a list, a dungeon map or the bag
 pictures. The arrow keys go from one row, boss or item to the next, Enter opens it, and Shift+F10 or the menu key
 opens its menu. In a list, Page Up, Page Down, Home and End work too. Down goes from a **Find** box to the first row it
 found, and from **Search** to what it found.
@@ -396,7 +416,7 @@ saves new data** and the Refresh button lights up instead. Quests, loot and dung
 program itself. They are kept, and read again when one of those addons was updated or when you press Refresh.
 
 **View** sets the text size (Ctrl+plus, Ctrl+minus, Ctrl+0 for normal), and it's remembered. **View >
-Settings...** (Ctrl+,) has every setting in one window, including the Market tab's hover tooltips and the ones
+Settings...** (Ctrl+,) has most settings in one window, including the Market tab's hover tooltips and the ones
 that say what each button does.
 
 Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+9 switch tabs, Ctrl+K searches everything, Ctrl+F searches

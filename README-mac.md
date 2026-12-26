@@ -8,8 +8,8 @@
    may refuse. Choose **Done**, not Move to Trash, then open **System Settings >
    Privacy & Security**, scroll down and choose **Open Anyway**. **Open Anyway** shows
    for about an hour after a try. Updates made with **Update now** shouldn't need this again.
-3. The first time, it shows three steps and ticks them off by itself: it finds the game, offers
-   the download page of the Altoholic addon, and waits until you have logged a character in and out.
+3. Until it knows a character, it shows three steps and ticks them off by itself: it finds the game, offers
+   the download page of the Altoholic addon, and waits until you have logged one character in and out.
    If it doesn't find the game, choose **Choose folder…** and pick your
    **World of Warcraft** folder (usually in Applications). A copy of that folder from
    another computer works too: the program only needs `_forever_/WTF` and

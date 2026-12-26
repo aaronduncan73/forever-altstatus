@@ -22,6 +22,16 @@ credits).
 The list of quests that need an elite, in `data/elites`, was worked out from
 [Questie](https://github.com/Questie/Questie)'s database (GPL-3.0; see `data/elites/LICENSE` and `NOTICE.txt`).
 
+The recipes, trainers and fees in `data/skillup` are reduced from
+[SkillUp Forever](https://github.com/cjber/skillup-forever) by cjber (GPL-3.0-or-later; see `data/skillup/LICENSE` and
+`NOTICE` for its own sources).
+
+What class trainers teach, in `data/whatstraining`, comes from
+[What's Training?](https://github.com/fusionpit/WhatsTraining) by Sveng (MIT; see `data/whatstraining/LICENSE` and `NOTICE`).
+
+What an item may disenchant into, in `data/disenchant`, is adapted from
+[CMaNGOS ClassicDB](https://github.com/cmangos/classic-db) (GPL-3.0; see `data/disenchant/LICENSE` and `NOTICE.txt`).
+
 The catalogue in `data/legacy` and `addon/ForeverAltStatus/LegacyIDs.lua` are derived
 from [Legacy Forever](https://github.com/cjber/legacy-forever) by cjber and contributors
 (GPL-3.0-or-later). The client tables come from Blizzard Entertainment via

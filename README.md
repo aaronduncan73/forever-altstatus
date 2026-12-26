@@ -1,149 +1,177 @@
 # Forever Alt Status
 
-See every WoW Forever character on your account (levels, rested XP, gold, gear,
-professions, reputations, bags, bank and mail) without logging in. One to-do list covers
-them all, and says who to log in on next. It also plans where to quest next, timed from
-your own play, finds gear upgrades from quests, dungeons, crafting and the auction house,
-and shows what your characters can craft or sell at a profit.
+See all your WoW Forever characters in one window, without logging in: levels, rested XP, gold, gear, professions,
+reputations, bags, bank and mail. One to-do list covers them all, and says who to log in on next. It also plans where to
+quest, finds better gear, and shows what you can craft or sell at a profit.
 
-Everything is read from the files your addons write when a character logs out, so the
-game doesn't have to be running. Log each character in and out once after installing
-the addons below, and they'll show up.
+It's a free program for Windows and Mac. It reads what addons save when a character logs out, so the game doesn't have
+to be running. You only need one of them, the free Altoholic. The program never changes your characters, asks for no
+password, and uploads nothing.
 
-![Characters tab: every character's level, rested XP, gold and where they're parked, with one to-do list for them all](docs/characters.png)
+**[Download for Windows](https://github.com/aaronduncan73/forever-altstatus/releases/latest/download/ForeverAltStatus-Setup.exe)** ·
+**[Download for Mac](https://github.com/aaronduncan73/forever-altstatus/releases/latest/download/ForeverAltStatus-Mac.dmg)** ·
+[Getting started](#getting-started)
 
-| Equipment: gear and upgrades | Zones: where to quest next, with the What next? route |
-|---|---|
-| ![Equipment tab](docs/equipment.png) | ![Zones tab with the What next? route](docs/zones-what-next.png) |
-| **Professions: a levelling plan, step by step** | **Reputation & skills** |
-| ![Professions tab with a levelling plan](docs/professions.png) | ![Reputation & skills tab](docs/reputation.png) |
-| **Dungeons: strategy with map, bosses and boss cards** | **Raids: run notes for the whole raid** |
-| ![Dungeons tab, Strategy page with map and boss cards](docs/dungeons.png) | ![Raids tab, Strategy run notes](docs/raid-notes.png) |
-| **A dungeon's map with a suggested route** | **Entrance map with directions** |
-| ![Dungeon map page with a route](docs/dungeon-map.png) | ![Entrance map with directions for a character](docs/entrance-map.png) |
-| **World map: continents and zone levels** | **Bags, bank and mail** |
-| ![World map](docs/world-map.png) | ![Bags & Mail tab](docs/bags.png) |
-| **Items: everything, everywhere** | **Market: crafting profit and prices** |
-| ![Items tab](docs/items.png) | ![Market tab](docs/market.png) |
-| **A character's summary: alerts, professions and mail** | **Errands: one trip for all a character has to do** |
-| ![Character summary with alerts and mail](docs/quest-log.png) | ![Errands page with the stops of one trip](docs/errands.png) |
+Already have it? [What's new](CHANGELOG.md) · [Updating and backing up](#updating-and-backing-up) ·
+[If something is wrong](#if-something-is-wrong)
 
-Click a picture to see it full size. (The characters in these pictures are made up.) What changed in each version is in
-[CHANGELOG.md](CHANGELOG.md).
+![Characters tab: a table of all characters with level, class, rested XP, gold, where they are parked and what needs doing. Below it is one to-do list for all of them, such as quests to hand in, a trainer two minutes away and better gear waiting in a bank. It says to log in on Dorn next.](docs/characters.png)
 
-## Download (Windows, nothing else to install)
+**What next?** plans a route for the time you have: which quests, in which order, how to get there and what is still
+missing. **Equipment** lists better gear, who drops it and how often.
 
-**[Download the installer](https://github.com/aaronduncan73/forever-altstatus/releases/latest/download/ForeverAltStatus-Setup.exe)**
-(`ForeverAltStatus-Setup.exe`, from the
-[releases page](https://github.com/aaronduncan73/forever-altstatus/releases/latest)).
-You don't need Python, administrator rights or anything else. Prefer no installer?
-`ForeverAltStatus-portable.zip` on the same page is the same program to unzip and run.
+<p>
+<a href="docs/tabs.md#zones"><img src="docs/cut-route.png" width="400" alt="What next? for a level 14 rogue: a route of 6 stops. The first, in Westfall, has 7 quests worth 6,335 XP and takes about 34 minutes. Each quest says how far it is, and one says that another character has what is missing."></a>
+<a href="docs/tabs.md#equipment"><img src="docs/cut-upgrades.png" width="400" alt="Equipment: upgrades for the same rogue. The best is Cruel Barb, which Edwin VanCleef in The Deadmines drops 21% of the time. Below are the places to go, The Deadmines first with 10 upgrades."></a>
+</p>
 
-1. Run the installer. It installs just for you (in `AppData\Local\Programs\Forever Alt Status`),
-   with a Start menu entry and a desktop shortcut unless you untick them. If Windows SmartScreen warns
-   about an unrecognised app, choose **More info > Run anyway**.
-2. Open **Forever Alt Status**. The first time, it shows three steps and ticks them off by itself: it finds the game (or
-   asks for its folder), offers the download page of the [Altoholic](#addons-you-need-in-game) addon, and waits until you
-   have logged a character in and out.
-3. Click **Install addon** when a line at the top offers the program's own companion addon (see
-   [below](#installing-the-forever-alt-status-addon)). **Help > Setup check** says what else would help, and for what.
+**Dungeons** and **Raids** have maps with a route, and strategies that you can make your own. **Bags & Mail** shows what
+everyone carries, and **Make room** says what to sell, send or put in the bank.
 
-Moving from an unzipped copy? **Data > Bring settings from another copy...** copies your
-settings, notes, routes, map pictures and caches across.
+<p>
+<a href="docs/dungeons.md"><img src="docs/cut-dungeon.png" width="400" alt="Dungeons: a map of Shadowfang Keep, with a line from the entrance past the numbered bosses to the stairs."></a>
+<a href="docs/tabs.md#bags--mail"><img src="docs/cut-bags.png" width="400" alt="Bags &amp; Mail: a row for each character with the size of every bag, free slots, free bank slots, letters waiting and what it is all worth."></a>
+</p>
 
-**Updates:** it checks for a new version when it starts (turn that off in
-**View > Settings**), or use **Help > Check for updates**. When one is out, a line under the
-toolbar offers **Update now**, **Not now** or **Skip this version**, with a **What's new**
-link. In an installed copy, **Update now** downloads the new installer, closes the program,
-updates it and opens it again; your settings and notes stay. The Mac app does the same when it
-is in **Applications**, and puts the old one back if the new one doesn't open. The portable copy
-opens the download page instead: unzip the new one over the old folder.
+[More pictures, and all that each tab can do](docs/tabs.md). The characters in the pictures are made up.
 
-(On the releases page, ignore the "Source code" zips: they're the developer files
-described under [Running from source](docs/source.md).)
+## Download for Windows
 
-## Download (Mac)
+[Download the installer](https://github.com/aaronduncan73/forever-altstatus/releases/latest/download/ForeverAltStatus-Setup.exe)
+and run it. It installs just for you, so it needs no administrator rights.
 
-From the [latest release](https://github.com/aaronduncan73/forever-altstatus/releases/latest), take
-**ForeverAltStatus-Mac.dmg**, for Apple silicon and Intel. Open it and drag the app to **Applications**. The app isn't
-registered with Apple, so the first start may need **System Settings > Privacy & Security > Open Anyway**. The steps are
-in [README-mac.md](README-mac.md).
+Windows may say that it "protected your PC", because the program isn't signed. Click **More info**, then **Run anyway**.
 
-## Addons you need in game
+Prefer no installer? Unzip the
+[portable version](https://github.com/aaronduncan73/forever-altstatus/releases/latest/download/ForeverAltStatus-portable.zip)
+anywhere you like, keep its files together, and run **Forever Alt Status.exe**.
 
-The program reads what your addons save when a character logs out. Only **Altoholic** is required. The rest each add
-something, and everything else works without them. **Help > Setup check** says which ones are missing and what each is for.
+All the files are on the [releases page](https://github.com/aaronduncan73/forever-altstatus/releases/latest) too. The
+"Source code" ones there are for developers.
 
-| Addon | Required? | What it adds |
-|---|---|---|
-| [**Altoholic**](https://www.curseforge.com/wow/addons/altoholic/files/all) (includes **DataStore**) | **Required** | Levels, XP, gold, gear, professions, reputations, bags, bank, mail and the quest log. |
-| **Forever Alt Status** | Recommended | The companion addon, which comes with the program: completed quests and quest progress, recipes, weapon skills, talents, what vendors and trainers charge, known flight points and Legacy progress. |
-| [**AtlasLoot Forever**](https://www.curseforge.com/wow/addons/atlasloot-forever) | For upgrades | What drops in dungeons and raids. |
-| [**Dungeon Journal**](https://www.curseforge.com/wow/addons/dungeonjournal) | For the Dungeons tab | Bosses, loot, quests and maps, and the walking paths to entrances. |
-| [**Auctionator**](https://www.curseforge.com/wow/addons/auctionator) | For the Market tab | Auction house prices. |
-| [**Questie**](https://www.curseforge.com/wow/addons/questie) | Optional | How long your quests really took, and more detail about quests. |
+## Download for Mac
 
-[More about the addons](docs/addons.md) has the full list and what each one is used for.
+[Download the disk image](https://github.com/aaronduncan73/forever-altstatus/releases/latest/download/ForeverAltStatus-Mac.dmg),
+for Apple silicon and Intel. Open it, and drag **Forever Alt Status** to **Applications**.
 
-### Installing the Forever Alt Status addon
+The program isn't registered with Apple, so your Mac may refuse to open it the first time. Choose **Done**, not **Move
+to Trash**. Then open **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**.
+[More about the Mac version](README-mac.md).
 
-When the companion is missing or out of date, the bar above the tabs offers **Install addon** or **Update addon**. Click
-it, then type `/reload` in game or log in. In game, log each character in once, open each of their profession windows once,
-and open a flight master's map once on each continent. [By hand, and what it records](docs/addons.md#installing-the-forever-alt-status-addon).
+## Getting started
 
-## Using it
+1. Open **Forever Alt Status**. It finds the game by itself, or asks for your World of Warcraft folder. If you already
+   use Altoholic, your characters show at once: go to step 4.
+2. Click **Get Altoholic**, and install that addon. The CurseForge app can do it for you. By hand, download the build
+   for WoW Forever, and unzip it into the folder that **Open the AddOns folder** shows.
+3. Log **one** character in and out. The game saves at logout, and a moment later the program shows that character.
+4. Click **Install addon** in the line at the top. It puts the program's own companion addon into the game, for finished
+   quests, recipes and more.
+5. Log each of your characters in and out once. While you're there, open each profession window, the bank, a mailbox,
+   and a flight master's map on each continent.
 
-Open **Forever Alt Status** and choose a character with the picker at the top. Every tab follows it.
+## Addons
+
+Only **Altoholic** is required. The others each add something, and you can add them at any time. **Help > Setup check**
+says which ones are missing, and what each is for.
+
+| Addon | What it adds |
+|:---|:---|
+| [**Altoholic**](https://www.curseforge.com/wow/addons/altoholic/files/all) | **Required.** Levels, XP, gold, gear, professions, reputations, bags, bank, mail and the quest log. |
+| **Companion addon** | **Recommended**, and comes with the program. Finished quests and quest progress, recipes, weapon skills, talents, what vendors and trainers charge, known flight points and Legacy progress. The game lists it as Forever Alt Status. |
+| [**AtlasLoot Forever**](https://www.curseforge.com/wow/addons/atlasloot-forever) | What drops in dungeons and raids, for **Equipment**. |
+| [**Dungeon Journal**](https://www.curseforge.com/wow/addons/dungeonjournal) | Bosses, loot, quests and maps for **Dungeons** and **Raids**, and the walking paths to entrances. |
+| [**Auctionator**](https://www.curseforge.com/wow/addons/auctionator) | Auction house prices, for **Market**, for what your things are worth, and for gear that is for sale. Do a full scan at the auction house, then log out. |
+| [**Questie**](https://www.curseforge.com/wow/addons/questie) | How long your quests really took, and more about each quest. |
+
+[More about the addons](docs/addons.md) says what each one is used for, names a few more, and has the steps for
+[installing the companion addon by hand](docs/addons.md#installing-the-forever-alt-status-addon).
+
+## What each tab is for
+
+Choose a character at the top of the window. Most tabs follow your choice. **Items**, **Market** and **Legacy** show
+everyone.
 
 | Tab | What it's for |
-|---|---|
-| [Characters](docs/tabs.md#characters) | Everyone's level, rested XP and gold, and one **to-do list** for them all: quests to hand in, training, mail running out, things to send each other, and who to log in on next. |
-| [Equipment](docs/tabs.md#equipment) | What a character wears, and the upgrades worth going for. |
-| [Zones](docs/tabs.md#zones) | Where to quest next. **What next?** plans a route of quest stops. |
-| [Dungeons and Raids](docs/dungeons.md) | Bosses, loot, quests, maps with routes, a strategy for each boss that you can make your own, what to bring, and whether a run beats questing. |
-| [Professions](docs/tabs.md#professions) | Ranks and recipes, and a levelling plan that can favour the crafts you want. |
-| [Reputation & skills](docs/tabs.md#reputation--skills) | Standings, what each unlocks, and weapon skills. |
-| [Bags & Mail](docs/tabs.md#bags--mail) and [Items](docs/tabs.md#items) | What everyone holds, which mail runs out soon, and what to sell, bank or send when bags fill up (**Make room**). |
+|:---|:---|
+| [Characters](docs/tabs.md#characters) | Everyone's level, rested XP and gold. The **to-do list** has quests to hand in, training, mail that runs out, and what one character can send another. |
+| [Equipment](docs/tabs.md#equipment) | What a character wears, and upgrades from quests, dungeons, crafting and the auction house. |
+| [Zones](docs/tabs.md#zones) | Where to quest next, and **What next?** for a route of quest stops. With Questie, both are timed from your own play. |
+| [Dungeons and Raids](docs/dungeons.md) | Bosses, loot, quests, and maps with routes. Strategies that you can make your own, what to bring, and whether a dungeon beats questing. |
+| [Professions](docs/tabs.md#professions) | Everyone's professions and recipes, and the cheapest way to level one. |
+| [Reputation & skills](docs/tabs.md#reputation--skills) | Standing with each faction, what it unlocks, and weapon skills. |
+| [Bags & Mail](docs/tabs.md#bags--mail) | What a character holds, and which mail runs out soon. **Make room** says what to sell, bank or send when the bags fill up. |
+| [Items](docs/tabs.md#items) | Every item on every character in one list, with what it is worth. |
 | [Market](docs/tabs.md#market) | What to craft, sell or buy, from your auction house scans. |
-| [Legacy](docs/tabs.md#legacy) | Account challenges and the quickest points next. |
+| [Legacy](docs/tabs.md#legacy) | The account's Legacy challenges, and which give points soonest. |
 
-- **Help:** press **F1** or **? Help** for the page you're on. **What's this?** (Shift+F1) explains any button, column or
-  symbol you click.
-- **Search:** Ctrl+K finds items, quests, people, zones, characters, dungeons, features and help as you type.
-- **Up to date:** the window refreshes by itself when the game saves new data (at logout or `/reload`). F5 reads it again.
-- **Keyboard:** Tab and the arrow keys reach every list, Enter opens a row, and F6 goes into the details panel.
-- **Settings:** **View > Settings...** (Ctrl+,) has them all in one window. Ctrl+plus and Ctrl+minus change the text size.
+On every tab:
 
-More: [every tab](docs/tabs.md), [dungeons and raids](docs/dungeons.md), [maps and journeys](docs/maps.md) and
-[from a command prompt](docs/command-line.md).
+- **F1** or **? Help** explains the page you're on, and lists the keys. **What's this?** (Shift+F1) explains any button,
+  column or symbol you click.
+- **Ctrl+K** searches everything as you type: items, quests, people, zones, characters, features and help.
+- The window refreshes by itself when the game saves, at logout or `/reload`. **F5** does it now.
+- **View > Settings...** has most settings in one window. **Ctrl+plus** and **Ctrl+minus** change the text size.
 
-## Internet (optional)
+On a Mac, use Cmd for Ctrl.
 
-The program downloads item names, icons, item stats and character pictures when it needs them. **Data > Work offline** stops
-every download, and it still works without them. [Which sites, when, and how to turn each one
-off](docs/internet-and-files.md#internet).
+More: [maps and journeys](docs/maps.md), and [your characters in a spreadsheet or a script](docs/command-line.md).
+
+## Updating and backing up
+
+When a new version is out, a line at the top of the window offers it. Your settings and notes stay.
+
+- **Installed on Windows, or in Applications on a Mac:** click **Update now**.
+- **Portable version:** click **Open the download page**, close the program, and unzip the new version over the old
+  folder.
+- **Companion addon:** click **Update addon** when the line offers it, then type `/reload` in the game.
+- **Another computer, or another copy:** use **Data > Bring settings from another copy...** and choose the other copy's
+  folder. [What else to bring](docs/internet-and-files.md#a-new-computer-or-a-second-one).
+
+To back up your settings and notes, close the program and copy their folder:
+
+- **Windows:** `%LOCALAPPDATA%\Programs\Forever Alt Status`
+- **Mac:** `~/Library/Application Support/Forever Alt Status`
+- **Portable version:** the folder that you unzipped it into
+
+## Internet and privacy
+
+The program uploads nothing. It downloads item names, icons, item stats, shared quest notes and character pictures when
+it needs them. It asks for items by their number, and for pictures by your characters' names, from Blizzard's public
+armory.
+
+**Data > Work offline** stops every download. The program works without them, but finds upgrades only once it has the
+item stats. [Which sites, when, and how to turn each one off](docs/internet-and-files.md#internet).
 
 ## If something is wrong
 
-- **It can't find your characters:** choose the folder with **Data > Choose WoW folder...**, and see what was found in
-  **Help > Setup check**. [Where it looks](docs/internet-and-files.md#where-it-looks-for-your-saved-data).
-- **A tab is empty:** it says which addon fills it, and has a button to get it. Log the character in and out once afterwards.
-- **Two buttons on the Windows taskbar, or a blank one:** unpin the old one, open the program from the Start menu, and pin
-  that.
-- **Something doesn't work:** **Help > Open the error log** shows what happened, and **Help > Report a problem...** makes a
-  report without your names to send with it, and opens the form.
+- **It can't find the game or your characters:** click **Choose folder…** in the first window, and pick your World of
+  Warcraft folder, the one with `_forever_` in it. After that, **Data > Choose WoW folder...** picks another.
+  [Where it looks for your characters](docs/internet-and-files.md#where-it-looks-for-your-saved-data).
+- **A character is missing:** log it in and out once, with Altoholic ticked under **AddOns** on the character screen.
+  For a second WoW account, choose **Data > Account > Combined (all accounts)**.
+- **It offers quests you have done:** use **Data > Install companion addon**, then log that character in and out.
+- **Auction prices are missing or old:** do a full scan with Auctionator, then log out or type `/reload`.
+- **A tab is empty:** it says which addon fills it, and what to do in the game.
+- **Two buttons on the Windows taskbar, or a blank one:** unpin the old one, open the program from the Start menu, and
+  pin that.
+- **Anything else:** use **Help > Report a problem...** to make a report without your account and character names, and to
+  open the form for it. You need a free GitHub account.
+  [Ideas](https://github.com/aaronduncan73/forever-altstatus/issues/new/choose) are welcome too.
 
-## Removing it
+## Uninstalling
 
-- **Windows:** uninstall **Forever Alt Status** under **Settings > Apps > Installed apps**. Your settings and notes stay in
-  `%LOCALAPPDATA%\Programs\Forever Alt Status` until you delete that folder. The portable copy is only its own folder.
-- **Mac:** move the app to the Trash. Your settings and notes stay in `~/Library/Application Support/Forever Alt Status`.
-- **Its addon:** delete the folder `_forever_\Interface\AddOns\ForeverAltStatus` in your World of Warcraft folder. What it
-  recorded is in `ForeverAltStatus.lua`, in your account's `SavedVariables` folder.
+- **Windows:** uninstall **Forever Alt Status** under **Settings > Apps > Installed apps**.
+- **Mac:** move the program to the Trash.
+- **Portable version:** delete its folder. Your settings and notes are in it.
+- **Companion addon:** in your World of Warcraft folder, delete `_forever_\Interface\AddOns\ForeverAltStatus`. What it
+  recorded is in `_forever_\WTF\Account\<your account>\SavedVariables\ForeverAltStatus.lua`.
+
+On Windows and a Mac, your settings and notes stay until you delete [their folder](#updating-and-backing-up).
 
 ## Running from source
 
-It needs **Python 3.12**. [How to set it up](docs/source.md). To change the code, start with
+The source needs **Python 3.12**. [How to set it up](docs/source.md). To change the code, start with
 [Working on Forever Alt Status](CONTRIBUTING.md).
 
 ## Licence

@@ -5,6 +5,7 @@ import re
 import unittest
 
 import capabilities
+import helptopics
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = [ROOT/name for name in ("README.md", "README-mac.md", "README-windows.md", "MAINTAINABILITY.md",
@@ -25,8 +26,8 @@ def anchors(path):
 
 
 def links(path):
-    """(link, file, heading) of each link to something in the project."""
-    for link in re.findall(r"\]\(([^)\s]+)\)", prose(path)):
+    """(link, file, heading) of each link to something in the project, those in HTML too."""
+    for link in re.findall(r'(?:\]\(|\b(?:src|href)=")([^)"\s]+)', prose(path)):
         if not re.match(r"[a-z]+:", link):
             name, _, heading = link.partition("#")
             yield link, (path.parent/name).resolve() if name else path, heading
@@ -47,6 +48,21 @@ class Pages(unittest.TestCase):
                 with self.subTest(page=path.name, link=link):
                     self.assertTrue(target.exists())
                     self.assertTrue(not heading or heading in anchors(target))
+
+    def test_the_read_me_names_every_tab(self):
+        table = " ".join(re.findall(r"^\| (\[.+?) \|", (ROOT/"README.md").read_text(encoding="utf-8"), re.M))
+        self.assertEqual([], [tab for tab in helptopics.VISITS if not re.search(r"\b%s\b" % re.escape(tab), table)])
+
+    def test_every_picture_is_shown_and_described(self):
+        shown = set()
+        for path in PAGES:
+            pictures = re.findall(r"!\[([^]]*)\]\(([^)\s]+)\)", prose(path))
+            pictures += [(alt, name) for name, alt in re.findall(r'<img src="([^"]+)"[^>]* alt="([^"]*)"', prose(path))]
+            for alt, name in pictures:
+                with self.subTest(page=path.name, picture=name):
+                    self.assertGreaterEqual(len(alt.split()), 8)
+                shown.add((path.parent/name).resolve())
+        self.assertEqual(set((ROOT/"docs").glob("*.png")), shown)
 
     def test_the_read_me_leads_to_every_page(self):
         reached, todo = set(), [ROOT/"README.md"]

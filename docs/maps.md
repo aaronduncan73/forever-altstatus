@@ -4,6 +4,8 @@
 
 ## World map
 
+![Both continents, each zone coloured by whether its quests suit the character, with markers where the characters are.](world-map.png)
+
 Select **World map** on Zones or **View > World map**. Choose a continent,
 then click a zone or its label to open its Zone map. Use Back (Alt+Left)
 or the links beside the title to go up. Purple diamonds open Dungeons, gold

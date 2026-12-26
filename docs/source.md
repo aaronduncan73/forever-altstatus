@@ -3,7 +3,7 @@
 [Back to the Read Me](../README.md)
 
 For anyone who wants to change the code, or would rather run the Python scripts than the
-.exe. The [.exe download](../README.md#download-windows-nothing-else-to-install) is the same program, so you don't need any of this to use
+.exe. The [.exe download](../README.md#download-for-windows) is the same program, so you don't need any of this to use
 it.
 
 ## 1. Python and PowerShell

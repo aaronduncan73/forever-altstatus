@@ -20,6 +20,8 @@ There are seven pages:
   quests that leads to it, with who to talk to at each step.
 - **Map**: floor pictures, suggested routes where the stops are known, and personal or guild routes.
 
+![The Map page of Shadowfang Keep: a line runs from the entrance past five numbered bosses to the stairs, with their names below.](dungeon-map.png)
+
 Your notes and routes are kept in `dungeon-notes.json`.
 
 Each instance can have several maps including Game, the Journal, Atlas (bundled, with its numbered spots named
@@ -34,8 +36,10 @@ The Map page's **Export route** and **Import route** share one personal route ac
 
 ## Strategy
 
+![The Strategy page of Shadowfang Keep: the map with the route, the bosses with a line of advice, and the card of the chosen boss for tank, melee, ranged and healer.](dungeons.png)
+
 **Strategy** switches the general, trash and individual boss notes together. Every dungeon and raid has a
-read-only **Default** set, written from several credited guides, with a card for each boss: abilities to watch
+read-only **Default** set, written from several credited guides, with a card for most bosses: abilities to watch
 and advice for Tank, Melee, Ranged and Healer. Existing notes of your own open as **Personal**.
 
 Choose **New set…** for a guild plan, **Add source…** for an optional credit and web link, or **Copy to a new
@@ -77,6 +81,8 @@ never switches routes.
 
 ## Entrance map
 
+![The way to Shadowfang Keep: fly to Southshore, then walk west for four minutes, with the walk drawn on a map.](entrance-map.png)
+
 **Entrance map** opens the outdoor location in the detail panel, with directions for the selected character
 from where they last logged out or quested: flights, boats or zeppelins, and the walk in, drawn in cyan on a
 labelled map (zones, places, flight points, docks and other entrances). Directions land only at flight points
@@ -110,6 +116,8 @@ the best zone to quest in. XP from kills is left out, because runs differ too mu
 route with the best dungeons.
 
 ## Raids
+
+![The run notes for Onyxia's Lair: what to bring, who does what, and how to pass the four warders.](raid-notes.png)
 
 Forever's three raids (Barrow Deeps, Hyjal Summit, Onyxia's Lair) from the Dungeon Journal, on the same pages
 as Dungeons. **Readiness** shows each character's level and, for Onyxia, whether the Drakefire Amulet was seen

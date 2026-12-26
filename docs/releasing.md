@@ -7,7 +7,7 @@ Changes gather on `main` under `## Unreleased` in `CHANGELOG.md`. A release is m
 1. **Choose the number.** A fix raises the last part (1.83.1), something new the middle one (1.84.0).
 2. **Name it.** In `CHANGELOG.md` turn `## Unreleased` into `## 1.84.0`. Set `VERSION` in `about.py` to the same.
    If a file in `addon/` has changed since the last release, its `.toc` needs a higher version too.
-   Look at the pictures in `docs/` if a screen has changed.
+   Look at the pictures in `docs/` and their descriptions if a screen has changed, and at the Read Me if a tab or a menu has.
 3. **Check and push.** Run `python tools/check.py`, commit as "Version 1.84.0" and push `main`.
 4. **Try the build.** On GitHub, Actions > Windows/Mac release > Run workflow. It runs every test on Windows and Mac,
    builds both programs and opens them on invented characters, but publishes nothing. The files are kept with the run.

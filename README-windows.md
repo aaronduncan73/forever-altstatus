@@ -8,12 +8,14 @@ or sell at a profit.
 
 1. Run **ForeverAltStatus-Setup.exe**. It installs just for you, so it doesn't ask for administrator rights. With the
    portable zip, unzip it anywhere you like and keep the files together.
-2. Open **Forever Alt Status**. The first time, it shows three steps and ticks them off by itself: it finds the game,
-   offers the download page of the **Altoholic** addon, and waits until you have logged a character in and out.
-3. Click **Install addon** when a line at the top offers the program's own companion addon. Then type `/reload` in the
-   game or log in. Open each profession window once with each character, and a flight master's map once on each continent.
+2. Open **Forever Alt Status** and follow its three steps: find the game, install the **Altoholic** addon, and log one
+   character in and out.
+3. Click **Install addon** when a line at the top offers the program's own companion addon. Then log each character in
+   and out once. While you're there, open each profession window, the bank, a mailbox, and a flight master's map on each
+   continent.
 
-The program reads what your addons save when a character logs out, so the game doesn't have to be running.
+The program only reads what your addons save when a character logs out, so the game doesn't have to be running, and
+your characters are never touched.
 
 Windows may say that it "protected your PC", because the program isn't signed. Click **More info**, then
 **Run anyway**. You only need to do this once.
@@ -35,9 +37,10 @@ Only Altoholic is required. **Help > Setup check** in the program says which one
 
 ## If something is wrong
 
-- **It can't find your characters:** use **Data > Choose WoW folder...** and choose your World of Warcraft folder, the one
-  with `_forever_` inside it. With more than one WoW account, **Data > Account** switches between them.
-- **A page is empty:** it says which addon fills it, and has a button to get it. Log the character in and out afterwards.
+- **It can't find your characters:** click **Choose folder…** in the first window, or later
+  **Data > Choose WoW folder...**, and pick your World of Warcraft folder, the one with `_forever_` in it.
+- **A character is missing:** log it in and out once. **Data > Account** has your other WoW accounts.
+- **A page is empty:** it says which addon fills it, and what to do in the game.
 - **Anything else:** **Help > Report a problem...** opens a form with your version filled in, and a report to paste into it.
   You need a free GitHub account to send it.
 
@@ -45,14 +48,14 @@ Only Altoholic is required. **Help > Setup check** in the program says which one
 
 - **F1** or **? Help** explains the page you are on. **Help > What's this?** (Shift+F1) explains any button, column or symbol
   that you click.
-- **Ctrl+K** searches everything. **F5** reads the saved files again. **Ctrl+plus** and **Ctrl+minus** change the text size.
-  **View > Settings...** has every setting in one window.
-- **Updates:** a line at the top says when a new version is out. **Update now** installs it and opens the program again. With
-  the portable copy, unzip the new one over the old folder. Your settings and notes stay.
-- **Internet:** item names, icons, stats and character pictures are downloaded when they are needed. **Data > Work offline**
-  stops every download, and the program works without them.
+- **Ctrl+K** searches everything. **F5** reads the saved files again. **Ctrl+plus** and **Ctrl+minus** change the text
+  size. **View > Settings...** has most settings in one window.
+- **Updates:** a line at the top says when a new version is out. **Update now** installs it and opens the program again.
+  With the portable copy, close the program and unzip the new one over the old folder. Your settings and notes stay.
+- **Internet:** item names, icons, stats and character pictures are downloaded when they are needed. **Data > Work
+  offline** stops every download. The program works without them, but needs the item stats to find upgrades.
 - **Data > Bring settings from another copy...** copies your settings, notes and pictures from an older folder.
-- `altstatus-cmdline.exe --help` lists what works from a command prompt, such as `altstatus-cmdline.exe price linen`.
+- `altstatus-cmdline.exe --help` lists what works from a command prompt.
 
 Every page is described at
 [github.com/aaronduncan73/forever-altstatus](https://github.com/aaronduncan73/forever-altstatus).
@@ -64,8 +67,6 @@ Every page is described at
   you don't want them. The portable copy is only its own folder, with your settings and notes in it.
 - **Its addon:** delete the folder `_forever_\Interface\AddOns\ForeverAltStatus` in your World of Warcraft folder. What it
   recorded is in `ForeverAltStatus.lua`, in your account's `SavedVariables` folder.
-
-Your characters are never touched: the program only reads what the game has saved.
 
 ## Licence
 

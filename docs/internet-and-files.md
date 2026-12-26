@@ -6,7 +6,7 @@
 
 | Site | Used for | When |
 |---|---|---|
-| `foreverbuilds.io` | WoW Forever item stats for the upgrade finder | Downloaded once into `foreverbuilds-db.json.gz` the first time you press **Find upgrades**, refreshed every 14 days. |
+| `foreverbuilds.io` | WoW Forever item stats for the upgrade finder | Downloaded into `foreverbuilds-db.json.gz` the first time upgrades are looked for: when you open Equipment or Zones, or press **Find upgrades**. Refreshed every 14 days. |
 | `worldofwarcraft.blizzard.com`, `render.worldofwarcraft.com` | The character pictures on the Equipment tab, from each character's public armory page | Downloaded when you pick a character, saved in `portraits\`, and downloaded again only after that character has logged out. Untick **Data > Show character pictures from the armory** to turn them off. |
 | `wow-forever.gg` | Where an item or its recipe comes from, on **WoW Forever (wow-forever.gg)** | Only opened in your browser when you click **Look it up on wow-forever.gg** on the Market tab. The window never downloads from it. |
 | `nether.wowhead.com`, `wow.zamimg.com` | Item tooltips, names of reagents nobody carries, spell names for Spells to train, and icons | Fetched in the background and cached in `wowhead-cache.json`, `wowhead-spells-cache.json` and `icons\`. **Data > Fetch icons and tooltips from Wowhead** fills the cache in one go. |
@@ -24,8 +24,8 @@ button, or **Find upgrades**).
 it. The **Internet** part of **View > Settings** can also switch off item names and icons, item
 stats or shared quest notes on their own. Links you click still open in your browser.
 
-Offline, the window still opens. You just won't get icons or stats for items the caches
-don't have yet.
+Offline, the window still opens. You won't get icons or stats for items the caches don't have yet, and it can't find
+upgrades without those stats.
 
 ## Where it looks for your saved data
 
@@ -38,24 +38,39 @@ The tools need WoW Forever's SavedVariables folder:
 3. a World of Warcraft folder the scripts are inside (if you unzip them into your WoW
    folder, for example),
 4. the WoW folder Battle.net recorded in the registry,
-5. `World of Warcraft`, `Program Files (x86)\World of Warcraft`,
-   `Program Files\World of Warcraft`, `Games\World of Warcraft` and
-   `Blizzard\World of Warcraft` on every drive.
+5. `World of Warcraft`, `Program Files (x86)\World of Warcraft`, `Program Files\World of Warcraft`, `Games\World of
+   Warcraft` and `Blizzard\World of Warcraft` on every drive. On a Mac, `World of Warcraft` in Applications, in your
+   home folder, and in the `Applications`, `Games` and `Documents` folders there.
 
-With more than one account, the one played most recently wins. In the window,
-**Data > Choose WoW folder...** picks another folder (any folder from the WoW folder down to
-`SavedVariables`), **Data > Account** switches accounts, and **Help > Setup check** lists
-which addons and characters were found. The window asks for the folder itself when it can't
-find one, and remembers what you pick (the command line uses the same folder). For one run
-from a command prompt, `--sv "D:\...\SavedVariables"` reads another folder.
+With more than one account, it opens the one played last. **Data > Account** switches to another, and **Combined (all
+accounts)** there shows everyone in one list. It remembers what you choose.
+
+**Data > Choose WoW folder...** picks another folder (any folder from the WoW folder down to `SavedVariables`), and
+**Help > Setup check** lists which addons and characters were found. The window asks for the folder itself when it can't
+find one, and the command line uses the same folder. For one run from a command prompt, `--sv "D:\...\SavedVariables"`
+reads another one.
 
 ## Files the program keeps
 
-The files these tools create (`sv-path.txt`, `altstatus-settings.json`, `gear-roles.json`,
-`wowhead-cache.json`, `foreverbuilds-db.json.gz`, `wowhead-spells-cache.json`, `icons\`,
-`ForeverAltStatus.ico`, `altstatus-error.log`, `stat-weights.json`, `dungeon-notes.json`,
-`profession-plan.json`, `flight-times.json`, `flight-log.json`, `progress.json`, `dungeon-maps\`) are personal or caches, and
-`.gitignore` keeps them out of git.
+Everything you set, write or draw is in one folder:
+
+- **Windows:** `%LOCALAPPDATA%\Programs\Forever Alt Status`. Paste that into the address bar of File Explorer.
+- **Mac:** `~/Library/Application Support/Forever Alt Status`. In Finder, choose **Go > Go to Folder...** and paste
+  that.
+- **Portable version, or running from source:** the program's own folder.
+
+To back it up, close the program and copy the folder. **Data > Bring settings from another copy...** brings it back.
+
+| Files | What they hold |
+|---|---|
+| `altstatus-settings.json` | Your settings, reminders, shopping list, watched prices and what you are saving up for. |
+| `dungeon-notes.json`, `quest-notes-personal.json`, `map-journeys.json`, `dungeon-maps\` | Dungeon notes and routes, quest notes, journeys and hazards, and your own map pictures. |
+| `gear-roles.json`, `stat-weights.json`, `profession-plan.json` | Roles, stat weights and levelling plans. |
+| `progress.json`, `flight-times.json`, `flight-log.json` | What it recorded from your own play. |
+| `portraits\`, `icons\`, `wowhead-cache.json`, `wowhead-spells-cache.json`, `foreverbuilds-db.json.gz` | Downloads. It fetches them again when they are gone. |
+| `sv-path.txt`, `altstatus-error.log` | The game folder for the scripts, and what went wrong. |
+
+A file that ends in `.bak` is the version before the last save. `.gitignore` keeps all of these out of git.
 
 Only one window opens on a folder. Starting the program again brings the open one forward: `altstatus.lock` tells the
 second start about it, and `altstatus.show` is there for the moment it asks. Both are empty and can be deleted when the
@@ -72,6 +87,21 @@ Open the download page** goes there. **Skip this version** only quietens the sta
 problem...** lists versions, addons, download switches and the newest errors, without folders and without your
 account, character and realm names. Copy or save that, and open the project's form on GitHub from there, with your
 version and the newest error filled in.
+
+## A new computer, or a second one
+
+1. Install the game, the addons and the program there.
+2. With the game closed, copy the folder `_forever_\WTF\Account` from your World of Warcraft folder to the same place on
+   the new computer. It holds what the addons recorded. Without it, log each character in and out once, and scan the
+   auction house again.
+3. Copy [the folder with your settings and notes](#files-the-program-keeps) as well, and use
+   **Data > Bring settings from another copy...** to choose that copy.
+
+If you play on both, each computer only knows the characters as they logged out there.
+
+It also works on a computer without the game. Copy `_forever_\WTF` and `_forever_\Interface\AddOns` there, keep the
+folder names, and use **Choose folder…** to pick the copy. The program then draws the maps itself, because the game's
+own pictures are in the game.
 
 ## Rested XP and stat weights
 
