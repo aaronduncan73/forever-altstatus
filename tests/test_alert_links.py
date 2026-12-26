@@ -50,11 +50,11 @@ class Alerts(unittest.TestCase):
         row[3][1]()
         self.rank.assert_called_once_with("Ada", "Tailoring")
 
-    def test_expired_mail_and_full_bags(self):
-        self.mail[0]["left"] = -1
+    def test_urgent_mail_and_full_bags(self):
+        self.mail[:] = [dict(name="A letter", left=None), dict(name="Linen Cloth", left=.5)]
         self.bag["bags"] = [{"free": 0}]
         mail, bag = self.alerts("Bram", train=0)[:2]
-        self.assertEqual(mail[1], "mail expired?")
+        self.assertEqual(mail[1:3], ("mail 12h 0m", "1 mail item runs out within 3 days (soonest: Linen Cloth)"))
         self.assertEqual(mail[3], ("mail", "Bram"))
         self.assertEqual(bag[0], "bad")
         self.assertEqual(bag[3], ("bags", "Bram"))

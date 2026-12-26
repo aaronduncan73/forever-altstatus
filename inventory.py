@@ -16,11 +16,10 @@ snapshot), and an absent position means it was never observed.
 import re
 from collections import Counter, defaultdict, namedtuple
 
-Stack = namedtuple("Stack", "item_id count bound link quality name")
+Stack = namedtuple("Stack", "item_id count bound link quality name expires", defaults=(None,))     # a letter: when it runs out
 
 _NAME = re.compile(r"\|h\[([^\]]+)\]")
 _ID = re.compile(r"Hitem:(\d+)")
-PLACES = ("bags", "bank", "mail")
 
 
 def indexed(node):
@@ -51,10 +50,11 @@ def stack(entry):
         count = 1
     flag = entry.get("isBound")
     name = _NAME.search(link or "")
-    quality = entry.get("quality")
+    quality, expires = entry.get("quality"), entry.get("expirationTime")
     return Stack(item_id, count, flag if type(flag) is bool else None, link,
                  quality if isinstance(quality, int) else 1,
-                 name.group(1) if name else "item %d" % item_id)
+                 name.group(1) if name else "item %d" % item_id,
+                 expires if type(expires) in (int, float) else None)
 
 
 def _slots(raw):
@@ -120,21 +120,6 @@ def totals(slots):
             out.update(totals(s))
         elif s is not None:
             out[s.item_id, s.bound] += s.count
-    return out
-
-
-def places(character):
-    """{place: Counter((item_id, bound) -> count)} for the places observed;
-    a place missing from the result was never observed."""
-    return observed_places(containers(character))
-
-
-def observed_places(c):
-    out = {"bags": totals(c["bags"])}
-    if c["bank"] is not None:
-        out["bank"] = totals(c["bank"])
-    if c["mail"] is not None:
-        out["mail"] = totals(c["mail"])
     return out
 
 

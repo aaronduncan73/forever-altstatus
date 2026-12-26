@@ -95,8 +95,8 @@ def display(row):
 
 
 PERSONAL = ("equipment", "prof_rows", "recipes", "skills", "bags", "quest_logs", "quest_progress",
-            "quest_goals", "quest_partial", "lockouts", "levels", "positions", "taxi", "journeys", "mail", "completed",
-            "completion_sources")
+            "quest_goals", "quest_partial", "lockouts", "levels", "positions", "taxi", "journeys", "mail", "mail_gone",
+            "completed", "completion_sources")
 
 
 def _names(parts):

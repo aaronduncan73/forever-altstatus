@@ -539,6 +539,7 @@ def collect_bags(sv_dir, label=short, *, observed=None):
     out = _datastore_bags(sv_dir, label)
     if observed is None:
         observed = _containers(sv_dir)
+    now = time.time()
 
     def slot_of(st):
         if st is None:
@@ -590,7 +591,8 @@ def collect_bags(sv_dir, label=short, *, observed=None):
         if found["keyring"] is not None:
             out[who]["keyring_slots"] = [slot_of(s) for s in found["keyring"]]
         if found["mail"] is not None:
-            out[who]["mail_slots"] = [slot_of(s) for s in found["mail"]]
+            out[who]["mail_slots"] = [{**(slot_of(s) or {}), "left": None if s.expires is None else (s.expires - now) / 86400}
+                                      for s in found["mail"] if s]
     return out
 
 
@@ -600,7 +602,8 @@ def collect_items(sv_dir, *, bags=None, prices=None, label=short, observed=None,
     bound: how many of the count are confirmed soulbound; unknown: how many
     have no binding recorded (all of them in Altoholic's copy, where bound is
     None). Bank quantities come from the same selected tabs as Bags. A
-    mixed-source row retains the binding counts from each contributing tab."""
+    mixed-source row retains the binding counts from each contributing tab.
+    mail: what is in each mailbox, as `collect_mailboxes` has it."""
     names = wowhead_names()
     names.update(syndicator_names(sv_dir) if links is None else links)
     if prices is None:
@@ -610,19 +613,20 @@ def collect_items(sv_dir, *, bags=None, prices=None, label=short, observed=None,
     if bags is None:
         bags = collect_bags(sv_dir, label, observed=observed)
     if mail is None:
-        mail = collect_mail(sv_dir, label)
-    rows, covered = [], {}
+        mail, _gone = collect_mailboxes(sv_dir, label=label, bags=bags)
+    rows, covered = [], set()
     for who, (_, slots) in sorted(observed.items()):
         inventory.slot_names(slots, names)
-        places = inventory.observed_places(slots)
-        covered[label(who)] = set(places)
-        for bucket in ("bags", "mail"):
-            if bucket in places:
-                rows.extend(inventory.stock_rows(label(who), bucket, places[bucket], "Baganator", names))
+        covered.add(label(who))
+        rows.extend(inventory.stock_rows(label(who), "bags", inventory.totals(slots["bags"]), "Baganator", names))
     for who, entry in bags.items():
         counts, sources = inventory.bank_counts(entry, names)
         rows.extend(inventory.stock_rows(who, "bank", counts, sources, names))
-    rows.extend(_fallback_stock(_datastore_containers(sv_dir, label), covered, mail, names))
+    for who, containers in sorted(_datastore_containers(sv_dir, label).items()):
+        if who not in covered and containers:               # only where Syndicator didn't see the bags
+            rows.extend(inventory.stock_rows(who, "bags", _bag_counts(containers, names), "Altoholic", names))
+    for who, cells in sorted(mail.items()):
+        rows.extend(_mail_rows(who, cells, names))
     for row in rows:
         if row["item"].startswith("item ") and names.get(row["id"]):
             row["item"] = names[row["id"]]
@@ -643,22 +647,15 @@ def _bag_counts(containers, names):
     return counts
 
 
-def _fallback_stock(containers_by, covered, mail, names):
-    """Only use Altoholic where Syndicator did not observe a place."""
-    for who in sorted(set(containers_by) | set(covered) | set(mail)):
-        have = covered.get(who, set())
-        containers = containers_by.get(who) or {}
-        if "bags" not in have and containers:
-            counts = _bag_counts(containers, names)
-            yield from inventory.stock_rows(who, "bags", counts, "Altoholic", names)
-        if "mail" in have:
-            continue
-        counts = Counter()
-        for letter in mail.get(who, []):
-            if letter["item_id"]:
-                counts[int(letter["item_id"]), None] += int(letter["count"] or 1)
-                names.setdefault(int(letter["item_id"]), letter["name"])
-        yield from inventory.stock_rows(who, "mail", counts, "Altoholic", names)
+def _mail_rows(who, cells, names):
+    """What is in one mailbox, by item. Altoholic doesn't say what is bound."""
+    counts, sources = Counter(), defaultdict(set)
+    for cell in cells:
+        if cell["id"]:
+            counts[int(cell["id"]), cell["bound"]] += int(cell["count"] or 1)
+            sources[int(cell["id"])].add("Altoholic" if cell["bound"] is None else "Baganator")
+            names.setdefault(int(cell["id"]), cell["name"])
+    return inventory.stock_rows(who, "mail", counts, {item: " + ".join(sorted(s)) for item, s in sources.items()}, names)
 
 
 def holdings_stock(folder):
@@ -804,7 +801,9 @@ def _load_all(sv_dir, catalogues):
     questie = sv_dir.table("Questie.lua")
     observed = part("Syndicator bags", {}, _containers, sv_dir)
     bags = part("bags and bank", {}, collect_bags, sv_dir, label=label, observed=observed)
-    mail = part("mail", {}, collect_mail, sv_dir, label=label)
+    mail, mail_gone = part("mail", ({}, {}), collect_mailboxes, sv_dir, label=label, bags=bags)
+    for who, entry in bags.items():             # everything that counts what somebody holds sees the same letters
+        entry["mail_slots"] = [cell for cell in mail.get(who, ()) if cell["id"]]
     warnings = []
     market = collect_market(sv_dir, warnings=warnings)
     completed, sources = part("completed quests", ({}, {}), charread.completion_history, questie, fas, label=label)
@@ -833,6 +832,7 @@ def _load_all(sv_dir, catalogues):
         "legacy": part("Legacy progress", {}, legacy_snapshot, sv_dir, fas, af, label=label),
         "journeys": part("quest history", {}, collect_journeys, sv_dir, questie, label=label),
         "mail": mail,
+        "mail_gone": mail_gone,
         **part("companion addon's details", _companion_parts({}), _companion_parts, fas, label=label),
     }
     if warnings:
@@ -918,21 +918,23 @@ def collect_quest_logs(sv_dir, questie=None, *, label=short):
     return out
 
 
-def collect_mail(sv_dir, label=short):
+def collect_mail(sv_dir, label=short, *, opened=None):
     """-> {character: [letter]} from DataStore_Mails: what each letter holds
     and how many days it has left, counted on from when the mailbox was
     last opened. A letter with "returned" set is deleted when it runs out,
-    not sent back."""
+    not sent back. "read" is unset for one that another of your characters
+    sent since. opened: filled with when each mailbox was last opened."""
     now = time.time()
-    out = {}
+    out, opened = {}, {} if opened is None else opened
     for who, record in _datastore_records(sv_dir, "DataStore_Mails.lua", "DataStore_Mails_Characters", label):
-        letters = []
+        letters, updated = [], record.get("lastUpdate") or 0
+        opened[who] = updated
         for m in _as_list(record.get("Mails")):
             if not isinstance(m, dict) or m.get("daysLeft") is None:
                 continue
             checked = m.get("lastCheck") or record.get("lastUpdate") or now
             left = float(m["daysLeft"]) - max(0, now - checked) / 86400.0
-            link = m.get("link") or ""
+            link, sender = m.get("link") or "", m.get("sender") or ""
             match = datastore.ITEM_LINK.search(link)
             letters.append({
                 "quality": mail_rules.link_quality(link),
@@ -942,7 +944,8 @@ def collect_mail(sv_dir, label=short):
                 "name": match.group(2) if match else (m.get("subject") or "a letter"),
                 "count": m.get("count") or 1,
                 "money": m.get("money") or 0,
-                "sender": (m.get("sender") or "").split(" ")[0],
+                "sender": sender if "Auction House" in sender else label(sender),
+                "read": checked <= updated + 60,
             })
         # DataStore lists a letter and each thing attached to it separately;
         # keep the bare letter only when nothing is attached to it.
@@ -951,6 +954,21 @@ def collect_mail(sv_dir, label=short):
                    or round(l["left"], 3) not in attached]
         out[who] = sorted(letters, key=lambda l: l["left"])
     return out
+
+
+def collect_mailboxes(sv_dir, *, label=short, bags):
+    """-> ({character: [cell]}, {character: [cell]}): what is in each mailbox
+    now, by whichever addon saw it last, and what ran out in it, with where
+    each letter "went". See forever_altstatus/saved/mail.py."""
+    opened, now = {}, time.time()
+    letters = collect_mail(sv_dir, label, opened=opened)
+    try:
+        saved = os.path.getmtime(os.path.join(sv_dir, "Syndicator.lua"))
+    except OSError:
+        saved = now
+    # The game writes the file of every addon that is switched on, at each logout.
+    stale = {who for who, at in opened.items() if saved + 3600 < at <= now}
+    return mail_rules.settled(mail_rules.mailboxes(letters, bags, stale), opened, now)
 
 
 BAGS_WARN_FREE = 3

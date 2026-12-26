@@ -8,7 +8,7 @@ from forever_altstatus import bagsize
 import tkinter as tk
 from altdata import money
 from theme import DOLL_BG, QUALITY
-from forever_altstatus.saved.mail import MAIL_WARN_DAYS, inventory_worth, mail_cells, mail_time, slots_worth
+from forever_altstatus.saved.mail import MAIL_WARN_DAYS, inventory_worth, mail_time, ran_out, slots_worth, soon
 from forever_altstatus.wording import plural
 from tkinter import ttk
 import weblinks
@@ -206,9 +206,6 @@ class BagsTab:
             self.bag_state["prices_from"] = self.app.items
         return self.bag_state["prices"]
 
-    def mailbox(self, who):
-        return mail_cells(self.app.mail.get(who), (self.app.bags.get(who) or {}).get("mail_slots"))
-
     def filter_ok(self, s):
         f = self.bag_filter.get()
         q = s["quality"] or 0
@@ -321,8 +318,8 @@ class BagsTab:
                           font=theme.font(1, True), tags=band)
             c.create_text(x_lvl, y + 15, text=str(row["level"]), anchor="w", fill=dim,
                           tags=band)
-            cells = self.mailbox(w)
-            urgent = any(l["left"] <= MAIL_WARN_DAYS for l in self.app.mail.get(w, ()))
+            cells = self.app.mail.get(w)
+            urgent = soon(cells)
             mail_tag = "inbox_" + w
             c.create_text(x_mail, y + 15, text="–" if cells is None else str(len(cells)),
                           anchor="e", fill=theme.BAD if urgent else theme.LINK,
@@ -520,8 +517,7 @@ class BagsTab:
             if cash:
                 lines.append(theme.money(cash))
             lines.append("From " + (s["sender"] or "unknown sender"))
-            lines.append("Expiry unknown" if days is None else "May have expired" if days <= 0
-                         else mail_time(days) + " left")
+            lines.append("Expiry unknown" if days is None else mail_time(days) + " left")
             c.create_text(mid, y + self.SLOT_PX + 3, text=mail_time(days), anchor="n",
                           fill=colour if match else theme.FAINT, font=theme.font(-1, True))
         if item:
@@ -558,9 +554,9 @@ class BagsTab:
     def quality_order(self, s):
         return (not s["id"], -(s["quality"] or 0), s["name"].lower(), -s["count"])
 
-    def mail_panel(self, c, x, y, width, cells, letters):
+    def mail_panel(self, c, x, y, width, cells, gone):
         self.drawing = "mail"
-        cash = sum(s["money"] for s in letters or ())
+        cash = sum(s["money"] for s in cells or ())
         title = "Mail" if cells is None else "Mail · %s" % plural(len(cells), "letter")
         c.create_text(x + 10, y + 14, text=title, anchor="w", fill=theme.WHITE, font=theme.font(1, True))
         top = y + 34
@@ -572,10 +568,13 @@ class BagsTab:
         note = ""
         if cells is None:
             note = "No mail seen yet: open the mailbox once with Altoholic loaded"
-        elif len(letters or ()) > sum(s["left"] is not None for s in cells):
-            note = "Mailbox snapshots differ. Recheck in game. Attachments follow Baganator."
         elif not cells:
-            note = "No mail at the last check."
+            note = "No mail at the last check." if not gone else "Nothing is left in it."
+        if gone:
+            lost = ["%s %s" % (s["name"] + (" x%d" % s["count"] if s["count"] > 1 else "") if s["id"] else theme.money(s["money"]),
+                               ran_out(s)) for s in gone[:4]]
+            note += "%sSince it was last opened: %s%s." % (" " if note else "", ", ".join(lost),
+                                                          " and %d more ran out" % (len(gone) - 4) if gone[4:] else "")
         if note:
             msg = c.create_text(x + 10, top, text=note, anchor="nw", fill=theme.DIM,
                                 width=width - 20, font=theme.font(-1))
@@ -686,7 +685,7 @@ class BagsTab:
         self.safe = self._safe_items(who)
         self.inv_title.configure(text=who, fg=theme.class_colour(row.get("class")))
         b = self.app.bags.get(who)
-        cells = self.mailbox(who)
+        cells = self.app.mail.get(who)
         x = y = 4
         bottom = 4
         if b:
@@ -714,7 +713,7 @@ class BagsTab:
         if room + 4 - x < max(240, self.app.layout.px(188)):
             x, y = 4, bottom + 12
         width = min(room + 4 - x, 620)
-        h = self.mail_panel(c, x, y, width, cells, self.app.mail.get(who))
+        h = self.mail_panel(c, x, y, width, cells, self.app.mail_gone.get(who) or ())
         height = max(bottom, y + h) + 10
         self.bag_state.update(mail_y=y, height=height)
         c.configure(scrollregion=(0, 0, room + 8, height))

@@ -7,7 +7,7 @@ from typing import NamedTuple
 MAIL, BAGS, NOTE, PRICE, RANK, GOAL, GEAR = "mail", "bags", "note", "price", "rank", "goal", "gear"
 SPELLS, SUPPLIES, SEND, RESTED = "spells", "supplies", "send", "rested"
 HAND_IN, BEGIN, SAVED, LOCKED = "hand-in", "begin", "saved", "locked"
-WEEK = dt.timedelta(days=7)
+WEEK, DAY = dt.timedelta(days=7), dt.timedelta(days=1)
 FOR_GOOD = "always"
 
 # Mail and bags can cost you something, training makes a character better, rested XP only waits.
@@ -37,9 +37,14 @@ def in_order(tasks: Iterable[Task]) -> list[Task]:
 
 
 # ---- Put away --------------------------------------------------------------------------------------
+def time_away(key: str) -> dt.timedelta:
+    """How long a task stays hidden. Mail is announced three days before it is lost, so a week would be too long."""
+    return DAY if key.partition(":")[0] == MAIL else WEEK
+
+
 def put_away(hidden: Sequence[Mapping], owner: str, key: str, today: dt.date | None = None) -> list[dict]:
-    """The saved list with this task hidden: for a week from `today`, or for good without it."""
-    until = (today + WEEK).isoformat() if today else FOR_GOOD
+    """The saved list with this task hidden: for a while from `today`, or for good without it."""
+    until = (today + time_away(key)).isoformat() if today else FOR_GOOD
     return [*brought_back(hidden, owner, key), {"char": owner, "task": key, "until": until}]
 
 
@@ -51,7 +56,7 @@ def still_hidden(hidden: object, today: dt.date) -> list[dict]:
     """The saved entries that still count. Anything unreadable, or whose week is over, is dropped."""
     return [h for h in (hidden if isinstance(hidden, list) else ()) if isinstance(h, dict)
             and isinstance(h.get("char"), str) and isinstance(h.get("task"), str) and isinstance(h.get("until"), str)
-            and (h["until"] == FOR_GOOD or h["until"] > today.isoformat())]
+            and (h["until"] == FOR_GOOD or today.isoformat() < h["until"] <= (today + time_away(h["task"])).isoformat())]
 
 
 # ---- Their own reminders ---------------------------------------------------------------------------

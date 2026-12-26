@@ -9,7 +9,7 @@ import tkinter as tk
 import travel
 import voidquest
 from altdata import BAGS_WARN_FREE, SECONDARY, money
-from forever_altstatus.saved.mail import MAIL_WARN_DAYS
+from forever_altstatus.saved.mail import MAIL_WARN_DAYS, ran_out
 from forever_altstatus.professions.training import next_rank
 from functools import partial
 from tkinter import ttk
@@ -533,24 +533,34 @@ class CharactersTab:
         else:
             parts.append(("\tNot in Syndicator yet\n", "dim"))
 
-        letters = self.app.mail.get(name) or []
-        if letters:
-            parts.append(("\nMail (%d)\n" % len(letters), "sub", ("mail", name)))
-            for l in letters[:6]:
-                parts.append(("\t", ""))
-                if l["item_id"]:
-                    parts.append((l["name"], "", ("item", l["item_id"])))
-                    if l["count"] > 1:
-                        parts.append((" x%d" % l["count"], ""))
-                elif l["money"]:
-                    parts.append((money(l["money"]), ""))
-                else:
-                    parts.append((l["name"], ""))
-                left = l["left"]
-                parts.append(("  %s%s\n" % (
-                    "may have run out" if left <= 0 else
-                    "%s left" % charread.dur(left * 86400),
-                    ", then deleted" if l["returned"] else ""),
-                    "bad" if left <= MAIL_WARN_DAYS else "dim"))
-            if len(letters) > 6:
-                parts.append(("\t... and %d more\n" % (len(letters) - 6), "dim"))
+        self._character_mail(parts, name)
+
+    def _character_mail(self, parts, name):
+        """The letters that run out first, and those that did since the mailbox was last opened."""
+        letters, gone = self.app.mail.get(name) or [], self.app.mail_gone.get(name) or []
+        if not letters and not gone:
+            return
+        parts.append(("\nMail (%d)\n" % len(letters), "sub", ("mail", name)))
+        for l in letters[:6]:
+            self._letter(parts, l)
+            left = l["left"]
+            parts.append(("  %s%s\n" % ("time left not known" if left is None else "%s left" % charread.dur(left * 86400),
+                                        ", then deleted" if l["returned"] else ""),
+                          "bad" if left is not None and left <= MAIL_WARN_DAYS else "dim"))
+        if len(letters) > 6:
+            parts.append(("\t... and %d more\n" % (len(letters) - 6), "dim"))
+        for l in gone[:4]:
+            self._letter(parts, l)
+            parts.append(("  %s\n" % ran_out(l), "bad"))
+        if len(gone) > 4:
+            parts.append(("\t... and %d more ran out\n" % (len(gone) - 4), "dim"))
+
+    @staticmethod
+    def _letter(parts, l):
+        parts.append(("\t", ""))
+        if l["id"]:
+            parts.append((l["name"], "", ("item", l["id"])))
+            if l["count"] > 1:
+                parts.append((" x%d" % l["count"], ""))
+        else:
+            parts.append((money(l["money"]) if l["money"] else l["name"], ""))

@@ -5,7 +5,7 @@ from typing import NamedTuple
 
 from altdata import BAGS_WARN_FREE
 from forever_altstatus import bagsize, todo
-from forever_altstatus.saved.mail import MAIL_WARN_DAYS
+from forever_altstatus.saved.mail import MAIL_WARN_DAYS, soon
 from forever_altstatus.professions.training import NEXT_RANK, next_rank
 from forever_altstatus.wording import plural
 import charread
@@ -51,9 +51,9 @@ def found(name, known, actions, catalogue=None):
         yield Alert(todo.SPELLS, "warn", f"{count} to train", f"Spells to train now · {count}",
                     ("call", partial(actions.open_training, name)), count,
                     "Learn %s" % plural(count, "new spell"))
-    soon = [one for one in letters if one["left"] <= MAIL_WARN_DAYS]
-    if soon:
-        yield mail_alert(name, soon)
+    urgent = soon(letters)
+    if urgent:
+        yield mail_alert(name, urgent)
     if bag:
         free = sum(g["free"] for g in bagsize.ordinary(bag["bags"]))
         if free <= BAGS_WARN_FREE:
@@ -73,17 +73,12 @@ def found(name, known, actions, catalogue=None):
                     what="Play them: rested XP is full")
 
 
-def mail_alert(name, soon):
-    first = soon[0]["left"]
-    count = plural(len(soon), "mail item")
-    if first <= 0:
-        when, what = "expired?", "Check the mail: %s may already have run out" % count
-    else:
-        when = charread.dur(first * 86400)
-        what = "Collect %s: %s runs out in %s" % (count, "it" if len(soon) == 1 else "the first", when)
-    return Alert(todo.MAIL, "bad", "mail " + when, "%s %s (soonest: %s)" % (
-        count, "may already have run out" if first <= 0 else "run out within %d days" % MAIL_WARN_DAYS,
-        soon[0]["name"]), ("mail", name), first, what)
+def mail_alert(name, letters):
+    first, one = letters[0]["left"], len(letters) == 1
+    count, when = plural(len(letters), "mail item"), charread.dur(max(0, first) * 86400)
+    return Alert(todo.MAIL, "bad", "mail " + when, "%s %s out within %d days (soonest: %s)" % (
+        count, "runs" if one else "run", MAIL_WARN_DAYS, letters[0]["name"]), ("mail", name), first,
+        "Collect %s: %s runs out in %s" % (count, "it" if one else "the first", when))
 
 
 def char_alerts(name, known, actions, catalogue=None):

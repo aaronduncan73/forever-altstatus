@@ -221,7 +221,8 @@ class TodoList:
         task = self.lines[iid]
         first = self.reminders.entries(task) if task.kind == todo.NOTE else [("Open", partial(self.open, iid))]
         entries = [*first, None,
-                   ("Hide %s for %s for a week" % (named(task), task.who), partial(self.hide, task, True))]
+                   ("Hide %s for %s %s" % (named(task), task.who, "until tomorrow" if task.kind == todo.MAIL else "for a week"),
+                    partial(self.hide, task, True))]
         if task.kind not in (todo.MAIL, todo.NOTE):              # mail is lost when it runs out, so it always comes back
             entries.append(("Never show %s for %s" % (named(task), task.who), partial(self.hide, task, False)))
         if task.kind in (todo.RANK, todo.SPELLS, todo.BAGS):

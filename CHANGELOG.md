@@ -27,6 +27,10 @@ Right answers:
   ammunition for the weapon they carry. It told a hunter to sell all of their shot. Your other characters are told to send
   theirs to whoever uses it.
 - Free slots in an ammo pouch, soul bag or herb bag are counted apart, so full bags are noticed in time.
+- Every page now says the same about a mailbox: what is in it at the newest reading. Characters and Errands could count
+  dozens of letters that had been collected long before.
+- A letter that ran out says where it went: back to its sender, or gone if it had been returned before. It no longer counts
+  as something you have. Hidden mail comes back in the to-do list the next day, since it is announced only three days ahead.
 
 Nothing gets lost:
 

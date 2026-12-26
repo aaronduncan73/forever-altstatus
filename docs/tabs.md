@@ -213,10 +213,14 @@ Shows each character's bags, bank free space, mail count and item worth at the l
 character to see their inventory.
 
 Click a mail count, an expiring mail alert or the **Mail** heading in a character's summary to jump to their
-mailbox. Open it in game with Altoholic loaded and log out to update the estimates. Each letter or attachment
+mailbox. Altoholic and Baganator both note what is in it, and every page uses the newer of the two. Open the mailbox
+in game and log out to update the estimates. Each letter or attachment
 has a cell, soonest first. Red means less than 3 days, amber less than 7. Hover for the sender and details.
 **R** marks returned mail, which is deleted at expiry. Letter money is shown separately and excluded from item
 worth.
+
+A letter that nobody took for 30 days goes back to its sender. The app says so, and counts it in the sender's mailbox when
+that is one of your characters. One that had been returned already is gone.
 
 **Make room** sorts what a character carries: what to **sell**, at the auction house or to a vendor, whichever pays
 more; what to **send** to a character whose quest or profession uses it, or who has a pile already; what to **put in

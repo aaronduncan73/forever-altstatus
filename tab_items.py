@@ -137,7 +137,7 @@ class ItemsTab:
 
     def mail_days(self, who, item_id):
         """Fewest days left on that character's mail holding this item."""
-        lefts = [l["left"] for l in self.app.mail.get(who, []) if l["item_id"] == item_id]
+        lefts = [l["left"] for l in self.app.mail.get(who, []) if l["id"] == item_id and l["left"] is not None]
         return min(lefts) if lefts else None
 
     def days_text(self, left):

@@ -126,6 +126,7 @@ class App:
     quest_progress: dict
     quest_spots: dict
     mail: dict
+    mail_gone: dict
     vendor_ids: dict
     vendor_prices: dict
     vendor_seen: dict
@@ -153,7 +154,7 @@ class App:
         required = ("characters", "equipment", "prof_names", "prof_rows", "prof_from_skillet",
                     "recipes", "market", "catalog", "items", "skills", "bags", "quest_logs", "mail")
         fields = {key: data[key] for key in required}
-        for key in ("vendor_seen", "quest_progress", "quest_spots", "positions", "taxi", "journeys"):
+        for key in ("vendor_seen", "quest_progress", "quest_spots", "positions", "taxi", "journeys", "mail_gone"):
             fields[key] = data.get(key) or {}
         fields["vendor_ids"], fields["vendor_prices"] = data["vendor"]
         fields["factions"], fields["reps"], fields["faction_groups"] = data["reputation"]

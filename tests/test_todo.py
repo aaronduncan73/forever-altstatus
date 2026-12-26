@@ -38,6 +38,14 @@ class Hidden(unittest.TestCase):
         again = todo.put_away(hidden, "a", SPELLS, DAY)
         self.assertEqual(sum(h["char"] == "a" for h in again), 1)
 
+    def test_mail_comes_back_tomorrow(self):
+        """It is announced three days before it runs out, so a week would be too long."""
+        hidden = todo.put_away([], "a", MAIL, DAY)
+        self.assertTrue(todo.still_hidden(hidden, DAY))
+        self.assertFalse(todo.still_hidden(hidden, DAY + dt.timedelta(1)))
+        before = [{"char": "a", "task": MAIL, "until": (DAY + todo.WEEK).isoformat()}]     # hidden by an earlier version
+        self.assertFalse(todo.still_hidden(before, DAY))
+
     def test_a_damaged_list_is_dropped(self):
         for saved in (None, "x", [1, {}, {"char": "a", "task": None, "until": "always"}]):
             self.assertEqual(todo.still_hidden(saved, DAY), [])
