@@ -210,8 +210,11 @@ class Table:
 
         self.tree = ttk.Treeview(self.body, columns=columns, show="headings",
                                  selectmode="browse")
-        bar = ttk.Scrollbar(self.body, orient="vertical", command=self.tree.yview)
-        self.tree.configure(yscrollcommand=bar.set)
+        bar = self.bar = ttk.Scrollbar(self.body, orient="vertical", command=self.tree.yview)
+        self.sought = None               # a row to go to once the list is drawn
+        self.view, self.tall = (0, 0), 0        # what part was in view, and in how many pixels
+        self.tree.configure(yscrollcommand=self._scrolled)
+        self.tree.bind("<Configure>", self._resized, add="+")
         # A sideways bar, only while the columns are wider than the table
         # (large text sizes, narrow windows).
         xbar = ttk.Scrollbar(self.body, orient="horizontal", command=self.tree.xview)
@@ -335,6 +338,30 @@ class Table:
         self.tree.bind("<Leave>", left, add="+")
         self.tree.bind("<ButtonPress>", left, add="+")
 
+    def see(self, iid):
+        """Bring a row into view. A list that was never drawn doesn't know how many rows fit, so it does it then."""
+        self.sought = iid
+        if self.tree.yview()[1]:
+            self._seek()
+
+    def _seek(self):
+        iid, self.sought = self.sought, None
+        if iid and self.tree.exists(iid):
+            self.tree.see(iid)
+
+    def _scrolled(self, first, last):
+        self.bar.set(first, last)
+        self.view = float(first), float(last)
+        if self.sought and self.view[1]:
+            self._seek()
+
+    def _resized(self, event):
+        """A picked row that was in view stays there when the list gets shorter."""
+        shorter, self.tall = event.height < self.tall, event.height
+        for iid in self.tree.selection()[:1] if shorter else ():
+            if self.view[0] <= self.tree.index(iid) / len(self.tree.get_children("")) < self.view[1]:
+                self.see(iid)
+
     def clear(self, about=None):
         """Take every row away. The next sort() or resort() goes back to the row that was selected, if the
         new rows are `about` the same thing."""
@@ -373,7 +400,7 @@ class Table:
         if count == len(names):
             self.tree.yview_moveto(top / max(1, count))
         elif rows:
-            self.tree.see(rows[0])
+            self.see(rows[0])
 
     def add(self, values, sort_values, tags=()):
         tags = tuple(tags)

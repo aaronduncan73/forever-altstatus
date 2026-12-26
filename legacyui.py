@@ -3,6 +3,7 @@ import re
 import tkinter as tk
 from tkinter import ttk
 
+from findbox import FindBox
 from forever_altstatus.wording import plural
 import legacy
 import outdoor
@@ -57,7 +58,7 @@ class LegacyPage(ttk.Frame):
         ttk.Checkbutton(filters, text="Hide done", variable=self.hide).pack(side="right", padx=5)
         self.only = ttk.Checkbutton(filters, text="Show unlisted", variable=self.show_unlisted)
         self.pick_kind(filters)
-        self.find = ttk.Entry(filters, textvariable=self.search, width=8)
+        self.find = FindBox(filters, self.search, 8)
         self.find.pack(side="left", padx=6, fill="x", expand=True)
 
     def _build_tree(self, left):
@@ -169,10 +170,11 @@ class LegacyPage(ttk.Frame):
         tree.heading("status", text="Status")
         query = self.search.get().strip()
         who = self.character.get()
-        rows = [r for r in self.rows.values() if (not self.hide.get() or not r.done)
-                and (who == "All characters" or who in r.contributors)
-                and (self.show_unlisted.get() or r.listed)
-                and self.kind.get() in ("All kinds", r.group) and (not query or r.matches(query))]
+        chosen = [r for r in self.rows.values() if (not self.hide.get() or not r.done)
+                  and (who == "All characters" or who in r.contributors)
+                  and (self.show_unlisted.get() or r.listed) and self.kind.get() in ("All kinds", r.group)]
+        rows = [r for r in chosen if not query or r.matches(query)]
+        self.find.found(len(rows), len(chosen))
         self.picks = legacy.quickest(rows)
 
         def value(r):

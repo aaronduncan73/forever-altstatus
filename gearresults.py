@@ -224,12 +224,12 @@ class GearResults:
         return target, slot, all_rows, rows, places
 
     def reveal_item(self, item):
-        tree = self._upgrade_table.tree
+        table = self._upgrade_table
         for iid, (row, *_) in self.upgrade_details.items():
             if row["item"] == item:
-                tree.selection_set(iid)
-                tree.focus(iid)
-                tree.see(iid)
+                table.tree.selection_set(iid)
+                table.tree.focus(iid)
+                table.see(iid)
                 return
         self.app.say("Item %s is not in the current upgrades." % item)
 

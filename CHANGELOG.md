@@ -72,6 +72,13 @@ Nothing gets lost:
   notes and settings.
 - If two copies are open after all, each saves only what you changed in it.
 
+Easier every day:
+
+- Every **Find** box says how much of the list is left, such as "23 of 651", and has a **×** that clears it. Escape clears
+  it too. It used to close the details panel and leave the words where they were.
+- A right-click on a character picks them, as a click does, so what you open from that menu is theirs on every tab.
+- The Characters list starts at the picked character in a small window too, and keeps them in view when it gets shorter.
+
 ## 1.87.0
 
 Finding things:

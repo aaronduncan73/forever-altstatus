@@ -225,7 +225,7 @@ class WindowLayout:
                 if tree.selection() != (iid,):
                     tree.selection_set(iid)
                     tree.focus(iid)
-                    tree.see(iid)
+                    table.see(iid)
                 break
 
     def px(self, n):

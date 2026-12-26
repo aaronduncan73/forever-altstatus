@@ -115,7 +115,7 @@ class DungeonTab:
                 self.loot.show_bosses(self.index.picked_entry())
                 self.dj_pages.select(self.loot.dj_boss_page)
                 if self.loot.dj_boss_tab.tree.selection():
-                    self.loot.dj_boss_tab.tree.see(self.loot.dj_boss_tab.tree.selection()[0])
+                    self.loot.dj_boss_tab.see(self.loot.dj_boss_tab.tree.selection()[0])
             else:
                 self.dj_pages.select(self.loot.dj_over_box)
                 self.app.say(f"{boss} is not listed separately in {entry['name']}.")
@@ -200,7 +200,7 @@ class DungeonTab:
         self.dj_pages.select(self.quests.dj_quest_page)
         picked = self.quests.dj_quest_tab.tree.selection()
         if picked:
-            self.quests.dj_quest_tab.tree.see(picked[0])
+            self.quests.dj_quest_tab.see(picked[0])
 
     def open_dungeon_named(self, name, raid=False, *, page="overview"):
         self.notebook.select(self.raid_frame if raid else self.dungeon_frame)

@@ -90,6 +90,7 @@ class CharactersTab:
 
     def char_menu(self, iid):
         who = self.chars_tab.tree.set(iid, "Character")
+        self.app.who.choose_character(who)          # what the menu opens is for them
         return [("Summary and quest log", lambda: (self.app.panel.nav["stack"].clear(),
                                                     self.open_character(who))),
                 *self.app.item_links.tabs(who)]

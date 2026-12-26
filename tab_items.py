@@ -9,6 +9,7 @@ from forever_altstatus.saved.mail import MAIL_WARN_DAYS
 from collections import defaultdict
 from forever_altstatus.spread import freed
 from tkinter import ttk
+from findbox import FindBox
 import roomui
 from theme import QUALITY
 import widgets
@@ -91,7 +92,7 @@ class ItemsTab:
         search.pack(side="top", fill="x", before=self.items_tab.body)
         ttk.Label(search, text="Find:", padding=(4, 6)).pack(side="left")
         self.query = tk.StringVar()
-        self.box = ttk.Entry(search, textvariable=self.query, width=34)
+        self.box = FindBox(search, self.query, 24)
         self.box.pack(side="left", padx=4)
         ttk.Label(search, text="In:", padding=(12, 6, 4, 6)).pack(side="left")
         self.where_var = tk.StringVar(value="Everywhere")
@@ -161,14 +162,28 @@ class ItemsTab:
         days = (self.app.auctions.table(who).get(item) or {}).get("days")
         return days[-1][0] if days else None
 
-    def picked(self, needle):
-        """The stacks that match the controls, each with the days left on mail."""
+    def chosen(self) -> list[dict]:
+        """The stacks In and Whose leave, each with the days left on mail."""
         place, person = self.where_var.get().lower(), self.whose()
         allowed = {person} if person else set(self.app.who.visible())
-        for row in self.app.items:
-            if (row["character"] in allowed and (place not in BUCKETS or row["where"] == place)
-                    and (not needle or needle in row["item"].lower())):
-                yield dict(row, left=self.mail_days(row["character"], row.get("id")) if row["where"] == "mail" else None)
+        return [dict(row, left=self.mail_days(row["character"], row.get("id")) if row["where"] == "mail" else None)
+                for row in self.app.items if row["character"] in allowed and (place not in BUCKETS or row["where"] == place)]
+
+    def listed(self, stacks):
+        """-> (the rows these stacks make, in words)"""
+        spread = self.spread_var.get()
+        if not spread and not self.group_var.get():
+            rows = [{**row, "who": {row["character"]: row["count"]}, "where": {row["where"]}, "frees": 0} for row in stacks]
+            return (sorted(rows, key=lambda r: (-(r["value"] or 0), r["item"].lower())),
+                    "%d of %d stacks" % (len(rows), len(self.app.items)))
+        rows = grouped(stacks)
+        for row in rows:
+            row["frees"] = freed(row["rows"], self.stack_of(row["id"])) if spread else 0
+        rows = [row for row in rows if row["frees"] or not spread]
+        counted = "%d items in %d stacks" % (len(rows), sum(len(row["rows"]) for row in rows))
+        if spread:
+            counted += "   ·   one place for each would free %d slots" % sum(row["frees"] for row in rows)
+        return rows, counted
 
     def whose(self):
         """The character chosen in the list, or None for everyone. One who is no longer shown counts as everyone."""
@@ -182,21 +197,11 @@ class ItemsTab:
             self.whose_var.set(EVERYONE)
         self.items_tab.clear()
         self.item_rows.clear()
-        picked = list(self.picked(needle))
-        spread = self.spread_var.get()
-        if spread or self.group_var.get():
-            rows = grouped(picked)
-            for row in rows:
-                row["frees"] = freed(row["rows"], self.stack_of(row["id"])) if spread else 0
-            rows = [row for row in rows if row["frees"] or not spread]
-            counted = "%d items in %d stacks" % (len(rows), sum(len(row["rows"]) for row in rows))
-            if spread:
-                counted += "   ·   one place for each would free %d slots" % sum(row["frees"] for row in rows)
-        else:
-            rows = sorted(({**row, "who": {row["character"]: row["count"]}, "where": {row["where"]}, "frees": 0} for row in picked),
-                          key=lambda r: (-(r["value"] or 0), r["item"].lower()))
-            counted = "%d of %d stacks" % (len(picked), len(self.app.items))
+        spread, stacks = self.spread_var.get(), self.chosen()
+        picked = [row for row in stacks if needle in row["item"].lower()]
+        rows, counted = self.listed(picked)
         if needle:
+            self.box.found(len(rows), len(self.listed(stacks)[0]))
             counted += " matching '%s'" % needle
         for row in rows:
             self.add_row(row)

@@ -2,6 +2,8 @@
 import tkinter as tk
 from tkinter import ttk
 
+from findbox import FindBox
+
 
 class RecipeFind:
     """`tab` is the Professions tab."""
@@ -11,7 +13,7 @@ class RecipeFind:
 
     def build(self, parent):
         self.typed = tk.StringVar()
-        self.box = ttk.Entry(parent, textvariable=self.typed, width=18)
+        self.box = FindBox(parent, self.typed, 16)
         self.box.pack(side="right", padx=(4, 6))
         ttk.Label(parent, text="Find:", padding=(8, 0, 0, 0)).pack(side="right")
         self.typed.trace_add("write", lambda *_: self.app.callbacks.after(150, self.tab.show_recipes, name="find-recipe"))
@@ -26,8 +28,8 @@ class RecipeFind:
         names = self.app.item_names
         return [r for r in recipes if self.matches(r["name"], r["category"], *(names.get(item) for item, *_rest in r["reagents"]))]
 
-    @staticmethod
-    def count(shown, recipes):
+    def count(self, shown, recipes):
+        self.box.found(len(shown), len(recipes))
         return "%d recipes" % len(shown) if len(shown) == len(recipes) else "%d of %d recipes" % (len(shown), len(recipes))
 
     def theirs(self, who, prof):

@@ -1,5 +1,6 @@
 """Search results and keyboard navigation."""
 import errlog
+from findbox import FindBox
 import instanceref
 import outdoor
 import questiedb
@@ -30,7 +31,7 @@ class SearchBar:
         search_box = ttk.Frame(self.app.toolbar)
         search_box.pack(side="right", padx=(0, 12))
         self.search_var = tk.StringVar()
-        self.search_entry = ttk.Entry(search_box, textvariable=self.search_var, width=26)
+        self.search_entry = FindBox(search_box, self.search_var, 22)
         search_label = ttk.Label(search_box, text="Search", style="Dim.TLabel",
                                  padding=(0, 0, 6, 0))
         search_label.pack(side="left")
@@ -42,6 +43,8 @@ class SearchBar:
     def _build_actions(self):
         self.search_entry.bind("<Return>", self.run_search)
         self.search_entry.bind("<KeyRelease>", self.typed)
+        # The page goes with its words: this Escape closes the panel too.
+        self.search_entry.bind("<Escape>", lambda _e: self.search_var.set(""))
         self.shown = ""             # what the page was last asked for
 
         self.app.commands.add("search", "Search", self.focus_search, shortcut="Ctrl+K",

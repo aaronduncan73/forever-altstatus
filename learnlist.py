@@ -72,15 +72,11 @@ class LearnList:
         """-> (how many are listed, how many were left out because nobody knows where they come from)."""
         self.table.clear((who, prof))
         self.rows.clear()
-        missing = 0
-        for lesson in self.lessons(who, prof):
+        ways = [(lesson, self.way(who, prof, lesson)) for lesson in self.lessons(who, prof)]
+        known = [(lesson, way) for lesson, way in ways if way]
+        for lesson, (how, where, cost) in known:
             if not self.tab.find.matches(lesson.name):
                 continue
-            found = self.way(who, prof, lesson)
-            if not found:
-                missing += 1
-                continue
-            how, where, cost = found
             colour = lesson.colour
             iid = self.table.add(
                 (lesson.name, lesson.skill, DIFFICULTY.get(colour, "?"), how, where, PRICES.get(how, "") if cost is None else coin(cost) if cost else "Free"),
@@ -92,7 +88,8 @@ class LearnList:
             self.table.resort()
         else:
             self.table.sort("Skill-up", toggle=False)
-        return len(self.rows), missing
+        self.tab.find.box.found(len(self.rows), len(known))
+        return len(self.rows), len(ways) - len(known)
 
     def way(self, who, prof, lesson):
         """(how, where, cost in copper or None) for the easiest way to learn it, or None when none is known."""

@@ -128,6 +128,7 @@ def set_size(root, size):
         f.configure(size=macos.points(max(6, SIZE + relative)))
     _name_fonts(size=macos.points(SIZE))
     ttk.Style(root).configure("Treeview", rowheight=row_height())
+    find_room(ttk.Style(root))
     draw_map_picture(root)
     draw_ticks(root)
 
@@ -332,6 +333,23 @@ def style_fields(style):
                   selectforeground=[("readonly", TEXT)],
                   bordercolor=[("focus", GOLD), ("hover", HEAD_ACTIVE)],
                   background=[("active", HEAD_ACTIVE)])
+    style_find(style)
+
+
+def find_room(style):
+    """Keep the end of a Find box free for how much is left and the cross, so what is typed never runs under them."""
+    import tkinter.font as tkfont
+    count, cross = (tkfont.Font(root=style.master, font=f).measure(words) for f, words in ((font(-1), "8888 of 8888"), (font(4), "×")))
+    style.configure("Find.TEntry", padding=(6, 3, count + cross + 14, 3))
+
+
+def style_find(style):
+    """What is inside a Find box."""
+    find_room(style)
+    style.configure("Find.TLabel", background=PANEL, foreground=DIM, font=font(-1))
+    style.layout("Find.TButton", [("Button.padding", {"sticky": "nswe", "children": [("Button.label", {"sticky": "nswe"})]})])
+    style.configure("Find.TButton", background=PANEL, foreground=DIM, padding=(4, 0), font=font(4), anchor="center")
+    style.map("Find.TButton", background=[("active", PANEL), ("pressed", PANEL)], foreground=[("active", GOLD)])
 
 
 def style_tabs(style):

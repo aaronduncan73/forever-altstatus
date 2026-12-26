@@ -34,7 +34,7 @@ The **to-do list** below the table has the same for everyone at once, the most p
 full bags, ranks to learn, items you pinned as a goal, better gear they already have, spells to train, then full
 rested XP. Each line says who, what and where, with the nearest trainer and how far away they are. Click a line to go there. The line above it says who
 to log in on next, and why. Right-click a line to hide it for a week or for good, such as training on a character that
-only keeps a bank. **Hidden** brings it back. Mail can only be hidden for a week.
+only keeps a bank. **Hidden** brings it back. Mail is back in the list the next day.
 
 Training lines say what it costs, how much the character is short, and who could send the rest.
 
@@ -344,9 +344,12 @@ again or Escape to close it.
 list, a column heading or a symbol, and a card says what it is without pressing it. Escape stops. Each tab
 also says in one line what it is for until you close the line. **View > Settings** brings the lines back.
 
+A **Find** box leaves only the rows with what you type. It says how much of the list that is, such as "23 of 651", and
+its **×** or Escape clears it. On Bags & Mail it fades the rest instead.
+
 Choose a character with the picker at the top of the window, beside the program's name. Every tab follows it,
 and **Alt+Page Up** and **Alt+Page Down** step through the list. Clicking a character in a table chooses them
-too. Dungeons, Raids and Reputation & skills have **Compare everyone shown** to see all of them together. The
+too, and so does a right-click on the Characters tab. Dungeons, Raids and Reputation & skills have **Compare everyone shown** to see all of them together. The
 **Characters** menu decides who is listed. The program remembers who you picked when it closes; double-click a
 character on the Characters tab to jump to their equipment.
 
@@ -368,8 +371,8 @@ Settings...** (Ctrl+,) has every setting in one window, including the Market tab
 that say what each button does.
 
 Keys: F5 re-reads the saved files, Ctrl+1 to Ctrl+9 switch tabs, Ctrl+K searches everything, Ctrl+F searches
-items, Ctrl+plus and Ctrl+minus change the text size, Ctrl+C copies the selected rows, Escape closes the
-details panel and Alt+Left goes back in it.
+items, Ctrl+plus and Ctrl+minus change the text size, Ctrl+C copies the selected rows, Escape clears the box you type in or
+closes the details panel, and Alt+Left goes back in it.
 
 Click a heading to sort a list by it. Most lists come back in that order the next time you start. **Copy the whole list**, in the
 menu of a right-click on a row, copies every row with its headings, ready to paste into a spreadsheet.

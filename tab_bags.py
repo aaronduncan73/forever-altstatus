@@ -1,5 +1,6 @@
 """The Bags & Mail tab."""
 from biggerbags import BiggerBags
+from findbox import FindBox
 import inventoryfacts
 import macos
 import theme
@@ -101,9 +102,8 @@ class BagsTab:
             side="left", padx=(12, 4))
         ttk.Button(self.inv_named, text="Bigger bags", command=self.bigger.open).pack(side="left", padx=4)
         self.bag_query = tk.StringVar()
-        self.bag_search = tk.Entry(self.inv_find, textvariable=self.bag_query, width=12, bg=theme.PANEL,
-                              fg=theme.TEXT, insertbackground=theme.TEXT, relief="flat")
-        self.bag_search.pack(side="right", ipady=3, fill="x", expand=True)
+        self.bag_search = FindBox(self.inv_find, self.bag_query, 12)
+        self.bag_search.pack(side="right", fill="x", expand=True)
         tk.Label(self.inv_find, text="Search", bg=theme.BG, fg=theme.DIM).pack(side="right", padx=6)
         self.arrange_top = widgets.drop_when_narrow(self.inv_top, self.inv_named, self.inv_find)
         self.app.layout.reflows.append(self.arrange_top)
@@ -473,6 +473,14 @@ class BagsTab:
         c.create_text(mid, y + 29, text=amount, fill=theme.GOLD,
                       font=(theme.FAMILY, macos.points(7), "bold"), justify="center")
 
+    def lights_up(self, s, needle):
+        """Whether both Highlight and Search leave this one bright. The Search box says how many do."""
+        lit = self.filter_ok(s) if s["id"] else self.bag_filter.get() == self.BAG_FILTERS[0]
+        match = lit and (not needle or needle in s["name"].lower() or needle in s.get("sender", "").lower())
+        if lit:
+            self.matching.append(match)
+        return match
+
     def draw_cell(self, c, x, y, s, needle, in_mail=False):
         item = s["id"]
         why = () if in_mail else self.safe.get(item)
@@ -480,8 +488,7 @@ class BagsTab:
             return
         cash = s.get("money", 0)
         name = s["name"]
-        match = (not needle or needle in name.lower() or needle in s.get("sender", "").lower())
-        match = match and (self.filter_ok(s) if item else self.bag_filter.get() == self.BAG_FILTERS[0])
+        match = self.lights_up(s, needle)
         border = QUALITY.get(s["quality"], theme.WHITE) if (s["quality"] or 0) >= 2 else theme.BORDER
         c.create_rectangle(x, y, x + self.SLOT_PX, y + self.SLOT_PX, fill=theme.SLOT_BG,
                            outline=border, width=2 if border != theme.BORDER else 1)
@@ -669,13 +676,18 @@ class BagsTab:
             return {}
         return inventoryfacts.leftovers(self.app, who, self.draw_inventory)
 
-    def draw_inventory(self, _event=None):
-        """Wrap whole panels first, then reduce the grid columns on narrow panes."""
+    def _blank(self):
         c = self.inv_canvas
         c.delete("all")
         c.configure(cursor="")
         self.hit_cells.clear()
+        self.matching = []              # for each thing Highlight lights up: whether Search does too
         self.app.tooltip.hide()
+        return c
+
+    def draw_inventory(self, _event=None):
+        """Wrap whole panels first, then reduce the grid columns on narrow panes."""
+        c = self._blank()
         who = self.bag_state["who"]
         room = max(210, c.winfo_width() - 8)
         self.bag_state.update(width=c.winfo_width(), found_y=None)
@@ -721,6 +733,7 @@ class BagsTab:
         h = self.mail_panel(c, x, y, width, cells, self.app.mail_gone.get(who) or ())
         height = max(bottom, y + h) + 10
         self.bag_state.update(mail_y=y, height=height)
+        self.bag_search.found(sum(self.matching), len(self.matching))
         c.configure(scrollregion=(0, 0, room + 8, height))
         if self.bag_state.get("jump") == who:
             self.scroll_mail()

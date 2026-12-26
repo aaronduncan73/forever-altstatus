@@ -204,7 +204,7 @@ VISITS = {
 }
 
 KEYS = (("F1", "open or close this help"), ("Shift+F1", "ask what something is"), ("Ctrl+K", "search everything"), ("Ctrl+1 to 9", "switch tabs"),
-        ("Alt+Left", "go back in this panel"), ("Escape", "close this panel"), ("F5", "read the saved files again"),
+        ("Alt+Left", "go back in this panel"), ("Escape", "clear a Find box, or close this panel"), ("F5", "read the saved files again"),
         ("Ctrl+F", "search items"), ("Ctrl+C", "copy the selected rows"))
 
 

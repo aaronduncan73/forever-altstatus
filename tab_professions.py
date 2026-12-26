@@ -84,7 +84,7 @@ class ProfessionsTab:
         if iid:
             self.recipe_tab.tree.selection_set(iid)
             self.recipe_tab.tree.focus(iid)
-            self.recipe_tab.tree.see(iid)
+            self.recipe_tab.see(iid)
 
     def current(self, r, who, prof):
         """The same recipe in the data shown now, or `r` when the character no longer has it."""
@@ -473,10 +473,56 @@ class ProfessionsTab:
                     "addon on." % (who, prof, rank[0], rank[1], prof, who))
         return self.learn.show(who, prof, rank) if self.learn.learning() else ""
 
+    def _list_recipe(self, who, prof, r, unnamed, unpriced):
+        """One row. A reagent without a name, or without a vendor's price, is added to those lists."""
+        gathered, bought = [], []
+        cost, cost_known = 0, True
+        for item_id, qty, have in r["reagents"]:
+            name = self.app.item_names.get(item_id)
+            if not name:
+                unnamed.append(item_id)
+                name = "item %d" % item_id
+            if item_id in self.app.vendor_ids:
+                each = self.app.vendor_prices.get(item_id)
+                if each is None:
+                    cost_known = False
+                    unpriced.add(item_id)
+                    bought.append("%s x%d (%d)" % (name, qty, have))
+                else:
+                    cost += each * qty
+                    bought.append("%s x%d (%d, %s)" % (name, qty, have, coin(each)))
+            else:
+                gathered.append("%s x%d (%d)" % (name, qty, have))
+        if not bought:
+            cost_text, cost_sort = "", -1
+        else:
+            cost_text = altdata.recipe_vendor_cost(cost, cost_known)
+            cost_sort = cost if cost_known else cost + 0.5
+        capacity, capacity_sort = altdata.recipe_capacity(r["can_make"])
+        colour = r["colour"]
+        made = " (makes %d)" % r["made"] if r["made"] and r["made"] > 1 else ""
+        gathered_text = ", ".join(gathered) or \
+            ("-" if bought else "(reagents not recorded)")
+        bought_text = ", ".join(bought) or "-"
+        self.recipe_rows[self.recipe_tab.add(
+            (self.preferred.star(who, prof, r) + r["name"] + made, r["category"] or "-",
+             DIFFICULTY.get(colour, "?"),
+             capacity, self.shared.shown(who, r)[0],
+             gathered_text, bought_text, cost_text),
+            {"Recipe": r["name"].lower(),
+             "Category": (r["category_order"], r["category"].lower(), r["name"].lower()),
+             "Skill-up": (9 if colour is None else colour, r["name"].lower()),
+             "Can make": capacity_sort, "From everyone": self.shared.shown(who, r)[1],
+             "Gathered / crafted (have)": gathered_text.lower(),
+             "Vendor (have, each)": bought_text.lower(),
+             "Vendor cost": cost_sort},
+            tags=("d%d" % colour,) if colour is not None else ())] = (r, who, prof)
+
     def show_recipes(self):
         self.learn.arrange()
         self.recipe_tab.clear(tuple(self.picked_prof.values()))
         self.recipe_rows.clear()
+        self.find.box.found(0, 0)
         who, prof = self.picked_prof["who"], self.picked_prof["prof"]
         if not who or who not in self.app.who.visible():
             # Nobody picked yet: the first character shown with recipes saved.
@@ -495,51 +541,9 @@ class ProfessionsTab:
             self.recipe_heading.configure(text=other)
             return
 
-        unnamed = 0
-        unpriced = set()
+        unnamed, unpriced = [], set()
         for r in self.find.shown(entry["recipes"]):
-            gathered, bought = [], []
-            cost, cost_known = 0, True
-            for item_id, qty, have in r["reagents"]:
-                name = self.app.item_names.get(item_id)
-                if not name:
-                    unnamed += 1
-                    name = "item %d" % item_id
-                if item_id in self.app.vendor_ids:
-                    each = self.app.vendor_prices.get(item_id)
-                    if each is None:
-                        cost_known = False
-                        unpriced.add(item_id)
-                        bought.append("%s x%d (%d)" % (name, qty, have))
-                    else:
-                        cost += each * qty
-                        bought.append("%s x%d (%d, %s)" % (name, qty, have, coin(each)))
-                else:
-                    gathered.append("%s x%d (%d)" % (name, qty, have))
-            if not bought:
-                cost_text, cost_sort = "", -1
-            else:
-                cost_text = altdata.recipe_vendor_cost(cost, cost_known)
-                cost_sort = cost if cost_known else cost + 0.5
-            capacity, capacity_sort = altdata.recipe_capacity(r["can_make"])
-            colour = r["colour"]
-            made = " (makes %d)" % r["made"] if r["made"] and r["made"] > 1 else ""
-            gathered_text = ", ".join(gathered) or \
-                ("-" if bought else "(reagents not recorded)")
-            bought_text = ", ".join(bought) or "-"
-            self.recipe_rows[self.recipe_tab.add(
-                (self.preferred.star(who, prof, r) + r["name"] + made, r["category"] or "-",
-                 DIFFICULTY.get(colour, "?"),
-                 capacity, self.shared.shown(who, r)[0],
-                 gathered_text, bought_text, cost_text),
-                {"Recipe": r["name"].lower(),
-                 "Category": (r["category_order"], r["category"].lower(), r["name"].lower()),
-                 "Skill-up": (9 if colour is None else colour, r["name"].lower()),
-                 "Can make": capacity_sort, "From everyone": self.shared.shown(who, r)[1],
-                 "Gathered / crafted (have)": gathered_text.lower(),
-                 "Vendor (have, each)": bought_text.lower(),
-                 "Vendor cost": cost_sort},
-                tags=("d%d" % colour,) if colour is not None else ())] = (r, who, prof)
+            self._list_recipe(who, prof, r, unnamed, unpriced)
 
         bits = ["%s - %s %d/%d" % (who, prof, entry["skill"], entry["max"]),
                 self.find.count(self.recipe_rows, entry["recipes"])]
@@ -553,7 +557,7 @@ class ProfessionsTab:
                             "it" if len(unpriced) == 1 else "them"))
         if unnamed:
             bits.append("%s: %s" % (
-                plural(unnamed, "unnamed reagent"),
+                plural(len(unnamed), "unnamed reagent"),
                 "looking them up on Wowhead..." if self.app.downloads.fetch_busy()
                 else "Data > Fetch from Wowhead names them"))
         self.recipe_heading.configure(text="   ·   ".join(bits))

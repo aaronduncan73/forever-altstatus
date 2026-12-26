@@ -123,13 +123,12 @@ class Market(unittest.TestCase):
 
     def test_craft_filter_and_profit_sign(self):
         tab = MarketTab(None, None)
-        tab.market_profitable = MagicMock()
-        tab.market_profitable.get.return_value = True
-        row = dict(item=1, recipe="Elixir", profit=-25)
-        with patch.object(tab, "market_name", return_value="item 1"):
-            self.assertIsNone(tab._matching_craft(row, ""))
-            tab.market_profitable.get.return_value = False
+        tab.market_query = MagicMock()
+        tab.market_query.get.return_value = "potion"
+        row = dict(item=1, recipe="Elixir", profession="Alchemy", makers=[("Ada", 1)], profit=-25)
+        with patch.object(tab, "market_name", return_value="item 1"), patch.object(tab, "learn_text", return_value=""):
             self.assertEqual(tab._matching_craft(row, ""), "Elixir")
+            self.assertIsNone(tab._matching_craft(row, "potion"))
         self.assertEqual(tab._profit_text(-25), "-" + tab._profit_text(25))
         self.assertEqual(tab._profit_text(None), "?")
 

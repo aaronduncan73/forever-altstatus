@@ -26,6 +26,7 @@ TIPS = {
     "Make room": "What this character could sell, send or put in the bank, with the reasons. Nothing is changed.",
     "Fold the list": "Leave only the suggestion, and give the characters the room.",
     "Show the list": "Show what there is to do for every character.",
+    "×": "Clear what you typed (Escape).",
     "Hidden (#)": "What you hid from the to-do list. Choose a line to bring it back.",
     "Retry save": "Try again to save the changes that couldn't be written.",
     "Discard and close": "Close the program without the changes that couldn't be saved.",

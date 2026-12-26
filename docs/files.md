@@ -67,6 +67,7 @@ A module missing from this page fails `tests/test_docs.py`.
 |---|---|
 | `theme.py` | Colours, fonts, styles, the icon and the version number. |
 | `widgets.py` | The sortable table, tooltip, menus, map button and other pieces every tab uses. |
+| `findbox.py` | The box to type in above a list, with how much is left and a cross to clear it. |
 | `windowlayout.py` | The frame: tabs beside the details panel, dividers, text size. |
 | `tabpark.py` | Keeps dragging the window smooth on Windows. |
 | `commands.py` | Menus, shortcuts and what Search can run. |

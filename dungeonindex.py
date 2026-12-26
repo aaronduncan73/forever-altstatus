@@ -1,5 +1,6 @@
 """The dungeon list: who it is for, what fits them, and which one is picked."""
 import errlog
+from findbox import FindBox
 import instanceref
 import addonsource
 import theme
@@ -35,7 +36,7 @@ class DungeonIndex:
         self.index_label = ttk.Label(dj_index, text="Find a dungeon")
         self.index_label.pack(anchor="w")
         self.dj_search = tk.StringVar()
-        self.search_box = ttk.Entry(dj_index, textvariable=self.dj_search)
+        self.search_box = FindBox(dj_index, self.dj_search, 8)
         self.search_box.pack(fill="x")
         self.level_filter = ttk.Checkbutton(dj_index, text="In range or can enter",
                         variable=self.dungeon_only, command=self.filter_dungeons)
@@ -357,21 +358,23 @@ class DungeonIndex:
             self.show_dungeon(entry)
 
     def _instance_rows(self, entries, people, raids, requested):
-        shown_rows, pick_iid = 0, None
+        shown_rows, fitting, pick_iid = 0, 0, None
         # One character gets advice, and the row's colour says how it fits. A comparison has only the fit.
         advised = people[0] if len(people) == 1 and not raids else None
         self.dungeon_tab.hide_columns("Fit" if advised else "Advice")
         if advised:
             self.tab.advice.look(advised)
+        words = self.dj_search.get().strip().casefold()
         for e in entries:
             linked = e["name"] == self.tab.dungeon_state.get("linked")
-            if not linked and self.dj_search.get().strip().casefold() not in e["name"].casefold():
-                continue
             here = [(w, self.standing_for(e, w)) for w in people]
             now = sorted((w for w, st in here if st == "in range"),
                          key=lambda w: -self.app.by_name[w]["level"])
             soon = [w for w, st in here if st == "can enter"]
             if not linked and not raids and self.dungeon_only.get() and not now and not soon:
+                continue
+            fitting += 1
+            if not linked and words not in e["name"].casefold():
                 continue
             enter, low, high = e["levels"]
             levels = str(low) if low == high else "%d–%d" % (low, high)
@@ -401,4 +404,5 @@ class DungeonIndex:
                 pick_iid = iid
             shown_rows += 1
         self.fit_names()
+        self.search_box.found(shown_rows, fitting)
         return shown_rows, pick_iid

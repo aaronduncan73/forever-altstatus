@@ -46,9 +46,10 @@ class Salvage:
     def fill(self, needle):
         table, rows = self.tab.market_tab, self.tab.market_rows
         pieces = list(self.pieces())
-        price, better = self.price({o[0] for _who, _slot, found in pieces for o in found}), 0
+        price, better, total = self.price({o[0] for _who, _slot, found in pieces for o in found}), 0, 0
         for who, slot, found in pieces:
             result = salvage.expected(found, price)
+            total += result is not None
             if result is None or needle and not self.tab.matches(slot["name"], who):
                 continue
             sells, (material, chance, low, high) = self.sells(slot["id"]), result.likeliest
@@ -60,6 +61,7 @@ class Salvage:
                            {"Item": slot["name"].lower(), "Held by": who.lower(), "Sells for": sells or 0, "Disenchanted": result.worth,
                             "Gain each": gain, "Most likely": material.lower()}, ("gain",) if gain > 0 else ())] = slot["id"], None
         table.footer.configure(text=self.summary(len(rows), better))
+        return total
 
     def summary(self, count, better):
         enchanters = self.enchanters()

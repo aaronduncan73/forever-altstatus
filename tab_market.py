@@ -3,6 +3,7 @@ import altdata
 from auctions import DOUBT
 from forever_altstatus.market import prices as market_prices
 import errlog
+from findbox import FindBox
 import questiedb
 import os
 import theme
@@ -161,7 +162,7 @@ class MarketTab(MarketChart):
         self.market_box.pack(side="left")
         ttk.Label(which, text="Find:", padding=(14, 6, 4, 6)).pack(side="left")
         self.market_query = tk.StringVar()
-        self.market_find = ttk.Entry(which, textvariable=self.market_query, width=30)
+        self.market_find = FindBox(which, self.market_query, 20)
         self.market_find.pack(side="left")
         last = ttk.Frame(market_bar)
         self.age_label = ttk.Label(last, style="Small.TLabel", padding=(10, 0))
@@ -469,7 +470,7 @@ class MarketTab(MarketChart):
         if iid:
             self.market_tab.tree.selection_set(iid)
             self.market_tab.tree.focus(iid)
-            self.market_tab.tree.see(iid)
+            self.market_tab.see(iid)
         else:
             self.app.say("%s isn't in this Market list. Its price chart is shown." % self.any_name(item_id))
         self.show_chart(item_id, self.market_rows[iid][1] if iid else None)
@@ -526,18 +527,11 @@ class MarketTab(MarketChart):
         needle = self.market_query.get().strip().lower()
         self.market_tab.clear(view)
         self.market_rows.clear()
-        if view == "Crafting profit":
-            self._craft_profits(self.traders(), needle)
-        elif view == "Above vendor price":
-            self.fill_above(needle)
-        elif view == "Below buy-from-vendor price":
-            self._below_buy(needle)
-        elif view == "Below sell-to-vendor price":
-            self._below_sell(needle)
-        elif view == marketsalvage.VIEW:
-            self.salvage.fill(needle)
-        else:
-            self._holdings(self.traders(), needle)
+        fill = {"Crafting profit": self._craft_profits, "Above vendor price": self.fill_above,
+                "Below buy-from-vendor price": self._below_buy, "Below sell-to-vendor price": self._below_sell,
+                marketsalvage.VIEW: self.salvage.fill}.get(view, self._holdings)
+        total = fill(needle)
+        self.market_find.found(len(self.market_rows), total)
         self._sort_market(best)
         self._chart_result(needle)
 
@@ -588,8 +582,6 @@ class MarketTab(MarketChart):
                 name, row["recipe"], row["profession"], self.learn_text(row),
                 *[who for who, _ in row["makers"] + row.get("learners", [])]):
             return None
-        if self.market_profitable.get() and not economics.profitable(row["profit"]):
-            return None
         return name
 
     def crafts(self, allowed, learn):
@@ -599,17 +591,15 @@ class MarketTab(MarketChart):
             self.app.catalog if learn else None,
             {who: self.app.prof_rows.get(who, {}) for who in allowed})
 
-    def _craft_profits(self, allowed, needle):
-        rows = self._with_ways(self.crafts(allowed, self.market_learn.get()))
-        shown_rows = 0
-        for row in rows:
-            name = self._matching_craft(row, needle)
-            if name is None:
-                continue
-
-            self._craft_row(row, name)
-            shown_rows += 1
+    # Each view fills the list and says how many rows it would have with nothing typed in Find.
+    def _craft_profits(self, needle):
+        rows = self._with_ways(self.crafts(self.traders(), self.market_learn.get()))
         good = [r for r in rows if economics.profitable(r["profit"])]
+        chosen = good if self.market_profitable.get() else rows
+        for row in chosen:
+            name = self._matching_craft(row, needle)
+            if name is not None:
+                self._craft_row(row, name)
         doubtful = sum(1 for r in good if self.doubt(r["item"]))
         known = sum(1 for r in rows if r["makers"])
         lost = sum(1 for r in good if self.out_of_reach(r))
@@ -617,9 +607,10 @@ class MarketTab(MarketChart):
         self.market_tab.footer.configure(
             text="%d of %d items with an auction price (%d known, %d could be "
                  "learned)   ·   %d make a profit%s" % (
-                     shown_rows, len(rows), known, len(rows) - known, len(good),
+                     len(self.market_rows), len(rows), known, len(rows) - known, len(good),
                      ", %d of them at a doubtful price (?), listed last" % doubtful if doubtful else "") +
             ("   ·   %d grey: no known way to learn the recipe" % lost if lost else ""))
+        return len(chosen)
 
     def _with_ways(self, rows):
         """Each craft nobody knows yet with its way to learn it: (whether one is known, cost)."""
@@ -701,7 +692,8 @@ class MarketTab(MarketChart):
         self.market_rows[iid] = (row["item"], row)
 
     def _below_buy(self, needle):
-        for r in market_prices.cheaper_than_vendor(self.table, self.app.vendor_prices):
+        found = market_prices.cheaper_than_vendor(self.table, self.app.vendor_prices)
+        for r in found:
             name = self.any_name(r["item"])
             where = self.vendor_where(r["item"])
             if needle and not self.matches(name, where):
@@ -719,6 +711,7 @@ class MarketTab(MarketChart):
                  "if you need one, buy it at the auction house   ·   vendor prices "
                  "known for %d items (vendors visited with the Forever Alt Status "
                  "addon)" % (len(self.market_rows), len(self.app.vendor_prices)))
+        return len(found)
 
     def _below_sell(self, needle):
         found = market_prices.below_vendor(self.table, self.sell_prices())
@@ -739,6 +732,7 @@ class MarketTab(MarketChart):
                  "them   ·   what a vendor pays is known for %d items (those whose "
                  "Wowhead tooltip has been fetched)" % (
                      len(self.market_rows), len(self.sell_prices())))
+        return len(found)
 
     @staticmethod
     def _binding_counts(r):
@@ -770,7 +764,8 @@ class MarketTab(MarketChart):
             h["who"][r["character"]] += max(0, free) + unknown
         return held, left_bound, unverified, unpriced
 
-    def _holdings(self, allowed, needle):
+    def _holdings(self, needle):
+        allowed = self.traders()
         held, left_bound, unverified, unpriced = self._sellable(allowed, needle)
         total = 0
         for item_id, h in held.items():
@@ -783,6 +778,7 @@ class MarketTab(MarketChart):
                      ("   ·   %d soulbound left out" % left_bound if left_bound else "")
                      + ("   ·   +N? = copies whose binding isn't recorded (Altoholic's "
                         "copy), not counted in the totals" if unverified else "")))
+        return len(self._sellable(allowed, "")[0]) if needle else len(held)
 
     def _holding_row(self, item_id, h):
         record = self.table[item_id]
@@ -845,85 +841,74 @@ class MarketTab(MarketChart):
             return lines[0].replace("Sold by ", "", 1)
         return ""
 
+    def _white(self, item_id):
+        """Left out by the tick for white items."""
+        known = (self.app.gear_tab.art["cache"] or {}).get(str(item_id)) or {}
+        return self.market_hide_white.get() and known.get("quality") == 1
+
+    def _unpriced(self, markup, min_profit):
+        """What vendors sell at a price nobody has seen, if it could be worth it: [{"item", "sells", "charges": None}]"""
+        db, _zones = self.app.reference.quest_db()
+        found = []
+        if db is None or not self.market_unpriced.get():
+            return found
+        for item_id, record in self.table.items():
+            sells = market_prices.usual_price(record)
+            if item_id in self.app.vendor_prices or self._white(item_id) or not economics.possible_flip(
+                    sells, self.sell_prices().get(item_id), markup, min_profit):
+                continue
+            try:
+                if db.item_sources(item_id).get("vendors"):
+                    found.append({"item": item_id, "sells": sells, "charges": None})
+            except questiedb.DAMAGED:
+                errlog.note()
+        return found
+
     def fill_above(self, needle):
         markup, min_profit = self.flip_limits()
         found = economics.above_vendor(self.table, self.app.vendor_prices, markup, min_profit)
-
-        def listed_of(item_id):
-            days = (self.table.get(item_id) or {}).get("days") or []
-            return days[-1][3] if days and days[-1][3] is not None else None
-
-        def white(item_id):
-            return self.market_hide_white.get() and \
-                ((self.app.gear_tab.art["cache"] or {}).get(str(item_id)) or {}).get("quality") == 1
-
-        def selling(item_id):
-            word, _scans = market_prices.turnover((self.table.get(item_id) or {}).get("days") or [])
-            return self.SELLING_WORDS.get(word, "?"), self.SELLING_ORDER.get(word, 0)
-
-        hidden = 0
-        for r in found:
-            if white(r["item"]):
-                hidden += 1
-                continue
-            name = self.any_name(r["item"])
-            where = self.vendor_where(r["item"])
-            if needle and not self.matches(name, where):
-                continue
-            listed = listed_of(r["item"])
-            sold, order = selling(r["item"])
-            doubtful = self.doubt(r["item"])
-            self.market_rows[self.market_tab.add(
-                (name, altdata.price_text(r["charges"]), altdata.price_text(r["sells"]) + DOUBT * bool(doubtful),
-                 altdata.price_text(r["profit"]),
-                 "%d%%" % round(r["markup"] * 100),
-                 "" if listed is None else format(listed, ","), sold, where),
-                {"Item": name.lower(), "Vendor charges": r["charges"],
-                 "Usual price": r["sells"], "Profit each": market_prices.rank(r["profit"], doubtful),
-                 "Markup": r["markup"], "Listed": listed or 0, "Selling?": order,
-                 "Where": where.lower()},
-                tags=("doubt",) if doubtful else ("gain",) if order >= 2 else ())] = (r["item"], None)
-        unpriced = 0
-        if self.market_unpriced.get():
-            db, _zones = self.app.reference.quest_db()
-            if db is not None:
-                for item_id, record in self.table.items():
-                    if item_id in self.app.vendor_prices or white(item_id):
-                        continue
-                    sells = market_prices.usual_price(record)
-                    if not economics.possible_flip(sells, self.sell_prices().get(item_id), markup, min_profit):
-                        continue
-                    try:
-                        if not db.item_sources(item_id).get("vendors"):
-                            continue
-                    except questiedb.DAMAGED:
-                        errlog.note()
-                        continue
-                    name = self.any_name(item_id)
-                    where = self.vendor_where(item_id)
-                    if needle and not self.matches(name, where):
-                        continue
-                    listed = listed_of(item_id)
-                    sold, order = selling(item_id)
-                    unpriced += 1
-                    self.market_rows[self.market_tab.add(
-                        (name, "?", altdata.price_text(sells), "?", "?",
-                         "" if listed is None else format(listed, ","), sold, where),
-                        {"Item": name.lower(), "Vendor charges": 0, "Usual price": sells,
-                         "Profit each": sells - 1e9, "Markup": -1, "Listed": listed or 0,
-                         "Selling?": order, "Where": where.lower()},
-                        tags=("unpriced",))] = (item_id, None)
+        priced = [r for r in found if not self._white(r["item"])]
+        guesses = self._unpriced(markup, min_profit)
+        for r in priced:
+            self._above_row(r, needle)
+        grey = sum(self._above_row(r, needle) for r in guesses)
         text = ("%d %s a vendor sells usually %s at the auction house for at least "
                 "%d%% more and %s profit each   ·   vendor prices known for %d items "
                 "(change the limits in View > Settings)" % (
                     len(found), "item" if len(found) == 1 else "items",
                     "sells" if len(found) == 1 else "sell",
                     round(markup * 100), altdata.price_text(min_profit), len(self.app.vendor_prices)))
-        if unpriced:
-            text += "   ·   %d in grey: no vendor price seen yet" % unpriced
-        if hidden:
-            text += "   ·   %d white items hidden" % hidden
+        if grey:
+            text += "   ·   %d in grey: no vendor price seen yet" % grey
+        if len(priced) < len(found):
+            text += "   ·   %d white items hidden" % (len(found) - len(priced))
         self.market_tab.footer.configure(text=text)
+        return len(priced) + len(guesses)
+
+    def _above_row(self, r, needle):
+        """-> whether it is in the list, as Find may leave it out"""
+        item_id, sells = r["item"], r["sells"]
+        name, where = self.any_name(item_id), self.vendor_where(item_id)
+        if needle and not self.matches(name, where):
+            return False
+        days = (self.table.get(item_id) or {}).get("days") or []
+        listed = days[-1][3] if days and days[-1][3] is not None else None
+        word = market_prices.turnover(days)[0] or ""
+        order = self.SELLING_ORDER.get(word, 0)
+        if r["charges"] is None:
+            prices, tags = ("?", altdata.price_text(sells), "?", "?"), ("unpriced",)
+            ranks = {"Vendor charges": 0, "Profit each": sells - 1e9, "Markup": -1}
+        else:
+            doubtful = self.doubt(item_id)
+            prices = (altdata.price_text(r["charges"]), altdata.price_text(sells) + DOUBT * bool(doubtful),
+                      altdata.price_text(r["profit"]), "%d%%" % round(r["markup"] * 100))
+            ranks = {"Vendor charges": r["charges"], "Profit each": market_prices.rank(r["profit"], doubtful), "Markup": r["markup"]}
+            tags = ("doubt",) if doubtful else ("gain",) if order >= 2 else ()
+        self.market_rows[self.market_tab.add(
+            (name, *prices, "" if listed is None else format(listed, ","), self.SELLING_WORDS.get(word, "?"), where),
+            {"Item": name.lower(), "Usual price": sells, "Listed": listed or 0, "Selling?": order, "Where": where.lower(), **ranks},
+            tags=tags)] = item_id, None
+        return True
 
     def market_column_resized(self, event):
         # Made by's names are drawn to fit its width, so redraw after a drag.

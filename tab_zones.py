@@ -57,7 +57,7 @@ class ZonesTab(ZoneMaps, MapRules):
             if zone["zone"] == name or (mid and outdoor.zone_id(zone["zone"]) == mid):
                 self.zone_tab.tree.selection_set(iid)
                 self.zone_tab.tree.focus(iid)
-                self.zone_tab.tree.see(iid)
+                self.zone_tab.see(iid)
                 self.show_zone_quests()
                 return True
         self.zone_target = None
