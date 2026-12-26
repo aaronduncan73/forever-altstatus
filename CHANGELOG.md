@@ -42,6 +42,10 @@ Right answers:
 - **What next?** no longer sends anybody to an elite on their own. Those quests are under **Worth a group** until the
   character is four levels above the elite, and the quest's page says who to bring a group for. A **+** after a quest's
   level marks them in the quest log and in Zones. This works without Questie too.
+- **Errands**, the to-do list and the alerts know how far you are with a quest that earns a profession's rank. Artisan
+  Fishing sent you across the sea to take a quest that was already in the log. Now it says "1 of 4 items", and where the
+  other fish are.
+- **Errands** says to empty the bags before the mailbox when the letters don't fit, and how many slots that gives.
 
 Nothing gets lost:
 

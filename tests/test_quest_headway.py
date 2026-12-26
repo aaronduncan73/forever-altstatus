@@ -53,7 +53,7 @@ def row(item, who, where, count=1, bound=0, name="x"):
 def progress(states=(), items=(), goals=None, partial=False, log=()):
     races = {"Ada": "Human", "Bram": "Dwarf", "Grok": "Orc"}
     app = SimpleNamespace(
-        quest_progress={"Ada": dict(states)}, quest_logs={"Ada": set(log)}, items=list(items), gear_tab=SimpleNamespace(planner=GearState(SimpleNamespace(db=Data()))),
+        quest_progress={"Ada": dict(states)}, quest_logs={"Ada": set(log)}, items=list(items), gear_tab=SimpleNamespace(planner=GearState(SimpleNamespace(db=Data(), zones={}))),
         by_name={who: {"race": race} for who, race in races.items()},
         loaded={"quest_partial": {"Ada": 1} if partial else {}, "quest_goals": {"Ada": goals or {}}})
     return Progress(app, "Ada")

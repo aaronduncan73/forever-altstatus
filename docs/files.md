@@ -127,6 +127,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `savingup.py` | Gold to save up for something. |
 | `shoppinglist.py` | The shopping list, and the line to paste into Auctionator. |
 | `practiceplan.py` | Professions: what to make next to level Cooking and First Aid. |
+| `rankquests.py` | The quest that earns a profession's rank, and how far it is. |
 | `recipefind.py` | The Find box on Professions, and which profession to open there. |
 | `marketsalvage.py` | Market, **Sell or disenchant**. |
 | `recentpages.py` | The pages of the details panel you looked at last. |

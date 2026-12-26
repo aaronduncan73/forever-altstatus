@@ -19,6 +19,7 @@ import errlog
 from errands import Errands
 import fastguide
 import questiedb
+import rankquests
 from services import place_words
 from snapshot import worker_view
 from forever_altstatus.professions import training
@@ -196,6 +197,9 @@ class RoutePanel:
             return "nearest trainer: " + place_words(nearest), parts
         if not step or plan is None:
             return None
+        quest = rankquests.read(self.app, who, profession, step[0])
+        if quest:
+            return self._quest_hint(quest, who, plan, details)
         faction = "H" if row.get("race") in gearplan.HORDE_RACES else "A"
         key = ("rank", who, profession, maximum)
         cache = self.app.gear_tab.planner.rank_hints
@@ -212,9 +216,7 @@ class RoutePanel:
         places = [(p, self._trainer_place(plan, p)) for p in found["places"]]
         if found["kind"] == "trainer":
             return self._trainer_hint(who, plan, places, details) if places else None
-        if found["kind"] == "book":
-            return self._book_hint(found["item"], places, details)
-        return self._quest_hint(found["quest"], plan, places, details)
+        return self._book_hint(found["item"], places, details)
 
     @staticmethod
     def _trainer_place(plan, p):
@@ -258,13 +260,20 @@ class RoutePanel:
             parts.append((" %s\n" % "; or ".join(bits), "dim"))
         return "buy %s %s" % (book, "; or ".join(bits)), parts
 
-    @staticmethod
-    def _quest_hint(quest, plan, places, details):
-        title = (plan.db.quest_details(quest, plan.zones) or {}).get("name") or "quest %d" % quest
-        giver = " from " + places[0][1] if places else ""
-        return "quest \"%s\"%s" % (title, giver), [
-            ("Start the quest\n", "sub") if details else ("\t\tQuest: ", "dim"), (title, "", ("quest", quest)),
-            (giver + ", the start of a short chain\n", "dim")]
+    def _quest_hint(self, found, who, plan, details):
+        """The quest that earns the rank, from where the character is with it."""
+        faction = "H" if self.app.by_name[who].get("race") in gearplan.HORDE_RACES else "A"
+        near = training.nearest_places(plan.db, found.people, self.where_is(who), faction, most=1)
+        where = ""
+        if near:
+            where = (" to " if found.step == rankquests.HAND_IN else " from ") + self._trainer_place(plan, near[0])
+        after = "  " + found.summary if found.summary else where + (", the start of a short chain" if found.first else "")
+        head = {rankquests.TAKE: "Start", rankquests.FINISH: "Finish", rankquests.HAND_IN: "Hand in"}[found.step]
+        parts = [(head + " the quest\n", "sub") if details else ("\t\tQuest: ", "dim"), (found.name, "", ("quest", found.quest)),
+                 (after + "\n", "dim")]
+        if details:
+            parts += [part for name, how in found.missing for part in (("\t" + name, ""), ("  " + how + "\n", "dim"))]
+        return found.words + where, parts
 
     def open_rank(self, who, profession):
         """Re-read the rank on click or Back. A refresh may have changed it."""

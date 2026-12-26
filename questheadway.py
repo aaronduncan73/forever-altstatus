@@ -33,7 +33,7 @@ class Progress:
         self.goals = app.loaded.get("quest_goals", {}).get(who) or {}
         self.stock, self.names = _stock(app)
         plan = app.gear_tab.planner.obj
-        self.db = plan.db if plan else None
+        self.db, self.zones = (plan.db, plan.zones) if plan else (None, {})
         self.horde = (app.by_name.get(who) or {}).get("race") in gearplan.HORDE_RACES
         self.found = {}
 

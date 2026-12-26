@@ -42,9 +42,18 @@ def next_rank(profession, rank, maximum, level):
 
 RANK_BOOKS = {("Cooking", "Expert"): 16072, ("First Aid", "Expert"): 16084,
               ("Fishing", "Expert"): 16083}
-RANK_QUESTS = {("Cooking", "Artisan"): {"A": 6612, "H": 6611},
-               ("First Aid", "Artisan"): {"A": 6625, "H": 6623},
-               ("Fishing", "Artisan"): {"A": 6607, "H": 6607}}
+# The last quest of each line gives the rank. The one before it only says who has it.
+RANK_QUESTS = {("Cooking", "Artisan"): {"A": (6612, 6610), "H": (6611, 6610)},
+               ("First Aid", "Artisan"): {"A": (6625, 6624), "H": (6623, 6622)},
+               ("Fishing", "Artisan"): {"A": (6607,), "H": (6607,)}}
+
+
+def next_in_line(line, log=(), done=()):
+    """The quest of a line to do now: the furthest one in the log, or else the first that isn't done."""
+    started = [quest for quest in line if quest in log]
+    return started[-1] if started else next((quest for quest in line if quest not in done), line[-1])
+
+
 CAPITALS = {"A": (1519, 1537, 1657), "H": (1637, 1638, 1497)}
 EASTERN_KINGDOMS = {1, 3, 4, 8, 10, 11, 12, 28, 33, 36, 38, 40, 41, 44, 45, 46, 47,
                     51, 85, 130, 139, 267, 1497, 1519, 1537}
@@ -112,21 +121,14 @@ def nearest_places(db, npc_ids, where, faction, most=2):
 
 
 def rank_help(db, profession, rank_name, faction, where):
-    """How to learn `rank_name` of `profession`: {"kind": "trainer" | "book"
-    | "quest", "places": [...] (nearest_places), "item": itemID (book),
-    "quest": questID (quest)} or None when nothing is known."""
+    """How to learn `rank_name` of `profession`: {"kind": "trainer" | "book", "places": [...] (nearest_places),
+    "item": itemID (book)} or None when nothing is known. A rank that a quest earns is in RANK_QUESTS."""
     key = (profession, rank_name)
     if key in RANK_BOOKS:
         item = RANK_BOOKS[key]
         vendors = db.item_sources(item)["vendors"]
         return {"kind": "book", "item": item,
                 "places": nearest_places(db, vendors, where, faction, most=3)}
-    if key in RANK_QUESTS:
-        quest = RANK_QUESTS[key].get(faction) or next(iter(RANK_QUESTS[key].values()))
-        start = db.starters(quest)
-        npcs = start[0] if isinstance(start, list) and start and start[0] else []
-        return {"kind": "quest", "quest": quest,
-                "places": nearest_places(db, npcs, where, faction, most=1)}
     words = TRAINER_WORDS.get(profession)
     if not words:
         return None

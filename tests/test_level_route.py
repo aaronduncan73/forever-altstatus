@@ -95,7 +95,7 @@ class LevelRoute(unittest.TestCase):
         row = {"level": 20, "xp": 990, "max_xp": 1000, "class": "Warrior", "race": "Orc"}
         app = SimpleNamespace(zones_tab=SimpleNamespace(loaded_zone_reader=lambda: zx), by_name={"Ada": row}, factions={}, prof_rows={},
                               reps={}, quest_logs={"Ada": {1}}, loaded={}, quest_progress={"Ada": {1: 1}}, items=[],
-                              gear_tab=SimpleNamespace(planner=GearState(SimpleNamespace(completed={"Ada": set()}, db=None))))
+                              gear_tab=SimpleNamespace(planner=GearState(SimpleNamespace(completed={"Ada": set()}, db=None, zones={}))))
         guide = fastguide.Guide(app, "Ada", path("q|20|1", "q|20|3", "q|21|2"))
         current, entries = guide.resolve()
         self.assertEqual((current, entries[1].state, entries[2].state), (1, "Open", "Later"))

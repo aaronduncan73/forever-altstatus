@@ -90,11 +90,13 @@ class Access:
             self.trips[spot] = travel.plan(self.om, self.start, spot, **self.params) if self.start else None
         return dict(place, journey=self.trips[spot])
 
-    def vendors(self, db, zones, npc_ids):
+    def vendors(self, db, zones, npc_ids, trusted=False):
+        """Where these people of the quest data stand, the nearest first. Somebody without a side is a foe, unless they
+        are `trusted`: the giver of a quest that this side can take."""
         def locations():
             faction = {1: "A", 2: "H"}.get(self.side)
             for npc in npc_ids:
-                if not faction or faction not in (db.npc_faction(npc) or ""):
+                if not faction or faction not in (db.npc_faction(npc) or (faction if trusted else "")):
                     continue
                 info = db.npc(npc)
                 for zone, x, y in db.npc_places(npc, most=10):

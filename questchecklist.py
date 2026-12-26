@@ -5,6 +5,7 @@ import errlog
 import outdoor
 import questiedb
 from forever_altstatus.quests import checklist
+from forever_altstatus.wording import listed
 from questjourney import duration
 
 FISHING = " Fishing Location"       # how the quest data names a place to fish something up
@@ -86,8 +87,15 @@ def _names(ids, name):
     return ", ".join(known[:2]) + (" and others" if len(known) > 2 else "")
 
 
-def _source(db, row):
+def _waters(db, zones, objects):
+    """" in Feralas", where it is known."""
+    found = [zones.get(place[0]) for object_id in objects[:2] for place in db.object_places(object_id)]
+    return " in " + listed(list(dict.fromkeys(filter(None, found)))) if any(found) else ""
+
+
+def _source(progress, row):
     """How an item is found, when the quest's own words don't say."""
+    db = progress.db
     if row.source:
         return f"from the quest {row.source}"
     if not db or not row.target or row.target[0] != "item":
@@ -96,18 +104,18 @@ def _source(db, row):
     if drops := _names(found.get("drops") or (), lambda npc: (db.npc(npc) or {}).get(1)):
         return "dropped by " + drops
     if objects := _names(found.get("objects") or (), db.object_name):
-        return "fish for it" if FISHING in objects else "found in " + objects
+        return "fish for it" + _waters(db, progress.zones, found["objects"]) if FISHING in objects else "found in " + objects
     sellers = _names(found.get("vendors") or (), lambda npc: (db.npc(npc) or {}).get(1))
     return "sold by " + sellers if sellers else ""
 
 
-def _how(db, row, text):
+def _how(progress, row, text):
     if row.met:
         return ""
     if words := checklist.hint(row.name, text):
         return words
     try:
-        return _source(db, row)
+        return _source(progress, row)
     except (*questiedb.DAMAGED, AttributeError, TypeError):     # missing or unexpected quest data
         errlog.note()
         return ""
@@ -120,5 +128,5 @@ def read(progress, qid, record):
     if not rows or found.ready or found.state == -1:
         return None
     people = record.get("ends") or ()
-    return Checklist(found.summary(), rows, tuple(_how(progress.db, r, record.get("text") or ()) for r in rows),
+    return Checklist(found.summary(), rows, tuple(_how(progress, r, record.get("text") or ()) for r in rows),
                      people[0][2] if people else "")

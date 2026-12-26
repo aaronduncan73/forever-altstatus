@@ -5,11 +5,12 @@ from typing import NamedTuple
 
 from altdata import money
 import background
-from forever_altstatus import makeroom, todo
+from forever_altstatus import bagsize, makeroom, todo
 from forever_altstatus.journeys import errands as trips
 from forever_altstatus.professions import training
 from forever_altstatus.wording import plural
 from forever_ui.jobs import Slot
+import rankquests
 import travel
 
 SELL_FROM = 1000            # copper: less than this isn't worth a visit to the auction house
@@ -21,6 +22,7 @@ class Errand(NamedTuple):
     places: list
     open: Callable | None = None
     without: str = ""           # what to say when no place is known
+    missing: tuple = ()         # what it needs first: ((name, how to get it), ...)
 
 
 class Errands:
@@ -54,29 +56,19 @@ class Errands:
 
     def rank(self, who, alert, access):
         rank = training.NEXT_RANK[alert.amount][0]
-        where = self.sellers_or_starters(who, alert.about, rank)
-        what = alert.what
-        if where:
-            kind, npcs = where
-            db, zones = self.app.market_tab.questie_db()
-            places = access.vendors(db, zones, npcs)
-            what += ": " + ("buy the book" if kind == "book" else "take the quest")
-        else:
-            places = self.app.panel.profession_trainers(who, alert.about, rank)
-        return Errand(what, places, partial(self.app.routes.open_rank, who, alert.about),
-                      alert.where or "no trainer is known")
-
-    def sellers_or_starters(self, who, profession, rank):
-        """("book", its vendors) or ("quest", who gives it) for the ranks that no trainer teaches, or None."""
-        db, _zones = self.app.market_tab.questie_db()
-        key = profession, rank
-        if db and key in training.RANK_BOOKS:
-            return "book", self.app.panel.item_sources(training.RANK_BOOKS[key]).get("vendors") or ()
-        if db and key in training.RANK_QUESTS:
-            side = "H" if self.app.routes.access_for(who).side == 2 else "A"
-            starts = db.starters(training.RANK_QUESTS[key].get(side))
-            return "quest", starts[0] or () if isinstance(starts, list) and starts else ()
-        return None
+        done = Errand(alert.what, [], partial(self.app.routes.open_rank, who, alert.about), alert.where or "no trainer is known")
+        db, zones = self.app.market_tab.questie_db()
+        book = training.RANK_BOOKS.get((alert.about, rank))
+        quest = rankquests.read(self.app, who, alert.about, rank)
+        if quest and quest.step == rankquests.FINISH:
+            return done._replace(without="first finish %s: %s" % (quest.name, quest.summary), missing=quest.missing)
+        if quest:
+            how = "take the quest" if quest.step == rankquests.TAKE else "hand in the quest"
+            return done._replace(what=alert.what + ": " + how, places=access.vendors(db, zones, quest.people, trusted=True))
+        if db and book:
+            sellers = self.app.panel.item_sources(book).get("vendors") or ()
+            return done._replace(what=alert.what + ": buy the book", places=access.vendors(db, zones, sellers))
+        return done._replace(places=self.app.panel.profession_trainers(who, alert.about, rank))
 
     def selling(self, who, access):
         """A visit to the auction house, and to the bank, when Make room asks for one."""
@@ -164,6 +156,7 @@ class Errands:
             for errand in rest:
                 parts += [("\t", ""), self.link(errand), ("  " + (errand.without if not errand.places else "no way there is known")
                                                          + "\n", "dim")]
+                parts += [part for name, how in errand.missing for part in (("\t\t" + name, ""), ("  " + how + "\n", "dim"))]
         parts.append(("\nTravel times are estimates. Trainers, vendors and prices come from the saved data, so check your "
                       "gold before you go.\n", "directions"))
         panel.rich_text(text, parts)
@@ -196,6 +189,22 @@ class Errands:
 
     def mail(self, parts, who):
         letters = self.app.mail.get(who) or ()
-        if letters:
-            parts += [("\nOn the way\n", "sub"), ("\t", ""), ("Collect %s" % (
-                plural(len(letters), "mail item")), "", ("mail", who)), ("  at any mailbox\n", "dim")]
+        if not letters:
+            return
+        room = self.room_for(who, sum(bool(letter.get("item_id")) for letter in letters))
+        parts += [("\nAfter making room\n" if room else "\nOn the way\n", "sub"), ("\t", ""),
+                  ("Collect %s" % plural(len(letters), "mail item"), "", ("mail", who)), ("  at any mailbox\n", "dim"), *room]
+
+    def room_for(self, who, items):
+        """What to say when the letters hold more than the bags do. Nothing while they all fit."""
+        bag = self.app.bags.get(who)
+        free = sum(b["free"] for b in bagsize.ordinary(bag["bags"])) if bag else items
+        if free >= items:
+            return []
+        frees = sum(line.frees for line in self.app.bags_tab.room.lines(who))
+        now = "%s free" % (plural(free, "bag slot is", "bag slots are") if free else "No bag slot is")
+        make = ("Make room", "", ("call", partial(self.app.bags_tab.room.open, who)))
+        if not frees:
+            return [("\t\tOnly %d of the %d with an item fit: %s.\n" % (free, items, now), "warn")]
+        then = ", enough for all of them." if free + frees >= items else ": %d of the %d with an item fit then." % (free + frees, items)
+        return [("\t\t%s, and " % now, "warn"), make, (" frees %d%s%s\n" % (frees, " more" if free else "", then), "warn")]
