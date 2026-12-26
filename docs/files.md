@@ -397,7 +397,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `make_zoneborders.py` | Builds which zone owns each spot. |
 | `release_notes.py` | Do a release's tag, program, addon and changelog agree? Then it writes the notes. |
 | `run_tests.py` | Run the tests, or one part of them, so that several machines can share the work. |
-| `smoke_package.py` | Opens the built programs on invented characters. |
+| `smoke_package.py` | Opens the programs from the finished download, the zip or the Mac app, on invented characters. |
 | `smoke_mac_update.py` | Updates a copy of the built Mac app from the built disk image. |
 | `streetfill.py` | Streets from positions the recorder noted without a trail running. |
 | `update_flights.py` | Compare the flight times in use with an installed InFlight addon, and store the better ones. |

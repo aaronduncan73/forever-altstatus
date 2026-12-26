@@ -93,8 +93,9 @@ class Checks(unittest.TestCase):
         for name, job in release.items():
             self.assertIn("needs: [" if name == "publish" else "needs: numbers\n", job, name)
             self.assertEqual("CLICK_SEED: " in job, name.endswith("-tests"), name)
-        for name in ("build", "mac"):
+        for name, download in ("build", "ForeverAltStatus-portable.zip"), ("mac", '"dist/Forever Alt Status.app"'):
             self.assertIn("tools/whole.py", release[name])
+            self.assertIn("tools/smoke_package.py " + download, release[name])          # what players get, not a part of it
 
 
 class Whole(unittest.TestCase):

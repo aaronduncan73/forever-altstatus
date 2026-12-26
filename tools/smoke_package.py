@@ -1,4 +1,7 @@
-"""Run from the repository root. Never copy the user's settings or caches."""
+"""Try the finished download on its own, with invented characters: the zip on Windows, the app on a Mac.
+
+Run from the repository root, with the zip or the app. Never copy the user's settings or caches.
+"""
 import json
 import os
 from pathlib import Path
@@ -51,10 +54,10 @@ def check_prices(cli, sv, env):
     print("Frozen prices passed: ask 12, holdings 294, second realm 196")
 
 
-def install(root, build):
-    """Copy the program. -> its settings folder, both programs, and what to add to the environment."""
+def install(root, download):
+    """Put the program where a player would. -> its settings folder, both programs, and what to add to the environment."""
     if sys.platform == "darwin":
-        bundle = shutil.copytree(build.with_suffix(".app"), root / "Forever Alt Status.app", symlinks=True)
+        bundle = shutil.copytree(download, root / "Forever Alt Status.app", symlinks=True)
         app = root / "Library/Application Support/Forever Alt Status"
         app.mkdir(parents=True)
         programs = bundle / "Contents/MacOS"
@@ -62,14 +65,13 @@ def install(root, build):
             raise RuntimeError("Help > What's new has no change notes")
         return app, programs / "altstatus-cmdline", programs / "Forever Alt Status", {"HOME": str(root)}
     app = root / "app"
-    shutil.copytree(build / "_internal", app / "_internal")
-    shutil.copy2("CHANGELOG.md", app)               # the release puts it beside the program
-    return app, shutil.copy2(build / "altstatus-cmdline.exe", app), shutil.copy2(build / "Forever Alt Status.exe", app), {}
+    shutil.unpack_archive(download, app)
+    return app, app / "altstatus-cmdline.exe", app / "Forever Alt Status.exe", {}
 
 
-def check(root, build):
+def check(root, download):
     sv = sample(root)
-    app, cli, gui, home = install(root, build)
+    app, cli, gui, home = install(root, download)
     opts = dict(auto_download=False, portraits=False, setup_shown=True,
                 check_updates_on_start=False, auto_refresh=False)
     (app / "altstatus-settings.json").write_text(json.dumps(opts), encoding="utf-8")
@@ -100,4 +102,4 @@ def check(root, build):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
-        check(Path(tmp), Path("dist/Forever Alt Status").resolve())
+        check(Path(tmp), Path(sys.argv[1]).resolve())

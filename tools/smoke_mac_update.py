@@ -30,7 +30,7 @@ def update(image, app, damage):
 
 def check(root, image):
     saved = smoke_package.sample(root)
-    settings, _cli, gui, home = smoke_package.install(root, Path("dist/Forever Alt Status").resolve())
+    settings, _cli, gui, home = smoke_package.install(root, Path("dist/Forever Alt Status.app").resolve())
     options = dict(auto_download=False, portraits=False, setup_shown=True, check_updates_on_start=False, auto_refresh=False)
     (settings / "altstatus-settings.json").write_text(json.dumps(options), encoding="utf-8")
     app, marker = gui.parents[2], root / "started.json"

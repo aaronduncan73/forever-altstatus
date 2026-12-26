@@ -122,9 +122,6 @@ jobs:
         # program for a command prompt), sharing one _internal folder.
         run: pyinstaller --noconfirm .github/ForeverAltStatus.spec
 
-      - name: Launch both packaged programs with synthetic characters
-        run: python tools/smoke_package.py
-
       - name: Make the Read Me PDF
         continue-on-error: true
         run: |
@@ -144,6 +141,9 @@ jobs:
           python tools/whole.py release
           if ($LASTEXITCODE -ne 0) { throw "The download isn't whole" }
           Compress-Archive -Path release\* -DestinationPath ForeverAltStatus-portable.zip
+
+      - name: Launch both programs from the zip with synthetic characters
+        run: python tools/smoke_package.py ForeverAltStatus-portable.zip
 
       - name: Build the installer
         # A broken installer build still lets the zip be released.
@@ -245,7 +245,7 @@ jobs:
           python tools/whole.py "$app/Contents/Resources"
 
       - name: Launch both packaged programs with synthetic characters
-        run: python tools/smoke_package.py
+        run: python tools/smoke_package.py "dist/Forever Alt Status.app"
 
       - name: Make the disk image
         run: |

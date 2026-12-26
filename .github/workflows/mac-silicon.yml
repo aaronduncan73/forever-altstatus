@@ -32,6 +32,4 @@ jobs:
           github-token: ${{ github.token }}
       - run: |
           hdiutil attach -nobrowse -mountpoint "$RUNNER_TEMP/image" ForeverAltStatus-Mac.dmg
-          mkdir dist
-          cp -R "$RUNNER_TEMP/image/Forever Alt Status.app" dist/
-          python3 tools/smoke_package.py
+          python3 tools/smoke_package.py "$RUNNER_TEMP/image/Forever Alt Status.app"
