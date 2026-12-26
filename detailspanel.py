@@ -14,6 +14,7 @@ import theme
 import tkinter as tk
 import voidquest
 from altdata import money
+from forever_altstatus.equipment import droprates
 from forever_altstatus.facts import SLOT_NAMES
 from theme import QUALITY
 from collections import defaultdict
@@ -54,7 +55,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
 
     def _build_styles(self):
         self.RUN_ON = re.compile(r"(?<=[0-9a-z)])(?=(?:Classes|Races|Requires|Durability|"
-                            r"Sell Price|Max Stack|Unique)\b)")
+                            r"Sell Price|Max Stack|Unique)\b)|(?<=.)(?=Dropped by: )")
 
     def _build_drawer(self):
         # ---- details panel ------------------------------------------------------
@@ -204,14 +205,16 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         return None
 
     def tidy_tooltip(self, lines):
-        """Wowhead's sell price line loses its coin pictures and can run on
-        from the line before ("Max Stack: 20Sell Price: 1 64"): put it on its
-        own line, in gold, silver and copper."""
+        """Wowhead's sell price loses its coin pictures, and that line and who drops it can run on from the line before
+        ("Max Stack: 20Sell Price: 1 64Dropped by: ..."): put each on its own line, in our words."""
         out = []
         split = []
         for line in lines:                # "Durability 50 / 50Classes: Warrior"
             split += [bit for bit in self.RUN_ON.split(line) if bit]
         for line in split:
+            if dropped := droprates.counted([line]):
+                out.append(droprates.said(dropped))
+                continue
             at = line.find("Sell Price:")
             if at < 0:
                 out.append(line)

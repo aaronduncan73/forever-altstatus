@@ -19,11 +19,6 @@ class Hearth(unittest.TestCase):
         h = hearth.richest(z, row, {7}, {0, 1, 2, 5}, {0, 1, 2})
         self.assertEqual((h["x"], h["xp"]), (75, 1400))
 
-    def test_three_minute_margin(self):
-        self.assertIn("fine", hearth.comparison(300, 120))
-        self.assertIn("Move", hearth.comparison(301, 120))
-        self.assertIn("unknown", hearth.comparison(None, 120))
-
     @patch("hearth.travel.plan")
     def test_friendly_inn_to_hub_not_reverse(self, plan):
         a = hearth.travel.to_world(1429, .42, .65)
@@ -37,8 +32,8 @@ class Hearth(unittest.TestCase):
                                   for i, name, side, p in [(1, "Farley", 1, a), (2, "Heather", 3, b),
                                                           (3, "Hostile", 2, b)]]}
         plan.side_effect = lambda om, start, *args, **kwargs: {"seconds": 400 if start == a else 100}
-        text, _, _ = hearth.recommend(dict(zone="Westfall", x=55, y=50, xp=3000), journey, None)
-        self.assertIn("Heather", text)
-        self.assertIn("5 min per trip", text)
+        advice = hearth.recommend(dict(zone="Westfall", x=55, y=50, xp=3000), journey, None)
+        self.assertIn("Heather", advice.text)
+        self.assertIn("5 min nearer", advice.text)
         self.assertEqual(plan.call_count, 2)
         self.assertEqual(plan.call_args.kwargs["known"], {3})

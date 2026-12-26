@@ -122,7 +122,7 @@ class HeldGear:
     def finish(self, request, found):
         if not self.search.finish(request):
             return
-        self.found = {who: [r for r in rows if "not trained" not in self.app.gear_tab.skill_note(who, r["info"])]
+        self.found = {who: [r for r in rows if "untrained" not in (self.app.gear_tab.weapon_doubt(who, r["info"]) or ())]
                       for who, rows in found.items() if who in self.app.by_name}
         self.shared = held.shared_out(self.found)
         waiting, self.waiting = self.waiting, []

@@ -170,6 +170,20 @@ def poison_points(info, level):
     return POISON_POINTS * POISON_CHANCE * POISON_LANDED * damage / info["speed"]
 
 
+def damage_worth(info, weights, slot_key):
+    """Points for each of a weapon's damage per second in that slot."""
+    if slot_key == "ranged":
+        return weights.get("dps_ranged", 0)
+    if info["slot"] == "twohand":
+        return weights.get("dps_two", weights.get("dps_main", 0))
+    return weights.get("dps_off" if slot_key == "off" else "dps_main", 0)
+
+
+def fights_with(info, weights):
+    """Whether a role hits with this weapon, so that skill with it matters. A caster's staff is worn for its stats."""
+    return any(damage_worth(info, weights, slot) > 0 for slot in (("ranged",) if info["slot"] == "ranged" else ("main", "off")))
+
+
 def score(info, weights, slot_key, poison_level=0):
     """Points for one item in one equipment slot under these weights.
     poison_level: a rogue's level, to add the poison-per-hit bonus."""
@@ -179,14 +193,7 @@ def score(info, weights, slot_key, poison_level=0):
     if poison_level and slot_key in ("main", "off") and info.get("dps"):
         total += poison_points(info, poison_level)
     if info["dps"]:
-        if slot_key == "ranged":
-            total += weights.get("dps_ranged", 0) * info["dps"]
-        elif info["slot"] == "twohand":
-            total += weights.get("dps_two", weights.get("dps_main", 0)) * info["dps"]
-        elif slot_key == "off":
-            total += weights.get("dps_off", 0) * info["dps"]
-        else:
-            total += weights.get("dps_main", 0) * info["dps"]
+        total += damage_worth(info, weights, slot_key) * info["dps"]
     return total
 
 

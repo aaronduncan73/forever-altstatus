@@ -16,7 +16,7 @@ from collections import defaultdict
 from functools import partial
 import ownfiles
 
-from forever_altstatus.equipment import forsale
+from forever_altstatus.equipment import droprates, forsale
 from forever_altstatus.wording import plural
 import gearplan
 import heldgear
@@ -68,7 +68,7 @@ class GearResults:
     source_text: Callable
     in_equipment: Callable
     preferences: Callable
-    skill_note: Callable
+    weapon_doubt: Callable
 
     def rescore_all(self):
         """New weights: drop the old scores, re-score whoever is showing."""
@@ -188,10 +188,7 @@ class GearResults:
     def hit_where(self, s, with_zone=False):
         """Where one upgrade comes from, for the details pane."""
         if s["kind"] in ("dungeon", "raid"):
-            text = "drops from %s" % s["boss"]
-            if s.get("chance"):
-                text += " (%.0f%%)" % s["chance"]
-            return text + (" in %s" % s["name"] if with_zone else "")
+            return "drops from %s%s%s" % (s["boss"], droprates.words(s), " in " + s["name"] if with_zone else "")
         if s["kind"] == "quest":
             text = "%squest %s [%d]" % ("dungeon " if s.get("dungeon") else "",
                                          s["name"], s["level"])
@@ -399,10 +396,9 @@ class GearResults:
                 notes.append("Rolls a random bonus, not counted in the gain")
             if not r.get("best", True) and not r.get("swap_from"):
                 notes.append("Scores better in the other hand")
-            skill = self.skill_note(who, r["info"]).strip(" ()")
-            if skill:
-                notes.append(skill)
-                name += " (untrained)" if "not trained" in skill else " (low skill)"
+            if doubt := self.weapon_doubt(who, r["info"]):
+                notes.append(doubt[1])
+                name += " (%s)" % doubt[0]
             replaced = self.app.equipment.get(who, {}).get("slots", {}).get(r["slot_id"])
             rep_text = replaced["name"] if replaced else "(empty)"
             if r["replaces_random"]:

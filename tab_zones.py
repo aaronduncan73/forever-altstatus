@@ -289,9 +289,8 @@ class ZonesTab(ZoneMaps, MapRules):
             if isinstance(result, str):
                 self.hearth_note.configure(text=result)
                 return
-            text, zone, pin = result
-            self.hearth_note.configure(text=text)
-            self.hearth_map.configure(command=partial(self.open_outdoor, zone, who=who, stop=pin))
+            self.hearth_note.configure(text=result.text)
+            self.hearth_map.configure(command=partial(self.open_outdoor, result.zone, who=who, stop=result.pin))
             self.hearth_map.pack(side="right", before=self.hearth_note, padx=4)
 
         if who in self.hearth_cache:
@@ -315,10 +314,10 @@ class ZonesTab(ZoneMaps, MapRules):
         def work():
             hub = hearth.richest(worker_view(zx).route_view(*context), row, done, log, finished)
             if not hub:
-                return "Recommended hearth unavailable · no mapped quest XP within two levels."
-            return hearth.recommend(hub, journey, worker_view(plan)) or "No reachable friendly inn found."
+                return "No inn to suggest: no open quest within two levels has a known place."
+            return hearth.recommend(hub, journey, worker_view(plan)) or "No inn to suggest: none of theirs is within reach of the most quest XP."
 
-        background.start(self.app.callbacks, work, publish, lambda _err: publish("Unable to compare inns."))
+        background.start(self.app.callbacks, work, publish, lambda _err: publish("The inns couldn't be compared."))
 
     def zone_picked(self):
         """Who the tab is showing. The picker at the top may have moved on while another tab is open."""

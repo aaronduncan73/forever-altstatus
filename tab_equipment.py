@@ -373,7 +373,7 @@ class EquipmentTab(GearComparison, GearResults):
 
         if item:
             info = self.art["cache"].get(str(item["item_id"])) or {}
-            lines = list(info.get("lines") or [])
+            lines = self.app.panel.tidy_tooltip(info.get("lines") or [])
             if not lines:
                 lines = [item["name"], SLOT_NAMES[slot_id]]
             if item["enchant"]:

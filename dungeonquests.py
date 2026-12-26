@@ -63,7 +63,7 @@ class DungeonQuests:
         zx = self.app.reference.zones
         parts = [(f"{e['name']} · {who}\n", "head")]
         if not build:
-            parts.append(("Choose a different character in the list on the left.\n", "dim"))
+            parts.append(("For someone else, pick them at the top of the window.\n", "dim"))
         if not row or zx is None or plan is None or not self.tab.index.can_enter(e, who):
             parts.append(("This faction cannot enter." if not self.tab.index.can_enter(e, who) else
                           "Preparation needs a character and quest data.", "bad"))

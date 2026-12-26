@@ -265,6 +265,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 |---|---|
 | `equipment/forsale.py` | Gear at the auction house: listed lately, and within what the characters can pay. |
 | `equipment/behind.py` | Which worn pieces are furthest behind the character's level. |
+| `equipment/droprates.py` | How often a boss drops an item: Wowhead's count for Forever, or else Classic's rate from AtlasLoot. |
 | `bagsize.py` | The size of a bag, which ones hold only one kind of thing, and which better ones are worth getting. |
 | `parcels.py` | Who should mail what to whom. |
 | `spread.py` | The slots one place for an item would free. |

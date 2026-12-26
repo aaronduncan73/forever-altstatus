@@ -56,6 +56,12 @@ Right answers:
 - Alliance and Horde characters each get the prices of their own auction house. Market shows the side of the picked character.
 - When Questie's quests can't be read, such as after an update that keeps them in another way, the quests that come with the
   program take their place, and a line at the top says so. Every page about quests was simply empty.
+- **Drop chances are Forever's own.** They came from Classic, where many bosses had fewer things to drop, so an 89% could
+  really be 28%, and Forever's own items had none. They are now what Wowhead has counted in Forever, on every page and in the
+  advice about dungeons, and a rate that is only known from Classic says so.
+- Zones no longer recommends an inn and then says that your hearthstone is fine. One line names the inn, how far it is from the
+  most quest XP, and what moving there saves, if that is worth it. **Inn map** shows the inn that the line is about.
+- A mage's staff isn't marked **low skill** any more: weapon skill is only mentioned to those who hit with the weapon.
 
 Less waiting:
 

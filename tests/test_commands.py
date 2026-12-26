@@ -87,7 +87,7 @@ class Commands(unittest.TestCase):
         rows = [dict(item=i, slot="Head", slot_id=1, gain=30-i, info=dict(random=False, req=1),
                      sources=[dict(kind="worn")], replaces_random=False, pct=None) for i in range(1, 26)]
         tab.planner.results["Ada", role, tab.levels_ahead()] = rows, [], "now"
-        with patch.object(tab, "places_from", return_value=[]), patch.object(tab, "skill_note", return_value=""), \
+        with patch.object(tab, "places_from", return_value=[]), patch.object(tab, "weapon_doubt", return_value=None), \
                 patch.object(tab, "source_text", return_value=""), patch.object(ui.app.panel, "item_name", side_effect=str):
             for item in (24, 2):
                 ui.who.set_all(False)

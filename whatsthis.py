@@ -175,7 +175,8 @@ THINGS = {
     "equipment.upgrade_note": ("What the list shows", "How many upgrades there are, up to which level, and when they were checked. "
                                "About this list has the rest."),
     "zones.zone_note": ("What the list counts", "Which quests are in, and what the hours are based on."),
-    "zones.hearth_note": ("Inns nearby", "Where to set the hearthstone for the quests in this zone."),
+    "zones.hearth_note": ("Hearthstone", "The inn nearest to where most quest XP is waiting, from quests within two levels. One that saves "
+                          "three minutes a trip or less isn't worth moving for."),
     "dungeons.index.search_box": ("Find a dungeon or raid", "Type part of its name."),
     "dungeons.index.dj_band": ("Levels", "Green is the recommended range, orange is where you can enter but are too low. "
                                          "Gold is the character."),

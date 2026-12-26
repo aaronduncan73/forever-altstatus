@@ -95,7 +95,8 @@ A paper doll for any character, with the character's picture from Blizzard's arm
 for their armory page; the armory only lists characters from level 10). Click a worn item for its details: its
 stats, the random bonus it rolled ("of the Monkey"), its enchant, and the best upgrades found for that slot.
 
-Below a weapon is their skill with it, in yellow when it is more than 25 points behind the most it can be.
+Below a weapon is their skill with it, in yellow when it is more than 25 points behind the most it can be and their role
+hits with it. A caster's staff is worn for its stats, so skill with it doesn't matter; skill with a wand does.
 
 **Find upgrades** lists quest rewards, dungeon drops and craftable items near the character's level that beat
 what they're wearing, grouped by zone or dungeon. Pick the character's role in the box beside it. The line above the list
@@ -118,6 +119,10 @@ the same account and side. Items whose required level isn't known are left out, 
 Click an upgrade for its stats and where it comes from, double-click it for its Wowhead page, or Ctrl-click
 several and choose **Compare with what is worn**, with a right-click or under **More**, for a side-by-side table against
 what each would replace (in the details panel for one or two, a window of its own for more).
+
+The percentage after a boss is how often it drops the item, as Wowhead has counted in Forever. **in Classic** after it means
+that only the old game's rate is known, from AtlasLoot: many bosses drop other things now, so it may be far off. The
+same figures decide whether a dungeon is worth a run.
 
 Click a place under **Where to go** to see why it's worth the trip: each upgrade there with the boss that
 drops it or the quest that gives it, and for quest zones the quest XP on offer, all in the details panel,

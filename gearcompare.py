@@ -5,7 +5,7 @@ import safefile
 import theme
 import tkinter as tk
 from typing import TYPE_CHECKING, NamedTuple
-from forever_altstatus.equipment import behind
+from forever_altstatus.equipment import behind, droprates, scoring
 from forever_altstatus.facts import DUNGEON_HUBS, SKILL_NAMES, WEAPON_SKILL
 from theme import DOLL_BG, DOLL_DIM, QUALITY
 from tkinter import ttk
@@ -134,23 +134,30 @@ class GearComparison:
 
     def worn_skill(self, who, item):
         """(words, whether it holds them back) for a worn weapon: ("Maces 46/180", True). None when it isn't known."""
-        skill = self.weapon_skill(itemstats.described(item["item_id"], self.art["cache"], self.planner.itemdb))
+        info = itemstats.described(item["item_id"], self.art["cache"], self.planner.itemdb)
+        skill = self.weapon_skill(info)
         rank, top = (self.app.skills.get(who) or {}).get(skill, (None, None))
         if skill is None or not rank or not top:
             return None
-        return "%s %d/%d" % (SKILL_NAMES[skill], rank, top), behind.unpractised(rank, top)
+        return "%s %d/%d" % (SKILL_NAMES[skill], rank, top), behind.unpractised(rank, top) and self.fights_with(who, info)
 
-    def skill_note(self, who, info):
-        """' (Maces not trained)' / ' (Axes 1/65)' for a weapon upgrade."""
+    def fights_with(self, who, info):
+        """Whether either of their roles hits with this weapon. Others wear it for its stats, and skill with it is nothing to them."""
+        cls = self.app.by_name[who]["class"]
+        roles = {self.role_for(who, cls), self.role2_for(who, cls)} - {None}
+        return any(scoring.fights_with(info, gearplan.ROLE_WEIGHTS.get(cls, {}).get(role) or scoring.CASTER) for role in roles)
+
+    def weapon_doubt(self, who, info):
+        """Why they can't make the most of a weapon yet: in a word or two, and in full. ("low skill", "Axes 1/65") or None."""
         mine, skill = self.app.skills.get(who), self.weapon_skill(info)
         if not mine or skill is None:
-            return ""
+            return None
         if skill not in mine:
-            return " (%s not trained)" % SKILL_NAMES[skill]
+            return "untrained", "%s not trained" % SKILL_NAMES[skill]
         rank, top = mine[skill]
-        if top and rank < top - 25:
-            return " (%s %d/%d)" % (SKILL_NAMES[skill], rank, top)
-        return ""
+        if top and behind.unpractised(rank, top) and self.fights_with(who, info):
+            return "low skill", "%s %d/%d" % (SKILL_NAMES[skill], rank, top)
+        return None
 
     def places_from(self, rows, by_zone=False, both_hands=False):
         """Where to go: each quest, dungeon, raid or craft (or, by_zone, each
@@ -217,10 +224,7 @@ class GearComparison:
                 return "Crafted: %s (%s)" % (s["prof"], s["who"])
             return "Learn: %s %d (%s has %d)" % (s["prof"], s["skill"], s["who"], s["have"])
         if s["kind"] in ("dungeon", "raid"):
-            text = "%s - %s" % (s["name"], s["boss"])
-            if s.get("chance"):
-                text += " (%.0f%%)" % s["chance"]
-            return text
+            return "%s - %s%s" % (s["name"], s["boss"], droprates.words(s))
         where = " - %s" % s["zone"] if s.get("zone") else ""
         return "%s: %s [%d]%s" % ("Dungeon quest" if s.get("dungeon") else "Quest",
                                   s["name"], s["level"], where)

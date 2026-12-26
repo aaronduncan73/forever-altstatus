@@ -47,7 +47,7 @@ import errlog
 import outdoor
 import safefile
 from forever_altstatus.quests import eligibility, routes
-from forever_altstatus.equipment import scoring, slots, upgrades
+from forever_altstatus.equipment import droprates, scoring, slots, upgrades
 import math
 import os
 import re
@@ -72,7 +72,7 @@ def atlasloot_dungeons(sv_dir):
 
 
 def drop_rates(sv_dir):
-    """{npcID: {itemID: percent}} from AtlasLoot's droprate.lua."""
+    """{npcID: {itemID: percent}} from AtlasLoot's droprate.lua: Classic's rates, with none for Forever's own items."""
     path = addon_file(sv_dir, "AtlasLootClassic_DungeonsAndRaids", "droprate.lua")
     rates = {}
     try:
@@ -275,7 +275,7 @@ class Planner:
                         "kind": "raid" if d["raid"] else "dungeon",
                         "name": d["name"], "boss": boss,
                         "levels": d["levels"], "forever": d["forever"],
-                        "chance": rates.get(item_id)})
+                        "chance": rates.get(item_id), "classic": item_id in rates})
 
     def candidates(self, who, cls, race, level, ahead=4):
         """{itemID: [source, ...]} for gear this character could get soon.
@@ -322,6 +322,8 @@ class Planner:
         itemdb: an ItemDB or None; links: {slotID: worn item link}."""
         weights = (ROLE_WEIGHTS if self.role_weights is None else self.role_weights).get(cls, {}).get(role) or scoring.CASTER
         links = links or {}
+        for item_id, sources in found.items():
+            droprates.settle(sources, tooltips.get(item_id) or ())
         parsed = {}
 
         def info_for(item_id, link=None):
