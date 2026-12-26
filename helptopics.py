@@ -97,7 +97,7 @@ TOPICS = {
             ("Choose a character", "show", "who.button", "At the top of the window. Every tab follows it."),
             ("Find better gear", "show", "equipment.upgrade_button",
              "Press this to check quest rewards and dungeon loot."),
-            ("Choose their role", "show", "equipment.role_pick", "Upgrades are scored for this role."),
+            ("Choose their role", "show", "equipment.role_pick", "Upgrades are scored for this role. A second one is under More."),
             ("See where to go for upgrades", "show", "equipment.places_tab.tree",
              "Places with the most to gain first. Double-click to open one."),
             ("Plan a set of gear", "do", "gear-sets", "Sets from the game, and what is still missing."),

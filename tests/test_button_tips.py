@@ -13,7 +13,7 @@ from tests.test_tab_links import LinkWindow
 
 ROOT = Path(__file__).resolve().parent.parent
 BEFORE = {"Combined", "Show this account", "Quit"}         # on the windows that open before the main one
-OTHER = {" ", "<Leave>", "Account", "Character", "Compare with what is worn", "Cut from the end", "Cut from the start",
+OTHER = {" ", "<Leave>", "About this list", "Account", "Character", "Compare with what is worn", "Cut from the end", "Cut from the start",
          "Details", "Fetch %d icons", "Home page", "Legacy", "Personal", "QUEST_PREREQ_CHAINS",
          "QUEST_PREREQ_DETAILS", "Shared", "Source", "WM_DELETE_WINDOW", "What's new", "\\u2039  "}     # not buttons
 
@@ -45,7 +45,7 @@ class WordsTests(unittest.TestCase):
     def test_labels_are_matched_without_numbers_or_arrows(self):
         for text, name in (("‹  Back to Characters", "Back to"), ("Copy line 2 of 14", "Copy line # of #"),
                            ("Fetch 12 icons", "Fetch # icons"), ("Import 3", "Import #"), ("▸  Quickest points next", "Quickest points next"),
-                           ("Weights...", "Weights"), (" Zone map", "Zone map"), ("Only Shaman", "Only"),
+                           ("Choose files...", "Choose files"), ("More (2 on)", "More"), (" Zone map", "Zone map"), ("Only Shaman", "Only"),
                            ("Import notes + route…", "Import notes + route"), ("New data: Refresh (F5)", "New data: Refresh (F5)")):
             self.assertEqual(buttontips.label(text), name)
             self.assertIn(name, buttontips.TIPS)

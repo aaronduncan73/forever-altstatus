@@ -64,7 +64,7 @@ class Jobs(TestCase):
             box.post(first.finish, (), None)
             box.drain()
             self.assertIs(tab.upgrades.owner, second)
-            tab.upgrade_note.configure.assert_not_called()
+            tab.upgrade_note.say.assert_not_called()
             tab.upgrade_button.state.assert_not_called()
             hook.assert_not_called()
             box.post(second.report, "current")
@@ -78,10 +78,10 @@ class Jobs(TestCase):
             tab.upgrade_button.state.assert_called_once_with(["!disabled"])
             tab.app.zones_tab.release_zone_upgrade.assert_called_once()
             if refresh:
-                tab.upgrade_note.configure.assert_not_called()
+                tab.upgrade_note.say.assert_not_called()
                 hook.assert_not_called()
             else:
-                tab.upgrade_note.configure.assert_any_call(text="current")
+                tab.upgrade_note.say.assert_any_call("current")
                 hook.assert_called_once_with("Bram")
                 hook.reset_mock()
 

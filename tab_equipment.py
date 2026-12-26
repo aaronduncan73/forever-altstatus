@@ -28,6 +28,8 @@ from pictures import Image, ImageTk, item_icon
 from gearcompare import GearComparison
 from gearresults import GearResults
 from gearstate import GearState
+from upgradenote import ALL_SLOTS, AUCTIONS, UpgradeNote
+from upgradeoptions import UpgradeOptions
 
 
 class EquipmentTab(GearComparison, GearResults):
@@ -83,64 +85,35 @@ class EquipmentTab(GearComparison, GearResults):
         self.equip_split.bind("<Map>", lambda _e: self.app.callbacks.after(150, self.make_room), add="+")
 
     def _build_filters(self):
-        upgrade_bar = ttk.Frame(self.upgrade_box, name="upgrade_bar")
-        upgrade_bar.pack(side="top", fill="x", pady=(4, 2))
-        ttk.Label(upgrade_bar, text="Upgrades for role:").pack(side="left")
-        self.role_var = tk.StringVar()
-        self.role_pick = ttk.Combobox(upgrade_bar, textvariable=self.role_var, state="readonly", width=12)
-        self.role_pick.pack(side="left", padx=(6, 4))
-        ttk.Label(upgrade_bar, text="and").pack(side="left")
+        """One row, or two in a narrow window. What is seldom changed is under More."""
+        bar = ttk.Frame(self.upgrade_box, name="upgrade_bar")
+        bar.pack(side="top", fill="x", pady=(4, 2))
+        self.role_var, self.slot_var = tk.StringVar(), tk.StringVar(value=ALL_SLOTS)
+        self.source_var = tk.StringVar(value="All sources")
         self.NO_ROLE = "(none)"
-        self.role2_var = tk.StringVar(value=self.NO_ROLE)
-        self.role2_pick = ttk.Combobox(upgrade_bar, textvariable=self.role2_var, state="readonly", width=12)
-        self.role2_pick.pack(side="left", padx=(4, 8))
-        ttk.Button(upgrade_bar, text="Preferences", command=lambda: self.open_preferences(
-            self.picked_character())).pack(side="left", padx=(0, 6))
-        self.upgrade_button = ttk.Button(upgrade_bar, text="Find upgrades", style="Accent.TButton")
-        self.upgrade_button.pack(side="left")
-        self.compare_button = ttk.Button(upgrade_bar, text="Compare")
-        self.compare_button.pack(side="left", padx=(6, 0))
-        ttk.Button(upgrade_bar, text="Gear sets", command=lambda: self.app.panel.open_sets(self.picked_character())).pack(
-            side="left", padx=(6, 0))
-        self.weights_button = ttk.Button(upgrade_bar, text="Weights...")
-        self.weights_button.pack(side="left", padx=(6, 0))
-        # A second row, so the Equipment tab fits a narrower window.
-        upgrade_bar2 = ttk.Frame(self.upgrade_box, name="upgrade_bar2")
-        upgrade_bar2.pack(side="top", fill="x", pady=(2, 2))
-        ttk.Label(upgrade_bar2, text="Slot:").pack(side="left")
-        UPGRADE_SLOTS = ["All slots", "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist",
-                         "Hands", "Waist", "Legs", "Feet", "Finger", "Trinket", "Main Hand",
-                         "Off Hand", "Ranged"]
-        self.slot_var = tk.StringVar(value="All slots")
-        self.slot_pick = ttk.Combobox(upgrade_bar2, textvariable=self.slot_var, state="readonly",
-                                 width=11, values=UPGRADE_SLOTS)
-        self.slot_pick.pack(side="left", padx=(6, 0))
-        ttk.Label(upgrade_bar2, text="Levels ahead:").pack(side="left", padx=(14, 0))
-        self.ahead_var = tk.IntVar(value=5)
-        self.app.layout.remember_choice("levels_ahead", self.ahead_var, range(16))
-        self.ahead_pick = ttk.Spinbox(upgrade_bar2, from_=0, to=15, width=4, textvariable=self.ahead_var)
-        self.ahead_pick.pack(side="left", padx=(6, 0))
-        ttk.Label(upgrade_bar2, text="Source:").pack(side="left", padx=(8, 0))
         self.SOURCE_KINDS = {"All sources": None, "Already yours": "held",
-                        "Auction house": "auction",
+                        AUCTIONS: "auction",
                         "Quests (outdoors)": "quest",
                         "Dungeon quests": "dquest", "Dungeons": "dungeon",
                         "Raids": "raid", "Crafted by my alts": "crafted",
                         "Crafted (recipes to learn)": "learn"}
-        self.source_var = tk.StringVar(value="All sources")
-        self.source_pick = ttk.Combobox(upgrade_bar2, textvariable=self.source_var, state="readonly",
-                                   width=17, values=list(self.SOURCE_KINDS))
-        self.source_pick.pack(side="left", padx=(6, 0))
-        self.by_zone_var = tk.BooleanVar(value=True)
-        ttk.Checkbutton(upgrade_bar2, text="By zone", variable=self.by_zone_var,
-                        command=lambda: self.picked_character() and self.show_upgrades(self.picked_character())
-                        ).pack(side="left", padx=(14, 0))
-        for bar, groups in ((upgrade_bar, (2, 2, 1, 1, 1, 1, 1)), (upgrade_bar2, (2, 2, 2, 1))):
-            self.app.layout.reflows.append(widgets.wrap_controls(bar, *groups))
-        self.upgrade_note = ttk.Label(self.upgrade_box, anchor="w", padding=(2, 4), wraplength=480,
-                                 justify="left")
+
+        def pick(label, variable, width, values=()):
+            ttk.Label(bar, text=label).pack(side="left")
+            box = ttk.Combobox(bar, textvariable=variable, state="readonly", width=width, values=values)
+            box.pack(side="left", padx=(6, 10))
+            return box
+        self.role_pick = pick("Role:", self.role_var, 12)
+        self.slot_pick = pick("Slot:", self.slot_var, 9, (ALL_SLOTS, "Head", "Neck", "Shoulder", "Back", "Chest", "Wrist", "Hands",
+                                                           "Waist", "Legs", "Feet", "Finger", "Trinket", "Main Hand", "Off Hand", "Ranged"))
+        self.source_pick = pick("Source:", self.source_var, 17, list(self.SOURCE_KINDS))
+        self.upgrade_button = ttk.Button(bar, text="Find upgrades", style="Accent.TButton")
+        self.upgrade_button.pack(side="left", padx=(0, 6))
+        self.options = UpgradeOptions(bar, self)
+        self.options.pack(side="left")
+        self.app.layout.reflows.append(widgets.wrap_controls(bar, 2, 2, 2, 2))
+        self.upgrade_note = UpgradeNote(self.upgrade_box, self)
         self.upgrade_note.pack(side="top", fill="x")
-        self.upgrade_note.bind("<Configure>", lambda e: self.upgrade_note.configure(wraplength=max(200, e.width - 12)))
         self.upgrade_split = ttk.PanedWindow(self.upgrade_box, orient="vertical")
         self.upgrade_split.pack(side="top", fill="both", expand=True)
         self.app.layout.remember_split("upgrades", self.upgrade_split)
@@ -183,7 +156,7 @@ class EquipmentTab(GearComparison, GearResults):
                             parent=self.upgrade_split,
                             stretch=("Upgrade", "Source", "Replaces"))
         widgets.on_width(self._upgrade_table.tree, lambda _w: self.layout_upgrade_columns(
-            self.slot_var.get() != "All slots"))
+            self.slot_var.get() != ALL_SLOTS))
         self._upgrade_table.minimums(Req="60", Gain="+123.4")
         self._upgrade_table.minimums(Slot="Main Hand")
         self._upgrade_table.identity = "Slot", "Upgrade"
@@ -195,38 +168,23 @@ class EquipmentTab(GearComparison, GearResults):
         widgets.on_width(self.places_tab.tree, self.fit_places)
         self.upgrade_split.add(self._upgrade_table.frame, weight=3)
         self.upgrade_split.add(self.places_tab.frame, weight=2)
-        # Pick a place and this says why it's worth going: each upgrade there,
-        # what drops it or which quest gives it, and the quest XP on offer.
-        place_box = ttk.Frame(self.upgrade_split)
-        self.place_text = tk.Text(place_box, height=7, wrap="word", relief="flat",
-                             padx=6, pady=4, font=theme.font(-1), cursor="arrow",
-                             tabs=("12p", "70p"))
-        place_bar = ttk.Scrollbar(place_box, orient="vertical", command=self.place_text.yview)
-        self.place_text.configure(yscrollcommand=place_bar.set)
-        self.place_text.pack(side="left", fill="both", expand=True)
-        place_bar.pack(side="right", fill="y")
-        # (no longer shown: a place's details open in the details panel instead)
         self.place_rows = {}                      # Where to go row -> place
         self._upgrade_table.footer.pack_forget()
         self.app.help.add(self.equip_frame, "Upgrades",
                  "Gain is in points from the role's stat weights, compared with what is worn now "
                  "(the weaker ring or trinket). Click a row for its details in the panel on the "
-                 "right (hover for a quick look), double-click for its Wowhead page, Ctrl-click several and press Compare to compare them "
-                 "with what is worn. Click a heading to sort. Right-click a row for more. Pick a "
-                 "second role beside the first (Elemental and Restoration, say) and Find "
+                 "right (hover for a quick look), double-click for its Wowhead page, Ctrl-click several and right-click them to compare "
+                 "them with what is worn. Click a heading to sort. Pick a second role under More "
+                 "(Restoration beside Elemental, say) and Find "
                  "upgrades scores both: 2nd role shows each item's gain for it, and items only "
                  "the second role wants are listed with Gain -. Where to go follows the first "
-                 "role.")
+                 "role. About this list says what it leaves out and where the numbers come from.")
         self.app.help.add(self.equip_frame, "Where to go",
                  "Places ranked by the total gain of the upgrades there. Click one to see "
                  "every upgrade and quest there in the details panel on the right. "
                  "Click the name there, or double-click the row, to open the dungeon, zone or quest. "
                  "Back returns you here.")
         self.places_tab.footer.pack_forget()
-        self.DATA_NOTE = ("Stats: foreverbuilds item database (Wowhead if missing). Loot and quests: "
-                     "your AtlasLoot addon and the quest data. Stat weights and class proficiencies "
-                     "are vanilla rules of thumb (see gearplan.py), not data.")
-
         self.planner = GearState()
 
     def _build_comparison(self):
@@ -259,16 +217,12 @@ class EquipmentTab(GearComparison, GearResults):
 
     def _build_weights(self):
         self._upgrade_table.tree.bind("<Double-1>", self.upgrade_open)
-        self.compare_button.configure(command=self.compare_selected)
 
         # ---- stat weights: change how upgrades are scored, per class and role ---
         self.WEIGHT_EXTRA = {"dps_main": "Main-hand DPS", "dps_off": "Off-hand DPS",
                         "dps_two": "Two-hand DPS", "dps_ranged": "Ranged DPS",
                         "school": "School Spell Power"}
         self.custom_weights = {"saved": gearplan.load_custom_weights(ownfiles.HERE)}
-
-        self.weights_button.configure(command=self.open_weights)
-
         self.upgrade_view = {"two": False}
 
         # The release, so the single click's panel doesn't open again over the place.
@@ -276,12 +230,9 @@ class EquipmentTab(GearComparison, GearResults):
 
     def _build_selection(self):
         self.role_pick.bind("<<ComboboxSelected>>", self.on_role)
-        self.role2_pick.bind("<<ComboboxSelected>>", self.on_role2)
         self.slot_pick.bind("<<ComboboxSelected>>", self.on_slot_or_levels)
         self.source_pick.bind("<<ComboboxSelected>>",
                          lambda _e=None: self.picked_character() and self.show_upgrades(self.picked_character()))
-        self.ahead_pick.configure(command=self.on_slot_or_levels)
-        self.ahead_pick.bind("<Return>", self.on_slot_or_levels)
         self.upgrade_button.configure(command=self.press_find)
 
         self.app.snapshot.on_reset(self.reset_planner)
@@ -316,7 +267,6 @@ class EquipmentTab(GearComparison, GearResults):
             self.draw_doll(self.doll_shown["name"])
 
     def bind_navigation(self, nav):
-        self.app.panel.style_text(self.place_text)
         nav.visit(self.equip_frame, self.visit)
         self.wowhead_link = nav.wowhead_link
         on_click = nav.on_click
@@ -632,6 +582,10 @@ class EquipmentTab(GearComparison, GearResults):
         self.slot_var.set(label)
         self.on_slot_or_levels()
 
+    def pick_source(self, name):
+        self.source_var.set(name)
+        self.show_upgrades(self.picked_character())
+
     def draw_doll(self, name):
         self.fitted.clear()
         self.fitted.natural = 0
@@ -745,8 +699,7 @@ class EquipmentTab(GearComparison, GearResults):
             self.upgrade_details.clear()
             self.places_tab.clear()
             self.place_rows.clear()
-            self.app.panel.rich_text(self.place_text, [])
-            self.upgrade_note.configure(text="")
+            self.upgrade_note.say("")
 
     def reset_planner(self):
         self.upgrade_selection(None)

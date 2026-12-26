@@ -48,7 +48,7 @@ class InTheWindow(unittest.TestCase):
             ui.zones.above_var.set(5)
             ui.items.where_var.set("Bank")
             ui.market.market_view.set("Selling")
-            ui.equipment.ahead_pick.delete(0, "end")            # an empty number box can't be read
+            ui.app.root.setvar(str(ui.equipment.options.ahead), "")             # a number that can't be read
             ui.details.width = 555
             ui.capture_window()
             saved = ui.app.settings["window"]

@@ -123,7 +123,7 @@ Legacy Forever by cjber and contributors (see `data/legacy/NOTICE.txt`).
 - If something goes wrong, **Help > Open the error log** shows `altstatus-error.log`, and
   **Help > Report a problem...** opens a problem report on GitHub with your version filled
   in (you need a free GitHub account to send it).
-- The stat weights the upgrade finder uses can be changed with **Weights...** on the
+- The stat weights the upgrade finder uses can be changed with **More > Stat weights...** on the
   Equipment tab.
 - **altstatus-cmdline.exe** is the same program for a command prompt. On its own it opens the
   window; `altstatus-cmdline.exe --table` prints every character as a table (`--sort gold`,

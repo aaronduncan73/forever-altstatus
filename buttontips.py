@@ -90,7 +90,6 @@ TIPS = {
     "Export notes only": "Leave the route out of the file, and save the notes.",
     "Preview": "See what is in the file before anything is added.",
     "Confirm overwrite": "Replace the file that is already there.",
-    "Compare": "See the selected items side by side with what they would replace.",
     "Edit card": "Change this boss's notes and assignments.",
     "Add slot": "Add a job for someone in the group, such as an interrupt or a tank swap.",
     "Edit": "Change this job.",
@@ -107,10 +106,7 @@ TIPS = {
     "Small": "Make the selected text smaller.",
     "Link": "Turn the selected text into a link.",
     # Equipment
-    "Gear sets": "Sets of gear to collect for this character's class, and where each piece comes from.",
-    "Preferences": "Which weapons and armour to look for, such as two-handed weapons or a shield.",
     "Find upgrades": "Search quest rewards and dungeon drops for gear better than what they wear.",
-    "Weights": "How much each stat counts when gear is scored for a role.",
     "Back to defaults": "Put this role's weights back to how they came.",
     "Apply preferences": "Keep these choices and score the gear again.",
     "Only": "Show only the sets this character's class can use.",
@@ -187,6 +183,7 @@ TIPS = {
 
 PLACES = {
     ("StrategyBar", "Copy"): "Make the copy under this name.",
+    ("UpgradeOptions", "More"): "A second role, how many levels ahead to look, gear sets, preferences and stat weights.",
     ("StrategyBar", "Apply"): "Take the parts you chose and keep the rest of yours.",
     ("StrategyBar", "Compare"): "See their notes beside yours, and choose boss by boss.",
     ("BossCard", "Remove"): "Remove this job. It asks once more.",
@@ -203,7 +200,7 @@ PLACES = {
 
 def label(text):
     """A button's words without arrows, dots or numbers, so that "Fetch 12 icons" has one entry."""
-    text = " ".join(re.sub(r"[‹▸▾…]|\.\.\.", " ", str(text)).split())
+    text = " ".join(re.sub(r"[‹▸▾…]|\.\.\.| \(\d+ on\)$", " ", str(text)).split())
     for start in ("Back to ", "Only "):
         if text.startswith(start) and text not in TIPS:
             return start.strip()
@@ -225,7 +222,8 @@ def lines(widget):
     """[the button's label, what it does], or nothing for one that isn't listed."""
     name = label(widget.cget("text"))
     words = next((PLACES[place, name] for place in around(widget) if (place, name) in PLACES), TIPS.get(name))
-    return [" ".join(str(widget.cget("text")).split()), words] if words else []
+    on = getattr(widget, "now", ())         # of a "More" button
+    return [" ".join(str(widget.cget("text")).split()), words, *(["Now: %s." % ", ".join(on)] if on else ())] if words else []
 
 
 def bind(root, tooltip):

@@ -41,8 +41,8 @@ class LargeText(unittest.TestCase):
                 root.wait_variable(ready)
                 root.update_idletasks()
                 bars = [w for w in descendants(root) if w.winfo_name() in
-                        ("toolbar", "upgrade_bar", "upgrade_bar2")]
-                self.assertEqual(len(bars), 3)
+                        ("toolbar", "upgrade_bar")]
+                self.assertEqual(len(bars), 2)
                 for bar in bars:
                     for w in bar.winfo_children():
                         if isinstance(w, ttk.Frame):

@@ -72,9 +72,15 @@ class LevelWindow(unittest.TestCase):
         for race, level, reason in (("Human", 20, "No levelling route for Human"), ("Orc", 60, "level 60"), ("Orc", 20, "")):
             row.update(race=race, level=level, **{"class": "Warrior"})
             tab.show_zones("Ada")
-            tab.fill_more()
-            label, state = (tab.more_menu.entrycget(2, option) for option in ("label", "state"))
+            tab.more_button.choices.delete(0, "end")
+            tab.fill_more(tab.more_button.choices)
+            label, state = (tab.more_button.choices.entrycget(2, option) for option in ("label", "state"))
             self.assertTrue(label.startswith("Levelling route"), label)
             self.assertIn(reason.replace("No levelling route", "none"), label)
             self.assertEqual(state == "disabled", bool(reason), race)
             self.assertEqual(app.commands.actions["levelling-route"].enabled(), not reason)
+        self.assertEqual((tab.more_button.cget("text"), tab.more_button.now), ("More", []))
+        tab.easy_var.set(True)
+        for above, words in ((0, "their own level"), (5, "5 levels above")):
+            tab.above_menu.invoke(above)
+            self.assertEqual((tab.more_button.cget("text"), tab.more_button.now), ("More (2 on)", ["quests up to " + words, "easy zones"]))

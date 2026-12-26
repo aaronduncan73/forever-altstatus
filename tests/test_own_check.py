@@ -34,7 +34,7 @@ class OwnCheckTests(unittest.TestCase):
             self.open(ui, saved=True)
             who = ui.who.picked()
             self.assertIn(who, {key[0] for key in ui.equipment.planner.results})
-            self.assertIn("checked", ui.equipment.upgrade_note.cget("text"))
+            self.assertIn("checked", ui.equipment.upgrade_note.words.cget("text"))
             ui.who.pick("Dora")
             self.wait(ui, lambda: "Dora" in {key[0] for key in ui.equipment.planner.results})
             ui.notebook.select(ui.zones.zone_frame)
@@ -44,7 +44,7 @@ class OwnCheckTests(unittest.TestCase):
         with realistic.window(self) as ui:
             self.open(ui, saved=False)
             self.assertFalse(ui.equipment.planner.results)
-            self.assertTrue(ui.equipment.upgrade_note.cget("text").startswith("Press Find upgrades"))
+            self.assertTrue(ui.equipment.upgrade_note.words.cget("text").startswith("Press Find upgrades"))
             ui.notebook.select(ui.zones.zone_frame)
             self.wait(ui, lambda: ui.zones.zone_rows)
             self.assertIn("Upgrades", ui.zones.zone_tab.hidden)

@@ -78,6 +78,9 @@ Easier every day:
 
 - **Worth keeping?** on an item's page answers for all your characters at once: which quest or recipe needs it, who would
   wear it and how much they gain, or what it sells for when no use was found.
+- **Equipment** gives a small window to the upgrades. Role, Slot, Source and **Find upgrades** stay in view, and the rest is
+  under **More**, which says how many of its choices are on. One line above the list says how many upgrades there are, and
+  **About this list** has what used to take three.
 - Every **Find** box says how much of the list is left, such as "23 of 651", and has a **×** that clears it. Escape clears
   it too. It used to close the details panel and leave the words where they were.
 - A right-click on a character picks them, as a click does, so what you open from that menu is theirs on every tab.

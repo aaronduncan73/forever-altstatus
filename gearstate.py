@@ -19,6 +19,7 @@ class GearState:
     itemdb_tried: bool = False
     itemdb_note: str = ""
     results: dict = field(default_factory=dict)     # (who, role, levels ahead) -> (rows, places, when it was checked)
+    doubts: dict = field(default_factory=dict)      # the same key -> why that isn't the whole answer
     sale: dict = field(default_factory=dict)        # the same key -> what the auction house has
     worn: dict = field(default_factory=dict)        # the same key -> the score of what they wear
     nearby: dict = field(default_factory=dict)      # who, or ("access", who) -> services and the way there
@@ -37,7 +38,7 @@ class GearState:
     def forget(self):
         """New data was read. The item database and vendor prices stay: they don't come from the game's saves."""
         self.catalog = self.stock = self._zone_ids = None
-        for found in (self.results, self.sale, self.worn):
+        for found in (self.results, self.doubts, self.sale, self.worn):
             found.clear()
         # New ones, so that a slower answer about the old data lands in the old ones.
         self.nearby, self.rank_hints = {}, {}

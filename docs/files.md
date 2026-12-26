@@ -147,6 +147,8 @@ A module missing from this page fails `tests/test_docs.py`.
 | `dollfit.py` | The worn gear on it, fitted to the room there is. |
 | `heldgear.py` | Gear in somebody's bags, bank or mail that would be an upgrade. |
 | `gearresults.py` | The upgrade list on it. |
+| `upgradenote.py` | The line above that list, and **About this list**. |
+| `upgradeoptions.py` | **More** beside it: the second role, the levels ahead and the rest. |
 | `gearcompare.py` | Comparing two items on it. |
 | `gearsearch.py` | What the two upgrade searches share. |
 | `gearstate.py` | What the upgrade searches have worked out, forgotten together at a refresh. |

@@ -632,6 +632,21 @@ class Table:
         self.tree.clipboard_append("\t".join(values))
 
 
+class MoreButton(ttk.Menubutton):
+    """Opens a menu of what a row has no room for, and says how many of the choices in it are on."""
+
+    def __init__(self, parent, fill):
+        """`fill(menu)` writes the menu, each time it opens."""
+        super().__init__(parent, text="More")
+        self.now = []                           # those choices in words, for the button's tooltip
+        self.choices = tk.Menu(self, tearoff=False, postcommand=lambda: (self.choices.delete(0, "end"), fill(self.choices)))
+        self.configure(menu=self.choices)
+
+    def mark(self, on):
+        self.now = on
+        self.configure(text="More (%d on)" % len(on) if on else "More")
+
+
 def show_menu(menu, x, y):
     """Open a menu there. A Mac waits here until the menu's command has finished, and that
     may have closed the window. -> whether the window is still open"""

@@ -41,12 +41,16 @@ class InTheWindow(unittest.TestCase):
             while gear.upgrades.owner and time.monotonic() < end:
                 ui.app.root.update()
                 time.sleep(.01)
-            self.assertIn("for sale within", gear.upgrade_note.cget("text"))
+            self.assertRegex(gear.upgrade_note.words.cget("text"), "  ·  no dungeon drops without AtlasLoot$")
+            gear.upgrade_note.open()
+            self.assertIn("1 more is for sale within", ui.details.drawer_text.get("1.0", "end"))
             self.assertNotIn("Auction house: 12s 34c", self.sources(gear))
             gear.source_var.set("Auction house")
             gear.show_upgrades("Ada")
             self.assertEqual(self.sources(gear), ["Auction house: 12s 34c"])
-            self.assertIn("this week's Auctionator scans", gear.upgrade_note.cget("text"))
+            self.assertRegex(gear.upgrade_note.words.cget("text"), "^1 upgrade for sale up to level 31  ·  ")
+            gear.upgrade_note.open()
+            self.assertIn("this week's Auctionator scans", ui.details.drawer_text.get("1.0", "end"))
             self.assertFalse(gear.places_tab.tree.get_children())
 
     @staticmethod

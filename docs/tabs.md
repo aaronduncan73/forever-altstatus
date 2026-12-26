@@ -98,8 +98,13 @@ stats, the random bonus it rolled ("of the Monkey"), its enchant, and the best u
 Below a weapon is their skill with it, in yellow when it is more than 25 points behind the most it can be.
 
 **Find upgrades** lists quest rewards, dungeon drops and craftable items near the character's level that beat
-what they're wearing, grouped by zone or dungeon. Pick the character's role in the box beside it, and a second
-role if they play two (the 2nd role column shows each item's gain for it).
+what they're wearing, grouped by zone or dungeon. Pick the character's role in the box beside it. The line above the list
+says how many there are, up to which level and when they were checked. **About this list** says what it leaves out, and
+where the numbers come from.
+
+**More** has the rest: a second role if they play two (the 2nd role column shows each item's gain for it), how many
+**levels ahead** to look, whether **Where to go** groups quests by zone, gear sets, preferences and stat weights. The button
+says how many of those choices are on, such as **More (2 on)**.
 
 **Furthest behind**, under the character's name, names up to three worn pieces whose item level is well below the
 character's level, and slots with nothing in them. Click one for that slot's upgrades.
@@ -111,8 +116,8 @@ usual price. It counts items up to the gold that the character has or could be s
 the same account and side. Items whose required level isn't known are left out, and random bonuses aren't counted.
 
 Click an upgrade for its stats and where it comes from, double-click it for its Wowhead page, or Ctrl-click
-several and press **Compare** for a side-by-side table against what each would replace (in the details panel
-for one or two, a window of its own for more).
+several and choose **Compare with what is worn**, with a right-click or under **More**, for a side-by-side table against
+what each would replace (in the details panel for one or two, a window of its own for more).
 
 Click a place under **Where to go** to see why it's worth the trip: each upgrade there with the boss that
 drops it or the quest that gives it, and for quest zones the quest XP on offer, all in the details panel,
@@ -156,7 +161,7 @@ Where to quest next.
 - **Upgrades** counts the quest rewards in each zone that beat their gear. They are looked for by themselves when
   item details may be downloaded or are already saved; **More > Check upgrades** looks again.
 - **More** also has the quest log, saved journeys, the levelling route, and how many levels above the character
-  the quests listed may be.
+  the quests listed may be. The button says how many of its choices are on.
 - Click a zone to list its quests, and click a quest for its details: who gives it,
   objectives, rewards (hover one for its stats) and reputation. If the quest is part of
   a chain, the details show the whole chain with where the character is up to (done, in

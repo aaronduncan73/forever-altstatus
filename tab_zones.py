@@ -23,6 +23,12 @@ from zonemaps import ZoneMaps
 from forever_altstatus.quests import experience
 from forever_altstatus.wording import plural
 
+ABOVE = 3               # how many levels above the character a quest may be, until you choose
+
+
+def reach(above):
+    return "%s above" % plural(above, "level") if above else "their own level"
+
 
 class ZonesTab(ZoneMaps, MapRules):
     """Own the controls and callbacks for one window instance."""
@@ -99,15 +105,13 @@ class ZonesTab(ZoneMaps, MapRules):
         next_button = ttk.Button(zone_bar, text="What next?", style="Accent.TButton", command=lambda: (
             self.app.panel.nav["stack"].clear(), self.app.routes.open_next(self.zone_picked()) if self.zone_picked() else None))
         next_button.pack(side="left", padx=(0, 6))
-        self.above_var = tk.IntVar(value=3)
+        self.above_var = tk.IntVar(value=ABOVE)
         self.app.layout.remember_choice("zones_above", self.above_var, range(9))
         self.easy_var = tk.BooleanVar(value=bool(self.app.settings.get("zones_easy")))
         self.easy_hidden = 0
         self.checking = False                         # looking for upgrades now
-        self.more_button = ttk.Menubutton(zone_bar, text="More")
-        self.more_menu = tk.Menu(self.more_button, tearoff=False, postcommand=self.fill_more)
-        self.above_menu = tk.Menu(self.more_menu, tearoff=False)
-        self.more_button.configure(menu=self.more_menu)
+        self.more_button = widgets.MoreButton(zone_bar, self.fill_more)
+        self.above_menu = tk.Menu(self.more_button.choices, tearoff=False)
         self.more_button.pack(side="left")
         self.zone_note = ttk.Label(zone_box, anchor="w", padding=(2, 4), justify="left")
         self.zone_note.pack(side="top", fill="x")
@@ -211,8 +215,7 @@ class ZonesTab(ZoneMaps, MapRules):
 
     def _build_events(self):
         for above in range(9):
-            self.above_menu.add_radiobutton(label=("Their own level" if not above else "%s above" % (
-                plural(above, "level"))), variable=self.above_var, value=above, command=self.show_zones)
+            self.above_menu.add_radiobutton(label=reach(above).capitalize(), variable=self.above_var, value=above, command=self.show_zones)
 
         self.app.snapshot.on_reset(self.reset_zones)
         self.app.snapshot.on_reset(self.unpick, view=True)
@@ -322,10 +325,7 @@ class ZonesTab(ZoneMaps, MapRules):
         return self.person
 
     def zone_above(self):
-        try:
-            return max(0, min(8, int(self.above_var.get())))
-        except (tk.TclError, ValueError):
-            return 3
+        return self.above_var.get()
 
     def zone_upgrades(self, who):
         """Upgrades from outdoor quests for `who`, per zone: ({zone: {"slots":
@@ -369,10 +369,9 @@ class ZonesTab(ZoneMaps, MapRules):
                 self.zone_tab.tree.set(iid, "Zone", f"{rank} · {name}")
         return ("Levelling route · " + " → ".join(names) + ". ") if names else ""
 
-    def fill_more(self):
+    def fill_more(self, menu):
         """What the row has no room for. A route or a check that can't be had now is grey, with the reason."""
-        menu, who = self.more_menu, self.zone_picked()
-        menu.delete(0, "end")
+        who = self.zone_picked()
 
         def quest_log():
             self.app.panel.nav["stack"].clear()
@@ -393,6 +392,8 @@ class ZonesTab(ZoneMaps, MapRules):
 
     def start_page(self, who):
         """Empty the page for `who` before their zones are worked out."""
+        above, easy = self.above_var.get(), self.easy_var.get()
+        self.more_button.mark(["quests up to " + reach(above)] * (above != ABOVE) + ["easy zones"] * easy)
         self.hearth_note.configure(text="")
         self.hearth_map.pack_forget()
         self.zone_tab.clear(who)

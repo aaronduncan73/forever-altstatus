@@ -30,7 +30,6 @@ class GearComparison:
     # What the Equipment tab has, and this uses.
     app: App
     _upgrade_table: Any
-    upgrade_note: ttk.Label
     role_var: tk.StringVar
     planner: GearState
     upgrade_details: dict
@@ -301,13 +300,11 @@ class GearComparison:
         """Compare the selected upgrades with what each would replace: one
         column per item, equipped first, stat by stat. One or two upgrades
         for one slot fit in the details panel; more get a window."""
-        if picked is None:              # from the button: a fresh start in the panel
+        if picked is None:              # from a menu: a fresh start in the panel
             picked = [i for i in self._upgrade_table.tree.selection() if i in self.upgrade_details]
             self.app.panel.nav["stack"].clear()
         picked = [i for i in picked if i in self.upgrade_details]
         if not picked:
-            self.upgrade_note.configure(text="Select one or more upgrades first (Ctrl-click or "
-                                        "Shift-click for several), then Compare.")
             return
         who = self.picked_character()
         gear = (self.app.equipment.get(who) or {}).get("slots", {})

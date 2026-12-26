@@ -86,7 +86,7 @@ class Requests(TestCase):
             tab.reset_mock()
             request.report("late")
             request.finish(None, ValueError("late"))
-            tab.upgrade_note.configure.assert_not_called()
+            tab.upgrade_note.say.assert_not_called()
             if refresh:
                 self.assertIsNone(tab.upgrades.owner)
                 tab.upgrade_button.state.assert_called_once_with(["!disabled"])

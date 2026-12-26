@@ -75,7 +75,7 @@ and realm names are taken out of both.
 Rested XP is a snapshot from logout. The "est." column projects it forward at vanilla rates.
 
 The upgrade finder's stat weights are rough vanilla rules of thumb for levelling, in `ROLE_WEIGHTS` in
-`gearplan.py`. Change them to taste with **Weights...** on the Equipment tab: your changes are saved in
+`gearplan.py`. Change them to taste with **Stat weights...**, under **More** on the Equipment tab: your changes are saved in
 `stat-weights.json` beside the scripts, and **Back to defaults** undoes them. Mages pick Frost, Fire or
 Arcane, with weights taken from the WoW Forever guides, so their own school's damage ("+Frost damage" for
 Frost) counts as fully as spell damage. Dungeon drops are chance-based, and quest chains aren't checked, only

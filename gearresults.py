@@ -20,6 +20,7 @@ from forever_altstatus.equipment import forsale
 from forever_altstatus.wording import plural
 import gearplan
 import heldgear
+from upgradenote import ALL_SLOTS, AUCTIONS, ONE_SLOT, PER_SLOT, Doubt, Listed
 import wowhead
 
 
@@ -33,6 +34,8 @@ if TYPE_CHECKING:
     from forever_ui.jobs import Slot
     from gearstate import GearState
     from typing import Any
+    from upgradenote import UpgradeNote
+    from upgradeoptions import UpgradeOptions
 
 
 class GearResults:
@@ -42,17 +45,13 @@ class GearResults:
     app: App
     _upgrade_table: Any
     places_tab: Any
-    upgrade_note: ttk.Label
+    upgrade_note: UpgradeNote
     upgrade_button: ttk.Button
-    place_text: tk.Text
     role_pick: ttk.Combobox
-    role2_pick: ttk.Combobox
     role_var: tk.StringVar
-    role2_var: tk.StringVar
     slot_var: tk.StringVar
     source_var: tk.StringVar
-    ahead_var: tk.IntVar
-    by_zone_var: tk.BooleanVar
+    options: UpgradeOptions
     planner: GearState
     upgrade_details: dict
     place_rows: dict
@@ -60,7 +59,6 @@ class GearResults:
     tried: set
     upgrades: Slot
     NO_ROLE: str
-    DATA_NOTE: str
     SOURCE_KINDS: dict
     picked_character: Callable
     role_for: Callable
@@ -113,11 +111,6 @@ class GearResults:
         self.upgrade_details.clear()
         self.places_tab.clear(who)
         self.place_rows.clear()
-        self.app.panel.rich_text(self.place_text, [("Select a place under Where to go to see why it is worth "
-                         "going: the upgrades there and, for quests, the quests that "
-                         "give them and the XP on offer. Double-click a place for "
-                         "all of it in the details panel. Click an item or a quest for its "
-                         "details.\n\n", ""), (self.DATA_NOTE, "dim")])
         row = self.app.by_name.get(who)
         if not row:
             return
@@ -126,23 +119,22 @@ class GearResults:
         role = self.role_for(who, cls)
         self.role_var.set(role)
         role2 = self.role2_for(who, cls)
-        self.role2_pick.configure(values=[self.NO_ROLE] + [r for r in gearplan.roles_for(cls)
-                                                 if r != role])
-        self.role2_var.set(role2 or self.NO_ROLE)
+        self.options.role2.set(role2 or self.NO_ROLE)
+        self.options.show(who, [r for r in gearplan.roles_for(cls) if r != role])
         self.upgrade_view["two"] = bool(role2)
-        self.layout_upgrade_columns(self.slot_var.get() != "All slots")
+        self.layout_upgrade_columns(self.slot_var.get() != ALL_SLOTS)
         ahead = self.levels_ahead()
         done = self.planner.results.get((who, role, ahead))
         if not done:
-            self.upgrade_note.configure(text=self.not_checked(who, row["level"] + ahead))
+            self.upgrade_note.say(self.not_checked(who, row["level"] + ahead))
             return
-        all_rows, places, stamp = self.sold_or_found((who, role, ahead), done)
+        # What is for sale is a list of its own: it would crowd out what can be earned.
+        all_rows = self.planner.sale.get((who, role, ahead), []) if self.at_auction() else done[0]
         # A second role: its gain for each item, and items only it wants.
         second, gain2, all_rows = self._second_role(who, role2, ahead, all_rows)
 
         target, slot, all_rows, rows, places = self.visible_upgrades(who, all_rows)
         self._show_gear_rows(rows, who, gain2, role2)
-
         self._show_source_rows(places)
 
         self._upgrade_table.sort_unless_chosen("Gain", True)
@@ -150,51 +142,14 @@ class GearResults:
             self.reveal_item(target)
             self.target = None
         self.places_tab.sort_unless_chosen("Total gain", True)
-        self.layout_upgrade_columns(slot != "All slots")
-        shown = ("the best 5 per slot" if slot == "All slots"
-                 else "the top %d for %s" % (len(rows), slot))
-        if slot != "All slots" and rows:
-            shown += ", replacing %s" % (
-                (self.app.equipment.get(who, {}).get("slots", {}).get(rows[0]["slot_id"]) or
-                 {}).get("name", "nothing")
-                if slot not in ("Finger", "Trinket") else "the weaker one")
-        note = ("%d upgrades for %s as %s up to level %d (showing %s), checked %s. "
-                % (len({r["item"] for r in all_rows}), who, role, row["level"] + ahead, shown, stamp))
-        if self.app.reference.plan is not None and who not in self.app.reference.plan.completed:
-            note += ("No quest history recorded for %s, so quests already done may "
-                     "be listed. " % who)
-        if role2:
-            note += ("2nd role is the gain as %s; rows with Gain - are upgrades for %s "
-                     "only. " % (role2, role2)) if second else \
-                ("Press Find upgrades again to score them as %s too. " % role2)
-        if any(r["replaces_random"] for r in rows):
-            note += "* the worn item has a random bonus that isn't counted, so it may " \
-                    "be better than it scores. "
-        if not rows:
-            note = "Nothing up to level %d beats what %s wears%s as %s, checked %s. " % (
-                row["level"] + ahead, who,
-                "" if slot == "All slots" else " in %s" % slot, role, stamp)
-        import gearprefs
-        note = gearprefs.empty_hint(self.preferences(who), slot, rows, cls, row["level"]) + note
-        self.upgrade_note.configure(text=note + self.last_words(who, (who, role, ahead)))
+        self.layout_upgrade_columns(slot != ALL_SLOTS)
+        self.upgrade_note.show(Listed(who, role, ahead, role2, bool(second), slot, len({r["item"] for r in all_rows}), rows))
 
     def at_auction(self):
-        return self.SOURCE_KINDS.get(self.source_var.get()) == "auction"
+        return self.source_var.get() == AUCTIONS
 
-    def sold_or_found(self, key, done):
-        """What is for sale is a list of its own: it would crowd out what can be earned."""
-        return (self.planner.sale.get(key, []), done[1], done[2]) if self.at_auction() else done
-
-    def last_words(self, who, key):
-        purse = theme.money(heldgear.purse(self.app, who))
-        if self.at_auction():
-            return ("These were listed in this week's Auctionator scans at a price within the %s that %s and the characters "
-                    "who can send them gold hold. Random bonuses are not counted." % (purse, who))
-        text = "Quests already done are left out; quest prerequisites are not checked."
-        count = len({r["item"] for r in self.planner.sale.get(key, ())})
-        return text + (" %d for sale within %s: choose Auction house under Source." % (count, purse) if count else "")
-
-    def visible_upgrades(self, who, all_rows):
+    def visible_upgrades(self, who, all_rows) -> tuple[Any, str, list, list, list]:
+        """-> (the item to go to, the slot, the upgrades for it, those that fit in the list, where to go for them)"""
         target = self.target[1] if self.target and self.target[0] == who else None
         match = None if target is None else next((r for r in all_rows if r["item"] == target), None)
         if match:
@@ -204,23 +159,20 @@ class GearResults:
 
         all_rows = self._filter_sources(kind, all_rows)
 
-        slot = self.slot_var.get()
-        if slot == "All slots":
+        slot, by_zone = self.slot_var.get(), self.options.by_zone.get()
+        if slot == ALL_SLOTS:
             rows, per = [], defaultdict(int)
-            for r in all_rows:                # best five per slot (and role)
+            for r in all_rows:                # the best for each slot (and role)
                 per[(r["slot"], r.get("second_only"))] += 1
-                if per[(r["slot"], r.get("second_only"))] <= 5:
+                if per[(r["slot"], r.get("second_only"))] <= PER_SLOT:
                     rows.append(r)
         else:
-            rows = [r for r in all_rows if r["slot"] == slot][:20]
+            all_rows = [r for r in all_rows if r["slot"] == slot]
+            rows = all_rows[:ONE_SLOT]
         main_rows = [r for r in all_rows if not r.get("second_only")]
-        if slot == "All slots":
-            places = self.places_from(main_rows, self.by_zone_var.get())
-        else:
-            places = self.places_from([r for r in main_rows if r["slot"] == slot],
-                                 self.by_zone_var.get(), both_hands=True)
+        places = self.places_from(main_rows, by_zone, both_hands=slot != ALL_SLOTS)
         if match and match not in rows:
-            rows = rows[:19] + [match]
+            rows = rows[:ONE_SLOT - 1] + [match]
         return target, slot, all_rows, rows, places
 
     def reveal_item(self, item):
@@ -387,9 +339,8 @@ class GearResults:
         if self.in_equipment() and key not in self.tried and self.checks_itself():
             self.app.callbacks.after(10, self.app.snapshot.guard(self.check_by_itself), name="own-upgrades")
             return "Checking what would be an upgrade for %s..." % who
-        return ("Press Find upgrades to check quest rewards, dungeon and raid drops up to level %d. The first time it "
-                "downloads item stats from foreverbuilds.io, and from Wowhead for any item missing there (a minute or "
-                "two). After that it is instant." % level)
+        return ("Press Find upgrades to check quest rewards and drops up to level %d. The first time takes a minute or two: it "
+                "downloads item stats from foreverbuilds.io, and from Wowhead for what is missing there." % level)
 
     def check_by_itself(self):
         """Once for each character, role and look-ahead. A search already running goes first."""
@@ -402,10 +353,7 @@ class GearResults:
         self.find_upgrades(who, download=self.app.internet.auto_var.get())
 
     def levels_ahead(self):
-        try:
-            return max(0, min(15, int(self.ahead_var.get())))
-        except (tk.TclError, ValueError):
-            return 5
+        return self.options.ahead.get()
 
     def rescore_if_checked(self, who):
         """Re-run straight away when this character was already checked:
@@ -425,7 +373,7 @@ class GearResults:
         who = self.picked_character()
         if not who:
             return
-        self.save_role(who, self.role2_var.get(), second=True)
+        self.save_role(who, self.options.role2.get(), second=True)
         self.show_upgrades(who)
         role2 = self.role2_for(who, self.app.by_name[who]["class"])
         if role2 and (who, role2, self.levels_ahead()) not in self.planner.results and any(
@@ -572,7 +520,7 @@ class UpgradeSearch(GearSearch):
         self.tab.upgrade_button.state(["disabled"])
         self.note = "Checking what would be an upgrade for %s..." % self.who
         if self.tab.picked_character() == self.who:
-            self.tab.upgrade_note.configure(text=self.note)
+            self.tab.upgrade_note.say(self.note)
         self.launch(self.tab.upgrades)
         return True
 
@@ -663,7 +611,7 @@ class UpgradeSearch(GearSearch):
     def report(self, text):
         self.note = text
         if self.current() and self.same_policy() and self.tab.picked_character() == self.who:
-            self.tab.upgrade_note.configure(text=text)
+            self.tab.upgrade_note.say(text)
 
     def say(self, text):
         self.tab.app.callbacks.post(self.report, text)
@@ -677,10 +625,10 @@ class UpgradeSearch(GearSearch):
     def read_itemdb(self, status="fresh"):
         try:
             self.itemdb = itemstats.ItemDB(ownfiles.HERE)
-            self.itemdb_note = "" if status in ("fresh", "updated") else " (couldn't check for newer item stats)"
+            self.itemdb_note = "" if status in ("fresh", "updated") else "Newer item stats, because foreverbuilds.io couldn't be reached."
         except (OSError, ValueError):
             self.itemdb = False
-            self.itemdb_note = " (no item stats from foreverbuilds.io yet)"
+            self.itemdb_note = "Items whose details aren't saved here, because there are no stats from foreverbuilds.io yet."
 
     def fetch_news(self):
         """Download what isn't saved yet. -> whether that can change the answer."""
@@ -777,7 +725,7 @@ class UpgradeSearch(GearSearch):
             self.tab.app.zones_tab.zone_error("Could not check upgrades: %s" % err)
         if err is not None:
             if self.tab.picked_character() == self.who and not self.early:
-                self.tab.upgrade_note.configure(text="Could not check upgrades: %s" % err)
+                self.tab.upgrade_note.say("Could not check upgrades: %s" % err)
             self.tab.app.dungeons_tab.index.dungeon_hook(self.who)
             return
         if not self.download and result[2] * 2 > self.asked:
@@ -787,14 +735,13 @@ class UpgradeSearch(GearSearch):
 
     def publish(self, result, last=False):
         """Put the answer in the window. When the downloads changed nothing, only the time of the check changes."""
-        before, self.stamp = self.stamp, self.stamped(result[2], last)
+        shown, self.stamp = bool(self.stamp), self.stamped(last)
         known = self.tab.planner
         known.catalog, known.itemdb, known.itemdb_note = self.catalog, self.itemdb, self.itemdb_note
-        if before and result is self.early:
+        if shown and result is self.early:
             self.keep(result)
             if self.tab.picked_character() == self.who:
-                note = self.tab.upgrade_note
-                note.configure(text=str(note.cget("text")).replace(before, self.stamp))
+                self.tab.upgrade_note.again()
         else:
             self.display(result)
         if last and self.early is not None:
@@ -807,29 +754,34 @@ class UpgradeSearch(GearSearch):
             self.tab.show_upgrades(self.who)
         app.zones_tab.renew(self.who)
 
-    def stamped(self, missing, last):
-        """When and from what this was worked out, for the line above the list."""
-        stamp = dt.datetime.now().strftime("%H:%M")
-        if not last:
-            stamp += " from saved details, still looking for more"
-        elif missing:
-            stamp += (" (%d without stats left out)" if self.download else
-                      " (%d left out with no details saved: press Find upgrades to fetch them)") % missing
-        stamp += self.itemdb_note
+    @staticmethod
+    def stamped(last):
+        """When this was worked out, for the line above the list."""
+        return dt.datetime.now().strftime("%H:%M") + ("" if last else " from saved details, still looking for more")
+
+    def left_out(self, missing):
+        """[Doubt] for what the answer lacks."""
         if self.source.db is None:
-            stamp += " (drops only · quest data unavailable)"
+            yield Doubt("drops only, the quest data couldn't be read", "Quest rewards, because the quest data couldn't be read.")
         elif "AtlasLoot" in self.source.missing:
-            stamp += " (AtlasLoot not found: dungeon drops left out)"
-        return stamp
+            yield Doubt("no dungeon drops without AtlasLoot", "Dungeon drops, because the AtlasLoot addon wasn't found.")
+        if missing and self.download:
+            yield Doubt("", "%s whose stats nobody has." % plural(missing, "item"))
+        elif missing:
+            yield Doubt("Find upgrades can add %d more" % missing,
+                        "%s whose details aren't saved here. Find upgrades fetches them." % plural(missing, "item"))
+        if self.itemdb_note:
+            yield Doubt("", self.itemdb_note)
 
     def keep(self, result):
-        rows, places, _missing, second = result
-        planner, key = self.tab.planner, (self.who, self.role, self.ahead)
-        planner.results[key] = (rows, places, self.stamp)
-        planner.sale[key] = self.sale
-        planner.worn[key] = self.worn_points
-        if second:
-            planner.results[(self.who, self.role2, self.ahead)] = (second[0], second[1], self.stamp)
+        rows, places, missing, second = result
+        planner, doubts = self.tab.planner, list(self.left_out(missing))
+        for role, found in ((self.role2, second), (self.role, (rows, places))):
+            if found:
+                planner.results[self.who, role, self.ahead] = *found, self.stamp
+                planner.doubts[self.who, role, self.ahead] = doubts
+        planner.sale[self.who, self.role, self.ahead] = self.sale
+        planner.worn[self.who, self.role, self.ahead] = self.worn_points
 
     def display(self, result):
         rows = result[0]

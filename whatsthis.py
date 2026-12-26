@@ -25,7 +25,7 @@ COLUMNS = {
     "Upgrade": "An item that beats what is worn now.",
     "Req": "The level needed to wear it.",
     "Gain": "How much better it is than what is worn, in points from the role's stat weights.",
-    "2nd role": "The same gain for the second role chosen at the top.",
+    "2nd role": "The same gain for the second role chosen under More.",
     "Source": "The boss, quest or craft it comes from.",
     "Replaces": "What they wear in that slot now. A star means its random bonus isn't counted.",
     "Where to go": "A place with upgrades in it. Double-click to open it.",
@@ -120,7 +120,6 @@ SYMBOLS = {
 
 # Tick boxes, choices and menus, by their label.
 CHOICES = {
-    "By zone": "Group quest rewards by the zone they are in.",
     "In range or can enter": "Leave out dungeons nobody shown can enter, or has outgrown.",
     "Compare everyone shown": "Show every character in the list at once, instead of only the one picked at the top.",
     "Closest to the next standing first": "Put the factions with the least left to earn at the top, for the picked character.",
@@ -171,12 +170,10 @@ THINGS = {
     "equipment.weakest": ("Furthest behind", "Worn pieces well below the character's level, and empty slots. Click one for its upgrades."),
     "equipment.doll": ("Worn gear", "Click an item for its details and better choices. The border is its quality."),
     "equipment.role_pick": ("Role", "Upgrades are scored for this role's stats."),
-    "equipment.role2_pick": ("Second role", "Scores every upgrade for this role too, in its own column."),
     "equipment.slot_pick": ("Slot", "Show upgrades for one slot, instead of the best of each."),
-    "equipment.ahead_pick": ("Levels ahead", "Also count items they can wear within this many levels."),
     "equipment.source_pick": ("Source", "Show upgrades from one kind of place only, or what is for sale at the auction house."),
-    "equipment.upgrade_note": ("What was checked", "Which levels and role the list below is for, and when."),
-    "equipment.place_text": ("The place picked above", "Its upgrades, and the quests still to do there."),
+    "equipment.upgrade_note": ("What the list shows", "How many upgrades there are, up to which level, and when they were checked. "
+                               "About this list has the rest."),
     "zones.zone_note": ("What the list counts", "Which quests are in, and what the hours are based on."),
     "zones.hearth_note": ("Inns nearby", "Where to set the hearthstone for the quests in this zone."),
     "dungeons.index.search_box": ("Find a dungeon or raid", "Type part of its name."),
