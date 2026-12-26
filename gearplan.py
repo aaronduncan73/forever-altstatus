@@ -609,8 +609,8 @@ class ZoneXP:
 
     def _guess(self, start, goal):
         """Minutes to another zone without a planned way there. None across the sea: nobody can guess that."""
-        maps = [outdoor.ZONES.get(outdoor.zone_id(self.zone_name(zone))) for zone in (start, goal)]
-        shores = {found[1][0] for found in maps if found}
+        zones = [outdoor.zone_id(self.zone_name(zone)) for zone in (start, goal)]
+        shores = {outdoor.ZONES[zone][1][0] for zone in zones if zone is not None and zone in outdoor.ZONES}
         return None if len(shores) > 1 else self.ZONE_CHANGE
 
     def quests(self):

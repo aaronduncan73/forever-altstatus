@@ -130,7 +130,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `recipefind.py` | The Find box on Professions, and which profession to open there. |
 | `marketsalvage.py` | Market, **Sell or disenchant**. |
 | `recentpages.py` | The pages of the details panel you looked at last. |
-| `supplies.py` | Reagents, ammunition and tools that are running out. |
+| `supplies.py` | Reagents, ammunition and tools: what is running out, and what a character has to keep. |
 | `pricewatch.py` | Prices to watch, set on an item's page. |
 | `flightgaps.py` | Flight points a character hasn't learned yet. |
 | `biggerbags.py` | Bags & Mail, **Bigger bags**: what each character could carry instead. |
@@ -253,12 +253,12 @@ No window code and no imports from the top level, so all of it can be tested by 
 |---|---|
 | `equipment/forsale.py` | Gear at the auction house: listed lately, and within what the characters can pay. |
 | `equipment/behind.py` | Which worn pieces are furthest behind the character's level. |
-| `bagsize.py` | The size of a bag, and which better ones are worth getting. |
+| `bagsize.py` | The size of a bag, which ones hold only one kind of thing, and which better ones are worth getting. |
 | `parcels.py` | Who should mail what to whom. |
 | `spread.py` | The slots one place for an item would free. |
 | `locks.py` | How much Lockpicking a box takes, and who could open it. |
 | `savings.py` | What characters save up for, and how long the rest should take. |
-| `stocks.py` | Reagents, tools and ammunition, and when they are low. |
+| `stocks.py` | Reagents, tools and ammunition: who uses them up, and when they are low. |
 | `equipment/held.py` | Gear the characters already hold: who can get each piece, and who gains most. |
 | `equipment/scoring.py` | Equipment defaults, proficiencies and slot-aware scoring. |
 | `equipment/slots.py` | Equipment positions, unknown slots and valid weapon swaps. |

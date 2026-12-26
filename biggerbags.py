@@ -8,8 +8,6 @@ import heldgear
 import inventoryfacts
 import itemstats
 
-SPECIAL = "Quiver", "Ammo", "Soul", "Herb", "Reagent", "Enchant", "Mining"      # bags for one kind of item stay where they are
-
 
 class BiggerBags:
     """The Bigger bags page of the details panel."""
@@ -26,17 +24,13 @@ class BiggerBags:
                and (slots := bagsize.slots_of(saved.get("lines") or ()))}
         for bags in self.app.bags.values():
             for bag in (*bags["bags"], *(bags["bank"] or ())):
-                if bag["kind"] == "bag" and bag.get("item_id") and not self.special(bag["name"]):
+                if bag["kind"] == "bag" and bag.get("item_id") and not bagsize.special(bag):
                     out[bag["item_id"]] = bag["slots"]
         return out
 
-    @staticmethod
-    def special(name):
-        return any(word in (name or "") for word in SPECIAL)
-
     def replaceable(self, who):
-        """The slots of each bag that a bigger one could take the place of."""
-        return [bag["slots"] for bag in self.app.bags[who]["bags"] if bag["kind"] != "backpack" and not self.special(bag.get("name"))]
+        """The slots of each bag that a bigger one could take the place of. A quiver or a herb bag stays where it is."""
+        return [bag["slots"] for bag in bagsize.ordinary(self.app.bags[who]["bags"]) if bag["kind"] != "backpack"]
 
     def offers(self, who, sizes):
         app, family = self.app, (who, *heldgear.family(self.app, who))
@@ -70,7 +64,7 @@ class BiggerBags:
                   "materials, or the cheapest at the last auction scan. Those with the least room come first.\n", "directions")]
         sizes = self.sizes()
         people = [w for w in self.app.who.visible() if self.app.bags.get(w)]
-        total = {w: sum(bag["slots"] for bag in self.app.bags[w]["bags"]) for w in people}
+        total = {w: sum(bag["slots"] for bag in bagsize.ordinary(self.app.bags[w]["bags"])) for w in people}
         fine = []
         for who in sorted(people, key=lambda w: (total[w], w)):
             swaps = self.swaps(who, sizes)

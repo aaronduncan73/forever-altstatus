@@ -19,11 +19,14 @@ Right answers:
 - A quest whose items are all in the bags says "looks ready, you have everything" and goes to its hand-in.
 - Companion addon 1.18.0: a finished quest stays finished when you log out. The game forgets its objectives at that moment,
   so every quest was saved as unfinished.
-
 - **What next?** starts from the zone a character is in. It looked for the exact spot, such as "Thunderbrew Distillery",
   found no zone of that name, and then counted every zone as eight minutes away. It no longer guesses a time across the
   sea, and a character below level 10 stays in their own zone while there is enough to do.
 - **Zones** could stay empty when it was opened for the first time after Equipment. It now draws what arrived meanwhile.
+- **Make room** keeps what a character's own spells use up, such as Runes of Teleportation and Light Feathers, and
+  ammunition for the weapon they carry. It told a hunter to sell all of their shot. Your other characters are told to send
+  theirs to whoever uses it.
+- Free slots in an ammo pouch, soul bag or herb bag are counted apart, so full bags are noticed in time.
 
 Nothing gets lost:
 

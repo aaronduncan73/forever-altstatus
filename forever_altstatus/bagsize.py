@@ -1,10 +1,13 @@
-"""Bigger bags: how many slots better ones would add, and the cheapest way to get each size."""
-from collections.abc import Iterable, Sequence
+"""Bags: the room in them, how many slots better ones would add, and the cheapest way to get each size."""
+from collections.abc import Iterable, Mapping, Sequence
 import re
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 SPOTS = 4                       # bag slots beside the backpack
 _SLOTS = re.compile(r"(\d+) Slot Bag$")
+# Bags for one kind of thing, by what is in their names.
+SPECIAL = ("Quiver", "Ammo", "Shot Pouch", "Bandolier", "Lamina", "Soul", "Felcloth Bag", "Herb", "Satchel of Cenarius",
+           "Reagent", "Enchant", "Mining")
 HAVE, MAKE, BUY = "have", "make", "buy"
 ORDER = HAVE, MAKE, BUY
 
@@ -24,6 +27,21 @@ class Swap(NamedTuple):
     offer: Offer
     bags: int
     more: int                   # slots gained
+
+
+def special(bag: Mapping[str, Any]) -> bool:
+    """Whether only one kind of thing fits in. A bank tab without a bag has a name of your own, which says nothing."""
+    return bool(bag.get("item_id")) and any(word in (bag.get("name") or "") for word in SPECIAL)
+
+
+def ordinary(bags: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """The bags anything fits in: free slots in a quiver or a herb bag are no room for loot."""
+    return [bag for bag in bags if not special(bag)]
+
+
+def apart(bags: Iterable[Mapping[str, Any]]) -> str:
+    """The free slots in the other bags, such as "2 in the Small Ammo Pouch"."""
+    return " and ".join("%d in the %s" % (bag["free"], bag["name"]) for bag in bags if special(bag) and bag["free"])
 
 
 def slots_of(lines: Iterable[str]) -> int | None:

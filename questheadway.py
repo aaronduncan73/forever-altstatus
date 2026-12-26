@@ -55,7 +55,8 @@ class Progress:
         if counted and len(counted) != len(targets):
             targets = [("item", self.names.get(g.name.casefold()), g.name) for g in counted]
         needs = self._needs(targets, record, counted, deep=True)
-        work = not goals and (any(t[0] != "item" for t in record.get("targets", ())) or bool(needs) and self.db.scripted(qid))
+        work = not goals and (any(t[0] != "item" for t in record.get("targets", ()))
+                              or bool(needs and self.db and self.db.scripted(qid)))
         return Headway(self.states.get(qid), needs, others, work, not goals and self._delivery(qid))
 
     def _delivery(self, qid):

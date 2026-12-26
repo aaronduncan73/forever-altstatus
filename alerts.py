@@ -4,7 +4,7 @@ from functools import partial
 from typing import NamedTuple
 
 from altdata import BAGS_WARN_FREE
-from forever_altstatus import todo
+from forever_altstatus import bagsize, todo
 from forever_altstatus.saved.mail import MAIL_WARN_DAYS
 from forever_altstatus.professions.training import NEXT_RANK, next_rank
 from forever_altstatus.wording import plural
@@ -55,7 +55,7 @@ def found(name, known, actions, catalogue=None):
     if soon:
         yield mail_alert(name, soon)
     if bag:
-        free = sum(g["free"] for g in bag["bags"])
+        free = sum(g["free"] for g in bagsize.ordinary(bag["bags"]))
         if free <= BAGS_WARN_FREE:
             slots = "%s free bag slot%s" % (free or "no", "" if free == 1 else "s")
             yield Alert(todo.BAGS, "bad" if free == 0 else "warn", "bags %d free" % free, ("only " if free else "") + slots,

@@ -1,5 +1,6 @@
 """What a character shouldn't be without: spell reagents, ammunition and profession tools, and when to buy more."""
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
+import re
 from typing import NamedTuple
 
 Carried = Mapping[int, tuple[int, int]]         # item -> (in the bags, in the bank and mail)
@@ -32,12 +33,21 @@ REAGENTS = (
     Reagent(5140, frozenset({1856, 1857}), 3, "for Vanish"),
     Reagent(5530, frozenset({2094}), 3, "for Blind"))
 REBIRTH = 20484, 20739, 20742, 20747, 20748     # each rank replaces the seed of the one before
+# Used up as well, but never on the list to buy: found rather than sold, or seldom cast.
+NOT_ASKED = (
+    Reagent(17056, frozenset({130}), 0, "for Slow Fall"),
+    Reagent(17056, frozenset({1706}), 0, "for Levitate"),
+    Reagent(17057, frozenset({131}), 0, "for Water Breathing"),
+    Reagent(17058, frozenset({546}), 0, "for Water Walking"),
+    Reagent(5565, frozenset({1122}), 0, "for Inferno"),
+    Reagent(16583, frozenset({18540}), 0, "for Ritual of Doom"))
 
 TOOLS = {"Mining": (2901, {2901, 778, 756, 1819, 1893, 1959, 9465}, "to mine"),
          "Skinning": (7005, {7005, 12709, 19901}, "to skin"),
          "Blacksmithing": (5956, {5956}, "for blacksmithing")}
 
-AMMO = {"Bow": r"\bArrow$", "Crossbow": r"\bArrow$", "Gun": r"\b(Shot|Shells?|Bullets?|Slugs?|Pellets?)$"}
+FIRES = {"Bow": "Arrow", "Crossbow": "Arrow", "Gun": "Bullet"}
+_ROUNDS = {"Arrow": re.compile(r"\bArrow$"), "Bullet": re.compile(r"\b(Shot|Shells?|Bullets?|Slugs?|Pellets?)$")}
 STACK = 200                                     # rounds
 
 
@@ -57,14 +67,23 @@ class Low(NamedTuple):
         return f"Buy {name} {self.use}: {left}"
 
 
-def reagents(known: Collection[int], carried: Carried) -> list[Low]:
-    known = set(known)
+def _cast(known: Collection[int]) -> set[int]:
+    """The spells they still cast: of Rebirth only the best rank."""
     best = next((spell for spell in reversed(REBIRTH) if spell in known), None)
-    known -= {spell for spell in REBIRTH if spell != best}
-    out = []
+    return set(known) - {spell for spell in REBIRTH if spell != best}
+
+
+def used_up(known: Collection[int]) -> dict[int, str]:
+    """item -> what for, of everything their spells use up."""
+    cast = _cast(known)
+    return {reagent.item: reagent.use for reagent in (*REAGENTS, *NOT_ASKED) if cast & reagent.spells}
+
+
+def reagents(known: Collection[int], carried: Carried) -> list[Low]:
+    cast, out = _cast(known), []
     for reagent in REAGENTS:
         here, away = carried.get(reagent.item, (0, 0))
-        if known & reagent.spells and here < reagent.least:
+        if cast & reagent.spells and here < reagent.least:
             out.append(Low(reagent.item, here, away, reagent.use))
     return out
 
@@ -76,6 +95,13 @@ def tools(professions: Collection[str], carried: Carried) -> list[Low]:
         if profession in professions and not any(carried.get(i, (0, 0))[0] for i in any_of):
             out.append(Low(item, 0, sum(carried.get(i, (0, 0))[1] for i in any_of), use))
     return out
+
+
+def round_of(name: str, lines: Sequence[str] = ()) -> str:
+    """"Arrow", "Bullet", or "" for what isn't ammunition. Its tooltip says so. Without one the name has to do."""
+    if lines:
+        return next((kind for kind in _ROUNDS if kind in lines), "")
+    return next((kind for kind, words in _ROUNDS.items() if words.search(name) and ": " not in name), "")
 
 
 def rounds(kind: str, here: int, away: int) -> Low | None:

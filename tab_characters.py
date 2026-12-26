@@ -16,7 +16,7 @@ from tkinter import ttk
 import accountchoice
 from alerts import STALE_SECONDS, Actions, AlertCells, AlertLinks, Known, char_alerts, found, summary_alerts
 import companionnotice
-from forever_altstatus import todo
+from forever_altstatus import bagsize, todo
 from comingup import ComingUp
 from flightgaps import FlightGaps
 from progressui import ProgressBook
@@ -519,9 +519,9 @@ class CharactersTab:
 
     def _character_inventory(self, b, parts, name):
         if b:
-            free = sum(g["free"] for g in b["bags"])
-            total = sum(g["slots"] for g in b["bags"])
-            parts.append(("\t%d of %d bag slots free" % (free, total),
+            free, total = (sum(g[k] for g in bagsize.ordinary(b["bags"])) for k in ("free", "slots"))
+            apart = bagsize.apart(b["bags"])
+            parts.append(("\t%d of %d bag slots free%s" % (free, total, ", and " + apart if apart else ""),
                           "bad" if free <= BAGS_WARN_FREE else ""))
             if b["bank"] is not None:
                 parts.append(("   ·   bank %d of %d free" % (

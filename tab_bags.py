@@ -4,6 +4,7 @@ import inventoryfacts
 import macos
 import theme
 from forever_ui.canvaskeys import CanvasKeys
+from forever_altstatus import bagsize
 import tkinter as tk
 from altdata import money
 from theme import DOLL_BG, QUALITY
@@ -229,6 +230,8 @@ class BagsTab:
         if b["kind"] == "empty":
             return ["Empty bag slot", "No bag equipped here"]
         lines = [b["name"] or "Bag", "%d slots, %d free" % (b["slots"], b["free"])]
+        if bagsize.special(b):
+            lines.append("For one kind of thing, so not counted under Free")
         if "tab_id" in b:
             lines.append("Bank tab %d (%s)" % (b["tab_id"], b["source"]))
         if b["kind"] in ("bag",):
@@ -337,14 +340,13 @@ class BagsTab:
                 tag = self.draw_bag(c, x_bags + i * (box_w + 3), y, bag, box_w)
                 for part in band:
                     c.addtag_withtag(part, tag)
-            free = sum(g["free"] for g in b["bags"])
+            free = sum(g["free"] for g in bagsize.ordinary(b["bags"]))
             c.create_text(x_free, y + 15, text=str(free), anchor="e", tags=band,
                           fill=theme.BAD if free <= 3 else fg, font=theme.font(1, True))
             if b["bank"] is None:
                 text, colour = "not opened", dim
             else:
-                total = sum(g["slots"] for g in b["bank"])
-                bank_free = sum(g["free"] for g in b["bank"])
+                bank_free, total = (sum(g[k] for g in bagsize.ordinary(b["bank"])) for k in ("free", "slots"))
                 text = "%d of %d" % (bank_free, total)
                 colour = theme.BAD if bank_free <= 3 else fg
             c.create_text(x_bank, y + 15, anchor="w", fill=colour, text=text, tags=band)

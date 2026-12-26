@@ -1,7 +1,8 @@
 """Full bags: what to sell, send, bank or keep."""
 import unittest
 
-from forever_altstatus import makeroom
+import alerts
+from forever_altstatus import bagsize, makeroom, stocks, todo
 from forever_altstatus.makeroom import BANK, DESTROY, KEEP, SELL, SEND, STACK, Around, Item, Room, Use
 from roomui import TITLES
 from tests import realistic
@@ -67,8 +68,84 @@ class Advice(unittest.TestCase):
     def test_every_action_has_a_heading(self):
         self.assertEqual(set(TITLES), set(makeroom.ORDER))
 
+    def test_slots_in_an_ammo_pouch_are_no_room(self):
+        shot = Item(1, "Shot", 500, 3, stack=200, apart=2)
+        self.assertEqual(about(shot, vendor={1: 1})[:4:3], (SELL, 1))               # one of the three was in a bag
+        herbs = Item(1, "Herb", 20, 1, stack=20, apart=1)
+        self.assertEqual(about(herbs, uses={1: [Use("Ada", "for Alchemy")]}, bank={}, bank_free=5).action, KEEP)
+        split = about(Item(1, "Shot", 300, 4, stack=200, apart=3, tool="for their gun"))
+        self.assertEqual((split.action, split.frees), (STACK, 1))
+
+
+class UsedUp(unittest.TestCase):
+    """What a character's spells and weapon use up."""
+
+    def test_by_the_spells_they_know(self):
+        self.assertEqual(stocks.used_up([130, 3561]), {17056: "for Slow Fall", 17031: "to teleport"})
+        self.assertEqual(stocks.used_up([1706, 131, 546]),
+                         {17056: "for Levitate", 17057: "for Water Breathing", 17058: "for Water Walking"})
+        self.assertEqual(stocks.used_up([20484, 20739]), {17035: "for Rebirth"})    # each rank has its own seed
+        self.assertEqual(stocks.used_up([]), {})
+
+    def test_what_no_vendor_sells_is_never_on_the_list_to_buy(self):
+        self.assertEqual(stocks.reagents([130, 1706, 131, 546], {}), [])
+
+    def test_what_a_weapon_fires(self):
+        for name, fired in (("Crafted Light Shot", "Bullet"), ("Feathered Arrow", "Arrow"), ("Linen Cloth", ""),
+                            ("Schematic: Crafted Heavy Shot", "")):
+            self.assertEqual(stocks.round_of(name), fired, name)
+        self.assertEqual(stocks.round_of("Smooth Pebble", ["Smooth Pebble", "Ammo", "Bullet"]), "Bullet")
+        self.assertEqual(stocks.round_of("Parting Shot", ["Parting Shot", "Trinket"]), "")
+
+    def test_bags_for_one_kind_of_thing(self):
+        bags = [{"name": "Backpack", "free": 3}, {"name": "Small Ammo Pouch", "item_id": 1, "free": 2},
+                {"name": "Herbs", "item_id": None, "free": 9}, {"name": None, "free": 0}]
+        self.assertEqual([bag["free"] for bag in bagsize.ordinary(bags)], [3, 9, 0])        # a bank tab's name is your own
+        self.assertEqual(bagsize.apart(bags), "2 in the Small Ammo Pouch")
+        self.assertEqual(bagsize.apart(bags[:1]), "")
+
 
 class InTheWindow(unittest.TestCase):
+    def test_what_they_use_up_stays(self):
+        """Feathers, runes and shot stay with whoever uses them, and the others send theirs there."""
+        def slot(item, name, count):
+            return {"id": item, "name": name, "count": count, "quality": 1, "bound": False, "link": None}
+        with realistic.window(self) as ui:
+            app, room = ui.app, ui.bags.room
+            ada, cora, dora = "Ada", "Cora", "Dora"
+            app.market_tab.sell_prices = lambda: {17056: 50, 17031: 500, 8067: 5, 3464: 5}
+            app.by_name[ada]["known_spells"] = {130, 3561}
+            for who in (ada, cora, dora):
+                app.bags[who]["bag_slots"][1][4:] = [slot(17056, "Light Feather", 5), slot(8067, "Crafted Light Shot", 200),
+                                                     slot(3464, "Feathered Arrow", 200), slot(17031, "Rune of Teleportation", 2)]
+            pouch = app.bags[cora]["bags"][2]
+            pouch.update(name="Small Ammo Pouch", item_id=2102, slots=6, free=5, kind="bag")
+            app.bags[cora]["bag_slots"][2] = [slot(8067, "Crafted Light Shot", 200)] + [None] * 5
+            app.equipment[cora]["slots"][18] = {"item_id": 2508}
+            app.gear_tab.art["cache"].update({"2508": {"lines": ["Old Blunderbuss", "Ranged", "Gun"]},
+                                              "3464": {"lines": ["Feathered Arrow", "Ammo", "Arrow", "Max Stack: 200"]}})
+
+            def advice(who):
+                return {line.item.id: line for line in room.lines(who)}
+            mine = advice(ada)
+            self.assertEqual([(mine[i].action, mine[i].why) for i in (17056, 17031)],
+                             [(KEEP, "for Slow Fall"), (KEEP, "to teleport")])
+            self.assertEqual((mine[8067].action, mine[8067].to, mine[8067].why),
+                             (SEND, cora, "to Cora, for their gun"))
+            hers = advice(cora)
+            self.assertEqual((hers[8067].action, hers[8067].why), (KEEP, "for their gun"))
+            self.assertEqual((hers[17056].action, hers[17056].to), (SEND, ada))
+            self.assertEqual(hers[3464].action, SELL)                       # they carry no bow
+
+            app.bags[cora]["bags"][0]["free"], app.bags[cora]["bags"][1]["free"] = 1, 1
+            for bag in app.bags[cora]["bags"][3:]:
+                bag["free"] = 0
+            room.open(cora)
+            text = app.panel.drawer_text.get("1.0", "end")
+            self.assertRegex(text, r"2 of \d+ bag slots free, and 5 in the Small Ammo Pouch\.")
+            low = [a for a in alerts.found(cora, (app.by_name[cora], [], app.bags[cora], {}), app.routes) if a.kind == todo.BAGS]
+            self.assertEqual([a.amount for a in low], [2])
+
     def test_the_page_accounts_for_every_item(self):
         with realistic.window(self) as ui:
             ui.notebook.select(ui.bags.bag_frame)

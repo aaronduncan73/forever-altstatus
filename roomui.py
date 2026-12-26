@@ -1,5 +1,5 @@
 """Make room, on Bags & Mail: gathers what is known about each item a character carries, and shows the advice."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from functools import partial
 import re
 
@@ -8,10 +8,11 @@ import inventoryfacts
 import itemstats
 import theme
 from altdata import BAGS_WARN_FREE
-from forever_altstatus import makeroom
+from forever_altstatus import bagsize, makeroom
 from forever_altstatus.makeroom import BANK, DESTROY, KEEP, SELL, SEND, STACK, Around, Item, Use
 from forever_altstatus.wording import plural
 from questheadway import Progress
+from supplies import Supplies
 
 TITLES = {DESTROY: "Destroy", SELL: "Sell", SEND: "Send", BANK: "Put in the bank", STACK: "Put together", KEEP: "Keep"}
 GREY = 3                                            # a recipe that gives no more skill
@@ -31,6 +32,7 @@ class MakeRoom:
 
     def __init__(self, tab):
         self.tab, self.app = tab, tab.app
+        self.supplies = Supplies(self.app)
 
     # ---- What is known ----------------------------------------------------------------
     def tooltip(self, item):
@@ -44,12 +46,13 @@ class MakeRoom:
         known = [level for level in levels if level is not None]
         return min(known) if known and len(known) == len(levels) else None
 
-    def item(self, who, stacks, leftover):
+    def item(self, who, stacks, apart, leftover, needed):
+        """`apart`: how many of the stacks are in a bag for one kind of thing. `needed`: why they use it up, if they do."""
         first = stacks[0]
         lines = self.tooltip(first["id"])
         about = itemstats.parse_tooltip(lines) if lines else {}
         slot = about.get("slot")
-        tool = "for fishing" if "fishing pole" in " ".join([first["name"], *lines]).lower() else ""
+        tool = needed or ("for fishing" if "fishing pole" in " ".join([first["name"], *lines]).lower() else "")
         if any(r["item"] == first["id"] for r in self.app.held.shared.get(who, ())):
             tool = "better than what they wear"
         recipe = itemstats.teaches(lines)
@@ -60,7 +63,7 @@ class MakeRoom:
             1 if first["quality"] is None else first["quality"], bool(first["bound"]),
             number(lines, "Max Stack") or (1 if slot else None), bool(lines), "Quest Item" in lines, leftover,
             not slot and not recipe and any(x.startswith("Use:") for x in lines), number(lines, "Requires Level") or 0,
-            (number(lines, "Item Level") or 0) if slot else 0, self.worn(who, slot) if slot else None, tool)
+            (number(lines, "Item Level") or 0) if slot else 0, self.worn(who, slot) if slot else None, tool, apart)
 
     def to_learn(self, who, name, lines):
         """Why to keep a recipe: they have its profession and don't know it yet."""
@@ -72,8 +75,8 @@ class MakeRoom:
         known = any((r.get("name") or "").lower() == makes for r in book.get("recipes") or ())
         return "" if known else "a recipe for their " + needs
 
-    def uses(self, who, family):
-        """item -> who wants it and why: quests in the log first, then goals, then professions by skill."""
+    def uses(self, who, family, names):
+        """item -> who wants it and why: quests in the log first, then goals, gear, what they use up, and professions by skill."""
         out = defaultdict(list)
         self.quest_items(out, who)
         for w in (who, *family):
@@ -85,22 +88,29 @@ class MakeRoom:
         for item, w in self.app.held.wanted().items():
             if w in family:
                 out[item].append(Use(w, "better than what they wear"))
-        crafts = []
-        for w in (who, *family):
-            for prof, book in (self.app.recipes.get(w) or {}).items():
-                wanted = {r[0] for recipe in book["recipes"] if recipe.get("colour") != GREY
-                          for r in recipe.get("reagents") or ()}
-                crafts.append((-(book.get("skill") or 0), w, prof, wanted))
-        for _skill, w, prof, wanted in sorted(crafts, key=lambda c: c[:3]):
-            for item in wanted:
-                if item and all(u.who != w for u in out[item]):
-                    out[item].append(Use(w, "for %s" % prof))
+        for w in family:
+            for item, why in self.supplies.needed(w, names).items():
+                out[item].append(Use(w, why))
+        self.crafts(out, (who, *family))
         # Whoever has room comes first. The others are named with a warning.
         for item, wanted in out.items():
             out[item] = [u if u.who == who or self.spare(u.who) else
                          u._replace(why=u.why + "; their bags are full, but mail keeps for 30 days")
                          for u in sorted(wanted, key=lambda u: u.who != who and not self.spare(u.who))]
         return out
+
+    def crafts(self, out, names):
+        """What their recipes are made from, the highest skill first."""
+        books = []
+        for w in names:
+            for prof, book in (self.app.recipes.get(w) or {}).items():
+                wanted = {r[0] for recipe in book["recipes"] if recipe.get("colour") != GREY
+                          for r in recipe.get("reagents") or ()}
+                books.append((-(book.get("skill") or 0), w, prof, wanted))
+        for _skill, w, prof, wanted in sorted(books, key=lambda c: c[:3]):
+            for item in wanted:
+                if item and all(u.who != w for u in out[item]):
+                    out[item].append(Use(w, "for %s" % prof))
 
     def collecting(self, who, all_of_it):
         """(item, quest name) for what their quests ask for, or only for what they don't have enough of."""
@@ -113,7 +123,7 @@ class MakeRoom:
     def spare(self, who):
         """Whether they have room for more."""
         bags = self.app.bags.get(who)
-        return bool(bags) and sum(b["free"] for b in bags["bags"]) > BAGS_WARN_FREE
+        return bool(bags) and sum(b["free"] for b in bagsize.ordinary(bags["bags"])) > BAGS_WARN_FREE
 
     def quest_items(self, out, who):
         """Items that start or belong to a quest in the log, from VoidQuest's list."""
@@ -127,7 +137,7 @@ class MakeRoom:
                 name = titles.get(quest)
                 out[item].append(Use(who, "for the quest %s" % name if name else "for a quest in the log", True))
 
-    def around(self, who):
+    def around(self, who, names):
         app, bags = self.app, self.app.bags[who]
         family = heldgear.family(self.app, who)
         held, bank = defaultdict(dict), defaultdict(int)
@@ -140,18 +150,21 @@ class MakeRoom:
         kept = app.professions_tab.load_plan_data()["reserves"].get(who) or {}
         seen = bags["bank"] is not None
         return Around(who, app.by_name[who]["level"], self.tab.bag_prices(), app.market_tab.sell_prices(),
-                      self.uses(who, family), held, frozenset(k.lower() for k, n in kept.items() if n),
-                      bank if seen else None, sum(b["free"] for b in bags["bank"]) if seen else 0)
+                      self.uses(who, family, names), held, frozenset(k.lower() for k, n in kept.items() if n),
+                      bank if seen else None, sum(b["free"] for b in bagsize.ordinary(bags["bank"])) if seen else 0)
 
     def lines(self, who):
-        stacks = defaultdict(list)
-        for group in self.app.bags[who]["bag_slots"]:
+        bags, stacks, apart = self.app.bags[who], defaultdict(list), Counter()
+        for bag, group in zip(bags["bags"], bags["bag_slots"]):
             for s in group:
                 if s and s["id"]:
                     stacks[s["id"], bool(s["bound"])].append(s)
+                    apart[s["id"], bool(s["bound"])] += bagsize.special(bag)
+        names = {item: found[0]["name"] for (item, _bound), found in stacks.items()}
+        needed = self.supplies.needed(who, names, sure=False)
         leftovers = inventoryfacts.leftovers(self.app, who, self.facts_came)
-        return makeroom.Room(self.around(who)).advise(
-            self.item(who, found, leftovers.get(item, ())) for (item, _bound), found in stacks.items())
+        return makeroom.Room(self.around(who, names)).advise(
+            self.item(who, found, apart[key], leftovers.get(key[0], ()), needed.get(key[0], "")) for key, found in stacks.items())
 
     # ---- On the page ------------------------------------------------------------------
     def facts_came(self):
@@ -173,9 +186,9 @@ class MakeRoom:
             panel.rich_text(text, [*parts, ("No bags recorded for %s yet.\n" % who, "dim")])
             return
         lines = self.lines(who)
-        free, total = (sum(b[k] for b in bags["bags"]) for k in ("free", "slots"))
-        frees = sum(line.frees for line in lines)
-        parts += [("%d of %d bag slots free. " % (free, total), "bad" if free <= 3 else ""),
+        free, total = (sum(b[k] for b in bagsize.ordinary(bags["bags"])) for k in ("free", "slots"))
+        apart, frees = bagsize.apart(bags["bags"]), sum(line.frees for line in lines)
+        parts += [("%d of %d bag slots free%s. " % (free, total, ", and " + apart if apart else ""), "bad" if free <= BAGS_WARN_FREE else ""),
                   ("This list would free %d more.\n" % frees if frees else "Nothing here has to go.\n", "gain" if frees else ""),
                   ("Advice only, from the last time %s logged out. Check it before you sell or destroy anything.\n" % who, "dim")]
         for action in makeroom.ORDER:

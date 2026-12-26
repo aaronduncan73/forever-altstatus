@@ -232,7 +232,8 @@ class QuestieDB:
 
     def scripted(self, quest_id):
         """Whether something has to happen that no objective says, such as an escort."""
-        flags = (self._safe("Quest-%d-S" % quest_id) or {}).get(24)
+        row = self._safe("Quest-%d-S" % quest_id)
+        flags = row.get(24) if isinstance(row, dict) else None
         return bool(isinstance(flags, int) and flags & SCRIPTED or self._safe("Quest-%d-9" % quest_id))
 
     def delivery(self, quest_id):
@@ -241,8 +242,8 @@ class QuestieDB:
         if not self.quest(quest_id) or self.scripted(quest_id) or any(
                 self._asks(self._safe("Quest-%d-%d" % (quest_id, field))) for field in MORE_WORK):
             return False
-        words = " ".join(t for t in self._safe("Quest-%d-8" % quest_id) or () if isinstance(t, str))
-        ends = self._safe("Quest-%d-3" % quest_id)
+        said, ends = self._safe("Quest-%d-8" % quest_id), self._safe("Quest-%d-3" % quest_id)
+        words = " ".join(t for t in said if isinstance(t, str)) if isinstance(said, list) else ""
         if not words or _WORK.search(words) or not isinstance(ends, list):
             return False
         return any(x is not None for places, ids in zip((self.npc_places, self.object_places), ends)

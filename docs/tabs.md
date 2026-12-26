@@ -220,8 +220,12 @@ worth.
 
 **Make room** sorts what a character carries: what to **sell**, at the auction house or to a vendor, whichever pays
 more; what to **send** to a character whose quest or profession uses it, or who has a pile already; what to **put in
-the bank** while there is space; and what to **keep**, such as quest items, tools and materials kept for a plan. Each
-line gives its reason. It is advice only, and says so when it doesn't know enough about an item.
+the bank** while there is space; and what to **keep**, such as quest items, tools, what their spells use up,
+ammunition for their weapon and materials kept for a plan. Each line gives its reason. It is advice only, and says so
+when it doesn't know enough about an item.
+
+Free slots are those that anything fits in. Slots in a quiver, ammo pouch, soul bag, herb bag or the like are counted
+apart.
 
 **Bigger bags** shows, for everyone, the slots better bags would add. It counts bags you have already, bags one of your
 characters can make from everyone's materials, and the cheapest at the last auction scan that they can pay for. Each line is
