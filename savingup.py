@@ -4,7 +4,6 @@ from tkinter import simpledialog
 
 import altdata
 from forever_altstatus import savings, todo
-from forever_altstatus.market import watch
 from forever_altstatus.purses import Saving
 from forever_altstatus.savings import Goal
 from forever_altstatus.wording import plural
@@ -79,19 +78,20 @@ class SavingUp:
                   ("Remove it", "link", ("call", partial(self.remove, goal))), ("\n", "")]
 
     def ask(self, who, before=None):
-        """How much and what for, in one line."""
-        said = simpledialog.askstring(
-            "Saving up", "What is %s saving for, and how much does it cost? For example: 90g for a mount" % who,
-            initialvalue="%s for %s" % (altdata.coin(before.price), before.what) if before else "", parent=self.app.root)
-        if not said:
-            return
-        amount, _, what = said.partition(" for ")
-        price, what = watch.copper(amount), " ".join(what.split())[:savings.LONGEST]
-        if not price or not what:
-            self.app.say("Write it like: 90g for a mount.")
-            return
+        """How much and what for, in one line. The question comes back with what was typed until it can be read."""
+        question = "What is %s saving for, and how much does it cost? For example: 90g for a mount" % who
+        said = "%s for %s" % (altdata.coin(before.price), before.what) if before else ""
+        found = None
+        while not found:
+            said = simpledialog.askstring("Saving up", question, initialvalue=said, parent=self.app.root)
+            if not said:
+                return
+            found = savings.asked(said)
+            question = "That can't be read. Write the price and what it is for, like this: 90g for a mount"
+        price, what = found
         goals = savings.read(self.app.settings.get(SETTING))
         self.keep(savings.changed(goals, Goal(self.app.who.char_key(who), price, what), before))
+        self.app.say("%s saves %s for %s." % (who, altdata.coin(price), what))
 
     def remove(self, goal):
         self.keep([g for g in savings.read(self.app.settings.get(SETTING)) if g != goal])

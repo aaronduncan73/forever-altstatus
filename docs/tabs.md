@@ -55,8 +55,9 @@ a quest they haven't had. **Open** lines are for locked boxes, when one of your 
 practised it isn't recorded, so the line says what the box needs.
 
 **Saving up**, below the characters and on a character's page, is for gold to put by for something, such as a mount. Write it like
-"90g for a mount". The page shows how far along it is, and about how long the rest takes at the pace of the last two weeks. The
-to-do list says when there is enough, your other characters' gold included.
+"90g for a mount", or "a mount for 90g". A number without a letter is gold. The page shows how far along it is, and about how
+long the rest takes at the pace of the last two weeks. The to-do list says when there is enough, your other characters' gold
+included.
 
 **Flight points to pick up**, on a character's page, lists the ones they haven't learned, with the travel time and a map.
 Those in zones with quests for them come first. It needs the companion addon and one look at a flight master's map.
@@ -78,7 +79,8 @@ they are and what they replace.
 
 **Progress this week**, below the table, shows what each character gained today, in 7 days or in 30: gold, levels,
 profession skills and time played, with the total for everyone. The program keeps a record of every logout it reads, so
-the counts start from the first one. Levels go further back where the companion addon noted them.
+the counts start from the first one. Levels go further back where the companion addon noted them, and so does everyone's gold
+together if you have AltsForever, which keeps a total for each day.
 
 In a narrow window the table leaves out Race, Full in, To level, Played, XP and Offline, in that order, before the
 alerts are cut short.

@@ -334,6 +334,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `saved/characters.py` | Character observations shared by the narrow command line and full account reads. |
 | `saved/companion.py` | What the companion addon saves about each character, checked before use. |
 | `saved/datastore.py` | Altoholic's DataStore packs a bag slot, and a bag, into one number each. |
+| `saved/golddays.py` | Everyone's gold together on each day, as AltsForever keeps it. |
 | `saved/mail.py` | What is in a mailbox, when each letter runs out, and what it is worth. |
 | `saved/progress.py` | What a character gained since a given day, from the records of their logouts. |
 | `saved/reader.py` | One account load. |

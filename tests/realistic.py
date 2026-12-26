@@ -5,6 +5,7 @@ spacing included ("Max Stack: 20Sell Price: 24Dropped by: ..."). Thin samples le
 through once: every item with a sell price failed to open, and no test had one.
 """
 from contextlib import contextmanager
+import datetime as dt
 import json
 from pathlib import Path
 import tempfile
@@ -136,6 +137,15 @@ def _companion():
             "trainers": trainers}
 
 
+def _altsforever():
+    """Everyone's gold together, once a day for forty days. The day before yesterday they had a gold less."""
+    chars = {name + " - PvE": {"name": name, "class": cls.upper(), "level": level, "faction": "Alliance", "realm": "PvE",
+                               "money": level * 2511, "seen": NOW - 100} for name, cls, _race, level, *_ in PEOPLE}
+    today, now = (dt.date.fromtimestamp(NOW) - dt.date(1970, 1, 1)).days, sum(c["money"] for c in chars.values())
+    return {"chars": chars, "goldGroup": "normal|Alliance",
+            "goldDays": {today - n: now if n < 2 else now - 10000 for n in range(40)}}
+
+
 def _syndicator():
     out = {}
     for name, cls, race, level, *_ in PEOPLE:
@@ -177,6 +187,7 @@ def _saved(sv):
     (sv / "Auctionator.lua").write_text(_auctions(), encoding="latin-1")
     put("Syndicator", SYNDICATOR_DATA=_syndicator())
     put("ForeverAltStatus", ForeverAltStatusDB=_companion())
+    put("AltsForever", AltsForeverDB=_altsforever())
     put("Questie", QuestieConfig={"char": {"Ada Lovelace - PvE": {"complete": {5: True, 7: True}, "journey": [
         {"Event": "Quest", "SubType": kind, "Quest": quest, "Timestamp": NOW - 5000 + at}
         for at, (kind, quest) in enumerate((("Accept", 7), ("Complete", 7), ("Accept", 56)))]}}})

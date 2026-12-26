@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import os
 import threading
 import time
+from typing import Any
 
 import altdata
 import gamefolder
@@ -143,8 +144,8 @@ def backups(path, rows, labels):
 def merge(parts, mtimes):
     """Return the regular desktop shape plus the per-account Legacy snapshots."""
     labels, guids = _names(parts)
-    out = {key: {} for key in PERSONAL}
-    out.update(characters=[], items=[], prof_names=[], prof_from_skillet=[], item_names={},
+    out: dict[str, Any] = {key: {} for key in PERSONAL}
+    out.update(characters=[], items=[], gold_days=[], prof_names=[], prof_from_skillet=[], item_names={},
                vendor=(set(), {}), vendor_seen={}, catalog={}, reputation=({}, {}, {}),
                quest_spots={}, legacy={}, legacies={}, labels=labels)
     out["gathering"] = {}
@@ -169,6 +170,7 @@ def merge(parts, mtimes):
                 out[key][target] = value
         for item in data["items"]:
             out["items"].append(dict(item, character=names[item["character"]]))
+        out["gold_days"].extend(h._replace(people=tuple(names.get(w, w) for w in h.people)) for h in data.get("gold_days", ()))
         out["prof_names"].extend(data["prof_names"])
         out["prof_from_skillet"].extend(names[w] for w in data["prof_from_skillet"])
         out["item_names"].update(data["item_names"])

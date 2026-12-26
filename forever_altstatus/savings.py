@@ -5,6 +5,7 @@ from collections.abc import Sequence
 import math
 from typing import NamedTuple
 
+from forever_altstatus.market.watch import copper
 from forever_altstatus.saved.progress import DAY, State
 
 LONGEST = 60                            # letters
@@ -16,6 +17,17 @@ class Goal(NamedTuple):
     owner: str                          # the character key it is for
     price: int                          # copper
     what: str
+
+
+def asked(said: str) -> tuple[int, str] | None:
+    """(price, what for) from "90g for a mount" or "a mount for 90g". A bare number is gold, because nobody saves up for 90
+    silver. None when it can't be read."""
+    first, _, last = said.partition(" for ")
+    what, _, amount = said.rpartition(" for ")
+    for price, words in ((copper(first, "g"), last), (copper(amount, "g"), what)):
+        if price and words.strip():
+            return price, " ".join(words.split())[:LONGEST]
+    return None
 
 
 def read(saved: object) -> list[Goal]:

@@ -6,7 +6,7 @@ import time
 
 import charread
 import errlog
-from forever_altstatus.saved import progress
+from forever_altstatus.saved import golddays, progress
 import ownfiles
 import safefile
 import theme
@@ -65,14 +65,14 @@ class ProgressBook:
         return found
 
     # ---- The page ---------------------------------------------------------------------
-    def start(self):
-        """The first moment that counts: midnight, so that "Today" is today."""
-        first = dt.date.today() - dt.timedelta(days=self.days - 1)
-        return int(dt.datetime.combine(first, dt.time()).timestamp())
+    def first(self):
+        """The first day that counts. "Today" starts at midnight."""
+        return dt.date.today() - dt.timedelta(days=self.days - 1)
 
     def gains(self):
         """{character: Gain} for the characters shown."""
-        book, ups, start = self.stored(), self.app.loaded.get("levels", {}), self.start()
+        book, ups = self.stored(), self.app.loaded.get("levels", {})
+        start = int(dt.datetime.combine(self.first(), dt.time()).timestamp())
         found = {who: progress.gain(book.get(self.app.who.char_key(who), []), start, (ups.get(who) or {}).get("rows"))
                  for who in self.app.who.visible()}
         return {who: g for who, g in found.items() if g}
@@ -99,7 +99,8 @@ class ProgressBook:
             parts += [(title, "sub" if days == self.days else "link", None if days == self.days else ("call", partial(self.show, days))),
                       ("     ", "")]
         parts.append(("\n", ""))
-        self.together(parts, gains)
+        total = golddays.total(gains, self.app.loaded.get("gold_days", ()), self.first())
+        self.together(parts, gains, total)
         busy = sorted((w for w, g in gains.items() if g.any), key=lambda w: (-gains[w].levels, -gains[w].played, w))
         for who in busy:
             self.one(parts, who, gains[who])
@@ -109,25 +110,29 @@ class ProgressBook:
         late = [g.since for g in gains.values() if g.since]
         if late:
             parts.append(("\nThe first record is from %s, so gold, skills and time played count from then. Levels go "
-                          "further back where the companion addon noted them.\n" % self.when(min(late)), "directions"))
+                          "further back where the companion addon noted them.%s\n" % (
+                              self.when(min(late)), " So does everyone's gold together, which is AltsForever's count."
+                              if total.kept else ""), "directions"))
         parts.append(("\nEach character counts up to their last logout. Gold sent between your characters evens out in the total.\n",
                       "directions"))
         self.app.panel.rich_text(text, parts)
 
     @staticmethod
     def when(at):
-        return dt.datetime.fromtimestamp(at).strftime("%d %b").lstrip("0")
+        day = at if isinstance(at, dt.date) else progress.day(at)
+        return day.strftime("%d %b").lstrip("0")
 
     @staticmethod
     def gold(copper):
         return ("+" if copper > 0 else "-") + theme.money(abs(copper))
 
-    def together(self, parts, gains):
-        gold = sum(g.gold for g in gains.values())
+    def together(self, parts, gains, total):
+        gold = total.gold
         levels, played = sum(max(0, g.levels) for g in gains.values()), sum(g.played for g in gains.values())
         parts.append(("\nTogether\n", "sub"))
         parts.append(("\tGold\t", "dim"))
         parts.append((self.gold(gold) if gold else "no change", "gain" if gold > 0 else "bad" if gold < 0 else ""))
+        parts.append((" since " + self.when(total.since) if total.since else "", "dim"))
         parts.append(("  ·  %s now\n" % theme.money(sum(g.now.gold for g in gains.values())), "dim"))
         parts += [("\tLevels\t", "dim"), ("%.1f\n" % levels if levels else "no change\n", "gain" if levels else ""),
                   ("\tPlayed\t", "dim"), (charread.dur(played) + "\n", "")]

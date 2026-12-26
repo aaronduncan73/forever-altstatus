@@ -7,6 +7,8 @@ BUY, SELL = "buy", "sell"
 _PART = re.compile(r"(\d+(?:\.\d+)?)\s*(g|gold|s|silver|c|copper)?(?![a-z])\s*", re.IGNORECASE)
 FRESH = 7                               # days
 COINS = {"g": 10000, "s": 100, "c": 1}
+_SMALLER = {"g": "s", "s": "c", "c": "c"}
+_THOUSANDS = re.compile(r"(?<=\d)[,\s](?=\d{3}(?!\d))")          # "1,000", and "1 000" as much of Europe writes it
 
 
 class Watch(NamedTuple):
@@ -16,14 +18,17 @@ class Watch(NamedTuple):
     price: int                          # copper for one
 
 
-def copper(text: str) -> int | None:
-    """"1g 50s", "80s" or "2.5g" in copper. None when it can't be read. A bare number is silver."""
-    text, total, at = text.strip(), 0.0, 0
+def copper(text: str, bare: str = "s") -> int | None:
+    """"1g 50s", "80s", "2.5g" or "1,000g" in copper. None when it can't be read, or names a coin twice. A bare number is
+    silver, or the coin in `bare`. After another coin it is the next smaller one, so "1g 50" is 1g 50s."""
+    text, found, at = _THOUSANDS.sub("", text.strip()), {}, 0
     for part in _PART.finditer(text):
-        if part.start() != at:
+        coin = (part[2] or bare)[0].lower()
+        if part.start() != at or coin in found:
             return None
-        total += float(part[1]) * COINS[(part[2] or "s")[0].lower()]
-        at = part.end()
+        found[coin] = float(part[1]) * COINS[coin]
+        at, bare = part.end(), _SMALLER[coin]
+    total = sum(found.values())
     return round(total) if at == len(text) and total >= 1 else None
 
 
