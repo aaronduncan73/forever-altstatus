@@ -36,6 +36,9 @@ Right answers:
   level 6. With Questie, the inns, banks and profession trainers of Zephras Isle and the Riverglades are there too.
 - Towns near a border get the right zone. Darkshire's innkeeper was given in Deadwind Pass, and Auberdine's in Felwood, so
   the coordinates and the map were wrong as well.
+- The to-do list promises each coin once. One character's gold could be offered on seven lines at the same time. Everyone
+  pays for their own training first, what they put by in **Saving up** stays with them, and what you put away in the list
+  asks for nothing. Each character has one total, on their first line, in **Errands** and on the training page.
 
 Nothing gets lost:
 

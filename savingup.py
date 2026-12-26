@@ -5,11 +5,16 @@ from tkinter import simpledialog
 import altdata
 from forever_altstatus import savings, todo
 from forever_altstatus.market import watch
+from forever_altstatus.purses import Saving
 from forever_altstatus.savings import Goal
 from forever_altstatus.wording import plural
-import heldgear
 
 SETTING = "savings"
+
+
+def line(who, goal):
+    """The to-do list's line for a goal that can be paid for."""
+    return todo.Task(todo.SAVED, who, "Pay for %s: %s is there" % (goal.what, altdata.coin(goal.price)), about=goal.what, style="gain")
 
 
 class SavingUp:
@@ -24,18 +29,17 @@ class SavingUp:
         found = [(self.app.who.owner_of(g.owner), g) for g in savings.read(self.app.settings.get(SETTING))]
         return [(who, g) for who, g in found if who in self.app.who.visible()]
 
-    def money(self, who):
-        """(their own copper, with what the others could send)"""
-        return self.app.by_name[who]["copper"] or 0, heldgear.purse(self.app, who)
+    def reserved(self, away):
+        """The goals as Purses wants them. `away`: the (character key, line) of what was put away in the to-do list."""
+        return [Saving(who, g.price, (g.owner, line(who, g).key) not in away) for who, g in self.goals()]
 
     def tasks(self, names):
-        out = []
-        for who, goal in self.goals():
-            own, together = self.money(who)
-            if who in names and together >= goal.price:
-                out.append(todo.Task(todo.SAVED, who, "Pay for %s: %s is there" % (goal.what, altdata.coin(goal.price)),
-                                     "They have it all" if own >= goal.price else "They have %s, and the others can send the rest" %
-                                     altdata.coin(own), ("call", self.open), about=goal.what, style="gain"))
+        purses, out = self.tab.todo.money.purses, []
+        for (who, goal), there, own in zip(self.goals(), purses.there, purses.towards):
+            if who in names and there:
+                out.append(line(who, goal)._replace(
+                    where="They have it all" if own >= goal.price else "They have %s, and the others can send the rest" %
+                    altdata.coin(own), link=("call", self.open)))
         return out
 
     # ---- The page ---------------------------------------------------------------------
@@ -47,8 +51,10 @@ class SavingUp:
         parts = [("Saving up\n", "head"),
                  ("Gold to put by for something, such as a mount or a recipe. The to-do list says when there is enough.\n", "directions")]
         records = self.tab.progress.stored()
-        for who, goal in self.goals():
-            self.lines(parts, who, goal, savings.pace(records.get(self.app.who.char_key(who), [])))
+        purses = self.tab.todo.budget().purses
+        for (who, goal), there, own in zip(self.goals(), purses.there, purses.towards):
+            pace = savings.pace(records.get(self.app.who.char_key(who), []))
+            self.lines(parts, who, goal, own, pace, there or purses.spare(who))
         who = panel.detail_who()
         if who:
             parts += [("\n", ""), ("Save up for something with %s…" % who, "link", ("call", partial(self.ask, who))), ("\n", "")]
@@ -56,15 +62,16 @@ class SavingUp:
                       "Gold sent between your characters counts too.\n", "dim"))
         panel.rich_text(text, parts)
 
-    def lines(self, parts, who, goal, per_day):
-        own, together = self.money(who)
+    def lines(self, parts, who, goal, own, per_day, others):
+        """`others`: whether the others can send the rest, or how much they could."""
         parts += [("\n%s  " % goal.what, "sub"), (who, "", ("char", who)), ("\n", ""),
                   (savings.bar(own / goal.price), "gain"), ("  %d%%\n" % min(100, 100 * own // goal.price), ""),
                   ("%s of %s" % (altdata.coin(own), altdata.coin(goal.price)), "gain" if own >= goal.price else "")]
         if own < goal.price:
             parts.append((", %s to go" % altdata.coin(goal.price - own), ""))
-            if together > own:
-                parts.append(("  ·  with everyone's gold %s" % altdata.coin(together), "gain" if together >= goal.price else "dim"))
+            if others:
+                parts.append(("  ·  the others can send it", "gain") if others is True else
+                             ("  ·  the others have %s to spare" % altdata.coin(others), "dim"))
             days = savings.days_left(goal.price - own, per_day)
             if days:
                 parts.append(("\nAbout %s at %s a day" % (plural(days, "day"), altdata.coin(round(per_day))), "dim"))

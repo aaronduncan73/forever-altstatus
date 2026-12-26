@@ -117,7 +117,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `alerts.py` | What needs doing for a character. |
 | `progressui.py` | The Progress page, and the file with how each character was at every logout. |
 | `sharedstock.py` | Materials across characters: the From everyone column on Professions. |
-| `trainingcost.py` | What training costs, whether the character can pay, and who could send the rest. |
+| `trainingcost.py` | What the training in the to-do list costs, and the words for who pays for it. |
 | `comingup.py` | The Next levels page: spells, dungeons, ranks and gear for the next ten levels. |
 | `learnlist.py` | Professions, **Can learn now**: recipes to learn, where and for how much. |
 | `reminderui.py` | Your own reminders in the to-do list. |
@@ -259,6 +259,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `spread.py` | The slots one place for an item would free. |
 | `locks.py` | How much Lockpicking a box takes, and who could open it. |
 | `savings.py` | What characters save up for, and how long the rest should take. |
+| `purses.py` | Whose gold pays for training and savings, with each coin counted once. |
 | `stocks.py` | Reagents, tools and ammunition: who uses them up, and when they are low. |
 | `equipment/held.py` | Gear the characters already hold: who can get each piece, and who gains most. |
 | `equipment/scoring.py` | Equipment defaults, proficiencies and slot-aware scoring. |

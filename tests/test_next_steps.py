@@ -7,26 +7,7 @@ from forever_altstatus import todo
 from forever_altstatus.equipment import behind
 from forever_altstatus.professions import pooled
 from tab_reputation import ReputationTab
-import trainingcost
 from tests import realistic
-
-
-class Bills(unittest.TestCase):
-    def app(self, **copper):
-        return SimpleNamespace(by_name={w: {"copper": c, "race": "Human", "class": "Mage", "level": 20, "account": "a"} for w, c in copper.items()},
-                               who=Mock(visible=lambda: list(copper)))
-
-    def test_who_can_send_the_rest(self):
-        app = self.app(Ada=100, Bram=900, Cora=800, Dora=5)
-        with patch("trainingcost.spell_fees", side_effect=lambda _app, w: {"Bram": 700}.get(w, 0)):
-            self.assertEqual(trainingcost.against_purse(app, "Ada", 400), (400, 300, "Cora"))
-            self.assertEqual(trainingcost.against_purse(app, "Ada", 5000), (5000, 4900, ""))
-            self.assertEqual(trainingcost.against_purse(app, "Bram", 400), (400, 0, ""))
-
-    def test_in_words(self):
-        self.assertEqual(trainingcost.Bill(0).words(), "")
-        self.assertEqual(trainingcost.Bill(500).words(), ": 5s")
-        self.assertEqual(trainingcost.Bill(500, 200, "Bram").words(), ": 5s, 2s short, Bram can send it")
 
 
 class Pooled(unittest.TestCase):
@@ -82,7 +63,6 @@ class InTheWindow(unittest.TestCase):
             app = ui.app
             line = next(t.what for t in ui.characters.todo.tasks if t.kind == todo.SPELLS and t.who == "Ada")
             self.assertIn("Learn 2 new spells: 9g 50s", line)
-            self.assertIn("short", line)
             ui.characters.coming_up.open("Ada")
             page = app.panel.drawer_text.get("1.0", "end")
             self.assertIn("Spells up to level 36 cost 7s in all", page)

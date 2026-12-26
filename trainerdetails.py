@@ -5,7 +5,6 @@ import travel
 import altdata
 from forever_altstatus import facts
 import skillup
-import trainingcost
 import voidquest
 import whatstraining
 from forever_altstatus.professions.training import next_rank
@@ -373,12 +372,13 @@ class TrainingView:
             entries = self.groups[group]
             if not entries and group not in ("now", "later"):
                 continue
-            header = f"\n{title}  ·  {len(entries)}"
+            header, note = f"\n{title}  ·  {len(entries)}", ""
             if group == "now":
                 cost, missing = whatstraining.total(entries, self.lessons, pct)
                 header += ("  ·  Subtotal " if missing else "  ·  Total ") + amount(cost, 0)
-                header += (f" + {missing} unpriced" if missing else "") + trainingcost.against_purse(self.tab.app, self.who, cost).missing()
-            parts.append((header + "\n", "sub"))
+                after, note = self.tab.app.characters_tab.todo.budget().spells(self.who, cost)
+                header += (f" + {missing} unpriced" if missing else "") + after
+            parts += [(header + "\n", "sub"), (note, "dim")]
             for spell, at, prev in entries:
                 lesson = self.lessons[spell]
                 cost = amount(lesson.get("cost"), pet_pct if group == "pet" else pct)

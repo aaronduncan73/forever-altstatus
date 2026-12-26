@@ -43,6 +43,7 @@ class TodoList:
         self.sending, self.supplies = Sending(self.app), Supplies(self.app)
         self.quests, self.boxes, self.savings = QuestFinds(self.app), LockedBoxes(self.app), SavingUp(tab)
         self.waiting = []                       # characters whose nearest class trainer isn't worked out yet
+        self.money = trainingcost.NOTHING       # whose gold pays for what, as the lines say it
 
     def build(self, parent):
         self.frame = ttk.Frame(parent)
@@ -79,31 +80,52 @@ class TodoList:
         """`alerts`: character -> their Alerts, as worked out for the table above."""
         self.waiting = []
         self.app.held.look(self.gear_found)
+        self.money = self.budget()
         found = [self.task(name, a) for name in names for a in alerts[name]] + self.goals(names) + self.gear(names)
         for more in (self.reminders, self.watch, self.savings, self.quests, self.boxes, self.supplies, self.sending):
             found += more.tasks(names)
         self.hidden = self.app.settings[HIDDEN] = todo.still_hidden(self.app.settings.get(HIDDEN), dt.date.today())
-        away = {(h["char"], h["task"]) for h in self.hidden}
+        away = self.away()
         self.tasks = todo.in_order(t for t in found if (self.app.who.char_key(t.who), t.key) not in away)
         self.draw()
         if self.waiting:
             self.app.callbacks.after(30, self.find_trainer, name="todo-trainers")
 
+    def away(self):
+        """The (character key, line) of everything that was put away and still is."""
+        return {(h["char"], h["task"]) for h in todo.still_hidden(self.app.settings.get(HIDDEN), dt.date.today())}
+
+    def alerts(self, who):
+        """Their alerts, without what was put away here."""
+        away, key = self.away(), self.app.who.char_key(who)
+        return [a for a in self.tab.found_for(who) if (key, self.plain(who, a).key) not in away]
+
+    def budget(self):
+        """Everyone's savings and training against everyone's gold, from the top of the list down. What was put away asks
+        for nothing. Errands, Saving up and the training page ask here too, so that each coin is promised once."""
+        training = [self.plain(who, a) for who in self.app.who.visible() for a in self.alerts(who) if a.kind in trainingcost.KINDS]
+        return trainingcost.budget(self.app, todo.in_order(training), self.savings.reserved(self.away()))
+
+    @staticmethod
+    def plain(who, alert):
+        """The line for an alert, as far as the alert tells."""
+        pressing = -alert.amount if alert.kind == todo.SPELLS else alert.amount
+        return todo.Task(alert.kind, who, alert.what, alert.where, alert.link, pressing, alert.about, alert.style)
+
     def task(self, who, alert):
-        where, pressing, what = alert.where, alert.amount, alert.what
+        task = self.plain(who, alert)
+        where, link = alert.where, alert.link
         if alert.kind == todo.SPELLS:
-            pressing = -alert.amount
-            what += trainingcost.spells(self.app, who).words()
             where = "Any %s trainer" % self.app.by_name[who]["class"]
             self.waiting.append(who)
         elif alert.kind == todo.RANK:
             place = self.app.panel.rank_trainer(who, alert.about, NEXT_RANK[alert.amount][0])
             where = place_words(place) if place else where[:1].upper() + where[1:]
-            what += trainingcost.rank(self.app, who, alert.about, alert.amount).words()
         else:
             where = "Parked: " + self.tab.parked(self.app.by_name[who])[0]
-        link = ("call", partial(self.app.bags_tab.room.open, who)) if alert.kind == todo.BAGS else alert.link
-        return todo.Task(alert.kind, who, what, where, link, pressing, alert.about, alert.style)
+        if alert.kind == todo.BAGS:
+            link = "call", partial(self.app.bags_tab.room.open, who)
+        return task._replace(what=alert.what + self.money.words(task), where=where, link=link)
 
     def goals(self, names):
         """Pinned items they don't wear yet."""

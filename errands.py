@@ -43,7 +43,7 @@ class Errands:
         """(errands with a place to go to, those that only need a mailbox or have no place known)."""
         found, access = [], self.app.routes.access_for(who)
         cls = self.app.by_name[who]["class"]
-        for alert in self.app.characters_tab.found_for(who):
+        for alert in self.app.characters_tab.todo.alerts(who):
             if alert.kind == todo.SPELLS:
                 found.append(Errand(alert.what, access.serving(cls), partial(self.app.panel.open_training, who),
                                     "no %s trainer is known" % cls))
@@ -153,6 +153,9 @@ class Errands:
             self.show(parts, who, errands, trip, places)
         elif not errands and not elsewhere:
             parts.append(("Nothing to train, sell or put in the bank.\n", ""))
+        fees = self.app.characters_tab.todo.budget().total(who)
+        if fees:
+            parts.append(("\nThe training costs %s.\n" % fees, ""))
         self.mail(parts, who)
         done = {n for _spot, found in trip.stops for n in found} if trip else ()
         rest = [*elsewhere, *(errand for n, errand in enumerate(errands) if n not in done)]
