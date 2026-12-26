@@ -122,7 +122,9 @@ class Notes(unittest.TestCase):
         found = whatsnew.sections(self.TEXT)
         self.assertEqual(found[0], ("Unreleased", ["- **New** thing goes on.", "- See [the guide](docs/x.md)"]))
         self.assertEqual([v for v, _lines in whatsnew.since(found, "1.1.0")], ["Unreleased", "1.2.0"])
-        self.assertEqual(whatsnew.marked("- **New** thing"), [("\t•  ", ""), ("New", "b"), (" thing\n", "")])
+        self.assertEqual(whatsnew.marked("- **New** thing"), [("\t•  ", ""), ("New", "sub"), (" thing\n", "")])
+        self.assertEqual(whatsnew.marked("Less waiting:"), [("\nLess waiting\n", "sub")])
+        self.assertEqual(whatsnew.marked("The first full release."), [("The first full release.\n", "")])
         self.assertEqual("".join(p[0] for p in whatsnew.marked("- See [the guide](docs/x.md)")), "\t•  See the guide\n")
 
     def test_the_real_file(self):

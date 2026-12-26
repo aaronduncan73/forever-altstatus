@@ -39,11 +39,13 @@ def since(found, version):
 
 
 def marked(line):
-    """A line of the notes as parts of a page: bullets, and bold words."""
+    """A line of the notes as parts of a page: headings, bullets, and bold words."""
     bullet = line.lstrip().startswith("- ")
+    if not bullet and line.endswith(":"):
+        return [("\n" + line.removesuffix(":") + "\n", "sub")]
     words, parts, at = line.lstrip().removeprefix("- "), [("\t•  " if bullet else "", "")], 0
     for found in _BOLD.finditer(words):
-        parts += [(words[at:found.start()], ""), (found[1] or found[2] or found[3], "b" if found[1] else "")]
+        parts += [(words[at:found.start()], ""), (found[1] or found[2] or found[3], "sub" if found[1] else "")]
         at = found.end()
     return [*(p for p in parts if p[0]), (words[at:] + "\n", "")]
 
@@ -88,13 +90,12 @@ class WhatsNew:
             return
         found = self.read()
         news = since(found, before) if before else found[:LATEST]
-        text.tag_configure("b", font=theme.font(0, True))
         parts = [("What's new\n", "head")]
         if not news:
             parts.append(("The change notes couldn't be found beside the program.\n" if not found else
                           "Nothing since version %s.\n" % before, "dim"))
         for version, lines in news:
-            parts.append(("\n" + ("Version " + version if number(version) else "Coming in the next version") + "\n", "sub"))
+            parts.append(("\n" + ("Version " + version if number(version) else "Coming in the next version") + "\n", "head"))
             for line in lines:
                 parts += marked(line)
         self.app.panel.rich_text(text, parts)
