@@ -1,11 +1,18 @@
 """Account Legacy page shared by all characters."""
+import re
 import tkinter as tk
 from tkinter import ttk
 
+from forever_altstatus.wording import plural
 import legacy
 import outdoor
 import theme
 import widgets
+
+
+def in_order(name):
+    """Sorts 'Rank 3' before 'Rank 10'."""
+    return [(0, int(part), "") if part.isdigit() else (1, 0, part) for part in re.split(r"(\d+)", name.casefold())]
 
 
 class LegacyPage(ttk.Frame):
@@ -19,6 +26,22 @@ class LegacyPage(ttk.Frame):
         self.search = tk.StringVar()
         self.kind = tk.StringVar(value="All kinds")
         self.hide, self.show_unlisted = tk.BooleanVar(), tk.BooleanVar()
+        self.targets, self.reasons = {}, {}         # text tag -> where its link goes, and why it is an estimate
+        self._build_filters()
+        self.split = ttk.Panedwindow(self, orient="horizontal")
+        self.split.pack(fill="both", expand=True)
+        left, self.right = ttk.Frame(self.split, width=1), ttk.Frame(self.split, width=1)
+        # Split by the available width, not the tree's requested column widths.
+        left.grid_propagate(False)
+        self.right.pack_propagate(False)
+        self.split.add(left, weight=55)
+        self.split.add(self.right, weight=45)
+        self._build_tree(left)
+        self._build_details()
+        for var in (self.search, self.kind, self.hide, self.show_unlisted, self.character):
+            var.trace_add("write", self.redraw)
+
+    def _build_filters(self):
         self.score = ttk.Label(self, foreground=theme.GOLD, font=theme.font(2, True))
         self.score.pack(fill="x")
         self.info = ttk.Label(self, foreground=theme.DIM, font=theme.font(-1))
@@ -36,14 +59,8 @@ class LegacyPage(ttk.Frame):
         self.pick_kind(filters)
         self.find = ttk.Entry(filters, textvariable=self.search, width=8)
         self.find.pack(side="left", padx=6, fill="x", expand=True)
-        self.split = ttk.Panedwindow(self, orient="horizontal")
-        self.split.pack(fill="both", expand=True)
-        left, self.right = ttk.Frame(self.split, width=1), ttk.Frame(self.split, width=1)
-        # Split by the available width, not the tree's requested column widths.
-        left.grid_propagate(False)
-        self.right.pack_propagate(False)
-        self.split.add(left, weight=55)
-        self.split.add(self.right, weight=45)
+
+    def _build_tree(self, left):
         left.rowconfigure(0, weight=1)
         left.columnconfigure(0, weight=1)
         tree = self.tree = ttk.Treeview(left, columns=("points", "progress", "status"),
@@ -67,6 +84,8 @@ class LegacyPage(ttk.Frame):
         tree.tag_configure("stripe", background=theme.STRIPE)
         tree.bind("<<TreeviewSelect>>", self.pick)
         tree.bind("<Return>", self.toggle_group)
+
+    def _build_details(self):
         self.quick = ttk.Button(self.right, command=self.toggle_quick)
         self.quick.pack(fill="x")
         self.box = ttk.Frame(self.right)
@@ -92,12 +111,8 @@ class LegacyPage(ttk.Frame):
         self.detail.bind("<Shift-Tab>", lambda e: self.step(-1))
         self.detail.tag_configure("picked", background=theme.SELECT)
         self.tip = widgets.Tooltip(self.winfo_toplevel())
-        self.reasons = {}
         self.detail.tag_bind("estimate", "<Enter>", self.explain)
         self.detail.tag_bind("estimate", "<Leave>", lambda e: self.tip.hide())
-        self.targets = {}
-        for var in (self.search, self.kind, self.hide, self.show_unlisted, self.character):
-            var.trace_add("write", self.redraw)
 
     def pick_kind(self, filters):
         self.kind_box = ttk.Combobox(filters, textvariable=self.kind, state="readonly", width=23,
@@ -161,7 +176,7 @@ class LegacyPage(ttk.Frame):
         self.picks = legacy.quickest(rows)
 
         def value(r):
-            return {"#0": r.name.casefold(), "points": r.points, "progress": r.fraction}[self.sort]
+            return {"#0": in_order(r.name), "points": r.points, "progress": r.fraction}[self.sort]
         visible = []
         for group in legacy.GROUPS:
             items = [r for r in rows if r.group == group]
@@ -242,6 +257,23 @@ class LegacyPage(ttk.Frame):
                 self.tip.show(event, self.reasons[tag])
                 break
 
+    def put(self, message, style=""):
+        self.detail.insert("end", message, (style,) if style else ())
+
+    def link(self, label, target):
+        tag = f"target{len(self.targets)}"
+        self.targets[tag] = target
+        self.detail.insert("end", label, ("link", tag))
+
+    def evidence(self, label, reason):
+        """Where a figure comes from. An estimate says why while the mouse is over it."""
+        if reason:
+            tag = f"why{len(self.reasons)}"
+            self.reasons[tag] = reason
+            self.detail.insert("end", label + "\n", ("dim", "estimate", tag))
+        else:
+            self.put(label + "\n", "done" if label.strip().startswith("Recorded") else "dim")
+
     def render(self, show_detail=False):
         text = self.detail
         self.targets.clear()
@@ -249,102 +281,102 @@ class LegacyPage(ttk.Frame):
         self.reasons.clear()
         text.configure(state="normal", cursor="arrow")
         text.delete("1.0", "end")
-
-        def put(message, style=""):
-            text.insert("end", message, (style,) if style else ())
-
-        def evidence(label, reason):
-            if reason:
-                tag = f"why{len(self.reasons)}"
-                self.reasons[tag] = reason
-                text.insert("end", label + "\n", ("dim", "estimate", tag))
-            else:
-                put(label + "\n", "done" if label.strip().startswith("Recorded") else "dim")
-
-        def link(label, target):
-            tag = f"target{len(self.targets)}"
-            self.targets[tag] = target
-            text.insert("end", label, ("link", tag))
-
         self.quick.configure(text=("▾  " if self.expanded else "▸  ") + "Quickest points next")
-        who = self.character.get()
-        if who != "All characters":
-            put(f"{who} · Legacy allocation\n", "head")
-            for line in legacy.allocation(self.state, who):
-                put(line + "\n")
-            put("Includes probable contributions and area sightings. Totals are account-wide.\n\n", "dim")
+        if self.character.get() != "All characters":
+            self._show_allocation(self.character.get())
         if self.expanded:
-            put("Closest to done first, then most points.\n", "dim")
-            for r in self.picks:
-                put(f"+{r.points}   ", "head")
-                link(r.name, ("pick", str(r.id)))
-                put(f"   {r.left}" + ("  ·  " + r.best if r.best else "") + "\n", "dim")
-            if not self.picks:
-                put("No open challenges with both points and complete progress data.\n", "dim")
-            put("\n")
+            self._show_quickest()
         text.mark_set("detail_start", "end-1c")
         text.mark_gravity("detail_start", "left")
         row = self.rows.get(self.selected)
         if row:
-            put(row.name + "\n", "title")
-            put(f"{row.points or '—'} points   ·   {row.status}   ·   {row.progress}", "head")
-            if row.date:
-                put("   ·   " + row.date, "done")
-            put(f"\n{row.group}  ·  #{row.id}\n", "dim")
-            if row.description:
-                put("\n" + row.description + "\n")
-            if row.candidate and not row.done:
-                put("\nBest placed   ", "head")
-                link(row.best, ("character", row.candidate))
-                put("\n")
-            targets = [(label if target[0] != "plan" else "Profession plan", target)
-                       for label, target in row.links if target[0] not in ("zone", "character")]
-            if targets:
-                put("\nWhere to go\n", "head")
-                for i, (label, target) in enumerate(targets):
-                    if i:
-                        put("   \u00b7   ", "dim")
-                    link(label, target)
-                put("\n")
-            put("\nCriteria\n", "head")
-            for c in row.criteria:
-                done = c.get("done")
-                label = "Done" if done is True else "Left" if done is False else "Unknown"
-                put(label + "    ", "done" if done is True else "dim")
-                put(legacy.string(c.get("text")) or f"Criterion {c['index']}")
-                put("  " + legacy.quantity(c) + "\n", "dim")
-                if c.get("quantity") != 0 or done or c.get("evidence") != "unknown":
-                    evidence("      " + c.get("evidence", "unknown"), c.get("guess"))
-            if not row.criteria or row.total > len(row.criteria):
-                if not row.criteria and row.done:
-                    put("Completed · ", "done")
-                    evidence(row.evidence, row.guess)
-                else:
-                    put("No further criteria recorded.\n", "dim")
-            if row.group == "Exploration" and row.places:
-                put("\nExplore by zone\n", "head")
-                put("Area sightings are per character. Only the game awards account credit.\n", "dim")
-            elif row.places:
-                put("\nLocations  ·  open outdoor map\n", "head")
-            previous = None
-            for p in row.places:
-                zone = outdoor.ZONES.get(p["zone"], (None,))[0]
-                if previous != zone and zone:
-                    put("\n")
-                    link(zone, ("zone", zone))
-                    put("\n")
-                previous = zone
-                label = p.get("name") or legacy.destination(p) or f"Criterion {p['id']}"
-                put(label)
-                if "x" in p and "y" in p:
-                    put("  %.1f, %.1f" % (100*p["x"], 100*p["y"]), "dim")
-                if p["kind"] == "explore":
-                    seen = [legacy.shown_name(self.state, name) for name, ids in legacy.table(self.state.get("explored")).items()
-                            if isinstance(name, str) and legacy.table(ids).get(p["id"]) is True]
-                    if seen:
-                        put("   Seen by " + ", ".join(sorted(seen)), "done")
-                put("\n")
+            self._show_challenge(row)
+            self._show_criteria(row)
+            self._show_places(row)
         else:
-            put("No matches. Change the search or filters.", "dim")
+            self.put("No matches. Change the search or filters.", "dim")
         text.configure(state="disabled")
         text.yview("detail_start" if show_detail else "1.0")
+
+    def _show_allocation(self, who):
+        self.put(f"{who} · Legacy allocation\n", "head")
+        for line in legacy.allocation(self.state, who):
+            self.put(line + "\n")
+        self.put("Includes probable contributions and area sightings. Totals are account-wide.\n\n", "dim")
+
+    def _show_quickest(self):
+        self.put("Closest to done first, then most points.\n", "dim")
+        for r in self.picks:
+            self.put(f"+{r.points}   ", "head")
+            self.link(r.name, ("pick", str(r.id)))
+            self.put(f"   {r.left}" + ("  ·  " + r.best if r.best else "") + "\n", "dim")
+        if not self.picks:
+            self.put("No open challenges with both points and complete progress data.\n", "dim")
+        self.put("\n")
+
+    def _show_challenge(self, row):
+        """Its name, points and state, who is best placed, and the pages it leads to."""
+        self.put(row.name + "\n", "title")
+        self.put(f"{plural(row.points, 'point') if row.points else '— points'}   ·   {row.status}   ·   {row.progress}", "head")
+        if row.date:
+            self.put("   ·   " + row.date, "done")
+        self.put(f"\n{row.group}  ·  #{row.id}\n", "dim")
+        if row.description:
+            self.put("\n" + row.description + "\n")
+        if row.candidate and not row.done:
+            self.put("\nBest placed   ", "head")
+            self.link(row.best, ("character", row.candidate))
+            self.put("\n")
+        targets = [(label if target[0] != "plan" else "Profession plan", target)
+                   for label, target in row.links if target[0] not in ("zone", "character")]
+        if targets:
+            self.put("\nWhere to go\n", "head")
+            for i, (label, target) in enumerate(targets):
+                if i:
+                    self.put("   \u00b7   ", "dim")
+                self.link(label, target)
+            self.put("\n")
+
+    def _show_criteria(self, row):
+        self.put("\nCriteria\n", "head")
+        for c in row.criteria:
+            done = c.get("done")
+            label = "Done" if done is True else "Left" if done is False else "Unknown"
+            self.put(label + "    ", "done" if done is True else "dim")
+            self.put(legacy.string(c.get("text")) or f"Criterion {c['index']}")
+            self.put("  " + legacy.quantity(c) + "\n", "dim")
+            if c.get("quantity") != 0 or done or c.get("evidence") != "unknown":
+                self.evidence("      " + c.get("evidence", "unknown"), c.get("guess"))
+        if not row.criteria and row.done:
+            self.put("Completed · ", "done")
+            self.evidence(row.evidence, row.guess)
+        elif not row.criteria or row.total > len(row.criteria):
+            self.put("No further criteria recorded.\n", "dim")
+
+    def _show_places(self, row):
+        if row.group == "Exploration" and row.places:
+            self.put("\nExplore by zone\n", "head")
+            self.put("Area sightings are per character. Only the game awards account credit.\n", "dim")
+        elif row.places:
+            self.put("\nLocations  ·  open outdoor map\n", "head")
+        previous = None
+        for p in row.places:
+            zone = outdoor.ZONES.get(p["zone"], (None,))[0]
+            if previous != zone and zone:
+                self.put("\n")
+                self.link(zone, ("zone", zone))
+                self.put("\n")
+            previous = zone
+            self.put(p.get("name") or legacy.destination(p) or f"Criterion {p['id']}")
+            if "x" in p and "y" in p:
+                self.put("  %.1f, %.1f" % (100*p["x"], 100*p["y"]), "dim")
+            seen = self._seen_by(p) if p["kind"] == "explore" else ()
+            if seen:
+                self.put("   Seen by " + ", ".join(seen), "done")
+            self.put("\n")
+
+    def _seen_by(self, place):
+        """The characters who have set foot there."""
+        return sorted(legacy.shown_name(self.state, name)
+                      for name, ids in legacy.table(self.state.get("explored")).items()
+                      if isinstance(name, str) and legacy.table(ids).get(place["id"]) is True)

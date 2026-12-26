@@ -6,6 +6,7 @@ from unittest.mock import patch
 import gearplan
 from forever_altstatus.quests import routes
 import stopjourneys
+from gearstate import GearState
 
 
 def catalogue():
@@ -91,8 +92,8 @@ class PlanningCatalogue(unittest.TestCase):
         app = SimpleNamespace(zones_tab=zones_tab, by_name={"Ada": row, "Bram": row},
                               prof_rows={"Ada": {"Fishing": (225, 225)}}, factions={}, reps={},
                               quest_progress={}, quest_logs={}, loaded={}, items=[],
-                              gear_tab=SimpleNamespace(planner={
-                                  "obj": SimpleNamespace(db=None, completed={"Ada": set(), "Bram": set()})}))
+                              gear_tab=SimpleNamespace(planner=GearState(
+                                  SimpleNamespace(db=None, completed={"Ada": set(), "Bram": set()}))))
         tab = DungeonQuests(SimpleNamespace(app=app, book=SimpleNamespace(the_journal=lambda: None),
                                             index=SimpleNamespace(faction_of=lambda _: "A", can_enter=lambda *_: True)))
         tab.item_name = str

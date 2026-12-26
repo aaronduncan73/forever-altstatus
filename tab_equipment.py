@@ -24,17 +24,10 @@ import weblinks
 import gearplan
 import armory
 import wowhead
-try:
-    from PIL import ImageTk
-except ImportError:
-    ImageTk = None
-
-try:
-    from PIL import Image
-except ImportError:
-    Image = None
+from pictures import Image, ImageTk, item_icon
 from gearcompare import GearComparison
 from gearresults import GearResults
+from gearstate import GearState
 
 
 class EquipmentTab(GearComparison, GearResults):
@@ -231,7 +224,7 @@ class EquipmentTab(GearComparison, GearResults):
                      "your AtlasLoot addon and the quest data. Stat weights and class proficiencies "
                      "are vanilla rules of thumb (see gearplan.py), not data.")
 
-        self.planner = {"obj": None, "results": {}, "sale": {}}      # results[(who, role)] = (rows, places)
+        self.planner = GearState()
 
     def _build_comparison(self):
         # ---- item details for an upgrade row: hover for a tooltip, double-click
@@ -292,8 +285,6 @@ class EquipmentTab(GearComparison, GearResults):
         self.upgrade_button.configure(command=self.press_find)
 
         self.app.snapshot.on_reset(self.reset_planner)
-        self.app.snapshot.register_cache(self.planner["results"])
-        self.app.snapshot.register_cache(self.planner["sale"])
         self.app.snapshot.register_cache(self.tried)
 
     def _build_publish(self):
@@ -400,21 +391,9 @@ class EquipmentTab(GearComparison, GearResults):
         self.equip_split.sashpos(0, max(360, min(self.fitted.natural or self.doll.winfo_reqwidth(), total - room)))
 
     def icon_for(self, item_id):
-        if ImageTk is None:
-            return None
-        if item_id in self.photos:
-            return self.photos[item_id]
-        path = wowhead.icon_file(item_id, self.art["cache"])
-        photo = None
-        if path:
-            try:
-                photo = ImageTk.PhotoImage(
-                    Image.open(path).resize((30, 30), Image.LANCZOS))
-            except Exception:
-                errlog.note()
-                photo = None
-        self.photos[item_id] = photo
-        return photo
+        if item_id not in self.photos:
+            self.photos[item_id] = item_icon(item_id, self.art["cache"], 30)
+        return self.photos[item_id]
 
     def slot_tile(self, parent, slot_id, item, anchor):
         """One equipment slot: the icon (or a bordered box) plus the slot's
@@ -774,10 +753,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.portraits["tried"].clear()
         self.portraits["failed"].clear()
         self.portraits["photo"].clear()
-        self.planner.update(obj=None, catalog=None)
-        self.planner.pop("drops", None)
-        self.planner.pop("nearby", None)
-        self.planner.pop("rank_hints", None)
+        self.planner.forget()
 
     def _draw_portrait(self, picture, name, row):
         if picture:

@@ -6,6 +6,7 @@ import altdata
 from forever_altstatus import savings, todo
 from forever_altstatus.market import watch
 from forever_altstatus.savings import Goal
+from forever_altstatus.wording import plural
 import heldgear
 
 SETTING = "savings"
@@ -66,7 +67,7 @@ class SavingUp:
                 parts.append(("  ·  with everyone's gold %s" % altdata.coin(together), "gain" if together >= goal.price else "dim"))
             days = savings.days_left(goal.price - own, per_day)
             if days:
-                parts.append(("\nAbout %d day%s at %s a day" % (days, "" if days == 1 else "s", altdata.coin(round(per_day))), "dim"))
+                parts.append(("\nAbout %s at %s a day" % (plural(days, "day"), altdata.coin(round(per_day))), "dim"))
         parts += [("\n", ""), ("Change it", "link", ("call", partial(self.ask, who, goal))), ("   ·   ", "dim"),
                   ("Remove it", "link", ("call", partial(self.remove, goal))), ("\n", "")]
 

@@ -14,15 +14,7 @@ import ownfiles
 from forever_altstatus.maps.request import FloorRequest, Frame
 from forever_ui.canvaskeys import CanvasKeys
 
-try:
-    from PIL import ImageTk
-except ImportError:
-    ImageTk = None
-
-try:
-    from PIL import Image
-except ImportError:
-    Image = None
+from pictures import Image, ImageTk
 
 
 def boss_keys(canvas, tooltip):

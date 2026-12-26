@@ -96,7 +96,13 @@ class RichLinks:
             if text.strip() == "Map" and "link" in tags:
                 tags += (NOT_COPIED,)
                 text = self.map_picture(text, tags)
-            widget.insert("end", text, tags)
+            words = text.strip()
+            if "link" in tags and NOT_COPIED not in tags and words not in ("", text):       # the line under a link stops at its words
+                before, after = text.split(words, 1)
+                plain = tuple(t for t in tags if t != "link" and t not in self.targets)
+                widget.insert("end", before, plain, words, tags, after, plain)
+            else:
+                widget.insert("end", text, tags)
         self.hang()
         widget.configure(state="disabled")
 

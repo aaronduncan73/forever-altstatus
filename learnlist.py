@@ -1,6 +1,7 @@
 """The other half of the recipe list on Professions: what a character could learn now, where and for how much."""
 from forever_altstatus.facts import DIFFICULTY
 from forever_altstatus.professions import learnable
+from forever_altstatus.wording import plural
 import skillup
 import theme
 from altdata import coin
@@ -54,7 +55,7 @@ class LearnList:
     def show(self, who, prof, rank):
         """-> the words above the list."""
         count, missing = self.fill(who, prof)
-        bits = ["%s - %s %d/%d" % (who, prof, *rank), "%d recipe%s to learn at this skill" % (count, "" if count == 1 else "s")]
+        bits = ["%s - %s %d/%d" % (who, prof, *rank), "%s to learn at this skill" % plural(count, "recipe")]
         if missing:
             bits.append("%d left out: no source is known" % missing)
         return "   ·   ".join(bits)

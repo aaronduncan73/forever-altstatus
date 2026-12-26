@@ -58,71 +58,97 @@ class Row(NamedTuple):
     gaps: tuple
 
 
+def earlier(name, live):
+    return name if live else name + " · saved data from an earlier install"
+
+
+class Features:
+    """What each feature can work from: the addons that are there, and what they have saved."""
+
+    def __init__(self, addons, data, people, training, required):
+        self.data, self.people, self.training, self.required = data, people, training, required
+        self.has = lambda name: installed(addons, name)
+        self.companion = self.has("ForeverAltStatus")
+        self.ask_companion = "" if self.companion else "companion"
+        self.rows = []
+
+    def add(self, title, available, source, hint="", action="", missing=None, partial=False):
+        gaps = tuple(sorted((row.get("account", ""), name)
+                            for name, row in self.people.items() if missing and missing(name, row)))
+        state = "Partial" if available and (partial or gaps) else "Ready" if available else "Missing"
+        self.rows.append(Row(title, state, source, hint if state != "Ready" else "",
+                             action if state != "Ready" else "", gaps))
+
+    def characters(self):
+        state = self.required["state"]
+        current = state == "installed"
+        source = {"partial": "Altoholic · missing modules",
+                  "missing": earlier("Altoholic", False)}.get(state, "Altoholic")
+        self.add("Characters and gear", bool(self.people), source if self.people else "Altoholic",
+                 "Log out with DataStore Inventory enabled." if current else "Check Altoholic modules.",
+                 "" if current else "Altoholic",
+                 lambda n, r: not self.data["equipment"].get(n, {}).get("slots"), not current)
+
+    def quests(self):
+        origin = "QuestieDB" if self.has("QuestieDB") else "Bundled quest data"
+        atlas, journal = self.has("AtlasLootClassic"), self.has("ForeverDungeonJournal")
+        completed = self.data.get("completed", {})
+        self.add("What next", True, origin, "Record quest history and log out.", self.ask_companion,
+                 lambda n, r: n not in completed)
+        self.add("Upgrades", True, origin + (" + AtlasLoot" if atlas else " · quest rewards only"),
+                 "Add AtlasLoot for drops.", "AtlasLootClassic", partial=not atlas)
+        drops = " + ".join(x for x in ("Journal" if journal else "", "AtlasLoot" if atlas else "") if x)
+        self.add("Dungeon loot", bool(drops), drops or "Needs Dungeon Journal or AtlasLoot",
+                 "Install Dungeon Journal or AtlasLoot.", "ForeverDungeonJournal")
+        self.add("Gear sets", bool(gearsets.catalogue()), "Bundled data", "Restore the bundled set catalogue.")
+
+    def lessons(self):
+        training = self.training
+        self.add("Train now", bool(training), "What's Training" if training.get("installed") else "Bundled lessons",
+                 "Open the class spellbook with DataStore Spells and log out." if training else "Restore lesson data.",
+                 "Altoholic" if training and not self.has("DataStore_Spells") else "",
+                 lambda n, r: not r.get("known_spells"))
+
+    def belongings(self):
+        data = self.data
+        banks = sorted({r.get("source") for r in data.get("items", ()) if r.get("where") == "bank" and r.get("source")})
+        self.add("Bank", bool(self.people), " + ".join(banks) or "Altoholic / Baganator", "Open the bank and log out.",
+                 missing=lambda n, r: data.get("bags", {}).get(n, {}).get("bank_slots") is None)
+        self.add("Professions", any(data.get("prof_rows", {}).values()),
+                 "Companion / saved profession ranks" if self.companion else "Saved profession ranks",
+                 "Open each profession and log out.", self.ask_companion,
+                 lambda n, r: not data.get("prof_rows", {}).get(n) or not data.get("recipes", {}).get(n))
+        auction = self.has("Auctionator")
+        prices = any(r.get("m") is not None for r in data.get("market", {}).values())
+        self.add("Market prices", prices, earlier("Auctionator", auction) if prices else "Needs an Auctionator scan",
+                 "Run a full scan and log out." if auction else "Install Auctionator and scan.",
+                 "" if auction else "Auctionator", partial=not auction)
+
+    def history(self):
+        data = self.data
+        legacy = data.get("legacies") or {}
+        recorded = bool(data.get("legacy") or any(legacy.values()))
+        self.add("Legacy", recorded, earlier("Companion", self.companion) if recorded else "Needs companion data",
+                 "Open Legacy and log out.", self.ask_companion,
+                 lambda n, r: bool(legacy) and not legacy.get(r.get("account")), not self.companion)
+        saved, bundled = data.get("gathering"), bool(gathering.bundled()[0])
+        self.add("Gathering", bool(bundled or saved),
+                 " + ".join(x for x in ("Bundled nodes" if bundled else "", "VoidGather" if saved else "") if x)
+                 or "No nodes", "Restore bundled nodes or gather with VoidGather.")
+        sources = {key for counts in data.get("completion_sources", {}).values() for key in counts}
+        live = (self.companion and "Companion" in sources) or ("Questie" in sources and self.has("Questie"))
+        completed = data.get("completed", {})
+        self.add("Completed quests", bool(sources), earlier(" + ".join(sorted(sources)), live) if sources
+                 else "Needs companion or Questie history", "Log in with the companion and /reload.",
+                 self.ask_companion, lambda n, r: n not in completed, not live)
+
+
 def rows(addons, data, people, training, required):
     """Return one row per feature. A retained snapshot can still be useful."""
-    result = []
-    current = required["state"] == "installed"
-    character_source = {"partial": "Altoholic · missing modules",
-                        "missing": "Altoholic · saved data from an earlier install"}.get(
-                            required["state"], "Altoholic")
-    atlas = installed(addons, "AtlasLootClassic")
-    quests = installed(addons, "QuestieDB")
-    origin = "QuestieDB" if quests else "Bundled quest data"
-    journal = installed(addons, "ForeverDungeonJournal")
-    fas = installed(addons, "ForeverAltStatus")
-
-    def add(title, available, source, hint="", action="", missing=None, partial=False):
-        gaps = tuple(sorted((row.get("account", ""), name)
-                            for name, row in people.items() if missing and missing(name, row)))
-        state = "Partial" if available and (partial or gaps) else "Ready" if available else "Missing"
-        result.append(Row(title, state, source, hint if state != "Ready" else "",
-                          action if state != "Ready" else "", gaps))
-
-    def earlier(name, live):
-        return name if live else name + " · saved data from an earlier install"
-
-    add("Characters and gear", bool(people), character_source if people else "Altoholic",
-        "Log out with DataStore Inventory enabled." if current else "Check Altoholic modules.",
-        "" if current else "Altoholic", lambda n, r: not data["equipment"].get(n, {}).get("slots"), not current)
-    completed = data.get("completed", {})
-    add("What next", True, origin, "Record quest history and log out.", "" if fas else "companion",
-        lambda n, r: n not in completed)
-    drops = "Journal + AtlasLoot" if journal and atlas else "AtlasLoot" if atlas else "Journal"
-    add("Upgrades", True, origin + (" + AtlasLoot" if atlas else " · quest rewards only"),
-        "Add AtlasLoot for drops.", "AtlasLootClassic", partial=not atlas)
-    add("Dungeon loot", atlas or journal, drops if atlas or journal else "Needs Dungeon Journal or AtlasLoot",
-        "Install Dungeon Journal or AtlasLoot.", "ForeverDungeonJournal")
-    add("Gear sets", bool(gearsets.catalogue()), "Bundled data", "Restore the bundled set catalogue.")
-    add("Train now", bool(training), "What's Training" if training.get("installed") else "Bundled lessons",
-        "Open the class spellbook with DataStore Spells and log out." if training else "Restore lesson data.",
-        "Altoholic" if training and not installed(addons, "DataStore_Spells") else "",
-        lambda n, r: not r.get("known_spells"))
-    bank_sources = sorted({r.get("source") for r in data.get("items", ())
-                           if r.get("where") == "bank" and r.get("source")})
-    add("Bank", bool(people), " + ".join(bank_sources) or "Altoholic / Baganator", "Open the bank and log out.", "",
-        lambda n, r: data.get("bags", {}).get(n, {}).get("bank_slots") is None)
-    add("Professions", any(data.get("prof_rows", {}).values()), "Companion / saved profession ranks"
-        if fas else "Saved profession ranks",
-        "Open each profession and log out.", "" if fas else "companion",
-        lambda n, r: not data.get("prof_rows", {}).get(n) or not data.get("recipes", {}).get(n))
-    auction = installed(addons, "Auctionator")
-    prices = any(r.get("m") is not None for r in data.get("market", {}).values())
-    add("Market prices", prices, earlier("Auctionator", auction) if prices else "Needs an Auctionator scan",
-        "Run a full scan and log out." if auction else "Install Auctionator and scan.",
-        "" if auction else "Auctionator", partial=not auction)
-    legacy = data.get("legacies") or {}
-    add("Legacy", bool(data.get("legacy") or any(legacy.values())),
-        earlier("Companion", fas) if data.get("legacy") or any(legacy.values()) else "Needs companion data",
-        "Open Legacy and log out.", "" if fas else "companion",
-        lambda n, r: bool(legacy) and not legacy.get(r.get("account")), not fas)
-    saved = data.get("gathering")
-    bundled = bool(gathering.bundled()[0])
-    add("Gathering", bool(bundled or saved),
-        " + ".join(x for x in ("Bundled nodes" if bundled else "", "VoidGather" if saved else "") if x)
-        or "No nodes", "Restore bundled nodes or gather with VoidGather.")
-    sources = {key for counts in data.get("completion_sources", {}).values() for key in counts}
-    live = (fas and "Companion" in sources) or ("Questie" in sources and installed(addons, "Questie"))
-    add("Completed quests", bool(sources), earlier(" + ".join(sorted(sources)), live) if sources
-        else "Needs companion or Questie history", "Log in with the companion and /reload.",
-        "" if fas else "companion", lambda n, r: n not in completed, not live)
-    return result
+    features = Features(addons, data, people, training, required)
+    features.characters()
+    features.quests()
+    features.lessons()
+    features.belongings()
+    features.history()
+    return features.rows

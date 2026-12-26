@@ -3,6 +3,7 @@ from functools import partial
 
 import errlog
 import travel
+from forever_altstatus.wording import plural
 
 SOON = 3                        # levels: quests this far above them are worth travelling to
 OTHERS = 6                      # further points to name
@@ -82,5 +83,5 @@ class FlightGaps:
                   ("Map", "link", ("call", partial(self.app.zones_tab.open_outdoor, zone=place["zone"], who=who, stop=spot))),
                   ("   %s" % (travel.minutes(max(60, seconds)) if seconds is not None else "no way there is known"), "dim")]
         if quests:
-            parts.append(("  ·  %d quest%s, %s XP" % (len(quests["quests"]), "" if len(quests["quests"]) == 1 else "s", format(quests["xp"], ",")), "gain"))
+            parts.append(("  ·  %s, %s XP" % (plural(len(quests["quests"]), "quest"), format(quests["xp"], ",")), "gain"))
         parts.append(("\n", ""))

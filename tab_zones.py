@@ -20,6 +20,7 @@ from maprules import MapRules
 import zonestory
 from zonemaps import ZoneMaps
 from forever_altstatus.quests import experience
+from forever_altstatus.wording import plural
 
 
 class ZonesTab(ZoneMaps, MapRules):
@@ -214,8 +215,8 @@ class ZonesTab(ZoneMaps, MapRules):
         self.zone_quests.tree.bind("<Double-1>", self.zone_quest_open)
         self.zone_quests.tree.bind("<Return>", self.zone_quest_open)
         for above in range(9):
-            self.above_menu.add_radiobutton(label=("Their own level" if not above else "%d level%s above" % (
-                above, "" if above == 1 else "s")), variable=self.above_var, value=above, command=self.show_zones)
+            self.above_menu.add_radiobutton(label=("Their own level" if not above else "%s above" % (
+                plural(above, "level"))), variable=self.above_var, value=above, command=self.show_zones)
 
         self.app.snapshot.on_reset(self.reset_zones)
         self.app.snapshot.register_cache(self.zone_state["cache"])
@@ -273,15 +274,15 @@ class ZonesTab(ZoneMaps, MapRules):
         if not row:
             return None
         if self.zone_state["obj"] is None:
-            if not compute or self.app.gear_tab.planner["obj"] is None:
+            if not compute or self.app.gear_tab.planner.obj is None:
                 return None
             try:
-                self.zone_state["obj"] = gearplan.ZoneXP(self.app.sv_dir, db=self.app.gear_tab.planner["obj"].db,
-                                                    zones=self.app.gear_tab.planner["obj"].zones, notes=self.app.panel.quest_book)
+                self.zone_state["obj"] = gearplan.ZoneXP(self.app.sv_dir, db=self.app.gear_tab.planner.obj.db,
+                                                    zones=self.app.gear_tab.planner.obj.zones, notes=self.app.panel.quest_book)
             except Exception:
                 errlog.note()
                 return None
-        plan = self.app.gear_tab.planner["obj"]
+        plan = self.app.gear_tab.planner.obj
         done = plan.completed.get(who, set()) if plan else set()
         key = (who, row["level"], row.get("xp") or 0, above, len(done))
         if key not in self.zone_state["cache"]:
@@ -298,7 +299,7 @@ class ZonesTab(ZoneMaps, MapRules):
     def show_hearth(self, who, row):
         import hearth
         zx = self.zone_state["obj"]
-        plan = self.app.gear_tab.planner["obj"]
+        plan = self.app.gear_tab.planner.obj
 
         def display(result):
             self.hearth_map.pack_forget()
@@ -350,7 +351,7 @@ class ZonesTab(ZoneMaps, MapRules):
         """Upgrades from outdoor quests for `who`, per zone: ({zone: {"slots":
         {slot: best gain}, "quests": {questID: [(item, gain)]}}}, note)."""
         row = self.app.by_name.get(who)
-        results = self.app.gear_tab.planner["results"]
+        results = self.app.gear_tab.planner.results
         key = (who, self.app.gear_tab.role_for(who, row["class"]), self.app.gear_tab.levels_ahead())
         if key not in results:
             key = next((k for k in results if k[0] == who), None)
@@ -426,7 +427,7 @@ class ZonesTab(ZoneMaps, MapRules):
         if not row:
             self.zone_note.configure(text="")
             return
-        if self.app.gear_tab.planner["obj"] is None or self.zone_state["obj"] is None:
+        if self.app.gear_tab.planner.obj is None or self.zone_state["obj"] is None:
             self.load_zone_data(who)
             return
         above = self.zone_above()
@@ -511,8 +512,8 @@ class ZonesTab(ZoneMaps, MapRules):
 
     def easy_words(self):
         count = self.easy_hidden
-        return "" if not count else "%d zone%s far below them %s hidden (More > Show easy zones). " % (
-            count, "" if count == 1 else "s", "is" if count == 1 else "are")
+        return "" if not count else "%s far below them %s hidden (More > Show easy zones). " % (
+            plural(count, "zone"), "is" if count == 1 else "are")
 
     def show_easy(self):
         self.app.settings["zones_easy"] = self.easy_var.get()
@@ -592,7 +593,7 @@ class ZonesTab(ZoneMaps, MapRules):
             return
         self.zone_state["loading"] = True
         self.zone_note.configure(text="Reading the quest data...")
-        plan, zx = self.app.gear_tab.planner["obj"], self.zone_state["obj"]
+        plan, zx = self.app.gear_tab.planner.obj, self.zone_state["obj"]
         folder, book = self.app.sv_dir, self.app.panel.quest_book
         completed, lockouts = self.app.loaded.get("completed"), self.app.loaded.get("lockouts")
 
@@ -606,8 +607,8 @@ class ZonesTab(ZoneMaps, MapRules):
 
         def done(read, err=None):
             source, reader = read
-            if self.app.gear_tab.planner["obj"] is None:
-                self.app.gear_tab.planner["obj"] = source
+            if self.app.gear_tab.planner.obj is None:
+                self.app.gear_tab.planner.obj = source
             if self.zone_state["obj"] is None:
                 self.zone_state["obj"] = reader
             self.zone_state["loading"] = False
@@ -649,10 +650,10 @@ class ZonesTab(ZoneMaps, MapRules):
 
     def quest_zone_xp(self):
         """The ZoneXP reader (Questie's quest list), made on first use."""
-        if self.zone_state.get("obj") is None and self.app.gear_tab.planner.get("obj") is not None:
+        if self.zone_state.get("obj") is None and self.app.gear_tab.planner.obj is not None:
             try:
-                self.zone_state["obj"] = gearplan.ZoneXP(self.app.sv_dir, db=self.app.gear_tab.planner["obj"].db,
-                                                    zones=self.app.gear_tab.planner["obj"].zones, notes=self.app.panel.quest_book)
+                self.zone_state["obj"] = gearplan.ZoneXP(self.app.sv_dir, db=self.app.gear_tab.planner.obj.db,
+                                                    zones=self.app.gear_tab.planner.obj.zones, notes=self.app.panel.quest_book)
             except Exception:
                 errlog.note()
                 return None

@@ -79,10 +79,10 @@ class SavedFirst(unittest.TestCase):
             ui.notebook.select(gear.equip_frame)
             ui.app.root.update()
             self.wait(ui, lambda: gear.tried and not gear.upgrades.owner)
-            gear.planner["results"].clear()
+            gear.planner.results.clear()
             gear.show_upgrades(who)
             gear.press_find()
-            self.wait(ui, lambda: gear.planner["results"])
+            self.wait(ui, lambda: gear.planner.results)
             self.assertTrue(gear.upgrades.owner)
             self.assertIn("from saved details, still looking for more", gear.upgrade_note.cget("text"))
             gear.fill_equipment()                                 # as when new pictures have come in

@@ -10,6 +10,7 @@ import theme
 from altdata import BAGS_WARN_FREE
 from forever_altstatus import makeroom
 from forever_altstatus.makeroom import BANK, DESTROY, KEEP, SELL, SEND, STACK, Around, Item, Use
+from forever_altstatus.wording import plural
 from questheadway import Progress
 
 TITLES = {DESTROY: "Destroy", SELL: "Sell", SEND: "Send", BANK: "Put in the bank", STACK: "Put together", KEEP: "Keep"}
@@ -186,7 +187,7 @@ class MakeRoom:
             return
         frees, worth = sum(line.frees for line in lines), sum(line.worth for line in lines)
         note = "  ·  ".join(filter(None, (
-            "frees %d slot%s" % (frees, "" if frees == 1 else "s") if frees else "",
+            "frees %s" % plural(frees, "slot") if frees else "",
             "about " + theme.money(worth) if worth >= 1 else "")))
         parts += [("\n" + TITLES[action], "sub"), ("   " + note + "\n" if note else "\n", "dim")]
         for line in lines:

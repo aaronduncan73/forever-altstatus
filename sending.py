@@ -52,7 +52,7 @@ class Sending:
 
     def found(self):
         app, names = self.app, tuple(self.app.who.visible())
-        inputs = app.snapshot.epoch, names, bool(app.gear_tab.planner.get("obj"))
+        inputs = app.snapshot.epoch, names, bool(app.gear_tab.planner.obj)
         if inputs != self.made_from:
             self.made_from, self.parcels = inputs, []
             circles = {frozenset((who, *heldgear.family(app, who))) for who in names}

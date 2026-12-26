@@ -5,6 +5,7 @@ Everything visual comes from here, so restyling the app means changing
 this file, not hunting colours through the window's files.
 """
 import errlog
+from forever_altstatus.wording import money as money
 import macos
 
 APP_NAME = "Forever Alt Status"
@@ -121,17 +122,11 @@ def row_height():
 def set_size(root, size):
     """Change the base text size everywhere, at once."""
     global SIZE
-    import tkinter.font as tkfont
-    from tkinter import TclError, ttk
+    from tkinter import ttk
     SIZE = int(size)
     for (relative, _bold, _italic), f in _FONTS.items():
         f.configure(size=macos.points(max(6, SIZE + relative)))
-    for named in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont",
-                  "TkCaptionFont", "TkSmallCaptionFont", "TkIconFont", "TkTooltipFont"):
-        try:
-            tkfont.nametofont(named).configure(size=macos.points(SIZE))
-        except TclError:
-            pass                              # this system has no such font
+    _name_fonts(size=macos.points(SIZE))
     ttk.Style(root).configure("Treeview", rowheight=row_height())
     draw_map_picture(root)
     draw_ticks(root)
@@ -235,17 +230,6 @@ def class_colour(cls):
     return CLASS.get(cls, TEXT)
 
 
-def money(copper):
-    """'1g 22s 82c', '48s 78c', '5c': no leading zero units."""
-    copper = int(copper or 0)
-    g, s, c = copper // 10000, copper // 100 % 100, copper % 100
-    if g:
-        return "%dg %02ds %02dc" % (g, s, c)
-    if s:
-        return "%ds %02dc" % (s, c)
-    return "%dc" % c
-
-
 def _start(root):
     """Fonts belong to one window. The window opened next, for another account say, makes its own."""
     if _ROOT != [root]:
@@ -253,29 +237,50 @@ def _start(root):
         _ROOT[:] = [root]
 
 
+NAMED_FONTS = ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont",
+               "TkCaptionFont", "TkSmallCaptionFont", "TkIconFont", "TkTooltipFont")
+
+
+def _name_fonts(**options):
+    """Give Tk's own named fonts these options."""
+    import tkinter.font as tkfont
+    from tkinter import TclError
+    for named in NAMED_FONTS:
+        try:
+            tkfont.nametofont(named).configure(**options)
+        except TclError:
+            pass                              # this system has no such font
+
+
 def apply(root, size=None):
     """Put the theme on the whole application. Call once, right after Tk()."""
     global FAMILY, SIZE
+    import tkinter.font as tkfont
+    from tkinter import ttk
     if size in SIZES:
         SIZE = size
-    import tkinter.font as tkfont
-    from tkinter import TclError, ttk
-
     families = set(tkfont.families(root))
-    for name in ("Segoe UI", "Helvetica Neue", "Liberation Sans", "Noto Sans", "DejaVu Sans", "Helvetica"):
-        if name in families:
-            FAMILY = name
-            break
-    for named in ("TkDefaultFont", "TkTextFont", "TkMenuFont", "TkHeadingFont",
-                  "TkCaptionFont", "TkSmallCaptionFont", "TkIconFont", "TkTooltipFont"):
-        try:
-            tkfont.nametofont(named).configure(family=FAMILY, size=macos.points(SIZE))
-        except TclError:
-            pass                              # this system has no such font
+    FAMILY = next((name for name in ("Segoe UI", "Helvetica Neue", "Liberation Sans", "Noto Sans", "DejaVu Sans",
+                                     "Helvetica") if name in families), FAMILY)
+    _name_fonts(family=FAMILY, size=macos.points(SIZE))
     _start(root)
+    style_plain_widgets(root)
+    style = ttk.Style(root)
+    style.theme_use("clam")          # the only built-in theme that takes colours
+    style_base(style)
+    style_buttons(style)
+    draw_map_picture(root)
+    style_fields(style)
+    style_ticks(root, style)
+    style_tabs(style)
+    style_tables(style)
+    style_bars(style)
+    return style
 
+
+def style_plain_widgets(root):
+    """Plain Tk widgets: lists, text areas, menus, canvases, windows."""
     root.configure(bg=BG)
-    # Plain Tk widgets (lists, text areas, menus, canvases, windows).
     for pattern, value in (
             ("*Background", BG), ("*Foreground", TEXT),
             ("*Listbox.background", PANEL), ("*Listbox.foreground", TEXT),
@@ -298,8 +303,9 @@ def apply(root, size=None):
             ("*TCombobox*Listbox.selectForeground", "#ffffff")):
         root.option_add(pattern, value)
 
-    style = ttk.Style(root)
-    style.theme_use("clam")          # the only built-in theme that takes colours
+
+def style_base(style):
+    """What every ttk widget starts from, and the labels."""
     style.configure(".", background=BG, foreground=TEXT, fieldbackground=PANEL,
                     bordercolor=BORDER, darkcolor=BG, lightcolor=BG, troughcolor=BG,
                     selectbackground=SELECT, selectforeground="#ffffff",
@@ -312,9 +318,9 @@ def apply(root, size=None):
     style.configure("Title.TLabel", foreground=GOLD, font=font(4, True))
     style.configure("Panel.TLabel", background=PANEL)
 
-    style_buttons(style)
-    draw_map_picture(root)
 
+def style_fields(style):
+    """Boxes to type in or pick from."""
     for widget in ("TCombobox", "TSpinbox", "TEntry"):
         style.configure(widget, fieldbackground=PANEL, background=HEAD, foreground=TEXT,
                         arrowcolor=GOLD, bordercolor=BORDER, lightcolor=PANEL,
@@ -326,8 +332,9 @@ def apply(root, size=None):
                   bordercolor=[("focus", GOLD), ("hover", HEAD_ACTIVE)],
                   background=[("active", HEAD_ACTIVE)])
 
-    style_ticks(root, style)
 
+def style_tabs(style):
+    """The tabs of a notebook."""
     style.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(8, 6, 8, 0))
     style.configure("TNotebook.Tab", background=HEAD, foreground=DIM, padding=(16, 6),
                     bordercolor=BORDER, lightcolor=HEAD, darkcolor=HEAD, font=font(0, True))
@@ -337,6 +344,9 @@ def apply(root, size=None):
               lightcolor=[("selected", GOLD)],
               expand=[("selected", (0, 2, 0, 0))])
 
+
+def style_tables(style):
+    """Tables and their headings."""
     style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT,
                     rowheight=row_height(), borderwidth=0, relief="flat", font=font())
     style.map("Treeview", background=[("selected", SELECT)],
@@ -348,6 +358,9 @@ def apply(root, size=None):
               foreground=[("active", GOLD)])
     style.layout("Treeview", [("Treeview.treearea", {"sticky": "nswe"})])   # no border
 
+
+def style_bars(style):
+    """Scrollbars, dividers and progress bars."""
     for orient in ("Vertical", "Horizontal"):
         style.configure("%s.TScrollbar" % orient, background=HEAD, troughcolor=BG,
                         bordercolor=BG, lightcolor=HEAD, darkcolor=HEAD, arrowcolor=DIM,
@@ -360,7 +373,6 @@ def apply(root, size=None):
     style.configure("TSeparator", background=BORDER)
     style.configure("Horizontal.TProgressbar", background=GOLD, troughcolor=PANEL,
                     bordercolor=BORDER, lightcolor=GOLD, darkcolor=GOLD)
-    return style
 
 
 def _colorref(colour):

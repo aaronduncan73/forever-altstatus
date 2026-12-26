@@ -5,6 +5,7 @@ from functools import partial
 import altdata
 from forever_altstatus.professions import training
 from forever_altstatus.quests.experience import MAX_LEVEL
+from forever_altstatus.wording import plural
 import trainingcost
 import voidquest
 import whatstraining
@@ -63,7 +64,7 @@ class ComingUp:
         for at, entries in by_level.items():
             cost, _unpriced = whatstraining.total(entries, groups["lessons"], cut)
             everything += cost
-            news[at] += [("\t", ""), ("%d spell%s to train" % (len(entries), "" if len(entries) == 1 else "s"), "",
+            news[at] += [("\t", ""), ("%s to train" % plural(len(entries), "spell"), "",
                                       ("call", partial(self.app.panel.open_training, who))),
                          ("   %s\n" % altdata.coin(cost) if cost else "\n", "dim")]
         return everything
@@ -86,7 +87,7 @@ class ComingUp:
     def gear(self, news, who, level):
         """Better things that wait for a level, from the search the Equipment tab makes. -> whether it was made"""
         gear = self.app.gear_tab
-        rows = gear.planner["results"].get((who, gear.role_for(who, self.app.by_name[who]["class"]), gear.levels_ahead()))
+        rows = gear.planner.results.get((who, gear.role_for(who, self.app.by_name[who]["class"]), gear.levels_ahead()))
         for r in rows[0] if rows else ():
             at = r["info"].get("req") or 0
             mine = [s for s in r["sources"] if s["kind"] in ("held", "quest") or s["kind"] == "crafted" and s.get("known", True)]

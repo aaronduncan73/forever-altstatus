@@ -7,6 +7,7 @@ from altdata import BAGS_WARN_FREE
 from forever_altstatus import todo
 from forever_altstatus.saved.mail import MAIL_WARN_DAYS
 from forever_altstatus.professions.training import NEXT_RANK, next_rank
+from forever_altstatus.wording import plural
 import charread
 import theme
 import voidquest
@@ -49,7 +50,7 @@ def found(name, known, actions, catalogue=None):
     if count:
         yield Alert(todo.SPELLS, "warn", f"{count} to train", f"Spells to train now · {count}",
                     ("call", partial(actions.open_training, name)), count,
-                    "Learn %d new spell%s" % (count, "" if count == 1 else "s"))
+                    "Learn %s" % plural(count, "new spell"))
     soon = [one for one in letters if one["left"] <= MAIL_WARN_DAYS]
     if soon:
         yield mail_alert(name, soon)
@@ -74,7 +75,7 @@ def found(name, known, actions, catalogue=None):
 
 def mail_alert(name, soon):
     first = soon[0]["left"]
-    count = "%d mail item%s" % (len(soon), "" if len(soon) == 1 else "s")
+    count = plural(len(soon), "mail item")
     if first <= 0:
         when, what = "expired?", "Check the mail: %s may already have run out" % count
     else:

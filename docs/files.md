@@ -75,6 +75,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `search.py` | Matching for the search box. |
 | `searchui.py` | The list of search results. |
 | `background.py` | Slow work on a thread of its own, answered on the window's. |
+| `pictures.py` | Pillow, if it is installed, and item icons as pictures. |
 | `artworkui.py` | Downloads of icons and pictures, and what happens when they arrive. |
 | `settingsui.py` | View > Settings, and the caches. |
 | `itemrefresh.py` | Reads old item details from Wowhead again, a few at each start. |
@@ -140,6 +141,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `gearresults.py` | The upgrade list on it. |
 | `gearcompare.py` | Comparing two items on it. |
 | `gearsearch.py` | What the two upgrade searches share. |
+| `gearstate.py` | What the upgrade searches have read and worked out, forgotten together at a refresh. |
 | `gearplan.py` | Finds upgrades, and which quests and zones suit a character. |
 | `gearprefs.py` | Items and slots the player rules out. |
 | `gearsets.py` | Forever's gear sets. |
@@ -308,6 +310,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `quests/sitting.py` | One evening with What next?: its length, and the stops done or skipped. |
 | `quests/parts.py` | Tells quests of one name in a chain apart. |
 | `quests/routes.py` | One What next calculation. |
+| `wording.py` | How money, times and counts are written. |
 | `quests/stories.py` | Which stories a zone holds for one character, and why its quests fit. |
 | `saved/apart.py` | Finds whose record can't be read, and reads everyone else's. |
 | `saved/cbor.py` | The one CBOR reader. |

@@ -134,7 +134,6 @@ class DungeonTab:
         self.loot.loot_search.clear()
         self.routes.floor_visits.end()
         self.routes.floor_photos.clear()
-        self.app.gear_tab.planner.pop("dungeon_quests", None)
         self.dungeon_state["epoch"] = self.dungeon_state.get("epoch", 0) + 1
         self.book.journal_tried = False
         self.dungeon_state.pop("named", None)

@@ -11,6 +11,7 @@ from detailspanel import DetailsPanel
 import panelpages
 from questcard import QuestCard
 from questjourney import duration
+from gearstate import GearState
 
 
 class QuestVisit(unittest.TestCase):
@@ -44,7 +45,7 @@ class QuestVisit(unittest.TestCase):
                                    by_name={"Ada": dict(level=35, race="Human"), "Bram": dict(level=35)},
                                    quest_logs={"Ada": self.log, "Bram": {6607}}, quest_progress={"Ada": self.progress},
                                    snapshot=SimpleNamespace(epoch=0), tooltip=Mock(), zones_tab=zones, routes=routes,
-                                   layout=SimpleNamespace(main_split=split), gear_tab=SimpleNamespace(planner={}),
+                                   layout=SimpleNamespace(main_split=split), gear_tab=SimpleNamespace(planner=GearState()),
                                    who=SimpleNamespace(char_key=lambda who: who))
         panel = self.panel = DetailsPanel(self.app, notebook)
         panel._build_drawer()
@@ -66,7 +67,7 @@ class QuestVisit(unittest.TestCase):
         db = SimpleNamespace(quest_details=self.record, npc_places=lambda *a, **kw: self.points,
                              item=lambda _: {}, npc=lambda _: {}, item_sources=lambda _: {})
         plan = SimpleNamespace(db=db, zones={15: "Dustwallow Marsh"}, completed={})
-        self.app.gear_tab.planner["obj"] = plan
+        self.app.gear_tab.planner.obj = plan
         self.app.routes.quest_planner = lambda: plan
         zx = SimpleNamespace(db=db, chain_line=lambda *a: [(6609, 1, "lead"), (6607, 1, "")],
                              other_endings=lambda *a: [], info=lambda i: self.record(i), top_zone=lambda i: i,

@@ -15,7 +15,7 @@ class QuestFinds:
 
     def tasks(self, names):
         """[todo.Task] for each of these characters."""
-        inputs = self.app.snapshot.epoch, bool(self.app.gear_tab.planner.get("obj"))
+        inputs = self.app.snapshot.epoch, bool(self.app.gear_tab.planner.obj)
         if inputs != self.made_from:
             self.made_from, self.known = inputs, {}
         out = []

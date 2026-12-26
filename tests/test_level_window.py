@@ -21,7 +21,7 @@ class LevelWindow(unittest.TestCase):
         app = ui.app
         zx = catalogue()
         ui.zones.zone_state["obj"] = zx
-        app.gear_tab.planner["obj"] = SimpleNamespace(completed={"Ada": set()}, zones=zx.zones,
+        app.gear_tab.planner.obj = SimpleNamespace(completed={"Ada": set()}, zones=zx.zones,
                                              instance_zones=set(), db=zx.db, dungeons={})
         app.routes.where_is = lambda _: (1, 10, 20)
         app.routes.quest_journey = lambda *_: None

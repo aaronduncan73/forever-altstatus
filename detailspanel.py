@@ -22,16 +22,7 @@ from tkinter import ttk
 import ownfiles
 import weblinks
 
-import wowhead
-try:
-    from PIL import ImageTk
-except ImportError:
-    ImageTk = None
-
-try:
-    from PIL import Image
-except ImportError:
-    Image = None
+from pictures import ImageTk, item_icon
 from details import RichLinks, plain_text
 from forever_ui.visits import Visits
 from functools import partial
@@ -162,11 +153,11 @@ class DetailsPanel(QuestDetails, TrainerDetails):
     def item_db(self):
         """foreverbuilds' item database, loaded the first time it's wanted
         (None until Find upgrades has downloaded it)."""
-        db = self.app.gear_tab.planner.get("itemdb")
-        if db is None and not self.app.gear_tab.planner.get("itemdb_tried"):
-            self.app.gear_tab.planner["itemdb_tried"] = True
+        db = self.app.gear_tab.planner.itemdb
+        if db is None and not self.app.gear_tab.planner.itemdb_tried:
+            self.app.gear_tab.planner.itemdb_tried = True
             try:
-                db = self.app.gear_tab.planner["itemdb"] = itemstats.ItemDB(ownfiles.HERE)
+                db = self.app.gear_tab.planner.itemdb = itemstats.ItemDB(ownfiles.HERE)
             except (OSError, ValueError):
                 db = None
         return db or None
@@ -181,7 +172,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
             db = self.item_db()
             name = db.name(item_id) if db else None
         if not name:
-            questie = self.app.gear_tab.planner["obj"].db if self.app.gear_tab.planner.get("obj") else None
+            questie = self.app.gear_tab.planner.obj.db if self.app.gear_tab.planner.obj else None
             name = (questie.item(item_id) or {}).get("name") if questie else None
         if name:
             names.setdefault(item_id, name)
@@ -194,7 +185,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
 
     def upgrade_row(self, who, item_id):
         """This character's upgrade row for an item, from the last check."""
-        results = self.app.gear_tab.planner["results"]
+        results = self.app.gear_tab.planner.results
         row = self.app.by_name.get(who) or {}
         key = (who, self.app.gear_tab.role_for(who, row["class"]), self.app.gear_tab.levels_ahead()) if row else None
         keys = ([key] if key in results else []) + [k for k in results if k[0] == who]
@@ -233,26 +224,16 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         cached = (self.app.gear_tab.art["cache"] or {}).get(str(item_id)) or {}
         lines = [self.item_name(item_id)]
         info = (r or {}).get("info")
-        if info is None and self.app.gear_tab.planner.get("itemdb"):
+        if info is None and self.app.gear_tab.planner.itemdb:
             try:
-                info = self.app.gear_tab.planner["itemdb"].info(item_id)
+                info = self.app.gear_tab.planner.itemdb.info(item_id)
             except Exception:
                 errlog.note()
                 info = None
         if len(cached.get("lines") or []) > 1:
             lines += self.tidy_tooltip(cached["lines"][1:])   # Wowhead's own tooltip text
         elif info:
-            kind = " ".join(x for x in (info.get("type"), (r or {}).get("slot")) if x)
-            if kind:
-                lines.append(kind)
-            if info.get("dps"):
-                lines.append("%.1f damage per second%s" % (
-                    info["dps"], ", speed %.2f" % info["speed"] if info.get("speed") else ""))
-            for stat, value in sorted((info.get("stats") or {}).items()):
-                if value and stat != "school":      # shown per school instead
-                    lines.append("+%g %s" % (value, self.app.gear_tab.STAT_NAMES.get(stat, stat)))
-            if info.get("req"):
-                lines.append("Requires level %d" % info["req"])
+            lines += self.app.gear_tab.stat_lines(info, (r or {}).get("slot"))
         else:
             lines.append("(no details cached yet)")
         if r:
@@ -463,17 +444,9 @@ class DetailsPanel(QuestDetails, TrainerDetails):
 
     def big_icon(self, item_id):
         """The item's icon at full size (56px) for the details panel."""
-        if ImageTk is None:
-            return None
         if self.big_photos.get(item_id) is None:
-            path = wowhead.icon_file(item_id, self.app.gear_tab.art["cache"])
-            if path:
-                try:
-                    self.big_photos[item_id] = ImageTk.PhotoImage(
-                        Image.open(path).resize((56, 56), Image.LANCZOS))
-                except Exception:
-                    errlog.note()
-        return self.big_photos.get(item_id)
+            self.big_photos[item_id] = item_icon(item_id, self.app.gear_tab.art["cache"], 56)
+        return self.big_photos[item_id]
 
     def add_item_picture(self, text, item_id, key):
         """Put the item's icon, framed in its quality colour, before the
@@ -528,7 +501,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         if not db or questiedb.bundled(db):          # the bundled data doesn't list vendors
             self.app.say("Install Questie to locate " + name)
             return
-        cache = self.app.gear_tab.planner.setdefault("nearby", {})
+        cache = self.app.gear_tab.planner.nearby
         if "set_npcs" not in cache:
             names = defaultdict(list)
             for key in db.npc_meta:
@@ -750,9 +723,9 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         # The best upgrades already found for this slot, if Find upgrades ran.
         row = self.app.by_name.get(who) or {}
         found_key = (who, self.app.gear_tab.role_for(who, row["class"]), self.app.gear_tab.levels_ahead()) if row else None
-        results = self.app.gear_tab.planner["results"].get(found_key)
+        results = self.app.gear_tab.planner.results.get(found_key)
         if results is None:
-            results = next((v for k, v in self.app.gear_tab.planner["results"].items() if k[0] == who), None)
+            results = next((v for k, v in self.app.gear_tab.planner.results.items() if k[0] == who), None)
         if results is not None:
             better = [r for r in results[0] if r.get("slot_id") == slot_id][:5]
             parts.append(("\nBetter for this slot\n", "sub"))

@@ -8,6 +8,7 @@ import background
 from forever_altstatus import makeroom, todo
 from forever_altstatus.journeys import errands as trips
 from forever_altstatus.professions import training
+from forever_altstatus.wording import plural
 from forever_ui.jobs import Slot
 import travel
 
@@ -86,12 +87,12 @@ class Errands:
         auction = [line for line in lines if line.action == makeroom.SELL and "auction house" in line.why]
         worth = sum(line.worth for line in auction)
         if worth >= SELL_FROM:
-            out.append(Errand("Sell %d item%s at the auction house, about %s" % (
-                len(auction), "" if len(auction) == 1 else "s", money(round(worth))),
+            out.append(Errand("Sell %s at the auction house, about %s" % (
+                plural(len(auction), "item"), money(round(worth))),
                 access.serving("Auctioneer"), partial(room.open, who), "no auctioneer is known"))
         bank = [line for line in lines if line.action == makeroom.BANK]
         if bank:
-            out.append(Errand("Put %d item%s in the bank" % (len(bank), "" if len(bank) == 1 else "s"),
+            out.append(Errand("Put %s in the bank" % plural(len(bank), "item"),
                               access.serving("Banker"), partial(room.open, who), "no banker is known"))
         return out
 
@@ -171,7 +172,7 @@ class Errands:
     def show(self, parts, who, errands, trip, places):
         _found, origin = self.app.routes.nearby(who)
         count = sum(len(done) for _spot, done in trip.stops)
-        parts += [("%d thing%s to do, %s of travel.\n" % (count, "" if count == 1 else "s", travel.minutes(trip.seconds)), ""),
+        parts += [("%s to do, %s of travel.\n" % (plural(count, "thing"), travel.minutes(trip.seconds)), ""),
                   ("Starts from: %s.\n" % origin if origin else "", "directions")]
         town = None
         access = self.app.routes.access_for(who)
@@ -193,5 +194,5 @@ class Errands:
     def mail(self, parts, who):
         letters = self.app.mail.get(who) or ()
         if letters:
-            parts += [("\nOn the way\n", "sub"), ("\t", ""), ("Collect %d mail item%s" % (
-                len(letters), "" if len(letters) == 1 else "s"), "", ("mail", who)), ("  at any mailbox\n", "dim")]
+            parts += [("\nOn the way\n", "sub"), ("\t", ""), ("Collect %s" % (
+                plural(len(letters), "mail item")), "", ("mail", who)), ("  at any mailbox\n", "dim")]

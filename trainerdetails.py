@@ -36,7 +36,7 @@ class TrainerDetails:
         db, _ = self.app.market_tab.questie_db()
         if not item or not db:
             return {}
-        cache = self.app.gear_tab.planner.setdefault("nearby", {})
+        cache = self.app.gear_tab.planner.nearby
         key = ("sources", item)
         if key not in cache:
             cache[key] = db.item_sources(item)
@@ -46,7 +46,7 @@ class TrainerDetails:
         sellers = self.item_sources(item).get("vendors")
         if not sellers:
             return []
-        cache = self.app.gear_tab.planner.setdefault("nearby", {})
+        cache = self.app.gear_tab.planner.nearby
         key = ("vendors", who, item)
         if key not in cache:
             db, zones = self.app.market_tab.questie_db()
@@ -78,7 +78,7 @@ class TrainerDetails:
         """The nearest first, of those who will train this character once they have the skill `need`."""
         skill = max(self.app.prof_rows.get(who, {}).get(profession, (0, 0))[0], need)
         key = ("teachers", who, profession, rank, tuple(teachers), skill)
-        cache = self.app.gear_tab.planner.setdefault("nearby", {})
+        cache = self.app.gear_tab.planner.nearby
         if key not in cache:
             db, zones = self.app.market_tab.questie_db()
             cache[key] = self.app.routes.access_for(who).trainers(

@@ -4,6 +4,7 @@ from functools import partial
 import panelpages
 from questheadway import Progress
 from forever_altstatus.quests import experience
+from forever_altstatus.wording import plural, spell
 from forever_altstatus.quests.dungeonworth import (
     CLOSED, GO, QUESTING, QUESTS, UNKNOWN, WAIT, Case, Prize, Work, about, judge)
 
@@ -24,12 +25,12 @@ class DungeonAdvice:
         """(key, rows) of the last search for upgrades with the role and look-ahead in use, or (None, None)."""
         gear = self.app.gear_tab
         key = who, gear.role_for(who, self.app.by_name[who]["class"]), gear.levels_ahead()
-        found = gear.planner["results"].get(key)
+        found = gear.planner.results.get(key)
         return (key, found[0]) if found else (None, None)
 
     def quests(self, e, who):
         """(Work, the quests whose rewards count and how surely), or (None, {}) without quest data."""
-        plan, zx = self.app.gear_tab.planner.get("obj"), self.app.zones_tab.quest_zone_xp()
+        plan, zx = self.app.gear_tab.planner.obj, self.app.zones_tab.quest_zone_xp()
         if plan is None or zx is None or who not in plan.completed:
             return None, {}
         row, headway = self.app.by_name[who], Progress(self.app, who)
@@ -80,7 +81,7 @@ class DungeonAdvice:
         if e.get("raid") or who not in self.app.by_name:
             return None
         key, _rows = self.checked(who)
-        plan = self.app.gear_tab.planner.get("obj")
+        plan = self.app.gear_tab.planner.obj
         about_now = who, e["name"], key, plan is None
         if about_now not in self.answers:
             self.answers[about_now] = self._judge(e, who, key)
@@ -92,7 +93,7 @@ class DungeonAdvice:
             return judge(Case(level, e["levels"], None, may_enter=False))
         work, rewards = self.quests(e, who)
         return judge(Case(level, e["levels"], self.prizes(e, who, rewards),
-                          self.app.gear_tab.planner.get("worn", {}).get(key, 0), work))
+                          self.app.gear_tab.planner.worn.get(key, 0), work))
 
     def scored(self, who):
         """Their gear was scored again. What next? shows the new answers by itself."""
@@ -109,7 +110,7 @@ class DungeonAdvice:
         if gear.upgrades.owner:
             return gear.upgrades.owner.who == who
         key = who, gear.role_for(who, self.app.by_name[who]["class"]), gear.levels_ahead()
-        if key in gear.planner["results"] or key in gear.tried or not gear.checks_itself():
+        if key in gear.planner.results or key in gear.tried or not gear.checks_itself():
             return False
         gear.tried.add(key)
         self.app.callbacks.after(10, self.app.snapshot.guard(
@@ -179,8 +180,8 @@ class DungeonAdvice:
             row = self.app.by_name[who]
             parts.append(("Questing, as above: %s in about %s%s.\n" % (
                 about(experience.levels_worth(row["level"], row.get("xp") or 0, xp)),
-                "%.1f hours" % (minutes / 60) if minutes >= 90 else "%d minutes" % minutes,
-                ", with %d upgrade%s" % (upgrades, "" if upgrades == 1 else "s") if upgrades else ""), "directions"))
+                spell(minutes),
+                ", with %s" % plural(upgrades, "upgrade") if upgrades else ""), "directions"))
         for e, verdict in good or [r for r in rows if r[1].kind in (WAIT, UNKNOWN)][:1]:
             parts += [self.app.links.instance(e["name"], e["name"], "", who=who),
                       (": " + verdict.text + "\n", STYLES[verdict.kind]), *self.explain(verdict, who)]

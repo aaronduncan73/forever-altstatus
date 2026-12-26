@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 from forever_ui.jobs import Mailbox, Slot
 from snapshot import Callbacks, Snapshot
 from gearresults import UpgradeSearch
+from gearstate import GearState
 
 
 class Jobs(TestCase):
@@ -33,7 +34,7 @@ class Jobs(TestCase):
     def test_replacement_and_epoch_change(self):
         tab = Mock()
         tab.upgrades = Slot()
-        tab.planner = dict(obj=None, results={}, sale={})
+        tab.planner = GearState()
         tab.app.snapshot = Snapshot({})
         tab.app.by_name = {w: {"class": "Mage", "race": "Human", "copper": 0} for w in ("Ada", "Bram")}
         tab.app.equipment = tab.app.loaded = tab.app.market = {}

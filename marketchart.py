@@ -9,6 +9,7 @@ from forever_altstatus.market import prices as market_prices
 import skillup
 import theme
 from forever_altstatus.market import profit as economics
+from forever_altstatus.wording import plural
 import weblinks
 
 if TYPE_CHECKING:
@@ -358,45 +359,47 @@ class MarketChart:
             self.app.tooltip.show(event, self.recipe_lines(craft), theme.GOLD)
 
     def _price_summary(self, craft):
-        if craft:
-            for label, people in (("Made by ", craft["makers"]),
-                                  ("Could learn ", craft.get("learners") or [])):
-                if not people:
-                    continue
-                self.chart_who.insert("end", label, "label")
-                for n, (who, colour) in enumerate(self.by_colour(people)):
-                    self.chart_who.insert("end", ", " if n else "")
-                    tags = ("c%d" % colour,) if colour in self.COLOUR_WORD else ()
-                    if people is craft["makers"]:
-                        tags += (self._maker_link(who, craft),)
-                    self.chart_who.insert("end", who, tags)
-                self.chart_who.insert("end", "    ")
-            if not craft["makers"]:
-                how = craft.get("source") or "trainer"
-                if how == "unknown":
-                    how = "not in AtlasLoot or SkillUp Forever (a Forever recipe)"
-                elif how == "trainer" and craft.get("fee"):
-                    how = "trainer, %s" % altdata.price_text(craft["fee"])
-                if craft.get("recipe_item"):
-                    recipe = self.app.market.get(craft["recipe_item"])
-                    recipe_name = self.market_name(craft["recipe_item"])
-                    named = not recipe_name.startswith("item ")
-                    where = self.item_where(craft["recipe_item"])[1]
-                    bits = [where[0][0].lower() + where[0][1:]] if where else \
-                        [how] if named and how != "a recipe item" else []
-                    hint = self.app.professions_tab.drop_hint(skillup.load(self.app.game_addons), craft["recipe_item"])
-                    if hint:
-                        bits.append(hint)
-                    if self.app.vendor_prices.get(craft["recipe_item"]):
-                        bits.append("%s from the vendor" %
-                                    altdata.price_text(self.app.vendor_prices[craft["recipe_item"]]))
-                    if recipe:
-                        bits.append("%s at the auction house" % altdata.price_text(market_prices.usual_price(recipe)))
-                    how = (recipe_name if named else "a recipe item") + (
-                        " (%s)" % ", ".join(bits) if bits else "")
-                    how += self.paid_back(craft)
-                self.chart_who.insert("end", "How to learn ", "label")
-                self.chart_who.insert("end", how + "    ")
+        """Who makes it, who could, and how to learn it if nobody can."""
+        if not craft:
+            return
+        for label, people in (("Made by ", craft["makers"]), ("Could learn ", craft.get("learners") or [])):
+            if not people:
+                continue
+            self.chart_who.insert("end", label, "label")
+            for n, (who, colour) in enumerate(self.by_colour(people)):
+                self.chart_who.insert("end", ", " if n else "")
+                tags = ("c%d" % colour,) if colour in self.COLOUR_WORD else ()
+                if people is craft["makers"]:
+                    tags += (self._maker_link(who, craft),)
+                self.chart_who.insert("end", who, tags)
+            self.chart_who.insert("end", "    ")
+        if not craft["makers"]:
+            self.chart_who.insert("end", "How to learn ", "label")
+            self.chart_who.insert("end", self._how_to_learn(craft) + "    ")
+
+    def _how_to_learn(self, craft):
+        how = craft.get("source") or "trainer"
+        if how == "unknown":
+            how = "not in AtlasLoot or SkillUp Forever (a Forever recipe)"
+        elif how == "trainer" and craft.get("fee"):
+            how = "trainer, %s" % altdata.price_text(craft["fee"])
+        return self._recipe_to_buy(craft, how) if craft.get("recipe_item") else how
+
+    def _recipe_to_buy(self, craft, how):
+        """The recipe item, where it comes from, what it costs and how soon that is earned back."""
+        item = craft["recipe_item"]
+        name = self.market_name(item)
+        named = not name.startswith("item ")
+        where = self.item_where(item)[1]
+        bits = [where[0][0].lower() + where[0][1:]] if where else [how] if named and how != "a recipe item" else []
+        hint = self.app.professions_tab.drop_hint(skillup.load(self.app.game_addons), item)
+        if hint:
+            bits.append(hint)
+        if self.app.vendor_prices.get(item):
+            bits.append("%s from the vendor" % altdata.price_text(self.app.vendor_prices[item]))
+        if self.app.market.get(item):
+            bits.append("%s at the auction house" % altdata.price_text(market_prices.usual_price(self.app.market[item])))
+        return (name if named else "a recipe item") + (" (%s)" % ", ".join(bits) if bits else "") + self.paid_back(craft)
 
     def paid_back(self, craft):
         """How many crafts earn back what the recipe costs to buy, or ""."""
@@ -405,7 +408,7 @@ class MarketChart:
         times = economics.repaid(way[1], profit)
         if times is None:
             return ""
-        return ", paid back after %s craft%s" % (format(times, ","), "" if times == 1 else "s")
+        return ", paid back after %s" % plural(times, "craft")
 
     def _maker_link(self, who, craft):
         """A tag that opens this character's recipes at the craft."""

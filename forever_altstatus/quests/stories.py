@@ -1,6 +1,7 @@
 """Which stories a zone holds for one character, and why its quests fit. No files and no Tk."""
 from dataclasses import dataclass
 import math
+from forever_altstatus.wording import plural as plural
 
 NEAR_LEVEL = 2      # quests this close to the character's level fit best
 FADING = 2          # this many quests losing XP is worth a mention
@@ -64,10 +65,6 @@ def camp(points):
         return [p for p in points if math.dist(p, point) <= CAMP]
     group = max(map(close, points), key=len)
     return tuple(sum(axis)/len(group) for axis in zip(*group)), len(group)
-
-
-def plural(number, one, many):
-    return f"1 {one}" if number == 1 else f"{number} {many}"
 
 
 def reasons(level, quests, begun, place, told):

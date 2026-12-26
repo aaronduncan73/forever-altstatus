@@ -160,7 +160,7 @@ class SearchBar:
         return (name, "", ("item", item_id)) if item_id else (name, "")
 
     def run_search(self, _event=None):
-        if self.quests_needed() and self.app.gear_tab.planner.get("obj") is None:
+        if self.quests_needed() and self.app.gear_tab.planner.obj is None:
             self.app.say("Reading Questie for quest names...")
             self.app.root.update_idletasks()
         self.open_search()

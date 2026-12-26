@@ -46,7 +46,7 @@ def progress(app, who, row):
     active = frozenset(app.quest_logs.get(who) or ())
     ready = frozenset(i for i, value in (app.quest_progress.get(who) or {}).items()
                       if value == 1 and who not in app.loaded.get("quest_partial", {}))
-    done = frozenset(app.gear_tab.planner["obj"].completed.get(who) or ())
+    done = frozenset(app.gear_tab.planner.obj.completed.get(who) or ())
     return levelling.Progress(row["level"], row.get("xp"), row.get("max_xp") or 0, done, active, ready)
 
 

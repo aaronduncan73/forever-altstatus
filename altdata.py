@@ -47,8 +47,10 @@ from forever_altstatus.market.prices import (
 from forever_altstatus.facts import ENCHANTS, FACTION_GROUPS, FACTIONS, VENDOR_REAGENTS
 from forever_altstatus.professions import addons as addon_recipes, recipes as recipe_rules, training
 from forever_altstatus.quests import headway
+from forever_altstatus.wording import coin as coin
 import theme
 from forever_altstatus.saved import companion as companion_data, datastore, mail as mail_rules
+from forever_altstatus.wording import plural
 from questiedb import addon_file
 
 import wowhead
@@ -681,7 +683,7 @@ def coverage(rows):
     if not rows:
         return "No matching stacks"
     if not priced:
-        return "No auction prices · %d stack%s unpriced" % (len(rows), "" if len(rows) == 1 else "s")
+        return "No auction prices · %s unpriced" % plural(len(rows), "stack")
     return "Priced subtotal %s · %d of %d stacks priced" % (
         price_text(sum(priced)), len(priced), len(rows))
 
@@ -698,17 +700,6 @@ def day_words(day, today=None):
 
 def money(copper):
     return theme.money(copper) if copper else "-"
-
-
-def coin(copper):
-    """Short price for reagents: 10c, 1s 25c, 2g 5s. Under 1c shows <1c."""
-    copper = int(round(copper))
-    if copper < 1:
-        return "<1c"
-    g, rem = divmod(copper, 10000)
-    sv, c = divmod(rem, 100)
-    bits = [("%dg" % g) if g else "", ("%ds" % sv) if sv else "", ("%dc" % c) if c else ""]
-    return " ".join(b for b in bits if b)
 
 
 def recipe_capacity(count):

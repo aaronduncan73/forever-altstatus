@@ -6,6 +6,7 @@ import questiedb
 import os
 import theme
 from forever_altstatus.market import profit as economics
+from forever_altstatus.wording import plural
 import tkinter as tk
 from collections import defaultdict
 from functools import partial
@@ -14,15 +15,7 @@ from tkinter import ttk
 import weblinks
 
 import gearplan
-try:
-    from PIL import ImageTk
-except ImportError:
-    ImageTk = None
-
-try:
-    from PIL import Image
-except ImportError:
-    Image = None
+from pictures import Image, ImageTk
 from marketchart import MarketChart
 import marketsalvage
 
@@ -266,7 +259,9 @@ class MarketTab(MarketChart):
         self.chart_state = {"item": None, "craft": None}
 
         self.COLOUR_WORD = {0: "orange", 1: "yellow", 2: "green", 3: "grey"}
-        self.name_pictures = {}                   # (parts, size) -> PhotoImage
+        self.names_from, self.held_names = None, {}     # what market_name() last read, and the names in it
+        self.name_pictures = {}                   # parts -> PhotoImage, all drawn for one size:
+        self.pictures_for = None                  # (text size, width)
         self.picture_font = {}
 
         # Where recipe items come from, from QuestieDB (vendors with where they
@@ -313,10 +308,10 @@ class MarketTab(MarketChart):
         """What a vendor pays for each item, from the cached Wowhead tooltips
         (worked out again only when the cache grows)."""
         cache = self.app.gear_tab.art["cache"] or {}
-        if self.app.gear_tab.planner.get("sell_size") != len(cache):
-            self.app.gear_tab.planner["sell_prices"] = market_prices.vendor_sell_prices(cache)
-            self.app.gear_tab.planner["sell_size"] = len(cache)
-        return self.app.gear_tab.planner.get("sell_prices") or {}
+        if self.app.gear_tab.planner.sell_size != len(cache):
+            self.app.gear_tab.planner.sell_prices = market_prices.vendor_sell_prices(cache)
+            self.app.gear_tab.planner.sell_size = len(cache)
+        return self.app.gear_tab.planner.sell_prices or {}
 
     def under_vendor(self, item_id):
         """True when the last scan's cheapest listing is below what a vendor pays."""
@@ -336,9 +331,11 @@ class MarketTab(MarketChart):
             webbrowser.open(weblinks.FOREVER_GG_ITEM % self.chart_state["item"])
 
     def market_name(self, item_id):
-        names = dict(self.app.item_names)
-        names.update({r["id"]: r["item"] for r in self.app.items if r.get("id")})
-        return names.get(item_id) or "item %d" % item_id
+        known = self.app.item_names, self.app.items
+        if self.names_from is None or any(a is not b for a, b in zip(self.names_from, known)):
+            self.names_from = known               # both are replaced when the saved files are read again
+            self.held_names = {r["id"]: r["item"] for r in self.app.items if r.get("id")}
+        return self.held_names.get(item_id) or self.app.item_names.get(item_id) or "item %d" % item_id
 
     def names_font(self):
         """A TrueType font for drawing names, at the window's text size."""
@@ -381,7 +378,10 @@ class MarketTab(MarketChart):
         except tk.TclError:
             limit = self.app.layout.px(214)
         limit = max(limit, self.app.layout.px(40))
-        key = (tuple(parts), theme.SIZE, limit)
+        if self.pictures_for != (theme.SIZE, limit):
+            self.name_pictures.clear()            # those of another width are never asked for again
+            self.pictures_for = theme.SIZE, limit
+        key = tuple(parts)
         if key not in self.name_pictures:
             font = self.names_font()
             dots = "\u2026"
@@ -417,8 +417,8 @@ class MarketTab(MarketChart):
         return "; ".join(bits)
 
     def questie_db(self):
-        if self.app.gear_tab.planner.get("obj") is not None:
-            return self.app.gear_tab.planner["obj"].db, self.app.gear_tab.planner["obj"].zones
+        if self.app.gear_tab.planner.obj is not None:
+            return self.app.gear_tab.planner.obj.db, self.app.gear_tab.planner.obj.zones
         if not self.recipe_places["tried"]:
             self.recipe_places["tried"] = True
             try:
@@ -609,7 +609,7 @@ class MarketTab(MarketChart):
     def _repaid(self, row):
         """-> (how many sales earn back the recipe, or None; in words)"""
         times = None if row["makers"] or self.out_of_reach(row) else economics.repaid(row["way"][1], row["profit"])
-        return times, "" if times is None else "%s sale%s" % (format(times, ","), "" if times == 1 else "s")
+        return times, "" if times is None else plural(times, "sale")
 
     def _worth(self, row, doubtful):
         """The order by profit: sound prices, doubtful ones, recipes with no known way to learn them, then losses."""

@@ -14,15 +14,13 @@ import weblinks
 
 import gearplan
 import itemstats
-try:
-    from PIL import ImageTk
-except ImportError:
-    ImageTk = None
+from pictures import ImageTk
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from appcore import App
     from forever_ui.jobs import Slot
+    from gearstate import GearState
     from typing import Any
 
 
@@ -34,7 +32,7 @@ class GearComparison:
     _upgrade_table: Any
     upgrade_note: ttk.Label
     role_var: tk.StringVar
-    planner: dict
+    planner: GearState
     upgrade_details: dict
     art: dict
     hover: dict
@@ -108,9 +106,9 @@ class GearComparison:
                 self.app.panel.close_drawer()
                 return
             self.save_preferences(who, rules)
-            checked = [key for key in self.planner["results"] if key[0] == who]
+            checked = [key for key in self.planner.results if key[0] == who]
             for key in checked:
-                del self.planner["results"][key]
+                del self.planner.results[key]
             self.app.dungeons_tab.loot.sync_dungeon_scores()
             self.app.panel.close_drawer()
             if self.picked_character() == who:
@@ -137,7 +135,7 @@ class GearComparison:
 
     def worn_skill(self, who, item):
         """(words, whether it holds them back) for a worn weapon: ("Maces 46/180", True). None when it isn't known."""
-        skill = self.weapon_skill(itemstats.described(item["item_id"], self.art["cache"], self.planner.get("itemdb")))
+        skill = self.weapon_skill(itemstats.described(item["item_id"], self.art["cache"], self.planner.itemdb))
         rank, top = (self.app.skills.get(who) or {}).get(skill, (None, None))
         if skill is None or not rank or not top:
             return None
@@ -241,6 +239,19 @@ class GearComparison:
         return role if role in gearplan.roles_for(cls) and role != self.role_for(who, cls) \
             else None
 
+    def stat_lines(self, info, slot):
+        """What an item is and gives, from the figures we know, when Wowhead's own words aren't saved."""
+        lines = [" ".join(x for x in (info.get("type"), slot) if x)]
+        if info.get("dps"):
+            lines.append("%.1f damage per second%s" % (
+                info["dps"], ", speed %.2f" % info["speed"] if info.get("speed") else ""))
+        lines += ["+%g %s" % (value, self.STAT_NAMES.get(stat, stat))
+                  for stat, value in sorted((info.get("stats") or {}).items())
+                  if value and stat != "school"]      # shown per school instead
+        if info.get("req"):
+            lines.append("Requires level %d" % info["req"])
+        return [line for line in lines if line]
+
     def upgrade_lines(self, iid):
         r, notes, sources, rep_text, pct = self.upgrade_details[iid]
         info = r["info"]
@@ -249,17 +260,7 @@ class GearComparison:
         if len(cached.get("lines") or []) > 1:
             lines += self.app.panel.tidy_tooltip(cached["lines"][1:])   # Wowhead's own tooltip text
         else:
-            kind = " ".join(x for x in (info.get("type"), r["slot"]) if x)
-            if kind:
-                lines.append(kind)
-            if info.get("dps"):
-                lines.append("%.1f damage per second%s" % (
-                    info["dps"], ", speed %.2f" % info["speed"] if info.get("speed") else ""))
-            for stat, value in sorted((info.get("stats") or {}).items()):
-                if value and stat != "school":      # shown per school instead
-                    lines.append("+%g %s" % (value, self.STAT_NAMES.get(stat, stat)))
-            if info.get("req"):
-                lines.append("Requires level %d" % info["req"])
+            lines += self.stat_lines(info, r["slot"])
         lines.append("")
         lines.append("Upgrade: +%.1f points%s over %s" % (r["gain"], pct, rep_text))
         lines += notes

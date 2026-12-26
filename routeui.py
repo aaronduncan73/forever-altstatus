@@ -2,6 +2,7 @@
 from functools import partial
 
 import errlog
+from forever_altstatus.wording import plural
 
 
 def title(h):
@@ -88,7 +89,7 @@ def credit(hub):
 def stops(parts, route, journey, progress, show_map, own=None):
     """`own` gives more links for a stop."""
     hubs = route["stops"]
-    parts.append(("\nYour route: %d stop%s in order\n" % (len(hubs), "" if len(hubs) == 1 else "s"), "head"))
+    parts.append(("\nYour route: %s in order\n" % plural(len(hubs), "stop"), "head"))
     for n, h in enumerate(hubs, 1):
         parts.append(("\n%s · %s to %s\n" % ("Then" if n > 1 else "Start", travel(h), h["zone"]), "dim"))
         parts.append((f"{n}. {title(h)}", "sub"))
@@ -105,8 +106,8 @@ def stops(parts, route, journey, progress, show_map, own=None):
             stop = (h["x"], h["y"], None, "Preparation", "Quest stop")
             parts.append(("  Map", "link", ("call", partial(show_map, h["zone"], stop=stop))))
         parts.extend(own(h) if own else ())
-        parts.append(("\n%d quest%s · %s XP · about %d min incl. travel\n" %
-                      (len(h["quests"]), "" if len(h["quests"]) == 1 else "s",
+        parts.append(("\n%s · %s XP · about %d min incl. travel\n" %
+                      (plural(len(h["quests"]), "quest"),
                        format(h["xp"], ","), round(h["minutes"] + h["travel"])), "dim"))
         if directions:
             parts.append((" ".join(directions) + "\n", "directions"))
@@ -239,7 +240,7 @@ class Levelling:
         if choice.note:
             self.parts.append((choice.note + "\n", "dim"))
         self.parts.append((f"VoidQuest · {choice.source} · {len(choice.steps)} steps\n", "dim"))
-        if self.who not in self.app.gear_tab.planner["obj"].completed:
+        if self.who not in self.app.gear_tab.planner.obj.completed:
             self.parts.append(("History unknown. Unconfirmed quests may appear again.\n", "bad"))
         self.navigation()
         if not self.current:

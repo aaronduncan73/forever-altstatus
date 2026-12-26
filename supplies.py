@@ -36,7 +36,7 @@ class Supplies:
         if row["class"] != "Hunter" or not weapon:
             return None
         planner, cache = self.app.gear_tab.planner, self.app.gear_tab.art["cache"]
-        kind = itemstats.described(weapon["item_id"], cache, planner.get("itemdb")).get("type")
+        kind = itemstats.described(weapon["item_id"], cache, planner.itemdb).get("type")
         if kind not in stocks.AMMO:
             return None
         rounds = [count for item, count in carried.items() if re.search(stocks.AMMO[kind], self.app.panel.item_name(item))]

@@ -9,6 +9,7 @@ from gearresults import GearResults
 from outdoorview import OutdoorRequest, OutdoorView
 from tab_dungeons import DungeonTab
 from tab_market import MarketTab
+from gearstate import GearState
 
 
 def instance_tab():
@@ -175,7 +176,7 @@ class WindowIsolation(unittest.TestCase):
         extra = dict(item=2, slot_id=7, gain=3)
         second = ([dict(first[0], gain=6), extra], [], "now")
         tab = GearResults()
-        tab.planner = {"results": {("Ada", "Tank", 2): second}}
+        tab.planner = GearState(results={("Ada", "Tank", 2): second})
         _, scores, rows = tab._second_role("Ada", "Tank", 2, first)
         self.assertEqual(len(first), 1)
         self.assertEqual(rows[1], dict(extra, second_only=True))

@@ -57,7 +57,7 @@ class QuestLog:
 
     def upgrades(self):
         """The quests with a reward that beats what is worn, or None when that wasn't checked."""
-        results = [v for k, v in self.app.gear_tab.planner["results"].items() if k[0] == self.who]
+        results = [v for k, v in self.app.gear_tab.planner.results.items() if k[0] == self.who]
         return {s.get("id") for rows, _places, _stamp in results for r in rows for s in r["sources"] if s["kind"] == "quest"} \
             if results else None
 

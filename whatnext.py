@@ -4,13 +4,10 @@ from functools import partial
 import time
 
 from forever_altstatus.quests import sitting
+from forever_altstatus.wording import plural, spell
 from routeui import title
 
 SAVED, MINUTES = "route_sittings", "route_minutes"          # settings
-
-
-def spell(minutes):
-    return "%.1f hours" % (minutes / 60) if minutes >= 90 else "%d minutes" % round(minutes)
 
 
 class Evening:
@@ -40,7 +37,7 @@ class Evening:
         parts.append(("\n", ""))
         if now.stops:
             left = self.minutes - now.used
-            parts += [("%d stop%s done, %s. " % (now.stops, "" if now.stops == 1 else "s", "your time is up" if self.over()
+            parts += [("%s done, %s. " % (plural(now.stops, "stop"), "your time is up" if self.over()
                                                  else "about %s left" % spell(left)), "gain"),
                       ("Another " + dict(sitting.CHOICES)[self.minutes], "link", ("call", partial(self.keep, now.again()))),
                       ("  ·  ", "dim"), ("Untick them", "link", ("call", partial(self.keep, now.restart()))), ("\n", "")]

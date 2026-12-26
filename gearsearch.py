@@ -20,7 +20,7 @@ class GearSearch:
         self.folder = app.sv_dir
         self.completed, self.lockouts = app.loaded.get("completed"), app.loaded.get("lockouts")
         self.revision, self.weights = gearplan.scoring_snapshot()
-        self.itemdb = app.gear_tab.planner.get("itemdb")
+        self.itemdb = app.gear_tab.planner.itemdb
 
     def launch(self, slot):
         slot.start(self)
@@ -57,5 +57,5 @@ class GearSearch:
     def keep_reader(self):
         """The next search starts from the reader this one opened."""
         planner = self.app.gear_tab.planner
-        if planner.get("obj") is None:
-            planner["obj" if self.source.db is not None else "drops"] = self.source
+        if planner.obj is None:
+            planner.keep_reader(self.source)

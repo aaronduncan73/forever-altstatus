@@ -11,19 +11,12 @@ import re
 import strategies
 import tkinter as tk
 from forever_altstatus.facts import SLOT_NAMES
+from forever_altstatus.wording import plural
 from collections import defaultdict
 
 import gearplan
 import wowhead
-try:
-    from PIL import ImageTk
-except ImportError:
-    ImageTk = None
-
-try:
-    from PIL import Image
-except ImportError:
-    Image = None
+from pictures import Image, ImageTk
 from tkinter import ttk
 import theme
 from forever_ui.jobs import Slot
@@ -96,18 +89,15 @@ class DungeonLoot:
 
     def loot_plan(self):
         planner = self.app.gear_tab.planner
-        if planner.get("obj") is not None:
-            return planner["obj"]
-        if "drops" not in planner:
+        if planner.obj is None and planner.drops is None:
             try:
                 source = gearplan.loot_planner(self.app.sv_dir, self.app.loaded["completed"],
                                                self.app.loaded.get("lockouts"))
             except (ValueError, OSError):
                 errlog.note()
                 return None
-            planner["obj" if source.db is not None else "drops"] = source
-            return source
-        return planner.get("drops")
+            planner.keep_reader(source)
+        return planner.obj or planner.drops
 
     # ---- the bosses and what they drop ----------------------------------------
     def bosses_of(self, e):
@@ -122,7 +112,7 @@ class DungeonLoot:
         return []
 
     def loot_quests(self, e, who=None):
-        if self.app.gear_tab.planner.get("obj") is None:
+        if self.app.gear_tab.planner.obj is None:
             return ()
         if e["fdj"]:
             return [q for q in e["fdj"]["quests"] if not q.get("hidden")]
@@ -360,7 +350,7 @@ class DungeonLoot:
         rares = [b for b in bosses if b["rare"]]
         if rares:
             parts.append((", %d rare" % len(rares), "dim"))
-        if self.app.gear_tab.planner.get("obj") is None:
+        if self.app.gear_tab.planner.obj is None:
             parts.append(("\n" + QUEST_NOTE, "dim"))
         elif e["fdj"]:
             parts.append((", %d quests" % len(self.loot_quests(e)), "dim"))
@@ -450,7 +440,7 @@ class DungeonLoot:
     def _show_access(self, e, parts, who_list, bosses):
         if e.get("raid"):
             parts.append(("\nReadiness\n", "sub"))
-            plan = self.app.gear_tab.planner.get("obj")
+            plan = self.app.gear_tab.planner.obj
             for who in who_list:
                 parts.append(("%s · level %s\n" % (who, self.app.by_name[who]["level"]), ""))
                 if e["raid"] == "ONYXIA":
@@ -552,7 +542,7 @@ class DungeonLoot:
         elif not ranked:
             summary = "No scored upgrade for this selection."
         else:
-            summary = "%d upgrade%s for %s." % (len(ranked), "" if len(ranked) == 1 else "s",
+            summary = "%s for %s." % (plural(len(ranked), "upgrade"),
                       who_list[0] if len(who_list) == 1 else "the characters shown")
         self.dj_up.footer.configure(text=summary)
         parts.append((summary + "\n", ""))
@@ -685,8 +675,8 @@ class LootSearch(GearSearch):
     def publish(self, fits):
         planner = self.tab.app.gear_tab.planner
         self.keep_reader()
-        if self.itemdb and planner.get("itemdb") is None:
-            planner["itemdb"] = self.itemdb
+        if self.itemdb and planner.itemdb is None:
+            planner.itemdb = self.itemdb
         fits, later, rows_of = fits
         self.tab.loot.dj_fits[self.name] = fits
         self.tab.loot.dj_later[self.name] = later

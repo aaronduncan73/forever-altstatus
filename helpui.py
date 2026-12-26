@@ -100,7 +100,7 @@ class HelpMenu:
             if not data or not self.wants_notes() or data["version"] <= self.app.panel.quest_book.shared["version"]:
                 return
             self.app.panel.quest_book.shared = data
-            self.app.gear_tab.planner.pop("nearby", None)
+            self.app.gear_tab.planner.nearby = {}
             if self.app.panel.nav["open"] and self.app.panel.nav["stack"] and self.app.panel.nav["stack"][-1][0][0] == "quest":
                 if not self.app.panel.editing_form():
                     self.app.panel.nav["stack"].pop().reopen()

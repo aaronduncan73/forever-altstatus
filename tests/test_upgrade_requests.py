@@ -6,6 +6,7 @@ import gearplan
 from forever_ui.jobs import Slot
 from gearresults import UpgradeSearch
 from snapshot import Snapshot
+from gearstate import GearState
 
 
 class Requests(TestCase):
@@ -21,7 +22,7 @@ class Requests(TestCase):
         tab.app.snapshot = Snapshot({})
         tab.app.dungeons_tab.book.the_journal.return_value = None
         tab.app.held.reach.return_value = []
-        tab.planner = {"obj": None, "results": {}, "sale": {}}
+        tab.planner = GearState()
         tab.app.gear_tab = tab
         tab.role_for.return_value = "Frost"
         tab.role2_for.return_value = None
@@ -64,9 +65,9 @@ class Requests(TestCase):
             else:
                 tab.levels_ahead.return_value = 3
             key = ("Ada", "Frost", 0)
-            tab.planner["results"][key] = "new"
+            tab.planner.results[key] = "new"
             request.finish(([], [], 0, None), None)
-            self.assertEqual(tab.planner["results"][key], "new")
+            self.assertEqual(tab.planner.results[key], "new")
             self.assertIsNone(tab.upgrades.owner)
             tab.find_upgrades.assert_called_once_with("Ada", download=True)
             request.finish(None, ValueError("late"))
@@ -108,10 +109,10 @@ class Requests(TestCase):
             tab.app.item_names = {}
             tab.app.recipes = tab.app.prof_rows = {}
             found = request.work()
-            self.assertEqual(tab.planner, {"obj": None, "results": {}, "sale": {}})
+            self.assertEqual(tab.planner, GearState())
             request.finish(found, None)
-            self.assertIs(tab.planner["obj"], plan)
-            self.assertIn("itemdb", tab.planner)
+            self.assertIs(tab.planner.obj, plan)
+            self.assertIsNotNone(tab.planner.itemdb)
             self.assertIsNone(tab.upgrades.owner)
             self.assertEqual(tab.app.item_names[12], "Cloth")
 

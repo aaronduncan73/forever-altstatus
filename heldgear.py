@@ -74,7 +74,7 @@ class HeldGear:
         copies = self.copies()
         # Without what a character wears there is nothing to compare with.
         people = {w: self.person(w, copies) for w in self.app.who.visible() if (self.app.equipment.get(w) or {}).get("slots")}
-        inputs = self.app.snapshot.epoch, gearplan.SCORING_REVISION, len(cache), bool(self.app.gear_tab.planner.get("obj")), people
+        inputs = self.app.snapshot.epoch, gearplan.SCORING_REVISION, len(cache), bool(self.app.gear_tab.planner.obj), people
         if inputs == self.made_from:
             return
         self.made_from = inputs
@@ -83,8 +83,8 @@ class HeldGear:
                 for i in (*p.worn.values(), *(c.item for c in p.copies))}
         request = object()
         self.search.start(request)
-        self.itemdb = self.app.gear_tab.planner.get("itemdb") or self.itemdb
-        source = self.app.gear_tab.planner.get("obj")
+        self.itemdb = self.app.gear_tab.planner.itemdb or self.itemdb
+        source = self.app.gear_tab.planner.obj
         scorer = gearplan.Planner.scorer(weights, worker_view(source).db if source else None)
         background.start(self.app.callbacks, partial(self.score, scorer, people, tips),
                          partial(self.finish, request, done), lambda _err: self.search.finish(request))

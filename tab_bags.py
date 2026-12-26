@@ -1,6 +1,5 @@
 """The Bags & Mail tab."""
 from biggerbags import BiggerBags
-import errlog
 import inventoryfacts
 import macos
 import theme
@@ -9,21 +8,13 @@ import tkinter as tk
 from altdata import money
 from theme import DOLL_BG, QUALITY
 from forever_altstatus.saved.mail import MAIL_WARN_DAYS, inventory_worth, mail_cells, mail_time, slots_worth
+from forever_altstatus.wording import plural
 from tkinter import ttk
 import weblinks
 import widgets
 from roomui import MakeRoom
 
-import wowhead
-try:
-    from PIL import ImageTk
-except ImportError:
-    ImageTk = None
-
-try:
-    from PIL import Image
-except ImportError:
-    Image = None
+from pictures import ImageTk, item_icon
 
 
 class BagsTab:
@@ -415,21 +406,9 @@ class BagsTab:
         self.inv_canvas.yview(*args)
 
     def bag_icon(self, item_id):
-        if ImageTk is None:
-            return None
-        if item_id in self.bag_photos:
-            return self.bag_photos[item_id]
-        path = wowhead.icon_file(item_id, self.app.gear_tab.art["cache"])
-        photo = None
-        if path:
-            try:
-                photo = ImageTk.PhotoImage(
-                    Image.open(path).resize((self.SLOT_PX - 4, self.SLOT_PX - 4), Image.LANCZOS))
-            except Exception:
-                errlog.note()
-                photo = None
-        self.bag_photos[item_id] = photo
-        return photo
+        if item_id not in self.bag_photos:
+            self.bag_photos[item_id] = item_icon(item_id, self.app.gear_tab.art["cache"], self.SLOT_PX - 4)
+        return self.bag_photos[item_id]
 
     def item_menu(self, event, item_id):
         m = tk.Menu(self.inv_canvas, tearoff=False)
@@ -562,7 +541,7 @@ class BagsTab:
     def mail_panel(self, c, x, y, width, cells, letters):
         self.drawing = "mail"
         cash = sum(s["money"] for s in letters or ())
-        title = "Mail" if cells is None else "Mail · %d letter%s" % (len(cells), "" if len(cells) == 1 else "s")
+        title = "Mail" if cells is None else "Mail · %s" % plural(len(cells), "letter")
         c.create_text(x + 10, y + 14, text=title, anchor="w", fill=theme.WHITE, font=theme.font(1, True))
         top = y + 34
         if cells is not None:

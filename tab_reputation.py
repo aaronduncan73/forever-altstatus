@@ -7,6 +7,7 @@ from forever_altstatus.facts import standing
 from theme import DOLL_BG
 from tkinter import ttk
 from forever_altstatus.professions import training
+from forever_altstatus.wording import plural
 
 
 # The game's reputation bar colours, drawn on the dark doll background.
@@ -285,7 +286,7 @@ class ReputationTab:
                 named = [n for n in map(self.app.panel.item_name, items[:2]) if not n.startswith("item ")]
                 more = len(items) - len(named)
                 if not named:
-                    return "%s: %d item%s" % (label, more, "" if more == 1 else "s")
+                    return "%s: %s" % (label, plural(more, "item"))
                 return label + ": " + ", ".join(named) + (" and %d more" % more if more else "")
         return ""
 

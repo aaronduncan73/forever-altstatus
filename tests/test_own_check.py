@@ -33,17 +33,17 @@ class OwnCheckTests(unittest.TestCase):
         with realistic.window(self) as ui:
             self.open(ui, saved=True)
             who = ui.who.picked()
-            self.assertIn(who, {key[0] for key in ui.equipment.planner["results"]})
+            self.assertIn(who, {key[0] for key in ui.equipment.planner.results})
             self.assertIn("checked", ui.equipment.upgrade_note.cget("text"))
             ui.who.pick("Dora")
-            self.wait(ui, lambda: "Dora" in {key[0] for key in ui.equipment.planner["results"]})
+            self.wait(ui, lambda: "Dora" in {key[0] for key in ui.equipment.planner.results})
             ui.notebook.select(ui.zones.zone_frame)
             self.wait(ui, lambda: ui.zones.zone_rows and "Upgrades" not in ui.zones.zone_tab.hidden)
 
     def test_an_answer_from_too_little_is_not_shown(self):
         with realistic.window(self) as ui:
             self.open(ui, saved=False)
-            self.assertFalse(ui.equipment.planner["results"])
+            self.assertFalse(ui.equipment.planner.results)
             self.assertTrue(ui.equipment.upgrade_note.cget("text").startswith("Press Find upgrades"))
             ui.notebook.select(ui.zones.zone_frame)
             self.wait(ui, lambda: ui.zones.zone_rows)

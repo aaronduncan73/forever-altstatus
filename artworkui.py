@@ -1,5 +1,6 @@
 """Artwork downloads and completion callbacks."""
 from forever_altstatus.market.profit import crafting_profit
+from forever_altstatus.wording import plural
 import background
 import itemrefresh
 import network
@@ -8,10 +9,7 @@ from forever_ui.jobs import Slot
 import ownfiles
 
 import wowhead
-try:
-    from PIL import ImageTk
-except ImportError:
-    ImageTk = None
+from pictures import ImageTk
 
 
 class ArtworkLoader:
@@ -179,10 +177,10 @@ class ArtworkLoader:
             text = network.message("wowhead")
             detail = ["Data > Fetch icons and tooltips from Wowhead tries again."]
         else:
-            text = "Saved the details of %d item%s from Wowhead." % (got, "" if got == 1 else "s") if got else (
+            text = "Saved the details of %s from Wowhead." % plural(got, "item") if got else (
                 "" if bad else "Every item's details are already saved.")
             if bad:
-                text = (text + " Wowhead has nothing yet for %d item%s." % (bad, "" if bad == 1 else "s")).strip()
+                text = (text + " Wowhead has nothing yet for %s." % plural(bad, "item")).strip()
             detail = None if quiet else ["Kept in %s" % wowhead.CACHE_FILE]
         self.app.say(text, detail)
         self.app.gear_tab.fill_equipment()

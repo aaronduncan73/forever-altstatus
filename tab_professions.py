@@ -22,6 +22,7 @@ from learnlist import LearnList
 from practiceplan import PracticePlan
 from recipefind import RecipeFind
 from forever_altstatus.professions import practice
+from forever_altstatus.wording import plural
 
 
 class ProfessionsTab:
@@ -539,13 +540,13 @@ class ProfessionsTab:
             bits.append("colours as of skill %d - open the window in game to update"
                         % entry["read_at"])
         if unpriced:
-            bits.append("%d vendor reagent%s without a price: visit a vendor that sells "
+            bits.append("%s without a price: visit a vendor that sells "
                         "%s with the Forever Alt Status addon on" % (
-                            len(unpriced), "" if len(unpriced) == 1 else "s",
+                            plural(len(unpriced), "vendor reagent"),
                             "it" if len(unpriced) == 1 else "them"))
         if unnamed:
-            bits.append("%d unnamed reagent%s: %s" % (
-                unnamed, "" if unnamed == 1 else "s",
+            bits.append("%s: %s" % (
+                plural(unnamed, "unnamed reagent"),
                 "looking them up on Wowhead..." if self.app.downloads.fetch_busy()
                 else "Data > Fetch from Wowhead names them"))
         self.recipe_heading.configure(text="   ·   ".join(bits))

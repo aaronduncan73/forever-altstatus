@@ -23,6 +23,7 @@ from forever_altstatus.professions import training
 from forever_altstatus.quests import experience
 from forever_altstatus.quests.parts import part_name
 from forever_altstatus.quests.sitting import chosen as sitting_minutes
+from forever_altstatus.wording import spell
 
 
 class RoutePanel:
@@ -108,7 +109,7 @@ class RoutePanel:
         plan = self.rank_planner()
         if not plan:
             return None
-        names = self.app.gear_tab.planner.setdefault("zone_ids", {v: k for k, v in plan.zones.items()})
+        names = self.app.gear_tab.planner.zone_ids(plan)
         return whereabouts.saved_origin(pos, self.app.journeys.get(who) or (), names,
                                     self.app.zones_tab.quest_zone_xp() if pos.get("instance") else None)
 
@@ -122,7 +123,7 @@ class RoutePanel:
         if plan is None:
             return None
         row = self.app.by_name.get(who) or {}
-        names = self.app.gear_tab.planner.setdefault("zone_ids", {v: k for k, v in plan.zones.items()})
+        names = self.app.gear_tab.planner.zone_ids(plan)
         saved = self.recorded_origin(who)
         if saved:
             return saved[0]
@@ -138,13 +139,13 @@ class RoutePanel:
 
     def rank_planner(self):
         """Questie's data for where to train, loaded on first use."""
-        if self.app.gear_tab.planner.get("obj") is None:
+        if self.app.gear_tab.planner.obj is None:
             try:
-                self.app.gear_tab.planner["obj"] = self.new_quest_planner()
+                self.app.gear_tab.planner.obj = self.new_quest_planner()
             except Exception:
                 errlog.note()
                 return None
-        return self.app.gear_tab.planner.get("obj")
+        return self.app.gear_tab.planner.obj
 
     def weapon_hint(self, who, skill):
         """Where `who` learns weapon skill line `skill`: text naming the
@@ -155,7 +156,7 @@ class RoutePanel:
             return ""
         faction = "H" if row.get("race") in gearplan.HORDE_RACES else "A"
         key = ("weapon", who, skill)
-        cache = self.app.gear_tab.planner.setdefault("rank_hints", {})
+        cache = self.app.gear_tab.planner.rank_hints
         if key not in cache:
             try:
                 cache[key] = training.weapon_trainers(plan.db, skill, faction,
@@ -194,7 +195,7 @@ class RoutePanel:
             return None
         faction = "H" if row.get("race") in gearplan.HORDE_RACES else "A"
         key = ("rank", who, profession, maximum)
-        cache = self.app.gear_tab.planner.setdefault("rank_hints", {})
+        cache = self.app.gear_tab.planner.rank_hints
         if key not in cache:
             try:
                 cache[key] = training.rank_help(plan.db, profession, step[0], faction,
@@ -205,66 +206,62 @@ class RoutePanel:
         found = cache[key]
         if not found:
             return None
-
-        def place(p):
-            spot = (" %.1f, %.1f" % (p["x"], p["y"])) if None not in (p["x"], p["y"]) else ""
-            far = " (on the other continent)" if p["near"] == "far" and \
-                training.continent(p["zone"]) else ""
-            return "%s%s, %s%s%s" % (p["name"], " (%s)" % p["title"] if p["title"] else "", plan.zones.get(p["zone"])
-                                        or "zone %d" % p["zone"], spot, far)
-        places = found["places"]
-        parts = []
+        places = [(p, self._trainer_place(plan, p)) for p in found["places"]]
         if found["kind"] == "trainer":
-            if not places:
-                return None
-            short_text = "nearest trainer: " + place(places[0])
-            for i, p in enumerate(places):
-                if not details:
-                    parts.append((("; or " if i else "\t\tTrainer: ") + place(p), "dim"))
-                    continue
-                parts.append(("\n\nAnother trainer\n" if i else "Nearest trainer\n", "sub"))
-                parts.append((place(p), ""))
-                zone = plan.zones.get(p["zone"])
-                if self.app.zones_tab.outdoor_zone_id(zone):
-                    stop = None
-                    if p["x"] is not None and p["y"] is not None:
-                        stop = (p["x"], p["y"], None, p["name"], "Profession trainer  ·  " + questiedb.source(plan.db))
-                    parts.append(("  Map", "link", ("call", partial(
-                        self.app.zones_tab.open_outdoor, zone=zone, who=who, stop=stop))))
-            parts.append(("\n", ""))
-            return short_text, parts
+            return self._trainer_hint(who, plan, places, details) if places else None
         if found["kind"] == "book":
-            item = found["item"]
-            book = self.app.panel.item_name(item)
-            bits = []
-            if places:
-                bits.append("from " + " or ".join(place(p) for p in places))
-            record = self.app.market.get(item)
-            if record and record.get("m") is not None:
-                when = record["days"][-1][0].strftime("%d %b") if record.get("days") else ""
-                bits.append("on the auction house from %s (cheapest at the last scan%s)"
-                            % (money(record["m"]), ", " + when if when else ""))
-            if not bits:
-                return None
-            short_text = "buy %s %s" % (book, "; or ".join(bits))
-            parts.append(("Buy the book\n", "sub") if details else ("\t\tBuy ", "dim"))
-            parts.append((book, "", ("item", item)))
-            if details:
-                for bit in bits:
-                    parts.append(("\n" + bit[0].upper() + bit[1:] + "\n", ""))
-            else:
-                parts.append((" %s\n" % "; or ".join(bits), "dim"))
-            return short_text, parts
-        quest = found["quest"]
-        info = plan.db.quest_details(quest, plan.zones) or {}
-        title = info.get("name") or "quest %d" % quest
-        short_text = "quest \"%s\"%s" % (
-            title, " from " + place(places[0]) if places else "")
-        parts.append(("Start the quest\n", "sub") if details else ("\t\tQuest: ", "dim"))
-        parts.append((title, "", ("quest", quest)))
-        parts.append(((" from %s" % place(places[0]) if places else "") +
-                      ", the start of a short chain\n", "dim"))
-        return short_text, parts
+            return self._book_hint(found["item"], places, details)
+        return self._quest_hint(found["quest"], plan, places, details)
+
+    @staticmethod
+    def _trainer_place(plan, p):
+        """'Name (title), Zone 41.2, 55.0 (on the other continent)'."""
+        spot = (" %.1f, %.1f" % (p["x"], p["y"])) if None not in (p["x"], p["y"]) else ""
+        far = " (on the other continent)" if p["near"] == "far" and training.continent(p["zone"]) else ""
+        return "%s%s, %s%s%s" % (p["name"], " (%s)" % p["title"] if p["title"] else "",
+                                 plan.zones.get(p["zone"]) or "zone %d" % p["zone"], spot, far)
+
+    def _trainer_hint(self, who, plan, places, details):
+        """Who teaches the rank: a line under the alert, or a paragraph and a map for each on the panel."""
+        parts = []
+        for i, (p, words) in enumerate(places):
+            if not details:
+                parts.append((("; or " if i else "\t\tTrainer: ") + words, "dim"))
+                continue
+            parts += [("\n\nAnother trainer\n" if i else "Nearest trainer\n", "sub"), (words, "")]
+            zone = plan.zones.get(p["zone"])
+            if self.app.zones_tab.outdoor_zone_id(zone):
+                stop = None
+                if None not in (p["x"], p["y"]):
+                    stop = (p["x"], p["y"], None, p["name"], "Profession trainer  ·  " + questiedb.source(plan.db))
+                parts.append(("  Map", "link", ("call", partial(
+                    self.app.zones_tab.open_outdoor, zone=zone, who=who, stop=stop))))
+        return "nearest trainer: " + places[0][1], [*parts, ("\n", "")]
+
+    def _book_hint(self, item, places, details):
+        """Where the book that teaches the rank is sold."""
+        book = self.app.panel.item_name(item)
+        bits = ["from " + " or ".join(words for _p, words in places)] if places else []
+        record = self.app.market.get(item)
+        if record and record.get("m") is not None:
+            when = record["days"][-1][0].strftime(", %d %b") if record.get("days") else ""
+            bits.append("on the auction house from %s (cheapest at the last scan%s)" % (money(record["m"]), when))
+        if not bits:
+            return None
+        parts = [("Buy the book\n", "sub") if details else ("\t\tBuy ", "dim"), (book, "", ("item", item))]
+        if details:
+            parts += [("\n" + bit[0].upper() + bit[1:] + "\n", "") for bit in bits]
+        else:
+            parts.append((" %s\n" % "; or ".join(bits), "dim"))
+        return "buy %s %s" % (book, "; or ".join(bits)), parts
+
+    @staticmethod
+    def _quest_hint(quest, plan, places, details):
+        title = (plan.db.quest_details(quest, plan.zones) or {}).get("name") or "quest %d" % quest
+        giver = " from " + places[0][1] if places else ""
+        return "quest \"%s\"%s" % (title, giver), [
+            ("Start the quest\n", "sub") if details else ("\t\tQuest: ", "dim"), (title, "", ("quest", quest)),
+            (giver + ", the start of a short chain\n", "dim")]
 
     def open_rank(self, who, profession):
         """Re-read the rank on click or Back. A refresh may have changed it."""
@@ -367,7 +364,7 @@ class RoutePanel:
         minutes = sum(h["minutes"] + h["travel"] for h in stops)
         xp = sum(h["xp"] for h in stops)
         parts += [("About %s, %s XP (%.1f levels).\n" % (
-            "%.1f hours" % (minutes / 60.0) if minutes >= 90 else "%d minutes" % minutes,
+            spell(minutes),
             format(xp, ","), experience.levels_worth(row["level"], row.get("xp") or 0, xp)),
             "dim"), *self.app.dungeons_tab.advice.headline(who)]
 
@@ -400,13 +397,13 @@ class RoutePanel:
 
     def quest_planner(self):
         """Questie's data (gearplan.Planner), read on first use."""
-        if self.app.gear_tab.planner.get("obj") is None:
+        if self.app.gear_tab.planner.obj is None:
             try:
-                self.app.gear_tab.planner["obj"] = self.new_quest_planner()
+                self.app.gear_tab.planner.obj = self.new_quest_planner()
             except Exception:
                 errlog.note()
                 return None
-        return self.app.gear_tab.planner.get("obj")
+        return self.app.gear_tab.planner.obj
 
     def nearby(self, who):
         """One shared result for character details, training and profession plans."""
@@ -415,14 +412,14 @@ class RoutePanel:
         row = self.app.by_name.get(who)
         if not row:
             return {}, ""
-        cache = self.app.gear_tab.planner.setdefault("nearby", {})
+        cache = self.app.gear_tab.planner.nearby
         if who not in cache:
             om = travel.OpenMap(self.app.game_addons)
             pos = self.app.zones_tab.journey_position(who)
             start, label = self.app.zones_tab.journey_start(om, row, pos)
             side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
             found = services.nearest(om, start, side, self.traveller(who, row), self.app.zones_tab.known_fp(om, who),
-                                     self.app.gear_tab.planner.get("obj"))
+                                     self.app.gear_tab.planner.obj)
             origin = (self.origin_label(who, "last quest position") if pos else "approximate position in " + label) if start else ""
             cache[who] = found, origin
         return cache[who]
@@ -430,7 +427,7 @@ class RoutePanel:
     def access_for(self, who):
         import services
         import travel
-        cache = self.app.gear_tab.planner.setdefault("nearby", {})
+        cache = self.app.gear_tab.planner.nearby
         key = ("access", who)
         if key not in cache:
             row = self.app.by_name[who]

@@ -166,7 +166,7 @@ class Screens(unittest.TestCase):
                          replaces_info=replaces, replaces_random=False, best=True, sources=[drop])
                     for item, slot, slot_id, gain, replaces in ((900001, "Main hand", 16, 9.5, tip[900006]),
                                                                 (900002, "Head", 1, 6.0, None))]
-            app.gear_tab.planner["results"]["Ada", app.gear_tab.role_for("Ada", "Mage"), app.gear_tab.levels_ahead()] = rows, [], "now"
+            app.gear_tab.planner.results["Ada", app.gear_tab.role_for("Ada", "Mage"), app.gear_tab.levels_ahead()] = rows, [], "now"
             app.commands.run("tab:Equipment", "Ada")
             self.hand.settle()
             tree = gear._upgrade_table.tree

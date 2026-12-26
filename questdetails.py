@@ -112,7 +112,7 @@ class QuestDetails:
         from questnotesui import Editor, embed
 
         def redraw():
-            self.app.gear_tab.planner.pop("nearby", None)
+            self.app.gear_tab.planner.nearby = {}
             self.nav["stack"].pop()
             self.open_quest(quest_id, choice)
 
@@ -305,7 +305,7 @@ class QuestChain:
 
     def guidance(self, who):
         # Where to go from here.
-        self.plan = self.tab.app.gear_tab.planner["obj"]
+        self.plan = self.tab.app.gear_tab.planner.obj
         current = [qid for qid, _s in self.steps if self.states[qid] == "log"]
         ready = [qid for qid, _s in self.steps if self.states[qid] == "open" and self.kind_of[qid] != "lead"]
         ready += [qid for qid, _s in self.steps if self.states[qid] == "open" and self.kind_of[qid] == "lead"]

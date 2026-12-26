@@ -10,6 +10,7 @@ import addonsource
 import charread
 import outdoor
 import profplan
+from forever_altstatus.wording import plural
 
 
 GROUPS = ("Exploration", "Dungeons and raids", "Kills and rares", "Quests",
@@ -104,7 +105,7 @@ class Challenge:
         if self.total == 1 and self.criteria and self.criteria[0].get("required"):
             c = self.criteria[0]
             more = max(0, c["required"] - (number(c.get("quantity")) or 0))
-            return "%d level%s to go" % (more, "" if more == 1 else "s") if c.get("estimated") else f"{more:,} to go"
+            return "%s to go" % plural(more, "level") if c.get("estimated") else f"{more:,} to go"
         return f"{self.total - self.complete} left"
 
     @property

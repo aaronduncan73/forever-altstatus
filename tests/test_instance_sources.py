@@ -8,6 +8,7 @@ from unittest.mock import Mock, patch
 import addonsource
 from dungeonloot import LootSearch
 from tab_dungeons import DungeonTab
+from gearstate import GearState
 
 
 class InstanceSources(unittest.TestCase):
@@ -24,7 +25,7 @@ class InstanceSources(unittest.TestCase):
                               '\t\t{ name = "Onyxia", {1, 901}, },\n}\n')
         self.app = Mock()
         self.app.sv_dir = str(game / "WTF/Account/Ada/SavedVariables")
-        self.app.gear_tab.planner = {"obj": None}
+        self.app.gear_tab.planner = GearState()
         self.app.loaded = {"completed": {"Ada": set()}}
         self.app.who.visible.return_value = ["Ada"]
         self.app.by_name = {"Ada": dict(level=20, race="Human", **{"class": "Mage"})}
@@ -45,7 +46,7 @@ class InstanceSources(unittest.TestCase):
         from forever_ui.jobs import Slot
         tab = self.tab
         cave, = tab.index.dungeon_list()
-        self.assertIsNone(self.app.gear_tab.planner["obj"])
+        self.assertIsNone(self.app.gear_tab.planner.obj)
         self.assertEqual(tab.quests.quests_of(cave), [])
         self.assertEqual(tab.loot.bosses_of(tab.index.raid_list()[-1])[0]["loot"][0]["id"], 901)
         tab.loot.dj_fits, tab.loot.dj_later, tab.loot.dj_scored, tab.loot.loot_gains = {}, {}, {}, {}
@@ -61,7 +62,7 @@ class InstanceSources(unittest.TestCase):
             self.assertFalse(tab.loot.dj_fits)
             request.finish(found, None)
         self.assertGreater(tab.loot.dj_fits["Cave"]["Ada"][900], 0)
-        self.assertIsNone(self.app.gear_tab.planner["obj"])
+        self.assertIsNone(self.app.gear_tab.planner.obj)
         self.assertIsNone(tab.loot.loot_search.owner)
 
     def test_quest_rewards_require_quest_data(self):
@@ -72,7 +73,7 @@ class InstanceSources(unittest.TestCase):
         path = addonsource.reference(self.addons, "QuestieDB")
         path.parent.mkdir()
         path.write_text("## Interface: 16001\n")
-        self.app.gear_tab.planner = {"obj": None}
+        self.app.gear_tab.planner = GearState()
         self.assertIsNotNone(self.tab.loot.loot_plan().db)
         self.assertIn(902, self.tab.loot.dungeon_sources(journal, "Ada", set()))
         self.assertNotIn(902, self.tab.loot.dungeon_sources(journal, "Ada", {12}))
