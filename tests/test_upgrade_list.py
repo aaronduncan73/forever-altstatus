@@ -8,7 +8,7 @@ from tests import realistic
 from tests.test_held_gear import row
 from tests.window_fixture import until
 import theme
-from upgradenote import Doubt
+from upgradenote import SO_FAR, Doubt
 
 NOTHING = "No matching main hand upgrades (Two-hand). Switch to Prefer to see alternatives."
 
@@ -20,12 +20,12 @@ def upgrade(item, slot="Head", slot_id=1, price=0):
 
 
 class AboveTheList(unittest.TestCase):
-    def shown(self, ui, rows, sale=(), doubts=(), role="Frost"):
+    def shown(self, ui, rows, sale=(), doubts=(), role="Frost", checked="11:02"):
         """Ada's list, as if these had been found. -> the tab"""
         gear, key = ui.app.gear_tab, ("Ada", role, 5)
         ui.notebook.select(gear.equip_frame)
         ui.who.choose_character("Ada")
-        gear.planner.results[key], gear.planner.sale[key], gear.planner.doubts[key] = (rows, [], "11:02"), list(sale), list(doubts)
+        gear.planner.results[key], gear.planner.sale[key], gear.planner.doubts[key] = (rows, [], checked), list(sale), list(doubts)
         gear.show_upgrades("Ada")
         ui.app.root.update()
         return gear
@@ -53,6 +53,13 @@ class AboveTheList(unittest.TestCase):
             self.assertEqual(self.line(gear), "Nothing for Neck up to level 31 beats what Ada wears  ·  checked 11:02")
             gear = self.shown(ui, [upgrade(900100, "Neck", 2)])
             self.assertEqual(self.line(gear), "1 upgrade for the empty Neck slot up to level 31  ·  checked 11:02")
+
+    def test_a_search_that_goes_on_is_said_in_a_small_window_too(self):
+        with realistic.window(self) as ui:
+            gear = self.shown(ui, [upgrade(900100)], doubts=[Doubt("no dungeon drops without AtlasLoot", "")], checked="11:02" + SO_FAR)
+            self.assertTrue(self.line(gear).endswith("checked 11:02 from saved details, still looking for more  ·  "
+                                                     "no dungeon drops without AtlasLoot"))
+            self.assertEqual(self.line(gear, 100), "1 upgrade up to level 31  ·  still looking for more")
 
     def test_what_matters_stays_when_there_is_no_room(self):
         with realistic.window(self) as ui:

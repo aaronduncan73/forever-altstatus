@@ -20,7 +20,7 @@ from forever_altstatus.equipment import droprates, forsale
 from forever_altstatus.wording import plural
 import gearplan
 import heldgear
-from upgradenote import ALL_SLOTS, AUCTIONS, ONE_SLOT, PER_SLOT, Doubt, Listed
+from upgradenote import ALL_SLOTS, AUCTIONS, ONE_SLOT, PER_SLOT, SO_FAR, Doubt, Listed
 import wowhead
 
 
@@ -753,7 +753,7 @@ class UpgradeSearch(GearSearch):
     @staticmethod
     def stamped(last):
         """When this was worked out, for the line above the list."""
-        return dt.datetime.now().strftime("%H:%M") + ("" if last else " from saved details, still looking for more")
+        return dt.datetime.now().strftime("%H:%M") + ("" if last else SO_FAR)
 
     def left_out(self, missing):
         """[Doubt] for what the answer lacks."""

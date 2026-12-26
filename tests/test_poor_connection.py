@@ -84,7 +84,7 @@ class SavedFirst(unittest.TestCase):
             gear.press_find()
             self.wait(ui, lambda: gear.planner.results)
             self.assertTrue(gear.upgrades.owner)
-            self.assertIn("from saved details, still looking for more", gear.upgrade_note.words.cget("text"))
+            self.assertIn("still looking for more", gear.upgrade_note.words.cget("text"))
             gear.fill_equipment()                                 # as when new pictures have come in
             self.assertTrue(gear.upgrades.owner)
             table = gear._upgrade_table.tree
@@ -92,7 +92,7 @@ class SavedFirst(unittest.TestCase):
             waiting["on"] = False
             self.wait(ui, lambda: not gear.upgrades.owner)
             self.assertNotIn("still looking", gear.upgrade_note.words.cget("text"))
-            self.assertIn("checked", gear.upgrade_note.words.cget("text"))
+            self.assertRegex(gear.upgrade_note.checked, r"^\d\d:\d\d$")
             self.assertEqual(table.selection(), (table.get_children()[1],))
 
 

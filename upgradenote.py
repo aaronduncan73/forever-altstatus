@@ -11,6 +11,8 @@ import widgets
 
 ALL_SLOTS, AUCTIONS = "All slots", "Auction house"
 PER_SLOT, ONE_SLOT = 5, 20          # rows for each slot, and for the one that was picked
+STILL = "still looking for more"
+SO_FAR = " from saved details, " + STILL        # after the time of an answer that isn't the last one
 SOURCES = ("Stats: the item database of foreverbuilds.io, and Wowhead for what it lacks. Loot and quests: the AtlasLoot and Dungeon "
            "Journal addons, and the quest data. Stat weights are rules of thumb from Classic, not measurements.")
 
@@ -90,6 +92,10 @@ class UpgradeNote(ttk.Frame):
         lead, checked, (beside, matters) = self.lead(), "checked " + self.checked, self.beside()
         yield lead + self.best(), checked, beside
         yield lead, checked, beside
+        if self.checked.endswith(STILL):
+            yield lead, checked
+            yield lead, STILL
+            return
         yield lead, beside
         if not matters:
             yield lead,

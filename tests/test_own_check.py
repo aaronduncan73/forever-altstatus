@@ -34,7 +34,7 @@ class OwnCheckTests(unittest.TestCase):
             self.open(ui, saved=True)
             who = ui.who.picked()
             self.assertIn(who, {key[0] for key in ui.equipment.planner.results})
-            self.assertIn("checked", ui.equipment.upgrade_note.words.cget("text"))
+            self.assertTrue(ui.equipment.upgrade_note.checked)
             ui.who.pick("Dora")
             self.wait(ui, lambda: "Dora" in {key[0] for key in ui.equipment.planner.results})
             ui.notebook.select(ui.zones.zone_frame)
