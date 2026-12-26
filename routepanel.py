@@ -10,7 +10,7 @@ from collections import Counter, defaultdict
 
 import gearplan
 from questheadway import Progress
-from routeui import Levelling, invitation, title, stops, left_out, alternatives, coming_up, inside
+from routeui import Levelling, invitation, title, stops, left_out, alternatives, coming_up, inside, worth_a_group
 from whatnext import Evening
 from functools import partial
 from questjourney import Walks
@@ -379,8 +379,10 @@ class RoutePanel:
         evening.head(parts)
         if not stops:
             if not evening.over():
-                parts.append(("\nNo quests to plan: nothing in the log and nothing to take "
-                              "up to level %d.\n" % (row["level"] + self.app.zones_tab.zone_above()), ""))
+                parts.append(("\nNo quests to plan%s: nothing in the log and nothing to take "
+                              "up to level %d.\n" % (" for %s alone" % who if route.get("group") else "",
+                                                     row["level"] + self.app.zones_tab.zone_above()), ""))
+            worth_a_group(parts, route.get("group"), who)
             coming_up(parts, route.get("blocked"), partial(self.quest_label, zx, row))
             dungeon_note()
             nearby_instances()
@@ -401,6 +403,7 @@ class RoutePanel:
             self.route_first.pop(owner, None)
         self.render_stops(parts, route, journeys_for_route, progress, partial(self.app.zones_tab.open_outdoor, who=who),
                           evening.links)
+        worth_a_group(parts, route.get("group"), who)
         coming_up(parts, route.get("blocked"), partial(self.quest_label, zx, row))
         dungeon_note()
         nearby_instances((minutes, xp, sum(1 for h in stops for q in h["quests"] if q["upgrade"])))

@@ -1,9 +1,14 @@
-"""How numbers are written: money, times and counts. The same words everywhere in the window."""
+"""How numbers and lists are written: money, times, counts and names. The same words everywhere in the window."""
 
 
 def plural(number, one, many=None):
     """'1 stop', '3 stops', '2,400 crafts'. `many` is for words that don't just take an s."""
     return f"{number:,} {one if number == 1 else many or one + 's'}"
+
+
+def listed(names):
+    """'Ada', 'Ada and Bram', 'Ada, Bram and Cora'."""
+    return " and ".join(filter(None, [", ".join(names[:-1]), *names[-1:]]))
 
 
 def spell(minutes):

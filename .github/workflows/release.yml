@@ -154,6 +154,9 @@ jobs:
           foreach ($file in 'classic.json', 'LICENSE', 'NOTICE.txt') {
             if (!(Test-Path "release\data\disenchant\$file")) { throw "Missing disenchant data $file" }
           }
+          foreach ($file in 'elites.json', 'LICENSE', 'NOTICE.txt') {
+            if (!(Test-Path "release\data\elites\$file")) { throw "Missing elites $file" }
+          }
           foreach ($file in 'nodes.json', 'LICENSE', 'NOTICE.txt') {
             if (!(Test-Path "release\data\voidgather\$file")) { throw "Missing VoidGather $file" }
           }

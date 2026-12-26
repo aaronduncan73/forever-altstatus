@@ -5,7 +5,11 @@ needs to know which one it has. tools/make_questdata.py writes data/voidquest/qu
 
 It has no vendors' stock, no NPC titles, services or levels, no quest text, and it doesn't say
 what kind of item a reward is. Quest givers known only by name have numbers below zero.
+Which quests need an elite comes from data/elites, which tools/make_elites.py writes.
 """
+import json
+
+import errlog
 import voidquest
 from questiedb import Geography, QuestieDB
 
@@ -17,6 +21,14 @@ TOP = 60
 DOORS = {"Uldaman": 1418, "Ruins of Lordaeron": 1420}       # on a border, and above the city
 KINDS = ("npc", "object", "item")
 GOALS = ("kill", "object", "item", "rep", "credit")
+
+
+def _elites():
+    try:
+        return json.loads((voidquest.DATA.parent / "elites" / "elites.json").read_text(encoding="utf8"))
+    except (OSError, ValueError):
+        errlog.note()
+        return {"sides": {}, "quests": {}}
 
 
 def _spawns(places):
@@ -33,7 +45,7 @@ class BundledDB(QuestieDB):
         data = voidquest.load("quests")
         if not data:
             raise FileNotFoundError("The bundled quest data is missing")
-        self.data = data
+        self.data, self.listed = data, _elites()
         self.sides = {int(q): row.get("side", "") for q, row in data["quests"].items()}
         for number, (name, faction, places) in data["npcs"].items():
             self.npc_meta[f"Npc-{number}-S"] = {1: name, 13: faction or None,
@@ -78,6 +90,11 @@ class BundledDB(QuestieDB):
 
     def delivery(self, quest_id):
         return False            # nearly half the quests with objectives have none in this data
+
+    def elites(self, quest_id, friends):
+        if self.listed["sides"].get(str(quest_id), friends) != friends:
+            return []
+        return [(name, level) for name, level in self.listed["quests"].get(str(quest_id), ())]
 
     def npc_faction(self, npc_id):
         return self.npc(npc_id).get(13)

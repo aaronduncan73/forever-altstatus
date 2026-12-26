@@ -19,6 +19,9 @@ The quests, reputation rewards and class trainer data in `data/voidquest` come f
 VoidDB (GPL-3.0; see `data/voidquest/LICENSE` and `NOTICE.txt` for its own sources and
 credits).
 
+The list of quests that need an elite, in `data/elites`, was worked out from
+[Questie](https://github.com/Questie/Questie)'s database (GPL-3.0; see `data/elites/LICENSE` and `NOTICE.txt`).
+
 The catalogue in `data/legacy` and `addon/ForeverAltStatus/LegacyIDs.lua` are derived
 from [Legacy Forever](https://github.com/cjber/legacy-forever) by cjber and contributors
 (GPL-3.0-or-later). The client tables come from Blizzard Entertainment via

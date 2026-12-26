@@ -1,4 +1,5 @@
 """Everyone who trains, sells or keeps an inn or a bank: the one list that every page asks."""
+from collections.abc import Iterator
 from typing import NamedTuple
 
 import charread
@@ -28,7 +29,7 @@ class Provider(NamedTuple):
     source: str
 
 
-def roles(flags, title, name):
+def roles(flags, title, name) -> Iterator[str]:
     # Several mount merchants also carry the innkeeper flag in classic-db.
     if flags & 128 and "Innkeeper" in (title + name):
         yield "Innkeeper"
@@ -66,7 +67,8 @@ def forever_trainers(data, side, cls, level):
     """The class trainers that Forever added, from VoidQuest. It doesn't say who only teaches beginners, but they stand
     in a starting camp, beside the ones whom Shortest Path gives a limit."""
     teachers = {npc: (charread.CLASSES.get(number), cap) for npc, number, cap in data.get("trainers", ())}
-    listed, camps = set(), [travel.to_world(*SKYBORNE_CAMP)]
+    listed: set[str] = set()
+    camps = [travel.to_world(*SKYBORNE_CAMP)]
     for npc, name, _title, _faction, spot, _flags, _stock in data.get("services", ()):
         trained, cap = teachers.get(npc, (None, 0))
         if trained == cls:
@@ -75,8 +77,8 @@ def forever_trainers(data, side, cls, level):
             camps.append(tuple(spot))
     for name, zone, x, y, _faction in voidquest.trainers(cls, side):
         spot = travel.to_world(zone, x, y)
-        if name in listed or level > CAMP_LIMIT and any(
-                camp[0] == spot[0] and travel.yards(camp, spot) <= CAMP_YARDS for camp in camps):
+        if not spot or name in listed or level > CAMP_LIMIT and any(
+                camp and camp[0] == spot[0] and travel.yards(camp, spot) <= CAMP_YARDS for camp in camps):
             continue
         yield Provider(name, cls + " Trainer", spot, zone, (cls,), voidquest.CREDIT)
 
@@ -104,9 +106,9 @@ def _quest_data(db, zones):
         if kinds and row.get(13):
             for zone, x, y in db.npc_places(npc, most=3):
                 mid = outdoor.zone_id(zones.get(zone, ""))
-                if mid and None not in (x, y):
-                    yield row[13], Provider(name, title, travel.to_world(mid, x / 100, y / 100), mid, tuple(kinds),
-                                            questiedb.source(db))
+                spot = travel.to_world(mid, x / 100, y / 100) if None not in (x, y) else None
+                if mid and spot:
+                    yield row[13], Provider(name, title, spot, mid, tuple(kinds), questiedb.source(db))
 
 
 def everyone(data, side, cls, level, plan=None):

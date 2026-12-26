@@ -1,14 +1,21 @@
 """What next goes by the levels of the mobs, for quests in the log too."""
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
+from questlog import QuestLog
 import routeui
 from forever_altstatus.quests import danger, routes
+from tests import realistic
 
-NPCS = {1: {4: 43, 5: 44, 13: None}, 2: {4: 41, 13: None}, 3: {4: 55, 13: "A"}, 4: {4: 60, 13: "H"}, 5: {1: "No level"}}
-ITEMS = {10: ([1, 2], [], []), 11: ([1], [77], []), 12: ([1], [], [9])}
+NPCS = {1: {4: 43, 5: 44, 13: None}, 2: {4: 41, 13: None}, 3: {4: 55, 13: "A"}, 4: {4: 60, 13: "H"}, 5: {1: "No level"},
+        6: {1: "Hogger", 4: 11, 6: 1}, 7: {1: "Gnoll", 4: 9}, 8: {1: "Narg", 4: 10, 6: 4}, 9: {1: "Florius", 4: 9999, 6: 1},
+        10: {1: "Ayessa", 4: 9999, 6: 1, 13: "H"}, 11: {1: "Vagash", 4: 12, 6: 2}}
+ITEMS = {10: ([1, 2], [], []), 11: ([1], [77], []), 12: ([1], [], [9]), 13: ([11, 6], [], []), 14: ([6, 7], [], [])}
 GOALS = {100: [None, None, [[10]]], 101: [[[1], [2]]], 102: [[[3]]], 103: [[[4]]], 104: [None, None, [[11]]],
-         105: [None, None, [[12]]], 106: [None, None, None, None, [[[1, 2], 1]]], 107: [[[5]]], 108: None}
+         105: [None, None, [[12]]], 106: [None, None, None, None, [[[1, 2], 1]]], 107: [[[5]]], 108: None,
+         110: [[[6], [7]]], 111: [None, None, [[13]]], 112: [None, None, [[14]]], 113: [[[8]]], 114: [[[9]]],
+         115: [[[10]]]}
 
 
 class Data:
@@ -22,6 +29,9 @@ class Data:
         drops, objects, vendors = ITEMS[item]
         return {"drops": drops, "objects": objects, "vendors": vendors, "quests": []}
 
+    def elites(self, quest, friends):
+        return danger.elites(self, quest, friends)
+
 
 class FoesTests(unittest.TestCase):
     def test_the_hardest_target_by_its_easiest_source(self):
@@ -33,6 +43,28 @@ class FoesTests(unittest.TestCase):
         self.assertIsNone(danger.foes(Data(), 102, "A"))
         self.assertEqual(danger.foes(Data(), 102, "H"), 55)
         self.assertEqual(danger.foes(Data(), 103, "A"), 60)
+
+
+class ElitesTests(unittest.TestCase):
+    def test_only_when_nobody_weaker_will_do(self):
+        for quest, found in ((110, [("Hogger", 11)]),
+                             (111, [("Hogger", 11)]),       # the easier of the two that drop it
+                             (112, []),                     # a plain gnoll drops it too
+                             (113, []),                     # rare, and no stronger than others
+                             (100, []), (108, [])):
+            self.assertEqual(danger.elites(Data(), quest, "A"), found, quest)
+
+    def test_a_level_nobody_knows(self):
+        self.assertEqual(danger.elites(Data(), 114, "A"), [("Florius", None)])
+        self.assertIsNone(danger.foes(Data(), 114, "A"))
+        self.assertEqual(danger.elites(Data(), 115, "A"), [])      # a leader of the other side, there to talk to
+
+    def test_far_enough_above_to_go_alone(self):
+        for level, alone in ((11, False), (14, False), (15, True)):
+            self.assertEqual(danger.alone(level, [("Hogger", 11)], 11), alone, level)
+        self.assertFalse(danger.alone(30, [("Hogger", 11), ("Florius", None)], 27))     # the quest's own level stands in
+        self.assertTrue(danger.alone(31, [("Florius", None)], 27))
+        self.assertTrue(danger.alone(1, [], 60))
 
 
 class Source:
@@ -62,7 +94,7 @@ class Source:
 
 
 def plan(quest, level, quest_level=44, finished=(), source=None, active=True, reach=3):
-    record = {"name": "Zanzil's Secret", "level": quest_level, "zone": 33, "req": 35}
+    record = {"name": "Zanzil's Secret", "level": quest_level, "zone": 33, "req": min(35, quest_level)}
     options = routes.RouteOptions(level, None, {}, routes.Time(), None, reach)
     quests = routes.RouteQuests({quest: record}, {}, set() if active else {quest}, set(),
                                 {quest} if active else set(), set(finished))
@@ -95,6 +127,45 @@ class RouteTests(unittest.TestCase):
     def test_easy_mobs_make_a_high_quest_possible(self):
         self.assertTrue(plan(100, 39, quest_level=47)["stops"])
 
+    def test_an_elite_waits_for_a_group(self):
+        for active, status in ((True, "log"), (False, "take")):
+            route = plan(110, 12, quest_level=11, active=active)
+            self.assertEqual(route["stops"], [])
+            entry, = route["group"]
+            self.assertEqual((entry["id"], entry["status"], entry["elites"]), (110, status, [("Hogger", 11)]))
+        self.assertTrue(plan(110, 12, quest_level=11, finished={110})["stops"][0]["quests"][0]["ready"])
+
+    def test_an_elite_far_below_is_offered_and_marked(self):
+        route = plan(110, 15, quest_level=11)
+        self.assertEqual(route["group"], [])
+        self.assertEqual(route["stops"][0]["quests"][0]["elites"], [("Hogger", 11)])
+        parts = []
+        routeui.quests(parts, route["stops"][0], SimpleNamespace(quest=lambda _qid: SimpleNamespace(summary=str)))
+        self.assertIn("  elite", [p[0] for p in parts])
+
+    def test_too_hard_even_with_a_group(self):
+        route = plan(110, 7, quest_level=11)
+        self.assertEqual((route["group"], len(route["tough"])), ([], 1))
+
+    def test_the_page_lists_what_is_worth_a_group(self):
+        parts = []
+        routeui.worth_a_group(parts, plan(110, 12, quest_level=11)["group"], "Ada")
+        text = "".join(p[0] for p in parts)
+        self.assertIn("Worth a group", text)
+        self.assertIn("Zanzil's Secret  (11, in the log, Stranglethorn Vale)  3,000 XP  Hogger, level 11 elite\n", text)
+        parts = []
+        many = [dict(plan(110, 12, quest_level=11, active=False)["group"][0], id=n, name="Quest %d" % n) for n in range(9)]
+        routeui.worth_a_group(parts, many, "Ada")
+        self.assertIn("and 3 more", "".join(p[0] for p in parts))
+        routeui.worth_a_group(parts := [], [], "Ada")
+        self.assertEqual(parts, [])
+
+    def test_elites_in_words(self):
+        for elites, words in (([("Yip", 7), ("Fang", 7)], "Yip and Fang, level 7 elites"),
+                              ([("Ogre", 18), ("Brute", 19), ("Boss", None)], "Ogre, Brute and 1 more, level 18 to 19 elites"),
+                              ([("Florius", None)], "Florius, elite")):
+            self.assertEqual(routeui.elite_words(elites), words)
+
     def test_the_page_says_why(self):
         parts = []
         routeui.too_hard(parts, plan(100, 36)["tough"], "Ada", 3)
@@ -103,6 +174,36 @@ class RouteTests(unittest.TestCase):
         self.assertIn("Zanzil's Secret  (level 44, mobs from level 41)", text)
         routeui.too_hard(parts := [], [], "Ada", 3)
         self.assertEqual(parts, [])
+
+
+class PageTests(unittest.TestCase):
+    """The invented characters have no Questie, so this reads the list that comes with the program."""
+
+    def test_an_elite_is_marked_wherever_the_quest_is_listed(self):
+        with realistic.window(self) as ui:
+            app, hogger = ui.app, 176
+            app.routes.quest_planner()
+            app.quest_logs["Cora"], app.quest_progress["Cora"] = {hogger}, {hogger: 0}
+
+            def page(who, quest=hogger):
+                app.panel.open_quest(quest, who=who)
+                return app.panel.drawer_text.get("1.0", "end")
+            self.assertIn("Bring a group: Hogger, level 11 elite.\n", page("Cora"))
+            self.assertIn("Hogger, level 11 elite. Ada is far enough above to try it alone.\n", page("Ada"))
+            self.assertNotIn(" elite", page("Cora", 2))
+            log = "".join(p[0] for p in QuestLog(app, "Cora").parts())
+            self.assertIn("[11+]", log)
+            self.assertIn("elite, bring a group", log)
+            app.quest_progress["Cora"] = {hogger: 1}
+            self.assertNotIn(" elite", page("Cora"))        # done: only the walk back is left
+
+            app.who.choose_character("Cora")
+            ui.zones.show_zone_quests()
+            zone = {"zone": "Elwynn Forest", "quests": [(hogger, 'WANTED: "Hogger"', 11, 875), (2, "Plain", 12, 900)]}
+            with patch.object(ui.zones, "selected_zone_row", return_value=(zone, {"quests": {}})):
+                ui.zones.show_zone_quests()
+            rows = [ui.zones.zone_quests.tree.item(i, "values") for i in ui.zones.zone_quests.tree.get_children("")]
+            self.assertEqual({r[0]: r[1] for r in rows}, {'WANTED: "Hogger"': "11+", "Plain": "12"})
 
 
 if __name__ == "__main__":

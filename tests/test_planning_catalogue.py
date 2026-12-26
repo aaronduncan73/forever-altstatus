@@ -12,9 +12,9 @@ from gearstate import GearState
 def catalogue():
     zx = gearplan.ZoneXP.__new__(gearplan.ZoneXP)
     zx.zones = {1: "Westfall", 2: "Duskwood", 3: "Elwynn Forest", 4: "Redridge Mountains",
-                5: "Darkshore", 6: "Wetlands", 7: "Dun Morogh"}
+                5: "Loch Modan", 6: "Wetlands", 7: "Dun Morogh"}
     zx.parent, zx.instances, zx.instance_names = {}, {9}, {9: "Cave"}
-    zx.db = SimpleNamespace(other_faction=lambda *_: False, _safe=lambda _key: None)
+    zx.db = SimpleNamespace(other_faction=lambda *_: False, _safe=lambda _key: None, elites=lambda *_: [])
     zx.rules, zx.raid_quests = {}, {5: {"needs": "Molten Core"}}
     records = {i: dict(name=f"Quest {i}", zone=i, level=20, req=16, races=0, classes=0,
                        pre_all=[], pre_any=[], exclusive=[], repeatable=False, special=False,

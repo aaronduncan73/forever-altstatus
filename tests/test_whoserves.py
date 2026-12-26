@@ -1,4 +1,5 @@
 """Who trains, sells and keeps an inn: one list behind every page, with Forever's own people in it."""
+from itertools import product
 from types import SimpleNamespace
 import unittest
 
@@ -58,17 +59,16 @@ class Trainers(unittest.TestCase):
     def test_every_race_class_and_side(self):
         """With the installed quest data and without. Beginners learn where they start, if anyone teaches their class
         there. From level 7 nobody is sent back to a starting camp."""
-        for race, (side, start) in STARTS.items():
-            for cls in CLASSES:
-                for plan in (None, ISLE):
-                    with self.subTest(race=race, cls=cls, quests=bool(plan)):
-                        here = travel.to_world(*start)
-                        if any(near(travel.to_world(*t[1:4]), here) for t in voidquest.trainers(cls, side)):
-                            first = self.access(cls, side, 1, start, plan).serving(cls)[0]
-                            self.assertTrue(near(first["spot"], here), first)
-                        later = self.access(cls, side, 10, start, plan).serving(cls)
-                        self.assertTrue(later)
-                        self.assertFalse([p["name"] for p in later if in_a_camp(p)])
+        for race, cls, plan in product(STARTS, CLASSES, (None, ISLE)):
+            side, start = STARTS[race]
+            with self.subTest(race=race, cls=cls, quests=bool(plan)):
+                here = travel.to_world(*start)
+                if any(near(travel.to_world(*t[1:4]), here) for t in voidquest.trainers(cls, side)):
+                    first = self.access(cls, side, 1, start, plan).serving(cls)[0]
+                    self.assertTrue(near(first["spot"], here), first)
+                later = self.access(cls, side, 10, start, plan).serving(cls)
+                self.assertTrue(later)
+                self.assertFalse([p["name"] for p in later if in_a_camp(p)])
 
     def test_the_classes_that_forever_opened_to_a_side(self):
         access = self.access("Shaman", 1, 36, (1431, .74, .44))

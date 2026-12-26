@@ -5,7 +5,7 @@ from typing import NamedTuple
 import altdata
 from forever_altstatus import todo
 from forever_altstatus.professions import training
-from forever_altstatus.purses import Bill, Purses
+from forever_altstatus.purses import Purses
 import gearplan
 import heldgear
 import skillup

@@ -1,0 +1,13 @@
+Quests that need an elite
+elites.json holds quest numbers with the name and level of the elite each one needs, worked
+out by tools/make_elites.py from QuestieDB 1.1.16 for Forever on 26 December 2026. It lists a
+quest when every NPC that can give something it asks for is an elite, a rare elite or a boss,
+and leaves out quests inside dungeons and raids. A level nobody knows is null.
+
+https://github.com/Questie/Questie
+Code: Logonz. Data: Muehe, TheCrux (BreakBB), Drejjmit, Dyaxler, Cheeq, TechnoHunter,
+Yttrium and the other contributors. The Questie team is fine with others copying from it
+under the GPL-3.0 (see LICENSE). The Questie name and logo are not covered.
+
+It is used only when Questie isn't installed. Game names belong to Blizzard Entertainment.
+The application code has its own licence.

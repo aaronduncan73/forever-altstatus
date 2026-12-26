@@ -137,6 +137,7 @@ class QuestRoute:
         self.short = self.log.intersection(getattr(quests.finished, "short", ()))
         self.waiting = []
         self.tough = []         # (questID, name, its level, its mobs' level or None)
+        self.group = []         # entries that need an elite, too strong for this character alone
         self.journey = journey
         self.follow = quests.follow
         self.entries = {}
@@ -173,19 +174,24 @@ class QuestRoute:
             if logged:
                 self.tough.append((qid, q["name"], q["level"], mobs))
             return None
+        elites = db.elites(qid, self.options.friends) if db and not ready else []
         hard = (mobs or q["level"]) > level + 2 and not ready
         if ready:
             minutes, how = 1.0, "hand in"
         else:
             minutes, how = quest_minutes(self.options.pace, qid, self.source.zone_name(zone))
-        return {
+        made = {
             "id": qid, "name": q["name"], "level": q["level"], "xp": self.source.xp_at(qid, level),
             "minutes": (minutes or 5.0) * (1.5 if hard else 1.0), "how": how,
             "status": "log" if logged else "take", "ready": ready,
-            "upgrade": self.options.rewards.get(qid) or 0, "hard": hard, "mobs": mobs,
+            "upgrade": self.options.rewards.get(qid) or 0, "hard": hard, "mobs": mobs, "elites": elites,
             "zone_id": zone, "where": (spot[1], spot[2]) if spot else None,
             "from": (places["start"] or (0, 0, 0, ""))[3],
             "to": (places["end"] or (0, 0, 0, ""))[3]}
+        if danger.alone(level, elites, q["level"]):
+            return made
+        self.group.append(dict(made, zone=self.source.zone_name(zone)))
+        return None
 
     def available(self):
         # A prerequisite or exclusion can change every turn. Location, XP and
@@ -252,8 +258,10 @@ class QuestRoute:
         route, others, chosen = [], [], False
         elapsed = 0.0
         time = self.options.time
+        group = []
         for turn in range(time.stops):
             ranked = self.ranked(pos, elapsed)
+            group = group if turn else list(self.group)         # not those that open up on the way
             if turn == 0 and ranked:
                 best, others, chosen = choose_start(ranked, self.options.first)
             else:
@@ -268,4 +276,5 @@ class QuestRoute:
                 break
         return {"stops": route, "others": others, "chosen": chosen,
                 "dungeon": dungeon, "blocked": blocked, "waiting": sorted(self.waiting, key=lambda w: w[1]),
-                "tough": sorted(self.tough, key=lambda t: (t[3] or t[2], t[1]))}
+                "tough": sorted(self.tough, key=lambda t: (t[3] or t[2], t[1])),
+                "group": sorted(group, key=lambda e: (e["status"] != "log", -e["xp"], e["name"]))}

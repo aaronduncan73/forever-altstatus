@@ -4,6 +4,7 @@ from collections import Counter
 import altdata
 from forever_altstatus import bagsize
 from forever_altstatus.bagsize import BUY, HAVE, MAKE, Offer
+from forever_altstatus.wording import listed
 import heldgear
 import inventoryfacts
 import itemstats
@@ -75,7 +76,7 @@ class BiggerBags:
             for swap in swaps:
                 self.line(parts, who, swap)
         if fine:
-            parts.append(("\nNothing better is known for %s.\n" % (", ".join(fine[:-1]) + " and " + fine[-1] if fine[1:] else fine[0]), "dim"))
+            parts.append(("\nNothing better is known for %s.\n" % listed(fine), "dim"))
         parts.append(("\nEach line is a choice of its own. The size of a bag is known once its details have been saved, or one of "
                       "your characters wears it.\n", "dim"))
         panel.rich_text(text, parts)

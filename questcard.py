@@ -208,7 +208,7 @@ class QuestCard(ttk.Frame):
         questplanner.Planner(self.panel, self.facts, self.choice, self.trip, self.checklist).open()
 
 
-def attach(panel, facts, choice, editor, checklist=None):
+def attach(panel, facts, choice, editor, checklist=None, index="2.0"):
     card = QuestCard(panel, facts, choice, editor, checklist)
     panel.atlas_widgets.append(card)
-    embed(panel.drawer_text, card, "2.0")
+    embed(panel.drawer_text, card, index)

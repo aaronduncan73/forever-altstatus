@@ -2,7 +2,7 @@
 from collections import defaultdict
 
 import errlog
-from forever_altstatus.quests import experience
+from forever_altstatus.quests import danger, experience
 from questheadway import Progress
 
 HAND_IN, DO, LEAVE = range(3)
@@ -104,7 +104,10 @@ class QuestLog:
             parts.append(("  " + "  ·  ".join(bits) + "\n", "dim"))
 
     def facts(self, qid, d, found):
-        bits = ["[%d]" % d["level"]] if d.get("level") else []
+        elites = [] if found.hand_in else self.progress.elites(qid)
+        bits = ["[%d%s]" % (d["level"], "+" if elites else "")] if d.get("level") else []
+        if not danger.alone(self.row.get("level") or 0, elites, d.get("level")):
+            bits.append("elite, bring a group")
         xp = self.zones.xp_at(qid, self.row["level"]) if self.zones and self.row.get("level") else 0
         if xp:
             bits.append(format(xp, ",") + " XP")

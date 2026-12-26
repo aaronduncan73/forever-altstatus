@@ -169,6 +169,7 @@ class ZonesTab(ZoneMaps, MapRules):
                  "the character's gear (once they have been checked). Quests whose mobs are more than 2 levels "
                  "above the character are marked harder and counted at half again the time. Those more "
                  "than 3 above (or the levels you chose under More, if more) are listed under the route instead. "
+                 "Quests that need an elite are listed under Worth a group, until the character is 4 levels above it. "
                  "Click a quest for its details.")
         self.app.help.add(self.zone_frame, "Zones",
                  "Quest XP is what the quests a character hasn't done (from Questie, or the bundled VoidQuest data without it) are worth "
@@ -189,7 +190,8 @@ class ZonesTab(ZoneMaps, MapRules):
                  "list every quest in it with where the character is up to (done, in the "
                  "quest log, can take now, needs a level) and say what to do next: who to "
                  "hand in to, or where to pick the chain up. Quests that need an earlier one in the "
-                 "chain are listed when that one is also within reach. Time is the usual "
+                 "chain are listed when that one is also within reach. A + after the level means the "
+                 "quest needs an elite. Time is the usual "
                  "time it took your characters (the middle of their times); \"~\" means "
                  "nobody has done it yet, so it's your average for the zone.")
         self.zone_rows = {}                       # zone table row -> (zone, upgrades there)
@@ -570,13 +572,14 @@ class ZonesTab(ZoneMaps, MapRules):
         if not row:
             return
         z, u = row
-        listed = set()
+        listed, progress = set(), Progress(self.app, self.zone_picked())
         for qid, name, level, xp in z["quests"]:
             gives = u["quests"].get(qid) or []
             text = ", ".join("%s (+%.1f)" % (self.app.panel.item_name(i), g)
                              for i, g, _s in sorted(gives, key=lambda h: -h[1]))
             mins, took, rate = self.quest_time(qid, z["zone"], xp)
-            self.quest_rows[self.zone_quests.add((name, level, format(xp, ","), took, rate, text),
+            shown = "%d+" % level if progress.elites(qid) else level
+            self.quest_rows[self.zone_quests.add((name, shown, format(xp, ","), took, rate, text),
                             {"Quest": name.lower(), "Level": level, "XP": xp,
                              "Time": mins or 0,
                              "XP/hr": xp * 60.0 / mins if mins and xp else 0,

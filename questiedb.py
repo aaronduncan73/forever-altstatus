@@ -7,6 +7,7 @@ from collections import defaultdict
 from typing import NamedTuple
 
 import errlog
+from forever_altstatus.quests import danger
 from forever_altstatus.saved import cbor
 
 # --------------------------------------------------------------------------
@@ -140,6 +141,10 @@ class QuestieDB:
             ids = self._safe("Item-%d-%d" % (item_id, index))
             out[name] = [x for x in ids if isinstance(x, int)] if isinstance(ids, list) else []
         return out
+
+    def elites(self, quest_id, friends):
+        """[(name, level or None)] for what the quest needs that only an elite can give. `friends` is "A" or "H"."""
+        return danger.elites(self, quest_id, friends)
 
     def object_name(self, object_id):
         return self._small("Object-%d-S" % object_id).get(1)

@@ -298,7 +298,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `professions/trainers.py` | Which rank a profession trainer teaches, from their title. |
 | `professions/training.py` | Where to learn a profession's next rank or a weapon skill, and when. |
 | `quests/checklist.py` | One row for each thing a quest asks for: how much is done, and what is left. |
-| `quests/danger.py` | How hard a quest's fights are, from the levels of what it asks you to kill. |
+| `quests/danger.py` | How hard a quest's fights are, from the levels and ranks of what it asks you to kill. |
 | `quests/destination.py` | Select the next quest visit from explicit chain states, places and journey times. |
 | `quests/dungeonworth.py` | Is a dungeon worth a run for one character, or is questing the better use of the time?. |
 | `quests/eligibility.py` | Character gates and quest progress. |
@@ -313,7 +313,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `quests/sitting.py` | One evening with What next?: its length, and the stops done or skipped. |
 | `quests/parts.py` | Tells quests of one name in a chain apart. |
 | `quests/routes.py` | One What next calculation. |
-| `wording.py` | How money, times and counts are written. |
+| `wording.py` | How money, times, counts and lists of names are written. |
 | `quests/stories.py` | Which stories a zone holds for one character, and why its quests fit. |
 | `saved/apart.py` | Finds whose record can't be read, and reads everyone else's. |
 | `saved/cbor.py` | The one CBOR reader. |
@@ -354,6 +354,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `make_atlasmaps.py` | Builds the Atlas dungeon maps. |
 | `make_citystreets.py` | Builds the streets of the capitals from recorded walks. |
 | `make_disenchant.py` | Builds the disenchanting estimates. |
+| `make_elites.py` | Builds the list of quests that need an elite. |
 | `make_fastlevel.py` | Builds the levelling path. |
 | `make_icns.py` | Draws the Mac icon. |
 | `make_itemquests.py` | Builds the item and quest links. |

@@ -399,20 +399,22 @@ class TrainingView:
                                         else f"earlier rank (spell {prev})")
                     parts.append(("   needs " + prerequisite, "dim"))
                 parts.append(("\n", ""))
-        if self.groups["tomes"]:
-            parts.append(("\nPet tomes by family · full price, separate purchases\n", "sub"))
-            parts.append(("Check your demon’s abilities before buying.\n", "dim"))
-            for tome in sorted(self.groups["tomes"], key=lambda t: (t["family"], t["level"])):
-                item = tome["item"]
-                parts.extend([(f"Lv {tome['level']}   {tome['family']}   ", "dim"),
-                              (spell_name(tome["spell"]), "", ("item", item)),
-                              ("   " + amount(tome["cost"], 0) + "\n", "gain")])
+        self.tomes(parts, spell_name, amount)
         if self.trainers and not self.closest:
             parts.append(("\nClass trainers\n", "sub"))
             for trainer in self.trainers:
                 self.location(parts, trainer)
         self.tab.rich_text(self.text, parts)
         self.text.yview_moveto(top)
+
+    def tomes(self, parts, spell_name, amount):
+        if self.groups["tomes"]:
+            parts.append(("\nPet tomes by family · full price, separate purchases\n", "sub"))
+            parts.append(("Check your demon’s abilities before buying.\n", "dim"))
+        for tome in sorted(self.groups["tomes"], key=lambda t: (t["family"], t["level"])):
+            parts.extend([(f"Lv {tome['level']}   {tome['family']}   ", "dim"),
+                          (spell_name(tome["spell"]), "", ("item", tome["item"])),
+                          ("   " + amount(tome["cost"], 0) + "\n", "gain")])
 
     def directions(self, parts):
         if self.closest:

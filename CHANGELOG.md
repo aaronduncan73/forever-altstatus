@@ -39,6 +39,9 @@ Right answers:
 - The to-do list promises each coin once. One character's gold could be offered on seven lines at the same time. Everyone
   pays for their own training first, what they put by in **Saving up** stays with them, and what you put away in the list
   asks for nothing. Each character has one total, on their first line, in **Errands** and on the training page.
+- **What next?** no longer sends anybody to an elite on their own. Those quests are under **Worth a group** until the
+  character is four levels above the elite, and the quest's page says who to bring a group for. A **+** after a quest's
+  level marks them in the quest log and in Zones. This works without Questie too.
 
 Nothing gets lost:
 

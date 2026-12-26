@@ -36,11 +36,12 @@ class Access:
 
     def __init__(self, om, start, side, character, known=None, plan=None):
         self.om, self.start, self.side, self.plan = om, start, side, plan
-        self.params = dict(side=side, character=character, level=character.get("level") or 1, known=known)
+        self.cls, self.level = character.get("class"), character.get("level") or 1
+        self.params = dict(side=side, character=character, level=self.level, known=known)
         self.reach, self.trips = {}, {}
         if start:
             travel.plan(om, start, start, reach=self.reach, **self.params)
-            self.speed = travel.ground_speed(om, character, self.params["level"])
+            self.speed = travel.ground_speed(om, character, self.level)
 
     def ranked(self, locations):
         found = []
@@ -58,8 +59,7 @@ class Access:
     @cached_property
     def everyone(self):
         """[(what they offer, their place)] of whoever has something for this character, the nearest first."""
-        cls, level = self.params["character"].get("class"), self.params["level"]
-        people = {(p.name, p.spot): p for p in whoserves.everyone(self.om.travel, self.side, cls, level, self.plan)}
+        people = {(p.name, p.spot): p for p in whoserves.everyone(self.om.travel, self.side, self.cls, self.level, self.plan)}
         return [(people[place["name"], place["spot"]].kinds, place) for place in self.ranked(
             (None, p.name, p.title, p.zone, p.spot, p.source) for p in people.values())]
 

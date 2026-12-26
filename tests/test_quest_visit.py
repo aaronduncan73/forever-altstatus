@@ -66,13 +66,13 @@ class QuestVisit(unittest.TestCase):
         book.personal["notes"]["6607"] = dict(spots=self.spots, tip="", by="", checked="2026-12-21")
         db = SimpleNamespace(quest_details=self.record, npc_places=lambda *a, **kw: self.points,
                              item=lambda _: {}, npc=lambda _: {}, item_sources=lambda _: {},
-                             delivery=lambda _: False, scripted=lambda _: False)
+                             delivery=lambda _: False, scripted=lambda _: False, elites=lambda *_: [])
         plan = SimpleNamespace(db=db, zones={15: "Dustwallow Marsh"}, completed={})
         self.app.gear_tab.planner.obj = plan
         self.app.routes.quest_planner = lambda: plan
         zx = SimpleNamespace(db=db, chain_line=lambda *a: [(6609, 1, "lead"), (6607, 1, "")],
                              other_endings=lambda *a: [], info=lambda i: self.record(i), top_zone=lambda i: i,
-                             zone_name=plan.zones.get)
+                             zone_name=plan.zones.get, instance_of=lambda _: None)
         self.app.zones_tab.quest_zone_xp = lambda: zx
 
     def record(self, qid, zones=None):

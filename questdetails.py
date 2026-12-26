@@ -9,13 +9,14 @@ import errlog
 import questcard
 import questchecklist
 from questlog import QuestLog
+from routeui import elite_words
 import queststops
 from questheadway import Progress
 import zonestory
 from forever_altstatus.quests.itinerary import Wishes
 from questjourney import Choice
 from details import chain_rewards, quest_record
-from forever_altstatus.quests import experience
+from forever_altstatus.quests import danger, experience
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -49,10 +50,12 @@ class QuestDetails:
         plan = self.app.routes.quest_planner()
         q = quest_record(quest_id, plan, self.app.zones_tab.quest_zone_xp())
         row = self.app.by_name.get(who) or {}
-        parts = [(q["name"] + "\n\n", "head")]
-        self._quest_header(parts, q, quest_id, who, plan, row)
         done = plan.completed.get(who, set()) if who and plan else set()
         in_log = self.app.quest_logs.get(who, set()) if who else set()
+        parts = [("%s\n" % q["name"], "head"), *(self._elites(q, quest_id, who, row["level"]) if row and quest_id not in done else ()),
+                 ("\n", "")]
+        card_index = "%d.0" % len(parts)
+        self._quest_header(parts, q, quest_id, who, plan, row)
 
         def show_spot(zone, spot):
             label = spot.get("label") or q["name"]
@@ -76,7 +79,7 @@ class QuestDetails:
         self.rich_text(text, parts)
         editor = self._quest_editor(text, quest_id, q, choice, editor_index)
         checklist = questchecklist.read(Progress(self.app, who), quest_id, q) if quest_id in in_log - done else None
-        questcard.attach(self, queststops.facts(chain, who, q), choice, editor, checklist)
+        questcard.attach(self, queststops.facts(chain, who, q), choice, editor, checklist, card_index)
 
     def _quest_header(self, parts, q, quest_id, who, plan, row):
         where = "Level %d" % q["level"] if q["level"] else "Level ?"
@@ -106,6 +109,16 @@ class QuestDetails:
                 if xp:
                     parts.append(("Worth %s XP to %s at level %d\n"
                                   % (format(xp, ","), who, row["level"]), ""))
+
+    def _elites(self, q, quest_id, who, level):
+        """The line under the name of a quest that needs an elite, until the fighting is over."""
+        progress = Progress(self.app, who)
+        elites = progress.elites(quest_id)
+        if not elites or progress.quest(quest_id, q).hand_in:
+            return ()
+        if danger.alone(level, elites, q["level"]):
+            return ("%s. %s is far enough above to try it alone.\n" % (elite_words(elites), who), "dim"),
+        return ("Bring a group: %s.\n" % elite_words(elites), "bad"),
 
     def _quest_editor(self, text, quest_id, q, choice, index):
         from questnotesui import Editor, embed

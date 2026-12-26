@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import gearplan
@@ -11,6 +12,7 @@ import questdata
 import questiedb
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import make_elites  # noqa: E402
 import make_questdata  # noqa: E402
 
 SMALL = {
@@ -120,6 +122,25 @@ class Bundle(unittest.TestCase):
         for name, _, places_ in data["npcs"].values():
             self.assertTrue(name)
             self.assertTrue(all(zone in data["zones"] for zone in places_))
+
+    def test_quests_that_need_an_elite(self):
+        self.assertEqual(self.db.elites(176, "A"), [("Hogger", 11)])
+        self.assertEqual((self.db.elites(94670, "A"), self.db.elites(94670, "H")), ([("Buzzbeak", 41)], []))
+        self.assertEqual(self.db.elites(2, "A"), [])
+        listed = self.db.listed
+        self.assertGreater(len(listed["quests"]), 400)
+        self.assertLess(len(set(listed["quests"]) - set(self.data["quests"])), len(listed["quests"]) / 3)
+        self.assertTrue(set(listed["sides"].values()) <= {"A", "H"})
+
+    def test_the_list_of_elites_by_side(self):
+        elites = {(1, "A"): [("Hogger", 11)], (2, "A"): [("Ada", 9)], (2, "H"): [("Ada", 9)], (3, "H"): [("Bram", None)],
+                  (4, "A"): [("Edwin", 21)]}
+        db = SimpleNamespace(elites=lambda qid, side: elites.get((qid, side), []),
+                             other_faction=lambda qid, horde: qid == 1 and horde)
+        records = {qid: {"zone": 100018 if qid == 4 else 12} for qid in (1, 2, 3, 4, 5)}
+        zx = SimpleNamespace(db=db, records=records, instance_of=lambda zone: zone == 100018)
+        self.assertEqual(make_elites.gather(zx),
+                         ({1: [("Hogger", 11)], 2: [("Ada", 9)], 3: [("Bram", None)]}, {3: "H"}))
 
     def test_zones_have_maps(self):
         for number, name in self.data["zones"].items():

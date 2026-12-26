@@ -3,7 +3,7 @@ from dataclasses import replace
 
 import errlog
 import gearplan
-from forever_altstatus.quests import headway, routes
+from forever_altstatus.quests import danger, headway, routes
 from forever_altstatus.quests.headway import Goal, Headway, Need, Stock
 
 QUEST_ITEM = 12     # item class: worth asking which quest gives it. The bundled data has no classes
@@ -107,6 +107,11 @@ class Progress:
             if targets:
                 return replace(need, made_by=(qid, record["name"], self._needs(targets, record)))
         return need
+
+    def elites(self, qid):
+        """[(name, level or None)]: who has to be beaten, where only an elite will do."""
+        zones = self.app.zones_tab.quest_zone_xp()
+        return danger.outdoors(zones, qid, "H" if self.horde else "A") if zones else []
 
     def finished(self, log):
         """What the route may treat as a hand-in, and what it must not."""

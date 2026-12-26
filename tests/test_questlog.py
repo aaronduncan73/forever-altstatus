@@ -9,12 +9,13 @@ import questlog
 from tab_zones import ZonesTab
 
 
-def log(level=30, rewards=(), chain=(), checked=True, state=0):
+def log(level=30, chain=(), checked=True, state=0, elites=()):
     one = object.__new__(questlog.QuestLog)
     one.who, one.row, one.done = "Ada", {"level": level}, set()
     one.wanted = {7} if checked else None
     one.progress = Mock(uncertain=False)
     one.progress.quest.return_value = Headway(state)
+    one.progress.elites.return_value = elites
     one.zones = Mock(records={8: {"level": 12}, 9: {"level": 28}})
     one.zones.chain.return_value = list(chain)
     one.zones.xp_at.return_value = 450
@@ -49,6 +50,12 @@ class Sorting(unittest.TestCase):
     def test_each_says_what_it_gives(self):
         facts = log(chain=[(7, 1), (8, 2)]).facts(7, self.LOW, Headway(0))
         self.assertEqual(facts, ["[20]", "450 XP", "gives an upgrade", "step 1 of 2", "not finished yet"])
+
+    def test_elites_are_marked_as_in_the_game(self):
+        for level, found in ((21, ["[20+]", "elite, bring a group"]), (30, ["[20+]", "450 XP"])):
+            facts = log(level=level, elites=[("Old Bones", 20)]).facts(7, self.LOW, Headway(0))
+            self.assertEqual(facts[:2], found)
+        self.assertEqual(log(level=21, elites=[("Old Bones", 20)]).facts(7, self.LOW, Headway(1))[0], "[20]")
 
 
 class EasyZones(unittest.TestCase):

@@ -20,7 +20,7 @@ def stored(mid):
     return NEW.get(mid) or mid - FIRST
 
 
-def map_id(value):
+def map_id(value: int) -> int:
     return _STORED.get(value) or value + FIRST
 
 
@@ -35,7 +35,7 @@ def territory(continent):
         return None
 
 
-def owner(continent, north, west):
+def owner(continent, north, west) -> int | None:
     """The map ID of the zone holding a world spot, by its real outline. None at sea or off the map."""
     owners = territory(continent)
     if owners is None:
@@ -43,10 +43,10 @@ def owner(continent, north, west):
     _, s, e, n, w = outdoor.extent(continent)
     x, y = int((w - west) * owners.width / (w - e)), int((n - north) * owners.height / (n - s))
     value = owners.getpixel((x, y)) if 0 <= x < owners.width and 0 <= y < owners.height else 0
-    return map_id(value) if value else None
+    return map_id(value) if value and isinstance(value, int) else None
 
 
-def zone_of(spot):
+def zone_of(spot) -> int | None:
     """The map ID of the city or zone at a world spot, by the name the game gives it. None off every map. The cities go
     first: their streets lie across the outlines of the zones around them."""
     inside = travel.zone_at(*spot)

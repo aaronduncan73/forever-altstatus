@@ -2,7 +2,8 @@
 from functools import partial
 
 import errlog
-from forever_altstatus.wording import plural
+from forever_altstatus.quests import danger
+from forever_altstatus.wording import listed, plural
 import whereabouts
 
 
@@ -56,6 +57,34 @@ def left_out(parts, route, who, reach, progress):
     too_hard(parts, route.get("tough"), who, reach)
 
 
+GROUP = 6       # how many quests for a group are listed
+
+
+def worth_a_group(parts, group, who):
+    """Quests that need an elite `who` can't take alone, for when somebody else is about."""
+    if not group:
+        return
+    parts.append(("\nWorth a group\n", "sub"))
+    parts.append(("Each needs an elite, too strong for %s alone, so the route leaves them out. "
+                  "%s can try one alone from about %d levels above it.\n" % (who, who, danger.ALONE), "dim"))
+    for e in group[:GROUP]:
+        bits = ["%d" % e["level"], "in the log" if e["status"] == "log" else "from " + e["from"] if e["from"] else "", e["zone"]]
+        parts.extend([("\t", ""), (e["name"], "", ("quest", e["id"])), ("  (%s)" % ", ".join(filter(None, bits)), "dim"),
+                      ("  %s XP" % format(e["xp"], ",") if e["xp"] else "", ""),
+                      ("  +%.1f upgrade" % e["upgrade"] if e["upgrade"] else "", "gain"),
+                      ("  " + elite_words(e["elites"]) + "\n", "dim")])
+    if len(group) > GROUP:
+        parts.append(("\tand %d more\n" % (len(group) - GROUP), "dim"))
+
+
+def elite_words(elites):
+    """'Hogger, level 11 elite', or 'Mo'grosh Ogre, Mo'grosh Brute and 1 more, level 18 to 19 elites'."""
+    names = [name for name, _level in elites[:2]] + (["%d more" % (len(elites) - 2)] if len(elites) > 2 else [])
+    levels = sorted({level for _name, level in elites if level})
+    level = "" if not levels else "level %d " % levels[0] if len(levels) == 1 else "level %d to %d " % (levels[0], levels[-1])
+    return "%s, %s%s" % (listed(names), level, "elites" if len(elites) > 1 else "elite")
+
+
 def quests(parts, h, progress):
     for e in h["quests"]:
         parts.append(("\t", ""))
@@ -75,6 +104,8 @@ def quests(parts, h, progress):
             parts.append(("  +%.1f upgrade" % e["upgrade"], "gain"))
         if e["hard"]:
             parts.append(("  harder" + (" (level %d mobs)" % e["mobs"] if e.get("mobs") else ""), "bad"))
+        if e.get("elites"):
+            parts.append(("  elite", "dim"))
         parts.append(("\n", ""))
     if h["unlocks"]:
         parts.append(("\tLeads on to: ", "dim"))

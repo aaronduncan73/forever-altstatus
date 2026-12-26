@@ -137,7 +137,7 @@ class Journey:
         self.start = self.om.find(start_name) if start_name else self.origin
         self.label = start_name
         if self.start and not start_name:
-            zone = outdoor.ZONES.get(zoneborders.zone_of(self.start), ("Saved position",))[0]
+            zone = outdoor.ZONES.get(zoneborders.zone_of(self.start) or 0, ("Saved position",))[0]
             self.label = self.om.place_name(self.start) or zone
         if not self.om:
             return self
