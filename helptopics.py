@@ -88,7 +88,7 @@ TOPICS = {
             ("See what needs your attention", "show", "characters.alert_text",
              "Alerts, such as mail about to run out. Click one to go to it."),
             ("See what to do next on every character", "show", "characters.todo.table.tree",
-             "The most pressing first. Click a line to go there. Below are your own reminders, and gold to save up."),
+             "The most pressing first. Click a line to go there. Only, at the top, keeps to the character you picked."),
             ("Find anything by name", "do", "search", "Items, quests, recipes, dungeons and characters. "
              "Press Enter with nothing typed for the pages you looked at last."),
             ("Check what data is missing", "do", "setup", "Which addons were found, and who has data.")))},

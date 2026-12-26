@@ -240,7 +240,7 @@ class SettingsWindow:
                             ("clean", "Clean (drawn, easy to read)"),
                             ("terrain", "Terrain (OpenMap's painted terrain)")):
             ttk.Radiobutton(styles, text=text, value=value, variable=style_var,
-                            command=lambda v=value: self.app.zones_tab.set_map_style(v)).pack(side="left", padx=(0, 12))
+                            command=lambda: self.app.zones_tab.set_map_style(style_var.get())).pack(side="left", padx=(0, 12))
         self.map_cache_controls(body)
         section("Dungeon maps")
         prefer_var = tk.StringVar(value=gamemaps.preference(self.app.settings))
@@ -250,7 +250,7 @@ class SettingsWindow:
                             ("journal", "Dungeon Journal's maps first"),
                             ("atlas", "Atlas maps first")):
             ttk.Radiobutton(prefers, text=text, value=value, variable=prefer_var,
-                            command=lambda v=value: self.app.zones_tab.set_map_prefer(v)).pack(side="left", padx=(0, 12))
+                            command=lambda: self.app.zones_tab.set_map_prefer(prefer_var.get())).pack(side="left", padx=(0, 12))
         ttk.Label(body, text="Pick another map for one dungeon with Map on its Map page.",
                   foreground=theme.FAINT, font=theme.font(-1)).pack(anchor="w")
 

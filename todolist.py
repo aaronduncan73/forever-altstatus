@@ -4,6 +4,7 @@ from functools import partial
 import tkinter as tk
 from tkinter import ttk
 
+from accounts import display
 from alerts import AlertLinks
 from forever_altstatus import todo
 from forever_altstatus.professions.training import NEXT_RANK
@@ -38,6 +39,7 @@ class TodoList:
     def __init__(self, tab):
         self.tab, self.app = tab, tab.app
         self.tasks, self.hidden, self.lines = [], [], {}
+        self.names, self.drawn = (), None       # whose tasks they are, and the one character the list shows if it isn't everyone
         self.reminders = Reminders(tab)
         self.watch = PriceWatch(tab)
         self.sending, self.supplies = Sending(self.app), Supplies(self.app)
@@ -51,6 +53,7 @@ class TodoList:
         head.pack(fill="x", pady=(8, 4))
         self.title = ttk.Label(head, text="To do", font=theme.font(1, True), foreground=theme.GOLD)
         self.title.pack(side="left", padx=(8, 10))
+        self.build_switch(head)
         self.toggle = ttk.Button(head, command=self.fold)
         self.toggle.pack(side="right", padx=(6, 4))
         self.trip = ttk.Button(head, text="Errands", command=lambda: self.app.routes.errands.open(self.app.who.picked()))
@@ -74,11 +77,22 @@ class TodoList:
         self.table.tree.bind("<ButtonRelease-1>", self.clicked, add="+")
         self.table.tree.bind("<Return>", lambda _e: self.open(self.table.tree.focus()), add="+")
         self.frame.pack(side="top", fill="both", expand=True)
+        self.app.who.followers.append(self.follow)
+
+    def build_switch(self, head):
+        self.only = tk.BooleanVar(value=False)
+        self.app.layout.remember_choice("todo_only", self.only)
+        self.switch = ttk.Frame(head)
+        self.everyone, self.just_one = (ttk.Radiobutton(self.switch, value=value, variable=self.only, command=self.choose)
+                                        for value in (False, True))
+        self.everyone.configure(text="Everyone")
+        self.everyone.pack(side="left")
+        self.just_one.pack(side="left", padx=(8, 14))
 
     # ---- What there is to do ---------------------------------------------------------
     def fill(self, names, alerts):
         """`alerts`: character -> their Alerts, as worked out for the table above."""
-        self.waiting = []
+        self.waiting, self.names = [], names
         self.app.held.look(self.gear_found)
         self.money = self.budget()
         found = [self.task(name, a) for name in names for a in alerts[name]] + self.goals(names) + self.gear(names)
@@ -179,26 +193,53 @@ class TodoList:
             self.app.callbacks.after(10, self.find_trainer, name="todo-trainers")
 
     # ---- In the window ---------------------------------------------------------------
+    def whose(self):
+        """The one character the list is for, or None for everyone."""
+        who = self.app.who.picked()
+        return who if self.only.get() and who in self.names else None
+
+    def follow(self):
+        """Another character may have been picked."""
+        self.just_one.configure(text="Only %s" % self.app.who.picked())
+        if self.whose() != self.drawn:
+            self.draw()
+
+    def choose(self):
+        self.draw()
+        self.tab.fit_rows()
+
+    def theirs(self, who):
+        """Their page, and what they have to do in the list, unless it is folded away."""
+        self.only.set(self.only.get() or not self.app.settings.get(CLOSED))
+        self.tab.pick(who)
+        self.tab.fit_rows()
+
     def draw(self):
-        closed = bool(self.app.settings.get(CLOSED))
-        self.table.clear()
+        closed = bool(self.app.settings.get(CLOSED)) or not self.tasks
+        who = self.drawn = self.whose()
+        self.table.clear(who)
         self.lines = {}
-        for n, task in enumerate(self.tasks):
+        shown = todo.lines(self.tasks, self.app.who.visible(), who)
+        for n, task in enumerate(shown):
             iid = self.table.add((task.who, task.what, task.where),
                                  {"Character": task.who.lower(), "To do": n, "Task": task.what, "Where": task.where.lower()}, (task.style,))
             self.lines[iid] = task
+        if who and not shown:
+            self.table.add((who, "Nothing needs doing", ""), {"Character": who.lower(), "To do": 0, "Where": ""}, ("dim",))
         self.table.resort()
-        self.title.configure(text="To do  ·  %d" % len(self.tasks) if self.tasks else "To do")
-        self.toggle.configure(text="Show the list" if closed else "Fold the list")
+        self.title.configure(text="To do  ·  %d" % len(shown) if shown else "To do")
+        self.toggle.configure(text="Show the list" if self.app.settings.get(CLOSED) else "Fold the list")
         self.put_away.configure(text="Hidden (%d)" % len(self.hidden))
         if self.hidden:
             self.put_away.pack(side="right", before=self.advice)
         else:
             self.put_away.pack_forget()
-        if closed or not self.tasks:
+        if closed:
             self.table.frame.pack_forget()
+            self.switch.pack_forget()
         else:
             self.table.frame.pack(fill="both", expand=True)
+            self.switch.pack(side="left", after=self.title)
         self.advise()
 
     def advise(self):
@@ -211,15 +252,19 @@ class TodoList:
             who, reasons = best
             said = [r.what[0].lower() + r.what[1:] for r in reasons]
             text.insert("end", "Log in on ")
-            self.links.insert(who, "who", partial(self.tab.pick, who))
+            self.links.insert(who, "who", partial(self.theirs, who))
             text.insert("end", " next:  " + ",  then ".join(said), "dim")
         else:
             text.insert("end", "Nothing needs doing for the characters shown.", "dim")
         text.configure(state="disabled")
 
     def rows(self):
-        """How many rows the list would like."""
-        return 0 if self.app.settings.get(CLOSED) else len(self.tasks)
+        """How many rows the list would like. For one character that is as many as anybody needs, so that the table above
+        it doesn't change its height when another is picked."""
+        if self.app.settings.get(CLOSED):
+            return 0
+        order = self.app.who.visible()
+        return max((len(todo.lines(self.tasks, order, who)) for who in (self.names if self.drawn else (None,))), default=0)
 
     def fold(self):
         self.app.settings[CLOSED] = not self.app.settings.get(CLOSED)
@@ -236,25 +281,50 @@ class TodoList:
         task = self.lines.get(iid)
         if task and task.kind == todo.NOTE:             # it opens nothing, so a click offers what can be done with it
             self.table.popup(iid, self.menu)
+        elif task and task.people:
+            self.app.panel.nav["stack"].clear()
+            self.open_rested()
         elif task:
             self.app.panel.follow_alert(task.who, task.link)
 
+    def open_rested(self):
+        """Everyone whose rested XP is full."""
+        panel = self.app.panel
+        text = panel.detail_window(("rested",), "Full rested XP", self.open_rested)
+        if text is None:
+            return
+        parts = [("Full rested XP\n", "head"),
+                 ("Monsters give double XP until it is used up. Nothing more builds up while it is full.\n\n", "dim")]
+        full = {task.who for task in self.tasks if task.kind == todo.RESTED}
+        for row in (self.app.by_name[who] for who in self.app.who.visible() if who in full):
+            who = display(row)
+            parts += [(who, "", ("char", who)), ("   level %d %s\n" % (row["level"], row["class"]), ""),
+                      ("\tParked: %s\n" % self.tab.parked(row)[0], "dim")]
+        panel.rich_text(text, parts)
+
     def menu(self, iid):
-        task = self.lines[iid]
+        task = self.lines.get(iid)
+        if task is None:                                        # the line that says there is nothing to do
+            return []
+        whose = "all %d" % len(task.people) if task.people else task.who
         first = self.reminders.entries(task) if task.kind == todo.NOTE else [("Open", partial(self.open, iid))]
         entries = [*first, None,
-                   ("Hide %s for %s %s" % (named(task), task.who, "until tomorrow" if task.kind == todo.MAIL else "for a week"),
+                   ("Hide %s for %s %s" % (named(task), whose, "until tomorrow" if task.kind == todo.MAIL else "for a week"),
                     partial(self.hide, task, True))]
         if task.kind not in (todo.MAIL, todo.NOTE):              # mail is lost when it runs out, so it always comes back
-            entries.append(("Never show %s for %s" % (named(task), task.who), partial(self.hide, task, False)))
+            entries.append(("Never show %s for %s" % (named(task), whose), partial(self.hide, task, False)))
+        if task.people:
+            return entries
         if task.kind in (todo.RANK, todo.SPELLS, todo.BAGS):
             entries.insert(1, ("All %s's errands in one trip" % task.who, partial(self.app.routes.errands.open, task.who)))
         entries.append(("Add a reminder for %s" % task.who, partial(self.reminders.ask, task.who)))
         return [*entries, None, *self.app.item_links.tabs(task.who)]
 
     def hide(self, task, for_a_week):
-        owner = self.app.who.char_key(task.who)
-        self.keep(todo.put_away(self.hidden, owner, task.key, dt.date.today() if for_a_week else None))
+        hidden = self.hidden
+        for who in task.people or (task.who,):
+            hidden = todo.put_away(hidden, self.app.who.char_key(who), task.key, dt.date.today() if for_a_week else None)
+        self.keep(hidden)
         self.app.say("Hidden. The Hidden button above the list brings it back.")
 
     def keep(self, hidden):

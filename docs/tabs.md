@@ -32,9 +32,13 @@ quest), class spells ready to train, and full rested XP.
 
 The **to-do list** below the table has the same for everyone at once, the most pressing first: mail running out,
 full bags, ranks to learn, items you pinned as a goal, better gear they already have, spells to train, then full
-rested XP. Each line says who, what and where, with the nearest trainer and how far away they are. Click a line to go there. The line above it says who
-to log in on next, and why. Right-click a line to hide it for a week or for good, such as training on a character that
-only keeps a bank. **Hidden** brings it back. Mail is back in the list the next day.
+rested XP, on one line for all who have it. Each line says who, what and where, with the nearest trainer and how far
+away they are. Click a line to go there. Right-click a line to hide it for a week or for good, such as training on a
+character that only keeps a bank. **Hidden** brings it back. Mail is back in the list the next day.
+
+**Only** beside its title leaves the lines of the character you picked, and follows the picker. Mail that somebody else is
+about to lose still shows. The line above the list says who to log in on next, and why. A click on that name picks them
+and shows what they have to do.
 
 Training lines say what it costs, how much the character is short, and who could send the rest.
 

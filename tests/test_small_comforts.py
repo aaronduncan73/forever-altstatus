@@ -8,6 +8,7 @@ from forever_altstatus.quests.headway import Headway, Need
 from forever_altstatus.saved import progress
 import legacyui
 from tests import realistic
+from tests.test_large_text import descendants
 import travel
 import widgets
 
@@ -81,6 +82,16 @@ class InTheWindow(unittest.TestCase):
             second = widgets.fresh_menu(tree)
             self.assertFalse(widgets.is_open(first))
             self.assertTrue(widgets.is_open(second))
+
+    def test_settings_marks_every_choice_as_it_is(self):
+        with realistic.window(self) as ui:
+            ui.app.commands.run("settings")
+            ui.app.root.update()
+            groups = {}
+            for button in descendants(ui.app.root):
+                if button.winfo_class() == "TRadiobutton" and button.winfo_toplevel() is not ui.app.root:
+                    groups.setdefault(str(button.cget("variable")), []).append(button.instate(["selected", "!alternate"]))
+            self.assertEqual([sum(group) for group in groups.values()], [1] * 4)      # one of each
 
     def test_the_ticks_go_below_when_there_is_no_room(self):
         with realistic.window(self) as ui:

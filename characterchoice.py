@@ -23,6 +23,7 @@ class CharacterChoice:
         app.menubar.add_cascade(label="Characters", menu=self.picker)
         self.button = self.choices = None
         self.singles = {}                       # tab -> what turns off its view of everyone
+        self.followers = []                     # called when another character may have been picked
 
     def char_key(self, who):
         return identity.key(self.app.by_name, who)
@@ -103,6 +104,8 @@ class CharacterChoice:
         self.button.state(["!disabled" if who else "disabled"])
         ttk.Style(self.button).configure(
             "Who.TMenubutton", foreground=theme.class_colour(self.app.by_name[who]["class"]) if who else theme.FAINT)
+        for follow in self.followers:
+            follow()
 
     def list_choices(self):
         self.choices.delete(0, "end")

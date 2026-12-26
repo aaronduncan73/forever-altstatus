@@ -78,6 +78,11 @@ Easier every day:
   it too. It used to close the details panel and leave the words where they were.
 - A right-click on a character picks them, as a click does, so what you open from that menu is theirs on every tab.
 - The Characters list starts at the picked character in a small window too, and keeps them in view when it gets shorter.
+- The to-do list can show **Only** the character you picked. It follows the picker, and mail that somebody else is about to
+  lose still shows. A click on the name in **Log in on** shows what that character has to do.
+- Full rested XP is one line in the to-do list instead of one for every character. Click it for who and where they are.
+- A choice between several, such as the text size, has a clear mark. The ones that were off looked as if they were on, and
+  **Settings** didn't mark the kind of map you had chosen at all.
 
 ## 1.87.0
 

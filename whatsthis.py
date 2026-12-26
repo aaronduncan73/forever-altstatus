@@ -161,6 +161,8 @@ THINGS = {
     "app.update_bar": ("Notices", "New versions, the companion addon and damaged files. Each can be put away."),
     "characters.alert_text": ("Alerts", "What needs attention for the character picked in the list. Click one for details."),
     "characters.todo.table.tree": ("To do", "The most pressing first. Click a line to go there, or right-click to hide it."),
+    "characters.todo.everyone": ("Everyone", "What there is to do for every character. Full rested XP is one line for all of them."),
+    "characters.todo.just_one": ("Only one", "What there is to do for the character you picked, and mail that somebody else is about to lose."),
     "characters.todo.advice": ("Who to log in on", "The character with the most to gain from being played next, and why."),
     "characters.progress_link": ("Progress this week", "Gold, levels, skills and time played gained today, this week or this month."),
     "characters.save_link": ("Saving up", "Gold to put by for something, how far along it is and how long the rest should take."),

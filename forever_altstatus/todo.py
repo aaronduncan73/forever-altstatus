@@ -4,6 +4,8 @@ from collections.abc import Iterable, Mapping, Sequence
 import datetime as dt
 from typing import NamedTuple
 
+from forever_altstatus.wording import plural
+
 MAIL, BAGS, NOTE, PRICE, RANK, GOAL, GEAR = "mail", "bags", "note", "price", "rank", "goal", "gear"
 SPELLS, SUPPLIES, SEND, RESTED = "spells", "supplies", "send", "rested"
 HAND_IN, BEGIN, SAVED, LOCKED = "hand-in", "begin", "saved", "locked"
@@ -26,6 +28,7 @@ class Task(NamedTuple):
     pressing: float = 0         # among tasks of its kind: the lowest first
     about: str = ""             # which profession or item, where a character can have several
     style: str = ""
+    people: tuple[str, ...] = ()        # everyone it is for, when one line stands for several characters
 
     @property
     def key(self) -> str:
@@ -34,6 +37,20 @@ class Task(NamedTuple):
 
 def in_order(tasks: Iterable[Task]) -> list[Task]:
     return sorted(tasks, key=lambda t: (ORDER.index(t.kind), t.pressing, t.who))
+
+
+def lines(tasks: Sequence[Task], order: Sequence[str], only: str | None = None) -> list[Task]:
+    """What the list shows. For everyone, full rested XP is one line, with the names in this `order`. For `only` one
+    character it is theirs, and mail that somebody else is about to lose."""
+    if only:
+        return [t for t in tasks if t.who == only or t.kind == MAIL]
+    rested = [t for t in tasks if t.kind == RESTED]
+    if len(rested) < 2:
+        return list(tasks)
+    people = tuple(sorted((t.who for t in rested), key=order.index))
+    together = rested[0]._replace(who=plural(len(people), "character"), what="Play any of them: rested XP is full",
+                                  where=", ".join(people), people=people)
+    return [*(t for t in tasks if t.kind != RESTED), together]
 
 
 # ---- Put away --------------------------------------------------------------------------------------

@@ -154,50 +154,55 @@ def draw_map_picture(root):
 
 
 TICKS = {   # picture: (border, box, tick or None)
-    "altstatus-box": ("#a08a5c", PANEL, None),
-    "altstatus-box-over": (GOLD, HEAD_ACTIVE, None),
-    "altstatus-box-off": (BORDER, BG, None),
-    "altstatus-tick": ("#a08a5c", PANEL, GOLD),
-    "altstatus-tick-over": (GOLD, HEAD_ACTIVE, GOLD),
-    "altstatus-tick-off": (BORDER, BG, BUTTON_OFF),
+    "box": ("#a08a5c", PANEL, None),
+    "box-over": (GOLD, HEAD_ACTIVE, None),
+    "box-off": (BORDER, BG, None),
+    "tick": ("#a08a5c", PANEL, GOLD),
+    "tick-over": (GOLD, HEAD_ACTIVE, GOLD),
+    "tick-off": (BORDER, BG, BUTTON_OFF),
 }
+SQUARE, ROUND = "altstatus-", "altstatus-round-"      # tick boxes, and the choice of one of several
 
 
 def draw_ticks(root):
-    """Draw the tick boxes at the current text size, keeping their names. The built-in ones
-    show a cross for on, which reads as off."""
+    """Draw the boxes and circles at the current text size, keeping their names. The built-in ones
+    show a cross or a white disc, which read as the wrong way round."""
     import base64
     import io
+    from itertools import product
     from PIL import Image, ImageDraw
     import tkinter.font as tkfont
     side = max(11, round(tkfont.nametofont("TkDefaultFont", root).metrics("ascent") * 1.05))
-    for name, (edge, back, tick) in TICKS.items():
+    for shape, (name, (edge, back, tick)) in product((SQUARE, ROUND), TICKS.items()):
         picture = Image.new("RGBA", (60, 48))       # the spare width is the gap before the label
         draw = ImageDraw.Draw(picture)
-        draw.rectangle((1, 1, 46, 46), fill=back, outline=edge, width=4)
-        if tick:
+        (draw.rectangle if shape == SQUARE else draw.ellipse)((1, 1, 46, 46), fill=back, outline=edge, width=4)
+        if tick and shape == SQUARE:
             draw.line([(11, 25), (20, 34), (37, 13)], fill=tick, width=7, joint="curve")
+        elif tick:
+            draw.ellipse((13, 13, 34, 34), fill=tick)
         data = io.BytesIO()
         picture.resize((round(side * 60 / 48), side), Image.LANCZOS).save(data, "PNG")
-        root.tk.call("image", "create", "photo", name, "-data", base64.b64encode(data.getvalue()))
+        root.tk.call("image", "create", "photo", shape + name, "-data", base64.b64encode(data.getvalue()))
 
 
 def style_ticks(root, style):
     draw_ticks(root)
-    if "Tick.indicator" not in style.element_names():
-        style.element_create("Tick.indicator", "image", "altstatus-box",
-                             ("disabled", "selected", "!alternate", "altstatus-tick-off"),
-                             ("disabled", "altstatus-box-off"),
-                             ("selected", "!alternate", "active", "altstatus-tick-over"),
-                             ("selected", "!alternate", "focus", "altstatus-tick-over"),
-                             ("selected", "!alternate", "altstatus-tick"),
-                             ("active", "altstatus-box-over"), ("focus", "altstatus-box-over"))
-    style.layout("TCheckbutton", [("Checkbutton.padding", {"sticky": "nswe", "children": [
-        ("Tick.indicator", {"side": "left", "sticky": ""}),
-        ("Checkbutton.focus", {"side": "left", "sticky": "w", "children": [
-            ("Checkbutton.label", {"sticky": "nswe"})]})]})])
-    style.configure("TCheckbutton", background=BG, foreground=TEXT)
-    style.map("TCheckbutton", background=[("active", BG)], foreground=[("disabled", BUTTON_OFF)])
+    for indicator, shape, kind in (("Tick.indicator", SQUARE, "Checkbutton"), ("Round.indicator", ROUND, "Radiobutton")):
+        if indicator not in style.element_names():
+            style.element_create(indicator, "image", shape + "box",
+                                 ("disabled", "selected", "!alternate", shape + "tick-off"),
+                                 ("disabled", shape + "box-off"),
+                                 ("selected", "!alternate", "active", shape + "tick-over"),
+                                 ("selected", "!alternate", "focus", shape + "tick-over"),
+                                 ("selected", "!alternate", shape + "tick"),
+                                 ("active", shape + "box-over"), ("focus", shape + "box-over"))
+        style.layout("T" + kind, [(kind + ".padding", {"sticky": "nswe", "children": [
+            (indicator, {"side": "left", "sticky": ""}),
+            (kind + ".focus", {"side": "left", "sticky": "w", "children": [
+                (kind + ".label", {"sticky": "nswe"})]})]})])
+        style.configure("T" + kind, background=BG, foreground=TEXT)
+        style.map("T" + kind, background=[("active", BG)], foreground=[("disabled", BUTTON_OFF)])
 
 
 def map_picture(widget):
