@@ -105,7 +105,8 @@ def forget(saved: object, owner: str, text: str) -> list[dict]:
 
 # ---- Who to log in on ------------------------------------------------------------------------------
 def suggestion(tasks: Iterable[Task]) -> tuple[str, list[Task]] | None:
-    """(character, their two best reasons): whoever has the most to gain from being played next."""
+    """(character, their two best reasons): whoever has the most to gain from being played next. What they could send to
+    the others counts once, or a bank character would always come first."""
     theirs = defaultdict(list)
     for task in in_order(tasks):
         theirs[task.who].append(task)
@@ -113,7 +114,8 @@ def suggestion(tasks: Iterable[Task]) -> tuple[str, list[Task]] | None:
         return None
 
     def worth(who):
-        return sum(WORTH[t.kind] - (min(t.pressing, 9) * 5 if t.kind in (MAIL, BAGS) else 0) for t in theirs[who])
+        repeated = max(0, sum(t.kind == SEND for t in theirs[who]) - 1) * WORTH[SEND]
+        return sum(WORTH[t.kind] - (min(t.pressing, 9) * 5 if t.kind in (MAIL, BAGS) else 0) for t in theirs[who]) - repeated
     best = max(theirs, key=worth)               # the first of equals, as `theirs` is in order
     return best, theirs[best][:2]
 

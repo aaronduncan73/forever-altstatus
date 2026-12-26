@@ -4,7 +4,7 @@ import unittest
 from unittest.mock import patch
 
 from forever_altstatus import todo
-from forever_altstatus.todo import BAGS, GOAL, MAIL, RANK, RESTED, SPELLS, Task
+from forever_altstatus.todo import BAGS, GOAL, HAND_IN, MAIL, RANK, RESTED, SEND, SPELLS, Task
 from tests import realistic
 
 DAY = dt.date(2026, 12, 24)
@@ -27,6 +27,13 @@ class Order(unittest.TestCase):
         self.assertEqual(todo.suggestion([spells, full, Task(RESTED, "Ada", "")]), ("Bram", [full, spells]))
         both = [Task(RANK, "Ada", "", about=p) for p in ("Mining", "Cooking", "Fishing")]
         self.assertEqual(len(todo.suggestion(both)[1]), 2)
+
+    def test_what_goes_to_others_counts_once(self):
+        """A bank character with something for everybody came before one with quests to hand in."""
+        sends = [Task(SEND, "Bank", "send", about=str(n)) for n in range(5)]
+        quests = [Task(HAND_IN, "Ada", "hand in"), Task(SPELLS, "Bank", "spells")]
+        self.assertEqual(todo.suggestion([*sends, *quests, Task(SPELLS, "Ada", "spells")])[0], "Ada")
+        self.assertEqual(todo.suggestion(sends), ("Bank", sends[:2]))
 
 
 class Hidden(unittest.TestCase):
