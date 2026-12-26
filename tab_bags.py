@@ -89,19 +89,22 @@ class BagsTab:
                        lambda total: self.bag_state["widen"]())
         self.inv_top = tk.Frame(self.inv_box, bg=theme.BG)
         self.inv_top.pack(fill="x", padx=10, pady=(8, 4))
-        self.inv_title = tk.Label(self.inv_top, text="", bg=theme.BG, fg=theme.GOLD,
+        self.inv_named, self.inv_find = tk.Frame(self.inv_top, bg=theme.BG), tk.Frame(self.inv_top, bg=theme.BG)
+        self.inv_title = tk.Label(self.inv_named, text="", bg=theme.BG, fg=theme.GOLD,
                              font=theme.font(3, True))
 
     def _build_inventory(self):
         self.inv_title.pack(side="left")
-        ttk.Button(self.inv_top, text="Make room", command=lambda: self.make_room(self.bag_state["who"])).pack(
+        ttk.Button(self.inv_named, text="Make room", command=lambda: self.make_room(self.bag_state["who"])).pack(
             side="left", padx=(12, 4))
-        ttk.Button(self.inv_top, text="Bigger bags", command=self.bigger.open).pack(side="left", padx=4)
+        ttk.Button(self.inv_named, text="Bigger bags", command=self.bigger.open).pack(side="left", padx=4)
         self.bag_query = tk.StringVar()
-        self.bag_search = tk.Entry(self.inv_top, textvariable=self.bag_query, width=8, bg=theme.PANEL,
+        self.bag_search = tk.Entry(self.inv_find, textvariable=self.bag_query, width=12, bg=theme.PANEL,
                               fg=theme.TEXT, insertbackground=theme.TEXT, relief="flat")
         self.bag_search.pack(side="right", ipady=3, fill="x", expand=True)
-        tk.Label(self.inv_top, text="Search", bg=theme.BG, fg=theme.DIM).pack(side="right", padx=6)
+        tk.Label(self.inv_find, text="Search", bg=theme.BG, fg=theme.DIM).pack(side="right", padx=6)
+        self.arrange_top = widgets.drop_when_narrow(self.inv_top, self.inv_named, self.inv_find)
+        self.app.layout.reflows.append(self.arrange_top)
         self.fetch_btn = ttk.Button(self.inv_box, text="Fetch icons")
         inv_tools = tk.Frame(self.inv_box, bg=theme.BG)
         inv_tools.pack(fill="x", padx=10, pady=(0, 4))
@@ -131,9 +134,14 @@ class BagsTab:
         self.inv_canvas.pack(side="left", fill="both", expand=True)
         self.bag_state = {"who": None, "fetched": set(), "width": 0}
 
-        self.bag_canvas.tag_bind("mail_count", "<Button-1>", self.pick_mail)
-        self.bag_canvas.tag_bind("mail_count", "<Enter>", lambda e: self.bag_canvas.configure(cursor="hand2"))
-        self.bag_canvas.tag_bind("mail_count", "<Leave>", lambda e: self.bag_canvas.configure(cursor=""))
+        # Bound once: binding at every redraw would leave the old commands behind.
+        self.boxes = {}             # tag of a bag in the overview -> the bag
+        self.bag_canvas.tag_bind("bag", "<Enter>", self.over_bag)
+        self.bag_canvas.tag_bind("bag", "<Leave>", self.app.tooltip.hide)
+        for tag, pick in (("mail_count", self.pick_mail), ("row", self.pick_row)):
+            self.bag_canvas.tag_bind(tag, "<Button-1>", pick)
+            self.bag_canvas.tag_bind(tag, "<Enter>", lambda e: self.bag_canvas.configure(cursor="hand2"), add="+")
+            self.bag_canvas.tag_bind(tag, "<Leave>", lambda e: self.bag_canvas.configure(cursor=""), add="+")
 
         self.bag_canvas.bind("<Configure>", self.overview_resized)
         self.bag_split.bind("<Configure>", lambda e: self.bag_state["widen"]() if "widen" in self.bag_state else None)
@@ -245,9 +253,20 @@ class BagsTab:
             if b["bound"]:
                 c.create_polygon(x + w - 12, y + 1, x + w - 1, y + 1, x + w - 1, y + 12,
                                  fill=theme.GOLD, outline="", tags=tag)
-        c.tag_bind(tag, "<Enter>", lambda e, b=b: self.app.tooltip.show(e, self.bag_lines(b), theme.WHITE))
-        c.tag_bind(tag, "<Leave>", self.app.tooltip.hide)
+        c.addtag_withtag("bag", tag)
+        self.boxes[tag] = b
         return tag
+
+    def over_bag(self, event):
+        for tag in self.bag_canvas.gettags("current"):
+            if tag in self.boxes:
+                self.app.tooltip.show(event, self.bag_lines(self.boxes[tag]), theme.WHITE)
+
+    def pick_row(self, _event):
+        for tag in self.bag_canvas.gettags("current"):
+            if tag.startswith("row_"):
+                self.show_bags(self.app.who.visible()[int(tag[len("row_"):])])
+                break
 
     def pick_mail(self, _event):
         for tag in self.bag_canvas.gettags("current"):
@@ -259,6 +278,7 @@ class BagsTab:
         """The overview: one row per character, their bags as boxes."""
         c = self.bag_canvas
         c.delete("all")
+        self.boxes.clear()
         self.app.tooltip.hide()
         names = self.app.who.visible()
         who = self.app.who.current_character()
@@ -288,7 +308,7 @@ class BagsTab:
         for r, w in enumerate(names):
             y = 30 + r * row_h
             row, b = self.app.by_name[w], self.app.bags.get(w)
-            band = "row_%d" % r
+            band = "row_%d" % r, "row"
             picked = w == self.bag_state["who"]
             c.create_rectangle(0, y - 4, 2000, y + row_h - 6, width=0, tags=band,
                                fill=theme.SELECT if picked else
@@ -298,9 +318,6 @@ class BagsTab:
                           font=theme.font(1, True), tags=band)
             c.create_text(x_lvl, y + 15, text=str(row["level"]), anchor="w", fill=dim,
                           tags=band)
-            c.tag_bind(band, "<Button-1>", lambda e, w=w: self.show_bags(w))
-            c.tag_bind(band, "<Enter>", lambda e: c.configure(cursor="hand2"))
-            c.tag_bind(band, "<Leave>", lambda e: c.configure(cursor=""))
             cells = self.mailbox(w)
             urgent = any(l["left"] <= MAIL_WARN_DAYS for l in self.app.mail.get(w, ()))
             mail_tag = "inbox_" + w
@@ -318,7 +335,8 @@ class BagsTab:
                 continue
             for i, bag in enumerate(b["bags"]):
                 tag = self.draw_bag(c, x_bags + i * (box_w + 3), y, bag, box_w)
-                c.tag_bind(tag, "<Button-1>", lambda e, w=w: self.show_bags(w))
+                for part in band:
+                    c.addtag_withtag(part, tag)
             free = sum(g["free"] for g in b["bags"])
             c.create_text(x_free, y + 15, text=str(free), anchor="e", tags=band,
                           fill=theme.BAD if free <= 3 else fg, font=theme.font(1, True))
@@ -411,7 +429,7 @@ class BagsTab:
         return self.bag_photos[item_id]
 
     def item_menu(self, event, item_id):
-        m = tk.Menu(self.inv_canvas, tearoff=False)
+        m = widgets.fresh_menu(self.inv_canvas)
         m.add_command(label="Item details", command=lambda: (
             self.app.panel.nav["stack"].clear(), self.app.panel.open_item(item_id)))
         if item_id in self.app.market:

@@ -38,9 +38,11 @@ class DungeonTab:
         right = ttk.Frame(self.dungeon_split)
         self.dungeon_split.add(right, weight=3)
         self.app.layout.remember_split("dungeons", self.dungeon_split,
-                                       lambda size: self.dungeon_split.sashpos(0, max(300, min(430, size // 3))))
+                                       lambda size: self.dungeon_split.sashpos(0, max(300, min(430, size // 3))),
+                                       least=290)
         self.index.build_heading(right)
-        self.dj_pages = ttk.Notebook(right)
+        self.dj_pages = ttk.Notebook(right, style="Pages.TNotebook")
+        self.app.layout.keep_labels(self.dj_pages)
         self.dj_pages.pack(side="top", fill="both", expand=True, padx=(6, 0), pady=(4, 0))
         self.loot.build_overview()
         self.strategy.build()

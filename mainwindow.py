@@ -405,7 +405,7 @@ class MainWindow:
         self.app.panel.keep_widget(sheet)
         embed(text, sheet)
 
-    def describe_load(self, prefix):
+    def describe_load(self, prefix, news=()):
         newest = newest_logout(self.app.characters)
         self.loaded_label.configure(text="Data read %s" % dt.datetime.now().strftime("%H:%M:%S"))
         text = prefix
@@ -417,7 +417,7 @@ class MainWindow:
             text += " Auctionator data incomplete. Some prices may be missing."
         damaged = self.app.loaded.get("load_warnings", ())
         refreshview.damaged_files(self.app, damaged)
-        self.say(text, [*damaged, *warnings, "Everything here comes from the game's saved files,",
+        self.say(text, [*news, *damaged, *warnings, "Everything here comes from the game's saved files,",
                    "so the game doesn't need to be running.",
                    *("Reading %s" % path for _, path in self.app.folders)])
 
@@ -449,7 +449,9 @@ class MainWindow:
         self.who.build_picker()
         self.refresh(published=True)
         panelpages.refresh(self.app.panel)
-        self.describe_load("Refreshed.")
+        news = self.app.characters_tab.progress.news()
+        more = " and %d more" % (len(news) - 3) if len(news) > 3 else ""
+        self.describe_load("Refreshed. " + ("  ·  ".join(news[:3]) + more + "." if news else "No change in levels, gold or skills."), news)
         self.app.downloads.fetch_missing_names()
 
     def sv_stamp(self):
@@ -524,6 +526,7 @@ class MainWindow:
             saved["tab"] = self.notebook.tab(self.notebook.select(), "text")
         except tk.TclError:
             pass
+        saved["panel_width"] = self.app.panel.width
         self.layout.save_into(saved)
         self.app.settings["window"] = saved
         if self.who.focus["key"]:

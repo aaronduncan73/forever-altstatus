@@ -56,7 +56,9 @@ class SearchBar:
         if self.quests is None:
             self.quests = {}
             db, _zones = self.app.market_tab.questie_db()
-            for key in db.meta if db is not None else ():
+            if db is None:
+                return self.quests
+            for key in db.meta:
                 m = re.match(r"Quest-(\d+)-S$", key)
                 if m:
                     try:
@@ -95,7 +97,7 @@ class SearchBar:
         """[(name, name)] and which of them are raids."""
         try:
             dungeons = [e["name"] for e in self.app.dungeons_tab.index.dungeon_list()]
-        except Exception:
+        except (OSError, LookupError, TypeError, ValueError, AttributeError):     # odd journal data
             errlog.note()
             dungeons = []
         raids = {name for name, *_ in instanceref.RAIDS.values()}

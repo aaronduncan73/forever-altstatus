@@ -32,6 +32,8 @@ class WindowLayout:
         self.app, self.refresh = app, refresh
         self.size_var = tk.IntVar(value=theme.SIZE)
         self.all_tables = []
+        self.reflows = []                         # toolbars to arrange again when the text size changes
+        self.least = {}                           # divider -> the least width of what is left of it, at text size 9
         # The dividers inside tabs come back where they were left (saved with
         # the window in altstatus-settings.json), once each tab is first shown.
         self.splits = {}                          # name -> [pane, shown yet]
@@ -44,7 +46,8 @@ class WindowLayout:
         self.sorts = {name: order for name, order in (window.get("sorts") or {}).items() if isinstance(order, dict)}
 
         self.kept = {}                            # name -> the variable of a filter
-        self.choices = window.get("choices") if isinstance(window.get("choices"), dict) else {}
+        choices = window.get("choices")
+        self.choices = choices if isinstance(choices, dict) else {}
 
         # The tabs on the left; the details panel (items, quests, places) opens
         # on the right of the same window rather than in windows of its own.
@@ -52,30 +55,34 @@ class WindowLayout:
         self.main_split.pack(fill="both", expand=True, padx=8, pady=(6, 0))
         self.notebook = ttk.Notebook(self.main_split, style="Main.TNotebook")
 
-        # Keep all top-level labels readable without compressing nested tabs.
         self.tab_style = ttk.Style(app.root)
-        self.tab_padding = None
-        self.notebook.bind("<Configure>", self.fit_tabs)
+        self.tab_rows = {}                        # notebook -> (space beside a label, its text size) as last set
+        self.keep_labels(self.notebook)
         self.main_split.add(self.notebook, weight=1)
         theme.window_chrome(app.root)
 
     def measure(self, text, size=0, bold=False):
         return int(self.app.root.tk.call("font", "measure", theme.font(size, bold), text))
 
-    def fit_tabs(self, _event=None):
-        labels = [self.notebook.tab(t, "text") for t in self.notebook.tabs()]
-        if not labels:
+    def keep_labels(self, notebook):
+        """The tabs of `notebook` keep their whole labels in a narrow window. It has a style of its own for that."""
+        self.tab_rows[notebook] = None
+        notebook.bind("<Configure>", lambda _event: self.fit_tabs(notebook), add="+")
+
+    def fit_tabs(self, notebook):
+        labels = [notebook.tab(t, "text") for t in notebook.tabs() if notebook.tab(t, "state") != "hidden"]
+        if not labels or notebook.winfo_width() < 50:
             return
-        width = self.notebook.winfo_width() - 16
+        width = notebook.winfo_width() - 16
         offset = 0
         used = sum(self.measure(label, offset, True) for label in labels)
         while used + 8 * len(labels) > width and theme.SIZE + offset > 9:
             offset -= 1
             used = sum(self.measure(label, offset, True) for label in labels)
         padding = max(1, min(16, (width - used) // (2 * len(labels)) - 3))
-        if (padding, offset) != self.tab_padding:
-            self.tab_padding = padding, offset
-            self.tab_style.configure("Main.TNotebook.Tab", padding=(padding, 6), font=theme.font(offset, True))
+        if (padding, offset) != self.tab_rows[notebook]:
+            self.tab_rows[notebook] = padding, offset
+            self.tab_style.configure(notebook.cget("style") + ".Tab", padding=(padding, 6), font=theme.font(offset, True))
 
     def child_window(self, title, key=None):
         """A window that belongs to this one: same icon, same dark frame,
@@ -93,9 +100,12 @@ class WindowLayout:
         theme.window_chrome(win)
         return win
 
-    def remember_split(self, name, pane, default=None):
-        """Bring this divider back at the same share of the space, whatever the window's size is now."""
+    def remember_split(self, name, pane, default=None, least=0):
+        """Bring this divider back at the same share of the space, whatever the window's size is now.
+        `least` is the width that what is left of it keeps, at text size 9."""
         self.splits[name] = [pane, False]
+        if least:
+            self.least[name] = least
         upright = str(pane.cget("orient")) == "vertical"
 
         def first_show(_event=None):
@@ -134,6 +144,8 @@ class WindowLayout:
         shares = self.shares.get(name)
         upright = str(pane.cget("orient")) == "vertical"
         least = [least_height(pane.nametowidget(child), size) if upright else 40 for child in pane.panes()]
+        if name in self.least:
+            least[0] = min(self.px(self.least[name]), size // 2)
         for i in range(len(least) - 1):
             try:
                 at = int(shares[i] * size) if shares and i < len(shares) else pane.sashpos(i)
@@ -224,9 +236,13 @@ class WindowLayout:
             return
         old = theme.SIZE
         theme.set_size(self.app.root, size)
-        self.fit_tabs()
-        for reflow in (self.app.gear_tab.wrap_roles, self.app.gear_tab.wrap_sources):
+        for notebook in self.tab_rows:
+            self.fit_tabs(notebook)
+        for reflow in self.reflows:
             self.app.callbacks.after_idle(reflow)
+        for name, (_pane, shown) in self.splits.items():
+            if shown and self.least.get(name):
+                self.app.callbacks.after_idle(self.resized, name)
         for table in self.all_tables:
             table.rescale(size / float(old))
         self.app.settings["text_size"] = size

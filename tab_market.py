@@ -18,6 +18,7 @@ import gearplan
 from pictures import Image, ImageTk
 from marketchart import MarketChart
 import marketsalvage
+import widgets
 
 DOUBT = " ?"                # after a price that may be far out: the chart says why
 
@@ -148,34 +149,34 @@ class MarketTab(MarketChart):
     def _build_filters(self):
         market_bar = ttk.Frame(self.market_frame)
         market_bar.pack(side="top", fill="x")
-        ttk.Label(market_bar, text="Show:", padding=(4, 6)).pack(side="left")
+        which, self.market_ticks = ttk.Frame(market_bar), ttk.Frame(market_bar)
+        ttk.Label(which, text="Show:", padding=(4, 6)).pack(side="left")
         self.market_view = tk.StringVar(value="Crafting profit")
-        self.market_box = ttk.Combobox(market_bar, textvariable=self.market_view, state="readonly",
+        self.market_box = ttk.Combobox(which, textvariable=self.market_view, state="readonly",
                                   width=26, values=("Crafting profit", "Selling",
                                                     "Below sell-to-vendor price",
                                                     "Below buy-from-vendor price",
                                                     "Above vendor price", marketsalvage.VIEW))
         self.market_box.pack(side="left")
-        ttk.Label(market_bar, text="Find:", padding=(14, 6, 4, 6)).pack(side="left")
+        ttk.Label(which, text="Find:", padding=(14, 6, 4, 6)).pack(side="left")
         self.market_query = tk.StringVar()
-        self.market_find = ttk.Entry(market_bar, textvariable=self.market_query, width=30)
+        self.market_find = ttk.Entry(which, textvariable=self.market_query, width=30)
         self.market_find.pack(side="left")
         self.shopping_button = ttk.Button(market_bar, text="Shopping list", command=lambda: self.app.shopping.open())
-        self.shopping_button.pack(side="right", padx=(8, 4))
         self.market_profitable = tk.BooleanVar(value=False)
-        self.market_tick = ttk.Checkbutton(market_bar, text="Only profitable",
+        self.market_tick = ttk.Checkbutton(self.market_ticks, text="Only profitable",
                                       variable=self.market_profitable,
                                       command=lambda: self.fill_market())
         self.market_tick.pack(side="left", padx=(14, 0))
         self.market_learn = tk.BooleanVar(value=True)
-        self.market_learn_tick = ttk.Checkbutton(market_bar, text="Recipes they could learn",
+        self.market_learn_tick = ttk.Checkbutton(self.market_ticks, text="Recipes they could learn",
                                             variable=self.market_learn,
                                             command=lambda: self.fill_market())
         self.market_learn_tick.pack(side="left", padx=(14, 0))
         self.market_unpriced = tk.BooleanVar(value=False)
         self.market_hide_white = tk.BooleanVar(value=bool(self.app.settings.get("flip_hide_white", False)))
 
-        self.market_white_tick = ttk.Checkbutton(market_bar, text="Hide white items",
+        self.market_white_tick = ttk.Checkbutton(self.market_ticks, text="Hide white items",
                                             variable=self.market_hide_white,
                                             command=self.toggle_hide_white)
         for name, var, allowed in (("view", self.market_view, self.market_box.cget("values")),
@@ -183,9 +184,11 @@ class MarketTab(MarketChart):
                                    ("learn", self.market_learn, (False, True)),
                                    ("unpriced", self.market_unpriced, (False, True))):
             self.app.layout.remember_choice("market_" + name, var, allowed)
-        self.market_unpriced_tick = ttk.Checkbutton(market_bar, text="Vendor items with no price yet",
+        self.market_unpriced_tick = ttk.Checkbutton(self.market_ticks, text="Vendor items with no price yet",
                                                variable=self.market_unpriced,
                                                command=lambda: self.fill_market())
+        self.arrange_bar = widgets.drop_when_narrow(market_bar, which, self.market_ticks, self.shopping_button)
+        self.app.layout.reflows.append(self.arrange_bar)
 
     def _build_split(self):
         self.market_split = ttk.PanedWindow(self.market_frame, orient="vertical")
@@ -559,6 +562,7 @@ class MarketTab(MarketChart):
         else:
             self.market_unpriced_tick.pack_forget()
             self.market_white_tick.pack_forget()
+        self.app.callbacks.after_idle(self.arrange_bar, name="market-bar")
 
     def _matching_craft(self, row, needle):
         name = self.market_name(row["item"])

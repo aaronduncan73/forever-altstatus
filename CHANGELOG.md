@@ -1,5 +1,36 @@
 # What's new
 
+## Unreleased
+
+Finding things:
+
+- **Search** answers as you type. It also finds zones, factions, and people and monsters, with where they are and a map.
+- A spelling mistake no longer finds nothing: Search offers what you probably meant.
+
+Keeping your place:
+
+- A refresh keeps the picked row and how far down each list you were, and says what changed, such as a new level or gold
+  gained.
+- Equipment and Zones keep the order you sorted them in when you change character or role.
+- Zones, Equipment, Market and Items remember their filters when you close the app.
+- The details panel keeps the width you drag it to.
+
+Less waiting:
+
+- **What next?** no longer holds up the window for a few seconds. It plans the route while you carry on.
+- The dungeon journal is read ahead, so Dungeons opens sooner.
+
+Easier to read:
+
+- Items are listed in their quality colour.
+- Parked, on Characters, adds the zone, such as "Scarlet Raven Tavern, Duskwood".
+- Objectives and progress read better, such as "no Troll Tusks yet" and "1 point".
+- Legacy lists its challenges in number order, so Rank 10 comes after Rank 7.
+- In the details panel, a link's underline stops at its words.
+- At a larger text size or in a small window, the buttons on Items, Market and Bags & Mail move to a second line instead of
+  being cut off. Dungeon names, page tabs and the level bar's numbers fit too.
+- **Back**, **Copy** and **✕** on the details panel can be reached and pressed from the keyboard.
+
 ## 1.86.0
 
 - A quest in the log opens with a checklist: how many objectives are done, a tick for each finished one, then what is left

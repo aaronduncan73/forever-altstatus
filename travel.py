@@ -202,6 +202,9 @@ def _bundled():
 BUNDLED = _bundled()
 
 
+JUST_BEFORE = 600           # seconds
+
+
 def parked(row, position, subzones):
     """Return a readable location and a separate parent-first sort key."""
     place = (row.get("zone") or row.get("bind") or "").strip()
@@ -225,6 +228,8 @@ def parked(row, position, subzones):
         parent = mid
     else:
         parent = next(iter(candidates)) if len(candidates) == 1 else None
+        if not candidates and mid in outdoor.ZONES and pos.get("at", 0) >= (row.get("logout") or 0) - JUST_BEFORE:
+            parent = mid                # a place no map names, but they stood there as they logged out
     zone = "Stormwind" if parent == 1453 else outdoor.ZONES.get(parent, ("",))[0]
     if parent == 1453 and key == "stormwind city":
         place = zone

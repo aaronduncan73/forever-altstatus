@@ -22,7 +22,7 @@ class LegacyPage(ttk.Frame):
         self.rows, self.selected = {}, None
         self.sort, self.reverse = "#0", False
         self.expanded = True
-        self.state = {}
+        self.account = {}
         self.search = tk.StringVar()
         self.kind = tk.StringVar(value="All kinds")
         self.hide, self.show_unlisted = tk.BooleanVar(), tk.BooleanVar()
@@ -121,7 +121,7 @@ class LegacyPage(ttk.Frame):
 
     def load(self, rows, state, source, people=()):
         self.rows = {str(row.id): row for row in rows}
-        self.state = state
+        self.account = state
         names = sorted(set(people) | {who for row in rows for who in row.contributors}
                        | set(legacy.table(state.get("allocations"))))
         self.choice.configure(values=["All characters", *names])
@@ -300,7 +300,7 @@ class LegacyPage(ttk.Frame):
 
     def _show_allocation(self, who):
         self.put(f"{who} · Legacy allocation\n", "head")
-        for line in legacy.allocation(self.state, who):
+        for line in legacy.allocation(self.account, who):
             self.put(line + "\n")
         self.put("Includes probable contributions and area sightings. Totals are account-wide.\n\n", "dim")
 
@@ -377,6 +377,6 @@ class LegacyPage(ttk.Frame):
 
     def _seen_by(self, place):
         """The characters who have set foot there."""
-        return sorted(legacy.shown_name(self.state, name)
-                      for name, ids in legacy.table(self.state.get("explored")).items()
+        return sorted(legacy.shown_name(self.account, name)
+                      for name, ids in legacy.table(self.account.get("explored")).items()
                       if isinstance(name, str) and legacy.table(ids).get(place["id"]) is True)

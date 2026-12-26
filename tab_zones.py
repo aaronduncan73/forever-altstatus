@@ -320,7 +320,7 @@ class ZonesTab(ZoneMaps, MapRules):
         loading = "Comparing inns near the most remaining quest XP…"
         self.hearth_cache[who] = loading
         display(loading)
-        done = plan.completed.get(who, set())
+        done = plan.completed.get(who, set()) if plan else set()
         log = self.app.quest_logs.get(who, set())
         finished = {i for i, state in (self.app.quest_progress.get(who) or {}).items() if state == 1}
         context = log, self.app.prof_rows.get(who), self.app.reps.get(who), row.get("known_spells"), self.app.factions
@@ -422,6 +422,33 @@ class ZonesTab(ZoneMaps, MapRules):
         self.zone_quests.clear(who)
         self.zone_rows.clear()
 
+    def _add_zone(self, name, xp, ups):
+        """One zone's row, from the quests in it and the upgrades they give."""
+        z = xp.get(name) or {"zone": name, "xp": 0, "quests": [], "levels": 0}
+        u = ups.get(name) or {"slots": {}, "quests": {}}
+        if z["quests"]:
+            lo, hi = z["lo"], z["hi"]
+            levels = "%d-%d" % (lo, hi) if lo != hi else "%d" % lo
+        else:
+            lo, levels = 0, "-"
+        gain = sum(u["slots"].values())
+        mins = [self.quest_time(q[0], name, 0)[0] for q in z["quests"]]
+        known = [m for m in mins if m is not None]
+        hours = sum(known) / 60.0 if len(known) == len(mins) else 0
+        rate = z["xp"] / hours if hours and z["xp"] else 0
+        iid = self.zone_tab.add(
+            (name, levels, len(z["quests"]) or "-",
+             format(z["xp"], ",") if z["xp"] else "-",
+             "%.1f" % z["levels"] if z["xp"] else "-",
+             "%.1f" % hours if hours else "",
+             format(int(rate), ",") if rate else "",
+             len(u["slots"]) or "", "%.1f" % gain if gain else ""),
+            {"Zone": name.lower(), "Quest levels": lo, "Quests": len(z["quests"]),
+             "Quest XP": z["xp"], "Levels' worth": z["levels"],
+             "Hours": hours, "XP/hr": rate,
+             "Upgrades": len(u["slots"]), "Upgrade gain": gain})
+        self.zone_rows[iid] = (z, u)
+
     def show_zones(self, who=None):
         who = who or self.zone_picked()
         self.app.who.focus["zones"] = who
@@ -445,29 +472,7 @@ class ZonesTab(ZoneMaps, MapRules):
         names = self.zones_shown(who, row["level"], xp, ups or {})
         total = sum(z["xp"] for z in xp.values())
         for name in names:
-            z = xp.get(name) or {"zone": name, "xp": 0, "quests": [], "levels": 0}
-            u = (ups or {}).get(name) or {"slots": {}, "quests": {}}
-            if z["quests"]:
-                lo, hi = z["lo"], z["hi"]
-                levels = "%d-%d" % (lo, hi) if lo != hi else "%d" % lo
-            else:
-                lo, levels = 0, "-"
-            gain = sum(u["slots"].values())
-            mins = [self.quest_time(q[0], name, 0)[0] for q in z["quests"]]
-            hours = sum(mins) / 60.0 if mins and None not in mins else 0
-            rate = z["xp"] / hours if hours and z["xp"] else 0
-            iid = self.zone_tab.add(
-                (name, levels, len(z["quests"]) or "-",
-                 format(z["xp"], ",") if z["xp"] else "-",
-                 "%.1f" % z["levels"] if z["xp"] else "-",
-                 "%.1f" % hours if hours else "",
-                 format(int(rate), ",") if rate else "",
-                 len(u["slots"]) or "", "%.1f" % gain if gain else ""),
-                {"Zone": name.lower(), "Quest levels": lo, "Quests": len(z["quests"]),
-                 "Quest XP": z["xp"], "Levels' worth": z["levels"],
-                 "Hours": hours, "XP/hr": rate,
-                 "Upgrades": len(u["slots"]), "Upgrade gain": gain})
-            self.zone_rows[iid] = (z, u)
+            self._add_zone(name, xp, ups or {})
         self.settle_columns()
         if row["level"] >= experience.MAX_LEVEL:
             note = "%s is level %d: quests give no XP at the level cap. " % (
@@ -496,7 +501,7 @@ class ZonesTab(ZoneMaps, MapRules):
             note += (" Hours and XP/hr come from %d quests your characters have done "
                      "(%.1f minutes each on average)." % (
                          pace["count"], pace["secs"] / pace["count"] / 60.0))
-        self.zone_note.configure(text=self.mark_route(who, row) + self.easy_words() + note)
+        self.zone_note.configure(text=self.mark_route(who, row) + note.rstrip() + " " + self.easy_words())
         rows = self.zone_tab.tree.get_children("")
         if rows and not self.pick_target(who):
             if not self.zone_tab.tree.selection():    # the zone they had picked is gone, or none was

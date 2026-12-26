@@ -1,4 +1,6 @@
 """Who sells, gives or drops an item, as lines whose names can become links."""
+import questiedb
+
 FACTION_WORD = {"A": "Alliance", "H": "Horde"}
 MOST_VENDORS, MOST_QUESTS, MOST_NAMES = 4, 3, 3
 
@@ -66,7 +68,7 @@ class Sources:
         return [self.few("Drops from ", [self.person(n, False) for n in ids])]
 
     def objects(self, ids):
-        named = [(o, self.db.object_name(o) or "object %d" % o) for o in ids]
+        named = [(o, self.db.object_name(o) or questiedb.UNNAMED) for o in ids]
         return [self.few("Found in ", [[(name, ("object", o, name))] for o, name in named])]
 
     @staticmethod

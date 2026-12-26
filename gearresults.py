@@ -100,7 +100,7 @@ class GearResults:
         if one_slot:
             share = {"Upgrade": 0.45, "Source": 0.55}
         else:
-            fixed["Slot"] = tkfont.Font(font=theme.font(0)).measure("Main Hand") + 12
+            fixed["Slot"] = tkfont.Font(font=theme.font(0)).measure("Main Hand") + 20
             share = {"Upgrade": 0.48, "Source": 0.52} if not roomy else {"Upgrade": 0.34, "Source": 0.36, "Replaces": 0.30}
         spare = total - sum(fixed.values())
         for column, width in fixed.items():

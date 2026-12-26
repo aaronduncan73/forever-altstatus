@@ -104,7 +104,7 @@ class Items(unittest.TestCase):
         self.assertTrue(progress({52: 0}, [row(5, "Ada", "bank", 2)], goals).quest(52).collected)
 
     def test_unknown_amounts_and_progress(self):
-        self.assertEqual(progress({51: 0}, [row(6, "Ada", "bags", 3)]).quest(51).summary(), "3 Dust Devil Debris held")
+        self.assertEqual(progress({51: 0}, [row(6, "Ada", "bags", 3)]).quest(51).summary(), "3 Dust Devil Debris so far")
         self.assertEqual(progress().quest(53).summary(), "progress not known")
         self.assertEqual(progress({53: 0}).quest(53).summary(), "not finished yet")
         self.assertFalse(progress().quest(53).short)

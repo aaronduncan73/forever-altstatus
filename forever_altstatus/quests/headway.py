@@ -107,7 +107,8 @@ class Headway:
     def _counts(self):
         if len(self.items) == 1:
             n = self.items[0]
-            yield f"{min(n.held, n.need)} of {n.need} {n.name}" if n.need else f"{n.held} {n.name} held"
+            yield f"{min(n.held, n.need)} of {n.need} {n.name}" if n.need else \
+                f"{n.held} {n.name} so far" if n.held else f"no {n.name} yet"
         elif self.items and all(n.need for n in self.items):
             yield f"{sum(n.met for n in self.items)} of {len(self.items)} items"
         elif self.items:

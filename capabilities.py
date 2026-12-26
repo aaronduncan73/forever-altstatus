@@ -128,7 +128,9 @@ class Features:
         data = self.data
         legacy = data.get("legacies") or {}
         recorded = bool(data.get("legacy") or any(legacy.values()))
-        self.add("Legacy", recorded, earlier("Companion", self.companion) if recorded else "Needs companion data",
+        live = self.companion
+        source = earlier("Companion", live) if recorded else "Needs companion data"
+        self.add("Legacy", recorded, source,
                  "Open Legacy and log out.", self.ask_companion,
                  lambda n, r: bool(legacy) and not legacy.get(r.get("account")), not self.companion)
         saved, bundled = data.get("gathering"), bool(gathering.bundled()[0])

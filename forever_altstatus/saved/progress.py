@@ -5,6 +5,8 @@ from collections.abc import Iterable, Mapping
 import datetime as dt
 from typing import NamedTuple
 
+from forever_altstatus.wording import money
+
 DAY = 86_400
 DAILY = 40 * DAY            # older than this, one record a week is kept
 LONGEST = 400 * DAY
@@ -58,6 +60,18 @@ class Gain(NamedTuple):
     @property
     def any(self) -> bool:
         return bool(self.gold or self.levels > 0 or self.skills or self.played)
+
+
+def news(gain: Gain) -> str:
+    """What a character did between two readings: '+1 level, +2g 10s 00c, Cooking 75', or "" for nothing."""
+    bits = []
+    if gain.now.level > gain.before.level:
+        bits.append("level %d" % gain.now.level)
+    elif gain.now.xp > gain.before.xp:
+        bits.append("+%.0f%% XP" % max(1, gain.now.xp - gain.before.xp))
+    if gain.gold:
+        bits.append(("+" if gain.gold > 0 else "-") + money(abs(gain.gold)))
+    return ", ".join([*bits, *("%s %d" % (name, rank) for name, _from, rank in gain.skills[:3])])
 
 
 def state(raw: object) -> State | None:

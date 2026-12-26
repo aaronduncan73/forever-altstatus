@@ -10,6 +10,8 @@ from collections import defaultdict
 from forever_altstatus.spread import freed
 from tkinter import ttk
 import roomui
+from theme import QUALITY
+import widgets
 
 EVERYONE = "Everyone"
 
@@ -72,6 +74,8 @@ class ItemsTab:
                           (270, 120, 70, 70, 110, 110, 118, 80, 60), {"Count", "Each", "Value", "Last seen", "Days left", "Frees"})
         self.items_tab.identity = "Item", "Character", "Where"
         self.items_tab.full_names(self.app.tooltip)
+        for quality, colour in QUALITY.items():
+            self.items_tab.tree.tag_configure("quality%d" % quality, foreground=colour)
         self.items_tab.tree.tag_configure("expiring", foreground=theme.BAD)
         self.app.help.add(self.items_tab.frame, None,
                  "Every stack in bags, bank and mail (bank only where that character has "
@@ -104,6 +108,7 @@ class ItemsTab:
                         command=lambda: self.fill_items()).pack(side="left", padx=(14, 0))
         self.spread_box = ttk.Checkbutton(search, text="Spread out", variable=self.spread_var, command=self.fill_items)
         self.spread_box.pack(side="left", padx=(14, 0))
+        self.app.layout.reflows.append(widgets.wrap_controls(search, 2, 2, 2, 1, 1))
 
         for name, var, allowed in (("where", self.where_var, self.where_box.cget("values")),
                                    ("group", self.group_var, (False, True)), ("spread", self.spread_var, (False, True))):
@@ -211,8 +216,13 @@ class ItemsTab:
             {"Item": row["item"].lower(), "Character": (-len(people), who.lower()), "Where": where, "Count": row["count"],
              "Each": row["unit"], "Last seen": seen.isoformat() if seen else "-", "Value": row["value"],
              "Days left": 999 if left is None else left, "Frees": row["frees"]},
-            tags=("expiring",) if left is not None and left < MAIL_WARN_DAYS else ())
+            tags=("expiring",) if left is not None and left < MAIL_WARN_DAYS else (self.quality_tag(row.get("id")),))
         self.item_rows[iid] = row.get("id")
+
+    def quality_tag(self, item):
+        """The colour the game gives its name. White is the list's own."""
+        quality = (self.app.gear_tab.art["cache"].get(str(item)) or {}).get("quality")
+        return "quality%d" % quality if quality in QUALITY and quality != 1 else ""
 
     def stack_of(self, item):
         """How many fit in one slot, from its saved tooltip."""
@@ -229,7 +239,7 @@ class ItemsTab:
                 ", ".join(older[:4]) + (" and %d more" % (len(older) - 4) if len(older) > 4 else ""))
         scan = self.scan_cache["date"]
         stamp = " · Newest scan " + altdata.day_words(scan) if scan else ""
-        self.items_tab.footer.configure(text=altdata.coverage(picked) + stamp + "\n" + counted)
+        self.items_tab.footer.configure(text=altdata.coverage(picked) + stamp + "   ·   " + counted)
 
     def find_items(self, _event=None):
         self.notebook.select(self.items_tab.frame)

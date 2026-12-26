@@ -28,6 +28,9 @@ DAMAGED = (ValueError, TypeError, KeyError, IndexError, RecursionError)
 # --------------------------------------------------------------------------
 # QuestieDB
 # --------------------------------------------------------------------------
+UNNAMED = "an object without a name"         # some of Questie's objects have none
+
+
 class QuestieDB:
     """Reads items and quests from QuestieDB's baked .toc metadata."""
 
@@ -173,7 +176,7 @@ class QuestieDB:
                         out.append(("npc", x, n.get(1) or "NPC %d" % x,
                                     zones.get(n.get(9) or 0, "")))
                     elif kind == "object":
-                        out.append(("object", x, self.object_name(x) or "object %d" % x, ""))
+                        out.append(("object", x, self.object_name(x) or UNNAMED, ""))
                     else:
                         out.append(("item", x, (self.item(x) or {}).get("name")
                                     or "item %d" % x, ""))
@@ -191,7 +194,7 @@ class QuestieDB:
                 if kind in ("kill", "credit") and isinstance(x, int):
                     name = text or self.npc(x).get(1) or "NPC %d" % x
                 elif kind == "object" and isinstance(x, int):
-                    name = text or self.object_name(x) or "object %d" % x
+                    name = text or self.object_name(x) or UNNAMED
                 elif kind == "item" and isinstance(x, int):
                     name = text or (self.item(x) or {}).get("name") or "item %d" % x
                 else:

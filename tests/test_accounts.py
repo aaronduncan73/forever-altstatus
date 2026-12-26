@@ -255,7 +255,7 @@ class Accounts(unittest.TestCase):
                 for index, account in enumerate(("BANK", "MAIN"), 1):
                     selector.set(account)
                     selector.event_generate("<<ComboboxSelected>>")
-                    self.assertEqual(legacy.state["updated"], index)
+                    self.assertEqual(legacy.account["updated"], index)
                     self.assertIn(f"Bram ({account})", legacy.choice["values"])
                 menu = next(w for w in children(root) if isinstance(w, tk.Menu)
                             and w.index("end") == 3 and w.type(3) == "radiobutton"

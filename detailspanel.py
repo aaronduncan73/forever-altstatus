@@ -47,6 +47,8 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self._build_quest_book()
         self._build_publish()
 
+    NARROWEST = 320
+
     def _build_styles(self):
         self.RUN_ON = re.compile(r"(?<=[0-9a-z)])(?=(?:Classes|Races|Requires|Durability|"
                             r"Sell Price|Max Stack|Unique)\b)")
@@ -56,7 +58,9 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         # Items, quests and places open here, docked on the right of the main
         # window, with Back to retrace the links followed and x (or Escape) to
         # close it again.
-        self.DRAWER_WIDTH = 440
+        saved = (self.app.settings.get("window") or {}).get("panel_width")
+        self.width = saved if type(saved) is int and self.NARROWEST <= saved <= 1600 else 440
+        self.app.layout.main_split.bind("<ButtonRelease-1>", self.dragged, add="+")
         self.drawer = tk.Frame(self.app.layout.main_split, bg=theme.PANEL, highlightthickness=1,
                           highlightbackground=theme.BORDER)
         self.drawer_head = tk.Frame(self.drawer, bg=theme.HEAD)
@@ -254,12 +258,21 @@ class DetailsPanel(QuestDetails, TrainerDetails):
             return self.app.gear_tab.picked_character() or self.app.zones_tab.zone_picked()
         return self.app.who.current_character() or self.app.gear_tab.picked_character() or self.app.zones_tab.zone_picked()
 
+    def dragged(self, _event):
+        """Open as wide next time as the divider was left. A map enlarged for a moment doesn't count."""
+        split = self.app.layout.main_split
+        if self.nav["open"] and not any(getattr(w, "old_width", None) for w in self.atlas_widgets):
+            self.width = max(self.NARROWEST, split.winfo_width() - split.sashpos(0))
+
     def head_button(self, text, command):
         label = tk.Label(self.drawer_head, text=text, bg=theme.BUTTON[0], fg=theme.BUTTON[2],
-                         font=theme.font(1, True), padx=10, pady=5, cursor="hand2")
-        label.bind("<Button-1>", lambda e: command())
-        label.bind("<Enter>", lambda e: label.configure(fg=theme.GOLD, bg=theme.BUTTON[3]))
-        label.bind("<Leave>", lambda e: label.configure(fg=theme.BUTTON[2], bg=theme.BUTTON[0]))
+                         font=theme.font(1, True), padx=10, pady=5, cursor="hand2", takefocus=True)
+        for press in ("<Button-1>", "<Return>", "<space>"):
+            label.bind(press, lambda e: command())
+        for reached in ("<Enter>", "<FocusIn>"):
+            label.bind(reached, lambda e: label.configure(fg=theme.GOLD, bg=theme.BUTTON[3]))
+        for left in ("<Leave>", "<FocusOut>"):
+            label.bind(left, lambda e: label.configure(fg=theme.BUTTON[2], bg=theme.BUTTON[0]))
         return label
 
     def copy_page(self):
@@ -289,17 +302,17 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         if self.app.root.state() == "normal":
             width, height, x, y = self.wm_geometry()
             room = self.app.root.winfo_screenwidth() - (x + width) - 8
-            if room < self.DRAWER_WIDTH and x > 0:          # slide left to make room
-                shift = min(x, self.DRAWER_WIDTH - max(room, 0))
+            if room < self.width and x > 0:          # slide left to make room
+                shift = min(x, self.width - max(room, 0))
                 x, room = x - shift, room + shift
-            grow = max(0, min(self.DRAWER_WIDTH, room))
+            grow = max(0, min(self.width, room))
             if grow:
                 self.nav["grown"] = grow
                 self.nav["moved_from"] = self.wm_geometry()[2]
                 self.app.root.geometry("%dx%d+%d+%d" % (width + grow, height, x, y))
         self.app.layout.main_split.add(self.drawer, weight=0)
         self.app.root.update_idletasks()
-        self.app.layout.main_split.sashpos(0, max(420, self.app.layout.main_split.winfo_width() - self.DRAWER_WIDTH))
+        self.app.layout.main_split.sashpos(0, max(420, self.app.layout.main_split.winfo_width() - self.width))
 
     def bind_atlas_link(self, line, action):
         self.atlas_links[line] = action

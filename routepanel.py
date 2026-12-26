@@ -349,7 +349,7 @@ class RoutePanel:
         self.app.panel.rich_text(text, [*invitation(self.app, who), ("Working out the route...", "dim")])
         try:
             work = self._plan_next(zx, who, row, plan.completed.get(who, set()), rewards, evening.sitting)
-        except Exception as error:
+        except (LookupError, TypeError, ValueError, AttributeError, ArithmeticError) as error:   # odd quest data
             errlog.note()
             failed(error)
             return

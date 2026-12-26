@@ -71,6 +71,33 @@ def wrap_controls(bar, *groups):
     return reflow
 
 
+def drop_when_narrow(bar, first, second, last=None):
+    """`second` between the others, or on a row of its own when the bar is too narrow for all of them.
+    -> call it when their contents change."""
+    parts = [part for part in (first, second, last) if part]
+    first.grid(row=0, column=0, sticky="w")
+    if last:
+        last.grid(row=0, column=2, sticky="e")
+    bar.columnconfigure(1, weight=1)
+
+    def reflow(_width=None):
+        room = bar.winfo_width()
+        below = room > 1 and sum(part.winfo_reqwidth() for part in parts) > room
+        second.grid(row=1 if below else 0, column=0 if below else 1, columnspan=3 if below else 1, sticky="ew")
+    on_width(bar, reflow)
+    reflow()
+    return reflow
+
+
+def fresh_menu(owner):
+    """A menu to open at the pointer. The one opened there before goes, with its commands."""
+    before = getattr(owner, "last_menu", None)
+    if before is not None:
+        before.destroy()
+    owner.last_menu = tk.Menu(owner, tearoff=False)
+    return owner.last_menu
+
+
 class UpdateBar(ttk.Frame):
     """One toolbar neighbour. Each update owns only its slot. The most important notice takes
     one row, and a link opens the others and their longer explanations."""
@@ -532,7 +559,7 @@ class Table:
         if iid not in self.tree.selection():
             self.tree.selection_set(iid)
         self.tree.focus(iid)
-        menu = tk.Menu(self.tree, tearoff=False)
+        menu = fresh_menu(self.tree)
         entries = list(build(iid) or []) if build else []
         if entries and entries[-1] is not None:
             entries.append(None)

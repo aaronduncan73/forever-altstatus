@@ -85,6 +85,8 @@ class ZoneMaps:
         addons = Path(self.game_addons) if self.game_addons else None
         om = travel.OpenMap(addons)
         pins = []
+        plan = self.app.gear_tab.planner.obj
+        zones = plan.zones if plan else {}
         for name in self.app.who.visible():
             row = self.app.by_name[name]
 
@@ -92,7 +94,7 @@ class ZoneMaps:
                 place = self.app.routes.where_is(name)
                 if place:
                     zone, x, y = place[:3]
-                    mid = outdoor.zone_id(self.app.gear_tab.planner.obj.zones.get(zone))
+                    mid = outdoor.zone_id(zones.get(zone))
                     if mid and x is not None and y is not None:
                         return travel.to_world(mid, x / 100, y / 100)
                 return om.find(row["zone"]) or om.find(row.get("parent_zone") or row.get("bind"))
@@ -105,7 +107,7 @@ class ZoneMaps:
                 origin = self.app.routes.recorded_origin(name)
                 if origin:
                     zone, x, y = origin[0]
-                    mid = outdoor.zone_id(self.app.gear_tab.planner.obj.zones.get(zone))
+                    mid = outdoor.zone_id(zones.get(zone))
                     return travel.to_world(mid, x / 100, y / 100)
                 return next((spot for title, spot, *_ in om.instances
                              if addonsource.same_place(title, instance)), None)

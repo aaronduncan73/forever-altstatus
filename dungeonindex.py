@@ -300,6 +300,9 @@ class DungeonIndex:
 
     def draw_level_band(self, _event=None):
         self.dj_band.delete("all")
+        tall = self.app.layout.px(38)
+        if int(self.dj_band.cget("height")) != tall:            # the text size changed: this draws it again
+            self.dj_band.configure(height=tall)
         entry = self.picked_entry()
         if not entry:
             return

@@ -240,7 +240,7 @@ class TodoList:
         self.tab.fill_characters()
 
     def hidden_menu(self):
-        menu = tk.Menu(self.put_away, tearoff=False)
+        menu = widgets.fresh_menu(self.put_away)
         for entry in self.hidden:
             who = self.app.who.owner_of(entry["char"]) or "someone not read here"
             kind, _, about = entry["task"].partition(":")

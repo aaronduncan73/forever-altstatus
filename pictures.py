@@ -10,12 +10,12 @@ except ImportError:
 
 def item_icon(item_id, cache, side):
     """The saved icon of an item, `side` pixels square. None until it has been downloaded."""
-    path = wowhead.icon_file(item_id, cache) if ImageTk else None
-    if not path:
+    path = wowhead.icon_file(item_id, cache)
+    if not path or not Image or not ImageTk:
         return None
     try:
         with Image.open(path) as icon:
-            return ImageTk.PhotoImage(icon.resize((side, side), Image.LANCZOS))
-    except Exception:
+            return ImageTk.PhotoImage(icon.resize((side, side), Image.Resampling.LANCZOS))
+    except (OSError, ValueError, SyntaxError):          # not a picture, or only part of one
         errlog.note()
         return None

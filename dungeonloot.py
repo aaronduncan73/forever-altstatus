@@ -255,7 +255,7 @@ class DungeonLoot:
     def show_boss(self):
         self.tab.strategy.save_strategy()
         e, b = self.picked_boss()
-        self.dj_loot_tab.clear(b and (e["name"], b["name"]))
+        self.dj_loot_tab.clear(e and b and (e["name"], b["name"]))
         self.dj_loot_rows.clear()
         self.show_portrait(b)
         if not b:

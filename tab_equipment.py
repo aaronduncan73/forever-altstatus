@@ -135,8 +135,8 @@ class EquipmentTab(GearComparison, GearResults):
         ttk.Checkbutton(upgrade_bar2, text="By zone", variable=self.by_zone_var,
                         command=lambda: self.picked_character() and self.show_upgrades(self.picked_character())
                         ).pack(side="left", padx=(14, 0))
-        self.wrap_roles = widgets.wrap_controls(upgrade_bar, 2, 2, 1, 1, 1, 1, 1)
-        self.wrap_sources = widgets.wrap_controls(upgrade_bar2, 2, 2, 2, 1)
+        for bar, groups in ((upgrade_bar, (2, 2, 1, 1, 1, 1, 1)), (upgrade_bar2, (2, 2, 2, 1))):
+            self.app.layout.reflows.append(widgets.wrap_controls(bar, *groups))
         self.upgrade_note = ttk.Label(self.upgrade_box, anchor="w", padding=(2, 4), wraplength=480,
                                  justify="left")
         self.upgrade_note.pack(side="top", fill="x")
@@ -185,6 +185,7 @@ class EquipmentTab(GearComparison, GearResults):
         widgets.on_width(self._upgrade_table.tree, lambda _w: self.layout_upgrade_columns(
             self.slot_var.get() != "All slots"))
         self._upgrade_table.minimums(Req="60", Gain="+123.4")
+        self._upgrade_table.minimums(Slot="Main Hand")
         self._upgrade_table.identity = "Slot", "Upgrade"
         self.places_tab = self.app.layout.Table("Where to go", ("Where to go", "Type", "Levels", "Upgrades",
                                            "Total gain"),
@@ -563,7 +564,7 @@ class EquipmentTab(GearComparison, GearResults):
         label.bind("<ButtonRelease-1>", lambda e: (self.app.tooltip.hide(), self.app.panel.open_link(("url", url))))
 
         def menu(event):
-            m = tk.Menu(label, tearoff=False)
+            m = widgets.fresh_menu(label)
             m.add_command(label="Open armory page", command=lambda: self.app.panel.open_link(("url", url)))
             m.add_command(label="Download the picture again",
                           command=lambda: self.fetch_portrait(name, force=True))

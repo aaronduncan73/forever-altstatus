@@ -25,6 +25,7 @@ class ProgressBook:
     def __init__(self, app):
         self.app = app
         self.read, self.days = None, 7
+        self.last = {}                            # {owner: State} at the last read, for `news`
         app.commands.add("progress", "Progress this week", self.open, aliases=("gold", "gained", "history"))
 
     # ---- The file ---------------------------------------------------------------------
@@ -33,6 +34,7 @@ class ProgressBook:
         if self.read is self.app.loaded:
             return
         self.read = self.app.loaded
+        self.last = {self.app.who.char_key(who): self.state(who) for who in self.app.by_name}
         book = self.stored()
         new = dict(book)
         for who in self.app.by_name:
@@ -51,6 +53,16 @@ class ProgressBook:
         return progress.State(int(now if row.get("online") else now - (row["offline_seconds"] or 0)), row["level"] or 1,
                               round(row["xp_pct"] or 0, 1), row["copper"] or 0, int(row["played"] or 0),
                               {name: rank for name, (rank, _most) in (self.app.prof_rows.get(who) or {}).items()})
+
+    def news(self):
+        """One phrase for each character who did something since the read before this one. `keep` ends that."""
+        found = []
+        for who in self.app.by_name:
+            then, now = self.last.get(self.app.who.char_key(who)), self.state(who)
+            words = progress.news(progress.Gain(then, now, None, then.level)) if then else ""
+            if words:
+                found.append("%s: %s" % (who, words))
+        return found
 
     # ---- The page ---------------------------------------------------------------------
     def start(self):
