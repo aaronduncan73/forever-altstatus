@@ -8,12 +8,14 @@ A journal of every dungeon. Pick a dungeon from the searchable list on the left 
 shown** to see it for all your characters), with its level range and how well it fits. The header shows the
 recommended levels as a green band with the character's level marked.
 
-There are six pages:
+There are seven pages:
 
-- **Overview**: entrance, who can go by role, and the top three upgrades.
+- **Overview**: entrance, who can go by role, and the top three upgrades. For a raid it is **Readiness**.
 - **Upgrades**: every drop and quest reward that's an upgrade, sortable.
 - **Strategy**: the plan, route, boss cards and assignments.
 - **Loot**: portraits, drops and upgrade scores.
+- **Preparation**: the keys and quest items to bring and where the last logout left them, the quests to do first, and
+  **Build a prep route** for a trip past them all.
 - **Quests**: where each starts and ends, its rewards, each character's status, and the numbered chain of
   quests that leads to it, with who to talk to at each step.
 - **Map**: floor pictures, suggested routes where the stops are known, and personal or guild routes.

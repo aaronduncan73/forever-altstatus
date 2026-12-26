@@ -1,15 +1,16 @@
 # Forever Alt Status
 
 See every WoW Forever character on your account (levels, rested XP, gold, gear,
-professions, reputations, bags, bank and mail) without logging in. It also plans where to
-quest next, timed from your own play, finds gear upgrades from quests and dungeons, and
-shows what your characters can craft or sell at a profit.
+professions, reputations, bags, bank and mail) without logging in. One to-do list covers
+them all, and says who to log in on next. It also plans where to quest next, timed from
+your own play, finds gear upgrades from quests, dungeons, crafting and the auction house,
+and shows what your characters can craft or sell at a profit.
 
 Everything is read from the files your addons write when a character logs out, so the
 game doesn't have to be running. Log each character in and out once after installing
 the addons below, and they'll show up.
 
-![Characters tab: every character's level, rested XP, gold and where they're parked](docs/characters.png)
+![Characters tab: every character's level, rested XP, gold and where they're parked, with one to-do list for them all](docs/characters.png)
 
 | Equipment: gear and upgrades | Zones: where to quest next, with the What next? route |
 |---|---|
@@ -24,8 +25,8 @@ the addons below, and they'll show up.
 | ![World map](docs/world-map.png) | ![Bags & Mail tab](docs/bags.png) |
 | **Items: everything, everywhere** | **Market: crafting profit and prices** |
 | ![Items tab](docs/items.png) | ![Market tab](docs/market.png) |
-| **A character's summary: alerts, professions and mail** | |
-| ![Character summary with alerts and mail](docs/quest-log.png) | |
+| **A character's summary: alerts, professions and mail** | **Errands: one trip for all a character has to do** |
+| ![Character summary with alerts and mail](docs/quest-log.png) | ![Errands page with the stops of one trip](docs/errands.png) |
 
 Click a picture to see it full size. (The characters in these pictures are made up.) What changed in each version is in
 [CHANGELOG.md](CHANGELOG.md).
@@ -38,8 +39,9 @@ Click a picture to see it full size. (The characters in these pictures are made 
 You don't need Python, administrator rights or anything else. Prefer no installer?
 `ForeverAltStatus-portable.zip` on the same page is the same program to unzip and run.
 
-1. Run the installer. It installs just for you (in `AppData\Local\Programs\Forever Alt Status`)
-   and adds a Start menu entry, and a desktop shortcut if you tick it.
+1. Run the installer. It installs just for you (in `AppData\Local\Programs\Forever Alt Status`),
+   with a Start menu entry and a desktop shortcut unless you untick them. If Windows SmartScreen warns
+   about an unrecognised app, choose **More info > Run anyway**.
 2. Open **Forever Alt Status**. The first time, it shows three steps and ticks them off by itself: it finds the game (or
    asks for its folder), offers the download page of the [Altoholic](#addons-you-need-in-game) addon, and waits until you
    have logged a character in and out.
@@ -49,19 +51,13 @@ You don't need Python, administrator rights or anything else. Prefer no installe
 Moving from an unzipped copy? **Data > Bring settings from another copy...** copies your
 settings, notes, routes, map pictures and caches across.
 
-**Blank or duplicate taskbar button after updating?** Close both copies,
-unpin the old button, then open the installed **Forever Alt Status** from its
-Start menu folder and pin it again once. If two entries have the same name,
-use **Open file location** and check the shortcut targets **Forever Alt Status.exe**.
-A shortcut to Python opens the separate source copy.
-
 **Updates:** it checks for a new version when it starts (turn that off in
 **View > Settings**), or use **Help > Check for updates**. When one is out, a line under the
 toolbar offers **Update now**, **Not now** or **Skip this version**, with a **What's new**
 link. In an installed copy, **Update now** downloads the new installer, closes the program,
-updates it and opens it again; your settings and notes stay. The Mac app does the same when it is in **Applications**. The portable copy opens the
-download page instead: unzip the new one over the old folder. If Windows SmartScreen warns about an unrecognised app, choose
-**More info > Run anyway**.
+updates it and opens it again; your settings and notes stay. The Mac app does the same when it
+is in **Applications**, and puts the old one back if the new one doesn't open. The portable copy
+opens the download page instead: unzip the new one over the old folder.
 
 (On the releases page, ignore the "Source code" zips: they're the developer files
 described under [Running from source](docs/source.md).)
@@ -69,8 +65,9 @@ described under [Running from source](docs/source.md).)
 ## Download (Mac)
 
 From the [latest release](https://github.com/aaronduncan73/forever-altstatus/releases/latest), take
-**ForeverAltStatus-Mac.dmg**, for Apple silicon and Intel. Open it and drag the app to **Applications**. The app isn't registered with Apple, so the first start may need **System Settings >
-Privacy & Security > Open Anyway**. The steps are in [README-mac.md](README-mac.md).
+**ForeverAltStatus-Mac.dmg**, for Apple silicon and Intel. Open it and drag the app to **Applications**. The app isn't
+registered with Apple, so the first start may need **System Settings > Privacy & Security > Open Anyway**. The steps are
+in [README-mac.md](README-mac.md).
 
 ## Addons you need in game
 
@@ -80,8 +77,8 @@ something, and everything else works without them. **Help > Setup check** says w
 | Addon | Required? | What it adds |
 |---|---|---|
 | [**Altoholic**](https://www.curseforge.com/wow/addons/altoholic/files/all) (includes **DataStore**) | **Required** | Levels, XP, gold, gear, professions, reputations, bags, bank, mail and the quest log. |
-| **Forever Alt Status** | Recommended | The companion addon, which comes with the program: completed quests, recipes, vendor prices, trainers and known flight points. |
-| [**AtlasLoot Forever**](https://www.curseforge.com/wow/addons/atlasloot-forever) | For upgrades | Dungeon loot tables and drop chances. |
+| **Forever Alt Status** | Recommended | The companion addon, which comes with the program: completed quests and quest progress, recipes, weapon skills, talents, what vendors and trainers charge, known flight points and Legacy progress. |
+| [**AtlasLoot Forever**](https://www.curseforge.com/wow/addons/atlasloot-forever) | For upgrades | What drops in dungeons and raids. |
 | [**Dungeon Journal**](https://www.curseforge.com/wow/addons/dungeonjournal) | For the Dungeons tab | Bosses, loot, quests and maps, and the walking paths to entrances. |
 | [**Auctionator**](https://www.curseforge.com/wow/addons/auctionator) | For the Market tab | Auction house prices. |
 | [**Questie**](https://www.curseforge.com/wow/addons/questie) | Optional | How long your quests really took, and more detail about quests. |
@@ -100,13 +97,13 @@ Open **Forever Alt Status** and choose a character with the picker at the top. E
 
 | Tab | What it's for |
 |---|---|
-| [Characters](docs/tabs.md#characters) | Everyone's level, rested XP, gold and alerts, such as mail running out or a rank ready to learn. |
+| [Characters](docs/tabs.md#characters) | Everyone's level, rested XP and gold, and one **to-do list** for them all: quests to hand in, training, mail running out, things to send each other, and who to log in on next. |
 | [Equipment](docs/tabs.md#equipment) | What a character wears, and the upgrades worth going for. |
 | [Zones](docs/tabs.md#zones) | Where to quest next. **What next?** plans a route of quest stops. |
-| [Dungeons and Raids](docs/dungeons.md) | Bosses, loot, quests, maps with routes, your own strategies, and whether a run beats questing. |
+| [Dungeons and Raids](docs/dungeons.md) | Bosses, loot, quests, maps with routes, a strategy for each boss that you can make your own, what to bring, and whether a run beats questing. |
 | [Professions](docs/tabs.md#professions) | Ranks and recipes, and a levelling plan that can favour the crafts you want. |
 | [Reputation & skills](docs/tabs.md#reputation--skills) | Standings, what each unlocks, and weapon skills. |
-| [Bags & Mail](docs/tabs.md#bags--mail) and [Items](docs/tabs.md#items) | What everyone holds, and which mail runs out soon. |
+| [Bags & Mail](docs/tabs.md#bags--mail) and [Items](docs/tabs.md#items) | What everyone holds, which mail runs out soon, and what to sell, bank or send when bags fill up (**Make room**). |
 | [Market](docs/tabs.md#market) | What to craft, sell or buy, from your auction house scans. |
 | [Legacy](docs/tabs.md#legacy) | Account challenges and the quickest points next. |
 
@@ -114,6 +111,7 @@ Open **Forever Alt Status** and choose a character with the picker at the top. E
   symbol you click.
 - **Search:** Ctrl+K finds items, quests, people, zones, characters, dungeons, features and help as you type.
 - **Up to date:** the window refreshes by itself when the game saves new data (at logout or `/reload`). F5 reads it again.
+- **Keyboard:** Tab and the arrow keys reach every list, Enter opens a row, and F6 goes into the details panel.
 - **Settings:** **View > Settings...** (Ctrl+,) has them all in one window. Ctrl+plus and Ctrl+minus change the text size.
 
 More: [every tab](docs/tabs.md), [dungeons and raids](docs/dungeons.md), [maps and journeys](docs/maps.md) and
@@ -130,6 +128,8 @@ off](docs/internet-and-files.md#internet).
 - **It can't find your characters:** choose the folder with **Data > Choose WoW folder...**, and see what was found in
   **Help > Setup check**. [Where it looks](docs/internet-and-files.md#where-it-looks-for-your-saved-data).
 - **A tab is empty:** it says which addon fills it, and has a button to get it. Log the character in and out once afterwards.
+- **Two buttons on the Windows taskbar, or a blank one:** unpin the old one, open the program from the Start menu, and pin
+  that.
 - **Something doesn't work:** **Help > Open the error log** shows what happened, and **Help > Report a problem...** makes a
   report without your names to send with it, and opens the form.
 

@@ -9,14 +9,16 @@
 | `foreverbuilds.io` | WoW Forever item stats for the upgrade finder | Downloaded once into `foreverbuilds-db.json.gz` the first time you press **Find upgrades**, refreshed every 14 days. |
 | `worldofwarcraft.blizzard.com`, `render.worldofwarcraft.com` | The character pictures on the Equipment tab, from each character's public armory page | Downloaded when you pick a character, saved in `portraits\`, and downloaded again only after that character has logged out. Untick **Data > Show character pictures from the armory** to turn them off. |
 | `wow-forever.gg` | Where an item or its recipe comes from, on **WoW Forever (wow-forever.gg)** | Only opened in your browser when you click **Look it up on wow-forever.gg** on the Market tab. The window never downloads from it. |
-| `nether.wowhead.com`, `wow.zamimg.com` | Item tooltips, names of reagents nobody carries, spell names for Spells to train, and icons | Fetched in the background and cached in `wowhead-cache.json`, `wowhead-spells-cache.json` and `icons\`. **Data > Fetch icons and tooltips** fills the cache in one go. |
+| `nether.wowhead.com`, `wow.zamimg.com` | Item tooltips, names of reagents nobody carries, spell names for Spells to train, and icons | Fetched in the background and cached in `wowhead-cache.json`, `wowhead-spells-cache.json` and `icons\`. **Data > Fetch icons and tooltips from Wowhead** fills the cache in one go. |
+| `api.github.com`, `github.com` | New versions of the program | Asked for the newest version's number each time the program starts, and with **Help > Check for updates**. The download itself waits for **Update now**. Untick **View > Settings > Check for a new version when it starts** so that it only looks when you ask. |
+| `raw.githubusercontent.com` | Shared quest notes: places and tips that players sent in | Together with the check for a new version, and downloaded only when they have changed. |
 
 Icons and item names download automatically: when you pick a character on the Bags & Mail tab, pick a
 character on the Equipment tab, or start the window. To stop that, untick
-**Data > Download icons and names automatically**, or put
+**Data > Download icons, names and quest notes automatically**, or put
 `{"auto_download": false}` in `altstatus-settings.json` beside the scripts. Downloads then
-happen only when you ask (**Data > Fetch icons and tooltips**, the **Fetch icons** button,
-or **Find upgrades**).
+happen only when you ask (**Data > Fetch icons and tooltips from Wowhead**, the **Fetch icons**
+button, or **Find upgrades**).
 
 **Data > Work offline** stops every download, including the update check, until you untick
 it. The **Internet** part of **View > Settings** can also switch off item names and icons, item
