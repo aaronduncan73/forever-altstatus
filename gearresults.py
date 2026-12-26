@@ -817,8 +817,7 @@ class UpgradeSearch(GearSearch):
         app = self.tab.app
         if self.tab.picked_character() == self.who:
             self.tab.show_upgrades(self.who)
-        if app.zones_tab.zone_picked() == self.who:
-            app.zones_tab.show_zones(self.who)
+        app.zones_tab.renew(self.who)
 
     def stamped(self, missing, last):
         """When and from what this was worked out, for the line above the list."""
@@ -859,6 +858,5 @@ class UpgradeSearch(GearSearch):
         app.dungeons_tab.advice.scored(self.who)
         if self.tab.picked_character() == self.who:
             self.tab.show_upgrades(self.who)
-        if app.zones_tab.zone_picked() == self.who:
-            app.zones_tab.show_zones(self.who)
+        app.zones_tab.renew(self.who)
         app.dungeons_tab.index.dungeon_hook(self.who)

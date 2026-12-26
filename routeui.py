@@ -275,8 +275,7 @@ class Levelling:
         fastguide.save_role(app, self.who, role)
         app.panel.nav["stack"].pop()
         self.open()
-        if app.who.focus.get("zones") == self.who:
-            app.zones_tab.show_zones(self.who)
+        app.zones_tab.renew(self.who)
 
     def show_visit(self, visit):
         step = visit.step

@@ -23,6 +23,7 @@ Right answers:
 - **What next?** starts from the zone a character is in. It looked for the exact spot, such as "Thunderbrew Distillery",
   found no zone of that name, and then counted every zone as eight minutes away. It no longer guesses a time across the
   sea, and a character below level 10 stays in their own zone while there is enough to do.
+- **Zones** could stay empty when it was opened for the first time after Equipment. It now draws what arrived meanwhile.
 
 Nothing gets lost:
 

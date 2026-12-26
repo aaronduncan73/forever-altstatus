@@ -450,6 +450,13 @@ class ZonesTab(ZoneMaps, MapRules):
              "Upgrades": len(u["slots"]), "Upgrade gain": gain})
         self.zone_rows[iid] = (z, u)
 
+    def renew(self, who):
+        """What is known about `who` changed. Draw it now, or when the tab is opened."""
+        if self.zone_picked() == who and self.in_zones():
+            self.show_zones(who)
+        elif self.app.who.focus["zones"] == who:
+            self.app.who.focus["zones"] = None
+
     def show_zones(self, who=None):
         who = who or self.zone_picked()
         self.app.who.focus["zones"] = who
@@ -635,6 +642,7 @@ class ZonesTab(ZoneMaps, MapRules):
                 self.show_zones(self.zone_picked())
             else:
                 self.zone_note.configure(text="")
+                self.app.who.focus["zones"] = None      # nothing is drawn yet
             waiting, self.readers[:] = self.readers[:], []
             for then in waiting:
                 then()
