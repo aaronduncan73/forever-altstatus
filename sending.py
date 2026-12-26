@@ -21,17 +21,18 @@ class Sending:
                          aliases=("mail", "quest items", "parcel"), enabled=lambda: bool(app.panel.detail_who()))
 
     # ---- What is wanted, and what there is ----------------------------------------------
-    def quest_wants(self, who):
-        """What is missing from quests in the log that asks for a known number, less what is in the mail already."""
-        progress = Progress(self.app, who)
+    def for_quests(self, who):
+        """(what the quests in the log still miss, where the number is known and it isn't in the mail already,
+        item -> how many they keep for a quest of their own)"""
+        progress, wants, kept = Progress(self.app, who), [], Counter()
         for qid in sorted(self.app.quest_logs.get(who) or ()):
             found = progress.quest(qid)
-            if found.hand_in:
-                continue
             for need in found.items:
-                if need.item and need.need and need.missing > need.mail:
+                kept[need.item] += need.need or need.held
+                if not found.hand_in and need.item and need.need and need.missing > need.mail:
                     name = (progress.db.quest_details(qid) or {}).get("name") if progress.db else None
-                    yield Want(who, need.item, need.missing - need.mail, "for %s" % (name or "a quest"))
+                    wants.append(Want(who, need.item, need.missing - need.mail, "for %s" % (name or "a quest")))
+        return wants, kept
 
     def recipe_wants(self, who, held):
         """Recipes they can learn now, that still give skill, and that somebody else holds."""
@@ -64,21 +65,16 @@ class Sending:
         """Among characters who can mail each other. A sender keeps what their own quests and professions ask for."""
         spare = self.spare(names)
         held = {item for _who, item in spare}
-        wants = [want for who in names for want in self.quest_wants(who)]
+        quests = {who: self.for_quests(who) for who in names}
+        wants = [want for who in names for want in quests[who][0]]
         for who, item in list(spare):
-            spare[who, item] = max(0, spare[who, item] - self.kept_for_quests(who, item))
+            spare[who, item] = max(0, spare[who, item] - quests[who][1][item])
         for want in [w for who in names for w in self.recipe_wants(who, held)]:
             if spare[want.who, want.item]:
                 spare[want.who, want.item] = 0
             else:
                 wants.append(want)
         return shared_out(wants, spare)
-
-    def kept_for_quests(self, who, item):
-        """How many they hold for a quest of their own."""
-        progress = Progress(self.app, who)
-        return sum(need.need or need.held for qid in self.app.quest_logs.get(who) or () for need in progress.quest(qid).items
-                   if need.item == item)
 
     # ---- In words -----------------------------------------------------------------------
     def tasks(self, names):

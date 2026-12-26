@@ -13,7 +13,9 @@ from forever_altstatus.market import watch
 from forever_altstatus.market.watch import Watch
 from forever_altstatus.parcels import Want, shared_out
 from forever_altstatus.spread import freed
+from forever_altstatus.quests.headway import Headway, Need
 from tests import realistic
+import questheadway
 import theme
 import whatsnew
 
@@ -158,6 +160,28 @@ class InTheWindow(unittest.TestCase):
             self.assertTrue(any(t.kind == todo.PRICE for t in todo_list.tasks))
             todo_list.watch.keep(Watch(key, 2589, watch.BUY, 5000), False)
             self.assertFalse(any(t.kind == todo.PRICE for t in todo_list.tasks))
+
+    def test_each_quest_is_looked_up_once_to_see_what_can_be_sent(self):
+        """It used to read a whole quest log again for every item that somebody holds."""
+        with realistic.window(self) as ui:
+            app, sending = ui.app, ui.characters.todo.sending
+            app.quest_logs.update(Ada={56, 176}, Bram={56})
+            with patch("questheadway.Progress._read", autospec=True, side_effect=questheadway.Progress._read) as read:
+                wants, kept = sending.for_quests("Ada")
+                self.assertEqual(sorted(call.args[1] for call in read.call_args_list), [56, 176])
+                read.reset_mock()
+                sending.within(["Ada", "Bram"])
+            self.assertEqual(sorted(call.args[1] for call in read.call_args_list), [56, 56, 176])
+
+    def test_a_sender_keeps_what_their_own_quests_need(self):
+        with realistic.window(self) as ui:
+            app, sending = ui.app, ui.characters.todo.sending
+            need = Need("Linen Cloth", 2589, 10, bags=6)
+            quest = Headway(None, (need,), (), False, False)
+            app.quest_logs.update(Ada={56}, Bram=set())
+            with patch("questheadway.Progress.quest", return_value=quest):
+                wants, kept = sending.for_quests("Ada")
+            self.assertEqual(([(w.who, w.item, w.count) for w in wants], kept), ([("Ada", 2589, 4)], {2589: 10}))
 
     def test_the_new_pages(self):
         with realistic.window(self) as ui:
