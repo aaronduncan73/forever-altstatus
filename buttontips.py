@@ -37,6 +37,7 @@ TIPS = {
     "Update now": "Download the new version, check it and install it. The program closes and opens again.",
     "Open the download page": "Open the new version's page in your browser.",
     "Open download page": "Open the download page in your browser.",
+    "Get Altoholic": "Open Altoholic's download page in your browser.",
     "Skip this version": "Don't mention this version again. Help > Check for updates still offers it.",
     "Check again": "Look for it again, after you have installed it.",
     # Zones

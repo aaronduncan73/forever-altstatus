@@ -295,7 +295,7 @@ class CharactersTab:
             if manual:
                 self.app.say(info["message"])
             return
-        actions = [("Open download page", accountchoice.altoholic_page), ("Check again", partial(self.check_required, True)),
+        actions = [("Get Altoholic", accountchoice.altoholic_page), ("Check again", partial(self.check_required, True)),
                    ("Not now", self.defer_required)]
         self.app.update_bar.show(self.app.update_bar.REQUIRED, info["message"], actions, hint=info["hint"])
 

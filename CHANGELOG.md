@@ -117,6 +117,15 @@ Easier every day:
 - A choice between several, such as the text size, has a clear mark. The ones that were off looked as if they were on, and
   **Settings** didn't mark the kind of map you had chosen at all.
 
+For new players:
+
+- The first window has three steps that tick themselves off: find the game, install Altoholic, log in and out. It looks again
+  every few seconds and opens your characters by itself. **Check again** is gone.
+- It finds the game before any addon has saved something, and remembers a folder that you chose.
+- It says what is wrong with a folder: no WoW Forever in it, or a drive that isn't connected. It called every folder
+  "Altoholic missing" before. When the drive is back, it goes on by itself.
+- It also says what went wrong with a download, such as a zip file that is still packed or folders that are one too deep.
+
 ## 1.87.0
 
 Finding things:

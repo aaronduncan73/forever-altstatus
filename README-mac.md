@@ -8,7 +8,7 @@
    may refuse. Choose **Done**, not Move to Trash, then open **System Settings >
    Privacy & Security**, scroll down and choose **Open Anyway**. **Open Anyway** shows
    for about an hour after a try. Updates made with **Update now** shouldn't need this again.
-3. If it doesn't find WoW Forever itself, choose **Choose folder...** and pick your
+3. If it doesn't find WoW Forever itself, choose **Choose folder…** and pick your
    **World of Warcraft** folder (usually in Applications). A copy of that folder from
    another computer works too: the program only needs `_forever_/WTF` and
    `_forever_/Interface/AddOns` from it.

@@ -22,6 +22,18 @@ def personal(program, home):
     return folder
 
 
+def show(path):
+    """Open a file or folder with whatever this computer uses for it."""
+    if sys.platform == "win32":
+        os.startfile(path)
+    elif sys.platform == "darwin":
+        import subprocess
+        subprocess.Popen(["open", path])
+    else:
+        import webbrowser
+        webbrowser.open("file://" + path)
+
+
 def trust_store():
     """A Mac app has no certificates for https of its own: use the ones packed with it."""
     if MAC_APP and not os.environ.get("SSL_CERT_FILE"):

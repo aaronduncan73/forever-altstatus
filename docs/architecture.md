@@ -34,7 +34,7 @@ program began as a few scripts, and some people still run it from a folder of lo
 
 1. `Forever Alt Status.pyw`, `altstatus.py --gui` or the built program calls `altgui.run`. `onecopy.take` stops a
    second start on the same settings folder, after the open window has come forward.
-2. `gamefolder` and `accountchoice` find the SavedVariables folder, or ask for it.
+2. `gamefolder` finds the SavedVariables folder. When it can't, `firstrun` helps to get there and `accountchoice` asks which.
 3. `altgui.launch` opens the window in its place. `loadingview.LoadingView` fills it and says that the characters are being
    read, and closing the window ends the program.
 4. `altgui.read` does all the reading, on a worker: the saved files with `accounts.load_settled`, which waits if the game is

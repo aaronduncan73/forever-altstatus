@@ -36,6 +36,7 @@ import companion
 import accounts
 import gamefolder
 import errlog
+import firstrun
 from forever_altstatus.saved.reader import Unusable
 import macos
 import onecopy
@@ -61,7 +62,7 @@ def keep_open(sv_dir):
     session = {}  # Shared by windows reopened for another folder or account.
     while True:
         if not accountchoice.sv_usable(sv_dir):
-            sv_dir = accountchoice.first_run(sv_dir)
+            sv_dir = firstrun.FirstRun(sv_dir).run()
             if not sv_dir:
                 return
             sv_dir = accountchoice.remember_sv(sv_dir)
@@ -194,15 +195,7 @@ def launch(sv_dir, session=None):
 
 def dress(root, settings):
     """What a window has before anything is known: its look, its icon, and its size and place."""
-    from tkinter import TclError
-    root.title(theme.APP_NAME)
-    macos.prepare(root)
-    theme.apply(root, settings.get("text_size"))
-    try:
-        root.app_icon = theme.icon_image(root)
-        root.iconphoto(True, root.app_icon)
-    except TclError:
-        pass
+    theme.dress(root, settings.get("text_size"))
     _size_window(root, settings)
 
 

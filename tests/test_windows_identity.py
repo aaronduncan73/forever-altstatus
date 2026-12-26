@@ -41,18 +41,19 @@ class WindowsIdentityTests(unittest.TestCase):
             self.assertRegex(value, r"^[A-Za-z0-9.]+$")
 
     def test_identity_precedes_both_tk_roots(self):
-        gui, first = contents("altgui.py"), contents("accountchoice.py")
-        for name, start in (("run", first.split("class FirstRun", 1)[1].split("def run(", 1)[1].split("\n    def ", 1)[0]),
-                            ("launch", gui.split("def launch(", 1)[1])):
-            body = start.split("\ndef ", 1)[0]
-            self.assertLess(body.index("set_windows_app_id()"), body.index("tk.Tk()"))
-            if name == "launch":
-                calls = [body.index(call) for call in ("tk.Tk()", "dress(root", "LoadingView(root)", "create_window(root", "root.mainloop()")]
-                self.assertEqual(calls, sorted(calls))
-                body = gui.split("def dress(", 1)[1].split("\ndef ", 1)[0]
-            self.assertIn("root.iconphoto(True, root.app_icon)", body)
-        self.assertRegex(first, r"theme.APP_USER_MODEL_ID if getattr\(sys, .frozen., False\)"
-                              r"\s+else theme.SOURCE_APP_USER_MODEL_ID")
+        for name, start in (("firstrun.py", "    def run("), ("altgui.py", "def launch(")):
+            body = contents(name).split(start, 1)[1].split("\ndef ", 1)[0]
+            calls = [body.index(call) for call in ("set_windows_app_id()", "tk.Tk()", "dress(root", "root.mainloop()")]
+            self.assertEqual(calls, sorted(calls), name)
+        dressed = contents("theme.py").split("def dress(", 1)[1].split("\ndef ", 1)[0]
+        self.assertIn("root.iconphoto(True, root.app_icon)", dressed)
+        self.assertRegex(contents("accountchoice.py"), r"theme.APP_USER_MODEL_ID if getattr\(sys, .frozen., False\)"
+                                                       r"\s+else theme.SOURCE_APP_USER_MODEL_ID")
+
+    def test_the_window_reads_after_it_is_there(self):
+        body = contents("altgui.py").split("def launch(", 1)[1]
+        calls = [body.index(call) for call in ("dress(root", "LoadingView(root)", "create_window(root", "root.mainloop()")]
+        self.assertEqual(calls, sorted(calls))
 
     def test_both_binaries_use_the_generated_crest(self):
         spec = contents(".github/ForeverAltStatus.spec")

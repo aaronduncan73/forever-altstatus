@@ -265,11 +265,8 @@ class HelpMenu:
     def open_error_log(self):
         if not os.path.exists(errlog.LOG_FILE):
             self.app.say("Nothing has gone wrong: the error log is empty.")
-        elif sys.platform == "win32":
-            os.startfile(errlog.LOG_FILE)
         else:
-            import webbrowser
-            webbrowser.open("file://" + errlog.LOG_FILE)
+            folders.show(errlog.LOG_FILE)
 
     def report_problem(self):
         """Open a new GitHub issue with the version filled in, and the newest

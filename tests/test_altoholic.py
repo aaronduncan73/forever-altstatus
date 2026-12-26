@@ -19,17 +19,17 @@ class RequiredAddon(unittest.TestCase):
         with patch("socket.socket", side_effect=AssertionError("offline check")):
             result = companion.altoholic(self.sv)
         self.assertEqual(result["state"], state)
-        self.assertIn(str(self.base), result["hint"])
+        self.assertIn("log each character in and out" if state == "empty" else str(self.base), result["hint"])
         self.assertIn(word, result["message"])
 
     def test_layout(self):
         self.check("missing")
         (self.base / "Altoholic-main/Altoholic").mkdir(parents=True)
-        self.check("missing", "nested")
+        self.check("missing", "one folder too deep, in Altoholic-main")
         (self.base / "Altoholic-1.60").mkdir()
-        self.check("missing", "suffix")
+        self.check("missing", "the folder Altoholic-1.60 has to be called Altoholic")
         (self.base / "Altoholic.zip").touch()
-        self.check("missing", "unextracted")
+        self.check("missing", "Altoholic.zip still has to be unzipped")
         self.assertFalse((self.base / "Altoholic").exists())
 
     def test_modules_and_data(self):
@@ -43,8 +43,8 @@ class RequiredAddon(unittest.TestCase):
         (self.sv / "DataStore_Characters.lua").write_text("DataStore_Characters_Info = {{name='Ada'}}")
         self.check("installed")
         (self.base / "DataStore_Mails/DataStore_Mails.toc").unlink()
-        self.check("partial", "DataStore_Mails")
+        self.check("partial", "DataStore_Mails is missing")
         with patch.object(companion, "version", side_effect=PermissionError):
             self.check("unreadable")
         with patch.object(companion, "_linked", side_effect=lambda p: Path(p).name == "Altoholic"):
-            self.check("linked")
+            self.check("linked", "Its folder Altoholic is a link")

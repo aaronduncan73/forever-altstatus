@@ -16,7 +16,8 @@ A module missing from this page fails `tests/test_docs.py`.
 | `appcore.py` | `App`: the loaded data and the services that the screens share, each declared with its type. |
 | `gamefolder.py` | Finds WoW Forever's saved files on this computer. |
 | `onecopy.py` | One open window for each folder of settings: a second start brings it forward. |
-| `accountchoice.py` | Which folder and account to open, and the window for a first start. |
+| `accountchoice.py` | The questions about the game's folder and the account. |
+| `firstrun.py` | The window for a first start: three steps that tick themselves off, until there are characters to show. |
 | `folders.py` | Where the program is, and where it keeps your files. Imports nothing of ours. |
 | `ownfiles.py` | The folder with the player's own files, and the settings in it. |
 | `macos.py` | What is different on a Mac. Every function does nothing elsewhere. |

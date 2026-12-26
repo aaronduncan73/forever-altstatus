@@ -12,6 +12,7 @@ import re
 import shutil
 
 import folders
+from forever_altstatus.wording import listed
 
 NAME = "ForeverAltStatus"
 
@@ -114,59 +115,68 @@ REQUIRED = ("Altoholic", "DataStore") + tuple(
     ("Characters", "Inventory", "Crafts", "Reputations", "Containers", "Mails", "Quests"))
 
 
+def _packed_wrong(entries, missing):
+    """What was done with a download instead of unzipping its folders into AddOns. `entries`: {name in small letters: path}."""
+    found = []
+    for key, path in entries.items():
+        if not key.startswith(("altoholic", "datastore")) or _linked(path):
+            continue
+        own = next((n for n in missing if re.match(re.escape(n.casefold()) + r"[-_ .](?:v?\d|main|master)", key)), None)
+        if key.endswith(".zip"):
+            found.append(f"{path.name} still has to be unzipped")
+        elif (path / "Altoholic").is_dir():
+            found.append(f"it is one folder too deep, in {path.name}")
+        elif own:
+            found.append(f"the folder {path.name} has to be called {own}")
+    return found
+
+
+def _modules(folder):
+    """(the parts of Altoholic that aren't in this AddOns folder, what is wrong). A link isn't followed: it raises ValueError."""
+    entries = {p.name.casefold(): p for p in folder.iterdir()}
+    missing = []
+    for name in REQUIRED:
+        path = entries.get(name.casefold())
+        if path and (_linked(path) or _linked(path / (name + ".toc"))):
+            raise ValueError(f"Its folder {name}")
+        try:
+            version(path or folder / name, name, strict=True)
+        except (FileNotFoundError, NotADirectoryError):
+            missing.append(name)
+    return missing, _packed_wrong(entries, missing) if missing else []
+
+
 def altoholic(sv_dir):
-    """Local inspection only. Never descend through links or unpack an archive."""
+    """Whether Altoholic is installed and has saved something, in words, with what to do about it. It only looks: nothing is
+    unpacked, and no link followed. The states: missing, partial, linked, unreadable, empty (nothing saved yet), installed."""
     from pathlib import Path
     target = addons_dir(sv_dir, existing=False)
-    hint = (f"Download the Forever build. Unzip the folders directly into {target or 'Interface/AddOns'}. "
-            "Enable them at character selection, then log in and out once.")
 
-    def result(state, message):
-        return dict(state=state, message="Altoholic · " + message, hint=hint, target=target)
+    def result(state, message, hint=None):
+        return dict(state=state, message=message, target=target, hint=hint or (
+            f"Download the build for WoW Forever. Unzip its folders straight into {target or 'Interface/AddOns'}. "
+            "Tick them under AddOns on the character screen, then log in and out once."))
 
     if not target:
-        return result("missing", "choose your WoW folder")
+        return result("missing", "Altoholic isn't installed.")
     folder = Path(target)
     try:
         if _linked(folder.parent) or _linked(folder):
-            return result("linked", "linked AddOns path left alone")
-        try:
-            entries = {p.name.casefold(): p for p in folder.iterdir()}
-        except FileNotFoundError:
-            return result("missing", "AddOns folder missing")
-        missing = []
-        for name in REQUIRED:
-            path = entries.get(name.casefold())
-            if path is None:
-                missing.append(name)
-                continue
-            if _linked(path) or _linked(path / (name + ".toc")):
-                return result("linked", f"linked {name} left alone")
-            try:
-                version(path, name, strict=True)
-            except (FileNotFoundError, NotADirectoryError):
-                missing.append(name)
+            raise ValueError("The game's AddOns folder")
+        missing, wrong = _modules(folder)
+        if "Altoholic" in missing:
+            return result("missing", f"Altoholic isn't installed yet: {listed(wrong)}." if wrong else "Altoholic isn't installed.")
         if missing:
-            state = "missing" if "Altoholic" in missing else "partial"
-            issues = []
-            for key, path in entries.items():
-                if not key.startswith(("altoholic", "datastore")) or _linked(path):
-                    continue
-                if key.endswith(".zip"):
-                    issues.append(f"unextracted ZIP {path.name}")
-                elif (path / "Altoholic").is_dir():
-                    issues.append(f"nested folder {path.name}/Altoholic")
-                elif any(re.match(re.escape(n.casefold()) + r"[-_ .](?:v?\d|main|master)", key)
-                         for n in missing):
-                    issues.append(f"folder with suffix {path.name}")
-            if not issues or state == "partial":
-                issues.append("missing " + (", ".join(missing) if state == "partial" else "Altoholic"))
-            return result(state, " · ".join(issues))
-        try:
-            if (Path(sv_dir) / "DataStore_Characters.lua").stat().st_size:
-                return result("installed", "installed with saved data")
-        except FileNotFoundError:
-            pass
-        return result("empty", "installed but no character data saved yet")
+            wrong.append(f"{listed(missing)} {'is' if len(missing) == 1 else 'are'} missing")
+            return result("partial", f"Altoholic isn't complete: {listed(wrong)}.")
+        saved = Path(sv_dir) / "DataStore_Characters.lua"
+        if saved.is_file() and saved.stat().st_size:
+            return result("installed", "Altoholic is installed and has saved your characters.")
+        return result("empty", "Altoholic is installed, and hasn't saved a character yet.",
+                      "Tick it under AddOns on the character screen, then log each character in and out once. A /reload saves too.")
+    except FileNotFoundError:
+        return result("missing", "Altoholic isn't installed: the game has no AddOns folder yet.")
+    except ValueError as linked:
+        return result("linked", f"{linked} is a link to another place, so it wasn't looked into.")
     except (OSError, UnicodeError):
-        return result("unreadable", "cannot read the addon folders or saved data")
+        return result("unreadable", "The game's addon folders can't be read now.")

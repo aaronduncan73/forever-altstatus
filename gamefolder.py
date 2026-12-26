@@ -1,12 +1,15 @@
 """Finding WoW Forever's saved files on this computer."""
 import glob
 import os
+import re
 import sys
 
 from ownfiles import HERE, SETTINGS_FILE
 import safefile
 
 SV_FILE = os.path.join(HERE, "sv-path.txt")         # optional, one line
+GAME = "_forever_"
+CHOSEN = "game_folder"          # the setting for a folder that was chosen before it had any characters
 WOW_FOLDERS = ("World of Warcraft",
                os.path.join("Program Files (x86)", "World of Warcraft"),
                os.path.join("Program Files", "World of Warcraft"),
@@ -40,6 +43,41 @@ def _registry_wow():
             path = os.path.dirname(path)
         return path
     return None
+
+
+def forever(folder):
+    r"""The game's _forever_ folder, from any folder someone picks: that one, the WoW folder around it, or one inside either.
+    None when it isn't there."""
+    here = os.path.normpath((folder or "").strip().strip('"'))
+    while folder:
+        game = here if os.path.basename(here).casefold() == GAME else os.path.join(here, GAME)
+        if os.path.isdir(game):
+            return game
+        above = os.path.dirname(here)
+        if above in ("", here):
+            break
+        here = above
+    return None
+
+
+def installed():
+    """The _forever_ folder in one of the usual places, also when no addon has saved anything in it yet."""
+    return forever(HERE) or next((os.path.join(wow, GAME) for wow in (_registry_wow(), *_usual_places())
+                                  if wow and os.path.isdir(os.path.join(wow, GAME))), None)
+
+
+def trouble(folder):
+    """What is wrong with a folder that should be the game's. "" when nothing is."""
+    if not folder or forever(folder):
+        return ""
+    here, _, inside = os.path.normpath(folder).partition(GAME)
+    if not os.path.isdir(folder):
+        return "%s isn't there now. If it is on another drive, connect that. If the game moved, choose its new folder." % (
+            here + GAME if inside else folder)
+    version = re.compile(r"_\w+_").fullmatch
+    if any(map(version, [os.path.basename(here), *os.listdir(folder)])):
+        return "World of Warcraft is there, but WoW Forever isn't. Install it with the Battle.net app, or choose another folder."
+    return "There is no _forever_ folder in %s. Choose your World of Warcraft folder." % folder
 
 
 def account_folders(sv_dir):
@@ -80,10 +118,10 @@ def resolve_sv(path):
     return [os.path.dirname(h) for h in hits]
 
 
-def _saved_choice():
+def _saved_choice(setting="sv_path"):
     """The folder picked in the window (Data > Choose WoW folder), or None."""
     try:
-        value = safefile.load(SETTINGS_FILE).get("sv_path")
+        value = safefile.load(SETTINGS_FILE).get(setting)
     except (OSError, ValueError, AttributeError):
         return None
     return value if isinstance(value, str) and value.strip() else None
@@ -126,7 +164,8 @@ def _default_sv():
     except OSError:
         pass
 
-    candidates = []
+    chosen = _saved_choice(CHOSEN)
+    candidates = [os.path.dirname(chosen)] if chosen else []
     folder = HERE
     while True:
         candidates.append(folder)

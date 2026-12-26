@@ -503,3 +503,16 @@ def icon_image(root, size=32):
             if a > 110:
                 img.put("#%02x%02x%02x" % (r, g, b), (x, y))
     return img
+
+
+def dress(root, text_size):
+    """What every window that starts the program has: its name, its look and its icon."""
+    from tkinter import TclError
+    root.title(APP_NAME)
+    macos.prepare(root)
+    apply(root, text_size)
+    try:
+        root.app_icon = icon_image(root)
+        root.iconphoto(True, root.app_icon)
+    except TclError:                          # it opens without one
+        pass

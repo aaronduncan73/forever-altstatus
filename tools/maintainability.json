@@ -7,7 +7,6 @@
   "altdata.py::wowhead_names": {"BLE001": 1},
   "armory.py": {"BLE001": 1},
   "commands.py::Registry.menu": {"PLR0913": 10, "parameters": 11},
-  "companion.py::altoholic": {"PLR0912": 17},
   "defaultstrategies.py": {"module": 2885},
   "details.py::chain_rewards": {"depth": 5},
   "details.py::quest_record": {"BLE001": 3},
