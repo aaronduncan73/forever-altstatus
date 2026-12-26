@@ -182,7 +182,6 @@ class PageTests(unittest.TestCase):
     def test_an_elite_is_marked_wherever_the_quest_is_listed(self):
         with realistic.window(self) as ui:
             app, hogger = ui.app, 176
-            app.reference.planner()
             app.quest_logs["Cora"], app.quest_progress["Cora"] = {hogger}, {hogger: 0}
 
             def page(who, quest=hogger):

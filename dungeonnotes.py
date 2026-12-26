@@ -1,7 +1,5 @@
 """Your notes and drawn routes, and the Dungeon Journal they belong to."""
-import background
 import errlog
-from functools import partial
 import journal
 import tkinter as tk
 import ownfiles
@@ -22,40 +20,19 @@ class DungeonNotes:
 
     def __init__(self, tab):
         self.tab, self.app = tab, tab.app
-        self.journal = None
-        self.journal_tried = False
+        self.picks = _MapPicks(self.notes)
         self.saved_notes = None     # {instance: its notes}, once read
         self.blocked = ""           # why the file can't be written over
         self.saving = None          # the timer of a save that is due
         self.unsaved = False
 
-    def loaded_journal(self):
-        """The Dungeon Journal once it has been read, else None."""
-        return self.journal
-
-    def read_ahead_soon(self):
-        self.app.callbacks.after(700, self.read_ahead, name="journal")
-
-    def read_ahead(self):
-        """Have the journal ready before a page needs it. It takes half a second."""
-        if not self.journal_tried:
-            background.start(self.app.callbacks, partial(journal.read, self.app.sv_dir),
-                             lambda book: self.journal_tried or self.use(book))
-
-    def use(self, book):
-        """`book` is None without the addon."""
-        self.journal_tried = True
-        self.journal = book
-        if book:
-            book.pictures = ownfiles.HERE
-            book.chosen = _MapPicks(self.notes)
-            self.app.zones_tab.apply_map_prefer(book)
-
     def the_journal(self):
-        """The Dungeon Journal addon's data, read on first use (None without it)."""
-        if not self.journal_tried:
-            self.use(journal.read(self.app.sv_dir))
-        return self.journal
+        """The Dungeon Journal addon's data, with the maps chosen here. None without the addon."""
+        book = self.app.reference.journal
+        if book and book.chosen is not self.picks:          # just read
+            book.pictures, book.chosen = ownfiles.HERE, self.picks
+            self.app.zones_tab.apply_map_prefer(book)
+        return book
 
     def notes(self):
         if self.saved_notes is None:

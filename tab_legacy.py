@@ -118,7 +118,7 @@ class LegacyTab:
             else:
                 state["backups"] = altdata.legacy_backups(self.app.sv_dir)
         rows = legacy.challenges(data, state, people, self.app.prof_rows, self.app.factions, instances)
-        plan = self.app.reference.planner() if state.get("achievements") else None
+        plan = self.app.reference.plan if state.get("achievements") else None
         if plan:
             def quest_zone(qid):
                 quest = plan.db._safe("Quest-%d-S" % qid)

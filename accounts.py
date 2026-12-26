@@ -212,13 +212,13 @@ def price(data):
 
 
 def load_settled(folders, tries=8, wait=0.5):
-    """The first load, before there is a window to say anything in. The game writes its
-    files one after another when a character logs out: wait for it to finish."""
-    for attempt in range(tries):
+    """The first load. The game writes its files one after another when a character logs out: wait for it to finish."""
+    while True:
         try:
             return load(folders, publish_roster=False)
         except ChangedInput:
-            if attempt == tries - 1:
+            tries -= 1
+            if not tries:
                 raise Unusable("The game is still saving its files. Try again in a moment.") from None
             time.sleep(wait)
 

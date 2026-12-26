@@ -11,6 +11,7 @@ from collections import Counter, defaultdict
 
 import gearplan
 from questheadway import Progress
+from referencedata import NO_QUESTS
 from routeui import Levelling, invitation, title, stops, left_out, alternatives, coming_up, inside, worth_a_group
 from whatnext import Evening
 from functools import partial
@@ -110,12 +111,12 @@ class RoutePanel:
         pos = self.app.positions.get(who)
         if not pos:
             return None
-        plan = self.app.reference.planner()
+        plan = self.app.reference.plan
         if not plan:
             return None
         names = self.app.gear_tab.planner.zone_ids(plan)
         return whereabouts.saved_origin(pos, self.app.journeys.get(who) or (), names,
-                                    self.app.reference.zone_xp() if pos.get("instance") else None)
+                                    self.app.reference.zones if pos.get("instance") else None)
 
     def origin_label(self, who, fallback):
         saved = self.recorded_origin(who)
@@ -123,7 +124,7 @@ class RoutePanel:
 
     def where_is(self, who):
         """Prefer a fresh map fix, then the previous zone and quest estimates."""
-        plan = self.app.reference.planner()
+        plan = self.app.reference.plan
         if plan is None:
             return None
         row = self.app.by_name.get(who) or {}
@@ -134,7 +135,7 @@ class RoutePanel:
         # "zone" is the spot, such as Thunderbrew Distillery. The zone around it is saved beside it.
         zone = names.get(row.get("parent_zone")) or names.get(row.get("zone"))
         spot = None
-        zx = self.app.reference.zone_xp()
+        zx = self.app.reference.zones
         if zx is not None:
             try:
                 spot = self.last_place(who, zx)
@@ -145,7 +146,7 @@ class RoutePanel:
     def weapon_hint(self, who, skill):
         """Where `who` learns weapon skill line `skill`: text naming the
         nearest weapon masters, or ""."""
-        plan = self.app.reference.planner()
+        plan = self.app.reference.plan
         row = self.app.by_name.get(who) or {}
         if plan is None or not row:
             return ""
@@ -178,7 +179,7 @@ class RoutePanel:
         """How `who` learns the next rank of `profession`: (short text for
         the alerts strip, parts for the details panel), or None."""
         step = training.NEXT_RANK.get(maximum)
-        plan = self.app.reference.planner()
+        plan = self.app.reference.plan
         row = self.app.by_name.get(who) or {}
         nearest = self.app.panel.rank_trainer(who, profession, step[0]) if step and row else None
         if nearest:
@@ -315,22 +316,15 @@ class RoutePanel:
                              lambda: self.open_next(who), who=who, follow=self.open_next)
         if text is None:
             return
-        visit = self.app.panel.nav["visit"]
-        if who in self.app.by_name and not self.app.reference.ready():       # F5 forgets it, even outside Zones
-            self.app.panel.rich_text(text, [*invitation(self.app, who), ("Reading the quest data...", "dim")])
-            self.app.reference.when_read(lambda: visit.active() and self._start_route(who, text, visit))
-        else:
-            self._start_route(who, text, visit)
+        self._start_route(who, text, self.app.panel.nav["visit"])
 
     def _start_route(self, who, text, visit):
         """Work the route out on another thread: it takes a second or two."""
         row = self.app.by_name.get(who)
         plan = self.app.reference.plan
-        zx = self.app.reference.zone_xp()
+        zx = self.app.reference.zones
         if not row or zx is None or plan is None:
-            message = "What next? needs the quest data: open the Zones tab first."
-            self.app.panel.rich_text(text, (invitation(self.app, who) if row else []) + [(message, "dim")])
-            self.app.say(message)
+            self.app.panel.rich_text(text, (invitation(self.app, who) if row else []) + [(NO_QUESTS, "dim")])
             return
         rewards = {}
         ups, _note = self.app.zones_tab.zone_upgrades(who)
@@ -358,7 +352,7 @@ class RoutePanel:
         background.start(self.app.callbacks, work, ready, failed)
 
     def _show_route(self, who, text, evening, where, journeys_for_route, route):
-        row, plan, zx = self.app.by_name[who], self.app.reference.plan, self.app.reference.zone_xp()
+        row, plan, zx = self.app.by_name[who], self.app.reference.plan, self.app.reference.zones
         parts = invitation(self.app, who)
 
         nearby_instances = partial(self._nearby_instances, who, row, plan, parts)

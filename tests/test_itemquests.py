@@ -48,7 +48,7 @@ class Leftovers(unittest.TestCase):
         self.assertFalse(inventoryfacts.leftovers(app, "Ada", None))
 
     def test_late_result_cannot_publish(self):
-        app = SimpleNamespace(snapshot=Mock(), callbacks=Mock(), bags={}, sv_dir="")
+        app = SimpleNamespace(snapshot=Mock(), callbacks=Mock(), bags={}, sv_dir="", reference=known(loot=Mock()))
         with patch("background.Thread"):
             facts = inventoryfacts.InventoryFacts(app)
             callback = Mock()
@@ -60,11 +60,11 @@ class Leftovers(unittest.TestCase):
             self.assertIsNone(facts.result)
 
     def test_standalone_executable_without_data(self):
-        with tempfile.TemporaryDirectory() as tmp, patch("voidquest.load", return_value={}), \
-                patch("inventoryfacts.gearplan.quest_reader") as db:
+        db = Mock()
+        with tempfile.TemporaryDirectory() as tmp, patch("voidquest.load", return_value={}):
             self.assertIsNone(itemquests.load(tmp))
-            self.assertEqual(inventoryfacts.read(tmp, frozenset({159})), ({}, None))
-            db.assert_not_called()
+            self.assertEqual(inventoryfacts.read(tmp, frozenset({159}), db), ({}, None))
+        db.item.assert_not_called()
 
     def test_local_tables_and_incomplete_export(self):
         with tempfile.TemporaryDirectory() as tmp:

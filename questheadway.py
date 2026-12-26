@@ -110,7 +110,7 @@ class Progress:
 
     def elites(self, qid):
         """[(name, level or None)]: who has to be beaten, where only an elite will do."""
-        zones = self.app.reference.zone_xp()
+        zones = self.app.reference.zones
         return danger.outdoors(zones, qid, "H" if self.horde else "A") if zones else []
 
     def finished(self, log):

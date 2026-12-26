@@ -18,6 +18,7 @@ import weblinks
 import gearplan
 from maprules import MapRules
 from questheadway import Progress
+from referencedata import NO_QUESTS
 import zonestory
 from zonemaps import ZoneMaps
 from forever_altstatus.quests import experience
@@ -40,7 +41,7 @@ class ZonesTab(ZoneMaps, MapRules):
         nav.visit(self.zone_frame, self.visit)
 
     def reveal_zone(self, name, who):
-        """Select a zone a link named, now or once the quest data is read."""
+        """Select a zone a link named."""
         self.zone_target = who, name
         if self.zone_rows:
             self.pick_target(who)
@@ -249,7 +250,7 @@ class ZonesTab(ZoneMaps, MapRules):
 
     def zone_pace(self):
         """How long quests took your characters (Questie's journeys), worked
-        out once per load; None until the quest data is read."""
+        out once per load; None without quest data."""
         if self.zone_state["pace"] is None and self.app.reference.zones is not None:
             try:
                 self.zone_state["pace"] = self.app.reference.zones.pace(self.app.journeys)
@@ -268,27 +269,19 @@ class ZonesTab(ZoneMaps, MapRules):
             text = "~" + text
         return mins, text, format(int(xp * 60 / mins), ",") if xp else ""
 
-    def zone_xp(self, who, above=3, compute=True):
-        """{zone name: zone} of quest XP still on offer for `who`, or None
-        when the quest data isn't loaded yet (compute=False) or missing."""
-        row = self.app.by_name.get(who)
-        if not row:
+    def zone_xp(self, who, above=3):
+        """{zone name: zone} of quest XP still on offer for `who`, or None without quest data."""
+        row, plan, zones = self.app.by_name.get(who), self.app.reference.plan, self.app.reference.zones
+        if not row or plan is None or zones is None:
             return None
-        reader = self.app.reference.zone_xp() if compute else self.app.reference.zones
-        if reader is None:
-            return None
-        plan = self.app.reference.plan
-        done = plan.completed.get(who, set()) if plan else set()
+        done = plan.completed.get(who, set())
         key = (who, row["level"], row.get("xp") or 0, above, len(done))
         if key not in self.zone_state["cache"]:
-            if not compute:
-                return None
-            found = reader.for_character(
+            found = zones.for_character(
                 row["class"], row["race"], row["level"], row.get("xp") or 0, done,
                 above=above)
-            skip = plan.instance_zones if plan else set()
             self.zone_state["cache"][key] = {z["zone"]: z for z in found
-                                        if gearplan._place_key(z["zone"]) not in skip}
+                                        if gearplan._place_key(z["zone"]) not in plan.instance_zones}
         return self.zone_state["cache"][key]
 
     def show_hearth(self, who, row):
@@ -455,8 +448,8 @@ class ZonesTab(ZoneMaps, MapRules):
         if not row:
             self.zone_note.configure(text="")
             return
-        if not self.app.reference.ready():
-            self.read_quests()
+        if self.app.reference.zones is None:
+            self.zone_note.configure(text=NO_QUESTS)
             return
         above = self.zone_above()
         try:
@@ -592,20 +585,6 @@ class ZonesTab(ZoneMaps, MapRules):
             k = self.zone_quests.keys[iid]
             k["Upgrade"] = (k["Upgrade"], k["Level"], k["Quest"])
         self.zone_quests.sort_unless_chosen("Upgrade", False)
-
-    def read_quests(self):
-        """Read the quest data on a thread of its own, then show it."""
-        self.zone_note.configure(text="Reading the quest data...")
-        self.app.reference.when_read(self.quests_read)
-
-    def quests_read(self):
-        if not self.app.reference.ready():
-            self.zone_note.configure(text="Could not read the quest data: %s" % self.app.reference.failed)
-        elif self.zone_picked() and self.in_zones():
-            self.show_zones(self.zone_picked())
-        else:
-            self.zone_note.configure(text="")
-            self.app.fills.again(self.zone_frame)       # nothing is drawn yet
 
     def fill_zones(self):
         self.person = self.app.who.picked()

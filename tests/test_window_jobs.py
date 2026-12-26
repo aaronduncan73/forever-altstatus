@@ -7,7 +7,7 @@ from forever_ui.jobs import Mailbox, Slot
 from snapshot import Callbacks, Snapshot
 from gearresults import UpgradeSearch
 from gearstate import GearState
-from tests.reference_fixture import unread
+from tests.reference_fixture import known
 
 
 class Jobs(TestCase):
@@ -36,7 +36,7 @@ class Jobs(TestCase):
         tab = Mock()
         tab.upgrades = Slot()
         tab.planner = GearState()
-        tab.app.reference = unread()
+        tab.app.reference = known()
         tab.app.snapshot = Snapshot({})
         tab.app.by_name = {w: {"class": "Mage", "race": "Human", "copper": 0} for w in ("Ada", "Bram")}
         tab.app.equipment = tab.app.loaded = tab.app.auctions.table.return_value = {}

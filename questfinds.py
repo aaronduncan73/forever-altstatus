@@ -7,19 +7,17 @@ from questlog import ODD_DATA, QuestLog
 
 
 class QuestFinds:
-    """Read again only when the saved data was, or the quest data has loaded since."""
+    """Worked out once for each time the saved files are read."""
 
     def __init__(self, app):
         self.app = app
-        self.made_from, self.known = None, {}
+        self.known = {}
+        app.snapshot.register_cache(self.known)
 
     def tasks(self, names):
         """[todo.Task] for each of these characters."""
-        inputs = self.app.snapshot.epoch, bool(self.app.reference.plan)
-        if inputs != self.made_from:
-            self.made_from, self.known = inputs, {}
         out = []
-        for who in names if inputs[1] else ():
+        for who in names if self.app.reference.plan else ():
             if who not in self.known:
                 try:
                     log = QuestLog(self.app, who)

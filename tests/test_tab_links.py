@@ -45,7 +45,7 @@ class NameTests(unittest.TestCase):
         links = self.links({"name": CELLAR})
         links.find(CELLAR), links.find(CELLAR)
         self.assertEqual(links.dungeons.index.dungeon_list.call_count, 1)
-        links.app.reference.loot.return_value = object()
+        links.app.reference.loot = object()
         links.find(CELLAR)
         self.assertEqual(links.dungeons.index.dungeon_list.call_count, 2)
 

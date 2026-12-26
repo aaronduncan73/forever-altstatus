@@ -102,13 +102,14 @@ class UpdateBar(ttk.Frame):
     """One toolbar neighbour. Each update owns only its slot. The most important notice takes
     one row, and a link opens the others and their longer explanations."""
 
-    DAMAGED, APP, ADDON, REQUIRED, NEWS = range(5)  # most important first
+    DAMAGED, QUESTS, APP, ADDON, REQUIRED, NEWS = range(6)  # most important first
 
     def __init__(self, root, toolbar):
         super().__init__(root)
         self.toolbar = toolbar
         self.columnconfigure(0, weight=1)
         self.notices = {}           # slot: (row, its hint or None)
+        self.put_away = {}          # slot: the trouble that "Not now" was said to
         self.expanded = False
         self.more = clickable(self, "", self.toggle)
 

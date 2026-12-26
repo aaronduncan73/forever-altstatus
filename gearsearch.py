@@ -15,21 +15,16 @@ class GearSearch:
     journal = None                          # the Dungeon Journal, for the search that lists dungeon drops
 
     def freeze(self, app, source):
-        """Take what the thread needs. `source` is the loot reader so far, if any."""
+        """Take what the thread needs. `source` knows the loot, and the quests where they could be read."""
         self.app, self.source = app, source
         self.folder = app.sv_dir
-        self.completed, self.lockouts = app.loaded.get("completed"), app.loaded.get("lockouts")
+        self.completed = app.loaded.get("completed")
         self.revision, self.weights = gearplan.scoring_snapshot()
         self.itemdb = app.gear_tab.planner.itemdb
 
     def launch(self, slot):
         slot.start(self)
         background.start(self.app.callbacks, self.work, partial(self.finish, err=None), partial(self.finish, None))
-
-    def reader(self):
-        if self.source is None:
-            self.source = gearplan.loot_planner(self.folder, self.completed, self.lockouts)
-        return self.source
 
     def scorer(self, source):
         # Only the request owns the lazy reward index, scoring revision and scratch fields.

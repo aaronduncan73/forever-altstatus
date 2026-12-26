@@ -351,7 +351,7 @@ class GearResults:
         elif p["kind"] == "quest" and p["detail"].get("zone") \
                 and not p["detail"].get("dungeon"):
             zones = [p["detail"]["zone"]]
-        xp = self.app.zones_tab.zone_xp(who, compute=bool(zones)) if zones else None
+        xp = self.app.zones_tab.zone_xp(who) if zones else None
         for zone in zones:
             z = (xp or {}).get(zone)
             if not z:
@@ -644,7 +644,7 @@ class UpgradeSearch(GearSearch):
     def capture(self):
         app, planner = self.tab.app, self.tab.planner
         self.epoch = app.snapshot.epoch
-        self.freeze(app, app.reference.for_search())
+        self.freeze(app, app.reference.loot)
         self.row = dict(self.row)
         self.journal = app.dungeons_tab.book.the_journal()
         self.recipes, self.prof_rows = app.recipes, app.prof_rows
@@ -677,9 +677,6 @@ class UpgradeSearch(GearSearch):
         self.tab.app.callbacks.post(self.report, text)
 
     def prepare(self):
-        if self.source is None:
-            self.say("Reading AtlasLoot and quest data...")
-            self.reader()
         if self.catalog is None:
             self.catalog = gearplan.crafted_catalog(self.folder)
         if self.itemdb is None:
@@ -799,7 +796,6 @@ class UpgradeSearch(GearSearch):
     def publish(self, result, last=False):
         """Put the answer in the window. When the downloads changed nothing, only the time of the check changes."""
         before, self.stamp = self.stamp, self.stamped(result[2], last)
-        self.tab.app.reference.keep(self.source)
         known = self.tab.planner
         known.catalog, known.itemdb, known.itemdb_note = self.catalog, self.itemdb, self.itemdb_note
         if before and result is self.early:

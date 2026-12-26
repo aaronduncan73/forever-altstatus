@@ -6,6 +6,7 @@ import tkinter as tk
 from unittest.mock import patch
 
 import altgui
+import ownfiles
 import progressui
 import tabfills
 import theme
@@ -29,7 +30,9 @@ def _opened(test, folder):
     root.report_callback_exception = lambda kind, error, tb: errors.append(error)
     close = None
     try:
-        window, close = altgui.create_window(root, str(folder))
+        settings = ownfiles.load_settings()
+        altgui.dress(root, settings)
+        window, close = altgui.create_window(root, altgui.read(str(folder), settings))
         root.update()
         yield window
         if errors:
@@ -58,6 +61,5 @@ def until(ui, ready, seconds=20):
 
 
 def route_shown(ui):
-    """What next? reads and plans on another thread. Wait until its page is there."""
-    until(ui, lambda: not any(words in ui.details.drawer_text.get("1.0", "end")
-                              for words in ("Working out the route", "Reading the quest data")))
+    """What next? plans on another thread. Wait until its page is there."""
+    until(ui, lambda: "Working out the route" not in ui.details.drawer_text.get("1.0", "end"))

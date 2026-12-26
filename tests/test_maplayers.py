@@ -1,5 +1,4 @@
 import unittest
-from unittest.mock import patch
 
 import maplayers as ml
 import outdoor
@@ -46,8 +45,7 @@ class Positions(unittest.TestCase):
         self.assertNotEqual(hits[0][0], hits[2][0])
         hidden = draw_map(None, om, 1429, 400, pins=pins, layers=off)
         self.assertFalse(hidden.info["pin_hits"])
-        with patch.object(worldmap.gearplan, "Planner", side_effect=FileNotFoundError):
-            atlas = worldmap.Atlas("unused", None)
+        atlas = worldmap.Atlas(None)
         atlas.doors = []
         zones = atlas.zones("", {}, 3)
         for continent in (0, None):
@@ -105,8 +103,7 @@ class Controls(unittest.TestCase):
 
     @unittest.skipUnless(Image, "Pillow")
     def test_world_overlays(self):
-        with patch.object(worldmap.gearplan, "Planner", side_effect=FileNotFoundError):
-            atlas = worldmap.Atlas("unused", None)
+        atlas = worldmap.Atlas(None)
         atlas.doors = [(travel.to_world(1429, .5, .5), "Dungeon", False),
                        (travel.to_world(1429, .8, .7), "Raid", True)]
         zones = atlas.zones("", {}, 3)

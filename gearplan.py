@@ -53,7 +53,6 @@ import os
 import re
 from collections import defaultdict
 from itemstats import link_bonus_ids, parse_tooltip
-from questdata import quest_reader
 from questiedb import addon_file, bundled
 from forever_altstatus.quests import experience
 
@@ -199,16 +198,9 @@ def quest_rules(sv_dir, db):
     return db._forever_rules
 
 
-def loot_planner(sv_dir, completed, lockouts):
-    """A drop-only reader must never be published as a quest planner."""
-    try:
-        return Planner(sv_dir, completed=completed, lockouts=lockouts)
-    except FileNotFoundError:
-        return Planner(sv_dir, completed=completed, lockouts=lockouts, drops_only=True)
-
-
 class Planner:
-    """Loads the addon data once; then .candidates() and .upgrades() per character."""
+    """The loot of every dungeon and the quests in `db`; then .candidates() and .upgrades() per character.
+    Without a `db` it knows only the bosses and their drops."""
 
     role_weights = None         # the player's own, or the standard ones
     item_links = None           # {itemID: its link}, for a piece somebody holds with its random bonus
@@ -222,13 +214,13 @@ class Planner:
         plan.role_weights, plan.db = role_weights, db
         return plan
 
-    def __init__(self, sv_dir, completed=None, lockouts=None, *, drops_only=False):
-        self.lockouts = lockouts or {}
+    def __init__(self, sv_dir, db, completed, lockouts):
+        self.completed, self.lockouts = completed, lockouts
         self.sv_dir = sv_dir
-        self.db = None if drops_only else quest_reader(sv_dir)
-        self.raid_rules, self.raid_quests = quest_rules(sv_dir, self.db) if self.db else ({}, {})
-        self.zones = {} if drops_only else self.db.zone_names()
-        self.missing = ["QuestieDB"] if drops_only else []
+        self.db = db
+        self.raid_rules, self.raid_quests = quest_rules(sv_dir, db) if db else ({}, {})
+        self.zones = db.zone_names() if db else {}
+        self.missing = [] if db else ["QuestieDB"]
         try:
             self.dungeons = atlasloot_dungeons(sv_dir)
         except (OSError, ValueError):
@@ -238,8 +230,7 @@ class Planner:
         self.instance_zones = INSTANCE_ZONES | {
             _place_key(d["name"]) for d in self.dungeons
             if d["name"] not in ("World Bosses",) and not d["name"].startswith("Quest Rewards")}
-        self.completed = completed_quests(sv_dir) if completed is None else completed
-        self._reward_ids = () if drops_only else None
+        self._reward_ids = None if db else ()
 
     def reward_needs(self, who, quest_id):
         if quest_id not in getattr(self, "raid_quests", {}):
@@ -404,15 +395,13 @@ def _has(mask, bit):
 class ZoneXP:
     """Quest XP still available per zone for one character."""
 
-    def __init__(self, sv_dir, db=None, zones=None, notes=None):
-        if notes is None:
-            import questnotes
-            notes = questnotes.Book()
-        self.notes = notes
-        self.db = db or quest_reader(sv_dir)
-        self.zones = zones if zones is not None else self.db.zone_names()
-        self.rules, self.raid_quests = quest_rules(sv_dir, self.db)
-        places = self.db.geography()
+    notes = ()                  # the player's own, which go before what `db` says
+
+    def __init__(self, sv_dir, db):
+        self.db = db
+        self.zones = db.zone_names()
+        self.rules, self.raid_quests = quest_rules(sv_dir, db)
+        places = db.geography()
         self.base_xp, self.parent = places.base_xp, places.parent
         self.instance_names = places.instances          # areaID (and its alternatives) -> name
         self.instances = set(self.instance_names)
@@ -451,9 +440,8 @@ class ZoneXP:
         (who takes it back); "do" is the
         middle of the monsters, objects and drops it asks for, in the
         quest's own zone where it has some)."""
-        notes = getattr(self, "notes", None)
         guesses = self._questie_places(qid)
-        return notes.places(qid, guesses, self.zones) if notes else guesses
+        return self.notes.places(qid, guesses, self.zones) if self.notes else guesses
 
     def _questie_places(self, qid):
         cache = self.__dict__.setdefault("_place_cache", {})
@@ -930,22 +918,6 @@ class ZoneXP:
 def quest_minutes(pace, qid, zone):
     """Keep the established reader API for the UI and preparation trips."""
     return routes.quest_minutes(pace, qid, zone)
-
-
-def completed_quests(sv_dir):
-    """Standalone planners use the same history as the desktop snapshot."""
-    import charread
-
-    def saved(name):
-        try:
-            return charread._sv_table(sv_dir, name)
-        except (OSError, ValueError):
-            return {}
-
-    companion = saved("ForeverAltStatus.lua").get("ForeverAltStatusDB")
-    if not isinstance(companion, dict):
-        companion = {}
-    return charread.completion_history(saved("Questie.lua"), companion)[0]
 
 
 def same_dungeon(here, dungeon, also=None):

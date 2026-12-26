@@ -7,10 +7,8 @@ from unittest.mock import patch
 
 import accounts
 import gearplan
-import questiedb
 import realistic
 import tabfills
-from tests.window_fixture import until
 
 
 class Book:
@@ -99,7 +97,7 @@ class Refresh(unittest.TestCase):
     def test_what_other_addons_know_is_kept(self):
         with realistic.window(self) as ui:
             reference, book = ui.app.reference, ui.dungeons.book
-            plan, journal = reference.planner(), book.the_journal()
+            plan, journal = reference.plan, book.the_journal()
             fresh = accounts.load(ui.app.folders, publish_roster=False)
             fresh["completed"]["Ada"] = {4242}
             with patch.object(gearplan, "Planner", side_effect=AssertionError("read again")):
@@ -115,7 +113,7 @@ class Refresh(unittest.TestCase):
     def test_an_updated_addon_is_read_again(self):
         with realistic.window(self) as ui:
             reference = ui.app.reference
-            plan = reference.planner()
+            plan = reference.plan
             toc = Path(ui.app.game_addons) / "ForeverDungeonJournal/ForeverDungeonJournal.toc"
             os.utime(toc, (1, 1))
             self.read(ui)
@@ -123,23 +121,6 @@ class Refresh(unittest.TestCase):
             db = reference.plan.db
             self.read(ui)
             self.assertIs(reference.plan.db, db)
-
-    def test_a_failed_read_is_tried_once_for_each_refresh(self):
-        with realistic.window(self) as ui:
-            reference = ui.app.reference
-            reference.plan = reference.zones = None
-            with patch.object(gearplan, "Planner", side_effect=questiedb.DAMAGED[0]("half a file")) as read, patch("errlog.note"):
-                told = []
-                reference.when_read(lambda: told.append(reference.failed))
-                until(ui, lambda: told)
-                self.assertIsInstance(told[0], questiedb.DAMAGED[0])
-                times = read.call_count
-                self.assertIsNone(reference.planner())
-                self.assertEqual(reference.quest_db(), (None, {}))
-                reference.when_read(lambda: told.append("again"))
-                self.assertEqual((read.call_count, told[-1]), (times, "again"))
-            self.read(ui)
-            self.assertIsNotNone(reference.planner())
 
 
 if __name__ == "__main__":

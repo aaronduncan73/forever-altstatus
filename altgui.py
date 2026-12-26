@@ -23,10 +23,13 @@ The data layer (the collect_* functions) lives in altdata.py, apart from the
 window, so it can be tested without a display; its docstring lists the
 saved files each tab reads.
 """
+from functools import partial
+import gc
 import os
 import re
 import sys
 import traceback
+from typing import NamedTuple
 
 import accountchoice
 import companion
@@ -37,6 +40,7 @@ from forever_altstatus.saved.reader import Unusable
 import macos
 import onecopy
 import ownfiles
+import referencedata
 import theme
 
 
@@ -156,18 +160,27 @@ def launch(sv_dir, session=None):
             "On Windows, re-run the python.org installer and tick 'tcl/tk and IDLE'.\n"
             "Everything else in altstatus.py works without it.") from err
 
+    from loadingview import LoadingView
     sys.setswitchinterval(TURN)
     accountchoice.set_windows_app_id()
+    settings = ownfiles.load_settings()
     root = tk.Tk()
     try:
+        dress(root, settings)
+        onecopy.listen(root)
+        gc.collect()                    # Tcl aborts the program when the last window ends on the thread that reads for this one
+        view = LoadingView(root)
         try:
-            window, close = create_window(root, sv_dir, session)
+            found = view.wait(partial(read, sv_dir, settings))
         except Unusable as problem:
             raise SystemExit(str(problem)) from problem
+        if not found:                   # it was closed
+            return None
+        window, close = create_window(root, found, session)
         log_failures(root, window.say)
         macos.connect(root, window.on_close)
-        onecopy.listen(root)
         try:
+            view.make_way()
             root.mainloop()
         finally:
             close()
@@ -179,49 +192,60 @@ def launch(sv_dir, session=None):
             pass
 
 
-def create_window(root, sv_dir, session=None):
-    """Build on the caller's Tk root and return the controller and resource cleanup."""
-    import tkinter as tk
-    from mainwindow import MainWindow
-    from appcore import App
-
-    settings = ownfiles.load_settings()
-    folders = accounts.folders_for(sv_dir, settings)
-    combined = len(folders) > 1
-    # Settings can show the account even when this install has only one.
-    show_account = combined or bool(settings.get("show_account"))
-    from snapshot import Callbacks, Snapshot
-    snapshot = Snapshot(accounts.load_settled(folders))
-    app = App(snapshot)
-    app.read_data()
-    app.combined = combined
-    app.folders = folders
-    app.settings = settings
-    app.show_account = show_account
-    app.sv_dir = sv_dir
-    app.game_addons = companion.addons_dir(sv_dir)
-    app.session = session
-
-    app.root = root
-    callbacks = Callbacks(root)
-    app.callbacks = callbacks
-    from auctions import Auctions
-    from inventoryfacts import InventoryFacts
-    from referencedata import ReferenceData
-    app.reference = ReferenceData(app)
-    app.inventory = InventoryFacts(app)
-    app.auctions = Auctions(app)
-    scope = "Combined" if combined else accounts.account(sv_dir)
-    app.scope = scope
-    root.title(f"{theme.APP_NAME}  ·  {scope}")
+def dress(root, settings):
+    """What a window has before anything is known: its look, its icon, and its size and place."""
+    from tkinter import TclError
+    root.title(theme.APP_NAME)
     macos.prepare(root)
     theme.apply(root, settings.get("text_size"))
     try:
         root.app_icon = theme.icon_image(root)
         root.iconphoto(True, root.app_icon)
-    except tk.TclError:
+    except TclError:
         pass
     _size_window(root, settings)
+
+
+class Found(NamedTuple):
+    """What the window opens with."""
+    sv_dir: str
+    settings: dict
+    folders: list                       # [(account, its SavedVariables)], more than one when they are combined
+    data: dict
+    reading: referencedata.Reading
+
+
+def read(sv_dir, settings):
+    """Takes a second or two and touches no widget, so it can be done on another thread. -> Found"""
+    folders = accounts.folders_for(sv_dir, settings)
+    data = accounts.load_settled(folders)
+    return Found(sv_dir, settings, folders, data, referencedata.read(sv_dir, data))
+
+
+def create_window(root, found, session=None):
+    """Build on a root that is dressed. -> the controller, and what cleans up after it"""
+    from mainwindow import MainWindow
+    from appcore import App
+    from auctions import Auctions
+    from inventoryfacts import InventoryFacts
+    from snapshot import Callbacks, Snapshot
+
+    app = App(Snapshot(found.data))
+    app.read_data()
+    app.sv_dir, app.settings, app.folders = found.sv_dir, found.settings, found.folders
+    app.combined = len(app.folders) > 1
+    # Settings can show the account even when this install has only one.
+    app.show_account = app.combined or bool(app.settings.get("show_account"))
+    app.game_addons = companion.addons_dir(app.sv_dir)
+    app.session = session
+
+    app.root = root
+    app.callbacks = callbacks = Callbacks(root)
+    app.reference = referencedata.ReferenceData(app, found.reading)
+    app.inventory = InventoryFacts(app)
+    app.auctions = Auctions(app)
+    app.scope = "Combined" if app.combined else accounts.account(app.sv_dir)
+    root.title(f"{theme.APP_NAME}  ·  {app.scope}")
     window = MainWindow(app)
     try:
         _build_window(window, root, callbacks)

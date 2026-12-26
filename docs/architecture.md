@@ -35,12 +35,14 @@ program began as a few scripts, and some people still run it from a folder of lo
 1. `Forever Alt Status.pyw`, `altstatus.py --gui` or the built program calls `altgui.run`. `onecopy.take` stops a
    second start on the same settings folder, after the open window has come forward.
 2. `gamefolder` and `accountchoice` find the SavedVariables folder, or ask for it.
-3. `altgui.create_window` loads the data with `accounts.load_settled`, which waits if the game is saving at that moment.
-   `altdata.load_all` does the reading for each account.
-4. `App.read_data` checks what was loaded and publishes all of it together.
-5. `MainWindow.build` puts the window together. Each tab builds its page and fills it from `App`.
+3. `altgui.launch` opens the window in its place. `loadingview.LoadingView` fills it and says that the characters are being
+   read, and closing the window ends the program.
+4. `altgui.read` does all the reading, on a worker: the saved files with `accounts.load_settled`, which waits if the game is
+   saving at that moment (`altdata.load_all` reads each account), and what other addons know with `referencedata.read`.
+5. `App.read_data` checks what was loaded and publishes all of it together.
+6. `MainWindow.build` puts the window together. Each tab builds its page and fills it from `App`.
 
-**Refresh** repeats steps 3 and 4 on a worker, when the game has saved or at F5. If loading fails, the old data stays on
+**Refresh** repeats steps 4 and 5 on a worker, when the game has saved or at F5. If loading fails, the old data stays on
 the screen. If it works, the snapshot's number goes up, caches that were registered with it are emptied, and every tab is
 marked as out of date (`tabfills.py`). The tab in view is drawn at once. The others follow one at a time in spare
 moments, so the window never stops for long. Opening a tab always draws it first if it is out of date. Dungeons, Raids
@@ -48,6 +50,10 @@ and Legacy are drawn only when they are opened.
 
 What other addons know (quests, loot, the Dungeon Journal) belongs to `app.reference` (`referencedata.py`). It takes long
 to read and rarely changes, so a refresh keeps it unless one of those addons was updated. F5 always reads all of it again.
+A page never has to read or wait: `app.reference.plan`, `.zones` and `.loot` are there from the start. If Questie's quests
+can't be read, the program's own ones take their place, `app.reference.failed` says why, the bar at the top of the window
+says so (`refreshview.py`), and each refresh tries again. Without those too, `plan` and `zones` are None and only `loot`
+is left.
 
 ## A damaged file
 

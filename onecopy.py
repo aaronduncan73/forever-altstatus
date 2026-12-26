@@ -10,6 +10,7 @@ from typing import IO
 
 import errlog
 import ownfiles
+from snapshot import Callbacks
 import theme
 
 LOCK, ASK = "altstatus.lock", "altstatus.show"
@@ -120,18 +121,22 @@ def release():
 
 
 def listen(root):
-    """Bring this window forward whenever another start asks."""
-    if os.path.exists(_file(ASK)):
-        _forget()
-        come_forward(root)
-    root.after(LOOK, listen, root)
+    """Bring this window forward whenever another start asks, for as long as it is open."""
+    callbacks = Callbacks(root)
+
+    def look():
+        if os.path.exists(_file(ASK)):
+            _forget()
+            come_forward(root, callbacks)
+        callbacks.after(LOOK, look)
+    look()
 
 
-def come_forward(root):
+def come_forward(root, callbacks):
     """In front of other programs, also when it was minimised."""
     if root.state() in ("iconic", "withdrawn"):
         root.deiconify()
     root.lift()
     root.attributes("-topmost", True)   # Windows may only flash the taskbar button otherwise
-    root.after(200, root.attributes, "-topmost", False)
+    callbacks.after(200, root.attributes, "-topmost", False)
     root.focus_force()

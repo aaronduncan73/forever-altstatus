@@ -585,7 +585,7 @@ class ReviewFixes(unittest.TestCase):
         self.assertEqual(gearplan.RACE_BIT["Skyborne (Horde)"], 1 << 33)
 
     def test_completed_quests_read_as_lua(self):
-        self.assertEqual(gearplan.completed_quests(SAMPLE), {"Bram": {7}})
+        self.assertEqual(charread.completion_history(charread._sv_table(SAMPLE, "Questie.lua"), {})[0], {"Bram": {7}})
 
     def _planner(self):
         plan = gearplan.Planner.__new__(gearplan.Planner)

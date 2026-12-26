@@ -11,6 +11,7 @@ A module missing from this page fails `tests/test_docs.py`.
 |---|---|
 | `altstatus.py` | The command line: the window, the table in the console, prices, and a search of the saved files. |
 | `altgui.py` | Starts the window on a folder of saved files, and opens it again for another account. |
+| `loadingview.py` | What the window shows while the saved files are being read at the start. |
 | `mainwindow.py` | Puts the window together: toolbar, menus, tabs, refresh and closing. |
 | `appcore.py` | `App`: the loaded data and the services that the screens share, each declared with its type. |
 | `gamefolder.py` | Finds WoW Forever's saved files on this computer. |
@@ -46,7 +47,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `whereabouts.py` | Where a character is, for a route to start from. |
 | `snapshot.py` | How long loaded data, caches and timers live. |
 | `tabfills.py` | When each tab is drawn again: the one in view at once, the others one by one or as they are opened. |
-| `refreshview.py` | Tells the player which of the game's files were damaged. |
+| `refreshview.py` | Tells the player what couldn't be read: one of the game's files, or Questie's quests. |
 | `questlog.py` | A character's quest log, sorted into hand in, still to do and little left to gain. |
 | `questheadway.py` | One character's quest progress, from what is loaded. |
 
@@ -188,7 +189,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `hearth.py` | Which inn to set a hearthstone to. |
 | `questiedb.py` | Quests, people and places, from QuestieDB or the bundled data. |
 | `questdata.py` | The bundled quest data in QuestieDB's shape. |
-| `referencedata.py` | What other addons know about quests, loot and dungeons: read once, and again when one of them changes. |
+| `referencedata.py` | What other addons know about quests, loot and dungeons: read at the start, and again when one of them changes. |
 | `voidquest.py` | Reputation unlocks and class trainers from the bundled data. |
 | `itemquests.py` | Which items start, need or come from a quest. |
 | `questnotes.py` | Community and personal quest notes. |

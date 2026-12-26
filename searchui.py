@@ -19,8 +19,7 @@ class SearchBar:
     def __init__(self, app, notebook):
         self.app = app
         self.notebook = notebook
-        self.quests = None          # {quest: name}, once Questie has been read
-        self.folk = None            # {NPC: Person}, the same
+        self.known = {}             # "quests" and "people" -> (the quest data they come from, {ID: name or Person})
         self.words = None           # every word in every name, for spelling mistakes
 
     def build(self):
@@ -51,31 +50,35 @@ class SearchBar:
         self.app.commands.add("recent", "Pages you looked at last", lambda: self.open_search(""), aliases=("history", "recent", "visited"))
 
     # ---- What there is to find -------------------------------------------------------
+    def index(self, name, make):
+        """What `make(db, zones)` finds, made once for as long as the quest data stays the same."""
+        db, zones = self.app.reference.quest_db()
+        if name not in self.known or self.known[name][0] is not db:
+            self.known[name] = db, make(db, zones) if db else {}
+        return self.known[name][1]
+
     def quest_names(self):
-        """{questID: name} from Questie, read once."""
-        if self.quests is None:
-            self.quests = {}
-            db, _zones = self.app.reference.quest_db()
-            if db is None:
-                return self.quests
-            for key in db.meta:
-                m = re.match(r"Quest-(\d+)-S$", key)
-                if m:
-                    try:
-                        q = db.quest(int(m.group(1)))
-                    except questiedb.DAMAGED:
-                        errlog.note()
-                        continue
-                    if q and q.get("name"):
-                        self.quests[int(m.group(1))] = q["name"]
-        return self.quests
+        """{questID: name}"""
+        return self.index("quests", self._name_quests)
+
+    @staticmethod
+    def _name_quests(db, _zones):
+        names = {}
+        for key in db.meta:
+            m = re.match(r"Quest-(\d+)-S$", key)
+            if m:
+                try:
+                    q = db.quest(int(m.group(1)))
+                except questiedb.DAMAGED:
+                    errlog.note()
+                    continue
+                if q and q.get("name"):
+                    names[int(m.group(1))] = q["name"]
+        return names
 
     def people(self):
-        """{NPC: Person} for everyone Questie knows a place for, read once."""
-        if self.folk is None:
-            db, zones = self.app.reference.quest_db()
-            self.folk = finder.people(db, zones) if db is not None else {}
-        return self.folk
+        """{NPC: Person} for everyone the quest data knows a place for."""
+        return self.index("people", finder.people)
 
     def item_entries(self):
         names = dict(self.app.item_names)
@@ -133,19 +136,14 @@ class SearchBar:
                 "factions, dungeons, raids, characters, commands and help. "
                 "Open an item to pin it as a goal for a character.\n", "dim"), *self.app.panel.recent.parts()])
             return
-        visit, ready = self.app.panel.nav["visit"], self.quests is not None or self.app.reference.ready()
-        self.app.panel.rich_text(text, self.results(query, ready))
-        if not ready:
-            self.app.reference.when_read(lambda: visit.active() and self.app.panel.rich_text(text, self.results(query, True)))
+        self.app.panel.rich_text(text, self.results(query))
 
-    def results(self, query, ready):
-        """The page. `ready` is whether quests and people can be had without waiting for Questie to be read."""
-        found = self.find(query, ready)
-        if not ready:
-            found.append(("Reading the quest data for quests and people...\n", "dim"))
-        elif not found:
+    def results(self, query):
+        """The page."""
+        found = self.find(query)
+        if not found:
             meant, found = next(((words, rows) for words in finder.respell(query, self.known_words())
-                                 if (rows := self.find(words, ready))), ("", []))
+                                 if (rows := self.find(words))), ("", []))
             found = [("Nothing is called '%s'. Did you mean " % query, "dim"),
                      (meant, "link", ("call", partial(self.search_for, meant))), ("?\n\n", "dim"), *found] if found else [
                      ("Nothing found for '%s'.\n" % query, "dim")]
@@ -161,7 +159,7 @@ class SearchBar:
                        "gain" if has else "dim")]
         return [*parts, ("\n", "")] if goals else []
 
-    def find(self, query, ready):
+    def find(self, query):
         """The sections with something in them."""
         app, parts = self.app, []
 
@@ -183,10 +181,9 @@ class SearchBar:
             (name, "", ("call", partial(app.zones_tab.open_outdoor, zone=zone))), ("  map", "dim")])
         section("Items", finder.rank(query, self.item_entries().items(), 20), numbered("item"))
         section("Recipes", finder.rank(query, self.recipe_entries(), 15), self._recipe)
-        if ready:
-            section("Quests", finder.rank(query, self.quest_names().items(), 20), numbered("quest"))
-            folk = self.people()
-            section("People and monsters", finder.rank_people(query, folk, 15), lambda npc: self._person(folk[npc]))
+        section("Quests", finder.rank(query, self.quest_names().items(), 20), numbered("quest"))
+        folk = self.people()
+        section("People and monsters", finder.rank_people(query, folk, 15), lambda npc: self._person(folk[npc]))
         dungeons, raids = self.dungeon_entries()
         section("Dungeons", finder.rank(query, dungeons, 10),
                 lambda key, name: [(name, "", ("call", partial(app.links.open_dungeon, key, key in raids)))])

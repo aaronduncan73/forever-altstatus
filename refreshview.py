@@ -1,16 +1,32 @@
-"""Say which of the game's files were damaged."""
+"""Say in the notice bar what couldn't be read: one of the game's files, or the quest data."""
 
 
-def damaged_files(app, warnings):
-    """One line at the top of the window until it is dismissed or the files read well again."""
-    bar = app.update_bar
-    if not warnings or app.panel.nav.get("damage_seen") == warnings:
-        bar.clear(bar.DAMAGED)
+def damaged_files(bar, warnings):
+    more = " (and %d more)" % (len(warnings) - 1) if len(warnings) > 1 else ""
+    _tell(bar, bar.DAMAGED, warnings, lambda: warnings[0] + more,
+          hint="Everything else is shown as usual. The game writes these files again when a character logs out.")
+
+
+def quest_data(app):
+    """Questie's quests couldn't be read. Without the program's own ones too, nothing on the quest pages is left."""
+    reference, bar = app.reference, app.update_bar
+    if reference.plan:
+        message = "Questie's quests can't be read, so the quests shown come from this program's own data."
+        hint = ("That data knows less about rewards and people. Updating Questie, or installing it again, usually helps. "
+                "Help > Open the error log says what is wrong.")
+    else:
+        message = "The quest data can't be read, so pages about quests are empty."
+        hint = "Installing this program again puts its own quest data back. Help > Open the error log says what is wrong."
+    _tell(bar, bar.QUESTS, reference.failed and repr(reference.failed), lambda: message, ("Try again", app.reload), hint=hint)
+
+
+def _tell(bar, slot, trouble, message, *actions, hint):
+    """Until "Not now", or the trouble is over. Other trouble is said again."""
+    if not trouble or bar.put_away.get(slot) == trouble:
+        bar.clear(slot)
         return
 
-    def dismiss():
-        app.panel.nav["damage_seen"] = warnings
-        bar.clear(bar.DAMAGED)
-    more = " (and %d more)" % (len(warnings) - 1) if len(warnings) > 1 else ""
-    bar.show(bar.DAMAGED, warnings[0] + more, [("Not now", dismiss)],
-             hint="Everything else is shown as usual. The game writes these files again when a character logs out.")
+    def put_away():
+        bar.put_away[slot] = trouble
+        bar.clear(slot)
+    bar.show(slot, message(), [*actions, ("Not now", put_away)], hint=hint)

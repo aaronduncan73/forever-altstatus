@@ -567,7 +567,7 @@ class LootSearch(GearSearch):
         self.request = self.tab.loot.score_request(self.name)
         self.tab.loot.dj_loot_note.configure(text="Checking the drops for %s..." % ", ".join(self.people))
         app = self.tab.app
-        self.freeze(app, app.reference.loot())
+        self.freeze(app, app.reference.loot)
         self.download = bool(app.internet.auto_var.get())
         self.sources = {w: self.tab.loot.dungeon_sources(self.e, w, self.completed.get(w, ())) for w in self.people}
         self.ids = sorted({item for drops in self.sources.values() for item in drops})
@@ -582,7 +582,7 @@ class LootSearch(GearSearch):
         self.launch(self.tab.loot.loot_search)
 
     def work(self):
-        plan = self.scorer(self.reader())
+        plan = self.scorer(self.source)
         if self.itemdb is None:
             try:
                 self.itemdb = itemstats.ItemDB(ownfiles.HERE)
@@ -660,7 +660,6 @@ class LootSearch(GearSearch):
 
     def publish(self, fits):
         planner = self.tab.app.gear_tab.planner
-        self.tab.app.reference.keep(self.source)
         if self.itemdb and planner.itemdb is None:
             planner.itemdb = self.itemdb
         fits, later, rows_of = fits

@@ -17,7 +17,7 @@ class TabLinks:
     def entries(self):
         """Dungeons then raids, listed again only when their data changes."""
         tab = self.dungeons
-        key = self.app.reference.loot(), tab.book.the_journal()
+        key = self.app.reference.loot, tab.book.the_journal()
         if self.listed[0] is None or any(a is not b for a, b in zip(key, self.listed[0])):
             self.listed = key, tab.index.dungeon_list() + tab.index.raid_list()
         return self.listed[1]

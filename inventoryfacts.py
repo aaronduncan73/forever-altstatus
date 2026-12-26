@@ -6,7 +6,9 @@ import errlog
 import gearplan
 import itemquests
 from forever_altstatus.quests.leftovers import reasons
+from questiedb import addon_file
 from forever_ui.jobs import Slot
+from snapshot import worker_view
 
 
 def slots(bags):
@@ -26,21 +28,16 @@ def placed(bags):
                     yield where, slot
 
 
-def read(sv_dir, ids):
-    items = {}
+def read(sv_dir, ids, db):
+    """What `db`, the quest data, says about these items, and which quests use them."""
     index = None
     try:
-        index = itemquests.load(gearplan.addon_file(sv_dir, "VoidQuest"))
+        index = itemquests.load(addon_file(sv_dir, "VoidQuest"))
     except (OSError, ValueError, KeyError, TypeError):
         errlog.note("VoidQuest item uses")
-    if not index or ids.isdisjoint(index[0]):
+    if not db or not index or ids.isdisjoint(index[0]):
         return {}, index
-    try:
-        db = gearplan.quest_reader(sv_dir)
-        items = {i: db.item(i) or {} for i in ids}
-    except FileNotFoundError:
-        pass
-    return items, index
+    return {i: db.item(i) or {} for i in ids}, index
 
 
 class InventoryFacts:
@@ -64,8 +61,8 @@ class InventoryFacts:
             ids = frozenset(s["id"] for b in self.app.bags.values() if b for s in slots(b))
             token = object()
             self.job.start(token)
-            background.start(self.app.callbacks, partial(read, self.app.sv_dir, ids), partial(self.finish, token),
-                             lambda _err: self.finish(token, ({}, None)))
+            background.start(self.app.callbacks, partial(read, self.app.sv_dir, ids, worker_view(self.app.reference.loot).db),
+                             partial(self.finish, token), lambda _err: self.finish(token, ({}, None)))
 
     def finish(self, token, result):
         if self.job.finish(token):

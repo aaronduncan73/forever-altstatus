@@ -1,4 +1,5 @@
-"""What other addons know about quests, loot and dungeons: one copy, kept until one of them changes or F5 asks for all of it."""
+"""What other addons know about quests, loot and dungeons: one copy, read away from the window as it opens, and again when
+one of them was updated, or at F5."""
 from __future__ import annotations
 
 from copy import copy
@@ -6,153 +7,87 @@ from functools import partial
 from typing import TYPE_CHECKING, NamedTuple
 
 import addonsource
-import background
+import companion
 import errlog
 import gearplan
 import journal
+import questdata
 import questiedb
-from snapshot import worker_view
 
 if TYPE_CHECKING:
     from appcore import App
 
 UNREADABLE = OSError, AttributeError, *questiedb.DAMAGED        # missing, damaged, or not what this program knows
+NO_QUESTS = "The quest data can't be read. Help > Open the error log says why."        # for a page that is nothing without it
 
 
 class Reading(NamedTuple):
-    """Everything at once, read away from the window."""
-    plan: gearplan.Planner | None
-    zones: gearplan.ZoneXP | None
+    """Everything at once. `failed` is why Questie's own quests couldn't be read. They then come from the program's
+    data, and without that too there is no `plan` and no `zones`: only the loot is left."""
+    plan: gearplan.Planner | None       # quests and loot, and which quests everyone has done
+    zones: gearplan.ZoneXP | None       # the same quests, by zone
+    loot: gearplan.Planner              # bosses and their drops: `plan` itself, or a planner that knows no quests
     journal: journal.Journal | None
     failed: Exception | None
-    stamp: tuple
+    stamp: tuple                        # which addons it came from
+
+
+def read(sv_dir, loaded):
+    """All of it takes half a second, so do this on a thread of its own. `loaded` says what everyone has done."""
+    stamp = addonsource.stamp(companion.addons_dir(sv_dir))     # first: an update meanwhile is then noticed
+    book = journal.read(sv_dir)
+    done = history(loaded)
+    failed = None
+    for source in (partial(questdata.quest_reader, sv_dir), questdata.BundledDB):
+        try:
+            db = source()
+            plan = gearplan.Planner(sv_dir, db, *done)
+            zones = gearplan.ZoneXP(sv_dir, db)
+            zones.quests()
+            if not zones.records:                   # such as a newer Questie that keeps them in another way
+                raise ValueError("No quests found in %s" % type(db).__name__)
+        except UNREADABLE as error:
+            errlog.note()
+            failed = failed or error
+        else:
+            return Reading(plan, zones, plan, book, failed, stamp)
+    return Reading(None, None, gearplan.Planner(sv_dir, None, *done), book, failed, stamp)
+
+
+def history(loaded):
+    """What a planner has to know about the characters: the quests they have done and the raids they are locked to."""
+    return loaded.get("completed") or {}, loaded.get("lockouts") or {}
 
 
 class ReferenceData:
-    """`plan` and `zones` are None until something needs them. After a failure they stay None until the next refresh."""
+    """The latest reading, for every tab."""
 
-    def __init__(self, app: App):
+    def __init__(self, app: App, reading: Reading):
         self.app = app
-        self.plan: gearplan.Planner | None = None       # quests, loot, and which quests everyone has done
-        self.drops: gearplan.Planner | None = None      # loot alone, where there is no quest data to read
-        self.zones: gearplan.ZoneXP | None = None       # the same quests, by zone
-        self.failed: Exception | None = None            # why the quests could not be read
-        self.stamp = addonsource.stamp(app.game_addons)
-        self.busy = False
-        self.waiting = []                               # what to do once the quests have been read
+        self.notes = ()                 # the player's own quest notes, which go before what the quest data says
+        self.use(reading)
         app.snapshot.on_reset(self.follow)
 
+    def use(self, reading):
+        self.plan, self.zones, self.loot, self.journal, self.failed, self.stamp = reading
+        self.use_notes(self.notes)
+
+    def use_notes(self, notes):
+        self.notes = notes
+        if self.zones:
+            self.zones.notes = notes
+
     def follow(self):
-        """The characters were read again. The addons' own data stays, with what everyone has done since."""
-        self.failed, self.busy = None, False
-        self.waiting.clear()                            # the pages that waited are drawn again
-        done = self._history(self.app.snapshot.data)
-        for name in ("plan", "drops"):
-            kept = copy(getattr(self, name))            # a copy, because a search may still be using this one
-            if kept is not None:
-                kept.completed, kept.lockouts = done
-                setattr(self, name, kept)
-
-    @staticmethod
-    def _history(loaded):
-        return loaded.get("completed") or {}, loaded.get("lockouts") or {}
-
-    # ---- Now, where something needs it -----------------------------------------------
-    def planner(self):
-        """The quests and the loot, read now if nothing has asked before. None when they can't be read: that is tried
-        once for each refresh."""
-        if self.plan is None and self.failed is None:
-            try:
-                self.plan = gearplan.Planner(self.app.sv_dir, *self._history(self.app.loaded))
-            except UNREADABLE as error:
-                errlog.note()
-                self.failed = error
-        return self.plan
-
-    def zone_xp(self):
-        """The quests by zone, once there is a planner."""
-        if self.zones is None and self.plan is not None and self.failed is None:
-            try:
-                self.zones = gearplan.ZoneXP(self.app.sv_dir, db=self.plan.db, zones=self.plan.zones,
-                                             notes=self.app.panel.quest_book)
-            except UNREADABLE as error:
-                errlog.note()
-                self.failed = error
-        return self.zones
+        """The characters were read again. The quests and the loot stay the same, with what everyone has done since."""
+        loot = copy(self.loot)          # a copy, because a search may still be using this one
+        loot.completed, loot.lockouts = history(self.app.snapshot.data)
+        self.plan, self.loot = loot if self.plan else None, loot
 
     def quest_db(self):
         """(where items, quests and people are looked up, {zone: name}), or (None, {})."""
-        plan = self.planner()
-        return (plan.db, plan.zones) if plan else (None, {})
-
-    def loot(self):
-        """Bosses and what they drop: with the quests, or alone where those can't be read."""
-        if self.planner() is None and self.drops is None:
-            self.drops = gearplan.Planner(self.app.sv_dir, *self._history(self.app.loaded), drops_only=True)
-        return self.plan or self.drops
-
-    def for_search(self):
-        """The same for a search, which reads it on its own thread when nothing has yet."""
-        return self.loot() if self.failed else self.plan or self.drops
-
-    def keep(self, source):
-        """A search read this for itself. Loot without quests must never pass for the planner."""
-        if source.db is None:
-            self.drops = source
-        elif self.plan is None:
-            self.plan = source
-
-    # ---- On a thread of its own ------------------------------------------------------
-    def ready(self):
-        return self.plan is not None and self.zones is not None
-
-    def when_read(self, then):
-        """Call `then` once the quests have been read, or could not be."""
-        if self.ready() or self.failed is not None:
-            then()
-            return
-        self.waiting.append(then)
-        if self.busy:
-            return
-        self.busy = True
-        done = self.app.snapshot.guard(self._read)
-        background.start(self.app.callbacks, partial(read_quests, self.app.sv_dir, self._history(self.app.loaded),
-                                                     self.app.panel.quest_book, self.plan, self.zones),
-                         lambda found: done(*found, None), lambda error: done(None, None, error))
-
-    def _read(self, plan, zones, failed):
-        self.plan, self.zones = self.plan or plan, self.zones or zones
-        self.busy, self.failed = False, failed
-        waiting, self.waiting = self.waiting, []
-        for then in waiting:
-            then()
+        return (self.plan.db, self.plan.zones) if self.plan else (None, {})
 
     def read_again(self, loaded, everything):
-        """For the thread that read `loaded`. -> Reading, or None when no addon has changed since the last time."""
-        stamp = addonsource.stamp(self.app.game_addons)
-        if not everything and stamp == self.stamp:
-            return None
-        plan = zones = failed = None
-        try:
-            plan, zones = read_quests(self.app.sv_dir, self._history(loaded), self.app.panel.quest_book)
-        except UNREADABLE as error:
-            errlog.note()
-            failed = error
-        return Reading(plan, zones, journal.read(self.app.sv_dir), failed, stamp)
-
-    def replace(self, found):
-        """Use what `read_again` read. After the data it was read with was published."""
-        self.plan, self.zones, _book, self.failed, self.stamp = found
-        self.drops = None
-        self.app.dungeons_tab.book.use(found.journal)
-
-
-def read_quests(sv_dir, history, notes, plan=None, zones=None):
-    """(planner, quests by zone), with every quest read. What there is already is used, never changed."""
-    source = plan or gearplan.Planner(sv_dir, *history)
-    if zones is None:
-        # A planner that the window has is in use there, so its lazy lists are copied.
-        db = worker_view(source).db if plan else source.db
-        zones = gearplan.ZoneXP(sv_dir, db=db, zones=source.zones, notes=notes)
-        zones.quests()
-    return source, zones
+        """For the thread that read `loaded`. -> Reading, or None when what there is will do."""
+        same = self.stamp == addonsource.stamp(self.app.game_addons)
+        return None if same and not everything and not self.failed else read(self.app.sv_dir, loaded)

@@ -1,4 +1,5 @@
 """Instance readers and scoring with a synthetic AtlasLoot installation."""
+import base64
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -9,7 +10,7 @@ import addonsource
 from dungeonloot import LootSearch
 from tab_dungeons import DungeonTab
 from gearstate import GearState
-from referencedata import ReferenceData
+from referencedata import ReferenceData, read
 
 
 class InstanceSources(unittest.TestCase):
@@ -29,7 +30,6 @@ class InstanceSources(unittest.TestCase):
         self.app.game_addons = str(self.addons)
         self.app.gear_tab.planner = GearState()
         self.app.loaded = {"completed": {"Ada": set()}}
-        self.app.reference = ReferenceData(self.app)
         self.app.who.visible.return_value = ["Ada"]
         self.app.by_name = {"Ada": dict(level=20, race="Human", **{"class": "Mage"})}
         self.app.equipment = {}
@@ -44,6 +44,12 @@ class InstanceSources(unittest.TestCase):
         self.bundle = patch("questdata.BundledDB", side_effect=FileNotFoundError)
         self.bundle.start()
         self.addCleanup(patch.stopall)
+        self.read()
+
+    def read(self):
+        with patch("errlog.note"):
+            self.app.reference = ReferenceData(self.app, read(self.app.sv_dir, self.app.loaded))
+        return self.app.reference.loot
 
     def test_atlas_only_scores_and_keeps_quest_reader_empty(self):
         from forever_ui.jobs import Slot
@@ -75,9 +81,8 @@ class InstanceSources(unittest.TestCase):
         self.assertFalse(self.tab.loot.dungeon_sources(journal, "Ada", set()))
         path = addonsource.reference(self.addons, "QuestieDB")
         path.parent.mkdir()
-        path.write_text("## Interface: 16001\n")
-        self.app.reference = ReferenceData(self.app)
-        self.assertIsNotNone(self.app.reference.loot().db)
+        path.write_text("## Interface: 16001\n## X-Quest-7-S: %s\n" % base64.b64encode(b"\xa2\x01eTrial\x04\x05").decode())
+        self.assertIsNotNone(self.read().db)
         self.assertIn(902, self.tab.loot.dungeon_sources(journal, "Ada", set()))
         self.assertNotIn(902, self.tab.loot.dungeon_sources(journal, "Ada", {12}))
         zx = SimpleNamespace(dungeon_quests=lambda *a, **kw: [(12, "ready")],
@@ -87,7 +92,7 @@ class InstanceSources(unittest.TestCase):
 
     def test_bundled_quest_data_stands_in_for_questiedb(self):
         self.bundle.stop()
-        plan = self.app.reference.loot()
+        plan = self.read()
         self.assertTrue(plan.db.bundled)
         self.assertEqual(plan.missing, [])
         found = plan.candidates("Ada", "Mage", "Human", 20)
@@ -96,5 +101,14 @@ class InstanceSources(unittest.TestCase):
 
     def test_no_sources(self):
         self.atlas.unlink()
+        self.assertIn("AtlasLoot", self.read().missing)
         self.assertEqual(self.tab.index.dungeon_list(), [])
-        self.assertIn("AtlasLoot", self.app.reference.loot().missing)
+
+    def test_a_questie_without_quests_is_said_to_be_unreadable(self):
+        """Its next version may keep them in another way. The program's own quests are better than none."""
+        self.bundle.stop()
+        path = addonsource.reference(self.addons, "QuestieDB")
+        path.parent.mkdir()
+        path.write_text("## Interface: 16001\n")
+        self.assertTrue(self.read().db.bundled)
+        self.assertIn("No quests found in QuestieDB", str(self.app.reference.failed))

@@ -52,9 +52,13 @@ Right answers:
 - Looking up one item in game no longer makes every price look new. Market, Items and Bags & Mail say when the whole auction
   house was **last scanned**, and Market shows that in amber after a week. More prices get the **?** they should have had.
 - Alliance and Horde characters each get the prices of their own auction house. Market shows the side of the picked character.
+- When Questie's quests can't be read, such as after an update that keeps them in another way, the quests that come with the
+  program take their place, and a line at the top says so. Every page about quests was simply empty.
 
 Less waiting:
 
+- The window opens straight away and says that it is reading your characters. Nothing showed for about two seconds before,
+  and for longer while the game was saving.
 - The window no longer stops for a second or two when the game has saved. The tab you are looking at is drawn first, and
   the others in spare moments or when you open them.
 - What QuestieDB, AtlasLoot and the Dungeon Journal know is kept, and read again when one of them was updated or when you

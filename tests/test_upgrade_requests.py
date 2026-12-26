@@ -1,13 +1,13 @@
 """Drive the upgrade worker and completion independently, without network or Tk."""
 from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 import gearplan
 from forever_ui.jobs import Slot
 from gearresults import UpgradeSearch
 from snapshot import Snapshot
 from gearstate import GearState
-from tests.reference_fixture import unread
+from tests.reference_fixture import known
 
 
 class Requests(TestCase):
@@ -24,7 +24,7 @@ class Requests(TestCase):
         tab.app.dungeons_tab.book.the_journal.return_value = None
         tab.app.held.reach.return_value = []
         tab.planner = GearState()
-        tab.app.reference = unread()
+        tab.app.reference = known(loot=MagicMock(missing=[]))
         tab.app.gear_tab = tab
         tab.role_for.return_value = "Frost"
         tab.role2_for.return_value = None
@@ -100,12 +100,11 @@ class Requests(TestCase):
     def test_worker_publishes_only_at_completion(self):
         request = self.start()
         tab = request.tab
-        with patch("gearplan.Planner") as factory, patch("gearplan.crafted_catalog", return_value={}), \
+        with patch("gearplan.crafted_catalog", return_value={}), \
                 patch("itemstats.update_item_db", return_value="fresh"), patch("itemstats.ItemDB"), \
                 patch("gearsearch.wowhead"), patch("gearresults.wowhead") as web:
-            plan = factory.return_value
+            plan = tab.app.reference.loot
             plan.candidates.return_value = {}
-            plan.missing = []
             plan.upgrades.return_value = ([], [], {})
             web.load_cache.return_value = {"12": {"name": "Cloth"}}
             tab.app.item_names = {}
@@ -113,7 +112,6 @@ class Requests(TestCase):
             found = request.work()
             self.assertEqual(tab.planner, GearState())
             request.finish(found, None)
-            self.assertIs(tab.app.reference.plan, plan)
             self.assertIsNotNone(tab.planner.itemdb)
             self.assertIsNone(tab.upgrades.owner)
             self.assertEqual(tab.app.item_names[12], "Cloth")

@@ -47,8 +47,8 @@ class QuestDetails:
         key = ("quest", quest_id, who)
         if self.nav["open"] and self.nav["stack"] and self.nav["stack"][-1][0] == key:
             return
-        plan = self.app.reference.planner()
-        q = quest_record(quest_id, plan, self.app.reference.zone_xp())
+        plan = self.app.reference.plan
+        q = quest_record(quest_id, plan, self.app.reference.zones)
         row = self.app.by_name.get(who) or {}
         done = plan.completed.get(who, set()) if who and plan else set()
         in_log = self.app.quest_logs.get(who, set()) if who else set()
@@ -129,7 +129,7 @@ class QuestDetails:
             self.open_quest(quest_id, choice)
 
         candidates = self.quest_book.suggestions(quest_id, self.app.quest_spots.get(quest_id),
-                                                self.app.reference.zone_xp(), q["targets"])
+                                                self.app.reference.zones, q["targets"])
         editor = Editor(text, self.quest_book, quest_id, self.app.positions.get(choice.who), redraw, candidates)
         self.atlas_widgets.append(editor)
         embed(text, editor, index)
@@ -266,7 +266,7 @@ class QuestChain:
         self.quest_id = quest_id
         self.done = done
         self.in_log = in_log
-        self.zx = self.tab.app.reference.zone_xp()
+        self.zx = self.tab.app.reference.zones
         row = self.tab.app.by_name.get(who) or {}
         if self.zx is None:
             return []

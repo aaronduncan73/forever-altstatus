@@ -46,7 +46,6 @@ class InTheWindow(unittest.TestCase):
 
     def look(self, words):
         self.search.open_search(words)
-        until(self.ui, lambda: "Reading the quest data" not in self.page())
         return self.page()
 
     def test_it_follows_the_keys(self):

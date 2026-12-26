@@ -99,13 +99,13 @@ class DungeonIndex:
         self.tab.dungeon_state["person_key"] = self.app.who.char_key(who)
 
     def raid_list(self):
-        plan = self.app.reference.loot()
+        plan = self.app.reference.loot
         return instanceref.raid_entries(self.tab.book.the_journal(), plan.dungeons if plan else ())
 
     def dungeon_list(self):
         """[entry] for every dungeon: name, key, levels (enter, low, high),
         forever, al (AtlasLoot's dungeon or None), fdj (the journal's or None)."""
-        plan = self.app.reference.loot()
+        plan = self.app.reference.loot
         al = [d for d in plan.dungeons if not d["raid"]] if plan else []
         j = self.tab.book.the_journal()
         out, used = [], set()
@@ -143,7 +143,7 @@ class DungeonIndex:
         return [who] if who in self.app.by_name and who in self.app.who.visible() else self.app.who.visible()
 
     def entrance_text(self, e):
-        zx = self.app.reference.zone_xp()
+        zx = self.app.reference.zones
         if zx is None:
             return ""
         try:

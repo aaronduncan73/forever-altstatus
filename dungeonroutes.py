@@ -121,7 +121,7 @@ class DungeonRoutes:
         self.dj_edit.set(False)
 
     def reset_floor_source(self):
-        j = self.tab.book.journal
+        j = self.tab.book.the_journal()
         if j:
             self.app.zones_tab.apply_map_prefer(j)
             e = self.tab.index.picked_entry()
@@ -260,7 +260,7 @@ class DungeonRoutes:
         requests.add(name)    # avoid duplicate requests during resize
 
         def loaded(floors):
-            if j is not self.tab.book.journal or requests is not j.game_requests:
+            if j is not self.tab.book.the_journal() or requests is not j.game_requests:
                 return
             if self.map_source_pick.instate(["pressed"]) or self.variant_pick.instate(["pressed"]):
                 self.app.callbacks.after(80, lambda: loaded(floors))

@@ -94,14 +94,15 @@ class Floors(unittest.TestCase):
 class JournalSelection(unittest.TestCase):
     def test_source_tracks_notes_after_account_refresh(self):
         tab = DungeonTab(MagicMock(), None)
+        first = tab.app.reference.journal = MagicMock(chosen=None)
         tab.book.saved_notes = {"Example": {"map_source": "game"}}
-        with patch("journal.find", return_value="folder"), patch("journal.Journal") as reader:
-            journal = tab.book.the_journal()
-            self.assertEqual(journal.chosen.get("Example"), "game")
-            tab.book.saved_notes = {"Example": {"map_source": "own"}}
-            self.assertEqual(tab.book.the_journal().chosen.get("Example"), "own")
-            reader.assert_called_once_with("folder")
-            tab.app.zones_tab.apply_map_prefer.assert_called_once_with(journal)
+        self.assertEqual(tab.book.the_journal().chosen.get("Example"), "game")
+        tab.book.saved_notes = {"Example": {"map_source": "own"}}
+        self.assertEqual(tab.book.the_journal().chosen.get("Example"), "own")
+        tab.app.zones_tab.apply_map_prefer.assert_called_once_with(first)
+        second = tab.app.reference.journal = MagicMock(chosen=None)
+        self.assertEqual(tab.book.the_journal().chosen.get("Example"), "own")
+        tab.app.zones_tab.apply_map_prefer.assert_called_with(second)
 
 
 class Market(unittest.TestCase):

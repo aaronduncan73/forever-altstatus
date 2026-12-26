@@ -75,7 +75,7 @@ class HeldGear:
         # Without what a character wears there is nothing to compare with.
         people = {w: self.person(w, copies) for w in self.app.who.visible() if (self.app.equipment.get(w) or {}).get("slots")}
         skills = {w: self.app.skills.get(w) for w in people}
-        inputs = gearplan.SCORING_REVISION, len(cache), bool(self.app.reference.plan), people, skills
+        inputs = gearplan.SCORING_REVISION, len(cache), self.app.reference.stamp, people, skills
         if inputs == self.made_from:
             return
         self.made_from = inputs

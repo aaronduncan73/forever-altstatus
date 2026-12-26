@@ -8,6 +8,7 @@ import outdoor
 import tkinter as tk
 from tkinter import ttk
 import ownfiles
+from snapshot import worker_view
 
 
 class WorldView:
@@ -51,6 +52,8 @@ class WorldView:
         self.door_lines = {}
 
         self.player = self.mode = None
+        reference = self.tab.app.reference
+        self.quests = reference.plan, worker_view(reference.zones) if reference.zones else None
         self.tab.map_task(self.work, self.show, self.visit)
 
     def active(self):
@@ -58,7 +61,7 @@ class WorldView:
 
     def work(self):
         if "reader" not in self.cache:
-            self.cache["reader"] = self.atlas.Atlas(self.tab.app.sv_dir, self.tab.game_addons, completed=self.tab.app.loaded.get("completed"))
+            self.cache["reader"] = self.atlas.Atlas(self.tab.game_addons, *self.quests)
         atlas = self.cache["reader"]
         zones = atlas.zones(self.who, self.row, self.above)
         if "gathering" in self.enabled:

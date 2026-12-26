@@ -172,21 +172,13 @@ class Zone:
 
 class Atlas:
     """One per account refresh. Never touch Tk from this object."""
-    def __init__(self, sv_dir, addons, completed=None):
+    def __init__(self, addons, plan=None, quests=None):
+        """`plan` and `quests` are the shared quest data (referencedata), if it could be read."""
         self.addons = Path(addons) if addons else None
         self.om = travel.OpenMap(self.addons)
-        self.zx = self.plan = None
+        self.plan, self.zx = plan, quests
         self.bands = {}
         self.doors = None
-        try:
-            self.plan = gearplan.Planner(sv_dir, completed=completed)
-            reader = gearplan.ZoneXP(sv_dir, self.plan.db, self.plan.zones)
-            if reader.quests():
-                self.zx = reader
-        except FileNotFoundError:
-            pass  # No local QuestieDB installation.
-        except Exception:
-            errlog.note()
 
     def zones(self, who, row, above):
         zx = self.zx

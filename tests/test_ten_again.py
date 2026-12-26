@@ -121,15 +121,13 @@ class InTheWindow(unittest.TestCase):
     def test_quests_in_plain_sight(self):
         with realistic.window(self) as ui:
             app, finds = ui.app, ui.characters.todo.quests
-            if app.reference.planner() is None:
-                self.skipTest("no quest data")
             plan = app.reference.plan
             quest = 56
             app.quest_logs["Ada"], app.quest_progress["Ada"] = {quest}, {quest: 1}
-            finds.made_from = None
+            finds.known.clear()
             found = finds.tasks(["Ada"])
             self.assertIn(todo.HAND_IN, [t.kind for t in found])
-            finds.made_from = None
+            finds.known.clear()
             app.quest_logs["Ada"], app.quest_progress["Ada"] = set(), {}
             plan.completed["Ada"] = set()
             with patch.object(type(plan.db), "item", return_value={"starts": quest}), \

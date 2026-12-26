@@ -193,35 +193,31 @@ class SafeSaving(unittest.TestCase):
 class FreshRead(unittest.TestCase):
     def test_next_rebuilt_after_f5_and_closed_when_owner_disappears(self):
         from unittest.mock import MagicMock
-        import gearplan
 
         def check(ui):
             zx = MagicMock()
             zx.plan_route.return_value = {"stops": [], "others": []}
-            planner = MagicMock(completed={}, zones={}, dungeons=[])
+            ui.app.reference.zones = zx
             drawer = ui.details.drawer_text
-            with patch.object(gearplan, "Planner", return_value=planner), \
-                    patch.object(gearplan, "ZoneXP", return_value=zx):
-                ui.routeui.open_next("Ada")
-                route_shown(ui)
-                self.assertIn("Level 20.", drawer.get("1.0", "end"))
-                fresh = accounts.load(ui.app.folders)
-                fresh["characters"][0]["level"] = 28
-                ui.apply(fresh)
-                route_shown(ui)
-                self.assertIn("Level 28.", drawer.get("1.0", "end"))
-                self.assertEqual(zx.plan_route.call_args.args[2], 28)
-                self.assertEqual(len(ui.details.nav["stack"]), 1)
-                fresh = accounts.load(ui.app.folders)
-                fresh["characters"][0]["name"] = "Bram"
-                ui.apply(fresh)
-                self.assertFalse(ui.details.nav["open"])
+            ui.routeui.open_next("Ada")
+            route_shown(ui)
+            self.assertIn("Level 20.", drawer.get("1.0", "end"))
+            fresh = accounts.load(ui.app.folders)
+            fresh["characters"][0]["level"] = 28
+            ui.apply(fresh)
+            route_shown(ui)
+            self.assertIn("Level 28.", drawer.get("1.0", "end"))
+            self.assertEqual(zx.plan_route.call_args.args[2], 28)
+            self.assertEqual(len(ui.details.nav["stack"]), 1)
+            fresh = accounts.load(ui.app.folders)
+            fresh["characters"][0]["name"] = "Bram"
+            ui.apply(fresh)
+            self.assertFalse(ui.details.nav["open"])
 
         with tempfile.TemporaryDirectory() as folder:
             window(self, Path(folder), check)
 
     def test_hand_in_certainty_follows_latest_scan(self):
-        from unittest.mock import MagicMock
         import gearplan
 
         def check(ui):
@@ -232,39 +228,37 @@ class FreshRead(unittest.TestCase):
             zx.open_quests = lambda *_: ({}, set())
             zx.xp_at = lambda *_: 400
             zx.quest_places = lambda _: {"end": (1, 42, 65, "Bram"), "do": None, "start": None}
-            with patch.object(gearplan, "quest_reader", return_value=MagicMock()), \
-                    patch.object(gearplan, "ZoneXP", return_value=zx):
-                for stamp, likely in [(110, True), (100, True), (90, False)]:
-                    (folder / "ForeverAltStatus.lua").write_text(
-                        'ForeverAltStatusDB = {chars={Ada={quests={[111]=1},questsAt=100,'
-                        'questsPartial=%d}}}' % stamp)
-                    fresh = accounts.load(ui.app.folders)
-                    fresh["quest_logs"] = {"Ada": {111}}
-                    ui.apply(fresh)
-                    ui.routeui.open_next("Ada")
-                    route_shown(ui)
-                    text = ui.details.drawer_text.get("1.0", "end")
-                    self.assertIn("Report back", text)
-                    self.assertIn("done, hand in", text)
-                    self.assertEqual("probably done" in text, likely)
-                    self.assertEqual("incomplete" in text, likely)
-
-                # Completion history alone removes a stale ready hand-in.
-                # Keep real routing with synthetic definitions and no Questie.lua.
-                self.assertFalse((folder / "Questie.lua").exists())
+            ui.app.reference.zones = zx
+            for stamp, likely in [(110, True), (100, True), (90, False)]:
                 (folder / "ForeverAltStatus.lua").write_text(
-                    'ForeverAltStatusDB = {chars={Ada={completed={111,222},quests={[111]=1}}}}')
+                    'ForeverAltStatusDB = {chars={Ada={quests={[111]=1},questsAt=100,'
+                    'questsPartial=%d}}}' % stamp)
                 fresh = accounts.load(ui.app.folders)
-                self.assertEqual(gearplan.completed_quests(folder), {"Ada": {111, 222}})
-                self.assertEqual(fresh["completed"], {"Ada": {111, 222}})
                 fresh["quest_logs"] = {"Ada": {111}}
                 ui.apply(fresh)
+                ui.routeui.open_next("Ada")
                 route_shown(ui)
                 text = ui.details.drawer_text.get("1.0", "end")
-                self.assertNotIn("Report back", text)
-                self.assertIn("No quests to plan", text)
-                ui.open_setup_check()
-                self.assertIn("Companion 2", ui.details.drawer_text.get("1.0", "end"))
+                self.assertIn("Report back", text)
+                self.assertIn("done, hand in", text)
+                self.assertEqual("probably done" in text, likely)
+                self.assertEqual("incomplete" in text, likely)
+
+            # Completion history alone removes a stale ready hand-in.
+            # Keep real routing with synthetic definitions and no Questie.lua.
+            self.assertFalse((folder / "Questie.lua").exists())
+            (folder / "ForeverAltStatus.lua").write_text(
+                'ForeverAltStatusDB = {chars={Ada={completed={111,222},quests={[111]=1}}}}')
+            fresh = accounts.load(ui.app.folders)
+            self.assertEqual(fresh["completed"], {"Ada": {111, 222}})
+            fresh["quest_logs"] = {"Ada": {111}}
+            ui.apply(fresh)
+            route_shown(ui)
+            text = ui.details.drawer_text.get("1.0", "end")
+            self.assertNotIn("Report back", text)
+            self.assertIn("No quests to plan", text)
+            ui.open_setup_check()
+            self.assertIn("Companion 2", ui.details.drawer_text.get("1.0", "end"))
 
         with tempfile.TemporaryDirectory() as home:
             folder = Path(home)

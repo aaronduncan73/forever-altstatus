@@ -116,6 +116,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
 
     def _build_quest_book(self):
         self.quest_book.notify = lambda dirty: self.app.saving.track_save("quest notes", self.quest_book, self.retry_personal, not dirty)
+        self.app.reference.use_notes(self.quest_book)
 
     def _build_publish(self):
         self.app.callbacks.on_close(self.visits.end)

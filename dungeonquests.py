@@ -59,8 +59,8 @@ class DungeonQuests:
         import preparation
         import routeui
         row = self.app.by_name.get(who)
-        plan = self.app.reference.planner()
-        zx = self.app.reference.zone_xp()
+        plan = self.app.reference.plan
+        zx = self.app.reference.zones
         parts = [(f"{e['name']} · {who}\n", "head")]
         if not build:
             parts.append(("Choose a different character in the list on the left.\n", "dim"))
@@ -157,7 +157,7 @@ class DungeonQuests:
             return None
         if row.get("level", 0) < (q["requires"] or 0):
             return "needs level %d" % q["requires"], 3, "dim"
-        zx = self.app.reference.zone_xp()
+        zx = self.app.reference.zones
         info = self.character_quest(zx, q["id"], who, row)
         if q.get("unavailable"):
             return "unavailable", 4, "dim"
@@ -206,7 +206,7 @@ class DungeonQuests:
             return []
         if e["fdj"]:
             return [q for q in e["fdj"]["quests"] if not q["hidden"]]
-        zx = self.app.reference.zone_xp()
+        zx = self.app.reference.zones
         if zx is None:
             return []
         out, seen = [], set()
@@ -299,7 +299,7 @@ class DungeonQuests:
             bits.append(", ".join(q["classes"]) + " only")
         if bits:
             parts.append((", ".join(bits) + "\n", "dim"))
-        zx = self.app.reference.zone_xp()
+        zx = self.app.reference.zones
         info = (zx.info(q["id"]) or {}) if zx else {}
         j, origin = self.tab.book.the_journal(), questiedb.source(zx.db if zx else None)
         lead = j.lead_in(q["id"]) if j else []

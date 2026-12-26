@@ -14,8 +14,7 @@ except ImportError:
 
 
 def atlas():
-    with patch.object(wm.gearplan, "Planner", side_effect=FileNotFoundError):
-        return wm.Atlas("unused", None)
+    return wm.Atlas(None)
 
 
 class QuestBands(unittest.TestCase):

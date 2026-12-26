@@ -27,7 +27,7 @@ class RankQuest(NamedTuple):
 
 def read(app, who, profession, rank):
     """-> RankQuest, or None for a rank that a trainer or a book teaches, or without quest data."""
-    plan, progress = app.reference.planner(), Progress(app, who)
+    plan, progress = app.reference.plan, Progress(app, who)
     line = training.RANK_QUESTS.get((profession, rank), {}).get("H" if progress.horde else "A")
     if not line or not plan:
         return None

@@ -279,7 +279,6 @@ class MainWindow:
         self.app.whats_new.first_time()
         self.describe_load("Read the saved files.")
         self.app.callbacks.after(500, self.app.downloads.fetch_missing_names)
-        self.app.dungeons_tab.book.read_ahead_soon()
         self.app.callbacks.after(4000, self.watch_files, name="watch")
         tabpark.install(self.app.root)       # hidden tabs out of the way: quick window drags
         if not self.app.settings.get("setup_shown"):
@@ -392,8 +391,8 @@ class MainWindow:
                                  ("Cannot check local names. Check access to SavedVariables.", "dim")])
                 return
             options = []
-            plan = self.app.reference.planner()
-            zx = self.app.reference.zone_xp()
+            plan = self.app.reference.plan
+            zx = self.app.reference.zones
             personal = self.app.panel.quest_book.personal["notes"]
             for qid in sorted(set(map(int, personal)) | self.app.quest_spots.keys()):
                 info = quest_record(qid, plan, zx)
@@ -419,13 +418,14 @@ class MainWindow:
         if warnings:
             text += " Auctionator data incomplete. Some prices may be missing."
         damaged = self.app.loaded.get("load_warnings", ())
-        refreshview.damaged_files(self.app, damaged)
+        refreshview.damaged_files(self.app.update_bar, damaged)
+        refreshview.quest_data(self.app)
         self.say(text, [*news, *damaged, *warnings, "Everything here comes from the game's saved files,",
                    "so the game doesn't need to be running.",
                    *("Reading %s" % path for _, path in self.app.folders)])
 
-    def apply(self, fresh, read=None):
-        """Show what was loaded. `read`: what other addons know, where that was read again too."""
+    def apply(self, fresh, reading=None):
+        """Show what was loaded. `reading`: what other addons know, where that was read again too."""
         old_profs = self.app.prof_names
         try:
             prepared = self.app.prepare(fresh)
@@ -436,8 +436,8 @@ class MainWindow:
             return
         try:
             self.app.publish(prepared)
-            if read:
-                self.app.reference.replace(read)
+            if reading:
+                self.app.reference.use(reading)
             self.repaint(old_profs)
         except Exception as error:
             errlog.note()

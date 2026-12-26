@@ -5,7 +5,7 @@ import tkinter as tk
 from tkinter import ttk
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import ownfiles
 from commands import Registry
@@ -50,7 +50,8 @@ class ColumnSizes(unittest.TestCase):
 
     def test_restart_and_restore_all(self):
         def build():
-            app = SimpleNamespace(settings=ownfiles.load_settings(), commands=Registry(self.root), saving=SimpleNamespace())
+            app = SimpleNamespace(settings=ownfiles.load_settings(), commands=Registry(self.root), saving=SimpleNamespace(),
+                                  snapshot=Mock())
             app.saving.persist_settings = lambda: ownfiles.save_settings(app.settings)
             tab = CharactersTab(app, self.book)
             cols = ("Character", "Account", "Class", "Race", "Played", "Parked", "Alerts")

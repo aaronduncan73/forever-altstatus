@@ -4,6 +4,7 @@ from functools import partial
 import errlog
 from forever_altstatus.quests import danger
 from forever_altstatus.wording import listed, plural
+from referencedata import NO_QUESTS
 import whereabouts
 
 
@@ -250,15 +251,15 @@ class Levelling:
         if fastguide.why_not(app, who):
             app.routes.open_next(who)
             return
-        plan = app.reference.planner()
-        zx = app.reference.zone_xp()
+        plan = app.reference.plan
+        zx = app.reference.zones
         self.text = app.panel.detail_window(self.key, f"Levelling route · {who}", self.open, who=who,
                                              follow=lambda other: app.routes.open_levelling(other, self.full))
         if self.text is None:
             return
         if plan is None or zx is None:
             app.panel.rich_text(self.text, [("Levelling route\n", "head"),
-                                      ("Open Zones to load quest names and eligibility.", "dim")])
+                                      (NO_QUESTS, "dim")])
             return
         self.guide = fastguide.Guide(app, who, choice)
         self.render(row, selected, equipment)

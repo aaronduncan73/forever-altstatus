@@ -117,9 +117,9 @@ class ItemLinks:
 
     def show_place(self, target):
         details = self.window.details
-        if self.app.reference.planner() is None:
+        if self.app.reference.plan is None:
             return
-        link = details.person_link(self.app.reference.zone_xp(), target, details.detail_who(), "end")
+        link = details.person_link(self.app.reference.zones, target, details.detail_who(), "end")
         if link:
             link[1]()
         else:
