@@ -1,3 +1,5 @@
+# Every check on every push: the same ones as tools/check.py, which runs them on your own computer.
+# The tests take the longest, so several machines share them (tools/run_tests.py).
 name: Maintainability
 on:
   pull_request:
@@ -9,7 +11,8 @@ permissions:
   contents: read
 
 jobs:
-  python:
+  checks:
+    name: Everything but the tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -20,28 +23,21 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y lua5.1
       - run: python -m pip install -r .github/requirements-quality.txt -r .github/requirements-tests.txt
-      - run: python -m unittest discover -s tests -p test_maintainability.py
-      - run: python -m unittest discover -s tests -p test_architecture.py
-      - name: Check types (known findings are in .basedpyright/baseline.json)
-        run: basedpyright --pythonpath "$(command -v python)" --baselinemode=discard
-      - name: Validate bundled routes and optional city street graphs
-        run: |
-          python tools/make_itemquests.py --check
-          python tools/make_routes.py --check
-          python tools/make_citystreets.py --check
-          python tools/make_journeys.py --check
-      - name: Check Python metrics against recorded ceilings
+      - name: Measurements against their ceilings, types, release numbers, bundled data and the companion addon
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || github.sha }}
-        run: python tools/maintainability.py --base "$BASE"
+        run: python tools/check.py --quick --base "$BASE"
 
-  behaviour:
-    name: Python (Tk) and Lua 5.1
+  linux-tests:
+    name: Linux tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/4", "2/4", "3/4", "4/4"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
         with:
@@ -49,30 +45,58 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.12"
-      - name: Prepare the display and companion interpreter
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb xauth lua5.1
-          python -m pip install -r .github/requirements-tests.txt
-      - name: Run Python tests and list skips
+      - run: sudo apt-get update && sudo apt-get install -y xvfb xauth
+      - run: python -m pip install -r .github/requirements-tests.txt
+      - name: Run this part of the tests, and note the code they reach
+        run: >-
+          xvfb-run -a -s "-screen 0 1920x1080x24" python -m coverage run --source=. --omit="tests/*,tools/*"
+          tools/run_tests.py --part ${{ matrix.part }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: coverage-${{ strategy.job-index }}
+          path: .coverage
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  coverage:
+    name: The share of code the tests reach
+    needs: linux-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r .github/requirements-tests.txt
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          pattern: coverage-*
+      - name: Raise the floor when it grows, never lower it
         shell: bash
         run: |
-          set -o pipefail
-          xvfb-run -a -s "-screen 0 1920x1080x24" python -m coverage run --source=. --omit="tests/*,tools/*" -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/tests.log"
-          grep -E ' \.\.\. skipped |^Ran |^OK' "$RUNNER_TEMP/tests.log" >> "$GITHUB_STEP_SUMMARY" || true
-      - name: Keep the share of code the tests reach (raise the floor when it grows, never lower it)
-        shell: bash
-        run: |
+          python -m coverage combine coverage-*/.coverage
           python -m coverage report -i --format=markdown --sort=cover | sed -n 1,25p >> "$GITHUB_STEP_SUMMARY"
           python -m coverage report -i --fail-under=83 | tail -1
-      - name: Run all companion checks from the repository root
-        if: success() || failure()
-        shell: bash
-        run: |
-          failed=0
-          for check in tests/*.lua
-          do
-              echo "$check"
-              lua5.1 "$check" || failed=1
-          done
-          exit "$failed"
+
+  windows-tests:
+    name: Windows tests
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/3", "2/3", "3/3"]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r .github/requirements-tests.txt
+      - name: Run this part of the tests
+        run: python tools/run_tests.py --part ${{ matrix.part }}

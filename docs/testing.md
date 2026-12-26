@@ -6,8 +6,9 @@ They use Python's `unittest` and nothing else.
 
 ```text
 python tools/check.py                                   everything GitHub runs
+python tools/check.py --only "Bundled data"             the checks whose name starts with that
 python -m unittest discover -s tests -p test_prices.py  one file
-python tools/run_tests.py --part 1/3                    a third of them, as the release does
+python tools/run_tests.py --part 1/3                    a third of them, as GitHub does on several machines
 lua5.1 tests/check_vendor.lua                           one check of the companion addon
 ```
 

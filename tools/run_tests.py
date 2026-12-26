@@ -7,17 +7,31 @@ A part needs a screen of its own: the window tests press keys, and two windows o
 from each other. Every test file belongs to exactly one part (tests/test_run_tests.py checks that).
 """
 import argparse
+import gc
+import os
 from pathlib import Path
 import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 # Roughly how long the slow files take, to share them out evenly: seconds, with more for those a Mac is slow at. A file that isn't here counts as 1.
-SECONDS = {"test_click_through": 33, "test_screens": 29, "test_whats_this": 32, "test_help": 38, "test_tab_links": 12,
-           "test_item_links": 10, "test_commands": 11, "test_map_visits": 6, "test_character_picker": 5,
-           "test_accounts": 4, "test_own_check": 4, "test_app_services": 4, "test_architecture": 4,
-           "test_panel_refresh": 4, "test_safe_saving": 3, "test_preferred": 3, "test_canvas_keys": 3,
-           "test_quest_visit": 3, "test_maplayers": 3, "test_network": 3}
+SECONDS = {f"test_{name}": seconds for seconds, names in {
+    36: "help",
+    33: "click_through",
+    30: "whats_this",
+    29: "screens",
+    18: "keyboard",
+    16: "find_boxes",
+    12: "addon_help item_links tab_links",
+    11: "panel_refresh",
+    9: "safe_saving unreadable_quests",
+    8: "small_comforts",
+    7: "commands lines_agree map_visits ten_again worth_keeping",
+    6: "network",
+    5: "character_picker one_price own_check rank_quests refresh_in_steps ten_more todo_lines upgrade_list",
+    4: "accounts architecture doll_fit doubtful_prices held_gear makeroom next_steps "
+       "poor_connection preferred search_page talents whoserves",
+    3: "app_services canvas_keys gold maplayers quest_visit sitting todo"}.items() for name in names.split()}
 
 
 def discover():
@@ -49,6 +63,26 @@ def share(names, parts):
     return [sorted(part) for part in lists]
 
 
+class File(unittest.TestSuite):
+    """One file's tests. Memory is collected after them, and never during a test: when a worker's thread clears away
+    the closed window of an earlier test, Tcl ends the whole run."""
+
+    def run(self, result, debug=False):
+        super().run(result, debug)
+        gc.collect()
+        return result
+
+
+def run(suites, stream=None):
+    automatic = gc.isenabled()
+    gc.disable()
+    try:
+        return unittest.TextTestRunner(stream, durations=8).run(unittest.TestSuite(File(suite) for suite in suites))
+    finally:
+        if automatic:
+            gc.enable()
+
+
 def part(text):
     number, _, parts = text.partition("/")
     if not (number.isdigit() and parts.isdigit() and 1 <= int(number) <= int(parts)):
@@ -66,7 +100,12 @@ def main():
     count = sum(found[name].countTestCases() for name in chosen)
     total = sum(suite.countTestCases() for suite in found.values())
     print(f"Part {number} of {parts}: {count} of {total} tests, {len(chosen)} of {len(found)} files", flush=True)
-    result = unittest.TextTestRunner(durations=8).run(unittest.TestSuite(found[name] for name in chosen))
+    result = run([found[name] for name in chosen])
+    skipped = "".join(f"Skipped: {test.id()}: {why}\n" for test, why in result.skipped)
+    print(skipped, end="")
+    if target := os.environ.get("GITHUB_STEP_SUMMARY"):         # the first page of a run on GitHub
+        with open(target, "a", encoding="utf-8") as page:
+            page.write(f"Part {number} of {parts}: {result.testsRun} tests\n\n{skipped}")
     return 0 if result.wasSuccessful() and result.testsRun == count else 1
 
 

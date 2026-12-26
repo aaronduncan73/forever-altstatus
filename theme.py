@@ -4,15 +4,13 @@ the fonts, and the ttk styles that put them on every widget.
 Everything visual comes from here, so restyling the app means changing
 this file, not hunting colours through the window's files.
 """
+from about import APP_NAME as APP_NAME, REPO as REPO, VERSION as VERSION
 import errlog
 from forever_altstatus.wording import money as money
 import macos
 
-APP_NAME = "Forever Alt Status"
 APP_USER_MODEL_ID = "ForeverAltStatus.Window"  # also passed to Inno Setup at build time
 SOURCE_APP_USER_MODEL_ID = APP_USER_MODEL_ID + ".Source"
-VERSION = "1.87.0"
-REPO = "aaronduncan73/forever-altstatus"     # on GitHub: Help > Check for updates
 
 # ---- palette ---------------------------------------------------------------
 # Warm near-blacks like the game's own frames, with the game's gold for
@@ -95,10 +93,10 @@ SIZE = 9
 
 
 SIZES = (8, 9, 10, 11, 12, 14)   # the text sizes View > Text size steps through
-_KEPT = []                # each window's Tcl. It stays to the end: a worker can be the last to let go of a closed
-                          # window, and Tcl ends the whole program when another thread clears it away
 _FONTS = {}               # (size, bold, italic) -> tkinter.font.Font
 _ROOT = []
+_KEPT = []                # each window's Tcl. It stays to the end: a worker can be the last to let go of a closed
+                          # window, and Tcl ends the whole program when another thread clears it away
 
 
 def font(size=0, bold=False, italic=False):
@@ -508,9 +506,9 @@ def icon_image(root, size=32):
 
 
 def dress(root, text_size):
-    _KEPT.append(root.tk)
     """What every window that starts the program has: its name, its look and its icon."""
     from tkinter import TclError
+    _KEPT.append(root.tk)
     root.title(APP_NAME)
     macos.prepare(root)
     apply(root, text_size)

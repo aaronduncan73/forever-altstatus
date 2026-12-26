@@ -18,6 +18,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `onecopy.py` | One open window for each folder of settings: a second start brings it forward. |
 | `accountchoice.py` | The questions about the game's folder and the account. |
 | `firstrun.py` | The window for a first start: three steps that tick themselves off, until there are characters to show. |
+| `about.py` | What the program is called, which version it is, and where it lives. Imports nothing of ours. |
 | `folders.py` | Where the program is, and where it keeps your files. Imports nothing of ours. |
 | `ownfiles.py` | The folder with the player's own files, and the settings in it. |
 | `macos.py` | What is different on a Mac. Every function does nothing elsewhere. |
@@ -394,11 +395,13 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `make_whatstraining.py` | Builds the class trainers' prices. |
 | `make_world_bands.py` | Prints the level bands of the world map from a game folder. |
 | `make_zoneborders.py` | Builds which zone owns each spot. |
+| `release_notes.py` | Do a release's tag, program, addon and changelog agree? Then it writes the notes. |
 | `run_tests.py` | Run the tests, or one part of them, so that several machines can share the work. |
 | `smoke_package.py` | Opens the built programs on invented characters. |
 | `smoke_mac_update.py` | Updates a copy of the built Mac app from the built disk image. |
 | `streetfill.py` | Streets from positions the recorder noted without a trail running. |
 | `update_flights.py` | Compare the flight times in use with an installed InFlight addon, and store the better ones. |
+| `whole.py` | Is everything in a download that the program needs beside it? |
 
 ## The rest
 
@@ -411,7 +414,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `data/` | [Bundled data](bundled-data.md). |
 | `tests/` | [Tests](testing.md), with invented saved files in `sample-sv`. |
 | `kits/` | A download for players who want to share their gathering spots. |
-| `.github/workflows/` | `maintainability.yml` checks each push, `release.yml` builds the downloads, `mac-silicon.yml` tries the Mac app on Apple silicon. |
+| `.github/workflows/` | `maintainability.yml` checks each push, with the tests on Linux and Windows, `release.yml` builds the downloads, `mac-silicon.yml` tries the Mac app on Apple silicon. |
 | `.github/` | The build recipe, the installer, the pinned packages, and the script that makes `Read Me.pdf`. |
 | `README-windows.md`, `README-mac.md` | The Read Me inside each download. |
 | `pyproject.toml`, `.basedpyright/` | Settings for the type checker and what it already knows about. |

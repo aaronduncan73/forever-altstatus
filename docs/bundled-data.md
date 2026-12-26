@@ -48,7 +48,7 @@ The walked journeys that come with the program are reviewed and built by `make_j
    the source changed its layout.
 3. Update the revision and date in the notice. Some tools refuse any revision but the one written in them: change it there.
 4. Run `python tools/check.py`. The tests know some fixed facts, such as who teaches a recipe.
-5. If the folder is new, add it to `credits.md` and to the lists of files in `release.yml` that must be in the download.
+5. If the folder is new, add it to `credits.md`. `tests/test_releases.py` looks for its licence.
 
 An installed addon's own copy is often used ahead of the bundled one, so test without it too. `python tools/demo.py`
 has none of them.
