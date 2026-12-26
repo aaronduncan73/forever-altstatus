@@ -25,6 +25,10 @@ class FindBox(ttk.Entry):
             self.count.place_forget()
             self.cross.place_forget()
 
+    def leads_to(self, *lists):
+        """Down goes from the words to the first row they left, in whichever of these is on show. Each is a ListKeys."""
+        self.bind("<Down>", lambda _e: next((keys.first() for keys in lists if keys.tree.winfo_viewable()), None))
+
     def found(self, left, total):
         """`left` rows of the `total` there are with nothing typed. Without a list there is nothing to say."""
         self.count.configure(text="%d of %d" % (left, total) if total else "")

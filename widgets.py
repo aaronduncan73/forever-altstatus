@@ -4,6 +4,7 @@ game-style tooltip, and a small "?" help button."""
 import tkinter as tk
 from tkinter import ttk
 
+from listkeys import ListKeys
 import macos
 import theme
 
@@ -210,6 +211,7 @@ class Table:
 
         self.tree = ttk.Treeview(self.body, columns=columns, show="headings",
                                  selectmode="browse")
+        self.keyboard = ListKeys(self.tree)
         bar = self.bar = ttk.Scrollbar(self.body, orient="vertical", command=self.tree.yview)
         self.sought = None               # a row to go to once the list is drawn
         self.view, self.tall = (0, 0), 0        # what part was in view, and in how many pixels
@@ -347,7 +349,7 @@ class Table:
     def _seek(self):
         iid, self.sought = self.sought, None
         if iid and self.tree.exists(iid):
-            self.tree.see(iid)
+            self.keyboard.see(iid)
 
     def _scrolled(self, first, last):
         self.bar.set(first, last)
@@ -573,17 +575,18 @@ class Table:
 
     # ---- right-click menu ---------------------------------------------------
     def context_menu(self, build=None):
-        """Right-click a row for a menu: build(iid) gives [(label, command)]
-        (None for a separator) for that row; "Copy" is always added."""
+        """Right-click a row, or press the menu key, for a menu: build(iid) gives
+        [(label, command)] (None for a separator) for that row; "Copy" is always added."""
         def popup(event):
             iid = self.tree.identify_row(event.y)
             if iid:
                 self.popup(iid, build)
         self.tree.bind("<Button-3>", popup, add="+")
         self.tree.bind("<Button-2>", popup, add="+")      # macOS right button
+        self.keyboard.popup = lambda iid, *place: self.popup(iid, build, place)
 
-    def popup(self, iid, build=None):
-        """Open that menu for a row, at the pointer."""
+    def popup(self, iid, build=None, place=None):
+        """Open that menu for a row, at the pointer unless a place is given."""
         if iid not in self.tree.selection():
             self.tree.selection_set(iid)
         self.tree.focus(iid)
@@ -598,7 +601,7 @@ class Table:
                 menu.add_separator()
             else:
                 menu.add_command(label=entry[0], command=entry[1])
-        show_menu(menu, *self.tree.winfo_pointerxy())
+        show_menu(menu, *(place or self.tree.winfo_pointerxy()))
 
     def copy_selected(self):
         """Ctrl+C: every selected row, one per line."""

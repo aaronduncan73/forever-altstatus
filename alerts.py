@@ -168,35 +168,6 @@ class AlertCells:
             return "break"
 
 
-class AlertLinks:
-    """Recycle one tag per position, but always dispatch the current action."""
-
-    def __init__(self, text):
-        self.text = text
-        self.actions = {}
-        self.bound = set()
-        text.tag_configure("action", underline=True)
-        # A refresh can replace the action under a stationary pointer.
-        for event in ("<Enter>", "<Motion>"):
-            text.tag_bind("action", event, lambda e: text.configure(cursor="hand2"))
-        text.tag_bind("action", "<Leave>", lambda e: text.configure(cursor="arrow"))
-
-    def reset(self):
-        self.actions.clear()
-        self.text.configure(cursor="arrow")
-
-    def insert(self, label, style, action):
-        if not action:
-            self.text.insert("end", label, style)
-            return
-        tag = "alert_%d" % len(self.actions)
-        self.actions[tag] = action
-        if tag not in self.bound:
-            self.text.tag_bind(tag, "<Button-1>", lambda event: self.actions[tag]())
-            self.bound.add(tag)
-        self.text.insert("end", label, (style, "action", tag))
-
-
 def summary_alerts(name, alerts, follow):
     """Link just the alert text. A summary is already the rested XP target."""
     parts = []

@@ -103,8 +103,12 @@ class DungeonTab:
                     table.tree.bind("<KeyRelease-%s>" % key,
                                     lambda ev, t=table, cb=show: cb(t.tree.focus())
                                     if not self.app.panel.nav["open"] and t.tree.focus() else None, add="+")
-            table.tree.bind("<Return>", lambda ev, t=table, cb=show: cb(t.tree.focus())
-                            if t.tree.focus() else None, add="+")
+        for table in (self.index.dungeon_tab, self.loot.dj_boss_tab):
+            table.context_menu()
+        self.index.search_box.leads_to(self.index.dungeon_tab.keyboard)
+        self.loot.dj_loot_tab.context_menu(lambda row: nav.item_menu(self.loot.dj_loot_rows[row]))
+        self.loot.dj_up.context_menu(lambda row: nav.item_menu(self.loot.dj_up_rows[row][0]))
+        self.quests.dj_quest_tab.context_menu(lambda row: nav.quest_menu(self.quests.dj_quest_rows[row]["id"]))
 
     def reveal_boss(self, entry, boss):
         if self.index.picked_entry():

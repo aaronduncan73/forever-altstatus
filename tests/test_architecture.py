@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "forever_altstatus"
 UI = ROOT / "forever_ui"
 # View helpers and the note rules an editor may use. Never a tab, launcher or strategyui.
-UI_HELPERS = {"briefui", "notemarkup", "strategies", "theme", "widgets"}
+UI_HELPERS = {"briefui", "listkeys", "notemarkup", "strategies", "theme", "widgets"}
 
 
 def module_name(path):

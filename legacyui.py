@@ -1,10 +1,13 @@
 """Account Legacy page shared by all characters."""
+from functools import partial
 import re
 import tkinter as tk
 from tkinter import ttk
 
 from findbox import FindBox
 from forever_altstatus.wording import plural
+from forever_ui import textlinks
+from listkeys import ListKeys, go_to
 import legacy
 import outdoor
 import theme
@@ -27,7 +30,7 @@ class LegacyPage(ttk.Frame):
         self.search = tk.StringVar()
         self.kind = tk.StringVar(value="All kinds")
         self.hide, self.show_unlisted = tk.BooleanVar(), tk.BooleanVar()
-        self.targets, self.reasons = {}, {}         # text tag -> where its link goes, and why it is an estimate
+        self.reasons = {}                   # text tag -> why it is an estimate
         self._build_filters()
         self.split = ttk.Panedwindow(self, orient="horizontal")
         self.split.pack(fill="both", expand=True)
@@ -84,7 +87,9 @@ class LegacyPage(ttk.Frame):
         tree.tag_configure("quiet", foreground=theme.DIM)
         tree.tag_configure("stripe", background=theme.STRIPE)
         tree.bind("<<TreeviewSelect>>", self.pick)
-        tree.bind("<Return>", self.toggle_group)
+        self.keyboard = ListKeys(tree)
+        self.keyboard.open = lambda row: row in self.rows and go_to(self.detail)        # Tk opens and closes a group itself
+        self.find.leads_to(self.keyboard)
 
     def _build_details(self):
         self.quick = ttk.Button(self.right, command=self.toggle_quick)
@@ -104,13 +109,7 @@ class LegacyPage(ttk.Frame):
                                   ("dim", theme.DIM, theme.font(-1))):
             self.detail.tag_configure(tag, foreground=colour, font=font)
         self.detail.tag_configure("link", foreground=theme.LINK, underline=True)
-        self.detail.tag_bind("link", "<Enter>", lambda e: self.detail.configure(cursor="hand2"))
-        self.detail.tag_bind("link", "<Leave>", lambda e: self.detail.configure(cursor="arrow"))
-        self.detail.tag_bind("link", "<Button-1>", self.activate)
-        self.detail.bind("<Return>", self.activate)
-        self.detail.bind("<Tab>", lambda e: self.step(1))
-        self.detail.bind("<Shift-Tab>", lambda e: self.step(-1))
-        self.detail.tag_configure("picked", background=theme.SELECT)
+        self.links = textlinks.of(self.detail)
         self.tip = widgets.Tooltip(self.winfo_toplevel())
         self.detail.tag_bind("estimate", "<Enter>", self.explain)
         self.detail.tag_bind("estimate", "<Leave>", lambda e: self.tip.hide())
@@ -154,11 +153,6 @@ class LegacyPage(ttk.Frame):
         self.reverse = not self.reverse if key == self.sort else key != "#0"
         self.sort = key
         self.redraw()
-
-    def toggle_group(self, _event):
-        tag = self.tree.focus()
-        if tag in legacy.GROUPS:
-            self.tree.item(tag, open=not self.tree.item(tag, "open"))
 
     def redraw(self, *_args):
         tree = self.tree
@@ -216,42 +210,13 @@ class LegacyPage(ttk.Frame):
         self.expanded = not self.expanded
         self.render()
 
-    def step(self, direction):
-        text = self.detail
-        selected = text.tag_ranges("picked")
-        tags = text.tag_names(selected[0]) if selected else ()
-        index = next((i for i, tag in enumerate(self.targets) if tag in tags),
-                     -1 if direction > 0 else len(self.targets)) + direction
-        text.tag_remove("picked", "1.0", "end")
-        if 0 <= index < len(self.targets):
-            start, end = text.tag_ranges(f"target{index}")
-            text.tag_add("picked", start, end)
-            text.see(start)
-        else:
-            (text.tk_focusNext() if direction > 0 else text.tk_focusPrev()).focus_set()
-        return "break"
-
-    def activate(self, event):
-        if event.keysym == "Return":
-            selected = self.detail.tag_ranges("picked")
-            if not selected:
-                return "break"
-            index = selected[0]
-        else:
-            index = f"@{event.x},{event.y}"
-        for tag in self.detail.tag_names(index):
-            if tag in self.targets:
-                target = self.targets[tag]
-                if target[0] == "pick":
-                    self.selected = target[1]
-                    self.tree.selection_set(self.selected)
-                    self.tree.focus(self.selected)
-                    self.tree.see(self.selected)
-                    self.render(show_detail=True)
-                else:
-                    self.follow(target)
-                break
-        return "break"
+    def show(self, challenge):
+        """Pick it in the list, and show what it asks for."""
+        self.selected = challenge
+        self.tree.selection_set(challenge)
+        self.tree.focus(challenge)
+        self.tree.see(challenge)
+        self.render(show_detail=True)
 
     def explain(self, event):
         for tag in self.detail.tag_names(f"@{event.x},{event.y}"):
@@ -263,9 +228,7 @@ class LegacyPage(ttk.Frame):
         self.detail.insert("end", message, (style,) if style else ())
 
     def link(self, label, target):
-        tag = f"target{len(self.targets)}"
-        self.targets[tag] = target
-        self.detail.insert("end", label, ("link", tag))
+        self.links.insert(label, "link", partial(self.follow, target))
 
     def evidence(self, label, reason):
         """Where a figure comes from. An estimate says why while the mouse is over it."""
@@ -278,7 +241,7 @@ class LegacyPage(ttk.Frame):
 
     def render(self, show_detail=False):
         text = self.detail
-        self.targets.clear()
+        self.links.clear()
         self.tip.hide()
         self.reasons.clear()
         text.configure(state="normal", cursor="arrow")
@@ -310,7 +273,7 @@ class LegacyPage(ttk.Frame):
         self.put("Closest to done first, then most points.\n", "dim")
         for r in self.picks:
             self.put(f"+{r.points}   ", "head")
-            self.link(r.name, ("pick", str(r.id)))
+            self.links.insert(r.name, "link", partial(self.show, str(r.id)))
             self.put(f"   {r.left}" + ("  ·  " + r.best if r.best else "") + "\n", "dim")
         if not self.picks:
             self.put("No open challenges with both points and complete progress data.\n", "dim")

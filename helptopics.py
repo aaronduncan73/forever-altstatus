@@ -107,7 +107,7 @@ TOPICS = {
             ("See what to do next", "do", "next", "A route of quest stops for the time you have. Tick stops off or skip them as you go."),
             ("Open the selected zone's map", "call", "zones.open_selected_zone", "Its places, flight points and entrances."),
             ("Open the world map", "do", "world", "The continents, with each zone's quest levels."),
-            ("See a zone's quests", "show", "zones.zone_tab.tree", "Click a zone and its quests are listed below."),
+            ("See a zone's quests", "show", "zones.zone_tab.tree", "Click a zone and its quests are listed below. Double-click it for its map."),
             ("See their quest log or a levelling route", "show", "zones.more_button",
              "More also has the zones far below them, and how far above them quests may be."),
             ("Reuse a journey you saved", "do", "saved-journeys", "Walks and hazards you kept from a map.")))},
@@ -204,8 +204,8 @@ VISITS = {
 }
 
 KEYS = (("F1", "open or close this help"), ("Shift+F1", "ask what something is"), ("Ctrl+K", "search everything"), ("Ctrl+1 to 9", "switch tabs"),
-        ("Alt+Left", "go back in this panel"), ("Escape", "clear a Find box, or close this panel"), ("F5", "read the saved files again"),
-        ("Ctrl+F", "search items"), ("Ctrl+C", "copy the selected rows"))
+        ("F6", "go into this panel, or back to the list"), ("Alt+Left", "go back in this panel"), ("Escape", "clear a Find box, or close this panel"),
+        ("F5", "read the saved files again"), ("Ctrl+F", "search items"), ("Ctrl+C", "copy the selected rows"))
 
 
 def find(tab, page=""):

@@ -6,6 +6,7 @@ import gathering
 import maplayers
 import outdoor
 import tkinter as tk
+from functools import partial
 from tkinter import ttk
 import ownfiles
 from snapshot import worker_view
@@ -104,7 +105,8 @@ class WorldView:
             if self.mode.get().lower() != self.style:
                 self.tab.set_map_style(self.mode.get().lower())
             if self.continent is not None and len(self.stack) > 1 and self.stack[-2][0][:2] == ("world", None):
-                self.stack[-2] = (("world", None, chosen), "World map", lambda: self.tab.open_world(None, chosen))
+                self.stack[-2] = self.stack[-2]._replace(key=("world", None, chosen),
+                                                         reopen=partial(self.tab.open_world, None, chosen))
             self.tab.open_world(self.continent, chosen)
 
     def show(self, result):
@@ -136,7 +138,7 @@ class WorldView:
             parts.append(("VoidGather · H Herbalism · M Mining · required skills\n", "dim"))
         image_line = 1 + sum(p[0].count("\n") for p in parts)
         parts.append(("\n", None))
-        self.places(zones, image_line, parts, personal, page)
+        self.places(zones, parts, personal, page)
 
         self.tab.app.panel.rich_text(self.text, parts)
         self.text.configure(state="normal")
@@ -188,11 +190,10 @@ class WorldView:
         self.text.configure(state="disabled")
         self.text.yview_moveto(0)
 
-    def places(self, zones, image_line, parts, personal, page):
+    def places(self, zones, parts, personal, page):
         if self.continent is None:
             island = zones[2521]
-            self.tab.app.panel.bind_atlas_link(image_line + 1, lambda: self.choose(("zone", island.mid)))
-            parts.extend([(island.details(), "atlas"), ("\n", None)])
+            parts.extend([(island.details(), "", ("call", partial(self.choose, ("zone", island.mid)))), ("\n", None)])
             parts.append(("Choose a continent or open the island directly.\n", None))
             if personal:
                 parts.append(("\nIn range", "In range"))
@@ -210,27 +211,17 @@ class WorldView:
             if personal:
                 parts.append((f"Remaining quests up to level {self.row['level'] + self.above} "
                               f"({self.who} + {self.above}). Grey means no XP in this window.\n", "dim"))
-            line = 1 + sum(p[0].count("\n") for p in parts)
             for z in sorted(zones.values(), key=lambda z: z.name):
                 if outdoor.ZONES[z.mid][1][0] == self.continent:
-                    self.tab.app.panel.bind_atlas_link(line, lambda mid=z.mid: self.choose(("zone", mid)))
-                    parts.extend([(z.details(), "atlas"),
+                    parts.extend([(z.details(), "", ("call", partial(self.choose, ("zone", z.mid)))),
                                   ("  " + z.status if personal else "", z.status), ("\n", None)])
-                    line += 1
-                    for area, parent in outdoor.PARENT_MAPS.items():
-                        if z.mid == parent:
-                            self.tab.app.panel.bind_atlas_link(line, lambda name=area: self.tab.open_outdoor(zone=name, who=self.who))
-                            parts.append((f"   ↳ {area} · parent map\n", "atlas"))
-                            line += 1
+                    parts += [(f"   ↳ {area} · parent map\n", "", ("call", partial(self.tab.open_outdoor, zone=area, who=self.who)))
+                              for area, parent in outdoor.PARENT_MAPS.items() if z.mid == parent]
             if page.markers:
                 parts.append(("\nEntrances\n", "sub"))
-                line += 2
             for _, _, doors in page.markers:
-                self.door_lines[tuple(doors)] = f"{line}.0"
+                self.door_lines[tuple(doors)] = "%d.0" % (1 + sum(p[0].count("\n") for p in parts))
                 for name, raid in doors:
-                    self.tab.app.panel.bind_atlas_link(line, lambda n=name, r=raid: self.tab.app.links.open_dungeon(n, r, who=self.who))
                     parts.extend([("◆ ", "raid_door" if raid else "dungeon_door"),
-                                  (name + "\n", "atlas")])
-                    line += 1
+                                  (name + "\n", "", ("call", partial(self.tab.app.links.open_dungeon, name, raid, who=self.who)))])
                 parts.append(("\n", None))
-                line += 1

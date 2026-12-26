@@ -68,10 +68,11 @@ A module missing from this page fails `tests/test_docs.py`.
 | `theme.py` | Colours, fonts, styles, the icon and the version number. |
 | `widgets.py` | The sortable table, tooltip, menus, map button and other pieces every tab uses. |
 | `findbox.py` | The box to type in above a list, with how much is left and a cross to clear it. |
+| `listkeys.py` | The keyboard in a list: a ring and a row to start from when Tab comes to it, Enter, and the menu key. |
 | `windowlayout.py` | The frame: tabs beside the details panel, dividers, text size. |
 | `tabpark.py` | Keeps dragging the window smooth on Windows. |
 | `commands.py` | Menus, shortcuts and what Search can run. |
-| `navigation.py` | What happens when a tab is visited, and what an empty one says. |
+| `navigation.py` | What happens when a tab is visited or a row is opened, and what an empty tab says. |
 | `characterchoice.py` | Which characters are shown, and the one every tab is on. |
 | `tablinks.py` | Links from one tab to a dungeon, raid or zone on another. |
 | `itemlinks.py` | Links from an item, recipe or character to the tab with the rest. |
@@ -345,6 +346,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `recorded_walks.py` | The window that turns a walk recorded in game into a saved journey and new paths. |
 | `route_edit.py` | Change a walk by dragging it. |
 | `saved_journeys.py` | The list of saved journeys, and the form that names one. |
+| `textlinks.py` | Links in a text, for the mouse and the keyboard: Tab stops once at the text, the arrows go from link to link. |
 | `visits.py` | One opening of a map or drawer page, and everything that must stop with it. |
 
 ## Tools: `tools/`

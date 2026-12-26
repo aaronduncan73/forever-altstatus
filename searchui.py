@@ -43,6 +43,7 @@ class SearchBar:
     def _build_actions(self):
         self.search_entry.bind("<Return>", self.run_search)
         self.search_entry.bind("<KeyRelease>", self.typed)
+        self.search_entry.bind("<Down>", lambda _e: self.app.panel.nav["open"] and self.app.panel.enter())
         # The page goes with its words: this Escape closes the panel too.
         self.search_entry.bind("<Escape>", lambda _e: self.search_var.set(""))
         self.shown = ""             # what the page was last asked for

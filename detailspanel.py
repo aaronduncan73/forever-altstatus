@@ -1,5 +1,5 @@
 """The panel beside the tabs: opening pages, Back, items, quests and characters."""
-from panelpages import Page
+from panelpages import Page, redraw
 from forever_altstatus.market import prices as market_prices
 import errlog
 import itemstats
@@ -24,11 +24,14 @@ import weblinks
 
 from pictures import ImageTk, item_icon
 from details import RichLinks, plain_text
+from forever_ui import textlinks
+from listkeys import go_to, holder
 from forever_ui.visits import Visits
 from functools import partial
 from questdetails import QuestDetails
 from recentpages import RecentPages
 from trainerdetails import TrainerDetails
+from widgets import is_open
 
 
 class DetailsPanel(QuestDetails, TrainerDetails):
@@ -42,7 +45,6 @@ class DetailsPanel(QuestDetails, TrainerDetails):
     def build(self):
         self._build_styles()
         self._build_drawer()
-        self._build_links()
         self._build_actions()
         self._build_quest_book()
         self._build_publish()
@@ -87,28 +89,25 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.drawer_text.tag_configure("prose", lmargin2=0)
         self.nav = {"stack": [], "open": False}   # stack of Page
         self.visits = Visits()                    # one per page opened, Back included
+        self.links = textlinks.of(self.drawer_text, self.app.tooltip)
+        self.on_show = None                       # the key of the page that was opened last
+        self.returning = None                     # the page Back leads to, until it is at the place it was left
+        self.came_from = None                     # the control that had the keyboard before it came here
         self.recent = RecentPages(self)
 
         # Tk discards embedded windows on Text.delete, but Python still owns
         # their bindings and PhotoImages. Release those before changing pages.
         self.atlas_widgets = []
 
-    def _build_links(self):
-        self.atlas_links = {}
-
-        self.drawer_text.tag_configure("atlas", foreground=theme.LINK, underline=True)
-        self.drawer_text.tag_bind("atlas", "<Button-1>", self.atlas_link)
-        self.drawer_text.tag_bind("atlas", "<Enter>", lambda e: self.drawer_text.configure(cursor="hand2"))
-        self.drawer_text.tag_bind("atlas", "<Leave>", lambda e: self.drawer_text.configure(cursor="arrow"))
+    def _build_actions(self):
         self.drawer_text.tag_configure("door_choice", background=theme.DOOR_PICKED)
-
         self.alert_back = ttk.Button(self.app.root, command=self.back_from_tab)
 
         self.app.commands.add("escape", "Close details", lambda: mapview.close(self.app.root) or self.close_drawer(),
                      shortcut="Esc", keys=("<Escape>",))
-
-    def _build_actions(self):
         self.app.commands.add("back", "Back", self.drawer_back, shortcut="Alt+Left", keys=("<Alt-Left>",))
+        self.app.commands.add("into-details", "Go to the details panel, or back", self.go_between, shortcut="F6", keys=("<F6>",),
+                              aliases=("keyboard", "panel", "focus"), enabled=lambda: self.nav["open"])
 
         self.big_photos = {}
 
@@ -151,9 +150,11 @@ class DetailsPanel(QuestDetails, TrainerDetails):
     def rich_text(self, widget, parts):
         """Fill a Text with (text, style[, link]) parts and item tooltips."""
         if not hasattr(widget, "rich_links"):
-            widget.rich_links = RichLinks(widget, self.open_link, self.app.tooltip.hide, lambda e, i:
-                                          self.app.tooltip.show(e, self.item_lines(i), self.item_colour(i)))
+            widget.rich_links = RichLinks(widget, self.open_link, self.app.tooltip,
+                                          lambda item: (self.item_lines(item), self.item_colour(item)))
         widget.rich_links.fill(parts, note_writer)
+        if widget is self.drawer_text and self.returning:
+            self.go_on_reading(self.returning)
 
     def item_db(self):
         """foreverbuilds' item database, loaded the first time it's wanted
@@ -315,24 +316,53 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.app.root.update_idletasks()
         self.app.layout.main_split.sashpos(0, max(420, self.app.layout.main_split.winfo_width() - self.width))
 
-    def bind_atlas_link(self, line, action):
-        self.atlas_links[line] = action
-
     def editing_form(self):
         return any(getattr(w, "form", None) is not None for w in self.atlas_widgets)
 
     def clear_atlas(self):
-        self.atlas_links.clear()
         while self.atlas_widgets:
             self.atlas_widgets.pop().destroy()
 
-    def atlas_link(self, event):
-        line = int(self.drawer_text.index("@%d,%d" % (event.x, event.y)).split(".")[0])
-        action = self.atlas_links.get(line)
-        if action:
-            action()
+    # ---- the keyboard --------------------------------------------------------------------
+    def showing(self):
+        """The key of the page on show, or None."""
+        return self.nav["stack"][-1].key if self.nav["open"] and self.nav["stack"] else None
+
+    def go_between(self):
+        """The keyboard goes into the page, or back to where it was."""
+        if self.has_keyboard():
+            self.give_back()
+        else:
+            self.enter()
+
+    def has_keyboard(self):
+        return str(holder(self.app.root)).startswith(str(self.drawer))
+
+    def enter(self):
+        self.came_from = holder(self.app.root)
+        go_to(self.drawer_text)
+
+    def give_back(self):
+        """To the control it came from, or to the tabs when that is out of sight."""
+        back = self.came_from
+        go_to(back if back is not None and is_open(back) and back.winfo_viewable() else self.notebook)
+
+    # ---- pages -------------------------------------------------------------------------
+    def leave_page(self):
+        """Keep the place for Back. A page that is drawn again has been taken off the list, so the last one isn't on show."""
+        stack = self.nav["stack"]
+        if self.nav["open"] and stack and stack[-1].key == self.on_show:
+            stack[-1] = stack[-1]._replace(place=(self.drawer_text.index("@0,0"), self.links.at))
+
+    def go_on_reading(self, page):
+        """Back came to a page: go to where it was left. A page that is still being worked out is too short for that."""
+        top, link = page.place
+        if self.drawer_text.compare(top, "<", "end-1c"):
+            self.links.at, self.returning = link, None
+            self.drawer_text.yview(top)
 
     def close_drawer(self, _event=None):
+        had_keyboard = self.nav["open"] and self.has_keyboard()
         self.app.tooltip.hide()
         self.visits.end()
         self.clear_atlas()
@@ -345,6 +375,8 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                                                self.nav["moved_from"], y))
             self.nav["grown"] = 0
         self.nav["stack"].clear()
+        if had_keyboard:
+            self.give_back()
 
     def return_to_alerts(self, source, who, history, top):
         """Return from a details panel or a tab, including the original summary."""
@@ -402,7 +434,8 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                     self.back_from_tab()
             return
         stack.pop()
-        stack.pop().reopen()
+        page = self.returning = stack.pop()
+        page.reopen()
 
     def detail_window(self, key, title, reopen, *, refresh=False, **behaviour):
         """Show the details panel for `key`, ready to fill: returns its Text,
@@ -410,6 +443,10 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         stack = self.nav["stack"]
         if self.nav["open"] and stack and stack[-1][0] == key:
             return self.drawer_text if refresh else None
+        self.leave_page()
+        if self.returning and self.returning.key != key:
+            self.returning = None
+        self.links.at, self.on_show = 0, key
         self.clear_atlas()
         entry = Page(key, title, reopen, **behaviour)
         epoch = self.app.snapshot.epoch
@@ -478,8 +515,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                     if not (self.nav["open"] and stack and stack[-1][0] == key):
                         return
                     if self.big_icon(item_id) is not None:
-                        _k, _t, reopen = stack.pop()
-                        reopen()
+                        redraw(self, stack[-1])
                     elif waited["n"] < 20:
                         self.app.callbacks.after(500, check)
                 self.app.callbacks.after(500, check)

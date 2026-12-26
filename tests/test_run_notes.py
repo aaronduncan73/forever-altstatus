@@ -41,6 +41,11 @@ class RunNotesTests(unittest.TestCase):
         self.page.switch("read")
         self.settle()
 
+    def bosses(self):
+        """The names behind the links, in reading order, without their numbers."""
+        page = self.page
+        return [page.reader.get("%d.%d" % place[:2], place.end).split()[-1] for place in page.links.places()]
+
     def test_an_instance_opens_on_its_map_and_another_set_keeps_the_view(self):
         self.load("Default", readonly=True)
         self.assertEqual(self.page.mode, "map")
@@ -80,11 +85,11 @@ class RunNotesTests(unittest.TestCase):
         p.switch("edit")
         self.assertFalse(p.fields)
         self.settle()
-        self.assertEqual(list(p.links.values()), ["Second", "First"])
-        p.cycle(1)
-        p.cycle(1)
-        p.cycle(-1)
-        p.follow(Mock(keysym="Return"))
+        self.assertEqual(self.bosses(), ["Second", "First"])
+        p.links.arrive()
+        for key in ("Right", "Left"):
+            p.links.move(Mock(keysym=key))
+        p.links.press()
         self.settle()
         self.pick.assert_called_once_with("Second")
         self.assertTrue(self.split.winfo_ismapped())
@@ -142,7 +147,7 @@ class RunNotesTests(unittest.TestCase):
         p.notes_button.invoke()
         self.settle()
         self.assertIs(reader, p.reader)
-        self.assertEqual(list(p.links.values()), ["First", "Second"])
+        self.assertEqual(self.bosses(), ["First", "Second"])
         self.assertFalse(self.split.winfo_ismapped())
         self.assertTrue(self.save.called)
 

@@ -67,14 +67,13 @@ class MapPicture(unittest.TestCase):
         text = tk.Text(self.root)
         text.pack()
         opened = Mock()
-        links = RichLinks(text, opened, Mock(), Mock())
-        links.fill([("The inn", ""), ("  Map", "link", ("zone", 1)), ("\nMap", "head")])
+        RichLinks(text, opened, Mock(), Mock()).fill([("The inn", ""), ("  Map", "link", ("zone", 1)), ("\nMap", "head")])
         self.root.update()
         self.assertEqual(text.get("1.0", "end").strip(), "The inn   Map\nMap")
         images = text.dump("1.0", "end", image=True)
         self.assertEqual(len(images), 1)
         x, y, width, height = text.bbox(images[0][2])
-        links.click_at(Mock(x=x + width // 2, y=y + height // 2))
+        text.links.click(Mock(x=x + width // 2, y=y + height // 2))
         opened.assert_called_once_with(("zone", 1))
 
     def test_the_picture_follows_the_text_size(self):

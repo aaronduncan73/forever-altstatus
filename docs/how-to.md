@@ -18,6 +18,10 @@ Tests: `test_button_tips.py`, `test_buttons.py`.
 Make tables with `widgets.Table`. Give each row a sort value apart from its text, so "1g 75s" sorts as money. Then
 describe the column or control in `whatsthis.py`. Tests: `test_whats_this.py`, `test_column_sizes.py`.
 
+A list has to work without a mouse. `nav.on_enter(table, show)` gives it Enter and `table.context_menu(...)` its menu,
+both for a click and for the keyboard. Links in a text come from `textlinks.of(text)`, which gives them the arrow keys
+and Enter. Don't bind these keys to a list or a text yourself. Tests: `test_keyboard.py`, `test_text_links.py`.
+
 ## A command with a shortcut
 
 Register it with `app.commands.add(id, label, handler, ...)` and put it in a menu with `app.commands.menu`. It is then

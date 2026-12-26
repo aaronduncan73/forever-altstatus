@@ -14,11 +14,12 @@ from forever_altstatus.professions.training import next_rank
 from functools import partial
 from tkinter import ttk
 import accountchoice
-from alerts import STALE_SECONDS, Actions, AlertCells, AlertLinks, Known, char_alerts, found, summary_alerts
+from alerts import STALE_SECONDS, Actions, AlertCells, Known, char_alerts, found, summary_alerts
 import companionnotice
 from forever_altstatus import bagsize, todo
 from comingup import ComingUp
 from flightgaps import FlightGaps
+from forever_ui import textlinks
 from progressui import ProgressBook
 from todolist import TodoList
 import widgets
@@ -75,6 +76,7 @@ class CharactersTab:
     def bind_navigation(self, nav):
         self.chars_tab.context_menu(self.char_menu)
         nav.on_click(self.chars_tab, lambda iid: self.open_character(self.chars_tab.tree.set(iid, "Character")))
+        nav.on_enter(self.todo.table, self.todo.open)
 
         for key in ("Up", "Down", "Prior", "Next", "Home", "End", "space"):
             self.chars_tab.tree.bind("<KeyRelease-%s>" % key, self.character_keyed, add="+")
@@ -190,7 +192,7 @@ class CharactersTab:
         self.alert_text.tag_configure("bad", foreground=theme.BAD)
         self.alert_text.tag_configure("dim", foreground=theme.DIM)
         self.alert_text.tag_configure("who", font=theme.font(-1, True))
-        self.alert_links = AlertLinks(self.alert_text)
+        self.alert_links = textlinks.of(self.alert_text)
 
         for event in ("<Configure>", "<Map>"):          # the first width comes before it can be measured
             self.alert_text.bind(event, self.fit_alerts)
@@ -307,7 +309,7 @@ class CharactersTab:
         name = self.chars_tab.tree.set(picked[0], "Character") if picked else self.app.who.current_character()
         self.alert_text.configure(state="normal")
         self.alert_text.delete("1.0", "end")
-        self.alert_links.reset()
+        self.alert_links.clear()
         if name in rows:
             self.alert_links.insert(name, "who", partial(self.app.panel.follow_alert, name, ("char", name)))
             self.alert_text.insert("end", ":  ", "dim")

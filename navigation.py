@@ -1,6 +1,11 @@
-"""What happens when a tab is visited, and what an empty one says."""
-import theme
+"""What happens when a tab is visited or a row is opened, and what an empty tab says."""
+from functools import partial
 import tkinter as tk
+import webbrowser
+
+from listkeys import holder
+import theme
+import weblinks
 
 
 class Navigation:
@@ -55,40 +60,55 @@ class Navigation:
         tab = self.notebook.select()
         if self.app.panel.nav.get("alert_tab") and self.app.panel.nav["alert_tab"][0] != tab:
             self.app.panel.clear_alert_return()
+        at = holder(self.app.root)
+        if at is not None and not at.winfo_viewable():      # the keyboard would be on a page out of sight
+            self.notebook.focus_set()
         visit = self.visits.get(tab)
         if visit:
             visit(self.app.who.picked())
 
     def on_click(self, table, show, *, new_trail=True):
-        """Clicking a row (or moving onto one with the arrow keys while the
-        panel is open) starts a new trail unless the selection stays in the tab."""
+        """A click on a row shows what it is about. So do Enter, and an arrow key while the panel is open. It starts
+        a new trail unless the selection stays in the tab."""
         tree = table.tree
 
-        def clicked(event):
-            if tree.identify_region(event.x, event.y) not in ("cell", "tree"):
-                return
-            iid = tree.identify_row(event.y)
+        def opened(iid):
             if iid:
                 if new_trail:
                     self.app.panel.nav["stack"].clear()
                 show(iid)
 
-        def keyed(_event):
-            iid = tree.focus()
-            if iid and self.app.panel.nav["open"]:
-                if new_trail:
-                    self.app.panel.nav["stack"].clear()
-                show(iid)
+        def clicked(event):
+            if tree.identify_region(event.x, event.y) in ("cell", "tree"):
+                opened(tree.identify_row(event.y))
         tree.bind("<ButtonRelease-1>", clicked, add="+")
-        for key in ("<KeyRelease-Up>", "<KeyRelease-Down>", "<KeyRelease-Prior>",
-                    "<KeyRelease-Next>"):
-            tree.bind(key, keyed, add="+")
+        for key in ("Up", "Down", "Prior", "Next"):
+            tree.bind("<KeyRelease-%s>" % key, lambda _e: self.app.panel.nav["open"] and opened(tree.focus()), add="+")
+        if new_trail:
+            self.on_enter(table, opened)
+        else:
+            table.keyboard.open = opened
+
+    def on_enter(self, table, show):
+        """Enter opens the row's page. With that page on show already, the keyboard goes into it."""
+        def entered(iid):
+            panel = self.app.panel
+            before = panel.showing()
+            show(iid)
+            if before and panel.showing() == before:
+                panel.enter()
+        table.keyboard.open = entered
 
     def wowhead_link(self, page, value):
-        def go():
-            import webbrowser
-            webbrowser.open(page % value)
-        return go
+        return lambda: webbrowser.open(page % value)
+
+    def item_menu(self, item):
+        return [("Item details", partial(self.app.panel.open_item, item)),
+                ("Open on Wowhead", self.wowhead_link(weblinks.WOWHEAD_ITEM_PAGE, item))]
+
+    def quest_menu(self, quest):
+        return [("Quest details", partial(self.app.panel.open_quest, quest)),
+                ("Open on Wowhead", self.wowhead_link(weblinks.WOWHEAD_QUEST_PAGE, quest))]
 
     def show_empty(self, widget, key):
         """Lay a note over widget (key into EMPTY), or take it away (None)."""

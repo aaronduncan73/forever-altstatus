@@ -13,6 +13,13 @@ from strategyui import BossCard, RunNotes, StrategyPage, note_writer
 URL = "https://example.org/plan_(raid)?a=1&b=two_words#phase-2"
 
 
+def address(text):
+    """What the first words of this text open."""
+    with patch("webbrowser.open") as opened:
+        text.links.follow(next(t for t in text.tag_names("1.0") if t in text.links.actions))
+    return opened.call_args.args[0]
+
+
 class MarkupTests(unittest.TestCase):
     def test_plain_text_is_unchanged(self):
         text = "  Meet Ada at 7.5%.\n\nBram_1_2  2 * 3  # no heading\n"
@@ -240,15 +247,14 @@ class ReaderTests(unittest.TestCase):
         for tag in ("note_underline", "note_bullet", "note_small", "note_italic"):
             self.assertIn(tag, tags)
         self.assertTrue(text.tag_cget("note_bullet", "lmargin2"))
-        self.assertEqual(text.notes.address(index), URL)
         with patch("webbrowser.open") as opened:
-            for _ in range(3):
-                page.cycle(1)
-            page.follow(Mock(keysym="Return"))
+            page.links.arrive()
+            page.links.press()
             opened.assert_called_once_with(URL)
             self.assertEqual(page.mode, "read")
-            page.cycle(-1)
-            page.follow(Mock(keysym="Return"))
+            for _ in range(2):
+                page.links.move(Mock(keysym="Right"))
+            page.links.press()
             self.pick.assert_called_once_with("Second")
         self.changed.assert_not_called()
 
@@ -262,7 +268,7 @@ class ReaderTests(unittest.TestCase):
         page.load(("Hall", "Team"), {"general": "Ready", "trash": "Go"}, False, "")
         self.settle()
         self.assertFalse(page.jump.winfo_ismapped())
-        self.assertFalse(page.reader.notes.urls)
+        self.assertEqual(len(page.links.actions), 2)            # the bosses
         self.assertFalse(page.reader.tag_ranges("note_web"))
 
     def test_toolbar_shortcuts_undo_and_immediate_save(self):
@@ -324,7 +330,7 @@ class ReaderTests(unittest.TestCase):
         form = card.canvas.winfo_children()[0]
         role = next(w for w in form.winfo_children() if isinstance(w, tk.Text))
         self.assertTrue(role.tag_ranges("note_bold"))
-        self.assertEqual(role.notes.address("1.0"), URL)
+        self.assertEqual(address(role), URL)
         self.assertEqual(role.get("1.0", "end-1c"), "Plan")
 
     def test_summary_writer_keeps_heading_and_url_tags_separate_from_credit(self):
@@ -333,5 +339,5 @@ class ReaderTests(unittest.TestCase):
         note_writer(text).insert(f"[**Go**]({URL})", head=True)
         self.assertIn("head", text.tag_names("1.0"))
         self.assertIn("note_bold", text.tag_names("1.0"))
-        self.assertEqual(text.notes.address("1.0"), URL)
+        self.assertEqual(address(text), URL)
         self.assertNotIn("link", text.tag_names("1.0"))

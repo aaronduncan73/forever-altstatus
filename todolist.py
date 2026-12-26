@@ -5,9 +5,9 @@ import tkinter as tk
 from tkinter import ttk
 
 from accounts import display
-from alerts import AlertLinks
 from forever_altstatus import todo
 from forever_altstatus.professions.training import NEXT_RANK
+from forever_ui import textlinks
 from lockboxes import LockedBoxes
 from pricewatch import PriceWatch
 from questfinds import QuestFinds
@@ -64,7 +64,7 @@ class TodoList:
         self.advice.tag_configure("who", font=theme.font(0, True), underline=True)
         self.advice.tag_configure("dim", foreground=theme.DIM)
         self.advice.pack(side="left", fill="x", expand=True)
-        self.links = AlertLinks(self.advice)
+        self.links = textlinks.of(self.advice)
         self.table = self.app.layout.Table("To do", ("Character", "To do", "Where"), (110, 330, 420), set(),
                                            parent=self.frame, stretch=("To do", "Where"))
         self.table.identity = "Character", "Task"
@@ -75,7 +75,6 @@ class TodoList:
             self.table.tree.tag_configure(style, foreground=colour)
         self.table.context_menu(self.menu)
         self.table.tree.bind("<ButtonRelease-1>", self.clicked, add="+")
-        self.table.tree.bind("<Return>", lambda _e: self.open(self.table.tree.focus()), add="+")
         self.frame.pack(side="top", fill="both", expand=True)
         self.app.who.followers.append(self.follow)
 
@@ -246,7 +245,7 @@ class TodoList:
         text = self.advice
         text.configure(state="normal")
         text.delete("1.0", "end")
-        self.links.reset()
+        self.links.clear()
         best = todo.suggestion(self.tasks)
         if best:
             who, reasons = best

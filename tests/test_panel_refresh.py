@@ -8,6 +8,7 @@ import accounts
 import ownfiles
 import charread
 import panelpages
+import theme
 from tests.window_fixture import opened
 from tools.smoke_package import sample
 
@@ -43,6 +44,35 @@ class PanelRefreshTests(unittest.TestCase):
             self.assertIn("new", self.text(window))
             self.assertAlmostEqual(window.details.drawer_text.yview()[0], place, delta=.02)
             self.assertEqual([key for key, *_ in app.panel.nav["stack"]], [("item", 2589)])
+
+    def test_the_page_behind_it_keeps_its_place_too(self):
+        with opened(self, self.sv) as window:
+            app, text = window.app, window.details.drawer_text
+            with patch.object(window.details, "item_research", lambda _id: [("line\n" * 300, "")]):
+                app.panel.open_item(2589)
+                app.root.update()
+                text.yview("150.0")
+                app.root.update()
+                app.panel.open_item(2996)
+                app.root.update()
+                text.yview("20.0")
+                window.apply(self.read())
+                app.panel.drawer_back()
+                app.root.update()
+            self.assertEqual((app.panel.showing(), text.index("@0,0")), (("item", 2589), "150.0"))
+
+    def test_a_picture_that_arrives_draws_the_page_again(self):
+        with opened(self, self.sv) as window:
+            app, later = window.app, []
+            app.panel.open_item(2996)
+            app.internet.auto_var.set(True)
+            with patch.object(app.downloads, "fetch_busy", lambda: False), \
+                    patch.object(app.downloads, "run_fetch"), patch.object(app.callbacks, "after", lambda _ms, act: later.append(act)):
+                app.panel.open_item(2589)
+            window.details.big_photos[2589] = theme.map_picture(app.root)
+            later[0]()
+            self.assertEqual([page.key for page in app.panel.nav["stack"]], [("item", 2996), ("item", 2589)])
+            self.assertTrue(window.details.drawer_text.window_names())
 
     def test_an_earlier_check_says_it_is_old_once(self):
         with opened(self, self.sv) as window:

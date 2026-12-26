@@ -246,16 +246,8 @@ class GearResults:
             return text + (" in %s" % s["zone"] if with_zone and s.get("zone") else "")
         return self.source_text(s)
 
-    def open_place(self, _event=None):
-        """The place's details in the details panel, with
-        every upgrade and quest listed."""
-        p = self.place_rows.get(self.places_tab.tree.focus())
-        who = self.picked_character()
-        if not p or not who:
-            return
-        self.show_place_details(p, who)
-
     def show_place_details(self, p, who):
+        """The place in the details panel, with every upgrade and quest listed."""
         text = self.app.panel.detail_window(("place", who, p["label"]), p["label"],
                              lambda: self.show_place_details(p, who),
                              after=panelpages.check_again("Find upgrades"))
@@ -294,7 +286,7 @@ class GearResults:
         p, who = self.place_rows.get(iid), self.picked_character()
         if not p or not who:
             return []
-        return [("Details", self.open_place)] + [
+        return [("Details", partial(self.show_place_details, p, who))] + [
             ("Open " + part[0], partial(self.app.panel.open_link, part[2])) for part in self.place_name(p, who) if len(part) > 2]
 
     def source_menu(self, iid):

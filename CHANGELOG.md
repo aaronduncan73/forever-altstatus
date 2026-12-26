@@ -81,6 +81,17 @@ Easier every day:
 - The to-do list can show **Only** the character you picked. It follows the picker, and mail that somebody else is about to
   lose still shows. A click on the name in **Log in on** shows what that character has to do.
 - Full rested XP is one line in the to-do list instead of one for every character. Click it for who and where they are.
+- Every list works from the keyboard. Enter opens the row, Shift+F10 or the menu key opens its menu, and Page Up, Page Down,
+  Home and End move through it. A blue ring shows which list you are in. Before, Enter did nothing on most of them.
+- **F6** goes into the details panel and back. The arrow keys go from link to link, and Enter follows the marked one. What
+  next? can have more than a hundred, and none could be reached before.
+- **Back** returns to the line you left on a long page, such as What next?, instead of its top. It works again after you
+  choose another character on a continent's map.
+- An item's page shows its picture as soon as that has been downloaded, without being opened again.
+- Down goes from a **Find** box to the first row it found, and from **Search** to its results.
+- Double-click a zone on **Zones**, or press Enter, for its map. The lists on **Dungeons** have a right-click menu too.
+- The last row of a list is no longer cut off when you get to it with the arrow keys.
+- Enter opens and closes the groups on **Legacy** again.
 - A choice between several, such as the text size, has a clear mark. The ones that were off looked as if they were on, and
   **Settings** didn't mark the kind of map you had chosen at all.
 

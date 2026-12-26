@@ -47,6 +47,7 @@ class ItemsTab:
         self.item_rows = {}
         nav.on_click(self.items_tab, lambda iid: self.item_rows.get(iid) and self.app.panel.open_item(self.item_rows[iid]))
         self.items_tab.context_menu(self.items_menu)
+        self.box.leads_to(self.items_tab.keyboard)
         self.wowhead_link = nav.wowhead_link
         nav.empty(lambda show: show(self.items_tab.body, None if self.app.items else "items"))
 

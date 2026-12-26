@@ -13,7 +13,6 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from tkinter import ttk
-import weblinks
 
 import gearplan
 from maprules import MapRules
@@ -35,9 +34,10 @@ class ZonesTab(ZoneMaps, MapRules):
 
     def bind_navigation(self, nav):
         nav.on_click(self.zone_quests, lambda iid: self.quest_rows.get(iid) and self.app.panel.open_quest(self.quest_rows[iid]))
-        self.zone_quests.context_menu(self.quest_menu)
-        self.zone_tab.context_menu()
-        self.wowhead_link = nav.wowhead_link
+        self.zone_quests.context_menu(lambda iid: nav.quest_menu(self.quest_rows[iid]) if iid in self.quest_rows else [])
+        self.zone_tab.context_menu(lambda _iid: [("Zone map", self.open_selected_zone), ("Story and camps", self.open_story)])
+        nav.on_enter(self.zone_tab, lambda _iid: self.open_selected_zone())
+        self.zone_tab.tree.bind("<Double-1>", lambda e: self.zone_tab.tree.identify_row(e.y) and self.open_selected_zone(), add="+")
         nav.visit(self.zone_frame, self.visit)
 
     def reveal_zone(self, name, who):
@@ -70,13 +70,6 @@ class ZonesTab(ZoneMaps, MapRules):
             self.person = who
         if self.zone_picked() != self.app.who.focus["zones"]:
             self.show_zones()
-
-    def quest_menu(self, iid):
-        qid = self.quest_rows.get(iid)
-        if not qid:
-            return []
-        return [("Quest details", lambda: self.app.panel.open_quest(qid)),
-                ("Open on Wowhead", self.wowhead_link(weblinks.WOWHEAD_QUEST_PAGE, qid))]
 
     def build(self):
         self._build_filters()
@@ -217,8 +210,6 @@ class ZonesTab(ZoneMaps, MapRules):
         self.zone_tab.tree.bind("<<TreeviewSelect>>", self.show_zone_quests)
 
     def _build_events(self):
-        self.zone_quests.tree.bind("<Double-1>", self.zone_quest_open)
-        self.zone_quests.tree.bind("<Return>", self.zone_quest_open)
         for above in range(9):
             self.above_menu.add_radiobutton(label=("Their own level" if not above else "%s above" % (
                 plural(above, "level"))), variable=self.above_var, value=above, command=self.show_zones)
@@ -605,11 +596,6 @@ class ZonesTab(ZoneMaps, MapRules):
         if self.app.gear_tab.find_upgrades(who, download=download):
             self.checking = True
             self.zone_note.configure(text="Checking quest rewards for %s..." % who)
-
-    def zone_quest_open(self, _event=None):
-        qid = self.quest_rows.get(self.zone_quests.tree.focus())
-        if qid:
-            self.app.panel.open_quest(qid)
 
     def unpick(self):
         """They may not be shown any more. The tab picks again when it is drawn."""

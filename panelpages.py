@@ -16,11 +16,11 @@ BEFORE = "From before the last refresh."
 
 
 def redraw(panel, page):
-    """Open it once more, keeping its place in Back and how far it is scrolled."""
+    """Open it once more, keeping its place in Back, how far it is scrolled and the link the keyboard is on."""
     if panel.editing_form():
         return
     nav, text = panel.nav, panel.drawer_text
-    stack, visit, top = nav["stack"], nav.get("visit"), text.yview()[0]
+    stack, visit, top, link = nav["stack"], nav.get("visit"), text.yview()[0], panel.links.at
     stack.pop()
     try:
         page.reopen()
@@ -30,6 +30,7 @@ def redraw(panel, page):
         stack.append(page)
         outdated(panel, "open it again")
     elif stack and stack[-1][0] == page.key:
+        panel.links.at = link
         text.update_idletasks()
         text.yview_moveto(top)
 
@@ -79,6 +80,7 @@ class Page(NamedTuple):
     who: str | None = None
     after: Callable = redraw_or_close
     follow: Callable | None = None
+    place: tuple = ("1.0", 0)       # the line at the top and the link the keyboard was on, when the reader left it
 
 
 def refresh(panel):

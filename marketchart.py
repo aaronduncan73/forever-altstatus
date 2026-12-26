@@ -2,6 +2,7 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 from functools import partial
+import webbrowser
 
 import altdata
 from forever_altstatus.professions.recipes import colour_at
@@ -17,6 +18,7 @@ if TYPE_CHECKING:
     from tkinter import ttk
     import tkinter as tk
     from appcore import App
+    from forever_ui.textlinks import TextLinks
     from typing import Any
 
 
@@ -29,6 +31,7 @@ class MarketChart:
     traders: Callable
     chart: tk.Canvas
     chart_who: tk.Text
+    chart_links: TextLinks
     chart_note: ttk.Label
     chart_title: ttk.Label
     market_tab: Any
@@ -49,19 +52,16 @@ class MarketChart:
     change_text: Callable
     vendor_where: Callable
 
+    def open_forever_gg(self):
+        if self.chart_state["item"]:
+            webbrowser.open(weblinks.FOREVER_GG_ITEM % self.chart_state["item"])
+
     def show_chart(self, item_id, craft=None):
         self.chart_state.update(item=item_id, craft=craft)
         self.draw_chart()
 
-    def draw_chart(self, *_):
-        self.chart.delete("all")
-        item_id, craft = self.chart_state["item"], self.chart_state["craft"]
-        record = self.table.get(item_id) if item_id else None
-        if not record:
-            self.chart_title.configure(text="Price history")
-            self.chart_note.configure(text="Click a row for its price history.")
-            return
-        days = record.get("days") or []
+    def _chart_words(self, item_id, record, craft):
+        """Around the chart: what the item sells for, who can make it, and from what."""
         pays = self.sell_prices().get(item_id)
         self.chart_title.configure(text="%s  -  usually %s, %s when last seen%s" % (
             self.any_name(item_id), theme.money(market_prices.usual_price(record)),
@@ -71,11 +71,12 @@ class MarketChart:
             if pays else ""))
         self.chart_who.configure(state="normal")
         self.chart_who.delete("1.0", "end")
+        self.chart_links.clear()
         self._price_summary(craft)
 
         # Linking is free under wow-forever.gg's licence (automatic lookups
         # would need their written permission), so the page opens in the browser.
-        self.chart_who.insert("end", "Look it up on wow-forever.gg", "link")
+        self.chart_links.insert("Look it up on wow-forever.gg", "link", self.open_forever_gg)
         self.chart_who.pack(side="top", fill="x", before=self.chart_note)
         self.chart_who.configure(state="disabled")
         if craft:
@@ -87,7 +88,18 @@ class MarketChart:
                     ", %s each" % altdata.price_text(each) if each is not None else ""))
             self.chart_note.configure(text="Reagents: " + ("; ".join(bits) or "none known"))
         else:
-            self.chart_note.configure(text="%d days of scans" % len(days))
+            self.chart_note.configure(text="%d days of scans" % len(record.get("days") or ()))
+
+    def draw_chart(self, *_):
+        self.chart.delete("all")
+        item_id, craft = self.chart_state["item"], self.chart_state["craft"]
+        record = self.table.get(item_id) if item_id else None
+        if not record:
+            self.chart_title.configure(text="Price history")
+            self.chart_note.configure(text="Click a row for its price history.")
+            return
+        days = record.get("days") or []
+        self._chart_words(item_id, record, craft)
         width, height = self.chart.winfo_width(), self.chart.winfo_height()
         if len(days) < 1 or width < 50 or height < 50:
             return
@@ -370,10 +382,9 @@ class MarketChart:
             self.chart_who.insert("end", label, "label")
             for n, (who, colour) in enumerate(self.by_colour(people)):
                 self.chart_who.insert("end", ", " if n else "")
-                tags = ("c%d" % colour,) if colour in self.COLOUR_WORD else ()
-                if people is craft["makers"]:
-                    tags += (self._maker_link(who, craft),)
-                self.chart_who.insert("end", who, tags)
+                recipes = partial(self.app.item_links.profession, who, craft["profession"], craft["item"])
+                self.chart_links.insert(who, "c%d" % colour if colour in self.COLOUR_WORD else "",
+                                        recipes if people is craft["makers"] else None)
             self.chart_who.insert("end", "    ")
         if not craft["makers"]:
             self.chart_who.insert("end", "How to learn ", "label")
@@ -411,16 +422,6 @@ class MarketChart:
         if times is None:
             return ""
         return ", paid back after %s" % plural(times, "craft")
-
-    def _maker_link(self, who, craft):
-        """A tag that opens this character's recipes at the craft."""
-        text, tag = self.chart_who, "maker:" + who
-        text.tag_configure(tag, underline=True)
-        text.tag_bind(tag, "<Button-1>", lambda _e: self.app.item_links.profession(
-            who, craft["profession"], craft["item"]))
-        text.tag_bind(tag, "<Enter>", lambda _e: text.configure(cursor="hand2"))
-        text.tag_bind(tag, "<Leave>", lambda _e: text.configure(cursor=""))
-        return tag
 
     @staticmethod
     def doubt_text(record):

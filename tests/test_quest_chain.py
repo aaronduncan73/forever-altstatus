@@ -87,7 +87,7 @@ class DrawerLinks(unittest.TestCase):
         self.text = tk.Text(self.root, width=55, height=18)
         self.text.pack()
         self.open_quest = Mock()
-        self.item_tip = Mock()
+        self.item_tip = Mock(return_value=(["Reward"], "white"))
         self.links = details.RichLinks(self.text, self.open_link, Mock(), self.item_tip)
         self.errors = []
         self.root.report_callback_exception = lambda _, err, tb: self.errors.append(err)
@@ -131,11 +131,11 @@ class DrawerLinks(unittest.TestCase):
                 self.open_quest.assert_called_with(qid)
             self.assertEqual(self.open_quest.call_count, len(ids))
             self.item_tip.assert_not_called()
-            self.assertEqual(len(self.links.bound), len(ids))
+            self.assertEqual(len(self.links.links.actions), len(ids))
 
     def test_reused_reward_link_shows_the_current_item(self):
         for item in (5815, 17046):
             self.links.fill([("Reward", "", ("item", item)), ("\nOther", "")])
             self.point("2.1", click=False)
             self.point("1.1", click=False)
-            self.assertEqual(self.item_tip.call_args.args[1], item)
+            self.item_tip.assert_called_with(item)

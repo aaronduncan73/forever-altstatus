@@ -72,6 +72,11 @@ class Screens(unittest.TestCase):
             pickers[0].set("Cora")
             pickers[0].event_generate("<<ComboboxSelected>>")
             self.wait(lambda: "(Cora + 3)" in self.panel(), "another character")
+            self.ui.details.drawer_back()                        # the world map is Cora's now too
+            self.picture("World map")
+            self.assertEqual(self.ui.details.showing(), ("world", None, "Cora"))
+            zones.open_world(0, "Cora")
+            self.wait(lambda: "(Cora + 3)" in self.panel(), "her continent again")
             pickers = [w for w in mapped(self.ui.details.drawer_text) if isinstance(w, ttk.Combobox)]
             pickers[1].set("Terrain")
             pickers[1].event_generate("<<ComboboxSelected>>")

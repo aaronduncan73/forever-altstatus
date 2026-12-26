@@ -50,7 +50,6 @@ class QuestVisit(unittest.TestCase):
                                    who=SimpleNamespace(char_key=lambda who: who))
         panel = self.panel = DetailsPanel(self.app, notebook)
         panel._build_drawer()
-        panel.atlas_links = {}
         self.addCleanup(panel.close_drawer)
         self.app.panel = panel
         self.setup_records()

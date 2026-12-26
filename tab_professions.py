@@ -43,6 +43,8 @@ class ProfessionsTab:
         nav.on_click(self.learn.table, self.learn.open)
         self.learn.table.context_menu()
         self.prof_tab.context_menu()
+        self.prof_tab.keyboard.open = self.pick_cell
+        self.find.box.leads_to(self.recipe_tab.keyboard, self.learn.table.keyboard)
         self.recipe_tab.context_menu(lambda iid: self.preferred.menu(*self.recipe_rows[iid]))
         nav.visit(self.prof_frame, lambda who: who and self.follow_profession(who))
         nav.empty(lambda show: show(self.prof_tab.body, None if self.app.prof_rows else "professions"))
@@ -573,9 +575,11 @@ class ProfessionsTab:
             return
         iid = tree.identify_row(event.y)
         index = int(tree.identify_column(event.x).lstrip("#") or 0) - 1
-        if not iid or index < 0:
-            return
-        who = tree.item(iid, "values")[0]
+        if iid and index >= 0:
+            self.pick_cell(iid, index)
+
+    def pick_cell(self, iid, index=0):
+        who = self.prof_tab.tree.item(iid, "values")[0]
         if index == 0:
             # The name itself: their first profession with recipes recorded.
             known = self.app.recipes.get(who, {})

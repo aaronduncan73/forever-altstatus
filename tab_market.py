@@ -9,6 +9,7 @@ import os
 import theme
 from forever_altstatus.market import profit as economics
 from forever_altstatus.wording import plural
+from forever_ui import textlinks
 import tkinter as tk
 from collections import defaultdict
 from functools import partial
@@ -37,6 +38,7 @@ class MarketTab(MarketChart):
             *self.market_rows[iid]))
 
         self.market_tab.context_menu(self.market_menu)
+        self.market_find.leads_to(self.market_tab.keyboard)
         self.wowhead_link = nav.wowhead_link
         nav.empty(lambda show: show(self.market_tab.body, None if self.app.auctions.table() else "market"))
         nav.visit(self.market_frame, self.follow)
@@ -253,10 +255,7 @@ class MarketTab(MarketChart):
             self.chart_who.tag_configure("c%d" % value, foreground=colour)
         self.chart_who.tag_configure("label", foreground=theme.DIM)
         self.chart_who.tag_configure("link", foreground=theme.LINK, underline=True)
-
-        self.chart_who.tag_bind("link", "<Button-1>", self.open_forever_gg)
-        self.chart_who.tag_bind("link", "<Enter>", lambda e: self.chart_who.configure(cursor="hand2"))
-        self.chart_who.tag_bind("link", "<Leave>", lambda e: self.chart_who.configure(cursor="arrow"))
+        self.chart_links = textlinks.of(self.chart_who)
         self.chart_note = ttk.Label(chart_box, anchor="w", padding=(4, 0, 4, 4),
                                style="Small.TLabel", justify="left")
         self.chart_note.pack(side="top", fill="x")
@@ -339,11 +338,6 @@ class MarketTab(MarketChart):
         if name.startswith("item "):
             name = ((self.app.gear_tab.art["cache"] or {}).get(str(item_id)) or {}).get("name") or name
         return name
-
-    def open_forever_gg(self, _event=None):
-        import webbrowser
-        if self.chart_state["item"]:
-            webbrowser.open(weblinks.FOREVER_GG_ITEM % self.chart_state["item"])
 
     def market_name(self, item_id):
         known = self.app.item_names, self.app.items

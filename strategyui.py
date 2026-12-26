@@ -1,4 +1,5 @@
 """Inline strategy controls shared by Dungeons and Raids."""
+from functools import partial
 import tkinter as tk
 from tkinter import ttk
 from urllib.parse import urlsplit
@@ -11,6 +12,7 @@ import journal
 import notemarkup
 import strategies
 import theme
+from forever_ui import textlinks
 from forever_ui.boss_card import BossCard
 from forever_ui.notetext import formatting_hint, note_writer, toolbar
 
@@ -180,13 +182,7 @@ class RunNotes(ttk.Frame):
         text.tag_configure("heading", foreground=theme.GOLD, font=theme.font(1, True), spacing3=3)
         text.tag_configure("dim", foreground=theme.DIM, font=theme.font(-1))
         text.tag_configure("link", foreground=theme.LINK, underline=True)
-        text.tag_configure("picked", background=theme.SELECT)
-        text.tag_bind("link", "<Enter>", lambda _: text.configure(cursor="hand2"))
-        text.tag_bind("link", "<Leave>", lambda _: text.configure(cursor="arrow"))
-        text.tag_bind("link", "<Button-1>", self.follow)
-        text.bind("<Return>", self.follow)
-        text.bind("<Tab>", lambda e: self.cycle(1))
-        text.bind("<Shift-Tab>", lambda e: self.cycle(-1))
+        self.links = textlinks.of(text)
         text.bind("<Configure>", self.schedule)
 
     def render(self):
@@ -205,6 +201,7 @@ class RunNotes(ttk.Frame):
             self.snapshot = snapshot
             text.configure(state="normal")
             text.delete("1.0", "end")
+            self.links.clear()
             writer = note_writer(text)
             for title, value in (("The way through", general), ("Trash", trash)):
                 if title == "Trash":
@@ -218,14 +215,11 @@ class RunNotes(ttk.Frame):
                     text.insert("end", "No notes yet.\n", "dim")
             text.mark_set("notes_end", "end-1c")
             text.mark_gravity("notes_end", "left")
-            self.links = {}
             if order:
                 text.insert("end", "\nBosses in route order\n", "heading")
                 for index, boss in enumerate(order, 1):
-                    tag = f"boss{index}"
-                    self.links[tag] = boss
                     # Wrap between links, keeping the number with its boss.
-                    text.insert("end", f"{index}  {boss}".replace(" ", "\u00a0"), ("link", tag))
+                    self.links.insert(f"{index}  {boss}".replace(" ", "\u00a0"), "link", partial(self.show_boss, boss))
                     text.insert("end", "     ")
                 text.insert("end", "\n")
             if self.credit:
@@ -244,44 +238,10 @@ class RunNotes(ttk.Frame):
         self.reader.focus_set()
         return "break"
 
-    def cycle(self, step):
-        text = self.reader
-        selected = text.tag_ranges("picked")
-        # Keep the numbered boss shortcuts first, then visit web links.
-        if self.snapshot is None:
-            return "break"
-        targets = [*self.links, *text.notes.urls]
-        current = text.tag_names(selected[0]) if selected else ()
-        index = next((i for i, tag in enumerate(targets) if tag in current),
-                     -1 if step > 0 else len(targets)) + step
-        text.tag_remove("picked", "1.0", "end")
-        if 0 <= index < len(targets):
-            start, end = text.tag_ranges(targets[index])
-            text.tag_add("picked", start, end)
-            text.see(start)
-        else:
-            (text.tk_focusNext() if step > 0 else text.tk_focusPrev()).focus_set()
-        return "break"
-
-    def follow(self, event):
-        text = self.reader
-        if event.keysym == "Return":
-            selected = text.tag_ranges("picked")
-            if not selected:
-                return "break"
-            index = selected[0]
-            url = text.notes.address(index)
-            if url:
-                webbrowser.open(url)
-                return "break"
-        else:
-            index = f"@{event.x},{event.y}"
-        for tag in text.tag_names(index):
-            if tag in self.links:
-                self.switch("map")
-                self.pick(self.links[tag])
-                break
-        return "break"
+    def show_boss(self, boss):
+        """Its card, beside the map."""
+        self.switch("map")
+        self.pick(boss)
 
     def start_editor(self):
         if not self.editor:

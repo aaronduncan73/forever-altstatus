@@ -33,7 +33,7 @@ COLUMNS = {
     "Levels": "The levels it is meant for.",
     "Upgrades": "How many slots something there would improve.",
     "Total gain": "The best upgrade for each slot there, added up.",
-    "Zone": "Where the quests are. Click to list them below.",
+    "Zone": "Where the quests are. Click to list them below, or double-click for the zone's map.",
     "Quest levels": "The lowest and highest level of the quests still to do there.",
     "Quests": "How many quests the character can still do there, follow-ups included.",
     "Quest XP": "The XP those quests give at the character's level now.",

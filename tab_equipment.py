@@ -231,7 +231,7 @@ class EquipmentTab(GearComparison, GearResults):
 
     def _build_comparison(self):
         # ---- item details for an upgrade row: hover for a tooltip, double-click
-        # (or Enter) for the item's Wowhead page ---------------------------------
+        # for the item's Wowhead page ---------------------------------------------
         self.upgrade_details = {}                 # tree row -> (row, name, sources, replaces, pct)
         self.hover = {"row": None}
         self.STAT_NAMES = {"str": "Strength", "agi": "Agility", "sta": "Stamina",
@@ -259,7 +259,6 @@ class EquipmentTab(GearComparison, GearResults):
 
     def _build_weights(self):
         self._upgrade_table.tree.bind("<Double-1>", self.upgrade_open)
-        self._upgrade_table.tree.bind("<Return>", self.upgrade_open)
         self.compare_button.configure(command=self.compare_selected)
 
         # ---- stat weights: change how upgrades are scored, per class and role ---
@@ -276,8 +275,6 @@ class EquipmentTab(GearComparison, GearResults):
         self.places_tab.tree.bind("<Double-ButtonRelease-1>", lambda _: self.go_to_place(self.places_tab.tree.focus()))
 
     def _build_selection(self):
-        self.places_tab.tree.bind("<Return>", self.open_place)
-
         self.role_pick.bind("<<ComboboxSelected>>", self.on_role)
         self.role2_pick.bind("<<ComboboxSelected>>", self.on_role2)
         self.slot_pick.bind("<<ComboboxSelected>>", self.on_slot_or_levels)

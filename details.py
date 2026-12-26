@@ -4,6 +4,7 @@ import re
 
 import errlog
 import theme
+from forever_ui import textlinks
 
 
 NOT_COPIED = "not_copied"       # words that only make sense on screen
@@ -25,40 +26,13 @@ def plain_text(widget):
 
 
 class RichLinks:
-    """Bind each Text link slot once. Redrawing replaces only its destination."""
+    """Fill a text with (words, style[, link[, tag]]) parts."""
 
-    def __init__(self, widget, open_link, hide_tip, item_tip):
-        self.widget = widget
-        self.open_link, self.hide_tip, self.item_tip = open_link, hide_tip, item_tip
-        self.bound = set()
-        self.targets = {}
-        # Clicks go through the widget, not the tags: a tag binding only fires
-        # once Tk's "current" mark is on that tag, which can lag behind the
-        # pointer (or be unset before the first Enter) on Windows.
-        widget.bind("<Button-1>", self.click_at, add="+")
-
-    def enter(self, tag, event):
-        target = self.targets.get(tag)
-        if target:
-            self.widget.configure(cursor="hand2")
-            if target[0] == "item":
-                self.item_tip(event, target[1])
-
-    def leave(self, _event):
-        self.widget.configure(cursor="arrow")
-        self.hide_tip()
-
-    def click_at(self, event):
-        """Open the link under the click, if any."""
-        from tkinter import TclError
-        try:
-            here = self.widget.tag_names("@%d,%d" % (event.x, event.y))
-        except TclError:                      # the text is being replaced or has gone
-            return
-        target = next((self.targets[t] for t in here if t in self.targets), None)
-        if target:
-            self.hide_tip()
-            self.open_link(target)
+    def __init__(self, widget, open_link, tooltip, item_tip):
+        """`item_tip(ID)` gives the lines and the colour of an item's tooltip."""
+        self.widget, self.open_link, self.item_tip = widget, open_link, item_tip
+        self.links = textlinks.of(widget, tooltip)
+        self.targets = {}               # tag -> what the link is for
 
     def map_picture(self, text, tags):
         """Links that open a map carry the same picture as the map buttons."""
@@ -73,6 +47,7 @@ class RichLinks:
         widget = self.widget
         widget.configure(state="normal", cursor="arrow")
         widget.delete("1.0", "end")
+        self.links.clear()
         self.targets.clear()
         writer = None
         for part in parts:
@@ -84,13 +59,7 @@ class RichLinks:
                 continue
             tags = (style,) if style else ()
             if len(part) > 2 and part[2]:
-                tag = "L%d" % len(self.targets)
-                self.targets[tag] = part[2]
-                if tag not in self.bound:
-                    widget.tag_bind(tag, "<Enter>", partial(self.enter, tag))
-                    widget.tag_bind(tag, "<Leave>", self.leave)
-                    self.bound.add(tag)
-                tags += ("link", tag)
+                tags += ("link", self.link(part[2]))
             if len(part) > 3:
                 tags += (part[3],)
             if text.strip() == "Map" and "link" in tags:
@@ -105,6 +74,13 @@ class RichLinks:
                 widget.insert("end", text, tags)
         self.hang()
         widget.configure(state="disabled")
+
+    def link(self, target):
+        """-> the tag for words that lead there."""
+        tip = partial(self.item_tip, target[1]) if target[0] == "item" else None
+        tag = self.links.add(partial(self.open_link, target), tip)
+        self.targets[tag] = target
+        return tag
 
     def hang(self):
         """Wrapped lines go on below the words they belong to: the last tab stop the line uses, or the edge."""

@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from alerts import Actions, AlertLinks, Known, char_alerts, summary_alerts
+from alerts import Actions, Known, char_alerts, summary_alerts
 
 
 class Alerts(unittest.TestCase):
@@ -76,42 +76,3 @@ class Alerts(unittest.TestCase):
             part[2][1]()
             follow.assert_called_with("Ada", link, summary=True)
         self.assertIn(("rested XP is full (150%)", "warn"), parts)
-
-
-class StripBindings(unittest.TestCase):
-    def setUp(self):
-        self.text = Mock()
-        self.links = AlertLinks(self.text)
-
-    def test_separate_click_handlers_share_only_the_visual_style(self):
-        mail, bags = Mock(), Mock()
-        self.links.insert("Mail", "bad", mail)
-        self.links.insert("Bags", "warn", bags)
-        tags = [call.args[2] for call in self.text.insert.call_args_list]
-        self.assertNotEqual(tags[0][-1], tags[1][-1])
-        self.text.tag_configure.assert_called_with("action", underline=True)
-        clicks = {call.args[0]: call.args[2] for call in self.text.tag_bind.call_args_list
-                  if call.args[1] == "<Button-1>"}
-        clicks[tags[1][-1]](None)
-        bags.assert_called_once_with()
-        mail.assert_not_called()
-        clicks[tags[0][-1]](None)
-        mail.assert_called_once_with()
-
-    def test_same_position_after_refresh_uses_the_new_target(self):
-        previous, current = Mock(), Mock()
-        self.links.insert("Train", "warn", previous)
-        click = self.text.tag_bind.call_args.args[2]
-        self.text.tag_bind.reset_mock()
-        self.links.reset()
-        self.links.insert("Mail", "bad", current)
-        self.text.tag_bind.assert_not_called()
-        click(None)
-        current.assert_called_once_with()
-        previous.assert_not_called()
-
-    def test_plain_text_has_no_action_or_underline(self):
-        self.text.tag_bind.reset_mock()
-        self.links.insert("Information", "dim", None)
-        self.text.insert.assert_called_once_with("end", "Information", "dim")
-        self.text.tag_bind.assert_not_called()

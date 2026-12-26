@@ -5,7 +5,7 @@ import webbrowser
 
 import notemarkup
 import theme
-import widgets
+from forever_ui import textlinks
 
 
 class NoteWriter:
@@ -14,42 +14,17 @@ class NoteWriter:
     def __init__(self, text, size=1):
         self.text = text
         self.size = size
-        self.urls = {}
-        self.tip = widgets.Tooltip(text)
-        self.hovered = None
+        self.links = textlinks.of(text)
         self.fonts = set()
         text.tag_configure("note_heading", foreground=theme.GOLD)
         text.tag_configure("note_small", foreground=theme.DIM)
         text.tag_configure("note_underline", underline=True)
         text.tag_configure("note_bullet", lmargin2="14p")
         text.tag_configure("note_web", foreground=theme.LINK, underline=True)
-        text.tag_bind("note_web", "<Enter>", self.hover)
-        text.tag_bind("note_web", "<Motion>", self.hover)
-        text.tag_bind("note_web", "<Leave>", self.leave)
-        text.tag_bind("note_web", "<Button-1>", self.open)
-        text.bind("<Unmap>", self.leave, add="+")
 
-    def address(self, index):
-        return next((self.urls[t] for t in self.text.tag_names(index) if t in self.urls), None)
-
-    def hover(self, event):
-        url = self.address(f"@{event.x},{event.y}")
-        if url and url != self.hovered:
-            self.hovered = url
-            self.text.configure(cursor="hand2")
-            self.tip.show(event, textwrap.wrap(url, 68), theme.LINK)
-
-    def leave(self, _event=None):
-        self.hovered = None
-        self.tip.hide()
-        self.text.configure(cursor="arrow")
-
-    def open(self, event):
-        url = self.address(f"@{event.x},{event.y}")
-        if url:
-            self.leave()
-            webbrowser.open(url)
-        return "break"
+    def link(self, url):
+        """-> the tag for words that open this address. The mouse shows it in full."""
+        return self.links.add(lambda: webbrowser.open(url), lambda: (textwrap.wrap(url, 68), theme.LINK))
 
     def insert(self, value, head=False):
         self.runs(notemarkup.parse(value), head)
@@ -76,20 +51,16 @@ class NoteWriter:
                 tags.append(font)
             if url:
                 if url != previous:
-                    target = "note_url_%d" % len(self.urls)
-                    self.urls[target] = url
+                    target = self.link(url)
                 tags.extend(("note_web", target))
             previous = url
             self.text.insert("end", chunk, tuple(tags))
 
 
 def note_writer(text, size=1):
-    """Start a redraw, reusing the widget's bindings for all URLs."""
+    """The one that writes notes in this text. Whoever empties the text also clears its links."""
     if not hasattr(text, "notes"):
         text.notes = NoteWriter(text, size)
-    else:
-        text.notes.leave()
-        text.notes.urls.clear()
     return text.notes
 
 

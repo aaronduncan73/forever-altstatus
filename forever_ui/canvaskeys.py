@@ -2,6 +2,7 @@
 from types import SimpleNamespace
 
 import theme
+from listkeys import menu_keys
 
 RING = "keyboard-ring"
 STEP = {"Left": -1, "Right": 1}
@@ -41,10 +42,10 @@ class CanvasKeys:
         canvas.configure(takefocus=True)
         for key in ("Left", "Right", "Up", "Down"):
             canvas.bind("<%s>" % key, self.move)
+        canvas.bind("<Alt-Left>", lambda _e: None)      # Back, not the place before
         canvas.bind("<Return>", self.press)
         if menu:
-            windows = canvas.tk.call("tk", "windowingsystem") == "win32"
-            for key in ("<Shift-F10>", "<App>" if windows else "<Menu>"):
+            for key in menu_keys(canvas):
                 canvas.bind(key, self.press_menu)
         canvas.bind("<FocusIn>", self.enter, add="+")
         canvas.bind("<FocusOut>", self.blur, add="+")

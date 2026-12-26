@@ -357,9 +357,14 @@ too, and so does a right-click on the Characters tab. Dungeons, Raids and Reputa
 **Characters** menu decides who is listed. The program remembers who you picked when it closes; double-click a
 character on the Characters tab to jump to their equipment.
 
-Dungeon maps and the bag pictures work from the keyboard. Press Tab until a blue ring shows, then use the
-arrow keys to go from boss to boss or item to item, and Enter to open one. Shift+F10 or the menu key opens an
-item's menu.
+Everything works from the keyboard. Press Tab until a blue ring shows around a list, a dungeon map or the bag
+pictures. The arrow keys go from one row, boss or item to the next, Enter opens it, and Shift+F10 or the menu key
+opens its menu. In a list, Page Up, Page Down, Home and End work too. Down goes from a **Find** box to the first row it
+found, and from **Search** to what it found.
+
+**F6** goes into the details panel. There the arrow keys go from link to link, however many a page has, and Enter follows
+the marked one. Alt+Left goes back to the line and the link you left. F6 or Escape returns to the list you came from. On
+a row whose page is open already, Enter goes into it as well.
 
 The window opens where you left it, at the same size, on the same tab and with the dividers inside each tab
 where you left them (saved in `altstatus-settings.json`). If that spot is no longer on a screen, it opens
