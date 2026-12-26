@@ -178,6 +178,11 @@ class MarketTab(MarketChart):
         self.market_white_tick = ttk.Checkbutton(market_bar, text="Hide white items",
                                             variable=self.market_hide_white,
                                             command=self.toggle_hide_white)
+        for name, var, allowed in (("view", self.market_view, self.market_box.cget("values")),
+                                   ("profitable", self.market_profitable, (False, True)),
+                                   ("learn", self.market_learn, (False, True)),
+                                   ("unpriced", self.market_unpriced, (False, True))):
+            self.app.layout.remember_choice("market_" + name, var, allowed)
         self.market_unpriced_tick = ttk.Checkbutton(market_bar, text="Vendor items with no price yet",
                                                variable=self.market_unpriced,
                                                command=lambda: self.fill_market())
@@ -500,7 +505,7 @@ class MarketTab(MarketChart):
         columns, best = self._view_layout(view)
         self._market_columns(columns, view)
         needle = self.market_query.get().strip().lower()
-        self.market_tab.clear()
+        self.market_tab.clear(view)
         self.market_rows.clear()
         if view == "Crafting profit":
             self._craft_profits(set(self.app.who.visible()), needle)

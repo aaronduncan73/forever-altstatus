@@ -97,7 +97,7 @@ class Screens(unittest.TestCase):
         def check():
             for who in ("Ada", "Cora", "Bram"):
                 self.app.routes.open_next(who)
-                self.wait(lambda who=who: "What next for " + who in self.panel(), who)
+                self.wait(lambda who=who: "Time to play" in self.panel(), who)
             self.app.characters_tab.open_character("Ada")
             self.hand.settle()
             self.assertIn("Ada", self.panel())

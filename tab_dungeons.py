@@ -138,6 +138,7 @@ class DungeonTab:
         self.book.journal_tried = False
         self.dungeon_state.pop("named", None)
         self.book.journal = None
+        self.book.read_ahead_soon()
 
     def refill_dungeons(self):
         self.book.flush_notes()                       # your notes aren't game data: kept

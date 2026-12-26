@@ -109,9 +109,9 @@ class GearResults:
             tree.column(column, width=int(spare * part))
 
     def show_upgrades(self, who):
-        self._upgrade_table.clear()
+        self._upgrade_table.clear(who)
         self.upgrade_details.clear()
-        self.places_tab.clear()
+        self.places_tab.clear(who)
         self.place_rows.clear()
         self.app.panel.rich_text(self.place_text, [("Select a place under Where to go to see why it is worth "
                          "going: the upgrades there and, for quests, the quests that "
@@ -145,13 +145,11 @@ class GearResults:
 
         self._show_source_rows(places)
 
-        self._upgrade_table.descending["Gain"] = False
-        self._upgrade_table.sort("Gain")
+        self._upgrade_table.sort_unless_chosen("Gain", True)
         if target is not None:
             self.reveal_item(target)
             self.target = None
-        self.places_tab.descending["Total gain"] = False
-        self.places_tab.sort("Total gain")
+        self.places_tab.sort_unless_chosen("Total gain", True)
         self.layout_upgrade_columns(slot != "All slots")
         shown = ("the best 5 per slot" if slot == "All slots"
                  else "the top %d for %s" % (len(rows), slot))
@@ -195,15 +193,6 @@ class GearResults:
         text = "Quests already done are left out; quest prerequisites are not checked."
         count = len({r["item"] for r in self.planner.sale.get(key, ())})
         return text + (" %d for sale within %s: choose Auction house under Source." % (count, purse) if count else "")
-
-    def show_upgrades_again(self, who):
-        """New details came in: fill the list again and leave the reader where they were."""
-        table = self._upgrade_table
-        picked = {self.upgrade_details[iid][0]["item"] for iid in table.tree.selection() if iid in self.upgrade_details}
-        top = table.tree.yview()[0]
-        self.show_upgrades(who)
-        table.tree.selection_set([iid for iid, found in self.upgrade_details.items() if found[0]["item"] in picked])
-        table.tree.yview_moveto(top)
 
     def visible_upgrades(self, who, all_rows):
         target = self.target[1] if self.target and self.target[0] == who else None
@@ -819,7 +808,7 @@ class UpgradeSearch(GearSearch):
                 note = self.tab.upgrade_note
                 note.configure(text=str(note.cget("text")).replace(before, self.stamp))
         else:
-            self.display(result, again=bool(before))
+            self.display(result)
         if last and self.early is not None:
             self.tab.app.say(network.message("wowhead") if network.resting("wowhead") else "Item details are up to date.")
 
@@ -855,7 +844,7 @@ class UpgradeSearch(GearSearch):
         if second:
             planner.results[(self.who, self.role2, self.ahead)] = (second[0], second[1], self.stamp)
 
-    def display(self, result, again=False):
+    def display(self, result):
         rows = result[0]
         app, planner = self.tab.app, self.tab.planner
         self.tab.art["cache"] = wowhead.load_cache()
@@ -869,7 +858,7 @@ class UpgradeSearch(GearSearch):
         self.keep(result)
         app.dungeons_tab.advice.scored(self.who)
         if self.tab.picked_character() == self.who:
-            (self.tab.show_upgrades_again if again else self.tab.show_upgrades)(self.who)
+            self.tab.show_upgrades(self.who)
         if app.zones_tab.zone_picked() == self.who:
             app.zones_tab.show_zones(self.who)
         app.dungeons_tab.index.dungeon_hook(self.who)

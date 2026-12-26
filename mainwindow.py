@@ -277,6 +277,7 @@ class MainWindow:
         self.app.whats_new.first_time()
         self.describe_load("Read the saved files.")
         self.app.callbacks.after(500, self.app.downloads.fetch_missing_names)
+        self.app.dungeons_tab.book.read_ahead_soon()
         self.app.callbacks.after(4000, self.watch_files, name="watch")
         tabpark.install(self.app.root)       # hidden tabs out of the way: quick window drags
         if not self.app.settings.get("setup_shown"):

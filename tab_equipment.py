@@ -117,6 +117,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.slot_pick.pack(side="left", padx=(6, 0))
         ttk.Label(upgrade_bar2, text="Levels ahead:").pack(side="left", padx=(14, 0))
         self.ahead_var = tk.IntVar(value=5)
+        self.app.layout.remember_choice("levels_ahead", self.ahead_var, range(16))
         self.ahead_pick = ttk.Spinbox(upgrade_bar2, from_=0, to=15, width=4, textvariable=self.ahead_var)
         self.ahead_pick.pack(side="left", padx=(6, 0))
         ttk.Label(upgrade_bar2, text="Source:").pack(side="left", padx=(8, 0))
@@ -184,6 +185,7 @@ class EquipmentTab(GearComparison, GearResults):
         widgets.on_width(self._upgrade_table.tree, lambda _w: self.layout_upgrade_columns(
             self.slot_var.get() != "All slots"))
         self._upgrade_table.minimums(Req="60", Gain="+123.4")
+        self._upgrade_table.identity = "Slot", "Upgrade"
         self.places_tab = self.app.layout.Table("Where to go", ("Where to go", "Type", "Levels", "Upgrades",
                                            "Total gain"),
                            (160, 60, 75, 62, 70), {"Upgrades", "Total gain"},

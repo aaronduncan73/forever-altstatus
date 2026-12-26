@@ -43,6 +43,9 @@ class WindowLayout:
 
         self.sorts = {name: order for name, order in (window.get("sorts") or {}).items() if isinstance(order, dict)}
 
+        self.kept = {}                            # name -> the variable of a filter
+        self.choices = window.get("choices") if isinstance(window.get("choices"), dict) else {}
+
         # The tabs on the left; the details panel (items, quests, places) opens
         # on the right of the same window rather than in windows of its own.
         self.main_split = ttk.PanedWindow(app.root, orient="horizontal")
@@ -152,8 +155,25 @@ class WindowLayout:
         if size >= 100:
             self.shares[name] = [round(pane.sashpos(i) / size, 4) for i in range(len(pane.panes()) - 1)]
 
+    def remember_choice(self, name, variable, allowed=(True, False)):
+        """Open with a filter as it was left the last time."""
+        saved = self.choices.get(name)
+        if saved in allowed and type(saved) is type(allowed[0]):
+            variable.set(saved)
+        self.kept[name] = variable
+
+    def chosen_filters(self):
+        found = dict(self.choices)
+        for name, variable in self.kept.items():
+            try:
+                found[name] = variable.get()
+            except tk.TclError:                   # a number box that is empty just now
+                pass
+        return found
+
     def save_into(self, window):
-        """Write the dividers into the saved window settings."""
+        """Write the dividers, the lists' orders and the filters into the saved window settings."""
+        window["choices"] = self.chosen_filters()
         window["shares"] = self.sash_shares()
         window["sorts"] = self.sorts | {table.kept_as: table.chosen for table in self.all_tables if table.chosen}
         # Tabs not opened since the update still wait to be converted.

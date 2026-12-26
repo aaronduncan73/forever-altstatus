@@ -168,6 +168,9 @@ class Table:
         self.kept_as = title             # the name its order is saved under
         self.chosen = {}                 # the order the player asked for by clicking a heading: column -> descending
         self._hover = None
+        self.identity = None             # the columns that tell one row from another: the first unless told otherwise
+        self.about = None                # whose list it is, or which one, when it is not always the same
+        self.left = None                 # where the reader was when the rows were taken away: _place()
 
         # With a parent the table sits inside another tab (the recipe list
         # under Professions); without one it is a notebook tab of its own.
@@ -304,10 +307,45 @@ class Table:
         self.tree.bind("<Leave>", left, add="+")
         self.tree.bind("<ButtonPress>", left, add="+")
 
-    def clear(self):
+    def clear(self, about=None):
+        """Take every row away. The next sort() or resort() goes back to the row that was selected, if the
+        new rows are `about` the same thing."""
+        if self.tree.get_children(""):
+            self.left = self._place()
+        if about != self.about:
+            self.left, self.about = None, about
         self.tree.delete(*self.tree.get_children(""))
         self.keys.clear()
         self._hover = None
+
+    def _names(self):
+        """{what a row is known by after a refresh: its iid}. A second one just like it counts on from the first."""
+        seen, names = {}, {}
+        for iid in self.tree.get_children(""):
+            name = tuple(str(self.keys[iid].get(c)) for c in self.identity or self.columns[:1])
+            seen[name] = seen.get(name, 0) + 1
+            names[name, seen[name]] = iid
+        return names
+
+    def _place(self):
+        """(what is selected, the first row in view, the rows in all)."""
+        names, picked = self._names(), set(self.tree.selection())
+        return [name for name, iid in names.items() if iid in picked], round(self.tree.yview()[0] * len(names)), len(names)
+
+    def _return(self):
+        """Select what was selected, and scroll back if the list is as long as it was."""
+        if self.left is None:
+            return
+        (picked, top, count), self.left = self.left, None
+        names = self._names()
+        rows = [names[name] for name in picked if name in names]
+        if rows and not self.tree.selection():
+            self.tree.selection_set(rows)
+            self.tree.focus(rows[0])
+        if count == len(names):
+            self.tree.yview_moveto(top / max(1, count))
+        elif rows:
+            self.tree.see(rows[0])
 
     def add(self, values, sort_values, tags=()):
         tags = tuple(tags)
@@ -358,6 +396,7 @@ class Table:
             self.tree.heading(c, text=label + arrow)
         self._fit_heading(column, self.heading_labels.get(column, column) + " ▲")
         self.restripe()
+        self._return()
 
     @staticmethod
     def _heading_width(text):
@@ -448,6 +487,16 @@ class Table:
         """Put back the user's last column sort after the rows are refilled."""
         if self.last_sort:
             self.sort(self.last_sort, toggle=False)
+        else:
+            self._return()
+
+    def sort_unless_chosen(self, column, down):
+        """This order, unless the player asked for another by clicking a heading."""
+        for asked in self.chosen:
+            if asked in self.columns and asked not in self.hidden:
+                column, down = asked, self.chosen[asked]
+        self.descending[column] = down
+        self.sort(column, toggle=False)
 
     # ---- hover highlight ----------------------------------------------------
     def _set_hover(self, iid):

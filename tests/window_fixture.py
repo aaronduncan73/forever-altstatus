@@ -1,5 +1,6 @@
 """A real Tk controller in a caller-owned root. No mainloop interception."""
 from contextlib import contextmanager
+import time
 import gc
 import tkinter as tk
 from unittest.mock import patch
@@ -42,3 +43,13 @@ def _opened(test, folder):
             root.tk.call("after", "cancel", job)
         root = window = close = None
         gc.collect()        # here, not later on some worker thread, which Tcl doesn't allow
+
+
+def route_shown(ui, seconds=20):
+    """What next? reads and plans on another thread. Wait until its page is there."""
+    end = time.monotonic() + seconds
+    while any(words in ui.details.drawer_text.get("1.0", "end") for words in ("Working out the route", "Reading the quest data")):
+        if time.monotonic() > end:
+            raise AssertionError("the route never came")
+        ui.app.root.update()
+        time.sleep(.005)

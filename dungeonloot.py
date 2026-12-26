@@ -57,6 +57,7 @@ class DungeonLoot:
         self.tab.dj_pages.add(self.dj_boss_page, text="Loot")
         dj_boss_split = ttk.PanedWindow(self.dj_boss_page, orient="horizontal")
         dj_boss_split.pack(fill="both", expand=True)
+        self.dj_up.identity = "Item", "Character"
         self.dj_boss_tab = self.app.layout.Table("Bosses", ("#", "Boss", "Level"), (30, 190, 50), {"#", "Level"},
                             parent=dj_boss_split, stretch=("Boss",))
         self.dj_boss_tab.full_names(self.app.tooltip)
@@ -253,9 +254,9 @@ class DungeonLoot:
 
     def show_boss(self):
         self.tab.strategy.save_strategy()
-        self.dj_loot_tab.clear()
-        self.dj_loot_rows.clear()
         e, b = self.picked_boss()
+        self.dj_loot_tab.clear(b and (e["name"], b["name"]))
+        self.dj_loot_rows.clear()
         self.show_portrait(b)
         if not b:
             self.tab.strategy.boss_card.clear()
@@ -274,8 +275,7 @@ class DungeonLoot:
                                    "Upgrade for": gains[0][1] if gains else 0},
                                   tags=("gain",) if gains else ())
             self.dj_loot_rows[iid] = it["id"]
-        if self.dj_loot_tab.last_sort:
-            self.dj_loot_tab.resort()
+        self.dj_loot_tab.resort()
         self.name_unknown_loot(it["id"] for it in b["loot"])
         name, boss = e["name"], b["name"]
         entry = self.tab.book.note_entry(name)
@@ -532,8 +532,7 @@ class DungeonLoot:
                             {"Item": name.lower(), "Source": origin, "Character": who,
                              "Gain": -neg, "When": (late, when)})
             self.dj_up_rows[row] = (iid, who, e["name"], origin)
-        if self.dj_up.last_sort:
-            self.dj_up.resort()
+        self.dj_up.resort()
         parts.append(("\nUpgrades\n", "sub"))
         if fits is None:
             summary = "Checking gear…" if self.checking(e["name"]) else "Gear not scored yet."

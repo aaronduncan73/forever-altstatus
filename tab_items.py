@@ -70,6 +70,7 @@ class ItemsTab:
         self.items_tab = self.app.layout.Table("Items", ("Item", "Character", "Where", "Count", "Each", "Value",
                                     "Last seen", "Days left", "Frees"),
                           (270, 120, 70, 70, 110, 110, 118, 80, 60), {"Count", "Each", "Value", "Last seen", "Days left", "Frees"})
+        self.items_tab.identity = "Item", "Character", "Where"
         self.items_tab.full_names(self.app.tooltip)
         self.items_tab.tree.tag_configure("expiring", foreground=theme.BAD)
         self.app.help.add(self.items_tab.frame, None,
@@ -103,6 +104,10 @@ class ItemsTab:
                         command=lambda: self.fill_items()).pack(side="left", padx=(14, 0))
         self.spread_box = ttk.Checkbutton(search, text="Spread out", variable=self.spread_var, command=self.fill_items)
         self.spread_box.pack(side="left", padx=(14, 0))
+
+        for name, var, allowed in (("where", self.where_var, self.where_box.cget("values")),
+                                   ("group", self.group_var, (False, True)), ("spread", self.spread_var, (False, True))):
+            self.app.layout.remember_choice("items_" + name, var, allowed)
 
         price_footer = ttk.Frame(self.items_tab.frame)
         price_footer.pack(side="bottom", fill="x", before=self.items_tab.body)

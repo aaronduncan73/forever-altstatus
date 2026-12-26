@@ -468,7 +468,7 @@ class ProfessionsTab:
 
     def show_recipes(self):
         self.learn.arrange()
-        self.recipe_tab.clear()
+        self.recipe_tab.clear(tuple(self.picked_prof.values()))
         self.recipe_rows.clear()
         who, prof = self.picked_prof["who"], self.picked_prof["prof"]
         if not who or who not in self.app.who.visible():

@@ -1,7 +1,7 @@
 """Offline write faults, recovery and retention through the Tk refresh path."""
 import json
 from pathlib import Path
-from tests.window_fixture import opened
+from tests.window_fixture import opened, route_shown
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -203,10 +203,12 @@ class FreshRead(unittest.TestCase):
             with patch.object(gearplan, "Planner", return_value=planner), \
                     patch.object(gearplan, "ZoneXP", return_value=zx):
                 ui.routeui.open_next("Ada")
+                route_shown(ui)
                 self.assertIn("Level 20.", drawer.get("1.0", "end"))
                 fresh = accounts.load(ui.app.folders)
                 fresh["characters"][0]["level"] = 28
                 ui.apply(fresh)
+                route_shown(ui)
                 self.assertIn("Level 28.", drawer.get("1.0", "end"))
                 self.assertEqual(zx.plan_route.call_args.args[2], 28)
                 self.assertEqual(len(ui.details.nav["stack"]), 1)
@@ -240,6 +242,7 @@ class FreshRead(unittest.TestCase):
                     fresh["quest_logs"] = {"Ada": {111}}
                     ui.apply(fresh)
                     ui.routeui.open_next("Ada")
+                    route_shown(ui)
                     text = ui.details.drawer_text.get("1.0", "end")
                     self.assertIn("Report back", text)
                     self.assertIn("done, hand in", text)
@@ -256,6 +259,7 @@ class FreshRead(unittest.TestCase):
                 self.assertEqual(fresh["completed"], {"Ada": {111, 222}})
                 fresh["quest_logs"] = {"Ada": {111}}
                 ui.apply(fresh)
+                route_shown(ui)
                 text = ui.details.drawer_text.get("1.0", "end")
                 self.assertNotIn("Report back", text)
                 self.assertIn("No quests to plan", text)

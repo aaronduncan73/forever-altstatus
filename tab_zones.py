@@ -86,6 +86,7 @@ class ZonesTab(ZoneMaps, MapRules):
     def _build_filters(self):
         self.zone_target = None                       # (character, zone) a link asked for
         self.zone_state = {"obj": None, "cache": {}, "tried": set(), "pace": None}
+        self.readers = []                             # who waits for the quest data to be read
 
         # ---- Zones: where the quest XP is ---------------------------------------
         # Like the Zone Finder addon: each zone ranked by the XP of the quests a
@@ -105,6 +106,7 @@ class ZonesTab(ZoneMaps, MapRules):
             self.app.panel.nav["stack"].clear(), self.app.routes.open_next(self.zone_picked()) if self.zone_picked() else None))
         next_button.pack(side="left", padx=(0, 6))
         self.above_var = tk.IntVar(value=3)
+        self.app.layout.remember_choice("zones_above", self.above_var, range(9))
         self.easy_var = tk.BooleanVar(value=bool(self.app.settings.get("zones_easy")))
         self.easy_hidden = 0
         self.checking = False                         # looking for upgrades now
@@ -219,6 +221,7 @@ class ZonesTab(ZoneMaps, MapRules):
                 plural(above, "level"))), variable=self.above_var, value=above, command=self.show_zones)
 
         self.app.snapshot.on_reset(self.reset_zones)
+        self.app.snapshot.register_cache(self.readers)
         self.app.snapshot.register_cache(self.zone_state["cache"])
         self.app.snapshot.register_cache(self.zone_state["tried"])
         self.app.snapshot.register_cache(self.hearth_cache)
@@ -415,8 +418,8 @@ class ZonesTab(ZoneMaps, MapRules):
         """Empty the page for `who` before their zones are worked out."""
         self.hearth_note.configure(text="")
         self.hearth_map.pack_forget()
-        self.zone_tab.clear()
-        self.zone_quests.clear()
+        self.zone_tab.clear(who)
+        self.zone_quests.clear(who)
         self.zone_rows.clear()
 
     def show_zones(self, who=None):
@@ -494,10 +497,11 @@ class ZonesTab(ZoneMaps, MapRules):
                      "(%.1f minutes each on average)." % (
                          pace["count"], pace["secs"] / pace["count"] / 60.0))
         self.zone_note.configure(text=self.mark_route(who, row) + self.easy_words() + note)
-        first = self.zone_tab.tree.get_children("")
-        if first and not self.pick_target(who):
-            self.zone_tab.tree.selection_set(first[0])
-            self.zone_tab.tree.focus(first[0])
+        rows = self.zone_tab.tree.get_children("")
+        if rows and not self.pick_target(who):
+            if not self.zone_tab.tree.selection():    # the zone they had picked is gone, or none was
+                self.zone_tab.tree.selection_set(rows[0])
+                self.zone_tab.tree.focus(rows[0])
             self.show_zone_quests()
 
     def zones_shown(self, who, level, xp, ups):
@@ -522,9 +526,8 @@ class ZonesTab(ZoneMaps, MapRules):
 
     def settle_columns(self):
         """The most XP first. The quest list leaves out what no zone has, so its columns stay put from zone to zone."""
-        self.zone_tab.descending["Quest XP"] = False
-        self.zone_tab.sort("Quest XP")
         self.zone_tab.hide_empty("Hours", "XP/hr", "Upgrades", "Upgrade gain")
+        self.zone_tab.sort_unless_chosen("Quest XP", True)
         self.zone_quests.hide_columns(*(there for there, needs in (
             ("Time", "Hours"), ("XP/hr", "Hours"), ("Upgrade", "Upgrades")) if needs in self.zone_tab.hidden))
 
@@ -544,7 +547,7 @@ class ZonesTab(ZoneMaps, MapRules):
             zonestory.open_page(self.app, self.zone_picked(), row[0])
 
     def show_zone_quests(self, _event=None):
-        self.zone_quests.clear()
+        self.zone_quests.clear(self.zone_picked())
         self.quest_rows.clear()
         row = self.selected_zone_row()
         if row and self.zone_target and self.zone_tab.tree.selection() and row[0]["zone"] != self.zone_target[1]:
@@ -584,8 +587,16 @@ class ZonesTab(ZoneMaps, MapRules):
         for iid in self.zone_quests.tree.get_children(""):
             k = self.zone_quests.keys[iid]
             k["Upgrade"] = (k["Upgrade"], k["Level"], k["Quest"])
-        self.zone_quests.descending["Upgrade"] = True
-        self.zone_quests.sort("Upgrade")
+        self.zone_quests.sort_unless_chosen("Upgrade", False)
+
+    def data_read(self):
+        """Whether the quest data has been read since the last refresh."""
+        return self.app.gear_tab.planner.obj is not None and self.zone_state["obj"] is not None
+
+    def when_read(self, then):
+        """Call `then` once the quest data has been read, or could not be."""
+        self.readers.append(then)
+        self.load_zone_data(self.zone_picked())
 
     def load_zone_data(self, who):
         """Read the Questie and AtlasLoot data on a worker thread, then show."""
@@ -614,9 +625,13 @@ class ZonesTab(ZoneMaps, MapRules):
             self.zone_state["loading"] = False
             if err is not None:
                 self.zone_note.configure(text="Could not read the quest data: %s" % err)
-                return
-            if self.zone_picked():
+            elif self.zone_picked() and self.in_zones():
                 self.show_zones(self.zone_picked())
+            else:
+                self.zone_note.configure(text="")
+            waiting, self.readers[:] = self.readers[:], []
+            for then in waiting:
+                then()
 
         complete = self.app.snapshot.guard(done)
         background.start(self.app.callbacks, work, complete, partial(complete, (None, None)))

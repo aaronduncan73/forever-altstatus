@@ -1,5 +1,7 @@
 """Your notes and drawn routes, and the Dungeon Journal they belong to."""
+import background
 import errlog
+from functools import partial
 import journal
 import tkinter as tk
 import ownfiles
@@ -27,10 +29,26 @@ class DungeonNotes:
         self.saving = None          # the timer of a save that is due
         self.unsaved = False
 
-
     def loaded_journal(self):
         """The Dungeon Journal once it has been read, else None."""
         return self.journal
+
+    def read_ahead_soon(self):
+        self.app.callbacks.after(700, self.read_ahead, name="journal")
+
+    def read_ahead(self):
+        """Have the journal ready before a page needs it. It takes half a second."""
+        path = None if self.journal_tried else journal.find(self.app.sv_dir)
+        if path:
+            background.start(self.app.callbacks, partial(journal.Journal, path),
+                             self.app.snapshot.guard(lambda book: self.journal_tried or self.use(book)))
+
+    def use(self, book):
+        self.journal_tried = True
+        self.journal = book
+        book.pictures = ownfiles.HERE
+        book.chosen = _MapPicks(self.notes)
+        self.app.zones_tab.apply_map_prefer(book)
 
     def the_journal(self):
         """The Dungeon Journal addon's data, read on first use (None without it)."""
@@ -39,10 +57,7 @@ class DungeonNotes:
             path = journal.find(self.app.sv_dir)
             if path:
                 try:
-                    self.journal = journal.Journal(path)
-                    self.journal.pictures = ownfiles.HERE
-                    self.journal.chosen = _MapPicks(self.notes)
-                    self.app.zones_tab.apply_map_prefer(self.journal)
+                    self.use(journal.Journal(path))
                 except (OSError, ValueError, TypeError, LookupError, AttributeError, RecursionError):
                     errlog.note()
         return self.journal

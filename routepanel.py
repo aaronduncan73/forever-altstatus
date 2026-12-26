@@ -1,4 +1,5 @@
 """What next? and the levelling route in the details panel."""
+import background
 import whereabouts
 import instanceref
 import legacy
@@ -19,6 +20,7 @@ from errands import Errands
 import fastguide
 import questiedb
 from services import place_words
+from snapshot import worker_view
 from forever_altstatus.professions import training
 from forever_altstatus.quests import experience
 from forever_altstatus.quests.parts import part_name
@@ -307,13 +309,22 @@ class RoutePanel:
 
     def open_next(self, who):
         """A route of quest stops for `who`, for as long as they have."""
-        row = self.app.by_name.get(who)
-        plan = self.quest_planner()  # F5 invalidates the old planner, even outside Zones.
-        zx = self.app.zones_tab.quest_zone_xp()
         text = self.app.panel.detail_window(("next", who), "What next for %s" % who,
                              lambda: self.open_next(who), who=who, follow=self.open_next)
         if text is None:
             return
+        visit = self.app.panel.nav["visit"]
+        if who in self.app.by_name and not self.app.zones_tab.data_read():       # F5 forgets it, even outside Zones
+            self.app.panel.rich_text(text, [*invitation(self.app, who), ("Reading the quest data...", "dim")])
+            self.app.zones_tab.when_read(lambda: visit.active() and self._start_route(who, text, visit))
+        else:
+            self._start_route(who, text, visit)
+
+    def _start_route(self, who, text, visit):
+        """Work the route out on another thread: it takes a second or two."""
+        row = self.app.by_name.get(who)
+        plan = self.app.gear_tab.planner.obj
+        zx = self.app.zones_tab.quest_zone_xp()
         if not row or zx is None or plan is None:
             message = "What next? needs the quest data: open the Zones tab first."
             self.app.panel.rich_text(text, (invitation(self.app, who) if row else []) + [(message, "dim")])
@@ -324,15 +335,28 @@ class RoutePanel:
         for z in (ups or {}).values():
             for qid, gives in z["quests"].items():
                 rewards[qid] = max([g for _i, g, _s in gives] + [rewards.get(qid, 0)])
-        done = plan.completed.get(who, set())
+        evening = Evening(self, who, row)
+
+        def failed(error):
+            if visit.active():
+                self.app.panel.rich_text(text, [("What next for %s\n" % who, "head"),
+                                                ("Could not plan a route: %s\n" % error, "bad")])
+
+        def ready(found):
+            if visit.active():
+                self._label_quests(zx, row, found[2])
+                self._show_route(who, text, evening, *found)
+        self.app.panel.rich_text(text, [*invitation(self.app, who), ("Working out the route...", "dim")])
         try:
-            evening = Evening(self, who, row)
-            where, journeys_for_route, route = self._plan_next(zx, who, row, done, rewards, evening.sitting)
-        except Exception as err:
+            work = self._plan_next(zx, who, row, plan.completed.get(who, set()), rewards, evening.sitting)
+        except Exception as error:
             errlog.note()
-            self.app.panel.rich_text(text, [("What next for %s\n" % who, "head"),
-                             ("Could not plan a route: %s\n" % err, "bad")])
+            failed(error)
             return
+        background.start(self.app.callbacks, work, ready, failed)
+
+    def _show_route(self, who, text, evening, where, journeys_for_route, route):
+        row, plan, zx = self.app.by_name[who], self.app.gear_tab.planner.obj, self.app.zones_tab.quest_zone_xp()
         parts = invitation(self.app, who)
 
         nearby_instances = partial(self._nearby_instances, who, row, plan, parts)
@@ -449,25 +473,29 @@ class RoutePanel:
         return part_name(name, quest, zx.chain(quest, row["class"], row["race"]), zx.records)
 
     def _plan_next(self, zx, who, row, done, rewards, sitting):
+        """Read what the window knows now. -> the work left for another thread, which gives
+        (where they start, their journeys, the route)."""
         zx.quests()
         where = sitting.at or self.where_is(who)
         done = done | set(sitting.done)
         journeys_for_route = self.quest_journey(zx, row, who)
-        route = zx.plan_route(row["class"], row["race"], row["level"], done,
-                              set(self.app.quest_logs.get(who, ())).difference(sitting.done), self.app.zones_tab.zone_pace(), where,
-                              rewards, above=self.app.zones_tab.zone_above(),
-                              time=sitting.time(sitting_minutes(self.app.settings.get("route_minutes"))),
-                              finished=Progress(self.app, who).finished(
-                                  self.app.quest_logs.get(who, ())),
-                              journey=journeys_for_route, skills=self.app.prof_rows.get(who),
-                              reputations=self.app.reps.get(who), spells=row.get("known_spells"),
-                              factions=self.app.factions, first=self.route_first.get(self.app.who.char_key(who)),
-                              lockouts=self.app.loaded.get("lockouts", {}).get(who))
+        plan_route = partial(
+            worker_view(zx).plan_route, row["class"], row["race"], row["level"], done,
+            set(self.app.quest_logs.get(who, ())).difference(sitting.done), self.app.zones_tab.zone_pace(), where,
+            rewards, above=self.app.zones_tab.zone_above(),
+            time=sitting.time(sitting_minutes(self.app.settings.get("route_minutes"))),
+            finished=Progress(self.app, who).finished(self.app.quest_logs.get(who, ())),
+            journey=journeys_for_route, skills=self.app.prof_rows.get(who),
+            reputations=self.app.reps.get(who), spells=row.get("known_spells"),
+            factions=self.app.factions, first=self.route_first.get(self.app.who.char_key(who)),
+            lockouts=self.app.loaded.get("lockouts", {}).get(who))
+        return lambda: (where, journeys_for_route, plan_route())
+
+    def _label_quests(self, zx, row, route):
         for hub in route["stops"] + route["others"]:
             for quest in hub["quests"]:
                 quest["label"] = self.quest_label(zx, row, quest["id"], quest["name"])
             hub["unlocks"] = [(quest, self.quest_label(zx, row, quest, name)) for quest, name in hub["unlocks"]]
-        return where, journeys_for_route, route
 
     def _route_warnings(self, where, zx, who, parts, row, uncertain, sitting):
         if where:

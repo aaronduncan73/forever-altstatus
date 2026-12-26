@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from tests.test_planning_catalogue import catalogue
 from tests.test_safe_saving import window
+from tests.window_fixture import route_shown
 
 
 class LevelWindow(unittest.TestCase):
@@ -62,6 +63,7 @@ class LevelWindow(unittest.TestCase):
         row.update(race="Human", **{"class": "Mage"})
         app.routes.open_levelling("Ada")
         self.assertIn("No levelling route for Human Mage", body())
+        route_shown(ui)
         self.assertIn("Your route", body())
         self.check_button(app, tab, row)
 

@@ -8,6 +8,7 @@ from forever_altstatus.quests import ranking, routes, sitting
 from forever_altstatus.quests.parts import part_name
 from forever_altstatus.quests.sitting import Sitting, read
 from tests import realistic
+from tests.window_fixture import route_shown
 from tests.test_planning_catalogue import catalogue
 from whatnext import Evening
 
@@ -98,6 +99,7 @@ class InTheWindow(unittest.TestCase):
                 return Evening(app.routes, "Dora", app.by_name["Dora"])
 
             def shown():
+                route_shown(ui)
                 return text.get("1.0", "end")
             self.assertIn("30 min  ·  1 hour  ·  2 hours  ·  4 hours", shown())
             evening().choose(30)

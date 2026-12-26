@@ -69,7 +69,7 @@ class LearnList:
 
     def fill(self, who, prof):
         """-> (how many are listed, how many were left out because nobody knows where they come from)."""
-        self.table.clear()
+        self.table.clear((who, prof))
         self.rows.clear()
         missing = 0
         for lesson in self.lessons(who, prof):

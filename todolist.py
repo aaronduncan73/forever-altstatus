@@ -63,6 +63,7 @@ class TodoList:
         self.links = AlertLinks(self.advice)
         self.table = self.app.layout.Table("To do", ("Character", "To do", "Where"), (110, 330, 420), set(),
                                            parent=self.frame, stretch=("To do", "Where"))
+        self.table.identity = "Character", "Task"
         self.table.footer.pack_forget()
         self.table.full_names(self.app.tooltip)
         self.table.tree.configure(height=1)
@@ -162,7 +163,7 @@ class TodoList:
         self.lines = {}
         for n, task in enumerate(self.tasks):
             iid = self.table.add((task.who, task.what, task.where),
-                                 {"Character": task.who.lower(), "To do": n, "Where": task.where.lower()}, (task.style,))
+                                 {"Character": task.who.lower(), "To do": n, "Task": task.what, "Where": task.where.lower()}, (task.style,))
             self.lines[iid] = task
         self.table.resort()
         self.title.configure(text="To do  ·  %d" % len(self.tasks) if self.tasks else "To do")
