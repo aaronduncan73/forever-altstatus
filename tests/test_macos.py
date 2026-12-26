@@ -31,6 +31,23 @@ class Folders(unittest.TestCase):
                 self.assertEqual(gamefolder._default_sv(), str(saved))
 
 
+class Quit(unittest.TestCase):
+    def test_it_closes_the_window_that_is_open(self):
+        """The Mac always asks the first one, which has closed when another account was chosen."""
+        self.addCleanup(macos.closed)
+        first, second = Mock(), Mock()
+        with patch.object(macos, "ON", True):
+            macos.connect(first.root, first.close)
+            quits = first.root.createcommand.call_args[0][1]
+            macos.closed()
+            quits()
+            first.close.assert_not_called()
+            macos.connect(second.root, second.close)
+            quits()
+        first.close.assert_not_called()
+        second.close.assert_called_once_with()
+
+
 class Ways(unittest.TestCase):
     def test_shortcuts(self):
         with patch.object(macos, "ON", False):

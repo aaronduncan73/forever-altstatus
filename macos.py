@@ -5,6 +5,7 @@ ON = sys.platform == "darwin"
 # Windows draws a point as 4/3 of a pixel and the layout was made for that.
 # A Mac draws it as one, which leaves the text too small.
 POINT = 4 / 3 if ON else 1
+_open = []                                  # how the window that is open closes
 
 
 def points(size):
@@ -72,10 +73,21 @@ def _control_click(event):
         event.widget.event_generate("<Button-2>", x=event.x, y=event.y, rootx=event.x_root, rooty=event.y_root)
 
 
+def _quit():
+    for close in _open:
+        close()
+
+
+def closed():
+    """The window has gone, and nothing here holds on to what it had read."""
+    _open.clear()
+
+
 def connect(root, close):
     """Quit from the Mac's own menu saves first; right-click and Control-click both open menus."""
     if not ON:
         return
-    root.createcommand("::tk::mac::Quit", close)
+    _open[:] = [close]
+    root.createcommand("::tk::mac::Quit", _quit)    # a Mac asks the first window, also when another account is open
     root.bind_all("<Button-2>", _right_click, add="+")
     root.bind_all("<Control-Button-1>", _control_click, add="+")

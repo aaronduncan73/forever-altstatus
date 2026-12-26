@@ -82,6 +82,7 @@ Nothing gets lost:
 - If two copies are open after all, each saves only what you changed in it.
 - On a Mac, **Update now** keeps the old app until the new one has opened, and puts it back if it doesn't. It was deleted
   either way.
+- On a Mac, **Quit** in the app's own menu still works after you choose another account.
 
 Easier every day:
 

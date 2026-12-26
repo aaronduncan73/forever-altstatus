@@ -275,8 +275,12 @@ class HelpMenu:
     def open_error_log(self):
         if not os.path.exists(errlog.LOG_FILE):
             self.app.say("Nothing has gone wrong: the error log is empty.")
-        else:
+            return
+        try:
             folders.show(errlog.LOG_FILE)
+        except OSError:                         # such as no program for a .log file
+            errlog.note()
+            self.app.say("It couldn't be opened. The error log is %s" % errlog.LOG_FILE)
 
     def report_problem(self):
         import diagnostics

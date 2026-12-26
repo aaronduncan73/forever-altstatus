@@ -676,6 +676,7 @@ def close(root):
         root.destroy()
     for name in root.tk.splitlist(root.tk.call("info", "commands", "[0-9]*")):
         root.tk.createcommand(name, _nothing)
+    macos.closed()
 
 
 def _nothing(*_):
