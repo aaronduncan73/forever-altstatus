@@ -113,7 +113,7 @@ Open **Forever Alt Status** and choose a character with the picker at the top. E
 
 - **Help:** press **F1** or **? Help** for the page you're on. **What's this?** (Shift+F1) explains any button, column or
   symbol you click.
-- **Search:** Ctrl+K finds items, quests, characters, dungeons, features and help.
+- **Search:** Ctrl+K finds items, quests, people, zones, characters, dungeons, features and help as you type.
 - **Up to date:** the window refreshes by itself when the game saves new data (at logout or `/reload`). F5 reads it again.
 - **Settings:** **View > Settings...** (Ctrl+,) has them all in one window. Ctrl+plus and Ctrl+minus change the text size.
 

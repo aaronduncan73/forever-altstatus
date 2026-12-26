@@ -303,7 +303,8 @@ Alt+Left to return.
 
 ## Search
 
-Top right, or Ctrl+K. It finds items, quests, recipes, spells, dungeons, raids and characters by name or ID.
+Top right, or Ctrl+K. It finds items, quests, recipes, spells, people, monsters, zones, factions, dungeons, raids and characters by name or ID.
+The page follows what you type, and a slip in the spelling gets the nearest name.
 
 Search for a tab or feature such as **Gear sets**, **Preferences** (equipment), **World map** or **What
 next?**. **Preparation** and **Large map** use the current dungeon or raid. Try **lockout** for Raids.

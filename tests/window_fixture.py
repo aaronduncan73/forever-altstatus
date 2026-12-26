@@ -45,11 +45,17 @@ def _opened(test, folder):
         gc.collect()        # here, not later on some worker thread, which Tcl doesn't allow
 
 
-def route_shown(ui, seconds=20):
-    """What next? reads and plans on another thread. Wait until its page is there."""
+def until(ui, ready, seconds=20):
+    """Let the window work until `ready()`."""
     end = time.monotonic() + seconds
-    while any(words in ui.details.drawer_text.get("1.0", "end") for words in ("Working out the route", "Reading the quest data")):
+    while not ready():
         if time.monotonic() > end:
-            raise AssertionError("the route never came")
+            raise AssertionError("it never came")
         ui.app.root.update()
         time.sleep(.005)
+
+
+def route_shown(ui):
+    """What next? reads and plans on another thread. Wait until its page is there."""
+    until(ui, lambda: not any(words in ui.details.drawer_text.get("1.0", "end")
+                              for words in ("Working out the route", "Reading the quest data")))

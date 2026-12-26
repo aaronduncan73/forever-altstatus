@@ -1,6 +1,9 @@
-"""Matching for the search box: items, quests, recipes, spells, dungeons and
+"""Matching for the search box: items, quests, recipes, spells, people, dungeons and
 characters by name or ID. Kept apart from the window so it can be tested."""
+import difflib
+import itertools
 import re
+from typing import NamedTuple
 
 
 def parse(query):
@@ -49,3 +52,52 @@ def rank(query, entries, limit=25):
         if len(out) >= limit:
             break
     return out
+
+
+class Person(NamedTuple):
+    """Somebody in the world, friend or not."""
+    name: str
+    title: str
+    side: str           # "Alliance", "Horde" or "" for both and neither
+    zone: str
+    spot: tuple | None
+
+
+def people(db, zones):
+    """{NPC: Person} for all whose zone is known."""
+    out = {}
+    for key in db.npc_meta:
+        if not key.startswith("Npc-") or not key.endswith("-S"):
+            continue
+        npc = int(key[4:-2])
+        row = db.npc(npc)
+        places = db.npc_places(npc, most=1) if row.get(1) else ()
+        if places and zones.get(places[0][0]):
+            zone, x, y = places[0]
+            out[npc] = Person(row[1], row.get(14) or "", {"A": "Alliance", "H": "Horde"}.get(row.get(13), ""),
+                              zones[zone], None if None in (x, y) else (x, y))
+    return out
+
+
+def rank_people(query, folk, limit):
+    """By name, then by what they do: "innkeeper". -> [(NPC,)]"""
+    found = rank(query, ((npc, p.name) for npc, p in folk.items()), limit)
+    found += rank(query, ((npc, p.title) for npc, p in folk.items() if p.title), limit)
+    return [(npc,) for npc in dict.fromkeys(npc for npc, _name in found)][:limit]
+
+
+def vocabulary(names):
+    """The words in these names that a query could have meant."""
+    return {word for name in names for word in re.findall(r"[^\W\d_][\w']{2,}", str(name).lower())}
+
+
+def respell(query, words, most=12):
+    """What the query may have meant, the likeliest first: each word that is in no name gives way to one that is.
+    Empty when every word is known, or when one has nothing near it."""
+    typed, choices = parse(query)[0].split(), []
+    for word in typed:
+        if len(word) < 3 or word.isdigit() or any(word in known for known in words):
+            choices.append([word])
+        else:
+            choices.append(difflib.get_close_matches(word, [w for w in words if abs(len(w) - len(word)) <= 2], 10, .72))
+    return [" ".join(meant) for meant in itertools.islice(itertools.product(*choices), most) if list(meant) != typed]

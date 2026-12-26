@@ -154,7 +154,7 @@ CHOICES = {
 
 # Anything else in the window: the path from MainWindow, a name for it and what it is.
 THINGS = {
-    "search.search_entry": ("Search", "Finds commands, characters, items, quests, recipes, dungeons and help. Ctrl+K goes there."),
+    "search.search_entry": ("Search", "Finds items, quests, recipes, people, zones, factions, dungeons, characters, commands and help as you type. Ctrl+K goes there."),
     "who.button": ("The character picker", "Every tab follows this character. Alt+Page Up and Alt+Page Down step through them."),
     "loaded_label": ("When the files were read", "The game writes them at logout and on /reload. F5 reads them again."),
     "status": ("The status line", "What the program has just done. Hold the mouse over it for more when there is any."),
