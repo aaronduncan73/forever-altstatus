@@ -3,7 +3,7 @@ from functools import partial
 
 import altdata
 import errlog
-from forever_altstatus.market import prices as market_prices, profit as economics
+from forever_altstatus.market import profit as economics
 
 
 class ItemLinks:
@@ -64,10 +64,9 @@ class ItemLinks:
 
     def price(self, item_id):
         """The item's usual price and the way to its Market chart."""
-        record = self.app.market.get(item_id)
-        if not record:
+        price = self.app.auctions.usual(item_id)
+        if price is None:
             return []
-        price = market_prices.usual_price(record)
         return [("\nAuction house\n", "sub"), ("Usual price %s  ·  " % altdata.price_text(price), ""),
                 ("Show in Market", "link", ("call", partial(self.market, item_id))), ("\n", ""),
                 *self.window.characters.todo.watch.parts(item_id), *self.shop(item_id)]
@@ -157,8 +156,9 @@ class ItemLinks:
     def recipe_value(self, who, prof, recipe):
         """What a recipe sells for and earns, and the ways on from it."""
         parts, item_id = [("\n", "")], recipe.get("item")
-        if item_id in self.app.market:
-            rows = economics.crafting_profit({who: {prof: {"recipes": [recipe]}}}, self.app.market,
+        table = self.app.auctions.table(who)
+        if item_id in table:
+            rows = economics.crafting_profit({who: {prof: {"recipes": [recipe]}}}, table,
                                              self.app.vendor_ids, self.app.vendor_prices)
             if rows:
                 profit = rows[0]["profit"]

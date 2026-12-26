@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from tkinter.ttk import Frame
 
     from artworkui import ArtworkLoader
+    from auctions import Auctions
     from characterchoice import CharacterChoice
     from commands import Registry
     from detailspanel import DetailsPanel
@@ -61,6 +62,7 @@ class App:
     show_account: bool
     game_addons: str | None
     inventory: InventoryFacts
+    auctions: Auctions
 
     # The window.
     who: CharacterChoice
@@ -116,7 +118,6 @@ class App:
     prof_rows: dict
     prof_from_skillet: object
     recipes: dict
-    market: dict
     catalog: dict
     items: list
     item_names: dict
@@ -152,7 +153,7 @@ class App:
             raise ValueError("Empty or ambiguous character roster")
         order = sorted(names, key=lambda who: (-names[who]["level"], who.lower()))
         required = ("characters", "equipment", "prof_names", "prof_rows", "prof_from_skillet",
-                    "recipes", "market", "catalog", "items", "skills", "bags", "quest_logs", "mail")
+                    "recipes", "catalog", "items", "skills", "bags", "quest_logs", "mail")
         fields = {key: data[key] for key in required}
         for key in ("vendor_seen", "quest_progress", "quest_spots", "positions", "taxi", "journeys", "mail_gone"):
             fields[key] = data.get(key) or {}

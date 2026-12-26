@@ -381,14 +381,11 @@ class HelpMenu:
                     "Reputations\tBags\tSkills\n", ("b", "chars"))
         self._character_checks(text)
 
-        newest = max((r["today"] for r in self.app.market.values() if r.get("today")),
-                     default=None)
-        if newest:
+        age = self.app.auctions.age()
+        if age:
             text.insert("end", "Auction prices\n", "h")
-            text.insert("end", "    Newest Auctionator scan: %s. Usual prices are the "
-                        "median of the daily lows in the 7 days up to it.\n"
-                        % newest.strftime("%d %b %Y"),
-                        "dim")
+            text.insert("end", "    %s. Usual prices are the median of the daily lows in the 7 days up to it.\n"
+                        % (age[0].upper() + age[1:]), "dim")
         text.insert("end", "\nReading from\n", "h")
         for _, path in self.app.folders:
             text.insert("end", path + "\n", "dim")

@@ -102,8 +102,8 @@ character's level, and slots with nothing in them. Click one for that slot's upg
 
 The source **Already yours** shows only gear that your characters hold already.
 
-The source **Auction house** lists gear from this week's Auctionator scans that beats what they're wearing, with the
-cheapest listing at the last scan. It counts items up to the gold that the character has or could be sent by your others on
+The source **Auction house** lists gear from this week's Auctionator scans that beats what they're wearing, with its
+usual price. It counts items up to the gold that the character has or could be sent by your others on
 the same account and side. Items whose required level isn't known are left out, and random bonuses aren't counted.
 
 Click an upgrade for its stats and where it comes from, double-click it for its Wowhead page, or Ctrl-click
@@ -172,7 +172,7 @@ each, and vendor prices) and what it makes.
 side could send, mail included, and buys what a vendor sells. The recipe's page says who has what.
 
 **Can learn now**, above the recipes, lists those the character has the skill for and doesn't know yet, the ones that
-still give skill points first. Each has the nearest trainer or vendor, the cheapest auction at the last scan, who among
+still give skill points first. Each has the nearest trainer or vendor, the usual price at the auction house, who among
 your characters already holds the recipe, or what drops it. Click one for directions. Recipes with no known source are
 left out, and the line above the list says how many. Specialities aren't recorded, so a recipe may need one.
 
@@ -210,7 +210,7 @@ who teaches each.
 
 ## Bags & Mail
 
-Shows each character's bags, bank free space, mail count and item worth at the last Auctionator scan. Click a
+Shows each character's bags, bank free space, mail count and what the items are worth at their usual auction prices. Click a
 character to see their inventory.
 
 Click a mail count, an expiring mail alert or the **Mail** heading in a character's summary to jump to their
@@ -233,7 +233,7 @@ Free slots are those that anything fits in. Slots in a quiver, ammo pouch, soul 
 apart.
 
 **Bigger bags** shows, for everyone, the slots better bags would add. It counts bags you have already, bags one of your
-characters can make from everyone's materials, and the cheapest at the last auction scan that they can pay for. Each line is
+characters can make from everyone's materials, and those at the auction house that they can pay for. Each line is
 a choice of its own. It knows the size of a bag that somebody wears or whose details have been saved.
 
 Search by item or sender. **Highlight** fades other slots. A gold corner means soulbound. **Sort by quality
@@ -252,7 +252,10 @@ listed at that price in a scan of the last week. A price to sell at only counts 
 
 ## Market
 
-Needs Auctionator.
+Needs Auctionator. Alliance and Horde have their own auction house: every page uses the prices of the side a character is
+on, and Market follows the picked character. The price is an item's **usual price** everywhere: the middle of its cheapest
+listings over the last week of scans. **?** after it means it may be far out. Beside **Shopping list** stands how long ago the whole
+auction house was last scanned, in amber after a week. Looking up a few items doesn't count as a scan.
 
 **Crafting profit** lists everything your characters can make that sells at the auction house, with what one
 craft sells for, what its reagents cost (vendor price where a vendor sells them) and the profit, with each

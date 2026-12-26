@@ -10,7 +10,7 @@ the last logout.
     Professions  every character's profession ranks in one grid; click a
                  profession to list that character's recipes underneath
     Items        search every bag, bank and mailbox at once, valued at
-                 Auctionator's last scan prices where it has one
+                 the usual price in Auctionator's scans
 
 The Characters menu chooses which characters appear, on every tab at once.
 Refresh (the button, F5, or Data > Refresh) re-reads every file, so the window
@@ -199,8 +199,10 @@ def create_window(root, sv_dir, session=None):
     app.root = root
     callbacks = Callbacks(root)
     app.callbacks = callbacks
+    from auctions import Auctions
     from inventoryfacts import InventoryFacts
     app.inventory = InventoryFacts(app)
+    app.auctions = Auctions(app)
     scope = "Combined" if combined else accounts.account(sv_dir)
     app.scope = scope
     root.title(f"{theme.APP_NAME}  ·  {scope}")

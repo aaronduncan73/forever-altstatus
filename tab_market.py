@@ -1,5 +1,6 @@
 """The Market tab: what to craft, sell or buy."""
 import altdata
+from auctions import DOUBT
 from forever_altstatus.market import prices as market_prices
 import errlog
 import questiedb
@@ -20,8 +21,6 @@ from marketchart import MarketChart
 import marketsalvage
 import widgets
 
-DOUBT = " ?"                # after a price that may be far out: the chart says why
-
 
 class MarketTab(MarketChart):
     """Own the controls and callbacks for one window instance."""
@@ -30,6 +29,7 @@ class MarketTab(MarketChart):
         self.app = app
         self.notebook = notebook
         self.salvage = marketsalvage.Salvage(self)
+        self.table = {}                 # {item: its scans}, on the side of the picked character
 
     def bind_navigation(self, nav):
         nav.on_click(self.market_tab, lambda iid: iid in self.market_rows and self.open_market_item(
@@ -37,7 +37,8 @@ class MarketTab(MarketChart):
 
         self.market_tab.context_menu(self.market_menu)
         self.wowhead_link = nav.wowhead_link
-        nav.empty(lambda show: show(self.market_tab.body, None if self.app.market else "market"))
+        nav.empty(lambda show: show(self.market_tab.body, None if self.app.auctions.table() else "market"))
+        nav.visit(self.market_frame, self.follow)
 
     def refresh_markup(self):
         if self.market_view.get() == "Above vendor price":
@@ -162,7 +163,11 @@ class MarketTab(MarketChart):
         self.market_query = tk.StringVar()
         self.market_find = ttk.Entry(which, textvariable=self.market_query, width=30)
         self.market_find.pack(side="left")
-        self.shopping_button = ttk.Button(market_bar, text="Shopping list", command=lambda: self.app.shopping.open())
+        last = ttk.Frame(market_bar)
+        self.age_label = ttk.Label(last, style="Small.TLabel", padding=(10, 0))
+        self.age_label.pack(side="left")
+        self.shopping_button = ttk.Button(last, text="Shopping list", command=lambda: self.app.shopping.open())
+        self.shopping_button.pack(side="left")
         self.market_profitable = tk.BooleanVar(value=False)
         self.market_tick = ttk.Checkbutton(self.market_ticks, text="Only profitable",
                                       variable=self.market_profitable,
@@ -187,7 +192,7 @@ class MarketTab(MarketChart):
         self.market_unpriced_tick = ttk.Checkbutton(self.market_ticks, text="Vendor items with no price yet",
                                                variable=self.market_unpriced,
                                                command=lambda: self.fill_market())
-        self.arrange_bar = widgets.drop_when_narrow(market_bar, which, self.market_ticks, self.shopping_button)
+        self.arrange_bar = widgets.drop_when_narrow(market_bar, which, self.market_ticks, last)
         self.app.layout.reflows.append(self.arrange_bar)
 
     def _build_split(self):
@@ -323,7 +328,7 @@ class MarketTab(MarketChart):
 
     def under_vendor(self, item_id):
         """True when the last scan's cheapest listing is below what a vendor pays."""
-        record = self.app.market.get(item_id) or {}
+        record = self.table.get(item_id) or {}
         pays = self.sell_prices().get(item_id)
         return bool(pays and record.get("m") is not None and record["m"] < pays)
 
@@ -503,7 +508,29 @@ class MarketTab(MarketChart):
         haystack = " ".join(t for t in texts if t).lower()
         return all(word in haystack for word in words)
 
+    def traders(self):
+        """The characters shown who buy and sell at the auction house on this page."""
+        return [who for who in self.app.who.visible() if self.app.auctions.table(who) is self.table]
+
+    def show_age(self):
+        """How old the prices are, and which side's they are when your characters are on both."""
+        auctions, sides = self.app.auctions, {self.app.auctions.side(who) for who in self.app.order}
+        age = auctions.age()
+        if age and len(sides) > 1:
+            age = {"A": "Alliance", "H": "Horde"}[auctions.side()] + ", " + age
+        self.age_label.configure(text=age[:1].upper() + age[1:], style="Aged.TLabel" if auctions.aged() else "Small.TLabel")
+        self.arrange_bar()
+
+    def follow(self, _who):
+        """The picked character may be on the other side, which has its own auction house."""
+        if self.app.auctions.table() is not self.table:
+            self.chart_state.update(item=None, craft=None)
+            self.fill_market()
+            self.app.navigation.mark_empty_tabs()
+
     def fill_market(self, *_):
+        self.table = self.app.auctions.table()
+        self.show_age()
         view = self.market_view.get()
         columns, best = self._view_layout(view)
         self._market_columns(columns, view)
@@ -511,7 +538,7 @@ class MarketTab(MarketChart):
         self.market_tab.clear(view)
         self.market_rows.clear()
         if view == "Crafting profit":
-            self._craft_profits(set(self.app.who.visible()), needle)
+            self._craft_profits(self.traders(), needle)
         elif view == "Above vendor price":
             self.fill_above(needle)
         elif view == "Below buy-from-vendor price":
@@ -521,7 +548,7 @@ class MarketTab(MarketChart):
         elif view == marketsalvage.VIEW:
             self.salvage.fill(needle)
         else:
-            self._holdings(set(self.app.who.visible()), needle)
+            self._holdings(self.traders(), needle)
         self._sort_market(best)
         self._chart_result(needle)
 
@@ -579,7 +606,7 @@ class MarketTab(MarketChart):
     def crafts(self, allowed, learn):
         mine = {who: profs for who, profs in self.app.recipes.items() if who in allowed}
         return economics.crafting_profit(
-            mine, self.app.market, self.app.vendor_ids, self.app.vendor_prices,
+            mine, self.table, self.app.vendor_ids, self.app.vendor_prices,
             self.app.catalog if learn else None,
             {who: self.app.prof_rows.get(who, {}) for who in allowed})
 
@@ -628,7 +655,7 @@ class MarketTab(MarketChart):
         return market_prices.rank(market_prices.rank(row["profit"], doubtful or lost), lost)
 
     def doubt(self, item_id):
-        return market_prices.doubt(self.app.market.get(item_id) or {})
+        return market_prices.doubt(self.table.get(item_id) or {})
 
     @staticmethod
     def _profit_text(profit):
@@ -651,7 +678,7 @@ class MarketTab(MarketChart):
         return tags
 
     def _craft_row(self, row, name):
-        record = self.app.market.get(row["item"]) or {}
+        record = self.table.get(row["item"]) or {}
         days = record.get("days") or []
         who_text = self.people_text(row)
         listed = days[-1][3] if days and days[-1][3] is not None else None
@@ -685,12 +712,12 @@ class MarketTab(MarketChart):
         self.market_rows[iid] = (row["item"], row)
 
     def _below_buy(self, needle):
-        for r in market_prices.cheaper_than_vendor(self.app.market, self.app.vendor_prices):
+        for r in market_prices.cheaper_than_vendor(self.table, self.app.vendor_prices):
             name = self.any_name(r["item"])
             where = self.vendor_where(r["item"])
             if needle and not self.matches(name, where):
                 continue
-            days = (self.app.market.get(r["item"]) or {}).get("days") or []
+            days = (self.table.get(r["item"]) or {}).get("days") or []
             listed = days[-1][3] if days and days[-1][3] is not None else None
             self.market_rows[self.market_tab.add(
                 (name, altdata.price_text(r["ah"]), altdata.price_text(r["charges"]), altdata.price_text(r["saving"]),
@@ -705,12 +732,12 @@ class MarketTab(MarketChart):
                  "addon)" % (len(self.market_rows), len(self.app.vendor_prices)))
 
     def _below_sell(self, needle):
-        found = market_prices.below_vendor(self.app.market, self.sell_prices())
+        found = market_prices.below_vendor(self.table, self.sell_prices())
         for r in found:
             name = self.any_name(r["item"])
             if needle and not self.matches(name):
                 continue
-            days = (self.app.market.get(r["item"]) or {}).get("days") or []
+            days = (self.table.get(r["item"]) or {}).get("days") or []
             listed = days[-1][3] if days and days[-1][3] is not None else None
             self.market_rows[self.market_tab.add(
                 (name, altdata.price_text(r["ah"]), altdata.price_text(r["pays"]), altdata.price_text(r["gain"]),
@@ -744,7 +771,7 @@ class MarketTab(MarketChart):
             unverified += unknown
             if free <= 0 and not unknown:
                 continue
-            if item_id not in self.app.market:
+            if item_id not in self.table:
                 unpriced += 1
                 continue
             h = held.setdefault(item_id, {"name": r["item"], "count": 0, "unknown": 0,
@@ -769,7 +796,7 @@ class MarketTab(MarketChart):
                         "copy), not counted in the totals" if unverified else "")))
 
     def _holding_row(self, item_id, h):
-        record = self.app.market[item_id]
+        record = self.table[item_id]
         days = record.get("days") or []
         each = market_prices.usual_price(record)
         value = each * h["count"]
@@ -804,7 +831,7 @@ class MarketTab(MarketChart):
     def _chart_result(self, needle):
         # Nothing in the list matches what was typed: chart the item by name.
         if needle and not self.market_rows:
-            for item_id in self.app.market:
+            for item_id in self.table:
                 if needle in self.market_name(item_id).lower():
                     self.show_chart(item_id)
                     break
@@ -831,10 +858,10 @@ class MarketTab(MarketChart):
 
     def fill_above(self, needle):
         markup, min_profit = self.flip_limits()
-        found = economics.above_vendor(self.app.market, self.app.vendor_prices, markup, min_profit)
+        found = economics.above_vendor(self.table, self.app.vendor_prices, markup, min_profit)
 
         def listed_of(item_id):
-            days = (self.app.market.get(item_id) or {}).get("days") or []
+            days = (self.table.get(item_id) or {}).get("days") or []
             return days[-1][3] if days and days[-1][3] is not None else None
 
         def white(item_id):
@@ -842,7 +869,7 @@ class MarketTab(MarketChart):
                 ((self.app.gear_tab.art["cache"] or {}).get(str(item_id)) or {}).get("quality") == 1
 
         def selling(item_id):
-            word, _scans = market_prices.turnover((self.app.market.get(item_id) or {}).get("days") or [])
+            word, _scans = market_prices.turnover((self.table.get(item_id) or {}).get("days") or [])
             return self.SELLING_WORDS.get(word, "?"), self.SELLING_ORDER.get(word, 0)
 
         hidden = 0
@@ -871,7 +898,7 @@ class MarketTab(MarketChart):
         if self.market_unpriced.get():
             db, _zones = self.questie_db()
             if db is not None:
-                for item_id, record in self.app.market.items():
+                for item_id, record in self.table.items():
                     if item_id in self.app.vendor_prices or white(item_id):
                         continue
                     sells = market_prices.usual_price(record)

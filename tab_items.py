@@ -22,11 +22,11 @@ def grouped(picked):
     for r in picked:
         g = groups.setdefault(r.get("id") or r["item"], {
             "item": r["item"], "id": r.get("id"), "unit": r["unit"], "count": 0, "value": None, "who": defaultdict(int),
-            "where": set(), "left": None, "rows": []})
+            "where": set(), "left": None, "rows": [], "priced": 0})
         g["count"] += r["count"]
         if r["value"] is not None:
-            g["value"] = (g["value"] or 0) + r["value"]
-            g["unit"] = r["unit"]
+            g["value"], g["priced"] = (g["value"] or 0) + r["value"], g["priced"] + r["count"]
+            g["unit"] = g["value"] / g["priced"]        # the two sides can have their own price
         g["who"][r["character"]] += r["count"]
         g["where"].add(r["where"])
         g["rows"].append(r)
@@ -58,7 +58,7 @@ class ItemsTab:
         if who in self.app.by_name:         # a grouped row can name several
             more.append(("Show in " + self.app.bags_tab.bag_label, lambda: self.app.item_links.bags(
                 who, item, places.split(", ")[0])))
-        if item in self.app.market:
+        if item in self.app.auctions.table():
             more.append(("Show in Market", lambda: self.app.item_links.market(item)))
         return [("Item details", lambda: self.app.panel.open_item(item)), *more,
                 ("Open on Wowhead", self.wowhead_link(weblinks.WOWHEAD_ITEM_PAGE, item))]
@@ -120,7 +120,6 @@ class ItemsTab:
         ttk.Button(price_footer, text="Auctionator help", command=self.auction_help).pack(side="right", padx=6)
         self.items_tab.footer.pack(in_=price_footer, side="left", fill="x", expand=True)
         self.items_tab.footer.lift()  # The label is a sibling of its new packing frame.
-        self.scan_cache = {}
 
         self.query.trace_add("write", self.fill_items)
 
@@ -151,15 +150,15 @@ class ItemsTab:
         if text is not None:
             self.app.panel.rich_text(text, [("Auctionator prices\n", "head"),
                              ("Enable Auctionator, run a full scan at the auction house, then "
-                              "log out or /reload and press F5. Last seen is the date of the "
-                              "item listing. The newest scan can be later. Items without "
-                              "a recorded price are excluded from the subtotal.\n\n", ""),
+                              "log out or /reload and press F5. Last seen is the day of the "
+                              "item's newest listing. The last full scan can be later. Items without "
+                              "a recorded price are left out of the subtotal.\n\n", ""),
                              ("Open download page", "link", ("url", capabilities.PAGES["Auctionator"]))])
 
     # ---- The list -----------------------------------------------------------------------
-    def seen(self, item):
-        """The day of its last auction listing, or None."""
-        days = (self.app.market.get(item) or {}).get("days")
+    def seen(self, item, who):
+        """The day of its last auction listing where they trade, or None."""
+        days = (self.app.auctions.table(who).get(item) or {}).get("days")
         return days[-1][0] if days else None
 
     def picked(self, needle):
@@ -209,15 +208,17 @@ class ItemsTab:
         people = sorted(row["who"].items(), key=lambda kv: -kv[1])
         who = people[0][0] if len(people) == 1 else ", ".join("%s %d" % pair for pair in people)
         where = ", ".join(b for b in BUCKETS if b in row["where"])
-        left, seen = row["left"], self.seen(row.get("id"))
+        item, left = row.get("id"), row["left"]
+        seen = self.seen(item, people[0][0])
+        doubt = self.app.auctions.doubt(item, people[0][0]) if row["unit"] else ""
         iid = self.items_tab.add(
-            (row["item"], who, where, row["count"], altdata.price_text(row["unit"]), altdata.price_text(row["value"]),
+            (row["item"], who, where, row["count"], altdata.price_text(row["unit"]) + doubt, altdata.price_text(row["value"]),
              altdata.day_words(seen), self.days_text(left), row["frees"] or ""),
             {"Item": row["item"].lower(), "Character": (-len(people), who.lower()), "Where": where, "Count": row["count"],
              "Each": row["unit"], "Last seen": seen.isoformat() if seen else "-", "Value": row["value"],
              "Days left": 999 if left is None else left, "Frees": row["frees"]},
-            tags=("expiring",) if left is not None and left < MAIL_WARN_DAYS else (self.quality_tag(row.get("id")),))
-        self.item_rows[iid] = row.get("id")
+            tags=("expiring",) if left is not None and left < MAIL_WARN_DAYS else (self.quality_tag(item),))
+        self.item_rows[iid] = item
 
     def quality_tag(self, item):
         """The colour the game gives its name. White is the list's own."""
@@ -230,16 +231,12 @@ class ItemsTab:
 
     def show_totals(self, picked, counted):
         """The line below the list."""
-        if self.app.market is not self.scan_cache.get("source"):
-            self.scan_cache.update(source=self.app.market, date=max(
-                (r["today"] for r in self.app.market.values() if r.get("today")), default=None))
         older = sorted({r["character"] for r in picked if "Altoholic" in r.get("source", "")})
         if older:
             counted += "   ·   Altoholic's copy for %s (Help > Setup check)" % (
                 ", ".join(older[:4]) + (" and %d more" % (len(older) - 4) if len(older) > 4 else ""))
-        scan = self.scan_cache["date"]
-        stamp = " · Newest scan " + altdata.day_words(scan) if scan else ""
-        self.items_tab.footer.configure(text=altdata.coverage(picked) + stamp + "   ·   " + counted)
+        age = self.app.auctions.age(self.whose())
+        self.items_tab.footer.configure(text=" · ".join(filter(None, (altdata.coverage(picked), age))) + "   ·   " + counted)
 
     def find_items(self, _event=None):
         self.notebook.select(self.items_tab.frame)

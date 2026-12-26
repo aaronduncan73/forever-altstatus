@@ -43,12 +43,12 @@ def check_prices(cli, sv, env):
     if error or quote["realm"] != "Ada" or quote["items"][0]["last_min"] != 12:
         raise RuntimeError((quote, error))
     held, error = invoke("--holdings", "--coverage")
-    if held["total_copper"] != 336 or error != "3 of 3 stacks priced · 0 unpriced\n":
+    if held["total_copper"] != 294 or error != "3 of 3 stacks priced · 0 unpriced\n":
         raise RuntimeError((held, error))
     other, error = invoke("--holdings", "--realm", "Bram")
     if error or other["realm"] != "Bram" or other["total_copper"] != 196:
         raise RuntimeError((other, error))
-    print("Frozen prices passed: ask 12, holdings 336, second realm 196")
+    print("Frozen prices passed: ask 12, holdings 294, second realm 196")
 
 
 def install(root, build):

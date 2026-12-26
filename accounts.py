@@ -9,7 +9,8 @@ import altdata
 import gamefolder
 import charread
 import flightlog
-from forever_altstatus.market.prices import market, merge_vendors
+import gearplan
+from forever_altstatus.market import prices
 from forever_altstatus.saved.reader import ChangedInput, Unusable
 
 COMBINED = "combined"
@@ -147,7 +148,8 @@ def merge(parts, mtimes):
                vendor=(set(), {}), vendor_seen={}, catalog={}, reputation=({}, {}, {}),
                quest_spots={}, legacy={}, legacies={}, labels=labels)
     out["gathering"] = {}
-    out["market"] = market((mtimes[name], data["market"]) for name, data in parts)
+    out["markets"] = {side: prices.market([(mtimes[name], data["markets"].get(side)) for name, data in parts])
+                      for side in dict.fromkeys(side for _name, data in parts for side in data["markets"])}
     for name, data in parts:
         for mid, spots in data.get("gathering", {}).items():
             out["gathering"].setdefault(mid, set()).update(spots)
@@ -166,15 +168,13 @@ def merge(parts, mtimes):
                     raise ValueError(f"Ambiguous {key} owner")
                 out[key][target] = value
         for item in data["items"]:
-            unit = out["market"].get(item["id"], {}).get("m")
-            out["items"].append(dict(item, character=names[item["character"]], unit=unit,
-                                     value=unit * item["count"] if unit else None))
+            out["items"].append(dict(item, character=names[item["character"]]))
         out["prof_names"].extend(data["prof_names"])
         out["prof_from_skillet"].extend(names[w] for w in data["prof_from_skillet"])
         out["item_names"].update(data["item_names"])
         # Recipe definitions come from the shared installation, keyed by spell ID.
         out["catalog"].update(data["catalog"])
-        merge_vendors(out["vendor"], out["vendor_seen"], data["vendor"], data["vendor_seen"])
+        prices.merge_vendors(out["vendor"], out["vendor_seen"], data["vendor"], data["vendor_seen"])
         if data.get("market_warnings"):
             out.setdefault("market_warnings", []).extend(
                 f"{name}: {line.strip()}" for line in data["market_warnings"])
@@ -198,7 +198,17 @@ def merge(parts, mtimes):
     professions = set(out["prof_names"])
     out["prof_names"] = sorted(professions.difference(altdata.SECONDARY))
     out["prof_names"].extend(p for p in altdata.SECONDARY if p in professions)
+    price(out)
     return out
+
+
+def price(data):
+    """Everybody's items at the usual prices of their own side."""
+    rows = data["characters"]
+    shared = charread.shared_first_names(row["name"] for row in rows)
+    horde = {row.get("display") or charread.label(row["name"], shared) for row in rows
+             if row.get("race") in gearplan.HORDE_RACES}
+    prices.valued(data["items"], lambda who: prices.own(data["markets"], "H" if who in horde else "A"))
 
 
 def load_settled(folders, tries=8, wait=0.5):
@@ -225,6 +235,7 @@ def load(folders, reader=altdata.load_all, *, publish_roster=True):
             data = reader(path)
             for row in data["characters"]:
                 row["account"] = name
+            price(data)
         # Background reads publish only when Tk accepts the whole snapshot.
         if publish_roster and threading.current_thread() is threading.main_thread():
             charread.set_roster(r["name"] for r in data["characters"])

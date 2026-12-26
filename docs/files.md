@@ -162,6 +162,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `disenchant.py` | What an item may disenchant into. |
 | `tab_market.py` | The Market tab. |
 | `marketchart.py` | The price chart on it. |
+| `auctions.py` | What things sell for on a character's side, and how old those prices are. |
 | `ahprice.py` | Auction prices on the command line. |
 | `tab_legacy.py` | The Legacy tab. |
 | `legacy.py` | Legacy progress and what is quickest next. |

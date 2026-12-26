@@ -106,7 +106,8 @@ class JournalSelection(unittest.TestCase):
 
 class Market(unittest.TestCase):
     def test_selling_row_excludes_uncertain_stock_from_value(self):
-        tab = MarketTab(SimpleNamespace(market={10: {"m": 50}}), None)
+        tab = MarketTab(None, None)
+        tab.table = {10: {"m": 50}}
         tab.market_tab = MagicMock()
         tab.market_tab.add.return_value = "row"
         tab.market_rows = {}
@@ -145,9 +146,9 @@ class Market(unittest.TestCase):
 
     def test_only_known_unbound_copies_have_a_sale_value(self):
         item = dict(id=12, character="Ada", item="Cloth", count=6, bound=2, unknown=1)
-        app = SimpleNamespace(market={12: {}}, items=[
-            item, dict(item, id=13), dict(item, character="Ben")])
+        app = SimpleNamespace(items=[item, dict(item, id=13), dict(item, character="Ben")])
         tab = MarketTab(app, None)
+        tab.table = {12: {}}
         held, bound, unknown, unpriced = tab._sellable({"Ada"}, "")
         self.assertEqual((bound, unknown, unpriced), (4, 2, 1))
         self.assertEqual(held[12]["count"], 3)

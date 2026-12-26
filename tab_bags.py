@@ -6,6 +6,7 @@ import theme
 from forever_ui.canvaskeys import CanvasKeys
 from forever_altstatus import bagsize
 import tkinter as tk
+from collections import defaultdict
 from altdata import money
 from theme import DOLL_BG, QUALITY
 from forever_altstatus.saved.mail import MAIL_WARN_DAYS, inventory_worth, mail_time, ran_out, slots_worth, soon
@@ -65,8 +66,8 @@ class BagsTab:
                  "may expire within %d days. Click the count to jump to the mailbox." % MAIL_WARN_DAYS)
         self.app.help.add(self.bag_frame, "Inventory",
                  "Search by item or mail sender. Safe marks finished or unavailable quest items. Hover for reasons. Click an item "
-                 "for details or right-click for Wowhead. Worth uses the last auction scan "
-                 "for items only. Mail money is shown separately.")
+                 "for details or right-click for Wowhead. Worth goes by the usual auction prices "
+                 "of the items. Mail money is shown separately.")
         self.app.help.add(self.bag_frame, "Mail",
                  "Soonest first unless sorted by quality. Red means under %d days, amber "
                  "under 7. Hover for the sender and return status. Returned mail is deleted "
@@ -197,14 +198,18 @@ class BagsTab:
             self.sort_button.grid(row=0, column=2, columnspan=1, sticky="e", pady=0)
 
     def unit_price(self, item_id):
-        """Latest recorded unit price, or None."""
-        return self.bag_prices().get(item_id)
+        """What one usually sells for, or None."""
+        return self.bag_prices(self.bag_state["who"]).get(item_id)
 
-    def bag_prices(self):
+    def bag_prices(self, who):
+        """{item: its usual price}, for what this character has."""
         if self.bag_state.get("prices_from") is not self.app.items:
-            self.bag_state["prices"] = {r["id"]: r["unit"] for r in self.app.items if r.get("unit") is not None}
-            self.bag_state["prices_from"] = self.app.items
-        return self.bag_state["prices"]
+            known = defaultdict(dict)
+            for row in self.app.items:
+                if row.get("unit") is not None:
+                    known[row["character"]][row["id"]] = row["unit"]
+            self.bag_state.update(prices=known, prices_from=self.app.items)
+        return self.bag_state["prices"].get(who, {})
 
     def filter_ok(self, s):
         f = self.bag_filter.get()
@@ -324,7 +329,7 @@ class BagsTab:
             c.create_text(x_mail, y + 15, text="–" if cells is None else str(len(cells)),
                           anchor="e", fill=theme.BAD if urgent else theme.LINK,
                           font=theme.font(1, True), tags=(mail_tag, "mail_count"))
-            worth = inventory_worth(b, cells, self.bag_prices())
+            worth = inventory_worth(b, cells, self.bag_prices(w))
             if worth:
                 c.create_text(x_worth, y + 15, anchor="e", fill=theme.GOLD, tags=band,
                               text=theme.money(worth) if worth < 10000 else
@@ -431,7 +436,7 @@ class BagsTab:
         m = widgets.fresh_menu(self.inv_canvas)
         m.add_command(label="Item details", command=lambda: (
             self.app.panel.nav["stack"].clear(), self.app.panel.open_item(item_id)))
-        if item_id in self.app.market:
+        if item_id in self.app.auctions.table():
             m.add_command(label="Show in Market", command=lambda: self.app.item_links.market(item_id))
         m.add_command(label="Open on Wowhead", command=lambda: self.app.panel.open_link(
             ("url", weblinks.WOWHEAD_ITEM_PAGE % item_id)))
@@ -544,11 +549,11 @@ class BagsTab:
             lines.append("Soulbound")
         price = self.unit_price(item)
         if price is not None:
-            lines.append("AH: %s each" % theme.money(price) +
+            lines.append("Usually %s each at the auction house" % theme.money(price) +
                          (", %s for the stack" % theme.money(price * s["count"])
                           if s["count"] > 1 else ""))
         else:
-            lines.append("AH: no price")
+            lines.append("No auction price")
         lines.append("Click for details")
 
     def quality_order(self, s):
@@ -603,7 +608,7 @@ class BagsTab:
             empty = sum(1 for slots in contents for s in slots if s is None)
             full.sort(key=self.quality_order)
             contents = [full + [None] * empty]
-        worth = slots_worth(contents, self.bag_prices())
+        worth = slots_worth(contents, self.bag_prices(self.bag_state["who"]))
         width = columns * (self.SLOT_PX + self.GAP) - self.GAP + 20
         c.create_text(x0 + 10, y0 + 12, text=title, anchor="w", fill=theme.WHITE,
                       font=theme.font(1, True))
@@ -719,9 +724,9 @@ class BagsTab:
         c.configure(scrollregion=(0, 0, room + 8, height))
         if self.bag_state.get("jump") == who:
             self.scroll_mail()
-        total = inventory_worth(b, cells, self.bag_prices())
-        self.bag_worth.configure(text="Bags, bank and mail worth %s (last Auctionator scan)"
-                            % theme.money(total) if total else "")
+        total = inventory_worth(b, cells, self.bag_prices(who))
+        self.bag_worth.configure(text="Bags, bank and mail worth %s (%s)" % (theme.money(total), self.app.auctions.age(who))
+                                 if total else "")
         self._inventory_icons(who, b, cells)
 
     def _inventory_icons(self, who, b, cells):

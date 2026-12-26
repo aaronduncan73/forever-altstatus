@@ -201,7 +201,7 @@ THINGS = {
     "bags.bag_search": ("Search", "Fades everything that doesn't match the item or the sender."),
     "bags.bag_filter_box": ("Filter", "Show only one kind of item, such as Safe to destroy."),
     "bags.inv_canvas": ("Bags, bank and mail", "Click an item for its details. The border is its quality."),
-    "bags.bag_worth": ("Worth", "At the last auction prices. Money in the mail is shown apart."),
+    "bags.bag_worth": ("Worth", "At the usual auction prices. Money in the mail is shown apart."),
     "items.box": ("Find", "Shows only items with this in their name."),
     "items.whose_box": ("Whose", "Show what one character has, or everyone."),
     "items.where_box": ("Where", "Show only bags, bank or mail."),

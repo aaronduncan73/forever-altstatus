@@ -1,5 +1,6 @@
 """The other half of the recipe list on Professions: what a character could learn now, where and for how much."""
 from forever_altstatus.facts import DIFFICULTY
+from forever_altstatus.market.prices import price_basis, usual_price
 from forever_altstatus.professions import learnable
 from forever_altstatus.wording import plural
 import skillup
@@ -111,10 +112,11 @@ class LearnList:
         sellers = panel.vendor_places(who, lesson.scroll)
         if sellers:
             return "Vendor", "%(name)s, %(zone)s" % sellers[0], self.vendor_price(lesson.scroll)
-        asked = (self.app.market.get(lesson.scroll) or {}).get("m")
+        listed = self.app.auctions.table(who).get(lesson.scroll)
         kind, lines = self.app.market_tab.item_where(lesson.scroll)
-        if asked is not None:
-            return "Auction house", "Cheapest at the last scan", asked
+        if listed:
+            basis = price_basis(listed)
+            return "Auction house", basis["seen"].strftime("Last seen %d %b") if basis["stale"] else "At its usual price", basis["price"]
         if kind and kind != "vendor":                      # the vendors left are the other side's
             return WAYS[kind], lines[0], None
         return (OLD_WAYS[lesson.source], "Not recorded", None) if lesson.source in OLD_WAYS else None
@@ -130,7 +132,8 @@ class LearnList:
         if scroll in held:
             return True, 0
         kind = self.app.market_tab.item_where(scroll)[0]
-        prices = [self.vendor_price(scroll) if kind == "vendor" else None, (self.app.market.get(scroll) or {}).get("m")]
+        listed = self.app.market_tab.table.get(scroll)
+        prices = [self.vendor_price(scroll) if kind == "vendor" else None, usual_price(listed) if listed else None]
         asked = [p for p in prices if p is not None]
         return bool(asked or kind or source in OLD_WAYS), min(asked, default=None)
 

@@ -472,14 +472,14 @@ def _datastore_stock(sv_dir, *, label=short):
     return out
 
 
-def collect_market(sv_dir, realm=None, *, warnings=None):
-    """Select the largest realm by default. A missing file has no current quotes."""
+def collect_markets(sv_dir, *, warnings=None):
+    """{"A", "H" or "" for both: {itemID: its scans}}. A missing file has no current quotes."""
     messages = [] if warnings is None else warnings
-    market = scan.newest(sv_dir, realm, messages, errlog.note)
+    markets = scan.newest(sv_dir, messages, errlog.note)
     if warnings is None:
         for message in messages:
             print(message, file=sys.stderr)
-    return market
+    return markets
 
 
 def vendor_places(sv_dir):
@@ -513,11 +513,6 @@ def recipe_catalog(sv_dir, catalogues=None):
     sv = _load(sv_dir, "SkillUpForever.lua").get("SkillUpForeverDB")
     observed = sv.get("trainer") if isinstance(sv, dict) else None
     return shared[root].for_account(observed or {}, load_companion(sv_dir).get("trainers") or {})
-
-
-def collect_prices(sv_dir):
-    """{itemID: lowest buyout} from Auctionator's last scan, or {} if none."""
-    return prices.asks(collect_market(sv_dir))
 
 
 def _containers(sv_dir):
@@ -596,9 +591,9 @@ def collect_bags(sv_dir, label=short, *, observed=None):
     return out
 
 
-def collect_items(sv_dir, *, bags=None, prices=None, label=short, observed=None, links=None, mail=None):
-    """-> list of {item, id, character, where, count, bound, unknown, unit,
-    value, source}, one per item, holder and place, priced if possible.
+def collect_items(sv_dir, *, bags=None, label=short, observed=None, links=None, mail=None):
+    """-> list of {item, id, character, where, count, bound, unknown,
+    source}, one per item, holder and place. prices.valued adds the worth.
     bound: how many of the count are confirmed soulbound; unknown: how many
     have no binding recorded (all of them in Altoholic's copy, where bound is
     None). Bank quantities come from the same selected tabs as Bags. A
@@ -606,8 +601,6 @@ def collect_items(sv_dir, *, bags=None, prices=None, label=short, observed=None,
     mail: what is in each mailbox, as `collect_mailboxes` has it."""
     names = wowhead_names()
     names.update(syndicator_names(sv_dir) if links is None else links)
-    if prices is None:
-        prices = collect_prices(sv_dir)
     if observed is None:
         observed = _containers(sv_dir)
     if bags is None:
@@ -630,8 +623,6 @@ def collect_items(sv_dir, *, bags=None, prices=None, label=short, observed=None,
     for row in rows:
         if row["item"].startswith("item ") and names.get(row["id"]):
             row["item"] = names[row["id"]]
-        unit = row["unit"] = prices.get(row["id"])
-        row["value"] = unit * row["count"] if unit is not None else None
     return rows
 
 
@@ -659,7 +650,7 @@ def _mail_rows(who, cells, names):
 
 
 def holdings_stock(folder):
-    """Use the same item rows as the window, with the caller providing prices."""
+    """Use the same item rows as the window. The caller adds the prices."""
     sv_dir = FolderReader(folder, luasv.load)
     sv_dir.observe("Syndicator.lua")
     data = _load(sv_dir, "Syndicator.lua").get("SYNDICATOR_DATA") or {}
@@ -668,7 +659,7 @@ def holdings_stock(folder):
     # DataStore can contain a bare first name for a character whose
     # Syndicator entry gives the surname. Only distinct full names prove a collision.
     shared = charread.shared_first_names(n for n in names if " " in n.split("-")[0])
-    rows = collect_items(sv_dir, prices={}, label=lambda n: charread.label(n, shared))
+    rows = collect_items(sv_dir, label=lambda n: charread.label(n, shared))
     sv_dir.manifest.verify()
     return rows
 
@@ -805,7 +796,7 @@ def _load_all(sv_dir, catalogues):
     for who, entry in bags.items():             # everything that counts what somebody holds sees the same letters
         entry["mail_slots"] = [cell for cell in mail.get(who, ()) if cell["id"]]
     warnings = []
-    market = collect_market(sv_dir, warnings=warnings)
+    markets = collect_markets(sv_dir, warnings=warnings)
     completed, sources = part("completed quests", ({}, {}), charread.completion_history, questie, fas, label=label)
     data = {
         "characters": characters,
@@ -817,10 +808,10 @@ def _load_all(sv_dir, catalogues):
         "item_names": item_names,
         "vendor": part("vendor prices", (set(VENDOR_REAGENTS), {}), collect_vendor, sv_dir),
         "vendor_seen": part("vendors", {}, vendor_places, sv_dir),
-        "market": market,
+        "markets": markets,
         "catalog": part("recipe catalogue", {}, recipe_catalog, sv_dir, catalogues),
         "items": part("items", [], collect_items, sv_dir, bags=bags, label=label, observed=observed,
-                      links=links, mail=mail, prices=prices.asks(market)),
+                      links=links, mail=mail),
         "reputation": part("reputation", ({}, {}, {}), collect_reputation, sv_dir, af, label=label),
         "skills": part("weapon skills", {}, collect_skills, af, fas, label=label),
         "bags": bags,

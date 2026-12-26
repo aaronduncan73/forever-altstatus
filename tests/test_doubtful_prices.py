@@ -31,7 +31,7 @@ class Doubt(unittest.TestCase):
         with realistic.window(self) as ui:
             tab = ui.app.market_tab
             tab.market_learn.set(False)
-            ui.app.market[2568]["days"] = ui.app.market[2568]["days"][-1:]
+            tab.table[2568]["days"] = tab.table[2568]["days"][-1:]
             tab.fill_market()
             shown = {tab.market_rows[i][0]: tab.market_tab.tree.item(i) for i in tab.market_tab.tree.get_children()}
             self.assertTrue(any(str(v).endswith(" ?") for v in shown[2568]["values"]))
@@ -43,7 +43,7 @@ class Doubt(unittest.TestCase):
     def test_no_known_way_to_learn_comes_last(self):
         with realistic.window(self) as ui:
             tab, learn = ui.app.market_tab, ui.app.professions_tab.learn
-            ui.app.market[77] = {"m": 900}
+            tab.table[77] = {"m": 900}
             sold = {"item": 2568, "makers": [], "source": "a recipe item", "recipe_item": 77, "profit": 300}
             lost = dict(sold, recipe_item=78, profit=9000)
             self.assertEqual(learn.price(sold, set()), (True, 900))

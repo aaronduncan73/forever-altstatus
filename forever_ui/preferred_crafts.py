@@ -1,7 +1,6 @@
 """Crafts a character would rather level with: choosing them, and what the choice costs."""
 from functools import partial
 
-from forever_altstatus.market.prices import price_basis
 from forever_altstatus.professions import preferred
 
 GROUPS = (("known", "They know these"), ("trainer", "From a trainer"), ("recipe", "From a recipe"))
@@ -87,7 +86,7 @@ class PreferredCrafts:
 
     def each(self, item):
         """A rough price for one, to settle a tie between two crafts."""
-        return self.app.vendor_prices.get(item) or price_basis(self.app.market.get(item) or {})["price"] or 0
+        return self.app.vendor_prices.get(item) or self.app.auctions.usual(item) or 0
 
     def pick(self, route, spell, until, known):
         """(a pick for the plan, "") or (None, why it can't be used)."""

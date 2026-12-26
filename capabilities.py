@@ -119,7 +119,7 @@ class Features:
                  "Open each profession and log out.", self.ask_companion,
                  lambda n, r: not data.get("prof_rows", {}).get(n) or not data.get("recipes", {}).get(n))
         auction = self.has("Auctionator")
-        prices = any(r.get("m") is not None for r in data.get("market", {}).values())
+        prices = any(data.get("markets", {}).values())
         self.add("Market prices", prices, earlier("Auctionator", auction) if prices else "Needs an Auctionator scan",
                  "Run a full scan and log out." if auction else "Install Auctionator and scan.",
                  "" if auction else "Auctionator", partial=not auction)

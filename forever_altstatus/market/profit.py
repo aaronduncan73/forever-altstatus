@@ -44,7 +44,7 @@ def flip_limits(settings):
     except (TypeError, ValueError):
         markup = 1.0
     try:
-        profit = max(0.0, float(settings.get("flip_min_profit", 10))) * 100
+        profit = round(max(0.0, float(settings.get("flip_min_profit", 10))) * 100)
     except (TypeError, ValueError):
         profit = 1000
     return markup, profit

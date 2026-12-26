@@ -649,7 +649,7 @@ class UpgradeSearch(GearSearch):
         self.journal = app.dungeons_tab.book.the_journal()
         self.recipes, self.prof_rows = app.recipes, app.prof_rows
         self.catalog = planner.catalog
-        self.offers = forsale.offers(app.market, heldgear.purse(app, self.who))
+        self.offers = forsale.offers(app.auctions.table(self.who), heldgear.purse(app, self.who))
         self.itemdb_note = planner.itemdb_note
 
     def current(self):

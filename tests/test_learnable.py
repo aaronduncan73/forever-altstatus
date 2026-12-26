@@ -58,7 +58,7 @@ class List(unittest.TestCase):
             app.catalog.update({1: facts(901, 100, "sold by a vendor", scroll=801), 2: facts(902, 100, "drops", scroll=802),
                                 3: facts(903, 100, "drops", scroll=803), 4: facts(904, 100, "a recipe item", scroll=804),
                                 3839: facts(4305, 100, fee=450)})
-            app.market[802] = dict(m=1234)
+            app.auctions.table()[802] = dict(m=1234)
             app.items.append(dict(id=803, character="Bram", where="bank", count=1))
             app.vendor_prices[801] = 300
             seller = [dict(name="Shopkeeper", zone="Westfall")]
@@ -71,7 +71,7 @@ class List(unittest.TestCase):
                 tab.learn.buttons["Can learn now"].invoke()
                 rows = {row[0]: row[3:] for row in (tab.learn.table.tree.item(i, "values") for i in tab.learn.rows)}
                 self.assertEqual(rows["Vendor Vest"], ("Vendor", "Shopkeeper, Westfall", "3s"))
-                self.assertEqual(rows["Auction Robe"], ("Auction house", "Cheapest at the last scan", "12s 34c"))
+                self.assertEqual(rows["Auction Robe"], ("Auction house", "At its usual price", "12s 34c"))
                 self.assertEqual(rows["Held Hat"], ("Already yours", "Held by Bram", "Free"))
                 self.assertEqual((rows["Bolt of Silk Cloth"][0], rows["Bolt of Silk Cloth"][2]), ("Trainer", "4s 50c"))
                 self.assertNotIn("Lost Boots", rows)

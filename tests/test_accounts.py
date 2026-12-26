@@ -97,11 +97,11 @@ class Accounts(unittest.TestCase):
         later = date(2026, 12, 16)
         old = dict(days=[(day, 5, 5, 1)], m=5, today=day)
         new = dict(days=[(later, 7, 7, 1)], m=7, today=later)
-        parts[0][1]["market"] = {2589: new, 1: old, 2: old}
-        parts[1][1]["market"] = {2589: old, 1: dict(old, m=10), 2: dict(m=9, days=[])}
+        parts[0][1]["markets"] = {"": {2589: new, 1: old, 2: old}}
+        parts[1][1]["markets"] = {"": {2589: old, 1: dict(old, m=10), 2: dict(m=9, days=[])}}
         data = accounts.merge(parts, {"MAIN": 200, "BANK": 100})
-        self.assertEqual({k: r["m"] for k, r in data["market"].items()}, {2589: 7, 1: 10, 2: 5})
-        self.assertEqual(data["market"][1]["today"], later)
+        self.assertEqual({k: r["m"] for k, r in data["markets"][""].items()}, {2589: 7, 1: 10, 2: 5})
+        self.assertEqual(data["markets"][""][1]["today"], later)
         self.assertEqual(old["today"], day)
         self.assertTrue(all(r["value"] == 7*r["count"] for r in data["items"] if r["id"] == 2589))
         rows = {accounts.display(r): r for r in data["characters"]}

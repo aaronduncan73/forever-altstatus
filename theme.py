@@ -315,6 +315,7 @@ def style_base(style):
     style.configure("TLabel", background=BG, foreground=TEXT)
     style.configure("Dim.TLabel", foreground=DIM)
     style.configure("Small.TLabel", foreground=DIM, font=font(-1))
+    style.configure("Aged.TLabel", foreground=WARN, font=font(-1))
     style.configure("Title.TLabel", foreground=GOLD, font=font(4, True))
     style.configure("Panel.TLabel", background=PANEL)
 

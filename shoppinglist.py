@@ -4,7 +4,7 @@ from functools import partial
 from tkinter import simpledialog
 
 import altdata
-from forever_altstatus.market import prices, shopping
+from forever_altstatus.market import shopping
 
 SETTING = "shopping"
 TITLE = "Forever Alt Status"
@@ -61,8 +61,7 @@ class ShoppingList:
         """(copper for one or None, whether a vendor sells it)"""
         if item in self.app.vendor_ids:
             return self.app.vendor_prices.get(item), True
-        record = self.app.market.get(item)
-        return prices.usual_price(record) if record else None, False
+        return self.app.auctions.usual(item), False
 
     def open(self):
         panel = self.app.panel

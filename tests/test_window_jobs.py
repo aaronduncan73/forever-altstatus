@@ -37,7 +37,7 @@ class Jobs(TestCase):
         tab.planner = GearState()
         tab.app.snapshot = Snapshot({})
         tab.app.by_name = {w: {"class": "Mage", "race": "Human", "copper": 0} for w in ("Ada", "Bram")}
-        tab.app.equipment = tab.app.loaded = tab.app.market = {}
+        tab.app.equipment = tab.app.loaded = tab.app.auctions.table.return_value = {}
         tab.app.who.visible.return_value = ["Ada", "Bram"]
         tab.app.who.char_key.side_effect = lambda who: who
         tab.preferences.return_value = {}

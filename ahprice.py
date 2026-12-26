@@ -182,8 +182,7 @@ def print_holdings(args, realm, rows):
         for value, n, unit, iid, name in rows:
             w.writerow([iid, name, n, unit, value])
         return
-    print("Holdings in bags, bank and mail (soulbound included), at the latest "
-          "scan prices")
+    print("Holdings in bags, bank and mail (soulbound included), at their usual prices")
     print()
     print("%-34s %6s %12s %14s" % ("Item", "Qty", "Each", "Total"))
     print("-" * 70)

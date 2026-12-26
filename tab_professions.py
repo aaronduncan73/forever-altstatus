@@ -787,7 +787,7 @@ class PlanSteps:
         self.route, self.who = result["route"], who
         gates = profplan.training(result["start"], self.route.target, top, self.level)
         known = [r.get("name") for r in (self.tab.app.recipes.get(self.who, {}).get(self.route.name) or {}).get("recipes", ())]
-        self.estimate = skillup.estimate(result, gates, self.data, self.tab.plan_holdings_ids, self.tab.app.vendor_prices, self.tab.app.market, known)
+        self.estimate = skillup.estimate(result, gates, self.data, self.tab.plan_holdings_ids, self.tab.app.vendor_prices, self.tab.app.auctions.table(who), known)
         return gates
 
     def totals(self, result, *facts):

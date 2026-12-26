@@ -5,11 +5,11 @@ from forever_altstatus.market import prices
 
 
 def offers(market: Mapping[int, dict], purse: int | None) -> dict[int, dict]:
-    """{item: its source, as the upgrade search names one} for what this week's scans saw, at a price within `purse`."""
+    """{item: its source, as the upgrade search names one} for what this week's scans saw, at a usual price within `purse`."""
     out = {}
     for item, record in market.items():
         basis = prices.price_basis(record)
-        price = basis["ask"]
+        price = basis["price"]
         if price and not basis["stale"] and basis["seen"] and (purse is None or price <= purse):
             out[item] = {"kind": "auction", "name": "Auction house", "price": price, "seen": basis["seen"]}
     return out

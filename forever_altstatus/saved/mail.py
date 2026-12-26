@@ -126,7 +126,7 @@ def mail_time(days):
 
 
 def slots_worth(slot_lists, prices):
-    """Last auction price times quantity. Letter money is already cash."""
+    """The usual auction price times quantity. Letter money is already cash."""
     return sum((prices.get(s["id"]) or 0) * s["count"]
                for slots in slot_lists or () for s in slots if s and s["id"])
 

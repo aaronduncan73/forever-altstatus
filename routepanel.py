@@ -5,6 +5,7 @@ import instanceref
 import legacy
 from altdata import money
 from forever_altstatus.facts import SKILL_NAMES
+from forever_altstatus.market.prices import price_basis
 from forever_altstatus.professions.training import next_rank
 from collections import Counter, defaultdict
 
@@ -216,7 +217,7 @@ class RoutePanel:
         places = [(p, self._trainer_place(plan, p)) for p in found["places"]]
         if found["kind"] == "trainer":
             return self._trainer_hint(who, plan, places, details) if places else None
-        return self._book_hint(found["item"], places, details)
+        return self._book_hint(found["item"], who, places, details)
 
     @staticmethod
     def _trainer_place(plan, p):
@@ -243,14 +244,15 @@ class RoutePanel:
                     self.app.zones_tab.open_outdoor, zone=zone, who=who, stop=stop))))
         return "nearest trainer: " + places[0][1], [*parts, ("\n", "")]
 
-    def _book_hint(self, item, places, details):
+    def _book_hint(self, item, who, places, details):
         """Where the book that teaches the rank is sold."""
         book = self.app.panel.item_name(item)
         bits = ["from " + " or ".join(words for _p, words in places)] if places else []
-        record = self.app.market.get(item)
-        if record and record.get("m") is not None:
-            when = record["days"][-1][0].strftime(", %d %b") if record.get("days") else ""
-            bits.append("on the auction house from %s (cheapest at the last scan%s)" % (money(record["m"]), when))
+        listed = self.app.auctions.table(who).get(item)
+        if listed:
+            basis = price_basis(listed)
+            bits.append("at the auction house, usually %s%s" % (
+                money(basis["price"]), basis["seen"].strftime(" (last seen %d %b)") if basis["stale"] else ""))
         if not bits:
             return None
         parts = [("Buy the book\n", "sub") if details else ("\t\tBuy ", "dim"), (book, "", ("item", item))]

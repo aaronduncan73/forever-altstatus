@@ -32,7 +32,7 @@ class InTheWindow(unittest.TestCase):
         with realistic.window(self) as ui, patch("wowhead.prime", return_value=(0, 0)), \
                 patch("itemstats.update_item_db", return_value="failed"):
             gear = ui.app.gear_tab
-            ui.app.market[900002] = listing(1234)
+            ui.app.auctions.table()[900002] = listing(1234)
             self.assertGreater(heldgear.purse(ui.app, "Ada"), 1234)
             ui.who.choose_character("Ada")
             gear.show_character("Ada")

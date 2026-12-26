@@ -5,6 +5,9 @@ from functools import lru_cache
 import re
 
 SCAN_DAY_0 = dt.date(2020, 1, 1)
+SIDES = {"Alliance": "A", "Horde": "H"}
+WHOLE = 500                 # different items in a day: fewer are searches, not a scan of the whole auction house
+FAIR_SHARE = 4              # and a quarter of the most in any day: one broken off early doesn't count either
 
 
 @lru_cache(maxsize=4000)
@@ -17,7 +20,27 @@ def select(realms, requested=None):
     return realm, realms[realm]
 
 
-def scan(realm, db):
+def side_of(realm):
+    """"A", "H", or "" for an auction house that everybody shares. Auctionator names them like "PvE Alliance"."""
+    return SIDES.get(realm.rpartition(" ")[2], "")
+
+
+def by_side(realms):
+    """The prices of each side: from the realm with the most, when there are several."""
+    out = {}
+    for realm, db in realms.items():
+        side = side_of(realm)
+        if side not in out or len(db) > len(out[side]):
+            out[side] = db
+    return out
+
+
+def own(markets, side):
+    """What is asked on this side, or where everybody trades together. Never the other side's prices."""
+    return markets.get(side) or markets.get("") or {}
+
+
+def scan(db):
     """Normalise price-bearing numeric IDs for desktop valuation."""
     market = {}
     for key, record in db.items():
@@ -27,22 +50,31 @@ def scan(realm, db):
             continue
         if isinstance(record, dict) and record.get("m") is not None:
             market[item_id] = {"m": record["m"], "days": _market_days(record)}
-    # Prices are judged against the newest scan of the whole auction
-    # house, not the item's own last appearance: an item last seen weeks
-    # ago has no usual price "now".
-    newest = max((r["days"][-1][0] for r in market.values() if r["days"]), default=None)
-    for r in market.values():
-        r["today"] = newest
-        r["realm"] = realm
+    return _dated(market)
+
+
+def last_scan(market):
+    """The newest day on which the whole auction house was scanned, or None. Looking up a few items isn't a scan."""
+    seen = Counter(day[0] for record in market.values() for day in record.get("days") or ())
+    enough = max(WHOLE, max(seen.values(), default=0) / FAIR_SHARE)
+    return max((day for day, items in seen.items() if items >= enough), default=None)
+
+
+def _dated(market):
+    """Judge every price against the last full scan, or the newest price as long as there is none: an item last
+    seen weeks before that has no usual price "now"."""
+    newest = last_scan(market) or max((r["days"][-1][0] for r in market.values() if r.get("days")), default=None)
+    for record in market.values():
+        record["today"] = newest
     return market
 
 
-def asks(market):
-    return {item_id: record["m"] for item_id, record in market.items()}
-
-
 def market(scans):
-    """Use the item's own scan day, with file time as the same-day tiebreaker."""
+    """One side's prices from every account that scanned there. Use the item's own scan day, with file time as the
+    same-day tiebreaker."""
+    scans = [(modified, data) for modified, data in scans if data]
+    if len(scans) < 2:
+        return scans[0][1] if scans else {}
     result, ranks = {}, {}
     for modified, data in scans:
         for item, record in data.items():
@@ -51,10 +83,7 @@ def market(scans):
             if item not in ranks or rank > ranks[item]:
                 ranks[item] = rank
                 result[item] = dict(record)
-    today = max((r["days"][-1][0] for r in result.values() if r.get("days")), default=None)
-    for record in result.values():
-        record["today"] = today
-    return result
+    return _dated(result)
 
 
 def _market_days(record):
@@ -304,8 +333,17 @@ def rows_for(db, wanted, days, name_for):
     return rows
 
 
+def valued(rows, prices_for):
+    """Set what each stack is worth: its usual price where its owner trades. `prices_for(character)` are that side's."""
+    for row in rows:
+        record = prices_for(row["character"]).get(row["id"])
+        unit = row["unit"] = usual_price(record) if record else None
+        row["value"] = unit * row["count"] if unit else None
+
+
 def holdings(items, db, name_for, coverage):
-    """Count stacks before grouping. A zero ask is reported only with coverage."""
+    """Count stacks before grouping, at the usual price. A price of nothing is reported only with coverage."""
+    market = scan(db)
     totals, found = Counter(), {}
     stacks = priced = 0
     for row in items:
@@ -313,17 +351,14 @@ def holdings(items, db, name_for, coverage):
         totals[iid] += row["count"]
         if coverage:
             stacks += 1
-            quote = db.get(str(iid))
-            if isinstance(quote, dict) and quote.get("m") is not None:
-                priced += 1
+            priced += iid in market
         if row["item"] != "item %d" % iid:
             found[iid] = row["item"]
 
     rows = []
     for iid, n in totals.items():
-        rec = db.get(str(iid))
-        unit = rec.get("m") if isinstance(rec, dict) else None
+        unit = usual_price(market[iid]) if iid in market else None
         if unit is not None and (unit or coverage):
-            rows.append((unit * n, n, unit, iid, found.get(iid) or name_for(iid)))
+            rows.append((round(unit * n), n, round(unit), iid, found.get(iid) or name_for(iid)))
     rows.sort(reverse=True)
     return rows, priced, stacks

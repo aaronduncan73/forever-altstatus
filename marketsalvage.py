@@ -1,7 +1,7 @@
 """Market, **Sell or disenchant**: green and blue gear nobody wears, sold against taken apart."""
 import altdata
 import disenchant
-from forever_altstatus.market import prices, salvage
+from forever_altstatus.market import salvage
 from forever_altstatus.market.profit import net
 import heldgear
 import inventoryfacts
@@ -18,12 +18,12 @@ class Salvage:
         self.tab, self.app = tab, tab.app
 
     def enchanters(self):
-        return [w for w in self.app.who.visible() if "Enchanting" in (self.app.prof_rows.get(w) or {})]
+        return [w for w in self.tab.traders() if "Enchanting" in (self.app.prof_rows.get(w) or {})]
 
     def pieces(self):
         """(holder, slot, outcomes) for what an enchanter has, or could be sent, and nobody would rather wear."""
         wanted, enchanters = self.app.held.wanted(), self.enchanters()
-        for who in self.app.who.visible():
+        for who in self.tab.traders():
             for _where, slot in inventoryfacts.placed(self.app.bags.get(who) or {}):
                 helped = who in enchanters or any(e in heldgear.family(self.app, who) for e in enchanters)
                 found = disenchant.outcomes(slot, who not in enchanters) if helped and slot["id"] not in wanted else ()
@@ -34,14 +34,13 @@ class Salvage:
         ids = {name: item for item, name in self.app.item_names.items() if name in names}
 
         def one(name):
-            record = self.app.market.get(ids.get(name))
-            return prices.usual_price(record) if record else None
+            return self.app.auctions.usual(ids.get(name))
         return one
 
     def sells(self, item):
         """What selling one brings: at the auction house after its cut, or to a vendor."""
-        record = self.app.market.get(item)
-        known = [net(prices.usual_price(record)) if record else None, self.tab.sell_prices().get(item)]
+        usual = self.app.auctions.usual(item)
+        known = [None if usual is None else net(usual), self.tab.sell_prices().get(item)]
         return max((p for p in known if p is not None), default=None)
 
     def fill(self, needle):

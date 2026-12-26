@@ -53,8 +53,9 @@ class ItemLinkWindow(base.LinkWindow):
                                  unit=100, value=100 * n, source="Baganator")
                             for i, name, where, n in ((CLOTH, "Linen Cloth", "bank", 9), (SHIRT, "Shirt", "bags", 1))]
             days = [(dt.date(2026, 12, d), 100, 100, 5) for d in (1, 2, 3)]
-            for item, price in ((CLOTH, 100), (SHIRT, 900)):
-                app.market[item] = dict(m=price, days=[(d, price, price, n) for d, _, _, n in days], today=days[-1][0])
+            app.loaded["markets"] = {"": {
+                item: dict(m=price, days=[(d, price, price, n) for d, _, _, n in days], today=days[-1][0])
+                for item, price in ((CLOTH, 100), (SHIRT, 900))}}
             app.item_names.update({CLOTH: "Linen Cloth", SHIRT: "Shirt"})
             recipe = dict(name="Sew Shirt", item=SHIRT, made=1, reagents=[(CLOTH, 2, 9)], colour=1, grey=70, can_make=4,
                           category="Shirts", category_order=0, spell=3915)

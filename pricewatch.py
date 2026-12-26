@@ -22,8 +22,9 @@ class PriceWatch:
     def tasks(self, names):
         out = []
         for w in self.watches():
-            who, record = self.app.who.owner_of(w.owner), self.app.market.get(w.item)
-            if who not in names or not watch.met(w, record):
+            who = self.app.who.owner_of(w.owner)
+            record = self.app.auctions.table(who).get(w.item) if who in names else None
+            if not record or not watch.met(w, record):
                 continue
             held = sum(r["count"] - (r.get("bound") or 0) for r in self.app.items if r.get("id") == w.item and r["character"] == who)
             if w.kind == SELL and not held:
@@ -50,7 +51,7 @@ class PriceWatch:
         return out
 
     def ask(self, item, who, kind):
-        now = (self.app.market.get(item) or {}).get("m")
+        now = (self.app.auctions.table(who).get(item) or {}).get("m")
         text = simpledialog.askstring(
             "Watch a price", "%s\n\nTell %s when one costs how much%s? For example 1g 50s." % (
                 self.app.panel.item_name(item), who, " or less" if kind == BUY else " or more"),

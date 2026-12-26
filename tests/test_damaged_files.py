@@ -59,11 +59,11 @@ class DamagedFileTests(unittest.TestCase):
         shutil.copy(path, str(path) + ".bak")
         path.write_bytes(path.read_bytes()[:60])
         data = altdata.load_all(self.sv)
-        self.assertEqual(data["market"][2589]["m"], 12)
+        self.assertEqual(data["markets"][""][2589]["m"], 12)
         self.assertEqual([w.lower() for w in data["market_warnings"]], ["auctionator.lua is damaged."])
         path.write_text("AUCTIONATOR_CONFIG = {\n}\n")          # installed, never scanned
         data = altdata.load_all(self.sv)
-        self.assertEqual((data["market"], data.get("market_warnings")), ({}, None))
+        self.assertEqual((data["markets"], data.get("market_warnings")), ({}, None))
 
     def test_an_unknown_shape_costs_only_that_part(self):
         (self.sv / "Questie.lua").write_text('QuestieConfig = {char={["Ada - X"]={journey={{Event="Quest",'

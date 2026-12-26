@@ -46,6 +46,12 @@ Right answers:
   Fishing sent you across the sea to take a quest that was already in the log. Now it says "1 of 4 items", and where the
   other fish are.
 - **Errands** says to empty the bags before the mailbox when the letters don't fit, and how many slots that gives.
+- One price everywhere. Items and Bags & Mail used the last cheapest listing, and Market the usual price of the week, so the
+  same item could be worth eight times as much on another tab. Every page now uses the **usual price**, and a **?** marks it
+  on Items too when it may be far out. Price watches and the vendor bargains still go by the last listing.
+- Looking up one item in game no longer makes every price look new. Market, Items and Bags & Mail say when the whole auction
+  house was **last scanned**, and Market shows that in amber after a week. More prices get the **?** they should have had.
+- Alliance and Horde characters each get the prices of their own auction house. Market shows the side of the picked character.
 
 Nothing gets lost:
 

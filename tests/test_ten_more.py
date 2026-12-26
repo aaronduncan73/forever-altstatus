@@ -167,7 +167,7 @@ class InTheWindow(unittest.TestCase):
                 return app.panel.drawer_text.get("1.0", "end")
             cache = app.gear_tab.art["cache"]
             cache["900050"] = {"lines": ["Roomy Pantry Sack", "Item Level 9", "14 Slot Bag"]}
-            app.market[900050] = {"m": 10, "days": [], "today": None}
+            app.auctions.table()[900050] = {"m": 10, "days": [], "today": None}
             ui.bags.bigger.open()
             self.assertIn("+48 slots  with 4", page())
 

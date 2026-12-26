@@ -9,6 +9,7 @@ import unittest
 
 import accounts
 import altdata
+from forever_altstatus.market import prices
 from forever_altstatus.professions import addons
 import profplan
 from tools.smoke_package import sample, sample_market
@@ -55,12 +56,12 @@ class Economy(unittest.TestCase):
         self.assertEqual(reserved["Ada"]["Ada"]["linen cloth"], 4)
         self.assertEqual(reserved["Bram"]["Ada"]["linen cloth"], 6)
         self.assertEqual(stock.owned("Ada")["linen cloth"], 10)
-        row, = altdata.crafting_profit(data["recipes"], data["market"], *data["vendor"],
+        row, = altdata.crafting_profit(data["recipes"], data["markets"][""], *data["vendor"],
                                        data["catalog"], data["prof_rows"])
         self.assertEqual((row["made"], row["sells"], row["cost"], row["profit"]), (2, 380, 31, 349))
         self.assertEqual(row["reagents"], [(2320, 1, 10, "vendor"), (2589, 2, 10.5, "ah")])
         self.assertEqual(altdata.price_text(row["profit"]), "3s 49c")
-        self.assertEqual(self.render(row, data["market"]), ("3s 80c", "31c", "3s 49c"))
+        self.assertEqual(self.render(row, data["markets"][""]), ("3s 80c", "31c", "3s 49c"))
 
     def render(self, row, market):
         from types import SimpleNamespace
@@ -94,15 +95,15 @@ class Economy(unittest.TestCase):
 
     def test_single_and_combined_zero_and_absent(self):
         left = altdata.load_all(self.sv)
-        rows = left["items"]
+        rows = accounts.merge([("A", left)], {"A": 1})["items"]
         self.assertEqual([(r["id"], r["where"], r["value"]) for r in rows],
-                         [(2589, "bags", 96), (6948, "bags", 0), (9001, "bags", None), (2589, "mail", 24)])
-        self.assertEqual(altdata.coverage(rows), "Priced subtotal 1s 20c · 3 of 4 stacks priced")
+                         [(2589, "bags", 84), (6948, "bags", None), (9001, "bags", None), (2589, "mail", 21)])
+        self.assertEqual(altdata.coverage(rows), "Priced subtotal 1s 05c · 2 of 4 stacks priced")
         combined = accounts.merge([("A", left), ("B", altdata.load_all(self.sv))], {"A": 1, "B": 2})
-        self.assertEqual(altdata.coverage(combined["items"]), "Priced subtotal 2s 40c · 4 of 8 stacks priced")
+        self.assertEqual(altdata.coverage(combined["items"]), "Priced subtotal 2s 10c · 4 of 8 stacks priced")
         self.assertEqual([r["character"] for r in combined["items"]], ["Ada (A)"] * 4 + ["Ada (B)"] * 4)
-        self.assertEqual([r["value"] for r in combined["items"]], [96, None, None, 24] * 2)
-        self.assertEqual([altdata.price_text(r["value"]) for r in rows], ["96c", "0c", "no price", "24c"])
+        self.assertEqual([r["value"] for r in combined["items"]], [84, None, None, 21] * 2)
+        self.assertEqual([altdata.price_text(r["value"]) for r in rows], ["84c", "no price", "no price", "21c"])
 
     def test_one_link_scan_and_container_pass(self):
         import inventory
@@ -141,7 +142,7 @@ class Economy(unittest.TestCase):
         self.assertEqual((plain["fee"], first["fee"], first["skill"]), (None, 77, 35))
 
     def test_scan_basis_ties_and_stale(self):
-        record = altdata.collect_market(self.sv)[2589]
+        record = altdata.collect_markets(self.sv)[""][2589]
         day = record["today"]
         self.assertEqual((record["m"], altdata.usual_price(record)), (12, 10.5))
         stale = dict(record, today=day.replace(year=day.year + 1))
@@ -149,10 +150,10 @@ class Economy(unittest.TestCase):
         self.assertEqual(altdata.usual_price(stale), 11)
         other = dict(record, m=19)
         for stamp, expected in ((1, 12), (2, 19)):
-            merged = accounts.market([(1, {2589: record}), (stamp, {2589: other})])
+            merged = prices.market([(1, {2589: record}), (stamp, {2589: other})])
             self.assertEqual(merged[2589]["m"], expected)
         next_day = day.replace(year=day.year + 1)
-        mixed = accounts.market([(1, {2589: record}), (2, {1: {"m": 5, "days": [(next_day, 5, 5, 1)]}})])
+        mixed = prices.market([(1, {2589: record}), (2, {1: {"m": 5, "days": [(next_day, 5, 5, 1)]}})])
         self.assertEqual(mixed[2589]["today"], next_day)
         self.assertEqual(record["today"], day)
 
@@ -160,7 +161,7 @@ class Economy(unittest.TestCase):
         out, err = cli(self.sv, "--holdings", "--csv")
         self.assertEqual(err, "")
         self.assertEqual(out.splitlines(), ["id,name,quantity,each_copper,total_copper",
-                                            "2589,Linen Cloth,10,12,120"])
+                                            "2589,Linen Cloth,10,10,105"])
         out, err = cli(self.sv, "--holdings", "--coverage", "--json")
         self.assertEqual(err, "3 of 4 stacks priced · 1 unpriced\n")
         self.assertEqual([item["id"] for item in json.loads(out)["items"]], [2589, 6948])
@@ -181,16 +182,15 @@ class Economy(unittest.TestCase):
             self.assertEqual(decode.call_count, 2)
             accounts.load(folders)
             self.assertEqual(decode.call_count, 2)
-            self.assertEqual(altdata.collect_market(other, "Bram")[2589]["m"], 7)
-            self.assertEqual(altdata.collect_market(other)[2589]["m"], 12)
+            self.assertEqual(altdata.collect_markets(other)[""][2589]["m"], 12)
             path = self.sv / "Auctionator.lua"
             before = path.stat()
             updated = path.read_bytes().replace(br"\012\097\104", br"\013\097\104")
             self.assertNotEqual(updated, path.read_bytes())
             path.write_bytes(updated)
             os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns + 2_000_000_000))
-            self.assertEqual(altdata.collect_market(self.sv)[2589]["m"], 13)
-            self.assertEqual(altdata.collect_market(other)[2589]["m"], 12)
+            self.assertEqual(altdata.collect_markets(self.sv)[""][2589]["m"], 13)
+            self.assertEqual(altdata.collect_markets(other)[""][2589]["m"], 12)
 
     def test_damaged_block_keeps_quotes_and_warns_again_on_cached_refresh(self):
         from mainwindow import MainWindow
@@ -204,7 +204,7 @@ class Economy(unittest.TestCase):
         folders = [("A", self.sv), ("B", other)]
         for _ in range(2):
             data = accounts.load(folders)
-            self.assertEqual(data["market"][2589]["m"], 12)
+            self.assertEqual(data["markets"][""][2589]["m"], 12)
             self.assertEqual(len(data["market_warnings"]), 1)
             self.assertIn("A:", data["market_warnings"][0])
             window = Mock()
@@ -241,11 +241,11 @@ class Economy(unittest.TestCase):
 
     def test_vendor_only_reprice_and_unknown(self):
         data = altdata.load_all(self.sv)
-        for prices, expected in (({2320: 4, 2589: 8}, 360), ({2320: 7, 2589: 8}, 357), ({2320: 7}, None)):
-            row, = altdata.crafting_profit(data["recipes"], {2568: {"m": 200}}, set(prices), prices)
+        for charged, expected in (({2320: 4, 2589: 8}, 360), ({2320: 7, 2589: 8}, 357), ({2320: 7}, None)):
+            row, = altdata.crafting_profit(data["recipes"], {2568: {"m": 200}}, set(charged), charged)
             self.assertEqual(row["profit"], expected)
             self.assertEqual(row["reagents"][-1][-1], "vendor" if expected else None)
             if expected is None:
                 self.assertIsNone(row["cost"])
-                self.assertEqual(self.render(row, data["market"]), ("3s 80c", "?", "?"))
+                self.assertEqual(self.render(row, data["markets"][""]), ("3s 80c", "?", "?"))
                 self.assertEqual(altdata.price_text(row["profit"]), "no price")

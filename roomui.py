@@ -149,7 +149,7 @@ class MakeRoom:
                 bank[item] += row["count"]
         kept = app.professions_tab.load_plan_data()["reserves"].get(who) or {}
         seen = bags["bank"] is not None
-        return Around(who, app.by_name[who]["level"], self.tab.bag_prices(), app.market_tab.sell_prices(),
+        return Around(who, app.by_name[who]["level"], self.tab.bag_prices(who), app.market_tab.sell_prices(),
                       self.uses(who, family, names), held, frozenset(k.lower() for k, n in kept.items() if n),
                       bank if seen else None, sum(b["free"] for b in bagsize.ordinary(bags["bank"])) if seen else 0)
 

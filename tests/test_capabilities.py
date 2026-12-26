@@ -14,7 +14,7 @@ class Capabilities(unittest.TestCase):
         self.people = {"Ada": dict(account="A", known_spells=[1])}
         self.data = dict(equipment={"Ada": {"slots": {1: 1}}}, bags={"Ada": {"bank_slots": [[]]}},
                          completed={"Ada": {1}}, completion_sources={"Ada": {"Companion": 1}},
-                         prof_rows={"Ada": [1]}, recipes={"Ada": [1]}, market={1: {"m": 1}},
+                         prof_rows={"Ada": [1]}, recipes={"Ada": [1]}, markets={"A": {1: {"m": 1}}},
                          legacy={"active": True})
 
     def install(self, name):
@@ -41,12 +41,12 @@ class Capabilities(unittest.TestCase):
         self.assertEqual(row.state, "Partial")
         self.assertIn("earlier install", row.source)
         self.assertEqual(row.action, "Auctionator")
-        self.data["market"] = {}
+        self.data["markets"] = {}
         self.assertEqual(self.rows()["Market prices"].state, "Missing")
 
     def test_altoholic_only_and_retained_questie(self):
         self.install("Altoholic")
-        self.data.update(market={}, completed={}, completion_sources={}, legacy={})
+        self.data.update(markets={}, completed={}, completion_sources={}, legacy={})
         rows = self.rows()
         self.assertEqual(rows["Characters and gear"].state, "Ready")
         self.assertEqual(rows["What next"].source, "Bundled quest data")

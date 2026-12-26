@@ -25,6 +25,8 @@ class MarketChart:
 
     # What the Market tab has, and this uses.
     app: App
+    table: dict
+    traders: Callable
     chart: tk.Canvas
     chart_who: tk.Text
     chart_note: ttk.Label
@@ -54,7 +56,7 @@ class MarketChart:
     def draw_chart(self, *_):
         self.chart.delete("all")
         item_id, craft = self.chart_state["item"], self.chart_state["craft"]
-        record = self.app.market.get(item_id) if item_id else None
+        record = self.table.get(item_id) if item_id else None
         if not record:
             self.chart_title.configure(text="Price history")
             self.chart_note.configure(text="Click a row for its price history.")
@@ -227,7 +229,7 @@ class MarketChart:
                 lines += ["  " + line for line in self.item_where(recipe_item)[1]]
                 if self.app.vendor_prices.get(recipe_item):
                     lines.append("  Vendor price: %s" % altdata.price_text(self.app.vendor_prices[recipe_item]))
-            record = self.app.market.get(recipe_item) if recipe_item else None
+            record = self.table.get(recipe_item) if recipe_item else None
             if record and market_prices.usual_price(record):
                 lines.append("Recipe at the auction house: %s" %
                              altdata.price_text(market_prices.usual_price(record)))
@@ -248,7 +250,7 @@ class MarketChart:
         """The same craft worked out from the data shown now."""
         if not craft:
             return craft
-        rows = self.crafts(set(self.app.who.visible()), True)
+        rows = self.crafts(self.traders(), True)
         return next((r for r in rows if (r["item"], r["profession"]) == (craft["item"], craft["profession"])), craft)
 
     def open_market_item(self, item_id, craft=None):
@@ -266,7 +268,7 @@ class MarketChart:
         parts = [(title + "\n", "q")]
         parts += [(line + "\n", "") for line in lines[1:]]
 
-        record = self.app.market.get(item_id) or {}
+        record = self.table.get(item_id) or {}
         parts.append(("\nAt the auction house\n", "sub"))
         self._price_history(record, parts)
 
@@ -397,14 +399,14 @@ class MarketChart:
             bits.append(hint)
         if self.app.vendor_prices.get(item):
             bits.append("%s from the vendor" % altdata.price_text(self.app.vendor_prices[item]))
-        if self.app.market.get(item):
-            bits.append("%s at the auction house" % altdata.price_text(market_prices.usual_price(self.app.market[item])))
+        if self.table.get(item):
+            bits.append("%s at the auction house" % altdata.price_text(market_prices.usual_price(self.table[item])))
         return (name if named else "a recipe item") + (" (%s)" % ", ".join(bits) if bits else "") + self.paid_back(craft)
 
     def paid_back(self, craft):
         """How many crafts earn back what the recipe costs to buy, or ""."""
         item, profit = craft["recipe_item"], craft["profit"]
-        way = craft.get("way") or (True, self.app.vendor_prices.get(item) or (self.app.market.get(item) or {}).get("m"))
+        way = craft.get("way") or (True, self.app.vendor_prices.get(item) or self.app.auctions.usual(item))
         times = economics.repaid(way[1], profit)
         if times is None:
             return ""

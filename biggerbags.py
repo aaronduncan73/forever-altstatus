@@ -47,7 +47,7 @@ class BiggerBags:
                 count = app.professions_tab.shared.count(maker, recipe) if maker in family else 0
                 if count:
                     yield Offer(item, slots, MAKE, maker, count=count)
-            asked = (app.market.get(item) or {}).get("m")
+            asked = app.auctions.usual(item, who)
             if asked:
                 yield Offer(item, slots, BUY, price=asked)
 
@@ -62,7 +62,7 @@ class BiggerBags:
             return
         parts = [("Bigger bags\n", "head"),
                  ("What each character could carry with better bags: ones you have, ones a character can make from everyone's "
-                  "materials, or the cheapest at the last auction scan. Those with the least room come first.\n", "directions")]
+                  "materials, or bought at the auction house for the usual price. Those with the least room come first.\n", "directions")]
         sizes = self.sizes()
         people = [w for w in self.app.who.visible() if self.app.bags.get(w)]
         total = {w: sum(bag["slots"] for bag in bagsize.ordinary(self.app.bags[w]["bags"])) for w in people}
