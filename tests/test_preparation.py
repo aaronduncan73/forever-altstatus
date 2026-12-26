@@ -1,6 +1,8 @@
+import tempfile
 import unittest
 from unittest.mock import Mock
 
+import altdata
 from gearplan import ZoneXP
 import preparation
 
@@ -51,6 +53,37 @@ class Preparation(unittest.TestCase):
                                        set(), set(), {"bank_slots": [[{"id": 16309}]]}, {})
             self.assertEqual(result["paths"][0][0], target)
             self.assertIn("bank", result["items"][0][2])
+
+    def scarlet(self, name, bags):
+        return list(preparation.bring(self.z, name, set(), bags, {}, set()))
+
+    def test_scarlet_key_is_found_on_the_keyring(self):
+        bags = {"bag_slots": [[None]], "keyring_slots": [None, {"id": 7146}]}
+        for name in ("Scarlet Monastery: Armory", "Scarlet Monastery: Cathedral", "Stratholme: Living"):
+            (item, _label, status), = self.scarlet(name, bags)
+            self.assertEqual((item, status), (7146, "on the keyring"))
+        self.assertEqual(self.scarlet("Scarlet Monastery: Library", bags), [])
+
+    def test_keyring_is_kept_apart_from_the_bags(self):
+        """Forever's order: backpack, four bags, reagent bag, keyring."""
+        folder = self.enterContext(tempfile.TemporaryDirectory())    # no saved files: only what is observed
+        key = {1: {}, 2: {"itemID": 7146, "itemCount": 1}}
+        bags = {1: {1: {}}, 2: {}, 3: {}, 4: {}, 5: {}, 6: {}, 7: key}
+        observed = {"Ada-Realm": (c := {"bags": bags}, altdata.inventory.containers(c))}
+        record = altdata.collect_bags(folder, observed=observed)["Ada"]
+        self.assertEqual([s and s["id"] for s in record["keyring_slots"]], [None, 7146])
+        self.assertEqual(len(record["bag_slots"]), 5)
+        del bags[7]
+        observed = {"Ada-Realm": (c, altdata.inventory.containers(c))}
+        self.assertNotIn("keyring_slots", altdata.collect_bags(folder, observed=observed)["Ada"])
+
+    def test_missing_scarlet_key_says_where_it_comes_from(self):
+        for bags, start in ((None, "bags not recorded"),
+                            ({"bag_slots": [[None]]}, "not in bags · keyring not recorded"),
+                            ({"bag_slots": [[None]], "keyring_slots": [None]}, "not found at last logout")):
+            status = self.scarlet("Scarlet Monastery: Armory", bags)[0][2]
+            self.assertTrue(status.startswith(start), status)
+            self.assertIn("Doan's Strongbox", status)
 
     def test_barrows_optional_door_and_hand_in(self):
         z = self.z

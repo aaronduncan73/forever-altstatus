@@ -528,7 +528,8 @@ def _containers(sv_dir):
 
 def collect_bags(sv_dir, label=short, *, observed=None):
     """{short name: {bags: [bag], bank: [bag] or None, bag_slots: [[slot]],
-    bank_slots: [[slot]] or None, mail_slots: [slot] or None (optional)}}.
+    bank_slots: [[slot]] or None, keyring_slots and mail_slots: [slot]
+    (optional)}}.
     bag: {name, slots, free, bound, quality, item_id, kind} where kind is
     "backpack", "bag", "empty" (no bag in that slot) or "bank" (the bank's
     own tab). slot: None (empty) or {id, count, quality, name, bound}.
@@ -586,6 +587,8 @@ def collect_bags(sv_dir, label=short, *, observed=None):
         ordered = [tabs[i] for i in sorted(tabs)]
         out[who] = {"bags": bags, "bank": [b for b, _ in ordered] or None,
                     "bag_slots": bag_slots, "bank_slots": [s for _, s in ordered] or None}
+        if found["keyring"] is not None:
+            out[who]["keyring_slots"] = [slot_of(s) for s in found["keyring"]]
         if found["mail"] is not None:
             out[who]["mail_slots"] = [slot_of(s) for s in found["mail"]]
     return out

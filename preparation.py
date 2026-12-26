@@ -7,6 +7,7 @@ import instanceref
 
 # Access and optional routes are deliberately distinct. Absence from a snapshot
 # is not proof that the character does not own the item.
+KEY_SOURCES = {7146: "from Doan's Strongbox, behind Arcanist Doan in Scarlet Monastery: Library"}
 KEYS = {
     "Gnomeregan": (6893, "Workshop Key · side entrance"),
     "Scarlet Monastery: Armory": (7146, "The Scarlet Key"),
@@ -19,10 +20,29 @@ KEYS = {
     "Dire Maul: North": (18249, "Crescent Key"),
     "Dire Maul: West": (18249, "Crescent Key"),
     "Scholomance": (13704, "Skeleton Key"),
+    "Stratholme: Living": (7146, "The Scarlet Key · opens the Scarlet Bastion"),
     "Stratholme: Undead": (12382, "Key to the City · side entrance"),
     "Barrow Deeps": (None, "Brooch of the Wardens · gated section only"),
     "Onyxia's Lair": (16309, "Drakefire Amulet · each raider"),
 }
+KEY_IDS = {item for item, _label in KEYS.values() if item}
+
+
+def held(item, bags):
+    """Where the last logout left an item this character should carry."""
+    bags = bags or {}
+    for groups, where in ((bags.get("bag_slots"), "in bags"),
+                          ([bags.get("keyring_slots") or ()], "on the keyring"),
+                          (bags.get("bank_slots"), "in bank · withdraw it")):
+        if any(s and s.get("id") == item for group in groups or () for s in group):
+            return where
+    if not bags.get("bag_slots"):
+        status = "bags not recorded for this character"
+    elif item in KEY_IDS and bags.get("keyring_slots") is None:
+        status = "not in bags · keyring not recorded"
+    else:
+        status = "not found at last logout"
+    return " · ".join(filter(None, (status, KEY_SOURCES.get(item))))
 
 
 def bring(zx, name, ids, bags, gear, done):
@@ -48,11 +68,7 @@ def bring(zx, name, ids, bags, gear, done):
         if item == 16309:
             status = instanceref.amulet_status(bags, gear, done)
         elif item:
-            status = "not confirmed"
-            for field, where in (("bag_slots", "in bags"), ("bank_slots", "in bank · withdraw it")):
-                if any(s and s.get("id") == item for bag in (bags or {}).get(field) or () for s in bag):
-                    status = where
-                    break
+            status = held(item, bags)
         yield item, label, status
 
 

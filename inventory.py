@@ -86,7 +86,7 @@ def bank_tabs(character):
 
 
 def containers(character):
-    """{"bags": [[slot]], "bank": [[slot]] or None, "mail": [slot] or None,
+    """{"bags": [[slot]], "keyring": [slot] or None, "bank": [[slot]] or None, "mail": [slot] or None,
     "bank_layout": "tabs" | "legacy" | None}. bank None = never observed
     (no tabs with recorded slots and no populated older bank)."""
     bags = [_slots(b) or [] for _i, b in indexed(character.get("bags"))]
@@ -107,8 +107,9 @@ def containers(character):
         # Syndicator says otherwise.
         mail = [st._replace(bound=False) if st is not None and st.bound is None else st
                 for st in (stack(v) for _i, v in indexed(character.get("mail")))]
-    return {"bags": bags, "bank": bank, "mail": mail, "bank_layout": layout,
-            "bank_ids": bank_ids}
+    # Forever: backpack, four bags, reagent bag, keyring. Keys go straight to the last.
+    return {"bags": bags, "keyring": (bags[6] or None) if len(bags) > 6 else None, "bank": bank, "mail": mail,
+            "bank_layout": layout, "bank_ids": bank_ids}
 
 
 def totals(slots):

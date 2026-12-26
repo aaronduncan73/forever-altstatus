@@ -1,5 +1,13 @@
 # What's new
 
+## Unreleased
+
+- **Preparation** (Dungeons) finds keys on the keyring. It looked only in bags and the bank, so a key you had always
+  said "not confirmed".
+- When you don't have the Scarlet Key, Preparation says where it comes from: Doan's Strongbox, behind Arcanist Doan in
+  the Library. It is now listed for Stratholme: Living too, where it opens the Scarlet Bastion.
+- An item that isn't found now says "not found at last logout" instead of "not confirmed".
+
 ## 1.87.0
 
 Finding things:
