@@ -61,7 +61,7 @@ class AboveTheList(unittest.TestCase):
             self.assertEqual(self.line(gear, 210), "1 upgrade up to level 31  ·  no dungeon drops without AtlasLoot")
             gear.upgrade_note.open()
             page = ui.details.drawer_text.get("1.0", "end")
-            for words in ("Scored as Frost  ·  checked 11:02", "3 items whose stats nobody has.", left_out.full, "Where it comes from"):
+            for words in ("Checked 11:02\nRole: Frost, from their talents: 17 Frost.", "3 items whose stats nobody has.", left_out.full, "Where it comes from"):
                 self.assertIn(words, page)
             gear.save_role("Ada", "Fire", second=True)
             self.assertIn("  ·  press Find upgrades to score them as Fire too", self.line(self.shown(ui, rows)))

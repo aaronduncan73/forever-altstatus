@@ -31,9 +31,9 @@ trainer who teaches it, or for Cooking, First Aid and Fishing the book's vendors
 quest), class spells ready to train, and full rested XP.
 
 The **to-do list** below the table has the same for everyone at once, the most pressing first: mail running out,
-full bags, ranks to learn, items you pinned as a goal, better gear they already have, spells to train, then full
-rested XP, on one line for all who have it. Each line says who, what and where, with the nearest trainer and how far
-away they are. Click a line to go there. Right-click a line to hide it for a week or for good, such as training on a
+full bags, ranks to learn, items you pinned as a goal, better gear they already have, spells to train, talent and Legacy
+points to spend, then full rested XP. The last two are one line each for all who have them. Each line says who, what and
+where, with the nearest trainer and how far away they are. Click a line to go there. Right-click a line to hide it for a week or for good, such as training on a
 character that only keeps a bank. **Hidden** brings it back. Mail is back in the list the next day.
 
 **Only** beside its title leaves the lines of the character you picked, and follows the picker. Mail that somebody else is
@@ -98,10 +98,11 @@ stats, the random bonus it rolled ("of the Monkey"), its enchant, and the best u
 Below a weapon is their skill with it, in yellow when it is more than 25 points behind the most it can be and their role
 hits with it. A caster's staff is worn for its stats, so skill with it doesn't matter; skill with a wand does.
 
-**Find upgrades** lists quest rewards, dungeon drops and craftable items near the character's level that beat
-what they're wearing, grouped by zone or dungeon. Pick the character's role in the box beside it. The line above the list
-says how many there are, up to which level and when they were checked. **About this list** says what it leaves out, and
-where the numbers come from.
+**Find upgrades** lists quest rewards, dungeon drops and craftable items near the character's level that beat what
+they're wearing, grouped by zone or dungeon. They are scored for the character's **Role**. It follows their talents as
+soon as one kind is five points ahead, and is their class's usual one until then. Pick another and it stays. The line
+above the list says how many there are, up to which level and when they were checked. **About this list** says what it
+leaves out, and where the numbers come from.
 
 **More** has the rest: a second role if they play two (the 2nd role column shows each item's gain for it), how many
 **levels ahead** to look, whether **Where to go** groups quests by zone, gear sets, preferences and stat weights. The button

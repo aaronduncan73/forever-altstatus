@@ -142,6 +142,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `flightgaps.py` | Flight points a character hasn't learned yet. |
 | `biggerbags.py` | Bags & Mail, **Bigger bags**: what each character could carry instead. |
 | `todolist.py` | The to-do list for all characters, under the table on the Characters tab. |
+| `talentpoints.py` | Talent and Legacy points still to spend: a line in the to-do list, and a page with everyone's. |
 | `errands.py` | Errands: everything a character has to do in town, as one trip. |
 | `tab_equipment.py` | The Equipment tab. |
 | `dollfit.py` | The worn gear on it, fitted to the room there is. |
@@ -279,6 +280,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `equipment/upgrades.py` | Score an equipment search, given the character's read and scoring policies. |
 | `makeroom.py` | Full bags: the advice for each item, and why. |
 | `todo.py` | The to-do list: what comes first, what was hidden and who to log in on. |
+| `talents.py` | What talents say about a character's gear role, and how many points are still to spend. |
 | `facts.py` | What the game never saves: names and orders for the numbers in the saved files. |
 | `journeys/book.py` | The player's hazards and saved journeys as one checked JSON document. |
 | `journeys/edits.py` | Send the last walk of a journey through chosen points, or along the roads. |
@@ -336,6 +338,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `saved/progress.py` | What a character gained since a given day, from the records of their logouts. |
 | `saved/reader.py` | One account load. |
 | `saved/roster.py` | Presentation of full character names in one known roster. |
+| `saved/talents.py` | Talent and Legacy points, as the companion addon and AltsForever save them. |
 
 ## Window pieces: `forever_ui/`
 

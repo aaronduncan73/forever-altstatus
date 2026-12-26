@@ -5,6 +5,7 @@ import safefile
 import theme
 import tkinter as tk
 from typing import TYPE_CHECKING, NamedTuple
+from forever_altstatus import talents
 from forever_altstatus.equipment import behind, droprates, scoring
 from forever_altstatus.facts import DUNGEON_HUBS, SKILL_NAMES, WEAPON_SKILL
 from theme import DOLL_BG, DOLL_DIM, QUALITY
@@ -14,6 +15,7 @@ import weblinks
 
 import gearplan
 import itemstats
+import talentpoints
 from pictures import ImageTk
 
 if TYPE_CHECKING:
@@ -230,10 +232,20 @@ class GearComparison:
                                   s["name"], s["level"], where)
 
     def role_for(self, who, cls):
-        """The role picked for this character, else the class default."""
+        """The role picked for this character, else the one their talents are for, else the class default."""
         roles = gearplan.roles_for(cls)
         role = self.load_roles().get(who)
-        return role if role in roles else gearplan.DEFAULT_ROLE.get(cls, roles[0])
+        return role if role in roles else talents.role(cls, talentpoints.of(self.app, who).trees) or gearplan.DEFAULT_ROLE.get(cls, roles[0])
+
+    def role_reason(self, who, cls):
+        """Where that role comes from, in words that follow its name."""
+        trees, roles = talentpoints.of(self.app, who).trees, gearplan.roles_for(cls)
+        if len(roles) < 2:
+            return "the only one for a %s." % cls
+        if self.load_roles().get(who) in roles:
+            return "picked by you."
+        found = "from their talents: " + talents.spread(cls, trees) if talents.role(cls, trees) else "the usual one for a %s" % cls
+        return found + ". Pick another in the Role box and it stays."
 
     def role2_for(self, who, cls):
         """The second role picked for this character (e.g. Restoration next to

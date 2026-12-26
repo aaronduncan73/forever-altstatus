@@ -95,7 +95,7 @@ def display(row):
     return row.get("display") or charread.label(row["name"])
 
 
-PERSONAL = ("equipment", "prof_rows", "recipes", "skills", "bags", "quest_logs", "quest_progress",
+PERSONAL = ("equipment", "prof_rows", "recipes", "skills", "talents", "bags", "quest_logs", "quest_progress",
             "quest_goals", "quest_partial", "lockouts", "levels", "positions", "taxi", "journeys", "mail", "mail_gone",
             "completed", "completion_sources")
 

@@ -49,7 +49,7 @@ from forever_altstatus.professions import addons as addon_recipes, recipes as re
 from forever_altstatus.quests import headway
 from forever_altstatus.wording import coin as coin
 import theme
-from forever_altstatus.saved import companion as companion_data, datastore, mail as mail_rules
+from forever_altstatus.saved import companion as companion_data, datastore, mail as mail_rules, talents as saved_talents
 from forever_altstatus.wording import plural
 from questiedb import addon_file
 
@@ -814,6 +814,7 @@ def _load_all(sv_dir, catalogues):
                       links=links, mail=mail),
         "reputation": part("reputation", ({}, {}, {}), collect_reputation, sv_dir, af, label=label),
         "skills": part("weapon skills", {}, collect_skills, af, fas, label=label),
+        "talents": part("talents", {}, saved_talents.collect, af, fas, label=label),
         "bags": bags,
         "completed": completed,
         "completion_sources": sources,

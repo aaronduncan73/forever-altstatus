@@ -45,14 +45,14 @@ rest still works without it.
 | Addon | Required? | What it adds |
 |---|---|---|
 | **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, gear, professions and recipes, reputations, bags, bank, mail and quests. |
-| **Forever Alt Status** | Recommended | Completed quests from the game, weapon skills, recipes with their reagents, what vendors charge, what profession trainers teach, quests ready to hand in, and the flight points each character knows. It's in the `addon` folder here. |
+| **Forever Alt Status** | Recommended | Completed quests from the game, weapon skills, talents, recipes with their reagents, what vendors charge, what profession trainers teach, quests ready to hand in, and the flight points each character knows. It's in the `addon` folder here. |
 | **Questie** | For upgrades and Zones | Fallback completion history and quest times, the quest rewards, levels and XP, and where quest givers and monsters are. |
 | **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances. |
 | **Dungeon Journal** | For the Dungeons and Raids tabs | Each dungeon's bosses, loot, quests and maps, entrance spots, and the walking paths used for directions to an entrance. |
 | **OpenMap** | Optional | Its map data already comes with the program; an installed copy is read instead in case it's newer. |
 | **SkillUp Forever** | Optional | When recipes can be learned (trainer or recipe item) on the Market tab. Its data already comes with the program. |
 | **Skillet** | Optional | Which reagents vendors sell. |
-| **AltsForever** | Optional | Another source of weapon skills and recipes. |
+| **AltsForever** | Optional | Another source of weapon skills, recipes and talents. |
 | **Baganator** | Optional | Which bag items are soulbound. |
 | **Auctionator** | Optional | Auction house prices: the Market tab (crafting profit, what to sell, items listed below what a vendor pays or charges, vendor items that sell for much more, price history), and worth on the Items and Bags & Mail tabs. |
 

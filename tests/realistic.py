@@ -127,7 +127,8 @@ def _companion():
             "skills": {136: {"rank": level * 4, "max": level * 5}, 95: {"rank": level * 5, "max": level * 5}},
             "taxi": {"Stormwind, Elwynn": 2, "Darkshire, Duskwood": 12, "Sentinel Hill, Westfall": 4},
             "completed": [5, 7, 15, 21, 33, 40, 54, 62, 76, 109], "quests": {56: 0, 57: 0, 163: 1, 166: 0},
-            "raidLockouts": {}, "legacyPoints": 2, "legacyNodes": {}, "legacySpent": {}}
+            "talents": [0, level - 9, 0] if cls == "Shaman" else [0, 0, level - 9],
+            "raidLockouts": {}, "legacyPoints": 2, "legacyLeft": 0, "legacyNodes": {}, "legacySpent": {}}
     vendor = {2320: {"name": "Coarse Thread", "price": 10, "stack": 1, "seen": NOW, "vendor": "Tharynn",
                      "zone": "Elwynn Forest"}}
     trainers = {"Tailoring": {"Simple Kilt": {"seen": NOW, "item": 10047, "skill": 50, "cost": 200}}}

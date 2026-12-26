@@ -7,15 +7,17 @@ from typing import NamedTuple
 from forever_altstatus.wording import plural
 
 MAIL, BAGS, NOTE, PRICE, RANK, GOAL, GEAR = "mail", "bags", "note", "price", "rank", "goal", "gear"
-SPELLS, SUPPLIES, SEND, RESTED = "spells", "supplies", "send", "rested"
+SPELLS, POINTS, SUPPLIES, SEND, RESTED = "spells", "points", "supplies", "send", "rested"
 HAND_IN, BEGIN, SAVED, LOCKED = "hand-in", "begin", "saved", "locked"
 WEEK, DAY = dt.timedelta(days=7), dt.timedelta(days=1)
 FOR_GOOD = "always"
 
 # Mail and bags can cost you something, training makes a character better, rested XP only waits.
-ORDER = MAIL, BAGS, NOTE, SAVED, PRICE, HAND_IN, RANK, GOAL, GEAR, SPELLS, BEGIN, SUPPLIES, SEND, LOCKED, RESTED
-WORTH = {MAIL: 100, BAGS: 40, NOTE: 13, SAVED: 13, PRICE: 13, HAND_IN: 13, RANK: 12, GOAL: 12, GEAR: 11, SPELLS: 10, BEGIN: 8,
-         SUPPLIES: 7, SEND: 7, LOCKED: 5, RESTED: 6}
+ORDER = MAIL, BAGS, NOTE, SAVED, PRICE, HAND_IN, RANK, GOAL, GEAR, SPELLS, POINTS, BEGIN, SUPPLIES, SEND, LOCKED, RESTED
+WORTH = {MAIL: 100, BAGS: 40, NOTE: 13, SAVED: 13, PRICE: 13, HAND_IN: 13, RANK: 12, GOAL: 12, GEAR: 11, SPELLS: 10, POINTS: 9,
+         BEGIN: 8, SUPPLIES: 7, SEND: 7, LOCKED: 5, RESTED: 6}
+# What many characters have at once. In a list for everyone it is one line for all of them.
+TOGETHER = {POINTS: "Spend their talent or Legacy points", RESTED: "Play any of them: rested XP is full"}
 
 
 class Task(NamedTuple):
@@ -40,17 +42,21 @@ def in_order(tasks: Iterable[Task]) -> list[Task]:
 
 
 def lines(tasks: Sequence[Task], order: Sequence[str], only: str | None = None) -> list[Task]:
-    """What the list shows. For everyone, full rested XP is one line, with the names in this `order`. For `only` one
-    character it is theirs, and mail that somebody else is about to lose."""
+    """What the list shows. For everyone, full rested XP is one line and points to spend another, with the names in this
+    `order`. For `only` one character it is theirs, and mail that somebody else is about to lose."""
     if only:
         return [t for t in tasks if t.who == only or t.kind == MAIL]
-    rested = [t for t in tasks if t.kind == RESTED]
-    if len(rested) < 2:
-        return list(tasks)
-    people = tuple(sorted((t.who for t in rested), key=order.index))
-    together = rested[0]._replace(who=plural(len(people), "character"), what="Play any of them: rested XP is full",
-                                  where=", ".join(people), people=people)
-    return [*(t for t in tasks if t.kind != RESTED), together]
+    shared: dict[str, tuple[str, ...]] = {
+        kind: people for kind in TOGETHER
+        if len(people := tuple(sorted((t.who for t in tasks if t.kind == kind), key=order.index))) > 1}
+    out = []
+    for task in tasks:
+        if task.kind not in shared:
+            out.append(task)
+        elif people := shared[task.kind]:
+            out.append(task._replace(who=plural(len(people), "character"), what=TOGETHER[task.kind], where=", ".join(people), people=people))
+            shared[task.kind] = ()                      # the others are in that line
+    return out
 
 
 # ---- Put away --------------------------------------------------------------------------------------

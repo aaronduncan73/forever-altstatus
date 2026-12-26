@@ -91,7 +91,7 @@ function C_Traits.GetConfigIDByTreeID(tree) return tree + 10 end
 function C_Traits.ConfigHasStagedChanges() return staged end
 function C_Traits.GetTreeCurrencyInfo(config, tree, committed)
     assert(config == tree + 10 and committed)
-    return {{traitCurrencyID=currency, spent=spent}}
+    return {{traitCurrencyID=currency, spent=spent, quantity=5 - spent}}
 end
 function C_Traits.GetTreeNodes(tree) return {tree + 1} end
 function C_Traits.GetNodeInfo(config, id)
@@ -103,7 +103,7 @@ function C_Traits.GetDefinitionInfo() return {overrideName="Example perk"} end
 function C_Traits.GetNodeCost() return {{ID=4225, amount=1}} end
 frame:send("TRAIT_CONFIG_UPDATED")
 local chars = ForeverAltStatusDB.chars
-assert(chars.Ada.legacySpent[1188] == 2 and chars.Ada.legacyPoints == 2)
+assert(chars.Ada.legacySpent[1188] == 2 and chars.Ada.legacyPoints == 2 and chars.Ada.legacyLeft == 3)
 assert(chars.Ada.legacyNodes[1188].name == "Example perk" and chars.Ada.legacyNodes[1188].cost == 1)
 missing, spent = true, 1
 frame:send("TRAIT_CONFIG_UPDATED")
@@ -118,7 +118,7 @@ frame:send("TRAIT_CONFIG_UPDATED")
 assert(chars.Bram.legacySpent[1188] == 1 and chars.Ada.legacySpent[1188] == 2)
 spent = 0
 frame:send("TRAIT_CONFIG_UPDATED")
-assert(not next(chars.Bram.legacySpent) and chars.Bram.legacyPoints == 0)
+assert(not next(chars.Bram.legacySpent) and chars.Bram.legacyPoints == 0 and chars.Bram.legacyLeft == 5)
 GetAchievementInfo = function() error("client not ready") end
 local lastUpdate = state.updated
 now = 3000

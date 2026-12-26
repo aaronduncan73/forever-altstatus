@@ -87,6 +87,11 @@ Easier every day:
 - **Equipment** gives a small window to the upgrades. Role, Slot, Source and **Find upgrades** stay in view, and the rest is
   under **More**, which says how many of its choices are on. One line above the list says how many upgrades there are, and
   **About this list** has what used to take three.
+- **Points to spend** is a line in the to-do list, for talent points and Legacy points that nobody has used yet. Click it for
+  everyone's, with where their talents are now. It reads AltsForever, or the companion addon from this version on.
+- The **Role** that Equipment scores for follows the character's talents, once one kind is five points ahead. It was a guess by
+  class, so a Protection warrior was offered gear for damage. A role that you picked never changes, and **About this list**
+  says where the role comes from.
 - Every **Find** box says how much of the list is left, such as "23 of 651", and has a **×** that clears it. Escape clears
   it too. It used to close the details panel and leave the words where they were.
 - A right-click on a character picks them, as a click does, so what you open from that menu is theirs on every tab.

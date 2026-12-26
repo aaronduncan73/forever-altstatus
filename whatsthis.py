@@ -169,7 +169,7 @@ THINGS = {
     "details.copy_button": ("Copy", "Copies this whole page as text, to paste into a message or a note."),
     "equipment.weakest": ("Furthest behind", "Worn pieces well below the character's level, and empty slots. Click one for its upgrades."),
     "equipment.doll": ("Worn gear", "Click an item for its details and better choices. The border is its quality."),
-    "equipment.role_pick": ("Role", "Upgrades are scored for this role's stats."),
+    "equipment.role_pick": ("Role", "Upgrades are scored for this role's stats. It follows their talents until you pick one, and then it stays."),
     "equipment.slot_pick": ("Slot", "Show upgrades for one slot, instead of the best of each."),
     "equipment.source_pick": ("Source", "Show upgrades from one kind of place only, or what is for sale at the auction house."),
     "equipment.upgrade_note": ("What the list shows", "How many upgrades there are, up to which level, and when they were checked. "

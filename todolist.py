@@ -16,6 +16,7 @@ from savingup import SavingUp
 from sending import Sending
 from services import place_words
 from supplies import Supplies
+from talentpoints import TalentPoints
 import theme
 import trainingcost
 import widgets
@@ -25,7 +26,7 @@ ABOUT = {todo.MAIL: "mail running out", todo.BAGS: "full bags", todo.SPELLS: "sp
          todo.GEAR: "gear they could wear",
          todo.PRICE: "this price", todo.SUPPLIES: "this supply", todo.SEND: "what they could send",
          todo.HAND_IN: "quests to hand in", todo.BEGIN: "this quest item", todo.SAVED: "this saving",
-         todo.LOCKED: "locked boxes", todo.RESTED: "full rested XP", todo.NOTE: "this reminder"}
+         todo.LOCKED: "locked boxes", todo.RESTED: "full rested XP", todo.POINTS: "points to spend", todo.NOTE: "this reminder"}
 
 
 def named(task):
@@ -44,6 +45,7 @@ class TodoList:
         self.watch = PriceWatch(tab)
         self.sending, self.supplies = Sending(self.app), Supplies(self.app)
         self.quests, self.boxes, self.savings = QuestFinds(self.app), LockedBoxes(self.app), SavingUp(tab)
+        self.points = TalentPoints(self.app)
         self.waiting = []                       # characters whose nearest class trainer isn't worked out yet
         self.money = trainingcost.NOTHING       # whose gold pays for what, as the lines say it
 
@@ -95,7 +97,7 @@ class TodoList:
         self.app.held.look(self.gear_found)
         self.money = self.budget()
         found = [self.task(name, a) for name in names for a in alerts[name]] + self.goals(names) + self.gear(names)
-        for more in (self.reminders, self.watch, self.savings, self.quests, self.boxes, self.supplies, self.sending):
+        for more in (self.reminders, self.watch, self.savings, self.quests, self.boxes, self.points, self.supplies, self.sending):
             found += more.tasks(names)
         self.hidden = self.app.settings[HIDDEN] = todo.still_hidden(self.app.settings.get(HIDDEN), dt.date.today())
         away = self.away()
@@ -282,7 +284,7 @@ class TodoList:
             self.table.popup(iid, self.menu)
         elif task and task.people:
             self.app.panel.nav["stack"].clear()
-            self.open_rested()
+            {todo.RESTED: self.open_rested, todo.POINTS: self.points.open}[task.kind]()
         elif task:
             self.app.panel.follow_alert(task.who, task.link)
 

@@ -139,7 +139,8 @@ class UpgradeNote(ttk.Frame):
 
     def parts(self):
         at, tab, purse = self.listed, self.tab, theme.money(heldgear.purse(self.app, self.listed.who))
-        parts = [("Upgrades for %s\n" % at.who, "head"), ("Scored as %s  ·  checked %s\n" % (at.role, self.checked), "dim"),
+        parts = [("Upgrades for %s\n" % at.who, "head"), ("Checked %s\n" % self.checked, "dim"),
+                 ("Role: %s, %s\n" % (at.role, tab.role_reason(at.who, self.app.by_name[at.who]["class"])), ""),
                  ("\nWhat the list shows\n", "sub"), (self.lead() + self.best() + ".\n", "")]
         if self.best():
             parts.append(("Choose a slot to see up to %d for it.\n" % ONE_SLOT, ""))

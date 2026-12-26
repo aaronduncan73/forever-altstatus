@@ -4,6 +4,7 @@
 --   * outdoor quest starts, hand-ins and identifiable quest-object loot
 --   * position at logout, zone changes and once a minute
 --   * observed Legacy progress, profession highs and readable Legacy allocations
+--   * how many talent points are in each tree, and how many Legacy points are left
 --   * which quests in the log have their objectives done
 --   * which flight points it knows (when you open a flight master's map)
 --   * how long each whole flight takes, from take-off to landing (/fas flights off stops it)
@@ -36,6 +37,7 @@
 --       played = seconds played in all, playedLevel = at this level,
 --       playedAt = when played was true (time()),
 --       skills = { [skillLineID] = { rank, max } },
+--       talents = { points in each of the three trees, from left to right }, legacyLeft = Legacy points to spend,
 --       professions = { [name] = { rank, max, line } },
 --       professionsAt = when professions was last read in full (time()),
 --       quests = { [questID] = 1 objectives done, 0 not yet, -1 failed },
@@ -829,7 +831,7 @@ local function NodeDetails(api, config, id, node)
 end
 
 local function Allocation(api, trees)
-    local ranks, details, points = {}, {}, nil
+    local ranks, details, points, left = {}, {}, nil, nil
     for _, tree in ipairs(trees) do
         local config = Num(Safe(api.GetConfigIDByTreeID, tree))
         if not config or Safe(api.ConfigHasStagedChanges, config) ~= false then return end
@@ -841,7 +843,7 @@ local function Allocation(api, trees)
                 local spent = Num(currency.spent)
                 -- Shared currency total: never add the same balance across trees.
                 if points and spent ~= points then return end
-                points = spent
+                points, left = spent, Num(currency.quantity)
             end
         end
         if not matched then return end
@@ -859,7 +861,7 @@ local function Allocation(api, trees)
         end
     end
     if points and points > 0 and not next(ranks) then return end
-    return ranks, details, points
+    return ranks, details, points, left
 end
 
 local function ScanAllocation()
@@ -876,11 +878,50 @@ local function ScanAllocation()
     for _, tree in ipairs(trees) do
         if Num(Safe(C_Traits.GetConfigIDByTreeID, tree)) then split = true end
     end
-    local ranks, details, points = Allocation(C_Traits, split and trees or {1118})
+    local ranks, details, points, left = Allocation(C_Traits, split and trees or {1118})
     if ranks then
         c.legacySpent, c.legacyNodes = ranks, details
-        c.legacyPoints, c.legacySpentAt = points, time()
+        c.legacyPoints, c.legacyLeft, c.legacySpentAt = points, left, time()
     end
+end
+
+-- Class talents: how many points are in each tree. The three trees are one trait tree, side by side,
+-- and the space between two of them is wider than between any two of their columns.
+local Talents = {GAP = 1500}
+
+-- The set of talents in use, for those who have two.
+function Talents.Config()
+    local spec = C_SpecializationInfo
+    local group = spec and Num(Safe(spec.GetActiveSpecGroup))
+    local config = group and Num(Safe(spec.GetCombatConfigIDForSpecGroup, group))
+    if config then return config end
+    local list = Safe(C_Traits.GetConfigsByType, Enum and Enum.TraitConfigType and Enum.TraitConfigType.CamelotCombat or 4)
+    return type(list) == "table" and Num(list[1]) or nil
+end
+
+function Talents.Scan()
+    local config = C_Traits and Talents.Config()
+    if not config or Safe(C_Traits.ConfigHasStagedChanges, config) ~= false then return end
+    local info = Safe(C_Traits.GetConfigInfo, config)
+    local tree = type(info) == "table" and type(info.treeIDs) == "table" and Num(info.treeIDs[1])
+    local nodes = tree and Safe(C_Traits.GetTreeNodes, tree)
+    if type(nodes) ~= "table" then return end
+    local found = {}
+    for _, id in ipairs(nodes) do
+        local node = Safe(C_Traits.GetNodeInfo, config, id)
+        if type(node) ~= "table" then return end    -- a partial read would lose points
+        local x, rank = Num(node.posX), Num(node.ranksPurchased)
+        if x and rank then found[#found + 1] = {x = x, rank = rank} end
+    end
+    table.sort(found, function(a, b) return a.x < b.x end)
+    local points, at = {0, 0, 0}, 1
+    for i, node in ipairs(found) do
+        if i > 1 and node.x - found[i - 1].x > Talents.GAP then at = at + 1 end
+        local slot = math.min(at, 3)                -- one hunter talent stands far to the right of its own tree
+        points[slot] = points[slot] + node.rank
+    end
+    local c = at >= 3 and Me()
+    if c then c.talents = points end
 end
 
 local function ReadReward(id, state, who)
@@ -1280,7 +1321,11 @@ local handlers = {
     UPDATE_INSTANCE_INFO = function() pcall(SaveRaids) end,
     ACHIEVEMENT_EARNED = QueueLegacy,
     CRITERIA_UPDATE = QueueLegacy,
-    TRAIT_CONFIG_UPDATED = function() pcall(ScanAllocation) end,
+    TRAIT_CONFIG_UPDATED = function()
+        pcall(ScanAllocation)
+        pcall(Talents.Scan)
+    end,
+    ACTIVE_TALENT_GROUP_CHANGED = function() pcall(Talents.Scan) end,
     PLAYER_LOGIN = function()
         if RequestRaidInfo and (Num(UnitLevel("player")) or 0) >= 60 then
             pcall(RequestRaidInfo)
@@ -1288,6 +1333,7 @@ local handlers = {
         retryAllocation = true
         QueueLegacy()
         pcall(ScanAllocation)
+        Soon("talents", function() pcall(Talents.Scan) end, 4)
         Soon("skills", ScanSkills, 3)
         Soon("played", AskPlayed, 10)
         Soon("quests", ScanQuests, 5)
