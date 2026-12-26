@@ -25,6 +25,8 @@ class PositionTests(unittest.TestCase):
         stale = dict(self.pos, at=99)
         self.assertEqual(whereabouts.estimated_origin(stale, self.events, 1519, spot), spot[:3])
         self.assertEqual(whereabouts.estimated_origin(None, self.events, 1519, spot), (1519, None, None))
+        self.assertEqual(whereabouts.middle((1519, None, None)), (1519, 50.0, 50.0))
+        self.assertEqual((whereabouts.middle(spot[:3]), whereabouts.middle(None)), (spot[:3], None))
 
     def test_instance_and_missing_coordinates(self):
         zx = Mock()

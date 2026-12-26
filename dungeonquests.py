@@ -2,6 +2,7 @@
 import errlog
 import questiedb
 from questheadway import Progress
+import whereabouts
 from forever_altstatus.quests import eligibility
 from collections import defaultdict
 from functools import partial
@@ -77,7 +78,7 @@ class DungeonQuests:
             journey = self.app.routes.quest_journey(view, row, who)
             tasks = preparation.tasks(view, prep, row["level"], log, self.app.zones_tab.zone_pace())
             route = view.plan_route(row["class"], row["race"], row["level"], done, log,
-                                    where=self.app.routes.where_is(who), journey=journey, tasks=tasks)
+                                    where=whereabouts.middle(self.app.routes.where_is(who)), journey=journey, tasks=tasks)
             if tasks:
                 parts.append(("Open outdoor steps · XP is for completing the quest. "
                               "After logout or /reload, press F5 for the next steps.\n", "dim"))

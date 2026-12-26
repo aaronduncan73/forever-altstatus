@@ -20,6 +20,10 @@ Right answers:
 - Companion addon 1.18.0: a finished quest stays finished when you log out. The game forgets its objectives at that moment,
   so every quest was saved as unfinished.
 
+- **What next?** starts from the zone a character is in. It looked for the exact spot, such as "Thunderbrew Distillery",
+  found no zone of that name, and then counted every zone as eight minutes away. It no longer guesses a time across the
+  sea, and a character below level 10 stays in their own zone while there is enough to do.
+
 Nothing gets lost:
 
 - Starting the program again brings its open window forward. Two open copies used to undo each other's reminders,

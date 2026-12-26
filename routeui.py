@@ -3,6 +3,7 @@ from functools import partial
 
 import errlog
 from forever_altstatus.wording import plural
+import whereabouts
 
 
 def title(h):
@@ -13,6 +14,8 @@ def travel(h):
     kinds = [leg["kind"] for leg in (h.get("journey") or {}).get("legs", [])]
     modes = list(dict.fromkeys("flight" if k == "fly" else k for k in kinds if k != "walk"))
     how = " by " + " and ".join(modes) if modes else " on foot" if kinds else " estimated"
+    if h["travel"] is None:
+        return "across the sea, travel time not known,"
     return ("%d min" % round(h["travel"]) if h["travel"] >= 1 else "<1 min") + how
 
 
@@ -108,7 +111,7 @@ def stops(parts, route, journey, progress, show_map, own=None):
         parts.extend(own(h) if own else ())
         parts.append(("\n%s · %s XP · about %d min incl. travel\n" %
                       (plural(len(h["quests"]), "quest"),
-                       format(h["xp"], ","), round(h["minutes"] + h["travel"])), "dim"))
+                       format(h["xp"], ","), round(h["minutes"] + (h["travel"] or 0))), "dim"))
         if directions:
             parts.append((" ".join(directions) + "\n", "directions"))
         quests(parts, h, progress)
@@ -320,7 +323,7 @@ class Levelling:
         h = stop.hub
         trip = None
         if now:
-            origin = self.app.routes.where_is(self.who)
+            origin = whereabouts.middle(self.app.routes.where_is(self.who))
             planner = self.app.routes.quest_journey(self.guide.view, self.guide.row, self.who) if origin else None
             trip = self.guide.estimate(stop, origin, planner)
         action = partial(self.app.zones_tab.open_outdoor, zone=stop.zone, who=self.who, stop=stop.pin())

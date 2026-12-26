@@ -16,6 +16,11 @@ def estimated_origin(pos, events, zone, spot):
     return spot[:3] if spot else None
 
 
+def middle(place):
+    """Where a journey starts from when only the zone is known: the middle of it."""
+    return (place[0], 50.0, 50.0) if place and None in place[1:3] else place
+
+
 def saved_origin(pos, events, zones, zx):
     """Return ((AreaTable ID, percent x, percent y), display name) or None."""
     if not pos:

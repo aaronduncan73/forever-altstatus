@@ -129,7 +129,8 @@ class RoutePanel:
         saved = self.recorded_origin(who)
         if saved:
             return saved[0]
-        zone = names.get(row.get("zone"))
+        # "zone" is the spot, such as Thunderbrew Distillery. The zone around it is saved beside it.
+        zone = names.get(row.get("parent_zone")) or names.get(row.get("zone"))
         spot = None
         zx = self.app.zones_tab.quest_zone_xp()
         if zx is not None:
@@ -481,7 +482,7 @@ class RoutePanel:
         journeys_for_route = self.quest_journey(zx, row, who)
         plan_route = partial(
             worker_view(zx).plan_route, row["class"], row["race"], row["level"], done,
-            set(self.app.quest_logs.get(who, ())).difference(sitting.done), self.app.zones_tab.zone_pace(), where,
+            set(self.app.quest_logs.get(who, ())).difference(sitting.done), self.app.zones_tab.zone_pace(), whereabouts.middle(where),
             rewards, above=self.app.zones_tab.zone_above(),
             time=sitting.time(sitting_minutes(self.app.settings.get("route_minutes"))),
             finished=Progress(self.app, who).finished(self.app.quest_logs.get(who, ())),
@@ -507,10 +508,11 @@ class RoutePanel:
             elif None not in where[1:3]:
                 origin += " %.0f,%.0f (last quest location)" % (where[1], where[2])
             else:
-                origin += " (exact position unknown)"
+                origin += " (the exact spot isn't known, so times count from the middle)"
             parts.append(("Level %d. Starting from %s.\n" % (row["level"], origin), "dim"))
         else:
-            parts.append(("Level %d.\n" % row["level"], "dim"))
+            parts.append(("Level %d. Where %s is isn't known, so the way to the first stop is a guess. The companion addon "
+                          "saves it at the next logout.\n" % (row["level"], who), "dim"))
 
         if uncertain:
             parts.append(("Last quest log read was incomplete. Check hand-ins in game.\n", "dim"))

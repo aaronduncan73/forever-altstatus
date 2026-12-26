@@ -128,6 +128,8 @@ class Guide:
             return None
         journey = routes.Journey.bind(self.view.travel_minutes, planner)
         stop.hub["travel"] = journey.estimate(origin, stop.hub)
+        if stop.hub["travel"] is None:
+            return None
         journey.refine(origin, stop.hub)
         return journey
 
@@ -149,6 +151,8 @@ class Guide:
             planner = journey.planner.at_level(after.level) if journey.planner else None
             onward = routes.Journey.bind(view.travel_minutes, planner)
             following.hub["travel"] = onward.estimate(origin, following.hub)
+            if following.hub["travel"] is None:
+                return None
             onward.refine(origin, following.hub)
             return after.level, visits[0], following
         return None

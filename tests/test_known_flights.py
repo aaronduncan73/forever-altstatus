@@ -75,7 +75,7 @@ class WhatNextJourneyTest(unittest.TestCase):
         import gearplan
         zx = gearplan.ZoneXP.__new__(gearplan.ZoneXP)
         hub = {"zone_id": 2, "x": 50.0, "y": 50.0}
-        zx._journey = None
+        zx.zones, zx._journey = {1: "Elwynn Forest", 2: "Westfall"}, None
         self.assertEqual(zx.travel_minutes((1, 10.0, 10.0), hub), zx.ZONE_CHANGE)
         zx._journey = lambda pos, h: 4.5
         self.assertEqual(zx.travel_minutes((1, 10.0, 10.0), hub), 4.5)

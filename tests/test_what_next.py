@@ -2,11 +2,12 @@
 import math
 from pathlib import Path
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import altdata
 import gearplan
 import outdoor
+import routeui
 import stopjourneys
 import travel
 from forever_altstatus.quests import routes
@@ -145,6 +146,43 @@ class WhatNext(unittest.TestCase):
             self.assertEqual(self.zx.travel_minutes(self.pos, h, self.plan), self.zx.ZONE_CHANGE)
             self.assertFalse(self.plan.directions(h))
             search.assert_not_called()
+
+    def stock(self, places, xp):
+        """A reader with one quest for each of `places`."""
+        zx = self.zx
+        zx.instances, zx.parent, zx._needed_by = set(), {}, {}
+        zx.records = {qid: dict(zone=place[0], name=str(qid), level=5, req=1) for qid, place in places.items()}
+        zx.quests = lambda: []
+        zx.open_quests = lambda *_: ({}, set())
+        zx.xp_at = lambda qid, _: xp[qid]
+        zx.quest_places = lambda qid: {"do": (*places[qid], ""), "end": None, "start": None}
+        return zx
+
+    def test_a_new_character_stays_in_their_zone(self):
+        zx = self.stock({1: (1, 45, 60), 2: (2, 42, 50)}, {1: 400, 2: 700})
+        for level, first in ((8, 1), (30, 2)):
+            route = zx.plan_route("Mage", "Human", level, set(), {1, 2}, where=(1, 50.0, 50.0), journey=lambda *_: 2.0)
+            self.assertEqual(route["stops"][0]["zone_id"], first, level)
+
+    def test_the_way_across_the_sea_is_never_guessed(self):
+        self.zx.zones[4] = "Teldrassil"
+        far, near = dict(self.hub, zone_id=4), dict(self.hub)
+        for pos in (self.pos, (1, None, None)):
+            self.assertIsNone(self.zx.travel_minutes(pos, far, lambda *_: None))
+            self.assertEqual(self.zx.travel_minutes(pos, near, lambda *_: None), self.zx.ZONE_CHANGE)
+        zx = self.stock({1: (1, 45, 60), 2: (4, 42, 50)}, {1: 100, 2: 9000})
+        route = zx.plan_route("Mage", "Human", 30, set(), {1, 2}, where=self.pos)
+        self.assertEqual([h["zone_id"] for h in route["stops"] + route["others"]], [1])
+
+    def test_preparation_lists_a_task_across_the_sea_last_without_a_time(self):
+        self.zx.zones[4] = "Teldrassil"
+        tasks = [dict(id=n, name=str(n), level=5, zone_id=zone, where=(42, 50), xp=10, minutes=5, status="take", ready=False, upgrade=0,
+                      hard=False, action="Do", **{"from": "", "to": ""}) for n, zone in ((1, 4), (2, 2))]
+        route = self.zx.plan_route("Mage", "Human", 30, set(), set(), where=self.pos, tasks=tasks)
+        self.assertEqual([h["travel"] for h in route["stops"]], [self.zx.ZONE_CHANGE, None])
+        parts = []
+        routeui.stops(parts, route, None, Mock(), print)
+        self.assertIn("across the sea, travel time not known", "".join(p[0] for p in parts))
 
     def test_ten_starts_forced_fourth_then_suggested(self):
         zx = self.zx

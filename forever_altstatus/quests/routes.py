@@ -8,6 +8,9 @@ from .groups import hubs, settle
 from .ranking import OVERHEAD, choose_start, priority, score_stop, select_quests
 
 
+HOME = 2        # how much more a stop is worth to a new character in the zone they are in
+
+
 @dataclass(frozen=True)
 class Journey:
     """Compare freely. Only the selected hub may spend a cooldown or reagent."""
@@ -60,7 +63,7 @@ def preparation(zone_name, tasks, where, journey, radius):
         for hub in pending:
             hub["zone"] = zone_name(hub["zone_id"])
             hub["travel"] = journey.estimate(where, hub)
-        best = min(pending, key=lambda h: (h["travel"], h["zone_id"], h["x"], h["y"]))
+        best = min(pending, key=lambda h: (h["travel"] is None, h["travel"] or 0, h["zone_id"], h["x"], h["y"]))
         pending.remove(best)
         best.update(xp=sum(q["xp"] for q in best["quests"]),
                     minutes=sum(q["minutes"] for q in best["quests"]), unlocks=[])
@@ -90,6 +93,7 @@ class RouteOptions:
     first: object
     reach: int = 3          # levels above the character a fight may be
     friends: str = "A"
+    home: int | None = None     # the zone a new character is better off staying in
 
 
 def destination(places, ready, logged):
@@ -208,6 +212,8 @@ class QuestRoute:
     def evaluate(self, hub, pos, left):
         source = self.source
         travel = self.journey.estimate(pos, hub)
+        if travel is None:              # across the sea, with no known way there
+            return False
         quests = select_quests(hub["quests"], source.STOP_MINUTES, source.conflict, max(0, left - travel - OVERHEAD))
         hub["quests"] = quests
         unlocks = self.unlocks({q["id"] for q in quests})
@@ -215,6 +221,8 @@ class QuestRoute:
                     if source.top_zone(self.records[qid]["zone"]) == hub["zone_id"])
         if not score_stop(hub, travel, extra, source.zone_name):
             return False
+        if hub["zone_id"] == self.options.home:
+            hub["score"] *= HOME
         hub["unlocks"] = [(qid, self.records[qid]["name"]) for qid in unlocks]
         return True
 

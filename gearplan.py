@@ -44,6 +44,7 @@ are not checked, only whether a quest itself is done; "Use:" and "Chance on
 hit:" effects score nothing.
 """
 import errlog
+import outdoor
 import safefile
 from forever_altstatus.quests import eligibility, routes
 from forever_altstatus.equipment import scoring, slots, upgrades
@@ -393,6 +394,7 @@ def crafted_catalog(sv_dir):
 # (same XP formula as Questie's QuestieXP.lua, Forever's 50% floor).
 # --------------------------------------------------------------------------
 QF_DAILY, QF_WEEKLY, QF_MONTHLY = 4096, 32768, 65536
+SETTLED = 10            # below this level a character has no mount or flight points worth leaving home for
 
 
 def _has(mask, bit):
@@ -570,7 +572,7 @@ class ZoneXP:
         todo, counted = source.open_quests(cls, race, level, done, above)
         blocked = source.blocked(todo, level, done, in_log, rewards, where, cls, race)
         options = routes.RouteOptions(level, pace, rewards, time or routes.Time(), first, max(above, 3),
-                                      "H" if race in HORDE_RACES else "A")
+                                      "H" if race in HORDE_RACES else "A", where[0] if where and level < SETTLED else None)
         quests = routes.RouteQuests(source.records, source.needed_by(), counted, done, in_log, finished)
         planner = routes.QuestRoute(source, options, quests, travel)
         return planner.plan(where, blocked)
@@ -586,12 +588,12 @@ class ZoneXP:
         if not pos:
             return self.ZONE_CHANGE / 2.0
         if None in pos[1:3]:
-            return self.ZONE_CHANGE
+            return self._guess(pos[0], hub["zone_id"])
         if pos[0] == hub["zone_id"]:
             return math.hypot(pos[1] - hub["x"], pos[2] - hub["y"]) * self.TRAVEL_PER_UNIT
         planner = journey or getattr(self, "_journey", None)
         if not planner:
-            return self.ZONE_CHANGE
+            return self._guess(pos[0], hub["zone_id"])
         try:
             result = planner(pos, hub)
             if isinstance(result, dict):
@@ -603,7 +605,13 @@ class ZoneXP:
                 return float(result)
         except Exception:
             errlog.note()
-        return self.ZONE_CHANGE
+        return self._guess(pos[0], hub["zone_id"])
+
+    def _guess(self, start, goal):
+        """Minutes to another zone without a planned way there. None across the sea: nobody can guess that."""
+        maps = [outdoor.ZONES.get(outdoor.zone_id(self.zone_name(zone))) for zone in (start, goal)]
+        shores = {found[1][0] for found in maps if found}
+        return None if len(shores) > 1 else self.ZONE_CHANGE
 
     def quests(self):
         """Every quest with what eligibility needs, read once."""
