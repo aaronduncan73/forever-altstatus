@@ -25,6 +25,19 @@ def least_height(child, size):
     return max(40, min(need, int(size * .42)))
 
 
+class Tabs(ttk.Notebook):
+    """The main tabs. `opened` runs as soon as the program opens one, so that what it does next finds the page drawn."""
+
+    def opened(self):
+        """Set by tabfills.TabFills."""
+
+    def select(self, tab_id=None):
+        selected = super().select(tab_id)
+        if tab_id is not None:
+            self.opened()
+        return selected
+
+
 class WindowLayout:
     """Own what is measured or resized together. `refresh` repaints every tab."""
 
@@ -53,7 +66,7 @@ class WindowLayout:
         # on the right of the same window rather than in windows of its own.
         self.main_split = ttk.PanedWindow(app.root, orient="horizontal")
         self.main_split.pack(fill="both", expand=True, padx=8, pady=(6, 0))
-        self.notebook = ttk.Notebook(self.main_split, style="Main.TNotebook")
+        self.notebook = Tabs(self.main_split, style="Main.TNotebook")
 
         self.tab_style = ttk.Style(app.root)
         self.tab_rows = {}                        # notebook -> (space beside a label, its text size) as last set

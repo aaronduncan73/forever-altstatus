@@ -197,6 +197,7 @@ class HelpPanel:
         elif kind == "call":
             attrgetter(target)(window)()
         elif kind == "page":
+            window.dungeons.index.dungeon_tab_shown()       # Raids calls the first page Readiness
             pages = window.dungeons.dj_pages
             pages.select(next(t for t in pages.tabs() if pages.tab(t, "text") == target))
         elif kind == "view":

@@ -21,8 +21,8 @@ class LevelWindow(unittest.TestCase):
     def check_route(self, ui):
         app = ui.app
         zx = catalogue()
-        ui.zones.zone_state["obj"] = zx
-        app.gear_tab.planner.obj = SimpleNamespace(completed={"Ada": set()}, zones=zx.zones,
+        app.reference.zones = zx
+        app.reference.plan = SimpleNamespace(completed={"Ada": set()}, zones=zx.zones,
                                              instance_zones=set(), db=zx.db, dungeons={})
         app.routes.where_is = lambda _: (1, 10, 20)
         app.routes.quest_journey = lambda *_: None
@@ -68,6 +68,7 @@ class LevelWindow(unittest.TestCase):
         self.check_button(app, tab, row)
 
     def check_button(self, app, tab, row):
+        tab.go_zones("Ada")
         for race, level, reason in (("Human", 20, "No levelling route for Human"), ("Orc", 60, "level 60"), ("Orc", 20, "")):
             row.update(race=race, level=level, **{"class": "Warrior"})
             tab.show_zones("Ada")

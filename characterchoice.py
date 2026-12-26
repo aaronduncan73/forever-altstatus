@@ -14,7 +14,8 @@ class CharacterChoice:
 
     def __init__(self, app, refresh):
         self.app, self.refresh = app, refresh
-        self.shown = {name: tk.BooleanVar(value=True) for name in app.order}
+        self.listed, self.ticked = None, []     # everyone there was when `ticked` was made, and the ones shown
+        self.shown = {name: self.tick() for name in app.order}
         # Only user choices publish a key. Rebuilding a hidden tab must not
         # turn its temporary first-row fallback into a new shared selection.
         self.focus = {"key": app.settings.get("current_character"), "equip": None, "zones": None}
@@ -35,8 +36,21 @@ class CharacterChoice:
     def by_key(self, mine, rest):
         return identity.by_key(self.app.by_name, mine, rest)
 
+    def tick(self):
+        """A new character's place in the menu."""
+        tick = tk.BooleanVar(value=True)
+        tick.trace_add("write", self.unlist)
+        return tick
+
+    def unlist(self, *_changed):
+        self.listed = None
+
     def visible(self):
-        return [n for n in self.app.order if self.shown[n].get()]
+        """Who is ticked. Kept, because asking Tk is slow and some pages ask hundreds of times."""
+        if self.listed is not self.app.order:
+            self.listed = self.app.order
+            self.ticked = [n for n in self.app.order if self.shown[n].get()]
+        return self.ticked[:]
 
     def reveal_owner(self, owner):
         who = owner if owner in self.shown else self.owner_of(owner)
@@ -121,7 +135,7 @@ class CharacterChoice:
         ones already there keep whatever you chose."""
         for name in self.app.order:
             if name not in self.shown:
-                self.shown[name] = tk.BooleanVar(value=True)
+                self.shown[name] = self.tick()
         self.app.commands.clear(self.picker)
         self.show_picked()
         for name in self.app.order:

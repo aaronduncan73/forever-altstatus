@@ -130,7 +130,7 @@ class ItemsTab:
         self.app.commands.add("find", "Find items", self.find_items, shortcut="Ctrl+F",
                      keys=("<Control-f>", "<Control-F>"))
 
-        self.app.tab(self.notebook, self.items_tab.frame, "items", self.fill_items)
+        self.app.tab(self.notebook, self.items_tab.frame, self.fill_items)
 
         # Interfaces used by the other pages.
 

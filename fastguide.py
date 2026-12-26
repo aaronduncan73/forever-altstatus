@@ -46,7 +46,7 @@ def save_role(app, who, role):
 def progress(app, who, row):
     active = frozenset(app.quest_logs.get(who) or ())
     ready = Progress(app, who).ready(sure=True)
-    done = frozenset(app.gear_tab.planner.obj.completed.get(who) or ())
+    done = frozenset(app.reference.plan.completed.get(who) or ())
     return levelling.Progress(row["level"], row.get("xp"), row.get("max_xp") or 0, done, active, ready)
 
 
@@ -70,7 +70,7 @@ class Guide:
         self.choice = choice
         self.row = app.by_name[who]
         self.progress = progress(app, who, self.row)
-        self.reader = app.zones_tab.loaded_zone_reader()
+        self.reader = app.reference.zones
         self.context = (app.prof_rows.get(who), app.reps.get(who), self.row.get("known_spells"), app.factions)
         self.view = self.reader.route_view(self.progress.active, *self.context)
         self.zones = {outdoor.zone_id(name): key for key, name in self.view.zones.items()

@@ -130,13 +130,15 @@ class ArtworkLoader:
         arrived = self.app.snapshot.guard(self.icon_arrived)
         say = self.app.snapshot.guard(self.app.say)
         token = object()
+        came = []                                                # the items it found something about
         self.fetch.start(token)
-        self.app.professions_tab.show_recipes()                  # the hint says a lookup is running
+        self.app.professions_tab.renew_recipes()                 # the hint says a lookup is running
 
         def say_later(text):
             self.app.callbacks.post(say, text)
 
         def deliver(item_id, info):
+            came.append(item_id)
             self.app.callbacks.post(arrived, item_id, info)
 
         def work():
@@ -152,27 +154,23 @@ class ArtworkLoader:
             if self.app.snapshot.epoch != epoch:
                 return
             if spells:
-                self.app.professions_tab.show_recipes()
+                self.app.professions_tab.renew_recipes()
                 if refresh:
                     refresh()
                 return
             if err is not None:
                 self.app.say("Couldn't fetch item details from Wowhead.", [str(err)])
-                self.app.professions_tab.show_recipes()
+                self.app.professions_tab.renew_recipes()
                 return
-            self.show_fetch(counts, quiet, refresh)
+            self.describe_fetch(counts, quiet)
+            self.show_fetch(came)
+            if refresh:
+                refresh()
 
         background.start(self.app.callbacks, work, finish, lambda err: finish(None, err))
 
-    def show_fetch(self, counts, quiet, refresh):
+    def describe_fetch(self, counts, quiet):
         got, bad, _had = counts
-        self.app.gear_tab.art["cache"] = wowhead.load_cache()
-        self.app.gear_tab.clear_icons()
-        # Only fill gaps: a name already known came from the saved files.
-        for key, entry in self.app.gear_tab.art["cache"].items():
-            if isinstance(entry, dict) and entry.get("name"):
-                if not self.app.item_names.get(int(key)):
-                    self.app.item_names[int(key)] = entry["name"]
         if bad and (not network.allowed("wowhead") or network.resting("wowhead")):
             text = network.message("wowhead")
             detail = ["Data > Fetch icons and tooltips from Wowhead tries again."]
@@ -183,13 +181,20 @@ class ArtworkLoader:
                 text = (text + " Wowhead has nothing yet for %s." % plural(bad, "item")).strip()
             detail = None if quiet else ["Kept in %s" % wowhead.CACHE_FILE]
         self.app.say(text, detail)
-        self.app.gear_tab.fill_equipment()
-        self.app.professions_tab.show_recipes()
-        self.app.market_tab.fill_market()
-        self.app.bags_tab.redraw_bag_windows()
-        self.app.dungeons_tab.loot.rename_loot_rows()
-        if refresh:
-            refresh()
+
+    def show_fetch(self, came):
+        """Use what is kept now. Only something new is worth drawing the other lists again for."""
+        cache = self.app.gear_tab.art["cache"] = wowhead.load_cache()
+        # Only fill gaps: a name already known came from the saved files.
+        names = {int(key): entry["name"] for key, entry in cache.items()
+                 if isinstance(entry, dict) and entry.get("name") and not self.app.item_names.get(int(key))}
+        self.app.item_names.update(names)
+        self.app.professions_tab.renew_recipes()                  # without the hint
+        if came or names:
+            self.app.gear_tab.clear_icons()
+            self.app.fills.again(self.app.gear_tab.equip_frame, self.app.market_tab.market_frame)
+            self.app.bags_tab.redraw_bag_windows()
+            self.app.dungeons_tab.loot.rename_loot_rows()
 
     def fetch_art(self):
         if not network.allowed("wowhead"):

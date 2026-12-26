@@ -291,7 +291,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.app.snapshot.register_cache(self.tried)
 
     def _build_publish(self):
-        self.app.tab(self.notebook, self.equip_frame, "equipment", self.fill_equipment, select=self.open_equipment)
+        self.app.tab(self.notebook, self.equip_frame, self.fill_equipment, select=self.open_equipment)
         self.app.commands.add("gear-sets", "Gear sets", lambda: self.app.panel.open_sets(self.app.panel.detail_who()),
                               aliases=("sets",), enabled=lambda: bool(self.app.panel.detail_who()))
         self.app.commands.add("gear-preferences", "Preferences", lambda: self.open_preferences(self.app.panel.detail_who()),
@@ -340,10 +340,10 @@ class EquipmentTab(GearComparison, GearResults):
         who = self.app.who.reveal_owner(owner)
         if who is None:
             return
-        self.target = (who, item_id) if item_id is not None else None
         self.app.who.choose_character(who)
+        self.target = (who, item_id) if item_id is not None else None
+        self.app.fills.again(self.equip_frame)          # drawn once, because that uses the target up
         self.notebook.select(self.equip_frame)
-        self.show_character(who)
         if self.target and self.upgrades.owner is None and self.app.internet.auto_var.get():
             self.find_upgrades(who)
 
@@ -471,9 +471,10 @@ class EquipmentTab(GearComparison, GearResults):
         path = armory.cached(full) if full else None
         if not path:
             return None
-        key = (path, os.path.getmtime(path), height, width)
-        if key in self.portraits["photo"]:
-            return self.portraits["photo"][key]
+        key = os.path.getmtime(path), height, width
+        made_for, photo = self.portraits["photo"].get(path, (None, None))       # the last one for each character
+        if made_for == key:
+            return photo
         photo = None
         try:
             if Image and ImageTk:
@@ -500,7 +501,7 @@ class EquipmentTab(GearComparison, GearResults):
         except Exception:
             errlog.note()
             photo = None
-        self.portraits["photo"][key] = photo
+        self.portraits["photo"][path] = key, photo
         return photo
 
     def fetch_portrait(self, name, force=False):
@@ -540,8 +541,8 @@ class EquipmentTab(GearComparison, GearResults):
                     self.draw_doll(name)
             else:
                 self.portraits["failed"][name] = str(err)
-                if self.doll_shown["name"] == name:
-                    self.draw_doll(name)
+                if self.doll_shown["name"] == name and not armory.cached(full):
+                    self.draw_doll(name)                # to say why there is none
                 if force and self.picked_character() == name:
                     self.app.say("No armory picture for %s." % name, [str(err)])
         background.start(self.app.callbacks, work, done, done)
@@ -755,7 +756,6 @@ class EquipmentTab(GearComparison, GearResults):
         self.target = None
         self.portraits["tried"].clear()
         self.portraits["failed"].clear()
-        self.portraits["photo"].clear()
         self.planner.forget()
 
     def _draw_portrait(self, picture, name, row):

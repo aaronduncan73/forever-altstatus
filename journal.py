@@ -206,6 +206,17 @@ def find(sv_dir):
     return path if installed(os.path.dirname(path), FOLDER) else None
 
 
+def read(sv_dir):
+    """The installed addon's data, or None without it or when it can't be read."""
+    path = find(sv_dir)
+    if path:
+        try:
+            return Journal(path)
+        except (OSError, ValueError, TypeError, LookupError, AttributeError, RecursionError):
+            errlog.note()
+    return None
+
+
 # --------------------------------------------------------------------------
 # Lua source -> Python
 # --------------------------------------------------------------------------

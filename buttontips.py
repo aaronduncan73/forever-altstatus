@@ -15,7 +15,7 @@ CLASSES = "TButton", "TMenubutton", "Radiobutton"
 TIPS = {
     # The top of the window
     "? Help": "What this page is for and what you can do here (F1).",
-    "Refresh (F5)": "Read the game's saved files again. The game writes them on /reload and at logout.",
+    "Refresh (F5)": "Read the game's saved files again, and what other addons know. The game saves on /reload and at logout.",
     "New data: Refresh (F5)": "The game has saved something new. Click to show it.",
     "Back to": "Return to the page you came from (Alt+Left).",
     "Errands": "One trip for everything this character has to train, sell or put in the bank.",

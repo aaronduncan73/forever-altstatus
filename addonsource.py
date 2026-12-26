@@ -18,6 +18,19 @@ def reference(addons, key):
     return next((p for p in choices if p.is_file()), choices[-1])
 
 
+def stamp(addons):
+    """Changes when one of the addons this program reads from is installed, updated or removed."""
+    found = []
+    for folder in ("QuestieDB", "AtlasLootClassic_DungeonsAndRaids", FOLDER, "VoidQuest", "Skillet") if addons else ():
+        for path in sorted((Path(addons) / folder).glob("*.toc")):
+            try:
+                info = path.stat()
+            except OSError:                         # being replaced just now
+                continue
+            found.append((path.name, info.st_mtime_ns, info.st_size))
+    return tuple(found)
+
+
 def installed(addons, folder):
     if not addons:
         return False

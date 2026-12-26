@@ -142,6 +142,11 @@ def log_failures(root, say):
     root.report_callback_exception = failed
 
 
+# Drawing means hundreds of short calls, and after each one the window may have to wait for a busy worker to let go.
+# At the usual 5 ms a list then takes seconds to fill.
+TURN = 0.0001
+
+
 def launch(sv_dir, session=None):
     try:
         import tkinter as tk
@@ -151,6 +156,7 @@ def launch(sv_dir, session=None):
             "On Windows, re-run the python.org installer and tick 'tcl/tk and IDLE'.\n"
             "Everything else in altstatus.py works without it.") from err
 
+    sys.setswitchinterval(TURN)
     accountchoice.set_windows_app_id()
     root = tk.Tk()
     try:
@@ -201,6 +207,8 @@ def create_window(root, sv_dir, session=None):
     app.callbacks = callbacks
     from auctions import Auctions
     from inventoryfacts import InventoryFacts
+    from referencedata import ReferenceData
+    app.reference = ReferenceData(app)
     app.inventory = InventoryFacts(app)
     app.auctions = Auctions(app)
     scope = "Combined" if combined else accounts.account(sv_dir)

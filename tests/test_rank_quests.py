@@ -31,7 +31,7 @@ class WhichQuest(unittest.TestCase):
 class InTheWindow(unittest.TestCase):
     def questie(self, ui):
         """What an installed Questie knows of this quest. The data that comes with the program has no fish."""
-        db = ui.app.routes.quest_planner().db
+        db = ui.app.reference.planner().db
         db.meta["Quest-%d-10" % PAGLE] = [[], [], [[item] for item in FISH], [], []]
         db.meta["Quest-%d-8" % PAGLE] = ["Catch these fish:", *("A %s." % name for name in FISH.values())]
         for item, name in FISH.items():

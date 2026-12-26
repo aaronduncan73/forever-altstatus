@@ -45,6 +45,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `levelling.py` | The level-ups the companion recorded. |
 | `whereabouts.py` | Where a character is, for a route to start from. |
 | `snapshot.py` | How long loaded data, caches and timers live. |
+| `tabfills.py` | When each tab is drawn again: the one in view at once, the others one by one or as they are opened. |
 | `refreshview.py` | Tells the player which of the game's files were damaged. |
 | `questlog.py` | A character's quest log, sorted into hand in, still to do and little left to gain. |
 | `questheadway.py` | One character's quest progress, from what is loaded. |
@@ -143,7 +144,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `gearresults.py` | The upgrade list on it. |
 | `gearcompare.py` | Comparing two items on it. |
 | `gearsearch.py` | What the two upgrade searches share. |
-| `gearstate.py` | What the upgrade searches have read and worked out, forgotten together at a refresh. |
+| `gearstate.py` | What the upgrade searches have worked out, forgotten together at a refresh. |
 | `gearplan.py` | Finds upgrades, and which quests and zones suit a character. |
 | `gearprefs.py` | Items and slots the player rules out. |
 | `gearsets.py` | Forever's gear sets. |
@@ -187,6 +188,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `hearth.py` | Which inn to set a hearthstone to. |
 | `questiedb.py` | Quests, people and places, from QuestieDB or the bundled data. |
 | `questdata.py` | The bundled quest data in QuestieDB's shape. |
+| `referencedata.py` | What other addons know about quests, loot and dungeons: read once, and again when one of them changes. |
 | `voidquest.py` | Reputation unlocks and class trainers from the bundled data. |
 | `itemquests.py` | Which items start, need or come from a quest. |
 | `questnotes.py` | Community and personal quest notes. |

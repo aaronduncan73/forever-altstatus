@@ -18,15 +18,15 @@ class HiddenPages(unittest.TestCase):
             zones = ui.app.zones_tab
             who = ui.app.who.picked()
             ui.commands.run("tab:Equipment")
-            zones.zone_state["obj"] = None                      # a first start: only Equipment read the quest data
-            for publish in (lambda: zones.renew(who), lambda: zones.when_read(lambda: None), lambda: zones.show_zones(who)):
+            ui.app.reference.zones = None                       # a first start: only Equipment read the quest data
+            for publish in (lambda: zones.renew(who), zones.read_quests, lambda: zones.show_zones(who)):
                 publish()
-                self.wait(ui, lambda: not zones.zone_state.get("loading"))
+                self.wait(ui, lambda: not ui.app.reference.busy)
                 self.assertFalse(zones.zone_tab.tree.get_children())
                 ui.commands.run("tab:Zones")
                 self.wait(ui, lambda: zones.zone_tab.tree.get_children())
                 ui.commands.run("tab:Equipment")
-                zones.zone_state["obj"] = None
+                ui.app.reference.zones = None
                 zones.start_page(who)
 
 

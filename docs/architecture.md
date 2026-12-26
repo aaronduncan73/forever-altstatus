@@ -40,8 +40,14 @@ program began as a few scripts, and some people still run it from a folder of lo
 4. `App.read_data` checks what was loaded and publishes all of it together.
 5. `MainWindow.build` puts the window together. Each tab builds its page and fills it from `App`.
 
-**Refresh** (F5) repeats steps 3 and 4 on a worker. If loading fails, the old data stays on the screen. If it works, the
-snapshot's number goes up, caches that were registered with it are emptied, and every tab fills itself again.
+**Refresh** repeats steps 3 and 4 on a worker, when the game has saved or at F5. If loading fails, the old data stays on
+the screen. If it works, the snapshot's number goes up, caches that were registered with it are emptied, and every tab is
+marked as out of date (`tabfills.py`). The tab in view is drawn at once. The others follow one at a time in spare
+moments, so the window never stops for long. Opening a tab always draws it first if it is out of date. Dungeons, Raids
+and Legacy are drawn only when they are opened.
+
+What other addons know (quests, loot, the Dungeon Journal) belongs to `app.reference` (`referencedata.py`). It takes long
+to read and rarely changes, so a refresh keeps it unless one of those addons was updated. F5 always reads all of it again.
 
 ## A damaged file
 

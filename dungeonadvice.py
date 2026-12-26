@@ -30,7 +30,7 @@ class DungeonAdvice:
 
     def quests(self, e, who):
         """(Work, the quests whose rewards count and how surely), or (None, {}) without quest data."""
-        plan, zx = self.app.gear_tab.planner.obj, self.app.zones_tab.quest_zone_xp()
+        plan, zx = self.app.reference.plan, self.app.reference.zone_xp()
         if plan is None or zx is None or who not in plan.completed:
             return None, {}
         row, headway = self.app.by_name[who], Progress(self.app, who)
@@ -81,7 +81,7 @@ class DungeonAdvice:
         if e.get("raid") or who not in self.app.by_name:
             return None
         key, _rows = self.checked(who)
-        plan = self.app.gear_tab.planner.obj
+        plan = self.app.reference.plan
         about_now = who, e["name"], key, plan is None
         if about_now not in self.answers:
             self.answers[about_now] = self._judge(e, who, key)

@@ -3,7 +3,6 @@ from gearcompare import Column
 from gearsearch import GearSearch
 from copy import deepcopy
 import ownfiles
-import errlog
 from dungeonquests import QUEST_NOTE
 import itemstats
 import instanceref
@@ -88,18 +87,6 @@ class DungeonLoot:
         self.tab.dj_clicks.append((self.dj_boss_tab, self.boss_picked))
         self.tab.dj_clicks.append((self.dj_loot_tab, self.loot_picked))
 
-    def loot_plan(self):
-        planner = self.app.gear_tab.planner
-        if planner.obj is None and planner.drops is None:
-            try:
-                source = gearplan.loot_planner(self.app.sv_dir, self.app.loaded["completed"],
-                                               self.app.loaded.get("lockouts"))
-            except (ValueError, OSError):
-                errlog.note()
-                return None
-            planner.keep_reader(source)
-        return planner.obj or planner.drops
-
     # ---- the bosses and what they drop ----------------------------------------
     def bosses_of(self, e):
         """[{name, level, rare, trash, description, loot: [{id, name, slot}]}]."""
@@ -113,7 +100,7 @@ class DungeonLoot:
         return []
 
     def loot_quests(self, e, who=None):
-        if self.app.gear_tab.planner.obj is None:
+        if self.app.reference.plan is None:
             return ()
         if e["fdj"]:
             return [q for q in e["fdj"]["quests"] if not q.get("hidden")]
@@ -350,7 +337,7 @@ class DungeonLoot:
         rares = [b for b in bosses if b["rare"]]
         if rares:
             parts.append((", %d rare" % len(rares), "dim"))
-        if self.app.gear_tab.planner.obj is None:
+        if self.app.reference.plan is None:
             parts.append(("\n" + QUEST_NOTE, "dim"))
         elif e["fdj"]:
             parts.append((", %d quests" % len(self.loot_quests(e)), "dim"))
@@ -440,7 +427,7 @@ class DungeonLoot:
     def _show_access(self, e, parts, who_list, bosses):
         if e.get("raid"):
             parts.append(("\nReadiness\n", "sub"))
-            plan = self.app.gear_tab.planner.obj
+            plan = self.app.reference.plan
             for who in who_list:
                 parts.append(("%s · level %s\n" % (who, self.app.by_name[who]["level"]), ""))
                 if e["raid"] == "ONYXIA":
@@ -580,7 +567,7 @@ class LootSearch(GearSearch):
         self.request = self.tab.loot.score_request(self.name)
         self.tab.loot.dj_loot_note.configure(text="Checking the drops for %s..." % ", ".join(self.people))
         app = self.tab.app
-        self.freeze(app, self.tab.loot.loot_plan())
+        self.freeze(app, app.reference.loot())
         self.download = bool(app.internet.auto_var.get())
         self.sources = {w: self.tab.loot.dungeon_sources(self.e, w, self.completed.get(w, ())) for w in self.people}
         self.ids = sorted({item for drops in self.sources.values() for item in drops})
@@ -673,7 +660,7 @@ class LootSearch(GearSearch):
 
     def publish(self, fits):
         planner = self.tab.app.gear_tab.planner
-        self.keep_reader()
+        self.tab.app.reference.keep(self.source)
         if self.itemdb and planner.itemdb is None:
             planner.itemdb = self.itemdb
         fits, later, rows_of = fits

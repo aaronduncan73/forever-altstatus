@@ -132,7 +132,7 @@ class LearnList:
         if scroll in held:
             return True, 0
         kind = self.app.market_tab.item_where(scroll)[0]
-        listed = self.app.market_tab.table.get(scroll)
+        listed = self.app.auctions.table().get(scroll)
         prices = [self.vendor_price(scroll) if kind == "vendor" else None, usual_price(listed) if listed else None]
         asked = [p for p in prices if p is not None]
         return bool(asked or kind or source in OLD_WAYS), min(asked, default=None)

@@ -53,9 +53,3 @@ class GearSearch:
     def without_details(ids, tips, itemdb):
         """How many of these can't be scored for want of details."""
         return sum(1 for i in ids if not tips.get(i) and not (itemdb and i in itemdb))
-
-    def keep_reader(self):
-        """The next search starts from the reader this one opened."""
-        planner = self.app.gear_tab.planner
-        if planner.obj is None:
-            planner.keep_reader(self.source)

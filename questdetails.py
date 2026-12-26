@@ -47,8 +47,8 @@ class QuestDetails:
         key = ("quest", quest_id, who)
         if self.nav["open"] and self.nav["stack"] and self.nav["stack"][-1][0] == key:
             return
-        plan = self.app.routes.quest_planner()
-        q = quest_record(quest_id, plan, self.app.zones_tab.quest_zone_xp())
+        plan = self.app.reference.planner()
+        q = quest_record(quest_id, plan, self.app.reference.zone_xp())
         row = self.app.by_name.get(who) or {}
         done = plan.completed.get(who, set()) if who and plan else set()
         in_log = self.app.quest_logs.get(who, set()) if who else set()
@@ -101,8 +101,8 @@ class QuestDetails:
         elif who and quest_id in in_log:
             found = Progress(self.app, who).quest(quest_id, q)
             parts.append(("In %s's quest log: %s%s.\n" % (who, found.summary(), ", hand it in" if found.ready else ""), "gain"))
-        elif who and row and self.app.zones_tab.loaded_zone_reader() is not None:
-            base = self.app.zones_tab.loaded_zone_reader().base_xp.get(quest_id)
+        elif who and row and self.app.reference.zones is not None:
+            base = self.app.reference.zones.base_xp.get(quest_id)
             if base:
                 xp = experience.quest_xp(base[1], base[0] or q["level"],
                                        max(row["level"], q["req"]))
@@ -129,7 +129,7 @@ class QuestDetails:
             self.open_quest(quest_id, choice)
 
         candidates = self.quest_book.suggestions(quest_id, self.app.quest_spots.get(quest_id),
-                                                self.app.zones_tab.quest_zone_xp(), q["targets"])
+                                                self.app.reference.zone_xp(), q["targets"])
         editor = Editor(text, self.quest_book, quest_id, self.app.positions.get(choice.who), redraw, candidates)
         self.atlas_widgets.append(editor)
         embed(text, editor, index)
@@ -266,7 +266,7 @@ class QuestChain:
         self.quest_id = quest_id
         self.done = done
         self.in_log = in_log
-        self.zx = self.tab.app.zones_tab.quest_zone_xp()
+        self.zx = self.tab.app.reference.zone_xp()
         row = self.tab.app.by_name.get(who) or {}
         if self.zx is None:
             return []
@@ -317,7 +317,7 @@ class QuestChain:
 
     def guidance(self, who):
         # Where to go from here.
-        self.plan = self.tab.app.gear_tab.planner.obj
+        self.plan = self.tab.app.reference.plan
         current = [qid for qid, _s in self.steps if self.states[qid] == "log"]
         ready = [qid for qid, _s in self.steps if self.states[qid] == "open" and self.kind_of[qid] != "lead"]
         ready += [qid for qid, _s in self.steps if self.states[qid] == "open" and self.kind_of[qid] == "lead"]

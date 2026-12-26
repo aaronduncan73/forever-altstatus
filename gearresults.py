@@ -160,7 +160,7 @@ class GearResults:
                 if slot not in ("Finger", "Trinket") else "the weaker one")
         note = ("%d upgrades for %s as %s up to level %d (showing %s), checked %s. "
                 % (len({r["item"] for r in all_rows}), who, role, row["level"] + ahead, shown, stamp))
-        if self.planner.obj is not None and who not in self.planner.obj.completed:
+        if self.app.reference.plan is not None and who not in self.app.reference.plan.completed:
             note += ("No quest history recorded for %s, so quests already done may "
                      "be listed. " % who)
         if role2:
@@ -644,7 +644,7 @@ class UpgradeSearch(GearSearch):
     def capture(self):
         app, planner = self.tab.app, self.tab.planner
         self.epoch = app.snapshot.epoch
-        self.freeze(app, planner.obj or planner.drops)
+        self.freeze(app, app.reference.for_search())
         self.row = dict(self.row)
         self.journal = app.dungeons_tab.book.the_journal()
         self.recipes, self.prof_rows = app.recipes, app.prof_rows
@@ -799,7 +799,7 @@ class UpgradeSearch(GearSearch):
     def publish(self, result, last=False):
         """Put the answer in the window. When the downloads changed nothing, only the time of the check changes."""
         before, self.stamp = self.stamp, self.stamped(result[2], last)
-        self.keep_reader()
+        self.tab.app.reference.keep(self.source)
         known = self.tab.planner
         known.catalog, known.itemdb, known.itemdb_note = self.catalog, self.itemdb, self.itemdb_note
         if before and result is self.early:
@@ -857,6 +857,9 @@ class UpgradeSearch(GearSearch):
         self.keep(result)
         app.dungeons_tab.advice.scored(self.who)
         if self.tab.picked_character() == self.who:
-            self.tab.show_upgrades(self.who)
+            if self.tab.in_equipment():
+                self.tab.show_upgrades(self.who)
+            else:
+                app.fills.again(self.tab.equip_frame)
         app.zones_tab.renew(self.who)
         app.dungeons_tab.index.dungeon_hook(self.who)

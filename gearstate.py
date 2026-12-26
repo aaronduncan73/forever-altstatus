@@ -1,4 +1,4 @@
-"""What one window has read and worked out about gear, quests and the places near each character.
+"""What one window has worked out about gear, and about the places near each character.
 
 The Equipment tab owns it, and the other screens read it as `app.gear_tab.planner`. Everything here
 can be worked out again. `forget` is called when new data has been read.
@@ -9,14 +9,11 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from gearplan import Planner
     from itemstats import ItemDB
 
 
 @dataclass
 class GearState:
-    obj: Planner | None = None                      # the quest and loot data, once something needed it
-    drops: Planner | None = None                    # loot alone, where there is no quest data to read
     catalog: Any = None                             # what professions can craft
     itemdb: ItemDB | None = None
     itemdb_tried: bool = False
@@ -39,15 +36,8 @@ class GearState:
 
     def forget(self):
         """New data was read. The item database and vendor prices stay: they don't come from the game's saves."""
-        self.obj = self.drops = self.catalog = self.stock = self._zone_ids = None
+        self.catalog = self.stock = self._zone_ids = None
         for found in (self.results, self.sale, self.worn):
             found.clear()
         # New ones, so that a slower answer about the old data lands in the old ones.
         self.nearby, self.rank_hints = {}, {}
-
-    def keep_reader(self, source):
-        """Loot without quest data must never pass for the quest planner."""
-        if source.db is None:
-            self.drops = source
-        else:
-            self.obj = source

@@ -79,7 +79,7 @@ class InTheWindow(unittest.TestCase):
             ui.notebook.select(tab.dungeon_frame)
             app.root.update()
             who = app.who.picked()
-            tab.index.fill_dungeons(True)
+            tab.index.fill_dungeons()
             self.assertTrue(tab.index.dungeon_rows)
             table = tab.index.dungeon_tab
             self.assertIn("Fit", table.hidden)

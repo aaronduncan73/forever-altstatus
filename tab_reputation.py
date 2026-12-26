@@ -129,7 +129,7 @@ class ReputationTab:
         rep_split.add(self.skill_tab.frame, weight=2)
 
     def _build_events(self):
-        self.app.tab(self.notebook, self.rep_frame, "reputation", self.fill_reputation)
+        self.app.tab(self.notebook, self.rep_frame, self.fill_reputation)
 
     def rep_text(self, value):
         name, into, size = standing(value)

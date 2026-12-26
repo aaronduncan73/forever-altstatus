@@ -12,6 +12,7 @@ import services
 import skillup
 import theme
 import travel
+from tests.reference_fixture import known
 
 
 class Trainers(unittest.TestCase):
@@ -148,9 +149,8 @@ class Trainers(unittest.TestCase):
             db.npc_places.side_effect = lambda n, most: [(12, 42 if n == 2 else 77, 65)]
             db.npc_faction.return_value = "A"
             db.quest_details.return_value = {}
-            ui.app.gear_tab.planner.obj = None          # it has already asked the bundled quest data
             ui.app.gear_tab.planner.nearby.clear()
-            ui.market.recipe_places.update(tried=True, db=db, zones={12: "Elwynn Forest"})
+            ui.app.reference = known(SimpleNamespace(db=db, zones={12: "Elwynn Forest"}, completed={}))
             follow("Learn from ")
             self.assertEqual(stack[-1][0][-1], 6057)
             text = panel.get("1.0", "end")

@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from navigation import Navigation
     from networkui import Internet
     from routepanel import RoutePanel
+    from referencedata import ReferenceData
     from saving import Saving
     from snapshot import Callbacks, Snapshot
     from tab_bags import BagsTab
@@ -44,6 +45,7 @@ if TYPE_CHECKING:
     from tab_zones import ZonesTab
     from whatsnew import WhatsNew
     from tablinks import TabLinks
+    from tabfills import TabFills
     from tabnotes import TabNotes
     from widgets import MenuBar, Tooltip, UpdateBar
     from windowlayout import WindowLayout
@@ -63,6 +65,7 @@ class App:
     game_addons: str | None
     inventory: InventoryFacts
     auctions: Auctions
+    reference: ReferenceData
 
     # The window.
     who: CharacterChoice
@@ -71,6 +74,7 @@ class App:
     commands: Registry
     internet: Internet
     downloads: ArtworkLoader
+    fills: TabFills
     navigation: Navigation
     links: TabLinks
     item_links: ItemLinks
@@ -177,10 +181,9 @@ class App:
         finally:
             self.read_data(prepared)
 
-    def tab(self, notebook, page, name, refill, *, aliases=(), select=None):
-        """Preserve Ctrl+1 through Ctrl+9 in the notebook's display order."""
-        if refill is not None:
-            self.snapshot.register_tab(name, refill)
+    def tab(self, notebook, page, fill, *, ahead=True, aliases=(), select=None):
+        """Preserve Ctrl+1 through Ctrl+9 in the notebook's display order. For `ahead`, see tabfills."""
+        self.fills.add(page, fill, ahead=ahead)
         label = notebook.tab(page, "text")
         index = notebook.index(page)
         self.commands.add("tab:" + label, label, select or partial(notebook.select, page), aliases=aliases,

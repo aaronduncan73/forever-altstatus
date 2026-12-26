@@ -7,6 +7,7 @@ import gearplan
 from forever_altstatus.quests import routes
 import stopjourneys
 from gearstate import GearState
+from tests.reference_fixture import known
 
 
 def catalogue():
@@ -88,12 +89,12 @@ class PlanningCatalogue(unittest.TestCase):
         zx.chain_line = lambda *args: [(1, 1, "")]
         zx.other_endings = lambda *args: []
         row = {"class": "Mage", "race": "Human", "level": 20}
-        zones_tab = SimpleNamespace(quest_zone_xp=lambda: zx, zone_upgrades=lambda _: ({}, {}))
+        zones_tab = SimpleNamespace(zone_upgrades=lambda _: ({}, {}))
         app = SimpleNamespace(zones_tab=zones_tab, by_name={"Ada": row, "Bram": row},
                               prof_rows={"Ada": {"Fishing": (225, 225)}}, factions={}, reps={},
                               quest_progress={}, quest_logs={}, loaded={}, items=[],
-                              gear_tab=SimpleNamespace(planner=GearState(
-                                  SimpleNamespace(db=None, zones={}, completed={"Ada": set(), "Bram": set()}))))
+                              gear_tab=SimpleNamespace(planner=GearState()),
+                              reference=known(SimpleNamespace(db=None, zones={}, completed={"Ada": set(), "Bram": set()}), zx))
         tab = DungeonQuests(SimpleNamespace(app=app, book=SimpleNamespace(the_journal=lambda: None),
                                             index=SimpleNamespace(faction_of=lambda _: "A", can_enter=lambda *_: True)))
         tab.item_name = str

@@ -38,28 +38,23 @@ class DungeonNotes:
 
     def read_ahead(self):
         """Have the journal ready before a page needs it. It takes half a second."""
-        path = None if self.journal_tried else journal.find(self.app.sv_dir)
-        if path:
-            background.start(self.app.callbacks, partial(journal.Journal, path),
-                             self.app.snapshot.guard(lambda book: self.journal_tried or self.use(book)))
+        if not self.journal_tried:
+            background.start(self.app.callbacks, partial(journal.read, self.app.sv_dir),
+                             lambda book: self.journal_tried or self.use(book))
 
     def use(self, book):
+        """`book` is None without the addon."""
         self.journal_tried = True
         self.journal = book
-        book.pictures = ownfiles.HERE
-        book.chosen = _MapPicks(self.notes)
-        self.app.zones_tab.apply_map_prefer(book)
+        if book:
+            book.pictures = ownfiles.HERE
+            book.chosen = _MapPicks(self.notes)
+            self.app.zones_tab.apply_map_prefer(book)
 
     def the_journal(self):
         """The Dungeon Journal addon's data, read on first use (None without it)."""
         if not self.journal_tried:
-            self.journal_tried = True
-            path = journal.find(self.app.sv_dir)
-            if path:
-                try:
-                    self.use(journal.Journal(path))
-                except (OSError, ValueError, TypeError, LookupError, AttributeError, RecursionError):
-                    errlog.note()
+            self.use(journal.read(self.app.sv_dir))
         return self.journal
 
     def notes(self):

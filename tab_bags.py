@@ -181,7 +181,7 @@ class BagsTab:
         self.bag_wheel(self.bag_canvas)
 
     def _build_publish(self):
-        self.app.tab(self.notebook, self.bag_frame, "bags", self.fill_bags)
+        self.app.tab(self.notebook, self.bag_frame, self.fill_bags)
         self.app.commands.add("make-room", "Make room in the bags", lambda: self.make_room(self.app.panel.detail_who()),
                               aliases=("full bags", "sell", "vendor"), enabled=lambda: bool(self.app.panel.detail_who()))
 

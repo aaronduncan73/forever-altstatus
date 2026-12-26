@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 import inventoryfacts
 import itemquests
 from forever_altstatus.quests.leftovers import reasons
-from gearstate import GearState
+from tests.reference_fixture import known
 
 
 class Leftovers(unittest.TestCase):
@@ -34,7 +34,7 @@ class Leftovers(unittest.TestCase):
         app = Mock(loaded={"completed": {"Ada": {10}}}, quest_logs={"Ada": set()},
                    quest_progress={}, by_name={"Ada": {}},
                    bags={"Ada": {"bank_slots": [[{"id": 2, "bound": True}]]}})
-        app.gear_tab.planner = GearState()
+        app.reference = known()
         app.gear_tab.art = {"cache": {}}
         items = {2: {"class": 7}}
         app.inventory.get.return_value = items, self.index

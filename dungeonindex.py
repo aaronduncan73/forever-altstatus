@@ -93,19 +93,19 @@ class DungeonIndex:
     def filter_dungeons(self, *_):
         """The search box or level filter changed: a dungeon a link opened no longer stays in the list."""
         self.tab.dungeon_state["linked"] = None
-        self.fill_dungeons(True)
+        self.fill_dungeons()
 
     def choose_person(self, who):
         self.tab.dungeon_state["person_key"] = self.app.who.char_key(who)
 
     def raid_list(self):
-        plan = self.tab.loot.loot_plan()
+        plan = self.app.reference.loot()
         return instanceref.raid_entries(self.tab.book.the_journal(), plan.dungeons if plan else ())
 
     def dungeon_list(self):
         """[entry] for every dungeon: name, key, levels (enter, low, high),
         forever, al (AtlasLoot's dungeon or None), fdj (the journal's or None)."""
-        plan = self.tab.loot.loot_plan()
+        plan = self.app.reference.loot()
         al = [d for d in plan.dungeons if not d["raid"]] if plan else []
         j = self.tab.book.the_journal()
         out, used = [], set()
@@ -143,7 +143,7 @@ class DungeonIndex:
         return [who] if who in self.app.by_name and who in self.app.who.visible() else self.app.who.visible()
 
     def entrance_text(self, e):
-        zx = self.app.zones_tab.quest_zone_xp()
+        zx = self.app.reference.zone_xp()
         if zx is None:
             return ""
         try:
@@ -156,16 +156,8 @@ class DungeonIndex:
         zone, x, y = doors[0]
         return "%s %.1f, %.1f" % (zx.zones.get(zone) or "zone %d" % zone, x, y)
 
-    def fill_dungeons(self, force=False, requested=None):
-        try:
-            showing = self.tab.notebook.select() in (str(self.tab.dungeon_frame), str(self.tab.raid_frame))
-        except tk.TclError:
-            showing = False
-        if not showing and not force:
-            self.tab.dungeon_state["dirty"] = True
-            return
+    def fill_dungeons(self, requested=None):
         self.tab.loot.sync_dungeon_scores()
-        self.tab.dungeon_state["dirty"] = False
         people_shown = self.app.who.visible()
         everyone = self.tab.dungeon_state.get("person_key") == self.EVERYONE or not people_shown
         who = self.EVERYONE if everyone else self.app.who.picked()
@@ -213,7 +205,8 @@ class DungeonIndex:
                              "Install ForeverDungeonJournal or AtlasLoot.")
             self.dj_band.delete("all")
 
-    def dungeon_tab_shown(self, _event=None):
+    def dungeon_tab_shown(self, _event=None, *, again=False):
+        """Bring the tab in view up to date. `again`: draw the list even if it is still for the same characters."""
         try:
             selected = self.tab.notebook.select()
             if selected not in (str(self.tab.dungeon_frame), str(self.tab.raid_frame)):
@@ -235,17 +228,16 @@ class DungeonIndex:
                 searches[not raids] = self.dj_search.get()
                 self.dj_search.set(searches.get(raids, ""))
                 self.index_label.configure(text="Find a raid" if raids else "Find a dungeon")
-                self.tab.dungeon_state["dirty"] = True
+                again = True
             everyone = self.tab.dungeon_state.get("person_key") == self.EVERYONE
             who = self.EVERYONE if everyone else self.app.who.picked()
-            if self.tab.loot.sync_dungeon_scores() or self.tab.dungeon_state["dirty"] or (who and who != self.dj_who.get()):
-                self.fill_dungeons(True)
+            if self.tab.loot.sync_dungeon_scores() or again or (who and who != self.dj_who.get()):
+                self.fill_dungeons()
         except tk.TclError:
             pass
 
     def dungeon_hook(self, _who):
-        self.tab.dungeon_state["dirty"] = True
-        self.dungeon_tab_shown()
+        self.app.fills.again(self.tab.dungeon_frame)
 
     def toggle_everyone(self):
         who = self.app.who.picked()
@@ -253,7 +245,7 @@ class DungeonIndex:
             self.tab.dungeon_state["person_key"] = self.EVERYONE
         elif who:
             self.choose_person(who)
-        self.fill_dungeons(True)
+        self.fill_dungeons()
 
     def picked_entry(self):
         name = self.tab.dungeon_state["picked"]

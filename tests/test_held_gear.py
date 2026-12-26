@@ -3,6 +3,7 @@ import time
 import unittest
 from unittest.mock import patch
 
+import accounts
 import addonsource
 from forever_altstatus import makeroom, todo
 from forever_altstatus.equipment import held
@@ -60,6 +61,21 @@ class WhatIsGear(unittest.TestCase):
 
 
 class InTheWindow(unittest.TestCase):
+    def test_a_refresh_with_nothing_new_scores_nothing_again(self):
+        with realistic.window(self) as ui:
+            gear = ui.app.held
+            end = time.monotonic() + 20
+            while gear.search.owner or not gear.made_from:
+                ui.app.root.update()
+                self.assertLess(time.monotonic(), end)
+            with patch.object(gear, "score", side_effect=AssertionError("scored again")):
+                ui.apply(accounts.load(ui.app.folders, publish_roster=False))
+                self.assertIsNone(gear.search.owner)
+            fresh = accounts.load(ui.app.folders, publish_roster=False)
+            fresh["skills"]["Ada"] = {}
+            ui.apply(fresh)
+            self.assertIsNotNone(gear.search.owner)
+
     def test_found_listed_and_explained(self):
         with realistic.window(self) as ui, patch.object(ui.app.saving, "persist_settings"):
             slot = next(s for _where, s in inventoryfacts.placed(ui.app.bags["Cora"]) if s["id"] == 900003)

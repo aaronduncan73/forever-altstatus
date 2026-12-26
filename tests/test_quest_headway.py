@@ -8,6 +8,7 @@ from forever_altstatus.saved import companion
 from questheadway import Progress
 from questiedb import QuestieDB
 from gearstate import GearState
+from tests.reference_fixture import known
 
 PAGES = {1: 11, 2: 12, 3: 13, 4: 14}
 
@@ -53,7 +54,8 @@ def row(item, who, where, count=1, bound=0, name="x"):
 def progress(states=(), items=(), goals=None, partial=False, log=()):
     races = {"Ada": "Human", "Bram": "Dwarf", "Grok": "Orc"}
     app = SimpleNamespace(
-        quest_progress={"Ada": dict(states)}, quest_logs={"Ada": set(log)}, items=list(items), gear_tab=SimpleNamespace(planner=GearState(SimpleNamespace(db=Data(), zones={}))),
+        quest_progress={"Ada": dict(states)}, quest_logs={"Ada": set(log)}, items=list(items),
+        gear_tab=SimpleNamespace(planner=GearState()), reference=known(SimpleNamespace(db=Data(), zones={})),
         by_name={who: {"race": race} for who, race in races.items()},
         loaded={"quest_partial": {"Ada": 1} if partial else {}, "quest_goals": {"Ada": goals or {}}})
     return Progress(app, "Ada")

@@ -11,6 +11,7 @@ from forever_altstatus.quests.levelling import Evaluation, Progress, choose
 from tests.test_planning_catalogue import catalogue
 from forever_altstatus.quests import experience
 from gearstate import GearState
+from tests.reference_fixture import known
 
 
 def path(*steps, role="damage"):
@@ -93,9 +94,10 @@ class LevelRoute(unittest.TestCase):
         zx.records[3]["max_level"] = 20
         zx.records[2]["req"] = 21
         row = {"level": 20, "xp": 990, "max_xp": 1000, "class": "Warrior", "race": "Orc"}
-        app = SimpleNamespace(zones_tab=SimpleNamespace(loaded_zone_reader=lambda: zx), by_name={"Ada": row}, factions={}, prof_rows={},
+        app = SimpleNamespace(by_name={"Ada": row}, factions={}, prof_rows={},
                               reps={}, quest_logs={"Ada": {1}}, loaded={}, quest_progress={"Ada": {1: 1}}, items=[],
-                              gear_tab=SimpleNamespace(planner=GearState(SimpleNamespace(completed={"Ada": set()}, db=None, zones={}))))
+                              gear_tab=SimpleNamespace(planner=GearState()),
+                              reference=known(SimpleNamespace(completed={"Ada": set()}, db=None, zones={}), zx))
         guide = fastguide.Guide(app, "Ada", path("q|20|1", "q|20|3", "q|21|2"))
         current, entries = guide.resolve()
         self.assertEqual((current, entries[1].state, entries[2].state), (1, "Open", "Later"))
@@ -118,8 +120,8 @@ class LevelRoute(unittest.TestCase):
         self.assertEqual(checks, [(20, False, 1), (21, True, 0)])
         self.assertEqual((level, visit.index, following.quest, following.hub["travel"]), (21, 3, 2, 10))
         self.assertEqual(guide.resolve()[0], 1)
-        self.assertFalse(app.gear_tab.planner.obj.completed["Ada"])
+        self.assertFalse(app.reference.plan.completed["Ada"])
         row.update(level=21, xp=50)
         app.quest_logs["Ada"].clear()
-        app.gear_tab.planner.obj.completed["Ada"].add(1)
+        app.reference.plan.completed["Ada"].add(1)
         self.assertEqual(fastguide.Guide(app, "Ada", guide.choice).resolve()[0], 3)

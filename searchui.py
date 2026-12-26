@@ -55,7 +55,7 @@ class SearchBar:
         """{questID: name} from Questie, read once."""
         if self.quests is None:
             self.quests = {}
-            db, _zones = self.app.market_tab.questie_db()
+            db, _zones = self.app.reference.quest_db()
             if db is None:
                 return self.quests
             for key in db.meta:
@@ -73,7 +73,7 @@ class SearchBar:
     def people(self):
         """{NPC: Person} for everyone Questie knows a place for, read once."""
         if self.folk is None:
-            db, zones = self.app.market_tab.questie_db()
+            db, zones = self.app.reference.quest_db()
             self.folk = finder.people(db, zones) if db is not None else {}
         return self.folk
 
@@ -133,10 +133,10 @@ class SearchBar:
                 "factions, dungeons, raids, characters, commands and help. "
                 "Open an item to pin it as a goal for a character.\n", "dim"), *self.app.panel.recent.parts()])
             return
-        visit, ready = self.app.panel.nav["visit"], self.quests is not None or self.app.zones_tab.data_read()
+        visit, ready = self.app.panel.nav["visit"], self.quests is not None or self.app.reference.ready()
         self.app.panel.rich_text(text, self.results(query, ready))
         if not ready:
-            self.app.zones_tab.when_read(lambda: visit.active() and self.app.panel.rich_text(text, self.results(query, True)))
+            self.app.reference.when_read(lambda: visit.active() and self.app.panel.rich_text(text, self.results(query, True)))
 
     def results(self, query, ready):
         """The page. `ready` is whether quests and people can be had without waiting for Questie to be read."""

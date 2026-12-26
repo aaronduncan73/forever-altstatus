@@ -12,6 +12,7 @@ import panelpages
 from questcard import QuestCard
 from questjourney import duration
 from gearstate import GearState
+from tests.reference_fixture import known
 
 
 class QuestVisit(unittest.TestCase):
@@ -37,7 +38,7 @@ class QuestVisit(unittest.TestCase):
         self.progress = {6609: 1}
         origin = travel.OpenMap(None).find("Menethil Harbor")
         zones = SimpleNamespace(
-            loaded_zone_reader=lambda: None, zone_upgrades=lambda _: ({}, {}), artwork=None, hazards=tuple,
+            zone_upgrades=lambda _: ({}, {}), artwork=None, hazards=tuple,
             journey_position=lambda who: origin, map_style=lambda: "clean",
             walking=lambda addons, row: travel.walknets(addons), map_task=lambda work, ready: self.queue.append((work, ready)))
         routes = SimpleNamespace(traveller=lambda who, row: row, origin_label=lambda who, default: "Last saved position")
@@ -45,7 +46,7 @@ class QuestVisit(unittest.TestCase):
                                    by_name={"Ada": dict(level=35, race="Human"), "Bram": dict(level=35)},
                                    quest_logs={"Ada": self.log, "Bram": {6607}}, quest_progress={"Ada": self.progress},
                                    snapshot=SimpleNamespace(epoch=0), tooltip=Mock(), zones_tab=zones, routes=routes,
-                                   layout=SimpleNamespace(main_split=split), gear_tab=SimpleNamespace(planner=GearState()),
+                                   layout=SimpleNamespace(main_split=split), gear_tab=SimpleNamespace(planner=GearState()), reference=known(),
                                    who=SimpleNamespace(char_key=lambda who: who))
         panel = self.panel = DetailsPanel(self.app, notebook)
         panel._build_drawer()
@@ -68,12 +69,10 @@ class QuestVisit(unittest.TestCase):
                              item=lambda _: {}, npc=lambda _: {}, item_sources=lambda _: {},
                              delivery=lambda _: False, scripted=lambda _: False, elites=lambda *_: [])
         plan = SimpleNamespace(db=db, zones={15: "Dustwallow Marsh"}, completed={})
-        self.app.gear_tab.planner.obj = plan
-        self.app.routes.quest_planner = lambda: plan
         zx = SimpleNamespace(db=db, chain_line=lambda *a: [(6609, 1, "lead"), (6607, 1, "")],
                              other_endings=lambda *a: [], info=lambda i: self.record(i), top_zone=lambda i: i,
                              zone_name=plan.zones.get, instance_of=lambda _: None)
-        self.app.zones_tab.quest_zone_xp = lambda: zx
+        self.app.reference = known(plan, zx)
 
     def record(self, qid, zones=None):
         return dict(name="Nat Pagle, Angler Extreme" if qid == 6607 else "I Got Nothin' Left!",

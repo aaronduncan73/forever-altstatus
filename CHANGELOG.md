@@ -53,6 +53,15 @@ Right answers:
   house was **last scanned**, and Market shows that in amber after a week. More prices get the **?** they should have had.
 - Alliance and Horde characters each get the prices of their own auction house. Market shows the side of the picked character.
 
+Less waiting:
+
+- The window no longer stops for a second or two when the game has saved. The tab you are looking at is drawn first, and
+  the others in spare moments or when you open them.
+- What QuestieDB, AtlasLoot and the Dungeon Journal know is kept, and read again when one of them was updated or when you
+  press **Refresh**.
+- The to-do list is there at once. Working out what your characters could send each other took most of a second.
+- When a search is running in the background, lists fill and answer much faster.
+
 Nothing gets lost:
 
 - Starting the program again brings its open window forward. Two open copies used to undo each other's reminders,

@@ -250,8 +250,8 @@ class Levelling:
         if fastguide.why_not(app, who):
             app.routes.open_next(who)
             return
-        plan = app.routes.quest_planner()
-        zx = app.zones_tab.quest_zone_xp()
+        plan = app.reference.planner()
+        zx = app.reference.zone_xp()
         self.text = app.panel.detail_window(self.key, f"Levelling route · {who}", self.open, who=who,
                                              follow=lambda other: app.routes.open_levelling(other, self.full))
         if self.text is None:
@@ -274,7 +274,7 @@ class Levelling:
         if choice.note:
             self.parts.append((choice.note + "\n", "dim"))
         self.parts.append((f"VoidQuest · {choice.source} · {len(choice.steps)} steps\n", "dim"))
-        if self.who not in self.app.gear_tab.planner.obj.completed:
+        if self.who not in self.app.reference.plan.completed:
             self.parts.append(("History unknown. Unconfirmed quests may appear again.\n", "bad"))
         self.navigation()
         if not self.current:

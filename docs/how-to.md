@@ -35,7 +35,8 @@ Tests: `test_panel_refresh.py`, `test_follow_character.py`.
 
 1. Write a controller that takes `app` and `notebook`, with `build()` and `bind_navigation(nav)`.
 2. In `build()`, add the page to the notebook and register how to fill it again:
-   `app.tab(self.notebook, page, "name", self.fill)`.
+   `app.tab(self.notebook, page, self.fill)`. Add `ahead=False` if filling it takes long or starts a search, and it is
+   filled only when somebody opens it.
 3. Construct it in `MainWindow._build_tabs`, and add it to the list there that gets `bind_navigation`.
 4. If other tabs need to reach it, declare it on `App` in `appcore.py`.
 5. Give it a topic in `helptopics.py`. `tabnotes.py` shows its first sentence once at the top of the tab.

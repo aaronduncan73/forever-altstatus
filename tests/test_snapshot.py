@@ -18,27 +18,18 @@ class SnapshotTests(unittest.TestCase):
         cache, view = {"Ada": 1}, {"Ada": 2}
         snap.register_cache(cache)
         snap.register_cache(view, view=True)
-        filled = []
-        snap.register_tab("first", lambda: filled.append(snap.data["Ada"]))
-        snap.register_tab("second", lambda: filled.append("second"))
-        old = snap.guard(filled.append)
-        snap.refill()
+        late = []
+        old = snap.guard(late.append)
+        snap.view_changed()
         self.assertEqual(cache, {"Ada": 1})
         self.assertFalse(view)
+        view["Ada"] = 2
+        snap.on_reset(lambda: late.append((snap.epoch, snap.data["Ada"])))
         snap.publish({"Ada": 18})
         self.assertFalse(cache)
+        self.assertFalse(view)
         old("late")
-        snap.refill(published=True)
-        self.assertEqual(filled, [17, "second", 18, "second"])
-
-    def test_publication_invalidates_before_refill(self):
-        snap = Snapshot({"Ada": 1})
-        calls = []
-        snap.on_reset(lambda: calls.append(("reset", snap.epoch, snap.data["Ada"])))
-        snap.register_tab("Characters", lambda: calls.append(("fill", snap.epoch, snap.data["Ada"])))
-        snap.publish({"Ada": 2})
-        snap.refill(published=True)
-        self.assertEqual(calls, [("reset", 1, 2), ("fill", 1, 2)])
+        self.assertEqual(late, [(1, 18)])           # a reset finds the new data
 
     def test_named_replacement_idle_and_destroy(self):
         try:
@@ -132,7 +123,7 @@ class DisplayNames(unittest.TestCase):
         app = App(Snapshot(data))
         app.read_data()
         app.gear_tab, app.professions_tab, app.market_tab = MagicMock(), MagicMock(), MagicMock()
-        app.bags_tab, app.dungeons_tab = MagicMock(), MagicMock()
+        app.bags_tab, app.dungeons_tab, app.fills = MagicMock(), MagicMock(), MagicMock()
         app.gear_tab.art = {}
         app.callbacks = MagicMock()
         app.say = MagicMock()
@@ -197,6 +188,8 @@ class Publication(unittest.TestCase):
         self.view.refresh_button = Mock()
         self.app.callbacks = Mock()
         self.app.characters_tab = Mock()
+        self.app.reference = Mock()
+        self.app.reference.read_again.return_value = None       # no other addon changed
         pending = []
         self.app.callbacks.post.side_effect = lambda fn, *args, **_drop: pending.append(partial(fn, *args))
         with tempfile.TemporaryDirectory() as tmp, patch("background.Thread") as thread:

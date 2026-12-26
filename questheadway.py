@@ -32,7 +32,7 @@ class Progress:
         self.uncertain = who in app.loaded.get("quest_partial", {})
         self.goals = app.loaded.get("quest_goals", {}).get(who) or {}
         self.stock, self.names = _stock(app)
-        plan = app.gear_tab.planner.obj
+        plan = app.reference.plan
         self.db, self.zones = (plan.db, plan.zones) if plan else (None, {})
         self.horde = (app.by_name.get(who) or {}).get("race") in gearplan.HORDE_RACES
         self.found = {}
@@ -110,7 +110,7 @@ class Progress:
 
     def elites(self, qid):
         """[(name, level or None)]: who has to be beaten, where only an elite will do."""
-        zones = self.app.zones_tab.quest_zone_xp()
+        zones = self.app.reference.zone_xp()
         return danger.outdoors(zones, qid, "H" if self.horde else "A") if zones else []
 
     def finished(self, log):

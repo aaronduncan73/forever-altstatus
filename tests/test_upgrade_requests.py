@@ -7,6 +7,7 @@ from forever_ui.jobs import Slot
 from gearresults import UpgradeSearch
 from snapshot import Snapshot
 from gearstate import GearState
+from tests.reference_fixture import unread
 
 
 class Requests(TestCase):
@@ -23,6 +24,7 @@ class Requests(TestCase):
         tab.app.dungeons_tab.book.the_journal.return_value = None
         tab.app.held.reach.return_value = []
         tab.planner = GearState()
+        tab.app.reference = unread()
         tab.app.gear_tab = tab
         tab.role_for.return_value = "Frost"
         tab.role2_for.return_value = None
@@ -111,7 +113,7 @@ class Requests(TestCase):
             found = request.work()
             self.assertEqual(tab.planner, GearState())
             request.finish(found, None)
-            self.assertIs(tab.planner.obj, plan)
+            self.assertIs(tab.app.reference.plan, plan)
             self.assertIsNotNone(tab.planner.itemdb)
             self.assertIsNone(tab.upgrades.owner)
             self.assertEqual(tab.app.item_names[12], "Cloth")

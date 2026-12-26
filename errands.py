@@ -57,7 +57,7 @@ class Errands:
     def rank(self, who, alert, access):
         rank = training.NEXT_RANK[alert.amount][0]
         done = Errand(alert.what, [], partial(self.app.routes.open_rank, who, alert.about), alert.where or "no trainer is known")
-        db, zones = self.app.market_tab.questie_db()
+        db, zones = self.app.reference.quest_db()
         book = training.RANK_BOOKS.get((alert.about, rank))
         quest = rankquests.read(self.app, who, alert.about, rank)
         if quest and quest.step == rankquests.FINISH:

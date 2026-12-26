@@ -121,9 +121,9 @@ class InTheWindow(unittest.TestCase):
     def test_quests_in_plain_sight(self):
         with realistic.window(self) as ui:
             app, finds = ui.app, ui.characters.todo.quests
-            if app.routes.quest_planner() is None:
+            if app.reference.planner() is None:
                 self.skipTest("no quest data")
-            plan = app.gear_tab.planner.obj
+            plan = app.reference.plan
             quest = 56
             app.quest_logs["Ada"], app.quest_progress["Ada"] = {quest}, {quest: 1}
             finds.made_from = None

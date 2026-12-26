@@ -25,7 +25,6 @@ class Snapshot:
         self.epoch = 0
         self._resets = []
         self._view_resets = []
-        self._refills = {}
 
     def register_cache(self, cache, *, view=False):
         self.on_reset(cache.clear, view=view)
@@ -41,15 +40,10 @@ class Snapshot:
         for reset in self._resets + self._view_resets:
             reset()
 
-    def register_tab(self, name, refill):
-        self._refills[name] = refill
-
-    def refill(self, *, published=False):
-        if not published:
-            for reset in self._view_resets:
-                reset()
-        for fill in self._refills.values():
-            fill()
+    def view_changed(self):
+        """Other characters are shown, from the same data."""
+        for reset in self._view_resets:
+            reset()
 
     def guard(self, handler):
         """Capture the generation before starting a worker, not on completion."""

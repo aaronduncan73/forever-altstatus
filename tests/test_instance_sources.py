@@ -9,6 +9,7 @@ import addonsource
 from dungeonloot import LootSearch
 from tab_dungeons import DungeonTab
 from gearstate import GearState
+from referencedata import ReferenceData
 
 
 class InstanceSources(unittest.TestCase):
@@ -25,8 +26,10 @@ class InstanceSources(unittest.TestCase):
                               '\t\t{ name = "Onyxia", {1, 901}, },\n}\n')
         self.app = Mock()
         self.app.sv_dir = str(game / "WTF/Account/Ada/SavedVariables")
+        self.app.game_addons = str(self.addons)
         self.app.gear_tab.planner = GearState()
         self.app.loaded = {"completed": {"Ada": set()}}
+        self.app.reference = ReferenceData(self.app)
         self.app.who.visible.return_value = ["Ada"]
         self.app.by_name = {"Ada": dict(level=20, race="Human", **{"class": "Mage"})}
         self.app.equipment = {}
@@ -46,7 +49,7 @@ class InstanceSources(unittest.TestCase):
         from forever_ui.jobs import Slot
         tab = self.tab
         cave, = tab.index.dungeon_list()
-        self.assertIsNone(self.app.gear_tab.planner.obj)
+        self.assertIsNone(self.app.reference.plan)
         self.assertEqual(tab.quests.quests_of(cave), [])
         self.assertEqual(tab.loot.bosses_of(tab.index.raid_list()[-1])[0]["loot"][0]["id"], 901)
         tab.loot.dj_fits, tab.loot.dj_later, tab.loot.dj_scored, tab.loot.loot_gains = {}, {}, {}, {}
@@ -62,7 +65,7 @@ class InstanceSources(unittest.TestCase):
             self.assertFalse(tab.loot.dj_fits)
             request.finish(found, None)
         self.assertGreater(tab.loot.dj_fits["Cave"]["Ada"][900], 0)
-        self.assertIsNone(self.app.gear_tab.planner.obj)
+        self.assertIsNone(self.app.reference.plan)
         self.assertIsNone(tab.loot.loot_search.owner)
 
     def test_quest_rewards_require_quest_data(self):
@@ -73,18 +76,18 @@ class InstanceSources(unittest.TestCase):
         path = addonsource.reference(self.addons, "QuestieDB")
         path.parent.mkdir()
         path.write_text("## Interface: 16001\n")
-        self.app.gear_tab.planner = GearState()
-        self.assertIsNotNone(self.tab.loot.loot_plan().db)
+        self.app.reference = ReferenceData(self.app)
+        self.assertIsNotNone(self.app.reference.loot().db)
         self.assertIn(902, self.tab.loot.dungeon_sources(journal, "Ada", set()))
         self.assertNotIn(902, self.tab.loot.dungeon_sources(journal, "Ada", {12}))
         zx = SimpleNamespace(dungeon_quests=lambda *a, **kw: [(12, "ready")],
                              info=lambda _: dict(name="Trial"), db=SimpleNamespace(rewards_of=lambda _: [902]))
-        self.app.zones_tab.quest_zone_xp.return_value = zx
+        self.app.reference.zones = zx
         self.assertEqual(set(self.tab.loot.dungeon_sources(cave, "Ada", set())), {900, 902})
 
     def test_bundled_quest_data_stands_in_for_questiedb(self):
         self.bundle.stop()
-        plan = self.tab.loot.loot_plan()
+        plan = self.app.reference.loot()
         self.assertTrue(plan.db.bundled)
         self.assertEqual(plan.missing, [])
         found = plan.candidates("Ada", "Mage", "Human", 20)
@@ -94,4 +97,4 @@ class InstanceSources(unittest.TestCase):
     def test_no_sources(self):
         self.atlas.unlink()
         self.assertEqual(self.tab.index.dungeon_list(), [])
-        self.assertIn("AtlasLoot", self.tab.loot.loot_plan().missing)
+        self.assertIn("AtlasLoot", self.app.reference.loot().missing)

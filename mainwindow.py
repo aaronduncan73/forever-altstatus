@@ -25,6 +25,7 @@ from details import quest_record
 from characterchoice import CharacterChoice
 from askabout import AskAbout
 from helppanel import HelpPanel
+from tabfills import TabFills
 from tabnotes import TabNotes
 from shoppinglist import ShoppingList
 from saving import Saving
@@ -89,6 +90,7 @@ class MainWindow:
     def _build_layout(self):
         self.app.layout = self.layout = WindowLayout(self.app, self.refresh)
         self.notebook = self.layout.notebook
+        self.app.fills = TabFills(self.app, self.notebook)
         self.app.local_names = self.local_names
 
     def _build_help(self):
@@ -296,9 +298,10 @@ class MainWindow:
 
     def refresh(self, *, published=False):
 
-        self.app.legacy_tab.legacy_dirty = True
         self.who.show_picked()
-        self.app.snapshot.refill(published=published)
+        if not published:
+            self.app.snapshot.view_changed()
+        self.app.fills.again()
         self.app.navigation.mark_empty_tabs()
         self.app.callbacks.after_idle(self.keep_flights, name="flights")
 
@@ -389,8 +392,8 @@ class MainWindow:
                                  ("Cannot check local names. Check access to SavedVariables.", "dim")])
                 return
             options = []
-            plan = self.app.routes.rank_planner()
-            zx = self.app.zones_tab.quest_zone_xp()
+            plan = self.app.reference.planner()
+            zx = self.app.reference.zone_xp()
             personal = self.app.panel.quest_book.personal["notes"]
             for qid in sorted(set(map(int, personal)) | self.app.quest_spots.keys()):
                 info = quest_record(qid, plan, zx)
@@ -421,7 +424,8 @@ class MainWindow:
                    "so the game doesn't need to be running.",
                    *("Reading %s" % path for _, path in self.app.folders)])
 
-    def apply(self, fresh):
+    def apply(self, fresh, read=None):
+        """Show what was loaded. `read`: what other addons know, where that was read again too."""
         old_profs = self.app.prof_names
         try:
             prepared = self.app.prepare(fresh)
@@ -432,6 +436,8 @@ class MainWindow:
             return
         try:
             self.app.publish(prepared)
+            if read:
+                self.app.reference.replace(read)
             self.repaint(old_profs)
         except Exception as error:
             errlog.note()
@@ -469,7 +475,7 @@ class MainWindow:
         if stamp != self.watch["loaded"] and not self.busy["loading"]:
             if stamp == self.watch["seen"]:
                 if self.autorefresh_var.get():
-                    self.reload()
+                    self.read_again()
                 elif not self.watch["new"]:
                     self.mark_new_data(True)
                     self.say("The game saved new data: press Refresh to see it.")
@@ -481,9 +487,14 @@ class MainWindow:
         self.saving.persist_settings()
 
     def reload(self, _event=None):
+        """F5, the button and the menu: read everything again, whether or not it has changed."""
+        self.read_again(everything=True)
+
+    def read_again(self, *, everything=False):
         """Parse on a worker thread (Syndicator's file can be large), then
         swap the data in on Tk's thread. A file caught half-written by the
-        game raises here, and the window simply keeps the previous data."""
+        game raises here, and the window simply keeps the previous data.
+        What other addons know is only read again when they have changed, or for `everything`."""
         if self.busy["loading"]:
             return
         self.busy["loading"] = True
@@ -493,7 +504,11 @@ class MainWindow:
         stamp = self.sv_stamp()
         folders = list(self.app.folders)
 
-        def done(fresh, error=None):
+        def work():
+            fresh = accounts.load(folders, load_all, publish_roster=False)
+            return fresh, self.app.reference.read_again(fresh, everything)
+
+        def done(found, error=None):
             self.busy["loading"] = False
             self.refresh_button.state(["!disabled"])
             self.watch["loaded"] = stamp          # a broken file isn't retried until it changes
@@ -503,10 +518,9 @@ class MainWindow:
                 self.load_failed(error)
             else:
                 self.mark_new_data(False)
-                self.apply(fresh)
+                self.apply(*found)
 
-        background.start(self.app.callbacks, lambda: accounts.load(folders, load_all, publish_roster=False),
-                         done, lambda error: done(None, error))      # a missing file, too
+        background.start(self.app.callbacks, work, done, lambda error: done(None, error))      # a missing file, too
 
     def capture_window(self):
         saved = dict(self.app.settings.get("window") or {})

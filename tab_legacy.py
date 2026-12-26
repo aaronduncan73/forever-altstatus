@@ -20,7 +20,7 @@ class LegacyTab:
         self.notebook = notebook
 
     def bind_navigation(self, nav):
-        nav.visit(self.legacy_page, lambda who: self.fill_legacy())
+        """It is about the account, so it follows nobody."""
 
     def build(self):
         self._build_controls()
@@ -44,7 +44,6 @@ class LegacyTab:
                  "It compares remaining criteria, not play time. The suggested character is the "
                  "highest matching level or profession rank among the characters in view. "
                  "Choose a link for details and use Back or Alt+Left to return.")
-        self.legacy_dirty = True
         anchor_name = next((n for n, p in self.app.folders if os.path.normcase(os.path.abspath(p))
                             == os.path.normcase(os.path.abspath(self.app.sv_dir))), self.app.folders[0][0])
         self.legacy_account = tk.StringVar(value=anchor_name)
@@ -61,7 +60,7 @@ class LegacyTab:
                       foreground=theme.DIM).pack(side="left", padx=10)
 
     def _build_publish(self):
-        self.app.tab(self.notebook, self.legacy_page, "legacy", self.fill_legacy)
+        self.app.tab(self.notebook, self.legacy_page, self.fill_legacy, ahead=False)
 
     def return_to_legacy(self, account=None):
         if self.app.combined and account:
@@ -97,15 +96,10 @@ class LegacyTab:
         self.app.saving.persist_settings()
 
     def change_legacy(self, _event=None):
-
-        self.legacy_dirty = True
         self.legacy_page.character.set("All characters")
-        self.fill_legacy()
+        self.app.fills.again(self.legacy_page)
 
     def fill_legacy(self):
-
-        if not self.legacy_dirty or self.notebook.select() != str(self.legacy_page):
-            return
         try:
             data, source = legacydata.catalogue(self.app.game_addons)
         except (OSError, ValueError):
@@ -124,7 +118,7 @@ class LegacyTab:
             else:
                 state["backups"] = altdata.legacy_backups(self.app.sv_dir)
         rows = legacy.challenges(data, state, people, self.app.prof_rows, self.app.factions, instances)
-        plan = self.app.routes.quest_planner() if state.get("achievements") else None
+        plan = self.app.reference.planner() if state.get("achievements") else None
         if plan:
             def quest_zone(qid):
                 quest = plan.db._safe("Quest-%d-S" % qid)
@@ -133,4 +127,3 @@ class LegacyTab:
             ranges = {e["name"]: e["levels"][1:] for e in dungeons}
             legacy.dungeon_evidence(rows, people, plan.completed, quest_zone, ranges)
         self.legacy_page.load(rows, state, f"{source} {data['snapshot']}", people)
-        self.legacy_dirty = False

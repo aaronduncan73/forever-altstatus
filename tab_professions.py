@@ -54,6 +54,13 @@ class ProfessionsTab:
     def in_professions(self):
         return self.notebook.select() == str(self.prof_frame)
 
+    def renew_recipes(self):
+        """What the list says changed. Draw it now, or later where nobody is looking at it."""
+        if self.in_professions():
+            self.show_recipes()
+        else:
+            self.app.fills.again(self.prof_frame)
+
     def refresh_columns(self, old_profs):
         self.plan_data["data"] = self.load_plan_data()
         if self.app.prof_names != old_profs:
@@ -212,7 +219,7 @@ class ProfessionsTab:
 
         self.prof_tab.tree.bind("<ButtonRelease-1>", self.on_prof_click)
 
-        self.app.tab(self.notebook, self.prof_frame, "professions", self.fill_professions)
+        self.app.tab(self.notebook, self.prof_frame, self.fill_professions)
 
     def pick_plan(self):
         """Chosen from the list, so it stays when the character changes, learned or not."""
@@ -356,7 +363,7 @@ class ProfessionsTab:
 
     def drop_hint(self, data, item):
         def npc_name(npc):
-            db, _ = self.app.market_tab.questie_db()
+            db, _ = self.app.reference.quest_db()
             return db.npc(npc).get(1) if db else None
         return skillup.drop_source(data.get("sources", {}).get(str(item), {}), npc_name)
 

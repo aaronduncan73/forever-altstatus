@@ -15,8 +15,8 @@ class QuestLog:
     def __init__(self, app, who):
         self.app, self.who = app, who
         self.row = app.by_name.get(who) or {}
-        self.plan = app.routes.quest_planner()
-        self.zones = app.zones_tab.quest_zone_xp() if self.plan else None
+        self.plan = app.reference.planner()
+        self.zones = app.reference.zone_xp() if self.plan else None
         self.done = self.plan.completed.get(who, set()) if self.plan else set()
         self.progress = Progress(app, who)
 

@@ -84,8 +84,8 @@ class ZoneStory:
 
 
 def read(app, who, zone):
-    zx, row = app.zones_tab.loaded_zone_reader(), app.by_name.get(who)
-    plan = app.gear_tab.planner.obj
+    zx, row = app.reference.zones, app.by_name.get(who)
+    plan = app.reference.plan
     if not zx or not row or not plan or not zone["quests"]:
         return None
     log = app.quest_logs.get(who, set())

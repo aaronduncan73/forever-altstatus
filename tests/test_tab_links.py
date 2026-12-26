@@ -45,7 +45,7 @@ class NameTests(unittest.TestCase):
         links = self.links({"name": CELLAR})
         links.find(CELLAR), links.find(CELLAR)
         self.assertEqual(links.dungeons.index.dungeon_list.call_count, 1)
-        links.dungeons.loot.loot_plan.return_value = object()
+        links.app.reference.loot.return_value = object()
         links.find(CELLAR)
         self.assertEqual(links.dungeons.index.dungeon_list.call_count, 2)
 
@@ -191,7 +191,7 @@ class LinkWindow(InstanceWindow):
             del app.zones_tab.map_task, app.zones_tab.request_map          # the real ones: this map is drawn
             app.zones_tab.open_outdoor(zone="Dustwallow Marsh", who="Ada")
             canvas = self.map_shown(ui)
-            tab.dungeon_state["dirty"] = True
+            app.fills.again(tab.dungeon_frame)
             with patch.object(tab.index, "raid_list", return_value=[{**self.raid(tab), "name": "Onyxia's Lair"}]):
                 x, y = next((a, b) for a, b, name, _ in self.image["instances"] if name == "Onyxia's Lair")
                 canvas.event_generate("<Button-1>", x=x, y=y)
@@ -256,8 +256,7 @@ class UpgradeClickTests(LinkWindow):
                 app.root.update()
             d.loot.dj_scored[CELLAR] = {"Ada": {5001: {1: upgrade(5001, "Head", 1, 12.0, DROP)}}}
             d.loot.dj_fits[CELLAR] = {"Ada": {5001: 12.0}}
-            d.dungeon_state["dirty"] = True
-            d.index.fill_dungeons(True, requested=CELLAR)
+            d.index.fill_dungeons(requested=CELLAR)
             app.root.update()
             app.panel.close_drawer()
             app.gear_tab.art["cache"] = {

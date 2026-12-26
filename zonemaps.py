@@ -85,7 +85,7 @@ class ZoneMaps:
         addons = Path(self.game_addons) if self.game_addons else None
         om = travel.OpenMap(addons)
         pins = []
-        plan = self.app.gear_tab.planner.obj
+        plan = self.app.reference.plan
         zones = plan.zones if plan else {}
         for name in self.app.who.visible():
             row = self.app.by_name[name]
@@ -248,7 +248,7 @@ class ZoneMaps:
     def journey_position(self, who):
         import travel
         place = self.app.routes.where_is(who)
-        plan = self.app.routes.rank_planner()
+        plan = self.app.reference.planner()
         if place and place[1] is not None and plan is not None:
             map_id = self.outdoor_zone_id(plan.zones.get(place[0], ""))
             return travel.to_world(map_id, place[1] / 100, place[2] / 100) if map_id else None

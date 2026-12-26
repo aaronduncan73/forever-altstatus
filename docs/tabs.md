@@ -360,7 +360,8 @@ centred instead.
 
 F5 re-reads everything, so you can leave the window open while you play. When the game saves new data (at
 logout or /reload) the window refreshes by itself a few seconds later; untick **Data > Refresh when the game
-saves new data** and the Refresh button lights up instead.
+saves new data** and the Refresh button lights up instead. Quests, loot and dungeons come from other addons and from the
+program itself. They are kept, and read again when one of those addons was updated or when you press Refresh.
 
 **View** sets the text size (Ctrl+plus, Ctrl+minus, Ctrl+0 for normal), and it's remembered. **View >
 Settings...** (Ctrl+,) has every setting in one window, including the Market tab's hover tooltips and the ones

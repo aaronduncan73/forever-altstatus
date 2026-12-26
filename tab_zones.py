@@ -86,8 +86,7 @@ class ZonesTab(ZoneMaps, MapRules):
 
     def _build_filters(self):
         self.zone_target = None                       # (character, zone) a link asked for
-        self.zone_state = {"obj": None, "cache": {}, "tried": set(), "pace": None}
-        self.readers = []                             # who waits for the quest data to be read
+        self.zone_state = {"cache": {}, "tried": set(), "pace": None}
 
         # ---- Zones: where the quest XP is ---------------------------------------
         # Like the Zone Finder addon: each zone ranked by the XP of the quests a
@@ -224,13 +223,13 @@ class ZonesTab(ZoneMaps, MapRules):
                 plural(above, "level"))), variable=self.above_var, value=above, command=self.show_zones)
 
         self.app.snapshot.on_reset(self.reset_zones)
-        self.app.snapshot.register_cache(self.readers)
+        self.app.snapshot.on_reset(self.unpick, view=True)
         self.app.snapshot.register_cache(self.zone_state["cache"])
         self.app.snapshot.register_cache(self.zone_state["tried"])
         self.app.snapshot.register_cache(self.hearth_cache)
 
     def _build_publish(self):
-        self.app.tab(self.notebook, self.zone_frame, "zones", self.fill_zones)
+        self.app.tab(self.notebook, self.zone_frame, self.fill_zones, ahead=False)
 
 
     def go_zones(self, who):
@@ -248,16 +247,12 @@ class ZonesTab(ZoneMaps, MapRules):
     def zone_error(self, message):
         self.zone_note.configure(text=message)
 
-    def loaded_zone_reader(self):
-        """The quest data once it has been read, else None."""
-        return self.zone_state.get("obj")
-
     def zone_pace(self):
         """How long quests took your characters (Questie's journeys), worked
         out once per load; None until the quest data is read."""
-        if self.zone_state["pace"] is None and self.zone_state["obj"] is not None:
+        if self.zone_state["pace"] is None and self.app.reference.zones is not None:
             try:
-                self.zone_state["pace"] = self.zone_state["obj"].pace(self.app.journeys)
+                self.zone_state["pace"] = self.app.reference.zones.pace(self.app.journeys)
             except Exception:
                 errlog.note()
                 self.zone_state["pace"] = {"zones": {}, "quests": {}, "secs": 0, "count": 0}
@@ -279,22 +274,16 @@ class ZonesTab(ZoneMaps, MapRules):
         row = self.app.by_name.get(who)
         if not row:
             return None
-        if self.zone_state["obj"] is None:
-            if not compute or self.app.gear_tab.planner.obj is None:
-                return None
-            try:
-                self.zone_state["obj"] = gearplan.ZoneXP(self.app.sv_dir, db=self.app.gear_tab.planner.obj.db,
-                                                    zones=self.app.gear_tab.planner.obj.zones, notes=self.app.panel.quest_book)
-            except Exception:
-                errlog.note()
-                return None
-        plan = self.app.gear_tab.planner.obj
+        reader = self.app.reference.zone_xp() if compute else self.app.reference.zones
+        if reader is None:
+            return None
+        plan = self.app.reference.plan
         done = plan.completed.get(who, set()) if plan else set()
         key = (who, row["level"], row.get("xp") or 0, above, len(done))
         if key not in self.zone_state["cache"]:
             if not compute:
                 return None
-            found = self.zone_state["obj"].for_character(
+            found = reader.for_character(
                 row["class"], row["race"], row["level"], row.get("xp") or 0, done,
                 above=above)
             skip = plan.instance_zones if plan else set()
@@ -304,8 +293,9 @@ class ZonesTab(ZoneMaps, MapRules):
 
     def show_hearth(self, who, row):
         import hearth
-        zx = self.zone_state["obj"]
-        plan = self.app.gear_tab.planner.obj
+        zx, plan = self.app.reference.zones, self.app.reference.plan
+        if zx is None or plan is None:
+            return
 
         def display(result):
             self.hearth_map.pack_forget()
@@ -323,17 +313,17 @@ class ZonesTab(ZoneMaps, MapRules):
         loading = "Comparing inns near the most remaining quest XP…"
         self.hearth_cache[who] = loading
         display(loading)
-        done = plan.completed.get(who, set()) if plan else set()
+        done = plan.completed.get(who, set())
         log = self.app.quest_logs.get(who, set())
         finished = Progress(self.app, who).ready()
         context = log, self.app.prof_rows.get(who), self.app.reps.get(who), row.get("known_spells"), self.app.factions
         journey = self.app.routes.quest_journey(zx, row, who)
 
-        def publish(result):
-            if self.zone_state["obj"] is zx:
-                self.hearth_cache[who] = result
-                if self.app.who.focus["zones"] == who:
-                    display(result)
+        def keep(result):
+            self.hearth_cache[who] = result
+            if self.app.who.focus["zones"] == who:
+                display(result)
+        publish = self.app.snapshot.guard(keep)
 
         def work():
             hub = hearth.richest(worker_view(zx).route_view(*context), row, done, log, finished)
@@ -454,10 +444,8 @@ class ZonesTab(ZoneMaps, MapRules):
 
     def renew(self, who):
         """What is known about `who` changed. Draw it now, or when the tab is opened."""
-        if self.zone_picked() == who and self.in_zones():
-            self.show_zones(who)
-        elif self.app.who.focus["zones"] == who:
-            self.app.who.focus["zones"] = None
+        if who in (self.zone_picked(), self.app.who.focus["zones"]):
+            self.app.fills.again(self.zone_frame)
 
     def show_zones(self, who=None):
         who = who or self.zone_picked()
@@ -467,8 +455,8 @@ class ZonesTab(ZoneMaps, MapRules):
         if not row:
             self.zone_note.configure(text="")
             return
-        if self.app.gear_tab.planner.obj is None or self.zone_state["obj"] is None:
-            self.load_zone_data(who)
+        if not self.app.reference.ready():
+            self.read_quests()
             return
         above = self.zone_above()
         try:
@@ -605,59 +593,23 @@ class ZonesTab(ZoneMaps, MapRules):
             k["Upgrade"] = (k["Upgrade"], k["Level"], k["Quest"])
         self.zone_quests.sort_unless_chosen("Upgrade", False)
 
-    def data_read(self):
-        """Whether the quest data has been read since the last refresh."""
-        return self.app.gear_tab.planner.obj is not None and self.zone_state["obj"] is not None
-
-    def when_read(self, then):
-        """Call `then` once the quest data has been read, or could not be."""
-        self.readers.append(then)
-        self.load_zone_data(self.zone_picked())
-
-    def load_zone_data(self, who):
-        """Read the Questie and AtlasLoot data on a worker thread, then show."""
-        if self.zone_state.get("loading"):
-            return
-        self.zone_state["loading"] = True
+    def read_quests(self):
+        """Read the quest data on a thread of its own, then show it."""
         self.zone_note.configure(text="Reading the quest data...")
-        plan, zx = self.app.gear_tab.planner.obj, self.zone_state["obj"]
-        folder, book = self.app.sv_dir, self.app.panel.quest_book
-        completed, lockouts = self.app.loaded.get("completed"), self.app.loaded.get("lockouts")
+        self.app.reference.when_read(self.quests_read)
 
-        def work():
-            source = plan or gearplan.Planner(folder, completed=completed, lockouts=lockouts)
-            db = worker_view(source).db if plan and not zx else source.db
-            reader = zx or gearplan.ZoneXP(folder, db=db, zones=source.zones, notes=book)
-            if zx is None:
-                reader.quests()
-            return source, reader
-
-        def done(read, err=None):
-            source, reader = read
-            if self.app.gear_tab.planner.obj is None:
-                self.app.gear_tab.planner.obj = source
-            if self.zone_state["obj"] is None:
-                self.zone_state["obj"] = reader
-            self.zone_state["loading"] = False
-            if err is not None:
-                self.zone_note.configure(text="Could not read the quest data: %s" % err)
-            elif self.zone_picked() and self.in_zones():
-                self.show_zones(self.zone_picked())
-            else:
-                self.zone_note.configure(text="")
-                self.app.who.focus["zones"] = None      # nothing is drawn yet
-            waiting, self.readers[:] = self.readers[:], []
-            for then in waiting:
-                then()
-
-        complete = self.app.snapshot.guard(done)
-        background.start(self.app.callbacks, work, complete, partial(complete, (None, None)))
+    def quests_read(self):
+        if not self.app.reference.ready():
+            self.zone_note.configure(text="Could not read the quest data: %s" % self.app.reference.failed)
+        elif self.zone_picked() and self.in_zones():
+            self.show_zones(self.zone_picked())
+        else:
+            self.zone_note.configure(text="")
+            self.app.fills.again(self.zone_frame)       # nothing is drawn yet
 
     def fill_zones(self):
-        self.app.who.focus["zones"] = None
         self.person = self.app.who.picked()
-        if self.notebook.select() == str(self.zone_frame):
-            self.show_zones()
+        self.show_zones()
 
     def start_auto_check(self, who):
         if self.zone_picked() == who and self.in_zones() and self.app.gear_tab.checks_itself():
@@ -680,18 +632,11 @@ class ZonesTab(ZoneMaps, MapRules):
         if qid:
             self.app.panel.open_quest(qid)
 
-    def quest_zone_xp(self):
-        """The ZoneXP reader (Questie's quest list), made on first use."""
-        if self.zone_state.get("obj") is None and self.app.gear_tab.planner.obj is not None:
-            try:
-                self.zone_state["obj"] = gearplan.ZoneXP(self.app.sv_dir, db=self.app.gear_tab.planner.obj.db,
-                                                    zones=self.app.gear_tab.planner.obj.zones, notes=self.app.panel.quest_book)
-            except Exception:
-                errlog.note()
-                return None
-        return self.zone_state.get("obj")
+    def unpick(self):
+        """They may not be shown any more. The tab picks again when it is drawn."""
+        self.person = None
 
     def reset_zones(self):
         self.app.callbacks.cancel("zone-upgrades")
-        self.zone_state.update(obj=None, pace=None, loading=False)
+        self.zone_state["pace"] = None
         self.zone_state.pop("atlas", None)

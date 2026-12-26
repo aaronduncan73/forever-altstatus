@@ -31,7 +31,7 @@ class TrainerDetails:
     item_name: Callable
 
     def item_sources(self, item):
-        db, _ = self.app.market_tab.questie_db()
+        db, _ = self.app.reference.quest_db()
         if not item or not db:
             return {}
         cache = self.app.gear_tab.planner.nearby
@@ -47,7 +47,7 @@ class TrainerDetails:
         cache = self.app.gear_tab.planner.nearby
         key = ("vendors", who, item)
         if key not in cache:
-            db, zones = self.app.market_tab.questie_db()
+            db, zones = self.app.reference.quest_db()
             cache[key] = self.app.routes.access_for(who).vendors(db, zones, sellers)
         return cache[key]
 
@@ -77,7 +77,7 @@ class TrainerDetails:
         key = ("teachers", who, profession, rank, tuple(teachers), skill)
         cache = self.app.gear_tab.planner.nearby
         if key not in cache:
-            db, zones = self.app.market_tab.questie_db()
+            db, zones = self.app.reference.quest_db()
             cache[key] = self.app.routes.access_for(who).trainers(
                 profession, db, zones, rank=rank, teachers=teachers, skill=None if rank else skill)
         return cache[key]
@@ -198,7 +198,7 @@ class TrainerDetails:
         if text is None:
             return
         data = skillup.load(self.app.game_addons)
-        db, zones = self.app.market_tab.questie_db()
+        db, zones = self.app.reference.quest_db()
         info = self.item_sources(item)
         label = (db.item(item) or {}).get("name") if db else None
         label = label or self.item_name(item)

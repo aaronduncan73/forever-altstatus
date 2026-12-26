@@ -7,13 +7,15 @@ from unittest.mock import patch
 
 import altgui
 import progressui
+import tabfills
 import theme
 
 
 @contextmanager
 def opened(test, folder):
-    """Fonts belong to a root, so the next test must not find this one's."""
+    """Fonts belong to a root, so the next test must not find this one's. An update draws the hidden tabs too."""
     with patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
+            patch.object(tabfills, "PAUSE", 0), \
             patch.object(progressui, "path", lambda: str(folder) + "/progress.json"):
         yield from _opened(test, folder)
 

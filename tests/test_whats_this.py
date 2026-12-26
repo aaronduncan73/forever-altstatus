@@ -166,6 +166,8 @@ class Search(unittest.TestCase):
             ui.dungeons.index.dungeon_only.set(False)
             shows = [(tab, page, *task[1:]) for tab, page, task in helptopics.tasks() if task[1] == "show"]
             self.assertGreater(len(shows), 40)
+            for _tab in shown(ui):              # drawn once, so that no map is waited for below
+                pass
             for tab, page, kind, target, note in shows:
                 with patch.object(ui.help, "point") as point, patch.object(
                         ui.app.callbacks, "after", lambda _ms, action, name=None: action()):

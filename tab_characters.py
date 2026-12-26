@@ -235,7 +235,7 @@ class CharactersTab:
             table.tree.configure(height=rows)
 
     def _build_publish(self):
-        self.app.tab(self.notebook, self.chars_tab.frame, "characters", self.refill_characters)
+        self.app.tab(self.notebook, self.chars_tab.frame, self.refill_characters)
 
     def refresh_notice(self):
         self.addon_notice.refresh()

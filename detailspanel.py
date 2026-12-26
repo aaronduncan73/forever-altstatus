@@ -176,7 +176,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
             db = self.item_db()
             name = db.name(item_id) if db else None
         if not name:
-            questie = self.app.gear_tab.planner.obj.db if self.app.gear_tab.planner.obj else None
+            questie = self.app.reference.plan.db if self.app.reference.plan else None
             name = (questie.item(item_id) or {}).get("name") if questie else None
         if name:
             names.setdefault(item_id, name)
@@ -510,7 +510,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.app.links.open_dungeon(place, boss=boss)
 
     def set_vendor(self, who, name):
-        db, zones = self.app.market_tab.questie_db()
+        db, zones = self.app.reference.quest_db()
         if not db or questiedb.bundled(db):          # the bundled data doesn't list vendors
             self.app.say("Install Questie to locate " + name)
             return
@@ -555,7 +555,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         parts = [(f"Gear sets  ·  {who}\n", "head"), ("\n", ""),
                  (selected + "\n", "sub"), (gearsets.progress(row, stock) + "  ·  ", "gain"),
                  (row[5] or "All classes", "dim"), ("\n", "")]
-        db, _ = self.app.market_tab.questie_db()
+        db, _ = self.app.reference.quest_db()
         for item, slot, name, _quality, *codes in row[6]:
             slot = slot.removeprefix("INVTYPE_").replace("WEAPONMAINHAND", "Main hand").replace(
                 "WEAPONOFFHAND", "Off hand").title()
@@ -633,7 +633,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         parts += links.price(item_id) + links.makers(item_id)
         sources = links.sources(item_id)
         if sources:
-            parts.append((f"\nHow to get it ({questiedb.source(self.app.market_tab.questie_db()[0])})\n", "sub"))
+            parts.append((f"\nHow to get it ({questiedb.source(self.app.reference.quest_db()[0])})\n", "sub"))
             parts += sources
         goals = [g for g in self.goal_list() if g["item"] == item_id]
         parts.append(("\nGoal\n", "sub"))

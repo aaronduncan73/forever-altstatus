@@ -101,7 +101,7 @@ class ItemLinks:
         kind, number, name = target
         if kind == "quest":
             return "quest", number
-        db, zones = self.app.market_tab.questie_db()
+        db, zones = self.app.reference.quest_db()
         try:
             if kind == "npc":
                 zone = zones.get(db.npc(number).get(9)) or ""
@@ -117,9 +117,9 @@ class ItemLinks:
 
     def show_place(self, target):
         details = self.window.details
-        if self.app.routes.quest_planner() is None:
+        if self.app.reference.planner() is None:
             return
-        link = details.person_link(self.app.zones_tab.quest_zone_xp(), target, details.detail_who(), "end")
+        link = details.person_link(self.app.reference.zone_xp(), target, details.detail_who(), "end")
         if link:
             link[1]()
         else:

@@ -277,9 +277,10 @@ class MarketTab(MarketChart):
         self.pictures_for = None                  # (text size, width)
         self.picture_font = {}
 
-        # Where recipe items come from, from QuestieDB (vendors with where they
-        # stand, drops, chests, quests): read once, the first time it's wanted.
-        self.recipe_places = {"db": None, "zones": {}, "tried": False, "cache": {}}
+        # Item -> where it comes from (vendors with where they stand, drops, chests,
+        # quests), looked up the first time it's wanted. Vendors go by the side of those shown.
+        self.found_where = {}
+        self.app.snapshot.register_cache(self.found_where, view=True)
 
         self.SELLING_ORDER = {"yes": 3, "slowly": 2, "no sign": 1}
         self.SELLING_WORDS = {"yes": "listings move", "slowly": "some movement",
@@ -310,7 +311,7 @@ class MarketTab(MarketChart):
         self.market_tab.tree.bind("<ButtonRelease-1>", self.market_column_resized, add="+")
 
     def _build_publish(self):
-        self.app.tab(self.notebook, self.market_frame, "market", self.fill_market)
+        self.app.tab(self.notebook, self.market_frame, self.fill_market)
 
     def toggle_hide_white(self):
         self.app.settings["flip_hide_white"] = bool(self.market_hide_white.get())
@@ -429,29 +430,17 @@ class MarketTab(MarketChart):
             bits.append("could learn: " + named(row["learners"]))
         return "; ".join(bits)
 
-    def questie_db(self):
-        if self.app.gear_tab.planner.obj is not None:
-            return self.app.gear_tab.planner.obj.db, self.app.gear_tab.planner.obj.zones
-        if not self.recipe_places["tried"]:
-            self.recipe_places["tried"] = True
-            try:
-                self.recipe_places["db"] = gearplan.quest_reader(self.app.sv_dir)
-                self.recipe_places["zones"] = self.recipe_places["db"].zone_names()
-            except Exception:             # Questie not installed, unreadable file
-                errlog.note()
-        return self.recipe_places["db"], self.recipe_places["zones"]
-
     def item_where(self, item_id):
         """(kind, [lines]) for how to get an item: kind is "vendor", "drop",
         "object", "quest" or None; lines say who sells or drops it and where."""
-        if item_id in self.recipe_places["cache"]:
-            return self.recipe_places["cache"][item_id]
+        if item_id in self.found_where:
+            return self.found_where[item_id]
         try:
             result = self.find_where(item_id)
         except Exception:                 # odd data in Questie: just say nothing
             errlog.note()
             result = (None, [])
-        self.recipe_places["cache"][item_id] = result
+        self.found_where[item_id] = result
         return result
 
     def find_where(self, item_id):
@@ -466,7 +455,7 @@ class MarketTab(MarketChart):
             return []
 
     def item_sources(self, item_id):
-        db, zones = self.questie_db()
+        db, zones = self.app.reference.quest_db()
         if db is None:
             return None, []
         horde = [(self.app.by_name.get(w) or {}).get("race") in gearplan.HORDE_RACES for w in self.app.who.visible()]
@@ -896,7 +885,7 @@ class MarketTab(MarketChart):
                 tags=("doubt",) if doubtful else ("gain",) if order >= 2 else ())] = (r["item"], None)
         unpriced = 0
         if self.market_unpriced.get():
-            db, _zones = self.questie_db()
+            db, _zones = self.app.reference.quest_db()
             if db is not None:
                 for item_id, record in self.table.items():
                     if item_id in self.app.vendor_prices or white(item_id):

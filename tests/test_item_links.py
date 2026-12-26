@@ -63,7 +63,8 @@ class ItemLinkWindow(base.LinkWindow):
             app.prof_rows["Ada"] = {"Tailoring": (40, 75)}
             app.prof_names[:] = ["Tailoring"]
             ui.professions.refresh_columns([])
-            app.snapshot.refill()
+            app.snapshot.view_changed()
+            app.fills.again()
             app.root.update()
             check(ui, app)
         self.linked(run)

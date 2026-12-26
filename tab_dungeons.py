@@ -21,7 +21,7 @@ class DungeonTab:
     def __init__(self, app, notebook):
         self.app = app
         self.notebook = notebook
-        self.dungeon_state = {"dirty": True, "picked": None, "boss": None, "quest": None}
+        self.dungeon_state: dict = {"picked": None, "boss": None, "quest": None}
         self.dj_clicks = []                       # (table, show) wired up with on_click below
         self.book = DungeonNotes(self)
         self.index = DungeonIndex(self)
@@ -85,8 +85,8 @@ class DungeonTab:
             self.app.commands.add("raid:" + raid[0], raid[0], lambda name=raid[0]: self.app.links.open_dungeon(name, True),
                          aliases=("raid", "raids"))
 
-        self.app.tab(self.notebook, self.dungeon_frame, "dungeons", self.refill_dungeons)
-        self.app.tab(self.notebook, self.raid_frame, "raids", None, aliases=("lockout", "lockouts"))
+        self.app.tab(self.notebook, self.dungeon_frame, self.refill_dungeons, ahead=False)
+        self.app.tab(self.notebook, self.raid_frame, self.refill_dungeons, ahead=False, aliases=("lockout", "lockouts"))
         self.app.commands.add("preparation", "Preparation", self.open_instance_page, aliases=("prepare",))
         self.app.commands.add("large-map", "Large map", partial(self.open_instance_page, large=True),
                               aliases=("enlarge", "enlarge map", "floor map"))
@@ -137,14 +137,11 @@ class DungeonTab:
         self.routes.floor_visits.end()
         self.routes.floor_photos.clear()
         self.dungeon_state["epoch"] = self.dungeon_state.get("epoch", 0) + 1
-        self.book.journal_tried = False
         self.dungeon_state.pop("named", None)
-        self.book.journal = None
-        self.book.read_ahead_soon()
 
     def refill_dungeons(self):
         self.book.flush_notes()                       # your notes aren't game data: kept
-        self.index.fill_dungeons()
+        self.index.dungeon_tab_shown(again=True)
 
     def open_instance_page(self, *, large=False):
         """Return to the active instance, retaining raid mode and the chosen floor."""
@@ -210,7 +207,6 @@ class DungeonTab:
         if raid != self.dungeon_state.get("raids", False):
             self.index.dungeon_tab_shown()
         self.dungeon_state["linked"] = name           # listed even if a filter hides it
-        # Let show_dungeon detect the change and reset the floor and route.
-        self.dungeon_state["dirty"] = True
-        self.index.fill_dungeons(True, requested=name)
+        # show_dungeon notices the change and starts the floor and route afresh.
+        self.index.fill_dungeons(requested=name)
         self.dj_pages.select(self.page_of(page))
