@@ -77,6 +77,9 @@ class BundledDB(QuestieDB):
     def _small(self, key):
         return self.npc_meta.get(key) or {}
 
+    def delivery(self, quest_id):
+        return False            # nearly half the quests with objectives have none in this data
+
     def npc_faction(self, npc_id):
         return self.npc(npc_id).get(13)
 

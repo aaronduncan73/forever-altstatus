@@ -36,7 +36,7 @@ class QuestFinds:
         for quest in sorted(self.app.quest_logs.get(who) or ()):
             details = log.details(quest)
             found = log.progress.quest(quest, details)
-            if found.ready or found.collected:
+            if found.hand_in:
                 done.append(details)
                 xp += log.zones.xp_at(quest, log.row["level"]) if log.zones else 0
         if done:

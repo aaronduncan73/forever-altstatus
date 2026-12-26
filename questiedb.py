@@ -29,6 +29,11 @@ DAMAGED = (ValueError, TypeError, KeyError, IndexError, RecursionError)
 # QuestieDB
 # --------------------------------------------------------------------------
 UNNAMED = "an object without a name"         # some of Questie's objects have none
+SCRIPTED = 2                                 # special flag: finished by an event, such as an escort or a visit
+MORE_WORK = (10, 21, 27)                     # objectives, items to bring along, extra objectives
+# Words that ask for more than a visit. Some of Forever's own quests have their objectives only in the text.
+_WORK = re.compile(r"\b(?:\d+|two|three|four|five|six|seven|eight|nine|ten|kill|slay|defeat|destroy|collect|gather|escort|protect|"
+                   r"defend|explore|escape|rescue|help|use|release|activate|observe|touch|sprinkle|climb)\b", re.IGNORECASE)
 
 
 class QuestieDB:
@@ -224,6 +229,29 @@ class QuestieDB:
                          (self._safe("Quest-%d-13" % quest_id) or [])),
             "next": names([nxt]),
         }
+
+    def scripted(self, quest_id):
+        """Whether something has to happen that no objective says, such as an escort."""
+        flags = (self._safe("Quest-%d-S" % quest_id) or {}).get(24)
+        return bool(isinstance(flags, int) and flags & SCRIPTED or self._safe("Quest-%d-9" % quest_id))
+
+    def delivery(self, quest_id):
+        """Whether a quest only has to be handed in, at a known place outdoors. In doubt, no: an unfinished
+        quest on the way to its hand-in is a wasted trip."""
+        if not self.quest(quest_id) or self.scripted(quest_id) or any(
+                self._asks(self._safe("Quest-%d-%d" % (quest_id, field))) for field in MORE_WORK):
+            return False
+        words = " ".join(t for t in self._safe("Quest-%d-8" % quest_id) or () if isinstance(t, str))
+        ends = self._safe("Quest-%d-3" % quest_id)
+        if not words or _WORK.search(words) or not isinstance(ends, list):
+            return False
+        return any(x is not None for places, ids in zip((self.npc_places, self.object_places), ends)
+                   for number in ids or () if isinstance(number, int) for _zone, x, _y in places(number, most=4))
+
+    @staticmethod
+    def _asks(field):
+        """Whether a field that may hold empty lists asks for anything."""
+        return any(field.values() if isinstance(field, dict) else field) if isinstance(field, (dict, list)) else bool(field)
 
     def npc_faction(self, npc_id):
         """'A', 'H', 'AH' or None: who the NPC is friendly to."""

@@ -17,6 +17,7 @@ import weblinks
 
 import gearplan
 from maprules import MapRules
+from questheadway import Progress
 import zonestory
 from zonemaps import ZoneMaps
 from forever_altstatus.quests import experience
@@ -322,7 +323,7 @@ class ZonesTab(ZoneMaps, MapRules):
         display(loading)
         done = plan.completed.get(who, set()) if plan else set()
         log = self.app.quest_logs.get(who, set())
-        finished = {i for i, state in (self.app.quest_progress.get(who) or {}).items() if state == 1}
+        finished = Progress(self.app, who).ready()
         context = log, self.app.prof_rows.get(who), self.app.reps.get(who), row.get("known_spells"), self.app.factions
         journey = self.app.routes.quest_journey(zx, row, who)
 

@@ -70,7 +70,7 @@ class DungeonQuests:
             return
         done = plan.completed.get(who, set())
         log = self.app.quest_logs.get(who, set())
-        finished = {i for i, status in (self.app.quest_progress.get(who) or {}).items() if status == 1}
+        finished = Progress(self.app, who).ready()
         view = zx.route_view(log, self.app.prof_rows.get(who), self.app.reps.get(who), row.get("known_spells"), self.app.factions)
         prep = preparation.guide(view, e, row, done, log, finished, self.app.bags.get(who), self.app.equipment.get(who))
         if build:

@@ -30,10 +30,8 @@ def steps(chain, who, record):
 
 
 def _can_hand_in(progress, qid, record):
-    if progress.uncertain:
-        return False
     found = progress.quest(qid, record)
-    return found.ready or found.collected
+    return found.hand_in and (found.delivery or not progress.uncertain)
 
 
 def _spawns(db, kind, key, middle):

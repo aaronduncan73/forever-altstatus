@@ -72,10 +72,29 @@ assert(line.kind == "item" and line.have == 3 and line.need == 8 and line.text =
 C_QuestLog.GetQuestObjectives = function() return {{text="Crystal Fang", type="item"}} end
 scan(156)
 assert(c.objectives[111][1].have == 3)
--- An empty answer, as while logging out, never wipes a count.
+-- While logging out the game has let go of the objectives and calls every quest unfinished.
+-- That wipes neither a count nor "done".
 C_QuestLog.GetQuestObjectives = function() return {} end
+C_QuestLog.IsComplete = function() return false end
+assert(c.quests[111] == 1)
 frame:send("PLAYER_LOGOUT")
-assert(c.objectives[111][1].have == 3)
+assert(c.objectives[111][1].have == 3 and c.quests[111] == 1)
+-- With its objectives in sight the game is believed: something was thrown away.
+C_QuestLog.GetQuestObjectives = function()
+    return {{text="Crystal Fang: 7/8", type="item", numFulfilled=7, numRequired=8}}
+end
+scan(156)
+assert(c.quests[111] == 0)
+frame:send("PLAYER_LOGOUT")
+assert(c.quests[111] == 0)
+-- Every objective met is done, whatever the other answer says.
+C_QuestLog.GetQuestObjectives = function()
+    return {{text="Crystal Fang: 8/8", type="item", numFulfilled=8, numRequired=8}}
+end
+scan(156)
+assert(c.quests[111] == 1)
+C_QuestLog.GetQuestObjectives = function() return {} end
+C_QuestLog.IsComplete = complete
 function GetNumQuestLeaderBoards() return 1 end
 function GetQuestLogLeaderBoard() return "Crystal Fang: 5/8", "item", nil end
 scan(156)
@@ -96,5 +115,12 @@ function GetNumQuestLogEntries() return 1 end
 function GetQuestLogTitle() return "Test", 12, nil, false, false, -1, nil, 444 end
 scan(160)
 assert(c.quests[444] == -1 and not c.quests[111])
+function GetQuestLogTitle() return "Test", 12, nil, false, false, nil, nil, 444 end
+function GetQuestLogLeaderBoard() return "Crystal Fang: 8/8", "item", true end
+scan(161)
+assert(c.quests[444] == 1)
+function GetQuestLogLeaderBoard() return "Crystal Fang: 2/8", "item", nil end
+scan(162)
+assert(c.quests[444] == 0)
 assert(c.objectives[444][1].text == "Crystal Fang: 2/8" and c.objectives[444][1].kind == "item")
 print("Quest log staging, recovery, abandonment, coalescing and logout passed")

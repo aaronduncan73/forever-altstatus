@@ -9,6 +9,7 @@ from functools import partial
 import errlog
 import questiedb
 from forever_altstatus.quests import eligibility, stories
+from questheadway import Progress
 
 ELITE = {1: "elite", 2: "rare elite", 3: "boss", 4: "rare"}
 
@@ -89,8 +90,7 @@ def read(app, who, zone):
         return None
     log = app.quest_logs.get(who, set())
     view = zx.route_view(log, app.prof_rows.get(who), app.reps.get(who), row.get("known_spells"), app.factions)
-    ready = {q for q, state in (app.quest_progress.get(who) or {}).items() if state == 1}
-    return ZoneStory(view, zone, row, plan.completed.get(who, set()), log, ready)
+    return ZoneStory(view, zone, row, plan.completed.get(who, set()), log, Progress(app, who).ready())
 
 
 def brief(app, who, zone):

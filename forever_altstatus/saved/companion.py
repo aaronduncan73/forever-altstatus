@@ -15,11 +15,16 @@ def characters(fas, *, label=str):
 
 def quest_progress(fas, *, label=str):
     """-> {character: {questID: 1 objectives done, 0 not yet, -1 failed}}
-    from the companion addon (1.4.0 on), read whenever the quest log changes."""
+    from the companion addon (1.4.0 on), read whenever the quest log changes.
+    Before 1.18.0 logging out turned every "done" into "not yet". The counts beside it stayed."""
     out = {}
-    for who, c in characters(fas, label=label).items():
+    records = characters(fas, label=label)
+    counts = headway.saved_goals(records)
+    for who, c in records.items():
         if isinstance(c.get("quests"), (dict, list)):
-            out[who] = {qid: v for qid, v in headway.numbered(c["quests"]) if isinstance(v, int)}
+            met = {qid for qid, goals in counts.get(who, {}).items() if all(g.met for g in goals)}
+            out[who] = {qid: 1 if v == 0 and qid in met else v
+                        for qid, v in headway.numbered(c["quests"]) if isinstance(v, int)}
     return out
 
 

@@ -2,7 +2,7 @@
 ## Title: Forever Alt Status
 ## Notes: Records Legacy progress, your characters' weapon skills, recipes, time played and the prices vendors charge, for the Forever Alt Status window (/fas)
 ## Author: Aaron
-## Version: 1.17.0
+## Version: 1.18.0
 ## SavedVariables: ForeverAltStatusDB
 
 LegacyIDs.lua

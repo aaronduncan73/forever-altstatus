@@ -550,8 +550,9 @@ end
 -- The game's own count for each objective, such as 3 of 8. Any line that can't
 -- be read drops the whole answer, so an old one is kept rather than half a one.
 -- So does an empty list: the game can give one for a quest that has objectives.
+-- The second answer says whether every one of them is met.
 local function Objectives(id, line)
-    local out = {}
+    local out, met = {}, true
     if C_QuestLog and C_QuestLog.GetQuestObjectives then
         local ok, rows = pcall(C_QuestLog.GetQuestObjectives, id)
         if not ok or type(rows) ~= "table" or secret(rows) then return end
@@ -560,21 +561,32 @@ local function Objectives(id, line)
             local text, have, need = Str(row.text), Num(row.numFulfilled), Num(row.numRequired)
             if not text or not have or not need then return end
             out[i] = { kind = Str(row.type), text = text, have = have, need = need }
+            met = met and have >= need
         end
-        if #out > 0 then return out end
+        if #out > 0 then return out, met end
     end
     if GetNumQuestLeaderBoards and GetQuestLogLeaderBoard then
         local ok, n = pcall(GetNumQuestLeaderBoards, line)
         n = ok and Num(n)
         if not n then return end
         for i = 1, n do
-            local fine, text, kind = pcall(GetQuestLogLeaderBoard, i, line)
+            local fine, text, kind, done = pcall(GetQuestLogLeaderBoard, i, line)
             text = fine and Str(text)
             if not text then return end
             out[i] = { kind = Str(kind), text = text }     -- the count is in the text
+            met = met and not secret(done) and done == true
         end
-        if #out > 0 then return out end
+        if #out > 0 then return out, met end
     end
+end
+
+-- "Not done yet" is only as good as the objectives beside it. While logging out the
+-- game has already let go of them and calls every quest unfinished: then what was
+-- known before still holds.
+local function State(state, rows, met, before)
+    if state ~= 0 then return state end
+    if rows then return met and 1 or 0 end
+    return before == 1 and 1 or 0
 end
 
 local function ScanQuests(visible)
@@ -595,15 +607,19 @@ local function ScanQuests(visible)
         return
     end
     local seen, clean = {}, true
-    local before, counts = c.objectives or {}, {}
+    local before, counts, states = c.objectives or {}, {}, c.quests or {}
     for i = 1, count do
         local valid, id, done = LogLine(i)
-        if id then counts[id] = Objectives(id, i) or before[id] end
+        local rows, met
+        if id then
+            rows, met = Objectives(id, i)
+            counts[id] = rows or before[id]
+        end
         if visible and id then visible[id] = true end
         if not valid then
             clean = false
         elseif id then
-            seen[id] = done
+            seen[id] = State(done, rows, met, states[id])
         end
     end
     if clean then

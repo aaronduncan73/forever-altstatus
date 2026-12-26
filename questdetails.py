@@ -97,8 +97,7 @@ class QuestDetails:
                           "isn't known.\n" % who, "dim"))
         elif who and quest_id in in_log:
             found = Progress(self.app, who).quest(quest_id, q)
-            state = "objectives done, hand it in" if found.ready else found.summary()
-            parts.append(("In %s's quest log: %s.\n" % (who, state), "gain"))
+            parts.append(("In %s's quest log: %s%s.\n" % (who, found.summary(), ", hand it in" if found.ready else ""), "gain"))
         elif who and row and self.app.zones_tab.loaded_zone_reader() is not None:
             base = self.app.zones_tab.loaded_zone_reader().base_xp.get(quest_id)
             if base:

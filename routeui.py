@@ -18,7 +18,7 @@ def travel(h):
 
 def hand_in(e, progress):
     found = progress.quest(e["id"])
-    if found.collected:
+    if found.hand_in and found.state != 1:
         return found.summary() + ", hand in"
     return "probably done, hand in" if progress.uncertain else "done, hand in"
 

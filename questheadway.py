@@ -55,8 +55,11 @@ class Progress:
         if counted and len(counted) != len(targets):
             targets = [("item", self.names.get(g.name.casefold()), g.name) for g in counted]
         needs = self._needs(targets, record, counted, deep=True)
-        work = not goals and any(t[0] != "item" for t in record.get("targets", ()))
-        return Headway(self.states.get(qid), needs, others, work)
+        work = not goals and (any(t[0] != "item" for t in record.get("targets", ())) or bool(needs) and self.db.scripted(qid))
+        return Headway(self.states.get(qid), needs, others, work, not goals and self._delivery(qid))
+
+    def _delivery(self, qid):
+        return bool(self.db) and self.db.delivery(qid)
 
     def _record(self, qid):
         return (self.db.quest_details(qid) if self.db else None) or {}
@@ -107,6 +110,11 @@ class Progress:
     def finished(self, log):
         """What the route may treat as a hand-in, and what it must not."""
         found = {qid: self.quest(qid) for qid in log}
-        ready = {qid for qid, state in self.states.items() if state == 1}
-        return routes.Finished(ready | {q for q, h in found.items() if h.collected},
+        return routes.Finished(self.ready() | {q for q, h in found.items() if h.hand_in},
                                {q for q, h in found.items() if h.short})
+
+    def ready(self, sure=False):
+        """The quests in the log that have nothing left to do. `sure` leaves out what an incomplete reading says."""
+        log = self.app.quest_logs.get(self.who) or ()
+        done = () if sure and self.uncertain else (q for q, state in self.states.items() if state == 1)
+        return frozenset(done) | {q for q in log if self.states.get(q) != -1 and q not in self.goals and self._delivery(q)}

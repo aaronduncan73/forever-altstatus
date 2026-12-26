@@ -4,7 +4,9 @@ from types import SimpleNamespace
 
 from forever_altstatus.quests import headway, routes
 from forever_altstatus.quests.headway import Goal
+from forever_altstatus.saved import companion
 from questheadway import Progress
+from questiedb import QuestieDB
 from gearstate import GearState
 
 PAGES = {1: 11, 2: 12, 3: 13, 4: 14}
@@ -24,6 +26,9 @@ RECORDS = {
     52: dict(id=52, name="Both", text=["Kill the wolf and bring 2 Crystal Fangs."],
              targets=[("kill", 9, "Wolf"), ("item", 5, "Crystal Fang")]),
     53: dict(id=53, name="Bare", text=[], targets=[]),
+    54: dict(id=54, name="Letter", text=["Take the letter to Bram."], targets=[]),
+    55: dict(id=55, name="Lost Miner", text=["Bring 2 Crystal Fangs and the miner to Ada."],
+             targets=[("item", 5, "Crystal Fang")]),
 }
 
 
@@ -34,15 +39,21 @@ class Data:
     def item(self, item):
         return {"class": 12, "quest_rewards": [339]} if item == 1 else {"class": 12, "quest_rewards": []}
 
+    def delivery(self, qid):
+        return qid == 54
+
+    def scripted(self, qid):
+        return qid == 55
+
 
 def row(item, who, where, count=1, bound=0, name="x"):
     return dict(id=item, item=name, character=who, where=where, count=count, bound=bound)
 
 
-def progress(states=(), items=(), goals=None, partial=False):
+def progress(states=(), items=(), goals=None, partial=False, log=()):
     races = {"Ada": "Human", "Bram": "Dwarf", "Grok": "Orc"}
     app = SimpleNamespace(
-        quest_progress={"Ada": dict(states)}, items=list(items), gear_tab=SimpleNamespace(planner=GearState(SimpleNamespace(db=Data()))),
+        quest_progress={"Ada": dict(states)}, quest_logs={"Ada": set(log)}, items=list(items), gear_tab=SimpleNamespace(planner=GearState(SimpleNamespace(db=Data()))),
         by_name={who: {"race": race} for who, race in races.items()},
         loaded={"quest_partial": {"Ada": 1} if partial else {}, "quest_goals": {"Ada": goals or {}}})
     return Progress(app, "Ada")
@@ -88,20 +99,39 @@ class Items(unittest.TestCase):
                                    row(5, "Grok", "bags", 9)]).quest(50)
         self.assertEqual(found.summary(), "5 of 8 Crystal Fang, Bram has 3 more")
 
-    def test_everything_held_needs_the_bank(self):
+    def test_everything_held(self):
         held = [row(5, "Ada", "bags", 6), row(5, "Ada", "bank", 5)]
         found = progress({50: 0}, held).quest(50)
         self.assertTrue(found.collected)
         self.assertEqual(found.summary(), "you have everything, 2 in the bank")
-        # The game would know if they were all in the bags, so something else is missing.
-        found = progress({50: 0}, [row(5, "Ada", "bags", 8)]).quest(50)
-        self.assertFalse(found.collected)
-        self.assertTrue(progress({}, [row(5, "Ada", "bags", 8)]).quest(50).collected)
+        for states in ({50: 0}, {}):
+            found = progress(states, [row(5, "Ada", "bags", 8)]).quest(50)
+            self.assertTrue(found.hand_in and not found.ready and not found.short)
+            self.assertEqual(found.summary(), "looks ready, you have everything")
+        self.assertFalse(progress({50: -1}, [row(5, "Ada", "bags", 8)]).quest(50).hand_in)
 
     def test_items_never_finish_a_quest_that_asks_for_more(self):
         self.assertFalse(progress({}, [row(5, "Ada", "bags", 2)]).quest(52).collected)
         goals = {52: (Goal("monster", "Wolf", 1, 1), Goal("item", "Crystal Fang", 0, 2))}
         self.assertTrue(progress({52: 0}, [row(5, "Ada", "bank", 2)], goals).quest(52).collected)
+        # An escort is work that no objective names.
+        self.assertFalse(progress({55: 0}, [row(5, "Ada", "bags", 2)]).quest(55).hand_in)
+
+    def test_a_delivery_has_nothing_left_to_do(self):
+        for states in ({54: 0}, {}):
+            found = progress(states).quest(54)
+            self.assertTrue(found.ready)
+            self.assertEqual(found.summary(), "nothing left to do")
+        self.assertEqual(progress({54: -1}).quest(54).summary(), "failed")
+        # The game counts something for it after all.
+        self.assertFalse(progress({54: 0}, goals={54: (Goal("event", "Letter read", 0, 1),)}).quest(54).ready)
+
+    def test_every_finished_quest_in_the_log(self):
+        states = {50: 0, 52: 1, 54: 0}
+        self.assertEqual(progress(states, log=states).ready(), {52, 54})
+        self.assertEqual(progress(states, log=states, partial=True).ready(), {52, 54})
+        self.assertEqual(progress(states, log=states, partial=True).ready(sure=True), {54})
+        self.assertEqual(progress({54: -1}, log={54}).ready(), set())
 
     def test_unknown_amounts_and_progress(self):
         self.assertEqual(progress({51: 0}, [row(6, "Ada", "bags", 3)]).quest(51).summary(), "3 Dust Devil Debris so far")
@@ -118,6 +148,43 @@ class Items(unittest.TestCase):
         saved = {"Ada": {"objectives": {50: [dict(kind="item", text="Crystal Fang: 3/8", have=3, need=8)],
                                                   51: [dict(kind="event", text="Talk")]}}}
         self.assertEqual(headway.saved_goals(saved), {"Ada": {50: (Goal("item", "Crystal Fang", 3, 8),)}})
+
+    def test_counts_outlast_the_answer_an_older_companion_lost_at_logout(self):
+        def fangs(have):
+            return [dict(kind="item", text=f"Crystal Fang: {have}/8", have=have, need=8)]
+        saved = {"chars": {"Ada": {"quests": {50: 0, 51: 0, 52: -1, 53: 1}, "objectives": {50: fangs(8), 51: fangs(7), 52: fangs(8)}}}}
+        self.assertEqual(companion.quest_progress(saved), {"Ada": {50: 1, 51: 0, 52: -1, 53: 1}})
+
+
+class Rows(QuestieDB):
+    """A few of Questie's rows: 1 is a letter to an NPC outdoors, each of the others has one thing more."""
+    SPOTS = {30: {12: [[41.2, 65.5]]}, 31: {1581: [[-1, -1]]}}
+
+    def __init__(self):
+        self._quests = {}
+        letter, bram = ["Take the letter to Bram in the Long Vale."], [[30]]
+        self.rows = {1: {8: letter, 3: bram, 10: [[], [], []]}, 2: {8: letter, 3: bram, 9: ["Escort Bram", {}]},
+                     3: {8: letter, 3: bram, 24: 3}, 4: {8: letter, 3: bram, 10: {3: [[5, None, 0]]}},
+                     5: {8: letter, 3: bram, 21: [12]}, 6: {8: ["Kill two wolves for Bram."], 3: bram},
+                     7: {8: ["Bring the letter and 15 gold coins to Bram."], 3: bram}, 8: {8: letter, 3: [[31]]},
+                     9: {3: bram}, 10: {8: letter}}
+
+    def _safe(self, key):
+        _quest, number, field = key.split("-")
+        row = self.rows.get(int(number))
+        if field == "S":
+            return row and {1: "Letter", 24: row.get(24)}
+        return row and row.get(int(field))
+
+    def _small(self, key):
+        return self.SPOTS.get(int(key.split("-")[1]), {})
+
+
+class Deliveries(unittest.TestCase):
+    def test_only_a_quest_that_asks_for_nothing_else(self):
+        db = Rows()
+        self.assertEqual([qid for qid in range(12) if db.delivery(qid)], [1])
+        self.assertEqual([qid for qid in range(12) if db.scripted(qid)], [2, 3])
 
 
 class Route(unittest.TestCase):

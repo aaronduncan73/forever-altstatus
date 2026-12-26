@@ -70,7 +70,7 @@ class QuestLog:
 
     # ---- Which part of the list it belongs in -------------------------------------------
     def verdict(self, qid, d):
-        if self.progress.quest(qid, d).ready:
+        if self.progress.quest(qid, d).hand_in:
             return HAND_IN
         return LEAVE if self.spent(qid, d) else DO
 
@@ -80,8 +80,6 @@ class QuestLog:
         if not level or not d.get("level") or not experience.far_below(d["level"], level):
             return False
         if d.get("rewards") and (self.wanted is None or qid in self.wanted):
-            return False
-        if self.progress.quest(qid, d).collected:
             return False
         steps = self.chain(qid)
         here = dict(steps).get(qid, 0)
@@ -98,7 +96,7 @@ class QuestLog:
             end = next((p for p in d.get("ends", ()) if p[0] == "npc"), None)
             found = self.progress.quest(qid, d)
             if end:
-                parts.append((("  hand in to " if found.ready else "  returns to ") + end[2], "dim",
+                parts.append((("  hand in to " if found.hand_in else "  returns to ") + end[2], "dim",
                               self.app.panel.person_link(self.zones, end, self.who, "end")))
             bits = self.facts(qid, d, found)
             if zone and d.get("zone"):
@@ -118,8 +116,8 @@ class QuestLog:
             bits.append("step %d of %d" % (depth.get(qid, 1), max(depth.values())))
         if qid in self.done:
             bits.append("done")
-        if found.ready:
-            bits.append("probably done, hand in (incomplete log read)" if self.progress.uncertain else "objectives done")
-        elif qid not in self.done:
+        if found.state == 1 and self.progress.uncertain:
+            bits.append("probably done, hand in (incomplete log read)")
+        elif found.hand_in or qid not in self.done:
             bits.append(found.summary())
         return bits

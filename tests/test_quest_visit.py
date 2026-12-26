@@ -65,7 +65,8 @@ class QuestVisit(unittest.TestCase):
         book.personal, book.shared, book.problem = document(), document(), ""
         book.personal["notes"]["6607"] = dict(spots=self.spots, tip="", by="", checked="2026-12-21")
         db = SimpleNamespace(quest_details=self.record, npc_places=lambda *a, **kw: self.points,
-                             item=lambda _: {}, npc=lambda _: {}, item_sources=lambda _: {})
+                             item=lambda _: {}, npc=lambda _: {}, item_sources=lambda _: {},
+                             delivery=lambda _: False, scripted=lambda _: False)
         plan = SimpleNamespace(db=db, zones={15: "Dustwallow Marsh"}, completed={})
         self.app.gear_tab.planner.obj = plan
         self.app.routes.quest_planner = lambda: plan
@@ -265,12 +266,20 @@ class QuestVisit(unittest.TestCase):
         self.assertIn("from the Long Shore", card.copied_rows[2][1])
         self.assertIn("Already done: Sailfin", self.planner(card))
 
-    def test_everything_held_but_not_ready_keeps_the_spots(self):
-        self.words = [p["label"] + " from the Long Shore." for p in self.spots]
+    def hold_every_fish(self, words):
+        self.words = [p["label"] + " from the Long Shore." for p in words]
         self.app.quest_progress["Bram"] = {6607: 0}
         self.app.items = [dict(id=i, item=p["label"], character="Bram", where="bags", count=1)
                           for i, p in enumerate(self.spots, 1)]
-        self.assertEqual(len(self.open("Bram").destination.alternatives), 4)
+        return self.open("Bram").destination
+
+    def test_everything_held_goes_to_the_hand_in(self):
+        found = self.hold_every_fish(self.spots)
+        self.assertEqual((found.role, found.place.name), ("end", "Nat Pagle"))
+
+    def test_an_item_whose_amount_is_unknown_stays_on_the_list(self):
+        found = self.hold_every_fish(self.spots[1:])
+        self.assertEqual((found.role, [p.name for p in found.alternatives]), ("do", [self.spots[0]["label"]]))
 
     def test_choices_belong_to_one_character(self):
         card = self.open("Bram")

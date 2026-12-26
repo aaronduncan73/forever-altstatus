@@ -11,6 +11,15 @@
   the Library. It is now listed for Stratholme: Living too, where it opens the Scarlet Bastion.
 - An item that isn't found now says "not found at last logout" instead of "not confirmed".
 
+Right answers:
+
+- **What next?**, the to-do list and the quest log now offer quests that only have to be handed in, such as a letter to
+  deliver or somebody to speak to. They were always "not finished yet". Escorts, exploring and quests that name something
+  to do stay out.
+- A quest whose items are all in the bags says "looks ready, you have everything" and goes to its hand-in.
+- Companion addon 1.18.0: a finished quest stays finished when you log out. The game forgets its objectives at that moment,
+  so every quest was saved as unfinished.
+
 Nothing gets lost:
 
 - Starting the program again brings its open window forward. Two open copies used to undo each other's reminders,

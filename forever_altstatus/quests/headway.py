@@ -1,7 +1,8 @@
 """How far a quest in the log is: its objectives, and the items held for it.
 
-The game's own answer always wins. Items in the bank or on other characters
-are only counted on top of it, and an amount nobody recorded stays unknown.
+The game's "done" always wins. Its "not done" doesn't: the companion addon saved that for every quest
+before 1.18.0, and the game may say it of a quest that only has to be handed in. Items in the bank or on
+other characters are only counted on top of it, and an amount nobody recorded stays unknown.
 """
 import re
 from dataclasses import dataclass
@@ -67,20 +68,23 @@ class Headway:
     items: tuple[Need, ...] = ()
     goals: tuple[Goal, ...] = ()    # everything else the quest counts
     other_work: bool = False        # it asks for more, with no count recorded
+    delivery: bool = False          # nothing to do but take it to somebody
 
     @property
     def ready(self):
-        return self.state == 1
+        return self.state == 1 or (self.delivery and self.state != -1)
 
     @property
     def collected(self):
-        """Every item is held, though the game has not said the quest is done."""
-        if self.state in (1, -1) or not self.items or self.other_work:
+        """Every item is held, by amounts that are known, though the game has not said the quest is done."""
+        if self.ready or self.state == -1 or not self.items or self.other_work:
             return False
-        if not all(n.met for n in self.items) or not all(g.met for g in self.goals):
-            return False
-        # With everything in the bags the game would have said so itself.
-        return self.state is None or self.fetch > 0
+        return all(n.met for n in self.items) and all(g.met for g in self.goals)
+
+    @property
+    def hand_in(self):
+        """Worth the trip: it can be handed in, or looks like it."""
+        return self.ready or self.collected
 
     @property
     def fetch(self):
@@ -90,15 +94,17 @@ class Headway:
     @property
     def short(self):
         """Known to need more before it can be handed in."""
-        if self.ready or self.collected:
+        if self.hand_in:
             return False
         return self.state is not None or any(n.need is not None and not n.met for n in self.items)
 
     def summary(self):
         if self.state == -1:
             return "failed"
+        if self.ready:
+            return "objectives done" if self.state == 1 else "nothing left to do"
         if self.collected:
-            return "you have everything" + (f", {self.fetch} in the bank" if self.fetch else "")
+            return f"you have everything, {self.fetch} in the bank" if self.fetch else "looks ready, you have everything"
         bits = [*self._counts(), *self._helpers()]
         if bits:
             return ", ".join(bits)

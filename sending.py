@@ -26,7 +26,7 @@ class Sending:
         progress = Progress(self.app, who)
         for qid in sorted(self.app.quest_logs.get(who) or ()):
             found = progress.quest(qid)
-            if found.ready or found.collected:
+            if found.hand_in:
                 continue
             for need in found.items:
                 if need.item and need.need and need.missing > need.mail:

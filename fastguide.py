@@ -7,6 +7,7 @@ import voidquest
 from forever_altstatus.quests import levelling, routes
 from forever_altstatus.quests.groups import hubs
 from forever_altstatus.quests import experience
+from questheadway import Progress
 
 
 def selection(app, who):
@@ -44,8 +45,7 @@ def save_role(app, who, role):
 
 def progress(app, who, row):
     active = frozenset(app.quest_logs.get(who) or ())
-    ready = frozenset(i for i, value in (app.quest_progress.get(who) or {}).items()
-                      if value == 1 and who not in app.loaded.get("quest_partial", {}))
+    ready = Progress(app, who).ready(sure=True)
     done = frozenset(app.gear_tab.planner.obj.completed.get(who) or ())
     return levelling.Progress(row["level"], row.get("xp"), row.get("max_xp") or 0, done, active, ready)
 
