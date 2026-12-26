@@ -180,18 +180,7 @@ class SettingsWindow:
             variable.trace_add("write", save_flip)
         self._map_settings(section, body)
 
-        section("Strategy for new dungeons and raids")
-        first = tk.StringVar(value=self.app.settings.get("first_strategy", "Personal"))
-        choices = ttk.Frame(body)
-        choices.pack(anchor="w")
-
-        def first_strategy():
-            self.app.settings["first_strategy"] = first.get()
-            self.app.saving.persist_settings()
-
-        for value, label in (("Personal", "Personal"), ("Default", "Default when available")):
-            ttk.Radiobutton(choices, text=label, value=value, variable=first,
-                            command=first_strategy).pack(side="left", padx=(0, 12))
+        self._strategy_settings(section, body)
         section("Text size")
         sizes = ttk.Frame(body)
         sizes.pack(anchor="w")
@@ -205,6 +194,23 @@ class SettingsWindow:
         ttk.Button(body, text="Close", command=win.destroy).pack(anchor="e", pady=(10, 0))
         self.keep_on_screen(win)
         win.focus_set()
+
+    def _strategy_settings(self, section, body):
+        section("Strategy shown in dungeons and raids")
+        # This follows the last set picked on a Strategy page, which can have any name.
+        default = self.app.settings.get("first_strategy") == "Default"
+        first = tk.StringVar(value="Default" if default else "Personal")
+        choices = ttk.Frame(body)
+        choices.pack(anchor="w")
+
+        def first_strategy():
+            self.app.settings["first_strategy"] = first.get()
+            self.app.saving.persist_settings()
+
+        for value, label in (("Default", "Default"),
+                             ("Personal", "Your own where you have written one, otherwise Default")):
+            ttk.Radiobutton(choices, text=label, value=value, variable=first,
+                            command=first_strategy).pack(side="left", padx=(0, 12))
 
     def _tooltip_settings(self, section, tick, body):
         section("Tooltips")

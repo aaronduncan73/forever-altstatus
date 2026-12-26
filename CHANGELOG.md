@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- A dungeon's or raid's **Strategy** page opens on **Map & bosses**, with **Run notes** one click away.
+- The strategy you pick stays picked in the next dungeon or raid. An empty Personal strategy is no longer shown first:
+  you get one you have written, or else Default.
 - **Preparation** (Dungeons) finds keys on the keyring. It looked only in bags and the bank, so a key you had always
   said "not confirmed".
 - When you don't have the Scarlet Key, Preparation says where it comes from: Doan's Strongbox, behind Arcanist Doan in

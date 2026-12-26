@@ -21,6 +21,7 @@ class DungeonStrategy:
 
     def __init__(self, tab):
         self.tab, self.app = tab, tab.app
+        self.opened = None          # the instance on the page, and the choice it was opened with
 
     def build(self):
         """Learn and brief, beside a read-only view of the same floor and route as Map."""
@@ -130,7 +131,12 @@ class DungeonStrategy:
     def load_notes_for(self, e):
         name = e["name"]
         entry = self.tab.book.note_entry(name)
-        key = strategies.prepare(name, entry, self.app.settings.get("first_strategy") == "Default")
+        chosen = self.app.settings.get("first_strategy")
+        if self.opened != (name, chosen):
+            # Only on arrival: an empty set picked here must stay while its first notes are written.
+            strategies.carry(name, entry, chosen)
+            self.opened = name, chosen
+        key = strategies.prepare(name, entry)
         self.strategy_bar.display(name, entry)
         if self.tab.book.blocked:
             self.strategy_bar.warn(self.tab.book.blocked + " Reopen after repair.")
@@ -229,6 +235,8 @@ class DungeonStrategy:
             raise
         self.boss_card.clear()
         self.tab.book.saved_notes = updated
+        if entry["active_strategy"] != key:
+            self.remember_choice(name, entry["active_strategy"])
         self.load_notes_for(e)
         self.tab.loot.show_bosses(e)
         self.tab.routes.draw_map()
@@ -239,6 +247,12 @@ class DungeonStrategy:
             self.tab.routes.dj_edit.set(False)
             self.tab.routes.draw_map()
             self.tab.dungeon_note.configure(text="Route added on the main map: " + route_label)
+
+    def remember_choice(self, name, key):
+        """The next dungeon or raid opens with this set too, where it has one."""
+        self.app.settings["first_strategy"] = key
+        self.app.saving.persist_settings()
+        self.opened = name, key
 
     def export_strategy(self, notes_only=False):
         e = self.tab.index.picked_entry()

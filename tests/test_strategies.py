@@ -25,7 +25,7 @@ class StrategySets(unittest.TestCase):
                        "active_route": "Short", "map_source": "game",
                        "maps": {"game": {"routes": {"1": [[0.2, 0.6]]}}}}
         self.entry = deepcopy(self.legacy)
-        sets.prepare(INSTANCE, self.entry, True)
+        sets.prepare(INSTANCE, self.entry)
 
     def test_missing_is_empty_but_unreadable_is_not_an_empty_library(self):
         self.assertEqual(journal.load_notes(self.folder, strict=True), {})
@@ -54,7 +54,7 @@ class StrategySets(unittest.TestCase):
         old = self.folder / journal.NOTES_FILE
         before = old.read_bytes()
         entry = notes[INSTANCE]
-        self.assertEqual(sets.prepare(INSTANCE, entry, True), "Personal")
+        self.assertEqual(sets.prepare(INSTANCE, entry), "Personal")
         sets.editable(entry)["bosses"][BOSS] = "New position"
         with patch("journal.os.replace", side_effect=PermissionError("locked")):
             with self.assertRaises(OSError):
@@ -103,10 +103,10 @@ class StrategySets(unittest.TestCase):
         self.assertEqual(sets.prepare(INSTANCE, e), "Blank")
 
     def test_default_read_only_and_copy_is_independent(self):
-        self.assertEqual(sets.prepare("Example", {}, True), "Personal")
+        self.assertEqual(sets.carry("Example", {}, "Default"), "Personal")
         for instance, boss in instanceref.GUIDES:
             e = {}
-            self.assertEqual(sets.prepare(instance, e, True), "Default")
+            self.assertEqual(sets.carry(instance, e, "Default"), "Default")
             for mutate in (sets.editable, sets.delete, lambda x: sets.rename(x, "New")):
                 with self.assertRaises(ValueError):
                     mutate(e)
@@ -116,7 +116,23 @@ class StrategySets(unittest.TestCase):
             sets.create(e, "Guild", data)
             sets.editable(e)["bosses"][boss] = "Altered"
             self.assertNotEqual(instanceref.default_strategy(instance)["bosses"][boss], "Altered")
-            self.assertEqual(sets.prepare(instance, e, True), "Guild")
+            self.assertEqual(sets.prepare(instance, e), "Guild")
+
+    def test_the_last_choice_carries_but_an_empty_set_never_opens(self):
+        blank = {"strategies": {"Personal": {"source": {"label": "Guide"}, "trash": " "}},
+                 "active_strategy": "Personal"}
+        for chosen in (None, "Personal", "Guild", "Default"):
+            self.assertEqual(sets.carry(INSTANCE, deepcopy(blank), chosen), "Default")
+            self.assertEqual(sets.carry("Example", deepcopy(blank), chosen), "Personal")
+        # Notes of one's own open first, until Default is picked anywhere.
+        e = self.entry
+        self.assertEqual(sets.carry(INSTANCE, e, None), "Personal")
+        self.assertEqual(sets.carry(INSTANCE, e, "Default"), "Default")
+        self.assertEqual(sets.carry(INSTANCE, e, "Elsewhere only"), "Personal")
+        self.assertEqual(sets.editable(e)["bosses"][BOSS], "Position")
+        sets.create(e, "Guild", {"general": "Together"})
+        self.assertEqual(sets.carry(INSTANCE, e, "Elsewhere only"), "Guild")
+        self.assertEqual(sets.carry(INSTANCE, e, "Personal"), "Personal")
 
     def test_v2_round_trip_excludes_private_sets_and_routes(self):
         credit = sets.source_credit("Guide", "https://example.org/guide")

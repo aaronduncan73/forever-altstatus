@@ -13,20 +13,39 @@ ACTIONS = ("New set…", "Rename…", "Delete…")
 FIELDS = ("general", "trash", "bosses", "source")
 
 
-def prepare(instance, entry, prefer_default=False):
+def prepare(instance, entry):
     """Materialise old notes lazily. Keep original fields until atomic save succeeds."""
     sets = entry.get("strategies")
     if sets is None:
         old = {k: deepcopy(entry[k]) for k in FIELDS if entry.get(k)}
         sets = entry["strategies"] = {PERSONAL: old}
-        if prefer_default and not old and instanceref.default_strategy(instance):
-            entry["active_strategy"] = DEFAULT
     if not sets:
         sets[PERSONAL] = {}
     key = entry.get("active_strategy")
     if key not in sets and not (key == DEFAULT and instanceref.default_strategy(instance)):
         entry["active_strategy"] = PERSONAL if PERSONAL in sets else min(sets, key=str.casefold)
     return entry["active_strategy"]
+
+
+def written(data):
+    """Whether a set has anything to read. A source alone doesn't count."""
+    data = data or {}
+    texts = [data.get("general", ""), data.get("trash", "")]
+    return any(t.strip() for t in texts) or any(map(compact_card, data.get("bosses", {}).values()))
+
+
+def carry(instance, entry, chosen):
+    """Open an instance on the set last chosen in any instance, never on an empty one while there is another."""
+    current = prepare(instance, entry)
+    sets = entry["strategies"]
+    default = instanceref.default_strategy(instance)
+    if chosen == DEFAULT and default:
+        key = DEFAULT
+    else:
+        own = (chosen, current, PERSONAL, *sorted(sets, key=str.casefold))
+        key = next((k for k in own if written(sets.get(k))), DEFAULT if default else current)
+    entry["active_strategy"] = key
+    return key
 
 
 def active(instance, entry):

@@ -82,7 +82,6 @@
   "searchui.py::SearchBar.quest_names": {"depth": 5},
   "services.py::questie": {"depth": 5},
   "settingsui.py::SettingsWindow.map_cache_controls": {"PLR0915": 60},
-  "settingsui.py::SettingsWindow.open_settings": {"PLR0915": 56},
   "skillup.py::convert": {"PLR0912": 18, "PLR0915": 54},
   "tab_bags.py::BagsTab.bag_panel": {"PLR0913": 8, "parameters": 8},
   "tab_bags.py::BagsTab.draw_cell": {"PLR0912": 14},

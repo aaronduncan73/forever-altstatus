@@ -265,6 +265,40 @@ FDJ.ORDER = { "Gloomy Cellar" }
         self.assertLessEqual({"Careful", "Fast"}, set(saved[CELLAR]["strategies"]))
         self.assertIn("Ada", json.dumps(saved[RAID]))
 
+    def test_the_picked_strategy_follows_to_the_next_dungeon(self):
+        default = {"general": "Go in.", "bosses": {"Rat": "Hit it."}}
+
+        def check(ui, tab):
+            bar = tab.strategy.strategy_bar
+
+            def pick(name):
+                bar.pick.current(bar.keys.index(name))
+                bar.choose()
+
+            ui.app.settings.pop("first_strategy", None)
+            tab.book.note_entry(CELLAR).update(strategies={"Personal": {}}, active_strategy="Personal")
+            self.open(ui, tab, CELLAR)
+            self.assertEqual(bar.key, "Default")
+            self.assertEqual(tab.strategy.run_notes.mode, "map")
+            pick("Personal")            # to write the first notes, so a redraw must not take it away
+            tab.strategy.load_notes_for(tab.index.picked_entry())
+            self.assertEqual(bar.key, "Personal")
+            self.open(ui, tab, RAID, raid=True)
+            self.assertEqual(bar.key, "Default")
+            self.open(ui, tab, CELLAR)
+            self.assertEqual(bar.key, "Default")
+            tab.book.note_entry(RAID)["strategies"]["Personal"]["general"] = "Meet early"
+            self.open(ui, tab, RAID, raid=True)
+            self.assertEqual(bar.key, "Personal")
+            pick("Default")
+            self.assertEqual(ui.app.settings["first_strategy"], "Default")
+            self.open(ui, tab, CELLAR)
+            self.open(ui, tab, RAID, raid=True)
+            self.assertEqual(bar.key, "Default")
+
+        with patch("instanceref.default_strategy", side_effect=lambda _name: json.loads(json.dumps(default))):
+            self.window(check)
+
     def test_route_import_can_be_retried_after_a_failed_write(self):
         def check(ui, tab):
             self.open(ui, tab, CELLAR)

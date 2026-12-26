@@ -96,12 +96,12 @@ class RunNotes(ttk.Frame):
         if owner == self.owner and readonly == self.readonly and data is self.data:
             self.schedule()
             return
-        same = owner == self.owner
+        same = self.owner is not None and owner[0] == self.owner[0]
         self.save()
         self.owner, self.data, self.readonly, self.credit = owner, data, readonly, credit
         self.snapshot = None
-        mode = self.mode if same else ("read" if self.has_notes() else "map")
-        self.show("read" if mode == "edit" else mode)
+        # Another set keeps the view, another instance starts on its map.
+        self.show("read" if same and self.mode != "map" and self.has_notes() else "map")
 
     def has_notes(self):
         return any(self.data.get(k, "").strip() for k in ("general", "trash"))

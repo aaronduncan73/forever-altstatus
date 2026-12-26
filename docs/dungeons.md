@@ -37,11 +37,13 @@ read-only **Default** set, written from several credited guides, with a card for
 and advice for Tank, Melee, Ranged and Healer. Existing notes of your own open as **Personal**.
 
 Choose **New set…** for a guild plan, **Add source…** for an optional credit and web link, or **Copy to a new
-set** to edit a copy of Default. Choose the starting set for new instances in **View > Settings**.
+set** to edit a copy of Default. The set you pick is also used in the next dungeon or raid. Where that one is
+empty or missing you get one you have written, or else Default. **View > Settings** has the same choice.
 
 The page has two views. **Run notes** gives The way through and Trash a full page, with **Jump to Trash** when
 the notes are long and a link to each boss in route order. **Map & bosses** shows the map with the route, the
-boss list and the chosen boss's card. An empty plan starts there with **Add run notes**.
+boss list and the chosen boss's card, and is where every dungeon and raid opens. An empty plan offers
+**Add run notes**.
 
 Use **Edit notes** to change an existing plan. Notes save as you type. **Source** opens the credited link.
 

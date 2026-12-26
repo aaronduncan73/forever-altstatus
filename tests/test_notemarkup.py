@@ -197,6 +197,7 @@ class ReaderTests(unittest.TestCase):
                         self.pick, Mock(), self.changed)
         page.pack(fill="both")
         page.load(("Hall", "Default" if readonly else "Personal"), data, readonly, "")
+        page.show("read")
         self.settle()
         return page
 
@@ -209,6 +210,7 @@ class ReaderTests(unittest.TestCase):
         page.pack(fill="both")
         viewport.track(page)
         page.load(("Hall", "Personal"), {"general": "# Ready\n" * 24, "trash": "Go"}, False, "")
+        page.switch("read")
         self.settle()
         self.assertTrue(page.jump.winfo_ismapped())
         self.assertFalse(viewport.scroll.winfo_ismapped())

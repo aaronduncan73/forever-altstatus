@@ -43,6 +43,8 @@ def add(book, dungeons, raids):
              "Export route exchange a single named route across all its floors.")
     for tab in (dungeons, raids):
         book.add(tab, "Strategy",
+                 "A dungeon opens on Map & bosses, with the strategy you last picked. Where that one is "
+                 "empty or missing, one you have written is shown, or else Default. "
                  "Run notes shows The way through and Trash. Jump to Trash appears on long plans. "
                  "Choose a boss link for Learn, or Map & bosses for the route and cards. "
                  "Add run notes starts an empty plan. Edit notes changes an existing one. "
