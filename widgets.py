@@ -401,6 +401,8 @@ class Table:
             self.tree.focus(rows[0])
         if rows and (self.sought or count != len(names)):       # sought: it was still on its way there
             self.see(rows[0])
+        elif count == len(names):
+            self.tree.yview_moveto(top / max(1, count))
 
     def add(self, values, sort_values, tags=()):
         tags = tuple(tags)

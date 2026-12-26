@@ -14,7 +14,7 @@ from tests.test_tab_links import LinkWindow
 ROOT = Path(__file__).resolve().parent.parent
 BEFORE = {"Combined", "Show this account", "Quit", "Open the AddOns folder", "Choose the account…"}         # on the windows that open before the main one
 OTHER = {" ", "<Leave>", "About this list", "Account", "Character", "Compare with what is worn", "Cut from the end", "Cut from the start",
-         "Details", "Fetch %d icons", "Home page", "Legacy", "Personal", "QUEST_PREREQ_CHAINS",
+         "Details", "Fetch ", "Home page", "Legacy", "Personal", "QUEST_PREREQ_CHAINS",
          "QUEST_PREREQ_DETAILS", "Shared", "Source", "WM_DELETE_WINDOW", "What's new", "\\u2039  "}     # not buttons
 
 

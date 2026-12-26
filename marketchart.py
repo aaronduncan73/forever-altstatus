@@ -88,10 +88,11 @@ class MarketChart:
                     ", %s each" % altdata.price_text(each) if each is not None else ""))
             self.chart_note.configure(text="Reagents: " + ("; ".join(bits) or "none known"))
         else:
-            self.chart_note.configure(text="%d days of scans" % len(record.get("days") or ()))
+            self.chart_note.configure(text=plural(len(record.get("days") or ()), "day") + " of scans")
 
     def draw_chart(self, *_):
         self.chart.delete("all")
+        self.chart.unbind("<Motion>")
         item_id, craft = self.chart_state["item"], self.chart_state["craft"]
         record = self.table.get(item_id) if item_id else None
         if not record:
@@ -101,10 +102,10 @@ class MarketChart:
         days = record.get("days") or []
         self._chart_words(item_id, record, craft)
         width, height = self.chart.winfo_width(), self.chart.winfo_height()
-        if len(days) < 1 or width < 50 or height < 50:
-            return
         font = theme.font(-1)
         left, right, top, bottom = self.app.layout.px(70), width - self.app.layout.px(16), self.app.layout.px(26), height - self.app.layout.px(22)
+        if not days or width < 50 or bottom <= top:
+            return
         first, last = days[0][0], days[-1][0]
         span = max(1, (last - first).days)
         lo = min(d[1] for d in days)
@@ -126,7 +127,8 @@ class MarketChart:
                 bar_h = (bottom - top) * 0.35 * listed / most
                 self.chart.create_rectangle(x - bar_w / 2, bottom - bar_h, x + bar_w / 2, bottom,
                                        fill=theme.CHART_BAR, outline="")
-        for price in (lo, (lo + hi) / 2, hi):
+        lines = min(2, (bottom - top) // self.app.layout.px(16))        # as many prices as have room below each other
+        for price in ((), (lo, hi), (lo, (lo + hi) / 2, hi))[lines]:
             y = y_of(price)
             self.chart.create_line(left, y, right, y, fill=theme.BORDER, dash=(2, 3))
             self.chart.create_text(left - self.app.layout.px(6), y, anchor="e", fill=theme.DIM, font=font,
@@ -149,6 +151,11 @@ class MarketChart:
                               font=font, text=last.strftime("%d %b"))
         self.chart_key(left, font, any(d[1] != d[2] for d in days) and len(days) > 1,
                        max((d[3] or 0) for d in days))
+        self.name_days(days, x_of, (left, right, top, bottom))
+
+    def name_days(self, days, x_of, inside):
+        """The day nearest to the pointer says its date and its prices."""
+        left, right, top, bottom = inside
 
         def hover(event):
             nearest = min(days, key=lambda d: abs(x_of(d[0]) - event.x))
@@ -161,7 +168,7 @@ class MarketChart:
             if nearest[3]:
                 text += ", %s listed" % format(nearest[3], ",")
             self.chart.create_text(min(max(x, left + self.app.layout.px(90)), right - self.app.layout.px(90)), top,
-                              anchor="n", fill=theme.TEXT, font=font, text=text,
+                              anchor="n", fill=theme.TEXT, font=theme.font(-1), text=text,
                               tags="hover")
         self.chart.bind("<Motion>", hover)
         self.chart.bind("<Leave>", lambda e: self.chart.delete("hover"))

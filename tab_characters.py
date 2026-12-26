@@ -11,6 +11,7 @@ import voidquest
 from altdata import BAGS_WARN_FREE, SECONDARY, money
 from forever_altstatus.saved.mail import MAIL_WARN_DAYS, ran_out
 from forever_altstatus.professions.training import next_rank
+from forever_altstatus.wording import part
 from functools import partial
 from tkinter import ttk
 import accountchoice
@@ -382,8 +383,8 @@ class CharactersTab:
             self.chars_tab.tree.column(col, minwidth=width)
         self.apply_columns()
         self.chars_tab.footer.configure(
-            text="%d of %d characters   ·   %s in total   ·   %s played"
-                 % (len(rows), len(self.app.characters),
+            text="%s   ·   %s in total   ·   %s played"
+                 % (part(len(rows), len(self.app.characters), "character"),
                     theme.money(sum(r["copper"] for r in rows)),
                     charread.dur(sum(r["played"] for r in rows))))
         self.chars_tab.resort()

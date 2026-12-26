@@ -37,6 +37,7 @@ import os
 import sys
 
 from forever_altstatus.saved.reader import Unusable
+from forever_altstatus.wording import plural
 from gamefolder import DEFAULT_SV, require_sv
 from charread import REST_CAP, dur, money, read
 
@@ -111,7 +112,7 @@ def print_table(rows, color=False):
         ])
 
     totals = [("", None)] * len(headers)
-    totals[0] = ("TOTAL (%d characters)" % len(rows), None)
+    totals[0] = ("TOTAL (%s)" % plural(len(rows), "character"), None)
     totals[GOLD] = (money(sum(r["copper"] for r in rows)), None)
     totals[PLAYED] = (dur(sum(r["played"] for r in rows)), None)
 

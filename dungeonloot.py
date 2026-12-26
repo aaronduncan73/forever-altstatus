@@ -333,14 +333,14 @@ class DungeonLoot:
                 x for x in ((e["fdj"] or {}).get("location"), door) if x), ""))
         bosses = self.bosses_of(e)
         named = [b for b in bosses if not b["trash"] and not b["rare"]]
-        parts.append(("%d bosses" % len(named), "dim"))
+        parts.append((plural(len(named), "boss", "bosses"), "dim"))
         rares = [b for b in bosses if b["rare"]]
         if rares:
             parts.append((", %d rare" % len(rares), "dim"))
         if self.app.reference.plan is None:
             parts.append(("\n" + QUEST_NOTE, "dim"))
         elif e["fdj"]:
-            parts.append((", %d quests" % len(self.loot_quests(e)), "dim"))
+            parts.append((", " + plural(len(self.loot_quests(e)), "quest"), "dim"))
         parts.append(("\n", ""))
 
         who_list = self.tab.index.dj_people()

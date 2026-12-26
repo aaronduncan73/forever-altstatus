@@ -360,6 +360,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `recorded_walks.py` | The window that turns a walk recorded in game into a saved journey and new paths. |
 | `route_edit.py` | Change a walk by dragging it. |
 | `saved_journeys.py` | The list of saved journeys, and the form that names one. |
+| `scrollarea.py` | A frame whose contents scroll while they are taller than the room they get. |
 | `textlinks.py` | Links in a text, for the mouse and the keyboard: Tab stops once at the text, the arrows go from link to link. |
 | `visits.py` | One opening of a map or drawer page, and everything that must stop with it. |
 

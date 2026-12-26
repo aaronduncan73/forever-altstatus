@@ -9,6 +9,7 @@ from altdata import BUCKETS
 from forever_altstatus.saved.mail import MAIL_WARN_DAYS
 from collections import defaultdict
 from forever_altstatus.spread import freed
+from forever_altstatus.wording import part, plural
 from tkinter import ttk
 from findbox import FindBox
 from theme import QUALITY
@@ -176,14 +177,14 @@ class ItemsTab:
         if not spread and not self.group_var.get():
             rows = [{**row, "who": {row["character"]: row["count"]}, "where": {row["where"]}, "frees": 0} for row in stacks]
             return (sorted(rows, key=lambda r: (-(r["value"] or 0), r["item"].lower())),
-                    "%d of %d stacks" % (len(rows), len(self.app.items)))
+                    part(len(rows), len(self.app.items), "stack"))
         rows = grouped(stacks)
         for row in rows:
             row["frees"] = freed(row["rows"], self.stack_of(row["id"])) if spread else 0
         rows = [row for row in rows if row["frees"] or not spread]
-        counted = "%d items in %d stacks" % (len(rows), sum(len(row["rows"]) for row in rows))
+        counted = "%s in %s" % (plural(len(rows), "item"), plural(sum(len(row["rows"]) for row in rows), "stack"))
         if spread:
-            counted += "   ·   one place for each would free %d slots" % sum(row["frees"] for row in rows)
+            counted += "   ·   one place for each would free " + plural(sum(row["frees"] for row in rows), "slot")
         return rows, counted
 
     def whose(self):

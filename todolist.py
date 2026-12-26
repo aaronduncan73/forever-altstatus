@@ -22,6 +22,7 @@ import trainingcost
 import widgets
 
 HIDDEN, CLOSED = "todo_hidden", "todo_closed"       # settings
+THEN = ",  then "
 ABOUT = {todo.MAIL: "mail running out", todo.BAGS: "full bags", todo.SPELLS: "spells to learn",
          todo.GEAR: "gear they could wear",
          todo.PRICE: "this price", todo.SUPPLIES: "this supply", todo.SEND: "what they could send",
@@ -66,6 +67,7 @@ class TodoList:
         self.advice.tag_configure("who", font=theme.font(0, True), underline=True)
         self.advice.tag_configure("dim", foreground=theme.DIM)
         self.advice.pack(side="left", fill="x", expand=True)
+        widgets.on_width(self.advice, lambda _width: self.advise())
         self.links = textlinks.of(self.advice)
         self.table = self.app.layout.Table("To do", ("Character", "To do", "Where"), (110, 330, 420), set(),
                                            parent=self.frame, stretch=("To do", "Where"))
@@ -251,13 +253,20 @@ class TodoList:
         best = todo.suggestion(self.tasks)
         if best:
             who, reasons = best
-            said = [r.what[0].lower() + r.what[1:] for r in reasons]
             text.insert("end", "Log in on ")
             self.links.insert(who, "who", partial(self.theirs, who))
-            text.insert("end", " next:  " + ",  then ".join(said), "dim")
+            text.insert("end", " next:  " + self._fitting(who, [r.what[0].lower() + r.what[1:] for r in reasons]), "dim")
         else:
             text.insert("end", "Nothing needs doing for the characters shown.", "dim")
         text.configure(state="disabled")
+
+    def _fitting(self, who, said):
+        """As many reasons as go on the line, rather than a line that stops halfway."""
+        measure, width = self.app.layout.measure, self.advice.winfo_width()
+        room = width - measure("Log in on %s next:  " % who, bold=True)
+        while width > 1 and len(said) > 1 and measure(THEN.join(said)) > room:
+            said.pop()
+        return THEN.join(said)
 
     def rows(self):
         """How many rows the list would like. For one character that is as many as anybody needs, so that the table above

@@ -4,12 +4,13 @@ import panelpages
 from alerts import STALE_SECONDS
 import background
 import charread
-from dollfit import DollFit
+from dollfit import APART, ROW, DollFit
 import errlog
 import network
 import os
 import theme
 from forever_ui.jobs import Slot
+from forever_ui.scrollarea import ScrollArea
 import time
 import tkinter as tk
 import widgets
@@ -30,6 +31,8 @@ from gearresults import GearResults
 from gearstate import GearState
 from upgradenote import ALL_SLOTS, AUCTIONS, UpgradeNote
 from upgradeoptions import UpgradeOptions
+
+BESIDE = 12                 # the space around the gear
 
 
 class EquipmentTab(GearComparison, GearResults):
@@ -78,11 +81,9 @@ class EquipmentTab(GearComparison, GearResults):
         self.upgrade_box = ttk.Frame(self.equip_split, padding=(10, 0, 0, 0))
         self.equip_split.add(self.upgrade_box, weight=1)
 
-        self.app.layout.remember_split("equipment", self.equip_split, self.place_divider)
+        self.app.layout.remember_split("equipment", self.equip_split, self.place_divider, then=self.make_room)
         self.squeezed = None                    # where the divider was before the details panel took its room
         widgets.on_width(self.equip_split, lambda _w: self.app.callbacks.after_idle(self.share_room))
-        # Once the saved divider is back in its place.
-        self.equip_split.bind("<Map>", lambda _e: self.app.callbacks.after(150, self.make_room), add="+")
 
     def _build_filters(self):
         """One row, or two in a narrow window. What is seldom changed is under More."""
@@ -125,10 +126,13 @@ class EquipmentTab(GearComparison, GearResults):
         self.subheading = tk.Label(self.doll, anchor="w", justify="left", bg=DOLL_BG, fg=DOLL_DIM, padx=12,
                               font=theme.font(-1))
         self.subheading.pack(fill="x", pady=(2, 2))
+        widgets.on_width(self.subheading, lambda width: self.subheading.configure(wraplength=width - 2 * BESIDE))
         self.weakest = tk.Frame(self.doll, bg=DOLL_BG)
         self.weakest.pack(fill="x", padx=12, pady=(0, 8))
-        self.grid = tk.Frame(self.doll, bg=DOLL_BG)
-        self.grid.pack(fill="both", expand=True, padx=12, pady=(0, 12))
+        self.gear_area = ScrollArea(self.doll, self.fit_gear, DOLL_BG)
+        self.gear_area.pack(fill="both", expand=True)
+        self.grid = tk.Frame(self.gear_area.content, bg=DOLL_BG)
+        self.grid.pack(fill="x", padx=BESIDE, pady=(0, BESIDE))
         self.fitted = DollFit(self.grid, self.app.layout.px)
 
         # ---- icons and tooltips, if the cache has been filled -----------------
@@ -338,7 +342,7 @@ class EquipmentTab(GearComparison, GearResults):
     def place_divider(self, total):
         """Give larger text more space without overriding a saved sash."""
         room = max(600, min(800, theme.SIZE * 56))
-        self.equip_split.sashpos(0, max(360, min(self.fitted.natural or self.doll.winfo_reqwidth(), total - room)))
+        self.equip_split.sashpos(0, max(360, min(self.gear_width(), total - room)))
 
     def icon_for(self, item_id):
         if item_id not in self.photos:
@@ -362,16 +366,14 @@ class EquipmentTab(GearComparison, GearResults):
         text = tk.Frame(parent, bg=DOLL_BG)
         # Caption first, so filled and empty slots read the same way down the
         # column and the two sides stay aligned.
-        tk.Label(text, text=SLOT_NAMES[slot_id], anchor=anchor, bg=DOLL_BG,
-                 fg=DOLL_DIM, font=theme.font(-1)).pack(fill="x")
-        tk.Label(text, text=item["name"] if item else "empty",
-                 fg=colour if item else theme.EMPTY_TEXT, bg=DOLL_BG, anchor=anchor,
-                 font=theme.font(1, True) if item else theme.font(0, False, True)
-                 ).pack(fill="x")
+        def line(words, colour, font):
+            tk.Label(text, text=words, anchor=anchor, bg=DOLL_BG, fg=colour, font=font, bd=0, pady=0).pack(fill="x")
+        line(SLOT_NAMES[slot_id], DOLL_DIM, theme.font(-1))
+        line(item["name"] if item else "empty", colour if item else theme.EMPTY_TEXT,
+             theme.font(1, True) if item else theme.font(0, False, True))
         if item:
-            self.tile_notes(text, slot_id, item, anchor)
-
-        if item:
+            for words, colour_of in self.tile_notes(slot_id, item):
+                line(words, colour_of, theme.font(-1))
             info = self.art["cache"].get(str(item["item_id"])) or {}
             lines = self.app.panel.tidy_tooltip(info.get("lines") or [])
             if not lines:
@@ -391,16 +393,13 @@ class EquipmentTab(GearComparison, GearResults):
                             lambda e, w=who, s=slot_id: (self.app.tooltip.hide(), self.app.panel.open_worn(w, s)))
         return box, text
 
-    def tile_notes(self, text, slot_id, item, anchor):
+    def tile_notes(self, slot_id, item):
         """Below the name: its enchant, and how practised they are with a weapon."""
-        notes = []
         if item["enchant"]:
-            notes.append(("Enchanted: %s" % (item["enchant_name"] or "enchant %d" % item["enchant"]), theme.ENCHANTED))
+            yield "Enchanted: %s" % (item["enchant_name"] or "enchant %d" % item["enchant"]), theme.ENCHANTED
         skill = self.worn_skill(self.doll_shown["name"], item) if slot_id in BOTTOM_SLOTS else None
         if skill:
-            notes.append((skill[0], theme.WARN if skill[1] else DOLL_DIM))
-        for words, colour in notes:
-            tk.Label(text, text=words, anchor=anchor, bg=DOLL_BG, fg=colour, font=theme.font(-1)).pack(fill="x")
+            yield skill[0], theme.WARN if skill[1] else DOLL_DIM
 
     def logout_time(self, name):
         row = self.app.by_name.get(name) or {}
@@ -495,7 +494,7 @@ class EquipmentTab(GearComparison, GearResults):
         background.start(self.app.callbacks, work, done, done)
 
     def portrait_tile(self, parent, name, width):
-        height = len(LEFT_SLOTS) * 52 - 8
+        height = len(LEFT_SLOTS) * ROW - 8
         photo = self.portrait_photo(name, height, width) if self.portrait_var.get() else None
         if photo is None:
             return None
@@ -588,7 +587,6 @@ class EquipmentTab(GearComparison, GearResults):
 
     def draw_doll(self, name):
         self.fitted.clear()
-        self.fitted.natural = 0
         for child in self.grid.winfo_children():
             child.destroy()
         self.app.tooltip.hide()
@@ -608,7 +606,7 @@ class EquipmentTab(GearComparison, GearResults):
                 "as of their logout %s ago" % charread.dur(row["offline_seconds"]))
         import gearprefs
         summary = gearprefs.summary(self.preferences(name), row["class"], row["level"])
-        self.subheading.configure(text="   ".join(bits) + ("\n" + summary if summary else "") + "\n" + when,
+        self.subheading.configure(text="   ".join(bits) + "   \u00b7   " + when + ("\n" + summary if summary else ""),
                              fg=theme.WARN if stale else DOLL_DIM)
         self.show_weakest(row["level"], gear["slots"])
 
@@ -623,37 +621,37 @@ class EquipmentTab(GearComparison, GearResults):
         # The picture is fitted in last, to whatever room the gear leaves.
         picture = self.full_name(name) and self.portrait_var.get() and \
             armory.cached(self.full_name(name))
-        # A fixed row height keeps the two columns level even though only some
-        # rows carry an enchant line.
-        for line in range(len(LEFT_SLOTS)):
-            self.grid.rowconfigure(line, minsize=52)
-
         for line, slot_id in enumerate(LEFT_SLOTS):
             box, text = self.slot_tile(self.grid, slot_id, gear["slots"].get(slot_id), "w")
-            box.grid(row=line, column=0, padx=(0, 8), pady=2, sticky="nw")
-            text.grid(row=line, column=1, sticky="nwe", pady=2)
-            self.fitted.add(box, text)
+            box.grid(row=line, column=0, padx=(0, 8), pady=APART, sticky="nw")
+            text.grid(row=line, column=1, pady=APART, sticky="nwe")
+            self.fitted.add(line, box, text)
         for line, slot_id in enumerate(RIGHT_SLOTS):
             box, text = self.slot_tile(self.grid, slot_id, gear["slots"].get(slot_id), "e")
-            text.grid(row=line, column=3, sticky="nwe", pady=2,
-                      padx=(8 if picture else 24, 8))
-            box.grid(row=line, column=4, padx=(0, 0), pady=2, sticky="ne")
-            self.fitted.add(box, text)
+            text.grid(row=line, column=3, sticky="nwe", padx=(8 if picture else 24, 8), pady=APART)
+            box.grid(row=line, column=4, pady=APART, sticky="ne")
+            self.fitted.add(line, box, text)
 
         weapons = tk.Frame(self.grid, bg=DOLL_BG)
-        weapons.grid(row=len(LEFT_SLOTS), column=0, columnspan=5, pady=(18, 4))
+        weapons.grid(row=len(LEFT_SLOTS), column=0, columnspan=5)
+        self.fitted.strip = weapons
         for slot_id in BOTTOM_SLOTS:
             cell = tk.Frame(weapons, bg=DOLL_BG)
-            cell.pack(side="left", padx=11)
+            cell.pack(side="left", padx=11, anchor="n")          # the icons in one line
             box, text = self.slot_tile(cell, slot_id, gear["slots"].get(slot_id), "center")
             box.pack()
             text.pack()
-            self.fitted.add(box, text, weapon=True)
+            self.fitted.add_weapon(box, text)
 
         self._draw_portrait(picture, name, row)
-        self.doll.update_idletasks()
-        self.fitted.natural = self.doll.winfo_reqwidth()        # with every name on one line
-        self.fitted.fit(self.grid.winfo_width())
+        self.gear_area.settle()
+
+    def fit_gear(self, width, height):
+        return self.fitted.fit(width - 2 * BESIDE, height - BESIDE) + BESIDE
+
+    def gear_width(self):
+        """What the gear and the lines above it would like."""
+        return max(self.doll.winfo_reqwidth(), self.fitted.natural() + 2 * BESIDE)
 
     def fit_places(self, width):
         """A narrow list drops the kind of place, so that the names and the gain can be read."""
@@ -677,11 +675,9 @@ class EquipmentTab(GearComparison, GearResults):
 
     def make_room(self):
         """Move the divider so the picture has room beside the gear names, if the lists can spare it."""
-        self.doll.update_idletasks()
-        want = max(self.fitted.natural, self.doll.winfo_reqwidth())
-        total = self.equip_split.winfo_width()
-        if total >= 100 and self.equip_split.sashpos(0) < want:
-            self.equip_split.sashpos(0, max(360, min(want, total - 600)))
+        want, (total, places) = self.gear_width(), self.app.layout.where("equipment")
+        if total >= 100 and places[0] < want:
+            self.app.layout.move_split("equipment", max(360, min(want, total - 600)))
 
     def fill_equipment(self):
         who = self.app.who.picked()
@@ -713,8 +709,7 @@ class EquipmentTab(GearComparison, GearResults):
             # Widen the doll's side of the divider for it if the upgrade
             # lists can spare the room (they keep 600 pixels); otherwise
             # draw the picture narrower.
-            self.doll.update_idletasks()
-            base = self.doll.winfo_reqwidth()
+            base = self.gear_width()
             total = self.equip_split.winfo_width()
             room = 300 if total < 100 else min(300, total - 600 - base)
             # The same size on every character unless the window is too

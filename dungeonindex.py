@@ -84,6 +84,7 @@ class DungeonIndex:
         self.dj_sub = tk.Label(dj_head, bg=theme.BG, fg=theme.DIM, anchor="w", justify="left",
                           font=theme.font(0))
         self.dj_sub.pack(side="top", fill="x")
+        widgets.on_width(self.dj_sub, lambda width: self.dj_sub.configure(wraplength=width))
         self.dj_band = tk.Canvas(dj_head, height=self.app.layout.px(38), bg=theme.BG, highlightthickness=0)
         self.dj_band.pack(fill="x", padx=(0, 8))
         self.dj_band.bind("<Configure>", self.draw_level_band)

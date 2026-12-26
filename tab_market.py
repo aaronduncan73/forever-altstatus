@@ -8,7 +8,7 @@ import questiedb
 import os
 import theme
 from forever_altstatus.market import profit as economics
-from forever_altstatus.wording import plural
+from forever_altstatus.wording import part, plural
 from forever_ui import textlinks
 import tkinter as tk
 from collections import defaultdict
@@ -602,9 +602,9 @@ class MarketTab(MarketChart):
         lost = sum(1 for r in good if self.out_of_reach(r))
         self.market_tab.hide_empty("Repaid after")
         self.market_tab.footer.configure(
-            text="%d of %d items with an auction price (%d known, %d could be "
+            text="%s with an auction price (%d known, %d could be "
                  "learned)   ·   %d make a profit%s" % (
-                     len(self.market_rows), len(rows), known, len(rows) - known, len(good),
+                     part(len(self.market_rows), len(rows), "item"), known, len(rows) - known, len(good),
                      ", %d of them at a doubtful price (?), listed last" % doubtful if doubtful else "") +
             ("   ·   %d grey: no known way to learn the recipe" % lost if lost else ""))
         return len(chosen)
@@ -704,10 +704,10 @@ class MarketTab(MarketChart):
                  "Vendor charges": r["charges"], "Saving each": r["saving"],
                  "Listed": listed or 0, "Vendor": where.lower()})] = (r["item"], None)
         self.market_tab.footer.configure(
-            text="%d items listed at the last scan for less than a vendor charges: "
+            text="%s listed at the last scan for less than a vendor charges: "
                  "if you need one, buy it at the auction house   ·   vendor prices "
-                 "known for %d items (vendors visited with the Forever Alt Status "
-                 "addon)" % (len(self.market_rows), len(self.app.vendor_prices)))
+                 "known for %s (vendors visited with the Forever Alt Status "
+                 "addon)" % (plural(len(self.market_rows), "item"), plural(len(self.app.vendor_prices), "item")))
         return len(found)
 
     def _below_sell(self, needle):
@@ -725,10 +725,9 @@ class MarketTab(MarketChart):
                  "Gain each": r["gain"], "Listed": listed or 0},
                 tags=("cheap",))] = (r["item"], None)
         self.market_tab.footer.configure(
-            text="%d items listed at the last scan for less than a vendor pays for "
-                 "them   ·   what a vendor pays is known for %d items (those whose "
-                 "Wowhead tooltip has been fetched)" % (
-                     len(self.market_rows), len(self.sell_prices())))
+            text="%s listed at the last scan for less than a vendor pays   ·   what a vendor pays is "
+                 "known for %s (those whose Wowhead tooltip has been fetched)" % (
+                     plural(len(self.market_rows), "item"), plural(len(self.sell_prices()), "item")))
         return len(found)
 
     @staticmethod
@@ -768,10 +767,10 @@ class MarketTab(MarketChart):
         for item_id, h in held.items():
             total += self._holding_row(item_id, h)
         self.market_tab.footer.configure(
-            text=("%d stacks unpriced · " % unpriced if unpriced else "") +
-                 "%d items with an auction price   ·   %s at their usual "
+            text=("%s unpriced · " % plural(unpriced, "stack") if unpriced else "") +
+                 "%s with an auction price   ·   %s at their usual "
                  "prices (before the %s cut)%s" % (
-                     len(held), altdata.price_text(total if held else None), economics.CUT_LABEL,
+                     plural(len(held), "item"), altdata.price_text(total if held else None), economics.CUT_LABEL,
                      ("   ·   %d soulbound left out" % left_bound if left_bound else "")
                      + ("   ·   +N? = copies whose binding isn't recorded (Altoholic's "
                         "copy), not counted in the totals" if unverified else "")))
@@ -869,12 +868,11 @@ class MarketTab(MarketChart):
         for r in priced:
             self._above_row(r, needle)
         grey = sum(self._above_row(r, needle) for r in guesses)
-        text = ("%d %s a vendor sells usually %s at the auction house for at least "
-                "%d%% more and %s profit each   ·   vendor prices known for %d items "
+        text = ("%s a vendor sells usually %s at the auction house for at least "
+                "%d%% more and %s profit each   ·   vendor prices known for %s "
                 "(change the limits in View > Settings)" % (
-                    len(found), "item" if len(found) == 1 else "items",
-                    "sells" if len(found) == 1 else "sell",
-                    round(markup * 100), altdata.price_text(min_profit), len(self.app.vendor_prices)))
+                    plural(len(found), "item"), "sells" if len(found) == 1 else "sell",
+                    round(markup * 100), altdata.price_text(min_profit), plural(len(self.app.vendor_prices), "item")))
         if grey:
             text += "   ·   %d in grey: no vendor price seen yet" % grey
         if len(priced) < len(found):

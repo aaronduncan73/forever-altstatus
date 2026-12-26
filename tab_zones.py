@@ -460,10 +460,10 @@ class ZonesTab(ZoneMaps, MapRules):
             note = "%s is level %d: quests give no XP at the level cap. " % (
                 who, row["level"])
         else:
-            note = ("%s, level %d (%.0f%% through it): quests up to level %d in %d zones, "
+            note = ("%s, level %d (%.0f%% through it): quests up to level %d in %s, "
                     "%s XP in all. " % (who, row["level"], row["xp_pct"] or 0,
                                         row["level"] + above,
-                                        sum(1 for z in xp.values() if z["xp"]),
+                                        plural(sum(1 for z in xp.values() if z["xp"]), "zone"),
                                         format(total, ",")))
         if ups is None and who not in self.zone_state["tried"] and self.app.gear_tab.checks_itself():
             # Item details can be had: check upgrades straight away, once per
@@ -480,9 +480,9 @@ class ZonesTab(ZoneMaps, MapRules):
             note += up_note
         pace = self.zone_pace()
         if pace and pace["count"]:
-            note += (" Hours and XP/hr come from %d quests your characters have done "
+            note += (" Hours and XP/hr come from %s your characters have done "
                      "(%.1f minutes each on average)." % (
-                         pace["count"], pace["secs"] / pace["count"] / 60.0))
+                         plural(pace["count"], "quest"), pace["secs"] / pace["count"] / 60.0))
         self.zone_note.configure(text=self.mark_route(who, row) + note.rstrip() + " " + self.easy_words())
         rows = self.zone_tab.tree.get_children("")
         if rows and not self.pick_target(who):

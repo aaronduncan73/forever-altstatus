@@ -6,6 +6,11 @@ def plural(number, one, many=None):
     return f"{number:,} {one if number == 1 else many or one + 's'}"
 
 
+def part(some, every, one, many=None):
+    """'7 of 651 stacks', or '651 stacks' when none is left out."""
+    return ("" if some == every else f"{some:,} of ") + plural(every, one, many)
+
+
 def listed(names):
     """'Ada', 'Ada and Bram', 'Ada, Bram and Cora'."""
     return " and ".join(filter(None, [", ".join(names[:-1]), *names[-1:]]))

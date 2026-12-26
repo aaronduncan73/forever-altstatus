@@ -12,6 +12,7 @@ import strategies
 import theme
 import ownfiles
 from forever_altstatus.maps.request import FloorRequest, Frame
+from forever_altstatus.wording import plural
 from forever_ui.canvaskeys import CanvasKeys
 
 from pictures import Image, ImageTk
@@ -526,7 +527,7 @@ class FloorRender:
         editing = self.tab.routes.dj_edit.get()
         if not self.stops:
             return "Click the map to begin." if editing else "No drawn stops on this floor."
-        text = "Your route (%d stops)." % len(self.own)
+        text = "Your route (%s)." % plural(len(self.own or ()), "stop")
         if editing:
             text += "  Click to add a stop, right-click to take the last off."
         return text

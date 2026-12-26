@@ -1,4 +1,4 @@
-"""Dividers keep their share of the window, lists keep a few rows, and Alerts stays in view."""
+"""Dividers keep their share of the window, lists keep a few rows, Alerts stays in view, and nothing overlaps or is cut off."""
 from types import SimpleNamespace
 import tkinter as tk
 from tkinter import ttk
@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import tab_characters
+from tests import realistic
 import theme
 import widgets
 import windowlayout
@@ -58,7 +59,6 @@ class Dividers(unittest.TestCase):
         self.settle()
         self.assertAlmostEqual(pane.sashpos(0) / pane.winfo_height(), .8, delta=.01)
 
-    def test_distances_from_before_are_read_with_the_window_they_were_for(self):
     def tabs(self):
         """A page with a divider goes on the first."""
         tabs = ttk.Notebook(self.root)
@@ -97,6 +97,7 @@ class Dividers(unittest.TestCase):
                 self.assertEqual(pane.sashpos(0), 250)
                 tabs.destroy()
 
+    def test_distances_from_before_are_read_with_the_window_they_were_for(self):
         old = {"geometry": "1854x1200+0+0", "sashes": {"zones": [600], "market": [400]}}
         layout, pane, _tables = self.split(600, old)
         self.assertAlmostEqual(pane.sashpos(0) / pane.winfo_height(), .5, delta=.02)
@@ -109,6 +110,43 @@ class Dividers(unittest.TestCase):
     def test_damaged_settings_are_left_out(self):
         layout, _pane, _tables = self.split(600, {"shares": {"zones": ["x"], "market": 5, "bags": [7]}, "sashes": []})
         self.assertEqual(list(layout.shares), [])
+
+
+class Words(unittest.TestCase):
+    def test_a_low_chart_has_the_prices_it_has_room_for(self):
+        with realistic.window(self) as ui:
+            market = ui.market
+            item = next(item for item, record in market.table.items() if len(record.get("days") or ()) > 1)
+            for height, prices in ((300, 3), (75, 2), (56, 0), (40, 0)):
+                with self.subTest(height), patch.object(market.chart, "winfo_width", return_value=600), \
+                        patch.object(market.chart, "winfo_height", return_value=height):
+                    market.show_chart(item)
+                    labels = [i for i in market.chart.find_all() if market.chart.type(i) == "text" and market.chart.itemcget(i, "anchor") == "e"]
+                    self.assertEqual(len(labels), prices)
+                    tops = sorted(market.chart.bbox(i)[1] for i in labels)
+                    self.assertTrue(all(b - a > 12 for a, b in zip(tops, tops[1:])), tops)
+                    self.assertEqual(bool(market.chart.find_all()), height > 50)
+
+    def test_an_empty_chart_stays_empty_under_the_mouse(self):
+        with realistic.window(self) as ui:
+            market = ui.market
+            ui.app.commands.run("tab:Market")
+            ui.app.root.update()
+            for item, drawn in ((next(i for i, record in market.table.items() if record.get("days")), True), (0, False)):
+                market.show_chart(item)
+                market.chart.event_generate("<Motion>", x=100, y=40)
+                self.assertEqual(bool(market.chart.find_all()), drawn)
+
+    def test_a_long_heading_goes_on_below(self):
+        with realistic.window(self) as ui:
+            index = ui.dungeons.index
+            ui.app.commands.run("tab:Dungeons")
+            for size in ("900x560", "1500x900"):
+                ui.app.root.geometry(size)
+                for _ in range(4):
+                    ui.app.root.update()
+                self.assertEqual(int(str(index.dj_sub.cget("wraplength"))), index.dj_sub.winfo_width())
+                self.assertLessEqual(index.dj_sub.winfo_reqwidth(), index.dj_sub.winfo_width() + 4)
 
 
 class Columns(unittest.TestCase):

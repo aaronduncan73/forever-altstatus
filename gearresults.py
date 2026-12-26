@@ -298,8 +298,8 @@ class GearResults:
             if not z:
                 continue
             parts += [("\nQuest XP in ", "sub"), self.app.links.place(zone, zone, "sub", who), (": ", "sub")]
-            parts.append(("%s XP from %d quests, about %.1f levels\n"
-                          % (format(z["xp"], ","), len(z["quests"]), z["levels"]), ""))
+            parts.append(("%s XP from %s, about %.1f levels\n"
+                          % (format(z["xp"], ","), plural(len(z["quests"]), "quest"), z["levels"]), ""))
             rewards = {s.get("id") for r, s in p.get("hits", []) if s["kind"] == "quest"}
             top = sorted(z["quests"], key=lambda q: (-(q[0] in rewards),
                                                      -q[3]))[:max_quests]

@@ -139,7 +139,7 @@ class DungeonAdvice:
         zone = self.best_zone(who)
         if zone:
             parts += [("Questing instead: ", "dim"), self.app.links.place(zone["zone"], zone["zone"], "", who),
-                      (" has %d quests for them, worth %s.\n" % (len(zone["quests"]), about(zone["levels"])), "dim")]
+                      (" has %s for them, worth %s.\n" % (plural(len(zone["quests"]), "quest"), about(zone["levels"])), "dim")]
         return [*parts, (LIMITS, "dim")]
 
     def best_zone(self, who):

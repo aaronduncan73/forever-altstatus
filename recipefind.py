@@ -3,6 +3,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from findbox import FindBox
+from forever_altstatus.wording import part
 
 
 class RecipeFind:
@@ -30,7 +31,7 @@ class RecipeFind:
 
     def count(self, shown, recipes):
         self.box.found(len(shown), len(recipes))
-        return "%d recipes" % len(shown) if len(shown) == len(recipes) else "%d of %d recipes" % (len(shown), len(recipes))
+        return part(len(shown), len(recipes), "recipe")
 
     def theirs(self, who, prof):
         """The profession to show: this one if they have it, else their first with recipes, else their first."""

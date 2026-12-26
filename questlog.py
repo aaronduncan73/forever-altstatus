@@ -3,6 +3,7 @@ from collections import defaultdict
 
 import errlog
 from forever_altstatus.quests import danger, experience
+from forever_altstatus.wording import plural
 from questheadway import Progress
 
 HAND_IN, DO, LEAVE = range(3)
@@ -25,7 +26,7 @@ class QuestLog:
         if not log:
             return [("No quests in the log (or Questie and DataStore_Quests haven't seen it).\n", "dim")]
         if self.plan is None:
-            return [("%d quests in the log. The quest data to name them couldn't be read.\n" % len(log), "dim")]
+            return [("%s in the log. The quest data to say more couldn't be read.\n" % plural(len(log), "quest"), "dim")]
         self.wanted = self.upgrades()
         sorted_log = {HAND_IN: [], DO: [], LEAVE: []}
         for qid in log:

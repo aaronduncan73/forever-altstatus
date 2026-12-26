@@ -20,6 +20,8 @@ class Words(unittest.TestCase):
         self.assertEqual([wording.spell(89), wording.spell(108), wording.spell(1)], ["89 minutes", "1.8 hours", "1 minute"])
         self.assertEqual([wording.coin(n) for n in (0, 10, 125, 20500)], ["<1c", "10c", "1s 25c", "2g 5s"])
         self.assertEqual(wording.money(12282), "1g 22s 82c")
+        self.assertEqual([wording.part(7, 1651, "stack"), wording.part(0, 1, "stack"), wording.part(1, 1, "recipe")],
+                         ["7 of 1,651 stacks", "0 of 1 stack", "1 recipe"])
 
     def test_ranks_in_their_order(self):
         self.assertEqual(sorted(["Rank 10", "Rank 3", "Ape", "Rank 7"], key=legacyui.in_order), ["Ape", "Rank 3", "Rank 7", "Rank 10"])

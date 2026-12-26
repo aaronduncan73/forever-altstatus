@@ -754,7 +754,7 @@ class BagsTab:
             self.bag_state["fetched"].add(who)
             self.app.downloads.run_fetch(missing, True, False)
         if missing and ImageTk and not self.app.downloads.fetch_busy():
-            self.fetch_btn.configure(text="Fetch %d icons" % len(missing),
+            self.fetch_btn.configure(text="Fetch " + plural(len(missing), "icon"),
                                 command=lambda: self.app.downloads.run_fetch(missing, True, False))
             self.fetch_btn.pack(before=self.inv_body, anchor="e", padx=10, pady=(0, 4))
         else:

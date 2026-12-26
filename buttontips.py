@@ -114,6 +114,7 @@ TIPS = {
     "All classes": "Show the sets for every class.",
     # Professions, Bags, Items, Legacy
     "Show plan": "What to craft to raise this profession, with the materials and what they cost.",
+    "Fetch # icon": "Download the picture this item is missing, from Wowhead.",
     "Fetch # icons": "Download the pictures these items are missing, from Wowhead.",
     "Fetch icons": "Download the pictures these items are missing, from Wowhead.",
     "Auctionator help": "How to scan the auction house, so that prices show up here.",

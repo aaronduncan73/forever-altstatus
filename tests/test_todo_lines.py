@@ -79,6 +79,14 @@ class InTheWindow(unittest.TestCase):
         self.box.theirs(who)
         self.assertEqual((self.app.who.picked(), self.box.only.get(), {w for w, _ in self.listed()}), ("Cora", True, {"Cora"}))
 
+    def test_a_narrow_line_says_less_and_never_stops_halfway(self):
+        reasons = [Task(MAIL, "Cora", "Collect 1 mail item"), Task(BAGS, "Cora", "Make room")]
+        with patch.object(todo, "suggestion", return_value=("Cora", reasons)):
+            for width, said in ((900, "collect 1 mail item,  then make room"), (260, "collect 1 mail item"), (50, "collect 1 mail item")):
+                with self.subTest(width), patch.object(self.box.advice, "winfo_width", return_value=width):
+                    self.box.advise()
+                    self.assertEqual(self.box.advice.get("1.0", "end").strip(), "Log in on Cora next:  " + said)
+
     def test_the_line_for_all_opens_and_hides_for_all(self):
         iid = next(iid for iid, task in self.box.lines.items() if task.people)
         self.box.open(iid)
