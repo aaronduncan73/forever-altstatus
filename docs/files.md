@@ -136,6 +136,8 @@ A module missing from this page fails `tests/test_docs.py`.
 | `marketsalvage.py` | Market, **Sell or disenchant**. |
 | `recentpages.py` | The pages of the details panel you looked at last. |
 | `supplies.py` | Reagents, ammunition and tools: what is running out, and what a character has to keep. |
+| `itemuses.py` | Who has a use for an item, and why, for Make room and for an item's page. |
+| `worthkeeping.py` | **Worth keeping?** on an item's page. |
 | `pricewatch.py` | Prices to watch, set on an item's page. |
 | `flightgaps.py` | Flight points a character hasn't learned yet. |
 | `biggerbags.py` | Bags & Mail, **Bigger bags**: what each character could carry instead. |

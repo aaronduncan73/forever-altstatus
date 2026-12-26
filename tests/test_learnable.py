@@ -47,6 +47,19 @@ class Rules(unittest.TestCase):
                          ["Enchant Boots"])
 
 
+class NextRank(unittest.TestCase):
+    def test_what_each_material_will_be_for(self):
+        catalogue = {10: facts(1, 40, reagents=[(90, 2)], levels=(40, 50, 60, 70)), 11: facts(2, 130, reagents=[(90, 1), (91, 1)], levels=(130, 140, 150, 160)),
+                     12: facts(3, 131, reagents=[(92, 1)], levels=(131, 140, 150, 160)),            # a rank after that
+                     13: facts(6, 20, reagents=[(93, 1)], levels=(20, 30, 40, 50)),                 # gives no more skill
+                     14: facts(4, 60, prof="Alchemy", reagents=[(94, 1)], levels=(60, 70, 80, 90)),
+                     1_000_014: facts(4, 60, prof="First Aid", reagents=[(95, 1)], levels=(60, 70, 80, 90))}
+        books = learnable.books(catalogue)
+        self.assertEqual({prof: sorted(book) for prof, book in books.items()}, {"Tailoring": [10, 11, 12, 13], "First Aid": [1_000_014]})
+        self.assertEqual(learnable.coming("Tailoring", 55, (), books["Tailoring"]), {90: [(40, 1), (130, 2)], 91: [(130, 2)]})
+        self.assertEqual(learnable.coming("Tailoring", 55, [{"item": 2, "spell": 11}], books["Tailoring"]), {90: [(40, 1)]})
+
+
 class List(unittest.TestCase):
     def test_from_the_switch_to_directions(self):
         with realistic.window(self) as ui:

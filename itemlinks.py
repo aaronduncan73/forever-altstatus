@@ -50,8 +50,8 @@ class ItemLinks:
         """The character's bags, bank or mail, with the item framed."""
         self.go(partial(self.window.bags.find_item, who, item_id, place))
 
-    def market(self, item_id):
-        self.go(partial(self.window.market.reveal, item_id))
+    def market(self, item_id, view=None):
+        self.go(partial(self.window.market.reveal, item_id, view))
 
     def held(self, item_id):
         """[(character, {place: count})], for the characters shown."""

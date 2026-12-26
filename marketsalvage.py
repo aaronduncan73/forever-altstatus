@@ -30,6 +30,13 @@ class Salvage:
                 if found:
                     yield who, slot, found
 
+    def beats(self, who, slot, family, sale):
+        """What disenchanting this piece brings on average, and who would do it, when that is more than `sale`. Or None."""
+        hands = [w for w in (who, *family) if "Enchanting" in (self.app.prof_rows.get(w) or {})]
+        found = disenchant.outcomes(slot, who not in hands) if hands else ()
+        result = salvage.expected(found, self.price({o[0] for o in found})) if found else None
+        return (result.worth, hands[0]) if result and result.worth > sale else None
+
     def price(self, names):
         ids = {name: item for item, name in self.app.item_names.items() if name in names}
 

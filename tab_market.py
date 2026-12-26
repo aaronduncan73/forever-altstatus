@@ -457,9 +457,12 @@ class MarketTab(MarketChart):
         side = "H" if horde and sum(horde) * 2 > len(horde) else "A"
         return itemsources.Sources(db, zones, side).find(item_id)
 
-    def reveal(self, item_id):
-        """Select the item's row, leaving the view and filters alone. Its chart shows either way."""
+    def reveal(self, item_id, view=None):
+        """Select the item's row in this view, or in the one on show. The filters stay. Its chart shows either way."""
         self.notebook.select(self.market_frame)
+        if view:
+            self.market_view.set(view)
+            self.fill_market()
         iid = next((i for i, (item, _craft) in self.market_rows.items() if item == item_id), None)
         if iid:
             self.market_tab.tree.selection_set(iid)

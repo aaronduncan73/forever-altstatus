@@ -1,4 +1,5 @@
 """The Items tab: everything everyone holds."""
+import itemuses
 import panelpages
 import weblinks
 import altdata
@@ -10,7 +11,6 @@ from collections import defaultdict
 from forever_altstatus.spread import freed
 from tkinter import ttk
 from findbox import FindBox
-import roomui
 from theme import QUALITY
 import widgets
 
@@ -233,7 +233,7 @@ class ItemsTab:
 
     def stack_of(self, item):
         """How many fit in one slot, from its saved tooltip."""
-        return roomui.number((self.app.gear_tab.art["cache"].get(str(item)) or {}).get("lines") or (), "Max Stack")
+        return itemuses.number((self.app.gear_tab.art["cache"].get(str(item)) or {}).get("lines") or (), "Max Stack")
 
     def show_totals(self, picked, counted):
         """The line below the list."""

@@ -147,7 +147,7 @@ TOPICS = {
             ("Show one character's things", "show", "items.whose_box", "Or leave it on Everyone."),
             ("See what is kept in several places", "show", "items.spread_box", "Tick Spread out for the slots one place would free."),
             ("Look at an item", "show", "items.items_tab.tree",
-             "Click a row for its details, and to watch for a price. Right-click to see it in the Market or in their bags."),
+             "Click a row for its details, and whether it is worth keeping. Right-click to see it in the Market or in their bags."),
             ("See what would sell", "view", "Selling", "Opens the Market tab.")))},
     "Market": {
         "Crafting profit": Topic(

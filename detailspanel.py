@@ -32,6 +32,7 @@ from questdetails import QuestDetails
 from recentpages import RecentPages
 from trainerdetails import TrainerDetails
 from widgets import is_open
+from worthkeeping import WorthKeeping
 
 
 class DetailsPanel(QuestDetails, TrainerDetails):
@@ -94,6 +95,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         self.returning = None                     # the page Back leads to, until it is at the place it was left
         self.came_from = None                     # the control that had the keyboard before it came here
         self.recent = RecentPages(self)
+        self.worth = WorthKeeping(self.app)
 
         # Tk discards embedded windows on Text.delete, but Python still owns
         # their bindings and PhotoImages. Release those before changing pages.
@@ -667,7 +669,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                 parts += [(", " if n else "", ""), (words, "", ("call", partial(links.bags, who, item_id, where)))
                           if who in self.app.who.visible() else (words, "")]
             parts.append(("\n", ""))
-        parts += links.price(item_id) + links.makers(item_id)
+        parts += self.worth.parts(item_id) + links.price(item_id) + links.makers(item_id)
         sources = links.sources(item_id)
         if sources:
             parts.append((f"\nHow to get it ({questiedb.source(self.app.reference.quest_db()[0])})\n", "sub"))

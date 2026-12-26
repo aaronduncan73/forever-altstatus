@@ -49,6 +49,7 @@ class HeldGear:
         self.search = Slot()
         self.made_from, self.itemdb = None, None
         self.found, self.shared = {}, {}        # every upgrade held for each, and the same with nothing given twice
+        self.waiting = []                       # who wants to know when it has been worked out
         app.callbacks.on_close(self.search.clear)
 
     # ---- What there is ----------------------------------------------------------------
@@ -69,7 +70,7 @@ class HeldGear:
 
     # ---- Working it out ---------------------------------------------------------------
     def look(self, done):
-        """Work it out again if anything changed since. `done()` follows only when there is something new."""
+        """Work it out again if anything changed since. `done()` follows when that has been done, not when there is nothing new."""
         cache = self.app.gear_tab.art["cache"] or {}
         copies = self.copies()
         # Without what a character wears there is nothing to compare with.
@@ -77,8 +78,11 @@ class HeldGear:
         skills = {w: self.app.skills.get(w) for w in people}
         inputs = gearplan.SCORING_REVISION, len(cache), self.app.reference.stamp, people, skills
         if inputs == self.made_from:
+            if self.looking():
+                self.waiting.append(done)
             return
         self.made_from = inputs
+        self.waiting.append(done)
         weights = gearplan.scoring_snapshot()[1]
         tips = {i: (cache.get(str(i)) or {}).get("lines") for p in people.values()
                 for i in (*p.worn.values(), *(c.item for c in p.copies))}
@@ -88,7 +92,10 @@ class HeldGear:
         source = self.app.reference.plan
         scorer = gearplan.Planner.scorer(weights, worker_view(source).db if source else None)
         background.start(self.app.callbacks, partial(self.score, scorer, people, tips),
-                         partial(self.finish, request, done), lambda _err: self.search.finish(request))
+                         partial(self.finish, request), lambda _err: self.search.finish(request) and self.waiting.clear())
+
+    def looking(self):
+        return self.search.owner is not None
 
     def score(self, scorer, people, tips):
         """On a thread of its own. -> {character: upgrades}"""
@@ -112,13 +119,15 @@ class HeldGear:
             links=person.links, prefs=person.prefs)
         return [r for r in rows if r["item"] in found]
 
-    def finish(self, request, done, found):
+    def finish(self, request, found):
         if not self.search.finish(request):
             return
         self.found = {who: [r for r in rows if "not trained" not in self.app.gear_tab.skill_note(who, r["info"])]
                       for who, rows in found.items() if who in self.app.by_name}
         self.shared = held.shared_out(self.found)
-        done()
+        waiting, self.waiting = self.waiting, []
+        for done in dict.fromkeys(waiting):
+            done()
 
     # ---- In words ---------------------------------------------------------------------
     @staticmethod

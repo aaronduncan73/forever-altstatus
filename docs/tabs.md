@@ -231,7 +231,8 @@ that is one of your characters. One that had been returned already is gone.
 more; what to **send** to a character whose quest or profession uses it, or who has a pile already; what to **put in
 the bank** while there is space; and what to **keep**, such as quest items, tools, what their spells use up,
 ammunition for their weapon and materials kept for a plan. Each line gives its reason. It is advice only, and says so
-when it doesn't know enough about an item.
+when it doesn't know enough about an item. What a character could only use after some more training is still offered for sale,
+with who that is.
 
 Free slots are those that anything fits in. Slots in a quiver, ammo pouch, soul bag, herb bag or the like are counted
 apart.
@@ -250,6 +251,12 @@ for one row per item with totals across characters, choose a name under **Whose*
 under 3).
 
 **Spread out** lists only what is kept in several places, with the bag and bank slots that one place for it would free.
+
+**Worth keeping?** on an item's page answers for everyone at once, by the rules of **Make room**: which quest or recipe
+needs it, who would wear it and how much they gain, or what it sells for when no use was found. **For later** means that a
+character could use it by the end of their next profession rank, with the skill that the recipe needs. **Up to you** means
+that nobody can say, such as for a quest item that no quest in the log asks for. When a character could disenchant it for
+more than it sells for, the page says that too.
 
 An item's page can watch its price. Say what you would buy it for, or sell it for, and the to-do list tells you when it was
 listed at that price in a scan of the last week. A price to sell at only counts while the character has some.

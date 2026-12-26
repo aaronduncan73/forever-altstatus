@@ -1,4 +1,5 @@
 """Gear somebody already holds, and what counts as gear at all."""
+from functools import partial
 import time
 import unittest
 from unittest.mock import patch
@@ -12,6 +13,7 @@ import gearplan
 import inventoryfacts
 import itemstats
 from tests import realistic
+from tests.window_fixture import until
 
 
 def row(item, slot, gain, best=True, kind=None):
@@ -75,6 +77,18 @@ class InTheWindow(unittest.TestCase):
             fresh["skills"]["Ada"] = {}
             ui.apply(fresh)
             self.assertIsNotNone(gear.search.owner)
+
+    def test_everyone_who_asks_meanwhile_hears_of_it(self):
+        with realistic.window(self) as ui:
+            gear, told = ui.app.held, []
+            until(ui, lambda: gear.made_from and not gear.looking())
+            gear.look(lambda: told.append("nothing new"))
+            ui.app.skills["Ada"] = {}
+            for name in ("the list", "a page"):
+                gear.look(partial(told.append, name))
+            self.assertTrue(gear.looking())
+            until(ui, lambda: not gear.looking())
+            self.assertEqual((told, gear.waiting), (["the list", "a page"], []))
 
     def test_found_listed_and_explained(self):
         with realistic.window(self) as ui, patch.object(ui.app.saving, "persist_settings"):

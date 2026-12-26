@@ -10,6 +10,8 @@ TRAINER, UNKNOWN = "trainer", "unknown"
 # With the skill to learn it missing, the catalogue says 1. A true beginner's recipe turns yellow long before this.
 BEGINNER = 100
 FOREVER = 1_000_000                       # spells from here on are new in Forever
+RANK = 75                                 # skill points from one rank to the next
+GREY = 3                                  # gives no more skill
 
 
 @dataclass(frozen=True)
@@ -48,12 +50,38 @@ def offered(name, taught):
     return taught.get(key) or taught.get("smelt " + key.removesuffix(" bar")) or {}
 
 
+def unknown(profession, skill, known, catalogue):
+    """(spell, facts) of the recipes that take at most this skill to learn and aren't among the `known` ones."""
+    items, spells = {r.get("item") for r in known} - {None}, {r.get("spell") for r in known} - {None} | moved(catalogue)
+    for spell, facts in catalogue.items():
+        if (facts["profession"] == profession and facts["skill"] <= skill and spell not in spells and facts["item"] not in items
+                and not beginner_by_mistake(facts)):
+            yield spell, facts
+
+
+def books(catalogue):
+    """{profession: its part of the catalogue}, without the recipes that another profession has in Forever."""
+    gone, out = moved(catalogue), {}
+    for spell, facts in catalogue.items():
+        if spell not in gone:
+            out.setdefault(facts["profession"], {})[spell] = facts
+    return out
+
+
+def coming(profession, skill, known, book):
+    """What they could learn by the end of the next rank and still gives skill: {material: [(skill needed, what it makes)]}."""
+    found = {}
+    for _spell, facts in unknown(profession, skill + RANK, known, book):
+        if colour_at(facts["levels"], skill) != GREY:
+            for material, _count in facts["reagents"]:
+                found.setdefault(material, set()).add((facts["skill"], facts["item"]))
+    return {material: sorted(makes) for material, makes in found.items()}
+
+
 def lessons(profession, person, known, catalogue, taught, item_name):
     """`person`: (skill, level). `known`: their recipes. `catalogue`: spell -> facts. `taught`: name -> what SkillUp's
     list of trainers says, which has the enchants too."""
     skill, level = person
-    spells, items = {r.get("spell") for r in known} - {None}, {r.get("item") for r in known} - {None}
-    gone = moved(catalogue)
     names = {plain(r["name"]).casefold() for r in known if r.get("name")}
     found = {}
 
@@ -63,10 +91,7 @@ def lessons(profession, person, known, catalogue, taught, item_name):
         if not names & {key, lesson.craft.casefold()} and (key not in found or found[key].source != TRAINER):
             found[key] = lesson
 
-    for spell, facts in catalogue.items():
-        if (facts["profession"] != profession or facts["skill"] > skill or spell in spells | gone or facts["item"] in items
-                or beginner_by_mistake(facts)):
-            continue
+    for _spell, facts in unknown(profession, skill, known, catalogue):
         name = plain(facts["recipe_name"]) or item_name(facts["item"])
         offer = offered(name, taught)
         fee = offer.get("fee") if facts["fee"] is None else facts["fee"]

@@ -2,7 +2,7 @@
 import unittest
 
 import alerts
-from forever_altstatus import bagsize, makeroom, stocks, todo
+from forever_altstatus import bagsize, locks, makeroom, stocks, todo
 from forever_altstatus.makeroom import BANK, DESTROY, KEEP, SELL, SEND, STACK, Around, Item, Room, Use
 from roomui import TITLES
 from tests import realistic
@@ -21,7 +21,7 @@ class Advice(unittest.TestCase):
         self.assertEqual(about(cloth).action, KEEP)                         # no price, and no bank seen
         self.assertEqual(about(cloth, bank={}, bank_free=1).action, BANK)
         junk = Item(2, "Broken Tooth", 3, 1, quality=0)
-        self.assertEqual(about(junk, asks={2: 900}).why, "junk, to any vendor")
+        self.assertEqual(about(junk, asks={2: 900}).why, "to any vendor: junk")
 
     def test_what_is_needed_stays(self):
         prices = {"asks": {1: 9999}, "vendor": {1: 9999}}
@@ -145,6 +145,17 @@ class InTheWindow(unittest.TestCase):
             self.assertRegex(text, r"2 of \d+ bag slots free, and 5 in the Small Ammo Pouch\.")
             low = [a for a in alerts.found(cora, (app.by_name[cora], [], app.bags[cora], {}), app.routes) if a.kind == todo.BAGS]
             self.assertEqual([a.amount for a in low], [2])
+
+    def test_to_whoever_can_learn_or_open_it(self):
+        with realistic.window(self) as ui:
+            app, room, box = ui.app, ui.bags.room, 4632
+            app.gear_tab.art["cache"][str(box)] = {"lines": ["Ornate Bronze Lockbox", "Item Level 20", "Locked", "Requires Lockpicking (1)"]}
+            app.bags["Ada"]["bag_slots"][1][4] = {"id": box, "name": "Ornate Bronze Lockbox", "count": 1, "quality": 1, "bound": False, "link": None}
+            app.prof_rows["Ada"].pop("Tailoring")
+            app.by_name["Cora"]["known_spells"] = {locks.PICK_LOCK}
+            lines = {line.item.id: line for line in room.lines("Ada")}
+            self.assertEqual((lines[box].action, lines[box].why), (SEND, "to Cora, to pick its lock"))
+            self.assertEqual((lines[900008].action, lines[900008].why), (SEND, "to Bram, a recipe for their Tailoring"))
 
     def test_the_page_accounts_for_every_item(self):
         with realistic.window(self) as ui:

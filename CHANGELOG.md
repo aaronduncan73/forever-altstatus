@@ -26,6 +26,8 @@ Right answers:
 - **Make room** keeps what a character's own spells use up, such as Runes of Teleportation and Light Feathers, and
   ammunition for the weapon they carry. It told a hunter to sell all of their shot. Your other characters are told to send
   theirs to whoever uses it.
+- **Make room** sends a locked box to the rogue who can open it, and a recipe to whoever can still learn it. It sold both.
+  It names who could use a material after some more training, and keeps gear whose effect can't be scored.
 - Free slots in an ammo pouch, soul bag or herb bag are counted apart, so full bags are noticed in time.
 - Every page now says the same about a mailbox: what is in it at the newest reading. Characters and Errands could count
   dozens of letters that had been collected long before.
@@ -74,6 +76,8 @@ Nothing gets lost:
 
 Easier every day:
 
+- **Worth keeping?** on an item's page answers for all your characters at once: which quest or recipe needs it, who would
+  wear it and how much they gain, or what it sells for when no use was found.
 - Every **Find** box says how much of the list is left, such as "23 of 651", and has a **×** that clears it. Escape clears
   it too. It used to close the details panel and leave the words where they were.
 - A right-click on a character picks them, as a click does, so what you open from that menu is theirs on every tab.

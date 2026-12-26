@@ -18,6 +18,12 @@ def tables():
         return {}
 
 
+@lru_cache(maxsize=1)
+def materials():
+    """The names of everything that disenchanting gives, which only Enchanting uses."""
+    return frozenset(outcome[0] for group in tables().get("groups", {}).values() for outcome in group)
+
+
 def enabled(settings):
     return settings.get(SETTING) is True
 
