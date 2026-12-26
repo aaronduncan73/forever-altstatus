@@ -58,6 +58,19 @@ The repository doesn't include the .exe files: like most projects, it keeps only
 source, and each [release](https://github.com/aaronduncan73/forever-altstatus/releases)
 builds them.
 
+## A folder of loose scripts
+
+A copy of the scripts that was put together by hand should become a clone, because the program's files will move into
+folders. This does it, also over SSH:
+
+```powershell
+.\tools\Convert-FlatCopy.ps1 -Folder 'D:\Tools\altstatus' -PlanOnly   # only shows what would happen
+.\tools\Convert-FlatCopy.ps1 -Folder 'D:\Tools\altstatus'
+```
+
+Your settings, notes, caches and scripts of your own go along. The old folder stays beside the new one, complete. On a
+folder that is a clone already, the same command fetches the latest version.
+
 ## Changing the code
 
 [Working on Forever Alt Status](../CONTRIBUTING.md) starts from an empty folder, on Windows, a Mac or Linux. It leads
