@@ -46,6 +46,13 @@ def owner(continent, north, west):
     return map_id(value) if value else None
 
 
+def zone_of(spot):
+    """The map ID of the city or zone at a world spot, by the name the game gives it. None off every map. The cities go
+    first: their streets lie across the outlines of the zones around them."""
+    inside = travel.zone_at(*spot)
+    return inside if inside in outdoor.CITIES else owner(*spot) or inside
+
+
 def _shares(bounds, size):
     """Yield (map ID, how strongly it holds each pixel) for the zones in view."""
     from PIL import Image, ImageFilter

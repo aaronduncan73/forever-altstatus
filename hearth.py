@@ -2,9 +2,9 @@
 from forever_altstatus.quests import eligibility
 from forever_altstatus.quests.groups import hubs
 import outdoor
-import services
 import travel
 from forever_altstatus.quests import experience
+import whoserves
 
 
 def richest(zx, row, done, log, finished):
@@ -42,7 +42,7 @@ def comparison(current, best):
     return f"Move it: saves about {round(delta / 60)} min per trip"
 
 
-def recommend(hub, journey, fallback):
+def recommend(hub, journey, plan):
     if not hub or not journey:
         return None
     om, row, side = journey.om, journey.character, journey.side
@@ -51,21 +51,15 @@ def recommend(hub, journey, fallback):
     goal = travel.to_world(outdoor.zone_id(hub["zone"]), hub["x"]/100, hub["y"]/100)
     if not goal:
         return None
-    rows = services.candidates(om.travel, side, row["class"], row["level"])
-    inns = [(name, spot) for name, _, spot, kinds in rows if "Innkeeper" in kinds]
-    if not inns and fallback:
-        inns = [(name, spot) for name, _, spot, kinds in services.questie(fallback, side, row["class"])
-                if "Innkeeper" in kinds]
     times = []
     # Direction matters: a flight may depart from an unknown node but
     # cannot land at one. Do not reverse a single search from the hub.
-    for name, spot in inns:
-        mid = travel.zone_at(*spot)
-        if not mid:
+    for keeper in whoserves.everyone(om.travel, side, row["class"], row["level"], plan):
+        if "Innkeeper" not in keeper.kinds or not keeper.zone:
             continue
-        route = travel.plan(om, spot, goal, side, row["level"], known=journey.known, character=dict(row, flier=journey.character.get("flier")))
+        route = travel.plan(om, keeper.spot, goal, side, row["level"], known=journey.known, character=dict(row, flier=journey.character.get("flier")))
         if route:
-            times.append((route["seconds"], name, spot, mid))
+            times.append((route["seconds"], keeper.name, keeper.spot, keeper.zone))
     if not times:
         return None
     best, name, spot, mid = min(times)
@@ -77,15 +71,7 @@ def recommend(hub, journey, fallback):
         if nearby and min(nearby)[0] <= 500:
             current = min(nearby)[1]
     x, y = travel.to_zone(mid, *spot)
-    # Overlapping map rectangles can put a town in the wrong zone.
-    town = om.place_name(spot)
-    for sub, candidate, point in om.subzones:
-        if sub == town and point[0] == spot[0] and candidate in outdoor.ZONES and travel.yards(point, spot) <= 450:
-            u, v = travel.to_zone(candidate, *spot)
-            if 0 <= u <= 1 and 0 <= v <= 1:
-                mid, x, y = candidate, u, v
-                break
-    zone = outdoor.ZONES[mid][0]
+    town, zone = om.place_name(spot), outdoor.ZONES[mid][0]
     if town and town != zone:
         name += " · " + town
     area = "{zone} {x:.0f},{y:.0f}".format(**hub)

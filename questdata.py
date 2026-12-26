@@ -14,7 +14,6 @@ MAPPED = {"level": 5, "req": 4, "races": 6, "classes": 7, "zone": 17, "next": 22
 LISTS = {"all": 12, "any": 13, "not": 16}
 ENDS = {"start": 2, "end": 3}
 TOP = 60
-CITIES = range(1453, 1459)
 DOORS = {"Uldaman": 1418, "Ruins of Lordaeron": 1420}       # on a border, and above the city
 KINDS = ("npc", "object", "item")
 GOALS = ("kill", "object", "item", "rep", "credit")
@@ -105,8 +104,7 @@ class BundledDB(QuestieDB):
         areas = {name: area for area, name in self.zone_names().items()}
         doors = {}
         for name, spot, *_ in travel.OpenMap(None).instances:
-            inside = travel.zone_at(*spot)
-            mid = DOORS.get(name) or (inside if inside in CITIES else zoneborders.owner(*spot) or inside)
+            mid = DOORS.get(name) or zoneborders.zone_of(spot)
             if mid in outdoor.ZONES and outdoor.ZONES[mid][0] in areas:
                 x, y = travel.to_zone(mid, *spot)
                 doors.setdefault(name, []).append((areas[outdoor.ZONES[mid][0]], x * 100, y * 100))

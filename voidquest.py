@@ -71,24 +71,10 @@ def training(row, catalogue=None):
     return whatstraining.groups(catalogue or {}, row, SPELLS.get(cls, ()), race, side, eligible)
 
 
-def candidates(cls, side):
+def trainers(cls, side):
+    """[[name, map, x, y, factions]] of the class's trainers who are friendly to this side (1 or 2)."""
     return [t for t in TRAINERS.get(cls.upper(), ())
             if t[4] == "AH" or (side, t[4]) in ((1, "A"), (2, "H"))]
-
-
-def quickest(om, trainers, start, label, side, level, known):
-    """Rank reachable trainers by the same journey model as What next."""
-    import travel
-    if not om or not start:
-        return None
-    best = None
-    for trainer in trainers:
-        _, mid, x, y, _ = trainer
-        goal = travel.to_world(mid, x, y)
-        journey = travel.plan(om, start, goal, side, level, None, label, known=known)
-        if journey and (not best or journey["seconds"] < best[1]["seconds"]):
-            best = trainer, journey
-    return best
 
 
 def rule_table(source):

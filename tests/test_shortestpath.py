@@ -8,6 +8,7 @@ import services
 import shortestpath as sp
 import stopjourneys
 import travel
+import whoserves
 
 
 class Snapshot(unittest.TestCase):
@@ -157,22 +158,22 @@ class Services(unittest.TestCase):
         for city, side, cls, expected in [
                 ("Stormwind City", 1, "Mage", ["Innkeeper Allison", "Olivia Burnside", "Jennea Cannon"]),
                 ("Orgrimmar", 2, "Warrior", ["Innkeeper Gryshka", "Soran", "Grezz Ragefist"])]:
-            found = services.nearest(om, om.find(city), side, {"class": cls, "level": 40})
+            found = services.Access(om, om.find(city), side, {"class": cls, "level": 40}).nearest()
             self.assertEqual([found[k]["name"] for k in ("Innkeeper", "Banker", cls)], expected)
-            for kind in (*services.COMMON, cls, "Alchemy"):
+            for kind in (*whoserves.COMMON, cls, "Alchemy"):
                 self.assertEqual(found[kind]["zone"], city)
                 self.assertGreater(found[kind]["journey"]["seconds"], 0)
             self.assertNotIn(("Cooking", "Artisan"), found)
-        self.assertFalse(services.nearest(om, None, 1, {}))
+        self.assertFalse(services.Access(om, None, 1, {}).nearest())
 
     def test_teleport_changes_quickest_trainer(self):
         om = travel.OpenMap(None)
         row = {"class": "Mage", "known_spells": {3561}, "level": 45, "bags": {17031: 1}}
         start = om.find("Ironforge")
-        near = services.nearest(om, start, 1, row)
+        near = services.Access(om, start, 1, row).nearest()
         self.assertEqual(near["Mage"]["zone"], "Stormwind City")
         self.assertEqual(near["Mage"]["journey"]["legs"][0]["kind"], "teleport")
-        self.assertEqual(services.nearest(om, start, 1, dict(row, bags={}))["Mage"]["zone"], "Ironforge")
+        self.assertEqual(services.Access(om, start, 1, dict(row, bags={})).nearest()["Mage"]["zone"], "Ironforge")
 
     def test_faction_before_distance_and_questie_fallback(self):
         from types import SimpleNamespace
@@ -182,6 +183,6 @@ class Services(unittest.TestCase):
                              npc=lambda n: {1: "Bank", 13: "H" if n == 1 else "A", 15: 256},
                              npc_places=lambda n, most: [(1, 50 if n == 1 else 55, 50)])
         plan = SimpleNamespace(db=db, zones={1: "Stormwind City"})
-        found = services.nearest(om, om.find("Stormwind City"), 1, {}, fallback=plan)
+        found = services.Access(om, om.find("Stormwind City"), 1, {}, plan=plan).nearest()
         self.assertEqual(found["Banker"]["source"], "Questie")
         self.assertAlmostEqual(found["Banker"]["x"], 0.55)

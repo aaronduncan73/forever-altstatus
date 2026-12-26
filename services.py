@@ -1,14 +1,12 @@
 """Nearest reachable service stops, using one search for all categories."""
-from forever_altstatus.professions.addons import SKILLUP_PROFESSIONS
-import charread
+from functools import cached_property
+
 import outdoor
 import questiedb
-from forever_altstatus.professions import trainers
+from forever_altstatus.professions import trainers, training
 import travel
-from forever_altstatus.professions import training
-
-PROFESSIONS = {**SKILLUP_PROFESSIONS, 182: "Herbalism", 393: "Skinning", 356: "Fishing"}
-COMMON = ("Innkeeper", "Banker", "Auctioneer", "Flight master", "Food", "Drink")
+import whoserves
+import zoneborders
 
 
 def place_words(place):
@@ -18,121 +16,26 @@ def place_words(place):
     return "%s, %s%s" % (place["name"], place["zone"], away)
 
 
-def roles(flags, title, name):
-    # Several mount merchants also carry the innkeeper flag in classic-db.
-    if flags & 128 and "Innkeeper" in (title + name):
-        yield "Innkeeper"
-    if flags & 256:
-        yield "Banker"
-    if flags & 4096:
-        yield "Auctioneer"
-    if flags & 8:
-        yield "Flight master"
-
-
-def candidates(data, side, cls, level):
-    trainers = {n: (charread.CLASSES.get(c), cap) for n, c, cap in data.get("trainers", ())}
-    professions = dict(data.get("professions", ()))
-    food, drink = set(data.get("food", ())), set(data.get("drink", ()))
-    for npc, name, title, faction, spot, flags, stock in data.get("services", ()):
-        if faction & side != side:
-            continue
-        kinds = list(roles(flags, title, name))
-        if food.intersection(stock):
-            kinds.append("Food")
-        if drink.intersection(stock):
-            kinds.append("Drink")
-        trained, cap = trainers.get(npc, (None, 0))
-        if cls and trained == cls and (not cap or cap >= level):
-            kinds.append(cls)
-        if professions.get(npc) in PROFESSIONS:
-            kinds.append(PROFESSIONS[professions[npc]])
-        if kinds:
-            yield name, title, tuple(spot), kinds
-
-
-def questie(plan, side, cls):
-    """Conservative fallback where only Questie NPC flags and titles are available."""
-    db = plan.db
-    faction = "H" if side == 2 else "A"
-    for key in db.npc_meta:
-        if not key.startswith("Npc-") or not key.endswith("-S"):
-            continue
-        npc = int(key[4:-2])
-        row = db.npc(npc)
-        if faction not in (row.get(13) or ""):
-            continue
-        name, title, flags = row.get(1) or "", row.get(14) or "", row.get(15) or 0
-        kinds = list(roles(flags, title, name))
-        if flags & 4:
-            kinds.extend(k for k in ("Food", "Drink") if k in title)
-        if flags & 16:
-            if cls and cls + " Trainer" in title:
-                kinds.append(cls)
-            kinds.extend(p for p, words in trainers.TRAINER_WORDS.items() if any(w in title for w in words))
-        if kinds:
-            for zone, x, y in db.npc_places(npc, most=3):
-                if None not in (x, y):
-                    mid = outdoor.zone_id(plan.zones.get(zone, ""))
-                    spot = travel.to_world(mid, x / 100, y / 100)
-                    if spot:
-                        yield name, title, spot, kinds
-
-
-def nearest(om, start, side, character, known=None, fallback=None):
-    """Same network and final walking estimate as What next. Only expand winning routes."""
-    if not om or not start or side not in (1, 2):
-        return {}
-    cls, level = character.get("class"), character.get("level") or 1
-    params = dict(side=side, level=level, character=character, known=known)
-    reach = {}
-    travel.plan(om, start, start, reach=reach, **params)
-    speed = travel.ground_speed(om, character, level)
-    best = {}
-
-    def consider(rows, source):
-        for name, title, spot, kinds in rows:
-            mid = travel.zone_at(*spot)
-            if not mid or spot[0] not in reach:
-                continue
-            cost = min(t + travel.yards(p, spot) * travel.DETOUR / speed for p, t in reach[spot[0]])
-            ranks = []
-            for skill in kinds:
-                if skill not in trainers.TRAINER_WORDS:
-                    continue
-                for rank in trainers.RANK_STEP:
-                    key = skill, rank
-                    if trainers.teaches_rank(title, name, rank) and key not in training.RANK_BOOKS and key not in training.RANK_QUESTS:
-                        ranks.append(key)
-            for kind in kinds + ranks:
-                if kind not in best or cost < best[kind][0]:
-                    best[kind] = cost, name, title, mid, spot, source
-
-    consider(candidates(om.travel, side, cls, level), "Shortest Path Forever + classic-db")
-    if not best and fallback:
-        consider(questie(fallback, side, cls), questiedb.source(fallback.db))
-    found, trips = {}, {}
-    for kind, (_, name, title, mid, spot, source) in best.items():
-        if spot not in trips:
-            trips[spot] = travel.plan(om, start, spot, **params)
-        if trips[spot]:
-            x, y = travel.to_zone(mid, *spot)
-            found[kind] = dict(name=name, title=title, zone=outdoor.ZONES[mid][0], mid=mid,
-                               x=x, y=y, journey=trips[spot], source=source)
-    return found
-
-
 def unlisted(db, profession, roster):
-    """{npc: (name, title, None)} of Dalaran's trainers, whom Shortest Path doesn't list."""
+    """{npc: (name, title, None)} of the trainers whom Shortest Path doesn't list: Dalaran's, and those of the zones and
+    camps that Forever added."""
     return {npc: (row[1], row[14], None) for npc, row in training.skill_trainers(db)
-            if npc not in roster and row.get(1) in trainers.DALARAN and trainers.teaches(profession, row[14])}
+            if npc not in roster and row.get(1) and trainers.teaches(profession, row[14])}
+
+
+def ranks(title, name, professions):
+    """[(profession, rank)] this trainer teaches, without the ranks that come from a book or a quest."""
+    return [(skill, rank) for skill in professions if skill in trainers.TRAINER_WORDS for rank in trainers.RANK_STEP
+            if trainers.teaches_rank(title, name, rank)
+            and (skill, rank) not in training.RANK_BOOKS and (skill, rank) not in training.RANK_QUESTS]
 
 
 class Access:
-    """One reach search per character. Expand paths only for displayed destinations."""
+    """What one character can get to, and how soon. One reach search per character: paths are only worked out for the
+    places that are shown. `plan` holds the quest data, when it has been read."""
 
-    def __init__(self, om, start, side, character, known=None):
-        self.om, self.start, self.side = om, start, side
+    def __init__(self, om, start, side, character, known=None, plan=None):
+        self.om, self.start, self.side, self.plan = om, start, side, plan
         self.params = dict(side=side, character=character, level=character.get("level") or 1, known=known)
         self.reach, self.trips = {}, {}
         if start:
@@ -152,12 +55,27 @@ class Access:
                                   x=x, y=y, source=source, spot=spot, estimate=cost))
         return sorted(found, key=lambda p: (p["estimate"], p["name"], p["spot"]))
 
+    @cached_property
+    def everyone(self):
+        """[(what they offer, their place)] of whoever has something for this character, the nearest first."""
+        cls, level = self.params["character"].get("class"), self.params["level"]
+        people = {(p.name, p.spot): p for p in whoserves.everyone(self.om.travel, self.side, cls, level, self.plan)}
+        return [(people[place["name"], place["spot"]].kinds, place) for place in self.ranked(
+            (None, p.name, p.title, p.zone, p.spot, p.source) for p in people.values())]
+
     def serving(self, kind):
-        """Everyone who offers this: a class for its trainers, or one of COMMON."""
-        cls = kind if kind not in COMMON else None
-        return self.ranked((None, name, title, travel.zone_at(*spot), spot, "Shortest Path Forever + classic-db")
-                           for name, title, spot, kinds in candidates(self.om.travel, self.side, cls, self.params["level"])
-                           if kind in kinds)
+        """Everyone who offers this, the nearest first: the character's class for its trainers, or one of COMMON."""
+        return [place for kinds, place in self.everyone if kind in kinds]
+
+    def nearest(self):
+        """{kind: the first of `serving`, with the way there}, for everything that anyone offers. A profession's ranks are
+        kinds of their own, as (profession, rank)."""
+        found = {}
+        for kinds, place in self.everyone if self.start else ():
+            for kind in (*kinds, *ranks(place["title"], place["name"], kinds)):
+                if kind not in found and self.visit(place)["journey"]:
+                    found[kind] = self.visit(place)
+        return found
 
     def seconds(self, start, spots):
         """{spot: seconds to get there from `start`}, for those that can be reached."""
@@ -193,14 +111,14 @@ class Access:
             return []
         if self.side not in (1, 2):
             return []
-        roles = dict(self.om.travel.get("professions", ()))
+        roles = {npc: whoserves.PROFESSIONS.get(line) for npc, line in self.om.travel.get("professions", ())}
         candidates = {}
         roster = set()
         for npc, name, title, mask, spot, _, _ in self.om.travel.get("services", ()):
             roster.add(npc)
             if not mask & self.side:
                 continue
-            if PROFESSIONS.get(roles.get(npc)) != profession and npc not in teachers:
+            if roles.get(npc) != profession and npc not in teachers:
                 continue
             if teachers and npc not in teachers:
                 continue
@@ -233,8 +151,8 @@ class Access:
                             break
                     else:
                         if spot:
-                            yield npc, name, title, travel.zone_at(*spot), spot, "Trainer · Shortest Path"
+                            yield npc, name, title, zoneborders.zone_of(spot), spot, "Trainer · Shortest Path"
                 elif spot:
-                    yield npc, name, title, travel.zone_at(*spot), spot, "Trainer · Shortest Path"
+                    yield npc, name, title, zoneborders.zone_of(spot), spot, "Trainer · Shortest Path"
         return self.ranked(locations())
 

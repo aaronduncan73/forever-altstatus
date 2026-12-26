@@ -431,38 +431,39 @@ class RoutePanel:
         return self.app.gear_tab.planner.obj
 
     def nearby(self, who):
-        """One shared result for character details, training and profession plans."""
-        import services
-        import travel
-        row = self.app.by_name.get(who)
-        if not row:
+        """({kind: the nearest place that offers it}, where that is counted from). See services.Access.nearest. One shared
+        result for the character page, training, the to-do list and the profession plans."""
+        if who not in self.app.by_name:
             return {}, ""
         cache = self.app.gear_tab.planner.nearby
         if who not in cache:
-            om = travel.OpenMap(self.app.game_addons)
-            pos = self.app.zones_tab.journey_position(who)
-            start, label = self.app.zones_tab.journey_start(om, row, pos)
-            side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
-            found = services.nearest(om, start, side, self.traveller(who, row), self.app.zones_tab.known_fp(om, who),
-                                     self.app.gear_tab.planner.obj)
-            origin = (self.origin_label(who, "last quest position") if pos else "approximate position in " + label) if start else ""
-            cache[who] = found, origin
+            access, origin = self._access(who)
+            cache[who] = access.nearest(), origin
         return cache[who]
 
     def access_for(self, who):
+        """What this character can get to from where they are."""
+        return self._access(who)[0]
+
+    def _access(self, who):
+        """(services.Access, where it starts from in words), worked out once."""
         import services
         import travel
         cache = self.app.gear_tab.planner.nearby
         key = ("access", who)
         if key not in cache:
-            row = self.app.by_name[who]
+            row, tab = self.app.by_name[who], self.app.zones_tab
             om = travel.OpenMap(self.app.game_addons)
-            start, _ = self.app.zones_tab.journey_start(om, row, self.app.zones_tab.journey_position(who))
+            exact = tab.journey_position(who)
+            start, label = tab.journey_start(om, row, exact)
             if not start:
                 pos = self.app.positions.get(who) or {}
                 start = travel.to_world(pos.get("map"), pos.get("x"), pos.get("y"))
+                label = tab.outdoor_name(start) if start else ""
+            origin = self.origin_label(who, "last quest position") if exact else "approximate position in " + label
             side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
-            cache[key] = services.Access(om, start, side, self.traveller(who, row), self.app.zones_tab.known_fp(om, who))
+            cache[key] = services.Access(om, start, side, self.traveller(who, row), tab.known_fp(om, who),
+                                         self.app.gear_tab.planner.obj), origin if start else ""
         return cache[key]
 
     def quest_label(self, zx, row, quest, name):

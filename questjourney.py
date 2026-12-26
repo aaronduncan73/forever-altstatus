@@ -7,6 +7,7 @@ import gearplan
 import outdoor
 import travel
 import zoneart
+import zoneborders
 from forever_altstatus.maps.request import ZoneRequest
 from forever_altstatus.quests import itinerary
 from forever_altstatus.quests.destination import resolve
@@ -136,7 +137,7 @@ class Journey:
         self.start = self.om.find(start_name) if start_name else self.origin
         self.label = start_name
         if self.start and not start_name:
-            zone = outdoor.ZONES.get(travel.zone_at(*self.start), ("Saved position",))[0]
+            zone = outdoor.ZONES.get(zoneborders.zone_of(self.start), ("Saved position",))[0]
             self.label = self.om.place_name(self.start) or zone
         if not self.om:
             return self
@@ -222,7 +223,7 @@ class Journey:
         if leg:
             if leg.get("dst") != "G":
                 goal = leg["end"]
-                mid = travel.zone_at(*goal)
+                mid = zoneborders.zone_of(goal)
                 label = leg["to"] if leg["kind"] != "walk" else "Next stop"
             if leg["kind"] == "walk":
                 walk["legs"] = [leg]

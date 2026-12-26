@@ -8,6 +8,7 @@ import outdoor
 import questnotes
 import travel
 import zoneart
+import zoneborders
 from forever_altstatus.journeys import book, exchange
 from forever_altstatus.maps.request import ZoneRequest
 from forever_ui.journey_share import ImportJourneys, ShareJourneys
@@ -66,7 +67,7 @@ def write(path, doc):
 
 
 def position(spot):
-    mid = travel.zone_at(*spot)
+    mid = zoneborders.zone_of(spot)
     if not mid:
         return "%.0f, %.0f" % spot[1:]
     x, y = travel.to_zone(mid, *spot)

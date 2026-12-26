@@ -3,6 +3,7 @@ from functools import partial
 
 import errlog
 import travel
+import zoneborders
 from forever_altstatus.wording import plural
 
 SOON = 3                        # levels: quests this far above them are worth travelling to
@@ -22,7 +23,7 @@ class FlightGaps:
         access = self.app.routes.access_for(who)
         known = self.app.zones_tab.known_fp(access.om, who) or set()
         points = [(nid, name, spot) for nid, name, spot, _side in access.om.flight_points(access.side) if nid not in known]
-        rows = access.ranked((nid, name, "", travel.zone_at(*spot), spot, "Shortest Path Forever") for nid, name, spot in points)
+        rows = access.ranked((nid, name, "", zoneborders.zone_of(spot), spot, "Shortest Path Forever") for nid, name, spot in points)
         out = []
         for place in rows:
             zone = access.om.nodes[place["npc"]][0].partition(",")[2].strip() or place["zone"]

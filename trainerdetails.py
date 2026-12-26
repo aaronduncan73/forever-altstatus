@@ -2,10 +2,8 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 import travel
-from pathlib import Path
 import altdata
 from forever_altstatus import facts
-import outdoor
 import skillup
 import trainingcost
 import voidquest
@@ -13,6 +11,7 @@ import whatstraining
 from forever_altstatus.professions.training import next_rank
 
 import gearplan
+import whoserves
 import wowhead
 from functools import partial
 from forever_altstatus.professions import trainers, training
@@ -54,7 +53,6 @@ class TrainerDetails:
         return cache[key]
 
     def service_line(self, parts, who, place, details=None):
-        import travel
         x, y = place["x"] * 100, place["y"] * 100
         dest = (x, y, place["journey"], place["name"], place["source"])
         trip = place["journey"] or {}
@@ -250,7 +248,6 @@ class TrainerDetails:
         return [(name, "")] + ([("  ·  ", ""), self.app.links.place(place, place, "", who, boss=name)] if place else [])
 
     def open_services(self, who):
-        import services
         row = self.app.by_name.get(who)
         if not row:
             return
@@ -266,14 +263,14 @@ class TrainerDetails:
             parts.append(("Travel from " + origin + ". Select Map for directions.\n", "dim"))
             if not self.app.taxi.get(who):
                 parts.append(("Assumes all friendly flight points are known.\n", "dim"))
-            parts.append((next(iter(found.values()))["source"] + "\n", "dim"))
-            for kind in (*services.COMMON, row["class"], *sorted(services.PROFESSIONS.values())):
+            parts.append((", ".join(dict.fromkeys(place["source"] for place in found.values())) + "\n", "dim"))
+            for kind in (*whoserves.COMMON, row["class"], *sorted(whoserves.PROFESSIONS.values())):
                 if kind in found:
-                    title = kind if kind in services.COMMON else kind + " trainer"
+                    title = kind if kind in whoserves.COMMON else kind + " trainer"
                     parts.append(("\n" + title + "\n", "sub"))
                     if kind == row["class"]:
                         self.service_line(parts, who, found[kind], partial(self.open_training, who))
-                    elif kind in services.COMMON or not self.trainer_line(parts, who, kind):
+                    elif kind in whoserves.COMMON or not self.trainer_line(parts, who, kind):
                         self.service_line(parts, who, found[kind])
         self.rich_text(text, parts)
         text.tag_remove("hang", "1.0", "end")
@@ -303,16 +300,11 @@ class TrainingView:
         self.catalogue = self.tab.app.trainer_data
         self.groups = voidquest.training(self.row, self.catalogue)
         self.lessons = self.groups["lessons"]
-        self.side = 2 if self.row["race"] in gearplan.HORDE_RACES else 1
-        self.faction = "Horde" if self.side == 2 else "Alliance"
+        self.faction = "Horde" if self.row["race"] in gearplan.HORDE_RACES else "Alliance"
         self.required_at = {spell: s["level"] for spell, s in self.lessons.items()}
-        self.trainers = voidquest.candidates(self.cls, self.side)
+        self.trainers = self.tab.app.routes.access_for(self.who).serving(self.cls)
         places, self.origin = self.tab.app.routes.nearby(self.who)
         self.closest = places.get(self.cls)
-        self.start = self.tab.app.zones_tab.journey_position(self.who) if self.trainers and not self.closest else None
-        self.addons = Path(self.tab.app.game_addons) if self.tab.app.game_addons else None
-        self.route = None
-        self.pending = bool(self.start)
         self.flights = self.tab.app.taxi.get(self.who)
         self.headings = [("now", "Train now"), ("later", "Next 10 levels"),
                     ("blocked", "Earlier rank needed")]
@@ -327,24 +319,17 @@ class TrainingView:
         wanted.update(t["spell"] for t in self.groups["tomes"])
 
         self.render()
-        if self.pending:
-            self.tab.app.zones_tab.map_task(self.compare, self.found)
         if wanted and self.tab.app.internet.auto_var.get():
             cache = wowhead.load_cache(wowhead.SPELL_CACHE)
             missing = [i for i in sorted(wanted) if str(i) not in cache]
             if missing:
                 self.tab.app.downloads.run_fetch(missing, False, True, refresh=self.render, spells=True)
 
-    def location(self, parts, trainer, journey):
-        name, mid, x, y, _ = trainer
-        zone = outdoor.ZONES.get(mid, ("",))[0]
-        parts.extend([(name + "  ", "sub"),
-                      (f"{zone or mid}  {x*100:.1f}, {y*100:.1f}  ", "")])
-        if zone:
-            stop = (x * 100, y * 100, journey, name)
-            parts.append(("Map", "link", ("call", lambda: self.tab.app.zones_tab.open_outdoor(
-                zone=zone, who=self.who, stop=stop))))
-        parts.append(("\n", ""))
+    def location(self, parts, trainer):
+        x, y = trainer["x"] * 100, trainer["y"] * 100
+        parts.extend([(trainer["name"] + "  ", "sub"), (f"{trainer['zone']}  {x:.1f}, {y:.1f}  ", ""),
+                      ("Map", "link", ("call", partial(self.tab.app.zones_tab.open_outdoor, zone=trainer["zone"], who=self.who,
+                                                       stop=(x, y, None, trainer["name"])))), ("\n", "")])
 
     def render(self):
         if not self.tab.nav["open"] or not self.tab.nav["stack"] or self.tab.nav["stack"][-1] is not self.visit:
@@ -422,23 +407,12 @@ class TrainingView:
                 parts.extend([(f"Lv {tome['level']}   {tome['family']}   ", "dim"),
                               (spell_name(tome["spell"]), "", ("item", item)),
                               ("   " + amount(tome["cost"], 0) + "\n", "gain")])
-        if not self.route and not self.pending:
+        if self.trainers and not self.closest:
             parts.append(("\nClass trainers\n", "sub"))
             for trainer in self.trainers:
-                self.location(parts, trainer, None)
+                self.location(parts, trainer)
         self.tab.rich_text(self.text, parts)
         self.text.yview_moveto(top)
-
-    def compare(self):
-        om = travel.OpenMap(self.addons)
-        known = om.known_ids(self.flights[0]) if self.flights and om else None
-        return voidquest.quickest(om, self.trainers, self.start, self.tab.app.zones_tab.outdoor_name(self.start) or "last position",
-                                  self.side, self.level, known)
-
-    def found(self, result):
-
-        self.pending, self.route = False, result
-        self.render()
 
     def directions(self, parts):
         if self.closest:
@@ -449,15 +423,6 @@ class TrainingView:
             parts.append((self.closest["source"] + "\n", "dim"))
             if not self.flights:
                 parts.append(("Assumes all friendly flight points are known.\n", "dim"))
-        elif self.route:
-            trainer, journey = self.route
-            parts.append(("\nQuickest trainer  ·  " + travel.minutes(journey["seconds"])
-                          + " from " + self.tab.app.routes.origin_label(self.who, "last quest position") + "\n", "gain"))
-            self.location(parts, trainer, journey)
-            if not self.flights:
-                parts.append(("Assumes all flight points are known.\n", "dim"))
-        elif self.pending:
-            parts.append(("\nChecking routes…\n", "dim"))
         elif self.trainers:
             parts.append(("\nNo route estimate. See trainer locations below.\n", "dim"))
         if not self.row.get("known_spells"):

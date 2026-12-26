@@ -12,6 +12,7 @@ import errlog
 import outdoor
 import safefile
 import travel
+import zoneborders
 from forever_altstatus.journeys import book, edits
 from forever_altstatus.journeys.hazards import BLOCK, Guard
 from forever_ui.hazard_edit import HazardEdit
@@ -240,7 +241,7 @@ class MapRules:
     def show_journey(self, named):
         """Open the map of a saved journey for the character in use. The saved one stays as it is."""
         who = self.app.who.current_character() or self.zone_picked()
-        mid = travel.zone_at(*named.end)
+        mid = zoneborders.zone_of(named.end)
         if not mid:
             return
         x, y = travel.to_zone(mid, *named.end)

@@ -224,6 +224,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | File | What it is |
 |---|---|
 | `travel.py` | Directions to a place, and the landmarks on the way. |
+| `whoserves.py` | Everyone who trains, sells or keeps an inn, in one list for every page. |
 | `services.py` | The nearest vendor, trainer, inn and so on. |
 | `shortestpath.py` | Portals, trams and vendors from the bundled travel data. |
 | `citystreets.py` | Streets of the capitals. |

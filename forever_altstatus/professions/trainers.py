@@ -6,8 +6,8 @@ TRAINER_WORDS = {
     "Herbalism": ("Herbalis",), "Leatherworking": ("Leatherworker", "Leatherworking"),
     "Mining": ("Miner", "Mining"), "Skinning": ("Skinner", "Skinning"),
     "Tailoring": ("Tailor",), "Cooking": ("Cook",),
-    "First Aid": ("First Aid", "Physician", "Trauma"),
-    "Fishing": ("Fisherman", "Fishing"),
+    "First Aid": ("First Aid", "Physician", "Trauma", "Medic"),
+    "Fishing": ("Fisher", "Fishing"),
 }
 # A trainer's title is one rank above what they teach: a "Journeyman Tailor" teaches
 # Apprentice, an "Expert" up to Journeyman, an "Artisan" up to Expert and a "Master" up to

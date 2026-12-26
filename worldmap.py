@@ -17,7 +17,7 @@ from forever_altstatus.quests import experience
 
 
 NAMES = {1: "Kalimdor", 0: "Eastern Kingdoms"}
-CITIES = range(1453, 1459)
+CITIES = outdoor.CITIES
 BY_NAME = {addonsource.place_key(name): mid for mid, (name, _) in outdoor.ZONES.items()}
 COLOURS = {"In range": "#7ee8a4", "Can do": "#ffd276", "Too high": "#ff8982",
            "No XP": "#b3b6bb", "All": "#f6e8bd"}

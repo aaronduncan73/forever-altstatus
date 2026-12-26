@@ -121,6 +121,7 @@ def terrain_available(addons=None):
 # Questie AreaTable IDs 146 and 16169 have no UiMap. Keep both quest
 # buckets distinct and resolve their parent only when choosing a map.
 PARENT_MAPS = {"Stonewrought Dam": 1432, "Ashenvale Instance": 1440}
+CITIES = range(1453, 1459)
 _ZONE_IDS = {name.casefold(): mid for mid, (name, _) in ZONES.items()}
 _ZONE_IDS.update({name.casefold(): mid for name, mid in PARENT_MAPS.items()})
 

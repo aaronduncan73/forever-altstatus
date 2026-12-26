@@ -332,6 +332,6 @@ class ZoneMaps:
 
     def outdoor_name(self, spot):
         import outdoor
-        import travel
-        zid = travel.zone_at(*spot)
+        import zoneborders
+        zid = zoneborders.zone_of(spot)
         return outdoor.ZONES[zid][0] if zid else ""

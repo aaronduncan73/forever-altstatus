@@ -31,6 +31,11 @@ Right answers:
   dozens of letters that had been collected long before.
 - A letter that ran out says where it went: back to its sender, or gone if it had been returned before. It no longer counts
   as something you have. Hidden mail comes back in the to-do list the next day, since it is announced only three days ahead.
+- Class trainers include the ones that Forever added, on every page: an Alliance shaman had none at all, and a druid on
+  Zephras Isle was sent to Stormwind, past three trainers on the isle. Trainers in a starting camp are only offered up to
+  level 6. With Questie, the inns, banks and profession trainers of Zephras Isle and the Riverglades are there too.
+- Towns near a border get the right zone. Darkshire's innkeeper was given in Deadwind Pass, and Auberdine's in Felwood, so
+  the coordinates and the map were wrong as well.
 
 Nothing gets lost:
 

@@ -108,21 +108,12 @@ class Training(unittest.TestCase):
                               "known_spells": {1608}})
         self.assertTrue({284, 285, 1608}.issubset(s[0] for s in warrior["known"]))
 
-    def test_faction_and_journey_cost(self):
+    def test_trainers_of_one_side(self):
         with patch.dict(v.TRAINERS, {"TEST": [
                 ["Ada", 1429, .40, .50, "A"], ["Bram", 1429, .90, .90, "AH"],
                 ["Bram", 1429, .80, .70, "H"]]}):
-            choices = v.candidates("Test", 1)
-            self.assertEqual([r[4] for r in choices], ["A", "AH"])
-            self.assertEqual([r[4] for r in v.candidates("Test", 2)], ["AH", "H"])
-        start = travel.to_world(1429, .41, .50)
-        with patch.object(travel, "plan", side_effect=[{"seconds": 60}, {"seconds": 45}]) as plan:
-            result = v.quickest(True, choices, start, "Elwynn", 1, 14, {2})
-            self.assertEqual(result[0], choices[1])
-            plan.assert_called_with(True, start, travel.to_world(1429, .90, .90),
-                                    1, 14, None, "Elwynn", known={2})
-            self.assertIsNone(v.quickest(True, choices, None, "", 1, 14, None))
-            self.assertEqual(plan.call_count, 2)
+            self.assertEqual([r[4] for r in v.trainers("Test", 1)], ["A", "AH"])
+            self.assertEqual([r[4] for r in v.trainers("Test", 2)], ["AH", "H"])
 
     def test_bundled_locations(self):
         for trainers in v.TRAINERS.values():
