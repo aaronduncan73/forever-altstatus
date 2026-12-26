@@ -203,7 +203,8 @@ class CharactersTab:
         self.session = self.app.session
         if self.session is None:
             self.session = {}
-        self.addon_notice = companionnotice.CompanionNotice(self.app.update_bar, self.app.sv_dir, self.app.say, self.session)
+        self.addon_notice = companionnotice.CompanionNotice(self.app.update_bar, self.app.sv_dir, self.app.say, self.session,
+                                                            lambda: self.app.navigation.mark_empty_tabs())
 
         self.alert_cells = AlertCells(self.chars_tab.tree, self.app.tooltip, lambda who, link: self.app.panel.follow_alert(who, link))
 

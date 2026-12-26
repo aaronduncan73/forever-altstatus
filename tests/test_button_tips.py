@@ -45,7 +45,7 @@ class WordsTests(unittest.TestCase):
     def test_labels_are_matched_without_numbers_or_arrows(self):
         for text, name in (("‹  Back to Characters", "Back to"), ("Copy line 2 of 14", "Copy line # of #"),
                            ("Fetch 12 icons", "Fetch # icons"), ("Import 3", "Import #"), ("▸  Quickest points next", "Quickest points next"),
-                           ("Choose files...", "Choose files"), ("More (2 on)", "More"), (" Zone map", "Zone map"), ("Only Shaman", "Only"),
+                           ("Choose files...", "Choose files"), ("More (2 on)", "More"), ("Get Auctionator", "Get"), (" Zone map", "Zone map"), ("Only Shaman", "Only"),
                            ("Import notes + route…", "Import notes + route"), ("New data: Refresh (F5)", "New data: Refresh (F5)")):
             self.assertEqual(buttontips.label(text), name)
             self.assertIn(name, buttontips.TIPS)

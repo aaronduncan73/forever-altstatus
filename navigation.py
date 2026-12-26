@@ -1,10 +1,9 @@
-"""What happens when a tab is visited or a row is opened, and what an empty tab says."""
+"""What happens when a tab is visited or a row is opened."""
 from functools import partial
-import tkinter as tk
 import webbrowser
 
+from emptypages import EmptyPages
 from listkeys import holder
-import theme
 import weblinks
 
 
@@ -18,25 +17,8 @@ class Navigation:
         self.visits = {}
         self.empty_checks = []
         self.notebook.bind("<<NotebookTabChanged>>", self.on_tab_changed, add="+")
-        self.empty_notes = {}
-        self.EMPTY = {
-            "professions": "No professions yet.\n\nThey come from Altoholic (or AltsForever or "
-                           "Skillet). Log each character in and out once after installing it.",
-            "recipes": "No recipes yet.\n\nOpen each profession window once in game "
-                       "with the Forever Alt Status addon on (it's in the addon folder of "
-                       "this download). Altoholic with Skillet works too.",
-            "reputation": "No reputations yet.\n\nThey come from Altoholic (or AltsForever). "
-                          "Log each character in and out once after installing it.",
-            "skills": "No weapon skills yet.\n\nThey come from the Forever Alt Status "
-                      "addon (in the addon folder of this download). Log each character "
-                      "in and out once after installing it.",
-            "bags": "No bags yet.\n\nThey come from Altoholic (or Baganator). Log each "
-                    "character in and out once after installing it.",
-            "items": "No items yet.\n\nBags, bank and mail come from Altoholic (or Baganator). "
-                     "Log each character in and out once after installing it.",
-            "market": "No auction prices yet.\n\nThey come from Auctionator. Do a full scan "
-                      "at the auction house, then log out or /reload.",
-        }
+        self.notes = EmptyPages(app)
+        self.show_empty = self.notes.show
 
     def visit(self, page, callback):
         self.visits[str(page)] = callback
@@ -109,19 +91,3 @@ class Navigation:
     def quest_menu(self, quest):
         return [("Quest details", partial(self.app.panel.open_quest, quest)),
                 ("Open on Wowhead", self.wowhead_link(weblinks.WOWHEAD_QUEST_PAGE, quest))]
-
-    def show_empty(self, widget, key):
-        """Lay a note over widget (key into EMPTY), or take it away (None)."""
-        note = self.empty_notes.get(widget)
-        if key is None:
-            if note is not None:
-                note.place_forget()
-            return
-        if note is None:
-            note = tk.Label(widget, bg=theme.PANEL, fg=theme.DIM, justify="center",
-                            font=theme.font(0, False, True), padx=18, pady=14)
-            self.empty_notes[widget] = note
-        note.configure(text=self.EMPTY[key] + "\n\nHelp > Setup check shows what was found.",
-                       wraplength=self.app.layout.px(420))
-        note.place(relx=0.5, rely=0.3, anchor="n")
-        note.lift()

@@ -4,6 +4,7 @@ import re
 import tkinter as tk
 from tkinter import ttk
 
+from addonhelp import Fix
 from findbox import FindBox
 from forever_altstatus.wording import plural
 from forever_ui import textlinks
@@ -26,7 +27,10 @@ class LegacyPage(ttk.Frame):
         self.rows, self.selected = {}, None
         self.sort, self.reverse = "#0", False
         self.expanded = True
-        self.account = {}
+        self.closed: set[str] = set()       # the groups that are folded; a search opens them for the moment
+        self.searched = False
+        self.account, self.scanned = {}, None       # what the companion addon recorded, and whether it did
+        self.source = ""
         self.search = tk.StringVar()
         self.kind = tk.StringVar(value="All kinds")
         self.hide, self.show_unlisted = tk.BooleanVar(), tk.BooleanVar()
@@ -50,6 +54,7 @@ class LegacyPage(ttk.Frame):
         self.score.pack(fill="x")
         self.info = ttk.Label(self, foreground=theme.DIM, font=theme.font(-1))
         self.info.pack(fill="x", pady=(0, 6))
+        self.fix = ttk.Button(self)
         for label in (self.score, self.info):
             label.bind("<Configure>", lambda e: e.widget.configure(wraplength=max(180, e.width - 8)))
         filters = ttk.Frame(self)
@@ -121,7 +126,7 @@ class LegacyPage(ttk.Frame):
 
     def load(self, rows, state, source, people=()):
         self.rows = {str(row.id): row for row in rows}
-        self.account = state
+        self.account, self.source = state, source
         names = sorted(set(people) | {who for row in rows for who in row.contributors}
                        | set(legacy.table(state.get("allocations"))))
         self.choice.configure(values=["All characters", *names])
@@ -132,16 +137,16 @@ class LegacyPage(ttk.Frame):
             self.only.pack(side="right", padx=4)
         else:
             self.only.pack_forget()
-        if not state.get("achievements"):
-            line = "Install or update ForeverAltStatus to 1.8.0, log in, then log out or /reload and refresh here."
+        scanned = bool(state.get("achievements"))
+        if scanned != self.scanned:             # a long list of open questions says nothing, so it stays folded until then
+            self.scanned = scanned
+            self.tree.delete(*self.tree.get_children())
+            self.closed = set() if scanned else set(legacy.GROUPS)
+            self.fix.pack_forget()
+        if scanned:
+            self.info.configure(text=self.recorded() + "   ·   " + source)
         else:
-            line = "Last recorded " + legacy.recorded(state)
-            hidden = sum(not r.listed for r in rows)
-            if hidden:
-                line += f"   ·   {hidden} unlisted IDs excluded from totals"
-            if any(r.listed and (r.points is None or r.done is None or r.known < r.total) for r in rows):
-                line += "   ·   + means incomplete"
-        self.info.configure(text=line + "   ·   " + source)
+            self.mark(Fix())
         scale = theme.SIZE / 9
         for key, width in zip(("#0", "points", "progress", "status"), (214, 76, 86, 94)):
             n = int(width * scale)
@@ -149,20 +154,53 @@ class LegacyPage(ttk.Frame):
                              anchor="w" if key in ("#0", "status") else "center")
         self.redraw()
 
+    def recorded(self):
+        """When the companion addon recorded it, and what is incomplete."""
+        rows, line = self.rows.values(), "Last recorded " + legacy.recorded(self.account)
+        hidden = sum(not r.listed for r in rows)
+        if hidden:
+            line += f"   ·   {hidden} unlisted IDs excluded from totals"
+        if any(r.listed and (r.points is None or r.done is None or r.known < r.total) for r in rows):
+            line += "   ·   + means incomplete"
+        return line
+
+    def mark(self, help_with):
+        """While nothing is recorded: who does that, with a button for whatever is the matter there."""
+        if self.scanned is not False:
+            return
+        words = help_with.words or "Log a character in, and out again."
+        self.info.configure(text=f"Nothing is recorded yet. The companion addon does that when you log in. {words}   ·   {self.source}")
+        self.fix.configure(text=help_with.button, command=help_with.run)
+        if help_with.button:
+            self.fix.pack(after=self.info, anchor="w", pady=(0, 8))
+        else:
+            self.fix.pack_forget()
+
     def sort_by(self, key):
         self.reverse = not self.reverse if key == self.sort else key != "#0"
         self.sort = key
         self.redraw()
 
+    def note_folded(self):
+        """Which groups the person has folded, for the next time the list is drawn. One that is filtered out keeps its state."""
+        if self.searched:
+            return
+        for group in self.tree.get_children():
+            if self.tree.item(group, "open"):
+                self.closed.discard(group)
+            else:
+                self.closed.add(group)
+
     def redraw(self, *_args):
         tree = self.tree
-        closed = {k for k in tree.get_children() if not tree.item(k, "open")}
+        self.note_folded()
         tree.delete(*tree.get_children())
         for key, title in (("#0", "Challenge"), ("points", "Points"), ("progress", "Progress")):
             arrow = (" ▼" if self.reverse else " ▲") if key == self.sort else ""
             tree.heading(key, text=title + arrow, command=lambda k=key: self.sort_by(k))
         tree.heading("status", text="Status")
         query = self.search.get().strip()
+        self.searched = bool(query)
         who = self.character.get()
         chosen = [r for r in self.rows.values() if (not self.hide.get() or not r.done)
                   and (who == "All characters" or who in r.contributors)
@@ -179,7 +217,7 @@ class LegacyPage(ttk.Frame):
             if not items:
                 continue
             tree.insert("", "end", iid=group, text=f"{group}  ({len(items)})", tags=("group",),
-                        open=bool(query) or group not in closed)
+                        open=self.searched or group not in self.closed)
             known = [r for r in items if value(r) not in (None, -1)]
             unknown = [r for r in items if value(r) in (None, -1)]
             for i, row in enumerate(sorted(known, key=value, reverse=self.reverse) + unknown):
@@ -189,7 +227,8 @@ class LegacyPage(ttk.Frame):
                             tags=(tag, "stripe" if i % 2 else ""))
                 visible.append(str(row.id))
         if self.selected not in visible:
-            self.selected = str(self.picks[0].id) if self.picks else next(iter(visible), None)
+            self.selected = str(self.picks[0].id) if self.picks else next(
+                (key for key in visible if tree.item(tree.parent(key), "open")), None)
         if self.selected:
             tree.selection_set(self.selected)
             tree.focus(self.selected)
@@ -259,7 +298,8 @@ class LegacyPage(ttk.Frame):
             self._show_criteria(row)
             self._show_places(row)
         else:
-            self.put("No matches. Change the search or filters.", "dim")
+            self.put("Open a group and click a challenge to see what it asks for." if self.tree.get_children()
+                     else "No matches. Change the search or filters.", "dim")
         text.configure(state="disabled")
         text.yview("detail_start" if show_detail else "1.0")
 
@@ -270,13 +310,15 @@ class LegacyPage(ttk.Frame):
         self.put("Includes probable contributions and area sightings. Totals are account-wide.\n\n", "dim")
 
     def _show_quickest(self):
-        self.put("Closest to done first, then most points.\n", "dim")
+        if self.picks:
+            self.put("Closest to done first, then most points.\n", "dim")
         for r in self.picks:
             self.put(f"+{r.points}   ", "head")
             self.links.insert(r.name, "link", partial(self.show, str(r.id)))
             self.put(f"   {r.left}" + ("  ·  " + r.best if r.best else "") + "\n", "dim")
         if not self.picks:
-            self.put("No open challenges with both points and complete progress data.\n", "dim")
+            self.put("No open challenges with both points and complete progress data.\n" if self.scanned
+                     else "They are chosen from your progress, once it is recorded.\n", "dim")
         self.put("\n")
 
     def _show_challenge(self, row):

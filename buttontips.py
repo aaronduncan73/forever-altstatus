@@ -37,7 +37,7 @@ TIPS = {
     "Update now": "Download the new version, check it and install it. The program closes and opens again.",
     "Open the download page": "Open the new version's page in your browser.",
     "Open download page": "Open the download page in your browser.",
-    "Get Altoholic": "Open Altoholic's download page in your browser.",
+    "Get": "Open the addon's download page in your browser.",
     "Skip this version": "Don't mention this version again. Help > Check for updates still offers it.",
     "Check again": "Look for it again, after you have installed it.",
     # Zones
@@ -202,7 +202,7 @@ PLACES = {
 def label(text):
     """A button's words without arrows, dots or numbers, so that "Fetch 12 icons" has one entry."""
     text = " ".join(re.sub(r"[‹▸▾…]|\.\.\.| \(\d+ on\)$", " ", str(text)).split())
-    for start in ("Back to ", "Only "):
+    for start in ("Back to ", "Only ", "Get "):
         if text.startswith(start) and text not in TIPS:
             return start.strip()
     return re.sub(r"\d+", "#", text) if text not in TIPS else text

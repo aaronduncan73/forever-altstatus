@@ -125,6 +125,12 @@ For new players:
 - It says what is wrong with a folder: no WoW Forever in it, or a drive that isn't connected. It called every folder
   "Altoholic missing" before. When the drive is back, it goes on by itself.
 - It also says what went wrong with a download, such as a zip file that is still packed or folders that are one too deep.
+- An empty page says which addon fills it and what to do in the game. When the addon is missing or too old, the page has a
+  button that installs it or opens its download page.
+- **Setup check** starts with what to do. Each missing addon is there once, with a link and everything it is for. Below that,
+  it names the characters that a page knows nothing of yet.
+- Legacy has the same button, and keeps its groups folded until your progress is recorded. It asked for version 1.8.0 of the
+  addon, whichever you had. A group that you fold now stays folded after a search or a filter.
 
 ## 1.87.0
 

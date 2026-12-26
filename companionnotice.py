@@ -6,8 +6,9 @@ import theme
 class CompanionNotice:
     """The local addon check is independent of GitHub and the app's skip setting."""
 
-    def __init__(self, bar, sv_dir, say, session):
-        self.bar, self.sv_dir, self.say, self.session = bar, sv_dir, say, session
+    def __init__(self, bar, sv_dir, say, session, changed=lambda: None):
+        """`changed` runs after an install, so that nothing in the window still says that the addon is missing."""
+        self.bar, self.sv_dir, self.say, self.session, self.changed = bar, sv_dir, say, session, changed
         self.installed = None
 
     def close(self):
@@ -68,3 +69,4 @@ class CompanionNotice:
             self.close()
         else:
             self.bar.show(self.bar.ADDON, message, [("Close", self.close)], colour=theme.GOOD)
+        self.changed()

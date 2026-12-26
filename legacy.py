@@ -214,7 +214,7 @@ def allocation(state, who):
     """A snapshot, never a fabricated sum of ranks times the current node cost."""
     row = table(table(state.get("allocations")).get(who))
     if not isinstance(row.get("legacySpent"), dict):
-        return ["No allocation recorded. Log in with companion 1.8.0 and reload or log out."]
+        return ["Nothing is recorded for them yet. Log in with the companion addon on, and out again."]
     points = number(row.get("legacyPoints"))
     lines = [f"{points} Legacy points spent" if points is not None else "Purchased ranks"]
     for node, rank in sorted(row["legacySpent"].items(), key=lambda pair: str(pair[0])):

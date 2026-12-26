@@ -52,7 +52,7 @@ class Capabilities(unittest.TestCase):
         self.assertEqual(rows["What next"].source, "Bundled quest data")
         self.assertEqual(rows["What next"].state, "Partial")          # no completed quests yet
         self.assertEqual(rows["Upgrades"].action, "AtlasLootClassic")
-        self.assertEqual(rows["Completed quests"].action, "companion")
+        self.assertEqual(rows["Completed quests"].action, "ForeverAltStatus")
         self.assertEqual(rows["Gear sets"].state, "Ready")
         self.data.update(completed={"Ada": {1}}, completion_sources={"Ada": {"Questie": 1}})
         (self.home / "Questie.lua").write_text("QuestieDB={}")

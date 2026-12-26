@@ -328,7 +328,7 @@ with each character's skill, or how to get the recipe (turn them off in Settings
 ## Legacy
 
 Shows account challenges. With the companion addon installed, log in, log out or `/reload`, then press F5.
-Until a scan, the catalogue uses IDs for missing titles. The client supplies names, criteria and Legacy
+Until a scan, the groups are folded, the page says what is missing, and the catalogue uses IDs for missing titles. The client supplies names, criteria and Legacy
 currency. **Show unlisted** adds variants outside the game's list. The account totals exclude those variants
 regardless of the filters. A plus indicates an incomplete read. Sort within a group by clicking a heading.
 

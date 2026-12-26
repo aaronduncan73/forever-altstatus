@@ -26,7 +26,10 @@ A module missing from this page fails `tests/test_docs.py`.
 | `companion.py` | Installs and updates the companion addon. |
 | `companionnotice.py` | The notice that offers that. |
 | `carryover.py` | Brings settings, notes and caches over from another copy of the program. |
-| `capabilities.py` | Setup check: which addons and data were found. |
+| `capabilities.py` | What works with the addons and data that were found, and what would help. |
+| `setupcheck.py` | Setup check: what to do, what works, and what was found of each addon and character. |
+| `addonhelp.py` | What to do about an addon that is missing or too old: the same words and button on every page. |
+| `emptypages.py` | What a page says while it has nothing to show, with a button for whatever is missing. |
 | `diagnostics.py` | A problem report without names or folders. |
 | `errlog.py` | The log of problems the window works around. |
 | `network.py` | The one gate every download passes. |
@@ -73,7 +76,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `windowlayout.py` | The frame: tabs beside the details panel, dividers, text size. |
 | `tabpark.py` | Keeps dragging the window smooth on Windows. |
 | `commands.py` | Menus, shortcuts and what Search can run. |
-| `navigation.py` | What happens when a tab is visited or a row is opened, and what an empty tab says. |
+| `navigation.py` | What happens when a tab is visited or a row is opened. |
 | `characterchoice.py` | Which characters are shown, and the one every tab is on. |
 | `tablinks.py` | Links from one tab to a dungeon, raid or zone on another. |
 | `itemlinks.py` | Links from an item, recipe or character to the tab with the rest. |
@@ -90,7 +93,7 @@ A module missing from this page fails `tests/test_docs.py`.
 
 | File | What it is |
 |---|---|
-| `helpui.py` | The Help menu: setup check, updates and reports. |
+| `helpui.py` | The Help menu: updates and reports. |
 | `whatsnew.py` | Help > What's new, and the notice after an update. |
 | `helppanel.py` | Help for the page that is showing. |
 | `helptopics.py` | The words and tasks for each page. |

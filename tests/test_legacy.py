@@ -237,7 +237,7 @@ class Contributions(unittest.TestCase):
         self.assertEqual(self.row().evidence, "probably Bram")
 
     def test_latest_allocation_distinguishes_unread_from_zero(self):
-        self.assertIn("No allocation", legacy.allocation({}, "Ada")[0])
+        self.assertIn("Nothing is recorded", legacy.allocation({}, "Ada")[0])
         state = {"allocations": {"Ada": {"legacySpent": {}, "legacyPoints": 0},
                                  "Bram": {"legacySpent": {12: 2}, "legacyNodes": {12: {"cost": 3}}}}}
         self.assertEqual(legacy.allocation(state, "Ada"), ["0 Legacy points spent"])
@@ -304,6 +304,8 @@ class PageTests(unittest.TestCase):
         self.assertIn("log in", page.info.cget("text"))
         self.assertEqual(len(page.rows), 3)
         self.assertGreater(page.detail.winfo_width(), 200)
+        self.assertIn("click a challenge", page.detail.get("1.0", "end"))
+        page.show("1")
         page.links.arrive()
         page.links.press()
         self.follow.assert_called_once_with(("zone", "Durotar"))

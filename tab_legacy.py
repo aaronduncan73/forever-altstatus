@@ -1,5 +1,6 @@
 """The Legacy tab: account challenges and the quickest points next."""
 from panelpages import Page
+from addonhelp import OWN, fix
 import accounts
 import altdata
 import instanceref
@@ -21,6 +22,7 @@ class LegacyTab:
 
     def bind_navigation(self, nav):
         """It is about the account, so it follows nobody."""
+        nav.empty(lambda _show: self.legacy_page.mark(fix(self.app, OWN)))
 
     def build(self):
         self._build_controls()
@@ -127,3 +129,4 @@ class LegacyTab:
             ranges = {e["name"]: e["levels"][1:] for e in dungeons}
             legacy.dungeon_evidence(rows, people, plan.completed, quest_zone, ranges)
         self.legacy_page.load(rows, state, f"{source} {data['snapshot']}", people)
+        self.legacy_page.mark(fix(self.app, OWN))
