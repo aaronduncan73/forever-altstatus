@@ -58,6 +58,7 @@ class DungeonStrategy:
     def _build_list(self):
         list_box = ttk.Frame(self.columns)
         self.columns.add(list_box, weight=2)
+        self.app.layout.remember_split("strategy list", self.columns)
         self.boss_list = ttk.Treeview(list_box, columns=("number", "boss", "summary"), show="headings",
                                  selectmode="browse", height=5)
         self.boss_list.heading("number", text="#")
@@ -76,6 +77,7 @@ class DungeonStrategy:
     def _build_cards(self):
         card_box = ttk.Frame(self.strategy_split)
         self.strategy_split.add(card_box, weight=1)
+        self.app.layout.remember_split("strategy", self.strategy_split)
 
         self.boss_card = BossCard(card_box, self.card_changed, self.remember_role, self.app.panel.rich_text,
                              lambda: sorted(self.app.who.visible(), key=str.casefold), self.briefing_order)

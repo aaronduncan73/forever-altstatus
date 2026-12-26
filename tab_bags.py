@@ -146,7 +146,8 @@ class BagsTab:
             self.bag_canvas.tag_bind(tag, "<Leave>", lambda e: self.bag_canvas.configure(cursor=""), add="+")
 
         self.bag_canvas.bind("<Configure>", self.overview_resized)
-        self.bag_split.bind("<Configure>", lambda e: self.bag_state["widen"]() if "widen" in self.bag_state else None)
+        for change in ("<Configure>", "<Map>"):
+            self.bag_split.bind(change, lambda e: self.bag_state["widen"]() if "widen" in self.bag_state else None, add="+")
 
         inv_ybar.configure(command=self.manual_scroll)
         self.inv_canvas.bind("<Map>", lambda e: self.app.callbacks.after_idle(self.scroll_mail))

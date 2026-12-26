@@ -72,6 +72,19 @@ class PlaceKept(unittest.TestCase):
         self.fill(rows[:3])
         self.assertEqual(self.table.tree.yview()[0], 0)
 
+    def test_a_list_filled_twice_before_it_is_drawn_still_goes_to_its_row(self):
+        rows = [("Item %03d" % n, "", n) for n in range(200)]
+        self.fill(rows)
+        far = self.table.tree.get_children()[150]
+        self.table.tree.selection_set(far)
+        self.table.see(far)
+        self.fill(rows)
+        self.root.geometry("300x200")
+        for _ in range(3):
+            self.root.update()
+        self.assertEqual(self.picked(), [("Item 150", "")])
+        self.assertTrue(self.table.tree.bbox(self.table.tree.selection()[0]))
+
     def test_the_usual_order_gives_way_to_the_one_asked_for(self):
         self.fill([("Ore", "Ada", 1), ("Silk", "Bram", 2)])
         self.table.sort_unless_chosen("Count", True)

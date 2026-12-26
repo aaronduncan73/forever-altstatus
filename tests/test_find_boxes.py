@@ -93,7 +93,8 @@ class CharacterList(unittest.TestCase):
                     tree = ui.characters.chars_tab.tree
                     self.assertEqual((int(str(tree.cget("height"))), len(tree.get_children())), (rows, 4))
                     self.assertEqual(tree.set(tree.selection()[0], "Character"), picked)
-                    self.assertTrue(tree.bbox(tree.selection()[0]), "%s is out of view" % picked)
+                    _x, y, _width, height = tree.bbox(tree.selection()[0]) or (0, 9999, 0, 0)
+                    self.assertLessEqual(y + height, tree.winfo_height(), "%s is out of view" % picked)
 
 
 class NotDrawnYet(unittest.TestCase):

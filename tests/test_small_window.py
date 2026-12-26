@@ -24,17 +24,17 @@ class Dividers(unittest.TestCase):
         self.addCleanup(self.root.destroy)
         theme.apply(self.root)
 
-    def split(self, height, window=None):
+    def split(self, height, window=None, page=None, orient="vertical", least=0):
         self.root.geometry("900x%d+0+0" % height)
         app = SimpleNamespace(root=self.root, callbacks=self.root, settings={"window": window} if window else {})
         with patch.object(WindowLayout, "fit_tabs"):
             layout = WindowLayout(app, None)
         layout.main_split.pack_forget()
-        pane = ttk.PanedWindow(self.root, orient="vertical")
+        pane = ttk.PanedWindow(page or self.root, orient=orient)
         tables = [widgets.Table(None, "", ("Name",), (100,), set(), parent=pane) for _ in range(2)]
         for table in tables:
             pane.add(table.frame, weight=1)
-        layout.remember_split("zones", pane)
+        layout.remember_split("zones", pane, least=least)
         pane.pack(fill="both", expand=True)
         self.settle()
         return layout, pane, tables
@@ -59,6 +59,44 @@ class Dividers(unittest.TestCase):
         self.assertAlmostEqual(pane.sashpos(0) / pane.winfo_height(), .8, delta=.01)
 
     def test_distances_from_before_are_read_with_the_window_they_were_for(self):
+    def tabs(self):
+        """A page with a divider goes on the first."""
+        tabs = ttk.Notebook(self.root)
+        tabs.pack(fill="both", expand=True)
+        page, other = ttk.Frame(tabs), ttk.Frame(tabs)
+        tabs.add(page)
+        tabs.add(other)
+        return tabs, page, other
+
+    def test_a_list_gets_the_width_that_larger_text_needs_when_it_is_in_view_again(self):
+        tabs, page, other = self.tabs()
+        _layout, pane, _tables = self.split(700, page=page, orient="horizontal", least=200)
+        pane.sashpos(0, 210)
+        tabs.select(other)
+        self.settle()
+        with patch.object(theme, "SIZE", 14):
+            tabs.select(page)
+            self.settle()
+        self.assertEqual(pane.sashpos(0), 311)
+
+    def test_a_divider_stays_where_it_is_while_another_tab_is_in_view(self):
+        for orient in ("vertical", "horizontal"):
+            with self.subTest(orient):
+                tabs, page, other = self.tabs()
+                layout, pane, tables = self.split(700, page=page, orient=orient)
+                pane.sashpos(0, 250)
+                size = windowlayout.extent(pane)
+                tabs.select(other)
+                self.settle()
+                tables[1].footer.configure(text="\n".join(["one line more"] * 9))
+                tables[1].tree.column("Name", width=700)
+                self.settle()
+                self.assertEqual(layout.sash_shares(), {"zones": [round(250 / size, 4)]})       # the program may be closed now
+                tabs.select(page)
+                self.settle()
+                self.assertEqual(pane.sashpos(0), 250)
+                tabs.destroy()
+
         old = {"geometry": "1854x1200+0+0", "sashes": {"zones": [600], "market": [400]}}
         layout, pane, _tables = self.split(600, old)
         self.assertAlmostEqual(pane.sashpos(0) / pane.winfo_height(), .5, delta=.02)

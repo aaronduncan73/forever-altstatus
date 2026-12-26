@@ -50,6 +50,7 @@ class WindowLayout:
         # The dividers inside tabs come back where they were left (saved with
         # the window in altstatus-settings.json), once each tab is first shown.
         self.splits = {}                          # name -> [pane, shown yet]
+        self.away = {}                            # name -> where(), while another tab is in view
         window = app.settings.get("window") or {}
         self.saved_sashes = dict(window.get("sashes") or {})        # distances, saved before v1.84
         self.sash_window = window.get("sash_window") or window.get("geometry")
@@ -113,33 +114,69 @@ class WindowLayout:
         theme.window_chrome(win)
         return win
 
-    def remember_split(self, name, pane, default=None, least=0):
-        """Bring this divider back at the same share of the space, whatever the window's size is now.
+    def remember_split(self, name, pane, default=None, least=0, then=None):
+        """Bring this divider back at the same share of the space, whatever the window's size is now, and call `then`.
         `least` is the width that what is left of it keeps, at text size 9."""
         self.splits[name] = [pane, False]
         if least:
             self.least[name] = least
         upright = str(pane.cget("orient")) == "vertical"
 
-        def first_show(_event=None):
+        def first_show():
             size = extent(pane)
+            if self.splits[name][1] or not pane.winfo_ismapped():
+                return
             if size < 100:
                 self.app.callbacks.after(50, first_show)
                 return
-            pane.unbind("<Map>")
             self.splits[name][1] = True
             if name not in self.shares and self.saved_sashes.get(name):
                 self.shares[name] = self.from_pixels(self.saved_sashes[name], size, upright)
             if self.shares.get(name):
-                self.place_split(name, size)
+                self.place_split(name, size, self.shares[name])
             elif default:
                 default(size)
+            pane.bind("<ButtonRelease-1>", lambda e: self.note_share(name), add="+")
             if upright:
-                pane.bind("<Configure>", lambda e: self.app.callbacks.after_idle(
-                    lambda: self.resized(name)), add="+")
-                pane.bind("<ButtonRelease-1>", lambda e: self.note_share(name), add="+")
-                self.place_split(name, size)
-        pane.bind("<Map>", lambda e: self.app.callbacks.after(50, first_show))
+                pane.bind("<Configure>", lambda e: self.app.callbacks.after_idle(self.resized, name), add="+")
+                self.resized(name)
+            if then:
+                then()
+        pane.bind("<Map>", lambda e: self.app.callbacks.after(50, first_show), add="+")
+        self.hold_still(name, pane)
+
+    def hold_still(self, name, pane):
+        """ttk shares the space out again when what is in a pane changes while its tab isn't in view. Put the dividers
+        back before the tab gets the size the window has now, and once more when it is drawn, if that is the same."""
+        def leave(_event):
+            if self.splits[name][1]:
+                self.away[name] = self.where(name)
+
+        def come_back(_event):
+            size, places = self.away.get(name, (0, ()))
+            if extent(pane) == size:
+                for i, at in enumerate(places):
+                    pane.sashpos(i, at)
+
+        def in_view(event):
+            come_back(event)
+            if self.away.pop(name, None):
+                self.app.callbacks.after_idle(self.resized, name)       # its text may be larger now
+        pane.bind("<Unmap>", leave, add="+")
+        pane.master.bind("<Map>", come_back, add="+")
+        pane.bind("<Map>", in_view, add="+")
+
+    def where(self, name):
+        """(the space there is, where the dividers stand in it), or stood when the tab was left."""
+        pane = self.splits[name][0]
+        return self.away.get(name) or (extent(pane), [pane.sashpos(i) for i in range(len(pane.panes()) - 1)])
+
+    def move_split(self, name, at):
+        """Put a divider here, now or when its tab comes back into view."""
+        if name in self.away:
+            self.away[name][1][0] = at
+        else:
+            self.splits[name][0].sashpos(0, at)
 
     def from_pixels(self, positions, size, upright):
         """Shares from the distances older versions saved, using how big the window was then."""
@@ -151,17 +188,16 @@ class WindowLayout:
             pass
         return [at / size for at in positions if isinstance(at, (int, float))] if size > 100 else []
 
-    def place_split(self, name, size):
-        """Put the dividers at their shares. A list keeps a few rows, however small the window is."""
+    def place_split(self, name, size, shares):
+        """Put the dividers at their shares, if any. A list keeps a few rows, however small the window is."""
         pane = self.splits[name][0]
-        shares = self.shares.get(name)
         upright = str(pane.cget("orient")) == "vertical"
         least = [least_height(pane.nametowidget(child), size) if upright else 40 for child in pane.panes()]
         if name in self.least:
             least[0] = min(self.px(self.least[name]), size // 2)
         for i in range(len(least) - 1):
             try:
-                at = int(shares[i] * size) if shares and i < len(shares) else pane.sashpos(i)
+                at = round(shares[i] * size) if shares and i < len(shares) else pane.sashpos(i)
                 wanted = max(sum(least[:i + 1]), min(at, size - sum(least[i + 1:])))
                 if wanted != pane.sashpos(i):
                     pane.sashpos(i, wanted)
@@ -169,16 +205,17 @@ class WindowLayout:
                 pass
 
     def resized(self, name):
+        """A level divider keeps to its place, and an upright one to its share."""
         pane = self.splits[name][0]
         if pane.winfo_exists() and pane.winfo_ismapped() and extent(pane) >= 100:
-            self.place_split(name, extent(pane))
+            upright = str(pane.cget("orient")) == "vertical"
+            self.place_split(name, extent(pane), self.shares.get(name) if upright else None)
 
     def note_share(self, name):
         """Remember where the player left a divider."""
-        pane = self.splits[name][0]
-        size = extent(pane)
+        size, places = self.where(name)
         if size >= 100:
-            self.shares[name] = [round(pane.sashpos(i) / size, 4) for i in range(len(pane.panes()) - 1)]
+            self.shares[name] = [round(at / size, 4) for at in places]
 
     def remember_choice(self, name, variable, allowed=(True, False)):
         """Open with a filter as it was left the last time."""

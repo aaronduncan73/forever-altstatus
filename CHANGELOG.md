@@ -104,6 +104,12 @@ Easier every day:
   it too. It used to close the details panel and leave the words where they were.
 - A right-click on a character picks them, as a click does, so what you open from that menu is theirs on every tab.
 - The Characters list starts at the picked character in a small window too, and keeps them in view when it gets shorter.
+- Dividers stay where you put them. On most tabs they moved by themselves when you chose another character while looking at a
+  different tab, and stayed there the next time. **Map & bosses** on Dungeons and Raids remembers its two as well.
+- In a low window, the gear on **Equipment** moves closer together, so the weapons at the bottom stay in view. When even that
+  isn't enough, it scrolls.
+- In a small window, the prices beside a Market chart no longer lie on top of each other, and **Log in on** says as much as fits
+  instead of stopping in the middle of a word.
 - The to-do list can show **Only** the character you picked. It follows the picker, and mail that somebody else is about to
   lose still shows. A click on the name in **Log in on** shows what that character has to do.
 - Full rested XP is one line in the to-do list instead of one for every character. Click it for who and where they are.

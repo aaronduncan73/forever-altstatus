@@ -399,9 +399,7 @@ class Table:
         if rows and not self.tree.selection():
             self.tree.selection_set(rows)
             self.tree.focus(rows[0])
-        if count == len(names):
-            self.tree.yview_moveto(top / max(1, count))
-        elif rows:
+        if rows and (self.sought or count != len(names)):       # sought: it was still on its way there
             self.see(rows[0])
 
     def add(self, values, sort_values, tags=()):
