@@ -10,6 +10,7 @@ import ownfiles
 import progressui
 import tabfills
 import theme
+import widgets
 
 
 @contextmanager
@@ -40,10 +41,7 @@ def _opened(test, folder):
     finally:
         if close:
             close()
-        try:
-            root.destroy()
-        except tk.TclError:
-            pass
+        widgets.close(root)
         for job in root.tk.call("after", "info"):
             root.tk.call("after", "cancel", job)
         root = window = close = None

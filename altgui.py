@@ -164,6 +164,7 @@ def launch(sv_dir, session=None):
     from loadingview import LoadingView
     sys.setswitchinterval(TURN)
     accountchoice.set_windows_app_id()
+    import widgets
     settings = ownfiles.load_settings()
     root = tk.Tk()
     try:
@@ -187,10 +188,7 @@ def launch(sv_dir, session=None):
             close()
         return window.reopen["sv"]
     finally:
-        try:
-            root.destroy()
-        except tk.TclError:
-            pass
+        widgets.close(root)
 
 
 def dress(root, settings):

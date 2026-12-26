@@ -95,6 +95,8 @@ SIZE = 9
 
 
 SIZES = (8, 9, 10, 11, 12, 14)   # the text sizes View > Text size steps through
+_KEPT = []                # each window's Tcl. It stays to the end: a worker can be the last to let go of a closed
+                          # window, and Tcl ends the whole program when another thread clears it away
 _FONTS = {}               # (size, bold, italic) -> tkinter.font.Font
 _ROOT = []
 
@@ -506,6 +508,7 @@ def icon_image(root, size=32):
 
 
 def dress(root, text_size):
+    _KEPT.append(root.tk)
     """What every window that starts the program has: its name, its look and its icon."""
     from tkinter import TclError
     root.title(APP_NAME)

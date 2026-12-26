@@ -1,5 +1,8 @@
 """The window is there at once, and says that it is reading the characters."""
 import gc
+from pathlib import Path
+import subprocess
+import sys
 from threading import Event, get_ident
 import tkinter as tk
 import unittest
@@ -11,6 +14,7 @@ import loadingview
 import theme
 from forever_altstatus.saved.reader import Unusable
 from loadingview import LoadingView
+from tests import realistic
 
 
 def words(widget):
@@ -99,6 +103,39 @@ class Loading(unittest.TestCase):
                 with self.assertRaises(SystemExit):
                     altgui.launch("somewhere")
         self.assertEqual([len(still) for still in left], [1, 1, 1])     # only its own
+
+    def test_a_closed_window_gives_its_memory_back(self):
+        """Choosing another account opens a new one in the same program."""
+        self.view()
+        self.root.destroy()                             # the program has one window at a time
+        create, opened, left = altgui.create_window, [], []
+
+        def remember(*found):
+            left.extend(app() for app in opened)
+            window, close = create(*found)
+            opened.append(weakref.ref(window.app))
+            return window, close
+        with realistic.sample() as sv, patch.object(altgui, "create_window", remember), patch.object(tk.Misc, "mainloop"):
+            for _account in range(2):
+                altgui.launch(str(sv))
+        self.assertEqual(left, [None])
+
+    def test_a_worker_can_be_the_last_to_let_go_of_a_window(self):
+        """A download, say, that goes on after another account was chosen."""
+        self.view()
+        program = """if True:
+            import gc, threading, tkinter, theme
+            held = [tkinter.Tk()]
+            theme.dress(held[0], None)
+            held[0].destroy()
+            del held[0].app_icon
+            theme._ROOT.clear(), theme._FONTS.clear()
+            worker = threading.Thread(target=lambda: (held.clear(), gc.collect()))
+            worker.start(), worker.join()
+            print("still here")"""
+        done = subprocess.run([sys.executable, "-c", program], cwd=Path(theme.__file__).parent,
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "still here"), done.stderr)
 
 
 if __name__ == "__main__":

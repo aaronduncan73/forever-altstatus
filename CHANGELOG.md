@@ -73,6 +73,7 @@ Less waiting:
   press **Refresh**.
 - The to-do list is there at once. Working out what your characters could send each other took most of a second.
 - When a search is running in the background, lists fill and answer much faster.
+- Choosing another account gives back the memory that the last one took. It was kept until the program was closed.
 
 Nothing gets lost:
 

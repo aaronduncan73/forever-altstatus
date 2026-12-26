@@ -669,6 +669,19 @@ def is_open(widget):
         return False
 
 
+def close(root):
+    """Close the program's window for good. Tcl holds on to what was to be called when a box changes, and that
+    holds on to everything the window has read. tkinter's names for these start with a number."""
+    if is_open(root):
+        root.destroy()
+    for name in root.tk.splitlist(root.tk.call("info", "commands", "[0-9]*")):
+        root.tk.createcommand(name, _nothing)
+
+
+def _nothing(*_):
+    pass
+
+
 class MenuBar(tk.Frame):
     """A menu bar drawn in the app's colours. Windows paints the standard
     one (root.config(menu=...)) itself, white whatever the theme says; the
