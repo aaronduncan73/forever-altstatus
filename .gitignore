@@ -12,6 +12,8 @@ portraits/
 ForeverAltStatus.ico
 ForeverAltStatus.icns
 altstatus-error.log
+/altstatus.lock
+/altstatus.show
 *.csv
 
 # Python

@@ -7,6 +7,7 @@ import gamefolder
 import companion
 import errlog
 import macos
+import onecopy
 import ownfiles
 import theme
 
@@ -145,6 +146,7 @@ class FirstRun:
         root.update_idletasks()
         root.geometry("+%d+%d" % ((root.winfo_screenwidth() - root.winfo_reqwidth()) // 2,
                                   (root.winfo_screenheight() - root.winfo_reqheight()) // 3))
+        onecopy.listen(root)
         root.mainloop()
         return self.picked
 

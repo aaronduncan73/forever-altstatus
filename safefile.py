@@ -1,10 +1,48 @@
-"""Durable personal JSON. Caches and exports have separate policies."""
+"""Durable personal JSON. Caches and exports have separate policies.
+
+A file may have changed since this program read it, because another copy of the program is open on the same folder.
+So a save puts only what changed here into what is on the disk, and leaves the rest of the file as it is there.
+"""
 import json
 import os
 from pathlib import Path
 import tempfile
 
 import errlog
+
+_known = {}         # file -> its content as this program last read or wrote it
+
+
+def _plain(data):
+    """As it comes back from the disk: a tuple as a list, a number as a key in quotes."""
+    return json.loads(json.dumps(data, ensure_ascii=False, allow_nan=False))
+
+
+def _remember(path, data):
+    try:
+        _known[str(path)] = _plain(data)
+    except (TypeError, ValueError, RecursionError):
+        _known.pop(str(path), None)     # a reader made something else of it
+
+
+def _merged(path, data, reader):
+    """`data`, with what another copy of the program changed in the file meanwhile."""
+    before = _known.get(str(path))
+    if before is None:
+        return data
+    try:
+        disk = _plain(reader(path))
+    except (OSError, ValueError, TypeError, RecursionError):
+        return data
+    if disk == before or not isinstance(disk, dict):
+        return data
+    out = dict(disk)
+    for key in [*before, *data]:
+        if key not in data:
+            out.pop(key, None)
+        elif key not in before or data[key] != before[key]:
+            out[key] = data[key]
+    return out
 
 
 def read_object(path):
@@ -23,14 +61,22 @@ def read_json(path, reader=read_object):
     """Use the same validator on both copies. Preserve errors for strict callers."""
     path = Path(path)
     try:
-        return reader(path)
+        data = reader(path)
     except (OSError, ValueError, RecursionError) as original:
-        try:
-            data = reader(backup(path))
-        except FileNotFoundError:
-            raise original from None
+        data = _from_backup(path, reader, original)
         errlog.note(f"Recovered {path.name} from its backup")
-        return data
+    _remember(path, data)
+    return data
+
+
+def _from_backup(path, reader, original):
+    try:
+        return reader(backup(path))
+    except FileNotFoundError:
+        pass
+    if isinstance(original, FileNotFoundError):
+        _remember(path, {})             # there is none yet
+    raise original
 
 
 def load(path):
@@ -62,8 +108,10 @@ def _stage(path, mode, emit):
 def replace_json(path, data, reader=read_object):
     """Raise on failure for transactional callers. Never rotate a broken primary."""
     path = Path(path)
+    own = _plain(data)
+    whole = _merged(path, own, reader)
     temp = _stage(path, "w", lambda f: json.dump(
-        data, f, ensure_ascii=False, allow_nan=False, separators=(",", ":")))
+        whole, f, ensure_ascii=False, allow_nan=False, separators=(",", ":")))
     try:
         reader(temp)
         try:
@@ -81,6 +129,7 @@ def replace_json(path, data, reader=read_object):
             finally:
                 old.unlink(missing_ok=True)
         os.replace(temp, path)
+        _known[str(path)] = own
     finally:
         temp.unlink(missing_ok=True)
 

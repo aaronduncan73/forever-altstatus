@@ -11,6 +11,12 @@
   the Library. It is now listed for Stratholme: Living too, where it opens the Scarlet Bastion.
 - An item that isn't found now says "not found at last logout" instead of "not confirmed".
 
+Nothing gets lost:
+
+- Starting the program again brings its open window forward. Two open copies used to undo each other's reminders,
+  notes and settings.
+- If two copies are open after all, each saves only what you changed in it.
+
 ## 1.87.0
 
 Finding things:

@@ -55,6 +55,10 @@ The files these tools create (`sv-path.txt`, `altstatus-settings.json`, `gear-ro
 `profession-plan.json`, `flight-times.json`, `flight-log.json`, `progress.json`, `dungeon-maps\`) are personal or caches, and
 `.gitignore` keeps them out of git.
 
+Only one window opens on a folder. Starting the program again brings the open one forward: `altstatus.lock` tells the
+second start about it, and `altstatus.show` is there for the moment it asks. Both are empty and can be deleted when the
+program is closed. If two copies are open after all, such as on a drive without locks, each saves only what you changed in it.
+
 If the shortcut's window doesn't open, the reason is shown in a message box and saved in
 `altstatus-error.log`. Smaller problems the window works around (an icon that won't open, a site that's
 offline) are written there too; **Help > Open the error log** shows it.

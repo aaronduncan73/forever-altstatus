@@ -32,7 +32,8 @@ program began as a few scripts, and some people still run it from a folder of lo
 
 ## From start to window
 
-1. `Forever Alt Status.pyw`, `altstatus.py --gui` or the built program calls `altgui.run`.
+1. `Forever Alt Status.pyw`, `altstatus.py --gui` or the built program calls `altgui.run`. `onecopy.take` stops a
+   second start on the same settings folder, after the open window has come forward.
 2. `gamefolder` and `accountchoice` find the SavedVariables folder, or ask for it.
 3. `altgui.create_window` loads the data with `accounts.load_settled`, which waits if the game is saving at that moment.
    `altdata.load_all` does the reading for each account.
@@ -130,6 +131,6 @@ To add another package, extract one area behind an existing entry point. Keep th
 | Never running addon code | Another person's Lua is not ours to run on the player's computer. A parser is also faster. |
 | Data under other licences kept in `data/` as separate files | The program stays MIT. Each folder has its own licence and notice. |
 | Every download passes one gate | One switch can truthfully promise that nothing goes out. |
-| Settings are JSON beside the program, with a backup | A player can read, copy and mend them. `safefile` replaces a file in one step, so a crash can't leave half of one. |
+| Settings are JSON beside the program, with a backup | A player can read, copy and mend them. `safefile` replaces a file in one step, so a crash can't leave half of one. It writes only what changed here into what is on the disk, so a second copy or an edit by hand isn't undone. |
 | The measurements are a ratchet | Old, long functions may stay as they are. Nothing may get worse. See [the limits](../MAINTAINABILITY.md). |
 | Help texts kept apart from the controls | Tests can prove that every control has them, and one person can read them all in one place. |

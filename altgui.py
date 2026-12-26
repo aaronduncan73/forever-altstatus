@@ -35,15 +35,26 @@ import gamefolder
 import errlog
 from forever_altstatus.saved.reader import Unusable
 import macos
+import onecopy
 import ownfiles
 import theme
 
 
 def run(sv_dir=None):
-    """Open the window, asking for the WoW folder first if it can't be found,
-    and reopen it when another folder or account is chosen in it."""
+    """Open the window, or bring forward the one that is open already."""
+    if not onecopy.take():
+        print("%s is already open. Its window came to the front." % theme.APP_NAME)
+        return
+    try:
+        keep_open(sv_dir or gamefolder.DEFAULT_SV)
+    finally:
+        onecopy.release()
+
+
+def keep_open(sv_dir):
+    """Ask for the WoW folder first if it can't be found, and open the window again
+    when another folder or account is chosen in it."""
     session = {}  # Shared by windows reopened for another folder or account.
-    sv_dir = sv_dir or gamefolder.DEFAULT_SV
     while True:
         if not accountchoice.sv_usable(sv_dir):
             sv_dir = accountchoice.first_run(sv_dir)
@@ -149,6 +160,7 @@ def launch(sv_dir, session=None):
             raise SystemExit(str(problem)) from problem
         log_failures(root, window.say)
         macos.connect(root, window.on_close)
+        onecopy.listen(root)
         try:
             root.mainloop()
         finally:
