@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.87.0
 
 Finding things:
 
@@ -28,7 +28,7 @@ Easier to read:
 - Legacy lists its challenges in number order, so Rank 10 comes after Rank 7.
 - In the details panel, a link's underline stops at its words.
 - At a larger text size or in a small window, the buttons on Items, Market and Bags & Mail move to a second line instead of
-  being cut off. Dungeon names, page tabs and the level bar's numbers fit too.
+  being cut off. The dungeon page tabs and the level bar's numbers fit too, and dungeon names have more room.
 - **Back**, **Copy** and **✕** on the details panel can be reached and pressed from the keyboard.
 
 ## 1.86.0
