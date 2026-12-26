@@ -166,8 +166,9 @@ class EquipmentTab(GearComparison, GearResults):
         self._upgrade_table.identity = "Slot", "Upgrade"
         self.places_tab = self.app.layout.Table("Where to go", ("Where to go", "Type", "Levels", "Upgrades",
                                            "Total gain"),
-                           (160, 60, 75, 62, 70), {"Upgrades", "Total gain"},
+                           (200, 60, 75, 62, 70), {"Upgrades", "Total gain"},
                            parent=self.upgrade_split)
+        self.places_tab.minimums(Type="Zone (25 quests)", Levels="quests 33-39")
         self.places_tab.full_names(self.app.tooltip)
         widgets.on_width(self.places_tab.tree, self.fit_places)
         self.upgrade_split.add(self._upgrade_table.frame, weight=3)

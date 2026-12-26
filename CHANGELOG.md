@@ -108,6 +108,7 @@ Easier every day:
   different tab, and stayed there the next time. **Map & bosses** on Dungeons and Raids remembers its two as well.
 - In a low window, the gear on **Equipment** moves closer together, so the weapons at the bottom stay in view. When even that
   isn't enough, it scrolls.
+- **Where to go**, below the upgrades, shows its **Type** and **Levels** in full, such as "Zone (4 quests)".
 - In a small window, the prices beside a Market chart no longer lie on top of each other, and **Log in on** says as much as fits
   instead of stopping in the middle of a word.
 - The to-do list can show **Only** the character you picked. It follows the picker, and mail that somebody else is about to
