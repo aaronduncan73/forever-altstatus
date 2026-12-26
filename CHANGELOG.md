@@ -1,157 +1,125 @@
 # What's new
 
-## Unreleased
+## 1.88.0
 
-- A dungeon's or raid's **Strategy** page opens on **Map & bosses**, with **Run notes** one click away.
-- The strategy you pick stays picked in the next dungeon or raid. An empty Personal strategy is no longer shown first:
-  you get one you have written, or else Default.
-- **Preparation** (Dungeons) finds keys on the keyring. It looked only in bags and the bank, so a key you had always
-  said "not confirmed".
-- When you don't have the Scarlet Key, Preparation says where it comes from: Doan's Strongbox, behind Arcanist Doan in
-  the Library. It is now listed for Stratholme: Living too, where it opens the Scarlet Bastion.
-- An item that isn't found now says "not found at last logout" instead of "not confirmed".
+Dungeons and raids:
 
-Right answers:
+- **Strategy** opens on **Map & bosses**, with **Run notes** one click away. The strategy you pick stays picked in the next
+  dungeon or raid, and an empty Personal strategy is no longer shown first.
+- **Preparation** finds keys on the keyring. When you don't have the Scarlet Key, it says where it comes from: Doan's
+  Strongbox, behind Arcanist Doan in the Library. The key is listed for Stratholme: Living too, where it opens the Scarlet
+  Bastion.
+- An item that isn't found says "not found at last logout" instead of "not confirmed".
+- **Drop chances are Forever's own**, as Wowhead has counted them. They came from Classic, where many bosses had fewer
+  things to drop, so an 89% could really be 28%, and Forever's own items had none.
+
+Quests:
 
 - **What next?**, the to-do list and the quest log now offer quests that only have to be handed in, such as a letter to
-  deliver or somebody to speak to. They were always "not finished yet". Escorts, exploring and quests that name something
-  to do stay out.
-- A quest whose items are all in the bags says "looks ready, you have everything" and goes to its hand-in.
-- Companion addon 1.18.0: a finished quest stays finished when you log out. The game forgets its objectives at that moment,
-  so every quest was saved as unfinished.
-- **What next?** starts from the zone a character is in. It looked for the exact spot, such as "Thunderbrew Distillery",
-  found no zone of that name, and then counted every zone as eight minutes away. It no longer guesses a time across the
-  sea, and a character below level 10 stays in their own zone while there is enough to do.
-- **Zones** could stay empty when it was opened for the first time after Equipment. It now draws what arrived meanwhile.
-- **Make room** keeps what a character's own spells use up, such as Runes of Teleportation and Light Feathers, and
-  ammunition for the weapon they carry. It told a hunter to sell all of their shot. Your other characters are told to send
-  theirs to whoever uses it.
-- **Make room** sends a locked box to the rogue who can open it, and a recipe to whoever can still learn it. It sold both.
-  It names who could use a material after some more training, and keeps gear whose effect can't be scored.
-- Free slots in an ammo pouch, soul bag or herb bag are counted apart, so full bags are noticed in time.
-- Every page now says the same about a mailbox: what is in it at the newest reading. Characters and Errands could count
-  dozens of letters that had been collected long before.
-- A letter that ran out says where it went: back to its sender, or gone if it had been returned before. It no longer counts
-  as something you have. Hidden mail comes back in the to-do list the next day, since it is announced only three days ahead.
-- Class trainers include the ones that Forever added, on every page: an Alliance shaman had none at all, and a druid on
-  Zephras Isle was sent to Stormwind, past three trainers on the isle. Trainers in a starting camp are only offered up to
-  level 6. With Questie, the inns, banks and profession trainers of Zephras Isle and the Riverglades are there too.
-- Towns near a border get the right zone. Darkshire's innkeeper was given in Deadwind Pass, and Auberdine's in Felwood, so
-  the coordinates and the map were wrong as well.
-- The to-do list promises each coin once. One character's gold could be offered on seven lines at the same time. Everyone
-  pays for their own training first, what they put by in **Saving up** stays with them, and what you put away in the list
-  asks for nothing. Each character has one total, on their first line, in **Errands** and on the training page.
-- **What next?** no longer sends anybody to an elite on their own. Those quests are under **Worth a group** until the
-  character is four levels above the elite, and the quest's page says who to bring a group for. A **+** after a quest's
-  level marks them in the quest log and in Zones. This works without Questie too.
-- **Errands**, the to-do list and the alerts know how far you are with a quest that earns a profession's rank. Artisan
-  Fishing sent you across the sea to take a quest that was already in the log. Now it says "1 of 4 items", and where the
-  other fish are.
-- **Errands** says to empty the bags before the mailbox when the letters don't fit, and how many slots that gives.
-- One price everywhere. Items and Bags & Mail used the last cheapest listing, and Market the usual price of the week, so the
-  same item could be worth eight times as much on another tab. Every page now uses the **usual price**, and a **?** marks it
-  on Items too when it may be far out. Price watches and the vendor bargains still go by the last listing.
-- Looking up one item in game no longer makes every price look new. Market, Items and Bags & Mail say when the whole auction
-  house was **last scanned**, and Market shows that in amber after a week. More prices get the **?** they should have had.
-- Alliance and Horde characters each get the prices of their own auction house. Market shows the side of the picked character.
+  deliver. They were always "not finished yet". A quest whose items are all in the bags counts as ready too.
+- A finished quest stays finished when you log out, with companion addon 1.18.0. The game forgets its objectives at that
+  moment, so every quest was saved as unfinished.
+- **What next?** starts from the zone a character is in. It found no zone for a place such as "Thunderbrew Distillery", and
+  then counted every zone as eight minutes away. Below level 10, a character stays in their own zone while there is enough
+  to do.
+- Nobody is sent to an elite on their own any more. Those quests are under **Worth a group** until the character is four
+  levels above the elite, and a **+** after the level marks them in the quest log and in Zones.
+- **Zones** could stay empty when it was opened for the first time after Equipment. It also names one inn for your
+  hearthstone and what moving there saves. It used to recommend one and then say that yours was fine.
 - When Questie's quests can't be read, such as after an update that keeps them in another way, the quests that come with the
   program take their place, and a line at the top says so. Every page about quests was simply empty.
-- **Drop chances are Forever's own.** They came from Classic, where many bosses had fewer things to drop, so an 89% could
-  really be 28%, and Forever's own items had none. They are now what Wowhead has counted in Forever, on every page and in the
-  advice about dungeons, and a rate that is only known from Classic says so.
-- Zones no longer recommends an inn and then says that your hearthstone is fine. One line names the inn, how far it is from the
-  most quest XP, and what moving there saves, if that is worth it. **Inn map** shows the inn that the line is about.
+
+Training and gold:
+
+- Class trainers include the ones that Forever added. An Alliance shaman had none at all, and a druid on Zephras Isle was
+  sent to Stormwind, past three trainers on the isle. With Questie, the inns, banks and profession trainers of Zephras Isle
+  and the Riverglades are there too.
+- Towns near a border get the right zone and map. Darkshire's innkeeper was given in Deadwind Pass, and Auberdine's in
+  Felwood.
+- The to-do list promises each coin once. One character's gold could be offered on seven lines at the same time. Everyone
+  pays for their own training first, and what they put by in **Saving up** stays with them.
+- **Errands**, the to-do list and the alerts know how far you are with a quest that earns a profession's rank, such as
+  Artisan Fishing: "1 of 4 items", and where the other fish are. You were sent across the sea to take a quest that was
+  already in the log.
+- **Saving up** takes "90 for a mount" as 90 gold. It was 90 silver, and announced as there at once.
+
+Bags, mail and prices:
+
+- **Make room** keeps what a character uses up, such as Runes of Teleportation and ammunition for the weapon they carry. It
+  told a hunter to sell all of their shot. A locked box goes to the rogue who can open it, and a recipe to whoever can
+  still learn it.
+- Free slots in an ammo pouch, soul bag or herb bag are counted apart, so full bags are noticed in time.
+- Every page says the same about a mailbox: what is in it at the newest reading. Characters and Errands could count dozens
+  of letters that had been collected long before. A letter that ran out says where it went.
+- **Errands** says to empty the bags before the mailbox when the letters don't fit, and how many slots that gives.
+- One price everywhere: the **usual price** of the week, with a **?** where it may be far out. The same item could be worth
+  eight times as much on another tab. Price watches and the vendor bargains still go by the last listing.
+- Market, Items and Bags & Mail say when the whole auction house was **last scanned**. Looking up one item in game made
+  every price look new.
+- Alliance and Horde characters each get the prices of their own auction house.
+
+Equipment and talents:
+
+- **Worth keeping?** on an item's page answers for all your characters at once: which quest or recipe needs it, who would
+  wear it and how much they gain, or what it sells for when no use was found.
+- The **Role** that Equipment scores for follows the character's talents, once one kind is five points ahead. It was a guess
+  by class, so a Protection warrior was offered gear for damage. A role that you picked never changes.
+- **Points to spend** is a line in the to-do list, for talent points and Legacy points that nobody has used yet. Click it for
+  everyone's. It reads Alts Forever, or the companion addon from this version on.
+- In a small window, the upgrades get most of the room. The less used choices are under **More**, and the gear moves closer
+  together, or scrolls. **Where to go** shows its **Type** and **Levels** in full.
 - A mage's staff isn't marked **low skill** any more: weapon skill is only mentioned to those who hit with the weapon.
 
 Less waiting:
 
 - The window opens straight away and says that it is reading your characters. Nothing showed for about two seconds before,
   and for longer while the game was saving.
-- The window no longer stops for a second or two when the game has saved. The tab you are looking at is drawn first, and
-  the others in spare moments or when you open them.
+- It no longer stops for a second or two when the game has saved. The tab you are looking at is drawn first.
 - What QuestieDB, AtlasLoot and the Dungeon Journal know is kept, and read again when one of them was updated or when you
   press **Refresh**.
-- The to-do list is there at once. Working out what your characters could send each other took most of a second.
-- When a search is running in the background, lists fill and answer much faster.
-- Choosing another account gives back the memory that the last one took. It was kept until the program was closed.
+- The to-do list is there at once, and lists answer much faster while a search is running in the background.
 
 Nothing gets lost:
 
-- Starting the program again brings its open window forward. Two open copies used to undo each other's reminders,
-  notes and settings.
-- If two copies are open after all, each saves only what you changed in it.
-- On a Mac, **Update now** keeps the old app until the new one has opened, and puts it back if it doesn't. It was deleted
-  either way.
-- On a Mac, **Quit** in the app's own menu still works after you choose another account.
+- Starting the program again brings its open window forward. Two open copies used to undo each other's reminders, notes and
+  settings. If two are open after all, each saves only what you changed in it.
+- On a Mac, **Update now** keeps the old app until the new one has opened, and puts it back if it doesn't. **Quit** in the
+  app's own menu still works after you choose another account.
+- A new version is offered once its download is there. For the first quarter of an hour after a release, you were sent to a
+  page with nothing to download yet.
+- **Report a problem** shows the report that goes with it, copies it, and opens the project's form with your version and the
+  newest error filled in. It opened a blank page.
 
 Easier every day:
 
-- **Worth keeping?** on an item's page answers for all your characters at once: which quest or recipe needs it, who would
-  wear it and how much they gain, or what it sells for when no use was found.
-- **Equipment** gives a small window to the upgrades. Role, Slot, Source and **Find upgrades** stay in view, and the rest is
-  under **More**, which says how many of its choices are on. One line above the list says how many upgrades there are, and
-  **About this list** has what used to take three.
-- **Points to spend** is a line in the to-do list, for talent points and Legacy points that nobody has used yet. Click it for
-  everyone's, with where their talents are now. It reads Alts Forever, or the companion addon from this version on.
-- The **Role** that Equipment scores for follows the character's talents, once one kind is five points ahead. It was a guess by
-  class, so a Protection warrior was offered gear for damage. A role that you picked never changes, and **About this list**
-  says where the role comes from.
-- **Saving up** takes "90 for a mount" as 90 gold. It was 90 silver, and announced as there at once. "1,000g for a castle" and "a
-  mount for 90g" work too, and when something can't be read the question comes back with what you typed.
-- **Progress this week** says what everyone gained together from before its own first record, if you have Alts Forever. It kept the
-  total for each day all along.
-- Every **Find** box says how much of the list is left, such as "23 of 651", and has a **×** that clears it. Escape clears
-  it too. It used to close the details panel and leave the words where they were.
-- A right-click on a character picks them, as a click does, so what you open from that menu is theirs on every tab.
-- The Characters list starts at the picked character in a small window too, and keeps them in view when it gets shorter.
-- Dividers stay where you put them. On most tabs they moved by themselves when you chose another character while looking at a
-  different tab, and stayed there the next time. **Map & bosses** on Dungeons and Raids remembers its two as well.
-- In a low window, the gear on **Equipment** moves closer together, so the weapons at the bottom stay in view. When even that
-  isn't enough, it scrolls.
-- **Where to go**, below the upgrades, shows its **Type** and **Levels** in full, such as "Zone (4 quests)".
-- In a small window, the prices beside a Market chart no longer lie on top of each other, and **Log in on** says as much as fits
-  instead of stopping in the middle of a word.
-- The to-do list can show **Only** the character you picked. It follows the picker, and mail that somebody else is about to
-  lose still shows. A click on the name in **Log in on** shows what that character has to do.
-- Full rested XP is one line in the to-do list instead of one for every character. Click it for who and where they are.
+- The to-do list can show **Only** the character you picked. For everyone, full rested XP is one line.
+- A click on the name in **Log in on** shows what that character has to do. What they could send to others counts once there,
+  so a bank character no longer comes before one with quests to hand in.
 - Every list works from the keyboard. Enter opens the row, Shift+F10 or the menu key opens its menu, and Page Up, Page Down,
-  Home and End move through it. A blue ring shows which list you are in. Before, Enter did nothing on most of them.
-- **F6** goes into the details panel and back. The arrow keys go from link to link, and Enter follows the marked one. What
-  next? can have more than a hundred, and none could be reached before.
-- **Back** returns to the line you left on a long page, such as What next?, instead of its top. It works again after you
-  choose another character on a continent's map.
-- An item's page shows its picture as soon as that has been downloaded, without being opened again.
-- Down goes from a **Find** box to the first row it found, and from **Search** to its results.
+  Home and End move through it. A blue ring shows which list you are in.
+- **F6** goes into the details panel and back. The arrow keys go from link to link, and Enter follows the marked one.
+- Every **Find** box says how much of the list is left, such as "23 of 651", and has a **×** that clears it. Escape clears it
+  too, and Down goes to the first row it found.
+- **Back** returns to the line you left on a long page, such as What next?, instead of its top.
+- Dividers stay where you put them, and the picked character stays in view in a small window.
+- A right-click on a character picks them, as a click does, so what you open from that menu is theirs on every tab.
+- **Progress this week** says what everyone gained together from before its own first record, if you have Alts Forever.
 - Double-click a zone on **Zones**, or press Enter, for its map. The lists on **Dungeons** have a right-click menu too.
-- The last row of a list is no longer cut off when you get to it with the arrow keys.
-- Enter opens and closes the groups on **Legacy** again.
-- A choice between several, such as the text size, has a clear mark. The ones that were off looked as if they were on, and
-  **Settings** didn't mark the kind of map you had chosen at all.
-- **Report a problem** shows the report that goes with it, copies it, and opens the project's form with your version and the
-  newest error filled in. It opened a blank page, and the report was something to find for yourself. A long error could be too
-  much for Windows to open any page at all.
-- The error log keeps every place that fails, with the version. Of what went wrong in the background it kept only the first of
-  each kind.
-- A new version is offered once its download is there. For the first quarter of an hour after a release, you were sent to a page
-  with nothing to download yet.
+- An item's page shows its picture as soon as that has been downloaded, without being opened again.
+- A choice between several, such as the text size, has a clear mark. The ones that were off looked as if they were on.
 
 For new players:
 
 - The first window has three steps that tick themselves off: find the game, install Altoholic, log in and out. It looks again
-  every few seconds and opens your characters by itself. **Check again** is gone.
-- It finds the game before any addon has saved something, and remembers a folder that you chose.
-- It says what is wrong with a folder: no WoW Forever in it, or a drive that isn't connected. It called every folder
-  "Altoholic missing" before. When the drive is back, it goes on by itself.
-- It also says what went wrong with a download, such as a zip file that is still packed or folders that are one too deep.
+  every few seconds and opens your characters by itself.
+- It says what is wrong with a folder, such as no WoW Forever in it or a drive that isn't connected, and what went wrong with
+  a download, such as a zip file that is still packed or folders that are one too deep.
 - An empty page says which addon fills it and what to do in the game. When the addon is missing or too old, the page has a
   button that installs it or opens its download page.
-- **Setup check** starts with what to do. Each missing addon is there once, with a link and everything it is for. Below that,
-  it names the characters that a page knows nothing of yet.
-- Legacy has the same button, and keeps its groups folded until your progress is recorded. It asked for version 1.8.0 of the
-  addon, whichever you had. A group that you fold now stays folded after a search or a filter.
+- **Setup check** starts with what to do. Each missing addon is there once, with a link and everything it is for.
 - The download page for AtlasLoot is the one for Forever. It was the one for Classic, whose last version is from 2023.
 - The Read Me links to every addon, starts with the same three steps as the first window, and says how to remove the program
-  and what stays behind. The one that comes with the Windows download is half as long.
+  and what stays behind.
 
 ## 1.87.0
 
