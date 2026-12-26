@@ -26,7 +26,8 @@ for what. They are also listed at https://github.com/aaronduncan73/forever-altst
 - **Data > Bring settings from another copy...** copies settings, notes and pictures
   from a folder, such as one copied from a Windows computer.
 - **Updates:** when a new version is out, **Update now** downloads and checks it, closes
-  the program, puts the new one in its place and opens it. For this the app has to be in
+  the program, puts the new one in its place and opens it. If the new one doesn't open, the old
+  one comes back. For this the app has to be in
   **Applications**, not run from the disk image. If your Mac says the app was prevented from
   modifying apps, allow it in **System Settings > Privacy & Security > App Management** and try again.
   **Open the download page** still works too: drag the new app over the old one.

@@ -1,12 +1,18 @@
 """Local byte streams and process doubles only."""
+from datetime import datetime, timedelta, timezone
 import hashlib
 import io
+import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
+import background
+import folders
+import helpui
 import network
+import theme
 import updater as u
 
 
@@ -25,7 +31,7 @@ class Update(unittest.TestCase):
         self.content = b"installer" * 10000
         self.digest = hashlib.sha256(self.content).hexdigest()
         self.length = len(self.content)
-        self.page = dict(tag_name=self.tag, html_url=u.BASE + "tag/" + self.tag, assets=[
+        self.page = dict(tag_name=self.tag, html_url=u.BASE + "tag/" + self.tag, published_at="2026-07-01T10:00:00Z", assets=[
             dict(name=key, browser_download_url=u.asset(self.tag, key)) for key in (u.EXE, u.SUMS)])
 
     def stream(self, request, timeout):
@@ -109,3 +115,67 @@ class Update(unittest.TestCase):
             os.utime(path, (1000, 1000))
         u.prune()
         self.assertEqual([p.exists() for p in paths], [False, True, True])
+
+    def test_files_that_are_still_being_made(self):
+        out = datetime(2026, 7, 1, 10, tzinfo=timezone.utc)
+        whole, self.page["assets"] = self.page["assets"], self.page["assets"][:1]
+        for minutes, building in ((0, True), (59, True), (61, False), (-5, True), (-61, False)):    # clocks differ
+            with self.subTest(minutes):
+                offer = u.offer(self.page, out + timedelta(minutes=minutes))
+                self.assertEqual((offer.tag, offer.building), (None, building))
+        self.page["assets"] = whole
+        self.assertEqual(u.offer(self.page, out)[1:], (self.tag, self.page["html_url"], False))
+        whole[1]["state"] = "starter"                           # on its way to GitHub
+        self.assertTrue(u.offer(self.page, out).building)
+
+
+class Check(unittest.TestCase):
+    """What the window makes of a new release, with the work done at once."""
+
+    def check(self, minutes, *, files=True, quiet=True, frozen=True, version="9.9.0"):
+        out = datetime.now(timezone.utc) - timedelta(minutes=minutes)
+        release = dict(tag_name="v" + version, html_url=u.BASE + "tag/v" + version, published_at=out.isoformat(), assets=[
+            dict(name=name, browser_download_url=u.asset("v" + version, name)) for name in (u.EXE, u.SUMS) if files])
+        menu = helpui.HelpMenu(MagicMock(settings={}), None, None, None)
+        menu.INSTALLED, menu.update, menu.help_menu, menu.download_index = frozen, {}, Mock(), 0
+        with patch.object(background, "start", lambda _callbacks, work, done, failed: done(work())), \
+                patch.object(helpui.HelpMenu, "check_notes"), patch.object(network, "allowed", return_value=True), \
+                patch.object(network, "check"), patch.object(folders, "FROZEN", frozen), \
+                patch("urllib.request.urlopen") as page:
+            answer = page.return_value.__enter__.return_value
+            answer.read.return_value = json.dumps(release).encode()
+            answer.geturl.return_value = f"https://api.github.com/repos/{theme.REPO}/releases/latest"
+            menu.check_updates(quiet)
+        return menu.app
+
+    def test_a_release_is_offered_when_its_files_are_there(self):
+        app = self.check(5)
+        self.assertIn("Version 9.9.0 is available", app.update_bar.show.call_args.args[1])
+        app.callbacks.after.assert_not_called()
+
+    def test_until_then_it_is_quiet_and_looks_again(self):
+        app = self.check(5, files=False)
+        app.update_bar.show.assert_not_called()
+        app.say.assert_not_called()
+        delay, again = app.callbacks.after.call_args.args
+        self.assertEqual((delay, app.callbacks.after.call_args.kwargs), (helpui.AGAIN, {"name": "updates"}))
+        with patch.object(helpui.HelpMenu, "check_updates") as check:
+            again()
+        check.assert_called_once_with(quiet=True)
+
+    def test_whoever_asks_is_told(self):
+        app = self.check(5, files=False, quiet=False)
+        app.update_bar.show.assert_not_called()
+        self.assertIn("isn't ready yet", app.say.call_args.args[0])
+
+    def test_after_an_hour_the_page_is_offered(self):
+        app = self.check(61, files=False)
+        self.assertEqual(app.update_bar.show.call_args.args[2][0][0], "Open the download page")
+
+    def test_the_scripts_need_no_files(self):
+        self.assertTrue(self.check(5, files=False, frozen=False).update_bar.show.called)
+
+    def test_nothing_newer(self):
+        app = self.check(5, version=theme.VERSION, quiet=False)
+        app.update_bar.show.assert_not_called()
+        self.assertIn("latest version", app.say.call_args.args[0])

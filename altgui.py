@@ -36,8 +36,10 @@ import accounts
 import gamefolder
 import errlog
 import firstrun
+import folders
 from forever_altstatus.saved.reader import Unusable
 import macos
+import macupdate
 import onecopy
 import ownfiles
 import referencedata
@@ -51,6 +53,8 @@ def run(sv_dir=None):
         return
     try:
         keep_open(sv_dir or gamefolder.DEFAULT_SV)
+        if folders.MAC_APP:
+            macupdate.settle()          # it was closed before its window could do this
     finally:
         onecopy.release()
 
@@ -160,9 +164,9 @@ def launch(sv_dir, session=None):
             "Everything else in altstatus.py works without it.") from err
 
     from loadingview import LoadingView
+    import widgets
     sys.setswitchinterval(TURN)
     accountchoice.set_windows_app_id()
-    import widgets
     settings = ownfiles.load_settings()
     root = tk.Tk()
     try:

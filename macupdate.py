@@ -3,6 +3,8 @@
 It has the same three steps as updater.py: `download`, `finish` and `cleanup`. The new app is unpacked into a
 hidden folder beside the old one, so putting it in place is only a change of name. That happens while the
 window can still say what went wrong, and a small shell script opens the new app once this one has gone.
+The old app stays in that folder until the new one has started and throws it away, with `settle`. If the new one
+doesn't open, or is gone before that, the script puts the old one back.
 A file the app fetches itself isn't marked as coming from the internet, so macOS doesn't ask about it again.
 """
 import os
@@ -14,16 +16,30 @@ import sys
 import tempfile
 import time
 
+import errlog
 import updater
 
 PREFIX = ".ForeverAltStatus-update-"
 IDENTIFIER = "io.github.aaronduncan73.forever-altstatus"
 REPLACED = "old.app"
-REOPEN = """
+FAILED = "failed.app"
+# $1 is the process that closes, $2 the app, $3 the hidden folder. A new app may take its time, such as while macOS
+# checks it. So it has failed when it isn't running any more, and after two minutes it is left alone.
+REOPEN = f"""
 turns=0
 while kill -0 "$1" 2>/dev/null && [ "$turns" -lt 300 ]; do sleep 0.2; turns=$((turns + 1)); done
-for pause in 1 2 4 8; do /usr/bin/open "$2" && break; sleep "$pause"; done
-rm -rf "$3"
+gone=15
+for pause in 1 2 4 8; do /usr/bin/open "$2" && gone=0 && break; sleep "$pause"; done
+turns=0
+while [ -d "$3/{REPLACED}" ] && [ "$gone" -lt 15 ] && [ "$turns" -lt 120 ]; do
+    sleep 1
+    turns=$((turns + 1))
+    gone=$((gone + 1))
+    /bin/ps -axwwo comm= | grep -qF "/${{2##*/}}/Contents/MacOS/" && gone=0
+done
+[ -d "$3/{REPLACED}" ] && [ "$gone" -ge 15 ] || exit 0
+mv "$2" "$3/{FAILED}" && {{ mv "$3/{REPLACED}" "$2" || mv "$3/{FAILED}" "$2"; }}
+/usr/bin/open "$2"
 """
 
 
@@ -63,6 +79,31 @@ def cleanup(new):
         shutil.rmtree(folder, ignore_errors=True)
 
 
+def settle():
+    """This app has started. The one it replaced can go, which also tells the script that all is well.
+    -> the version of a newer app that didn't open, if this is the old one and was put back"""
+    failed = None
+    for folder in installed().parent.glob(PREFIX + "*"):
+        old, new = folder / REPLACED, folder / FAILED
+        try:
+            if new.is_dir():
+                failed = about(new)["CFBundleShortVersionString"]
+            elif old.is_dir():
+                old.rename(folder / "gone.app")         # at once: throwing it away takes a while
+            else:
+                continue                                # an update that is being unpacked
+        except OSError:
+            errlog.note()                               # the next start tries again
+        else:
+            cleanup(old)
+    return failed
+
+
+def about(app):
+    with (app / "Contents/Info.plist").open("rb") as file:
+        return plistlib.load(file)
+
+
 def prune(beside):
     cutoff = time.time() - 86400
     for folder in beside.glob(PREFIX + "*"):
@@ -88,8 +129,7 @@ def copy_out(image, new):
 
 def check(new, version, bundle):
     """It is this program, the version that was offered, whole, and it runs on this Mac."""
-    with (new / "Contents/Info.plist").open("rb") as file:
-        info = plistlib.load(file)
+    info = about(new)
     if info.get("CFBundleIdentifier") != IDENTIFIER or info.get("CFBundleShortVersionString") != version:
         raise ValueError("The disk image holds another program or version")
     run(["/usr/bin/codesign", "--verify", "--deep", "--strict", new])

@@ -1,4 +1,5 @@
 """Verify a tagged GitHub release before asking the UI to finish closing."""
+from datetime import datetime, timedelta, timezone
 import hashlib
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ import stat
 import subprocess
 import tempfile
 import time
+from typing import NamedTuple
 import urllib.parse
 import urllib.request
 
@@ -20,20 +22,32 @@ PREFIX = "ForeverAltStatus-Setup-"
 LIMIT = 200 * 1024 * 1024
 BASE = "https://github.com/" + theme.REPO + "/releases/"
 HOSTS = {"github.com", "release-assets.githubusercontent.com", "objects.githubusercontent.com"}
+BUILDING = timedelta(hours=1)           # GitHub needs some 15 minutes. Without files after this, something went wrong.
 
 
-def offer(release):
+class Offer(NamedTuple):
+    version: str
+    tag: str | None                     # None without the files that this copy can install by itself
+    page: str
+    building: bool                      # it has only just come out, and GitHub is still making its files
+
+
+def attached(release, tag, name):
+    """Whether this file is there. While it is being uploaded it is listed already."""
+    assets = [a for a in release.get("assets", []) if a.get("name") == name and a.get("state", "uploaded") == "uploaded"]
+    return len(assets) == 1 and assets[0].get("browser_download_url") == asset(tag, name)
+
+
+def offer(release, now=None):
     tag = release.get("tag_name", "")
     if not re.fullmatch(r"v[0-9]+(?:\.[0-9]+){2,3}", tag):
         raise ValueError("Unrecognised release tag")
     page = BASE + "tag/" + tag
     if release.get("html_url") != page or release.get("draft") or release.get("prerelease"):
         raise ValueError("Unexpected release")
-    for name in (EXE, SUMS):
-        assets = [a for a in release.get("assets", []) if a.get("name") == name]
-        if len(assets) != 1 or assets[0].get("browser_download_url") != asset(tag, name):
-            return tag[1:], None, page
-    return tag[1:], tag, page
+    files = attached(release, tag, EXE) and attached(release, tag, SUMS)
+    age = (now or datetime.now(timezone.utc)) - datetime.fromisoformat(release["published_at"])
+    return Offer(tag[1:], tag if files else None, page, not files and abs(age) < BUILDING)
 
 
 def asset(tag, name):

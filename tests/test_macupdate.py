@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import plistlib
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
@@ -35,7 +36,9 @@ def refuse(turn, rename=os.rename):
     return asked
 
 
-class MacUpdate(unittest.TestCase):
+class Applications(unittest.TestCase):
+    """A folder with version 1.0.0 of the app in it."""
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -68,6 +71,8 @@ class MacUpdate(unittest.TestCase):
     def unpack(self):
         return m.unpack(self.home / "image.dmg", VERSION, self.app)
 
+
+class MacUpdate(Applications):
     def test_the_new_app_takes_the_old_ones_place(self):
         new = self.unpack()
         self.assertEqual(self.asked, ["attach", "ditto", "detach", "codesign", "altstatus-cmdline"])
@@ -149,6 +154,69 @@ class MacUpdate(unittest.TestCase):
             self.assertEqual(m.environment(self.app), {"HOME": "/Users/ada"})
 
 
+@unittest.skipIf(os.name == "nt", "The Mac's shell")
+class Reopened(Applications):
+    """The script that waits for the old app to close, with a stand-in for the programs that open and list apps."""
+
+    def reopen(self, opens=True, runs=True, settles=False):
+        """-> how often the app was opened. `opens` is whether macOS will open the new one, and `runs` whether it is
+        seen running after that."""
+        self.new = self.unpack()
+        with patch.object(os, "getpid", return_value=2 ** 22 + 1):          # it has closed already
+            launch = Mock()
+            m.finish(self.new, lambda before_destroy: before_destroy() or True, launch)
+        log = self.home / "opened"
+        begun = f'mv "{self.new.parent}/{m.REPLACED}" "{self.new.parent}/gone"' if settles else "true"
+        refused = "false" if opens else f'grep -q "{VERSION}" "$1/Contents/Info.plist"'
+        stand_ins = {"/usr/bin/open": f'echo "$1" >> "{log}"; {begun}; if {refused}; then exit 1; fi',
+                     "/bin/ps": f'echo "/private{self.app if runs else "/Other.app"}/Contents/MacOS/Forever Alt Status"', "sleep": "true"}
+        command = list(launch.call_args.args[0])
+        for name, does in stand_ins.items():
+            program = self.home / Path(name).name
+            program.write_text("#!/bin/sh\n" + does, encoding="utf-8")
+            program.chmod(0o755)
+            command[2] = command[2].replace(name + " ", f"{program} ")
+        subprocess.run(command, check=True, timeout=60)
+        for name in stand_ins:
+            (self.home / Path(name).name).unlink()
+        opened = log.read_text(encoding="utf-8").split("\n")[:-1]
+        log.unlink()
+        self.assertEqual(set(opened), {str(self.app)})
+        return len(opened)
+
+    def test_a_new_app_that_has_started_stays(self):
+        self.assertEqual(self.reopen(settles=True), 1)
+        self.assertEqual(self.version(), VERSION)
+
+    def test_a_new_app_that_takes_its_time_is_left_alone(self):
+        self.assertEqual(self.reopen(), 1)
+        self.assertEqual(self.version(), VERSION)
+        self.assertTrue((self.new.parent / m.REPLACED).is_dir())            # until the new one is ready
+        self.assertIsNone(m.settle())
+        self.alone()
+
+    def test_the_old_app_comes_back(self):
+        for opens, turns in ((False, 5), (True, 2)):                        # macOS won't open it, or it stops at once
+            with self.subTest(opens=opens):
+                self.assertEqual(self.reopen(opens, runs=False), turns)
+                self.assertEqual(self.version(), "1.0.0")
+                self.assertEqual(m.settle(), VERSION)                       # which the old one tells
+                self.alone()
+
+    def test_an_old_app_that_cannot_be_removed_yet(self):
+        self.reopen()
+        with patch.object(Path, "rename", side_effect=PermissionError), patch.object(m.errlog, "note") as note:
+            self.assertIsNone(m.settle())
+        note.assert_called_once_with()
+        m.settle()                                                          # at the next start
+        self.alone()
+
+    def test_an_update_that_is_being_unpacked_is_left_alone(self):
+        new = self.unpack()
+        self.assertIsNone(m.settle())
+        self.assertTrue(new.is_dir())
+
+
 class Button(unittest.TestCase):
     """What "Update now" does on a Mac, with the work done at once."""
 
@@ -174,6 +242,16 @@ class Button(unittest.TestCase):
         app, finish = self.press()
         self.assertIs(finish.call_args.args[1], app.on_close)
         app.update_bar.show.assert_not_called()
+
+    def test_an_app_that_was_put_back_says_so_once(self):
+        menu = helpui.HelpMenu(Mock(settings={}), None, None, None)
+        for version, times in ((None, 0), (VERSION, 1)):
+            with patch.object(background, "start", lambda _callbacks, work, done: done(work())), \
+                    patch.object(m, "settle", return_value=version):
+                menu.settle_update()
+            self.assertEqual(menu.app.update_bar.show.call_count, times)
+        self.assertIn(f"Version {VERSION} didn't open", menu.app.update_bar.show.call_args.args[1])
+        self.assertEqual(menu.app.settings["skip_version"], VERSION)        # or it would be offered again at once
 
     def test_a_refusal_names_the_setting_that_allows_it(self):
         for error, words in ((PermissionError(), "App Management"), (OSError(), "Nothing installed")):
