@@ -170,7 +170,7 @@ class Search(unittest.TestCase):
                 pass
             for tab, page, kind, target, note in shows:
                 with patch.object(ui.help, "point") as point, patch.object(
-                        ui.app.callbacks, "after", lambda _ms, action, name=None: action()):
+                        ui.app.callbacks, "after", lambda _ms, action, *args, name=None: action(*args)):
                     ui.help.do_there(tab, page, kind, target, note)
                     ui.app.root.update_idletasks()
                 self.assertEqual(ui.help.where(), (tab, page))
