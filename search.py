@@ -96,7 +96,7 @@ def respell(query, words, most=12):
     Empty when every word is known, or when one has nothing near it."""
     typed, choices = parse(query)[0].split(), []
     for word in typed:
-        if len(word) < 3 or word.isdigit() or any(word in known for known in words):
+        if len(word) < 3 or word.isdigit() or any(known.startswith(word) for known in words):
             choices.append([word])
         else:
             choices.append(difflib.get_close_matches(word, [w for w in words if abs(len(w) - len(word)) <= 2], 10, .72))
