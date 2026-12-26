@@ -88,13 +88,13 @@ Easier every day:
   under **More**, which says how many of its choices are on. One line above the list says how many upgrades there are, and
   **About this list** has what used to take three.
 - **Points to spend** is a line in the to-do list, for talent points and Legacy points that nobody has used yet. Click it for
-  everyone's, with where their talents are now. It reads AltsForever, or the companion addon from this version on.
+  everyone's, with where their talents are now. It reads Alts Forever, or the companion addon from this version on.
 - The **Role** that Equipment scores for follows the character's talents, once one kind is five points ahead. It was a guess by
   class, so a Protection warrior was offered gear for damage. A role that you picked never changes, and **About this list**
   says where the role comes from.
 - **Saving up** takes "90 for a mount" as 90 gold. It was 90 silver, and announced as there at once. "1,000g for a castle" and "a
   mount for 90g" work too, and when something can't be read the question comes back with what you typed.
-- **Progress this week** says what everyone gained together from before its own first record, if you have AltsForever. It kept the
+- **Progress this week** says what everyone gained together from before its own first record, if you have Alts Forever. It kept the
   total for each day all along.
 - Every **Find** box says how much of the list is left, such as "23 of 651", and has a **×** that clears it. Escape clears
   it too. It used to close the details panel and leave the words where they were.
@@ -131,6 +131,9 @@ For new players:
   it names the characters that a page knows nothing of yet.
 - Legacy has the same button, and keeps its groups folded until your progress is recorded. It asked for version 1.8.0 of the
   addon, whichever you had. A group that you fold now stays folded after a search or a filter.
+- The download page for AtlasLoot is the one for Forever. It was the one for Classic, whose last version is from 2023.
+- The Read Me links to every addon, starts with the same three steps as the first window, and says how to remove the program
+  and what stays behind. The one that comes with the Windows download is half as long.
 
 ## 1.87.0
 

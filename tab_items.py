@@ -155,7 +155,7 @@ class ItemsTab:
                               "log out or /reload and press F5. Last seen is the day of the "
                               "item's newest listing. The last full scan can be later. Items without "
                               "a recorded price are left out of the subtotal.\n\n", ""),
-                             ("Get Auctionator", "link", ("url", capabilities.PAGES["Auctionator"]))])
+                             ("Get Auctionator", "link", ("url", capabilities.BY_FOLDER["Auctionator"].page))])
 
     # ---- The list -----------------------------------------------------------------------
     def seen(self, item, who):

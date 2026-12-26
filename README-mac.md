@@ -8,19 +8,21 @@
    may refuse. Choose **Done**, not Move to Trash, then open **System Settings >
    Privacy & Security**, scroll down and choose **Open Anyway**. **Open Anyway** shows
    for about an hour after a try. Updates made with **Update now** shouldn't need this again.
-3. If it doesn't find WoW Forever itself, choose **Choose folder…** and pick your
+3. The first time, it shows three steps and ticks them off by itself: it finds the game, offers
+   the download page of the Altoholic addon, and waits until you have logged a character in and out.
+   If it doesn't find the game, choose **Choose folder…** and pick your
    **World of Warcraft** folder (usually in Applications). A copy of that folder from
    another computer works too: the program only needs `_forever_/WTF` and
    `_forever_/Interface/AddOns` from it.
 
-The addons to install are the same as on Windows. They are listed in the program under
-**Help > Setup check**, and at https://github.com/aaronduncan73/forever-altstatus.
+Only Altoholic is required. **Help > Setup check** in the program says which other addons would help, and
+for what. They are also listed at https://github.com/aaronduncan73/forever-altstatus.
 
 ## Good to know
 
 - Your settings, notes and pictures are kept in
   `~/Library/Application Support/Forever Alt Status`. In Finder, choose **Go > Go to
-  Folder...** and paste that. Updating or deleting the app leaves them alone.
+  Folder...** and paste that. Updating the app leaves them alone.
 - **Data > Bring settings from another copy...** copies settings, notes and pictures
   from a folder, such as one copied from a Windows computer.
 - **Updates:** when a new version is out, **Update now** downloads and checks it, closes
@@ -32,3 +34,9 @@ The addons to install are the same as on Windows. They are listed in the program
   Control-click all open the same menus.
 - Map pictures from the game itself need the game installed on the same Mac.
   Without it the maps are drawn by the program instead.
+
+## Removing it
+
+Move the app from **Applications** to the Trash. Your settings and notes stay in the folder above, in case you
+install it again; delete that too if you don't want them. The program's addon is the folder
+`_forever_/Interface/AddOns/ForeverAltStatus` in your World of Warcraft folder.

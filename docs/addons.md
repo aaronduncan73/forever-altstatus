@@ -4,22 +4,24 @@
 
 The window reads what these addons save. Only Altoholic is required; each of the others
 adds detail to part of the window, and the rest still works without it. **Help > Setup
-check** in the window shows which were found.
+check** in the window says which ones are missing and what each is for. The CurseForge app also installs
+what an addon needs. By hand, get the build for WoW Forever, and unzip its folders straight into
+`_forever_\Interface\AddOns`.
 
 | Addon | Required? | What it gives the tools |
 |---|---|---|
-| **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, where each character is parked (`DataStore_Characters`); equipped gear (`DataStore_Inventory`); professions, ranks and known recipes (`DataStore_Crafts`); reputations (`DataStore_Reputations`); bags and bank (`DataStore_Containers`); mail (`DataStore_Mails`); the quest log (`DataStore_Quests`). |
+| [**Altoholic**](https://www.curseforge.com/wow/addons/altoholic/files/all) (includes **DataStore**) | **Required** | Levels, XP, rested, gold, time played, where each character is parked (`DataStore_Characters`); equipped gear (`DataStore_Inventory`); professions, ranks and known recipes (`DataStore_Crafts`); reputations (`DataStore_Reputations`); bags and bank (`DataStore_Containers`); mail (`DataStore_Mails`); the quest log (`DataStore_Quests`). |
 | **Forever Alt Status** | Recommended | The companion addon, in the `addon` folder of the download (and of this repository), see below. Completed quests from the game (1.11.0), weapon and Defense skills, every learned recipe with its reagents, colour and what it makes, what vendors charge, what profession trainers teach, which quests in the log are ready to hand in, which flight points each character has learned, and time played up to the moment you log out (DataStore keeps it only from the last `/played`). Its professions and recipes are used ahead of every other addon's. |
-| **Questie** | Optional | When each quest was taken and handed in (its journey, for quest times), and fallback completion history. Its quest database (`QuestieDB`) is used ahead of the bundled one, and adds quest texts, monster levels, item types, and where recipe items are sold or drop, for the Market tab. If it can't be read, the bundled one takes its place and a line at the top of the window says so. Quest names, levels, zones, XP, rewards, givers and places come with the program (`data/voidquest`, GPL-3.0). |
-| **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances (`AtlasLootClassic_DungeonsAndRaids`). |
-| **Dungeon Journal** (ForeverDungeonJournal) | For the Dungeons tab | Each dungeon's bosses, loot, quests (where they start and end) and maps with boss positions, and the walking paths to entrances. Read from your copy each time; nothing of it is copied or bundled. Without it the Dungeons tab uses AtlasLoot and the quest data, with no maps. |
-| **Legacy Forever** | Optional | Reward IDs and locations are bundled. A newer compatible snapshot can replace them at runtime. The companion addon records progress. |
-| **OpenMap** | Optional | Flight points, boats, place names and terrain for entrance and outdoor maps. Its data comes with the program (`data/openmap`); an installed copy is read instead in case it's newer. |
-| **SkillUp Forever** | Optional | When each recipe can be learned (trainer and fee, or recipe item) and its skill-up colours, from Forever's own game data. A reduced copy comes with the program (`data/skillup`, GPL-3.0). |
-| **Skillet** | Optional | Which reagents vendors sell, and recipe names, reagents and colour levels for characters the companion addon hasn't seen yet. |
-| **AltsForever** | Optional | Another source of weapon skills, professions, recipes and reputations, for characters the companion addon hasn't seen, and of talents, Legacy points and everyone's gold for each day. |
-| **Baganator** (includes **Syndicator**) | Optional | Which bag items are soulbound. Where it's installed, its bags, bank and mail are used ahead of Altoholic's. |
-| **Auctionator** | Optional | Auction house prices: the Market tab, worth on the Items and Bags & Mail tabs, and `altstatus-cmdline.exe price`. |
+| [**Questie**](https://www.curseforge.com/wow/addons/questie) (needs **QuestieDB**) | Optional | When each quest was taken and handed in (its journey, for quest times), and fallback completion history. Its quest database (`QuestieDB`) is used ahead of the bundled one, and adds quest texts, monster levels, item types, and where recipe items are sold or drop, for the Market tab. If it can't be read, the bundled one takes its place and a line at the top of the window says so. Quest names, levels, zones, XP, rewards, givers and places come with the program (`data/voidquest`, GPL-3.0). |
+| [**AtlasLoot Forever**](https://www.curseforge.com/wow/addons/atlasloot-forever) | For upgrades | Dungeon loot tables and drop chances (`AtlasLootClassic_DungeonsAndRaids`). |
+| [**Dungeon Journal**](https://www.curseforge.com/wow/addons/dungeonjournal) (ForeverDungeonJournal) | For the Dungeons tab | Each dungeon's bosses, loot, quests (where they start and end) and maps with boss positions, and the walking paths to entrances. Read from your copy each time; nothing of it is copied or bundled. Without it the Dungeons tab uses AtlasLoot and the quest data, with no maps. |
+| [**Legacy Forever**](https://www.curseforge.com/wow/addons/legacy-forever) | Optional | Reward IDs and locations are bundled. A newer compatible snapshot can replace them at runtime. The companion addon records progress. |
+| [**OpenMap**](https://www.curseforge.com/wow/addons/openmap) | Optional | Flight points, boats, place names and terrain for entrance and outdoor maps. Its data comes with the program (`data/openmap`); an installed copy is read instead in case it's newer. |
+| [**SkillUp Forever**](https://www.curseforge.com/wow/addons/skillup-forever) | Optional | When each recipe can be learned (trainer and fee, or recipe item) and its skill-up colours, from Forever's own game data. A reduced copy comes with the program (`data/skillup`, GPL-3.0). |
+| [**Skillet**](https://www.curseforge.com/wow/addons/skillet) | Optional | Which reagents vendors sell, and recipe names, reagents and colour levels for characters the companion addon hasn't seen yet. |
+| [**Alts Forever**](https://www.curseforge.com/wow/addons/alts-forever) | Optional | Another source of weapon skills, professions, recipes and reputations, for characters the companion addon hasn't seen, and of talents, Legacy points and everyone's gold for each day. |
+| [**Baganator**](https://www.curseforge.com/wow/addons/baganator) (needs **Syndicator**) | Optional | Which bag items are soulbound. Where it's installed, its bags, bank and mail are used ahead of Altoholic's. |
+| [**Auctionator**](https://www.curseforge.com/wow/addons/auctionator) | Optional | Auction house prices: the Market tab, worth on the Items and Bags & Mail tabs, and `altstatus-cmdline.exe price`. |
 
 **Help > Setup check** starts with what to do, and lists each character’s completed quest count and sources.
 The companion and Questie histories are combined without counting a quest twice.

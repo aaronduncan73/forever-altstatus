@@ -40,12 +40,11 @@ You don't need Python, administrator rights or anything else. Prefer no installe
 
 1. Run the installer. It installs just for you (in `AppData\Local\Programs\Forever Alt Status`)
    and adds a Start menu entry, and a desktop shortcut if you tick it.
-2. Install the addons you want from the table under
-   [Addons you need in game](#addons-you-need-in-game), and log each character in and
-   out once, so the addons save their data.
-3. Open **Forever Alt Status**. It finds your WoW folder by itself (or asks), offers to
-   install its companion addon there (see [below](#installing-the-forever-alt-status-addon)),
-   and **Help > Setup check** shows which addons and characters it found.
+2. Open **Forever Alt Status**. The first time, it shows three steps and ticks them off by itself: it finds the game (or
+   asks for its folder), offers the download page of the [Altoholic](#addons-you-need-in-game) addon, and waits until you
+   have logged a character in and out.
+3. Click **Install addon** when a line at the top offers the program's own companion addon (see
+   [below](#installing-the-forever-alt-status-addon)). **Help > Setup check** says what else would help, and for what.
 
 Moving from an unzipped copy? **Data > Bring settings from another copy...** copies your
 settings, notes, routes, map pictures and caches across.
@@ -76,16 +75,16 @@ Privacy & Security > Open Anyway**. The steps are in [README-mac.md](README-mac.
 ## Addons you need in game
 
 The program reads what your addons save when a character logs out. Only **Altoholic** is required. The rest each add
-something, and everything else works without them. **Help > Setup check** shows which were found.
+something, and everything else works without them. **Help > Setup check** says which ones are missing and what each is for.
 
 | Addon | Required? | What it adds |
 |---|---|---|
-| **Altoholic** (includes **DataStore**) | **Required** | Levels, XP, gold, gear, professions, reputations, bags, bank, mail and the quest log. |
+| [**Altoholic**](https://www.curseforge.com/wow/addons/altoholic/files/all) (includes **DataStore**) | **Required** | Levels, XP, gold, gear, professions, reputations, bags, bank, mail and the quest log. |
 | **Forever Alt Status** | Recommended | The companion addon, which comes with the program: completed quests, recipes, vendor prices, trainers and known flight points. |
-| **AtlasLoot Classic** | For upgrades | Dungeon loot tables and drop chances. |
-| **Dungeon Journal** (ForeverDungeonJournal) | For the Dungeons tab | Bosses, loot, quests and maps, and the walking paths to entrances. |
-| **Auctionator** | For the Market tab | Auction house prices. |
-| **Questie** | Optional | How long your quests really took, and more detail about quests. |
+| [**AtlasLoot Forever**](https://www.curseforge.com/wow/addons/atlasloot-forever) | For upgrades | Dungeon loot tables and drop chances. |
+| [**Dungeon Journal**](https://www.curseforge.com/wow/addons/dungeonjournal) | For the Dungeons tab | Bosses, loot, quests and maps, and the walking paths to entrances. |
+| [**Auctionator**](https://www.curseforge.com/wow/addons/auctionator) | For the Market tab | Auction house prices. |
+| [**Questie**](https://www.curseforge.com/wow/addons/questie) | Optional | How long your quests really took, and more detail about quests. |
 
 [More about the addons](docs/addons.md) has the full list and what each one is used for.
 
@@ -130,9 +129,17 @@ off](docs/internet-and-files.md#internet).
 
 - **It can't find your characters:** choose the folder with **Data > Choose WoW folder...**, and see what was found in
   **Help > Setup check**. [Where it looks](docs/internet-and-files.md#where-it-looks-for-your-saved-data).
-- **A tab is empty:** it says which addon it needs. Log the character in and out once after installing it.
+- **A tab is empty:** it says which addon fills it, and has a button to get it. Log the character in and out once afterwards.
 - **Something doesn't work:** **Help > Open the error log** shows what happened, and **Help > Report a problem...** opens a
   report with the version filled in.
+
+## Removing it
+
+- **Windows:** uninstall **Forever Alt Status** under **Settings > Apps > Installed apps**. Your settings and notes stay in
+  `%LOCALAPPDATA%\Programs\Forever Alt Status` until you delete that folder. The portable copy is only its own folder.
+- **Mac:** move the app to the Trash. Your settings and notes stay in `~/Library/Application Support/Forever Alt Status`.
+- **Its addon:** delete the folder `_forever_\Interface\AddOns\ForeverAltStatus` in your World of Warcraft folder. What it
+  recorded is in `ForeverAltStatus.lua`, in your account's `SavedVariables` folder.
 
 ## Running from source
 

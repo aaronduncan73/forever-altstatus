@@ -56,7 +56,7 @@ class SetupCheck:
             what = {OWN: "The companion addon.", "DataStore_Spells": "Its folder DataStore_Spells is missing."}.get(addon)
             why = help_with.words if help_with.words != MISSING else ""
             words = filter(None, (what, why, "For %s." % listed(titles) if titles else ""))
-            parts += [(help_with.button, "link", ("call", help_with.run)) if help_with.button else (capabilities.NAMES[addon], ""),
+            parts += [(help_with.button, "link", ("call", help_with.run)) if help_with.button else (capabilities.BY_FOLDER[addon].name, ""),
                       ("\n    %s\n" % " ".join(words), "dim")]
         for step, titles in steps.items():
             parts += [(step + "\n", ""), ("    For %s.\n" % listed(titles), "dim")]
@@ -109,9 +109,8 @@ class SetupCheck:
                 here += [(addon.name + "\t", "cap"), state, ("\n", "")]
                 here.append((addon.gives + (" Saved %s." % ", ".join(saved) if saved else "") + "\n", "dim"))
             elif addon.need != "Older":
-                name = (addon.name, "link", ("url", capabilities.PAGES[addon.folder])) if addon.folder in capabilities.PAGES else (
-                    addon.name, "")
-                missing += [name, ("\n", ""), ("    " + addon.gives + "\n", "dim")]
+                missing += [(addon.name, "link", ("url", addon.page)) if addon.page else (addon.name, ""),
+                            ("\n    " + addon.gives + "\n", "dim")]
         return [*here, *([("\nNot installed\n", "sub"), *missing] if missing else [])]
 
     def characters(self):

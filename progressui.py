@@ -111,7 +111,7 @@ class ProgressBook:
         if late:
             parts.append(("\nThe first record is from %s, so gold, skills and time played count from then. Levels go "
                           "further back where the companion addon noted them.%s\n" % (
-                              self.when(min(late)), " So does everyone's gold together, which is AltsForever's count."
+                              self.when(min(late)), " So does everyone's gold together, which is Alts Forever's count."
                               if total.kept else ""), "directions"))
         parts.append(("\nEach character counts up to their last logout. Gold sent between your characters evens out in the total.\n",
                       "directions"))

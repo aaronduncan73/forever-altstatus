@@ -3,6 +3,8 @@ from pathlib import Path
 import re
 import unittest
 
+import capabilities
+
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = [ROOT/name for name in ("README.md", "README-mac.md", "README-windows.md", "MAINTAINABILITY.md",
                                     "CONTRIBUTING.md")] \
@@ -45,6 +47,18 @@ class Pages(unittest.TestCase):
                 reached.add(page)
                 todo.extend(target for _, target, _ in links(page) if target.suffix == ".md")
         self.assertLessEqual(set((ROOT/"docs").glob("*.md")), reached)
+
+    def test_the_guides_and_the_program_send_people_to_the_same_page_for_an_addon(self):
+        pages = {addon.name: addon.page for addon in capabilities.ADDONS if addon.page and addon.name != "QuestieDB"}
+        self.assertEqual({addon.name for addon in capabilities.ADDONS if not addon.page}, {"Forever Alt Status", "VendorPrices"})
+        for name, linked in (("README.md", 5), ("README-windows.md", 5), ("docs/addons.md", len(pages))):
+            text = (ROOT/name).read_text(encoding="utf-8")
+            links = dict(re.findall(r"^\| \[\*\*([^*]+)\*\*\]\(([^)]+)\)", text, re.M))
+            self.assertEqual({label: link for label, link in links.items() if label in pages},
+                             {label: pages[label] for label in links if label in pages})
+            self.assertEqual(len(set(links) & set(pages)), linked, name)
+            for label in re.findall(r"^\| \*\*([^*]+)\*\* ", text, re.M):
+                self.assertNotIn(label, pages, name)            # named, but without its link
 
     def test_every_module_is_described(self):
         listed = set(re.findall(r"^\| `([^`]+\.py)` \|", (ROOT/"docs/files.md").read_text(encoding="utf-8"), re.M))

@@ -121,7 +121,7 @@ class Page(unittest.TestCase):
             page.show(30)
             text = ui.details.drawer_text.get("1.0", "end")
             self.assertIn("Gold\t+1g 00s 00c  ·", text)
-            self.assertIn("AltsForever", text)
+            self.assertIn("Alts Forever", text)
             hidden = app.order[0]
             app.who.shown[hidden].set(False)
             app.who.refresh()

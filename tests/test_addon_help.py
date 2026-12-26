@@ -55,7 +55,7 @@ class EmptyPages(unittest.TestCase):
             self.assertEqual(set(emptypages.NEEDS), {"professions", "recipes", "reputation", "skills", "bags", "items", "market"})
             with patch("webbrowser.open") as browser:
                 buttons["Get Auctionator"].invoke()
-            browser.assert_called_once_with(capabilities.PAGES["Auctionator"])
+            browser.assert_called_once_with(capabilities.BY_FOLDER["Auctionator"].page)
 
     def test_what_is_there_already_leaves_only_what_to_do_in_the_game(self):
         with realistic.window(self) as ui, patch.object(companion, "status", return_value=SAME), \

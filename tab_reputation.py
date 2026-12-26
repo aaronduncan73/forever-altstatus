@@ -121,7 +121,7 @@ class ReputationTab:
                  "Untick Compare everyone shown (or click a name at the top) for just one character, "
                  "with how far each faction is from the next standing.")
         self.app.help.add(self.rep_frame, "Skills",
-                 "Weapon skills and Defense from the Forever Alt Status addon (or AltsForever): "
+                 "Weapon skills and Defense from the Forever Alt Status addon (or Alts Forever): "
                  "skill / cap; blank = not trained. Missing for a character until they've "
                  "logged in with it on. Click a character for the weapon skills they can "
                  "still learn and the nearest weapon master who teaches each.")

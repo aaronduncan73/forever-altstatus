@@ -80,7 +80,7 @@ they are and what they replace.
 **Progress this week**, below the table, shows what each character gained today, in 7 days or in 30: gold, levels,
 profession skills and time played, with the total for everyone. The program keeps a record of every logout it reads, so
 the counts start from the first one. Levels go further back where the companion addon noted them, and so does everyone's gold
-together if you have AltsForever, which keeps a total for each day.
+together if you have Alts Forever, which keeps a total for each day.
 
 In a narrow window the table leaves out Race, Full in, To level, Played, XP and Offline, in that order, before the
 alerts are cut short.

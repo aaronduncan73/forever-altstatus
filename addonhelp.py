@@ -23,10 +23,10 @@ def fix(app, addon):
     """For the addon in this folder, as it is now."""
     if addon == OWN:
         return _own(app)
-    name = capabilities.NAMES[addon]
+    name, page = capabilities.BY_FOLDER[addon].name, capabilities.BY_FOLDER[addon].page
 
     def get():
-        webbrowser.open(capabilities.PAGES[addon])
+        webbrowser.open(page)
     if addon == "Altoholic":
         info = companion.altoholic(app.sv_dir)
         return Fix(str(info["message"]), "Get Altoholic", get) if info["state"] in ("missing", "partial") else Fix()

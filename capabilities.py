@@ -6,53 +6,47 @@ import companion
 import gathering
 import gearsets
 
-# Where to get an addon, by its folder in AddOns.
-PAGES = {
-    "Altoholic": companion.ALTOHOLIC_PAGE,
-    "DataStore_Spells": companion.ALTOHOLIC_PAGE,
-    "QuestieDB": "https://www.curseforge.com/wow/addons/questie/files/all",
-    "AtlasLootClassic": "https://www.curseforge.com/wow/addons/atlaslootclassic/files/all",
-    "ForeverDungeonJournal": "https://foreverjournal.pro/",
-    "Auctionator": "https://www.curseforge.com/wow/addons/auctionator/files/all",
-}
+CURSEFORGE = "https://www.curseforge.com/wow/addons/"
 
 
 class Addon(NamedTuple):
-    name: str
+    name: str                   # as its page and the game's list of addons have it
     folder: str                 # in AddOns
     saved: str | None           # the file with what it saved
     need: str                   # "Older" ones are only mentioned when they are there
     gives: str
+    page: str = ""              # where to get it. The guides link to the same pages.
 
 
 # What the Setup check lists. The first is required.
-ADDONS = tuple(Addon(*row) for row in (
-    ("Altoholic", "Altoholic", "DataStore_Characters.lua", "Required",
-     "Characters, gear, quests, mail, professions, reputations, bags and bank."),
-    ("Forever Alt Status", "ForeverAltStatus", "ForeverAltStatus.lua", "Recommended",
-     "This program's companion addon: completed quests, weapon skills, talents, recipes with their reagents, and what vendors charge."),
-    ("Questie", "Questie", "Questie.lua", "Optional",
-     "How long your quests took, and which ones are done if the companion addon hasn't seen them."),
-    ("QuestieDB", "QuestieDB", None, "Optional",
-     "Comes with Questie, and is read before this program's own quest data: adds quest text, vendors and monster levels."),
-    ("AtlasLoot Classic", "AtlasLootClassic", None, "For upgrades",
-     "Dungeon and raid drops."),
-    ("Dungeon Journal", "ForeverDungeonJournal", None, "For Dungeons",
-     "Each dungeon's bosses, loot, quests and maps."),
-    ("SkillUp Forever", "SkillUpForever", None, "Optional",
-     "When Forever's recipes can be learned, from a trainer or a recipe item."),
-    ("Skillet", "Skillet", "Skillet.lua", "Optional",
-     "Which reagents vendors sell, and recipes of characters the companion addon hasn't seen yet."),
-    ("AltsForever", "AltsForever", "AltsForever.lua", "Optional",
-     "Another source of professions, recipes, reputations, weapon skills and talents, and everyone's gold for each day."),
-    ("Baganator", "Baganator", "Syndicator.lua", "Optional",
-     "Which bag items are soulbound, and more item names."),
-    ("Auctionator", "Auctionator", "Auctionator.lua", "Optional",
-     "Auction house prices."),
-    ("VendorPrices", "VendorPrices", "VendorPrices.lua", "Older",
-     "Replaced by the companion addon. Its prices are still read, and you can remove it."),
-))
-NAMES = {**{addon.folder: addon.name for addon in ADDONS}, "DataStore_Spells": "Altoholic"}
+ADDONS = (
+    Addon("Altoholic", "Altoholic", "DataStore_Characters.lua", "Required",
+          "Characters, gear, quests, mail, professions, reputations, bags and bank.", companion.ALTOHOLIC_PAGE),
+    Addon("Forever Alt Status", "ForeverAltStatus", "ForeverAltStatus.lua", "Recommended",
+          "This program's companion addon: completed quests, weapon skills, talents, recipes with their reagents, and what vendors charge."),
+    Addon("Questie", "Questie", "Questie.lua", "Optional",
+          "How long your quests took, and which ones are done if the companion addon hasn't seen them.", CURSEFORGE + "questie"),
+    Addon("QuestieDB", "QuestieDB", None, "Optional",
+          "Questie needs it. It is read before this program's own quest data, and adds quest text, vendors and monster levels.",
+          CURSEFORGE + "questie"),
+    Addon("AtlasLoot Forever", "AtlasLootClassic", None, "For upgrades", "Dungeon and raid drops.", CURSEFORGE + "atlasloot-forever"),
+    Addon("Dungeon Journal", "ForeverDungeonJournal", None, "For Dungeons",
+          "Each dungeon's bosses, loot, quests and maps.", CURSEFORGE + "dungeonjournal"),
+    Addon("SkillUp Forever", "SkillUpForever", None, "Optional",
+          "When Forever's recipes can be learned, from a trainer or a recipe item.", CURSEFORGE + "skillup-forever"),
+    Addon("Skillet", "Skillet", "Skillet.lua", "Optional",
+          "Which reagents vendors sell, and recipes of characters the companion addon hasn't seen yet.", CURSEFORGE + "skillet"),
+    Addon("Alts Forever", "AltsForever", "AltsForever.lua", "Optional",
+          "Another source of professions, recipes, reputations, weapon skills and talents, and everyone's gold for each day.",
+          CURSEFORGE + "alts-forever"),
+    Addon("Baganator", "Baganator", "Syndicator.lua", "Optional",
+          "Which bag items are soulbound, and more item names.", CURSEFORGE + "baganator"),
+    Addon("Auctionator", "Auctionator", "Auctionator.lua", "Optional", "Auction house prices.", CURSEFORGE + "auctionator"),
+    Addon("VendorPrices", "VendorPrices", "VendorPrices.lua", "Older",
+          "Replaced by the companion addon. Its prices are still read, and you can remove it."),
+)
+# By folder. The spells are a part of Altoholic that can be missing on its own.
+BY_FOLDER = {**{addon.folder: addon for addon in ADDONS}, "DataStore_Spells": ADDONS[0]}
 ONCE = "Log each character in and out once, with the companion addon on."
 REINSTALL = "Install this program again: some of its own data is missing."
 
