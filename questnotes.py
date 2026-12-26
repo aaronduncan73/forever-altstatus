@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 from urllib.parse import urlsplit
 
+import about
 import errlog
 import notemarkup
 
@@ -337,10 +338,9 @@ def instructions(folder):
 
 def fetch_main(name, limit):
     import network
-    import theme
     from urllib.request import urlopen
     network.check("notes")
-    url = f"https://raw.githubusercontent.com/{theme.REPO}/main/data/questnotes/{name}"
+    url = f"https://raw.githubusercontent.com/{about.REPO}/main/data/questnotes/{name}"
     with urlopen(url, timeout=5) as response:
         return response.read(limit + 1)
 
@@ -454,15 +454,12 @@ def export(personal, chosen, points, names):
 
 
 def issue(text):
-    from urllib.parse import urlencode, quote
-    import theme
-    def url(body):
-        return f"https://github.com/{theme.REPO}/issues/new?" + urlencode(
-            dict(title="Quest notes contribution", body=body), quote_via=quote)
-    full = url(text)
-    if len(full) <= 6000:
+    """-> the address of a new issue with these notes in it, or without them when they are too long for one"""
+    title = "Quest notes contribution"
+    full = about.issue(title=title, body=text)
+    if len(full) <= about.LONGEST:
         return full, False
-    return url("Quest notes contribution. Please attach the saved file before submitting."), True
+    return about.issue(title=title, body=f"{title}. Please attach the saved file before submitting."), True
 
 
 def preview(base, paths):

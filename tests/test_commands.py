@@ -48,7 +48,7 @@ class Commands(unittest.TestCase):
         self.assertIn("columns:Compact", dict(ui.commands.matches("compact")))
         self.assertEqual(labels(ui.help_menu), [
             "Help for this page", "What's this?", "What's new", None, "Check for updates", "Open the download page",
-            "Open the error log", "Report a problem...", "Diagnostic report…", "Setup check", None, f"About {theme.APP_NAME} {theme.VERSION}"])
+            "Open the error log", "Report a problem...", "Setup check", None, f"About {theme.APP_NAME} {theme.VERSION}"])
         root.update()
         root.focus_force()
         root.event_generate("<Control-k>")

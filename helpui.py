@@ -39,8 +39,7 @@ class HelpMenu:
         self.REPO_PAGE = "https://github.com/%s" % theme.REPO
 
         # A copy that can put a newer one in its place: the installed one on Windows, the app on a Mac.
-        self.INSTALLED = (macupdate.possible() if folders.MAC_APP else
-                          getattr(sys, "frozen", False) and os.path.exists(os.path.join(ownfiles.HERE, "unins000.exe")))
+        self.INSTALLED = macupdate.possible() if folders.MAC_APP else folders.installed()
         self.update = {"latest": None, "setup": None, "page": None}
 
         self.notes_check = {"active": False}
@@ -61,9 +60,8 @@ class HelpMenu:
 
         self.app.commands.menu(self.help_menu, "errors", label="Open the error log", command=self.open_error_log)
 
-        self.app.commands.menu(self.help_menu, "report", label="Report a problem...", command=self.report_problem)
-        self.app.commands.menu(self.help_menu, "diagnostics", aliases=("log", "bug"),
-                              label="Diagnostic report…", command=self.open_report)
+        self.app.commands.menu(self.help_menu, "report", label="Report a problem...",
+                               aliases=("diagnostic report", "log", "bug"), command=self.report_problem)
 
     def _build_publish(self):
         self.setup = SetupCheck(self.app)
@@ -260,24 +258,6 @@ class HelpMenu:
             folders.show(errlog.LOG_FILE)
 
     def report_problem(self):
-        """Open a new GitHub issue with the version filled in, and the newest
-        error log entry (folders and local names taken out) for the reporter to look over."""
-        import diagnostics
-        import urllib.parse
-        import webbrowser
-        lines = ["**What happened?**", "", "", "**What did you expect?**", "", "", "---", diagnostics.about()]
-        try:
-            newest = [diagnostics.masker(self.app.local_names())(e) for e in diagnostics.recent_errors(most=1)]
-        except (OSError, ValueError, TypeError, AttributeError):
-            newest = []                 # names could not be checked, so send no log
-        if newest:
-            lines += ["", "Newest entry in altstatus-error.log (check it before sending):",
-                      "```", newest[0][-1500:], "```"]
-        query = urllib.parse.urlencode({"title": "", "body": "\n".join(lines)})
-        webbrowser.open("%s/issues/new?%s" % (self.REPO_PAGE, query))
-        self.app.say("Opened a new problem report on GitHub (you need a free GitHub account to send it).")
-
-    def open_report(self):
         import diagnostics
         return diagnostics.open_report(self.app, self.text_window)
 

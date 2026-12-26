@@ -31,7 +31,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `setupcheck.py` | Setup check: what to do, what works, and what was found of each addon and character. |
 | `addonhelp.py` | What to do about an addon that is missing or too old: the same words and button on every page. |
 | `emptypages.py` | What a page says while it has nothing to show, with a button for whatever is missing. |
-| `diagnostics.py` | A problem report without names or folders. |
+| `diagnostics.py` | A problem report without names or folders, and the form on GitHub that it goes with. |
 | `errlog.py` | The log of problems the window works around. |
 | `network.py` | The one gate every download passes. |
 | `networkui.py` | Work offline, and the switch for each site. |

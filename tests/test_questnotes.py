@@ -150,7 +150,7 @@ class Documents(unittest.TestCase):
         url, attach = q.issue(" " * 2500)
         self.assertTrue(attach)
         self.assertIn("attach", url)
-        self.assertLess(len(url), 6000)
+        self.assertLess(len(url), 2000)
         with self.assertRaises(ValueError):
             q.export(personal, [], [], names)
 

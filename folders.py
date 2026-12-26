@@ -13,6 +13,11 @@ FROZEN = bool(getattr(sys, "frozen", False))
 MAC_APP = FROZEN and sys.platform == "darwin"
 
 
+def installed():
+    """Whether the Windows installer put this copy here. It isn't the portable one, or the scripts."""
+    return FROZEN and not MAC_APP and os.path.exists(os.path.join(HERE, "unins000.exe"))
+
+
 def personal(program, home):
     """The folder for settings, notes, caches and the error log. `home` is None except for a Mac app."""
     if home is None:

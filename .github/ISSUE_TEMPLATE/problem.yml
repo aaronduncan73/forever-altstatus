@@ -13,7 +13,7 @@ body:
     id: report
     attributes:
       label: Diagnostic report
-      description: From Help > Diagnostic report. It leaves out your folders and your account, character and realm names.
+      description: Help > Report a problem copies it, to paste here. (It is Help > Diagnostic report up to version 1.87.) It leaves out your folders and your account, character and realm names.
       render: text
   - type: dropdown
     id: system

@@ -80,6 +80,8 @@ Nothing gets lost:
 - Starting the program again brings its open window forward. Two open copies used to undo each other's reminders,
   notes and settings.
 - If two copies are open after all, each saves only what you changed in it.
+- On a Mac, **Update now** keeps the old app until the new one has opened, and puts it back if it doesn't. It was deleted
+  either way.
 
 Easier every day:
 
@@ -117,6 +119,13 @@ Easier every day:
 - Enter opens and closes the groups on **Legacy** again.
 - A choice between several, such as the text size, has a clear mark. The ones that were off looked as if they were on, and
   **Settings** didn't mark the kind of map you had chosen at all.
+- **Report a problem** shows the report that goes with it, copies it, and opens the project's form with your version and the
+  newest error filled in. It opened a blank page, and the report was something to find for yourself. A long error could be too
+  much for Windows to open any page at all.
+- The error log keeps every place that fails, with the version. Of what went wrong in the background it kept only the first of
+  each kind.
+- A new version is offered once its download is there. For the first quarter of an hour after a release, you were sent to a page
+  with nothing to download yet.
 
 For new players:
 

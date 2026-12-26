@@ -167,6 +167,8 @@ TIPS = {
     "Show the line about each tab again": "Bring back the lines you closed at the top of the tabs.",
     "Open Setup check": "See which addons and files were found, and what each one adds.",
     "Clear all": "Clear every choice on this page.",
+    "Copy it and open the form": "Copy this report, and open the form in your browser to paste it into.",
+    "Open the form without it": "Open the form with only your version and the newest error. What you copied last stays on the clipboard.",
     "Clear old versions": "Delete map pictures left from older versions of the game or other languages.",
     # The same everywhere
     "Save": "Keep your changes.",

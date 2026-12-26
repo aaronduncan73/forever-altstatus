@@ -38,8 +38,8 @@ Only Altoholic is required. **Help > Setup check** in the program says which one
 - **It can't find your characters:** use **Data > Choose WoW folder...** and choose your World of Warcraft folder, the one
   with `_forever_` inside it. With more than one WoW account, **Data > Account** switches between them.
 - **A page is empty:** it says which addon fills it, and has a button to get it. Log the character in and out afterwards.
-- **Anything else:** **Help > Report a problem...** opens a report with your version filled in. You need a free GitHub
-  account to send it. **Help > Open the error log** shows what went wrong.
+- **Anything else:** **Help > Report a problem...** opens a form with your version filled in, and a report to paste into it.
+  You need a free GitHub account to send it.
 
 ## Good to know
 

@@ -130,8 +130,8 @@ off](docs/internet-and-files.md#internet).
 - **It can't find your characters:** choose the folder with **Data > Choose WoW folder...**, and see what was found in
   **Help > Setup check**. [Where it looks](docs/internet-and-files.md#where-it-looks-for-your-saved-data).
 - **A tab is empty:** it says which addon fills it, and has a button to get it. Log the character in and out once afterwards.
-- **Something doesn't work:** **Help > Open the error log** shows what happened, and **Help > Report a problem...** opens a
-  report with the version filled in.
+- **Something doesn't work:** **Help > Open the error log** shows what happened, and **Help > Report a problem...** makes a
+  report without your names to send with it, and opens the form.
 
 ## Removing it
 

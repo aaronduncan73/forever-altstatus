@@ -158,17 +158,11 @@ class Window(Quiet):
         def check(ui, saved, folder):
             Path(errlog.LOG_FILE).write_text(
                 f"2026-01-01 10:00:00  a.py:1 x\nOSError: '{folder}/Questie.lua' for Zelphine\n\n")
-            ui.commands.run("diagnostics")
             text = diagnostics.report(ui.app)
             for gone in ("Zelphine", "HIDDENACCOUNT", str(folder), os.path.dirname(errlog.LOG_FILE)):
                 self.assertNotIn(gone, text)
             for kept in (theme.VERSION, "Characters: 1", "'Questie.lua'", "wowhead: allowed", "Altoholic: not found"):
                 self.assertIn(kept, text)
-            with patch("webbrowser.open") as page:
-                ui.commands.run("report")
-            self.assertNotIn("Zelphine", page.call_args.args[0])
-            self.assertNotIn("HIDDENACCOUNT", page.call_args.args[0])
-            self.assertIn("Questie.lua", page.call_args.args[0])
         self.launch({}, check)
 
     def test_a_failed_click_is_said_and_logged(self):

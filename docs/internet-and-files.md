@@ -61,14 +61,15 @@ program is closed. If two copies are open after all, such as on a drive without 
 
 If the shortcut's window doesn't open, the reason is shown in a message box and saved in
 `altstatus-error.log`. Smaller problems the window works around (an icon that won't open, a site that's
-offline) are written there too; **Help > Open the error log** shows it.
+offline) are written there too, each place that fails once every time the program runs; **Help > Open the error
+log** shows it.
 
 **Help > Check for updates** compares your version with the latest release on GitHub (also checked each time
 it starts, unless turned off in View > Settings) and shows the update line under the toolbar, and **Help >
 Open the download page** goes there. **Skip this version** only quietens the startup check. **Help > Report a
-problem...** opens a new GitHub issue with the version filled in. **Help > Diagnostic report…** lists
-versions, addons, download switches and the newest errors to copy or save. Folders and your account, character
-and realm names are taken out of both.
+problem...** lists versions, addons, download switches and the newest errors, without folders and without your
+account, character and realm names. Copy or save that, and open the project's form on GitHub from there, with your
+version and the newest error filled in.
 
 ## Rested XP and stat weights
 

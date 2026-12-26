@@ -1,4 +1,4 @@
-"""A problem report that is safe to post: versions, addons, switches and recent errors.
+"""A problem report that is safe to post: versions, addons, switches and recent errors. And the form it goes with.
 
 Everything listed is chosen here, one fact at a time. Nothing copies the settings file, saved
 game data or folder locations. Only the error log is free text, and it is masked twice: folders
@@ -11,17 +11,23 @@ import re
 import sys
 import tkinter as tk
 from tkinter import filedialog, ttk
+import webbrowser
 
+import about
 import addonsource
 import capabilities
 import companion
 import errlog
+import folders
+import macos
 import network
 import questnotes
 import theme
+import widgets
 
 ERRORS = 5
 TAIL = 200_000
+WIDEST = 200        # of a line in the form's address
 # Settings that are a plain choice: shown only when they hold a true/false, a number or a listed word.
 CHOICES = ("auto_download", "auto_refresh", "check_updates_on_start", "portraits", "text_size",
            "show_account", "market_tooltips", "button_tooltips")
@@ -57,10 +63,33 @@ def recent_errors(path=None, most=ERRORS):
     return [e.strip() for e in entries if e.strip()][-most:]
 
 
-def about():
+def this_copy():
     kind = ".exe" if getattr(sys, "frozen", False) else "scripts"
-    return (f"{theme.APP_NAME} {theme.VERSION} ({kind}), {platform.platform(terse=True)}, "
+    return (f"{about.APP_NAME} {about.VERSION} ({kind}), {platform.platform(terse=True)}, "
             f"Python {platform.python_version()}")
+
+
+def system():
+    """Where this copy runs, as the form calls it."""
+    if folders.MAC_APP:
+        return "Mac app"
+    if folders.FROZEN:
+        return "Windows (installer)" if folders.installed() else "Windows (portable)"
+    return "From source"
+
+
+def form(error="", copied=False):
+    """The address of the project's form, with this copy's details and as much of the end of `error` as fits."""
+    heading, *lines = error.split("\n")
+    lines = [line[:WIDEST] for line in lines if line.strip(" ^~")]      # without Python's marks under its code
+    paste = ["", "(Cut short. The whole report is on your clipboard: paste it here too.)"] if copied else []
+    address = ""
+    for start in range(len(lines) + 1):
+        report = "\n".join([this_copy(), "", heading, *lines[start:], *paste]).rstrip()
+        address = about.issue(template="problem.yml", report=report, system=system())
+        if len(address) <= about.LONGEST:
+            break
+    return address
 
 
 def settings_lines(settings):
@@ -75,10 +104,15 @@ def settings_lines(settings):
     return lines
 
 
+def errors(app, most=ERRORS):
+    """The newest ones, without folders and local names."""
+    mask = masker(app.local_names())
+    return [mask(entry) for entry in recent_errors(most=most)]
+
+
 def report(app):
     """The whole text. `app` is the window's shared state."""
-    mask = masker(app.local_names())
-    lines = [about(), "", "Internet"]
+    lines = [this_copy(), "", "Internet"]
     if network.offline():
         lines.append("Working offline")
     lines += [f"{purpose}: {'allowed' if network.allowed(purpose) else 'off'}" for purpose in network.PURPOSES]
@@ -93,30 +127,50 @@ def report(app):
     rows = capabilities.rows(addons, app.loaded, app.by_name, app.trainer_data, companion.altoholic(app.sv_dir))
     lines += [f"{row.title}: {row.state}" for row in rows]
     lines += ["", f"Newest errors (up to {ERRORS})"]
-    lines += [mask(entry) + "\n" for entry in recent_errors()] or ["None"]
+    lines += [entry + "\n" for entry in errors(app)] or ["None"]
     return "\n".join(lines).rstrip() + "\n"
 
 
 class ReportWindow:
     def __init__(self, app, text_window):
-        self.app = app
-        self.win, self.box = text_window("Diagnostic report", 92, 28)
-        self.text = report(app)
+        self.text, self.error = report(app), "".join(errors(app, 1))
+        self.win, self.box = text_window("Report a problem", 92, 26)
         self.box.insert("end", self.text)
         self.box.configure(state="disabled")
+        self.line("This says which version and addons you have, and what went wrong lately. Folders and your account, "
+                  "character and realm names are taken out. Read it through before you send it.",
+                  before=self.box.master, pady=(10, 0))
+        self.note = self.line("The form opens in your browser. You need a free GitHub account to send it.", pady=(0, 6))
         row = ttk.Frame(self.win, padding=(10, 0, 10, 10))
         row.pack(fill="x")
-        for label, command in (("Copy", self.copy), ("Save file…", self.choose), ("Close", self.win.destroy)):
+        for label, command in (("Copy it and open the form", self.send), ("Open the form without it", self.open),
+                               ("Copy", self.copy), ("Save file…", self.choose), ("Close", self.win.destroy)):
             ttk.Button(row, text=label, command=command).pack(side="left", padx=(0, 6))
-        self.note = ttk.Label(row, foreground=theme.DIM, wraplength=430,
-                              text="Folders and your account, character and realm names are taken out. "
-                                   "Read it through before you post it.")
-        self.note.pack(side="left", padx=(6, 0))
+
+    def line(self, text, **place):
+        label = ttk.Label(self.win, text=text, foreground=theme.DIM, justify="left", wraplength=self.box.winfo_reqwidth())
+        label.pack(fill="x", padx=12, **place)
+        widgets.on_width(label, lambda width: label.configure(wraplength=width))
+        return label
 
     def copy(self):
         self.win.clipboard_clear()
         self.win.clipboard_append(self.text)
         self.note.configure(text="Copied.")
+
+    def send(self):
+        self.copy()
+        self.open(copied=True)
+
+    def open(self, copied=False):
+        if not webbrowser.open(form(self.error, copied)):
+            said = f"Your browser didn't open. The form is at github.com/{about.REPO}/issues."
+        elif copied:
+            said = (f"Copied. Paste it into \"Diagnostic report\" on the form ({macos.shortcut('Ctrl+V')}). "
+                    "You need a free GitHub account to send it.")
+        else:
+            said = "The form has your version and the newest error. You need a free GitHub account to send it."
+        self.note.configure(text=said)
 
     def choose(self):
         path = filedialog.asksaveasfilename(parent=self.win, title="Save the diagnostic report",
@@ -140,5 +194,6 @@ def open_report(app, text_window):
         return ReportWindow(app, text_window)
     except (OSError, ValueError, TypeError, AttributeError, tk.TclError):
         errlog.note()
-        app.say("Could not make the report. Local names could not be checked, so nothing was shown.")
+        webbrowser.open(form())
+        app.say("Your names couldn't be checked, so there is no report to copy. The form in your browser has only your version.")
         return None
