@@ -67,6 +67,13 @@ class InTheWindow(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.path = Path(folder.name) / "page.html"
 
+    def says(self, text):
+        """Whether the page has it now. Windows refuses to read a file at the moment it is replaced."""
+        try:
+            return text in self.path.read_text(encoding="utf-8")
+        except PermissionError:
+            return False
+
     def test_saved_opened_and_kept_up_to_date(self):
         with realistic.window(self) as ui, patch.object(ui.app.saving, "persist_settings"), \
                 patch.object(savepage.folders, "show") as show, \
@@ -95,7 +102,7 @@ class InTheWindow(unittest.TestCase):
             self.assertEqual(os.stat(self.path).st_mtime_ns, before)
             app.by_name[names[0]]["copper"] = 1230000
             page.again()
-            until(ui, lambda: "123g" in self.path.read_text(encoding="utf-8"))
+            until(ui, lambda: self.says("123g"))
 
             page.stop(app.layout.child_window(savepage.TITLE))
             self.assertIsNone(app.settings[savepage.SETTING]["file"])
