@@ -69,8 +69,7 @@ to Trash**. Then open **System Settings > Privacy & Security**, scroll down and 
    continent.
 
 If you use Altoholic or Alts Forever already, the characters they have seen show at once. Click **Install addon** in the
-line at the top then, for finished quests, recipes and more. Version 1.88.0 and older need Altoholic as well, and ask for
-it when you start them.
+line at the top then, for finished quests, recipes and more.
 
 ## Addons
 
