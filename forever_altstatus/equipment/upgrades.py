@@ -2,27 +2,22 @@
 from collections import defaultdict
 from dataclasses import dataclass
 
+from . import places
 from .slots import SLOT_LABEL, Worn
 
 
-def ranked_places(rows):
-    """Each source contributes at most one item per slot, before display limits."""
-    places = {}
+def ranked_places(rows, level):
+    """Where the upgrades come from, what helps at this level first. Display limits come later."""
+    found = {}
     for row in rows:
         if not row["best"]:
             continue
         for source in row["sources"]:
             if source["kind"] in ("worn", "held"):
                 continue
-            key = source["kind"], source["name"]
-            place = places.setdefault(key, dict(kind=key[0], name=key[1], detail=source, slots={}))
-            slots = place["slots"]
-            sid = row["slot_id"]
-            slots[sid] = max(slots.get(sid, 0), row["gain"])
-    for place in places.values():
-        place["total"] = sum(place["slots"].values())
-        place["count"] = len(place["slots"])
-    return sorted(places.values(), key=lambda p: -p["total"])
+            place = found.setdefault(places.identity(source), dict(kind=source["kind"], name=source["name"], detail=source, hits=[]))
+            place["hits"].append((row, source))
+    return places.ranked(found.values(), level)
 
 
 def limit_rows(rows, per_slot):
@@ -89,7 +84,7 @@ class Comparison:
         self.factor = factor
         self.worn = Worn(equipped, lambda item, sid: lookup(item, links.get(sid)), score, dual)
 
-    def evaluate(self, found, min_gain, per_slot):
+    def evaluate(self, found, min_gain, per_slot, level):
         candidates = dict(found)
         for sid in (16, 17):
             item = self.worn.items.get(sid)
@@ -99,7 +94,7 @@ class Comparison:
         for item, sources in candidates.items():
             rows.extend(self.rows(item, sources, min_gain))
         rows.sort(key=lambda r: -r["gain"])
-        return limit_rows(rows, per_slot), ranked_places(rows), self.worn.current
+        return limit_rows(rows, per_slot), ranked_places(rows, level), self.worn.current
 
     def rows(self, item, sources, min_gain):
         here = self.worn.positions.get(item, set())

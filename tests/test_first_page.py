@@ -248,7 +248,9 @@ class Newcomers(unittest.TestCase):
             self.assertEqual(first, "Dun Morogh · where they are")
             self.assertGreater(most, theirs, second)
             grown = rows(12)
-            self.assertEqual([xp for _name, xp in grown], sorted((xp for _name, xp in grown), reverse=True))
+            worth = zones.zone_worth("Cora", {z["zone"]: z for z, *_ in zones.zone_rows.values()})
+            order = [worth[zones.zone_rows[iid][0]["zone"]] for iid in tree.get_children()]
+            self.assertEqual(order, sorted(order, reverse=True))
             self.assertNotIn("where they are", " ".join(name for name, _xp in grown))
 
 

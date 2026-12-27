@@ -34,6 +34,7 @@ SAIL = 240         # seconds for a boat or zeppelin, waiting included
 HEARTH = 10        # seconds to cast Hearthstone
 DETOUR = 1.25      # roads and hills: walking is longer than a straight line
 NEAR_STOP = 700    # a dock and a flight point this close are one stop
+WORTH_A_CAST = 300   # seconds a hearthstone or teleport must save: it takes a cooldown or a rune
 ALREADY_THERE = 250  # a teleport landing this close to the start is no journey
 FLIER = 1.2        # Frequent Flier, a Legacy perk: flights are 20% faster
 OFF_NETWORK = 2.5  # a long walk the walking network can't find: mountains or sea
@@ -684,7 +685,8 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
     known: the flight point (node) IDs the character has learned, or None to
     assume every flight point of the faction is known. A flight can only land
     at a known point, but can leave from an unknown one: you learn it when you
-    talk to its flight master (that leg carries "learn": True)."""
+    talk to its flight master (that leg carries "learn": True).
+    A hearthstone or a teleport is used only where it saves WORTH_A_CAST."""
     if not start or not goal:
         return None
     speed = ground_speed(om, character, level)
@@ -703,12 +705,21 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
 
     rules = network.TravelRules(FLY, TAKE_OFF, SAIL, DETOUR, NEAR_STOP, ALREADY_THERE, OFF_NETWORK,
                                 FLIER if (character or {}).get("flier") else 1)
-    graph = network.Network(start, goal, start_label, speed, rules)
-    graph.locations(om, side, docks)
-    graph.casts(teleports(om, character, side, level), len(docks), landing_name)
-    graph.walking(nets or {}, side)
-    graph.transport(om, side, known, docks)
-    return search.result(graph, known, docks, reach)
+
+    def way(casts):
+        graph = network.Network(start, goal, start_label, speed, rules)
+        graph.locations(om, side, docks)
+        graph.casts(casts, len(docks), landing_name)
+        graph.walking(nets or {}, side)
+        graph.transport(om, side, known, docks)
+        return search.result(graph, known, docks, reach)
+
+    quickest = way(teleports(om, character, side, level))
+    if quickest and any(leg["kind"] == "teleport" for leg in quickest["legs"]):
+        without = way(())
+        if without and without["seconds"] - quickest["seconds"] < WORTH_A_CAST:
+            return without
+    return quickest
 
 
 def minutes(seconds):

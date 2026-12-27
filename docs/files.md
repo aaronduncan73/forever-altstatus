@@ -258,6 +258,7 @@ What every tab uses.
 | `quests/questplanner.py` | The planner where the order of stops can be changed. |
 | `quests/hearth.py` | Which inn to set a hearthstone to. |
 | `quests/questiedb.py` | Quests, people and places, from QuestieDB or the bundled data. |
+| `quests/questplaces.py` | Where a quest is done: nearest vendor or source of what it asks for. |
 | `quests/questdata.py` | The bundled quest data in QuestieDB's shape. |
 | `quests/referencedata.py` | What other addons know about quests, loot and dungeons: read at the start, and again when one of them changes. |
 | `quests/voidquest.py` | Reputation unlocks and class trainers from the bundled data. |
@@ -341,6 +342,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `purses.py` | Whose gold pays for training and savings, with each coin counted once. |
 | `stocks.py` | Reagents, tools and ammunition: who uses them up, and when they are low. |
 | `equipment/held.py` | Gear the characters already hold: who can get each piece, and who gains most. |
+| `equipment/places.py` | What one place is worth: which of its upgrades go together, and which help today. |
 | `equipment/scoring.py` | Equipment defaults, proficiencies and slot-aware scoring. |
 | `equipment/slots.py` | Equipment positions, unknown slots and valid weapon swaps. |
 | `equipment/upgrades.py` | Score an equipment search, given the character's read and scoring policies. |
@@ -382,9 +384,11 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `quests/destination.py` | Select the next quest visit from explicit chain states, places and journey times. |
 | `ingame.py` | The to-do list in the shape in which the companion addon shows it. |
 | `quests/dungeonworth.py` | Is a dungeon worth a run for one character, or is questing the better use of the time?. |
+| `quests/dungeonxp.py` | XP for the quests of Forever's new dungeons: what is known, and an estimate for the rest. |
 | `quests/eligibility.py` | Character gates and quest progress. |
 | `quests/experience.py` | Quest XP, and how long quests really took. |
 | `quests/groups.py` | Shared stop grouping for journeys, preparation and hearth suggestions. |
+| `quests/handins.py` | What a route's quests pay, counted where they are handed in. |
 | `quests/headway.py` | How far a quest in the log is: its objectives, and the items held for it. |
 | `quests/itinerary.py` | Order the remaining visits of one quest by estimated travel time. |
 | `quests/leftovers.py` | Only permanent exclusions constitute positive evidence for disposal. |
@@ -394,6 +398,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `quests/sitting.py` | One evening with What next?: its length, and the stops done or skipped. |
 | `quests/parts.py` | Tells quests of one name in a chain apart. |
 | `quests/routes.py` | One What next calculation. |
+| `quests/zoneworth.py` | Which zone to quest in: its XP less the way there, with other races' starting zones last. |
 | `webpage.py` | The page itself, as one file of HTML. |
 | `wording.py` | How money, times, counts and lists of names are written. |
 | `quests/stories.py` | Which stories a zone holds for one character, and why its quests fit. |

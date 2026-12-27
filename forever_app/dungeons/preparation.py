@@ -25,6 +25,8 @@ KEYS = {
     "Barrow Deeps": (None, "Brooch of the Wardens · gated section only"),
     "Onyxia's Lair": (16309, "Drakefire Amulet · each raider"),
 }
+# Without these nobody gets in, short of a rogue. The other keys save a walk or open a part of it.
+LOCKED = {"Scarlet Monastery: Armory", "Scarlet Monastery: Cathedral", "Dire Maul: North", "Dire Maul: West", "Scholomance"}
 KEY_IDS = {item for item, _label in KEYS.values() if item}
 
 

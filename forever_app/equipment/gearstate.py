@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from forever_app.equipment.itemstats import ItemDB
 
+SOON = 6                    # levels: how far below a dungeon's own a character can be when it is first mentioned
+
 
 @dataclass
 class GearState:
@@ -22,6 +24,7 @@ class GearState:
     doubts: dict = field(default_factory=dict)      # the same key -> why that isn't the whole answer
     blind: set = field(default_factory=set)         # the keys of answers for which most items had no stats
     sale: dict = field(default_factory=dict)        # the same key -> what the auction house has
+    soon: dict = field(default_factory=dict)        # the same key -> upgrades in the dungeons they are still too low for
     worn: dict = field(default_factory=dict)        # the same key -> the score of what they wear
     nearby: dict = field(default_factory=dict)      # who, or ("access", who) -> services and the way there
     rank_hints: dict = field(default_factory=dict)  # where the next profession rank is learned
@@ -39,7 +42,7 @@ class GearState:
     def forget(self):
         """New data was read. The item database and vendor prices stay: they don't come from the game's saves."""
         self.catalog = self.stock = self._zone_ids = None
-        for found in (self.results, self.doubts, self.blind, self.sale, self.worn):
+        for found in (self.results, self.doubts, self.blind, self.sale, self.soon, self.worn):
             found.clear()
         # New ones, so that a slower answer about the old data lands in the old ones.
         self.nearby, self.rank_hints = {}, {}

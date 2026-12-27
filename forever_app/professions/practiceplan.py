@@ -56,7 +56,8 @@ class PracticePlan:
             panel.rich_text(text, parts)
             return
         parts.append(("The cheapest way to %d at this week's prices, with what your characters have already used first. The numbers "
-                      "are averages, so a few more or less may be needed.\n" % top, "directions"))
+                      "are averages, so a few more or less may be needed. Each craft counts as a little effort, so a slightly dearer recipe can "
+                      "come before one that rarely gives a point.\n" % top, "directions"))
         stock, short, total = self.tab.shared.stock(who), {}, 0
         for step in practice.way_up(self.crafts(who, prof, top), rank, top, stock):
             total += self.step(parts, step, stock, short)
@@ -64,9 +65,9 @@ class PracticePlan:
             parts.append(("\nWhat is missing costs about %s.\n" % (coin(round(total)) if total >= 1 else "nothing"), "sub"))
             parts += [self.app.shopping.link(short.items(), "Put what is missing on the shopping list"), ("\n", "")]
         self.ready(parts, who, prof, rank)
-        gate = training.next_rank(prof, top, top, self.app.by_name[who].get("level") or 0)
-        if gate:
-            parts.append(("\nAt %d: %s\n" % (top, gate[1].split(": ", 1)[-1]), "dim"))
+        after = training.rank_after(prof, top, self.app.by_name[who].get("level") or 0)
+        if after:
+            parts.append(("\n%s\n" % after, "dim"))
         panel.rich_text(text, parts)
 
     def step(self, parts, step, stock, short):

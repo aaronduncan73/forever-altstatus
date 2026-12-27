@@ -42,7 +42,8 @@ class Supplies(unittest.TestCase):
     def test_dynamic_vendor_ids_and_questie(self):
         for vendor_ids, sellers in (({785}, []), (set(), [66])):
             route = profplan.Route("alchemy", to=130)
-            route.vendors({"mageroyal": 785}, vendor_ids, lambda _: sellers)
+            with patch.object(profplan.R, "A_FEW", ()):
+                route.vendors({"mageroyal": 785}, vendor_ids, lambda _: sellers)
             held = stock(("Bram", "Mageroyal", 9, "bank"), ("Ada", "Stranglekelp", 9, "bags"))
             result = profplan.plan(route, "Ada", held, 121)
             self.assertEqual(result["vendor"]["mageroyal"], 9)

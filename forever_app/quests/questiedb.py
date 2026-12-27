@@ -92,6 +92,8 @@ class QuestieDB:
         except DAMAGED:
             errlog.note()
             row = None
+        if isinstance(row, list):               # a table whose keys are 1, 2, 3 is written as a list
+            row = {n: value for n, value in enumerate(row, 1) if value is not None}
         return row if isinstance(row, dict) else {}
 
     def npc(self, npc_id):

@@ -112,11 +112,14 @@ dungeons are listed.
 |---|---|
 | **Go now** | The run itself is worth it: a likely upgrade, or quests worth the trip. |
 | **With quests** | Worth it once the dungeon's quests are in the log. |
+| **Needs key** | Worth it, but the door stays shut without a key that isn't in their bags, bank or keyring. |
 | **At 24** | Good for this character, but wait until that level. |
 | **Quest instead** | Questing in the best zone gives more for now. |
 
 **Overview** gives the reasons: the upgrades and how likely they are, the dungeon's quests and the levels they are worth, and
-the best zone to quest in. XP from kills is left out, because runs differ too much. **What next?** on Zones compares its
+the best zone to quest in, and how long the way there takes from where they are. Loot is judged at the level that the advice
+says to wait for. The game data has no XP for most quests of Forever's new dungeons: where it is estimated, the reasons say so.
+XP from kills is left out, because runs differ too much. **What next?** on Zones compares its
 route with the best dungeons.
 
 ## Raids

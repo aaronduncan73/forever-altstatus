@@ -1,5 +1,46 @@
 # What's new
 
+## Unreleased
+
+What next?:
+
+- Quests in Dun Morogh have their places back when Questie is installed. Every stop there was the middle of the map.
+- XP counts where a quest is handed in. A stop for the work alone no longer promises it, and the hand-in is a stop of its own
+  when the time allows, so a delivery counts with its journey.
+- A hand-in nearby no longer brings a batch of quests with it that hardly give anything.
+- The character's level rises as the planned XP adds up, so quests that open on the way are planned in. That helps new
+  characters most.
+- A hearthstone or a teleport is used only when it saves five minutes or more.
+- Quests that ask for an ordinary item send you to a vendor who sells it, or else to the nearest source.
+- Three quests that could only be done in the hours after the gates of Ahn'Qiraj opened are left out.
+
+Dungeons and zones:
+
+- Quests in Forever's new dungeons count with their XP. Where only an estimate is possible, the advice says so.
+- A dungeon that needs a key says **Get the Scarlet Key first** instead of Go now, and **Overview** says how long the way there
+  takes.
+- Loot is judged at the level the advice says to wait for. "Nothing in there beats what they wear" could be wrong before.
+- The best zone to quest in takes the journey into account, and another race's starting zone comes last. Quests without any XP
+  are no longer counted in a zone.
+
+Equipment:
+
+- **Where to go** has a **Now** column and is sorted by it: what the character can wear and get today.
+- A quest reward behind other quests says so, such as **after 9 quests**.
+- Where a quest lets you choose one reward, only the best counts. Quests that share a name are listed apart, and
+  rewards for the other faction are left out.
+- Drops from the creatures between the bosses count as rare when nobody has recorded how often they drop.
+
+Professions and Market:
+
+- Levelling plans take herbs, leather and dust from the auction house, with its price. Some vendors sell a few of them, and
+  plans used to rely on that.
+- Cooking and First Aid plans compare whole ways up instead of one point at a time, so they need fewer crafts. They also say that
+  Expert can be learned from 125.
+- **Crafting profit** has a **Selling?** column, because profits go by what sellers ask.
+- **Hide plain gear**, in Above vendor price, replaces Hide white items and is ticked at first. It leaves out white weapons and
+  armour, and those whose quality isn't known yet.
+
 ## 1.89.0
 
 Getting started:

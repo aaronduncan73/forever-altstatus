@@ -11,7 +11,9 @@ from forever_altstatus.professions.preferred import CHANCE
 PROFESSIONS = "Cooking", "First Aid"
 SPREAD = 10                 # skill points that the price of learning a recipe is shared over
 OWNED = .25                 # what materials they have count for: they could have been sold
-STAY = 1.8                  # keep to a recipe until another is this much cheaper
+STAY = 1, 1.3, 1.8          # to try: keep to a recipe until another is this much cheaper
+EFFORT = 5                  # copper that the trouble of one craft counts for, so that 80 cheap ones don't beat 25
+SWITCH = 25                 # and that of getting ready for another recipe
 
 
 @dataclass(frozen=True)
@@ -60,18 +62,19 @@ class Stretch:
         return math.ceil(sum(1 / self.craft.chance(s) for s in range(self.start, self.end)) - 1e-9) if self.craft else 0
 
 
-def way_up(crafts: Sequence[Craft], skill: int, target: int, stock: Mapping[int, float]) -> list[Stretch]:
-    """Point by point, with what is in `stock` used up on the way."""
+def _greedy(crafts: Sequence[Craft], skill: int, target: int, stock: Mapping[int, float], stay: float) -> list[Stretch]:
+    """Point by point the cheapest craft, with what is in `stock` used up on the way. `stay`: keep to one until another
+    is this much cheaper."""
     left = Counter(stock)
     out: list[Stretch] = []
     using: Craft | None = None
     used = set()
     for at in range(skill, target):
-        costs = {c: c.a_point(at, left, c in used) for c in crafts}
+        costs = {c: c.a_point(at, left, c in used) + EFFORT * c.tries(at) for c in crafts}
         best = min(costs, key=lambda c: (costs[c], c.name), default=None)
         if best is None or costs[best] == math.inf:
             best = None
-        elif using and costs[using] <= costs[best] * STAY:
+        elif using and costs[using] <= costs[best] * stay:
             best = using
         if best:
             for item, each, _price in best.reagents:
@@ -83,3 +86,40 @@ def way_up(crafts: Sequence[Craft], skill: int, target: int, stock: Mapping[int,
         using = best
         used.add(best)
     return out
+
+
+def _burden(way: Sequence[Stretch], stock: Mapping[int, float]) -> tuple[int, float]:
+    """(points no craft gives, what all of it costs in copper with its lessons and the trouble), to compare whole ways."""
+    left, learned = Counter(stock), set()
+    gaps, total = 0, 0.
+    for stretch in way:
+        craft = stretch.craft
+        if craft is None:
+            gaps += stretch.end - stretch.start
+            continue
+        total += SWITCH + EFFORT * stretch.crafts + (0 if craft in learned else craft.learn or 0)
+        learned.add(craft)
+        for item, each, price in craft.reagents:
+            need = each * stretch.crafts
+            have = min(need, left[item])
+            left[item] -= have
+            total += (need - have + have * OWNED) * (price or 0)
+    return gaps, total
+
+
+def way_up(crafts: Sequence[Craft], skill: int, target: int, stock: Mapping[int, float]) -> list[Stretch]:
+    """The cheapest of several whole ways: each way of keeping to a craft, then without each craft that doesn't pay."""
+    def attempt(pool: Sequence[Craft]) -> tuple[tuple[int, float], list[Stretch]]:
+        ways = [_greedy(pool, skill, target, stock, stay) for stay in STAY]
+        return min(((_burden(way, stock), way) for way in ways), key=lambda pair: pair[0])
+
+    pool = list(crafts)
+    burden, way = attempt(pool)
+    while True:
+        used = {s.craft for s in way if s.craft}
+        trials = [attempt([c for c in pool if c is not without]) + (without,) for without in sorted(used, key=lambda c: c.name)]
+        best = min(trials, key=lambda trial: trial[0], default=None)
+        if best is None or best[0] >= burden:
+            return way
+        burden, way, without = best
+        pool = [c for c in pool if c is not without]

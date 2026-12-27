@@ -82,6 +82,7 @@ class Route:
         self.tools = data.get("tools", [])
         self.display = {}
         self.bought = {self._k(i) for i in data.get("bought", [])}
+        self.a_few = set()          # what vendors sell, but not enough of
         self.make = {self._k(item): {"reagents": self._lower(rec["reagents"]),
                                      "yields": rec["yields"], "split": rec.get("split", False)}
                      for item, rec in data.get("make", {}).items()}
@@ -147,12 +148,17 @@ class Route:
         return self.display.get(key, key)
 
     def vendors(self, ids, vendor_ids, sellers):
-        """Augment this route only. Keep explicit non-vendor exceptions."""
+        """Augment this route only. Keep explicit non-vendor exceptions, and what vendors have only a few of."""
         inputs = {k for e in [*self.plan, *self.make.values()] for k in e["reagents"]}
         for key in inputs:
             item = ids.get(key)
             if item and self.show(key) not in R.NOT_VENDOR and (item in vendor_ids or sellers(item)):
-                self.bought.add(key)
+                (self.a_few if self.show(key) in R.A_FEW else self.bought).add(key)
+
+    def scarce(self, short):
+        """A line on which of `short` a vendor may help with, or ""."""
+        few = [self.show(k) for k in self.order(self.a_few & set(short))]
+        return "Some vendors sell a few of these, too few to count on: %s.\n" % ", ".join(few) if few else ""
 
     def order(self, keys):
         """Item keys sorted by where they first appear in the route."""

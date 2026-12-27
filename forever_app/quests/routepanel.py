@@ -77,8 +77,9 @@ class RoutePanel:
         state = legacies.get(row.get("account")) if self.app.combined else self.app.legacy_state
         return legacy.bought((state or {}).get("allocations"), who, legacy.FREQUENT_FLIER)
 
-    def quest_journey(self, zx, row, who):
-        """Plan inter-zone journeys using this character's known flight points."""
+    def quest_journey(self, zx, row, who, roads=True):
+        """Plan inter-zone journeys using this character's known flight points. Without the `roads`, which take half a
+        second to read the first time, it can compare places but not follow a road."""
         from pathlib import Path
         from forever_app.maps import travel
         try:
@@ -91,7 +92,7 @@ class RoutePanel:
         side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
         level = row.get("level") or 1
         try:
-            nets = {c: Walks(net) for c, net in self.app.zones_tab.walking(self.app.game_addons, row).items()}
+            nets = {c: Walks(net) for c, net in self.app.zones_tab.walking(self.app.game_addons, row).items()} if roads else None
         except Exception:
             errlog.note()
             nets = None

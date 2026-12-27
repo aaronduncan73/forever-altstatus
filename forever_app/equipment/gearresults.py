@@ -17,13 +17,16 @@ from functools import partial
 from forever_app.program import ownfiles
 
 from forever_altstatus.equipment import droprates, forsale
+from forever_altstatus.quests import eligibility
 from forever_altstatus.wording import plural
 from forever_app.equipment import gearplan, heldgear
+from forever_app.equipment.gearstate import SOON
 from forever_app.equipment.upgradenote import ALL_SLOTS, AUCTIONS, ONE_SLOT, PER_SLOT, SO_FAR, Doubt, Listed
 from forever_app.online import wowhead
 
 
 NO_GEAR = "What %s wears isn't recorded yet, so better gear can't be looked for."
+MARGIN = 2                  # levels by which the loot list and the Dungeon Journal can differ on where a dungeon starts
 ROOMY = 620                 # the width, in 96 dpi pixels, from which the list also shows Replaces
 _database_update = threading.Lock()
 
@@ -66,6 +69,7 @@ class GearResults:
     save_role: Callable
     places_from: Callable
     source_text: Callable
+    after: Callable
     in_equipment: Callable
     preferences: Callable
     weapon_doubt: Callable
@@ -141,7 +145,7 @@ class GearResults:
         if target is not None:
             self.reveal_item(target)
             self.target = None
-        self.places_tab.sort_unless_chosen("Total gain", True)
+        self.places_tab.sort_unless_chosen("Now", True)
         self.layout_upgrade_columns(slot != ALL_SLOTS)
         self.upgrade_note.show(Listed(who, role, ahead, role2, bool(second), slot, len({r["item"] for r in all_rows}), rows))
 
@@ -170,7 +174,7 @@ class GearResults:
             all_rows = [r for r in all_rows if r["slot"] == slot]
             rows = all_rows[:ONE_SLOT]
         main_rows = [r for r in all_rows if not r.get("second_only")]
-        places = self.places_from(main_rows, by_zone, both_hands=slot != ALL_SLOTS)
+        places = self.places_from(main_rows, self.app.by_name[who]["level"], by_zone, both_hands=slot != ALL_SLOTS)
         if match and match not in rows:
             rows = rows[:ONE_SLOT - 1] + [match]
         return target, slot, all_rows, rows, places
@@ -192,7 +196,7 @@ class GearResults:
         if s["kind"] == "quest":
             text = "%squest %s [%d]" % ("dungeon " if s.get("dungeon") else "",
                                          s["name"], s["level"])
-            return text + (" in %s" % s["zone"] if with_zone and s.get("zone") else "")
+            return text + (" in %s" % s["zone"] if with_zone and s.get("zone") else "") + self.after(s)
         return self.source_text(s)
 
     def show_place_details(self, p, who):
@@ -248,16 +252,14 @@ class GearResults:
         parts = [*self.place_name(p, who, "head"),
                  ("   %s, %s\n" % (p["type"], p["level_text"]), "dim")]
         mixed = p["kind"] == "route"
-        # Each slot's upgrades here, best first; the best one per slot is
-        # what Total gain adds up.
+        # Each slot's upgrades here, best first. Total gain adds up the best for each slot, with one reward from a quest.
         by_slot = defaultdict(dict)
         for r, s in p.get("hits", []):
             seen = by_slot[r["slot_id"]].get(r["item"])
             if seen is None or (s.get("chance") or 0) > (seen[1].get("chance") or 0):
                 by_slot[r["slot_id"]][r["item"]] = (r, s)
-        parts.append(("\nUpgrades here (%s, %.1f points in total)\n"
-                      % (plural(len(by_slot), "slot"), p["total"]),
-                      "sub"))
+        parts.append(("\nUpgrades here (%s, %.1f points in total, %.1f of them now)\n"
+                      % (plural(len(by_slot), "slot"), p["total"], p["now"]), "sub"))
         for sid in sorted(by_slot, key=lambda k: -max(r["gain"] for r, _ in
                                                        by_slot[k].values())):
             hits = sorted(by_slot[sid].values(), key=lambda h: -h[0]["gain"])
@@ -275,9 +277,8 @@ class GearResults:
                     parts.append(("%squest " % ("dungeon " if s.get("dungeon") else ""),
                                   "dim"))
                     parts.append((s["name"], "dim", ("quest", s["id"])))
-                    parts.append((" [%d]%s\n" % (s["level"], " in %s" % s["zone"]
-                                                 if mixed and s.get("zone") else ""),
-                                  "dim"))
+                    parts.append((" [%d]%s%s\n" % (s["level"], " in %s" % s["zone"]
+                                                   if mixed and s.get("zone") else "", self.after(s)), "dim"))
                 else:
                     parts += [self.app.links.source(self.hit_where(s, mixed), s, who, "dim"), ("\n", "")]
             if len(hits) > per_slot:
@@ -411,7 +412,7 @@ class GearResults:
                 rep_text += " *"
             pct = " (+%.0f%%)" % r["pct"] if r["pct"] is not None else ""
             sources = sorted(r["sources"], key=lambda s: (s["kind"] != "worn", s["kind"] != "held",
-                                                          s["kind"] != "quest"))
+                                                          s["kind"] != "quest" or bool(s.get("after")), s.get("after") or 0))
             src = self.source_text(sources[0])
             if len(sources) > 1 and sources[0]["kind"] != "worn":
                 src += "  (+%d more)" % (len(sources) - 1)
@@ -453,10 +454,11 @@ class GearResults:
                 levels = "quest %d" % d["level"]
                 kind = "Quest"
             name = p["name"] + (" - %s" % d["zone"] if p["kind"] == "quest" and d.get("zone") else "")
-            iid = self.places_tab.add((name, kind, levels, p["count"], "%.1f" % p["total"]),
+            iid = self.places_tab.add((name, kind, levels, p["count"], "%.1f" % p["now"] if p["now"] else "-",
+                                  "%.1f" % p["total"]),
                                  {"Where to go": name.lower(), "Type": kind,
                                   "Levels": levels, "Upgrades": p["count"],
-                                  "Total gain": p["total"]})
+                                  "Now": p["now"] + p["total"] / 1e6, "Total gain": p["total"]})
             self.place_rows[iid] = dict(p, label=name, type=kind, level_text=levels)
 
     def _filter_sources(self, kind, all_rows):
@@ -591,6 +593,9 @@ class UpgradeSearch(GearSearch):
         app, planner = self.tab.app, self.tab.planner
         self.epoch = app.snapshot.epoch
         self.freeze(app, app.reference.loot)
+        self.zones, self.log = app.reference.zones, frozenset(app.quest_logs.get(self.who) or ())
+        if self.zones:
+            self.zones.quests()                 # read once, here
         self.row = dict(self.row)
         self.journal = app.dungeons_tab.book.the_journal()
         self.recipes, self.prof_rows = app.recipes, app.prof_rows
@@ -675,21 +680,43 @@ class UpgradeSearch(GearSearch):
     def answer(self, plan):
         row, itemdb = self.row, self.itemdb or None
         found = plan.candidates(self.who, row["class"], row["race"], row["level"], ahead=self.ahead)
+        beyond = self.beyond(plan, row)
+        self.count_steps(row, [*found.values(), *beyond.values()])
         if plan.db is not None:
             self.add_crafted(found, plan, itemdb, row["level"], self.ahead)
         links = self.add_held(found, plan)
-        self.ids = ids = list(found) + list(self.worn.values())
+        self.ids = ids = list({**found, **beyond}) + list(self.worn.values())
         self.asked = len(ids)
         tips = self.tips(ids)
 
-        def score(role):
+        def score(role, found=found, ahead=self.ahead):
             plan.item_links = links
-            return plan.upgrades(row["class"], row["level"], role, self.worn, tips, found, ahead=self.ahead,
+            return plan.upgrades(row["class"], row["level"], role, self.worn, tips, found, ahead=ahead,
                                  itemdb=itemdb, links=self.worn_links, prefs=self.prefs)
         rows, places, current = score(self.role)
         self.worn_points = sum(current.values())
+        self.soon = score(self.role, beyond, SOON + self.ahead)[0]
         self.sale = self.for_sale(plan, itemdb)
         return rows, places, self.without_details(ids, tips, itemdb), score(self.role2)[:2] if self.role2 else None
+
+    def beyond(self, plan, row):
+        """The loot of the dungeons they are still too low for, up to the same number of levels ahead of when they can go."""
+        wide = plan.candidates(self.who, row["class"], row["race"], row["level"], ahead=SOON + self.ahead)
+        ends = row["level"], row["level"] + SOON + MARGIN
+        late = {d["name"] for d in plan.dungeons if ends[0] - MARGIN < d["levels"][1] <= ends[1]}
+        picked = ((item, [s for s in sources if s["name"] in late or s["kind"] == "quest" and s["dungeon"]])
+                  for item, sources in wide.items())
+        return {item: sources for item, sources in picked if sources}
+
+    def count_steps(self, row, found):
+        """Note how many quests come before each quest that gives something."""
+        if self.zones is None:
+            return
+        done, fits = self.source.completed.get(self.who, set()), self.zones.applies(row["class"], row["race"])
+        for sources in found:
+            for s in sources:
+                if s["kind"] == "quest" and s["id"] not in self.log:
+                    s["after"] = eligibility.steps_before(self.zones.records, s["id"], done, fits)
 
     def for_sale(self, plan, itemdb):
         """Upgrades at the auction house, from saved details alone: thousands are listed, so none are downloaded."""
@@ -789,6 +816,7 @@ class UpgradeSearch(GearSearch):
                 planner.results[key], planner.doubts[key] = (*found, self.stamp), doubts
                 (planner.blind.add if blind else planner.blind.discard)(key)
         planner.sale[self.who, self.role, self.ahead] = self.sale
+        planner.soon[self.who, self.role, self.ahead] = self.soon
         planner.worn[self.who, self.role, self.ahead] = self.worn_points
 
     def display(self, result):

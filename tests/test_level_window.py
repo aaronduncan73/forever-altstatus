@@ -25,7 +25,7 @@ class LevelWindow(unittest.TestCase):
         app.reference.plan = SimpleNamespace(completed={"Ada": set()}, zones=zx.zones,
                                              instance_zones=set(), db=zx.db, dungeons={})
         app.routes.where_is = lambda _: (1, 10, 20)
-        app.routes.quest_journey = lambda *_: None
+        app.routes.quest_journey = lambda *_, **_more: None
         app.zones_tab.zone_upgrades = lambda _: ({}, "")
         app.zones_tab.zone_pace = lambda: None
         app.who.choose_character("Ada", follow=False)

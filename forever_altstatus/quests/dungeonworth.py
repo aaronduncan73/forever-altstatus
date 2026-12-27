@@ -10,6 +10,7 @@ GO, QUESTS, WAIT, QUESTING, UNKNOWN, CLOSED = "go", "quests", "wait", "questing"
 RANK = {GO: 0, QUESTS: 1, UNKNOWN: 2, WAIT: 3, QUESTING: 4, CLOSED: 5}
 LIKELY = .2                 # one run in five
 USUAL_CHANCE = .15          # a boss's drop with no recorded rate
+TRASH_CHANCE = .01          # and one that only the creatures between the bosses drop
 BIG = .10                   # of what everything worn is worth
 BIG_CHANCE = .1             # worth hoping for when it is a big one
 GOOD_RUN = .05              # the same, for what one run can be expected to bring
@@ -25,9 +26,12 @@ class Prize:
     slot: int
     chance: float | None = None
     quest: bool = False
+    trash: bool = False
 
     @property
     def odds(self):
+        if self.trash and self.chance is None:
+            return TRASH_CHANCE
         return USUAL_CHANCE if self.chance is None else self.chance
 
     @property
@@ -48,6 +52,7 @@ class Work:
     later_at: int = 0
     done: int = 0
     unpriced: int = 0           # among those still to do, how many have no XP recorded
+    guessed: int = 0            # and for how many it is worked out from the quest's level
 
     @property
     def total(self):
@@ -62,6 +67,9 @@ class Case:
     worn: float = 0             # points of everything worn
     work: Work | None = None    # None: no quest data
     may_enter: bool = True
+    checked_to: int = 0         # loot was looked at for dungeons that start by this level. 0: for all
+    key: str = ""               # one that opens it, and that they don't have
+    key_note: str = ""          # where it is, or where it comes from
     cap: int = 60
 
 
@@ -72,21 +80,26 @@ class Verdict:
     worth: float = 0            # to rank dungeons with the same answer
     reasons: tuple = ()
     missing: tuple = field(default=())      # what it had to leave out
+    key: str = ""               # to get before going
 
     @property
     def text(self):
+        if self.key and self.kind in (GO, QUESTS):
+            return "Get the %s first" % self.key
         return {GO: "Go now", QUESTS: "Worth it with its quests", WAIT: "Wait until level %d" % self.level,
                 QUESTING: "Questing is better", UNKNOWN: "Not enough known",
                 CLOSED: "Closed to this faction"}[self.kind]
 
     @property
     def short(self):
+        if self.key and self.kind in (GO, QUESTS):
+            return "Needs key"
         return {GO: "Go now", QUESTS: "With quests", WAIT: "At %d" % self.level, QUESTING: "Quest instead",
                 UNKNOWN: "?", CLOSED: "—"}[self.kind]
 
     @property
     def order(self):
-        return RANK[self.kind], self.level, -self.worth
+        return RANK[self.kind], bool(self.key), self.level, -self.worth
 
 
 def run_gain(prizes):
@@ -124,6 +137,8 @@ def _gear_reason(case, big):
     prizes = case.prizes
     if prizes is None:
         return "Its loot has not been checked for this character."
+    if not prizes and case.checked_to and case.levels[1] > case.checked_to:
+        return "Its loot is looked at from level %d on." % (case.levels[1] - case.checked_to + case.level)
     if not prizes:
         return "Nothing in there beats what they wear."
     likely = {p.item for p in prizes if p.likely}
@@ -160,6 +175,8 @@ def _quest_reasons(case):
         out.append("%s from level %d%s." % (
             _count(work.later, "more quest" if work.ready or work.first else "quest"), work.later_at,
             _worth(work.later_levels)))
+    if work.guessed:
+        out.append("(The XP of %s is an estimate.)" % ("one quest" if work.guessed == 1 else "%d quests" % work.guessed))
     if work.unpriced:
         out.append("(%s no XP recorded.)" % ("One quest has" if work.unpriced == 1 else
                                              "%d quests have" % work.unpriced))
@@ -180,7 +197,9 @@ def judge(case):
     worth = gear + (work.ready_levels + work.first_levels if levelling else 0)
 
     def verdict(kind, level=0):
-        return Verdict(kind, level, worth, tuple(reasons), missing)
+        if case.key and kind in (GO, QUESTS):
+            reasons.insert(0, "Somebody in the group needs the %s: %s." % (case.key, case.key_note))
+        return Verdict(kind, level, worth, tuple(reasons), missing, case.key)
 
     if case.level < low:
         reasons.insert(0, "Recommended from level %d%s." % (

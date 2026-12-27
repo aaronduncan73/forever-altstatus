@@ -40,19 +40,19 @@ Where everything comes from, and how sure it is:
                                   assumption about Forever, in USABLE below.
 
 Not handled: an upgrade that rolls a random suffix scores on its base stats
-only (which suffix you get is random); enchants on worn items; quest chains and prerequisites
-are not checked, only whether a quest itself is done; "Use:" and "Chance on
+only (which suffix you get is random); enchants on worn items; "Use:" and "Chance on
 hit:" effects score nothing.
 """
 from forever_app.maps import outdoor
 from forever_app.program import errlog, safefile
-from forever_altstatus.quests import eligibility, routes
-from forever_altstatus.equipment import droprates, scoring, slots, upgrades
+from forever_altstatus.quests import dungeonxp, eligibility, routes
+from forever_altstatus.equipment import droprates, places, scoring, slots, upgrades
 import math
 import os
 import re
 from collections import defaultdict
 from forever_app.equipment.itemstats import link_bonus_ids, parse_tooltip
+from forever_app.quests import questplaces
 from forever_app.quests.questiedb import addon_file, bundled
 from forever_altstatus.quests import experience
 
@@ -270,10 +270,13 @@ class Planner:
             if enter > level + ahead or rmin > level + ahead or rmax < level - 2:
                 continue
             for boss, items, rates in self.bosses(d):
+                listed = places.quest_list(boss)
                 for item_id in items:
                     info = self._gear(item_id, cls, level)
                     if info is None or (info.get("req_level") or 0) > hi:
                         continue
+                    if listed and (info.get("quest_rewards") or not places.for_side(boss, horde)):
+                        continue                # what the quest data says of its quests is surer
                     found[item_id].append({
                         "kind": "raid" if d["raid"] else "dungeon",
                         "name": d["name"], "boss": boss,
@@ -314,7 +317,7 @@ class Planner:
                 zone = self.zones.get(q.get("zone") or 0, "")
                 found[item_id].append({
                     "kind": "quest", "name": q.get("name") or "quest %d" % quest_id,
-                    "id": quest_id, "level": qlevel, "zone": zone,
+                    "id": quest_id, "level": qlevel, "needs": q.get("req_level") or 0, "zone": zone,
                     "dungeon": _place_key(zone) in self.instance_zones})
         return found
 
@@ -350,7 +353,7 @@ class Planner:
         policy = scoring.Policy(cls, level, ahead, weights, prefs)
         comparison = upgrades.Comparison(equipped, links, info_for, policy.points,
                                          policy.wearable, policy.factor, policy.dual)
-        result = comparison.evaluate(found, min_gain, per_slot)
+        result = comparison.evaluate(found, min_gain, per_slot, level)
         self.unknown_slots = sorted(comparison.worn.unknown)
         return result
 
@@ -389,8 +392,9 @@ def crafted_catalog(sv_dir):
 # Best zones: quest XP left per zone, the way the Zone Finder addon counts it
 # (same XP formula as Questie's QuestieXP.lua, Forever's 50% floor).
 # --------------------------------------------------------------------------
+# Given only in the first hours after the gates of Ahn'Qiraj opened: Secrets of the Colossus.
+OVER = {8857, 8858, 8859}
 QF_DAILY, QF_WEEKLY, QF_MONTHLY = 4096, 32768, 65536
-SETTLED = 10            # below this level a character has no mount or flight points worth leaving home for
 
 
 def _has(mask, bit):
@@ -400,6 +404,7 @@ def _has(mask, bit):
 class ZoneXP:
     """Quest XP still available per zone for one character."""
 
+    guessed_xp: dict = {}       # like base_xp, for dungeon quests whose XP nobody has recorded
     notes = ()                  # the player's own, which go before what `db` says
 
     def __init__(self, sv_dir, db):
@@ -452,67 +457,7 @@ class ZoneXP:
         cache = self.__dict__.setdefault("_place_cache", {})
         if qid in cache:
             return cache[qid]
-        q = self.records.get(qid) or {}
-        home = q.get("zone") or 0
-        db = self.db
-
-        def points(places):
-            return [(self.top_zone(z), x, y) for z, x, y in places
-                    if x is not None and y is not None]
-
-        def first(npcs, objects):
-            for n in npcs or []:
-                p = points(db.npc_places(n, most=4)) if isinstance(n, int) else []
-                if p:
-                    t = next((t for t in p if t[0] == home), p[0])
-                    return t + (db.npc(n).get(1) or "",)
-            for o in objects or []:
-                p = points(db.object_places(o, most=4)) if isinstance(o, int) else []
-                if p:
-                    t = next((t for t in p if t[0] == home), p[0])
-                    return t + (db.object_name(o) or "",)
-            return None
-
-        def givers(data):
-            if not isinstance(data, list):
-                return None
-            return first(data[0] if len(data) > 0 else None,
-                         data[1] if len(data) > 1 else None)
-
-        try:
-            start = givers(db.starters(qid))
-            end = givers(db._safe("Quest-%d-3" % qid))
-            spots = []
-            obj = db._safe("Quest-%d-10" % qid)
-            if isinstance(obj, dict):
-                obj = [obj.get(i) for i in range(1, 6)]
-            for kind, part in zip(("kill", "object", "item", "rep", "credit"), obj or []):
-                for entry in part or []:
-                    x = entry[0] if isinstance(entry, list) and entry else None
-                    if not isinstance(x, int):
-                        continue
-                    if kind in ("kill", "credit"):
-                        spots += points(db.npc_places(x, most=4, middle=True))
-                    elif kind == "object":
-                        spots += points(db.object_places(x, most=4, middle=True))
-                    elif kind == "item":
-                        found = db.item_sources(x)
-                        for n in found["drops"][:4]:
-                            spots += points(db.npc_places(n, most=4, middle=True))
-                        for o in found["objects"][:3]:
-                            spots += points(db.object_places(o, most=4, middle=True))
-            near = [p for p in spots if p[0] == home] or spots
-            if near:
-                zone = near[0][0]
-                near = [p for p in near if p[0] == zone]
-                do = (zone, sum(p[1] for p in near) / len(near),
-                      sum(p[2] for p in near) / len(near))
-            else:
-                do = None
-        except Exception:
-            errlog.note()
-            start = end = do = None
-        cache[qid] = {"start": start, "end": end, "do": do}
+        cache[qid] = questplaces.QuestPlaces(self).of(qid)
         return cache[qid]
 
     def needed_by(self):
@@ -541,7 +486,8 @@ class ZoneXP:
 
         -> {"stops": [stop], "others": [stop]} ("others" are the next-best
         first stops). stop = {"zone", "zone_id", "x", "y", "quests": [entry],
-        "minutes", "travel", "xp", "rate", "unlocks": [(questID, name)]};
+        "minutes", "travel", "xp", "rate", "unlocks": [(questID, name)],
+        "later": the XP of what is done there and handed in somewhere else};
         entry = {"id", "name", "level", "xp", "minutes", "how", "status"
         ("log" or "take"), "upgrade", "hard", "where" (x, y) or None,
         "from" and "to" (who gives it and takes it back, or "")}.
@@ -564,9 +510,11 @@ class ZoneXP:
         source = self.route_view(in_log, skills, reputations, spells, factions) if rules else self
         todo, counted = source.open_quests(cls, race, level, done, above)
         blocked = source.blocked(todo, level, done, in_log, rewards, where, cls, race)
-        options = routes.RouteOptions(level, pace, rewards, time or routes.Time(), first, max(above, 3),
-                                      "H" if race in HORDE_RACES else "A", where[0] if where and level < SETTLED else None)
-        quests = routes.RouteQuests(source.records, source.needed_by(), counted, done, in_log, finished)
+        time = time or routes.Time()
+        options = routes.RouteOptions(level, pace, rewards, time, first, max(above, 3),
+                                      "H" if race in HORDE_RACES else "A", where[0] if where else None)
+        quests = routes.RouteQuests(source.records, source.needed_by(), counted, done, in_log, finished,
+                                    lambda level, done: source.open_quests(cls, race, level, done, above)[1])
         planner = routes.QuestRoute(source, options, quests, travel)
         return planner.plan(where, blocked)
 
@@ -646,7 +594,7 @@ class ZoneXP:
                     "breadcrumb_for": row.get(27) or 0, "max_level": row.get(32) or 0,
                     "until": row.get(33) or 0, "start_with": row.get(34) or 0,
                     "special": has(18) or has(19) or has(35) or bool(row.get(30))
-                    or bool(row.get(31)),
+                    or bool(row.get(31)) or qid in OVER,
                     "repeatable": _has(special, 1) or _has(flags, QF_DAILY)
                     or _has(flags, QF_WEEKLY) or _has(flags, QF_MONTHLY),
                     "starter": bool(starters and any(starters)),
@@ -656,6 +604,7 @@ class ZoneXP:
                 if in_zone:
                     out[qid] = entry
             self._quests = out
+            self.guessed_xp = dungeonxp.fill(self.records, self.base_xp, self.instance_of)
         return self._quests
 
     def chain(self, quest_id, cls=None, race=None, limit=30):
@@ -843,14 +792,14 @@ class ZoneXP:
         for qid in counted:
             q = todo[qid]
             xp = self.xp_at(qid, level)
+            if not xp:
+                continue                # nothing to gain, as far as anybody knows
             z = zones.setdefault(q["zone"], {"zone": self.zone_name(q["zone"]),
                                              "xp": 0, "quests": []})
             z["xp"] += xp
             z["quests"].append((qid, q["name"], q["level"], xp))
         out = []
         for z in zones.values():
-            if not z["xp"]:
-                continue
             z["quests"].sort(key=lambda r: (r[2], r[1]))
             z["lo"] = min(r[2] for r in z["quests"])
             z["hi"] = max(r[2] for r in z["quests"])
@@ -864,7 +813,7 @@ class ZoneXP:
         q = self.records.get(qid) or self.quests().get(qid)
         if not q:
             return 0
-        xp_level, base = self.base_xp.get(qid, (q["level"], 0))
+        xp_level, base = self.base_xp.get(qid) or self.guessed_xp.get(qid) or (q["level"], 0)
         return experience.quest_xp(base, xp_level or q["level"], max(level, q["req"]))
 
     def character_record(self, qid, skills=None, reps=None, spells=None, names=None):

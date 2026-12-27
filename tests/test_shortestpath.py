@@ -88,6 +88,7 @@ class Journeys(unittest.TestCase):
         a, b = next(t[2:] for t in self.om.transports if t[1] == "Menethil Ships")
         self.assertEqual(travel.plan(self.om, a, b, 1)["seconds"], travel.SAIL)
 
+    @patch.object(travel, "WORTH_A_CAST", 0)
     def test_public_portal_and_casts(self):
         _, a, b, load, _ = self.om.travel["portals"][0]
         journey = travel.plan(self.om, tuple(a), tuple(b), 1)
@@ -122,6 +123,7 @@ class Journeys(unittest.TestCase):
         self.assertFalse(actions(dict(device, known_spells={20219})))
         self.assertFalse(actions(dict(device, bags={})))
 
+    @patch.object(travel, "WORTH_A_CAST", 0)
     def test_hearth_requires_item_and_known_bind(self):
         row = dict(bind="Stormwind", bags={6948: 1})
         for other in (dict(row, bind=""), dict(row, bags={}), dict(row, used={8690})):
@@ -129,6 +131,7 @@ class Journeys(unittest.TestCase):
         trip = travel.plan(self.om, self.om.node_spot(6), self.om.find("Stormwind"), 1, character=row)
         self.assertEqual(trip["legs"][0]["spell"], 8690)
 
+    @patch.object(travel, "WORTH_A_CAST", 0)
     def test_no_teleport_to_where_you_already_are(self):
         row = dict(bind="Stormwind", bags={6948: 1})
         inn = self.om.find("Stormwind")
@@ -163,6 +166,7 @@ class Services(unittest.TestCase):
             self.assertNotIn(("Cooking", "Artisan"), found)
         self.assertFalse(services.Access(om, None, 1, {}).nearest())
 
+    @patch.object(travel, "WORTH_A_CAST", 0)
     def test_teleport_changes_quickest_trainer(self):
         om = travel.OpenMap(None)
         row = {"class": "Mage", "known_spells": {3561}, "level": 45, "bags": {17031: 1}}

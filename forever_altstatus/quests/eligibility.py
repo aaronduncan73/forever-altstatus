@@ -19,6 +19,25 @@ def requirements(q):
     return list(dict.fromkeys(i for i in required if i)), list(q.get("pre_any") or ())
 
 
+def steps_before(records, qid, done, fits, seen=()):
+    """How many quests come first. Of several that each open it, the shortest way counts, and one's own faction's."""
+    first, stack = set(), [qid]
+    while stack:
+        q = records.get(stack.pop())
+        if not q:
+            continue
+        needed, either = requirements(q)
+        if either and not any(i in done for i in either):
+            ways = [i for i in either if fits(i)] or either
+            needed.append(ways[0] if len(ways) == 1 or len(seen) > 3 else min(
+                ways, key=lambda i: steps_before(records, i, done, fits, (*seen, qid))))
+        for i in needed:
+            if i not in done and i not in first and i != qid:
+                first.add(i)
+                stack.append(i)
+    return len(first)
+
+
 def prerequisites_met(q, done):
     # Called for every candidate on every pass through the reachable set.
     if q.get("gate") or q.get("gate") is False:

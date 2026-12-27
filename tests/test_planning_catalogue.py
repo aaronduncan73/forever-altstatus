@@ -52,9 +52,10 @@ def upgrades(prefs=None, unknown=False):
         p["name"] for p in places], plan.unknown_slots
 
 
-EXPECTED = [("Westfall", 10, 20, [1, 8], 1500), ("Duskwood", 10, 20, [2], 800),
-            ("Elwynn Forest", 10, 20, [3], 750), ("Wetlands", 65, 70, [9], 500),
-            ("Wetlands", 10, 20, [6], 650)]
+# Bram in the Wetlands takes them all, so the XP comes when the route gets to him.
+EXPECTED = [("Westfall", 10, 20, [1], 0), ("Wetlands", 10, 20, [6], 0), ("Wetlands", 65, 70, [1, 6, 9], 2350),
+            ("Duskwood", 10, 20, [2], 0), ("Wetlands", 65, 70, [2], 800),
+            ("Elwynn Forest", 10, 20, [3], 0), ("Wetlands", 65, 70, [3], 750)]
 BLOCKED = [(2, "Quest 2", [("Quest 1", 1)]), (7, "Quest 7", [("level 21", None)])]
 GEAR = ([(4, 16, 7.199999999999999, 9.0), (3, 16, 6.0, 6.0), (7, 11, 3.6, 2.4)],
         ["crafted", "quest", "dungeon"], [])
@@ -132,7 +133,7 @@ class PlanningCatalogue(unittest.TestCase):
         actual = [(s["zone"], s["x"], s["y"], [q["id"] for q in s["quests"]], s["xp"])
                   for s in result["stops"]]
         self.assertEqual(actual, EXPECTED)
-        self.assertEqual(result["stops"][0]["unlocks"], [(2, "Quest 2")])
+        self.assertEqual(result["stops"][2]["unlocks"], [(2, "Quest 2")])
         self.assertEqual(result["blocked"], BLOCKED)
         rewards = {q["id"]: q["upgrade"] for s in result["stops"] + result["others"] for q in s["quests"]}
         self.assertEqual(rewards[5], 0)
@@ -151,8 +152,8 @@ class PlanningCatalogue(unittest.TestCase):
             result = zx.plan_route("Shaman", "Orc", 20, set(), {9}, finished={9},
                                    rewards={rows[0][0]: rows[0][2]})
             available = {q["id"] for s in result["stops"][:1] + result["others"] for q in s["quests"]}
-            picks.append(result["stops"][1]["quests"][0]["id"])
-            self.assertEqual(available, {1, 3, 4, 5, 6, 8, 9})
+            picks.append(next(q["id"] for s in result["stops"] for q in s["quests"] if q["upgrade"]))
+            self.assertEqual(available, {1, 3, 4, 5, 6, 9})          # 8 gives too little for the time
             self.assertEqual(result["blocked"], BLOCKED)
         self.assertEqual(choices, [4, 3])
         self.assertEqual(picks, [4, 3])
@@ -173,8 +174,8 @@ class PlanningCatalogue(unittest.TestCase):
             result = zx.plan_route("Mage", "Human", 20, set(), set(), where=(7, 10, 20),
                                    first=(5, (5,)), journey=journey, time=routes.Time(stops=2))
         self.assertTrue(result["chosen"])
-        self.assertEqual([s["travel"] for s in result["stops"]], [1, 10])
+        self.assertEqual([s["travel"] for s in result["stops"]], [1, 10, 10])    # the last hands them in
         self.assertGreaterEqual(seen.count(False), 2)
         self.assertTrue(seen[-1])
-        self.assertEqual(accept.call_count, 2)
+        self.assertEqual(accept.call_count, 3)
         self.assertEqual(journey.character["used"], {"hearth"})

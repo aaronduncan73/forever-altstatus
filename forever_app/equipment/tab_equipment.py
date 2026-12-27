@@ -162,9 +162,9 @@ class EquipmentTab(GearComparison, GearResults):
         self._upgrade_table.minimums(Req="60", Gain="+123.4")
         self._upgrade_table.minimums(Slot="Main Hand")
         self._upgrade_table.identity = "Slot", "Upgrade"
-        self.places_tab = self.app.layout.Table("Where to go", ("Where to go", "Type", "Levels", "Upgrades",
+        self.places_tab = self.app.layout.Table("Where to go", ("Where to go", "Type", "Levels", "Upgrades", "Now",
                                            "Total gain"),
-                           (200, 60, 75, 62, 70), {"Upgrades", "Total gain"},
+                           (200, 60, 75, 62, 50, 70), {"Upgrades", "Now", "Total gain"},
                            parent=self.upgrade_split)
         self.places_tab.minimums(Type="Zone (25 quests)", Levels="quests 33-39")
         self.places_tab.full_names(self.app.tooltip)
@@ -183,7 +183,9 @@ class EquipmentTab(GearComparison, GearResults):
                  "the second role wants are listed with Gain -. Where to go follows the first "
                  "role. About this list says what it leaves out and where the numbers come from.")
         self.app.help.add(self.equip_frame, "Where to go",
-                 "Places ranked by the total gain of the upgrades there. Click one to see "
+                 "Places ranked by what they can give today: upgrades the character can wear now, from a dungeon "
+                 "whose level they have reached or a quest that is open to them. Total gain adds what comes "
+                 "within the levels ahead. A quest lets you choose one reward, so only its best counts. Click one to see "
                  "every upgrade and quest there in the details panel on the right. "
                  "Click the name there, or double-click the row, to open the dungeon, zone or quest. "
                  "Back returns you here.")

@@ -40,6 +40,9 @@ Nothing is downloaded by these tools. Fetch the source yourself at the revision 
 | `fastlevel.json` | `make_fastlevel.py` |
 | `gearsets.json`, `rules.json` | none. The notice says how they were converted. |
 
+The XP of the quests in Forever's new dungeons isn't in any of these files. `forever_altstatus/quests/dungeonxp.py` has the figures
+that warcraft.wiki.gg gives, and estimates the others from quests of about the same level.
+
 The walked journeys that come with the program are reviewed and built by `make_journeys.py`.
 `make_world_bands.py` prints the world map's level bands from a game folder.
 

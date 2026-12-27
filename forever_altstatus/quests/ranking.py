@@ -2,39 +2,55 @@
 
 
 OVERHEAD = 5                # minutes at a stop for talking, selling and looking around
+WORTH = .5                  # of the best stop's XP a minute: a quest that gives less only fills the time
+
+
+def cost(quest):
+    """The minutes a quest takes, with its share of the way to a hand-in somewhere else."""
+    return quest["minutes"] + quest.get("onward", 0)
 
 
 def select_quests(quests, limit, conflict, room=float("inf")):
     """Keep log quests even beyond the limit, then compatible pickups by XP/minute.
     Past `room`, the time that is left, nothing is added to the first quest."""
-    ordered = sorted(quests, key=lambda q: (q["status"] != "log", -q["xp"] / q["minutes"]))
+    ordered = sorted(quests, key=lambda q: (q["status"] != "log", -q["xp"] / cost(q)))
     kept = []
     total = 0.0
     for quest in ordered:
-        if kept and total + quest["minutes"] > room:
+        if kept and total + cost(quest) > room:
             continue
         if quest["status"] != "log":
-            if total + quest["minutes"] > limit:
+            if total + cost(quest) > limit:
                 continue
             if any(conflict(quest["id"], other["id"]) for other in kept):
                 continue
         kept.append(quest)
-        total += quest["minutes"]
+        total += cost(quest)
     return kept
 
 
+def worthwhile(quests, pace):
+    """What is worth doing at a stop when the best stop gives `pace` XP a minute: never leave out a hand-in or an upgrade,
+    and nothing at all when every quest falls short, for then the stop as a whole is the poor one."""
+    kept = [q for q in quests if q["ready"] or q["upgrade"] or q["xp"] / cost(q) >= pace * WORTH]
+    return kept or quests
+
+
 def score_stop(hub, travel, extra, zone_name):
-    """Credit local follow-ups and upgrades. Display only the actual XP rate."""
+    """Credit local follow-ups and upgrades. Display only the actual XP rate. What is handed in somewhere else counts for
+    the choice, with the way there ("onward"), but its XP is earned "later", not at this stop."""
     quests = hub["quests"]
     xp = sum(q["xp"] for q in quests)
     if not xp:
         return False
     overhead = 1 if all(q["ready"] for q in quests) else OVERHEAD
     minutes = sum(q["minutes"] for q in quests) + overhead
-    hours = (minutes + travel) / 60.0
+    onward = sum(q.get("onward", 0) for q in quests)
+    hours = (minutes + travel + onward) / 60.0
+    later = sum(q["xp"] for q in quests if q.get("later"))
     upgrades = sum(1 for q in quests if q["upgrade"])
     bonus = min(1.45, 1 + 0.15 * upgrades)
-    hub.update(zone=zone_name(hub["zone_id"]), minutes=minutes, travel=travel, xp=xp,
+    hub.update(zone=zone_name(hub["zone_id"]), minutes=minutes, travel=travel, xp=xp - later, later=later, onward=onward,
                score=(xp + extra / 2.0) / hours * bonus, rate=xp / hours)
     return True
 

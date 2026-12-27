@@ -23,9 +23,13 @@ from forever_app.market.marketchart import MarketChart
 from forever_app.market import marketsalvage
 from forever_app.window import widgets
 
+GEAR = 2, 4             # the game's item classes: weapons and armour
+
 
 class MarketTab(MarketChart):
     """Own the controls and callbacks for one window instance."""
+    SELLING_ORDER = {"yes": 3, "slowly": 2, "no sign": 1}
+    SELLING_WORDS = {"yes": "listings move", "slowly": "some movement", "no sign": "no movement"}
 
     def __init__(self, app, notebook):
         self.app = app
@@ -97,7 +101,9 @@ class MarketTab(MarketChart):
                  "(under the table, or right-click a row) opens the item on that site, which "
                  "says where Forever's own recipes come from. Where Questie knows, How to "
                  "learn says who sells or drops a recipe item and where. Repaid after is how many sales earn "
-                 "back what the recipe costs. Grey rows come last: no way to learn them is known. Hover over Item, "
+                 "back what the recipe costs. Selling? says whether the listings have moved in the last week of scans, as "
+                 "Profit goes by what sellers ask, and nobody may be buying (see Above vendor price). Grey rows "
+                 "come last: no way to learn them is known. Hover over Item, "
                  "Profession or How to learn for the item, the recipe with your characters' "
                  "skill in that profession, or the recipe (View > Settings turns these off).")
         self.app.help.add(self.market_frame, "Selling",
@@ -139,7 +145,7 @@ class MarketTab(MarketChart):
                  "between, ? with fewer than three scans. "
                  "It's a hint (partial scans and reposts move the numbers too) and gets "
                  "better the more often you scan. Rows that seem to sell are green. Hide "
-                 "white items leaves out common (white) items.")
+                 "plain gear leaves out white weapons and armour, which few people buy, and those whose quality isn't known yet.")
         self.app.help.add(self.market_frame, marketsalvage.VIEW,
                  "Green and blue gear in your characters' bags, banks and mail, when one of them knows Enchanting. Sells for "
                  "is the better of the auction house and a vendor. Disenchanted is the average worth of the materials, from "
@@ -182,9 +188,9 @@ class MarketTab(MarketChart):
                                             command=lambda: self.fill_market())
         self.market_learn_tick.pack(side="left", padx=(14, 0))
         self.market_unpriced = tk.BooleanVar(value=False)
-        self.market_hide_white = tk.BooleanVar(value=bool(self.app.settings.get("flip_hide_white", False)))
+        self.market_hide_white = tk.BooleanVar(value=bool(self.app.settings.get("flip_hide_white", True)))
 
-        self.market_white_tick = ttk.Checkbutton(self.market_ticks, text="Hide white items",
+        self.market_white_tick = ttk.Checkbutton(self.market_ticks, text="Hide plain gear",
                                             variable=self.market_hide_white,
                                             command=self.toggle_hide_white)
         for name, var, allowed in (("view", self.market_view, self.market_box.cget("values")),
@@ -205,8 +211,8 @@ class MarketTab(MarketChart):
 
     def _build_columns(self):
         self.CRAFT_COLUMNS = (("Item", "Profession", "Made by", "How to learn", "Sells for",
-                          "Reagents", "Profit", "Repaid after", "Listed", "7-day"),
-                         (230, 100, 230, 100, 85, 85, 85, 90, 65, 60),
+                          "Reagents", "Profit", "Selling?", "Repaid after", "Listed", "7-day"),
+                         (230, 100, 230, 100, 85, 85, 85, 100, 90, 65, 60),
                          {"Sells for", "Reagents", "Profit", "Repaid after", "Listed", "7-day"})
         self.SELL_COLUMNS = (("Item", "Count", "Held by", "Each", "Total", "Last scan",
                          "Vendor pays", "Listed", "7-day"),
@@ -281,10 +287,6 @@ class MarketTab(MarketChart):
         # quests), looked up the first time it's wanted. Vendors go by the side of those shown.
         self.found_where = {}
         self.app.snapshot.register_cache(self.found_where, view=True)
-
-        self.SELLING_ORDER = {"yes": 3, "slowly": 2, "no sign": 1}
-        self.SELLING_WORDS = {"yes": "listings move", "slowly": "some movement",
-                         "no sign": "no movement"}
 
     def _build_events(self):
         self.chart.bind("<Configure>", self.draw_chart)
@@ -668,9 +670,10 @@ class MarketTab(MarketChart):
         tags = self._craft_tags(row, profit)
         doubtful = self.doubt(row["item"])
         times, repaid = self._repaid(row)
+        word = market_prices.turnover(days)[0] or ""
         cells = (label, row["profession"], who_text, learn, altdata.price_text(row["sells"]) + DOUBT * bool(doubtful),
                  "?" if row["cost"] is None else altdata.price_text(row["cost"]),
-                 self._profit_text(profit), repaid,
+                 self._profit_text(profit), self.SELLING_WORDS.get(word, "?"), repaid,
                  "" if listed is None else format(listed, ","), self.change_text(change))
         picture = self.names_picture(row)
         if picture:
@@ -681,7 +684,8 @@ class MarketTab(MarketChart):
              "Made by": (not row["makers"], who_text.lower()),
              "How to learn": learn, "Sells for": row["sells"],
              "Reagents": row["cost"] if row["cost"] is not None else 1e12,
-             "Profit": self._worth(row, doubtful), "Repaid after": 1e12 if times is None else times,
+             "Profit": self._worth(row, doubtful), "Selling?": self.SELLING_ORDER.get(word, 0),
+             "Repaid after": 1e12 if times is None else times,
              "Listed": listed or 0, "7-day": change if change is not None else -9},
             tags=tags)
         if picture:
@@ -836,10 +840,13 @@ class MarketTab(MarketChart):
             return lines[0].replace("Sold by ", "", 1)
         return ""
 
-    def _white(self, item_id):
-        """Left out by the tick for white items."""
+    def _plain(self, item_id):
+        """Left out by the tick for plain gear: what vendors sell to wear is white, and hardly anybody buys it."""
+        if not self.market_hide_white.get():
+            return False
         known = (self.app.gear_tab.art["cache"] or {}).get(str(item_id)) or {}
-        return self.market_hide_white.get() and known.get("quality") == 1
+        db, _zones = self.app.reference.quest_db()
+        return (known.get("quality") or 1) == 1 and db is not None and (db.item(item_id) or {}).get("class") in GEAR
 
     def _unpriced(self, markup, min_profit):
         """What vendors sell at a price nobody has seen, if it could be worth it: [{"item", "sells", "charges": None}]"""
@@ -849,7 +856,7 @@ class MarketTab(MarketChart):
             return found
         for item_id, record in self.table.items():
             sells = market_prices.usual_price(record)
-            if item_id in self.app.vendor_prices or self._white(item_id) or not economics.possible_flip(
+            if item_id in self.app.vendor_prices or self._plain(item_id) or not economics.possible_flip(
                     sells, self.sell_prices().get(item_id), markup, min_profit):
                 continue
             try:
@@ -862,7 +869,7 @@ class MarketTab(MarketChart):
     def fill_above(self, needle):
         markup, min_profit = self.flip_limits()
         found = economics.above_vendor(self.table, self.app.vendor_prices, markup, min_profit)
-        priced = [r for r in found if not self._white(r["item"])]
+        priced = [r for r in found if not self._plain(r["item"])]
         guesses = self._unpriced(markup, min_profit)
         for r in priced:
             self._above_row(r, needle)
@@ -875,7 +882,7 @@ class MarketTab(MarketChart):
         if grey:
             text += "   ·   %d in grey: no vendor price seen yet" % grey
         if len(priced) < len(found):
-            text += "   ·   %d white items hidden" % (len(found) - len(priced))
+            text += "   ·   %d pieces of plain gear hidden" % (len(found) - len(priced))
         self.market_tab.footer.configure(text=text)
         return len(priced) + len(guesses)
 

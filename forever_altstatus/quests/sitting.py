@@ -23,13 +23,16 @@ class Sitting:
     when: float = 0             # of the last tick
     used: float = 0             # minutes
     done: tuple = ()            # quest IDs
+    worked: tuple = ()          # those that are done but handed in at a later stop
     at: tuple | None = None     # (zone ID, x, y) of the last stop done
     stops: int = 0              # done
     skipped: tuple = ()         # (name, quest IDs, until)
 
     def ticked(self, hub, now):
-        ids = tuple(q["id"] for q in hub["quests"])
+        later = tuple(q["id"] for q in hub["quests"] if q.get("later"))
+        ids = tuple(q["id"] for q in hub["quests"] if not q.get("later"))
         return replace(self, when=now, used=self.used + hub["minutes"] + hub["travel"], done=self.done + ids,
+                       worked=tuple(q for q in self.worked if q not in ids) + later,
                        at=(hub["zone_id"], hub["x"], hub["y"]), stops=self.stops + 1)
 
     def skip(self, hub, name, today):
@@ -53,7 +56,7 @@ class Sitting:
         return Time(max(0, minutes - self.used), 0 if self.over(minutes) else STOPS, frozenset(q for _n, ids, _u in self.skipped for q in ids))
 
     def saved(self):
-        return dict(seen=self.seen, when=self.when, used=self.used, done=list(self.done), stops=self.stops,
+        return dict(seen=self.seen, when=self.when, used=self.used, done=list(self.done), worked=list(self.worked), stops=self.stops,
                     at=list(self.at) if self.at else None,
                     skipped=[[name, list(ids), until] for name, ids, until in self.skipped])
 
@@ -79,5 +82,6 @@ def read(saved, seen, now):
         when, used, stops = times
         fresh = replace(fresh, when=when, used=used, stops=int(stops))
     if saved.get("seen") == seen:
-        fresh = replace(fresh, when=times[0], done=numbers(saved.get("done")) or (), at=numbers(saved.get("at"), 3))
+        fresh = replace(fresh, when=times[0], done=numbers(saved.get("done")) or (),
+                        worked=numbers(saved.get("worked")) or (), at=numbers(saved.get("at"), 3))
     return fresh

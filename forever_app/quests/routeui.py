@@ -21,7 +21,17 @@ def travel(h):
     return ("%d min" % round(h["travel"]) if h["travel"] >= 1 else "<1 min") + how
 
 
+def worth(h):
+    """The XP of a stop: what is earned there, and what comes when the rest is handed in somewhere else."""
+    here, later = h["xp"], h.get("later")
+    if not later:
+        return "%s XP" % format(here, ",")
+    return ("%s XP here and " % format(here, ",") if here else "") + "%s XP when handed in" % format(later, ",")
+
+
 def hand_in(e, progress):
+    if e.get("carried"):
+        return "hand in"
     found = progress.quest(e["id"])
     if found.hand_in and found.state != 1:
         return found.summary() + ", hand in"
@@ -86,7 +96,15 @@ def elite_words(elites):
     return "%s, %s%s" % (listed(names), level, "elites" if len(elites) > 1 else "elite")
 
 
-def quests(parts, h, progress):
+def handed_in(e, turn_ins):
+    """Where a quest goes that isn't handed in where it is done."""
+    if not e.get("later"):
+        return []
+    stop = turn_ins.get(e["id"])
+    return ["hand in at stop %d" % stop if stop else "hand in" + (" to " + e["to"] if e["to"] else "") + " another time"]
+
+
+def quests(parts, h, progress, turn_ins=None):
     for e in h["quests"]:
         parts.append(("\t", ""))
         parts.append((e.get("label") or e["name"], "", ("quest", e["id"])))
@@ -99,6 +117,7 @@ def quests(parts, h, progress):
             bits.append("in the log, " + progress.quest(e["id"]).summary())
         elif e["from"]:
             bits.append("from %s" % e["from"])
+        bits += handed_in(e, turn_ins or {})
         parts.append(("  (%s)" % ", ".join(bits), "dim"))
         parts.append(("  %s XP" % format(e["xp"], ","), ""))
         if e["upgrade"]:
@@ -124,9 +143,13 @@ def credit(hub):
 def stops(parts, route, journey, progress, show_map, own=None):
     """`own` gives more links for a stop."""
     hubs = route["stops"]
+    turn_ins = {e["id"]: n for n, h in enumerate(hubs, 1) for e in h["quests"] if e.get("carried")}
+    level = hubs[0].get("level")
     parts.append(("\nYour route: %s in order\n" % plural(len(hubs), "stop"), "head"))
     for n, h in enumerate(hubs, 1):
-        parts.append(("\n%s · %s to %s\n" % ("Then" if n > 1 else "Start", travel(h), h["zone"]), "dim"))
+        risen = "" if h.get("level") == level else " · about level %d by then" % h["level"]
+        level = h.get("level")
+        parts.append(("\n%s · %s to %s%s\n" % ("Then" if n > 1 else "Start", travel(h), h["zone"], risen), "dim"))
         parts.append((f"{n}. {title(h)}", "sub"))
         directions = []
         if h.get("journey") and journey:
@@ -141,12 +164,12 @@ def stops(parts, route, journey, progress, show_map, own=None):
             stop = (h["x"], h["y"], None, "Preparation", "Quest stop")
             parts.append(("  Map", "link", ("call", partial(show_map, h["zone"], stop=stop))))
         parts.extend(own(h) if own else ())
-        parts.append(("\n%s · %s XP · about %d min incl. travel\n" %
+        parts.append(("\n%s · %s · about %d min incl. travel\n" %
                       (plural(len(h["quests"]), "quest"),
-                       format(h["xp"], ","), round(h["minutes"] + (h["travel"] or 0))), "dim"))
+                       worth(h), round(h["minutes"] + (h["travel"] or 0))), "dim"))
         if directions:
             parts.append((" ".join(directions) + "\n", "directions"))
-        quests(parts, h, progress)
+        quests(parts, h, progress, turn_ins)
 
 
 def coming_up(parts, blocked, label):
@@ -196,7 +219,7 @@ def alternatives(parts, text, others, expanded, choose, progress):
         text.tag_configure(tag, elide=key not in expanded)
         parts.append((f"\n{n}. {title(h)}", "link", ("call", partial(toggle, tag, key))))
         total = round(h["minutes"] + h["travel"])
-        parts.append((f"\n{h['xp']:,} XP · {total} min incl. {travel(h)} travel\n", "dim"))
+        parts.append((f"\n{worth(h)} · {total} min incl. {travel(h)} travel\n", "dim"))
         body = []
         quests(body, h, progress)
         for part in body:

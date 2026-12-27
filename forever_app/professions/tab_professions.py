@@ -762,6 +762,7 @@ class ProfessionsTab:
             parts.append(("   ", ""))
         if short:
             parts += [("\n", ""), self.app.shopping.link([(self.plan_holdings_ids.get(k), n) for k, n in short.items()]), ("\n", "")]
+        parts.append((route.scarce(short), "dim"))
 
         parts.append(("\nKept for %s\n" % who, "sub"))
         parts.append(("Kept materials stay out of everyone else's plans.\n", "dim"))

@@ -30,7 +30,7 @@ class Requests(TestCase):
         tab.role2_for.return_value = None
         tab.preferences.return_value = {}
         tab.levels_ahead.return_value = 0
-        tab.app.recipes = tab.app.prof_rows = {}
+        tab.app.recipes = tab.app.prof_rows = tab.app.quest_logs = {}
         request = UpgradeSearch(tab)
         with patch("forever_app.program.background.Thread"):
             request.run("Ada")
@@ -108,7 +108,7 @@ class Requests(TestCase):
             plan.upgrades.return_value = ([], [], {})
             web.load_cache.return_value = {"12": {"name": "Cloth"}}
             tab.app.item_names = {}
-            tab.app.recipes = tab.app.prof_rows = {}
+            tab.app.recipes = tab.app.prof_rows = tab.app.quest_logs = {}
             found = request.work()
             self.assertEqual(tab.planner, GearState())
             request.finish(found, None)

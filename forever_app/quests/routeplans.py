@@ -1,7 +1,9 @@
 """The route of What next? for each character, worked out once for its page and for the to-do list."""
+from dataclasses import replace
 from functools import partial
 from typing import Any, NamedTuple
 
+from forever_altstatus.quests.routes import Finished
 from forever_app.program import background, errlog
 from forever_ui.jobs import Slot
 from forever_app.saved.questheadway import Progress
@@ -20,7 +22,7 @@ class Planned(NamedTuple):
 
 
 class RoutePlans:
-    """One route is worked out at a time, on another thread: it takes up to a second. `routes` is the RoutePanel."""
+    """One route is worked out at a time, on another thread: it takes a second or two. `routes` is the RoutePanel."""
 
     def __init__(self, routes):
         self.routes, self.app = routes, routes.app
@@ -120,11 +122,14 @@ class RoutePlans:
         where = evening.sitting.at or routes.where_is(who)
         ticked = set(evening.sitting.done)
         log = app.quest_logs.get(who, ())
+        worked = set(evening.sitting.worked)                    # and still to be handed in
+        finished = Progress(app, who).finished(log)
         journeys = routes.quest_journey(zx, row, who)
         plan_route = partial(
             worker_view(zx).plan_route, row["class"], row["race"], row["level"], app.reference.plan.completed.get(who, set()) | ticked,
-            set(log).difference(ticked), app.zones_tab.zone_pace(), whereabouts.middle(where), self.rewards(who),
-            above=app.zones_tab.zone_above(), time=evening.sitting.time(evening.minutes), finished=Progress(app, who).finished(log),
+            set(log).difference(ticked) | worked, app.zones_tab.zone_pace(), whereabouts.middle(where), self.rewards(who),
+            above=app.zones_tab.zone_above(), time=replace(evening.sitting.time(evening.minutes), into=row.get("xp") or 0),
+            finished=Finished(finished | worked, finished.short - worked),
             journey=journeys, skills=app.prof_rows.get(who), reputations=app.reps.get(who), spells=row.get("known_spells"),
             factions=app.factions, first=routes.route_first.get(evening.owner), lockouts=app.loaded.get("lockouts", {}).get(who))
         return lambda: Planned(where, journeys, plan_route())

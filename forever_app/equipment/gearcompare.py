@@ -6,7 +6,8 @@ from forever_app.window import theme
 import tkinter as tk
 from typing import TYPE_CHECKING, NamedTuple
 from forever_altstatus import talents
-from forever_altstatus.equipment import behind, droprates, scoring
+from forever_altstatus.equipment import behind, droprates, places, scoring
+from forever_altstatus.wording import plural
 from forever_altstatus.facts import DUNGEON_HUBS, SKILL_NAMES, WEAPON_SKILL
 from forever_app.window.theme import DOLL_BG, DOLL_DIM, QUALITY
 from tkinter import ttk
@@ -160,9 +161,9 @@ class GearComparison:
             return "low skill", "%s %d/%d" % (SKILL_NAMES[skill], rank, top)
         return None
 
-    def places_from(self, rows, by_zone=False, both_hands=False):
-        """Where to go: each quest, dungeon, raid or craft (or, by_zone, each
-        zone's quests together), with the best gain per slot it offers."""
+    def places_from(self, rows, level, by_zone=False, both_hands=False):
+        """Where to go: each quest, dungeon, raid or craft (or, by_zone, each zone's quests together), with the best gain
+        per slot it offers. What helps `level` today comes first."""
         found = {}
         for r in rows:
             if not r.get("best", True) and not both_hands:
@@ -171,47 +172,32 @@ class GearComparison:
                 if s["kind"] in ("worn", "held", "auction"):
                     continue                  # already owned: nowhere to go
                 if by_zone and s["kind"] == "quest" and s.get("zone"):
-                    key = ("zone", s["zone"])
-                    p = found.setdefault(key, {"kind": "zone", "name": s["zone"],
-                                               "detail": {"levels": set(), "quests": set()},
-                                               "slots": {}})
+                    p = found.setdefault(("zone", s["zone"]), {"kind": "zone", "name": s["zone"], "hits": [],
+                                                               "detail": {"levels": set(), "quests": set()}})
                     p["detail"]["levels"].add(s["level"])
-                    p["detail"]["quests"].add(s["name"])
+                    p["detail"]["quests"].add(s.get("id") or s["name"])
                 else:
-                    key = (s["kind"], s["name"])
-                    p = found.setdefault(key, {"kind": s["kind"], "name": s["name"],
-                                               "detail": s, "slots": {}})
+                    p = found.setdefault(places.identity(s), {"kind": s["kind"], "name": s["name"], "detail": s, "hits": []})
                     if s.get("skill"):
                         p.setdefault("skills", set()).add(s["skill"])
-                p["slots"][r["slot_id"]] = max(p["slots"].get(r["slot_id"], 0), r["gain"])
-                p.setdefault("hits", []).append((r, s))      # for the details pane
+                p["hits"].append((r, s))      # for the details pane
         if by_zone:
-            # Routes: a dungeon, the quests for it (Questie files them under
-            # the dungeon itself) and the questing zone where they start, as
-            # one trip - one item per slot across all three.
-            for (kind, name), p in list(found.items()):
-                if kind not in ("dungeon", "raid"):
-                    continue
-                parts = [p]
-                if ("zone", name) in found:
-                    parts.append(found[("zone", name)])
-                hubs = [h for h in DUNGEON_HUBS.get(name, ()) if ("zone", h) in found]
-                parts += [found[("zone", h)] for h in hubs]
-                if len(parts) == 1:
-                    continue
-                slots = {}
-                for part in parts:
-                    for sid, gain in part["slots"].items():
-                        slots[sid] = max(slots.get(sid, 0), gain)
+            self.join_routes(found)
+        return places.ranked(found.values(), level)
+
+    @staticmethod
+    def join_routes(found):
+        """A dungeon, the quests for it (Questie files them under the dungeon itself) and the questing zone where they
+        start, as one trip."""
+        for (kind, name), p in list(found.items()):
+            if kind not in ("dungeon", "raid"):
+                continue
+            hubs = [h for h in DUNGEON_HUBS.get(name, ()) if ("zone", h) in found]
+            parts = [p, *(found[key] for key in [("zone", name), *(("zone", h) for h in hubs)] if key in found)]
+            if len(parts) > 1:
                 label = " + ".join(hubs + [name]) if hubs else name + " + its quests"
-                found[("route", name)] = {"kind": "route", "name": label,
-                                          "detail": p["detail"], "slots": slots,
-                                          "hits": [h for part in parts
-                                                   for h in part.get("hits", [])],
-                                          "zones": hubs}
-        for p in found.values():
-            p["total"], p["count"] = sum(p["slots"].values()), len(p["slots"])
-        return sorted(found.values(), key=lambda p: -p["total"])
+                found[("route", name)] = {"kind": "route", "name": label, "detail": p["detail"], "zones": hubs,
+                                          "hits": [h for part in parts for h in part["hits"]]}
 
     def source_text(self, s):
         if s["kind"] == "worn":
@@ -227,8 +213,13 @@ class GearComparison:
         if s["kind"] in ("dungeon", "raid"):
             return "%s - %s%s" % (s["name"], s["boss"], droprates.words(s))
         where = " - %s" % s["zone"] if s.get("zone") else ""
-        return "%s: %s [%d]%s" % ("Dungeon quest" if s.get("dungeon") else "Quest",
-                                  s["name"], s["level"], where)
+        return "%s: %s [%d]%s%s" % ("Dungeon quest" if s.get("dungeon") else "Quest",
+                                    s["name"], s["level"], where, self.after(s))
+
+    @staticmethod
+    def after(s):
+        """How much of its chain comes before a quest."""
+        return ", after %s" % plural(s["after"], "quest") if s.get("after") else ""
 
     def role_for(self, who, cls):
         """The role picked for this character, else the one their talents are for, else the class default."""

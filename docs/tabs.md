@@ -145,6 +145,9 @@ The percentage after a boss is how often it drops the item, as Wowhead has count
 that only the old game's rate is known, from AtlasLoot: many bosses drop other things now, so it may be far off. The
 same figures decide whether a dungeon is worth a run.
 
+**Where to go** is sorted by **Now**: what the character can wear and get today. **Total gain** adds what comes within the levels
+ahead. A quest counts with its best reward only, and one behind other quests says **after 9 quests**.
+
 Click a place under **Where to go** to see why it's worth the trip: each upgrade there with the boss that
 drops it or the quest that gives it, and for quest zones the quest XP on offer, all in the details panel,
 where each item and quest can be clicked for its details. Click a dungeon or zone name there, or double-click
@@ -164,7 +167,7 @@ be done already.
   the Zone Finder addon does it, with how many levels that XP is worth. Zones where every quest
   is 8 or more levels below the character, and so gives half its XP, are left out unless one gives an
   upgrade. **More > Show easy zones** brings them back. For a new character, the zone they are in comes first: the
-  others are a long way off without a mount.
+  others are a long way off without a mount. Another race's starting zone comes last for everybody else.
 - **Hours** and **XP/hr** show how long a zone's quests should take and how fast they
   level you, from how long quests really took your own characters. Questie notes when
   each quest is taken and handed in; the time between is shared among the quests in
@@ -176,7 +179,9 @@ be done already.
   the time that is left. **Skip** leaves a stop out for a week, or until you bring it back. Your place is kept when the
   program closes. Ticks count until the character next logs out, when the game's own record takes over. A stop is a group of quests close
   together in one zone: the ones in the log, and ones the character can take now.
-  Stops are picked for the most XP per hour including travel, with extra credit for
+  Stops are picked for the most XP per hour including travel. XP counts where a quest is handed in, a quest that brings much
+  less than the others stays out, and quests that open as the level rises on the way are planned in. A hearthstone or teleport is
+  used only where it saves five minutes. There is extra credit for
   quests that lead on to more and for rewards that beat their gear. Each quest says
   who gives it or who to hand it in to, and quests with mobs more than 2 levels up are marked
   harder. Quests in the log with mobs more than 3 levels up are listed below the route, as too hard for now.
@@ -221,7 +226,8 @@ left out, and the line above the list says how many. Specialities aren't recorde
 the character has.
 
 **Cooking and First Aid** have a plan of their own under **Levelling plan**: what to make for each stretch of skill, the cheapest
-first, with what your characters have already used up on the way. It counts recipes to buy or learn too, and links what is missing
+over the whole stretch, with what your characters have already used up on the way. Each craft counts as a little effort, so that many cheap
+crafts don't beat a few slightly dearer ones. It counts recipes to buy or learn too, and links what is missing
 to the shopping list. The numbers of crafts are averages.
 
 **Levelling plan** walks a profession's route (Alchemy, Blacksmithing, Enchanting, Engineering,
@@ -315,7 +321,7 @@ listings over the last week of scans. **?** after it means it may be far out. Be
 auction house was last scanned, in amber after a week. Looking up a few items doesn't count as a scan.
 
 **Crafting profit** lists everything your characters can make that sells at the auction house, with what one
-craft sells for, what its reagents cost (vendor price where a vendor sells them) and the profit, with each
+craft sells for, what its reagents cost (vendor price where a vendor sells them), the profit and whether it seems to sell, with each
 maker's skill-up colour, plus recipes your characters could learn now and how to learn them (from SkillUp
 Forever and AtlasLoot's recipe data).
 
@@ -346,8 +352,9 @@ disenchanting brings more are green.
 what each costs, which a vendor sells and how many your characters have already. **Copy for Auctionator** puts it on the
 clipboard: in Auctionator's Shopping tab, press Import and paste it.
 
-**Selling?** guesses from the last week of scans whether the listings actually sell, and a tick box hides
-white items. Click a row for its price history and a **Look it up on wow-forever.gg** link. Prices are each
+**Selling?** guesses from the last week of scans whether the listings actually sell, also
+beside each craft in Crafting profit. **Hide plain gear**, ticked at first, leaves out the white weapons and armour that vendors
+sell, which few people buy. Click a row for its price history and a **Look it up on wow-forever.gg** link. Prices are each
 item's usual price over the last week of scans, so one odd scan doesn't throw them.
 
 A **?** after a price means it may be far out: the item was seen on only one scan day this week, went up or down four

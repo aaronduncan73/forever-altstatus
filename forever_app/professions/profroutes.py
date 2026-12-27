@@ -537,6 +537,13 @@ NOT_VENDOR = {
     "Iron Buckle": "made by a blacksmith or the auction house",
 }
 
+# Vendors have only a few of these at a time, some at the Darkmoon Faire alone, so a plan can't rest on them.
+A_FEW = {"Peacebloom", "Silverleaf", "Earthroot", "Mageroyal", "Briarthorn", "Swiftthistle", "Bruiseweed", "Stranglekelp",
+         "Wild Steelbloom", "Kingsblood", "Liferoot", "Khadgar's Whisker", "Fadeleaf", "Goldthorn",
+         "Light Leather", "Medium Leather", "Heavy Leather", "Thick Leather", "Rugged Leather",
+         "Strange Dust", "Soul Dust", "Vision Dust", "Lesser Magic Essence", "Greater Magic Essence",
+         "Lesser Astral Essence", "Greater Astral Essence"}
+
 
 # What you can type for each profession. Any unambiguous prefix of the full
 # name works too (e.g. "leath", "tail").

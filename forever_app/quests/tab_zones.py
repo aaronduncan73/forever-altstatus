@@ -19,10 +19,13 @@ from forever_app.saved.questheadway import Progress
 from forever_app.quests.referencedata import NO_QUESTS
 from forever_app.quests import zonestory
 from forever_app.quests.zonemaps import ZoneMaps
-from forever_altstatus.quests import experience
-from forever_altstatus.quests.routes import HOME
+from forever_app.saved import whereabouts
+from forever_altstatus.equipment import places
+from forever_altstatus.quests import experience, zoneworth
+from forever_altstatus.quests.routes import HOME, SETTLED
 from forever_altstatus.wording import plural
 
+GUESS = 5               # minutes for a quest while nothing is known about its time
 ABOVE = 3               # how many levels above the character a quest may be, until you choose
 
 
@@ -278,6 +281,20 @@ class ZonesTab(ZoneMaps, MapRules):
                                         if gearplan._place_key(z["zone"]) not in plan.instance_zones}
         return self.zone_state["cache"][key]
 
+    def zone_worth(self, who, zones):
+        """{zone name: a number to rank it by}: its quest XP, less for a long way there, and places where another people
+        starts last. A new character is better off where they are."""
+        row, zx, routes = self.app.by_name[who], self.app.reference.zones, self.app.routes
+        start = whereabouts.middle(routes.where_is(who))
+        journey = routes.quest_journey(zx, row, who, roads=False) if start else None
+        numbers, home, worth = self.app.gear_tab.planner.zone_ids(self.app.reference.plan), self.home(who, row), {}
+        for name, zone in zones.items():
+            work = sum(self.quest_time(q[0], name, 0)[0] or GUESS for q in zone["quests"])
+            way = zx.travel_minutes(start, {"zone_id": numbers[name], "x": 50, "y": 50}, journey) if name in numbers else None
+            worth[name] = zoneworth.worth(zone["xp"], work, way, name != home and zoneworth.foreign(name, row["race"]))
+            worth[name] *= HOME if name == home else 1
+        return worth
+
     def show_hearth(self, who, row):
         from forever_app.quests import hearth
         zx, plan = self.app.reference.zones, self.app.reference.plan
@@ -344,9 +361,11 @@ class ZonesTab(ZoneMaps, MapRules):
             for s in r["sources"]:
                 if s["kind"] != "quest" or s.get("dungeon") or not s.get("zone"):
                     continue
-                z = out.setdefault(s["zone"], {"slots": {}, "quests": defaultdict(list)})
-                z["slots"][r["slot_id"]] = max(z["slots"].get(r["slot_id"], 0), r["gain"])
+                z = out.setdefault(s["zone"], {"hits": [], "quests": defaultdict(list)})
+                z["hits"].append((r, s))
                 z["quests"][s.get("id")].append((r["item"], r["gain"], s))
+        for z in out.values():
+            z["slots"] = places.together(z.pop("hits"))
         return out, "Upgrades: quest rewards up to level %d for the %s role, checked %s." % (
             row["level"] + key[2], key[1], stamp)
 
@@ -401,10 +420,10 @@ class ZonesTab(ZoneMaps, MapRules):
 
     def home(self, who, row):
         """The zone a new character is in, which comes first: the others are a long way for somebody without a mount."""
-        at = self.app.routes.where_is(who) if row["level"] < gearplan.SETTLED else None
+        at = self.app.routes.where_is(who) if row["level"] < SETTLED else None
         return self.app.reference.zones.zone_name(at[0]) if at else None
 
-    def _add_zone(self, name, xp, ups, home=None):
+    def _add_zone(self, name, xp, ups, worth, race, home=None):
         """One zone's row, from the quests in it and the upgrades they give."""
         z = xp.get(name) or {"zone": name, "xp": 0, "quests": [], "levels": 0}
         u = ups.get(name) or {"slots": {}, "quests": {}}
@@ -418,15 +437,16 @@ class ZonesTab(ZoneMaps, MapRules):
         known = [m for m in mins if m is not None]
         hours = sum(known) / 60.0 if len(known) == len(mins) else 0
         rate = z["xp"] / hours if hours and z["xp"] else 0
+        where = " · where they are" if name == home else " · another race's start" if zoneworth.foreign(name, race) else ""
         iid = self.zone_tab.add(
-            (name + " · where they are" * (name == home), levels, len(z["quests"]) or "-",
+            (name + where, levels, len(z["quests"]) or "-",
              format(z["xp"], ",") if z["xp"] else "-",
              "%.1f" % z["levels"] if z["xp"] else "-",
              "%.1f" % hours if hours else "",
              format(int(rate), ",") if rate else "",
              len(u["slots"]) or "", "%.1f" % gain if gain else ""),
             {"Zone": name.lower(), "Quest levels": lo, "Quests": len(z["quests"]),
-             "Quest XP": z["xp"] * (HOME if name == home else 1), "Levels' worth": z["levels"],
+             "Quest XP": worth.get(name, 0), "Levels' worth": z["levels"],
              "Hours": hours, "XP/hr": rate,
              "Upgrades": len(u["slots"]), "Upgrade gain": gain})
         self.zone_rows[iid] = (z, u)
@@ -457,9 +477,9 @@ class ZonesTab(ZoneMaps, MapRules):
         self.show_hearth(who, row)
         ups, up_note = self.zone_upgrades(who)
         names = self.zones_shown(who, row["level"], xp, ups or {})
-        home = self.home(who, row)
+        home, worth = self.home(who, row), self.zone_worth(who, xp)
         for name in names:
-            self._add_zone(name, xp, ups or {}, home)
+            self._add_zone(name, xp, ups or {}, worth, row["race"], home)
         self.settle_columns()
         note = self.quests_note(who, row, xp) + (up_note if ups is not None else self.no_upgrades_note(who))
         pace = self.zone_pace()

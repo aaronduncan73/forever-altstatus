@@ -17,6 +17,21 @@ NEXT_RANK = {75: ("Journeyman", 50, 10), 150: ("Expert", 125, 20),
              225: ("Artisan", 200, 35)}
 
 
+def _how(profession, name):
+    if profession in SECONDARY and name in ("Expert", "Artisan"):
+        return "buy the book" if name == "Expert" else "do the quest"
+    return "visit a trainer"
+
+
+def rank_after(profession, maximum, level):
+    """What comes after this rank, from which skill and how, in a sentence. "" after the last one."""
+    if maximum not in NEXT_RANK:
+        return ""
+    name, skill, need_level = NEXT_RANK[maximum]
+    return "%s can be learned from %d on (%s)%s. Without it, skill stops at %d." % (
+        name, skill, _how(profession, name), "" if level >= need_level else ", at level %d" % need_level, maximum)
+
+
 def next_rank(profession, rank, maximum, level):
     """-> None, or (state, text) where state is "ready" (can train now),
     "level" (skill is there, character is too low) or "soon" (within 10)."""
@@ -24,11 +39,7 @@ def next_rank(profession, rank, maximum, level):
     if not step:
         return None
     name, skill, need_level = step
-    how = "visit a trainer"
-    if profession in SECONDARY and name == "Expert":
-        how = "buy the book"
-    elif profession in SECONDARY and name == "Artisan":
-        how = "do the quest"
+    how = _how(profession, name)
     if rank >= skill and level >= need_level:
         return "ready", "%s %d/%d: can learn %s now (%s)" % (
             profession, rank, maximum, name, how)
