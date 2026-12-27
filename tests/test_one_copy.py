@@ -16,7 +16,8 @@ from forever_app.start import onecopy
 ROOT = Path(__file__).resolve().parents[1]
 OTHER = """
 import sys, time
-import ownfiles, onecopy
+from forever_app.program import ownfiles
+from forever_app.start import onecopy
 ownfiles.HERE = sys.argv[1]
 print(onecopy.take(patience=10), flush=True)
 time.sleep(float(sys.argv[2]))

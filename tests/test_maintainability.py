@@ -80,9 +80,15 @@ class Maintainability(unittest.TestCase):
     def test_pr_cannot_grant_itself_a_higher_limit(self):
         old = {"a": {"lines": 125}}
         local = {"a": {"lines": 126}}
-        with patch.object(quality, "git", side_effect=["sha", "entry", json.dumps(old)]):
+        with patch.object(quality, "git", side_effect=["sha", "entry", json.dumps(old), ""]):
             previous = quality.inherited("HEAD", local)
         self.assertTrue(list(quality.regressions(local, previous)))
+
+    def test_a_file_that_moved_keeps_its_allowance(self):
+        old = {"a.py": {"module": 1200}, "a.py::f": {"lines": 125}, "b.py::g": {"lines": 130}}
+        with patch.object(quality, "git", return_value="R097\ta.py\tinner/a.py\n"):
+            now = quality.moved("sha", old)
+        self.assertEqual(now, {"inner/a.py": old["a.py"], "inner/a.py::f": old["a.py::f"], "b.py::g": old["b.py::g"]})
 
     def test_counted_findings_belong_to_the_innermost_function(self):
         spans = {"ui.py": [(1, 20, "ui.py::a"), (5, 9, "ui.py::a.b")]}

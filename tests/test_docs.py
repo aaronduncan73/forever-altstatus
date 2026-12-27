@@ -35,7 +35,7 @@ def links(path):
 
 def program_texts():
     """Every text in the program's code, without the dots that a menu puts after some of its names."""
-    for path in [*ROOT.glob("*.py"), *(ROOT/"forever_altstatus").rglob("*.py"), *(ROOT/"forever_ui").rglob("*.py")]:
+    for path in [*ROOT.glob("*.py"), *ROOT.glob("forever_*/**/*.py")]:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Constant) and isinstance(node.value, str):
                 yield node.value.rstrip(".…")
@@ -96,7 +96,7 @@ class Pages(unittest.TestCase):
     def test_every_module_is_described(self):
         listed = set(re.findall(r"^\| `([^`]+\.py)` \|", (ROOT/"docs/files.md").read_text(encoding="utf-8"), re.M))
         ours = {path.name for path in ROOT.glob("*.py")}
-        for package in ("forever_altstatus", "forever_ui", "tools"):
+        for package in ("forever_altstatus", "forever_app", "forever_ui", "tools"):
             ours |= {path.relative_to(ROOT/package).as_posix() for path in (ROOT/package).rglob("*.py")
                      if path.name != "__init__.py"}
         self.assertEqual(ours - listed, set(), "Add these to docs/files.md")

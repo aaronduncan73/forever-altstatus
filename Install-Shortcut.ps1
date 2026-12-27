@@ -125,7 +125,7 @@ $icons = Join-Path $env:LOCALAPPDATA 'Forever Alt Status\Shortcuts'
 [IO.Directory]::CreateDirectory($icons) | Out-Null
 $icon = Join-Path $icons 'ForeverAltStatus.ico'
 $python = $pythonw -replace 'pythonw\.exe$', 'python.exe' -replace 'pyw\.exe$', 'py.exe'
-$draw = 'import sys; sys.path.insert(0, sys.argv[1]); import theme; theme.write_ico(sys.argv[2]); print(theme.SOURCE_APP_USER_MODEL_ID)'
+$draw = 'import sys; sys.path.insert(0, sys.argv[1]); from forever_app.window import theme; theme.write_ico(sys.argv[2]); print(theme.SOURCE_APP_USER_MODEL_ID)'
 $appId = & $python -c $draw $PSScriptRoot $icon
 if ($LASTEXITCODE -ne 0 -or -not $appId -or -not (Test-Path -LiteralPath $icon)) {
     throw 'Could not draw the source icon or read the taskbar ID. Shortcuts were not changed.'

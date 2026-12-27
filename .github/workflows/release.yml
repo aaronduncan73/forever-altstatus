@@ -116,7 +116,7 @@ jobs:
         run: python tools/check.py --only "Bundled data"
 
       - name: Draw the icon
-        run: python -c "import theme; theme.write_ico('ForeverAltStatus.ico')"
+        run: python -c "from forever_app.window import theme; theme.write_ico('ForeverAltStatus.ico')"
 
       - name: Build the .exe files
         # Forever Alt Status.exe (the window) and altstatus-cmdline.exe (the same
@@ -154,8 +154,8 @@ jobs:
           # Inno Setup is on GitHub's Windows images; install it if it ever isn't.
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress | Out-Null }
-          $version = (python -c "import theme; print(theme.VERSION)").Trim()
-          $appId = (python -c "import theme; print(theme.APP_USER_MODEL_ID)").Trim()
+          $version = (python -c "from forever_app.window import theme; print(theme.VERSION)").Trim()
+          $appId = (python -c "from forever_app.window import theme; print(theme.APP_USER_MODEL_ID)").Trim()
           if (-not $appId) { throw "Missing Windows app ID" }
           & $iscc "/DAppVersion=$version" "/DAppUserModelID=$appId" "/DSource=release" .github\installer.iss
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }

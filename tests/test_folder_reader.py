@@ -88,6 +88,6 @@ class FolderTests(unittest.TestCase):
     def test_cli_read_does_not_pull_in_window_or_full_collectors(self):
         import subprocess
         import sys
-        code = ("import charread,sys; charread.read(sys.argv[1]); "
-                "assert not set(sys.modules).intersection({'altgui','altdata','tkinter','mainwindow'})")
+        code = ("import sys; from forever_app.saved import charread; charread.read(sys.argv[1]); "
+                "assert not set(sys.modules).intersection({'altgui','forever_app.saved.altdata','tkinter','forever_app.start.mainwindow'})")
         subprocess.run([sys.executable, "-c", code, str(self.a)], check=True, timeout=30)

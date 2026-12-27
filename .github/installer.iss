@@ -1,5 +1,5 @@
 ; Inno Setup script for ForeverAltStatus-Setup.exe, built by .github/workflows/release.yml:
-;   $id = (python -c "import theme; print(theme.APP_USER_MODEL_ID)").Trim()
+;   $id = (python -c "from forever_app.window import theme; print(theme.APP_USER_MODEL_ID)").Trim()
 ;   iscc "/DAppUserModelID=$id" /DAppVersion=1.41.0 /DSource=release .github\installer.iss
 ; A per-user install (no administrator rights) into
 ; %LOCALAPPDATA%\Programs\Forever Alt Status. That folder is the user's own, so the

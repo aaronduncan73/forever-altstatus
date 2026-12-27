@@ -10,8 +10,17 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "forever_altstatus"
 UI = ROOT / "forever_ui"
+APP = ROOT / "forever_app"
 # View helpers and the note rules an editor may use. Never a tab, launcher or strategyui.
-UI_HELPERS = {"briefui", "listkeys", "notemarkup", "strategies", "theme", "widgets"}
+UI_HELPERS = {"forever_app.dungeons.briefui", "forever_app.dungeons.notemarkup", "forever_app.dungeons.strategies",
+              "forever_app.window.listkeys", "forever_app.window.theme", "forever_app.window.widgets"}
+# What is started. Everything else has a folder.
+STARTED = {"ahprice", "altgui", "altstatus"}
+
+
+def program():
+    """Every module of the program."""
+    return [*ROOT.glob("*.py"), *(path for folder in (PACKAGE, UI, APP) for path in folder.rglob("*.py"))]
 
 
 def module_name(path):
@@ -36,10 +45,13 @@ def dependencies(tree, package, modules):
 def violations(name, targets):
     forbidden = {p.stem for p in ROOT.glob("*.py")} | {"tests", "tools"}
     if name.split(".")[0] == PACKAGE.name:
-        forbidden.update({"tkinter", "_tkinter", UI.name})
-    else:
-        forbidden -= UI_HELPERS
-    return {t for t in targets if t.split(".")[0] in forbidden}
+        forbidden.update({"tkinter", "_tkinter", UI.name, APP.name})
+        return {t for t in targets if t.split(".")[0] in forbidden}
+    # `from forever_app.window import theme` names the folder and the module. The folder alone is harmless.
+    folders = {module_name(path.parent) for path in APP.rglob("__init__.py")}
+    return {t for t in targets if t.split(".")[0] in forbidden
+            or t.split(".")[0] == APP.name and t not in folders
+            and not any(t == helper or t.startswith(helper + ".") for helper in UI_HELPERS)}
 
 
 def imported_modules(tree, package, ours):
@@ -86,7 +98,7 @@ class Architecture(unittest.TestCase):
         for name, path in modules.items():
             package = module_name(path.parent / "__init__.py")
             tree = ast.parse(path.read_text(encoding="utf-8-sig"))
-            targets = set(dependencies(tree, package, modules))
+            targets = set(dependencies(tree, package, {module_name(p) for p in program()}))
             with self.subTest(module=name):
                 self.assertFalse(violations(name, targets))
             graph.add(name, *targets.intersection(modules))
@@ -94,7 +106,7 @@ class Architecture(unittest.TestCase):
 
     def test_no_import_loops(self):
         """Each file can be read, tested and moved on its own. Imports inside functions count."""
-        modules = {module_name(p): p for p in (*ROOT.glob("*.py"), *PACKAGE.rglob("*.py"), *UI.rglob("*.py"))}
+        modules = {module_name(p): p for p in program()}
         graph = TopologicalSorter()
         for name, path in modules.items():
             tree = ast.parse(path.read_text(encoding="utf-8-sig"))
@@ -107,23 +119,30 @@ class Architecture(unittest.TestCase):
         except CycleError as error:
             self.fail("These files import each other: " + " <- ".join(error.args[1]))
 
+    def test_only_what_is_started_is_at_the_top(self):
+        """A new module goes into the folder of its subject: see docs/files.md."""
+        self.assertEqual({path.stem for path in ROOT.glob("*.py")}, STARTED)
+
     def test_forbidden_edges(self):
         tree = ast.parse("def deferred():\n import altgui\n from tkinter import ttk\n import forever_ui.jobs")
         targets = set(dependencies(tree, PACKAGE.name, {}))
         self.assertEqual(violations(PACKAGE.name, targets), {"altgui", "tkinter", "forever_ui.jobs"})
         self.assertEqual(violations(UI.name, targets), {"altgui"})
-        for name in ("strategyui", "bossreview", "tab_dungeons", "mainwindow", "dungeonshare"):
-            self.assertEqual(violations(UI.name, {name, "theme"}), {name})
+        for name in ("dungeons.strategyui", "dungeons.bossreview", "dungeons.tab_dungeons", "start.mainwindow",
+                     "dungeons.dungeonshare"):
+            name = f"{APP.name}.{name}"
+            self.assertEqual(violations(UI.name, {name, "forever_app.window", "forever_app.window.theme"}), {name})
         for name in UI_HELPERS:
             self.assertEqual(violations(PACKAGE.name, {name}), {name})
 
     def test_note_editor_helpers_stay_leaves(self):
         """What forever_ui may import must not lead back to a tab, a launcher or itself."""
         back = {"altgui", "bossreview", "mainwindow", "strategyui", UI.name}
+        modules = {module_name(p) for p in program()}
         for name in UI_HELPERS:
-            tree = ast.parse((ROOT / (name + ".py")).read_text(encoding="utf-8-sig"))
-            targets = {t.split(".")[0] for t in dependencies(tree, "", {})}
-            self.assertFalse({t for t in targets if t in back or t.startswith("tab_")}, name)
+            tree = ast.parse((ROOT / (name.replace(".", "/") + ".py")).read_text(encoding="utf-8-sig"))
+            parts = {part for target in dependencies(tree, "", modules) for part in target.split(".")}
+            self.assertFalse({part for part in parts if part in back or part.startswith("tab_")}, name)
 
     def test_no_frame_access_in_tests(self):
         for path in (ROOT / "tests").rglob("*.py"):
@@ -136,24 +155,24 @@ class Architecture(unittest.TestCase):
         built = {"SPECPATH": str(ROOT / ".github")}
         exec(compile(spec.partition("def analyse(")[0], "<spec>", "exec"), built)     # up to where the build starts
         hidden = built["HIDDEN"]
-        ours = [*ROOT.glob("*.py"), *PACKAGE.rglob("*.py"), *UI.rglob("*.py")]
+        ours = program()
         self.assertEqual(set(hidden), {module_name(path) for path in ours} | {"PIL._tkinter_finder"})
         self.assertEqual(len(hidden), len(set(hidden)))
-        for name in ("forever_altstatus/quests/routes.py", "hearth.py", "preparation.py"):
+        for name in ("forever_altstatus/quests/routes.py", "forever_app/quests/hearth.py", "forever_app/dungeons/preparation.py"):
             tree = ast.parse((ROOT / name).read_text(encoding="utf-8"))
             attrs = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
             self.assertFalse(attrs.intersection({"_all", "_hubs", "_travel"}), name)
 
     def test_names_used_from_our_modules_exist(self):
         """`module.name` left behind when the name moves fails only when that line runs."""
-        ours = {p.stem for p in ROOT.glob("*.py")} | {PACKAGE.name, UI.name}
-        for path in [*ROOT.glob("*.py"), *PACKAGE.rglob("*.py"), *UI.rglob("*.py")]:
+        ours = {p.stem for p in ROOT.glob("*.py")} | {PACKAGE.name, UI.name, APP.name}
+        for path in program():
             package = module_name(path.parent / "__init__.py")
             tree = ast.parse(path.read_text(encoding="utf-8-sig"))
             self.assertEqual(missing_names(tree, package, ours), set(), path.name)
-        moved = ast.parse("import altdata\nimport legacy as old\naltdata.gone\nold.table\ndef f(altdata): altdata.x")
+        moved = ast.parse("from forever_app.saved import altdata\nfrom forever_app.legacy import legacy as old\naltdata.gone\nold.table\ndef f(altdata): altdata.x")
         self.assertEqual(missing_names(moved, "", ours), set())
-        moved = ast.parse("import altdata\naltdata.gone")
+        moved = ast.parse("from forever_app.saved import altdata\naltdata.gone")
         self.assertEqual(missing_names(moved, "", ours), {"altdata.gone"})
 
     def test_documented_runtime_matches_build(self):

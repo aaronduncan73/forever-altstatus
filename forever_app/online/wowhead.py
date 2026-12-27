@@ -13,7 +13,7 @@ icon is downloaded once into icons/. The window opens offline and instantly from
 these. Be a good citizen: downloads are throttled, and an item is looked up again
 only when its details are a month old or someone asks.
 
-    python wowhead.py 273876        # fetch one item and print what came back
+    python -m forever_app.online.wowhead 273876    # fetch one item and print what came back
     python tools/fetch_worn.py      # fill the cache for everything worn
 """
 import html

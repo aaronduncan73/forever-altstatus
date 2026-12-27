@@ -21,6 +21,7 @@ __pycache__/
 *.pyc
 stat-weights.json
 dungeon-notes.json
+/dungeon-notes-before-*.json
 profession-plan.json
 /map-journeys.json
 /flight-times.json

@@ -15,7 +15,7 @@ ICON = os.path.join(ROOT, "ForeverAltStatus.ico")
 def modules():
     """Every module of the program. Many are imported inside functions or by
     name, which PyInstaller can miss, so all of them are named here."""
-    folders = [ROOT] + [folder for package in ("forever_altstatus", "forever_ui")
+    folders = [ROOT] + [folder for package in ("forever_altstatus", "forever_app", "forever_ui")
                         for folder, _inside, _files in os.walk(os.path.join(ROOT, package))]
     for folder in folders:
         package = os.path.relpath(folder, ROOT).split(os.sep) if folder != ROOT else []
@@ -56,7 +56,7 @@ folder = COLLECT(window_exe, window.binaries, window.datas,
 
 if MAC:
     sys.path.insert(0, ROOT)
-    import theme
+    from forever_app.window import theme
     BUNDLE(folder, name="Forever Alt Status.app", icon=ICON, version=theme.VERSION,
            bundle_identifier="io.github.aaronduncan73.forever-altstatus",
            info_plist={"CFBundleExecutable": "Forever Alt Status", "CFBundleVersion": theme.VERSION,

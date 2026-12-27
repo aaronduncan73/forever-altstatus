@@ -16,7 +16,7 @@ def contents(relative):
 class WindowsIdentityTests(unittest.TestCase):
     def test_installer_uses_runtime_id_on_both_app_shortcuts(self):
         workflow = contents(".github/workflows/release.yml")
-        self.assertIn('$appId = (python -c "import theme; print(theme.APP_USER_MODEL_ID)").Trim()', workflow)
+        self.assertIn('$appId = (python -c "from forever_app.window import theme; print(theme.APP_USER_MODEL_ID)").Trim()', workflow)
         self.assertIn('"/DAppUserModelID=$appId"', workflow)
         script = contents(".github/installer.iss")
         self.assertIn("#ifndef AppUserModelID", script)
@@ -41,13 +41,13 @@ class WindowsIdentityTests(unittest.TestCase):
             self.assertRegex(value, r"^[A-Za-z0-9.]+$")
 
     def test_identity_precedes_both_tk_roots(self):
-        for name, start in (("firstrun.py", "    def run("), ("altgui.py", "def launch(")):
+        for name, start in (("forever_app/start/firstrun.py", "    def run("), ("altgui.py", "def launch(")):
             body = contents(name).split(start, 1)[1].split("\ndef ", 1)[0]
             calls = [body.index(call) for call in ("set_windows_app_id()", "tk.Tk()", "dress(root", "root.mainloop()")]
             self.assertEqual(calls, sorted(calls), name)
-        dressed = contents("theme.py").split("def dress(", 1)[1].split("\ndef ", 1)[0]
+        dressed = contents("forever_app/window/theme.py").split("def dress(", 1)[1].split("\ndef ", 1)[0]
         self.assertIn("root.iconphoto(True, root.app_icon)", dressed)
-        self.assertRegex(contents("accountchoice.py"), r"theme.APP_USER_MODEL_ID if getattr\(sys, .frozen., False\)"
+        self.assertRegex(contents("forever_app/start/accountchoice.py"), r"theme.APP_USER_MODEL_ID if getattr\(sys, .frozen., False\)"
                                                        r"\s+else theme.SOURCE_APP_USER_MODEL_ID")
 
     def test_the_window_reads_after_it_is_there(self):

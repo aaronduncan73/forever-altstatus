@@ -66,7 +66,7 @@ def main():
     parser.add_argument("tag", nargs="?", default="", help="The release's tag, such as v1.88.0")
     parser.add_argument("notes", nargs="?", type=Path, help="Where to write its notes")
     options = parser.parse_args()
-    version = number(r'^VERSION = "(.+)"', (ROOT/"about.py").read_text(encoding="utf-8"))
+    version = number(r'^VERSION = "(.+)"', (ROOT/"forever_app/program/about.py").read_text(encoding="utf-8"))
     notes = sections((ROOT/"CHANGELOG.md").read_text(encoding="utf-8"))
     last = git("describe", "--tags", "--abbrev=0", "--match=v*", *([f"--exclude={options.tag}"] if options.tag else []))
     changed = git("diff", "--name-only", last, "--", "addon") if last else ""

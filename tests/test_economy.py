@@ -35,7 +35,7 @@ def fixture(root):
 
 
 def cli(sv, *args):
-    proc = subprocess.run([sys.executable, str(Path(altdata.__file__).with_name("altstatus.py")),
+    proc = subprocess.run([sys.executable, str(Path(__file__).resolve().parents[1]/"altstatus.py"),
                            "price", "--sv", str(sv), *args], capture_output=True, text=True,
                           encoding="utf-8", timeout=30, check=True)
     return proc.stdout, proc.stderr

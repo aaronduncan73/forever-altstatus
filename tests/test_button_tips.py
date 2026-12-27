@@ -22,7 +22,7 @@ OTHER = {" ", "<Leave>", "About this list", "Account", "Character", "Compare wit
 def written():
     """Labels in the code: Button(..., text="X"), button(row, "X", ...), and the ("X", action) tables."""
     found = {}
-    for path in [*ROOT.glob("*.py"), *(ROOT / "forever_ui").glob("*.py")]:
+    for path in [*ROOT.glob("*.py"), *(ROOT / "forever_app").rglob("*.py"), *(ROOT / "forever_ui").glob("*.py")]:
         code = path.read_text(encoding="utf-8")
         for pattern in (r'ttk\.(?:Menub|B)utton\([^"\n]*text="([^"]+)"', r'\bbuttons?\([\w.()]+, "([^"]+)"',
                         r'map_button\(\w+, "([^"]+)"', r'(?:button|btn|quick|expand|edit|action|step)\.configure\(text="([^"]+)"',

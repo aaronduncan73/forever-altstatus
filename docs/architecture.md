@@ -7,11 +7,11 @@ no database, and it never talks to the game.
 
 ```mermaid
 flowchart LR
-    game["The game's SavedVariables<br>(one Lua file for each addon)"] --> luasv["luasv.py<br>text to tables"]
-    luasv --> readers["altdata.py and<br>forever_altstatus/saved<br>tables to plain facts"]
-    readers --> accounts["accounts.py<br>one list from every account"]
+    game["The game's SavedVariables<br>(one Lua file for each addon)"] --> luasv["saved/luasv.py<br>text to tables"]
+    luasv --> readers["saved/altdata.py and<br>forever_altstatus/saved<br>tables to plain facts"]
+    readers --> accounts["saved/accounts.py<br>one list from every account"]
     data["data/<br>quests, maps, recipes"] --> rules
-    accounts --> snapshot["snapshot.py and App<br>what is loaded now"]
+    accounts --> snapshot["saved/snapshot.py and App<br>what is loaded now"]
     snapshot --> rules["forever_altstatus<br>the rules"]
     rules --> tabs["tab_*.py<br>and the details panel"]
     snapshot --> tabs
@@ -22,13 +22,14 @@ flowchart LR
 
 | Layer | Where | May import |
 |---|---|---|
-| The rules | `forever_altstatus/` | Only itself and Python. No window, no settings, no root modules. |
+| The rules | `forever_altstatus/` | Only itself and Python. No window, no settings, nothing of `forever_app`. |
 | Window pieces | `forever_ui/` | The rules and a few small helpers named in `tests/test_architecture.py`. |
-| Readers, adapters and tabs | the modules at the top level | Everything. |
+| The program: readers, adapters and tabs | `forever_app/`, in a folder for each subject | Everything but the files that start it. |
+| What you start | `Forever Alt Status.pyw`, `altgui.py`, `altstatus.py` and `ahprice.py`, at the top | Everything. |
 
 `tests/test_architecture.py` enforces this and fails on any loop between files. New rules go in
-`forever_altstatus/`, where they can be tested without a window. The top level is flat for a historical reason: the
-program began as a few scripts, and some people still run it from a folder of loose files.
+`forever_altstatus/`, where they can be tested without a window. A new part of the
+program goes into the folder of its subject in `forever_app/`: [Every file](files.md) says what each folder is for.
 
 ## From start to window
 
@@ -117,7 +118,7 @@ background.start(self.app.callbacks, work, done, failed)
 
 ## The packages and the older names
 
-Keep the checkout runnable without a build or an editable install. The domain package and the sibling `forever_ui` package live beside the launchers. The domain imports no root modules and cannot depend on the UI. `forever_ui` may import only the leaf helpers named in `tests/test_architecture.py` (`theme`, `widgets`, `notemarkup`, `strategies`, `briefui`), never a tab, a launcher or `strategyui`. Installing from source requires the whole tree, including the nested Python files. The existing entry points, command arguments, settings locations and PyInstaller spec remain valid. PyInstaller can follow the explicit imports.
+Keep the checkout runnable without a build or an editable install. The packages `forever_altstatus`, `forever_ui` and `forever_app` live beside the launchers. The domain imports nothing of `forever_app` and cannot depend on the UI. `forever_ui` may import only the leaf helpers named in `tests/test_architecture.py` (`theme`, `widgets`, `notemarkup`, `strategies`, `briefui`), never a tab, a launcher or `strategyui`. Installing from source requires the whole tree, including the nested Python files. The existing entry points, command arguments, settings locations and PyInstaller spec remain valid. PyInstaller can follow the explicit imports.
 
 | Existing API | Where to change the logic |
 | --- | --- |
@@ -127,7 +128,7 @@ Keep the checkout runnable without a build or an editable install. The domain pa
 | zoneart.draw | The window sends a `ZoneRequest` to `zoneart.draw`. forever_altstatus.maps.geometry sets extents, canvas projects and draws, landmarks controls label priority. |
 | strategyui | The public entry for the Strategy page. `forever_ui.boss_card` owns the boss card editor. `forever_ui.notetext` renders and formats notes. |
 
-The root modules adapt addon data, settings and optional dependencies. Keep Tk, launchers and root imports out of the domain packages. Pass the relevant data, reader or callback to the operation. The architecture test checks ordinary static imports (including those inside functions) and cycles between any two of the program's files. Dynamic loading and runtime object references still need review.
+The modules in `forever_app` adapt addon data, settings and optional dependencies. Keep Tk, launchers and `forever_app` out of the domain packages. Pass the relevant data, reader or callback to the operation. The architecture test checks ordinary static imports (including those inside functions) and cycles between any two of the program's files. Dynamic loading and runtime object references still need review.
 
 Keep eligibility in the character-specific quest reader and express future ranking changes in the scoring rules. Recheck prerequisites, exclusions and travel at every turn. The current entry cache assumes the same level, pace and reward information for a single run. If a route starts simulating level changes, invalidate the affected entries or include level in the cache key. Only a selected stop can consume a journey option.
 

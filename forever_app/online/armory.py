@@ -14,10 +14,10 @@ gear with a transparent background:
                forever-us/character/.../NNN-main-raw.png"} ...}
 
 Blizzard redraws that picture when it refreshes the armory, usually soon
-after the character logs out. Each picture is saved in portraits/ beside
-this file and only downloaded again once the character has logged out since.
+after the character logs out. Each picture is saved in portraits/ in
+your own files and only downloaded again once the character has logged out since.
 
-    python armory.py "First Surname"     # download one picture, print the path
+    python -m forever_app.online.armory "First Surname"     # download one picture, print the path
 """
 import os
 import re

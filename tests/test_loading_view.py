@@ -124,7 +124,8 @@ class Loading(unittest.TestCase):
         """A download, say, that goes on after another account was chosen."""
         self.view()
         program = """if True:
-            import gc, threading, tkinter, theme
+            import gc, threading, tkinter
+            from forever_app.window import theme
             held = [tkinter.Tk()]
             theme.dress(held[0], None)
             held[0].destroy()
@@ -133,7 +134,7 @@ class Loading(unittest.TestCase):
             worker = threading.Thread(target=lambda: (held.clear(), gc.collect()))
             worker.start(), worker.join()
             print("still here")"""
-        done = subprocess.run([sys.executable, "-c", program], cwd=Path(theme.__file__).parent,
+        done = subprocess.run([sys.executable, "-c", program], cwd=Path(__file__).resolve().parents[1],
                               capture_output=True, text=True, timeout=60)
         self.assertEqual((done.returncode, done.stdout.strip()), (0, "still here"), done.stderr)
 

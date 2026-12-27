@@ -79,4 +79,5 @@ Its folder is `ownfiles.HERE`, not the program's folder, because on a Mac they d
 
 ## A module
 
-Start it with one sentence that says what it owns. Add it to [Every file](files.md). Test: `test_docs.py`.
+A rule goes into `forever_altstatus/`, a piece of window that any tab could use into `forever_ui/`, and the rest into the folder
+of its subject in `forever_app/`. Nothing new goes at the top. Start it with one sentence that says what it owns. Add it to [Every file](files.md). Tests: `test_docs.py`, `test_architecture.py`.

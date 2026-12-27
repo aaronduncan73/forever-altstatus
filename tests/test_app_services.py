@@ -10,7 +10,7 @@ MOST_FOR_A_SCREEN = 34
 
 
 def program():
-    for path in sorted((*ROOT.glob("*.py"), *(ROOT / "forever_ui").rglob("*.py"))):
+    for path in sorted((*ROOT.glob("*.py"), *(ROOT / "forever_app").rglob("*.py"), *(ROOT / "forever_ui").rglob("*.py"))):
         yield path, ast.parse(path.read_text(encoding="utf-8-sig"))
 
 

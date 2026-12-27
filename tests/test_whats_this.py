@@ -81,7 +81,7 @@ class Asking(unittest.TestCase):
                     self.assertIsInstance(attrgetter(path)(ui), tk.Misc)
 
     def test_every_market_heading_has_words(self):
-        market = (Path(__file__).parent.parent / "tab_market.py").read_text(encoding="utf-8")
+        market = (Path(__file__).parent.parent / "forever_app/market/tab_market.py").read_text(encoding="utf-8")
         for block in re.findall(r"_COLUMNS = \(\((.*?)\)", market, re.S):
             for name in re.findall(r'"([^"]+)"', block):
                 self.assertIn(name, whatsthis.COLUMNS)

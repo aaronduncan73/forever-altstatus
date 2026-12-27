@@ -20,7 +20,7 @@ class Facts(unittest.TestCase):
         page = words()
         for site, _label in network.PURPOSES.values():
             self.assertIn(site.removeprefix("the "), page)
-        guide = Path(plainfacts.__file__).with_name("docs").joinpath("internet-and-files.md").read_text(encoding="utf-8")
+        guide = (Path(__file__).resolve().parents[1]/"docs/internet-and-files.md").read_text(encoding="utf-8")
         self.assertIn(plainfacts.TITLE, guide)
 
     def test_it_says_what_is_on_this_computer(self):

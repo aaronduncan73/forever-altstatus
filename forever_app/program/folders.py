@@ -1,6 +1,6 @@
 """Where the program is, and where it keeps your files. Imports nothing of ours.
 
-Both are the folder the scripts are in, or the folder of the .exe when built
+Both are the top folder of the project, or the folder of the .exe when built
 with PyInstaller. A Mac app may not change once it is signed, and an update
 replaces it whole, so there the data that comes with the program is inside the
 app and your settings, notes and caches are in
@@ -52,7 +52,8 @@ def trust_store():
 
 
 PROGRAM = (sys._MEIPASS if MAC_APP                  # inside the app
-           else os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__)))
+           else os.path.dirname(os.path.abspath(sys.executable)) if FROZEN
+           else os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir, os.pardir)))
 OWN = personal(PROGRAM, os.path.expanduser("~") if MAC_APP else None)
 HERE = os.path.join(tempfile.gettempdir(), "Forever Alt Status example") if EXAMPLE else OWN
 if EXAMPLE:

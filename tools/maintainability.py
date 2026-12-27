@@ -195,13 +195,25 @@ def git(*args):
     return subprocess.check_output(["git", *args]).decode("utf-8")
 
 
+def moved(revision, findings):
+    """The ceilings of an older revision, under the paths its files have now. A file that moves keeps its allowance."""
+    rows = [row.split("\t") for row in git("-c", "core.quotepath=off", "diff", "--no-ext-diff", "--find-renames", "-l0",
+                                           "--diff-filter=R", "--name-status", revision, "--", "*.py", "*.pyw").splitlines()]
+    now = {old: new for _, old, new in rows}
+    result = {}
+    for key, values in findings.items():
+        path, mark, name = key.partition("::")
+        result[now.get(path, path) + mark + name] = values
+    return result
+
+
 def inherited(revision, local):
     if not revision or revision == "0" * 40:
         return local
     commit = git("rev-parse", "--verify", "--end-of-options", revision + "^{commit}").strip()
     if not git("ls-tree", "--name-only", commit, "--", BASELINE):
         return local  # first introduction of this check
-    return json.loads(git("show", f"{commit}:{BASELINE}"))
+    return moved(commit, json.loads(git("show", f"{commit}:{BASELINE}")))
 
 
 def introduced(revision, previous, local):
