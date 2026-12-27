@@ -230,6 +230,7 @@ class Table:
         self.keys = {}
         self.descending = {}
         self.last_sort = None            # re-applied after a refresh
+        self.below = None           # the key whose rows were put last
         self.kept_as = title             # the name its order is saved under
         self.chosen = {}                 # the order the player asked for by clicking a heading: column -> descending
         self._hover = None
@@ -314,6 +315,7 @@ class Table:
                              anchor="e" if column in right_aligned else "w")
         if self.last_sort not in columns:
             self.last_sort = None
+            self.below = None
         self.share()
 
     def hide_empty(self, *columns):
@@ -459,7 +461,7 @@ class Table:
 
     def sort_by_hand(self, column):
         """A click on a heading: this is the order to come back to next time."""
-        self.sort(column)
+        self.sort(column, toggle=not (self.below and column == self.last_sort))     # first this order without the exception
         self.chosen = {column: self.descending[column]}
 
     def start_sorted(self, saved):
@@ -469,11 +471,11 @@ class Table:
                 self.chosen, self.last_sort = {column: down}, column
                 self.descending[column] = down
 
-    def sort(self, column, toggle=True):
+    def sort(self, column, toggle=True, below=None):
         if toggle:
             self.descending[column] = not self.descending.get(column, False)
         down = self.descending.get(column, False)
-        self.last_sort = column
+        self.last_sort, self.below = column, below
         # An explicit None means unknown (e.g. unrecorded recipe materials).
         # Keep those rows below real values, including zero, in either direction.
         rows, unknown = [], []
@@ -481,6 +483,8 @@ class Table:
             (unknown if self.keys[iid].get(column, 0) is None else rows).append(iid)
         rows.sort(key=lambda iid: self.keys[iid].get(column, 0), reverse=down)
         rows.extend(unknown)
+        if below:
+            rows.sort(key=lambda iid: bool(self.keys[iid].get(below)))
         for position, iid in enumerate(rows):
             self.tree.move(iid, "", position)
         for c in self.columns:          # an arrow on the sorted heading
@@ -579,17 +583,18 @@ class Table:
     def resort(self):
         """Put back the user's last column sort after the rows are refilled."""
         if self.last_sort:
-            self.sort(self.last_sort, toggle=False)
+            self.sort(self.last_sort, toggle=False, below=self.below)
         else:
             self._return()
 
-    def sort_unless_chosen(self, column, down):
-        """This order, unless the player asked for another by clicking a heading."""
+    def sort_unless_chosen(self, column, down, below=None):
+        """This order, unless the player asked for another by clicking a heading.
+        Rows whose key `below` is true come after the others."""
         for asked in self.chosen:
             if asked in self.columns and asked not in self.hidden:
-                column, down = asked, self.chosen[asked]
+                column, down, below = asked, self.chosen[asked], None
         self.descending[column] = down
-        self.sort(column, toggle=False)
+        self.sort(column, toggle=False, below=below)
 
     # ---- hover highlight ----------------------------------------------------
     def _set_hover(self, iid):

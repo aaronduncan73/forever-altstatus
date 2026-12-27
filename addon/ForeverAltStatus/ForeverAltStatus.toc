@@ -2,7 +2,7 @@
 ## Title: Forever Alt Status
 ## Notes: Saves your characters for the Forever Alt Status window: level, gold, gear, bags, bank, mail, quests, professions and more. /fas shows your to-do list from there.
 ## Author: Aaron
-## Version: 1.19.0
+## Version: 1.19.1
 ## IconTexture: Interface\Icons\INV_Misc_Note_01
 ## AddonCompartmentFunc: ForeverAltStatus_OnAddonCompartmentClick
 ## SavedVariables: ForeverAltStatusDB

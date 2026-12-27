@@ -145,6 +145,9 @@ The percentage after a boss is how often it drops the item, as Wowhead has count
 that only the old game's rate is known, from AtlasLoot: many bosses drop other things now, so it may be far off. The
 same figures decide whether a dungeon is worth a run.
 
+**Upgrades** starts with the most gain. Rewards with five or more quests before them come last, whatever their gain. Click
+**Gain** to go by that alone.
+
 **Where to go** is sorted by **Now**: what the character can wear and get today. **Total gain** adds what comes within the levels
 ahead. A quest counts with its best reward only, and one behind other quests says **after 9 quests**.
 

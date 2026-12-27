@@ -3,6 +3,7 @@ from functools import partial
 from tkinter import font, ttk
 from typing import NamedTuple
 
+from forever_altstatus.equipment import places
 from forever_app.equipment import gearprefs, heldgear
 from forever_app.panel import panelpages
 from forever_app.window import theme, widgets
@@ -151,6 +152,9 @@ class UpgradeNote(ttk.Frame):
                  ("\nWhat the list shows\n", "sub"), (self.lead() + self.best() + ".\n", "")]
         if self.best():
             parts.append(("Choose a slot to see up to %d for it.\n" % ONE_SLOT, ""))
+        if any(places.far_off(r["sources"]) for r in at.rows):
+            parts.append(("Rewards with %d or more quests before them come last, whatever their gain. Click Gain to go by that alone.\n"
+                          % places.LONG_CHAIN, ""))
         if tab.at_auction():
             parts.append(("They were listed in this week's Auctionator scans, within the %s that %s and the characters who can send "
                           "them gold have.\n" % (purse, at.who), ""))

@@ -3,6 +3,7 @@ import re
 
 LIST = re.compile(r"Quest Rewards|\((?:\w+ )?Quest\)")      # how AtlasLoot heads a list that no boss drops
 SIDES = "Horde", "Alliance"
+LONG_CHAIN = 5              # this many quests before the one with the reward
 
 
 def quest_list(boss):
@@ -49,6 +50,11 @@ def today(row, source, level):
     if source["kind"] in ("dungeon", "raid"):
         return "levels" not in source or level >= source["levels"][1]
     return source.get("known", True) and (source.get("needs") or 0) <= level
+
+
+def far_off(sources):
+    """Whether something can only be had from quests at the end of a long chain."""
+    return bool(sources) and all((source.get("after") or 0) >= LONG_CHAIN for source in sources)
 
 
 def weigh(place, level):

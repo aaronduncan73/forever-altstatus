@@ -100,6 +100,14 @@ local function Name()
     return first and last and first .. " " .. last or first
 end
 
+-- After a level-up the game can go on giving the old level until the next login, so the event's word counts.
+local reached                -- the highest level gained since login
+
+local function Level()
+    local level = Num(UnitLevel("player"))
+    return level and math.max(level, reached or 0)
+end
+
 local function Me()
     local key = Name()
     if not key then return nil end
@@ -108,7 +116,7 @@ local function Me()
     db.chars[key] = c
     local _, class = UnitClass("player")
     c.class = Str(class) or c.class
-    c.level = Num(UnitLevel("player")) or c.level
+    c.level = Level() or c.level
     c.seen = time()
     return c
 end
@@ -1043,6 +1051,7 @@ end
 local function LevelUp(newLevel)
     local c = Me()
     newLevel = Num(newLevel) or (c and c.level)
+    reached = newLevel or reached
     if c and newLevel then
         c.levels = c.levels or {}
         local entry = c.levels[newLevel]
@@ -1338,7 +1347,7 @@ local handlers = {
     end,
     ACTIVE_TALENT_GROUP_CHANGED = function() pcall(Talents.Scan) end,
     PLAYER_LOGIN = function()
-        if RequestRaidInfo and (Num(UnitLevel("player")) or 0) >= 60 then
+        if RequestRaidInfo and (Level() or 0) >= 60 then
             pcall(RequestRaidInfo)
         end
         retryAllocation = true

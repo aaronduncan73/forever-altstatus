@@ -8,9 +8,22 @@ import time
 from ..quests import headway
 
 
+DAY = 86400
+
+
 def characters(fas, *, label=str):
     """{short name: record} from the companion addon."""
     return {label(k): c for k, c in (fas.get("chars") or {}).items() if isinstance(c, dict)}
+
+
+def level(c):
+    """The level somebody has reached. Before 1.19.1, whoever gained one and logged out was saved with the level before it."""
+    now, rows, seen = c.get("level"), c.get("levels"), c.get("seen")
+    if type(now) is not int or not isinstance(rows, dict) or type(seen) not in (int, float):
+        return now
+    while isinstance(row := rows.get(now + 1), dict) and type(at := row.get("at")) in (int, float) and seen - DAY < at <= seen:
+        now += 1            # older ones can be from a character of the same name who was deleted
+    return now
 
 
 def quest_progress(fas, *, label=str):
@@ -114,7 +127,7 @@ def levels(fas, *, label=str):
                 and isinstance(row, dict) and any(seconds(row.get(k)) is not None
                                                   for k in ("at", "played", "took"))}
         if rows:
-            result[who] = dict(rows=rows, level=c.get("level"), elapsed=seconds(c.get("playedLevel")))
+            result[who] = dict(rows=rows, level=level(c), elapsed=seconds(c.get("playedLevel")))
     return result
 
 

@@ -17,6 +17,7 @@ from functools import partial
 from forever_app.program import ownfiles
 
 from forever_altstatus.equipment import droprates, forsale
+from forever_altstatus.equipment import places as placeworth
 from forever_altstatus.quests import eligibility
 from forever_altstatus.wording import plural
 from forever_app.equipment import gearplan, heldgear
@@ -141,7 +142,7 @@ class GearResults:
         self._show_gear_rows(rows, who, gain2, role2)
         self._show_source_rows(places)
 
-        self._upgrade_table.sort_unless_chosen("Gain", True)
+        self._upgrade_table.sort_unless_chosen("Gain", True, below="Far off")
         if target is not None:
             self.reveal_item(target)
             self.target = None
@@ -428,7 +429,7 @@ class GearResults:
                  "Gain": -1 if r.get("second_only") else r["gain"],
                  "2nd role": -1 if g2 is None else g2,
                  "Source": "auction %012d" % sources[0]["price"] if sources[0]["kind"] == "auction" else src.lower(),
-                 "Replaces": rep_text.lower()})
+                 "Replaces": rep_text.lower(), "Far off": placeworth.far_off(sources)})
             self.upgrade_details[iid] = (r, notes, sources, rep_text, pct)
 
     def _show_source_rows(self, places):

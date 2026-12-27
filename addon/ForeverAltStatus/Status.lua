@@ -68,7 +68,7 @@ function Status.Level()
     local xp, most = Num(Safe(UnitXP, "player")), Num(Safe(UnitXPMax, "player"))
     if not (s and xp and most) then return end
     -- 0 is what the game says too early or too late, unless there is nothing left to earn.
-    local top = (Num(Safe(UnitLevel, "player")) or 0) >= (Num(Safe(GetMaxPlayerLevel)) or 60)
+    local top = (Me().level or 0) >= (Num(Safe(GetMaxPlayerLevel)) or 60)
     if most > 0 or top then
         s.xp, s.xpMax = xp, most
         s.rest, s.resting = Num(Safe(GetXPExhaustion)) or 0, True(Safe(IsResting))

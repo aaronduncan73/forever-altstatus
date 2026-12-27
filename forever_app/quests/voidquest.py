@@ -107,6 +107,14 @@ def rule_table(source):
     return rows
 
 
+# Where players took a quest that its rule holds back. None takes a field away.
+SEEN_IN_GAME = {
+    287: {"db": None},          # Frostmane Hold: still offered after Senir's Observations (420)
+    631: {"ml": 27},            # The Thandol Span
+    990: {"py": None},          # Trek to Ashenvale: also without either escape from Darkshore (994, 995)
+}
+
+
 def rules(path):
     """Prefer local rule rows, preserving bundled coverage for absent IDs."""
     data = {int(k): v for k, v in load("rules").items()}
@@ -114,6 +122,9 @@ def rules(path):
         data.update(rule_table(Path(path).read_text(encoding="utf-8-sig")))
     except (OSError, ValueError, KeyError, TypeError, RecursionError):
         pass
+    for qid, change in SEEN_IN_GAME.items():
+        if qid in data:
+            data[qid] = {key: value for key, value in {**data[qid], **change}.items() if value is not None}
     return data
 
 

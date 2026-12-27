@@ -40,4 +40,13 @@ now = 9999
 frame.send(frame, "PLAYER_LEVEL_UP", 12)
 assert(db().levels[12].at == 5600)
 assert(db().levels[11].played == 3595, "history is never pruned")
-print("Level history: first answer fill-in, totals, time per level, no overwrite passed")
+
+-- The game goes on giving the old level until the next login. The one from the event stays, also at logout.
+frame.send(frame, "PLAYER_LEVEL_UP", 13)
+assert(db().level == 13)
+frame.send(frame, "TIME_PLAYED_MSG", 4300, 3)
+assert(db().level == 13 and db().playedLevel == 3)
+frame.send(frame, "PLAYER_LOGOUT")
+assert(level == 12 and db().level == 13, db().level)
+
+print("Level history: first answer fill-in, totals, time per level, no overwrite, no step back passed")

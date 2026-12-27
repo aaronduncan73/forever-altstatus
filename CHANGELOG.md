@@ -9,6 +9,18 @@ What next?:
   long that takes, what the steps that are left give, and from which level a step can join the route.
 - **Follow this chain** puts its steps first, for when you would rather finish it. **Back to the suggested route** undoes that.
 - The to-do list says which quest to pick up for later.
+- Frostmane Hold, Trek to Ashenvale and The Thandol Span are no longer held back by a wrong rule.
+
+Characters:
+
+- **The right level after levelling up.** A character who gained a level and logged out was noted one level too low until the next
+  login. That also took away the estimate for the next level. The program puts right what was saved that way, and the
+  companion addon (version 1.19.1) no longer does it.
+
+Equipment:
+
+- Upgrades that wait at the end of a long quest chain, with five or more quests to do first, come last in the list. Click
+  **Gain** to go by that alone.
 
 Market:
 

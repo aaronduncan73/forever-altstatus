@@ -19,6 +19,19 @@ class Levels(unittest.TestCase):
         other = {"rows": {20: {"played": 3600}}}
         self.assertEqual(levelling.compare({"Ada": history, "Bram": other})[1], ("20", "—", "1:00:00"))
 
+    def test_a_level_gained_just_before_logging_out(self):
+        gained = {20: {"at": 900_000}, 21: {"at": 999_000}, 22: {"at": 999_900, "took": 900}}
+        ada = {"level": 20, "seen": 1_000_000, "playedLevel": 100, "levels": gained}
+        self.assertEqual(companion_data.level(ada), 22)
+        self.assertEqual(companion_data.levels({"chars": {"Ada": ada}})["Ada"]["level"], 22)
+        self.assertEqual(companion_data.level({**ada, "level": 22}), 22)
+        # A new character with the name of a deleted one, a gap, and what can't be read.
+        self.assertEqual(companion_data.level({**ada, "seen": 5_000_000}), 20)
+        self.assertEqual(companion_data.level({**ada, "level": 19, "levels": {21: {"at": 999_000}}}), 19)
+        for odd in ({"level": 20}, {"level": 20, "levels": [], "seen": 1}, {**ada, "levels": {21: 5}}, {**ada, "levels": {21: {"at": "x"}}}):
+            self.assertEqual(companion_data.level(odd), 20)
+        self.assertIsNone(companion_data.level({}))
+
     def test_sparse(self):
         self.assertFalse(companion_data.levels({}))
         self.assertIn("No level-ups", levelling.summary(None, 30))

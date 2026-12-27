@@ -177,7 +177,7 @@ class EquipmentTab(GearComparison, GearResults):
                  "Gain is in points from the role's stat weights, compared with what is worn now "
                  "(the weaker ring or trinket). Click a row for its details in the panel on the "
                  "right (hover for a quick look), double-click for its Wowhead page, Ctrl-click several and right-click them to compare "
-                 "them with what is worn. Click a heading to sort. Pick a second role under More "
+                 "them with what is worn. Rewards at the end of a long quest chain come last. Click a heading to sort. Pick a second role under More "
                  "(Restoration beside Elemental, say) and Find "
                  "upgrades scores both: 2nd role shows each item's gain for it, and items only "
                  "the second role wants are listed with Gain -. Where to go follows the first "

@@ -10,7 +10,7 @@ import os
 from types import MappingProxyType
 from typing import Any, NamedTuple
 
-from . import characters, datastore
+from . import characters, companion, datastore
 from ..quests.headway import numbered
 
 COMPANION, ALTS_FOREVER, ALTOHOLIC = "Companion", "Alts Forever", "Altoholic"
@@ -140,7 +140,7 @@ def _letters(saved: object, seen: int, names: Mapping[int, tuple[int, str]], now
 
 def _companion(name: str, c: Mapping, names: Mapping[int, tuple[int, str]], now: float) -> Person | None:
     s = c.get("status")
-    level, cls = whole(c.get("level"), characters.MAX_LEVEL), TOKENS.get(str(c.get("class")))
+    level, cls = whole(companion.level(c), characters.MAX_LEVEL), TOKENS.get(str(c.get("class")))
     if not isinstance(s, dict) or not level or not cls or not whole(s.get("at")):
         return None
     side = SIDES.get(whole(s.get("side")) or 1, "Alliance")

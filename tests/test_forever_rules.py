@@ -37,6 +37,14 @@ class Rules(unittest.TestCase):
         self.assertFalse(self.available({"lv": 24}))
         self.assertEqual(self.zx.records[1]["pre_all"], [40])
 
+    def test_quests_that_players_took_all_the_same(self):
+        rows = voidquest.rules(Path("no such file"))
+        self.assertTrue(self.available(rows[287], done=[420]))
+        self.assertTrue(self.available(rows[990]))
+        self.assertEqual(rows[631]["ml"], 27)
+        self.assertEqual(rows[990]["ml"], 15)
+        self.assertTrue(voidquest.load("rules")["287"]["db"])       # the bundled copy stays as it came
+
     def test_all_and_any(self):
         rule = dict(pa=[2, 3], py=[4, 5])
         self.assertFalse(self.available(rule, [2, 4]))

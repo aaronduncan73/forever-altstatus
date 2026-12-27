@@ -3,6 +3,7 @@ from tkinter import font
 import unittest
 from unittest.mock import patch
 
+from forever_altstatus.equipment import places
 from forever_app.help import buttontips
 from tests import realistic
 from tests.test_held_gear import row
@@ -53,6 +54,26 @@ class AboveTheList(unittest.TestCase):
             self.assertEqual(self.line(gear), "Nothing for Neck up to level 31 beats what Ada wears  ·  checked 11:02")
             gear = self.shown(ui, [upgrade(900100, "Neck", 2)])
             self.assertEqual(self.line(gear), "1 upgrade for the empty Neck slot up to level 31  ·  checked 11:02")
+
+    def test_the_end_of_a_long_chain_comes_last(self):
+        with realistic.window(self) as ui:
+            rows = [upgrade(900100 + n) for n in range(3)]
+            for found, gain, after in zip(rows, (9.0, 5.0, 2.0), (5, 4, None)):
+                found["gain"], found["sources"][0]["after"] = gain, after
+            gear = self.shown(ui, rows)
+            table = gear._upgrade_table
+
+            def gains():
+                return [gear.upgrade_details[iid][0]["gain"] for iid in table.tree.get_children("")]
+            self.assertEqual(gains(), [5.0, 2.0, 9.0])
+            gear.upgrade_note.open()
+            self.assertIn("5 or more quests before them come last", ui.details.drawer_text.get("1.0", "end"))
+            table.sort_by_hand("Gain")
+            self.assertEqual(gains(), [9.0, 5.0, 2.0])
+            gear.show_upgrades("Ada")                           # their own order stays
+            self.assertEqual(gains(), [9.0, 5.0, 2.0])
+            rows[0]["sources"].append({"kind": "held", "name": "Bags"})
+            self.assertFalse(places.far_off(rows[0]["sources"]))
 
     def test_nothing_is_claimed_without_the_stats(self):
         with realistic.window(self) as ui:
