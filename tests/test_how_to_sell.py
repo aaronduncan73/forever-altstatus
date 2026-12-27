@@ -62,7 +62,7 @@ class InTheWindow(unittest.TestCase):
                 return ui.app.panel.drawer_text.get("1.0", "end")
             text = told()
             for words in ("How to sell it  ·  20s 97c profit each", "List at\t23s 94c\tcheapest was 23s 95c, 18 Dec",
-                          "Lowest price\t1s 87c", "Start with\t3\t18 listed, about 3 a day sell or expire",
+                          "Lowest price\t1s 87c", "Start with\t3\t18 listed, ~3 a day sell or expire",
                           "Each takes\t3 Coarse Thread  (1s 77c)", "Put the materials for 3 on the shopping list"):
                 self.assertIn(words, text)
             self.assertNotIn("Cheapest listing when last seen", text)

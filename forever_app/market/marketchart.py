@@ -291,7 +291,9 @@ class MarketChart:
         found = selling.offer(record, craft["cost"], craft["made"]) if craft else None
         if found:
             column = self.app.layout.px
-            text.tag_configure("sell", foreground=theme.DIM, tabs=(column(88), column(164)), lmargin2=column(88))
+            stops = column(88), column(162)
+            for tag, wrapped in (("sell", 1), ("takes", 0)):       # under which column a long line goes on
+                text.tag_configure(tag, foreground=theme.DIM, tabs=stops, lmargin2=stops[wrapped])
             parts += self.how_to_sell(found, craft)
         parts.append(("\nAt the auction house\n", "sub"))
         self._price_history(record, parts, found)
@@ -456,9 +458,9 @@ class MarketChart:
         if found.pays:
             line("Start with", str(found.first), ", ".join(
                 (["%s listed" % format(found.listed, ",")] if found.listed is not None else [])
-                + (["about %s a day sell or expire" % format(round(found.gone), ",")] if found.gone >= 1 else [])))
+                + (["~%s a day sell or expire" % format(round(found.gone), ",")] if found.gone >= 1 else [])))
         if craft["reagents"]:
-            parts.append(("Each takes\t" if craft["made"] == 1 else "%d take\t" % craft["made"], "sell"))
+            parts.append(("Each takes\t" if craft["made"] == 1 else "%d take\t" % craft["made"], "takes"))
             for n, (reagent, count, _each, _source) in enumerate(craft["reagents"]):
                 parts += [("%s%d " % (", " if n else "", count), ""), (self.market_name(reagent), "", ("item", reagent))]
             parts.append(("  (%s)\n" % money(craft["cost"]) if craft["cost"] is not None else "\n", "dim"))
