@@ -132,11 +132,11 @@ class Update(unittest.TestCase):
 class Check(unittest.TestCase):
     """What the window makes of a new release, with the work done at once."""
 
-    def check(self, minutes, *, files=True, quiet=True, frozen=True, version="9.9.0"):
+    def check(self, minutes, *, files=True, quiet=True, frozen=True, version="9.9.0", settings=None):
         out = datetime.now(timezone.utc) - timedelta(minutes=minutes)
         release = dict(tag_name="v" + version, html_url=u.BASE + "tag/v" + version, published_at=out.isoformat(), assets=[
             dict(name=name, browser_download_url=u.asset("v" + version, name)) for name in (u.EXE, u.SUMS) if files])
-        menu = helpui.HelpMenu(MagicMock(settings={}), None, None, None)
+        menu = helpui.HelpMenu(MagicMock(settings={} if settings is None else settings), None, None, None)
         menu.INSTALLED, menu.update, menu.help_menu, menu.download_index = frozen, {}, Mock(), 0
         with patch.object(background, "start", lambda _callbacks, work, done, failed: done(work())), \
                 patch.object(helpui.HelpMenu, "check_notes"), patch.object(network, "allowed", return_value=True), \
@@ -174,6 +174,31 @@ class Check(unittest.TestCase):
 
     def test_the_scripts_need_no_files(self):
         self.assertTrue(self.check(5, files=False, frozen=False).update_bar.show.called)
+
+    def test_once_a_week_at_most(self):
+        settings, day = {helpui.OFFERS: helpui.WEEKLY}, 24 * 3600
+        with patch.object(helpui, "time") as clock:
+            def offered(after, **asked):
+                clock.time.return_value = 1_000_000 + after * day
+                return self.check(5, settings=settings, **asked).update_bar.show.called
+            self.assertFalse(offered(0))                    # this version has only just come here
+            self.assertEqual(settings[helpui.TOLD], [theme.VERSION, 1_000_000])
+            self.assertFalse(offered(6))
+            self.assertTrue(offered(6, quiet=False))        # whoever asks is told
+            self.assertTrue(offered(7))
+            self.assertFalse(offered(8))
+            self.assertTrue(offered(14))
+            settings["skip_version"] = "9.9.0"
+            self.assertFalse(offered(30))
+            del settings["skip_version"]
+            settings[helpui.TOLD] = ["0.1", 1_000_000]      # updated since: a week from now
+            self.assertFalse(offered(31))
+            self.assertTrue(offered(38))
+            settings[helpui.TOLD] = [theme.VERSION, 9_000_000]      # the clock was wrong
+            self.assertTrue(offered(39))
+            settings[helpui.OFFERS] = None                  # every one, as whoever had the program before this always got
+            self.assertTrue(offered(39))
+            self.assertTrue(offered(39))
 
     def test_nothing_newer(self):
         app = self.check(5, version=theme.VERSION, quiet=False)

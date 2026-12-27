@@ -403,8 +403,8 @@ class AccountBaseline(unittest.TestCase):
         path.write_text("DataStore_Characters_Info = {}")
         self.assertEqual(invoke(), (1, "", f"No DataStore_Characters_Info in {path} - is Altoholic installed?\n"))
         path.unlink()
-        self.assertEqual(invoke(), (1, "", f"No DataStore_Characters.lua in {self.sv}\n"
-                                    "Is Altoholic (DataStore) installed, and has each character logged out once since?\n"))
+        self.assertEqual(invoke(), (1, "", f"No characters in {self.sv}\n"
+                                    "Is the companion addon (or Altoholic) on, and has each character logged out once since?\n"))
 
     def test_duplicate_missing_and_deleted_owners_are_order_independent(self):
         folders = accounts.siblings(fixture(self.sv.parent))

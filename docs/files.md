@@ -17,7 +17,9 @@ A module missing from this page fails `tests/test_docs.py`.
 | `gamefolder.py` | Finds WoW Forever's saved files on this computer. |
 | `onecopy.py` | One open window for each folder of settings: a second start brings it forward. |
 | `accountchoice.py` | The questions about the game's folder and the account. |
+| `gamelist.py` | **Show in the game**: puts the to-do list in the game's AddOns folder, and keeps it in step. |
 | `firstrun.py` | The window for a first start: three steps that tick themselves off, until there are characters to show. |
+| `example.py` | **Look around first**: the window on made-up characters, in a folder that goes away again. |
 | `about.py` | What the program is called, which version it is, and where it lives. Imports nothing of ours. |
 | `folders.py` | Where the program is, and where it keeps your files. Imports nothing of ours. |
 | `ownfiles.py` | The folder with the player's own files, and the settings in it. |
@@ -29,6 +31,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `carryover.py` | Brings settings, notes and caches over from another copy of the program. |
 | `capabilities.py` | What works with the addons and data that were found, and what would help. |
 | `setupcheck.py` | Setup check: what to do, what works, and what was found of each addon and character. |
+| `plainfacts.py` | What the program reads, changes and asks the internet for, in the first window and under Help. |
 | `addonhelp.py` | What to do about an addon that is missing or too old: the same words and button on every page. |
 | `emptypages.py` | What a page says while it has nothing to show, with a button for whatever is missing. |
 | `diagnostics.py` | A problem report without names or folders, and the form on GitHub that it goes with. |
@@ -41,9 +44,11 @@ A module missing from this page fails `tests/test_docs.py`.
 | File | What it is |
 |---|---|
 | `luasv.py` | Parses the game's saved Lua files. Never runs them. |
-| `altdata.py` | Reads each addon's file into plain facts: every `collect_` function, and `load_all`. |
+| `altdata.py` | Reads the addons' files into plain facts: `load_all`, and most of the `collect_` functions. |
+| `belongings.py` | What everybody has in their bags, bank and mailbox, from whichever addon saw it last. |
+| `addontables.py` | One table out of an addon's saved file, and whose record is whose in DataStore's. |
 | `accounts.py` | Loads every account and makes one list of characters from them. |
-| `charread.py` | Characters from Altoholic's files, and what each is called. |
+| `charread.py` | The characters, each from whichever addon saw them last, and what each is called. |
 | `addonsource.py` | What other addons keep in their own folders. |
 | `inventory.py` | Baganator's bags, bank and mail. |
 | `inventoryfacts.py` | Looks up items in what is loaded, once per refresh. |
@@ -101,6 +106,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `askabout.py` | What's this?: the question pointer. |
 | `whatsthis.py` | The words for each column, symbol and control. |
 | `buttontips.py` | The words for each button. |
+| `tabchoice.py` | **View > Tabs**: which tabs there are. A link or the search still opens a hidden one. |
 | `tabnotes.py` | The line at the top of a tab the first time. |
 | `dungeonhelp.py` | Longer help for Dungeons and Raids. |
 
@@ -133,6 +139,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `sending.py` | What your characters could send each other: quest items and recipes. |
 | `questfinds.py` | Quests to hand in, and items that start a quest, for the to-do list. |
 | `lockboxes.py` | Locked boxes, and the rogue who could open them. |
+| `savepage.py` | Data > Save as a web page: what goes in, where it goes, and writing it again. |
 | `savingup.py` | Gold to save up for something. |
 | `shoppinglist.py` | The shopping list, and the line to paste into Auctionator. |
 | `practiceplan.py` | Professions: what to make next to level Cooking and First Aid. |
@@ -147,6 +154,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `flightgaps.py` | Flight points a character hasn't learned yet. |
 | `biggerbags.py` | Bags & Mail, **Bigger bags**: what each character could carry instead. |
 | `todolist.py` | The to-do list for all characters, under the table on the Characters tab. |
+| `nextsteps.py` | The next quest stops in that list, with **Done** and **Skip** in their menu. |
 | `talentpoints.py` | Talent and Legacy points still to spend: a line in the to-do list, and a page with everyone's. |
 | `errands.py` | Errands: everything a character has to do in town, as one trip. |
 | `tab_equipment.py` | The Equipment tab. |
@@ -191,6 +199,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `zonemaps.py` | The maps opened from it. |
 | `zonestory.py` | Story and camps. |
 | `routepanel.py` | What next? and the levelling route in the details panel. |
+| `routeplans.py` | Works out each character's route once, for the page and for the to-do list. |
 | `whatnext.py` | The time there is for What next?, and the stops ticked off or skipped. |
 | `routeui.py` | The text those pages share. |
 | `fastguide.py` | The bundled levelling path, joined to a character. |
@@ -234,7 +243,7 @@ A module missing from this page fails `tests/test_docs.py`.
 | `instanceref.py` | The list of raids, and short guides to them. |
 | `raidquests.py` | The quests that open a raid. |
 | `journal.py` | Reads the Dungeon Journal addon. |
-| `atlasloot.py` | Reads AtlasLoot's tables. |
+| `atlasloot.py` | What each dungeon and raid drops: AtlasLoot's tables, or the list that comes with the program. |
 
 ## Maps and travel
 
@@ -319,6 +328,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `quests/checklist.py` | One row for each thing a quest asks for: how much is done, and what is left. |
 | `quests/danger.py` | How hard a quest's fights are, from the levels and ranks of what it asks you to kill. |
 | `quests/destination.py` | Select the next quest visit from explicit chain states, places and journey times. |
+| `ingame.py` | The to-do list in the shape in which the companion addon shows it. |
 | `quests/dungeonworth.py` | Is a dungeon worth a run for one character, or is questing the better use of the time?. |
 | `quests/eligibility.py` | Character gates and quest progress. |
 | `quests/experience.py` | Quest XP, and how long quests really took. |
@@ -332,15 +342,18 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `quests/sitting.py` | One evening with What next?: its length, and the stops done or skipped. |
 | `quests/parts.py` | Tells quests of one name in a chain apart. |
 | `quests/routes.py` | One What next calculation. |
+| `webpage.py` | The page itself, as one file of HTML. |
 | `wording.py` | How money, times, counts and lists of names are written. |
 | `quests/stories.py` | Which stories a zone holds for one character, and why its quests fit. |
 | `saved/apart.py` | Finds whose record can't be read, and reads everyone else's. |
-| `saved/cbor.py` | The one CBOR reader. |
+| `saved/cbor.py` | The one CBOR reader, and the little that is written in it. |
 | `saved/characters.py` | Character observations shared by the narrow command line and full account reads. |
 | `saved/companion.py` | What the companion addon saves about each character, checked before use. |
 | `saved/datastore.py` | Altoholic's DataStore packs a bag slot, and a bag, into one number each. |
 | `saved/golddays.py` | Everyone's gold together on each day, as AltsForever keeps it. |
+| `saved/luatext.py` | Values written the way the game writes an addon's saved file. |
 | `saved/mail.py` | What is in a mailbox, when each letter runs out, and what it is worth. |
+| `saved/people.py` | Whole characters as the companion addon and Alts Forever save them, in one shape. |
 | `saved/progress.py` | What a character gained since a given day, from the records of their logouts. |
 | `saved/reader.py` | One account load. |
 | `saved/roster.py` | Presentation of full character names in one known roster. |
@@ -374,6 +387,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `export_voidgather.py` | Export only personally gathered Forever nodes, without running any Lua. |
 | `fetch_worn.py` | Fills the item cache for everything the characters wear. |
 | `maintainability.py` | Measures the code against its limits. |
+| `make_atlasloot.py` | Builds the list of what dungeons and raids drop. |
 | `make_atlasmaps.py` | Builds the Atlas dungeon maps. |
 | `make_citystreets.py` | Builds the streets of the capitals from recorded walks. |
 | `make_disenchant.py` | Builds the disenchanting estimates. |

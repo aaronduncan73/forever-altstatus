@@ -4,6 +4,7 @@ import os
 import re
 import sys
 
+from forever_altstatus.saved import people
 from ownfiles import HERE, SETTINGS_FILE
 import safefile
 
@@ -16,12 +17,13 @@ WOW_FOLDERS = ("World of Warcraft",
                os.path.join("Games", "World of Warcraft"),
                os.path.join("Blizzard", "World of Warcraft"))
 MAC_FOLDERS = ("/Applications", "~/Applications", "~", "~/Games", "~/Documents")
+ACCOUNTS = "WTF", "Account", "*", "SavedVariables"          # in _forever_
 
 
-def _accounts(wow):
-    """SavedVariables folders under <wow>\\_forever_ that DataStore has written."""
-    return glob.glob(os.path.join(wow, "_forever_", "WTF", "Account", "*",
-                                  "SavedVariables", "DataStore_Characters.lua"))
+def _with_characters(*pattern):
+    """The SavedVariables folders that fit and have a character in them, the one the game wrote last first."""
+    found = ((people.saved_in(folder), folder) for folder in glob.glob(os.path.join(*pattern)))
+    return [folder for when, folder in sorted(((when, folder) for when, folder in found if when is not None), reverse=True)]
 
 
 def _registry_wow():
@@ -82,40 +84,25 @@ def trouble(folder):
 
 def account_folders(sv_dir):
     """[(account, SavedVariables folder)] for every account beside sv_dir
-    that DataStore has written, sorted by name."""
+    that has characters, sorted by name."""
     if not sv_dir:
         return []
     account_root = os.path.dirname(os.path.dirname(os.path.normpath(sv_dir)))
-    hits = glob.glob(os.path.join(account_root, "*", "SavedVariables",
-                                  "DataStore_Characters.lua"))
-    return sorted(((os.path.basename(os.path.dirname(os.path.dirname(h))),
-                    os.path.dirname(h)) for h in hits), key=lambda a: a[0].lower())
+    return sorted(((os.path.basename(os.path.dirname(folder)), folder) for folder in _with_characters(
+        glob.escape(account_root), "*", "SavedVariables")), key=lambda a: a[0].lower())
 
 
 def resolve_sv(path):
     r"""Turn any folder someone picks into SavedVariables folders.
 
     Accepts the WoW folder, _forever_, WTF, WTF\Account, an account folder or
-    SavedVariables itself. -> [SavedVariables folders DataStore has written],
+    SavedVariables itself. -> [SavedVariables folders with characters in them],
     most recently written first (empty if none)."""
     if not path:
         return []
-    path = os.path.normpath(path.strip().strip('"'))
-    patterns = [
-        ("DataStore_Characters.lua",),
-        ("SavedVariables", "DataStore_Characters.lua"),
-        ("*", "SavedVariables", "DataStore_Characters.lua"),
-        ("Account", "*", "SavedVariables", "DataStore_Characters.lua"),
-        ("WTF", "Account", "*", "SavedVariables", "DataStore_Characters.lua"),
-        ("_forever_", "WTF", "Account", "*", "SavedVariables", "DataStore_Characters.lua"),
-    ]
-    hits = []
-    for parts in patterns:
-        hits = glob.glob(os.path.join(glob.escape(path), *parts))
-        if hits:
-            break
-    hits.sort(key=os.path.getmtime, reverse=True)
-    return [os.path.dirname(h) for h in hits]
+    inside = GAME, *ACCOUNTS
+    folder = glob.escape(os.path.normpath(path.strip().strip('"')))
+    return next(filter(None, (_with_characters(folder, *inside[n:]) for n in range(len(inside), -1, -1))), [])
 
 
 def _saved_choice(setting="sv_path"):
@@ -148,8 +135,8 @@ def _default_sv():
       5. <drive>:\World of Warcraft and the other usual places, every drive
          (on a Mac, Applications or your home folder)
     The WoW folder holds _forever_\WTF\Account\<ACCOUNT>\SavedVariables. With
-    several accounts, the one whose DataStore_Characters.lua was written most
-    recently wins. Returns None if nothing is found."""
+    several accounts, the one whose characters were saved most recently wins.
+    Returns None if nothing is found."""
     env = os.environ.get("ALTSTATUS_SV", "").strip().strip('"')
     if env:
         return env
@@ -178,11 +165,7 @@ def _default_sv():
         candidates.append(reg)
     candidates.extend(_usual_places())
 
-    for wow in candidates:
-        hits = _accounts(wow)
-        if hits:
-            return os.path.dirname(max(hits, key=os.path.getmtime))
-    return None
+    return next((found[0] for wow in candidates if (found := _with_characters(glob.escape(wow), GAME, *ACCOUNTS))), None)
 
 
 def require_sv(sv_dir):
@@ -193,10 +176,10 @@ def require_sv(sv_dir):
             "  .\\Get-AltStatus.ps1 -Sv '<WoW>\\_forever_\\WTF\\Account\\<ACCOUNT>\\SavedVariables' -Remember\n"
             "(or set ALTSTATUS_SV, or put the path in sv-path.txt beside the scripts).\n"
             "In the Forever Alt Status window, Data > Choose WoW folder... does the same.")
-    if not os.path.exists(os.path.join(sv_dir, "DataStore_Characters.lua")):
+    if people.saved_in(sv_dir) is None:
         raise SystemExit(
-            "No DataStore_Characters.lua in %s\n"
-            "Is Altoholic (DataStore) installed, and has each character logged out once since?"
+            "No characters in %s\n"
+            "Is the companion addon (or Altoholic) on, and has each character logged out once since?"
             % sv_dir)
     return sv_dir
 

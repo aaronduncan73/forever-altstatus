@@ -18,6 +18,8 @@ HEAD = """**Download ForeverAltStatus-Setup.exe** below and run it to install or
 
 Prefer no installer? ForeverAltStatus-portable.zip is the same program to unzip and run.
 
+You don't need ForeverAltStatus-Addon.zip: the program puts its addon in the game for you.
+
 The Source code zips are the developer files.
 
 ### Updates

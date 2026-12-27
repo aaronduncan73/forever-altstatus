@@ -3,6 +3,7 @@ from functools import partial
 from tkinter import ttk
 
 import helptopics
+import tabchoice
 
 CLOSED = "tab_notes_closed"         # in the settings: the tabs whose line was closed
 
@@ -25,6 +26,8 @@ class TabNotes:
             return
         bar = self.bars[tab] = ttk.Frame(frame, padding=(8, 5))
         ttk.Button(bar, text="Got it", width=0, command=partial(self.close, tab)).pack(side="right", padx=(10, 0))
+        if tab != tabchoice.ALWAYS:
+            ttk.Button(bar, text="Hide this tab", width=0, command=partial(self.hide, tab)).pack(side="right", padx=(10, 0))
         words = ttk.Label(bar, text=helptopics.VISITS[tab] + " Press F1 for what you can do here.", anchor="w", justify="left")
         words.pack(side="left", fill="x", expand=True)
         words.bind("<Configure>", lambda e: words.configure(wraplength=max(200, e.width - 8)))
@@ -35,6 +38,11 @@ class TabNotes:
         self.bars.pop(tab).destroy()
         self.app.settings[CLOSED] = sorted({*self.closed(), tab})
         self.app.saving.persist_settings()
+
+    def hide(self, tab):
+        """Its line says what it is for, and not everybody has a use for that."""
+        self.close(tab)
+        self.app.tab_choice.hide(tab)
 
     def bring_back(self):
         """Settings: show every tab's line again."""

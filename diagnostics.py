@@ -32,7 +32,7 @@ WIDEST = 200        # of a line in the form's address
 CHOICES = ("auto_download", "auto_refresh", "check_updates_on_start", "portraits", "text_size",
            "show_account", "market_tooltips", "button_tooltips")
 WORDS = {"map_style": ("game", "clean", "terrain"), "map_prefer": ("game", "journal", "atlas"),
-         "first_strategy": ("Personal", "Default")}
+         "first_strategy": ("Personal", "Default"), "update_offers": ("weekly",)}
 QUOTED = re.compile(r"""(["'])(?=[^"'\n]*[\\/])(?:[A-Za-z]:|\\\\|/|~|\.)[^"'\n]*?([^"'\\/\n]*)\1""")
 BARE = re.compile(r"(?<![\w:/])(?:[A-Za-z]:[\\/]+|\\\\|~[\\/]+|/(?=[\w.]+/))(?:[^\"'\n:*?<>|]*[\\/]+)?")
 
@@ -124,7 +124,7 @@ def report(app):
     lines += [f"{name}: {'found' if addonsource.installed(addons, folder) else 'not found'}"
               for name, folder, *_ in capabilities.ADDONS]
     lines += ["", "Loaded", f"Accounts: {len(app.folders)}", f"Characters: {len(app.by_name)}"]
-    rows = capabilities.rows(addons, app.loaded, app.by_name, app.trainer_data, companion.altoholic(app.sv_dir))
+    rows = capabilities.rows(addons, app.loaded, app.by_name, app.trainer_data)
     lines += [f"{row.title}: {row.state}" for row in rows]
     lines += ["", f"Newest errors (up to {ERRORS})"]
     lines += [entry + "\n" for entry in errors(app)] or ["None"]

@@ -37,7 +37,7 @@ class Sharing(unittest.TestCase):
 
     def test_after_goals_in_the_list(self):
         self.assertLess(todo.ORDER.index(todo.GOAL), todo.ORDER.index(todo.GEAR))
-        self.assertEqual(set(todo.ORDER), set(todo.WORTH))
+        self.assertEqual(set(todo.ORDER) - {todo.NEXT}, set(todo.WORTH))        # everybody has a next stop
 
 
 class WhatIsGear(unittest.TestCase):

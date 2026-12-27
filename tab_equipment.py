@@ -610,6 +610,9 @@ class EquipmentTab(GearComparison, GearResults):
         self.subheading.configure(text="   ".join(bits) + "   \u00b7   " + when + ("\n" + summary if summary else ""),
                              fg=theme.WARN if stale else DOLL_DIM)
         self.show_weakest(row["level"], gear["slots"])
+        self.app.navigation.show_empty(self.gear_area, None if gear["slots"] else "gear")
+        if not gear["slots"]:
+            return
 
         # Only the two text columns stretch. Giving the right-hand box column
         # weight pushes the boxes out to the window edge, away from their items.
@@ -690,6 +693,7 @@ class EquipmentTab(GearComparison, GearResults):
                 child.destroy()
             self.heading.configure(text="")
             self.subheading.configure(text="No characters selected.")
+            self.app.navigation.show_empty(self.gear_area, None)
             self.show_weakest(0, {})
             self.person = self.app.who.focus["equip"] = self.target = None
             self._upgrade_table.clear()

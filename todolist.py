@@ -1,6 +1,7 @@
 """The to-do list under the table on the Characters tab: everyone's next jobs, the most pressing first."""
 import datetime as dt
 from functools import partial
+import sys
 import tkinter as tk
 from tkinter import ttk
 
@@ -8,7 +9,9 @@ from accounts import display
 from forever_altstatus import todo
 from forever_altstatus.professions.training import NEXT_RANK
 from forever_ui import textlinks
+from gamelist import GameList
 from lockboxes import LockedBoxes
+from nextsteps import NextSteps
 from pricewatch import PriceWatch
 from questfinds import QuestFinds
 from reminderui import Reminders
@@ -26,7 +29,7 @@ THEN = ",  then "
 ABOUT = {todo.MAIL: "mail running out", todo.BAGS: "full bags", todo.SPELLS: "spells to learn",
          todo.GEAR: "gear they could wear",
          todo.PRICE: "this price", todo.SUPPLIES: "this supply", todo.SEND: "what they could send",
-         todo.HAND_IN: "quests to hand in", todo.BEGIN: "this quest item", todo.SAVED: "this saving",
+         todo.HAND_IN: "quests to hand in", todo.NEXT: "the next stops", todo.BEGIN: "this quest item", todo.SAVED: "this saving",
          todo.LOCKED: "locked boxes", todo.RESTED: "full rested XP", todo.POINTS: "points to spend", todo.NOTE: "this reminder"}
 
 
@@ -47,6 +50,8 @@ class TodoList:
         self.sending, self.supplies = Sending(self.app), Supplies(self.app)
         self.quests, self.boxes, self.savings = QuestFinds(self.app), LockedBoxes(self.app), SavingUp(tab)
         self.points = TalentPoints(self.app)
+        self.steps = NextSteps(self)
+        self.game = GameList(self)              # the same list in the game
         self.waiting = []                       # characters whose nearest class trainer isn't worked out yet
         self.money = trainingcost.NOTHING       # whose gold pays for what, as the lines say it
 
@@ -59,8 +64,10 @@ class TodoList:
         self.build_switch(head)
         self.toggle = ttk.Button(head, command=self.fold)
         self.toggle.pack(side="right", padx=(6, 4))
-        self.trip = ttk.Button(head, text="Errands", command=lambda: self.app.routes.errands.open(self.app.who.picked()))
+        self.trip = ttk.Button(head, text="Errands", command=lambda: self.for_picked(self.app.routes.errands.open))
         self.trip.pack(side="right", padx=(6, 0))
+        self.route = ttk.Button(head, text="What next?", command=lambda: self.for_picked(self.app.routes.open_next))
+        self.route.pack(side="right", padx=(6, 0))
         self.put_away = ttk.Button(head, command=self.hidden_menu)
         self.advice = tk.Text(head, height=1, bg=theme.BG, fg=theme.TEXT, relief="flat", wrap="none", padx=2, pady=2,
                               highlightthickness=0, cursor="arrow", font=theme.font())
@@ -82,6 +89,11 @@ class TodoList:
         self.frame.pack(side="top", fill="both", expand=True)
         self.app.who.followers.append(self.follow)
 
+    def for_picked(self, page):
+        """A new page about the character that the window follows."""
+        self.app.panel.nav["stack"].clear()
+        page(self.app.who.picked())
+
     def build_switch(self, head):
         self.only = tk.BooleanVar(value=False)
         self.app.layout.remember_choice("todo_only", self.only)
@@ -99,14 +111,27 @@ class TodoList:
         self.app.held.look(self.gear_found)
         self.money = self.budget()
         found = [self.task(name, a) for name in names for a in alerts[name]] + self.goals(names) + self.gear(names)
-        for more in (self.reminders, self.watch, self.savings, self.quests, self.boxes, self.points, self.supplies, self.sending):
+        for more in (self.reminders, self.watch, self.savings, self.quests, self.steps, self.boxes, self.points, self.supplies,
+                     self.sending):
             found += more.tasks(names)
         self.hidden = self.app.settings[HIDDEN] = todo.still_hidden(self.app.settings.get(HIDDEN), dt.date.today())
-        away = self.away()
-        self.tasks = todo.in_order(t for t in found if (self.app.who.char_key(t.who), t.key) not in away)
+        self.tasks = self.kept(found)
         self.draw()
+        self.game.follow()
         if self.waiting:
             self.app.callbacks.after(30, self.find_trainer, name="todo-trainers")
+
+    def kept(self, tasks):
+        """In order, without what was put away."""
+        away = self.away()
+        return todo.in_order(t for t in tasks if (self.app.who.char_key(t.who), t.group) not in away)
+
+    def replace(self, who, kind, tasks):
+        """Their lines of one kind were worked out a moment later than the rest."""
+        self.tasks = self.kept([t for t in self.tasks if (t.who, t.kind) != (who, kind)] + tasks)
+        self.draw()
+        self.tab.fit_rows()
+        self.game.follow()
 
     def away(self):
         """The (character key, line) of everything that was put away and still is."""
@@ -188,16 +213,27 @@ class TodoList:
             return
         who = self.waiting.pop(0)
         where = self.nearest(who, self.app.by_name[who]["class"])
-        for iid, task in self.lines.items():
-            if where and task.who == who and task.kind == todo.SPELLS:
-                self.table.tree.set(iid, "Where", where)
-                self.table.keys[iid]["Where"] = where.lower()
+        if where:
+            self.tasks = [self.at(task, who, where) for task in self.tasks]
+            for iid, task in self.lines.items():
+                if (found := self.at(task, who, where)) is not task:
+                    self.lines[iid] = found
+                    self.table.tree.set(iid, "Where", where)
+                    self.table.keys[iid]["Where"] = where.lower()
         if self.waiting:
             self.app.callbacks.after(10, self.find_trainer, name="todo-trainers")
+        else:
+            self.game.follow()
+
+    @staticmethod
+    def at(task, who, where):
+        return task._replace(where=where) if (task.who, task.kind) == (who, todo.SPELLS) else task
 
     # ---- In the window ---------------------------------------------------------------
     def whose(self):
         """The one character the list is for, or None for everyone."""
+        if len(self.names) == 1:
+            return self.names[0]
         who = self.app.who.picked()
         return who if self.only.get() and who in self.names else None
 
@@ -205,10 +241,15 @@ class TodoList:
         """Another character may have been picked."""
         self.just_one.configure(text="Only %s" % self.app.who.picked())
         if self.whose() != self.drawn:
-            self.draw()
+            self.turn_to()
+
+    def turn_to(self):
+        """The list is for somebody else now, so it needs their next stops."""
+        self.tasks = self.kept([t for t in self.tasks if t.kind != todo.NEXT] + self.steps.tasks(self.names))
+        self.draw()
 
     def choose(self):
-        self.draw()
+        self.turn_to()
         self.tab.fit_rows()
 
     def theirs(self, who):
@@ -219,8 +260,11 @@ class TodoList:
 
     def draw(self):
         closed = bool(self.app.settings.get(CLOSED)) or not self.tasks
-        who = self.drawn = self.whose()
+        who, alone = self.whose(), len(self.names) == 1
+        self.drawn = who
         self.table.clear(who)
+        if self.table.hidden != (("Character",) if alone else ()):
+            self.table.hide_columns(*(["Character"] if alone else []))
         self.lines = {}
         shown = todo.lines(self.tasks, self.app.who.visible(), who)
         for n, task in enumerate(shown):
@@ -242,7 +286,10 @@ class TodoList:
             self.switch.pack_forget()
         else:
             self.table.frame.pack(fill="both", expand=True)
-            self.switch.pack(side="left", after=self.title)
+            if alone:
+                self.switch.pack_forget()
+            else:
+                self.switch.pack(side="left", after=self.title)
         self.advise()
 
     def advise(self):
@@ -251,7 +298,9 @@ class TodoList:
         text.delete("1.0", "end")
         self.links.clear()
         best = todo.suggestion(self.tasks)
-        if best:
+        if len(self.names) == 1 or best and self.room(best[0]) < 0:
+            pass                            # there is nobody else to log in on, or no room to say it
+        elif best:
             who, reasons = best
             text.insert("end", "Log in on ")
             self.links.insert(who, "who", partial(self.theirs, who))
@@ -260,11 +309,14 @@ class TodoList:
             text.insert("end", "Nothing needs doing for the characters shown.", "dim")
         text.configure(state="disabled")
 
+    def room(self, who):
+        """How much of the line is left for the reasons, once it says whom to log in on."""
+        width = self.advice.winfo_width()
+        return width - self.app.layout.measure("Log in on %s next:  " % who, bold=True) if width > 1 else sys.maxsize
+
     def _fitting(self, who, said):
         """As many reasons as go on the line, rather than a line that stops halfway."""
-        measure, width = self.app.layout.measure, self.advice.winfo_width()
-        room = width - measure("Log in on %s next:  " % who, bold=True)
-        while width > 1 and len(said) > 1 and measure(THEN.join(said)) > room:
+        while len(said) > 1 and self.app.layout.measure(THEN.join(said)) > self.room(who):
             said.pop()
         return THEN.join(said)
 
@@ -280,6 +332,7 @@ class TodoList:
         self.app.settings[CLOSED] = not self.app.settings.get(CLOSED)
         self.app.saving.persist_settings()
         self.draw()
+        self.tab.fill_alerts()
         self.tab.fit_rows()
 
     # ---- Using it --------------------------------------------------------------------
@@ -318,6 +371,8 @@ class TodoList:
             return []
         whose = "all %d" % len(task.people) if task.people else task.who
         first = self.reminders.entries(task) if task.kind == todo.NOTE else [("Open", partial(self.open, iid))]
+        if task.kind == todo.NEXT:
+            first += self.steps.entries(task)
         entries = [*first, None,
                    ("Hide %s for %s %s" % (named(task), whose, "until tomorrow" if task.kind == todo.MAIL else "for a week"),
                     partial(self.hide, task, True))]
@@ -333,7 +388,7 @@ class TodoList:
     def hide(self, task, for_a_week):
         hidden = self.hidden
         for who in task.people or (task.who,):
-            hidden = todo.put_away(hidden, self.app.who.char_key(who), task.key, dt.date.today() if for_a_week else None)
+            hidden = todo.put_away(hidden, self.app.who.char_key(who), task.group, dt.date.today() if for_a_week else None)
         self.keep(hidden)
         self.app.say("Hidden. The Hidden button above the list brings it back.")
 

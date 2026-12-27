@@ -24,25 +24,47 @@ class SetupCheck:
     def __init__(self, app):
         self.app, self.unfolded = app, set()
 
-    def open(self, first=False):
-        """`first`: it opened by itself, for somebody who has just started."""
+    def open(self):
         text = self.app.panel.detail_window(("setup",), "Setup check", self.open, refresh=True, after=panelpages.in_place)
         if text is None:
             return
         text.tag_configure("cap", tabs=(self.app.layout.px(184),), spacing1=6, font=theme.font(0, True))
+        addons, rows, asked, steps = self.look()
+        self.app.panel.rich_text(text, [("Setup check\n", "head"), *self.to_do(asked, steps), *self.features(rows),
+                                        *self.found(addons, asked), *self.characters(), *self.sources()])
+        text.focus_set()
+
+    def look(self):
+        """(the game's folder of addons, what each feature can work from, the addons and the steps in the game that are missing)"""
         addons = companion.addons_dir(self.app.sv_dir)
-        rows = capabilities.rows(addons, self.app.loaded, self.app.by_name, self.app.trainer_data, companion.altoholic(self.app.sv_dir))
+        rows = capabilities.rows(addons, self.app.loaded, self.app.by_name, self.app.trainer_data)
         asked, steps = capabilities.to_do(rows)
         if fix(self.app, OWN).button:
             asked.setdefault(OWN, [])
-        parts = [("Setup check\n", "head")]
-        if first:
-            parts.append(("Welcome. This page is always under Help > Setup check.\n", "dim"))
-        self.app.panel.rich_text(text, [*parts, *self.to_do(asked, steps), *self.features(rows), *self.found(addons, asked),
-                                        *self.characters(), *self.sources()])
-        if first:
-            self.app.settings["setup_shown"] = True
-            self.app.saving.persist_settings()
+        return addons, rows, asked, steps
+
+    def welcome(self):
+        """It opens by itself for somebody who has just started, with nothing but what fills these tabs."""
+        text = self.app.panel.detail_window(("welcome",), "Welcome", self.welcome, refresh=True, after=panelpages.in_place)
+        if text is None:
+            return
+        addon, steps = fix(self.app, OWN), self.look()[-1]
+        first = []
+        if addon.button:
+            first += [(addon.button, "link", ("call", addon.run)),
+                      ("\n    The companion addon notes everything about your characters for this program.\n", "dim")]
+        if capabilities.ONCE in steps:
+            first += [("In the game, type /reload. Then log each character in and out once.\n", ""),
+                      ("    The game saves a character at logout, and this window follows by itself.\n", "dim")]
+        self.app.panel.rich_text(text, [
+            ("Welcome\n", "head"), ("These are your characters, as the game last saved them.\n", ""),
+            *([("\nTo do first\n", "sub"), *first] if first else []), ("\nWhenever you like\n", "sub"),
+            ("Setup check", "link", ("call", self.open)),
+            ("\n    What works already, and what other addons would add. It is always in the Help menu.\n", "dim"),
+            ("Help", "link", ("call", self.app.help.toggle)), ("\n    What each tab is for, and what you can do there (F1).\n", "dim")])
+        self.app.settings["setup_shown"] = True
+        self.app.settings.setdefault("update_offers", "weekly")     # View > Settings has it, for who wants every version
+        self.app.saving.persist_settings()
         text.focus_set()
 
     # ---- What to do, and what works ---------------------------------------------------
@@ -53,7 +75,7 @@ class SetupCheck:
         parts = [("\nTo do\n", "sub")]
         for addon, titles in asked.items():
             help_with = fix(self.app, addon)
-            what = {OWN: "The companion addon.", "DataStore_Spells": "Its folder DataStore_Spells is missing."}.get(addon)
+            what = "The companion addon." if addon == OWN else ""
             why = help_with.words if help_with.words != MISSING else ""
             words = filter(None, (what, why, "For %s." % listed(titles) if titles else ""))
             parts += [(help_with.button, "link", ("call", help_with.run)) if help_with.button else (capabilities.BY_FOLDER[addon].name, ""),

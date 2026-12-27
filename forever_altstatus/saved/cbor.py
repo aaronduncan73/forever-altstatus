@@ -2,6 +2,7 @@
 
 Only what those two write: numbers, text, true, false, nil, lists and tables, with or without a
 length given up front. Byte strings come back as text, because Lua doesn't tell the two apart.
+`packed` writes the little of it that Auctionator's prices need, for the made-up characters.
 """
 import struct
 
@@ -122,3 +123,20 @@ def _item(data, at):
     if info == OPEN:
         raise ValueError("CBOR ends where a value should be")
     return SIMPLE.get(info), _number(data, at, info)[1]
+
+
+def packed(value):
+    """A table of whole numbers, text and more of such tables, as Auctionator packs its prices."""
+    if isinstance(value, dict):
+        return _head(5, len(value)) + b"".join(packed(key) + packed(held) for key, held in value.items())
+    if isinstance(value, str):
+        text = value.encode()
+        return _head(3, len(text)) + text
+    return _head(0, value)
+
+
+def _head(major, number):
+    if number < min(INTEGERS):
+        return bytes([major << 5 | number])
+    info, size = next((info, size) for info, size in INTEGERS.items() if number < 256 ** size)
+    return bytes([major << 5 | info]) + number.to_bytes(size, "big")

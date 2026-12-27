@@ -11,6 +11,8 @@ from pathlib import Path
 import tempfile
 from unittest.mock import patch
 
+from forever_altstatus.saved.cbor import packed
+from forever_altstatus.saved.luatext import literal as lua
 import ownfiles
 import gamefolder
 import armory
@@ -61,19 +63,6 @@ WORN = {"Ada Lovelace": {1: 900004, 15: 900005, 16: 900006}, "Bram Stoker": {5: 
         "Cora Pearl": {}, "Dora Maar": {1: 900002, 11: 900010, 16: 900001}}
 
 
-def lua(value):
-    """A Python value as the game writes it."""
-    if isinstance(value, dict):
-        return "{\n" + "".join("[%s] = %s,\n" % (lua(k), lua(v)) for k, v in value.items()) + "}"
-    if isinstance(value, (list, tuple)):
-        return "{\n" + "".join(lua(v) + ",\n" for v in value) + "}"
-    if isinstance(value, bool):
-        return str(value).lower()
-    if isinstance(value, str):
-        return '"%s"' % value.replace("\\", "\\\\").replace('"', '\\"')
-    return "nil" if value is None else repr(value)
-
-
 def link(item, level=20):
     name, quality, _lines = ITEMS[item]
     return "|cnIQ%d:|Hitem:%d::::::::%d:1489:::::::::|h[%s]|h|r" % (quality, item, level, name)
@@ -84,16 +73,14 @@ def stack(item, count=1):
             "itemLink": link(item)}
 
 
-def cbor(value):
-    """Auctionator's packing, as far as its prices use it."""
-    def head(major, n):
-        size = next(k for k in (0, 1, 2, 4) if n < (24 if not k else 256 ** k))
-        return bytes([major << 5 | (n if not size else {1: 24, 2: 25, 4: 26}[size])]) + (n.to_bytes(size, "big") if size else b"")
-    if isinstance(value, dict):
-        return head(5, len(value)) + b"".join(cbor(k) + cbor(v) for k, v in value.items())
-    if isinstance(value, str):
-        return head(3, len(value)) + value.encode()
-    return head(0, value)
+def carried():
+    """What is in the backpack and in the one bag that everybody has."""
+    return [[stack(6948), stack(2589, 14), stack(900007, 20), {}, stack(900008)] + [{}] * 11,
+            [stack(2996, 6), {}, stack(900009), stack(900003)] + [{}] * 4]
+
+
+def banked():
+    return [stack(2589, 20), {}, stack(2996, 3)]
 
 
 def _auctions():
@@ -103,9 +90,26 @@ def _auctions():
                           "l": {str(day - n): price - n for n in range(0, 21, 2)},
                           "a": {str(day - n): 40 + n for n in range(0, 21, 2)}}
               for item, price in {2589: 45, 2996: 150, 2568: 900, 2320: 30, 900003: 14000, 900005: 40, 900007: 60}.items()}
-    blob = "".join("\\%03d" % byte for byte in cbor(prices))
+    blob = "".join("\\%03d" % byte for byte in packed(prices))
     return ('\nAUCTIONATOR_PRICE_DATABASE = {\n["__dbversion"] = 8,\n["PvE Alliance"] = {\n"%s",\n},\n}\n'
             "AUCTIONATOR_SAVEDVARS = {\n[\"TimeOfLastBrowseScan\"] = %d,\n}\n" % (blob, NOW))
+
+
+def status(n):
+    """What the companion addon has kept of a whole character since version 1.19.0. It says the same as the other files, so
+    nothing of the spells they know, which it does note."""
+    name, _cls, race, level, zone, sub, *_ = PEOPLE[n]
+
+    def packed(slots):
+        return ",".join("%d:%d%s" % (s["itemID"], s["itemCount"], ":1" if s["isBound"] else "") if s else "" for s in slots)
+    backpack, bag = carried()
+    return {"at": NOW, "race": RACE_IDS[race], "sex": 2, "side": 1, "guid": "Player-1-%08X" % (n + 1), "bind": sub or zone,
+            "xp": level * 100, "xpMax": level * 1700, "rest": level * 400, "resting": True, "money": level * 2511, "zone": zone,
+            "subzone": sub or None, "ilvl": 12.5, "ilvlAll": 13.0, "gear": {slot: link(item) for slot, item in WORN[name].items()},
+            "bags": {0: {"slots": packed(backpack)}, 1: {"item": 900005, "slots": packed(bag)}},
+            "bank": {1: {"slots": packed(banked())}}, "bankAt": NOW, "mailAt": NOW,
+            "mail": [{"from": "Bram Stoker", "subject": "For the road", "items": "900007:20", "left": 29.5, "at": NOW}],
+            "reps": {72: 7300, 47: 3112, 54: 3150}}
 
 
 def _companion():
@@ -113,7 +117,7 @@ def _companion():
     recipes = {2385: ("Brown Linen Vest", 2568, [(2996, 1), (2320, 1)], 2), 2387: ("Linen Cloak", 2570, [(2996, 1)], 0),
                2963: ("Bolt of Linen Cloth", 2996, [(2589, 2)], 3)}
     chars = {}
-    for name, cls, _race, level, _zone, _sub, map_id, x, y in PEOPLE:
+    for n, (name, cls, _race, level, _zone, _sub, map_id, x, y) in enumerate(PEOPLE):
         spot = {"map": map_id, "x": x, "y": y, "at": NOW}
         chars[name] = {
             "class": cls.upper(), "level": level, "seen": NOW, "played": level * 9000, "playedAt": NOW,
@@ -129,18 +133,30 @@ def _companion():
             "taxi": {"Stormwind, Elwynn": 2, "Darkshire, Duskwood": 12, "Sentinel Hill, Westfall": 4},
             "completed": [5, 7, 15, 21, 33, 40, 54, 62, 76, 109], "quests": {56: 0, 57: 0, 163: 1, 166: 0},
             "talents": [0, level - 9, 0] if cls == "Shaman" else [0, 0, level - 9],
-            "raidLockouts": {}, "legacyPoints": 2, "legacyLeft": 0, "legacyNodes": {}, "legacySpent": {}}
+            "raidLockouts": {}, "legacyPoints": 2, "legacyLeft": 0, "legacyNodes": {}, "legacySpent": {}, "status": status(n)}
     vendor = {2320: {"name": "Coarse Thread", "price": 10, "stack": 1, "seen": NOW, "vendor": "Tharynn",
                      "zone": "Elwynn Forest"}}
     trainers = {"Tailoring": {"Simple Kilt": {"seen": NOW, "item": 10047, "skill": 50, "cost": 200}}}
-    return {"v": 1, "categories": {10: {"name": "Chest", "order": 10}}, "chars": chars, "vendor": vendor,
-            "trainers": trainers}
+    return {"v": 1, "categories": {10: {"name": "Chest", "order": 10}}, "chars": chars, "vendor": vendor, "trainers": trainers,
+            "items": {item: "%d:%s" % (quality, name) for item, (name, quality, _lines) in ITEMS.items()},
+            "factions": {469: {"name": "Alliance"}, **{faction: {"name": name, "under": 469} for faction, name in (
+                (72, "Stormwind"), (47, "Ironforge"), (54, "Gnomeregan Exiles"))}}}
 
 
 def _altsforever():
-    """Everyone's gold together, once a day for forty days. The day before yesterday they had a gold less."""
-    chars = {name + " - PvE": {"name": name, "class": cls.upper(), "level": level, "faction": "Alliance", "realm": "PvE",
-                               "money": level * 2511, "seen": NOW - 100} for name, cls, _race, level, *_ in PEOPLE}
+    """Its record of the same people, and everyone's gold together, once a day for forty days. The day before yesterday they
+    had a gold less."""
+    def packed(slots, bag=0):
+        return {0: bag, **{n: s["itemID"] * 1000 + s["itemCount"] if s else 0 for n, s in enumerate(slots, 1)}}
+    backpack, bag = carried()
+    chars = {name + " - PvE": {
+        "name": name, "class": cls.upper(), "level": level, "faction": "Alliance", "realm": "PvE", "money": level * 2511,
+        "updated": NOW - 100, "seen": NOW - 100, "xp": level * 100, "xpMax": level * 1700, "rested": level * 400, "resting": True,
+        "zone": zone, "hearth": sub or zone, "played": level * 9000, "ilvl": 12.5, "bankAt": NOW - 100, "mailAt": NOW - 100,
+        "layout": {0: packed(backpack), 1: packed(bag, 900005), 6: packed(banked())}, "mail": {900007: 20},
+        "links": {n: {at: s["itemLink"] for at, s in enumerate(slots, 1) if s} for n, slots in ((0, backpack), (1, bag), (6, banked()))},
+        "gear": {slot: link(item) for slot, item in WORN[name].items()}, "reps": {72: 7300, 47: 3112, 54: 3150}}
+        for name, cls, _race, level, zone, sub, *_ in PEOPLE}
     today, now = (dt.date.fromtimestamp(NOW) - dt.date(1970, 1, 1)).days, sum(c["money"] for c in chars.values())
     return {"chars": chars, "goldGroup": "normal|Alliance",
             "goldDays": {today - n: now if n < 2 else now - 10000 for n in range(40)}}
@@ -149,14 +165,13 @@ def _altsforever():
 def _syndicator():
     out = {}
     for name, cls, race, level, *_ in PEOPLE:
-        bags = [[stack(6948), stack(2589, 14), stack(900007, 20), {}, stack(900008)] + [{}] * 11,
-                [stack(2996, 6), {}, stack(900009), stack(900003)] + [{}] * 4, [], [], []]
+        bags = [*carried(), [], [], []]
         worn = [{}] + [stack(WORN[name][i]) if i in WORN[name] else {} for i in range(1, 20)]
         out[name + "-PvE"] = {
             "details": {"class": CLASS_IDS[cls], "className": cls.upper(), "race": race, "faction": "Alliance",
                         "character": name, "realm": "PvE", "realmNormalized": "PvE", "sex": 2},
             "bags": bags, "money": level * 2511, "equipped": worn, "currencies": {}, "auctions": [], "void": [],
-            "bank": [], "bankTabs": [{"name": "Tab 1", "depositFlags": 0, "slots": [stack(2589, 20), {}, stack(2996, 3)]}],
+            "bank": [], "bankTabs": [{"name": "Tab 1", "depositFlags": 0, "slots": banked()}],
             "mail": [dict(stack(900007, 20), expirationTime=NOW + 90000)],
             "containerInfo": {"bags": [stack(900005), {}, {}, {}]}}
     return {"Characters": out}

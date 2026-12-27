@@ -734,8 +734,7 @@ class ProfessionsTab:
                     parts.append(("*", "dim"))
             parts.append(("\n", ""))
         if any(t["unknown"] for t in result["transfers"]):
-            parts.append(("* from Altoholic's copy, which doesn't record whether an item "
-                          "is soulbound\n", "dim"))
+            parts.append(("* may be soulbound: that wasn't recorded\n", "dim"))
 
     def _plan_purchases(self, parts, result, route, plan_prices):
         if result["vendor"]:

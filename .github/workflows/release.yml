@@ -5,7 +5,8 @@
 #
 # Push a tag such as v0.20.0 and the .exe, zipped with a Read Me PDF (from README-windows.md), licence
 # and the Forever Alt Status addon, is attached to a GitHub release of that name, with
-# ForeverAltStatus-Setup.exe: the same files as a per-user installer (.github/installer.iss).
+# ForeverAltStatus-Setup.exe: the same files as a per-user installer (.github/installer.iss),
+# and ForeverAltStatus-Addon.zip: the addon by itself, for the game or for an addon site.
 # "Run workflow" on the Actions tab builds it without a release, as a
 # downloadable artifact, to try it first.
 #
@@ -160,10 +161,14 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
           Move-Item .github\ForeverAltStatus-Setup.exe .
 
+      - name: Zip the companion addon by itself
+        # As addon sites want it: its folder at the top, with / in the names.
+        run: python -c "import shutil; shutil.make_archive('ForeverAltStatus-Addon', 'zip', 'release/addon')"
+
       - name: Hash final release files
         shell: pwsh
         run: |
-          $files = 'ForeverAltStatus-Setup.exe', 'ForeverAltStatus-portable.zip'
+          $files = 'ForeverAltStatus-Setup.exe', 'ForeverAltStatus-portable.zip', 'ForeverAltStatus-Addon.zip'
           $files | ForEach-Object {
             $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $_).Hash.ToLowerInvariant()
             "$hash  $_"
@@ -177,6 +182,7 @@ jobs:
           path: |
             ForeverAltStatus-portable.zip
             ForeverAltStatus-Setup.exe
+            ForeverAltStatus-Addon.zip
             SHA256SUMS
 
   mac-tests:
@@ -309,6 +315,7 @@ jobs:
           files: |
             ForeverAltStatus-portable.zip
             ForeverAltStatus-Setup.exe
+            ForeverAltStatus-Addon.zip
             SHA256SUMS
             ${{ needs.mac.result == 'success' && needs.mac-tests.result == 'success' && '*.dmg' || 'SHA256SUMS' }}
           body_path: notes.md

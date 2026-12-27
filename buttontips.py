@@ -26,6 +26,7 @@ TIPS = {
     "Make room": "What this character could sell, send or put in the bank, with the reasons. Nothing is changed.",
     "Fold the list": "Leave only the suggestion, and give the characters the room.",
     "Show the list": "Show what there is to do for every character.",
+    "Hide this tab": "Take it out of the row of tabs. View > Tabs brings it back, and links and the search still open it.",
     "×": "Clear what you typed (Escape).",
     "Hidden (#)": "What you hid from the to-do list. Choose a line to bring it back.",
     "Retry save": "Try again to save the changes that couldn't be written.",
@@ -133,6 +134,7 @@ TIPS = {
     "Use": "Add this place to your own note.",
     "Confirm": "Delete it. This can't be undone.",
     "Save and copy": "Save the ticked notes as a file and copy them, ready to send.",
+    "Stop updating it": "Leave the file as it is now. This program won't write it again.",
     "Open GitHub issue": "Open the page in your browser where you can send these notes in.",
     "Choose files": "Pick the files to look through.",
     "Choose folder": "Pick the folder to look in.",
@@ -199,6 +201,7 @@ PLACES = {
     ("Saved journeys", "Import"): "Bring in journeys and hazards from another player's file.",
     ("Settings", "Clear all"): "Delete every saved game map picture. They are made again when next needed.",
     ("Flight times", "Save"): "Use the times you chose in directions.",
+    ("Save as a web page", "Save"): "Choose where the file goes. It opens once it is written.",
 }
 
 
@@ -217,7 +220,7 @@ def around(widget):
     while widget is not None:
         names.append(type(widget).__name__)
         if isinstance(widget, (tk.Tk, tk.Toplevel)):
-            return names + [widget.title()]
+            return names + [widget.title().partition("  ·  ")[0]]          # without the program's name (child_window)
         widget = widget.master
     return names
 

@@ -91,10 +91,10 @@ TOPICS = {
              "The most pressing first. Click a line to go there. Only, at the top, keeps to the character you picked."),
             ("Find anything by name", "do", "search", "Items, quests, recipes, dungeons and characters. "
              "Press Enter with nothing typed for the pages you looked at last."),
-            ("Check what data is missing", "do", "setup", "Which addons were found, and who has data.")))},
+            ("See the list in the game", "do", "gamelist", "Type /fas there, and click a line to tick it off.")))},
     "Equipment": {"": Topic(
         "What a character is wearing, and where to find something better.", (
-            ("Choose a character", "show", "who.button", "At the top of the window. Every tab follows it."),
+            ("Choose a character", "show", "who.button", "At the top of the window. The tabs that are about one character follow it."),
             ("Find better gear", "show", "equipment.upgrade_button",
              "Press this to check quest rewards and dungeon loot."),
             ("Choose their role", "show", "equipment.role_pick", "Upgrades are scored for this role. A second one is under More."),

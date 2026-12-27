@@ -29,11 +29,11 @@ class Commands(unittest.TestCase):
             return [None if menu.type(i) == "separator" else menu.entrycget(i, "label")
                     for i in range(menu.index("end") + 1)]
 
-        self.assertEqual(labels(ui.who.picker), ["Ada (20)", None, "Show all", "Show none"])
+        self.assertEqual(labels(ui.who.picker), ["Ada (20)", None, "Show all", "Show none", None, "Remove a character"])
         data = ["Refresh from the saved files", "Refresh when the game saves new data", None,
                 "Choose WoW folder...", "Bring settings from another copy...",
-                "Flight times…", "Check Altoholic installation", "Install companion addon", None,
-                "Share my notes…", "Import notes…", None, "Work offline"]
+                "Flight times…", "Install companion addon", None,
+                "Save as a web page…", "Share my notes…", "Import notes…", None, "Work offline"]
         data += ["Fetch icons and tooltips from Wowhead", "Download icons, names and quest notes automatically",
                  "Show character pictures from the armory"]
         if not artworkui.ImageTk:
@@ -41,14 +41,15 @@ class Commands(unittest.TestCase):
         self.assertEqual(labels(ui.data_menu), data)
         self.assertEqual(labels(ui.view_menu), [
             "Larger text", "Smaller text", "Normal text size", None,
-            *("Text size %d" % n for n in theme.SIZES), None, "Character columns", None, "World map", "Settings..."])
+            *("Text size %d" % n for n in theme.SIZES), None, "Character columns", "Tabs", None, "World map", "Settings..."])
         view = ui.view_menu
         submenu = view.nametowidget(view.entrycget("Character columns", "menu"))
         self.assertEqual(labels(submenu), ["All columns", "Compact"])
         self.assertIn("columns:Compact", dict(ui.commands.matches("compact")))
         self.assertEqual(labels(ui.help_menu), [
             "Help for this page", "What's this?", "What's new", None, "Check for updates", "Open the download page",
-            "Open the error log", "Report a problem...", "Setup check", None, f"About {theme.APP_NAME} {theme.VERSION}"])
+            "Open the error log", "Report a problem...", "Setup check", "What it reads and changes", None,
+            f"About {theme.APP_NAME} {theme.VERSION}"])
         root.update()
         root.focus_force()
         root.event_generate("<Control-k>")

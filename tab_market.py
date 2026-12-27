@@ -772,8 +772,7 @@ class MarketTab(MarketChart):
                  "prices (before the %s cut)%s" % (
                      plural(len(held), "item"), altdata.price_text(total if held else None), economics.CUT_LABEL,
                      ("   ·   %d soulbound left out" % left_bound if left_bound else "")
-                     + ("   ·   +N? = copies whose binding isn't recorded (Altoholic's "
-                        "copy), not counted in the totals" if unverified else "")))
+                     + ("   ·   +N? = copies that may be soulbound, not counted in the totals" if unverified else "")))
         return len(self._sellable(allowed, "")[0]) if needle else len(held)
 
     def _holding_row(self, item_id, h):

@@ -1,5 +1,7 @@
 -- Forever Alt Status: the companion addon for the Forever Alt Status window.
--- Nothing to do in game. It notes, for each character you log in with:
+-- It shows your to-do list from there (/fas, see Todo.lua), and there is nothing to do for the rest. It notes, for each
+-- character you log in with:
+--   * everything the window shows of them: level, gold, gear, bags, bank, mail and more (see Status.lua)
 --   * active raid names and reset times when instance information arrives
 --   * outdoor quest starts, hand-ins and identifiable quest-object loot
 --   * position at logout, zone changes and once a minute
@@ -32,6 +34,8 @@
 --                  seconds in the air, side (1 Alliance, 2 Horde), flier = perk bought or nil when
 --                  unknown, build, land = { map, x, y } }, ... } },   -- no character is named
 --   walks = see Walks.lua,
+--   items, factions = names for everybody's Status.lua records,
+--   ticked, quiet, window = see Todo.lua,
 --   chars = { ["First Last"] = {
 --       class, level, seen, pos = { map, x, y, at, instance }, posOutside,
 --       played = seconds played in all, playedLevel = at this level,
@@ -45,13 +49,16 @@
 --       questsAt = last complete log scan, questsPartial = last incomplete attempt, if any,
 --       taxi = { [flight point name] = node ID, or true when the game gives none },
 --       taxiAt = when a flight master's map was last read (time()),
+--       status = see Status.lua,
 --       recipes = { [profession] = { at = skill when read, seen,
 --           list = { [recipeID] = { name, colour (0 orange .. 3 grey), category,
 --                                   item, made, reagents = { { itemID, qty }, ... } } } } },
 --   } },
 -- }
 --
--- /fas            what is recorded
+-- /fas            your to-do list
+-- /fas quiet      say nothing about it at login, or do so again
+-- /fas status     read this character now, and say what is recorded
 -- /fas flights on | off   whether flights are timed
 -- /fas walk start | pause | resume | stop | discard   record a walk
 -- /fas 2678       what a vendor charges for one item ID
@@ -86,12 +93,16 @@ local function DB()
     return db
 end
 
--- Forever names are "First Last"; UnitName gives the two parts separately.
-local function Me()
+-- Who is playing. Forever names are "First Last"; UnitName gives the two parts separately.
+local function Name()
     local first, last = UnitName("player")
     first, last = Str(first), Str(last)
-    if not first then return nil end
-    local key = last and (first .. " " .. last) or first
+    return first and last and first .. " " .. last or first
+end
+
+local function Me()
+    local key = Name()
+    if not key then return nil end
     local db = DB()
     local c = db.chars[key] or {}
     db.chars[key] = c
@@ -1311,9 +1322,9 @@ if hooksecurefunc then
     end
 end
 
--- For Walks.lua, which loads after this file.
+-- For Status.lua and Walks.lua, which load after this file.
 legacyIDs.Num, legacyIDs.Str, legacyIDs.Safe, legacyIDs.MapXY = Num, Str, Safe, MapXY
-legacyIDs.DB, legacyIDs.Print = DB, Print
+legacyIDs.DB, legacyIDs.Print, legacyIDs.Name, legacyIDs.Me, legacyIDs.Soon = DB, Print, Name, Me, Soon
 
 local handlers = {
     PLAYER_LEAVING_WORLD = function() Flights.Break("loading") end,
@@ -1396,9 +1407,12 @@ end
 SLASH_FOREVERALTSTATUS1 = "/fas"
 SLASH_FOREVERALTSTATUS2 = "/foreveraltstatus"
 SlashCmdList.FOREVERALTSTATUS = function(msg)
-    local command = (msg or ""):lower()
+    local command = (msg or ""):lower():match("^%s*(.-)%s*$")
+    if command == "" and legacyIDs.Todo then return legacyIDs.Todo.Toggle() end
+    if command == "quiet" and legacyIDs.Todo then return legacyIDs.Todo.Quiet() end
     local word, name = (msg or ""):match("^%s*[Ww][Aa][Ll][Kk]%s*(%S*)%s*(.-)%s*$")
     if word and legacyIDs.Walk then return legacyIDs.Walk.Command(word, name) end
+    if command == "status" and legacyIDs.Status then legacyIDs.Status.Report() end
     if command == "flights on" or command == "flights off" then
         local off = command == "flights off"
         Flights.Store().off = off or nil

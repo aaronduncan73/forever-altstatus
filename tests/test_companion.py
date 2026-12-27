@@ -66,10 +66,22 @@ class CompanionTest(unittest.TestCase):
         self.assertEqual(companion.install(self.sv, self.bundle)["state"], "same")
 
     def test_no_game_folder(self):
-        os.rmdir(self.addons)
+        os.removedirs(self.addons)
         self.assertEqual(companion.status(self.sv, self.bundle)["state"], "no-game")
         with self.assertRaises(ValueError):
             companion.install(self.sv, self.bundle)
+        self.assertFalse(os.path.exists(self.addons))
+
+    def test_a_game_that_never_had_an_addon(self):
+        os.removedirs(self.addons)
+        for sign in ("WowClassic.exe", "World of Warcraft Classic.app", ".flavor.info", "Interface"):
+            path = os.path.join(self.tmp.name, "_forever_", sign)
+            os.mkdir(path)
+            self.assertEqual(companion.status(self.sv, self.bundle)["state"], "missing", sign)
+            self.assertIsNone(companion.addons_dir(self.sv))
+            os.rmdir(path)
+        os.mkdir(path)
+        self.assertEqual(companion.install(self.sv, self.bundle)["state"], "same")
 
     @unittest.skipUnless(hasattr(os, "symlink"), "no symlinks")
     def test_linked_copy_left_alone(self):

@@ -13,8 +13,6 @@ from tests import realistic
 
 GONE = dict(state="missing", installed=None, bundled="1.18.0", target="there")
 OLD, SAME = dict(GONE, state="older", installed="1.15.0"), dict(GONE, state="same", installed="1.18.0")
-WHOLE = dict(state="installed", message="Altoholic is installed and has saved your characters.", hint="", target="there")
-PART = dict(WHOLE, state="partial", message="Altoholic isn't complete: DataStore_Crafts is missing.")
 
 
 def words(widget):
@@ -43,23 +41,22 @@ class EmptyPages(unittest.TestCase):
 
     def test_each_offers_what_is_missing(self):
         with realistic.window(self) as ui, patch.object(companion, "status", return_value=GONE), \
-                patch.object(companion, "altoholic", return_value=PART), patch.object(addonhelp, "installed", return_value=False):
-            for page, button in (("professions", "Get Altoholic"), ("recipes", "Install addon"), ("reputation", "Get Altoholic"),
-                                 ("skills", "Install addon"), ("bags", "Get Altoholic"), ("items", "Get Altoholic"),
-                                 ("market", "Get Auctionator")):
+                patch.object(addonhelp, "installed", return_value=False):
+            for page in ("professions", "recipes", "reputation", "skills", "gear", "bags", "items", "market"):
+                button = "Get Auctionator" if page == "market" else "Install addon"
                 said, buttons = self.note(ui, page)
                 self.assertTrue(said.startswith("No "), said)
                 self.assertEqual(list(buttons), [button, "Open Setup check"])
                 self.assertIn("isn't", said)
                 self.assertIn("After that, ", said)
-            self.assertEqual(set(emptypages.NEEDS), {"professions", "recipes", "reputation", "skills", "bags", "items", "market"})
+            self.assertEqual(set(emptypages.NEEDS), {"professions", "recipes", "reputation", "skills", "gear", "bags", "items", "market"})
             with patch("webbrowser.open") as browser:
                 buttons["Get Auctionator"].invoke()
             browser.assert_called_once_with(capabilities.BY_FOLDER["Auctionator"].page)
 
     def test_what_is_there_already_leaves_only_what_to_do_in_the_game(self):
         with realistic.window(self) as ui, patch.object(companion, "status", return_value=SAME), \
-                patch.object(companion, "altoholic", return_value=WHOLE), patch.object(addonhelp, "installed", return_value=True):
+                patch.object(addonhelp, "installed", return_value=True):
             for page in emptypages.NEEDS:
                 said, buttons = self.note(ui, page)
                 self.assertEqual(list(buttons), ["Open Setup check"])
@@ -106,12 +103,6 @@ class SetupCheck(unittest.TestCase):
             ("What next", "Partial", "Log in.", ""), ("Completed quests", "Missing", "Log in.", ""))]
         self.assertEqual(capabilities.to_do(rows), ({"ForeverAltStatus": ["Professions", "Legacy"], "AtlasLootClassic": ["Upgrades"]},
                                                     {"Open the bank.": ["Bank"], "Log in.": ["What next", "Completed quests"]}))
-
-    def test_one_download_has_both_parts_of_altoholic(self):
-        rows = [capabilities.Row(title, "Missing", "", "", addon, ()) for title, addon in (
-            ("Characters and gear", "Altoholic"), ("Train now", "DataStore_Spells"))]
-        self.assertEqual(capabilities.to_do(rows)[0], {"Altoholic": ["Characters and gear", "Train now"]})
-        self.assertEqual(capabilities.to_do(rows[1:])[0], {"DataStore_Spells": ["Train now"]})
 
     def test_a_long_list_of_names_is_folded(self):
         with realistic.window(self) as ui:

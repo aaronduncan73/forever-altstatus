@@ -55,17 +55,30 @@ class Internet:
         self.app.settings["network_off"] = sorted(off)
         self.changed()
 
+    def offers(self, body):
+        """How often a new version may be offered. -> the controls"""
+        settings, row = self.app.settings, ttk.Frame(body)
+        row.pack(anchor="w", pady=2)
+        ttk.Label(row, text="Offer new versions:").pack(side="left", padx=(0, 8))
+        now = "asked" if not settings.get("check_updates_on_start", True) else settings.get("update_offers") or "each"
+        choice = tk.StringVar(row, now)
+
+        def choose():
+            settings["check_updates_on_start"] = choice.get() != "asked"
+            settings["update_offers"] = choice.get() if choice.get() == "weekly" else None
+            self.app.saving.persist_settings()
+
+        controls = []
+        for value, words in (("each", "Each one"), ("weekly", "One a week at most"), ("asked", "Only when I ask")):
+            controls.append(ttk.Radiobutton(row, text=words, value=value, variable=choice, command=choose))
+            controls[-1].pack(side="left", padx=(0, 12))
+        return controls
+
     def section(self, body, tick, wowhead, armory):
         """The Internet part of Settings. `tick` adds one switch; the modules may be missing."""
         app = self.app
-        updates = tk.BooleanVar(value=bool(app.settings.get("check_updates_on_start", True)))
-
-        def toggle_updates():
-            app.settings["check_updates_on_start"] = bool(updates.get())
-            app.saving.persist_settings()
-
         tick("Work offline (nothing is downloaded)", self.offline, self.toggle)
-        self.waiting = [tick("Check for a new version when it starts", updates, toggle_updates)]
+        self.waiting = self.offers(body)
         self.waiting.append(tick("Download icons, names and quest notes automatically",
                                  app.internet.auto_var, app.downloads.toggle_auto))
         self.waiting.append(tick("Show character pictures from the armory", app.gear_tab.portrait_var,

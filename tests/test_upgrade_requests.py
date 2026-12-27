@@ -18,7 +18,7 @@ class Requests(TestCase):
         tab.picked_character.return_value = "Ada"
         tab.app.by_name = {"Ada": {"class": "Mage", "race": "Human", "level": 20, "copper": 0}}
         tab.app.who.visible.return_value = ["Ada"]
-        tab.app.equipment = {}
+        tab.worn.return_value = {1: {"item_id": 5}}
         tab.app.loaded = tab.app.auctions.table.return_value = {}
         tab.app.snapshot = Snapshot({})
         tab.app.dungeons_tab.book.the_journal.return_value = None

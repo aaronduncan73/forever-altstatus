@@ -7,7 +7,7 @@ from addonsource import installed
 import capabilities
 import companion
 
-OWN = "ForeverAltStatus"
+OWN = companion.NAME
 MISSING = "It isn't installed."
 
 
@@ -24,13 +24,7 @@ def fix(app, addon):
     if addon == OWN:
         return _own(app)
     name, page = capabilities.BY_FOLDER[addon].name, capabilities.BY_FOLDER[addon].page
-
-    def get():
-        webbrowser.open(page)
-    if addon == "Altoholic":
-        info = companion.altoholic(app.sv_dir)
-        return Fix(str(info["message"]), "Get Altoholic", get) if info["state"] in ("missing", "partial") else Fix()
-    return Fix() if installed(companion.addons_dir(app.sv_dir), addon) else Fix(MISSING, f"Get {name}", get)
+    return Fix() if installed(companion.addons_dir(app.sv_dir), addon) else Fix(MISSING, f"Get {name}", lambda: webbrowser.open(page))
 
 
 def _own(app):
@@ -40,5 +34,5 @@ def _own(app):
         return Fix(MISSING, "Install addon", install)
     if info["state"] == "older":
         return Fix(f"Yours is version {info['installed']}, and {info['bundled']} comes with this program.", "Update addon", install)
-    return Fix({"no-game": "The game's AddOns folder wasn't found next to your saved data.",
+    return Fix({"no-game": "The game isn't where your characters were saved, so it can't be added from here.",
                 "no-bundle": "This copy of the program doesn't have it to install."}.get(info["state"], ""))

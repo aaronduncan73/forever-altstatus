@@ -12,10 +12,10 @@ def add(book, dungeons, raids):
              "reasons. A dungeon below its recommended level is never Go now. Runs differ too much to "
              "count XP from kills. Compare everyone shown lists who fits instead. "
              "Pick one to see it on "
-             "the pages on the right. With the Dungeon Journal addon installed, its "
-             "bosses, loot, quests and maps are used (read from your AddOns folder each "
-             "time, nothing is copied); without it, AtlasLoot's drops and the quest data's "
-             "quests. Select a character from the roster. Overview previews three upgrades "
+             "the pages on the right. The drops come from AtlasLoot, the quests from the quest "
+             "data and the maps from Atlas: all of that comes with this program. With the Dungeon "
+             "Journal addon installed, its bosses, loot, quests and maps are used instead (read from "
+             "your AddOns folder each time, nothing is copied). Overview previews three upgrades "
              "and Upgrades lists all scored drops and rewards.")
     book.add(dungeons, "Upgrades",
              "Every drop and quest reward in the dungeon that would be an upgrade, for the "
@@ -35,9 +35,9 @@ def add(book, dungeons, raids):
              "for the selected character or group. Choose a quest to see the journal lead-in, "
              "Quest requirements, rewards and progress.")
     book.add(dungeons, "Map",
-             "The Dungeon Journal's map of each floor: the entrance in green, bosses "
+             "A map of each floor: the entrance in green, bosses "
              "numbered in red (rare spawns in grey), the ways between floors in yellow. "
-             "Default follows the journal's steps where available and estimates a path elsewhere. "
+             "Default follows the Dungeon Journal's steps where it has them, and estimates a path elsewhere. "
              "Choose New route to draw named stops. Right-click undoes a stop while editing. "
              "Select Default at any time to return to the suggested path. Import route and "
              "Export route exchange a single named route across all its floors.")
@@ -58,11 +58,10 @@ def add(book, dungeons, raids):
                  "Import offers to add a new set or replace one. Routes remain separate.")
 
     book.add(raids, "Raids",
-             "Forever's raids from the Dungeon Journal (Barrow Deeps, Hyjal Summit, "
+             "Forever's raids (Barrow Deeps, Hyjal Summit, "
              "Onyxia's Lair), shown with the same pages as the Dungeons tab. Readiness "
              "lists each character's level and, for Onyxia, whether the Drakefire Amulet "
              "was seen worn, in the bags or in the bank. A short guide with its source is "
-             "shown where one has been reviewed. Raid loot appears only where AtlasLoot "
-             "has Forever raid loot.")
+             "shown where one has been reviewed. The loot is what AtlasLoot lists for Forever.")
     book.add(raids, "Loot",
              "Choose a boss for its drops and upgrade scores. Strategy keeps the same selection.")

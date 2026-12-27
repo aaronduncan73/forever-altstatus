@@ -9,7 +9,8 @@ Where everything comes from, and how sure it is:
 
     AtlasLoot (installed addon)   dungeon loot tables, boss by boss, with each
                                   dungeon's level range, and drop chances.
-                                  Interface/AddOns/AtlasLootClassic_DungeonsAndRaids
+                                  Interface/AddOns/AtlasLootClassic_DungeonsAndRaids.
+                                  Without it, the reduced copy in data/atlasloot.
     QuestieDB (installed addon)   which quests reward which items, each quest's
                                   level, zone, race/class limits; each item's
                                   class (armour/weapon) and required level.
@@ -61,14 +62,16 @@ from forever_altstatus.quests import experience
 # --------------------------------------------------------------------------
 def atlasloot_dungeons(sv_dir):
     """-> list of {key, name, forever, levels (enter, min, max), bosses:
-    [{name, npc, items: [itemID]}]}. Includes raid records."""
+    [{name, npc, items: [itemID]}]}. Includes raid records. Without an AtlasLoot for Forever, the list that
+    comes with the program."""
     from addonsource import reference
-    path = reference(addon_file(sv_dir), "AtlasLootClassic")
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        text = fh.read()
-    rates = drop_rates(sv_dir)
-    from atlasloot import instances
-    return instances(text, rates)
+    import atlasloot
+    try:
+        with open(reference(addon_file(sv_dir), "AtlasLootClassic"), encoding="utf-8", errors="replace") as fh:
+            found = atlasloot.instances(fh.read(), drop_rates(sv_dir))
+    except OSError:
+        found = []
+    return found if any(place["forever"] for place in found) else atlasloot.bundled()
 
 
 def drop_rates(sv_dir):
@@ -155,9 +158,10 @@ CLASS_BIT = {"Warrior": 1, "Paladin": 2, "Hunter": 4, "Rogue": 8, "Priest": 16,
 RACE_BIT = {"Human": 1, "Orc": 2, "Dwarf": 4, "Night Elf": 8, "Undead": 16,
             "Tauren": 32, "Gnome": 64, "Troll": 128, "Skyborne": 1 << 32,
             "Skyborne (Horde)": 1 << 33}
-
-
-HORDE_RACES = {"Orc", "Undead", "Tauren", "Troll", "Skyborne (Horde)"}
+HORDE_RACES = {"Orc", "Undead", "Tauren", "Troll", "Skyborne (Horde)", "Horde"}
+# Alts Forever only saves whose side somebody is on: then any race of that side will do.
+RACE_BIT.update({side: sum(bit for race, bit in RACE_BIT.items() if (race in HORDE_RACES) == horde)
+                 for side, horde in (("Alliance", False), ("Horde", True))})
 HORDE_ONLY = {"Ragefire"}                 # in Orgrimmar
 ALLIANCE_ONLY = {"TheStockade"}           # in Stormwind
 

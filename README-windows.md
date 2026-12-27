@@ -8,30 +8,30 @@ or sell at a profit.
 
 1. Run **ForeverAltStatus-Setup.exe**. It installs just for you, so it doesn't ask for administrator rights. With the
    portable zip, unzip it anywhere you like and keep the files together.
-2. Open **Forever Alt Status** and follow its three steps: find the game, install the **Altoholic** addon, and log one
-   character in and out.
-3. Click **Install addon** when a line at the top offers the program's own companion addon. Then log each character in
-   and out once. While you're there, open each profession window, the bank, a mailbox, and a flight master's map on each
-   continent.
+2. Open **Forever Alt Status**. It finds the game by itself, or asks for your World of Warcraft folder. **Look around
+   first** shows the whole program with made-up characters.
+3. Click **Add the addon**. It puts the program's own addon into the game. If the game is open, type `/reload` there.
+4. Log each character in and out once. While you're there, open each profession window, the bank, a mailbox, and a flight
+   master's map on each continent.
 
-The program only reads what your addons save when a character logs out, so the game doesn't have to be running, and
-your characters are never touched.
+The program only reads what its addon saves when a character logs out, so the game doesn't have to be running, and
+your characters are never touched. **Help > What it reads and changes** says exactly what it does.
 
 Windows may say that it "protected your PC", because the program isn't signed. Click **More info**, then
 **Run anyway**. You only need to do this once.
 
 ## Addons
 
-Only Altoholic is required. **Help > Setup check** in the program says which ones are missing and what each is for.
+You only need the first one. **Help > Setup check** in the program says which others would help, and with what.
 
 | Addon | Needed? | What it adds |
 |---|---|---|
-| [**Altoholic**](https://www.curseforge.com/wow/addons/altoholic/files/all) | **Required** | Levels, XP, gold, time played, gear, professions, reputations, bags, bank, mail and the quest log. |
-| **Forever Alt Status** | Recommended | The companion addon, which comes with the program: completed quests, weapon skills, talents, recipes, what vendors charge, trainers and flight points. |
-| [**AtlasLoot Forever**](https://www.curseforge.com/wow/addons/atlasloot-forever) | For upgrades | What drops in dungeons and raids. |
-| [**Dungeon Journal**](https://www.curseforge.com/wow/addons/dungeonjournal) | For the Dungeons and Raids tabs | Bosses, loot, quests and maps, and the walking paths to entrances. |
+| **Forever Alt Status** | **Yes**, and it comes with the program | Everything about your characters. In the game, `/fas` shows your to-do list. |
 | [**Auctionator**](https://www.curseforge.com/wow/addons/auctionator) | For the Market tab | Auction house prices. |
 | [**Questie**](https://www.curseforge.com/wow/addons/questie) | Optional | How long your quests really took, and more about each quest. |
+| [**Dungeon Journal**](https://www.curseforge.com/wow/addons/dungeonjournal) | Optional | What each boss does, more detailed maps, and the walking paths to entrances. |
+| [**AtlasLoot Forever**](https://www.curseforge.com/wow/addons/atlasloot-forever) | Optional | A list of what drops in dungeons and raids that may be newer than the program's own. |
+| [**Altoholic**](https://www.curseforge.com/wow/addons/altoholic/files/all) | Optional | Characters that only Altoholic has seen show as well. |
 
 [A few more](https://github.com/aaronduncan73/forever-altstatus/blob/main/docs/addons.md) add small extras.
 
@@ -40,7 +40,7 @@ Only Altoholic is required. **Help > Setup check** in the program says which one
 - **It can't find your characters:** click **Choose folder…** in the first window, or later
   **Data > Choose WoW folder...**, and pick your World of Warcraft folder, the one with `_forever_` in it.
 - **A character is missing:** log it in and out once. **Data > Account** has your other WoW accounts.
-- **A page is empty:** it says which addon fills it, and what to do in the game.
+- **A page is empty:** it says what fills it, and what to do in the game.
 - **Anything else:** **Help > Report a problem...** opens a form with your version filled in, and a report to paste into it.
   You need a free GitHub account to send it.
 
@@ -50,8 +50,10 @@ Only Altoholic is required. **Help > Setup check** in the program says which one
   that you click.
 - **Ctrl+K** searches everything. **F5** reads the saved files again. **Ctrl+plus** and **Ctrl+minus** change the text
   size. **View > Settings...** has most settings in one window.
-- **Updates:** a line at the top says when a new version is out. **Update now** installs it and opens the program again.
-  With the portable copy, close the program and unzip the new one over the old folder. Your settings and notes stay.
+- **Updates:** a line at the top says when a new version is out, as often as you choose in **View > Settings**. **Update
+  now** installs it and opens the program again. With the portable copy, close the program and unzip the new one over the
+  old folder. Your settings and notes stay.
+- **Data > Save as a web page…** puts your characters in one file, for your phone or a friend.
 - **Internet:** item names, icons, stats and character pictures are downloaded when they are needed. **Data > Work
   offline** stops every download. The program works without them, but needs the item stats to find upgrades.
 - **Data > Bring settings from another copy...** copies your settings, notes and pictures from an older folder.
@@ -65,8 +67,8 @@ Every page is described at
 - **The program:** open **Settings > Apps > Installed apps** in Windows and uninstall **Forever Alt Status**. Your settings
   and notes stay in `%LOCALAPPDATA%\Programs\Forever Alt Status`, in case you install it again. Delete that folder too if
   you don't want them. The portable copy is only its own folder, with your settings and notes in it.
-- **Its addon:** delete the folder `_forever_\Interface\AddOns\ForeverAltStatus` in your World of Warcraft folder. What it
-  recorded is in `ForeverAltStatus.lua`, in your account's `SavedVariables` folder.
+- **Its addon:** delete `ForeverAltStatus` and `ForeverAltStatus_List` in `_forever_\Interface\AddOns`, in your World of
+  Warcraft folder. What it recorded is in `ForeverAltStatus.lua`, in your account's `SavedVariables` folder.
 
 ## Licence
 

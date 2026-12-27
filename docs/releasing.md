@@ -15,7 +15,10 @@ Changes gather on `main` under `## Unreleased` in `CHANGELOG.md`. A release is m
    the same build, which adds the downloads and the notes from the changelog. It takes 5 to 15 minutes, depending on
    how soon GitHub has Mac machines free.
 6. **Look at it.** The release should have `ForeverAltStatus-Setup.exe`, `ForeverAltStatus-portable.zip`,
-   `ForeverAltStatus-Mac.dmg` and `SHA256SUMS`. Installed programs offer the update at their next start.
+   `ForeverAltStatus-Mac.dmg`, `ForeverAltStatus-Addon.zip` and `SHA256SUMS`. Installed programs offer the update at their
+   next start, or within a week for whoever chose that.
+7. **If the companion addon has a new version,** and it has a page on an addon site, upload `ForeverAltStatus-Addon.zip`
+   there. Its folder is at the top of the zip, as those sites want it.
 
 Don't push to `main` between steps 3 and 5, or the release isn't what you tried.
 

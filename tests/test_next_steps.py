@@ -66,7 +66,7 @@ class InTheWindow(unittest.TestCase):
             ui.characters.coming_up.open("Ada")
             page = app.panel.drawer_text.get("1.0", "end")
             self.assertIn("Spells up to level 36 cost 7s in all", page)
-            self.assertIn("Level 28\n\t1 spell to train   7s", page)
+            self.assertRegex(page, r"Level 28\n(\t.+ recommended for 28 .*\n)*\t1 spell to train   7s")
             gear = app.gear_tab
             gear.show_character("Ada")
             links = [w.cget("text") for w in gear.weakest.winfo_children()]

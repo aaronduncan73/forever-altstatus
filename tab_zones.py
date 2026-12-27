@@ -21,6 +21,7 @@ from referencedata import NO_QUESTS
 import zonestory
 from zonemaps import ZoneMaps
 from forever_altstatus.quests import experience
+from forever_altstatus.quests.routes import HOME
 from forever_altstatus.wording import plural
 
 ABOVE = 3               # how many levels above the character a quest may be, until you choose
@@ -399,7 +400,12 @@ class ZonesTab(ZoneMaps, MapRules):
         self.zone_quests.clear(who)
         self.zone_rows.clear()
 
-    def _add_zone(self, name, xp, ups):
+    def home(self, who, row):
+        """The zone a new character is in, which comes first: the others are a long way for somebody without a mount."""
+        at = self.app.routes.where_is(who) if row["level"] < gearplan.SETTLED else None
+        return self.app.reference.zones.zone_name(at[0]) if at else None
+
+    def _add_zone(self, name, xp, ups, home=None):
         """One zone's row, from the quests in it and the upgrades they give."""
         z = xp.get(name) or {"zone": name, "xp": 0, "quests": [], "levels": 0}
         u = ups.get(name) or {"slots": {}, "quests": {}}
@@ -414,14 +420,14 @@ class ZonesTab(ZoneMaps, MapRules):
         hours = sum(known) / 60.0 if len(known) == len(mins) else 0
         rate = z["xp"] / hours if hours and z["xp"] else 0
         iid = self.zone_tab.add(
-            (name, levels, len(z["quests"]) or "-",
+            (name + " · where they are" * (name == home), levels, len(z["quests"]) or "-",
              format(z["xp"], ",") if z["xp"] else "-",
              "%.1f" % z["levels"] if z["xp"] else "-",
              "%.1f" % hours if hours else "",
              format(int(rate), ",") if rate else "",
              len(u["slots"]) or "", "%.1f" % gain if gain else ""),
             {"Zone": name.lower(), "Quest levels": lo, "Quests": len(z["quests"]),
-             "Quest XP": z["xp"], "Levels' worth": z["levels"],
+             "Quest XP": z["xp"] * (HOME if name == home else 1), "Levels' worth": z["levels"],
              "Hours": hours, "XP/hr": rate,
              "Upgrades": len(u["slots"]), "Upgrade gain": gain})
         self.zone_rows[iid] = (z, u)
@@ -452,32 +458,11 @@ class ZonesTab(ZoneMaps, MapRules):
         self.show_hearth(who, row)
         ups, up_note = self.zone_upgrades(who)
         names = self.zones_shown(who, row["level"], xp, ups or {})
-        total = sum(z["xp"] for z in xp.values())
+        home = self.home(who, row)
         for name in names:
-            self._add_zone(name, xp, ups or {})
+            self._add_zone(name, xp, ups or {}, home)
         self.settle_columns()
-        if row["level"] >= experience.MAX_LEVEL:
-            note = "%s is level %d: quests give no XP at the level cap. " % (
-                who, row["level"])
-        else:
-            note = ("%s, level %d (%.0f%% through it): quests up to level %d in %s, "
-                    "%s XP in all. " % (who, row["level"], row["xp_pct"] or 0,
-                                        row["level"] + above,
-                                        plural(sum(1 for z in xp.values() if z["xp"]), "zone"),
-                                        format(total, ",")))
-        if ups is None and who not in self.zone_state["tried"] and self.app.gear_tab.checks_itself():
-            # Item details can be had: check upgrades straight away, once per
-            # character, rather than wait for the button.
-            self.zone_state["tried"].add(who)
-            note += "Checking which quest rewards beat %s's gear%s..." % (
-                who, " (the first time it fetches item stats, a minute or two)" if self.app.internet.auto_var.get() else "")
-            self.app.callbacks.after(10, self.app.snapshot.guard(
-                lambda: self.start_auto_check(who)), name="zone-upgrades")
-        elif ups is None:
-            note += ("Choose More > Check upgrades to add the quest rewards that beat %s's gear "
-                     "(the first time it fetches item stats, a minute or two)." % who)
-        else:
-            note += up_note
+        note = self.quests_note(who, row, xp) + (up_note if ups is not None else self.no_upgrades_note(who))
         pace = self.zone_pace()
         if pace and pace["count"]:
             note += (" Hours and XP/hr come from %s your characters have done "
@@ -490,6 +475,30 @@ class ZonesTab(ZoneMaps, MapRules):
                 self.zone_tab.tree.selection_set(rows[0])
                 self.zone_tab.tree.focus(rows[0])
             self.show_zone_quests()
+
+    def quests_note(self, who, row, xp):
+        """What the table holds for them, and what isn't known about it."""
+        if row["level"] >= experience.MAX_LEVEL:
+            return "%s is level %d: quests give no XP at the level cap. " % (who, row["level"])
+        note = "%s, level %d (%.0f%% through it): quests up to level %d in %s, %s XP in all. " % (
+            who, row["level"], row["xp_pct"] or 0, row["level"] + self.zone_above(),
+            plural(sum(1 for z in xp.values() if z["xp"]), "zone"), format(sum(z["xp"] for z in xp.values()), ","))
+        if not self.app.reference.knows_done(who):
+            note += "Which quests they have finished isn't recorded, so some may be done already. "
+        return note
+
+    def no_upgrades_note(self, who):
+        """Why the Upgrades columns are empty. Where item details can be had they are checked straight away, once for each
+        character, rather than wait for the button."""
+        if not self.app.gear_tab.worn(who):
+            return "What they wear isn't recorded, so quest rewards can't be compared with it."
+        if who in self.zone_state["tried"] or not self.app.gear_tab.checks_itself():
+            return ("Choose More > Check upgrades to add the quest rewards that beat %s's gear "
+                    "(the first time it fetches item stats, a minute or two)." % who)
+        self.zone_state["tried"].add(who)
+        self.app.callbacks.after(10, self.app.snapshot.guard(lambda: self.start_auto_check(who)), name="zone-upgrades")
+        return "Checking which quest rewards beat %s's gear%s..." % (
+            who, " (the first time it fetches item stats, a minute or two)" if self.app.internet.auto_var.get() else "")
 
     def zones_shown(self, who, level, xp, ups):
         """Every zone, but for those whose quests are all far below the character. One with an upgrade stays, and so does

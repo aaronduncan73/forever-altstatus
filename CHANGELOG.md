@@ -1,5 +1,65 @@
 # What's new
 
+## Unreleased
+
+Getting started:
+
+- **No other addon is needed any more.** The program's own addon (version 1.19.0) notes everything that the window shows
+  of a character, with gold, gear, bags, bank, mail, reputations and spells. Altoholic used to be required. Keep it or
+  Alts Forever if you like them: for each character, whichever of them saw the character last counts.
+- The first window is three steps that tick themselves off, and **Add the addon** puts it in the game with one click.
+  Characters that Altoholic or Alts Forever has already saved are there straight away.
+- **Look around first** opens the whole program with five made-up characters, before you set anything up. Nothing that
+  you change there is kept.
+- **What it reads and changes** says in plain words what the program reads, which two folders it writes in the game,
+  what it asks the internet for and what it keeps. It is in the first window and under **Help**.
+- You decide how often new versions are offered: each one, one a week at most, or only when you ask. It is **Offer new
+  versions**, under **View > Settings**. If you use the program already, nothing changes. Whoever starts now is told
+  once a week at most.
+- The addon can also be downloaded by itself, for anybody who puts addons in the game by hand.
+
+Your to-do list in the game:
+
+- Type **`/fas`** in the game to see what the character you are on can do next, and what waits for the others. Click a
+  line to tick it off. A reminder that you tick off there is done here as well.
+- **Show in the game**, under your characters, puts the list there. With the program open it stays up to date while you
+  play, and `/reload` fetches the newest one.
+- One line in the chat says at login how much there is to do. `/fas quiet` turns that off. What the addon has recorded
+  is under `/fas status` now.
+
+The first page:
+
+- The to-do list has a character's next quest stops, with where they are and how far away. Right-click one for **Done, on
+  to the next stop** or **Skip this stop for a week**. With more than three characters, choose **Only** that character
+  above the list to see them. The **What next?** button opens the whole route.
+- With one character, the page leaves out what only makes sense for several.
+- Hide the tabs that you never use: right-click one, or untick it under **View > Tabs**. A link or the search still
+  opens it.
+- **Characters > Remove a character** takes out somebody whom you have deleted or don't play. They come back when you
+  play them again, or with **Bring back** in the same menu.
+- When the next rank of a profession comes from a book, the to-do list says to buy it. That line gave no place to go to.
+
+Dungeons and raids:
+
+- **Both tabs work without another addon.** Levels, bosses, drops, quests and strategies come with the program, and so
+  do maps with the bosses on them. What AtlasLoot or the Dungeon Journal has is still used where they are installed.
+- Characters who are too low for any dungeon see which ones open first, and at what level. The tab was empty for them.
+
+Your characters on your phone:
+
+- **Data > Save as a web page…** puts your characters in one file, with their pictures, gear, professions and what there
+  is to do. It opens on a phone or any other computer, without the internet, and nobody sees it unless you give it to
+  them. If you like, the program writes it again whenever the game has saved something new.
+
+Clearer words:
+
+- A page that doesn't know something says so. When a character's gear hasn't been recorded, or the items' stats couldn't
+  be downloaded, Equipment and Dungeons claimed that nothing better was to be found. **What next?** and Zones say when a
+  character's finished quests are missing, instead of sending them to those quests again.
+- **Zones** puts the zone that a new character is in first. The others are a long way off without a mount.
+- The factions on **Reputation** can be reached with Tab and the arrow keys, and Enter opens one.
+- The buttons in small windows, such as **Flight times**, say what they do when the pointer rests on them.
+
 ## 1.88.0
 
 Dungeons and raids:

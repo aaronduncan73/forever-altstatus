@@ -59,8 +59,8 @@ class DungeonAdvice:
 
     def prizes(self, e, who, rewards):
         """Upgrades in there, from the search the Equipment tab makes. None when that can't say."""
-        _key, rows = self.checked(who)
-        if rows is None or e["al"] is None:
+        key, rows = self.checked(who)
+        if rows is None or e["al"] is None or key in self.app.gear_tab.planner.blind and not rows:
             return None
         found = []
         for r in rows:
@@ -124,6 +124,8 @@ class DungeonAdvice:
             waiting = self.app.gear_tab.upgrades.owner
             if waiting and waiting.who == who:
                 parts.append(("Checking gear… the answer may change.\n", "dim"))
+            elif not self.app.gear_tab.worn(who):
+                parts.append(("This leaves out its loot, as what they wear isn't recorded yet.\n", "dim"))
             else:
                 parts += [("This leaves out its loot. ", "dim"),
                           ("Check upgrades\n", "link", ("call", partial(self.app.gear_tab.find_upgrades, who)))]
@@ -132,10 +134,12 @@ class DungeonAdvice:
     def overview(self, e, who):
         """What the Overview page says about going."""
         verdict = self.of(e, who)
-        if verdict is None or verdict.kind == CLOSED:
+        if verdict is None:
             return []
-        parts = [("\nDungeon or questing\n", "sub"), (verdict.text, "gain" if verdict.kind == GO else "head"),
-                 ("  for %s\n" % who, "dim"), *self.explain(verdict, who)]
+        parts = [("\nDungeon or questing\n", "sub"), (verdict.text, "gain" if verdict.kind == GO else "head"), ("  for %s\n" % who, "dim")]
+        if verdict.kind == CLOSED:
+            return parts
+        parts += self.explain(verdict, who)
         zone = self.best_zone(who)
         if zone:
             parts += [("Questing instead: ", "dim"), self.app.links.place(zone["zone"], zone["zone"], "", who),

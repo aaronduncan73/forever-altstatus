@@ -11,6 +11,7 @@ import gamefolder
 import charread
 import flightlog
 import gearplan
+import identity
 from forever_altstatus.market import prices
 from forever_altstatus.saved.reader import ChangedInput, Unusable
 
@@ -97,7 +98,7 @@ def display(row):
 
 
 PERSONAL = ("equipment", "prof_rows", "recipes", "skills", "talents", "bags", "quest_logs", "quest_progress",
-            "quest_goals", "quest_partial", "lockouts", "levels", "positions", "taxi", "journeys", "mail", "mail_gone",
+            "quest_goals", "quest_partial", "ticked", "lockouts", "levels", "positions", "taxi", "journeys", "mail", "mail_gone",
             "completed", "completion_sources")
 
 
@@ -211,6 +212,21 @@ def price(data):
     horde = {row.get("display") or charread.label(row["name"], shared) for row in rows
              if row.get("race") in gearplan.HORDE_RACES}
     prices.valued(data["items"], lambda who: prices.own(data["markets"], "H" if who in horde else "A"))
+
+
+def without(data, removed):
+    """Leave out whom somebody took off the list: {their saved key: {"name", "at": when they were last seen then}}. Whoever
+    plays again is back, and the last one always stays."""
+    shared = charread.shared_first_names(row["name"] for row in data["characters"])
+    names = {row.get("display") or charread.label(row["name"], shared): row for row in data["characters"]}
+    gone = {who for who, row in names.items() if row["logout"] <= removed.get(identity.key(names, who), {}).get("at", -1)}
+    if not gone or len(gone) == len(names):
+        return data
+    kept = {key: {who: value for who, value in data[key].items() if who not in gone} for key in PERSONAL if key in data}
+    factions, standings, groups = data["reputation"]
+    return dict(data, **kept, characters=[row for who, row in names.items() if who not in gone],
+                items=[item for item in data["items"] if item["character"] not in gone],
+                reputation=(factions, {who: reps for who, reps in standings.items() if who not in gone}, groups))
 
 
 def load_settled(folders, tries=8, wait=0.5):

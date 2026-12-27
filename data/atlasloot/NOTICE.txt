@@ -1,0 +1,15 @@
+What dungeons and raids drop
+loot.json lists each dungeon's and raid's levels, bosses and the item numbers they drop. It was
+reduced by tools/make_atlasloot.py from AtlasLoot Forever v1.7.4 (its module
+AtlasLootClassic_DungeonsAndRaids "Forever 1.60.1") on 27 December 2026. Left out: quest rewards,
+drop rates, prices, notes and everything about how AtlasLoot looks. Changed: the wings of the
+Scarlet Monastery and Dire Maul and the Sunken Temple go by the names this program uses,
+Stratholme is listed as its two sides, and drops whose boss AtlasLoot doesn't know are under
+"Boss not known yet".
+
+https://www.curseforge.com/wow/addons/atlasloot-forever
+By sliccer, from AtlasLoot Classic (https://github.com/Hoizame/AtlasLootClassic) and the
+AtlasLoot team's work before it. GPL-2.0 (see LICENSE).
+
+It is used only when AtlasLoot isn't installed. Game names belong to Blizzard Entertainment.
+The application code has its own licence.

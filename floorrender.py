@@ -145,9 +145,8 @@ class FloorRender:
             anchor="nw",
             fill=theme.DIM,
             font=theme.font(1),
-            text="Maps come from the Dungeon Journal addon."
-            if not self.journal
-            else "The Dungeon Journal has no map of this dungeon.",
+            text="There is no map of this dungeon here."
+            + ("" if self.journal and self.journal.installed else " The Dungeon Journal addon may have one."),
         )
 
     def route_controls(self):
@@ -216,7 +215,7 @@ class FloorRender:
         self.tab.routes.dj_reset.state(["disabled"])
         self.tab.routes.dj_legend.configure(text="")
         canvas_text = (
-            "The Dungeon Journal has no interior map of this %s. If you have a "
+            "There is no interior map of this %s here. If you have a "
             "picture of one (a map from a guide or wiki, saved to your computer), "
             "choose Use a picture… to show it here and draw your own routes on it."
             % ("raid" if self.entry.get("raid") else "dungeon")

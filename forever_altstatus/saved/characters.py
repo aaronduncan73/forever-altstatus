@@ -149,7 +149,65 @@ def records(info, missed):
     return [number for number, _ in kept], [row for _, row in kept]
 
 
+def observation(c, *, level, cls, race, resting, guid, now):
+    """One character's row, from a record with DataStore's names for its parts."""
+    xp = c.get("XP") or 0
+    max_xp = c.get("maxXP") or 0
+    rest = c.get("restXP") or 0
+    logout = c.get("lastLogoutTimestamp") or c.get("lastUpdate") or 0
+    online = logout >= ONLINE_TIMESTAMP
+    if online:
+        logout = now                 # sorts as the most recent
+    offline = max(0.0, now - logout) if logout else 0.0
+    cap = max_xp * REST_CAP
+    rate = 0.0
+    full_in = None                   # seconds until capped; None = not applicable
+
+    if level >= MAX_LEVEL or max_xp == 0:
+        est = rest
+    else:
+        rate = max_xp * REST_PER_8H / EIGHT_HOURS     # xp per second, rested
+        if not resting:
+            rate /= 4.0
+        # Clamp to the cap even if the stored figure is above it: DataStore
+        # has been seen recording more than the cap (770 at level 1) while
+        # the game itself reported exactly 150% (600). Below the cap this
+        # is never less than the stored value.
+        est = min(rest + rate * offline, cap)
+        full_in = max(0, int((cap - est) / rate))
+
+    return {
+        "name": c.get("name", "?"),
+        "guid": guid,
+        "level": level,
+        "class": cls,
+        "race": race,
+        "xp": xp,
+        "max_xp": max_xp,
+        "xp_pct": pct(xp, max_xp),
+        "rest_xp": rest,
+        "rest_pct": pct(rest, max_xp),              # % of the level; cap is 150
+        "rest_xp_est": int(est),
+        "rest_pct_est": pct(est, max_xp),
+        "rest_over_cap": bool(max_xp) and rest > cap,
+        "rest_full_seconds": full_in,
+        "rested_logout": resting,
+        "copper": c.get("money") or 0,
+        "zone": c.get("subZone") or c.get("zone") or "",     # the GUI's Parked
+        "parent_zone": c.get("zone") or "",
+        "subzone": c.get("subZone") or "",
+        "zone_at": c.get("lastUpdate") or 0 if online else int(logout),
+        "parked": parked(c.get("subZone"), c.get("zone")),
+        "bind": c.get("bindLocation") or "",
+        "played": c.get("played") or 0,
+        "online": online,
+        "logout": int(logout),
+        "offline_seconds": int(offline),
+    }
+
+
 def observations(table, records, label, with_spells):
+    """A row for everybody in DataStore's files."""
     keys, rows = records
     ids = guids(table)
     books = spellbooks(table) if with_spells else None
@@ -158,62 +216,10 @@ def observations(table, records, label, with_spells):
     out = []
     for number, c in zip(keys, rows):
         base = c.get("BaseInfo") or 0
-        level = bits(base, 0, 7)
-        xp = c.get("XP") or 0
-        max_xp = c.get("maxXP") or 0
-        rest = c.get("restXP") or 0
-        logout = c.get("lastLogoutTimestamp") or c.get("lastUpdate") or 0
-        online = logout >= ONLINE_TIMESTAMP
-        if online:
-            logout = now                 # sorts as the most recent
-        resting = bool(bits(base, 21, 1))
-        offline = max(0.0, now - logout) if logout else 0.0
-        cap = max_xp * REST_CAP
-        rate = 0.0
-        full_in = None                   # seconds until capped; None = not applicable
-
-        if level >= MAX_LEVEL or max_xp == 0:
-            est = rest
-        else:
-            rate = max_xp * REST_PER_8H / EIGHT_HOURS     # xp per second, rested
-            if not resting:
-                rate /= 4.0
-            # Clamp to the cap even if the stored figure is above it: DataStore
-            # has been seen recording more than the cap (770 at level 1) while
-            # the game itself reported exactly 150% (600). Below the cap this
-            # is never less than the stored value.
-            est = min(rest + rate * offline, cap)
-            full_in = max(0, int((cap - est) / rate))
-
-        out.append({
-            "name": c.get("name", "?"),
-            "guid": ids.get(number),
-            "level": level,
-            "class": CLASSES.get(bits(base, 7, 4), "class %d" % bits(base, 7, 4)),
-            "race": RACES.get(bits(base, 11, 7), "race %d" % bits(base, 11, 7)),
-            "xp": xp,
-            "max_xp": max_xp,
-            "xp_pct": pct(xp, max_xp),
-            "rest_xp": rest,
-            "rest_pct": pct(rest, max_xp),              # % of the level; cap is 150
-            "rest_xp_est": int(est),
-            "rest_pct_est": pct(est, max_xp),
-            "rest_over_cap": bool(max_xp) and rest > cap,
-            "rest_full_seconds": full_in,
-            "rested_logout": resting,
-            "copper": c.get("money") or 0,
-            "zone": c.get("subZone") or c.get("zone") or "",     # the GUI's Parked
-            "parent_zone": c.get("zone") or "",
-            "subzone": c.get("subZone") or "",
-            "zone_at": c.get("lastUpdate") or 0 if online else int(logout),
-            "parked": parked(c.get("subZone"), c.get("zone")),
-            "bind": c.get("bindLocation") or "",
-            "played": max(c.get("played") or 0,
-                          played.get(label(c.get("name", "")), 0)),
-            "online": online,
-            "logout": int(logout),
-            "offline_seconds": int(offline),
-        })
+        out.append(observation(
+            dict(c, played=max(c.get("played") or 0, played.get(label(c.get("name", "")), 0))), level=bits(base, 0, 7), cls=CLASSES.get(bits(base, 7, 4), "class %d" % bits(base, 7, 4)),
+            race=RACES.get(bits(base, 11, 7), "race %d" % bits(base, 11, 7)), resting=bool(bits(base, 21, 1)),
+            guid=ids.get(number), now=now))
         if books is not None:
             out[-1]["known_spells"] = books.get(number)
     return out

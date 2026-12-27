@@ -1,5 +1,6 @@
 """Setup diagnostics, help and update commands."""
 import background
+import companion
 import errlog
 import folders
 import json
@@ -10,13 +11,18 @@ import questnotes
 import re
 import sys
 import theme
+import time
 import tkinter as tk
-from tkinter import ttk
 import ownfiles
+import plainfacts
 from setupcheck import SetupCheck
 from whatsnew import WhatsNew
+import widgets
 
 AGAIN = 10 * 60 * 1000          # ms until the next look for the files of a release that has only just come out
+OFFERS, WEEKLY = "update_offers", "weekly"      # setting: for who doesn't want every version. Without it each one is offered
+TOLD = "update_told"            # setting: [this version, when it was new here or the last offer was made]
+WEEK = 7 * 24 * 3600            # seconds
 
 
 class HelpMenu:
@@ -40,14 +46,14 @@ class HelpMenu:
         self.REPO_PAGE = "https://github.com/%s" % theme.REPO
 
         # A copy that can put a newer one in its place: the installed one on Windows, the app on a Mac.
-        self.INSTALLED = macupdate.possible() if folders.MAC_APP else folders.installed()
+        self.INSTALLED = not folders.EXAMPLE and (macupdate.possible() if folders.MAC_APP else folders.installed())
         self.update = {"latest": None, "setup": None, "page": None}
 
         self.notes_check = {"active": False}
 
     def _build_checks(self):
         self.app.callbacks.after(8000, self.startup_update_check, name="updates")
-        if folders.MAC_APP:
+        if folders.MAC_APP and not folders.EXAMPLE:
             self.app.callbacks.after(1000, self.settle_update, name="settle")
 
         self.app.commands.menu(self.help_menu, "help", label="Help for this page", accelerator="F1", keys=("<F1>",),
@@ -69,12 +75,14 @@ class HelpMenu:
     def _build_publish(self):
         self.setup = SetupCheck(self.app)
         self.app.commands.menu(self.help_menu, "setup", label="Setup check", command=self.setup.open)
+        self.app.commands.menu(self.help_menu, "facts", label=plainfacts.TITLE, aliases=("safe", "privacy", "virus", "personal", "files"),
+                               command=self.open_facts)
         self.help_menu.add_separator()
         self.app.commands.menu(self.help_menu, "about", label="About %s %s" % (theme.APP_NAME, theme.VERSION),
                               command=self.open_about)
 
         # Interfaces used by the other pages.
-        self.app.open_setup_check = self.setup.open
+        self.app.open_setup_check, self.app.welcome = self.setup.open, self.setup.welcome
 
     def version_tuple(self, text):
         return tuple(int(x) for x in re.findall(r"\d+", text)[:3])
@@ -159,8 +167,11 @@ class HelpMenu:
         self.app.commands.actions["download"].label = self.help_menu.entrycget(self.download_index, "label")
         # A version skipped from the bar stays quiet at startup;
         # asking from the Help menu always shows it.
-        if not quiet or self.app.settings.get("skip_version") != latest:
+        if not quiet:
             self.show_update_bar()
+        elif self.app.settings.get("skip_version") != latest and not self.told_lately():
+            self.show_update_bar()
+            self.told()
 
     def settle_update(self):
         """On a Mac: the app that this one replaced can go now. Or else this is that app, and it was put back."""
@@ -267,10 +278,24 @@ class HelpMenu:
         self.open_download_page()
 
     def startup_update_check(self):
-        """Every start, when "Check for updates when it starts" is on."""
-        if not self.app.settings.get("check_updates_on_start", True):
-            return
-        self.check_updates(quiet=True)
+        """Every start, unless they want to hear of new versions only when they ask."""
+        if self.app.settings.get("check_updates_on_start", True):
+            self.check_updates(quiet=True)
+
+    def told(self):
+        if self.app.settings.get(OFFERS) == WEEKLY:
+            self.app.settings[TOLD] = [theme.VERSION, int(time.time())]
+            self.app.saving.persist_settings()
+
+    def told_lately(self):
+        """With one offer a week at most: whether the last one was less than a week ago, or this version is new here."""
+        if self.app.settings.get(OFFERS) != WEEKLY:
+            return False
+        last = self.app.settings.get(TOLD)
+        if not last or last[0] != theme.VERSION:
+            self.told()
+            return True
+        return 0 <= time.time() - last[1] < WEEK
 
     def open_error_log(self):
         if not os.path.exists(errlog.LOG_FILE):
@@ -289,23 +314,10 @@ class HelpMenu:
     def text_window(self, title, width=92, height=30):
         """A child window holding a read-only text area. -> (window, text)."""
         win = self.app.layout.child_window(title)
-        height = min(height, max(12, (self.app.root.winfo_screenheight() - 160) // theme.row_height()))
-        box = ttk.Frame(win)
-        box.pack(fill="both", expand=True, padx=10, pady=10)
-        text = tk.Text(box, width=width, height=height, wrap="word", bg=theme.PANEL,
-                       fg=theme.TEXT, relief="flat", padx=14, pady=10,
-                       font=theme.font(), cursor="arrow", highlightthickness=0)
-        bar = ttk.Scrollbar(box, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=bar.set)
-        bar.pack(side="right", fill="y")
-        text.pack(side="left", fill="both", expand=True)
-        text.tag_configure("h", font=theme.font(2, True), foreground=theme.GOLD,
-                           spacing1=10, spacing3=4)
-        text.tag_configure("ok", foreground=theme.GOOD)
-        text.tag_configure("bad", foreground=theme.BAD)
-        text.tag_configure("dim", foreground=theme.DIM)
-        text.tag_configure("b", font=theme.font(0, True))
-        return win, text
+        return win, widgets.text_area(win, width, height)
+
+    def open_facts(self):
+        return plainfacts.show(self.app.root, [path for _account, path in self.app.folders], companion.addons_dir(self.app.sv_dir))
 
     def open_about(self):
         win, text = self.text_window("About", width=72, height=14)

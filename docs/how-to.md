@@ -51,7 +51,7 @@ Tests: `test_app_services.py`, `test_help.py`, `test_screens.py`.
 ## Something new from a saved file
 
 1. Look at a real file, then add the same shape with invented values to `tests/realistic.py`.
-2. Read the table through the reader you are given (`_load` in `altdata.py`), which parses each file once and
+2. Read the table through the reader you are given (`load` in `addontables.py`), which parses each file once and
    reports a damaged one. Never open the file yourself.
 3. Check every value before you use it. The file may be old, half written or from another version of the addon.
 4. Return plain dictionaries keyed by the character's label. Add the part to `_load_all`, and to `accounts.merge` if two

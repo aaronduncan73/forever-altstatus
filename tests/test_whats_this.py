@@ -166,10 +166,10 @@ class Search(unittest.TestCase):
             ui.dungeons.index.dungeon_only.set(False)
             shows = [(tab, page, *task[1:]) for tab, page, task in helptopics.tasks() if task[1] == "show"]
             self.assertGreater(len(shows), 40)
-            for _tab in shown(ui):              # drawn once, so that no map is waited for below
+            for _tab in shown(ui):              # drawn once. No way through a map is looked for below, as nothing waits there
                 pass
             for tab, page, kind, target, note in shows:
-                with patch.object(ui.help, "point") as point, patch.object(
+                with patch.object(ui.help, "point") as point, patch.object(ui.zones, "map_task"), patch.object(
                         ui.app.callbacks, "after", lambda _ms, action, *args, name=None: action(*args)):
                     ui.help.do_there(tab, page, kind, target, note)
                     ui.app.root.update_idletasks()

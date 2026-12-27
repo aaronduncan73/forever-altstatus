@@ -24,6 +24,7 @@ from upgradenote import ALL_SLOTS, AUCTIONS, ONE_SLOT, PER_SLOT, SO_FAR, Doubt, 
 import wowhead
 
 
+NO_GEAR = "What %s wears isn't recorded yet, so better gear can't be looked for."
 ROOMY = 620                 # the width, in 96 dpi pixels, from which the list also shows Replaces
 _database_update = threading.Lock()
 
@@ -327,8 +328,14 @@ class GearResults:
         return bool(self.app.internet.auto_var.get() or os.path.exists(itemstats.item_db_path(ownfiles.HERE))
             or bool(wowhead.load_cache()))
 
+    def worn(self, who):
+        """{slot: item}, or nothing while their gear isn't recorded."""
+        return (self.app.equipment.get(who) or {}).get("slots") or {}
+
     def not_checked(self, who, level):
         """What to say in place of upgrades. Starts the check where it needs no press."""
+        if not self.worn(who):
+            return NO_GEAR % who
         key = who, self.role_var.get(), self.levels_ahead()
         running = self.upgrades.owner
         if running and running.who == who:
@@ -507,7 +514,11 @@ class UpgradeSearch(GearSearch):
         self.prefs = deepcopy(self.tab.preferences(self.who))
         self.owner = self.tab.app.who.char_key(self.who)
         self.ahead = self.tab.levels_ahead()
-        gear = self.tab.app.equipment.get(self.who, {}).get("slots", {})
+        gear = self.tab.worn(self.who)
+        if not gear:
+            if self.tab.picked_character() == self.who:
+                self.tab.upgrade_note.say(NO_GEAR % self.who)
+            return
         self.worn = {sid: item["item_id"] for sid, item in gear.items()}
         self.worn_links = {sid: item.get("link") for sid, item in gear.items()}
 
@@ -760,7 +771,7 @@ class UpgradeSearch(GearSearch):
         if self.source.db is None:
             yield Doubt("drops only, the quest data couldn't be read", "Quest rewards, because the quest data couldn't be read.")
         elif "AtlasLoot" in self.source.missing:
-            yield Doubt("no dungeon drops without AtlasLoot", "Dungeon drops, because the AtlasLoot addon wasn't found.")
+            yield Doubt("no dungeon drops", "Dungeon drops, because the list that comes with this program couldn't be read.")
         if missing and self.download:
             yield Doubt("", "%s whose stats nobody has." % plural(missing, "item"))
         elif missing:
@@ -772,10 +783,12 @@ class UpgradeSearch(GearSearch):
     def keep(self, result):
         rows, places, missing, second = result
         planner, doubts = self.tab.planner, list(self.left_out(missing))
+        blind = not self.itemdb and missing * 2 > self.asked
         for role, found in ((self.role2, second), (self.role, (rows, places))):
             if found:
-                planner.results[self.who, role, self.ahead] = *found, self.stamp
-                planner.doubts[self.who, role, self.ahead] = doubts
+                key = self.who, role, self.ahead
+                planner.results[key], planner.doubts[key] = (*found, self.stamp), doubts
+                (planner.blind.add if blind else planner.blind.discard)(key)
         planner.sale[self.who, self.role, self.ahead] = self.sale
         planner.worn[self.who, self.role, self.ahead] = self.worn_points
 

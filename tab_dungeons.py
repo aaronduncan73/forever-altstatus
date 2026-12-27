@@ -60,7 +60,7 @@ class DungeonTab:
         # (levels, entrance, who can go), Strategy, Loot, Quests and Map.
         # The bosses, loot,
         # quests and maps come from the Dungeon Journal addon when it is
-        # installed, read from it each time; without it, from AtlasLoot and Questie.
+        # installed, read from it each time; without it, from AtlasLoot, the quest data and Atlas.
         self.dungeon_frame = ttk.Frame(self.notebook)
         self.notebook.add(self.dungeon_frame, text="Dungeons")
         self.raid_frame = ttk.Frame(self.notebook)

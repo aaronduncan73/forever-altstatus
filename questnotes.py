@@ -378,16 +378,17 @@ def refresh(folder, enabled, fetch=fetch_main):
 
 def aliases(folders, characters):
     """Use local identity dictionaries for redaction only, across account switches."""
-    import altdata
+    import addontables
     result = set(characters)
     for account, folder in folders:
         result.update((account, Path(folder).parent.name))
-        store = altdata._load(folder, "DataStore.lua")
+        store = addontables.load(folder, "DataStore.lua")
         ids = (store.get("DataStore_CharacterIDs") or {}).get("Set") or {}
         for key in ids:
             if isinstance(key, str):
                 result.update(key.split(".", 2)[1:])
-        result.update((altdata.load_companion(folder).get("chars") or {}).keys())
+        result.update((addontables.load_companion(folder).get("chars") or {}).keys())
+        result.update(str(key).split("-")[0].strip() for key in addontables.load_altsforever(folder).get("chars") or {})
         # Some Forever DataStore keys omit the realm. Include local folder names.
         home = Path(folder).parent
         if Path(folder).name.lower() != "savedvariables":

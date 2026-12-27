@@ -1,5 +1,6 @@
 """The notice that installs or updates the companion addon."""
 import companion
+import gamelist
 import theme
 
 
@@ -32,11 +33,13 @@ class CompanionNotice:
             return  # Leave the /reload reminder until Close.
         self.installed = None
         if state == "missing":
-            message = ("The companion addon isn't installed. It records weapon skills, recipes, "
-                       "vendor prices, quest progress and Legacy.")
+            message = ("The companion addon isn't installed. It notes everything about your characters for this program, "
+                       "with weapon skills, recipes, quest progress and Legacy.")
             action = "Install addon"
         elif state == "older":
             message = "Companion addon %s is ready (you have %s)." % (info["bundled"], info["installed"])
+            if companion.older(info["installed"], gamelist.SHOWN_BY):
+                message += " It also shows your to-do list in the game."
             action = "Update addon"
         else:
             self.close()
@@ -62,8 +65,8 @@ class CompanionNotice:
                               colour=theme.WARN)
             return
         self.installed = done["installed"]
-        message = ("Companion addon %s installed. Type /reload in game, or log in, to start using it."
-                   % self.installed)
+        message = "Companion addon %s installed. Type /reload in the game, or log in, to start using it. /fas then shows your " \
+                  "to-do list there." % self.installed
         if menu:
             self.say(message)
             self.close()

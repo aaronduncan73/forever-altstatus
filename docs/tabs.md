@@ -16,6 +16,7 @@ you are on. [Dungeons and raids](dungeons.md) and [maps and journeys](maps.md) h
 - [Legacy](#legacy)
 - [Search](#search)
 - [Finding your way around](#finding-your-way-around)
+- [On your phone, or for a friend](#on-your-phone-or-for-a-friend)
 
 ## Characters
 
@@ -30,7 +31,8 @@ quarter of the speed.
 The **alerts** strip on top is for the character you pick, and the Alerts column has everyone's. It lists mail
 running out within 3 days, bags with 3 or fewer free slots, a profession rank ready to learn (with the nearest
 trainer who teaches it, or for Cooking, First Aid and Fishing the book's vendors and auction price, or the
-quest), class spells ready to train, and full rested XP.
+quest), class spells ready to train, and full rested XP. With only one character the strip isn't there, because the list
+below has the same in full.
 
 The **to-do list** below the table has the same for everyone at once, the most pressing first: mail running out,
 full bags, ranks to learn, items you pinned as a goal, better gear they already have, spells to train, talent and Legacy
@@ -41,6 +43,14 @@ character that only keeps a bank. **Hidden** brings it back. Mail is back in the
 **Only** beside its title leaves the lines of the character you picked, and follows the picker. Mail that somebody else is
 about to lose still shows. The line above the list says who to log in on next, and why. A click on that name picks them
 and shows what they have to do.
+
+The **next stops** of the character's quest route are in the list as well: up to three for one character, and the first for
+each when there are two or three characters. Right-click one for **Done, on to the next stop**, which plans the rest again
+from there, or **Skip this stop for a week**. **What next?**, at the right above the list, opens the whole
+[route](#zones).
+
+**Show in the game**, below the characters, puts the list [in the game](addons.md#your-to-do-list-in-the-game). Type `/fas`
+there to see it.
 
 Training lines say what it costs, how much the character is short, and who could send the rest.
 
@@ -146,13 +156,15 @@ picture, the picture makes way, and in a narrow list **Replaces** is only in the
 
 ![Zones ranked by the quest XP that is left, with hours and XP per hour. Beside them What next? lists a route of 6 stops, each with its quests, XP and travel.](zones-what-next.png)
 
-Where to quest next.
+Where to quest next. If it isn't known which quests a character has finished, the tab says so: some of those it lists may
+be done already.
 
 - **The zone list** ranks each zone by the XP of the quests the character hasn't done
   yet, up to a few levels above them (follow-up quests in a chain count too), the way
   the Zone Finder addon does it, with how many levels that XP is worth. Zones where every quest
   is 8 or more levels below the character, and so gives half its XP, are left out unless one gives an
-  upgrade. **More > Show easy zones** brings them back.
+  upgrade. **More > Show easy zones** brings them back. For a new character, the zone they are in comes first: the
+  others are a long way off without a mount.
 - **Hours** and **XP/hr** show how long a zone's quests should take and how fast they
   level you, from how long quests really took your own characters. Questie notes when
   each quest is taken and handed in; the time between is shared among the quests in
@@ -185,7 +197,7 @@ Where to quest next.
   a chain, the details show the whole chain with where the character is up to (done, in
   the quest log, can take now, or needs a level) and what to do next: who to hand the
   current quest in to, or who to see to pick the chain up.
-- The quest log comes from DataStore_Quests or Questie's journey, whichever is newer.
+- The quest log comes from whichever addon saw it last: the companion addon, Altoholic, Alts Forever or Questie.
   Dungeon, repeatable and profession quests, and the other faction's quests, are left
   out.
 
@@ -233,8 +245,9 @@ your choices off and keeps them for later.
 Reputations, colour-coded by standing, and weapon skills. Untick **Compare everyone shown** (or click a name
 at the top of the grid) for just one character, with how far each faction is from the next standing.
 
-Select a faction to see what its vendors sell at each standing, what the character has unlocked and how far
-away the next rewards are.
+Click a faction to see what its vendors sell at each standing, what the character has unlocked and how far
+away the next rewards are. From the keyboard, press Tab until the ring is around the grid, then use the arrow keys and
+Enter.
 
 Click a character in the skills list for the weapon skills they can still learn and the nearest weapon master
 who teaches each.
@@ -247,7 +260,7 @@ Shows each character's bags, bank free space, mail count and what the items are 
 character to see their inventory.
 
 Click a mail count, an expiring mail alert or the **Mail** heading in a character's summary to jump to their
-mailbox. Altoholic and Baganator both note what is in it, and every page uses the newer of the two. Open the mailbox
+mailbox. Every page uses what the last addon to see it noted. Open the mailbox
 in game and log out to update the estimates. Each letter or attachment
 has a cell, soonest first. Red means less than 3 days, amber less than 7. Hover for the sender and details.
 **R** marks returned mail, which is deleted at expiry. Letter money is shown separately and excluded from item
@@ -394,8 +407,12 @@ its **×** or Escape clears it. On Bags & Mail it fades the rest instead.
 Choose a character with the picker at the top of the window, beside the program's name. Most tabs follow it (Items,
 Market and Legacy show everyone), and **Alt+Page Up** and **Alt+Page Down** step through the list. Clicking a character in a table chooses them
 too, and so does a right-click on the Characters tab. Dungeons, Raids and Reputation & skills have **Compare everyone shown** to see all of them together. The
-**Characters** menu decides who is listed. The program remembers who you picked when it closes; double-click a
-character on the Characters tab to jump to their equipment.
+**Characters** menu decides who is listed. **Characters > Remove a character** takes out somebody whom you have deleted or
+don't play: they come back when you play them again, or with **Bring back** in that menu. The program remembers who you picked
+when it closes; double-click a character on the Characters tab to jump to their equipment.
+
+Right-click a tab that you never use to hide it, or press **Hide this tab** in the line at its top. **View > Tabs** has a
+tick for each. Links and the search still open a hidden one, and Characters is always there.
 
 Nearly everything works from the keyboard. Press Tab until a blue ring shows around a list, a dungeon map or the bag
 pictures. The arrow keys go from one row, boss or item to the next, Enter opens it, and Shift+F10 or the menu key
@@ -428,3 +445,15 @@ menu of a right-click on a row, copies every row with its headings, ready to pas
 
 **Copy**, at the top of the details panel, puts the whole page on the clipboard as text, to paste into a message or a
 note.
+
+## On your phone, or for a friend
+
+**Data > Save as a web page…** puts the characters that are shown in one file. It opens on a phone or any computer, without
+the internet, and nobody sees it unless you give it to them. Choose what goes in: what there is to do, gear, professions,
+gold and time played, and their pictures.
+
+<img src="web-page.png" width="320" alt="The saved page on a phone: a druid's level, rested XP, item level, where they are parked and their gold, and below that what there is to do.">
+
+Tick **Write it again whenever the game has saved something new**, and the program keeps the file up to date while it is
+open. Saved in a folder that your phone sees too, such as iCloud Drive, OneDrive or Dropbox, the page is up to date there
+as well. **Stop updating it**, in the same window, ends that. The file stays where it is.

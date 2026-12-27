@@ -93,8 +93,7 @@ def recommended(levels):
 def samples(zx, horde=None):
     """Distinct eligible quest title/level pairs grouped by outdoor map."""
     levels = defaultdict(dict)
-    mask = sum(bit for race, bit in gearplan.RACE_BIT.items()
-               if (race in gearplan.HORDE_RACES) == horde)
+    mask = gearplan.RACE_BIT["Horde" if horde else "Alliance"]
     for qid, q in zx.quests().items():
         if q["repeatable"] or q["special"] or not q["starter"]:
             continue

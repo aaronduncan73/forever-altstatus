@@ -1,5 +1,4 @@
 """What next? and the levelling route in the details panel."""
-import background
 import whereabouts
 import instanceref
 import legacy
@@ -22,12 +21,11 @@ from errands import Errands
 import fastguide
 import questiedb
 import rankquests
+from routeplans import RoutePlans
 from services import place_words
-from snapshot import worker_view
 from forever_altstatus.professions import training
 from forever_altstatus.quests import experience
 from forever_altstatus.quests.parts import part_name
-from forever_altstatus.quests.sitting import chosen as sitting_minutes
 from forever_altstatus.wording import spell
 
 
@@ -49,6 +47,7 @@ class RoutePanel:
         self.render_stops = stops
 
         self.route_first, self.route_expanded = {}, defaultdict(set)
+        self.plans = RoutePlans(self)
 
     def _build_publish(self):
         self.app.commands.add("next", "What next?", lambda: self.open_next(self.app.panel.detail_who()),
@@ -304,8 +303,7 @@ class RoutePanel:
     def choose_start(self, who, first):
         if who in self.app.by_name:
             self.route_first[self.app.who.char_key(who)] = first
-            self.app.panel.nav["stack"].pop()
-            self.open_next(who)
+            self.again(who)
 
     def open_levelling(self, who, full=False):
         Levelling(self.app, who, full).open()
@@ -319,37 +317,30 @@ class RoutePanel:
         self._start_route(who, text, self.app.panel.nav["visit"])
 
     def _start_route(self, who, text, visit):
-        """Work the route out on another thread: it takes a second or two."""
+        """Show the route as soon as it is worked out."""
         row = self.app.by_name.get(who)
-        plan = self.app.reference.plan
-        zx = self.app.reference.zones
-        if not row or zx is None or plan is None:
+        if not row or self.app.reference.zones is None or self.app.reference.plan is None:
             self.app.panel.rich_text(text, (invitation(self.app, who) if row else []) + [(NO_QUESTS, "dim")])
             return
-        rewards = {}
-        ups, _note = self.app.zones_tab.zone_upgrades(who)
-        for z in (ups or {}).values():
-            for qid, gives in z["quests"].items():
-                rewards[qid] = max([g for _i, g, _s in gives] + [rewards.get(qid, 0)])
-        evening = Evening(self, who, row)
 
-        def failed(error):
-            if visit.active():
+        def ready(planned):
+            if not visit.active():
+                return
+            if planned.error:
                 self.app.panel.rich_text(text, [("What next for %s\n" % who, "head"),
-                                                ("Could not plan a route: %s\n" % error, "bad")])
-
-        def ready(found):
-            if visit.active():
-                self._label_quests(zx, row, found[2])
-                self._show_route(who, text, evening, *found)
+                                                ("Could not plan a route: %s\n" % planned.error, "bad")])
+            else:
+                self._show_route(who, text, Evening(self, who, row), *planned[:3])
         self.app.panel.rich_text(text, [*invitation(self.app, who), ("Working out the route...", "dim")])
-        try:
-            work = self._plan_next(zx, who, row, plan.completed.get(who, set()), rewards, evening.sitting)
-        except (LookupError, TypeError, ValueError, AttributeError, ArithmeticError) as error:   # odd quest data
-            errlog.note()
-            failed(error)
-            return
-        background.start(self.app.callbacks, work, ready, failed)
+        self.plans.ask(who, ready)
+
+    def again(self, who):
+        """Something about their route was chosen or ticked: plan it again, and show it where its page is open."""
+        if self.app.panel.showing() == ("next", who):
+            self.app.panel.nav["stack"].pop()
+            self.open_next(who)
+        else:
+            self.plans.want([who])
 
     def _show_route(self, who, text, evening, where, journeys_for_route, route):
         row, plan, zx = self.app.by_name[who], self.app.reference.plan, self.app.reference.zones
@@ -459,31 +450,6 @@ class RoutePanel:
             return name
         return part_name(name, quest, zx.chain(quest, row["class"], row["race"]), zx.records)
 
-    def _plan_next(self, zx, who, row, done, rewards, sitting):
-        """Read what the window knows now. -> the work left for another thread, which gives
-        (where they start, their journeys, the route)."""
-        zx.quests()
-        where = sitting.at or self.where_is(who)
-        done = done | set(sitting.done)
-        journeys_for_route = self.quest_journey(zx, row, who)
-        plan_route = partial(
-            worker_view(zx).plan_route, row["class"], row["race"], row["level"], done,
-            set(self.app.quest_logs.get(who, ())).difference(sitting.done), self.app.zones_tab.zone_pace(), whereabouts.middle(where),
-            rewards, above=self.app.zones_tab.zone_above(),
-            time=sitting.time(sitting_minutes(self.app.settings.get("route_minutes"))),
-            finished=Progress(self.app, who).finished(self.app.quest_logs.get(who, ())),
-            journey=journeys_for_route, skills=self.app.prof_rows.get(who),
-            reputations=self.app.reps.get(who), spells=row.get("known_spells"),
-            factions=self.app.factions, first=self.route_first.get(self.app.who.char_key(who)),
-            lockouts=self.app.loaded.get("lockouts", {}).get(who))
-        return lambda: (where, journeys_for_route, plan_route())
-
-    def _label_quests(self, zx, row, route):
-        for hub in route["stops"] + route["others"]:
-            for quest in hub["quests"]:
-                quest["label"] = self.quest_label(zx, row, quest["id"], quest["name"])
-            hub["unlocks"] = [(quest, self.quest_label(zx, row, quest, name)) for quest, name in hub["unlocks"]]
-
     def _route_warnings(self, where, zx, who, parts, row, uncertain, sitting):
         if where:
             origin = zx.zone_name(where[0])
@@ -500,6 +466,9 @@ class RoutePanel:
             parts.append(("Level %d. Where %s is isn't known, so the way to the first stop is a guess. The companion addon "
                           "saves it at the next logout.\n" % (row["level"], who), "dim"))
 
+        if not self.app.reference.knows_done(who):
+            parts.append(("Which quests %s has finished isn't recorded, so some of these may be done already. The companion addon "
+                          "notes that at the next logout.\n" % who, ""))
         if uncertain:
             parts.append(("Last quest log read was incomplete. Check hand-ins in game.\n", "dim"))
 

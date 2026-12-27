@@ -40,6 +40,7 @@ class Jobs(TestCase):
         tab.app.snapshot = Snapshot({})
         tab.app.by_name = {w: {"class": "Mage", "race": "Human", "copper": 0} for w in ("Ada", "Bram")}
         tab.app.equipment = tab.app.loaded = tab.app.auctions.table.return_value = {}
+        tab.worn.return_value = {1: {"item_id": 5}}
         tab.app.who.visible.return_value = ["Ada", "Bram"]
         tab.app.who.char_key.side_effect = lambda who: who
         tab.preferences.return_value = {}

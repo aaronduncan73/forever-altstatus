@@ -67,7 +67,7 @@ def training(row, catalogue=None):
     """Keep the original standalone VoidQuest view when no catalogue is passed."""
     cls = row.get("class", "").upper()
     race = RACE_IDS.get(row.get("race"))
-    side = "Horde" if race in (2, 5, 6, 8, 96) else "Alliance"
+    side = "Horde" if race in (2, 5, 6, 8, 96) or row.get("race") == "Horde" else "Alliance"
     return whatstraining.groups(catalogue or {}, row, SPELLS.get(cls, ()), race, side, eligible)
 
 

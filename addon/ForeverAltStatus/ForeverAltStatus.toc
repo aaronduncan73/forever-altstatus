@@ -1,10 +1,14 @@
 ## Interface: 16001, 20506
 ## Title: Forever Alt Status
-## Notes: Records Legacy progress, your characters' weapon skills, talents, recipes, time played and the prices vendors charge, for the Forever Alt Status window (/fas)
+## Notes: Saves your characters for the Forever Alt Status window: level, gold, gear, bags, bank, mail, quests, professions and more. /fas shows your to-do list from there.
 ## Author: Aaron
-## Version: 1.18.0
+## Version: 1.19.0
+## IconTexture: Interface\Icons\INV_Misc_Note_01
+## AddonCompartmentFunc: ForeverAltStatus_OnAddonCompartmentClick
 ## SavedVariables: ForeverAltStatusDB
 
 LegacyIDs.lua
 ForeverAltStatus.lua
+Status.lua
+Todo.lua
 Walks.lua

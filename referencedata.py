@@ -83,6 +83,10 @@ class ReferenceData:
         loot.completed, loot.lockouts = history(self.app.snapshot.data)
         self.plan, self.loot = loot if self.plan else None, loot
 
+    def knows_done(self, who):
+        """Whether the quests they have finished are recorded. Otherwise any quest may be done already."""
+        return self.plan is not None and who in self.plan.completed
+
     def quest_db(self):
         """(where items, quests and people are looked up, {zone: name}), or (None, {})."""
         return (self.plan.db, self.plan.zones) if self.plan else (None, {})

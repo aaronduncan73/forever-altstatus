@@ -14,7 +14,6 @@ from forever_altstatus.professions.training import next_rank
 from forever_altstatus.wording import part
 from functools import partial
 from tkinter import ttk
-import accountchoice
 from alerts import STALE_SECONDS, Actions, AlertCells, Known, char_alerts, found, summary_alerts
 import companionnotice
 from forever_altstatus import bagsize, todo
@@ -22,7 +21,7 @@ from comingup import ComingUp
 from flightgaps import FlightGaps
 from forever_ui import textlinks
 from progressui import ProgressBook
-from todolist import TodoList
+from todolist import CLOSED, TodoList
 import widgets
 
 
@@ -78,6 +77,7 @@ class CharactersTab:
         self.chars_tab.context_menu(self.char_menu)
         nav.on_click(self.chars_tab, lambda iid: self.open_character(self.chars_tab.tree.set(iid, "Character")))
         nav.on_enter(self.todo.table, self.todo.open)
+        self.todo.steps.follow()
 
         for key in ("Up", "Down", "Prior", "Next", "Home", "End", "space"):
             self.chars_tab.tree.bind("<KeyRelease-%s>" % key, self.character_keyed, add="+")
@@ -205,7 +205,7 @@ class CharactersTab:
         if self.session is None:
             self.session = {}
         self.addon_notice = companionnotice.CompanionNotice(self.app.update_bar, self.app.sv_dir, self.app.say, self.session,
-                                                            lambda: self.app.navigation.mark_empty_tabs())
+                                                            self.addon_arrived)
 
         self.alert_cells = AlertCells(self.chars_tab.tree, self.app.tooltip, lambda who, link: self.app.panel.follow_alert(who, link))
 
@@ -216,12 +216,20 @@ class CharactersTab:
         table = self.chars_tab
         table.body.pack_configure(fill="x", expand=False)
         table.footer.pack_configure(side="top", after=table.body)
-        self.progress_link = widgets.clickable(table.footer, "Progress this week", self.progress.open)
-        self.progress_link.place(relx=1, rely=.5, x=-8, anchor="e")
-        self.remind_link = widgets.clickable(table.footer, "Add a reminder", self.todo.reminders.ask)
-        self.remind_link.place(in_=self.progress_link, relx=0, rely=.5, x=-18, anchor="e")
-        self.save_link = widgets.clickable(table.footer, "Saving up", self.todo.savings.open)
-        self.save_link.place(in_=self.remind_link, relx=0, rely=.5, x=-18, anchor="e")
+        links = ttk.Frame(table.footer)
+        links.place(relx=1, rely=.5, x=-8, anchor="e")
+        self.progress_link = widgets.clickable(links, "Progress this week", self.progress.open)
+        self.remind_link = widgets.clickable(links, "Add a reminder", self.todo.reminders.ask)
+        self.save_link = widgets.clickable(links, "Saving up", self.todo.savings.open)
+        self.game_link = widgets.clickable(links, "Show in the game", self.todo.game.open)
+        for link in (self.progress_link, self.remind_link, self.save_link):
+            link.pack(side="right", padx=(18, 0))
+
+        def beside_links(_event):
+            """The totals go on below, rather than behind the links."""
+            table.footer.configure(wraplength=max(120, table.footer.winfo_width() - links.winfo_reqwidth() - 24))
+        table.footer.bind("<Configure>", beside_links)
+        links.bind("<Configure>", beside_links)
         self.todo.build(table.frame)
         table.frame.bind("<Configure>", lambda _e: self.fit_rows(), add="+")
 
@@ -244,6 +252,20 @@ class CharactersTab:
 
     def refresh_notice(self):
         self.addon_notice.refresh()
+
+    def addon_arrived(self):
+        """The companion addon was installed or updated from here."""
+        self.app.navigation.mark_empty_tabs()
+        self.todo.game.arrived()
+        self.show_game_link()
+
+    def show_game_link(self):
+        """Not without a game on this computer, such as beside a copy of its files."""
+        if self.todo.game.games():
+            self.game_link.configure(text="In the game: /fas" if self.todo.game.on() else "Show in the game")
+            self.game_link.pack(side="right")
+        else:
+            self.game_link.pack_forget()
 
     def go_characters(self, who):
         self.app.navigation.go_to(self.chars_tab.frame, who)
@@ -282,25 +304,6 @@ class CharactersTab:
                       app.prof_rows.get(name) or {})
         return known, Actions(app.routes.rank_hint, app.panel.open_training, app.routes.open_rank), app.trainer_data
 
-    def defer_required(self):
-        self.session["altoholic_later"] = True
-        self.app.update_bar.clear(self.app.update_bar.REQUIRED)
-
-    def check_required(self, manual=False):
-        if manual:
-            self.session.pop("altoholic_later", None)
-        elif self.session.get("altoholic_later"):
-            return
-        info = companion.altoholic(self.app.sv_dir)
-        if info["state"] == "installed":
-            self.app.update_bar.clear(self.app.update_bar.REQUIRED)
-            if manual:
-                self.app.say(info["message"])
-            return
-        actions = [("Get Altoholic", accountchoice.altoholic_page), ("Check again", partial(self.check_required, True)),
-                   ("Not now", self.defer_required)]
-        self.app.update_bar.show(self.app.update_bar.REQUIRED, info["message"], actions, hint=info["hint"])
-
     def install_companion(self):
         self.addon_notice.install(menu=True)
 
@@ -324,7 +327,8 @@ class CharactersTab:
         elif any(rows.values()):
             self.alert_text.insert("end", "Click a character for their alerts in full.", "dim")
         self.alert_text.configure(state="disabled")
-        if any(rows.values()):
+        # With one character the to-do list below has the same in full.
+        if any(rows.values()) and (len(rows) > 1 or self.app.settings.get(CLOSED)):
             self.alert_text.pack(side="top", fill="x", before=self.chars_tab.body, pady=(0, 4))
             self.app.callbacks.after_idle(self.fit_alerts)
         else:
@@ -390,6 +394,7 @@ class CharactersTab:
         self.chars_tab.resort()
         self.fill_alerts()
         self.todo.fill(list(everyone), everyone)
+        self.show_game_link()
         self.app.callbacks.after_idle(self.fit_rows)
 
     def histories(self):

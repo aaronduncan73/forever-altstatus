@@ -147,6 +147,7 @@ class SettingsWindow:
                 self.app.on_close(next_sv=accounts.restored(self.app.settings, self.app.sv_dir))
         tick("Show the account even when there is only one (reopens the window)",
              account_show_var, toggle_show_account)
+        self._list_in_the_game(tick)
         section("Internet")
         self.app.internet.section(body, tick, wowhead, armory)
         self._tooltip_settings(section, tick, body)
@@ -212,6 +213,12 @@ class SettingsWindow:
             ttk.Radiobutton(choices, text=label, value=value, variable=first,
                             command=first_strategy).pack(side="left", padx=(0, 12))
 
+    def _list_in_the_game(self, tick):
+        game = self.app.characters_tab.todo.game
+        shown = tk.BooleanVar(value=game.on())
+        box = tick("Show the to-do list in the game (type /fas there)", shown, lambda: shown.set(game.turn(shown.get())))
+        box.state(["!disabled" if game.games() else "disabled"])
+
     def _tooltip_settings(self, section, tick, body):
         section("Tooltips")
         button_tips = tk.BooleanVar(value=self.app.tooltip.controls)
@@ -243,7 +250,7 @@ class SettingsWindow:
                             command=lambda: self.app.zones_tab.set_map_style(style_var.get())).pack(side="left", padx=(0, 12))
         self.map_cache_controls(body)
         section("Dungeon maps")
-        prefer_var = tk.StringVar(value=gamemaps.preference(self.app.settings))
+        prefer_var = tk.StringVar(value=gamemaps.preference(self.app.settings, self.app.dungeons_tab.book.the_journal().installed))
         prefers = ttk.Frame(body)
         prefers.pack(anchor="w")
         for value, text in (("game", "Game maps first"),

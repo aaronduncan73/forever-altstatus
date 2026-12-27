@@ -99,20 +99,7 @@ class WindowLayout:
             self.tab_style.configure(notebook.cget("style") + ".Tab", padding=(padding, 6), font=theme.font(offset, True))
 
     def child_window(self, title, key=None):
-        """A window that belongs to this one: same icon, same dark frame,
-        kept above the main window and opened over it, Escape to close."""
-        win = tk.Toplevel(self.app.root)
-        win.title("%s  ·  %s" % (title, theme.APP_NAME))
-        win.configure(bg=theme.BG)
-        win.transient(self.app.root)
-        try:
-            win.iconphoto(False, self.app.root.app_icon)
-        except (AttributeError, tk.TclError):
-            pass
-        win.geometry("+%d+%d" % (self.app.root.winfo_rootx() + 60, self.app.root.winfo_rooty() + 70))
-        win.bind("<Escape>", lambda e: win.destroy())
-        theme.window_chrome(win)
-        return win
+        return widgets.child_window(self.app.root, title)
 
     def remember_split(self, name, pane, default=None, least=0, then=None):
         """Bring this divider back at the same share of the space, whatever the window's size is now, and call `then`.

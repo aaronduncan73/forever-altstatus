@@ -103,7 +103,7 @@ class UpdateBar(ttk.Frame):
     """One toolbar neighbour. Each update owns only its slot. The most important notice takes
     one row, and a link opens the others and their longer explanations."""
 
-    DAMAGED, QUESTS, APP, ADDON, REQUIRED, NEWS = range(6)  # most important first
+    EXAMPLE, DAMAGED, QUESTS, APP, ADDON, NEWS = range(6)  # most important first
 
     def __init__(self, root, toolbar):
         super().__init__(root)
@@ -177,6 +177,42 @@ def clickable(parent, title, command):
     for event in ("<Button-1>", "<Return>", "<space>"):
         label.bind(event, lambda _e: command())
     return label
+
+
+def child_window(root, title):
+    """A window that belongs to this one: same icon, same dark frame,
+    kept above the main window and opened over it, Escape to close."""
+    win = tk.Toplevel(root)
+    win.title("%s  ·  %s" % (title, theme.APP_NAME))
+    win.configure(bg=theme.BG)
+    win.transient(root)
+    try:
+        win.iconphoto(False, root.app_icon)
+    except (AttributeError, tk.TclError):
+        pass
+    win.geometry("+%d+%d" % (root.winfo_rootx() + 60, root.winfo_rooty() + 70))
+    win.bind("<Escape>", lambda e: win.destroy())
+    theme.window_chrome(win)
+    return win
+
+
+def text_area(window, width, height):
+    """Text to read in a window of its own, no taller than the screen has room for."""
+    height = min(height, max(12, (window.winfo_screenheight() - 160) // theme.row_height()))
+    box = ttk.Frame(window)
+    box.pack(fill="both", expand=True, padx=10, pady=10)
+    text = tk.Text(box, width=width, height=height, wrap="word", bg=theme.PANEL, fg=theme.TEXT, relief="flat", padx=14, pady=10,
+                   font=theme.font(), cursor="arrow", highlightthickness=0)
+    bar = ttk.Scrollbar(box, orient="vertical", command=text.yview)
+    text.configure(yscrollcommand=bar.set)
+    bar.pack(side="right", fill="y")
+    text.pack(side="left", fill="both", expand=True)
+    text.tag_configure("h", font=theme.font(2, True), foreground=theme.GOLD, spacing1=10, spacing3=4)
+    text.tag_configure("ok", foreground=theme.GOOD)
+    text.tag_configure("bad", foreground=theme.BAD)
+    text.tag_configure("dim", foreground=theme.DIM)
+    text.tag_configure("b", font=theme.font(0, True))
+    return text
 
 
 class Table:

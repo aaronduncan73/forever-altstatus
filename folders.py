@@ -5,12 +5,17 @@ with PyInstaller. A Mac app may not change once it is signed, and an update
 replaces it whole, so there the data that comes with the program is inside the
 app and your settings, notes and caches are in
 ~/Library/Application Support/Forever Alt Status.
+
+With --example the program shows made-up characters (example.py). Everything it
+keeps meanwhile is in a temporary folder, so your own files stay as they are.
 """
 import os
 import sys
+import tempfile
 
 FROZEN = bool(getattr(sys, "frozen", False))
 MAC_APP = FROZEN and sys.platform == "darwin"
+EXAMPLE = "--example" in sys.argv[1:]
 
 
 def installed():
@@ -48,5 +53,8 @@ def trust_store():
 
 PROGRAM = (sys._MEIPASS if MAC_APP                  # inside the app
            else os.path.dirname(os.path.abspath(sys.executable if FROZEN else __file__)))
-HERE = personal(PROGRAM, os.path.expanduser("~") if MAC_APP else None)
+OWN = personal(PROGRAM, os.path.expanduser("~") if MAC_APP else None)
+HERE = os.path.join(tempfile.gettempdir(), "Forever Alt Status example") if EXAMPLE else OWN
+if EXAMPLE:
+    os.makedirs(HERE, exist_ok=True)
 trust_store()

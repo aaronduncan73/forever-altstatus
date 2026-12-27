@@ -1,4 +1,5 @@
 """Your notes and drawn routes, and the Dungeon Journal they belong to."""
+import atlasloot
 import errlog
 import journal
 import tkinter as tk
@@ -55,7 +56,10 @@ class DungeonNotes:
             raise journal.NotSaved("The notes writer did not confirm the save.")
 
     def note_entry(self, name):
-        return self.notes().setdefault(name, {})
+        notes, earlier = self.notes(), atlasloot.EARLIER.get(name)
+        if name not in notes and earlier in notes:              # written before the Dungeon Journal was installed
+            notes[name] = notes.pop(earlier)
+        return notes.setdefault(name, {})
 
     def map_source(self, name):
         """Which map source the Map page shows for an instance (None without one)."""

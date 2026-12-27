@@ -28,6 +28,18 @@ def quest_progress(fas, *, label=str):
     return out
 
 
+def ticked(fas, *, label=str):
+    """-> {character: {the key of a line in the to-do list: when it was ticked off in the game}}"""
+    out = {}
+    saved = fas.get("ticked")
+    for name, lines in (saved.items() if isinstance(saved, dict) else ()):
+        kept = {key: when for key, when in (lines.items() if isinstance(lines, dict) else ())
+                if isinstance(key, str) and type(when) in (int, float)}
+        if kept and isinstance(name, str):
+            out[label(name)] = kept
+    return out
+
+
 def lockouts(fas, *, label=str):
     """Only recorded raid names and future reset timestamps. No raid IDs."""
     out = {}

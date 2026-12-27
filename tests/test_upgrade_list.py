@@ -54,6 +54,44 @@ class AboveTheList(unittest.TestCase):
             gear = self.shown(ui, [upgrade(900100, "Neck", 2)])
             self.assertEqual(self.line(gear), "1 upgrade for the empty Neck slot up to level 31  ·  checked 11:02")
 
+    def test_nothing_is_claimed_without_the_stats(self):
+        with realistic.window(self) as ui:
+            gear = self.shown(ui, [])
+            self.assertEqual(self.line(gear), "Nothing up to level 31 beats what Ada wears  ·  checked 11:02")
+            gear.planner.blind.add(("Ada", "Frost", 5))
+            self.assertEqual(self.line(gear), "The items' stats couldn't be downloaded, so better gear for Ada can't be looked for yet  "
+                                              "·  checked 11:02")
+            advice = ui.dungeons.advice
+            entry = next(e for e in ui.dungeons.index.dungeon_list() if e["al"])
+            self.assertIsNone(advice.prizes(entry, "Ada", {}))          # not "nothing in there beats what they wear"
+
+    def test_gear_that_was_never_recorded(self):
+        with realistic.window(self) as ui:
+            ui.app.equipment["Ada"] = {"slots": {}, "ail": 12.5, "guild": None, "full": "Ada Lovelace"}
+            gear = ui.app.gear_tab
+            ui.notebook.select(gear.equip_frame)
+            ui.who.choose_character("Ada")
+            gear.show_character("Ada")
+            ui.app.root.update()
+            self.assertIn("No gear yet", self.over(ui, gear.gear_area))
+            self.assertEqual(gear.upgrade_note.words.cget("text"), "What Ada wears isn't recorded yet, so better gear can't be looked for.")
+            self.assertIsNone(gear.find_upgrades("Ada"))                # an empty slot would make everything an upgrade
+            self.assertIn("rewards can't be compared", self.zones(ui))
+            gear.show_character("Bram")
+            ui.app.root.update()
+            self.assertEqual(self.over(ui, gear.gear_area), "")
+
+    @staticmethod
+    def over(ui, widget):
+        """The note that lies over it."""
+        note = ui.app.navigation.notes.shown.get(widget)
+        return " ".join(str(w["text"]) for w in note.winfo_children() if "text" in w.keys()) if note and note.winfo_manager() else ""
+
+    @staticmethod
+    def zones(ui):
+        ui.zones.show_zones("Ada")
+        return ui.zones.zone_note.cget("text")
+
     def test_a_search_that_goes_on_is_said_in_a_small_window_too(self):
         with realistic.window(self) as ui:
             gear = self.shown(ui, [upgrade(900100)], doubts=[Doubt("no dungeon drops without AtlasLoot", "")], checked="11:02" + SO_FAR)

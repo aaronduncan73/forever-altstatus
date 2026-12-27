@@ -4,6 +4,7 @@ from forever_altstatus.facts import SKILL_NAMES, SKILL_ORDER
 import theme
 import tkinter as tk
 from forever_altstatus.facts import standing
+from forever_ui.canvaskeys import CanvasKeys
 from theme import DOLL_BG
 from tkinter import ttk
 from forever_altstatus.professions import training
@@ -100,8 +101,7 @@ class ReputationTab:
         self.closest_box = ttk.Checkbutton(rep_bar, text="Closest to the next standing first", variable=self.closest,
                                            command=self.by_closest)
         self.closest_box.pack(side="left", padx=(0, 14), pady=5)
-        ttk.Label(rep_bar, text="Select a faction for vendor unlocks  ·  " +
-                  voidquest.CREDIT).pack(side="left", padx=6)
+        ttk.Label(rep_bar, text="Click a faction to see what its vendors sell at each standing.").pack(side="left", padx=6)
         rep_body = ttk.Frame(rep_box)
         self.rep_canvas = tk.Canvas(rep_body, bg=DOLL_BG, highlightthickness=0)
         rep_ybar = ttk.Scrollbar(rep_body, orient="vertical", command=self.rep_canvas.yview)
@@ -111,12 +111,14 @@ class ReputationTab:
         rep_body.pack(side="top", fill="both", expand=True)
         self.rep_canvas.pack(side="left", fill="both", expand=True)
         rep_ybar.pack(side="right", fill="y")
+        self.rows = []                  # [(what open_reputation takes, its box)] of the factions
+        self.keys = CanvasKeys(self.rep_canvas, lambda: self.rows, lambda faction: self.open_reputation(*faction))
         self.rep_canvas.bind("<MouseWheel>",
                         lambda e: self.rep_canvas.yview_scroll(-1 if e.delta > 0 else 1, "units"))
         self.skill_tab = self.app.layout.Table("Skills", ("Character", "Lvl"), (130, 45), {"Lvl"}, parent=rep_split)
         self.skill_tab.footer.pack_forget()
         self.app.help.add(self.rep_frame, "Reputation",
-                 "Reputation from Altoholic (each character as of their last logout), in "
+                 "Each character's reputations as of their last logout, in "
                  "the game's colours; the bar under each is progress through that standing. "
                  "Untick Compare everyone shown (or click a name at the top) for just one character, "
                  "with how far each faction is from the next standing.")
@@ -222,6 +224,7 @@ class ReputationTab:
 
         c.bind("<Button-1>", click)
         c.bind("<Motion>", hover)
+        self.rows = [(args, (4, at * row_h + 3, width, (at + 1) * row_h - 3)) for at, args in targets.items()]
         return row * row_h
 
     def fill_one_reputation(self, who):
@@ -264,10 +267,11 @@ class ReputationTab:
                           text=self.next_goods(self.app.factions.get(f), value))
         if not ordered:
             c.create_text(6, row_h * 1.5, anchor="w", fill=theme.DIM, font=font,
-                          text="No reputations saved for %s yet: log in once with "
-                               "Altoholic on." % who)
+                          text="No reputations saved for %s yet. Log in and out once with "
+                               "the companion addon on." % who)
         c.configure(scrollregion=(0, 0, whole,
                                   self.faction_links(ordered, who, name_w, row_h)))
+        self.keys.redrawn()
 
     def in_order(self, mine):
         """By group, best first, or those closest to their next standing first."""
@@ -356,6 +360,7 @@ class ReputationTab:
                               font=font, text=self.rep_text(value))
         height = self.faction_links(ordered, None, name_w, row_h)
         c.configure(scrollregion=(0, 0, x0 + len(who_list) * cell_w, height))
+        self.keys.redrawn()
         self.fill_skills(who_list)
 
     def fill_skills(self, who_list):

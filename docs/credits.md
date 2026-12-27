@@ -15,6 +15,10 @@ The dungeon maps in `data/atlasmaps` are by the Atlas Team, from
 as shipped in [VoidMap](https://github.com/bughatti/voidmap) (GPL-2.0-or-later, passed on
 under the GPL v3; see `data/atlasmaps/LICENSE.txt` and `README.md` there).
 
+What drops in dungeons and raids, in `data/atlasloot`, comes from
+[AtlasLoot Forever](https://github.com/Hoizame/AtlasLootClassic) by Hoizame, Sliccer and contributors (GPL-2.0; see
+`data/atlasloot/LICENSE` and `NOTICE.txt`).
+
 The quests, reputation rewards and class trainer data in `data/voidquest` come from VoidQuest's
 VoidDB (GPL-3.0; see `data/voidquest/LICENSE` and `NOTICE.txt` for its own sources and
 credits).

@@ -8,15 +8,17 @@ from forever_altstatus.wording import plural
 
 MAIL, BAGS, NOTE, PRICE, RANK, GOAL, GEAR = "mail", "bags", "note", "price", "rank", "goal", "gear"
 SPELLS, POINTS, SUPPLIES, SEND, RESTED = "spells", "points", "supplies", "send", "rested"
-HAND_IN, BEGIN, SAVED, LOCKED = "hand-in", "begin", "saved", "locked"
+HAND_IN, NEXT, BEGIN, SAVED, LOCKED = "hand-in", "next", "begin", "saved", "locked"
 WEEK, DAY = dt.timedelta(days=7), dt.timedelta(days=1)
 FOR_GOOD = "always"
 
 # Mail and bags can cost you something, training makes a character better, rested XP only waits.
-ORDER = MAIL, BAGS, NOTE, SAVED, PRICE, HAND_IN, RANK, GOAL, GEAR, SPELLS, POINTS, BEGIN, SUPPLIES, SEND, LOCKED, RESTED
+ORDER = MAIL, BAGS, NOTE, SAVED, PRICE, HAND_IN, NEXT, RANK, GOAL, GEAR, SPELLS, POINTS, BEGIN, SUPPLIES, SEND, LOCKED, RESTED
+# How much each says for playing a character. Quests don't: everybody always has some.
 WORTH = {MAIL: 100, BAGS: 40, NOTE: 13, SAVED: 13, PRICE: 13, HAND_IN: 13, RANK: 12, GOAL: 12, GEAR: 11, SPELLS: 10, POINTS: 9,
          BEGIN: 8, SUPPLIES: 7, SEND: 7, LOCKED: 5, RESTED: 6}
 # What many characters have at once. In a list for everyone it is one line for all of them.
+FEW = 3                         # characters: each one's next stop is in the list for everyone when there are no more
 TOGETHER = {POINTS: "Spend their talent or Legacy points", RESTED: "Play any of them: rested XP is full"}
 
 
@@ -36,6 +38,11 @@ class Task(NamedTuple):
     def key(self) -> str:
         return f"{self.kind}:{self.about}" if self.about else self.kind
 
+    @property
+    def group(self) -> str:
+        """What is put away with it: all the next stops at once, as others would take their place."""
+        return self.kind if self.kind == NEXT else self.key
+
 
 def in_order(tasks: Iterable[Task]) -> list[Task]:
     return sorted(tasks, key=lambda t: (ORDER.index(t.kind), t.pressing, t.who))
@@ -43,9 +50,11 @@ def in_order(tasks: Iterable[Task]) -> list[Task]:
 
 def lines(tasks: Sequence[Task], order: Sequence[str], only: str | None = None) -> list[Task]:
     """What the list shows. For everyone, full rested XP is one line and points to spend another, with the names in this
-    `order`. For `only` one character it is theirs, and mail that somebody else is about to lose."""
+    `order`, and only a few characters have their next stop in it. For `only` one character it is theirs, and mail that
+    somebody else is about to lose."""
     if only:
         return [t for t in tasks if t.who == only or t.kind == MAIL]
+    tasks = [t for t in tasks if t.kind != NEXT or len(order) <= FEW and not t.pressing]
     shared: dict[str, tuple[str, ...]] = {
         kind: people for kind in TOGETHER
         if len(people := tuple(sorted((t.who for t in tasks if t.kind == kind), key=order.index))) > 1}
@@ -87,20 +96,26 @@ LONGEST = 200                   # letters
 
 
 def reminders(saved: object) -> list[dict]:
-    """The saved reminders that can be read: {"char", "text", "added"}."""
+    """The saved reminders that can be read: {"char", "text", "added", "at"}."""
     return [r for r in (saved if isinstance(saved, list) else ()) if isinstance(r, dict)
             and isinstance(r.get("char"), str) and isinstance(r.get("text"), str) and r["text"].strip()]
 
 
-def remind(saved: object, owner: str, text: str, today: dt.date) -> list[dict]:
+def remind(saved: object, owner: str, text: str, now: dt.datetime) -> list[dict]:
     """The list with this reminder at its end. The same words for the same character are kept once."""
     text = " ".join(text.split())[:LONGEST]
     others = forget(saved, owner, text)
-    return [*others, {"char": owner, "text": text, "added": today.isoformat()}] if text else others
+    return [*others, {"char": owner, "text": text, "added": now.date().isoformat(), "at": int(now.timestamp())}] if text else others
 
 
 def forget(saved: object, owner: str, text: str) -> list[dict]:
     return [r for r in reminders(saved) if (r["char"], r["text"]) != (owner, text)]
+
+
+def ticked_off(reminder: Mapping, ticks: Mapping[str, float]) -> bool:
+    """Whether it was ticked off in the game after it was written. The same words can be a new reminder."""
+    written = reminder.get("at")
+    return ticks.get(Task(NOTE, "", "", about=reminder["text"]).key, 0) > (written if isinstance(written, (int, float)) else 0)
 
 
 # ---- Who to log in on ------------------------------------------------------------------------------
@@ -109,7 +124,8 @@ def suggestion(tasks: Iterable[Task]) -> tuple[str, list[Task]] | None:
     the others counts once, or a bank character would always come first."""
     theirs = defaultdict(list)
     for task in in_order(tasks):
-        theirs[task.who].append(task)
+        if task.kind != NEXT:
+            theirs[task.who].append(task)
     if not theirs:
         return None
 
@@ -125,4 +141,6 @@ def share_rows(total: int, people: int, tasks: int, least: int = 4) -> int:
     """How many of `total` rows the table of characters gets, with the list of tasks below it."""
     if people + tasks <= total:
         return people
+    if total <= least + 2:      # hardly any room: a line of tasks says more than a fourth person
+        return min(people, max(2, total - 2))
     return max(min(people, least), min(people, max(total - tasks, round(total * .6))))

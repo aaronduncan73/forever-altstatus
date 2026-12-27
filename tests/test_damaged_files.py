@@ -117,7 +117,7 @@ class DamagedFileTests(unittest.TestCase):
         settings = dict(ownfiles.DEFAULT_SETTINGS, auto_download=False, setup_shown=True)
         with patch.object(ownfiles, "load_settings", lambda: dict(settings)), opened(self, self.sv) as window:
             bar = window.app.update_bar
-            row = bar.grid_slaves(row=bar.DAMAGED)[0]
+            row = bar.grid_slaves(row=bar.DAMAGED, column=0)[0]
             words = [w.cget("text") for w in row.winfo_children() if w.winfo_class() == "TLabel"]
             self.assertTrue(any("ForeverAltStatus.lua is damaged" in t for t in words), words)
             next(b for c in row.winfo_children() for b in c.winfo_children()

@@ -72,7 +72,7 @@ class BagsTab:
         self.app.help.add(self.bag_frame, "Mail",
                  "Soonest first unless sorted by quality. Red means under %d days, amber "
                  "under 7. Hover for the sender and return status. Returned mail is deleted "
-                 "at expiry. Reopen the mailbox with Altoholic loaded and log out to update "
+                 "at expiry. Reopen the mailbox and log out to update "
                  "the estimates. Baganator takes priority for attachments." % MAIL_WARN_DAYS)
         self.bag_split = ttk.PanedWindow(self.bag_frame, orient="horizontal")
         self.bag_split.pack(side="top", fill="both", expand=True)
@@ -580,7 +580,7 @@ class BagsTab:
             c.create_text(x + width - 10, top - 20, text=amount, anchor="e", fill=theme.GOLD)
         note = ""
         if cells is None:
-            note = "No mail seen yet: open the mailbox once with Altoholic loaded"
+            note = "No mail seen yet. Open the mailbox once, and log out."
         elif not cells:
             note = "No mail at the last check." if not gone else "Nothing is left in it."
         if gone:
@@ -726,7 +726,8 @@ class BagsTab:
                 x += w + 12
         else:
             msg = c.create_text(12, y, anchor="nw", width=room - 16, fill=theme.DIM,
-                                text="No bags or bank recorded for %s yet." % who)
+                                text="No bags or bank recorded for %s yet. The companion addon notes them when a character logs out, "
+                                     "and the bank once it has been opened. Help > Setup check says whether the addon is there." % who)
             y = c.bbox(msg)[3] + 12
         if room + 4 - x < max(240, self.app.layout.px(188)):
             x, y = 4, bottom + 12

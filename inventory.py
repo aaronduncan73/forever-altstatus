@@ -18,6 +18,8 @@ from collections import Counter, defaultdict, namedtuple
 
 Stack = namedtuple("Stack", "item_id count bound link quality name expires", defaults=(None,))     # a letter: when it runs out
 
+UNBOUND = "Altoholic", "Alts Forever"       # these don't note what is soulbound
+
 _NAME = re.compile(r"\|h\[([^\]]+)\]")
 _ID = re.compile(r"Hitem:(\d+)")
 
@@ -153,7 +155,7 @@ def stock_rows(who, bucket, counts, source, names):
         yield {
             "item": names.get(item_id) or "item %d" % item_id,
             "character": who, "where": bucket, "id": item_id, "count": count,
-            "bound": None if origin == "Altoholic" else bound,
+            "bound": None if origin in UNBOUND else bound,
             "unknown": unknown, "source": origin,
         }
 

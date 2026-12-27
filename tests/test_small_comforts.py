@@ -93,7 +93,7 @@ class InTheWindow(unittest.TestCase):
             for button in descendants(ui.app.root):
                 if button.winfo_class() == "TRadiobutton" and button.winfo_toplevel() is not ui.app.root:
                     groups.setdefault(str(button.cget("variable")), []).append(button.instate(["selected", "!alternate"]))
-            self.assertEqual([sum(group) for group in groups.values()], [1] * 4)      # one of each
+            self.assertEqual([sum(group) for group in groups.values()], [1] * 5)      # one of each
 
     def test_the_ticks_go_below_when_there_is_no_room(self):
         with realistic.window(self) as ui:

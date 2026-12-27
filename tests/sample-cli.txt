@@ -25,7 +25,8 @@
     "played": 0,
     "online": false,
     "logout": 0,
-    "offline_seconds": 0
+    "offline_seconds": 0,
+    "source": "Altoholic"
   },
   {
     "name": "Ada",
@@ -53,6 +54,7 @@
     "played": 9000,
     "online": false,
     "logout": 0,
-    "offline_seconds": 0
+    "offline_seconds": 0,
+    "source": "Altoholic"
   }
 ]

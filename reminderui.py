@@ -17,6 +17,7 @@ class Reminders:
 
     def tasks(self, names):
         out = []
+        self.done_in_the_game()
         for n, r in enumerate(todo.reminders(self.app.settings.get(SAVED))):
             who = self.app.who.owner_of(r["char"])
             if who in names:
@@ -30,6 +31,14 @@ class Reminders:
         except (TypeError, ValueError):
             return ""
 
+    def done_in_the_game(self):
+        """What was ticked off on /fas is done here too."""
+        saved, ticks = todo.reminders(self.app.settings.get(SAVED)), self.app.loaded.get("ticked", {})
+        left = [r for r in saved if not todo.ticked_off(r, ticks.get(self.app.who.owner_of(r["char"]), {}))]
+        if len(left) < len(saved):
+            self.app.settings[SAVED] = left
+            self.app.saving.persist_settings()
+
     def ask(self, who=None, before=""):
         """Ask for the words. `before` is the reminder being changed."""
         who = who or self.app.who.picked() or self.app.who.current_character()
@@ -40,7 +49,7 @@ class Reminders:
         if text and text.strip():
             owner = self.app.who.char_key(who)
             kept = todo.forget(self.app.settings.get(SAVED), owner, before)
-            self.keep(todo.remind(kept, owner, text, dt.date.today()))
+            self.keep(todo.remind(kept, owner, text, dt.datetime.now()))
 
     def done(self, task):
         self.keep(todo.forget(self.app.settings.get(SAVED), self.app.who.char_key(task.who), task.about))

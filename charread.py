@@ -1,10 +1,11 @@
-"""Every character's state from Altoholic's saved files, and what each is called."""
+"""Every character's state, from whichever addon saw them last, and what each is called."""
 from contextlib import contextmanager
 from contextvars import ContextVar
 import os
+import time
 
-from forever_altstatus.saved import characters, roster
-from forever_altstatus.saved.reader import FolderReader, Unusable
+from forever_altstatus.saved import characters, people, roster
+from forever_altstatus.saved.reader import FolderReader, Unusable, array_values
 import luasv
 
 CLASSES, RACES, REST_CAP = characters.CLASSES, characters.RACES, characters.REST_CAP
@@ -102,26 +103,59 @@ def _sv_table(sv_dir, filename):
     return FolderReader(sv_dir, luasv.load).table(filename)
 
 
-def read_folder(reader, *, with_spells=False):
+def _altoholic(reader):
+    """-> (DataStore's numbers, its records). Unusable when there are none that can be read."""
     filename = "DataStore_Characters.lua"
     path = os.path.join(reader, filename)
     if reader.observe(filename) is None:
-        raise Unusable("Not found: %s\nPass --sv with your SavedVariables folder." % path)
+        raise Unusable("No characters in %s. Log each one in and out once with the companion addon on, or pass --sv with "
+                       "your SavedVariables folder." % os.fspath(reader))
     info = reader.table(filename).get("DataStore_Characters_Info")
     if not info:
         raise Unusable("No DataStore_Characters_Info in %s - is Altoholic installed?" % path)
     try:
-        records = characters.records(info, reader.missed)
+        return characters.records(info, reader.missed)
     except ValueError as error:
         raise Unusable("No character in %s can be read. Log one in and out to have the game write "
                        "it again." % path) from error
-    local = roster.for_names(c["name"] for c in records[1])
-    return characters.observations(reader.table, records, local, with_spells), local
+
+
+def _saved(reader, filename, table):
+    found = reader.table(filename).get(table)
+    return found if isinstance(found, dict) else {}
+
+
+def _deleted(reader):
+    """Whom somebody deleted in Altoholic: it takes them off the one list, and leaves them on the other."""
+    try:
+        ids = _saved(reader, "DataStore.lua", "DataStore_CharacterIDs")
+    except (OSError, ValueError):
+        return set()
+    known, there = array_values(ids.get("List")), ids.get("Set")
+    return {str(key).split("..", 1)[-1] for key in known if isinstance(there, dict) and key not in there}
+
+
+def read_folder(reader, *, with_spells=False):
+    """-> (everybody's row, what each is called for short, {the name in their row: the `Person` that another addon saved})."""
+    now = time.time()
+    others = people.read(_saved(reader, "ForeverAltStatus.lua", "ForeverAltStatusDB"), _saved(reader, "AltsForever.lua", "AltsForeverDB"),
+                         now=now)
+    try:
+        records = _altoholic(reader)
+    except Unusable:
+        if not others:
+            raise
+        records = [], []                        # the others are enough
+    others = people.still_there(others, _deleted(reader), records[1])
+    local = roster.for_names([*(c["name"] for c in records[1]), *others])
+    rows, others = people.joined(characters.observations(reader.table, records, local, with_spells), others,
+                                 now=now, with_spells=with_spells)
+    return rows, local, others
 
 
 def read(sv_dir, *, with_spells=False):
     reader = FolderReader(sv_dir, luasv.load)
-    result, _ = read_folder(reader, with_spells=with_spells)
+    result, *_ = read_folder(reader, with_spells=with_spells)
     reader.manifest.verify()
     set_roster(row["name"] for row in result)
     return result

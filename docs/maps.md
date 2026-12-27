@@ -32,7 +32,8 @@ and shares the existing map cache. Missing artwork falls back to Clean.
 
 ## In-game maps
 
-New installations use **Game** for outdoor maps, entrances, dungeons and raids.
+New installations use **Game** for outdoor maps and entrances, and for dungeons and raids where the
+Dungeon Journal is installed: it knows where the bosses are on them. Without it, Atlas's maps come first.
 Existing choices stay in effect. Change **Outdoor maps** and **Dungeon maps**
 independently in **View > Settings**. The Map selector on an instance overrides
 the general preference, even when you select the picture shown while Game loads.

@@ -156,7 +156,7 @@ class Publication(unittest.TestCase):
             self.data = altdata.load_all(str(sample(Path(tmp))))
         self.app = App(Snapshot(self.data))
         self.app.read_data()
-        self.app.game_addons = None
+        self.app.game_addons, self.app.settings = None, {}
         self.view = MainWindow(self.app)
         self.view.say = Mock()
         self.view.mark_new_data = Mock()

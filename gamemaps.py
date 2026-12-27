@@ -63,8 +63,9 @@ def outdoor_style(settings):
     return settings.get("map_style", "game")
 
 
-def preference(settings):
-    return settings.get("map_prefer", "game")
+def preference(settings, journal=True):
+    """Whose dungeon maps come first. Without the Dungeon Journal's marks the game's have no bosses on them, and Atlas's do."""
+    return settings.get("map_prefer", "game" if journal else "atlas")
 
 
 def floor_tiles(first):

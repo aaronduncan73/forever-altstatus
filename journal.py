@@ -207,14 +207,14 @@ def find(sv_dir):
 
 
 def read(sv_dir):
-    """The installed addon's data, or None without it or when it can't be read."""
+    """The installed addon's data. Only the maps without it, or when it can't be read."""
     path = find(sv_dir)
     if path:
         try:
             return Journal(path)
         except (OSError, ValueError, TypeError, LookupError, AttributeError, RecursionError):
             errlog.note()
-    return None
+    return Journal(None)
 
 
 # --------------------------------------------------------------------------
@@ -246,7 +246,10 @@ def open_floor(f):
 
 class Journal:
     def __init__(self, path):
-        self.path = path
+        """`path`: the addon's folder. None is for a player without it, who has the maps that come with the program,
+        the game's own and their own pictures."""
+        self.installed = path is not None
+        self.path = path or os.devnull          # there is nothing in it to read
         self.dungeons = {}
         self.order = []
         self.maps = {}
@@ -260,14 +263,14 @@ class Journal:
         self.chains = {}
         self.step_details = {}
         for filename in ("QuestChains.lua", "QuestUpdates.lua"):
-            source = _read(os.path.join(path, "Data", filename))
+            source = _read(os.path.join(self.path, "Data", filename))
             for field, target in (("QUEST_PREREQ_CHAINS", self.chains),
                                   ("QUEST_PREREQ_DETAILS", self.step_details)):
                 self._read_assignments(source, field, target)
         self.path_notes = self.literal("Systems/MapPath.lua", r"^local PATH_NOTES = \{")
         self.floor_paths = self.literal("Systems/MapPath.lua", r"^for name, floors in pairs\(\{")
         self.displays = {}
-        self._read_assignments(_read(os.path.join(path, "Data", "Bosses.lua")),
+        self._read_assignments(_read(os.path.join(self.path, "Data", "Bosses.lua")),
                                "STATIC_DISPLAY_IDS", self.displays)
 
     def literal(self, filename, head):

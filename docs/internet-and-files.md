@@ -2,6 +2,10 @@
 
 [Back to the Read Me](../README.md)
 
+**Help > What it reads and changes** says all of this in short, with the folders on your own computer. The window for a
+first start has the same page. In the game's folder the program writes only two folders of its own, both in
+`Interface\AddOns`: `ForeverAltStatus`, its addon, and `ForeverAltStatus_List`, your to-do list for `/fas`.
+
 ## Internet
 
 | Site | Used for | When |
@@ -10,7 +14,7 @@
 | `worldofwarcraft.blizzard.com`, `render.worldofwarcraft.com` | The character pictures on the Equipment tab, from each character's public armory page | Downloaded when you pick a character, saved in `portraits\`, and downloaded again only after that character has logged out. Untick **Data > Show character pictures from the armory** to turn them off. |
 | `wow-forever.gg` | Where an item or its recipe comes from, on **WoW Forever (wow-forever.gg)** | Only opened in your browser when you click **Look it up on wow-forever.gg** on the Market tab. The window never downloads from it. |
 | `nether.wowhead.com`, `wow.zamimg.com` | Item tooltips, names of reagents nobody carries, spell names for Spells to train, and icons | Fetched in the background and cached in `wowhead-cache.json`, `wowhead-spells-cache.json` and `icons\`. **Data > Fetch icons and tooltips from Wowhead** fills the cache in one go. |
-| `api.github.com`, `github.com` | New versions of the program | Asked for the newest version's number each time the program starts, and with **Help > Check for updates**. The download itself waits for **Update now**. Untick **View > Settings > Check for a new version when it starts** so that it only looks when you ask. |
+| `api.github.com`, `github.com` | New versions of the program | Asked for the newest version's number each time the program starts, and with **Help > Check for updates**. The download itself waits for **Update now**. **Only when I ask**, under **View > Settings**, stops the look at the start. |
 | `raw.githubusercontent.com` | Shared quest notes: places and tips that players sent in | Together with the check for a new version, and downloaded only when they have changed. |
 
 Icons and item names download automatically: when you pick a character on the Bags & Mail tab, pick a
@@ -70,6 +74,9 @@ To back it up, close the program and copy the folder. **Data > Bring settings fr
 | `portraits\`, `icons\`, `wowhead-cache.json`, `wowhead-spells-cache.json`, `foreverbuilds-db.json.gz` | Downloads. It fetches them again when they are gone. |
 | `sv-path.txt`, `altstatus-error.log` | The game folder for the scripts, and what went wrong. |
 
+**Look around first** keeps nothing: its made-up characters are in a temporary folder that is deleted when you close that
+window. A web page that you saved with **Data > Save as a web page…** is wherever you put it.
+
 A file that ends in `.bak` is the version before the last save. `.gitignore` keeps all of these out of git.
 
 Only one window opens on a folder. Starting the program again brings the open one forward: `altstatus.lock` tells the
@@ -81,11 +88,13 @@ If the shortcut's window doesn't open, the reason is shown in a message box and 
 offline) are written there too, each place that fails once every time the program runs; **Help > Open the error
 log** shows it.
 
-**Help > Check for updates** compares your version with the latest release on GitHub (also checked each time
-it starts, unless turned off in View > Settings) and shows the update line under the toolbar, and **Help >
-Open the download page** goes there. **Skip this version** only quietens the startup check. **Help > Report a
-problem...** lists versions, addons, download switches and the newest errors, without folders and without your
-account, character and realm names. Copy or save that, and open the project's form on GitHub from there, with your
+A new version is offered in a line under the toolbar. **Offer new versions**, under **View > Settings**, decides how
+often: each one, one a week at most, or only when you ask with **Help > Check for updates**. If you are new to the program,
+it starts with one a week. **Skip this version** quietens the line for that version, and **Help > Open the download page**
+goes to the releases on GitHub.
+
+**Help > Report a problem...** lists versions, addons, download switches and the newest errors, without folders and without
+your account, character and realm names. Copy or save that, and open the project's form on GitHub from there, with your
 version and the newest error filled in.
 
 ## A new computer, or a second one

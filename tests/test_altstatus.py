@@ -11,6 +11,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -19,6 +20,7 @@ SAMPLE = os.path.join(HERE, "sample-sv")
 import addonsource
 from forever_altstatus.professions import recipes as recipe_rules
 import altdata          # noqa: E402
+import belongings       # noqa: E402
 import charread        # noqa: E402
 import gamefolder      # noqa: E402
 import armory           # noqa: E402
@@ -177,7 +179,8 @@ class AltoholicData(unittest.TestCase):
         try:
             sv = os.path.join(root, "_forever_", "WTF", "Account", "ME", "SavedVariables")
             os.makedirs(sv)
-            open(os.path.join(sv, "DataStore_Characters.lua"), "w").close()
+            with open(os.path.join(sv, "DataStore_Characters.lua"), "w") as saved:
+                saved.write("DataStore_Characters_Info = {}")
             for start in (root, os.path.join(root, "_forever_"), os.path.dirname(sv), sv):
                 self.assertEqual(gamefolder.resolve_sv(start), [os.path.normpath(sv)])
             self.assertEqual(gamefolder.resolve_sv(tempfile.gettempdir() + "/nothing-here"), [])
@@ -583,6 +586,7 @@ class ReviewFixes(unittest.TestCase):
         self.assertIn("Skyborne (Horde)", gearplan.HORDE_RACES)
         self.assertNotIn("Skyborne", gearplan.HORDE_RACES)
         self.assertEqual(gearplan.RACE_BIT["Skyborne (Horde)"], 1 << 33)
+        self.assertEqual((gearplan.RACE_BIT["Alliance"], gearplan.RACE_BIT["Horde"]), (77 | 1 << 32, 178 | 1 << 33))
 
     def test_completed_quests_read_as_lua(self):
         self.assertEqual(charread.completion_history(charread._sv_table(SAMPLE, "Questie.lua"), {})[0], {"Bram": {7}})
@@ -646,12 +650,8 @@ class DataSources(unittest.TestCase):
     def test_bank_from_altoholic_when_baganator_never_saw_it(self):
         bank = {6: {"items": {1: (2589 << 16) | 12},
                     "links": {1: "|cnIQ1:|Hitem:2589::|h[Linen Cloth]|h|r"}}}
-        real = altdata._datastore_containers
-        altdata._datastore_containers = lambda sv, label=altdata.short: {"Ada": bank}
-        try:
+        with patch.object(belongings, "datastore_containers", lambda sv, label=None: {"Ada": bank}):
             rows = altdata.collect_items(SAMPLE)
-        finally:
-            altdata._datastore_containers = real
         got = {(r["character"], r["where"], r["source"]): r["count"]
                for r in rows if r["item"] == "Linen Cloth"}
         self.assertEqual(got[("Ada", "bank", "Altoholic")], 12)

@@ -98,6 +98,16 @@ class Checks(unittest.TestCase):
             self.assertIn("tools/smoke_package.py " + download, release[name])          # what players get, not a part of it
 
 
+    def test_every_download_is_kept_checked_and_published(self):
+        release = jobs(workflow("release.yml"))
+        listed = re.search(r"\$files = (.*)", release["build"])[1]
+        for name in ("ForeverAltStatus-Setup.exe", "ForeverAltStatus-portable.zip", "ForeverAltStatus-Addon.zip"):
+            self.assertIn(f"'{name}'", listed)
+            self.assertIn(f"            {name}\n", release["build"].split("actions/upload-artifact")[1])
+            self.assertIn(f"            {name}\n", release["publish"])
+            self.assertIn(f"`{name}`", (ROOT/"docs/releasing.md").read_text(encoding="utf-8"))
+
+
 class Whole(unittest.TestCase):
     def test_a_file_that_is_missing_or_cut_short(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -113,7 +123,7 @@ class Whole(unittest.TestCase):
             self.assertEqual(whole.missing(download, project), ["addon/a.lua", "data/legacy/LICENSE"])
 
     def test_what_comes_from_others_has_its_licence(self):
-        ours = {"citystreets", "routes"}                                    # our own walks
+        ours = {"citystreets", "routes", "example"}                         # our own walks and characters
         from_openmap = {"landmask", "terrain", "zoneborders"}               # its licence is in data/openmap
         for folder in (ROOT/"data").iterdir():
             if folder.name not in ours | from_openmap:

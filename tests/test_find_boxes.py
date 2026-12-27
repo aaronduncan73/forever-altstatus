@@ -8,10 +8,10 @@ from tests import realistic
 from tests.window_fixture import opened, until
 import widgets
 
-# The page to be on, where its box is, some words, and how much of the list they leave.
+# The page to be on, where its box is, some words, and how much of the list they leave (one, when it isn't said).
 BOXES = (("Items", "items.box", "cloth", "16 of 36"), ("Market", "market.market_find", "vest", "1 of 2"),
          ("Bags & Mail", "bags.bag_search", "cloth", "4 of 9"), ("Professions", "professions.find.box", "cloak", "1 of 3"),
-         ("Dungeons", "dungeons.index.search_box", "pantry", "1 of 1"), ("Legacy", "legacy.legacy_page.find", "rank", "54 of 130"))
+         ("Dungeons", "dungeons.index.search_box", "pantry", None), ("Legacy", "legacy.legacy_page.find", "rank", "54 of 130"))
 
 
 def press(box, key):
@@ -33,6 +33,7 @@ class Boxes(unittest.TestCase):
                         box = getattr(box, name)
                     ui.app.root.update()
                     self.assertFalse(box.cross.winfo_ismapped())
+                    count = count or "1 of %d" % len(ui.dungeons.index.dungeon_rows)
                     for typed, left in ((words, count), ("nothing is called this", "0 of " + count.split()[-1])):
                         box.delete(0, "end")
                         box.insert(0, typed)

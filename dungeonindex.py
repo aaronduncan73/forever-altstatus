@@ -1,4 +1,5 @@
 """The dungeon list: who it is for, what fits them, and which one is picked."""
+import capabilities
 import errlog
 from findbox import FindBox
 import instanceref
@@ -176,16 +177,15 @@ class DungeonIndex:
         else:
             entries = self.dungeon_list()
         people = self.dj_people()
-        shown_rows, pick_iid = self._instance_rows(entries, people, raids, requested)
+        listed, opens = (entries, None) if raids or not self.dungeon_only.get() else self.within_reach(entries, people)
+        shown_rows, pick_iid = self._instance_rows(entries, people, raids, requested, {e["name"] for e in listed})
 
         if not self.dungeon_tab.last_sort:
             self.dungeon_tab.sort("Levels", toggle=False)
         else:
             self.dungeon_tab.resort()
-        j = self.tab.book.the_journal()
         self.tab.dungeon_note.configure(text="%d %s%s" % (
-            shown_rows, "raids" if raids else "dungeons", "" if j else "   ·   install the Dungeon Journal addon for "
-            "bosses, quests and maps"))
+            shown_rows, "raids" if raids else "dungeons", "   ·   the first ones open at level %d" % opens if opens else ""))
         if pick_iid:
             self.dungeon_tab.tree.selection_set(pick_iid)
             self.show_dungeon(self.dungeon_rows[pick_iid], keep=True)
@@ -202,9 +202,8 @@ class DungeonIndex:
             self.tab.strategy.strategy_bar.cancel()
             self.tab.strategy.strategy_bar.pack_forget()
             self.tab.dj_pages.pack_forget()
-            self.dj_title.configure(text="No matching dungeons" if entries else "Dungeon data unavailable")
-            self.dj_sub.configure(text="Clear the search or widen the level filter." if entries else
-                             "Install ForeverDungeonJournal or AtlasLoot.")
+            self.dj_title.configure(text="No matching dungeons" if entries else "No dungeons found")
+            self.dj_sub.configure(text="Clear the search or widen the level filter." if entries else capabilities.REINSTALL)
             self.dj_band.delete("all")
 
     def dungeon_tab_shown(self, _event=None, *, again=False):
@@ -358,7 +357,16 @@ class DungeonIndex:
         elif entry["name"] != self.tab.dungeon_state["picked"]:
             self.show_dungeon(entry)
 
-    def _instance_rows(self, entries, people, raids, requested):
+    def within_reach(self, entries, people):
+        """(those that somebody can enter, None). Where everybody is too low for all of them, (the first ones, their level)."""
+        reach = [e for e in entries if any(self.standing_for(e, who) in ("in range", "can enter") for who in people)]
+        open_to = [e for e in entries if any(self.can_enter(e, who) for who in people)]
+        first = min((e["levels"][0] for e in open_to), default=0)
+        if reach or max((self.app.by_name[who]["level"] for who in people), default=first) >= first:
+            return reach, None
+        return [e for e in open_to if e["levels"][0] == first], first
+
+    def _instance_rows(self, entries, people, raids, requested, listed):
         shown_rows, fitting, pick_iid = 0, 0, None
         # One character gets advice, and the row's colour says how it fits. A comparison has only the fit.
         advised = people[0] if len(people) == 1 and not raids else None
@@ -372,7 +380,7 @@ class DungeonIndex:
             now = sorted((w for w, st in here if st == "in range"),
                          key=lambda w: -self.app.by_name[w]["level"])
             soon = [w for w, st in here if st == "can enter"]
-            if not linked and not raids and self.dungeon_only.get() and not now and not soon:
+            if not linked and e["name"] not in listed:
                 continue
             fitting += 1
             if not linked and words not in e["name"].casefold():

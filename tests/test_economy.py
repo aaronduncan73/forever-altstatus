@@ -9,6 +9,7 @@ import unittest
 
 import accounts
 import altdata
+import belongings
 from forever_altstatus.market import prices
 from forever_altstatus.professions import addons
 import profplan
@@ -107,7 +108,7 @@ class Economy(unittest.TestCase):
 
     def test_one_link_scan_and_container_pass(self):
         import inventory
-        with patch.object(altdata, "syndicator_names", wraps=altdata.syndicator_names) as links, \
+        with patch.object(belongings, "syndicator_names", wraps=belongings.syndicator_names) as links, \
                 patch.object(inventory, "containers", wraps=inventory.containers) as containers:
             altdata.load_all(self.sv)
         links.assert_called_once()

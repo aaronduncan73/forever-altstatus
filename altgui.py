@@ -35,6 +35,7 @@ import companion
 import accounts
 import gamefolder
 import errlog
+import example
 import firstrun
 import folders
 from forever_altstatus.saved.reader import Unusable
@@ -52,11 +53,13 @@ def run(sv_dir=None):
         print("%s is already open. Its window came to the front." % theme.APP_NAME)
         return
     try:
-        keep_open(sv_dir or gamefolder.DEFAULT_SV)
-        if folders.MAC_APP:
+        keep_open(example.write() if folders.EXAMPLE else sv_dir or gamefolder.DEFAULT_SV)
+        if folders.MAC_APP and not folders.EXAMPLE:
             macupdate.settle()          # it was closed before its window could do this
     finally:
         onecopy.release()
+        if folders.EXAMPLE:
+            example.clear()
 
 
 def keep_open(sv_dir):
@@ -211,7 +214,7 @@ class Found(NamedTuple):
 def read(sv_dir, settings):
     """Takes a second or two and touches no widget, so it can be done on another thread. -> Found"""
     folders = accounts.folders_for(sv_dir, settings)
-    data = accounts.load_settled(folders)
+    data = accounts.without(accounts.load_settled(folders), settings.get("removed") or {})
     return Found(sv_dir, settings, folders, data, referencedata.read(sv_dir, data))
 
 

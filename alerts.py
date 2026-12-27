@@ -64,10 +64,10 @@ def found(name, known, actions, catalogue=None):
         step = next_rank(profession, rank, maximum, row.get("level") or 0)
         if step and step[0] == "ready":
             hint = actions.rank_hint(name, profession, maximum)
-            text = step[1].split(" (")[0] + (" - " + hint[0] if hint else " (" + step[1].split(" (", 1)[1])
-            yield Alert(todo.RANK, "warn", "train %s" % profession, text,
+            text, how = step[1].rstrip(")").split(" (", 1)
+            yield Alert(todo.RANK, "warn", "train %s" % profession, "%s - %s" % (text, hint[0]) if hint else step[1],
                         ("call", partial(actions.open_rank, name, profession)), maximum,
-                        "Learn %s %s" % (NEXT_RANK[maximum][0], profession), hint[0] if hint else "", profession)
+                        "Learn %s %s" % (NEXT_RANK[maximum][0], profession), hint[0] if hint else how, profession)
     if row.get("rest_full_seconds") == 0 and (row.get("level") or 0) < 60:
         yield Alert(todo.RESTED, "warn", "rested full", "rested XP is full (150%)", ("char", name),
                     what="Play them: rested XP is full")

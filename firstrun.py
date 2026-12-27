@@ -5,26 +5,33 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 from typing import NamedTuple
 
-from accountchoice import altoholic_page, pick_account, set_windows_app_id, sv_usable
+from accountchoice import pick_account, set_windows_app_id
 import background
 import companion
-import folders
+import example
 import gamefolder
+import gamelist
 import onecopy
 import ownfiles
+import plainfacts
 from snapshot import Callbacks
 import theme
+import widgets
 
 EVERY = 3000                    # ms from one look to the next
 WIDTH = 470                     # of a step's words
-HOW = "Download the build for WoW Forever, and unzip its folders straight into the game's AddOns folder."
+WHY = "The game only saves what an addon asks it to. This one comes with the program, and notes each character's level, gear, bags, " \
+      "mail and quests."
+TOUR = "Opens the whole program with made-up characters."
+SAFE = "It reads what the game saves on this computer, asks for no password and uploads nothing."
 
 
 class Seen(NamedTuple):
     """What one look at the computer found."""
     game: str | None = None             # the _forever_ folder
     trouble: str = "Looking for it…"    # why there is none
-    altoholic: dict = {}                # as companion.altoholic tells it
+    addon: dict = {}                    # as companion.status tells it
+    other: bool = False                 # Altoholic is there, and it saves characters too
     saved: tuple = ()                   # the accounts with characters to show
 
 
@@ -32,10 +39,15 @@ def look(chosen):
     """It reads folders, and a drive that sleeps can take its time over that: not for the window's thread. A copy of the
     game's folder, such as one from another computer, will do as long as it has characters."""
     game = gamefolder.forever(chosen) or (None if chosen else gamefolder.installed())
-    saved = tuple(filter(sv_usable, gamefolder.resolve_sv(game or chosen)))
+    saved = tuple(gamefolder.resolve_sv(game or chosen))
     trouble = gamefolder.trouble(chosen) or "It wasn't found in the usual places. Choose your World of Warcraft folder."
-    anyone = os.path.join(game, "WTF", "Account", "anyone", "SavedVariables") if game else None
-    return Seen(game or (chosen if saved else None), trouble, companion.altoholic(anyone), saved)
+    addons = anyone(game)
+    return Seen(game or (chosen if saved else None), trouble, companion.status(addons), companion.altoholic(addons), saved)
+
+
+def anyone(game):
+    """What the companion addon is found by, before there is an account: a folder that one could have."""
+    return os.path.join(game, "WTF", "Account", "anyone", "SavedVariables") if game else None
 
 
 class Step:
@@ -73,7 +85,7 @@ class FirstRun:
 
     def __init__(self, sv_dir):
         self.chosen = sv_dir or ownfiles.load_settings().get(gamefolder.CHOSEN)
-        self.seen, self.picked, self.asked = Seen(), None, False
+        self.seen, self.picked, self.asked, self.failed = Seen(), None, False, ""
         self.request = None                     # the look whose answer counts
 
     def run(self):
@@ -102,13 +114,16 @@ class FirstRun:
         ttk.Label(frame, text="Three steps, and your characters show here.").pack(anchor="w", pady=(6, 0))
         self.steps = [
             Step(frame, 1, "Find the game", [("Choose folder…", self.choose)]),
-            Step(frame, 2, "Install Altoholic", [("Get Altoholic", altoholic_page), ("Open the AddOns folder", self.open_addons)]),
+            Step(frame, 2, "Add its addon to the game", [("Add the addon", self.add)]),
             Step(frame, 3, "Log your characters in and out", [("Choose the account…", self.open)])]
+        ttk.Label(frame, text=SAFE, style="Dim.TLabel", wraplength=WIDTH + 40, justify="left").pack(anchor="w", pady=(20, 0))
+        widgets.clickable(frame, plainfacts.TITLE, self.facts).pack(anchor="w")
         end = ttk.Frame(frame)
-        end.pack(fill="x", pady=(20, 0))
-        ttk.Button(end, text="Quit", command=self.root.destroy).pack(side="right", padx=(16, 0))
-        ttk.Label(end, text="This window looks again every few seconds, and opens your characters once the game has saved them.",
-                  style="Dim.TLabel", wraplength=WIDTH - 60, justify="left").pack(side="left")
+        end.pack(fill="x", pady=(14, 0))
+        ttk.Button(end, text="Look around first", command=self.tour).pack(side="left")
+        self.about_tour = ttk.Label(end, text=TOUR, style="Dim.TLabel", wraplength=WIDTH - 160, justify="left")
+        self.about_tour.pack(side="left", padx=(12, 16))
+        ttk.Button(end, text="Quit", command=self.root.destroy).pack(side="right")
         self.show()
 
     # ---- Looking ----------------------------------------------------------------------
@@ -132,18 +147,32 @@ class FirstRun:
 
     def show(self):
         """What is done, and what to do next."""
-        seen, state = self.seen, self.seen.altoholic.get("state")
-        done = bool(seen.game), state in ("empty", "installed", "linked"), bool(seen.saved)
-        second = "A free addon that saves your characters for this window to read."
-        if done[0]:
-            second = seen.altoholic["message"] + ("" if done[1] else "\n" + HOW)
-        third = "Tick Altoholic under AddOns on the character screen. Then log each character in and out once, because the game saves " \
-                "them at logout. A /reload saves too."
+        seen, state = self.seen, self.seen.addon.get("state")
+        there = state in ("same", "newer", "linked")
+        done = bool(seen.game), there or seen.other, bool(seen.saved)
+        third = "If the game is open, type /reload there first, so that it finds the addon. Then log each character in and out once: " \
+                "the game saves them at logout. They show here a few seconds later."
         if done[2]:
             third = "%d accounts have characters to show." % len(seen.saved)
         now = done.index(False) if False in done else 2
-        for at, (step, words, buttons) in enumerate(zip(self.steps, (seen.game or seen.trouble, second, third), (True, now == 1, done[2]))):
+        offered = done[0] and state in ("missing", "older")
+        for at, (step, words, buttons) in enumerate(zip(
+                self.steps, (seen.game or seen.trouble, self.about_addon(there) if done[0] else WHY, third), (True, offered, done[2]))):
             step.show(done[at] and at <= now, at == now, words, buttons)
+
+    def about_addon(self, there):
+        info = self.seen.addon
+        if there:
+            return "Version %s is in the game's AddOns folder. In the game, /fas shows what each character can do next." % info["installed"]
+        if self.failed:
+            return "It couldn't be added. " + self.failed
+        if self.seen.other:
+            return "Altoholic is there, and that is enough to start with. This program's own addon notes more, such as finished quests."
+        if info["state"] == "older":
+            return "Yours is version %s. Version %s comes with this program, and notes whole characters." % (
+                info["installed"], info["bundled"])
+        return {"no-game": "The game isn't in that folder, only what it saved. Choose the folder that it is installed in.",
+                "no-bundle": "This copy of the program doesn't have it. Download the program again."}.get(info["state"], WHY)
 
     # ---- What the buttons do ----------------------------------------------------------
     def choose(self):
@@ -156,12 +185,26 @@ class FirstRun:
             ownfiles.save_settings({**ownfiles.load_settings(), gamefolder.CHOSEN: game})
         self.look()
 
-    def open_addons(self):
-        """Or the folder it will be in, as long as the game hasn't made it."""
-        folder = self.seen.altoholic["target"]
-        while not os.path.isdir(folder):
-            folder = os.path.dirname(folder)
-        folders.show(folder)
+    def add(self):
+        """Copy the companion addon into the game's AddOns folder, with an empty to-do list."""
+        try:
+            self.failed = ""
+            self.seen = self.seen._replace(addon=companion.install(anyone(self.seen.game)))
+            gamelist.start(anyone(self.seen.game), ownfiles.load_settings())
+        except (OSError, ValueError) as error:
+            self.failed = str(error)
+        self.show()
+
+    def facts(self):
+        """What the program is about to do on this computer, before it does any of it."""
+        plainfacts.show(self.root, list(self.seen.saved), companion.addons_dir(anyone(self.seen.game)) if self.seen.game else None)
+
+    def tour(self):
+        """Another window with made-up characters. This one goes on looking for theirs."""
+        try:
+            example.look_around()
+        except OSError as error:
+            self.about_tour.configure(text="It couldn't be opened. %s" % error)
 
     def open(self):
         """Go on to the characters. With more than one account, ask once which: closing that question must not bring it back."""

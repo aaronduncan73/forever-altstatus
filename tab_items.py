@@ -82,7 +82,7 @@ class ItemsTab:
         self.items_tab.tree.tag_configure("expiring", foreground=theme.BAD)
         self.app.help.add(self.items_tab.frame, None,
                  "Every stack in bags, bank and mail (bank only where that character has "
-                 "opened it), from Altoholic or Syndicator, valued at the last known Auctionator "
+                 "opened it), valued at the last known Auctionator "
                  "buyout. Type in Find to filter by name, pick Bags, Bank or Mail to see one "
                  "place, and tick Group by item for one row per item with totals. Spread out has "
                  "only what is kept in several places, and how many slots one place would free. Days left "
@@ -238,10 +238,10 @@ class ItemsTab:
 
     def show_totals(self, picked, counted):
         """The line below the list."""
-        older = sorted({r["character"] for r in picked if "Altoholic" in r.get("source", "")})
-        if older:
-            counted += "   ·   Altoholic's copy for %s (Help > Setup check)" % (
-                ", ".join(older[:4]) + (" and %d more" % (len(older) - 4) if len(older) > 4 else ""))
+        unsure = sorted({r["character"] for r in picked if r.get("unknown") and r["where"] != "mail"})
+        if unsure:
+            counted += "   ·   what is soulbound isn't known for " + (
+                ", ".join(unsure[:4]) + (" and %d more" % (len(unsure) - 4) if len(unsure) > 4 else ""))
         age = self.app.auctions.age(self.whose())
         self.items_tab.footer.configure(text=" · ".join(filter(None, (altdata.coverage(picked), age))) + "   ·   " + counted)
 

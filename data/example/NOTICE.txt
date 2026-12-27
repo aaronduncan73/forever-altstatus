@@ -1,0 +1,7 @@
+The characters in characters.json are invented, for "Look around first" (example.py). Their names, levels, gear, bags,
+mail, quests and prices are ours, under the program's own licence (LICENSE in the folder above data).
+
+The names of items, recipes, quests and Legacy challenges are World of Warcraft's, and belong to Blizzard Entertainment.
+
+The layout is that of the companion addon's saved file (addon/ForeverAltStatus). Times are written as "@-3600": an hour
+before it is opened. Change it by hand, and run tests/test_example.py.

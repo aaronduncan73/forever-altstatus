@@ -107,7 +107,7 @@ class ForgivingReader(FolderReader):
     """Read past a damaged addon file: the game's own previous save, else nothing.
 
     A game that stops while saving can leave a file cut short, blank or full of zeros.
-    Only the character list is needed, so only that one stops the load.
+    Only a list of characters is needed, so only Altoholic's stops the load, and only when no other addon has one.
     """
     NEEDED = "DataStore_Characters.lua"
 
@@ -128,11 +128,11 @@ class ForgivingReader(FolderReader):
                 found = self._sound(filename + ".bak")
             except FAULTS:
                 found = {}
+            self.damaged[filename] = bool(found)
+            self._tables[path] = found
             if not found and filename == self.NEEDED:
                 raise Unusable(f"{filename} is damaged, and so is its backup. Log a character in and out "
                                "to have the game write it again.") from error
-            self.damaged[filename] = bool(found)
-            self._tables[path] = found
             return found
 
     def _sound(self, filename):

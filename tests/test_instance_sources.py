@@ -1,16 +1,22 @@
 """Instance readers and scoring with a synthetic AtlasLoot installation."""
 import base64
 from pathlib import Path
+import shutil
 import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
 import addonsource
+import atlasloot
+import defaultstrategies
 from dungeonloot import LootSearch
+from dungeonnotes import DungeonNotes
 from tab_dungeons import DungeonTab
 from gearstate import GearState
 from referencedata import ReferenceData, read
+from tests import realistic
+from tests.window_fixture import opened
 
 
 class InstanceSources(unittest.TestCase):
@@ -100,9 +106,23 @@ class InstanceSources(unittest.TestCase):
         self.assertTrue(any(s["kind"] == "quest" for rows in found.values() for s in rows))
 
     def test_no_sources(self):
+        """A damaged copy of the program."""
         self.atlas.unlink()
-        self.assertIn("AtlasLoot", self.read().missing)
+        with patch.object(atlasloot, "BUNDLED", self.addons / "loot.json"):
+            self.assertIn("AtlasLoot", self.read().missing)
         self.assertEqual(self.tab.index.dungeon_list(), [])
+
+    def test_the_drops_that_come_with_the_program(self):
+        """For players without AtlasLoot, or with one for another game."""
+        classic = 'data["Cave"] = {\n ContentType = DUNGEON_CONTENT,\n LevelRange = {10,16,24},\n\t\t{ name = "Bram", {1, 900}, },\n}\n'
+        for text in (None, classic):
+            with self.subTest(text):
+                self.atlas.write_text(text) if text else self.atlas.unlink()
+                self.assertNotIn("AtlasLoot", self.read().missing)
+                names = [e["name"] for e in self.tab.index.dungeon_list()]
+                self.assertIn("The Deadmines", names)
+                self.assertNotIn("Cave", names)
+                self.assertGreater(len(self.tab.index.raid_list()[0]["fdj"]["bosses"]), 5)
 
     def test_a_questie_without_quests_is_said_to_be_unreadable(self):
         """Its next version may keep them in another way. The program's own quests are better than none."""
@@ -112,3 +132,56 @@ class InstanceSources(unittest.TestCase):
         path.write_text("## Interface: 16001\n")
         self.assertTrue(self.read().db.bundled)
         self.assertIn("No quests found in QuestieDB", str(self.app.reference.failed))
+
+
+class Bundled(unittest.TestCase):
+    def test_every_dungeon_goes_by_the_name_that_its_strategy_has(self):
+        places = atlasloot.bundled()
+        dungeons = [p for p in places if not p["raid"]]
+        self.assertEqual([p["name"] for p in dungeons if not defaultstrategies.strategy(p["name"])], [])
+        self.assertEqual(len({p["key"] for p in places}), len(places))
+        for place in places:
+            enter, low, high = place["levels"]
+            self.assertTrue(enter <= low <= high and place["bosses"], place["name"])
+
+    def test_stratholme_is_two_dungeons(self):
+        sides = {p["name"]: {b["name"] for b in p["bosses"]} for p in atlasloot.bundled() if p["name"].startswith("Stratholme")}
+        self.assertEqual(sides["Stratholme: Living"] & sides["Stratholme: Undead"], atlasloot.BOTH_SIDES)
+        self.assertIn("Baron Rivendare", sides["Stratholme: Undead"])
+        self.assertIn("Balnazzar", sides["Stratholme: Living"])
+
+    def test_an_installed_copy_gives_the_same_names(self):
+        text = "".join('data["%s"] = {\n ContentType = DUNGEON_FOREVER,\n LevelRange = {1,2,3},\n\t\t{ name = "Bram", {1, 900}, },\n}\n' % key
+                       for key in ("DireMaulEast", "TheTempleOfAtal'Hakkar", "Stratholme", "TheDrownedCity"))
+        self.assertEqual([p["name"] for p in atlasloot.instances(text, {})],
+                         ["Dire Maul: East", "Sunken Temple", "Stratholme: Living", "Stratholme: Undead", "The Drowned City"])
+
+
+class WithoutAnyAddon(unittest.TestCase):
+    def test_the_first_dungeons_and_their_maps(self):
+        """Somebody too low for all of them sees which come first, with Atlas's map and the bosses on it."""
+        with realistic.sample() as saved:
+            shutil.rmtree(saved.parents[3] / "Interface/AddOns/ForeverDungeonJournal")
+            with opened(self, saved) as ui:
+                self.look(ui)
+
+    def look(self, ui):
+        tab = ui.dungeons
+        for row in ui.app.by_name.values():
+            row["level"] = 6
+        ui.notebook.select(tab.dungeon_frame)
+        tab.index.fill_dungeons()
+        self.assertEqual({e["levels"][0] for e in tab.index.dungeon_rows.values()}, {10})
+        self.assertIn("the first ones open at level 10", tab.dungeon_note.cget("text"))
+        entry = next(e for e in tab.index.dungeon_rows.values() if e["name"] == "The Deadmines")
+        self.assertEqual(tab.book.map_source(entry["name"]), "atlas")
+        self.assertIn("Edwin VanCleef", {b["name"] for b in tab.loot.bosses_of(entry)})
+        self.assertEqual([label for _x, _y, label in tab.book.the_journal().stops("Hall of Thanes", 1)][:2], ["Entrance", "1 Faldrim Anvilmar"])
+
+    def test_notes_from_before_the_wings_had_these_names(self):
+        app = Mock()
+        book = DungeonNotes(SimpleNamespace(app=app))
+        book.saved_notes = {"Dire Maul East": {"general": "Bring water"}, "Uldaman": {}}
+        self.assertEqual(book.note_entry("Dire Maul: East"), {"general": "Bring water"})
+        self.assertEqual(set(book.saved_notes), {"Dire Maul: East", "Uldaman"})
+        self.assertEqual(book.note_entry("Maraudon"), {})

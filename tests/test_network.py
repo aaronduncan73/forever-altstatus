@@ -154,6 +154,17 @@ class Window(Quiet):
             self.assertFalse(network.allowed("items"))
         self.launch({"work_offline": True, "network_off": ["notes"]}, check)
 
+    def test_how_often_a_new_version_is_offered(self):
+        def check(ui, saved, folder):
+            ui.commands.run("settings")
+            each, weekly, asked = [box for box in ui.app.internet.waiting if box.winfo_class() == "TRadiobutton"]
+            self.assertTrue(each.instate(["selected"]))
+            for box, expected in ((weekly, (True, "weekly")), (asked, (False, None)), (each, (True, None))):
+                box.invoke()
+                self.assertTrue(box.instate(["selected"]))
+                self.assertEqual((saved["check_updates_on_start"], saved["update_offers"]), expected)
+        self.launch({}, check)
+
     def test_report_has_no_private_details(self):
         def check(ui, saved, folder):
             Path(errlog.LOG_FILE).write_text(

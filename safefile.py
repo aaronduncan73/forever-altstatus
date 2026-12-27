@@ -134,6 +134,21 @@ def replace_json(path, data, reader=read_object):
         temp.unlink(missing_ok=True)
 
 
+def write_text(path, text):
+    """Put this text in the file at one stroke, so that nobody reads half of it. A file that has it already is left alone."""
+    path = Path(path)
+    try:
+        if path.read_text(encoding="utf-8") == text:
+            return
+    except (FileNotFoundError, UnicodeError):
+        pass
+    temp = _stage(path, "w", lambda f: f.write(text))
+    try:
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
 def write_json(path, data, reader=read_object):
     try:
         replace_json(path, data, reader)

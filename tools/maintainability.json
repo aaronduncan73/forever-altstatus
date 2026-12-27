@@ -4,7 +4,6 @@
   "ahprice.py::main": {"B": 1},
   "ahprice.py::print_holdings": {"B": 1},
   "altdata.py::skillet_vendor_names.walk": {"depth": 7},
-  "altdata.py::wowhead_names": {"BLE001": 1},
   "armory.py": {"BLE001": 1},
   "commands.py::Registry.menu": {"PLR0913": 10, "parameters": 11},
   "defaultstrategies.py": {"module": 2885},

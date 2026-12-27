@@ -14,7 +14,8 @@ PER_SLOT, ONE_SLOT = 5, 20          # rows for each slot, and for the one that w
 STILL = "still looking for more"
 SO_FAR = " from saved details, " + STILL        # after the time of an answer that isn't the last one
 SOURCES = ("Stats: the item database of foreverbuilds.io, and Wowhead for what it lacks. Loot and quests: the AtlasLoot and Dungeon "
-           "Journal addons, and the quest data. Stat weights are rules of thumb from Classic, not measurements.")
+           "Journal addons where you have them, or else this program's own list from AtlasLoot, and the quest data. Stat weights are "
+           "rules of thumb from Classic, not measurements.")
 
 
 class Listed(NamedTuple):
@@ -107,6 +108,8 @@ class UpgradeNote(ttk.Frame):
     def lead(self):
         at, level = self.listed, self.app.by_name[self.listed.who]["level"] + self.listed.ahead
         slot, sale = "" if at.slot == ALL_SLOTS else " for " + at.slot, " for sale" if self.tab.at_auction() else ""
+        if not at.rows and at.key in self.tab.planner.blind and not sale:
+            return "The items' stats couldn't be downloaded, so better gear for %s can't be looked for yet" % at.who
         if not at.rows:
             return "Nothing%s%s up to level %d beats what %s wears" % (sale, slot, level, at.who)
         many = "%d upgrade%s%s%%s up to level %d%%s" % (at.count, "" if at.count == 1 else "s", sale, level)

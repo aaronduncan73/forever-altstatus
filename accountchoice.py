@@ -4,8 +4,8 @@ import sys
 
 import accounts
 import gamefolder
-import companion
 import errlog
+from forever_altstatus.saved import people
 import ownfiles
 import theme
 
@@ -57,7 +57,7 @@ def pick_account(parent, folders):
 def choose_sv(parent, start=None):
     """Folder picker for the WoW install. Any folder from the WoW folder down
     to SavedVariables works. -> SavedVariables folder, or None if cancelled.
-    Says so (and returns None) when the folder has no Altoholic data."""
+    Says so (and returns None) when the folder has no characters."""
     from tkinter import filedialog, messagebox
     while True:
         folder = filedialog.askdirectory(
@@ -65,7 +65,7 @@ def choose_sv(parent, start=None):
             title="Choose your World of Warcraft folder")
         if not folder:
             return None
-        found = [p for p in gamefolder.resolve_sv(folder) if sv_usable(p)]
+        found = gamefolder.resolve_sv(folder)
         if len(found) == 1:
             return found[0]
         if found:
@@ -73,20 +73,16 @@ def choose_sv(parent, start=None):
         wrong = gamefolder.trouble(folder)
         again = messagebox.askretrycancel(
             "No characters there", parent=parent,
-            message=wrong or "WoW Forever is there, but Altoholic hasn't saved any characters yet.\n\n"
-                             "Install Altoholic, then log each character in and out once.")
+            message=wrong or "WoW Forever is there, but it hasn't saved any characters yet.\n\n"
+                             "Add the companion addon to it, then log each character in and out once.")
         if not again:
             return None
         start = folder
 
 
 def sv_usable(sv_dir):
-    if not sv_dir:
-        return False
-    try:
-        return os.path.getsize(os.path.join(sv_dir, "DataStore_Characters.lua")) > 0
-    except OSError:
-        return False
+    """Whether there are characters to show in this SavedVariables folder."""
+    return bool(sv_dir) and people.saved_in(sv_dir) is not None
 
 
 def remember_sv(sv_dir):
@@ -108,8 +104,3 @@ def set_windows_app_id():
             ctypes.OleDLL("shell32").SetCurrentProcessExplicitAppUserModelID(app_id)
         except OSError:
             errlog.note()
-
-
-def altoholic_page():
-    import webbrowser
-    webbrowser.open(companion.ALTOHOLIC_PAGE)

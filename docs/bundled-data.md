@@ -11,10 +11,12 @@ Nothing is downloaded by these tools. Fetch the source yourself at the revision 
 
 | Folder | What | Licence | Tool | Built from |
 |---|---|---|---|---|
+| `atlasloot` | What drops in dungeons and raids, with their levels | GPL-2.0 | `make_atlasloot.py` | a game folder with AtlasLoot Forever installed |
 | `atlasmaps` | Atlas dungeon maps and their legends | GPL | `make_atlasmaps.py` | a VoidMap checkout |
 | `citystreets` | Streets of Stormwind and Ironforge | Our own walks | `make_citystreets.py` | recordings kept outside the repository, see [its guide](../tools/citystreets.md) |
 | `disenchant` | What an item may disenchant into | GPL-3.0 | `make_disenchant.py` | the CMaNGOS SQL file |
 | `elites` | Which quests need an elite, for players without Questie | GPL-3.0 | `make_elites.py` | a game folder with Questie installed |
+| `example` | The made-up characters of **Look around first** | Our own | none | invented: change `characters.json` by hand |
 | `landmask` | Where the land ends | From OpenMap (MIT) | `make_landmask.py` | an OpenMap addon folder |
 | `legacy` | Legacy rewards. Also writes the companion's `LegacyIDs.lua` | GPL-3.0-or-later | `make_legacy.py` | a Legacy Forever checkout |
 | `openmap` | Flight points, boats, named places | MIT | none | copied unchanged from OpenMap |

@@ -205,7 +205,7 @@ class ZoneMaps:
 
     def apply_map_prefer(self, j):
         """Tell the journal which dungeon map source to show first."""
-        j.prefer = gamemaps.PREFERENCES.get(gamemaps.preference(self.app.settings),
+        j.prefer = gamemaps.PREFERENCES.get(gamemaps.preference(self.app.settings, j.installed),
                                             gamemaps.PREFERENCES["journal"])
 
     def set_map_prefer(self, value):

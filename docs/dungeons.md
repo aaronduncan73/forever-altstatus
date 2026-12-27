@@ -8,12 +8,16 @@ A journal of every dungeon. Pick a dungeon from the searchable list on the left 
 shown** to see it for all your characters), with its level range and how well it fits. The header shows the
 recommended levels as a green band with the character's level marked.
 
+The levels, bosses, drops, quests, strategies and Atlas's maps come with the program. The
+[Dungeon Journal](addons.md) addon adds what the bosses do, their portraits, more detailed maps and the walks to the
+entrances. Characters who are too low for every dungeon see the first ones to open, and at what level.
+
 There are seven pages:
 
 - **Overview**: entrance, who can go by role, and the top three upgrades. For a raid it is **Readiness**.
 - **Upgrades**: every drop and quest reward that's an upgrade, sortable.
 - **Strategy**: the plan, route, boss cards and assignments.
-- **Loot**: portraits, drops and upgrade scores.
+- **Loot**: drops and upgrade scores, with portraits from the Dungeon Journal.
 - **Preparation**: the keys and quest items to bring and where the last logout left them, the quests to do first, and
   **Build a prep route** for a trip past them all.
 - **Quests**: where each starts and ends, its rewards, each character's status, and the numbered chain of
@@ -24,8 +28,8 @@ There are seven pages:
 
 Your notes and routes are kept in `dungeon-notes.json`.
 
-Each instance can have several maps including Game, the Journal, Atlas (bundled, with its numbered spots named
-under it) and a picture of your own (**Use a picture…**, kept in `dungeon-maps` beside the program). **Map**
+Each instance can have several maps including Game, the Journal (with that addon), Atlas (bundled, with its numbered
+spots named under it) and a picture of your own (**Use a picture…**, kept in `dungeon-maps` beside the program). **Map**
 on the Map page switches between them for that instance, and **View > Settings > Dungeon maps** picks which
 comes first everywhere.
 
@@ -96,8 +100,8 @@ Zones opens the selected zone's labelled map (Stonewrought Dam and Ashenvale Ins
 zone).
 
 Game is the default. View > Settings also offers Clean and painted terrain. Flight points, boats, place names
-and terrain come bundled from OpenMap, the walk in from the Dungeon Journal's walking network. The panel also
-links to the interactive world map.
+and terrain come bundled from OpenMap. The walk in is from the Dungeon Journal's walking network, where that addon is
+installed. The panel also links to the interactive world map.
 
 ## Dungeon or questing
 
@@ -119,7 +123,6 @@ route with the best dungeons.
 
 ![The run notes for Onyxia's Lair: what to bring, who does what, and how to pass the four warders.](raid-notes.png)
 
-Forever's three raids (Barrow Deeps, Hyjal Summit, Onyxia's Lair) from the Dungeon Journal, on the same pages
-as Dungeons. **Readiness** shows each character's level and, for Onyxia, whether the Drakefire Amulet was seen
+Forever's three raids (Barrow Deeps, Hyjal Summit, Onyxia's Lair), on the same pages as Dungeons. **Readiness** shows each character's level and, for Onyxia, whether the Drakefire Amulet was seen
 worn, in the bags or in the bank. Each raid has a sourced **Default** strategy; write your own boss notes in
 another set.

@@ -4,6 +4,7 @@ from unittest.mock import Mock
 
 import altdata
 from gearplan import ZoneXP
+import inventory
 import preparation
 
 
@@ -69,12 +70,12 @@ class Preparation(unittest.TestCase):
         folder = self.enterContext(tempfile.TemporaryDirectory())    # no saved files: only what is observed
         key = {1: {}, 2: {"itemID": 7146, "itemCount": 1}}
         bags = {1: {1: {}}, 2: {}, 3: {}, 4: {}, 5: {}, 6: {}, 7: key}
-        observed = {"Ada-Realm": (c := {"bags": bags}, altdata.inventory.containers(c))}
+        observed = {"Ada-Realm": (c := {"bags": bags}, inventory.containers(c))}
         record = altdata.collect_bags(folder, observed=observed)["Ada"]
         self.assertEqual([s and s["id"] for s in record["keyring_slots"]], [None, 7146])
         self.assertEqual(len(record["bag_slots"]), 5)
         del bags[7]
-        observed = {"Ada-Realm": (c, altdata.inventory.containers(c))}
+        observed = {"Ada-Realm": (c, inventory.containers(c))}
         self.assertNotIn("keyring_slots", altdata.collect_bags(folder, observed=observed)["Ada"])
 
     def test_missing_scarlet_key_says_where_it_comes_from(self):

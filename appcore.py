@@ -46,6 +46,7 @@ if TYPE_CHECKING:
     from whatsnew import WhatsNew
     from tablinks import TabLinks
     from tabfills import TabFills
+    from tabchoice import TabChoice
     from tabnotes import TabNotes
     from widgets import MenuBar, Tooltip, UpdateBar
     from windowlayout import WindowLayout
@@ -82,6 +83,7 @@ class App:
     item_refresh: ItemRefresh
     help: HelpPanel
     tab_notes: TabNotes
+    tab_choice: TabChoice
     tooltip: Tooltip
     update_bar: UpdateBar
     toolbar: Frame
@@ -91,10 +93,12 @@ class App:
     autorefresh_var: BooleanVar
     say: Callable           # one short line at the bottom
     reload: Callable
+    apply: Callable         # show data that was read or changed
     toggle_autorefresh: Callable
     on_close: Callable
     local_names: Callable
     open_setup_check: Callable
+    welcome: Callable
 
     # The details panel, the routes shown in it, and the tabs.
     panel: DetailsPanel

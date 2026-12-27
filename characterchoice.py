@@ -3,6 +3,7 @@ import tkinter as tk
 from functools import partial
 from tkinter import ttk
 
+import accounts
 import identity
 import panelpages
 import theme
@@ -20,6 +21,7 @@ class CharacterChoice:
         # turn its temporary first-row fallback into a new shared selection.
         self.focus = {"key": app.settings.get("current_character"), "equip": None, "zones": None}
         self.picker = tk.Menu(app.menubar, tearoff=False)
+        self.leaving = tk.Menu(self.picker, tearoff=False)
         app.menubar.add_cascade(label="Characters", menu=self.picker)
         self.button = self.choices = None
         self.singles = {}                       # tab -> what turns off its view of everyone
@@ -148,3 +150,25 @@ class CharacterChoice:
         self.picker.add_separator()
         self.app.commands.menu(self.picker, "all", label="Show all", command=lambda: self.set_all(True))
         self.app.commands.menu(self.picker, "none", label="Show none", command=lambda: self.set_all(False))
+        self.picker.add_separator()
+        self.leaving.delete(0, "end")
+        for name in self.app.order:
+            self.leaving.add_command(label=name, command=partial(self.remove, name))
+        self.picker.add_cascade(label="Remove a character", menu=self.leaving, state="normal" if self.app.order[1:] else "disabled")
+        for key, gone in (self.app.settings.get("removed") or {}).items():
+            if not self.owner_of(key):
+                self.picker.add_command(label="Bring back " + gone["name"], command=partial(self.bring_back, key))
+
+    # ---- Somebody who isn't in the game any more ----------------------------------------
+    def remove(self, who):
+        row = self.app.by_name[who]
+        self.app.settings["removed"] = {**(self.app.settings.get("removed") or {}),
+                                        self.char_key(who): {"name": row["name"], "at": row["logout"]}}
+        self.app.saving.persist_settings()
+        self.app.apply(accounts.without(self.app.loaded, self.app.settings["removed"]))
+        self.app.say("%s was removed. They come back once you play them again, or with Characters > Bring back %s." % (who, row["name"]))
+
+    def bring_back(self, key):
+        self.app.settings["removed"] = {k: gone for k, gone in self.app.settings["removed"].items() if k != key}
+        self.app.saving.persist_settings()
+        self.app.reload()

@@ -64,14 +64,21 @@ class Room(unittest.TestCase):
         self.assertEqual(todo.share_rows(20, 11, 24), 11)
         self.assertEqual(todo.share_rows(12, 11, 24), 7)
         self.assertEqual(todo.share_rows(20, 40, 3), 17)
-        self.assertEqual(todo.share_rows(3, 11, 24), 4)
+        self.assertEqual(todo.share_rows(7, 11, 24), 4)
+
+    def test_hardly_any_room_still_leaves_two_things_to_do(self):
+        self.assertEqual(todo.share_rows(6, 11, 24), 4)
+        self.assertEqual(todo.share_rows(4, 11, 24), 2)
+        self.assertEqual(todo.share_rows(3, 11, 24), 2)
+        self.assertEqual(todo.share_rows(4, 1, 24), 1)
 
     def test_reminders(self):
-        kept = todo.remind(todo.remind(None, "a", " buy \n bags ", DAY), "b", "buy bags", DAY)
-        self.assertEqual([(r["char"], r["text"]) for r in kept], [("a", "buy bags"), ("b", "buy bags")])
-        self.assertEqual(todo.remind(kept, "a", "buy bags", DAY), [kept[1], kept[0]])
+        now = dt.datetime(2026, 12, 24, 9)
+        kept = todo.remind(todo.remind(None, "a", " buy \n bags ", now), "b", "buy bags", now)
+        self.assertEqual([(r["char"], r["text"], r["added"]) for r in kept], [("a", "buy bags", "2026-12-24"), ("b", "buy bags", "2026-12-24")])
+        self.assertEqual(todo.remind(kept, "a", "buy bags", now), [kept[1], kept[0]])
         self.assertEqual(todo.forget(kept, "a", "buy bags"), kept[1:])
-        self.assertEqual(todo.remind(kept, "a", "  ", DAY), kept)
+        self.assertEqual(todo.remind(kept, "a", "  ", now), kept)
         self.assertEqual(todo.reminders([1, {"char": "a"}, {"char": "a", "text": " "}]), [])
 
 

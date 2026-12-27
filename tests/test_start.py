@@ -87,6 +87,11 @@ class Start(unittest.TestCase):
             altgui.keep_open(sv)
         yield
 
+    def add(self, version="99.0.0"):
+        """The companion addon, as somebody else put it there."""
+        self.install(companion.NAME)
+        (self.addons / companion.NAME / (companion.NAME + ".toc")).write_text("## Version: " + version)
+
     def install(self, *names):
         for name in names:
             (self.addons / name).mkdir(parents=True)
@@ -106,25 +111,55 @@ class Start(unittest.TestCase):
             self.assertEqual(window.ticked(), 0)
             with patch("tkinter.filedialog.askdirectory", return_value=str(self.wow)):
                 window.press("Choose folder…")
-            window.shows(str(self.wow / "_forever_"), "Altoholic isn't installed")
+            window.shows(str(self.wow / "_forever_"), "comes with the program")
             self.assertEqual(window.ticked(), 1)
-            with patch("webbrowser.open") as browser:
-                window.press("Get Altoholic")
-            browser.assert_called_once_with(companion.ALTOHOLIC_PAGE)
-            with patch("folders.show") as show:
-                window.press("Open the AddOns folder")
-            show.assert_called_once_with(str(self.addons))
-            self.install(*(name for name in companion.REQUIRED if name != "DataStore_Quests"))
-            window.shows("DataStore_Quests is missing")
-            self.install("DataStore_Quests")
-            window.shows("hasn't saved a character yet", "/reload")
+            with patch.object(companion.shutil, "copy2", side_effect=PermissionError("The disk is full")):
+                window.press("Add the addon")
+            window.shows("It couldn't be added", "The disk is full")
+            self.assertEqual(window.ticked(), 1)
+            window.press("Add the addon")
+            window.shows("is in the game's AddOns folder", "type /reload there first")
             self.assertEqual(window.ticked(), 2)
+            self.assertEqual(sorted(p.name for p in (self.addons / companion.NAME).iterdir()),
+                             sorted(p.name for p in Path(companion.bundled_dir()).iterdir()))
             self.save()
             window.closes()
 
         with self.opened(person):
             self.launch.assert_called_once_with(str(self.saved), {})
             self.assertEqual(json.loads(self.settings.read_text())["sv_path"], str(self.saved))
+
+    def test_a_game_that_never_had_an_addon(self):
+        game = self.wow / "_forever_"
+        game.mkdir(parents=True)
+
+        def person(window):
+            with patch("tkinter.filedialog.askdirectory", return_value=str(self.wow)):
+                window.press("Choose folder…")
+            window.shows("The game isn't in that folder")
+            (game / ".flavor.info").touch()
+            window.shows("comes with the program")
+            window.press("Add the addon")
+            window.shows("is in the game's AddOns folder")
+            window.root.destroy()
+
+        with self.opened(person):
+            self.assertTrue((self.addons / companion.NAME / (companion.NAME + ".toc")).is_file())
+
+    def test_another_addon_will_do(self):
+        self.install(*companion.ALTOHOLIC)
+
+        def person(window):
+            window.shows("Altoholic is there, and that is enough")
+            self.assertEqual(window.ticked(), 2)
+            self.add("1.18.0")
+            (self.addons / "Altoholic/Altoholic.toc").unlink()
+            window.shows("Yours is version 1.18.0")
+            self.assertEqual(window.ticked(), 1)
+            window.root.destroy()
+
+        with self.opened(person, str(self.saved)):
+            self.launch.assert_not_called()
 
     def test_what_is_wrong_with_a_folder(self):
         (self.home / "Downloads").mkdir()
@@ -141,17 +176,44 @@ class Start(unittest.TestCase):
         with self.opened(person):
             self.launch.assert_not_called()
 
+    def test_what_it_is_about_to_do(self):
+        """Told in full before it does any of it."""
+        def person(window):
+            self.assertIn(firstrun.SAFE, window.words())
+            link = next(w for w in widgets(window.root) if isinstance(w, ttk.Label) and w["text"] == "What it reads and changes")
+            link.event_generate("<Button-1>")
+            page = next(w for w in widgets(window.root) if isinstance(w, tk.Text)).get("1.0", "end")
+            self.assertIn("ForeverAltStatus: its addon, when you press the button that adds or updates it.", page)
+            window.press("Quit")
+
+        with self.opened(person):
+            self.launch.assert_not_called()
+
+    def test_looking_around_first(self):
+        def person(window):
+            with patch("example.subprocess.Popen") as start:
+                window.press("Look around first")
+            self.assertEqual(start.call_args.args[0][-1], "--example")
+            window.shows("Opens the whole program with made-up characters", "Find the game")
+            with patch("example.subprocess.Popen", side_effect=OSError("No such program")):
+                window.press("Look around first")
+            window.shows("It couldn't be opened. No such program")
+            window.root.destroy()
+
+        with self.opened(person):
+            self.launch.assert_not_called()
+
     def test_a_good_folder_is_remembered(self):
         self.addons.mkdir(parents=True)
 
         def chooses(window):
             with patch("tkinter.filedialog.askdirectory", return_value=str(self.addons)):
                 window.press("Choose folder…")
-            window.shows("Altoholic isn't installed")
+            window.shows("comes with the program")
             window.root.destroy()
 
         def comes_back(window):
-            window.shows(str(self.wow / "_forever_"), "Altoholic isn't installed")
+            window.shows(str(self.wow / "_forever_"), "comes with the program")
             window.root.destroy()
 
         with self.opened(chooses), self.opened(comes_back):
@@ -162,7 +224,7 @@ class Start(unittest.TestCase):
     def test_a_drive_that_comes_back(self):
         def person(window):
             window.shows(str(self.wow / "_forever_") + " isn't there now")
-            self.install(*companion.REQUIRED)
+            self.add()
             self.save()
             window.closes()
 
@@ -170,7 +232,7 @@ class Start(unittest.TestCase):
             self.launch.assert_called_once_with(str(self.saved), {})
 
     def test_two_accounts_are_asked_about_once(self):
-        self.install(*companion.REQUIRED)
+        self.add()
         both, gone = [str(self.save("ADA")), str(self.save("BRAM"))], self.saved.parents[1] / "CORA/SavedVariables"
 
         def person(window):

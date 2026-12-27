@@ -155,21 +155,8 @@ def print_table(rows, color=False):
               % dt.datetime.fromtimestamp(max(offline)).strftime("%a %d %b %Y %H:%M"))
 
 
-def main():
-    # Windows uses the old ANSI code page when output is piped; force UTF-8 so
-    # accented character names don't crash --csv/--json or come out garbled.
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(encoding="utf-8")
-
-    # "price ..." is the auction price report (ahprice.py), so the one
-    # console program (altstatus-cmdline.exe in the Windows download) does both.
-    if sys.argv[1:2] == ["price"]:
-        import ahprice
-        sys.argv = [sys.argv[0] + " price"] + sys.argv[2:]
-        ahprice.main()
-        return
-
+def options():
+    """What can be typed after the program's name."""
     ap = argparse.ArgumentParser(
         description="Every WoW Forever character's state from the addons' saved data. "
                     "With no table options this opens the window; any of --table, --sort, "
@@ -194,12 +181,32 @@ def main():
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument("--gui", action="store_true",
                       help="open the window (what happens without table options)")
+    mode.add_argument("--example", action="store_true",
+                      help="open the window on made-up characters, to look around")
     mode.add_argument("--csv", action="store_true")
     mode.add_argument("--json", action="store_true")
-    args = ap.parse_args()
+    return ap
+
+
+def main():
+    # Windows uses the old ANSI code page when output is piped; force UTF-8 so
+    # accented character names don't crash --csv/--json or come out garbled.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+
+    # "price ..." is the auction price report (ahprice.py), so the one
+    # console program (altstatus-cmdline.exe in the Windows download) does both.
+    if sys.argv[1:2] == ["price"]:
+        import ahprice
+        sys.argv = [sys.argv[0] + " price"] + sys.argv[2:]
+        ahprice.main()
+        return
+
+    args = options().parse_args()
     table = args.table or args.csv or args.json or args.no_color or args.classes or \
         args.name or args.sort is not None or args.min_level is not None
-    if args.gui or not table:
+    if args.gui or args.example or not table:
         import altgui                       # kept separate: it imports tkinter
         # run() asks for the WoW folder when it can't find one.
         altgui.run(args.sv)

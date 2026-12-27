@@ -12,6 +12,7 @@ For a script or a command prompt, the download also has **altstatus-cmdline.exe*
 
 ```powershell
 .\altstatus-cmdline.exe                          # the window
+.\altstatus-cmdline.exe --example                # the window with made-up characters, to look around
 .\altstatus-cmdline.exe --table                  # every character, highest level first
 .\altstatus-cmdline.exe --sort rest              # most rested first (also gold, xp, played, full, ...)
 .\altstatus-cmdline.exe --sort full --min-level 10

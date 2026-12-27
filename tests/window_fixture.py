@@ -13,11 +13,16 @@ import theme
 import widgets
 
 
+YOURS = ownfiles.SETTINGS_FILE
+
+
 @contextmanager
 def opened(test, folder):
-    """Fonts belong to a root, so the next test must not find this one's. An update draws the hidden tabs too."""
+    """Fonts belong to a root, so the next test must not find this one's. An update draws the hidden tabs too. The window's
+    settings are saved beside its characters, unless the test has another place for them: never over your own."""
+    settings = str(folder) + "/altstatus-settings.json" if ownfiles.SETTINGS_FILE == YOURS else ownfiles.SETTINGS_FILE
     with patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
-            patch.object(tabfills, "PAUSE", 0), \
+            patch.object(tabfills, "PAUSE", 0), patch.object(ownfiles, "SETTINGS_FILE", settings), \
             patch.object(progressui, "path", lambda: str(folder) + "/progress.json"):
         yield from _opened(test, folder)
 

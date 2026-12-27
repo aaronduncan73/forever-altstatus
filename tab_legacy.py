@@ -3,6 +3,7 @@ from panelpages import Page
 from addonhelp import OWN, fix
 import accounts
 import altdata
+from datetime import date
 import instanceref
 import legacy
 import legacydata
@@ -128,5 +129,6 @@ class LegacyTab:
 
             ranges = {e["name"]: e["levels"][1:] for e in dungeons}
             legacy.dungeon_evidence(rows, people, plan.completed, quest_zone, ranges)
-        self.legacy_page.load(rows, state, f"{source} {data['snapshot']}", people)
+        listed = "Challenges as of " + date.fromisoformat(data["snapshot"]).strftime("%d %b %Y")
+        self.legacy_page.load(rows, state, listed if source == "Bundled" else listed + ", from " + source, people)
         self.legacy_page.mark(fix(self.app, OWN))

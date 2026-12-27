@@ -8,7 +8,6 @@ import tkinter as tk
 from tkinter import ttk
 import datetime as dt
 import os
-from functools import partial
 import whatstraining
 import networkui
 import questnotes
@@ -18,7 +17,9 @@ import accounts
 import theme
 import widgets
 import errlog
+import example
 import flightlog
+import folders
 import tabpark
 from altdata import load_all, newest_logout
 from details import quest_record
@@ -26,6 +27,7 @@ from characterchoice import CharacterChoice
 from askabout import AskAbout
 from helppanel import HelpPanel
 from tabfills import TabFills
+from tabchoice import TabChoice
 from tabnotes import TabNotes
 from shoppinglist import ShoppingList
 from saving import Saving
@@ -98,7 +100,7 @@ class MainWindow:
         self.app.tooltip = tooltip
         tooltip.controls = bool(self.app.settings.get("button_tooltips", True))
         buttontips.bind(self.app.root, tooltip)
-        tooltip.bind(self.who.button, ["Character", "Every tab follows this. Alt+Page Up and Alt+Page Down step through them.",
+        tooltip.bind(self.who.button, ["Character", "The tabs that are about one character follow this. Alt+Page Up and Alt+Page Down step through them.",
                                        "The Characters menu chooses who is listed."])
         self.status.bind("<Enter>", lambda e: self.status_detail["lines"] and tooltip.show(
             e, [self.status.cget("text")] + list(self.status_detail["lines"])))
@@ -162,6 +164,7 @@ class MainWindow:
             tab.bind_navigation(nav)
         self.help.follow()
         self.app.tab_notes = TabNotes(self.app, self.notebook)
+        self.app.tab_choice = TabChoice(self.app, self.notebook)
         self.who.build_picker()
 
     def _build_data_menu(self):
@@ -180,8 +183,6 @@ class MainWindow:
         self.commands.menu(self.data_menu, "migrate", label="Bring settings from another copy...", command=self.bring_settings)
         self.commands.menu(self.data_menu, "flights", label="Flight times…", command=self.flight_times,
                            aliases=("inflight", "flight timings"))
-        self.commands.menu(self.data_menu, "altoholic",
-                      label="Check Altoholic installation", command=partial(self.app.characters_tab.check_required, True))
         self.commands.menu(self.data_menu, "install", aliases=("addon", "fas"),
                       label="Install companion addon", command=self.app.characters_tab.install_companion)
         self.available = accounts.siblings(self.app.sv_dir)
@@ -201,6 +202,8 @@ class MainWindow:
             self.data_menu.add_cascade(label="Account", menu=account_menu)
         self.data_menu.add_separator()
 
+        from savepage import SavePage
+        SavePage(self.app)
         self.commands.menu(self.data_menu, "share", label="Share my notes…", command=self.notes_sheet)
         self.commands.menu(self.data_menu, "import_notes", label="Import notes…", command=lambda: self.notes_sheet(False))
         self.data_menu.add_separator()
@@ -227,6 +230,8 @@ class MainWindow:
                                       value=size, command=lambda s=size: self.layout.set_text_size(s))
 
         self.app.characters_tab.column_menu(self.view_menu)
+        tabs = tk.Menu(self.view_menu, tearoff=False, postcommand=lambda: self.app.tab_choice.fill(tabs))
+        self.view_menu.add_cascade(label="Tabs", menu=tabs)
 
     def _build_help_menu(self):
         import helpui
@@ -242,7 +247,7 @@ class MainWindow:
         self.autorefresh_var = tk.BooleanVar(value=bool(self.app.settings.get("auto_refresh", True)))
         self.app.autorefresh_var = self.autorefresh_var
         self.app.toggle_autorefresh = self.toggle_autorefresh
-        self.app.reload = self.reload
+        self.app.reload, self.app.apply = self.reload, self.apply
 
         self.refresh_button.configure(command=self.reload)
         self.commands.menu(self.data_menu, "reload", index=0, keys=("<F5>",), aliases=("reload",),
@@ -263,6 +268,7 @@ class MainWindow:
         for tab_id in self.notebook.tabs():
             if self.notebook.tab(tab_id, "text") == (self.app.bags_tab.bag_label if saved_tab == "Bags" else saved_tab):
                 self.notebook.select(tab_id)
+        self.app.tab_choice.tidy()
 
         self.app.on_close = self.on_close
 
@@ -275,14 +281,15 @@ class MainWindow:
 
         self.refresh()
         self.app.characters_tab.refresh_notice()
-        self.app.characters_tab.check_required()
         self.app.whats_new.first_time()
         self.describe_load("Read the saved files.")
         self.app.callbacks.after(500, self.app.downloads.fetch_missing_names)
         self.app.callbacks.after(4000, self.watch_files, name="watch")
         tabpark.install(self.app.root)       # hidden tabs out of the way: quick window drags
+        if folders.EXAMPLE:
+            example.notice(self)
         if not self.app.settings.get("setup_shown"):
-            self.app.callbacks.after(1200, lambda: self.app.open_setup_check(first=True))
+            self.app.callbacks.after(1200, self.app.welcome)
 
     def say(self, text, detail=None):
         """One short line at the bottom; anything longer shows on hover."""
@@ -329,6 +336,8 @@ class MainWindow:
             self.account_var.set(self.active_account)
 
     def choose_folder(self):
+        if folders.EXAMPLE:
+            return example.leave(self)
         start = os.path.normpath(os.path.join(self.app.sv_dir, *[os.pardir] * 5))
         self.switch_to(accountchoice.choose_sv(self.app.root, start))
 
@@ -337,6 +346,8 @@ class MainWindow:
         unzipped download, say), then open again with them."""
         import carryover
         from tkinter import filedialog, messagebox
+        if folders.EXAMPLE:
+            return example.leave(self)
         source = filedialog.askdirectory(parent=self.app.root, title="The folder of your other copy "
                                          "(where its Forever Alt Status.exe is)")
         if not source:
@@ -370,10 +381,10 @@ class MainWindow:
 
     def local_names(self):
         """Accounts, characters and realms on this computer, to keep out of anything shared."""
-        folders = list(self.available)
-        if self.app.sv_dir and not any(p == self.app.sv_dir for _, p in folders):
-            folders.append((os.path.basename(os.path.dirname(self.app.sv_dir)), self.app.sv_dir))
-        return questnotes.aliases(folders, self.app.by_name)
+        places = list(self.available)
+        if self.app.sv_dir and not any(p == self.app.sv_dir for _, p in places):
+            places.append((os.path.basename(os.path.dirname(self.app.sv_dir)), self.app.sv_dir))
+        return questnotes.aliases(places, self.app.by_name)
 
     def notes_sheet(self, sharing=True):
         from questnotesui import Share, Review, embed
@@ -502,10 +513,10 @@ class MainWindow:
         self.say("Reading the saved files...")
 
         stamp = self.sv_stamp()
-        folders = list(self.app.folders)
+        folders, removed = list(self.app.folders), dict(self.app.settings.get("removed") or {})
 
         def work():
-            fresh = accounts.load(folders, load_all, publish_roster=False)
+            fresh = accounts.without(accounts.load(folders, load_all, publish_roster=False), removed)
             return fresh, self.app.reference.read_again(fresh, everything)
 
         def done(found, error=None):
@@ -513,7 +524,6 @@ class MainWindow:
             self.refresh_button.state(["!disabled"])
             self.watch["loaded"] = stamp          # a broken file isn't retried until it changes
             self.app.characters_tab.refresh_notice()
-            self.app.characters_tab.check_required()
             if error is not None:
                 self.load_failed(error)
             else:

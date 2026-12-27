@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import ahprice
 import altdata
+import belongings
 from tests.test_safe_saving import window
 
 
@@ -45,7 +46,7 @@ class Prices(unittest.TestCase):
         def run(fmt, *options):
             out, err = io.StringIO(), io.StringIO()
             with patch("sys.argv", ["ahprice", "--sv", tmp, "--holdings", fmt, *options]), \
-                    patch.object(altdata, "collect_items", return_value=items), \
+                    patch.object(belongings, "collect_items", return_value=items), \
                     patch.object(ahprice, "load", return_value={"Realm": {"1": {"m": 12}}}), \
                     redirect_stdout(out), redirect_stderr(err):
                 ahprice.main()

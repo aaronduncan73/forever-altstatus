@@ -90,8 +90,7 @@ def mail_cells(letters, stacks):
         if item and stacks is not None:
             pending[int(item), letter["count"]].append(letter)
         else:
-            cells.append(dict(letter, id=item, quality=letter.get("quality", 1),
-                              bound=None))
+            cells.append(dict(letter, id=item, quality=letter.get("quality", 1), bound=letter.get("bound")))
     for stack in stacks or ():
         if not stack:
             continue

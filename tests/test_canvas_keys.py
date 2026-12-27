@@ -67,6 +67,21 @@ class WindowTests(unittest.TestCase):
             bags.slot_keys.blur()
             self.assertFalse(bags.inv_canvas.find_withtag(RING))
 
+    def test_factions(self):
+        with realistic.window(self) as ui:
+            tab = ui.reputation
+            ui.notebook.select(tab.rep_frame)
+            ui.app.root.update()
+            for everyone in (True, False):
+                tab.everyone.set(everyone)
+                tab.fill_reputation()
+                tab.keys.at = 0
+                self.press(ui, tab.keys, "<Down>")
+                self.assertTrue(tab.rep_canvas.find_withtag(RING))
+                self.press(ui, tab.keys, "<Return>")
+                self.assertEqual(ui.details.nav["stack"][-1].key[0], "reputation")
+                self.assertIn(tab.rows[1][0][0], ui.details.drawer_text.get("1.0", "2.0"))
+
     def test_dungeon_map(self):
         with realistic.window(self) as ui:
             tab = ui.dungeons

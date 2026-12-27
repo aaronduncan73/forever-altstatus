@@ -154,7 +154,7 @@ CHOICES = {
 # Anything else in the window: the path from MainWindow, a name for it and what it is.
 THINGS = {
     "search.search_entry": ("Search", "Finds items, quests, recipes, people, zones, factions, dungeons, characters, commands and help as you type. Ctrl+K goes there."),
-    "who.button": ("The character picker", "Every tab follows this character. Alt+Page Up and Alt+Page Down step through them."),
+    "who.button": ("The character picker", "The tabs that are about one character follow this. Alt+Page Up and Alt+Page Down step through them."),
     "loaded_label": ("When the files were read", "The game writes them at logout and on /reload. F5 reads them again."),
     "status": ("The status line", "What the program has just done. Hold the mouse over it for more when there is any."),
     "app.update_bar": ("Notices", "New versions, the companion addon and damaged files. Each can be put away."),
@@ -165,6 +165,7 @@ THINGS = {
     "characters.todo.advice": ("Who to log in on", "The character with the most to gain from being played next, and why."),
     "characters.progress_link": ("Progress this week", "Gold, levels, skills and time played gained today, this week or this month."),
     "characters.save_link": ("Saving up", "Gold to put by for something, how far along it is and how long the rest should take."),
+    "characters.game_link": ("Show in the game", "Puts this list in the game too, for whoever you are playing and for the others. Type /fas there."),
     "characters.remind_link": ("Add a reminder", "Puts your own words in the to-do list, for the character picked above."),
     "details.copy_button": ("Copy", "Copies this whole page as text, to paste into a message or a note."),
     "equipment.weakest": ("Furthest behind", "Worn pieces well below the character's level, and empty slots. Click one for its upgrades."),

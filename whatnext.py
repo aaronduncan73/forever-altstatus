@@ -45,10 +45,13 @@ class Evening:
             parts += [("Skipped: %s. " % ", ".join(name for name, _ids, _until in now.skipped), "dim"),
                       ("Bring back", "link", ("call", partial(self.keep, now.bring_back()))), ("\n", "")]
 
+    def after(self, hub):
+        """The sitting with this stop done, and with it skipped."""
+        return self.sitting.ticked(hub, time.time()), self.sitting.skip(hub, title(hub), dt.date.today())
+
     def links(self, hub):
         """For one stop, beside its map."""
-        done = self.sitting.ticked(hub, time.time())
-        skipped = self.sitting.skip(hub, title(hub), dt.date.today())
+        done, skipped = self.after(hub)
         return [("  Done", "link", ("call", partial(self.keep, done))),
                 ("  Skip", "link", ("call", partial(self.keep, skipped)))]
 
@@ -61,5 +64,4 @@ class Evening:
         self.app.settings[SAVED] = {**self.kept(), self.owner: changed.saved()}
         self.app.saving.persist_settings()
         self.routes.route_first.pop(self.owner, None)
-        self.app.panel.nav["stack"].pop()
-        self.routes.open_next(self.who)
+        self.routes.again(self.who)
