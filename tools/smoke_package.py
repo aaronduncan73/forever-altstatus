@@ -10,6 +10,9 @@ import subprocess
 import sys
 import tempfile
 
+TABS = {"Characters", "Equipment", "Zones", "Dungeons", "Raids", "Professions",
+        "Reputation & skills", "Bags & Mail", "Items", "Market", "Legacy"}
+
 
 def sample(root):
     sv = root / "WTF" / "Account" / "MAIN" / "SavedVariables"
@@ -69,6 +72,21 @@ def install(root, download):
     return app, app / "altstatus-cmdline.exe", app / "Forever Alt Status.exe", {}
 
 
+def open_window(gui, app, env, marker, *options):
+    """Open the window, which closes itself once it is drawn. -> the characters in it"""
+    marker.unlink(missing_ok=True)
+    window = subprocess.run([gui, *options], cwd=app, env=env, timeout=60)
+    log = app / "altstatus-error.log"
+    if log.exists() and log.stat().st_size:
+        raise RuntimeError(log.read_text(encoding="utf-8"))
+    window.check_returncode()
+    report = json.loads(marker.read_text(encoding="utf-8"))
+    print("Window startup:", *options, report)
+    if report["log"] or not TABS.issubset(report["tabs"]):
+        raise RuntimeError("Incomplete window startup. " + report["log"])
+    return report["characters"]
+
+
 def check(root, download):
     sv = sample(root)
     app, cli, gui, home = install(root, download)
@@ -87,17 +105,10 @@ def check(root, download):
     check_prices(cli, sv, env)
     marker = root / "started.json"
     env["ALTSTATUS_SMOKE"] = str(marker)
-    window = subprocess.run([gui], cwd=app, env=env, timeout=60)
-    log = app / "altstatus-error.log"
-    if log.exists() and log.stat().st_size:
-        raise RuntimeError(log.read_text(encoding="utf-8"))
-    window.check_returncode()
-    report = json.loads(marker.read_text(encoding="utf-8"))
-    print("CLI and window startup:", report)
-    tabs = {"Characters", "Equipment", "Zones", "Dungeons", "Raids", "Professions",
-            "Reputation & skills", "Bags & Mail", "Items", "Market", "Legacy"}
-    if report["characters"] != names or not tabs.issubset(report["tabs"]):
-        raise RuntimeError("Incomplete window startup")
+    if open_window(gui, app, env, marker) != names:
+        raise RuntimeError("Unexpected characters in the window")
+    if len(open_window(gui, app, env, marker, "--example")) != 5:
+        raise RuntimeError("Look around first doesn't show its made-up characters")
 
 
 if __name__ == "__main__":

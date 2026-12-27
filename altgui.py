@@ -26,6 +26,7 @@ saved files each tab reads.
 from functools import partial
 import gc
 import os
+from pathlib import Path
 import re
 import sys
 from typing import NamedTuple
@@ -137,8 +138,9 @@ def _smoke_close(window, marker):
     names = sorted(window.app.by_name)
     if window.on_close():
         import json
+        log = Path(errlog.LOG_FILE)             # the example's own is gone a moment later
         with open(marker, "x", encoding="utf-8") as output:
-            json.dump({"characters": names, "tabs": tabs}, output)
+            json.dump({"characters": names, "tabs": tabs, "log": log.read_text(encoding="utf-8") if log.exists() else ""}, output)
 
 
 def log_failures(root, say):
