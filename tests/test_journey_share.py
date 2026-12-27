@@ -8,9 +8,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-import journeyshare
-import questnotes
-import travel
+from forever_app.maps import journeyshare, travel
+from forever_app.quests import questnotes
 from forever_altstatus.journeys import book, exchange
 from forever_altstatus.journeys.book import Book, Named
 from forever_altstatus.journeys.exchange import ADD, BOTH, CHANGED, NEW, SAME, SKIP, THEIRS

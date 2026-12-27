@@ -3,7 +3,7 @@ from datetime import datetime
 import tkinter as tk
 from tkinter import ttk
 
-import theme
+from forever_app.window import theme
 from forever_altstatus.journeys import recorded
 from forever_altstatus.journeys.edits import Problem
 from forever_ui.hazard_edit import HazardEdit, HazardLayer

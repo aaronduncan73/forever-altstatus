@@ -7,9 +7,8 @@ from tkinter import ttk
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import dungeonloot
-import theme
-import widgets
+from forever_app.dungeons import dungeonloot
+from forever_app.window import theme, widgets
 
 
 def contrast(one, two):

@@ -1,8 +1,8 @@
 """Headless Professions bar and recipe display regressions."""
 import unittest
 
-import altdata
-import profplan
+from forever_app.professions import profplan
+from forever_app.saved import altdata
 
 
 class ProfessionDisplayTests(unittest.TestCase):

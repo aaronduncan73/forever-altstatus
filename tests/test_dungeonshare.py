@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import dungeonshare as share
+from forever_app.dungeons import dungeonshare as share
 
 
 class DungeonSharing(unittest.TestCase):

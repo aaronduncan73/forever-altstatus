@@ -3,14 +3,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import charread
+from forever_app.saved import charread
 from forever_altstatus.saved import characters
-import outdoor
-import travel
-import wowhead
+from forever_app.maps import outdoor, travel
+from forever_app.online import wowhead
 
 from tools import make_voidquest
-import voidquest as v
+from forever_app.quests import voidquest as v
 
 
 class Vendors(unittest.TestCase):

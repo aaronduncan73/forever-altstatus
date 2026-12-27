@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from itemquests import convert  # noqa: E402
+from forever_app.quests.itemquests import convert  # noqa: E402
 
 DIGEST = "47f60c652207cecde3ea9d85199e6359149018e6e454fc5b42d36eadf333f6c5"
 

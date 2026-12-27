@@ -5,10 +5,8 @@ from tkinter import ttk
 from urllib.parse import urlsplit
 import webbrowser
 
-import briefui
-import notemarkup
-import strategies
-import theme
+from forever_app.dungeons import briefui, notemarkup, strategies
+from forever_app.window import theme
 from forever_ui.notetext import formatting_hint, note_writer, toolbar
 
 

@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import legacydata  # noqa: E402
+from forever_app.legacy import legacydata  # noqa: E402
 
 
 def ids(data):

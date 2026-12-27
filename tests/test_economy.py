@@ -7,12 +7,10 @@ import tempfile
 from unittest.mock import patch
 import unittest
 
-import accounts
-import altdata
-import belongings
+from forever_app.saved import accounts, altdata, belongings
 from forever_altstatus.market import prices
 from forever_altstatus.professions import addons
-import profplan
+from forever_app.professions import profplan
 from tools.smoke_package import sample, sample_market
 
 
@@ -67,7 +65,7 @@ class Economy(unittest.TestCase):
     def render(self, row, market):
         from types import SimpleNamespace
         from unittest.mock import Mock
-        from tab_market import MarketTab
+        from forever_app.market.tab_market import MarketTab
 
         tab = MarketTab(SimpleNamespace(market=market), None)
         tab.market_tab, tab.market_rows = Mock(), {}
@@ -107,7 +105,7 @@ class Economy(unittest.TestCase):
         self.assertEqual([altdata.price_text(r["value"]) for r in rows], ["84c", "no price", "no price", "21c"])
 
     def test_one_link_scan_and_container_pass(self):
-        import inventory
+        from forever_app.saved import inventory
         with patch.object(belongings, "syndicator_names", wraps=belongings.syndicator_names) as links, \
                 patch.object(inventory, "containers", wraps=inventory.containers) as containers:
             altdata.load_all(self.sv)
@@ -194,7 +192,7 @@ class Economy(unittest.TestCase):
             self.assertEqual(altdata.collect_markets(other)[""][2589]["m"], 12)
 
     def test_damaged_block_keeps_quotes_and_warns_again_on_cached_refresh(self):
-        from mainwindow import MainWindow
+        from forever_app.start.mainwindow import MainWindow
         from unittest.mock import Mock
         import shutil
 

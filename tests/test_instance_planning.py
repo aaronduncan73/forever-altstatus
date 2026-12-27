@@ -1,8 +1,6 @@
 import unittest
 
-import dungeonshare
-import instanceref
-import journal
+from forever_app.dungeons import dungeonshare, instanceref, journal
 
 
 class InstancePlanningTests(unittest.TestCase):

@@ -38,8 +38,8 @@ import sys
 
 from forever_altstatus.saved.reader import Unusable
 from forever_altstatus.wording import plural
-from gamefolder import DEFAULT_SV, require_sv
-from charread import REST_CAP, dur, money, read
+from forever_app.start.gamefolder import DEFAULT_SV, require_sv
+from forever_app.saved.charread import REST_CAP, dur, money, read
 
 # Every sort returns a tuple so ties fall back to the name and the table is
 # stable whichever column you pick. A leading minus means "biggest first".

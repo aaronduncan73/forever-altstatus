@@ -1,6 +1,6 @@
 """Draw a zone map in one line."""
 from forever_altstatus.maps.request import ZoneRequest
-import zoneart
+from forever_app.maps import zoneart
 
 
 def draw_map(addons, om, map_id, width, *, game_maps=None, **wanted):

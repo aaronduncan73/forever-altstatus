@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 from forever_altstatus import todo
 from forever_altstatus.equipment import behind
 from forever_altstatus.professions import pooled
-from tab_reputation import ReputationTab
+from forever_app.characters.tab_reputation import ReputationTab
 from tests import realistic
 
 
@@ -47,11 +47,11 @@ class Reputation(unittest.TestCase):
 
     def test_what_is_sold_next(self):
         tab = SimpleNamespace(app=SimpleNamespace(panel=Mock(item_name=lambda i: "item 5" if i == 5 else "Boots %d" % i)))
-        with patch("voidquest.standings", return_value=[("Friendly", 0, [1]), ("Honored", 50, []), ("Revered", 900, [2, 3, 4])]):
+        with patch("forever_app.quests.voidquest.standings", return_value=[("Friendly", 0, [1]), ("Honored", 50, []), ("Revered", 900, [2, 3, 4])]):
             self.assertEqual(ReputationTab.next_goods(tab, "A", 1), "Revered: Boots 2, Boots 3 and 1 more")
-        with patch("voidquest.standings", return_value=[("Friendly", 10, [5])]):
+        with patch("forever_app.quests.voidquest.standings", return_value=[("Friendly", 10, [5])]):
             self.assertEqual(ReputationTab.next_goods(tab, "A", 1), "Friendly: 1 item")
-        with patch("voidquest.standings", return_value=[]):
+        with patch("forever_app.quests.voidquest.standings", return_value=[]):
             self.assertEqual(ReputationTab.next_goods(tab, "A", 1), "")
 
 
@@ -59,7 +59,7 @@ class InTheWindow(unittest.TestCase):
     def test_costs_levels_and_weak_slots(self):
         lessons = {1: {"cost": 5000}, 2: {"cost": 90000}, 3: {"cost": 700}}
         groups = {"now": [(1, 10, 0), (2, 12, 0)], "later": [(3, 28, 0)], "lessons": lessons}
-        with patch("voidquest.training", return_value=groups), realistic.window(self) as ui:
+        with patch("forever_app.quests.voidquest.training", return_value=groups), realistic.window(self) as ui:
             app = ui.app
             line = next(t.what for t in ui.characters.todo.tasks if t.kind == todo.SPELLS and t.who == "Ada")
             self.assertIn("Learn 2 new spells: 9g 50s", line)

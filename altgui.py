@@ -31,21 +31,14 @@ import re
 import sys
 from typing import NamedTuple
 
-import accountchoice
-import companion
-import accounts
-import gamefolder
-import errlog
-import example
-import firstrun
-import folders
+from forever_app.program import errlog, folders
+from forever_app.saved import accounts
+from forever_app.start import accountchoice, companion, example, firstrun, gamefolder
 from forever_altstatus.saved.reader import Unusable
-import macos
-import macupdate
-import onecopy
-import ownfiles
-import referencedata
-import theme
+from forever_app.program import macos, macupdate, ownfiles
+from forever_app.quests import referencedata
+from forever_app.start import onecopy
+from forever_app.window import theme
 
 
 def run(sv_dir=None):
@@ -145,7 +138,7 @@ def _smoke_close(window, marker):
 
 def log_failures(root, say):
     """A click that fails is logged and said at the bottom of the window, not lost."""
-    import widgets
+    from forever_app.window import widgets
 
     def failed(*_):
         errlog.note()
@@ -168,8 +161,8 @@ def launch(sv_dir, session=None):
             "On Windows, re-run the python.org installer and tick 'tcl/tk and IDLE'.\n"
             "Everything else in altstatus.py works without it.") from err
 
-    from loadingview import LoadingView
-    import widgets
+    from forever_app.start.loadingview import LoadingView
+    from forever_app.window import widgets
     sys.setswitchinterval(TURN)
     accountchoice.set_windows_app_id()
     settings = ownfiles.load_settings()
@@ -222,11 +215,11 @@ def read(sv_dir, settings):
 
 def create_window(root, found, session=None):
     """Build on a root that is dressed. -> the controller, and what cleans up after it"""
-    from mainwindow import MainWindow
-    from appcore import App
-    from auctions import Auctions
-    from inventoryfacts import InventoryFacts
-    from snapshot import Callbacks, Snapshot
+    from forever_app.start.mainwindow import MainWindow
+    from forever_app.start.appcore import App
+    from forever_app.market.auctions import Auctions
+    from forever_app.saved.inventoryfacts import InventoryFacts
+    from forever_app.saved.snapshot import Callbacks, Snapshot
 
     app = App(Snapshot(found.data))
     app.read_data()

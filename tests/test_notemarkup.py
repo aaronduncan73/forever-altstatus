@@ -4,10 +4,10 @@ from tkinter import ttk
 import unittest
 from unittest.mock import Mock, patch
 
-import dungeonshare
-from notemarkup import parse, strip
-import strategies
-from strategyui import BossCard, RunNotes, StrategyPage, note_writer
+from forever_app.dungeons import dungeonshare
+from forever_app.dungeons.notemarkup import parse, strip
+from forever_app.dungeons import strategies
+from forever_app.dungeons.strategyui import BossCard, RunNotes, StrategyPage, note_writer
 
 
 URL = "https://example.org/plan_(raid)?a=1&b=two_words#phase-2"

@@ -1,5 +1,5 @@
 import unittest
-import travel
+from forever_app.maps import travel
 
 
 class Parked(unittest.TestCase):

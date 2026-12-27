@@ -1,6 +1,6 @@
 {
     "files": {
-        "./accountchoice.py": [
+        "./forever_app/start/accountchoice.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -20,7 +20,7 @@
                 }
             }
         ],
-        "./background.py": [
+        "./forever_app/program/background.py": [
             {
                 "code": "reportOptionalCall",
                 "range": {
@@ -30,7 +30,7 @@
                 }
             }
         ],
-        "./bossreview.py": [
+        "./forever_app/dungeons/bossreview.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -56,7 +56,7 @@
                 }
             }
         ],
-        "./characterchoice.py": [
+        "./forever_app/window/characterchoice.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -74,7 +74,7 @@
                 }
             }
         ],
-        "./charread.py": [
+        "./forever_app/saved/charread.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -84,7 +84,7 @@
                 }
             }
         ],
-        "./commands.py": [
+        "./forever_app/window/commands.py": [
             {
                 "code": "reportRedeclaration",
                 "range": {
@@ -102,7 +102,7 @@
                 }
             }
         ],
-        "./details.py": [
+        "./forever_app/panel/details.py": [
             {
                 "code": "reportOptionalCall",
                 "range": {
@@ -120,7 +120,7 @@
                 }
             }
         ],
-        "./detailspanel.py": [
+        "./forever_app/panel/detailspanel.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -202,7 +202,7 @@
                 }
             }
         ],
-        "./dungeonloot.py": [
+        "./forever_app/dungeons/dungeonloot.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -268,7 +268,7 @@
                 }
             }
         ],
-        "./dungeonquests.py": [
+        "./forever_app/dungeons/dungeonquests.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -302,7 +302,7 @@
                 }
             }
         ],
-        "./dungeonroutes.py": [
+        "./forever_app/dungeons/dungeonroutes.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -344,7 +344,7 @@
                 }
             }
         ],
-        "./dungeonshare.py": [
+        "./forever_app/dungeons/dungeonshare.py": [
             {
                 "code": "reportOptionalSubscript",
                 "range": {
@@ -402,7 +402,7 @@
                 }
             }
         ],
-        "./dungeonstrategy.py": [
+        "./forever_app/dungeons/dungeonstrategy.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -412,7 +412,7 @@
                 }
             }
         ],
-        "./exploration.py": [
+        "./forever_app/maps/exploration.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -470,7 +470,7 @@
                 }
             }
         ],
-        "./flightlog.py": [
+        "./forever_app/maps/flightlog.py": [
             {
                 "code": "reportOperatorIssue",
                 "range": {
@@ -560,7 +560,7 @@
                 }
             }
         ],
-        "./flightsui.py": [
+        "./forever_app/maps/flightsui.py": [
             {
                 "code": "reportCallIssue",
                 "range": {
@@ -626,7 +626,7 @@
                 }
             }
         ],
-        "./flighttimes.py": [
+        "./forever_app/maps/flighttimes.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -636,7 +636,7 @@
                 }
             }
         ],
-        "./floorrender.py": [
+        "./forever_app/dungeons/floorrender.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -662,7 +662,7 @@
                 }
             }
         ],
-        "./folders.py": [
+        "./forever_app/program/folders.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -1610,7 +1610,7 @@
                 }
             }
         ],
-        "./gamecasc.py": [
+        "./forever_app/maps/gamecasc.py": [
             {
                 "code": "reportOperatorIssue",
                 "range": {
@@ -1660,7 +1660,7 @@
                 }
             }
         ],
-        "./gamemaps.py": [
+        "./forever_app/maps/gamemaps.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -1678,7 +1678,7 @@
                 }
             }
         ],
-        "./gathering.py": [
+        "./forever_app/maps/gathering.py": [
             {
                 "code": "reportOperatorIssue",
                 "range": {
@@ -1704,7 +1704,7 @@
                 }
             }
         ],
-        "./gearcompare.py": [
+        "./forever_app/equipment/gearcompare.py": [
             {
                 "code": "reportCallIssue",
                 "range": {
@@ -1746,7 +1746,7 @@
                 }
             }
         ],
-        "./gearplan.py": [
+        "./forever_app/equipment/gearplan.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -1772,7 +1772,7 @@
                 }
             }
         ],
-        "./gearresults.py": [
+        "./forever_app/equipment/gearresults.py": [
             {
                 "code": "reportOptionalSubscript",
                 "range": {
@@ -1782,7 +1782,7 @@
                 }
             }
         ],
-        "./gearsearch.py": [
+        "./forever_app/equipment/gearsearch.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -1808,7 +1808,7 @@
                 }
             }
         ],
-        "./helppanel.py": [
+        "./forever_app/help/helppanel.py": [
             {
                 "code": "reportOptionalSubscript",
                 "range": {
@@ -1826,7 +1826,7 @@
                 }
             }
         ],
-        "./helpui.py": [
+        "./forever_app/help/helpui.py": [
             {
                 "code": "reportOperatorIssue",
                 "range": {
@@ -1860,7 +1860,7 @@
                 }
             }
         ],
-        "./instanceref.py": [
+        "./forever_app/dungeons/instanceref.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -1894,7 +1894,7 @@
                 }
             }
         ],
-        "./inventory.py": [
+        "./forever_app/saved/inventory.py": [
             {
                 "code": "reportCallIssue",
                 "range": {
@@ -1920,7 +1920,7 @@
                 }
             }
         ],
-        "./itemstats.py": [
+        "./forever_app/equipment/itemstats.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -1954,7 +1954,7 @@
                 }
             }
         ],
-        "./journal.py": [
+        "./forever_app/dungeons/journal.py": [
             {
                 "code": "reportGeneralTypeIssues",
                 "range": {
@@ -1988,7 +1988,7 @@
                 }
             }
         ],
-        "./journeyshare.py": [
+        "./forever_app/maps/journeyshare.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -1998,7 +1998,7 @@
                 }
             }
         ],
-        "./legacy.py": [
+        "./forever_app/legacy/legacy.py": [
             {
                 "code": "reportOptionalSubscript",
                 "range": {
@@ -2008,7 +2008,7 @@
                 }
             }
         ],
-        "./legacydata.py": [
+        "./forever_app/legacy/legacydata.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -2066,7 +2066,7 @@
                 }
             }
         ],
-        "./legacyui.py": [
+        "./forever_app/legacy/legacyui.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -2076,7 +2076,7 @@
                 }
             }
         ],
-        "./luasv.py": [
+        "./forever_app/saved/luasv.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -2158,7 +2158,7 @@
                 }
             }
         ],
-        "./mainwindow.py": [
+        "./forever_app/start/mainwindow.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -2184,7 +2184,7 @@
                 }
             }
         ],
-        "./maplayers.py": [
+        "./forever_app/maps/maplayers.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -2194,7 +2194,7 @@
                 }
             }
         ],
-        "./maprules.py": [
+        "./forever_app/maps/maprules.py": [
             {
                 "code": "reportCallIssue",
                 "range": {
@@ -2212,7 +2212,7 @@
                 }
             }
         ],
-        "./mapview.py": [
+        "./forever_app/maps/mapview.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -2262,7 +2262,7 @@
                 }
             }
         ],
-        "./marketchart.py": [
+        "./forever_app/market/marketchart.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -2272,7 +2272,7 @@
                 }
             }
         ],
-        "./outdoor.py": [
+        "./forever_app/maps/outdoor.py": [
             {
                 "code": "reportOperatorIssue",
                 "range": {
@@ -2290,7 +2290,7 @@
                 }
             }
         ],
-        "./outdoorview.py": [
+        "./forever_app/maps/outdoorview.py": [
             {
                 "code": "reportOptionalOperand",
                 "range": {
@@ -2412,7 +2412,7 @@
                 }
             }
         ],
-        "./profplan.py": [
+        "./forever_app/professions/profplan.py": [
             {
                 "code": "reportOptionalSubscript",
                 "range": {
@@ -2422,7 +2422,7 @@
                 }
             }
         ],
-        "./profroutes.py": [
+        "./forever_app/professions/profroutes.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -2520,7 +2520,7 @@
                 }
             }
         ],
-        "./questcard.py": [
+        "./forever_app/panel/questcard.py": [
             {
                 "code": "reportCallIssue",
                 "range": {
@@ -2602,7 +2602,7 @@
                 }
             }
         ],
-        "./questdata.py": [
+        "./forever_app/quests/questdata.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -2612,7 +2612,7 @@
                 }
             }
         ],
-        "./questdetails.py": [
+        "./forever_app/panel/questdetails.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -2686,7 +2686,7 @@
                 }
             }
         ],
-        "./questheadway.py": [
+        "./forever_app/saved/questheadway.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -2696,7 +2696,7 @@
                 }
             }
         ],
-        "./questiedb.py": [
+        "./forever_app/quests/questiedb.py": [
             {
                 "code": "reportGeneralTypeIssues",
                 "range": {
@@ -2770,7 +2770,7 @@
                 }
             }
         ],
-        "./questjourney.py": [
+        "./forever_app/quests/questjourney.py": [
             {
                 "code": "reportCallIssue",
                 "range": {
@@ -2796,7 +2796,7 @@
                 }
             }
         ],
-        "./questnotes.py": [
+        "./forever_app/quests/questnotes.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -2950,7 +2950,7 @@
                 }
             }
         ],
-        "./questnotesui.py": [
+        "./forever_app/quests/questnotesui.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -3000,7 +3000,7 @@
                 }
             }
         ],
-        "./questplanner.py": [
+        "./forever_app/quests/questplanner.py": [
             {
                 "code": "reportOptionalMemberAccess",
                 "range": {
@@ -3010,7 +3010,7 @@
                 }
             }
         ],
-        "./routepanel.py": [
+        "./forever_app/quests/routepanel.py": [
             {
                 "code": "reportOptionalSubscript",
                 "range": {
@@ -3044,7 +3044,7 @@
                 }
             }
         ],
-        "./routeui.py": [
+        "./forever_app/quests/routeui.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -3094,7 +3094,7 @@
                 }
             }
         ],
-        "./safefile.py": [
+        "./forever_app/program/safefile.py": [
             {
                 "code": "reportCallIssue",
                 "range": {
@@ -3120,7 +3120,7 @@
                 }
             }
         ],
-        "./services.py": [
+        "./forever_app/maps/services.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -3170,7 +3170,7 @@
                 }
             }
         ],
-        "./skillup.py": [
+        "./forever_app/professions/skillup.py": [
             {
                 "code": "reportOptionalSubscript",
                 "range": {
@@ -3196,7 +3196,7 @@
                 }
             }
         ],
-        "./strategies.py": [
+        "./forever_app/dungeons/strategies.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -3238,7 +3238,7 @@
                 }
             }
         ],
-        "./strategyui.py": [
+        "./forever_app/dungeons/strategyui.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -3496,7 +3496,7 @@
                 }
             }
         ],
-        "./tab_bags.py": [
+        "./forever_app/items/tab_bags.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -3506,7 +3506,7 @@
                 }
             }
         ],
-        "./tab_characters.py": [
+        "./forever_app/characters/tab_characters.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -3540,7 +3540,7 @@
                 }
             }
         ],
-        "./tab_dungeons.py": [
+        "./forever_app/dungeons/tab_dungeons.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -3550,7 +3550,7 @@
                 }
             }
         ],
-        "./tab_equipment.py": [
+        "./forever_app/equipment/tab_equipment.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -3600,7 +3600,7 @@
                 }
             }
         ],
-        "./tab_market.py": [
+        "./forever_app/market/tab_market.py": [
             {
                 "code": "reportCallIssue",
                 "range": {
@@ -3618,7 +3618,7 @@
                 }
             }
         ],
-        "./tab_professions.py": [
+        "./forever_app/professions/tab_professions.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -3700,7 +3700,7 @@
                 }
             }
         ],
-        "./tab_reputation.py": [
+        "./forever_app/characters/tab_reputation.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -3710,7 +3710,7 @@
                 }
             }
         ],
-        "./tab_zones.py": [
+        "./forever_app/quests/tab_zones.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -3736,7 +3736,7 @@
                 }
             }
         ],
-        "./tabpark.py": [
+        "./forever_app/window/tabpark.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -3754,7 +3754,7 @@
                 }
             }
         ],
-        "./theme.py": [
+        "./forever_app/window/theme.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {
@@ -3780,7 +3780,7 @@
                 }
             }
         ],
-        "./trainerdetails.py": [
+        "./forever_app/panel/trainerdetails.py": [
             {
                 "code": "reportArgumentType",
                 "range": {
@@ -3806,7 +3806,7 @@
                 }
             }
         ],
-        "./travel.py": [
+        "./forever_app/maps/travel.py": [
             {
                 "code": "reportCallIssue",
                 "range": {
@@ -3880,7 +3880,7 @@
                 }
             }
         ],
-        "./whatstraining.py": [
+        "./forever_app/professions/whatstraining.py": [
             {
                 "code": "reportIndexIssue",
                 "range": {
@@ -4010,7 +4010,7 @@
                 }
             }
         ],
-        "./widgets.py": [
+        "./forever_app/window/widgets.py": [
             {
                 "code": "reportCallIssue",
                 "range": {
@@ -4036,7 +4036,7 @@
                 }
             }
         ],
-        "./worldmap.py": [
+        "./forever_app/maps/worldmap.py": [
             {
                 "code": "reportGeneralTypeIssues",
                 "range": {
@@ -4134,7 +4134,7 @@
                 }
             }
         ],
-        "./worldview.py": [
+        "./forever_app/maps/worldview.py": [
             {
                 "code": "reportCallIssue",
                 "range": {
@@ -4200,7 +4200,7 @@
                 }
             }
         ],
-        "./zoneart.py": [
+        "./forever_app/maps/zoneart.py": [
             {
                 "code": "reportIndexIssue",
                 "range": {
@@ -4226,7 +4226,7 @@
                 }
             }
         ],
-        "./zoneborders.py": [
+        "./forever_app/maps/zoneborders.py": [
             {
                 "code": "reportOperatorIssue",
                 "range": {
@@ -4244,7 +4244,7 @@
                 }
             }
         ],
-        "./zonemaps.py": [
+        "./forever_app/quests/zonemaps.py": [
             {
                 "code": "reportAttributeAccessIssue",
                 "range": {

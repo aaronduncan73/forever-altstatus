@@ -3,12 +3,10 @@ from tkinter import ttk
 import unittest
 from unittest.mock import patch
 
-import addonhelp
-import capabilities
-import companion
-import emptypages
+from forever_app.start import addonhelp, capabilities, companion
+from forever_app.window import emptypages
 from forever_altstatus.wording import listed
-import legacy
+from forever_app.legacy import legacy
 from tests import realistic
 
 GONE = dict(state="missing", installed=None, bundled="1.18.0", target="there")
@@ -86,8 +84,8 @@ class SetupCheck(unittest.TestCase):
 
     def test_each_missing_addon_is_named_once(self):
         with realistic.window(self) as ui, patch.object(companion, "status", return_value=GONE), \
-                patch("capabilities.installed", return_value=False), patch.object(addonhelp, "installed", return_value=False), \
-                patch("setupcheck.installed", return_value=False), patch("setupcheck.SetupCheck.saved", return_value=[]):
+                patch("forever_app.start.capabilities.installed", return_value=False), patch.object(addonhelp, "installed", return_value=False), \
+                patch("forever_app.start.setupcheck.installed", return_value=False), patch("forever_app.start.setupcheck.SetupCheck.saved", return_value=[]):
             text = self.page(ui)
             do, rest = text.split("\nWhat works\n")
             named = do + rest.split("\nNot installed\n")[1].split("\nCharacters\n")[0]
@@ -114,7 +112,7 @@ class SetupCheck(unittest.TestCase):
 
     def test_nothing_to_do(self):
         with realistic.window(self) as ui, patch.object(companion, "status", return_value=SAME), \
-                patch("setupcheck.capabilities.rows", return_value=[capabilities.Row("Bank", "Ready", "Altoholic", "", "", ())]):
+                patch("forever_app.start.setupcheck.capabilities.rows", return_value=[capabilities.Row("Bank", "Ready", "Altoholic", "", "", ())]):
             text = self.page(ui)
             self.assertNotIn("To do", text)
             self.assertIn("Everything it can use is there.", text)

@@ -3,7 +3,7 @@ import tkinter as tk
 import unittest
 from unittest.mock import Mock, patch
 
-import theme
+from forever_app.window import theme
 from forever_ui import textlinks
 from forever_ui.textlinks import beside
 

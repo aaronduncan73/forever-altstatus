@@ -7,12 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-import background
-import folders
-import helpui
-import macupdate as m
-import network
-import updater
+from forever_app.help import helpui
+from forever_app.program import background, folders, macupdate as m, network, updater
 
 VERSION = "9.9.0"
 

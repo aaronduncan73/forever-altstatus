@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from alerts import Actions, Known, char_alerts, summary_alerts
+from forever_app.characters.alerts import Actions, Known, char_alerts, summary_alerts
 
 
 class Alerts(unittest.TestCase):
@@ -16,7 +16,7 @@ class Alerts(unittest.TestCase):
         self.skills = {"Tailoring": (75, 75), "Cooking": (150, 150)}
 
     def alerts(self, name="Ada", train=2):
-        with patch("voidquest.training", return_value={"now": [1] * train}):
+        with patch("forever_app.quests.voidquest.training", return_value={"now": [1] * train}):
             return char_alerts(name, Known(self.row, self.mail, self.bag, self.skills),
                                Actions(self.hint, self.training, self.rank))
 

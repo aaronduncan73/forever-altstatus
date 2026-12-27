@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import patch
 
-import accounts
+from forever_app.saved import accounts
 from tests import realistic
 
 

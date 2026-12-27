@@ -13,12 +13,12 @@ from unittest.mock import patch
 
 from forever_altstatus.saved.cbor import packed
 from forever_altstatus.saved.luatext import literal as lua
-import ownfiles
-import gamefolder
-import armory
-import questnotes
+from forever_app.online import armory
+from forever_app.program import ownfiles
+from forever_app.quests import questnotes
+from forever_app.start import gamefolder
 from tests.window_fixture import opened
-import wowhead
+from forever_app.online import wowhead
 
 CLASS_IDS = {"Warrior": 1, "Hunter": 3, "Priest": 5, "Shaman": 7, "Mage": 8}
 RACE_IDS = {"Human": 1, "Dwarf": 3, "Night Elf": 4, "Gnome": 7}

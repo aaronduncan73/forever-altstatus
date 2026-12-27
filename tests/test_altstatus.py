@@ -17,17 +17,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 SAMPLE = os.path.join(HERE, "sample-sv")
 
-import addonsource
+from forever_app.saved import addonsource
 from forever_altstatus.professions import recipes as recipe_rules
-import altdata          # noqa: E402
-import belongings       # noqa: E402
-import charread        # noqa: E402
-import gamefolder      # noqa: E402
-import armory           # noqa: E402
-import gearplan         # noqa: E402
-import journal          # noqa: E402
-import luasv            # noqa: E402
-import theme            # noqa: E402
+from forever_app.saved import altdata          # noqa: E402
+from forever_app.saved import belongings       # noqa: E402
+from forever_app.saved import charread        # noqa: E402
+from forever_app.start import gamefolder      # noqa: E402
+from forever_app.online import armory           # noqa: E402
+from forever_app.equipment import gearplan         # noqa: E402
+from forever_app.dungeons import journal          # noqa: E402
+from forever_app.saved import luasv            # noqa: E402
+from forever_app.window import theme            # noqa: E402
 from forever_altstatus import facts
 from forever_altstatus.professions import training
 from forever_altstatus.saved import characters, companion as companion_data
@@ -680,7 +680,7 @@ class ProfessionPlanner(unittest.TestCase):
                 "bound": bound, "id": None}
 
     def frozen(self, extra=()):
-        import profplan
+        from forever_app.professions import profplan
         rows = [self.row("Dorn", "Rough Stone", 28), self.row("Dorn", "Copper Bar", 31),
                 self.row("Juno", "Rough Stone", 40), self.row("Juno", "Copper Bar", 20),
                 self.row("Juno", "Copper Bar", 20, "bank"),
@@ -705,7 +705,7 @@ class ProfessionPlanner(unittest.TestCase):
                          {"Rough Stone": 28, "Copper Bar": 31, "Linen Cloth": 28})
 
     def test_tailoring_makes_its_own_bolts(self):
-        import profplan as P
+        from forever_app.professions import profplan as P
         h = P.Holdings([self.row("Ada", "Linen Cloth", 60),
                         self.row("Ada", "Coarse Thread", 28),
                         self.row("Bran", "Bolt of Linen Cloth", 28)])
@@ -720,7 +720,7 @@ class ProfessionPlanner(unittest.TestCase):
         self.assertEqual(plan["rest"].short, {"wool cloth": 90})
 
     def test_partial_bolts_draw_only_the_balance_and_collect_first(self):
-        import profplan as P
+        from forever_app.professions import profplan as P
         h = P.Holdings([self.row("Ada", "Linen Cloth", 30),
                         self.row("Ada", "Bolt of Linen Cloth", 3, "bank"),
                         self.row("Ada", "Bolt of Linen Cloth", 4, "mail"),
@@ -735,7 +735,7 @@ class ProfessionPlanner(unittest.TestCase):
         self.assertEqual(plan["vendor"], {"coarse thread": 28})
 
     def test_smelting_and_engineering_bolts(self):
-        import profplan as P
+        from forever_app.professions import profplan as P
         h = P.Holdings([self.row("Ada", "Rough Stone", 56),
                         self.row("Ada", "Copper Ore", 62),
                         self.row("Ada", "Linen Cloth", 28),
@@ -749,7 +749,7 @@ class ProfessionPlanner(unittest.TestCase):
         self.assertFalse(any(s["mail"] for s in plan["steps"]))
 
     def test_bronze_surplus_carries_into_the_next_batch(self):
-        import profplan as P
+        from forever_app.professions import profplan as P
         # 66 bars, then 25. Smelt pairs after using the single bar on hand.
         h = P.Holdings([self.row("Ada", "Bronze Bar", 1), self.row("Ada", "Copper Ore", 45),
                         self.row("Ada", "Tin Ore", 45), self.row("Ada", "Coarse Grinding Stone", 10)])
@@ -762,7 +762,7 @@ class ProfessionPlanner(unittest.TestCase):
         self.assertFalse(plan["transfers"])
 
     def test_cured_hides_and_runed_rods(self):
-        import profplan as P
+        from forever_app.professions import profplan as P
         h = P.Holdings([self.row("Ada", "Light Hide", 10),
                         self.row("Ada", "Light Leather", 150),
                         self.row("Bran", "Cured Light Hide", 10)])
@@ -807,7 +807,7 @@ class ProfessionPlanner(unittest.TestCase):
         self.assertEqual(linen[1], ("Juno", "bags", 18))     # on hand before mailboxes
 
     def test_checklist_fresh_alchemy_uses_each_letter_only_once(self):
-        import profplan as P
+        from forever_app.professions import profplan as P
         h = P.Holdings([self.row("A", "Silverleaf", 6),
                         self.row("B", "Silverleaf", 49, "bank"),
                         self.row("A", "Peacebloom", 45)])
@@ -826,7 +826,7 @@ class ProfessionPlanner(unittest.TestCase):
         self.assertEqual(result["account"]["skill"], 56)
 
     def test_checklist_mid_step_and_clipped_target(self):
-        import profplan as P
+        from forever_app.professions import profplan as P
         h = P.Holdings([self.row("A", k, 20) for k in ("Mageroyal", "Peacebloom", "Empty Vial")])
         route = P.Route("alchemy", to=66)
         step, = P.plan(route, "A", h, 63)["steps"]
@@ -838,7 +838,7 @@ class ProfessionPlanner(unittest.TestCase):
         self.assertEqual(P.plan(route, "A", h, 66)["steps"], [])
 
     def test_shortfall_stops_actual_batches_but_keeps_rest_visible(self):
-        import profplan as P
+        from forever_app.professions import profplan as P
         h = P.Holdings([self.row("A", "Mageroyal", 9), self.row("A", "Peacebloom", 20)])
         result = P.plan(P.Route("alchemy", to=90), "A", h, 56)
         here, later = result["steps"]
@@ -854,7 +854,7 @@ class ProfessionPlanner(unittest.TestCase):
         self.assertEqual(later["short"]["earthroot"], 46)
 
     def test_checklist_optional_class_already_owned_and_skipped(self):
-        import profplan as P
+        from forever_app.professions import profplan as P
         def extras(cls, rows=()):
             plan = P.plan(P.Route("enchanting", to=150, cls=cls), "A", P.Holdings(rows), 130)
             return [s for s in plan["steps"] if s["entry"]["kind"] == "extra"]
@@ -867,7 +867,7 @@ class ProfessionPlanner(unittest.TestCase):
         self.assertEqual(icon["entry"]["skill"], 130)
 
     def test_checklist_enchanting_manual_stretch(self):
-        import profplan as P
+        from forever_app.professions import profplan as P
         from unittest.mock import patch
         # The current guide mentions disenchanting in notes only.
         sample = dict(P.R.ROUTES["enchanting"], steps=[
@@ -882,7 +882,7 @@ class ProfessionPlanner(unittest.TestCase):
         self.assertEqual(result["account"]["skill"], 21)
 
     def test_checklist_intermediates_yield_and_carried_output(self):
-        import profplan as P
+        from forever_app.professions import profplan as P
         h = P.Holdings([self.row("A", "Bolt of Linen Cloth", 18),
                         self.row("A", "Linen Cloth", 20)])
         step, = P.plan(P.Route("tailoring", to=55), "A", h, 30)["steps"]
@@ -896,7 +896,7 @@ class ProfessionPlanner(unittest.TestCase):
         self.assertEqual(elixir["actual"]["batch"].used["fire oil"], 32)
 
     def test_checklist_collect_mail_and_respect_reservations(self):
-        import profplan as P
+        from forever_app.professions import profplan as P
         h = P.Holdings([self.row("A", "Silverleaf", 6, "mail"),
                         self.row("B", "Silverleaf", 8, "bank")])
         result = P.plan(P.Route("alchemy", to=11), "A", h, 1, {"C": {"silverleaf": 5}})
@@ -908,7 +908,7 @@ class ProfessionPlanner(unittest.TestCase):
 
     def test_plan_history(self):
         import datetime as dt
-        import profplan as P
+        from forever_app.professions import profplan as P
         data = {"plans": {}, "reserves": {}}
         P.set_status(data, "Dorn", "Engineering", "proposed", today=dt.date(2026, 12, 1))
         P.set_status(data, "Ada", "Tailoring", "proposed", today=dt.date(2026, 12, 1))
@@ -922,14 +922,14 @@ class Search(unittest.TestCase):
     """Stage 4 of the review: search by name or ID."""
 
     def test_ids(self):
-        import search
+        from forever_app.window import search
         self.assertEqual(search.parse("2589")[1], 2589)
         self.assertEqual(search.parse("#2589")[1], 2589)
         self.assertEqual(search.parse("item:2589")[1], 2589)
         self.assertIsNone(search.parse("Linen 2")[1])
 
     def test_ranking(self):
-        import search
+        from forever_app.window import search
         entries = [(1, "Red Linen Shirt"), (2, "Linen Cloth"), (3, "Bolt of Linen Cloth"),
                    (4, "Wool Cloth"), (2589, "Linen")]
         self.assertEqual([k for k, _ in search.rank("linen cloth", entries)], [2, 3])
@@ -995,7 +995,7 @@ class Inventory(unittest.TestCase):
     def test_placeholder_tab_and_sparse_slots(self):
         """Verification review: a tab Syndicator created but hasn't filled
         isn't an observed empty bank, and slot numbers keep their place."""
-        import inventory
+        from forever_app.saved import inventory
         c = inventory.containers({"bags": {}, "bankTabs": {1: {"slots": {}}}})
         self.assertIsNone(c["bank"])                       # Altoholic may fill in
         ore = {"itemID": 2770, "itemCount": 4}
@@ -1003,7 +1003,7 @@ class Inventory(unittest.TestCase):
         self.assertEqual([s and s.item_id for s in c["bank"][0]], [None, None, 2770])
 
     def test_planner_never_moves_the_bound_copy(self):
-        import profplan
+        from forever_app.professions import profplan
         h = profplan.Holdings(altdata.collect_items(self.dir))
         sendable = h.sendable("Ada")
         self.assertEqual(sendable["bags"]["ring of the shadow"], 1)
@@ -1090,7 +1090,7 @@ class BankAndAliasRegressions(unittest.TestCase):
             self.assertEqual([(iid, n) for _, n, _, iid, _ in rows], [(2770, 4)])
 
     def test_goal_conflict_prefers_guid_in_either_order(self):
-        import identity
+        from forever_app.saved import identity
         roster = {"Ada": {"name": "Ada North", "guid": "Player-N"}}
         legacy = {"char": "name:Ada North", "item": 2840, "added": "old"}
         guid = {"char": "Player-N", "item": 2840, "added": "canonical"}
@@ -1101,7 +1101,7 @@ class BankAndAliasRegressions(unittest.TestCase):
         self.assertEqual(identity.migrate_goals(roster, [guid]), ([guid], []))
 
     def test_unknown_goal_and_explicit_clear_survive_roster_changes(self):
-        import identity
+        from forever_app.saved import identity
         north = {"name": "Ada North", "guid": "Player-N"}
         south = {"name": "Ada South", "guid": "Player-S"}
         old = {"who": "Ada", "item": 2840}
@@ -1119,7 +1119,7 @@ class Identity(unittest.TestCase):
     """Second review: saved settings follow the character, not the name shown."""
 
     def test_settings_survive_a_second_ada(self):
-        import identity
+        from forever_app.saved import identity
         one = {"Ada": {"name": "Ada North", "guid": "Player-1-A"}}
         # An old file keyed by the name shown moves to the GUID when saved.
         roles, rest = identity.by_label(one, {"Ada": "Elemental", "Gone": "Tank"})
@@ -1134,7 +1134,7 @@ class Identity(unittest.TestCase):
         self.assertEqual(rest, {"Gone": "Tank"})          # kept, not lost
 
     def test_ambiguous_old_name_is_kept_unplaced(self):
-        import identity
+        from forever_app.saved import identity
         two = {"Ada North": {"name": "Ada North", "guid": "Player-1-A"},
                "Ada South": {"name": "Ada South", "guid": "Player-1-B"}}
         roles, rest = identity.by_label(two, {"Ada": "Restoration"})
@@ -1142,7 +1142,7 @@ class Identity(unittest.TestCase):
         self.assertEqual(rest, {"Ada": "Restoration"})
 
     def test_no_guid_falls_back_to_full_name(self):
-        import identity
+        from forever_app.saved import identity
         roster = {"Bram": {"name": "Bram Stone", "guid": None}}
         self.assertEqual(identity.key(roster, "Bram"), "name:Bram Stone")
         self.assertEqual(identity.owner(roster, "name:Bram Stone"), "Bram")
@@ -1150,7 +1150,7 @@ class Identity(unittest.TestCase):
     def test_migrate_while_unambiguous(self):
         """Verification review: an untouched legacy entry is moved at load,
         so a later second Ada doesn't strand it."""
-        import identity
+        from forever_app.saved import identity
         one = {"Ada": {"name": "Ada North", "guid": "Player-1-A"}}
         moved, changed = identity.migrate(one, {"Ada": "Elemental", "Gone": "Tank"})
         self.assertTrue(changed)
@@ -1161,14 +1161,14 @@ class Identity(unittest.TestCase):
         self.assertEqual(identity.by_label(two, moved)[0], {"Ada North": "Elemental"})
 
     def test_provisional_key_follows_the_guid(self):
-        import identity
+        from forever_app.saved import identity
         roster = {"Bram": {"name": "Bram Stone", "guid": "Player-1-C"}}
         self.assertEqual(identity.owner(roster, "name:Bram Stone"), "Bram")
         moved, changed = identity.migrate(roster, {"name:Bram Stone": "Tank"})
         self.assertEqual((moved, changed), ({"Player-1-C": "Tank"}, True))
 
     def test_guid_value_wins_a_collision(self):
-        import identity
+        from forever_app.saved import identity
         one = {"Ada": {"name": "Ada North", "guid": "Player-1-A"}}
         for saved in ({"Player-1-A": "Elemental", "Ada": "Restoration"},
                       {"Ada": "Restoration", "Player-1-A": "Elemental"}):

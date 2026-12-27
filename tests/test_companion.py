@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import companion
+from forever_app.start import companion
 
 
 def toc(folder, ver):

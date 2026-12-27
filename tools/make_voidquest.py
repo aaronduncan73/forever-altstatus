@@ -8,7 +8,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import luasv  # noqa: E402
+from forever_app.saved import luasv  # noqa: E402
 
 OUTPUT = ROOT / "data" / "voidquest"
 
@@ -30,7 +30,7 @@ def array(table):
 
 
 def gearsets(path):
-    from gearsets import source
+    from forever_app.equipment.gearsets import source
     text = path.read_text(encoding="utf-8-sig")
     match = re.search(r"(?ms)^VoidQuest\.ForeverGearSets\s*=\s*(\{.*?^\})", text)
     if not match:
@@ -109,7 +109,7 @@ def _build(source, output):
     datasets = {"reputation": reputation(source), "trainers": trainers(source)}
     rules = source / "ForeverRules.lua"
     if rules.exists():
-        from voidquest import rule_table
+        from forever_app.quests.voidquest import rule_table
         datasets["rules"] = rule_table(rules.read_text(encoding="utf-8-sig"))
     output.mkdir(parents=True, exist_ok=True)
     sets = source / "ForeverGearSets.lua"

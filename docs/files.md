@@ -5,276 +5,328 @@
 One line for each module, by area. How the areas work together is in [How it fits together](architecture.md).
 A module missing from this page fails `tests/test_docs.py`.
 
-## Starting and finding things
+## What you start
+
+These are at the top, with the PowerShell scripts.
 
 | File | What it is |
 |---|---|
-| `altstatus.py` | The command line: the window, the table in the console, prices, and a search of the saved files. |
+| `Forever Alt Status.pyw` | Opens the window with no console. The shortcut runs it. |
 | `altgui.py` | Starts the window on a folder of saved files, and opens it again for another account. |
-| `loadingview.py` | What the window shows while the saved files are being read at the start. |
-| `mainwindow.py` | Puts the window together: toolbar, menus, tabs, refresh and closing. |
-| `appcore.py` | `App`: the loaded data and the services that the screens share, each declared with its type. |
-| `gamefolder.py` | Finds WoW Forever's saved files on this computer. |
-| `onecopy.py` | One open window for each folder of settings: a second start brings it forward. |
-| `accountchoice.py` | The questions about the game's folder and the account. |
-| `gamelist.py` | **Show in the game**: puts the to-do list in the game's AddOns folder, and keeps it in step. |
-| `firstrun.py` | The window for a first start: three steps that tick themselves off, until there are characters to show. |
-| `example.py` | **Look around first**: the window on made-up characters, in a folder that goes away again. |
-| `about.py` | What the program is called, which version it is, and where it lives. Imports nothing of ours. |
-| `folders.py` | Where the program is, and where it keeps your files. Imports nothing of ours. |
-| `ownfiles.py` | The folder with the player's own files, and the settings in it. |
-| `macos.py` | What is different on a Mac. Every function does nothing elsewhere. |
-| `updater.py` | Checks for a new version, and verifies one before it is installed. |
-| `macupdate.py` | Puts a newer Mac app in place of the running one and opens it. |
-| `companion.py` | Installs and updates the companion addon. |
-| `companionnotice.py` | The notice that offers that. |
-| `carryover.py` | Brings settings, notes and caches over from another copy of the program. |
-| `capabilities.py` | What works with the addons and data that were found, and what would help. |
-| `setupcheck.py` | Setup check: what to do, what works, and what was found of each addon and character. |
-| `plainfacts.py` | What the program reads, changes and asks the internet for, in the first window and under Help. |
-| `addonhelp.py` | What to do about an addon that is missing or too old: the same words and button on every page. |
-| `emptypages.py` | What a page says while it has nothing to show, with a button for whatever is missing. |
-| `diagnostics.py` | A problem report without names or folders, and the form on GitHub that it goes with. |
-| `errlog.py` | The log of problems the window works around. |
-| `network.py` | The one gate every download passes. |
-| `networkui.py` | Work offline, and the switch for each site. |
-
-## Reading saved files
-
-| File | What it is |
-|---|---|
-| `luasv.py` | Parses the game's saved Lua files. Never runs them. |
-| `altdata.py` | Reads the addons' files into plain facts: `load_all`, and most of the `collect_` functions. |
-| `belongings.py` | What everybody has in their bags, bank and mailbox, from whichever addon saw it last. |
-| `addontables.py` | One table out of an addon's saved file, and whose record is whose in DataStore's. |
-| `accounts.py` | Loads every account and makes one list of characters from them. |
-| `charread.py` | The characters, each from whichever addon saw them last, and what each is called. |
-| `addonsource.py` | What other addons keep in their own folders. |
-| `inventory.py` | Baganator's bags, bank and mail. |
-| `inventoryfacts.py` | Looks up items in what is loaded, once per refresh. |
-| `identity.py` | Which character a saved setting belongs to. |
-| `levelling.py` | The level-ups the companion recorded. |
-| `whereabouts.py` | Where a character is, for a route to start from. |
-| `snapshot.py` | How long loaded data, caches and timers live. |
-| `tabfills.py` | When each tab is drawn again: the one in view at once, the others one by one or as they are opened. |
-| `refreshview.py` | Tells the player what couldn't be read: one of the game's files, or Questie's quests. |
-| `questlog.py` | A character's quest log, sorted into hand in, still to do and little left to gain. |
-| `questheadway.py` | One character's quest progress, from what is loaded. |
-
-## The player's own files
-
-| File | What it is |
-|---|---|
-| `safefile.py` | Reads and replaces JSON files safely, with a backup. |
-| `saving.py` | Saves settings and plans, and offers another try when that fails. |
-| `flightlog.py` | Flights timed by the companion, kept and summed up. |
-| `flighttimes.py` | The measured flight times the planner uses. |
-| `flightsui.py` | Data > Flight times. |
-
-## The window's shared parts
-
-| File | What it is |
-|---|---|
-| `theme.py` | Colours, fonts, styles, the icon and the version number. |
-| `widgets.py` | The sortable table, tooltip, menus, map button and other pieces every tab uses. |
-| `findbox.py` | The box to type in above a list, with how much is left and a cross to clear it. |
-| `listkeys.py` | The keyboard in a list: a ring and a row to start from when Tab comes to it, Enter, and the menu key. |
-| `windowlayout.py` | The frame: tabs beside the details panel, dividers, text size. |
-| `tabpark.py` | Keeps dragging the window smooth on Windows. |
-| `commands.py` | Menus, shortcuts and what Search can run. |
-| `navigation.py` | What happens when a tab is visited or a row is opened. |
-| `characterchoice.py` | Which characters are shown, and the one every tab is on. |
-| `tablinks.py` | Links from one tab to a dungeon, raid or zone on another. |
-| `itemlinks.py` | Links from an item, recipe or character to the tab with the rest. |
-| `weblinks.py` | Addresses of web pages for an item or quest. |
-| `search.py` | Matching for the search box. |
-| `searchui.py` | The list of search results. |
-| `background.py` | Slow work on a thread of its own, answered on the window's. |
-| `pictures.py` | Pillow, if it is installed, and item icons as pictures. |
-| `artworkui.py` | Downloads of icons and pictures, and what happens when they arrive. |
-| `settingsui.py` | View > Settings, and the caches. |
-| `itemrefresh.py` | Reads old item details from Wowhead again, a few at each start. |
-
-## Help
-
-| File | What it is |
-|---|---|
-| `helpui.py` | The Help menu: updates and reports. |
-| `whatsnew.py` | Help > What's new, and the notice after an update. |
-| `helppanel.py` | Help for the page that is showing. |
-| `helptopics.py` | The words and tasks for each page. |
-| `askabout.py` | What's this?: the question pointer. |
-| `whatsthis.py` | The words for each column, symbol and control. |
-| `buttontips.py` | The words for each button. |
-| `tabchoice.py` | **View > Tabs**: which tabs there are. A link or the search still opens a hidden one. |
-| `tabnotes.py` | The line at the top of a tab the first time. |
-| `dungeonhelp.py` | Longer help for Dungeons and Raids. |
-
-## The details panel
-
-| File | What it is |
-|---|---|
-| `detailspanel.py` | The panel beside the tabs: opening pages, Back, items, quests and characters. |
-| `details.py` | Text, links and pictures for its pages, usable without a window. |
-| `panelpages.py` | What each page does when the data or the character changes. |
-| `questdetails.py` | A quest's page. |
-| `trainerdetails.py` | Trainers and what they teach. |
-| `questcard.py` | The next stop of a quest, with its map. |
-| `questchecklist.py` | What a quest in the log still asks for, in words: done, left, and how to get each. |
-| `questmap.py` | One leg of a quest's journey on a small map. |
-| `itemsources.py` | Who sells, gives or drops an item. |
-
-## Characters, Equipment, Professions and the other lists
-
-| File | What it is |
-|---|---|
-| `tab_characters.py` | The Characters tab. |
-| `alerts.py` | What needs doing for a character. |
-| `progressui.py` | The Progress page, and the file with how each character was at every logout. |
-| `sharedstock.py` | Materials across characters: the From everyone column on Professions. |
-| `trainingcost.py` | What the training in the to-do list costs, and the words for who pays for it. |
-| `comingup.py` | The Next levels page: spells, dungeons, ranks and gear for the next ten levels. |
-| `learnlist.py` | Professions, **Can learn now**: recipes to learn, where and for how much. |
-| `reminderui.py` | Your own reminders in the to-do list. |
-| `sending.py` | What your characters could send each other: quest items and recipes. |
-| `questfinds.py` | Quests to hand in, and items that start a quest, for the to-do list. |
-| `lockboxes.py` | Locked boxes, and the rogue who could open them. |
-| `savepage.py` | Data > Save as a web page: what goes in, where it goes, and writing it again. |
-| `savingup.py` | Gold to save up for something. |
-| `shoppinglist.py` | The shopping list, and the line to paste into Auctionator. |
-| `practiceplan.py` | Professions: what to make next to level Cooking and First Aid. |
-| `rankquests.py` | The quest that earns a profession's rank, and how far it is. |
-| `recipefind.py` | The Find box on Professions, and which profession to open there. |
-| `marketsalvage.py` | Market, **Sell or disenchant**. |
-| `recentpages.py` | The pages of the details panel you looked at last. |
-| `supplies.py` | Reagents, ammunition and tools: what is running out, and what a character has to keep. |
-| `itemuses.py` | Who has a use for an item, and why, for Make room and for an item's page. |
-| `worthkeeping.py` | **Worth keeping?** on an item's page. |
-| `pricewatch.py` | Prices to watch, set on an item's page. |
-| `flightgaps.py` | Flight points a character hasn't learned yet. |
-| `biggerbags.py` | Bags & Mail, **Bigger bags**: what each character could carry instead. |
-| `todolist.py` | The to-do list for all characters, under the table on the Characters tab. |
-| `nextsteps.py` | The next quest stops in that list, with **Done** and **Skip** in their menu. |
-| `talentpoints.py` | Talent and Legacy points still to spend: a line in the to-do list, and a page with everyone's. |
-| `errands.py` | Errands: everything a character has to do in town, as one trip. |
-| `tab_equipment.py` | The Equipment tab. |
-| `dollfit.py` | The worn gear on it, fitted to the room there is. |
-| `heldgear.py` | Gear in somebody's bags, bank or mail that would be an upgrade. |
-| `gearresults.py` | The upgrade list on it. |
-| `upgradenote.py` | The line above that list, and **About this list**. |
-| `upgradeoptions.py` | **More** beside it: the second role, the levels ahead and the rest. |
-| `gearcompare.py` | Comparing two items on it. |
-| `gearsearch.py` | What the two upgrade searches share. |
-| `gearstate.py` | What the upgrade searches have worked out, forgotten together at a refresh. |
-| `gearplan.py` | Finds upgrades, and which quests and zones suit a character. |
-| `gearprefs.py` | Items and slots the player rules out. |
-| `gearsets.py` | Forever's gear sets. |
-| `itemstats.py` | What an item gives, from its tooltip or the item database. |
-| `wowhead.py` | Item names, icons and tooltips, with their cache. |
-| `armory.py` | Character pictures. |
-| `tab_professions.py` | The Professions tab. |
-| `profplan.py` | The levelling plan for a profession. |
-| `profroutes.py` | The usual route for each profession. |
-| `skillup.py` | SkillUp Forever's recipe data. |
-| `whatstraining.py` | What class trainers charge. |
-| `tab_reputation.py` | The Reputation & skills tab. |
-| `tab_bags.py` | The Bags & Mail tab. |
-| `roomui.py` | Make room: what to sell, send, bank or keep. |
-| `tab_items.py` | The Items tab. |
-| `disenchant.py` | What an item may disenchant into. |
-| `tab_market.py` | The Market tab. |
-| `marketchart.py` | The price chart on it. |
-| `auctions.py` | What things sell for on a character's side, and how old those prices are. |
+| `altstatus.py` | The command line: the window, the table in the console, prices, and a search of the saved files. |
 | `ahprice.py` | Auction prices on the command line. |
-| `tab_legacy.py` | The Legacy tab. |
-| `legacy.py` | Legacy progress and what is quickest next. |
-| `legacydata.py` | Reads the catalogue of Legacy rewards. |
-| `legacyui.py` | The page the tab shows. |
 
-## Zones and quests
+## The program: `forever_app/`
 
-| File | What it is |
-|---|---|
-| `tab_zones.py` | The Zones tab. |
-| `zonemaps.py` | The maps opened from it. |
-| `zonestory.py` | Story and camps. |
-| `routepanel.py` | What next? and the levelling route in the details panel. |
-| `routeplans.py` | Works out each character's route once, for the page and for the to-do list. |
-| `whatnext.py` | The time there is for What next?, and the stops ticked off or skipped. |
-| `routeui.py` | The text those pages share. |
-| `fastguide.py` | The bundled levelling path, joined to a character. |
-| `stopjourneys.py` | The way between the stops of a route. |
-| `queststops.py` | Turns quests into stops. |
-| `questjourney.py` | Travel and maps for one quest's remaining visits. |
-| `questplanner.py` | The planner where the order of stops can be changed. |
-| `hearth.py` | Which inn to set a hearthstone to. |
-| `questiedb.py` | Quests, people and places, from QuestieDB or the bundled data. |
-| `questdata.py` | The bundled quest data in QuestieDB's shape. |
-| `referencedata.py` | What other addons know about quests, loot and dungeons: read at the start, and again when one of them changes. |
-| `voidquest.py` | Reputation unlocks and class trainers from the bundled data. |
-| `itemquests.py` | Which items start, need or come from a quest. |
-| `questnotes.py` | Community and personal quest notes. |
-| `questnotesui.py` | Editing them. |
+A folder for each subject. The tabs are the files named `tab_`.
 
-## Dungeons and Raids
+### Starting up: `start/`
+
+From the first question to the open window, and what the program needs from the game's addons.
 
 | File | What it is |
 |---|---|
-| `tab_dungeons.py` | Both tabs, and what other tabs may ask of them. |
-| `dungeonindex.py` | The list on the left. |
-| `dungeonnotes.py` | The player's notes and routes. |
-| `dungeonloot.py` | What drops, and for whom it is an upgrade. |
-| `dungeonquests.py` | A dungeon's quests. |
-| `dungeonadvice.py` | Dungeon or questing. |
-| `dungeonstrategy.py` | Boss cards and run notes. |
-| `dungeonroutes.py` | The floors, and the routes drawn on them. |
-| `floorrender.py` | Paints a floor. |
-| `floorpath.py` | The lines of a route on a floor. |
-| `dungeonshare.py` | Sharing notes and routes as a file. |
-| `bossreview.py` | Comparing a shared strategy with one's own. |
-| `briefui.py` | The short text to paste into chat. |
-| `strategies.py` | Named sets of notes. |
-| `strategyui.py` | The Strategy page. |
-| `defaultstrategies.py` | The Default strategy for each dungeon, in our own words. |
-| `notemarkup.py` | The marks for role, danger and links in notes. |
-| `preparation.py` | What to finish or bring before a run. |
-| `recommended.py` | The walks that come with the program. |
-| `routeorder.py` | The order of bosses behind each default route. |
-| `instanceref.py` | The list of raids, and short guides to them. |
-| `raidquests.py` | The quests that open a raid. |
-| `journal.py` | Reads the Dungeon Journal addon. |
-| `atlasloot.py` | What each dungeon and raid drops: AtlasLoot's tables, or the list that comes with the program. |
+| `start/loadingview.py` | What the window shows while the saved files are being read at the start. |
+| `start/mainwindow.py` | Puts the window together: toolbar, menus, tabs, refresh and closing. |
+| `start/appcore.py` | `App`: the loaded data and the services that the screens share, each declared with its type. |
+| `start/gamefolder.py` | Finds WoW Forever's saved files on this computer. |
+| `start/onecopy.py` | One open window for each folder of settings: a second start brings it forward. |
+| `start/accountchoice.py` | The questions about the game's folder and the account. |
+| `start/gamelist.py` | **Show in the game**: puts the to-do list in the game's AddOns folder, and keeps it in step. |
+| `start/firstrun.py` | The window for a first start: three steps that tick themselves off, until there are characters to show. |
+| `start/example.py` | **Look around first**: the window on made-up characters, in a folder that goes away again. |
+| `start/companion.py` | Installs and updates the companion addon. |
+| `start/companionnotice.py` | The notice that offers that. |
+| `start/carryover.py` | Brings settings, notes and caches over from another copy of the program. |
+| `start/capabilities.py` | What works with the addons and data that were found, and what would help. |
+| `start/setupcheck.py` | Setup check: what to do, what works, and what was found of each addon and character. |
+| `start/plainfacts.py` | What the program reads, changes and asks the internet for, in the first window and under Help. |
+| `start/addonhelp.py` | What to do about an addon that is missing or too old: the same words and button on every page. |
 
-## Maps and travel
+### The program itself: `program/`
+
+Its folders, settings, updates and log, and what every other part leans on.
 
 | File | What it is |
 |---|---|
-| `travel.py` | Directions to a place, and the landmarks on the way. |
-| `whoserves.py` | Everyone who trains, sells or keeps an inn, in one list for every page. |
-| `services.py` | The nearest vendor, trainer, inn and so on. |
-| `shortestpath.py` | Portals, trams and vendors from the bundled travel data. |
-| `citystreets.py` | Streets of the capitals. |
-| `outdoor.py` | Zones, entrances and terrain tiles. |
-| `outdoorview.py` | The zone map's page. |
-| `zoneart.py` | Where each map style gets its picture, and what is painted on it. |
-| `zoneborders.py` | Which zone owns each spot. |
-| `exploration.py` | Which areas a character has explored. |
-| `gathering.py` | Herb and ore spots. |
-| `maplayers.py` | What can be switched on over a map. |
-| `mapview.py` | Zooming and moving a map. |
-| `maprules.py` | Hazards and saved journeys on the outdoor maps. |
-| `journeyshare.py` | Sharing them. |
-| `recordedwalks.py` | Walks recorded in the game. |
-| `bundledjourneys.py` | Walked journeys that come with the program. |
-| `worldmap.py` | Draws the world map. |
-| `worldview.py` | The world map's page. |
-| `gamecasc.py` | Reads the game's own archives. |
-| `mapdb.py` | Reads the map tables in them. |
-| `gamemaps.py` | Map pictures made from both. |
+| `program/about.py` | What the program is called, which version it is, and where it lives. Imports nothing of ours. |
+| `program/folders.py` | Where the program is, and where it keeps your files. Imports nothing of ours. |
+| `program/ownfiles.py` | The folder with the player's own files, and the settings in it. |
+| `program/macos.py` | What is different on a Mac. Every function does nothing elsewhere. |
+| `program/updater.py` | Checks for a new version, and verifies one before it is installed. |
+| `program/macupdate.py` | Puts a newer Mac app in place of the running one and opens it. |
+| `program/diagnostics.py` | A problem report without names or folders, and the form on GitHub that it goes with. |
+| `program/errlog.py` | The log of problems the window works around. |
+| `program/network.py` | The one gate every download passes. |
+| `program/safefile.py` | Reads and replaces JSON files safely, with a backup. |
+| `program/saving.py` | Saves settings and plans, and offers another try when that fails. |
+| `program/background.py` | Slow work on a thread of its own, answered on the window's. |
+
+### Reading saved files: `saved/`
+
+From the game's files to plain facts about each character.
+
+| File | What it is |
+|---|---|
+| `saved/luasv.py` | Parses the game's saved Lua files. Never runs them. |
+| `saved/altdata.py` | Reads the addons' files into plain facts: `load_all`, and most of the `collect_` functions. |
+| `saved/belongings.py` | What everybody has in their bags, bank and mailbox, from whichever addon saw it last. |
+| `saved/addontables.py` | One table out of an addon's saved file, and whose record is whose in DataStore's. |
+| `saved/accounts.py` | Loads every account and makes one list of characters from them. |
+| `saved/charread.py` | The characters, each from whichever addon saw them last, and what each is called. |
+| `saved/addonsource.py` | What other addons keep in their own folders. |
+| `saved/inventory.py` | Baganator's bags, bank and mail. |
+| `saved/inventoryfacts.py` | Looks up items in what is loaded, once per refresh. |
+| `saved/identity.py` | Which character a saved setting belongs to. |
+| `saved/levelling.py` | The level-ups the companion recorded. |
+| `saved/whereabouts.py` | Where a character is, for a route to start from. |
+| `saved/snapshot.py` | How long loaded data, caches and timers live. |
+| `saved/questlog.py` | A character's quest log, sorted into hand in, still to do and little left to gain. |
+| `saved/questheadway.py` | One character's quest progress, from what is loaded. |
+
+### The internet: `online/`
+
+Every download passes `program/network.py`.
+
+| File | What it is |
+|---|---|
+| `online/networkui.py` | Work offline, and the switch for each site. |
+| `online/weblinks.py` | Addresses of web pages for an item or quest. |
+| `online/artworkui.py` | Downloads of icons and pictures, and what happens when they arrive. |
+| `online/itemrefresh.py` | Reads old item details from Wowhead again, a few at each start. |
+| `online/wowhead.py` | Item names, icons and tooltips, with their cache. |
+| `online/armory.py` | Character pictures. |
+
+### The window's shared parts: `window/`
+
+What every tab uses.
+
+| File | What it is |
+|---|---|
+| `window/emptypages.py` | What a page says while it has nothing to show, with a button for whatever is missing. |
+| `window/tabfills.py` | When each tab is drawn again: the one in view at once, the others one by one or as they are opened. |
+| `window/refreshview.py` | Tells the player what couldn't be read: one of the game's files, or Questie's quests. |
+| `window/theme.py` | Colours, fonts, styles, the icon and the version number. |
+| `window/widgets.py` | The sortable table, tooltip, menus, map button and other pieces every tab uses. |
+| `window/findbox.py` | The box to type in above a list, with how much is left and a cross to clear it. |
+| `window/listkeys.py` | The keyboard in a list: a ring and a row to start from when Tab comes to it, Enter, and the menu key. |
+| `window/windowlayout.py` | The frame: tabs beside the details panel, dividers, text size. |
+| `window/tabpark.py` | Keeps dragging the window smooth on Windows. |
+| `window/commands.py` | Menus, shortcuts and what Search can run. |
+| `window/navigation.py` | What happens when a tab is visited or a row is opened. |
+| `window/characterchoice.py` | Which characters are shown, and the one every tab is on. |
+| `window/tablinks.py` | Links from one tab to a dungeon, raid or zone on another. |
+| `window/itemlinks.py` | Links from an item, recipe or character to the tab with the rest. |
+| `window/search.py` | Matching for the search box. |
+| `window/searchui.py` | The list of search results. |
+| `window/pictures.py` | Pillow, if it is installed, and item icons as pictures. |
+| `window/settingsui.py` | View > Settings, and the caches. |
+| `window/tabchoice.py` | **View > Tabs**: which tabs there are. A link or the search still opens a hidden one. |
+
+### Help: `help/`
+
+| File | What it is |
+|---|---|
+| `help/helpui.py` | The Help menu: updates and reports. |
+| `help/whatsnew.py` | Help > What's new, and the notice after an update. |
+| `help/helppanel.py` | Help for the page that is showing. |
+| `help/helptopics.py` | The words and tasks for each page. |
+| `help/askabout.py` | What's this?: the question pointer. |
+| `help/whatsthis.py` | The words for each column, symbol and control. |
+| `help/buttontips.py` | The words for each button. |
+| `help/tabnotes.py` | The line at the top of a tab the first time. |
+| `help/dungeonhelp.py` | Longer help for Dungeons and Raids. |
+
+### The details panel: `panel/`
+
+| File | What it is |
+|---|---|
+| `panel/detailspanel.py` | The panel beside the tabs: opening pages, Back, items, quests and characters. |
+| `panel/details.py` | Text, links and pictures for its pages, usable without a window. |
+| `panel/panelpages.py` | What each page does when the data or the character changes. |
+| `panel/questdetails.py` | A quest's page. |
+| `panel/trainerdetails.py` | Trainers and what they teach. |
+| `panel/questcard.py` | The next stop of a quest, with its map. |
+| `panel/questchecklist.py` | What a quest in the log still asks for, in words: done, left, and how to get each. |
+| `panel/questmap.py` | One leg of a quest's journey on a small map. |
+| `panel/itemsources.py` | Who sells, gives or drops an item. |
+| `panel/recentpages.py` | The pages of the details panel you looked at last. |
+
+### Characters and the to-do list: `characters/`
+
+| File | What it is |
+|---|---|
+| `characters/tab_characters.py` | The Characters tab. |
+| `characters/alerts.py` | What needs doing for a character. |
+| `characters/progressui.py` | The Progress page, and the file with how each character was at every logout. |
+| `characters/trainingcost.py` | What the training in the to-do list costs, and the words for who pays for it. |
+| `characters/comingup.py` | The Next levels page: spells, dungeons, ranks and gear for the next ten levels. |
+| `characters/reminderui.py` | Your own reminders in the to-do list. |
+| `characters/sending.py` | What your characters could send each other: quest items and recipes. |
+| `characters/questfinds.py` | Quests to hand in, and items that start a quest, for the to-do list. |
+| `characters/lockboxes.py` | Locked boxes, and the rogue who could open them. |
+| `characters/savepage.py` | Data > Save as a web page: what goes in, where it goes, and writing it again. |
+| `characters/savingup.py` | Gold to save up for something. |
+| `characters/supplies.py` | Reagents, ammunition and tools: what is running out, and what a character has to keep. |
+| `characters/flightgaps.py` | Flight points a character hasn't learned yet. |
+| `characters/todolist.py` | The to-do list for all characters, under the table on the Characters tab. |
+| `characters/nextsteps.py` | The next quest stops in that list, with **Done** and **Skip** in their menu. |
+| `characters/talentpoints.py` | Talent and Legacy points still to spend: a line in the to-do list, and a page with everyone's. |
+| `characters/errands.py` | Errands: everything a character has to do in town, as one trip. |
+| `characters/tab_reputation.py` | The Reputation & skills tab. |
+
+### Equipment: `equipment/`
+
+| File | What it is |
+|---|---|
+| `equipment/tab_equipment.py` | The Equipment tab. |
+| `equipment/dollfit.py` | The worn gear on it, fitted to the room there is. |
+| `equipment/heldgear.py` | Gear in somebody's bags, bank or mail that would be an upgrade. |
+| `equipment/gearresults.py` | The upgrade list on it. |
+| `equipment/upgradenote.py` | The line above that list, and **About this list**. |
+| `equipment/upgradeoptions.py` | **More** beside it: the second role, the levels ahead and the rest. |
+| `equipment/gearcompare.py` | Comparing two items on it. |
+| `equipment/gearsearch.py` | What the two upgrade searches share. |
+| `equipment/gearstate.py` | What the upgrade searches have worked out, forgotten together at a refresh. |
+| `equipment/gearplan.py` | Finds upgrades, and which quests and zones suit a character. |
+| `equipment/gearprefs.py` | Items and slots the player rules out. |
+| `equipment/gearsets.py` | Forever's gear sets. |
+| `equipment/itemstats.py` | What an item gives, from its tooltip or the item database. |
+
+### Professions: `professions/`
+
+| File | What it is |
+|---|---|
+| `professions/sharedstock.py` | Materials across characters: the From everyone column on Professions. |
+| `professions/learnlist.py` | Professions, **Can learn now**: recipes to learn, where and for how much. |
+| `professions/practiceplan.py` | Professions: what to make next to level Cooking and First Aid. |
+| `professions/rankquests.py` | The quest that earns a profession's rank, and how far it is. |
+| `professions/recipefind.py` | The Find box on Professions, and which profession to open there. |
+| `professions/tab_professions.py` | The Professions tab. |
+| `professions/profplan.py` | The levelling plan for a profession. |
+| `professions/profroutes.py` | The usual route for each profession. |
+| `professions/skillup.py` | SkillUp Forever's recipe data. |
+| `professions/whatstraining.py` | What class trainers charge. |
+
+### Bags & Mail, and Items: `items/`
+
+| File | What it is |
+|---|---|
+| `items/itemuses.py` | Who has a use for an item, and why, for Make room and for an item's page. |
+| `items/worthkeeping.py` | **Worth keeping?** on an item's page. |
+| `items/biggerbags.py` | Bags & Mail, **Bigger bags**: what each character could carry instead. |
+| `items/tab_bags.py` | The Bags & Mail tab. |
+| `items/roomui.py` | Make room: what to sell, send, bank or keep. |
+| `items/tab_items.py` | The Items tab. |
+| `items/disenchant.py` | What an item may disenchant into. |
+
+### Market: `market/`
+
+| File | What it is |
+|---|---|
+| `market/shoppinglist.py` | The shopping list, and the line to paste into Auctionator. |
+| `market/marketsalvage.py` | Market, **Sell or disenchant**. |
+| `market/pricewatch.py` | Prices to watch, set on an item's page. |
+| `market/tab_market.py` | The Market tab. |
+| `market/marketchart.py` | The price chart on it. |
+| `market/auctions.py` | What things sell for on a character's side, and how old those prices are. |
+
+### Legacy: `legacy/`
+
+| File | What it is |
+|---|---|
+| `legacy/tab_legacy.py` | The Legacy tab. |
+| `legacy/legacy.py` | Legacy progress and what is quickest next. |
+| `legacy/legacydata.py` | Reads the catalogue of Legacy rewards. |
+| `legacy/legacyui.py` | The page the tab shows. |
+
+### Zones and quests: `quests/`
+
+| File | What it is |
+|---|---|
+| `quests/tab_zones.py` | The Zones tab. |
+| `quests/zonemaps.py` | The maps opened from it. |
+| `quests/zonestory.py` | Story and camps. |
+| `quests/routepanel.py` | What next? and the levelling route in the details panel. |
+| `quests/routeplans.py` | Works out each character's route once, for the page and for the to-do list. |
+| `quests/whatnext.py` | The time there is for What next?, and the stops ticked off or skipped. |
+| `quests/routeui.py` | The text those pages share. |
+| `quests/fastguide.py` | The bundled levelling path, joined to a character. |
+| `quests/stopjourneys.py` | The way between the stops of a route. |
+| `quests/queststops.py` | Turns quests into stops. |
+| `quests/questjourney.py` | Travel and maps for one quest's remaining visits. |
+| `quests/questplanner.py` | The planner where the order of stops can be changed. |
+| `quests/hearth.py` | Which inn to set a hearthstone to. |
+| `quests/questiedb.py` | Quests, people and places, from QuestieDB or the bundled data. |
+| `quests/questdata.py` | The bundled quest data in QuestieDB's shape. |
+| `quests/referencedata.py` | What other addons know about quests, loot and dungeons: read at the start, and again when one of them changes. |
+| `quests/voidquest.py` | Reputation unlocks and class trainers from the bundled data. |
+| `quests/itemquests.py` | Which items start, need or come from a quest. |
+| `quests/questnotes.py` | Community and personal quest notes. |
+| `quests/questnotesui.py` | Editing them. |
+
+### Dungeons and Raids: `dungeons/`
+
+| File | What it is |
+|---|---|
+| `dungeons/tab_dungeons.py` | Both tabs, and what other tabs may ask of them. |
+| `dungeons/dungeonindex.py` | The list on the left. |
+| `dungeons/dungeonnotes.py` | The player's notes and routes. |
+| `dungeons/dungeonloot.py` | What drops, and for whom it is an upgrade. |
+| `dungeons/dungeonquests.py` | A dungeon's quests. |
+| `dungeons/dungeonadvice.py` | Dungeon or questing. |
+| `dungeons/dungeonstrategy.py` | Boss cards and run notes. |
+| `dungeons/dungeonroutes.py` | The floors, and the routes drawn on them. |
+| `dungeons/floorrender.py` | Paints a floor. |
+| `dungeons/floorpath.py` | The lines of a route on a floor. |
+| `dungeons/dungeonshare.py` | Sharing notes and routes as a file. |
+| `dungeons/bossreview.py` | Comparing a shared strategy with one's own. |
+| `dungeons/briefui.py` | The short text to paste into chat. |
+| `dungeons/strategies.py` | Named sets of notes. |
+| `dungeons/strategyui.py` | The Strategy page. |
+| `dungeons/defaultstrategies.py` | The Default strategy for each dungeon, in our own words. |
+| `dungeons/notemarkup.py` | The marks for role, danger and links in notes. |
+| `dungeons/preparation.py` | What to finish or bring before a run. |
+| `dungeons/recommended.py` | The walks that come with the program. |
+| `dungeons/routeorder.py` | The order of bosses behind each default route. |
+| `dungeons/instanceref.py` | The list of raids, and short guides to them. |
+| `dungeons/raidquests.py` | The quests that open a raid. |
+| `dungeons/journal.py` | Reads the Dungeon Journal addon. |
+| `dungeons/atlasloot.py` | What each dungeon and raid drops: AtlasLoot's tables, or the list that comes with the program. |
+
+### Maps and travel: `maps/`
+
+| File | What it is |
+|---|---|
+| `maps/flightlog.py` | Flights timed by the companion, kept and summed up. |
+| `maps/flighttimes.py` | The measured flight times the planner uses. |
+| `maps/flightsui.py` | Data > Flight times. |
+| `maps/travel.py` | Directions to a place, and the landmarks on the way. |
+| `maps/whoserves.py` | Everyone who trains, sells or keeps an inn, in one list for every page. |
+| `maps/services.py` | The nearest vendor, trainer, inn and so on. |
+| `maps/shortestpath.py` | Portals, trams and vendors from the bundled travel data. |
+| `maps/citystreets.py` | Streets of the capitals. |
+| `maps/outdoor.py` | Zones, entrances and terrain tiles. |
+| `maps/outdoorview.py` | The zone map's page. |
+| `maps/zoneart.py` | Where each map style gets its picture, and what is painted on it. |
+| `maps/zoneborders.py` | Which zone owns each spot. |
+| `maps/exploration.py` | Which areas a character has explored. |
+| `maps/gathering.py` | Herb and ore spots. |
+| `maps/maplayers.py` | What can be switched on over a map. |
+| `maps/mapview.py` | Zooming and moving a map. |
+| `maps/maprules.py` | Hazards and saved journeys on the outdoor maps. |
+| `maps/journeyshare.py` | Sharing them. |
+| `maps/recordedwalks.py` | Walks recorded in the game. |
+| `maps/bundledjourneys.py` | Walked journeys that come with the program. |
+| `maps/worldmap.py` | Draws the world map. |
+| `maps/worldview.py` | The world map's page. |
+| `maps/gamecasc.py` | Reads the game's own archives. |
+| `maps/mapdb.py` | Reads the map tables in them. |
+| `maps/gamemaps.py` | Map pictures made from both. |
 
 ## The rules: `forever_altstatus/`
 
-No window code and no imports from the top level, so all of it can be tested by itself.
+No window code and no imports from `forever_app`, so all of it can be tested by itself.
 
 | File | What it is |
 |---|---|
@@ -422,7 +474,6 @@ No window code and no imports from the top level, so all of it can be tested by 
 
 | File or folder | What it is |
 |---|---|
-| `Forever Alt Status.pyw` | Opens the window with no console. The shortcut runs it. |
 | `Get-AltStatus.ps1`, `Get-AHPrice.ps1` | The same from PowerShell. They find Python first. |
 | `Install-Shortcut.ps1` | Makes the Start menu and desktop shortcuts for the source. |
 | `addon/ForeverAltStatus/` | The [companion addon](saved-files.md#the-companion-addon). |

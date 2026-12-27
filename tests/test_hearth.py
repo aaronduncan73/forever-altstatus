@@ -1,8 +1,8 @@
 import unittest
 from unittest.mock import Mock, patch
 
-import gearplan
-import hearth
+from forever_app.equipment import gearplan
+from forever_app.quests import hearth
 
 
 class Hearth(unittest.TestCase):
@@ -19,7 +19,7 @@ class Hearth(unittest.TestCase):
         h = hearth.richest(z, row, {7}, {0, 1, 2, 5}, {0, 1, 2})
         self.assertEqual((h["x"], h["xp"]), (75, 1400))
 
-    @patch("hearth.travel.plan")
+    @patch("forever_app.quests.hearth.travel.plan")
     def test_friendly_inn_to_hub_not_reverse(self, plan):
         a = hearth.travel.to_world(1429, .42, .65)
         b = hearth.travel.to_world(1436, .52, .53)

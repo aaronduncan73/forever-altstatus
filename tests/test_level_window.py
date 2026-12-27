@@ -15,7 +15,7 @@ class LevelWindow(unittest.TestCase):
         routes = {"Orc:WARRIOR:damage": ["q|20|1", "q|20|2"],
                   "Orc:WARRIOR:tank": ["q|20|3", "q|20|1"]}
         with tempfile.TemporaryDirectory() as folder, patch(
-                "voidquest.fast_paths", return_value=({}, dict(version="fixture", routes=routes))):
+                "forever_app.quests.voidquest.fast_paths", return_value=({}, dict(version="fixture", routes=routes))):
             window(self, Path(folder), self.check_route)
 
     def check_route(self, ui):

@@ -12,9 +12,9 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
 
-import macupdate
+from forever_app.program import macupdate
 import smoke_package
-import theme
+from forever_app.window import theme
 
 
 def update(image, app, damage):

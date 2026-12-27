@@ -5,10 +5,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import accounts
-import altdata
-import ownfiles
-import charread
+from forever_app.program import ownfiles
+from forever_app.saved import accounts, altdata, charread
 from forever_altstatus.saved.reader import ChangedInput, Unusable
 from tests.window_fixture import opened
 from tools.smoke_package import sample, sample_market

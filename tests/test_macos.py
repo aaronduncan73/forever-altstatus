@@ -6,9 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-import folders
-import gamefolder
-import macos
+from forever_app.program import folders, macos
+from forever_app.start import gamefolder
 
 
 class Folders(unittest.TestCase):

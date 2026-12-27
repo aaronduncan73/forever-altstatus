@@ -4,8 +4,8 @@ from pathlib import Path
 import re
 import unittest
 
-import capabilities
-import helptopics
+from forever_app.help import helptopics
+from forever_app.start import capabilities
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = [ROOT/name for name in ("README.md", "README-mac.md", "README-windows.md", "MAINTAINABILITY.md",

@@ -1,9 +1,6 @@
 import unittest
 
-import maplayers as ml
-import outdoor
-import travel
-import worldmap
+from forever_app.maps import maplayers as ml, outdoor, travel, worldmap
 from tests.drawn import draw_map
 
 try:

@@ -11,7 +11,7 @@ import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import gearplan  # noqa: E402
+from forever_app.equipment import gearplan  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[1] / "data/elites/elites.json"
 

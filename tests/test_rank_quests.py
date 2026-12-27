@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from forever_altstatus.professions import training
 from forever_altstatus.todo import RANK
-import questdata
+from forever_app.quests import questdata
 from tests import realistic
 
 FISH = {16967: "Feralas Ahi", 16970: "Misty Reed Mahi Mahi", 16968: "Sar'theris Striker", 16969: "Savage Coast Blue Sailfin"}

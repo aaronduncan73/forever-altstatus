@@ -4,9 +4,8 @@ from tkinter import ttk
 import unittest
 from unittest.mock import Mock, patch
 
-import companionnotice
-import companion
-import widgets
+from forever_app.start import companion, companionnotice
+from forever_app.window import widgets
 
 
 def status(state):

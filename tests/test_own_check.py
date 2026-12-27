@@ -3,8 +3,8 @@ import time
 import unittest
 from unittest.mock import patch
 
-import itemstats
-import wowhead
+from forever_app.equipment import itemstats
+from forever_app.online import wowhead
 from tests import realistic
 
 

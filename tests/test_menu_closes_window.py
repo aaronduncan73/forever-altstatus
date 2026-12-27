@@ -11,11 +11,9 @@ import unittest
 from unittest.mock import patch
 
 import altgui
-import errlog
-import gamefolder
-import ownfiles
-import theme
-import widgets
+from forever_app.program import errlog, ownfiles
+from forever_app.start import gamefolder
+from forever_app.window import theme, widgets
 
 SAMPLE = Path(__file__).with_name("sample-sv")
 

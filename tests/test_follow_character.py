@@ -3,9 +3,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock
 
-import panelpages
-from panelpages import Page
-from tab_characters import CharactersTab
+from forever_app.panel import panelpages
+from forever_app.panel.panelpages import Page
+from forever_app.characters.tab_characters import CharactersTab
 
 
 class FollowTests(unittest.TestCase):

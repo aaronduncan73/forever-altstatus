@@ -3,7 +3,7 @@ import tkinter as tk
 from tkinter import ttk
 import unittest
 
-import widgets
+from forever_app.window import widgets
 
 
 class PlaceKept(unittest.TestCase):

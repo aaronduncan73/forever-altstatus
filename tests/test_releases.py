@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import theme
+from forever_app.window import theme
 from tools import check, release_notes, whole
 
 ROOT = Path(__file__).resolve().parents[1]

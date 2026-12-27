@@ -10,7 +10,7 @@ from forever_altstatus.quests.sitting import Sitting, read
 from tests import realistic
 from tests.window_fixture import route_shown
 from tests.test_planning_catalogue import catalogue
-from whatnext import Evening
+from forever_app.quests.whatnext import Evening
 
 NOW = 1797930000.0
 HUB = {"zone_id": 40, "x": 12.5, "y": 30.0, "minutes": 25, "travel": 5, "quests": [{"id": 7}, {"id": 8}]}

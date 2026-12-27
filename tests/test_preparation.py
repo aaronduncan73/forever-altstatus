@@ -2,10 +2,10 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-import altdata
-from gearplan import ZoneXP
-import inventory
-import preparation
+from forever_app.saved import altdata
+from forever_app.equipment.gearplan import ZoneXP
+from forever_app.dungeons import preparation
+from forever_app.saved import inventory
 
 
 class Preparation(unittest.TestCase):

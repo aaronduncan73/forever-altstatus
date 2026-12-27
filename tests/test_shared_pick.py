@@ -1,7 +1,7 @@
 """Character focus is a stable identity. Local filters never choose an owner."""
 import unittest
 
-import identity
+from forever_app.saved import identity
 
 
 class SharedPick(unittest.TestCase):

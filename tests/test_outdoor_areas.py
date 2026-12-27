@@ -1,8 +1,7 @@
 """Real outdoor frames and named Questie areas that share them."""
 import unittest
 
-import outdoor
-import travel
+from forever_app.maps import outdoor, travel
 from tests.drawn import draw_map
 
 try:

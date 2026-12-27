@@ -5,13 +5,13 @@ import time
 import unittest
 from unittest.mock import patch
 
-import accounts
+from forever_app.saved import accounts
 from forever_altstatus import savings
 from forever_altstatus.market import watch
 from forever_altstatus.saved import golddays, progress
 from forever_altstatus.saved.golddays import Days, Total
-import progressui
-import safefile
+from forever_app.characters import progressui
+from forever_app.program import safefile
 from tests import realistic
 
 DAY = progress.DAY
@@ -39,7 +39,7 @@ class Typed(unittest.TestCase):
     def test_the_question_comes_back_until_it_can_be_read(self):
         with realistic.window(self) as ui:
             app, saving = ui.app, ui.characters.todo.savings
-            with patch("savingup.simpledialog.askstring", side_effect=["lots for a mount", "90 for a mount"]) as asked, \
+            with patch("forever_app.characters.savingup.simpledialog.askstring", side_effect=["lots for a mount", "90 for a mount"]) as asked, \
                     patch.object(app, "say") as say:
                 saving.ask("Ada")
             self.assertEqual([call.kwargs["initialvalue"] for call in asked.call_args_list], ["", "lots for a mount"])
@@ -47,7 +47,7 @@ class Typed(unittest.TestCase):
             self.assertEqual([(g.price, g.what) for _who, g in saving.goals()], [(900000, "a mount")])
             say.assert_called_with("Ada saves 90g for a mount.")
             self.assertIn("of 90g, ", ui.details.drawer_text.get("1.0", "end"))
-            with patch("savingup.simpledialog.askstring", side_effect=["lots", None]):
+            with patch("forever_app.characters.savingup.simpledialog.askstring", side_effect=["lots", None]):
                 saving.ask("Ada", saving.goals()[0][1])
             self.assertEqual(len(saving.goals()), 1)
 

@@ -3,7 +3,7 @@ import datetime as dt
 from types import SimpleNamespace
 import unittest
 
-import itemsources
+from forever_app.panel import itemsources
 from tests import test_tab_links as base
 
 CLOTH, SHIRT = 2589, 2576

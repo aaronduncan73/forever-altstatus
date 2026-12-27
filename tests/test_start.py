@@ -10,11 +10,9 @@ import unittest
 from unittest.mock import patch
 
 import altgui
-import companion
-import firstrun
-import gamefolder
-import ownfiles
-import theme
+from forever_app.program import ownfiles
+from forever_app.start import companion, firstrun, gamefolder
+from forever_app.window import theme
 
 
 def widgets(parent):
@@ -70,7 +68,7 @@ class Start(unittest.TestCase):
         for patched in (patch.object(ownfiles, "SETTINGS_FILE", str(self.settings)),
                         patch.object(gamefolder, "SETTINGS_FILE", str(self.settings)), patch.object(gamefolder, "HERE", str(self.home / "app")),
                         patch.object(gamefolder, "_usual_places", list), patch.object(firstrun, "EVERY", 15),
-                        patch("onecopy.listen"), patch("altgui.launch", return_value=None)):
+                        patch("forever_app.start.onecopy.listen"), patch("altgui.launch", return_value=None)):
             started = patched.start()
             self.addCleanup(patched.stop)
         self.launch = started
@@ -191,11 +189,11 @@ class Start(unittest.TestCase):
 
     def test_looking_around_first(self):
         def person(window):
-            with patch("example.subprocess.Popen") as start:
+            with patch("forever_app.start.example.subprocess.Popen") as start:
                 window.press("Look around first")
             self.assertEqual(start.call_args.args[0][-1], "--example")
             window.shows("Opens the whole program with made-up characters", "Find the game")
-            with patch("example.subprocess.Popen", side_effect=OSError("No such program")):
+            with patch("forever_app.start.example.subprocess.Popen", side_effect=OSError("No such program")):
                 window.press("Look around first")
             window.shows("It couldn't be opened. No such program")
             window.root.destroy()
@@ -236,14 +234,14 @@ class Start(unittest.TestCase):
         both, gone = [str(self.save("ADA")), str(self.save("BRAM"))], self.saved.parents[1] / "CORA/SavedVariables"
 
         def person(window):
-            with patch("firstrun.pick_account", return_value=None) as pick:
+            with patch("forever_app.start.firstrun.pick_account", return_value=None) as pick:
                 window.shows("2 accounts")
                 for _ in range(20):
                     window.root.update()
                     time.sleep(.005)
                 pick.assert_called_once()
                 self.assertEqual(sorted(pick.call_args.args[1]), both)
-            with patch("firstrun.pick_account", return_value=both[1]):
+            with patch("forever_app.start.firstrun.pick_account", return_value=both[1]):
                 window.press("Choose the account…")
             window.closes()
 

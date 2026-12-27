@@ -6,10 +6,7 @@ import tkinter as tk
 import unittest
 from unittest.mock import patch
 
-import buttontips
-import helptopics
-import tabnotes
-import whatsthis
+from forever_app.help import buttontips, helptopics, tabnotes, whatsthis
 from tests.realistic import window
 from tests.test_large_text import descendants
 

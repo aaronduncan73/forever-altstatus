@@ -7,9 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import flighttimes as ft
-import legacy
-import travel
+from forever_app.legacy import legacy
+from forever_app.maps import flighttimes as ft, travel
 from tools import update_flights
 
 LUA = """local folderName, addon = ...

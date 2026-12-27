@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from forever_altstatus import locks
 from forever_altstatus.makeroom import NO, PERHAPS, SELL, YES, Around, Item, Room, Use, Worth
-import marketsalvage
+from forever_app.market import marketsalvage
 from tests import realistic
 from tests.test_held_gear import row
 from tests.test_learnable import facts

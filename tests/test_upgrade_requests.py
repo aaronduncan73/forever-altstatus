@@ -2,11 +2,11 @@
 from unittest import TestCase
 from unittest.mock import MagicMock, Mock, patch
 
-import gearplan
+from forever_app.equipment import gearplan
 from forever_ui.jobs import Slot
-from gearresults import UpgradeSearch
-from snapshot import Snapshot
-from gearstate import GearState
+from forever_app.equipment.gearresults import UpgradeSearch
+from forever_app.saved.snapshot import Snapshot
+from forever_app.equipment.gearstate import GearState
 from tests.reference_fixture import known
 
 
@@ -32,7 +32,7 @@ class Requests(TestCase):
         tab.levels_ahead.return_value = 0
         tab.app.recipes = tab.app.prof_rows = {}
         request = UpgradeSearch(tab)
-        with patch("background.Thread"):
+        with patch("forever_app.program.background.Thread"):
             request.run("Ada")
         return request
 
@@ -100,9 +100,9 @@ class Requests(TestCase):
     def test_worker_publishes_only_at_completion(self):
         request = self.start()
         tab = request.tab
-        with patch("gearplan.crafted_catalog", return_value={}), \
-                patch("itemstats.update_item_db", return_value="fresh"), patch("itemstats.ItemDB"), \
-                patch("gearsearch.wowhead"), patch("gearresults.wowhead") as web:
+        with patch("forever_app.equipment.gearplan.crafted_catalog", return_value={}), \
+                patch("forever_app.equipment.itemstats.update_item_db", return_value="fresh"), patch("forever_app.equipment.itemstats.ItemDB"), \
+                patch("forever_app.equipment.gearsearch.wowhead"), patch("forever_app.equipment.gearresults.wowhead") as web:
             plan = tab.app.reference.loot
             plan.candidates.return_value = {}
             plan.upgrades.return_value = ([], [], {})
@@ -118,8 +118,8 @@ class Requests(TestCase):
 
 
     def test_dungeon_result_cannot_publish_after_preference_change(self):
-        from dungeonloot import LootSearch
-        from tab_dungeons import DungeonTab
+        from forever_app.dungeons.dungeonloot import LootSearch
+        from forever_app.dungeons.tab_dungeons import DungeonTab
 
         tab = DungeonTab(Mock(), None)
         tab.app.by_name = {"Ada": {"class": "Mage"}}

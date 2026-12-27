@@ -10,12 +10,9 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-import ownfiles
-import bundledjourneys
-import journeyshare
-import maprules
-import theme
-import travel
+from forever_app.maps import bundledjourneys, journeyshare, maprules, travel
+from forever_app.program import ownfiles
+from forever_app.window import theme
 from forever_altstatus.journeys import book, exchange, recorded, tracks
 from forever_altstatus.journeys.book import Book, Named
 from forever_altstatus.journeys.edits import Problem

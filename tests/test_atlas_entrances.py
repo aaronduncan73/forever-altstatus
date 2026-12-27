@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-import journal
+from forever_app.dungeons import journal
 
 try:
     from PIL import Image

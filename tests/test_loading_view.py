@@ -10,10 +10,10 @@ import weakref
 from unittest.mock import patch
 
 import altgui
-import loadingview
-import theme
+from forever_app.start import loadingview
+from forever_app.window import theme
 from forever_altstatus.saved.reader import Unusable
-from loadingview import LoadingView
+from forever_app.start.loadingview import LoadingView
 from tests import realistic
 
 
@@ -67,7 +67,7 @@ class Loading(unittest.TestCase):
     def test_what_goes_wrong_comes_back(self):
         def read():
             raise Unusable("The game's file is damaged.")
-        with patch("errlog.note"), self.assertRaises(Unusable):
+        with patch("forever_app.program.errlog.note"), self.assertRaises(Unusable):
             self.view().wait(read)
 
     def test_it_can_be_closed_meanwhile(self):
@@ -80,7 +80,7 @@ class Loading(unittest.TestCase):
         self.view()                                     # skips the test without a screen
         with patch.object(LoadingView, "wait", return_value=None), patch.object(altgui, "create_window") as create:
             self.assertIsNone(altgui.launch("somewhere"))
-        with patch.object(altgui, "read", side_effect=Unusable("damaged")), patch("errlog.note"), \
+        with patch.object(altgui, "read", side_effect=Unusable("damaged")), patch("forever_app.program.errlog.note"), \
                 self.assertRaisesRegex(SystemExit, "damaged"):
             altgui.launch("somewhere")
         create.assert_not_called()
@@ -98,7 +98,7 @@ class Loading(unittest.TestCase):
         def remember(root, settings):
             opened.append(weakref.ref(root))
             dress(root, settings)
-        with patch.object(altgui, "dress", remember), patch.object(altgui, "read", read), patch("errlog.note"):
+        with patch.object(altgui, "dress", remember), patch.object(altgui, "read", read), patch("forever_app.program.errlog.note"):
             for _window in range(3):
                 with self.assertRaises(SystemExit):
                     altgui.launch("somewhere")

@@ -36,10 +36,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 try:
-    from gamefolder import DEFAULT_SV               # same search as Get-AltStatus
+    from forever_app.start.gamefolder import DEFAULT_SV               # same search as Get-AltStatus
 except ImportError:
     DEFAULT_SV = None
-import folders
+from forever_app.program import folders
 from forever_altstatus.market import auctionator, prices
 
 # Item IDs worth watching. Add freely: the key is the ID, the value the name.
@@ -157,7 +157,7 @@ def name_for(item_id):
 
 def holdings(sv_dir, db, *, coverage=False):
     """Value the same bag, bank and mail quantities used by desktop Items."""
-    import belongings
+    from forever_app.saved import belongings
     from forever_altstatus.saved import people
 
     if people.saved_in(sv_dir) is None and not any(os.path.exists(os.path.join(sv_dir, name)) for name in (

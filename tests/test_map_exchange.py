@@ -6,9 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-import dungeonshare as share
-import journal
-import strategies
+from forever_app.dungeons import dungeonshare as share, journal, strategies
 
 try:
     from PIL import Image

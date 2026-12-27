@@ -4,11 +4,9 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-import accounts
-import altdata
-import charread
+from forever_app.saved import accounts, altdata, charread
 from forever_altstatus.saved.reader import ChangedInput, FolderReader, Unusable
-import luasv
+from forever_app.saved import luasv
 from tools.smoke_package import sample
 
 

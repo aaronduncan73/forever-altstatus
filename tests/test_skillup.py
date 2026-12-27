@@ -5,8 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-import profplan
-import skillup
+from forever_app.professions import profplan, skillup
 
 
 class PlanPrices(unittest.TestCase):

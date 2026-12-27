@@ -4,9 +4,9 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-import altdata            # noqa: E402
-import gamefolder         # noqa: E402
-import wowhead            # noqa: E402
+from forever_app.saved import altdata            # noqa: E402
+from forever_app.start import gamefolder         # noqa: E402
+from forever_app.online import wowhead            # noqa: E402
 
 
 def worn(sv_dir):

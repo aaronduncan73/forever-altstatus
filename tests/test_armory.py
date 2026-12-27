@@ -1,7 +1,7 @@
 """Character pictures come from Blizzard's own site, over a secure connection."""
 import unittest
 
-import armory
+from forever_app.online import armory
 
 PAGE = '{"render":{"foreground":{"url":"%s"}}}'
 

@@ -5,8 +5,8 @@ import time
 import unittest
 from unittest.mock import patch
 
-import helptopics
-import theme
+from forever_app.help import helptopics
+from forever_app.window import theme
 from tests import test_item_links as base
 
 

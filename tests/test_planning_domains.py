@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import Mock
 
-import gearplan
+from forever_app.equipment import gearplan
 from forever_altstatus.quests import ranking
 from tests.drawn import draw_map
 
@@ -79,8 +79,7 @@ class EquipmentComparison(unittest.TestCase):
 
 class OutdoorDrawing(unittest.TestCase):
     def test_empty_journey_and_mutable_layer_selection(self):
-        import outdoor
-        import travel
+        from forever_app.maps import outdoor, travel
 
         zone = outdoor.zone_id("Elwynn Forest")
         om = travel.OpenMap(None)

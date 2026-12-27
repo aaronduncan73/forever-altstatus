@@ -3,8 +3,8 @@ import textwrap
 from tkinter import ttk
 import webbrowser
 
-import notemarkup
-import theme
+from forever_app.dungeons import notemarkup
+from forever_app.window import theme
 from forever_ui import textlinks
 
 

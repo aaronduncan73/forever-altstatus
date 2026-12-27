@@ -1,6 +1,6 @@
 import unittest
 
-import disenchant as de
+from forever_app.items import disenchant as de
 
 
 def gear(item, quality=2, bound=False):

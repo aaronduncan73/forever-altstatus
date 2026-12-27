@@ -6,10 +6,9 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import gearplan
-import outdoor
-import questdata
-import questiedb
+from forever_app.equipment import gearplan
+from forever_app.maps import outdoor
+from forever_app.quests import questdata, questiedb
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import make_elites  # noqa: E402
@@ -36,7 +35,7 @@ SMALL = {
 
 
 def small():
-    with patch("voidquest.load", return_value=SMALL):
+    with patch("forever_app.quests.voidquest.load", return_value=SMALL):
         return questdata.BundledDB()
 
 
@@ -87,7 +86,7 @@ class Rows(unittest.TestCase):
         self.assertEqual(questiedb.source(None), "Questie")
 
     def test_damaged_copy(self):
-        with patch("voidquest.load", return_value={}), self.assertRaises(FileNotFoundError):
+        with patch("forever_app.quests.voidquest.load", return_value={}), self.assertRaises(FileNotFoundError):
             questdata.BundledDB()
 
 

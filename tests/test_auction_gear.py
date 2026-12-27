@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from forever_altstatus.equipment import forsale
-import heldgear
+from forever_app.equipment import heldgear
 from tests import realistic
 
 DAY = dt.date(2026, 12, 24)
@@ -29,8 +29,8 @@ class Offers(unittest.TestCase):
 
 class InTheWindow(unittest.TestCase):
     def test_a_list_of_its_own(self):
-        with realistic.window(self) as ui, patch("wowhead.prime", return_value=(0, 0)), \
-                patch("itemstats.update_item_db", return_value="failed"):
+        with realistic.window(self) as ui, patch("forever_app.online.wowhead.prime", return_value=(0, 0)), \
+                patch("forever_app.equipment.itemstats.update_item_db", return_value="failed"):
             gear = ui.app.gear_tab
             ui.app.auctions.table()[900002] = listing(1234)
             self.assertGreater(heldgear.purse(ui.app, "Ada"), 1234)

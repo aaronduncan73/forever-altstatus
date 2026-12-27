@@ -7,7 +7,7 @@ from unittest.mock import patch
 from forever_altstatus import todo
 from forever_altstatus.purses import Bill, Purses, Saving
 from tests import realistic
-import trainingcost
+from forever_app.characters import trainingcost
 
 EVERYONE = "Ada", "Bram", "Cora", "Dora"
 
@@ -95,7 +95,7 @@ class InTheWindow(unittest.TestCase):
     def test_every_page_says_the_same(self):
         groups = {"now": [(1, 10, 0)], "later": [], "lessons": {1: {"cost": 5000, "level": 10}}, "blocked": [],
                   "conditional": [], "pet": [], "extra": [], "tomes": [], "known": []}
-        with patch("voidquest.training", return_value=groups), realistic.window(self) as ui:
+        with patch("forever_app.quests.voidquest.training", return_value=groups), realistic.window(self) as ui:
             app, box = ui.app, ui.characters.todo
             app.prof_rows = {who: {} for who in app.prof_rows}
             for who, copper in zip(EVERYONE, (100, 200, 300, 15500)):

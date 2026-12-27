@@ -1,8 +1,7 @@
 from collections import Counter
 import unittest
 
-import profplan
-import skillup
+from forever_app.professions import profplan, skillup
 
 
 class RouteFixes(unittest.TestCase):

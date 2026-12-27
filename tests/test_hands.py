@@ -1,6 +1,6 @@
 import unittest
 
-import gearplan
+from forever_app.equipment import gearplan
 
 
 def weapon(slot, dps, stats=None):

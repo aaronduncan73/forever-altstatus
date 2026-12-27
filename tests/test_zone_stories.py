@@ -1,9 +1,8 @@
 """Zone stories, the reasons a zone fits, and camp levels, on a small made-up quest book."""
 import unittest
 
-import gearplan
-import questiedb
-import zonestory
+from forever_app.equipment import gearplan
+from forever_app.quests import questiedb, zonestory
 from forever_altstatus.quests import stories
 
 

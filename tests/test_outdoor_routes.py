@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock
 
-import dungeonshare as ds
-import outdoor
+from forever_app.dungeons import dungeonshare as ds
+from forever_app.maps import outdoor
 
 
 class RouteExchangeTests(unittest.TestCase):

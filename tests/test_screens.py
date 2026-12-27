@@ -5,8 +5,7 @@ import tkinter as tk
 from tkinter import ttk
 import unittest
 
-import gearplan
-import itemstats
+from forever_app.equipment import gearplan, itemstats
 from tests.realistic import CAVE, ITEMS
 from tests.test_click_through import Hand, mapped, realistic_window
 

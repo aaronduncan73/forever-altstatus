@@ -9,8 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if __name__ == "__main__" or not __package__:
     sys.path.insert(0, str(ROOT))
 
-import luasv  # noqa: E402
-from outdoor import ZONES  # noqa: E402
+from forever_app.saved import luasv  # noqa: E402
+from forever_app.maps.outdoor import ZONES  # noqa: E402
 
 FORMAT = "forever-gathers-v1"
 KINDS = {"herb": "h", "mining": "m", "skin": "s"}

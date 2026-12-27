@@ -7,11 +7,10 @@ import tkinter as tk
 import unittest
 from unittest.mock import Mock
 
-import altdata
-import companion
-import legacy
-import legacydata
-from legacyui import LegacyPage
+from forever_app.legacy import legacy, legacydata
+from forever_app.saved import altdata
+from forever_app.start import companion
+from forever_app.legacy.legacyui import LegacyPage
 from tools import make_legacy
 
 

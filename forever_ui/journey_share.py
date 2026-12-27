@@ -2,7 +2,7 @@
 import tkinter as tk
 from tkinter import ttk
 
-import theme
+from forever_app.window import theme
 from forever_altstatus.journeys import exchange
 from forever_altstatus.journeys.book import Named
 from forever_altstatus.journeys.hazards import STRENGTHS, Rule

@@ -3,14 +3,11 @@ from itertools import product
 from types import SimpleNamespace
 import unittest
 
-import charread
-import outdoor
-import services
+from forever_app.maps import outdoor, services
+from forever_app.saved import charread
 from tests import realistic
-import travel
-import voidquest
-import whoserves
-import zoneborders
+from forever_app.maps import travel, whoserves, zoneborders
+from forever_app.quests import voidquest
 
 NORTHSHIRE, COLDRIDGE, SHADOWGLEN = (1429, .48, .42), (1426, .29, .69), (1438, .59, .43)
 VALLEY, DEATHKNELL, NARACHE = (1411, .43, .68), (1420, .31, .66), (1412, .45, .77)

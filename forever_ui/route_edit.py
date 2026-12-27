@@ -7,7 +7,7 @@ import math
 import tkinter as tk
 from tkinter import ttk
 
-import theme
+from forever_app.window import theme
 from forever_altstatus.journeys.edits import Problem, Trip, original
 
 MOVED = 5           # pixels before a press becomes a drag

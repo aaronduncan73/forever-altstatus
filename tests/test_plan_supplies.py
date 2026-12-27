@@ -1,9 +1,8 @@
 import unittest
 from unittest.mock import Mock, patch
 
-import profplan
-import services
-import travel
+from forever_app.maps import services, travel
+from forever_app.professions import profplan
 
 
 def stock(*rows):

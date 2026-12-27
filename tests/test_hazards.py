@@ -9,8 +9,7 @@ import tkinter as tk
 import unittest
 from unittest.mock import Mock, patch
 
-import maprules
-import travel
+from forever_app.maps import maprules, travel
 from forever_altstatus.journeys import book
 from forever_altstatus.journeys.book import Book, Named
 from forever_altstatus.journeys.edits import Editor, Problem, Trip, approach

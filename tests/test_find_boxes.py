@@ -3,10 +3,10 @@ import unittest
 from unittest.mock import patch
 
 from forever_altstatus import todo
-import ownfiles
+from forever_app.program import ownfiles
 from tests import realistic
 from tests.window_fixture import opened, until
-import widgets
+from forever_app.window import widgets
 
 # The page to be on, where its box is, some words, and how much of the list they leave (one, when it isn't said).
 BOXES = (("Items", "items.box", "cloth", "16 of 36"), ("Market", "market.market_find", "vest", "1 of 2"),

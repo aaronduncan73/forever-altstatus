@@ -5,7 +5,7 @@ import sys
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import theme  # noqa: E402
+from forever_app.window import theme  # noqa: E402
 
 
 def crest(size=1024, edge=100):

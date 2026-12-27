@@ -5,9 +5,9 @@ from types import SimpleNamespace
 from forever_altstatus.quests import headway, routes
 from forever_altstatus.quests.headway import Goal
 from forever_altstatus.saved import companion
-from questheadway import Progress
-from questiedb import QuestieDB
-from gearstate import GearState
+from forever_app.saved.questheadway import Progress
+from forever_app.quests.questiedb import QuestieDB
+from forever_app.equipment.gearstate import GearState
 from tests.reference_fixture import known
 
 PAGES = {1: 11, 2: 12, 3: 13, 4: 14}

@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import Mock
 
-from outdoor import MapFollower
+from forever_app.maps.outdoor import MapFollower
 
 
 class Timer:

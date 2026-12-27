@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from forever_altstatus.quests.paths import decode, parse
-import voidquest
+from forever_app.quests import voidquest
 
 
 class FastPaths(unittest.TestCase):

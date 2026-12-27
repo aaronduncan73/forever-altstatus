@@ -2,8 +2,8 @@ import tempfile
 from pathlib import Path
 import unittest
 
-import addonsource
-import capabilities as cap
+from forever_app.saved import addonsource
+from forever_app.start import capabilities as cap
 
 
 class Capabilities(unittest.TestCase):

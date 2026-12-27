@@ -4,8 +4,8 @@ from pathlib import Path
 import time
 import unittest
 
-import progressui
-import safefile
+from forever_app.characters import progressui
+from forever_app.program import safefile
 from forever_altstatus.saved import progress
 from tests import realistic
 

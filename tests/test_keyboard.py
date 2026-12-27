@@ -2,10 +2,10 @@
 import unittest
 from unittest.mock import Mock, patch
 
-import detailspanel
+from forever_app.panel import detailspanel
 from tests import realistic
 from tests.window_fixture import until
-import widgets
+from forever_app.window import widgets
 
 LISTS = (("Characters", "characters.chars_tab"), ("Items", "items.items_tab"), ("Market", "market.market_tab"),
          ("Professions", "professions.recipe_tab"), ("Reputation & skills", "reputation.skill_tab"),

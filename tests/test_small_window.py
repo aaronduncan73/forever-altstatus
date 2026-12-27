@@ -5,12 +5,10 @@ from tkinter import ttk
 import unittest
 from unittest.mock import patch
 
-import tab_characters
+from forever_app.characters import tab_characters
 from tests import realistic
-import theme
-import widgets
-import windowlayout
-from windowlayout import WindowLayout
+from forever_app.window import theme, widgets, windowlayout
+from forever_app.window.windowlayout import WindowLayout
 
 
 class Dividers(unittest.TestCase):

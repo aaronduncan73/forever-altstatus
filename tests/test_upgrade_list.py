@@ -3,12 +3,12 @@ from tkinter import font
 import unittest
 from unittest.mock import patch
 
-import buttontips
+from forever_app.help import buttontips
 from tests import realistic
 from tests.test_held_gear import row
 from tests.window_fixture import until
-import theme
-from upgradenote import SO_FAR, Doubt
+from forever_app.window import theme
+from forever_app.equipment.upgradenote import SO_FAR, Doubt
 
 NOTHING = "No matching main hand upgrades (Two-hand). Switch to Prefer to see alternatives."
 
@@ -35,7 +35,7 @@ class AboveTheList(unittest.TestCase):
         return gear.upgrade_note.words.cget("text")
 
     def setUp(self):
-        off = patch("gearresults.GearResults.checks_itself", return_value=False)
+        off = patch("forever_app.equipment.gearresults.GearResults.checks_itself", return_value=False)
         off.start()
         self.addCleanup(off.stop)
 

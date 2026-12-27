@@ -4,10 +4,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-import dungeonshare as ds
-import floorpath
-import journal
-from floorrender import FloorRender
+from forever_app.dungeons import dungeonshare as ds, floorpath, journal
+from forever_app.dungeons.floorrender import FloorRender
 
 
 class FloorPath(unittest.TestCase):

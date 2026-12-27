@@ -1,6 +1,6 @@
 import unittest
 
-import dungeonshare as share
+from forever_app.dungeons import dungeonshare as share
 
 
 class BossReview(unittest.TestCase):
@@ -45,7 +45,7 @@ class BossReview(unittest.TestCase):
         import tkinter as tk
         from tkinter import ttk
         from types import SimpleNamespace
-        import bossreview
+        from forever_app.dungeons import bossreview
         try:
             root = tk.Tk()
         except tk.TclError as exc:

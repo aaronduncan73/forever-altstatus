@@ -4,9 +4,7 @@ import tempfile
 import unittest
 from types import SimpleNamespace
 
-import dungeonshare as share
-import journal
-import strategies
+from forever_app.dungeons import dungeonshare as share, journal, strategies
 
 
 class BossList(unittest.TestCase):

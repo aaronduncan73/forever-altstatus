@@ -4,9 +4,9 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from forever_ui.jobs import Mailbox, Slot
-from snapshot import Callbacks, Snapshot
-from gearresults import UpgradeSearch
-from gearstate import GearState
+from forever_app.saved.snapshot import Callbacks, Snapshot
+from forever_app.equipment.gearresults import UpgradeSearch
+from forever_app.equipment.gearstate import GearState
 from tests.reference_fixture import known
 
 
@@ -52,7 +52,7 @@ class Jobs(TestCase):
         def start(who):
             tab.picked_character.return_value = who
             request = UpgradeSearch(tab)
-            with patch("background.Thread"):
+            with patch("forever_app.program.background.Thread"):
                 request.run(who)
             return request
 

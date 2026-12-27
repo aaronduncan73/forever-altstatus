@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-import questnotes as q
+from forever_app.quests import questnotes as q
 
 
 class Documents(unittest.TestCase):
@@ -68,7 +68,7 @@ class Documents(unittest.TestCase):
         self.assertEqual(q.load(self.home, bundle)["version"], 2)
 
     def test_live_priority_map_and_questie_fallback(self):
-        import gearplan
+        from forever_app.equipment import gearplan
         book = q.Book(self.home)
         zone = gearplan.ZoneXP.__new__(gearplan.ZoneXP)
         zone.notes = book
@@ -226,7 +226,7 @@ class Documents(unittest.TestCase):
 
     def test_drawer_selection_and_review(self):
         import tkinter as tk
-        from questnotesui import Share, Review, embed
+        from forever_app.quests.questnotesui import Share, Review, embed
         try:
             root = tk.Tk()
         except tk.TclError:

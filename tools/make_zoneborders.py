@@ -12,10 +12,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from PIL import Image, ImageChops
 
-import outdoor
-import travel
-import worldmap
-import zoneborders
+from forever_app.maps import outdoor, travel, worldmap, zoneborders
 
 WIDTH = 1000
 INSET = .03     # a zone map's torn edges and corner ornaments

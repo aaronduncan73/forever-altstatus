@@ -1,7 +1,7 @@
 import unittest
 
 from forever_altstatus.saved import companion as companion_data
-import levelling
+from forever_app.saved import levelling
 
 
 class Levels(unittest.TestCase):

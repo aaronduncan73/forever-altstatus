@@ -6,8 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import ahprice
-import altdata
-import belongings
+from forever_app.saved import altdata, belongings
 from tests.test_safe_saving import window
 
 

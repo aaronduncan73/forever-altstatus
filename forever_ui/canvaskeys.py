@@ -1,8 +1,8 @@
 """Arrow keys, Enter and the menu key for things drawn on a canvas."""
 from types import SimpleNamespace
 
-import theme
-from listkeys import menu_keys
+from forever_app.window import theme
+from forever_app.window.listkeys import menu_keys
 
 RING = "keyboard-ring"
 STEP = {"Left": -1, "Right": 1}

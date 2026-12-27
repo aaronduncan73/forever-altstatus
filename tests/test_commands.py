@@ -4,10 +4,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-import ownfiles
-import artworkui
-import theme
-from commands import Registry
+from forever_app.online import artworkui
+from forever_app.program import ownfiles
+from forever_app.window import theme
+from forever_app.window.commands import Registry
 
 
 class Commands(unittest.TestCase):
@@ -113,7 +113,7 @@ class Commands(unittest.TestCase):
 
     def test_link_only_requires_a_command(self):
         from types import SimpleNamespace
-        from detailspanel import DetailsPanel
+        from forever_app.panel.detailspanel import DetailsPanel
         commands = Registry(None)
         calls = []
         commands.add("tab:Equipment", "Equipment", lambda *args: calls.append(args))
@@ -179,7 +179,7 @@ class Commands(unittest.TestCase):
         commands.run("preparation")
         root.update()
         self.assertEqual(tab.dj_pages.select(), str(tab.quests.prep_box))
-        with patch.object(app, "say") as status, patch("mapview.LargeMap") as view:
+        with patch.object(app, "say") as status, patch("forever_app.maps.mapview.LargeMap") as view:
             commands.run("large-map")
             root.update()
             view.assert_not_called()
@@ -197,7 +197,7 @@ class Commands(unittest.TestCase):
             canvas.floor_title = "Barrow Deeps"
             canvas.coords_label.button.state(["!disabled"])
 
-        with patch.object(tab.routes, "draw_map", paint), patch("mapview.floor_scene"), patch("mapview.LargeMap") as view:
+        with patch.object(tab.routes, "draw_map", paint), patch("forever_app.maps.mapview.floor_scene"), patch("forever_app.maps.mapview.LargeMap") as view:
             commands.run("large-map")
             root.update()
             self.assertEqual(tab.dj_pages.select(), str(tab.routes.dj_map_page))

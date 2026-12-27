@@ -9,16 +9,11 @@ from unittest.mock import Mock, patch
 import urllib.request
 
 import altgui
-import ownfiles
-import armory
-import diagnostics
-import errlog
-import itemstats
-import network
-import questnotes
-import theme
-import updater
-import wowhead
+from forever_app.equipment import itemstats
+from forever_app.online import armory, wowhead
+from forever_app.program import diagnostics, errlog, network, ownfiles, updater
+from forever_app.quests import questnotes
+from forever_app.window import theme
 from tests.window_fixture import opened
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -126,7 +121,7 @@ class Window(Quiet):
             app = ui.app
             self.assertFalse(app.internet.auto_var.get())
             self.assertTrue(app.internet.auto_var.chosen())
-            with patch.object(app, "say") as say, patch("background.Thread", side_effect=REFUSE):
+            with patch.object(app, "say") as say, patch("forever_app.program.background.Thread", side_effect=REFUSE):
                 app.downloads.fetch_missing_names()
                 ui.commands.run("artwork")
                 ui.commands.run("update")

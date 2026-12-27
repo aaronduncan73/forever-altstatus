@@ -4,9 +4,8 @@ from tkinter import ttk
 import unittest
 from unittest.mock import Mock
 
-import theme
-import widgets
-from details import RichLinks
+from forever_app.window import theme, widgets
+from forever_app.panel.details import RichLinks
 from tests import test_tab_links as base
 from tests.test_large_text import descendants
 

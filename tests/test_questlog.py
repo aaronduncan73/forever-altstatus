@@ -5,8 +5,8 @@ from unittest.mock import Mock
 
 from forever_altstatus.quests import experience
 from forever_altstatus.quests.headway import Headway
-import questlog
-from tab_zones import ZonesTab
+from forever_app.saved import questlog
+from forever_app.quests.tab_zones import ZonesTab
 
 
 def log(level=30, chain=(), checked=True, state=0, elites=()):

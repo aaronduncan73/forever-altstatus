@@ -3,7 +3,7 @@ from dataclasses import replace
 import tkinter as tk
 from tkinter import ttk
 
-import theme
+from forever_app.window import theme
 from forever_altstatus.journeys.book import LONGEST
 
 

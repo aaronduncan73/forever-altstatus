@@ -3,10 +3,10 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-import gearplan
+from forever_app.equipment import gearplan
 from forever_altstatus.quests import routes
-import stopjourneys
-from gearstate import GearState
+from forever_app.quests import stopjourneys
+from forever_app.equipment.gearstate import GearState
 from tests.reference_fixture import known
 
 
@@ -78,11 +78,11 @@ class PlanningCatalogue(unittest.TestCase):
             self.assertEqual(eligibility.status(7, ada.info(7), level, set()), state)
 
     def test_character_view_reaches_every_consumer(self):
-        from dungeonquests import DungeonQuests
+        from forever_app.dungeons.dungeonquests import DungeonQuests
         from forever_altstatus.quests.destination import resolve
-        import preparation
-        from questdetails import QuestChain
-        import queststops
+        from forever_app.dungeons import preparation
+        from forever_app.panel.questdetails import QuestChain
+        from forever_app.quests import queststops
 
         zx = catalogue()
         zx.rules = {1: {"sk": [356, 225]}}
@@ -168,7 +168,7 @@ class PlanningCatalogue(unittest.TestCase):
             seen.append(spent)
             return dict(seconds=600 if spent else 60, legs=[] if spent else [leg])
 
-        with patch("travel.plan", side_effect=estimate), patch.object(journey, "accept",
+        with patch("forever_app.maps.travel.plan", side_effect=estimate), patch.object(journey, "accept",
                                                                       wraps=journey.accept) as accept:
             result = zx.plan_route("Mage", "Human", 20, set(), set(), where=(7, 10, 20),
                                    first=(5, (5,)), journey=journey, time=routes.Time(stops=2))

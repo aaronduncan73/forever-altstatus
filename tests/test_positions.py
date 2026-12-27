@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock
 
 from forever_altstatus.saved import companion as companion_data
-import whereabouts
+from forever_app.saved import whereabouts
 
 
 class PositionTests(unittest.TestCase):

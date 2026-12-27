@@ -9,11 +9,11 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import citystreets as streets
-import luasv
+from forever_app.maps import citystreets as streets
+from forever_app.saved import luasv
 from tools import companionwalks, streetfill
 from tools.streetfill import SNAP, cross, project
-import travel
+from forever_app.maps import travel
 
 JUMP = 12         # tenths of a second. A jump on the level takes about eight
 CELL = 20

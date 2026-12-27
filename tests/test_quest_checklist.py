@@ -2,7 +2,7 @@
 from types import SimpleNamespace
 import unittest
 
-import questchecklist
+from forever_app.panel import questchecklist
 from forever_altstatus.quests import checklist
 from forever_altstatus.quests.headway import Goal, Headway, Need, Stock
 

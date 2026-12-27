@@ -1,7 +1,7 @@
 """Walks recorded by the companion addon, as paths for the city streets."""
 import math
 
-import citystreets as streets
+from forever_app.maps import citystreets as streets
 from forever_altstatus.journeys import recorded
 
 STEP = 9            # yards between the points added along a straight stretch

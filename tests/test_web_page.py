@@ -8,8 +8,8 @@ from unittest.mock import patch
 
 from forever_altstatus import webpage
 from forever_altstatus.webpage import Line, Person
-import buttontips
-import savepage
+from forever_app.characters import savepage
+from forever_app.help import buttontips
 from tests import realistic
 from tests.test_large_text import descendants
 from tests.window_fixture import until
@@ -102,7 +102,7 @@ class InTheWindow(unittest.TestCase):
             self.assertEqual(app.settings[savepage.SETTING]["parts"], ["gear", "gold"])
 
     def test_a_folder_that_is_gone_is_said_and_nothing_else(self):
-        with realistic.window(self) as ui, patch.object(savepage.errlog, "note"), patch("background.errlog.note"):
+        with realistic.window(self) as ui, patch.object(savepage.errlog, "note"), patch("forever_app.program.background.errlog.note"):
             app = ui.app
             page = savepage.SavePage.__new__(savepage.SavePage)
             page.app = app

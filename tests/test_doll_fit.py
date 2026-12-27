@@ -3,10 +3,10 @@ import tkinter as tk
 import unittest
 from unittest.mock import patch
 
-from dollfit import APART, ROW, DollFit
+from forever_app.equipment.dollfit import APART, ROW, DollFit
 from forever_ui.scrollarea import ScrollArea
 from tests import realistic
-import widgets
+from forever_app.window import widgets
 
 NAMES = "Cap", "Bracers of the Quiet Harbour at Dawn"
 

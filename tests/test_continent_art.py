@@ -4,8 +4,7 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
-import gamemaps
-import outdoor
+from forever_app.maps import gamemaps, outdoor
 
 try:
     from PIL import Image

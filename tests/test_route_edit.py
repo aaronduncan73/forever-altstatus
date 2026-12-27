@@ -6,13 +6,12 @@ import tkinter as tk
 import unittest
 from unittest.mock import Mock, patch
 
-import mapview
-import travel
+from forever_app.maps import mapview, travel
 from forever_altstatus.journeys import edits
 from forever_altstatus.journeys.edits import Editor, Problem, Trip
 from forever_ui.route_edit import WalkBar, WalkEdit, WalkLayer
 from forever_ui.visits import Visit
-from zonemaps import ZoneMaps
+from forever_app.quests.zonemaps import ZoneMaps
 
 try:
     from PIL import Image

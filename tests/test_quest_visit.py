@@ -5,13 +5,13 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-import theme
-import travel
-from detailspanel import DetailsPanel
-import panelpages
-from questcard import QuestCard
-from questjourney import duration
-from gearstate import GearState
+from forever_app.maps import travel
+from forever_app.window import theme
+from forever_app.panel.detailspanel import DetailsPanel
+from forever_app.panel import panelpages
+from forever_app.panel.questcard import QuestCard
+from forever_app.quests.questjourney import duration
+from forever_app.equipment.gearstate import GearState
 from tests.reference_fixture import known
 
 
@@ -60,7 +60,7 @@ class QuestVisit(unittest.TestCase):
         self.spots = [dict(kind="do", zone=mid, x=x, y=y, label=label)
                       for mid, x, y, label in [(1435, 90.3, 73.1, "Mahi Mahi"), (1443, 40, 22, "Striker"),
                                               (1444, 63, 53, "Ahi"), (1434, 34.9, 32.6, "Sailfin")]]
-        from questnotes import Book, document
+        from forever_app.quests.questnotes import Book, document
         book = self.panel.quest_book = Book.__new__(Book)
         book.personal, book.shared, book.problem = document(), document(), ""
         book.personal["notes"]["6607"] = dict(spots=self.spots, tip="", by="", checked="2026-12-21")
@@ -190,7 +190,7 @@ class QuestVisit(unittest.TestCase):
     def test_whole_trip_beats_every_other_order(self):
         """Nat Pagle's four fish: all 24 orders, timed leg by leg by the travel planner."""
         import itertools
-        from questjourney import position
+        from forever_app.quests.questjourney import position
         card = self.open("Bram")
         self.finish()
         places = {o.key: o.places[0] for o in card.trip.plan.objectives}
@@ -303,7 +303,7 @@ class QuestVisit(unittest.TestCase):
         self.panel.close_drawer()
         choice = card.choice
         self.panel.open_quest(6607, choice, "Bram")
-        with patch("travel.plan", side_effect=AssertionError("already timed")):
+        with patch("forever_app.maps.travel.plan", side_effect=AssertionError("already timed")):
             self.latest()
         self.assertIs(self.panel.atlas_widgets[-1].trip.legs, timed)
         self.panel.close_drawer()

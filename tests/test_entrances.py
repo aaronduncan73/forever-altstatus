@@ -1,6 +1,6 @@
 import unittest
 
-import outdoor
+from forever_app.maps import outdoor
 
 
 class EntrancesTest(unittest.TestCase):

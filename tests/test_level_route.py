@@ -4,13 +4,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-import fastguide
-import stopjourneys
-import voidquest
+from forever_app.quests import fastguide, stopjourneys, voidquest
 from forever_altstatus.quests.levelling import Evaluation, Progress, choose
 from tests.test_planning_catalogue import catalogue
 from forever_altstatus.quests import experience
-from gearstate import GearState
+from forever_app.equipment.gearstate import GearState
 from tests.reference_fixture import known
 
 
@@ -113,7 +111,7 @@ class LevelRoute(unittest.TestCase):
             leg = dict(kind="teleport", spell="hearth", cooldown=True, reagents=[(3, 1)])
             return dict(seconds=600 if spent else 60, legs=[] if spent else [leg])
 
-        with patch("travel.plan", side_effect=estimate):
+        with patch("forever_app.maps.travel.plan", side_effect=estimate):
             stop = guide.stop(entries[0])
             trip = guide.estimate(stop, (1, 10, 20), planner)
             level, visit, following = guide.forecast(stop, trip)

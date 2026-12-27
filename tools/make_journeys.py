@@ -17,10 +17,10 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import bundledjourneys  # noqa: E402
-import journeyshare  # noqa: E402
-import safefile  # noqa: E402
-import travel  # noqa: E402
+from forever_app.maps import bundledjourneys  # noqa: E402
+from forever_app.maps import journeyshare  # noqa: E402
+from forever_app.program import safefile  # noqa: E402
+from forever_app.maps import travel  # noqa: E402
 from forever_altstatus.journeys import exchange  # noqa: E402
 
 FORMAT = "forever-altstatus.journey-review"

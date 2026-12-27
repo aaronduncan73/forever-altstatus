@@ -6,14 +6,13 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import accounts
-import ownfiles
-import carryover
-import journal
-import profplan
-import questnotes
-import safefile
-import theme
+from forever_app.dungeons import journal
+from forever_app.professions import profplan
+from forever_app.program import ownfiles, safefile
+from forever_app.quests import questnotes
+from forever_app.saved import accounts
+from forever_app.start import carryover
+from forever_app.window import theme
 
 
 def window(test, folder, check):
@@ -41,7 +40,7 @@ class SafeSaving(unittest.TestCase):
         settings = patch.object(ownfiles, "SETTINGS_FILE", str(self.path))
         settings.start()
         self.addCleanup(settings.stop)
-        log = patch("errlog.note")
+        log = patch("forever_app.program.errlog.note")
         self.log = log.start()
         self.addCleanup(log.stop)
 
@@ -112,8 +111,8 @@ class SafeSaving(unittest.TestCase):
             notes.book.save_notes_soon()
             saved = ownfiles.save_settings
             before = Mock()
-            with patch("journal.save_notes", side_effect=OSError("disk full")), \
-                    patch("ownfiles.save_settings", side_effect=OSError("disk full")):
+            with patch("forever_app.dungeons.journal.save_notes", side_effect=OSError("disk full")), \
+                    patch("forever_app.program.ownfiles.save_settings", side_effect=OSError("disk full")):
                 ui.app.settings["text_size"] = 12
                 self.assertFalse(ui.saving.persist_settings())
                 self.assertFalse(ui.on_close(before_destroy=before))
@@ -133,7 +132,7 @@ class SafeSaving(unittest.TestCase):
             self.assertFalse(ui.saving.pending_writes)
             self.assertEqual(journal.load_notes(self.home)["Cave"]["general"], "second")
             self.assertEqual(safefile.load(self.home / "settings.json")["text_size"], 13)
-            with patch("ownfiles.save_settings", wraps=saved) as writer:
+            with patch("forever_app.program.ownfiles.save_settings", wraps=saved) as writer:
                 ui.switch_to(other)
                 self.assertEqual(writer.call_args.args[0]["sv_path"], other)
             self.assertEqual(ui.reopen["sv"], other)
@@ -143,7 +142,7 @@ class SafeSaving(unittest.TestCase):
     def test_final_write_failure_does_not_commit_a_switch(self):
         def check(ui):
             ui.who.choose_character("Ada")
-            with patch("ownfiles.save_settings", return_value=False):
+            with patch("forever_app.program.ownfiles.save_settings", return_value=False):
                 ui.switch_to(str(self.home / "Bram"))
                 self.assertIsNone(ui.reopen["sv"])
                 self.assertTrue(ui.app.root.winfo_exists())
@@ -164,7 +163,7 @@ class SafeSaving(unittest.TestCase):
         def check(ui):
             ui.dungeons.book.note_entry("Cave")["general"] = "unsaved"
             ui.dungeons.book.save_notes_soon()
-            with patch("journal.save_notes", return_value=False):
+            with patch("forever_app.dungeons.journal.save_notes", return_value=False):
                 self.assertFalse(ui.on_close())
                 self.assertTrue(ui.app.root.winfo_exists())
                 self.assertEqual(ui.saving.discard_button.winfo_manager(), "pack")
@@ -218,7 +217,7 @@ class FreshRead(unittest.TestCase):
             window(self, Path(folder), check)
 
     def test_hand_in_certainty_follows_latest_scan(self):
-        import gearplan
+        from forever_app.equipment import gearplan
 
         def check(ui):
             zx = gearplan.ZoneXP.__new__(gearplan.ZoneXP)
@@ -294,7 +293,7 @@ class GearPreferences(unittest.TestCase):
             window(self, folder, check)
 
     def test_item_ranking_and_strict(self):
-        import gearplan
+        from forever_app.equipment import gearplan
         plan = gearplan.Planner.__new__(gearplan.Planner)
         tips = {i: ["Test", slot, kind, "+%d Stamina" % n] for i, slot, kind, n in [
             (1, "One-Hand", "Mace", 10), (2, "Off Hand", "Shield", 5),
@@ -316,7 +315,7 @@ class GearPreferences(unittest.TestCase):
         self.assertEqual([r["item"] for r in check()[0]], [3])
 
     def test_material_and_rogue(self):
-        import gearplan
+        from forever_app.equipment import gearplan
         plan = gearplan.Planner.__new__(gearplan.Planner)
         prefs = {"armour": {"hand": "heaviest"}}
         for level, first in ((39, "Leather"), (40, "Mail")):
@@ -333,8 +332,7 @@ class GearPreferences(unittest.TestCase):
         self.assertEqual([r["item"] for r in rows], [2, 1])
 
     def test_other_destinations_and_unaffected_slots(self):
-        import gearplan
-        import gearprefs
+        from forever_app.equipment import gearplan, gearprefs
         prefs = {"off": {"hand": "weapon", "types": ["Sword"], "mode": "strict"},
                  "armour": {"hand": "heaviest", "mode": "strict"},
                  "ranged": {"types": ["Gun"]}}

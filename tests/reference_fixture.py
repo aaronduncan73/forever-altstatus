@@ -1,7 +1,7 @@
 """What other addons know, as a test wants it."""
 from unittest.mock import Mock
 
-from referencedata import Reading, ReferenceData
+from forever_app.quests.referencedata import Reading, ReferenceData
 
 
 def known(plan=None, zones=None, loot=None):

@@ -6,14 +6,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import ownfiles
-import flightlog as fl
-import flightsui
-import flighttimes as ft
-import luasv
-import outdoor
-import theme
-import travel
+from forever_app.maps import flightlog as fl, flightsui, flighttimes as ft, outdoor, travel
+from forever_app.program import ownfiles
+from forever_app.saved import luasv
+from forever_app.window import theme
 from tests.window_fixture import opened
 
 SAVED = """ForeverAltStatusDB = { ["flights"] = { ["skipped"] = { ["early"] = 2, ["loading"] = 1 }, ["rows"] = {

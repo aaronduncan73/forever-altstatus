@@ -2,7 +2,7 @@ from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 
-import altdata
+from forever_app.saved import altdata
 
 
 class Recipes(TestCase):

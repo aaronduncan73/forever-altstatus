@@ -7,14 +7,13 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-import addonsource
-import atlasloot
-import defaultstrategies
-from dungeonloot import LootSearch
-from dungeonnotes import DungeonNotes
-from tab_dungeons import DungeonTab
-from gearstate import GearState
-from referencedata import ReferenceData, read
+from forever_app.dungeons import atlasloot, defaultstrategies
+from forever_app.saved import addonsource
+from forever_app.dungeons.dungeonloot import LootSearch
+from forever_app.dungeons.dungeonnotes import DungeonNotes
+from forever_app.dungeons.tab_dungeons import DungeonTab
+from forever_app.equipment.gearstate import GearState
+from forever_app.quests.referencedata import ReferenceData, read
 from tests import realistic
 from tests.window_fixture import opened
 
@@ -47,13 +46,13 @@ class InstanceSources(unittest.TestCase):
         self.tab = DungeonTab(self.app, None)
         self.tab.book.the_journal = lambda: None
         # A damaged copy of the program: neither QuestieDB nor the bundled quest data.
-        self.bundle = patch("questdata.BundledDB", side_effect=FileNotFoundError)
+        self.bundle = patch("forever_app.quests.questdata.BundledDB", side_effect=FileNotFoundError)
         self.bundle.start()
         self.addCleanup(patch.stopall)
         self.read()
 
     def read(self):
-        with patch("errlog.note"):
+        with patch("forever_app.program.errlog.note"):
             self.app.reference = ReferenceData(self.app, read(self.app.sv_dir, self.app.loaded))
         return self.app.reference.loot
 
@@ -68,8 +67,8 @@ class InstanceSources(unittest.TestCase):
         tab.dungeon_state = {"picked": None}
         tab.loot.loot_search, tab.loot.dj_loot_note = Slot(), Mock()
         request = LootSearch(tab)
-        with patch("background.Thread"), patch("gearsearch.wowhead") as web, patch("dungeonloot.wowhead") as shown, \
-                patch("itemstats.ItemDB", side_effect=FileNotFoundError):
+        with patch("forever_app.program.background.Thread"), patch("forever_app.equipment.gearsearch.wowhead") as web, patch("forever_app.dungeons.dungeonloot.wowhead") as shown, \
+                patch("forever_app.equipment.itemstats.ItemDB", side_effect=FileNotFoundError):
             web.load_cache.return_value = {"900": {"lines": ["Cloak", "Back", "+4 Intellect"]}}
             shown.load_cache = web.load_cache
             request.run(cave)

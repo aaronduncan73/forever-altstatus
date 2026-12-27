@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import journal
+from forever_app.dungeons import journal
 
 
 class JournalPresentation(unittest.TestCase):

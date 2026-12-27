@@ -1,6 +1,6 @@
 import unittest
 
-import gearsets
+from forever_app.equipment import gearsets
 
 
 class GearSets(unittest.TestCase):

@@ -3,13 +3,13 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
 
-from floorrender import FloorRender
+from forever_app.dungeons.floorrender import FloorRender
 from forever_ui.visits import Visits
-from gearresults import GearResults
-from outdoorview import OutdoorRequest, OutdoorView
-from tab_dungeons import DungeonTab
-from tab_market import MarketTab
-from gearstate import GearState
+from forever_app.equipment.gearresults import GearResults
+from forever_app.maps.outdoorview import OutdoorRequest, OutdoorView
+from forever_app.dungeons.tab_dungeons import DungeonTab
+from forever_app.market.tab_market import MarketTab
+from forever_app.equipment.gearstate import GearState
 
 
 def instance_tab():
@@ -43,11 +43,11 @@ def instance_tab():
     return tab
 
 
-@patch("floorrender.journal.own_picture", return_value=None)
+@patch("forever_app.dungeons.floorrender.journal.own_picture", return_value=None)
 class Floors(unittest.TestCase):
     def test_repaint_releases_old_callbacks_and_keeps_route(self, _picture):
         tab = instance_tab()
-        with patch("floorrender.strategies.boss_order", return_value=["Boss"]):
+        with patch("forever_app.dungeons.floorrender.strategies.boss_order", return_value=["Boss"]):
             FloorRender(tab).draw()
             first = tab.routes.dj_map.boss_bindings
             self.assertEqual(len(first), 3)
@@ -72,7 +72,7 @@ class Floors(unittest.TestCase):
         tab.strategy.refresh_strategy_list.return_value = {"Boss": (1, tab.strategy.encounters()["Boss"])}
         tab.app.settings = {"map_layers": {"instance": {"route": False}}}
         pins = tab.book.the_journal().markers()["bosses"]
-        with patch("floorrender.strategies.map_bosses", return_value=pins):
+        with patch("forever_app.dungeons.floorrender.strategies.map_bosses", return_value=pins):
             FloorRender(tab).draw()
         tab.strategy.strategy_map.create_line.assert_not_called()
         tab.routes.dj_map.delete.assert_not_called()

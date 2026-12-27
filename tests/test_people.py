@@ -4,9 +4,8 @@ import time
 import unittest
 from unittest.mock import patch
 
-import altdata
-import gamefolder
-import luasv
+from forever_app.saved import altdata, luasv
+from forever_app.start import gamefolder
 from forever_altstatus.saved import people
 from tests import realistic
 

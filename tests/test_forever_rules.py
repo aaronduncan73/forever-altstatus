@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-import gearplan
-import voidquest
+from forever_app.equipment import gearplan
+from forever_app.quests import voidquest
 
 
 class Rules(unittest.TestCase):

@@ -2,7 +2,7 @@
 import unittest
 from pathlib import Path
 
-import altdata
+from forever_app.saved import altdata
 from forever_altstatus.saved import mail as mail_rules
 from tests import realistic
 

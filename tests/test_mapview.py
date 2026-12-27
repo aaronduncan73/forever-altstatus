@@ -1,6 +1,6 @@
 import unittest
 
-from mapview import Latest, coordinates, zone_box
+from forever_app.maps.mapview import Latest, coordinates, zone_box
 
 
 class MapView(unittest.TestCase):

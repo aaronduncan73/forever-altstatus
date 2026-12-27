@@ -5,7 +5,7 @@ from unittest.mock import patch
 from forever_altstatus import talents, todo
 from forever_altstatus.saved import talents as saved
 from forever_altstatus.talents import Talents
-import gearplan
+from forever_app.equipment import gearplan
 from tests import realistic
 from tests.window_fixture import until
 
@@ -88,7 +88,7 @@ class InTheWindow(unittest.TestCase):
         until(self.ui, lambda: self.gear.role_var.get() == "Elemental")
 
     def test_the_page_about_the_list_says_why(self):
-        with patch("gearresults.GearResults.checks_itself", return_value=False):
+        with patch("forever_app.equipment.gearresults.GearResults.checks_itself", return_value=False):
             self.ui.notebook.select(self.gear.equip_frame)
             for who, why in (("Bram", "Elemental, from their talents: 27 Elemental."), ("Dora", "Shadow, the usual one for a Priest.")):
                 self.app.who.pick(who)

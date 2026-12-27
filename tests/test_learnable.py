@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import patch
 
-import skillup
+from forever_app.professions import skillup
 from forever_altstatus.professions import learnable
 from tests import realistic
 

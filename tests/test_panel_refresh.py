@@ -4,11 +4,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import accounts
-import ownfiles
-import charread
-import panelpages
-import theme
+from forever_app.panel import panelpages
+from forever_app.program import ownfiles
+from forever_app.saved import accounts, charread
+from forever_app.window import theme
 from tests.window_fixture import opened
 from tools.smoke_package import sample
 

@@ -7,8 +7,8 @@ import unittest
 from unittest.mock import patch
 
 import altgui
-import ownfiles
-import theme
+from forever_app.program import ownfiles
+from forever_app.window import theme
 
 
 def descendants(widget):

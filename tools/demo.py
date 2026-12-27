@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 def main():
     import altgui
-    import network
+    from forever_app.program import network
     from tests import realistic
 
     realistic.NOW = int(time.time()) - 3600         # logged out an hour ago, whatever today is

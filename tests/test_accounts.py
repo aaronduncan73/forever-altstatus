@@ -10,16 +10,14 @@ from collections import Counter
 import subprocess
 import sys
 
-import luasv
+from forever_app.saved import luasv
 from tools.smoke_package import sample
 
-import accounts
-import altdata
-import ownfiles
+from forever_app.program import ownfiles
+from forever_app.saved import accounts, altdata
 import altstatus
-import charread
-import carryover
-import identity
+from forever_app.saved import charread, identity
+from forever_app.start import carryover
 
 
 def fixture(home):
@@ -153,7 +151,7 @@ class Accounts(unittest.TestCase):
 
     def test_character_specific_tables_and_legacy_credit(self):
         from types import SimpleNamespace
-        import legacy
+        from forever_app.legacy import legacy
         parts = [(n, altdata.load_all(p)) for n, p in self.folders]
         for name, data in parts:
             for table in accounts.PERSONAL:
@@ -218,7 +216,7 @@ class Accounts(unittest.TestCase):
         from tkinter import ttk
         from unittest.mock import patch
         import altgui
-        import theme
+        from forever_app.window import theme
 
         try:
             tk.Tk().destroy()
@@ -287,7 +285,7 @@ class ShowAccountSetting(unittest.TestCase):
         from tkinter import ttk
         from unittest.mock import patch
         import altgui
-        import theme
+        from forever_app.window import theme
 
         try:
             tk.Tk().destroy()

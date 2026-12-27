@@ -4,8 +4,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 from forever_altstatus.equipment import droprates, scoring
-import gearplan
-import hearth
+from forever_app.equipment import gearplan
+from forever_app.quests import hearth
 from tests import realistic
 from tests.test_held_gear import row
 from tests.window_fixture import until
@@ -86,7 +86,7 @@ class Hearthstone(unittest.TestCase):
         journey.om.subzones = []
         journey.om.travel = {"services": [(n, name, "Innkeeper", 1, spot, 128, []) for n, (name, spot) in enumerate(spots.items())]}
         by_spot = {spot: seconds[name] for name, spot in spots.items()}
-        with patch("hearth.travel.plan", side_effect=lambda om, start, *_a, **_k: {"seconds": by_spot[start]}):
+        with patch("forever_app.quests.hearth.travel.plan", side_effect=lambda om, start, *_a, **_k: {"seconds": by_spot[start]}):
             return hearth.recommend(self.HUB, journey, None)
 
     def test_a_better_inn(self):

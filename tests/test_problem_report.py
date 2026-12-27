@@ -8,10 +8,7 @@ import unittest
 from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
-import about
-import diagnostics
-import errlog
-import folders
+from forever_app.program import about, diagnostics, errlog, folders
 from tests import realistic
 
 FORM = (Path(__file__).resolve().parents[1]/".github/ISSUE_TEMPLATE/problem.yml").read_text(encoding="utf-8")
@@ -122,7 +119,7 @@ class Window(unittest.TestCase):
             self.assertIn("github.com/aaronduncan73/forever-altstatus/issues", self.says())
 
     def test_names_that_cannot_be_checked(self):
-        with realistic.window(self) as ui, patch.object(ui.app, "local_names", side_effect=OSError), patch("errlog.note"), \
+        with realistic.window(self) as ui, patch.object(ui.app, "local_names", side_effect=OSError), patch("forever_app.program.errlog.note"), \
                 patch.object(ui.app, "say") as say, patch("webbrowser.open") as browser:
             ui.commands.run("report")
             filled = fields(browser.call_args.args[0])[1]

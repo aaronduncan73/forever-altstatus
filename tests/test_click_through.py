@@ -146,7 +146,7 @@ def realistic_window(test):
     guards += [patch("webbrowser.open", return_value=True), patch("subprocess.Popen", side_effect=OSError("not here")),
                patch("urllib.request.urlopen", side_effect=OSError("no internet here")),
                patch.object(tk.Misc, "wait_window", lambda *_: None), patch.object(tk.Misc, "grab_set", lambda *_: None),
-               patch.object(tk.Menu, "tk_popup", lambda *_: None), patch("errlog.note", note)]
+               patch.object(tk.Menu, "tk_popup", lambda *_: None), patch("forever_app.program.errlog.note", note)]
     for guard in guards:
         guard.start()
         test.addCleanup(guard.stop)

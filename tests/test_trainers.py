@@ -7,11 +7,10 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-import ownfiles
-import services
-import skillup
-import theme
-import travel
+from forever_app.maps import services, travel
+from forever_app.professions import skillup
+from forever_app.program import ownfiles
+from forever_app.window import theme
 from tests.reference_fixture import known
 
 

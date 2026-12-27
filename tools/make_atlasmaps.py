@@ -13,7 +13,7 @@ import sys
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 
-import addonsource                               # noqa: E402
+from forever_app.saved import addonsource                               # noqa: E402
 from PIL import Image                            # noqa: E402
 
 OUT = os.path.join(HERE, "data", "atlasmaps")

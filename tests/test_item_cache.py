@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 import urllib.error
 
-import wowhead
+from forever_app.online import wowhead
 
 PICTURE = b"\xff\xd8picture\xff\xd9"
 

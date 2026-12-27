@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import whatstraining as wt  # noqa: E402
+from forever_app.professions import whatstraining as wt  # noqa: E402
 
 
 def main():

@@ -4,8 +4,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-import inventoryfacts
-import itemquests
+from forever_app.quests import itemquests
+from forever_app.saved import inventoryfacts
 from forever_altstatus.quests.leftovers import reasons
 from tests.reference_fixture import known
 
@@ -49,7 +49,7 @@ class Leftovers(unittest.TestCase):
 
     def test_late_result_cannot_publish(self):
         app = SimpleNamespace(snapshot=Mock(), callbacks=Mock(), bags={}, sv_dir="", reference=known(loot=Mock()))
-        with patch("background.Thread"):
+        with patch("forever_app.program.background.Thread"):
             facts = inventoryfacts.InventoryFacts(app)
             callback = Mock()
             facts.get(callback)
@@ -61,7 +61,7 @@ class Leftovers(unittest.TestCase):
 
     def test_standalone_executable_without_data(self):
         db = Mock()
-        with tempfile.TemporaryDirectory() as tmp, patch("voidquest.load", return_value={}):
+        with tempfile.TemporaryDirectory() as tmp, patch("forever_app.quests.voidquest.load", return_value={}):
             self.assertIsNone(itemquests.load(tmp))
             self.assertEqual(inventoryfacts.read(tmp, frozenset({159}), db), ({}, None))
         db.item.assert_not_called()

@@ -5,10 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-import about
-import background
-import diagnostics
-import errlog
+from forever_app.program import about, background, diagnostics, errlog
 
 
 class AtOnce:

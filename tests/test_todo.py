@@ -86,7 +86,7 @@ class InTheWindow(unittest.TestCase):
     def test_a_reminder_of_your_own(self):
         with realistic.window(self) as ui, patch.object(ui.app.saving, "persist_settings"):
             box = ui.characters.todo
-            with patch("reminderui.simpledialog.askstring", return_value="Buy a mount"):
+            with patch("forever_app.characters.reminderui.simpledialog.askstring", return_value="Buy a mount"):
                 box.reminders.ask("Ada")
             task, = [t for t in box.tasks if t.kind == todo.NOTE]
             self.assertEqual((task.who, task.what), ("Ada", "Buy a mount"))
@@ -94,7 +94,7 @@ class InTheWindow(unittest.TestCase):
             with patch.object(box.table, "popup") as menu:
                 box.open(iid)
             menu.assert_called_once()
-            with patch("reminderui.simpledialog.askstring", return_value="Buy a fast mount"):
+            with patch("forever_app.characters.reminderui.simpledialog.askstring", return_value="Buy a fast mount"):
                 box.reminders.ask("Ada", task.about)
             task, = [t for t in box.tasks if t.kind == todo.NOTE]
             self.assertEqual(task.what, "Buy a fast mount")
@@ -105,7 +105,7 @@ class InTheWindow(unittest.TestCase):
 
     def test_hiding_bringing_back_and_opening(self):
         catalogue = {"now": [1, 2], "next": []}
-        with patch("voidquest.training", return_value=catalogue), realistic.window(self) as ui, \
+        with patch("forever_app.quests.voidquest.training", return_value=catalogue), realistic.window(self) as ui, \
                 patch.object(ui.app.saving, "persist_settings"):
             tab, box = ui.characters, ui.characters.todo
             ui.app.root.update()

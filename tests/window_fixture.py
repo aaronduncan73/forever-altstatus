@@ -6,11 +6,9 @@ import tkinter as tk
 from unittest.mock import patch
 
 import altgui
-import ownfiles
-import progressui
-import tabfills
-import theme
-import widgets
+from forever_app.characters import progressui
+from forever_app.program import ownfiles
+from forever_app.window import tabfills, theme, widgets
 
 
 YOURS = ownfiles.SETTINGS_FILE

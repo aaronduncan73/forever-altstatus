@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from importlib import import_module
 
-import addonsource
-import journal
+from forever_app.dungeons import journal
+from forever_app.saved import addonsource
 
 
 class OwnPictureTest(unittest.TestCase):

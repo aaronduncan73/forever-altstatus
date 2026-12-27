@@ -1,9 +1,8 @@
 """Links in a text, for the mouse and the keyboard: Tab stops once at the text, the arrows go from link to link."""
 from typing import NamedTuple
 
-import theme
-import widgets
-from listkeys import go_to
+from forever_app.window import theme, widgets
+from forever_app.window.listkeys import go_to
 
 PICKED = "picked"               # the link the keyboard is on
 SIDEWAYS = {"Left": -1, "Right": 1}

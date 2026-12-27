@@ -6,8 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import gamemaps
-import journal
+from forever_app.dungeons import journal
+from forever_app.maps import gamemaps
 
 
 CURRENT = "a" * 32
@@ -23,7 +23,7 @@ class MapCacheTests(unittest.TestCase):
         self.game = self.home.parent / "WoW"
         self.game.mkdir()
         self.activate(CURRENT)
-        log = patch("gamemaps.errlog.note")
+        log = patch("forever_app.maps.gamemaps.errlog.note")
         self.log = log.start()
         self.addCleanup(log.stop)
 

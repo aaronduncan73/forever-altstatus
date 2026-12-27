@@ -3,8 +3,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from questlog import QuestLog
-import routeui
+from forever_app.saved.questlog import QuestLog
+from forever_app.quests import routeui
 from forever_altstatus.quests import danger, routes
 from tests import realistic
 

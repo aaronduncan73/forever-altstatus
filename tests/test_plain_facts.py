@@ -4,10 +4,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import companion
-import gamelist
-import network
-import plainfacts
+from forever_app.program import network
+from forever_app.start import companion, gamelist, plainfacts
 from tests import realistic
 from tests.test_large_text import descendants
 

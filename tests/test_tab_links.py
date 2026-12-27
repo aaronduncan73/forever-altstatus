@@ -4,8 +4,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-import maplayers
-from tablinks import TabLinks
+from forever_app.maps import maplayers
+from forever_app.window.tablinks import TabLinks
 from tests.test_map_visits import CELLAR, RAID, InstanceWindow
 
 DROP = dict(kind="dungeon", name=CELLAR, boss="Rat King", chance=20, levels=(12, 12, 18))
@@ -71,7 +71,7 @@ class LinkWindow(InstanceWindow):
             rows = [upgrade(2042, "Head", 1, 12.0, DROP), upgrade(1998, "Back", 15, 5.0, QUEST)]
             app.gear_tab.planner.results["Ada", app.gear_tab.role_for("Ada", "Mage"), app.gear_tab.levels_ahead()] = rows, [], "now"
             ui.notebook.select(ui.zones.zone_frame)
-            with patch("background.Thread", InlineThread):
+            with patch("forever_app.program.background.Thread", InlineThread):
                 ui.zones.show_zones("Ada")
             app.root.update()
             app.commands.run("tab:Equipment", "Ada")
@@ -205,7 +205,7 @@ class LinkWindow(InstanceWindow):
             self.assertTrue(app.panel.nav["open"])                # the list is beside the map
             self.assertEqual(ui.zones.selected_zone_row()[0]["zone"], "Redridge Mountains")
 
-        import zoneart
+        from forever_app.maps import zoneart
         paint = zoneart.paint
 
         def painted(*args):

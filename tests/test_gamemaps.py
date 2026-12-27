@@ -5,8 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock
 
-import gamemaps
-import mapdb
+from forever_app.maps import gamemaps, mapdb
 
 try:
     from PIL import Image
@@ -65,7 +64,7 @@ class MapTableTests(unittest.TestCase):
                 maps.floors("The Deadmines")
 
     def test_source_choice_keeps_journal_coordinates_separate(self):
-        import journal
+        from forever_app.dungeons import journal
         j = object.__new__(journal.Journal)
         j.maps = {"Cave": {"floors": [{"file": "journal"}],
                            "entrance": {"floor": 1, "x": 0.25, "y": 0.4}}}

@@ -2,7 +2,7 @@ import os
 import tempfile
 import unittest
 
-import journal
+from forever_app.dungeons import journal
 
 
 class AtlasMapsTest(unittest.TestCase):

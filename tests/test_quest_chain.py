@@ -2,9 +2,9 @@
 import unittest
 from unittest.mock import Mock
 
-import details
+from forever_app.panel import details
 from forever_altstatus.saved import cbor
-import questiedb
+from forever_app.quests import questiedb
 
 
 class Reputation(unittest.TestCase):

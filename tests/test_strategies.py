@@ -5,10 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import dungeonshare as share
-import instanceref
-import journal
-import strategies as sets
+from forever_app.dungeons import dungeonshare as share, instanceref, journal, strategies as sets
 
 
 INSTANCE = "Onyxia's Lair"
@@ -56,7 +53,7 @@ class StrategySets(unittest.TestCase):
         entry = notes[INSTANCE]
         self.assertEqual(sets.prepare(INSTANCE, entry), "Personal")
         sets.editable(entry)["bosses"][BOSS] = "New position"
-        with patch("journal.os.replace", side_effect=PermissionError("locked")):
+        with patch("forever_app.dungeons.journal.os.replace", side_effect=PermissionError("locked")):
             with self.assertRaises(OSError):
                 journal.save_notes(self.folder, notes)
         self.assertEqual(old.read_bytes(), before)

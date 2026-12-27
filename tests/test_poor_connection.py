@@ -4,9 +4,9 @@ import unittest
 from unittest.mock import patch
 import urllib.error
 
-import itemstats
-import network
-import wowhead
+from forever_app.equipment import itemstats
+from forever_app.online import wowhead
+from forever_app.program import network
 from tests import realistic
 
 REFUSED = urllib.error.URLError("refused")
@@ -41,7 +41,7 @@ class Rest(unittest.TestCase):
     def test_after_the_rest_one_failure_is_enough(self):
         for _ in range(network.GIVE_UP):
             self.ask(REFUSED)
-        with patch("network.time.monotonic", return_value=time.monotonic() + network.REST + 1):
+        with patch("forever_app.program.network.time.monotonic", return_value=time.monotonic() + network.REST + 1):
             self.assertEqual(self.ask(REFUSED)[1], 1)
             self.assertTrue(network.resting("wowhead"))
 

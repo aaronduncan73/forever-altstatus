@@ -5,11 +5,9 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-import dungeonshare
-import addonsource
-import recommended as rec
-import routeorder
-from tab_dungeons import DungeonTab
+from forever_app.dungeons import dungeonshare, recommended as rec, routeorder
+from forever_app.saved import addonsource
+from forever_app.dungeons.tab_dungeons import DungeonTab
 from tools import make_routes
 
 

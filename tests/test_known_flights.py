@@ -6,8 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from forever_altstatus.saved import companion as companion_data
-import outdoor
-import travel
+from forever_app.maps import outdoor, travel
 from tests.drawn import draw_map
 from tests.test_travel import EXPLORE, FLIGHTS, PLACES, WALKNET, ZONES
 
@@ -72,7 +71,7 @@ class KnownFlightsTest(unittest.TestCase):
 
 class WhatNextJourneyTest(unittest.TestCase):
     def test_journey_times_zone_changes(self):
-        import gearplan
+        from forever_app.equipment import gearplan
         zx = gearplan.ZoneXP.__new__(gearplan.ZoneXP)
         hub = {"zone_id": 2, "x": 50.0, "y": 50.0}
         zx.zones, zx._journey = {1: "Elwynn Forest", 2: "Westfall"}, None

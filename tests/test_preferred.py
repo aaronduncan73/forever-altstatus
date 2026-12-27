@@ -2,7 +2,7 @@
 import tempfile
 import unittest
 
-import profplan
+from forever_app.professions import profplan
 from forever_altstatus.professions import preferred
 from tests import realistic
 

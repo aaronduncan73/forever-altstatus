@@ -16,8 +16,7 @@ import sys
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import flighttimes
-import travel
+from forever_app.maps import flighttimes, travel
 
 TAGS = "https://api.github.com/repos/LudiusMaximus/InFlight/tags?per_page=1"
 

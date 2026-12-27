@@ -5,10 +5,8 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import dungeonshare as share
-import addonsource
-import journal
-import recommended as rec
+from forever_app.dungeons import dungeonshare as share, journal, recommended as rec
+from forever_app.saved import addonsource
 
 
 def export(reader, notes, name, route, credit):

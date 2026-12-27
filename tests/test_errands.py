@@ -50,7 +50,7 @@ class Planning(unittest.TestCase):
 
 class InTheWindow(unittest.TestCase):
     def test_the_page_names_every_errand(self):
-        with patch("voidquest.training", return_value={"now": [1, 2], "next": []}), realistic.window(self) as ui, \
+        with patch("forever_app.quests.voidquest.training", return_value={"now": [1, 2], "next": []}), realistic.window(self) as ui, \
                 patch.object(ui.app.saving, "persist_settings"):
             page = ui.app.routes.errands
             box = ui.characters.todo

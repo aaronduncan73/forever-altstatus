@@ -4,11 +4,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import services
-import shortestpath as sp
-import stopjourneys
-import travel
-import whoserves
+from forever_app.maps import services, shortestpath as sp, travel, whoserves
+from forever_app.quests import stopjourneys
 
 
 class Snapshot(unittest.TestCase):

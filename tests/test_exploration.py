@@ -7,15 +7,10 @@ import time
 import unittest
 from unittest.mock import patch
 
-import ownfiles
-import exploration as ex
-import legacydata
-import maplayers
-import outdoor
-import outdoorview
-import theme
-import travel
-import zoneart
+from forever_app.legacy import legacydata
+from forever_app.maps import exploration as ex, maplayers, outdoor, outdoorview, travel, zoneart
+from forever_app.program import ownfiles
+from forever_app.window import theme
 from forever_altstatus.maps.request import ZoneRequest
 from tests.window_fixture import opened
 

@@ -8,9 +8,8 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import gearplan
-import outdoor
-import worldmap
+from forever_app.equipment import gearplan
+from forever_app.maps import outdoor, worldmap
 
 
 def generate(client, stamp):

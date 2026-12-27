@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from alerts import AlertCells
+from forever_app.characters.alerts import AlertCells
 
 
 class AlertCellTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class AlertCellTests(unittest.TestCase):
         self.cells.rows["Ada"] = [("bad", "mail", "mail soon", ("mail", "Ada")),
                                   ("bad", "bags", "two slots", ("bags", "Ada"))]
         self.event = SimpleNamespace(x=20 + 2 + 7 * 9, y=13)
-        font = patch("alerts.theme.font", return_value="sample")
+        font = patch("forever_app.characters.alerts.theme.font", return_value="sample")
         font.start()
         self.addCleanup(font.stop)
 

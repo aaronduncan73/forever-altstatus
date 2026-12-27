@@ -4,8 +4,8 @@ from tkinter import ttk
 import unittest
 from unittest.mock import Mock, patch
 
-import strategies
-from strategyui import RunNotes, StrategyBar
+from forever_app.dungeons import strategies
+from forever_app.dungeons.strategyui import RunNotes, StrategyBar
 
 
 class RunNotesTests(unittest.TestCase):
@@ -165,7 +165,7 @@ class RunNotesTests(unittest.TestCase):
         entry = {"strategies": {"Personal": {}}, "active_strategy": strategies.DEFAULT}
         url = "https://example.org/raid"
         default = {"source": {"label": "Long guide title " * 5, "url": url}}
-        with patch("instanceref.default_strategy", return_value=default):
+        with patch("forever_app.dungeons.instanceref.default_strategy", return_value=default):
             bar.display("Barrow Deeps", entry)
         self.root.geometry("440x300")
         self.settle()

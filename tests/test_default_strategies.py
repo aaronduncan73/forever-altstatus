@@ -4,9 +4,9 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import defaultstrategies  # noqa: E402
-import instanceref  # noqa: E402
-import strategies  # noqa: E402
+from forever_app.dungeons import defaultstrategies  # noqa: E402
+from forever_app.dungeons import instanceref  # noqa: E402
+from forever_app.dungeons import strategies  # noqa: E402
 
 
 class DefaultStrategiesTest(unittest.TestCase):

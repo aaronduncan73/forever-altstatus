@@ -53,7 +53,7 @@ class QuestItinerary(unittest.TestCase):
         self.assertEqual(names(self.plan({"do": [B], "end": [NPC]}, wishes=chosen, table=table).trip), ["B", "Giver"])
 
     def test_summary_explains_the_recommendation(self):
-        from questjourney import summary
+        from forever_app.quests.questjourney import summary
         table = {**FIXTURE, ("A", "Giver"): 1, ("B", "Giver"): 9}
         places = {"do": [A, B], "end": [NPC]}
         self.assertEqual([text for text, _ in summary(self.plan(places, table=table))], [

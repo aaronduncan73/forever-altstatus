@@ -1,6 +1,6 @@
 import unittest
 
-import legacy
+from forever_app.legacy import legacy
 
 
 class Variants(unittest.TestCase):

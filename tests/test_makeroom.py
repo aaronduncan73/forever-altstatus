@@ -1,10 +1,10 @@
 """Full bags: what to sell, send, bank or keep."""
 import unittest
 
-import alerts
+from forever_app.characters import alerts
 from forever_altstatus import bagsize, locks, makeroom, stocks, todo
 from forever_altstatus.makeroom import BANK, DESTROY, KEEP, SELL, SEND, STACK, Around, Item, Room, Use
-from roomui import TITLES
+from forever_app.items.roomui import TITLES
 from tests import realistic
 
 

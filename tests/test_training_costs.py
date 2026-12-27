@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import voidquest
-import whatstraining as wt
+from forever_app.professions import whatstraining as wt
+from forever_app.quests import voidquest
 
 
 class TrainingPrices(unittest.TestCase):

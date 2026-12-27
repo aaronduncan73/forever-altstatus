@@ -12,7 +12,7 @@ import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import atlasloot  # noqa: E402
+from forever_app.dungeons import atlasloot  # noqa: E402
 
 FOLDER = "AtlasLootClassic_DungeonsAndRaids"
 QUEST = re.compile(r"Quest Rewards|\((?:Alliance|Horde) Quest\)")

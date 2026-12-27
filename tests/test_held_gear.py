@@ -4,14 +4,12 @@ import time
 import unittest
 from unittest.mock import patch
 
-import accounts
-import addonsource
+from forever_app.saved import accounts, addonsource
 from forever_altstatus import makeroom, todo
 from forever_altstatus.equipment import held
 from forever_altstatus.equipment.held import Copy
-import gearplan
-import inventoryfacts
-import itemstats
+from forever_app.equipment import gearplan, itemstats
+from forever_app.saved import inventoryfacts
 from tests import realistic
 from tests.window_fixture import until
 

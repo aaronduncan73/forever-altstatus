@@ -1,7 +1,7 @@
 import unittest
 
-import gamemaps
-import journal
+from forever_app.dungeons import journal
+from forever_app.maps import gamemaps
 
 
 class MapPreferenceTests(unittest.TestCase):
@@ -92,7 +92,7 @@ class CrosswalkTests(unittest.TestCase):
         self.assertEqual(len(self.j.markers(name, 1)["bosses"]), 2)      # still drawn
 
     def test_stops_side_by_side_are_not_marked_untraced(self):
-        from journal import trace
+        from forever_app.dungeons.journal import trace
         (_, together), = trace((10, 10, [1] * 100), [(.51, .51), (.52, .51)])
         self.assertTrue(together)
         walled = (20, 10, [None if i % 20 == 10 else 1 for i in range(200)])
@@ -183,7 +183,7 @@ class NeighbourTests(unittest.TestCase):
     def test_missing_neighbour_leaves_space_for_clean(self):
         from unittest.mock import patch
         self.maps.zone = {1: Image.new("RGBA", (100, 100), "red")}.__getitem__
-        with patch("errlog.note"):
+        with patch("forever_app.program.errlog.note"):
             result = self.maps.render_bounds(1, self.view, 100)
         self.assertEqual(result.getpixel((50, 50)), (255, 0, 0, 255))
         self.assertEqual(result.getpixel((50, 150))[3], 0)
@@ -193,8 +193,7 @@ class NeighbourTests(unittest.TestCase):
 
 class GameBoundsTests(unittest.TestCase):
     def bounds(self, spots, width=360):
-        import outdoor
-        import travel
+        from forever_app.maps import outdoor, travel
         from unittest.mock import patch
         with patch.dict(outdoor.ZONES, {999: ("Test", (0, 0, 0, 200, 300))}):
             return travel.game_bounds(999, spots, width)
@@ -214,7 +213,7 @@ class GameBoundsTests(unittest.TestCase):
         self.assertEqual((e, n, w), (0, 200, 300))
 
     def test_southshore_and_the_western_bend(self):
-        import travel
+        from forever_app.maps import travel
         start = (0, -783, -517)
         bend = (0, -220, 865)
         _, s, e, n, w = travel.game_bounds(1416, [start, bend], 384)

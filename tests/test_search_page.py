@@ -1,7 +1,7 @@
 """Search follows what is typed, finds places and people, and forgives a slip."""
 import unittest
 
-import search
+from forever_app.window import search
 from tests import realistic
 from tests.window_fixture import until
 

@@ -4,10 +4,10 @@ import unittest
 from contextlib import contextmanager
 from unittest.mock import patch
 
-import accounts
-import questdata
+from forever_app.quests import questdata
+from forever_app.saved import accounts
 import realistic
-from questlog import QuestLog
+from forever_app.saved.questlog import QuestLog
 from tests.window_fixture import route_shown, until
 
 BROKEN = ValueError("half a file")
@@ -15,7 +15,7 @@ BROKEN = ValueError("half a file")
 
 @contextmanager
 def broken(*names):
-    with patch.multiple(questdata, **{name: lambda *_: (_ for _ in ()).throw(BROKEN) for name in names}), patch("errlog.note"):
+    with patch.multiple(questdata, **{name: lambda *_: (_ for _ in ()).throw(BROKEN) for name in names}), patch("forever_app.program.errlog.note"):
         yield
 
 

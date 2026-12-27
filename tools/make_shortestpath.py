@@ -12,7 +12,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-import shortestpath
+from forever_app.maps import shortestpath
 
 REV = "87483628454e6b4dc31281e8f9478b8019ee2064"
 BUILD = "1.60.1.71346"

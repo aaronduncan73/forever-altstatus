@@ -5,10 +5,10 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-import accounts
-import gearplan
+from forever_app.equipment import gearplan
+from forever_app.saved import accounts
 import realistic
-import tabfills
+from forever_app.window import tabfills
 
 
 class Book:

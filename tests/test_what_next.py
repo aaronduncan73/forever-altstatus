@@ -4,12 +4,10 @@ from pathlib import Path
 import unittest
 from unittest.mock import Mock, patch
 
-import altdata
-import gearplan
-import outdoor
-import routeui
-import stopjourneys
-import travel
+from forever_app.equipment import gearplan
+from forever_app.maps import outdoor, travel
+from forever_app.quests import routeui, stopjourneys
+from forever_app.saved import altdata
 from forever_altstatus.quests import routes
 
 

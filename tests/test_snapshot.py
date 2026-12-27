@@ -6,9 +6,9 @@ from pathlib import Path
 from unittest.mock import patch
 
 import altgui
-import ownfiles
-import theme
-from snapshot import Callbacks, Snapshot
+from forever_app.program import ownfiles
+from forever_app.window import theme
+from forever_app.saved.snapshot import Callbacks, Snapshot
 
 
 class SnapshotTests(unittest.TestCase):
@@ -101,7 +101,7 @@ class SnapshotTests(unittest.TestCase):
 class WorkerViews(unittest.TestCase):
     def test_copy_isolates_lazy_indices_without_copying_the_database(self):
         from types import SimpleNamespace
-        from snapshot import worker_view
+        from forever_app.saved.snapshot import worker_view
         source = SimpleNamespace(db=SimpleNamespace(meta={}, _items={}, _quests={}, _factions={}, _starters={}))
         private = worker_view(source)
         private.db._items[1] = "local"
@@ -112,10 +112,10 @@ class WorkerViews(unittest.TestCase):
 class DisplayNames(unittest.TestCase):
     def test_late_fetch_cannot_name_items_in_another_snapshot(self):
         from unittest.mock import MagicMock
-        from appcore import App
-        from artworkui import ArtworkLoader
+        from forever_app.start.appcore import App
+        from forever_app.online.artworkui import ArtworkLoader
         from tools.smoke_package import sample
-        import altdata
+        from forever_app.saved import altdata
 
         with tempfile.TemporaryDirectory() as tmp:
             data = altdata.load_all(str(sample(Path(tmp))))
@@ -129,7 +129,7 @@ class DisplayNames(unittest.TestCase):
         app.say = MagicMock()
         loader = ArtworkLoader(app, None)
         loader._build_queue()
-        with patch("background.Thread") as thread, patch("artworkui.wowhead") as wow:
+        with patch("forever_app.program.background.Thread") as thread, patch("forever_app.online.artworkui.wowhead") as wow:
             wow.prime.return_value = (1, 0, 0)
             wow.load_cache.return_value = {"12": {"name": "Cloth"}}
             for late in (True, False):
@@ -147,9 +147,9 @@ class DisplayNames(unittest.TestCase):
 
 class Publication(unittest.TestCase):
     def setUp(self):
-        import altdata
-        from appcore import App
-        from mainwindow import MainWindow
+        from forever_app.saved import altdata
+        from forever_app.start.appcore import App
+        from forever_app.start.mainwindow import MainWindow
         from tools.smoke_package import sample
         from unittest.mock import Mock
         with tempfile.TemporaryDirectory() as tmp:
@@ -162,7 +162,7 @@ class Publication(unittest.TestCase):
         self.view.mark_new_data = Mock()
         self.view.repaint = Mock()
 
-    @patch("errlog.note")
+    @patch("forever_app.program.errlog.note")
     def test_invalid_input_keeps_data_names_epoch_and_cache(self, _log):
         cache = {"Ada": 1}
         self.app.snapshot.register_cache(cache)
@@ -177,8 +177,8 @@ class Publication(unittest.TestCase):
             self.assertIn("previous data", self.view.say.call_args.args[0])
         self.view.repaint.assert_not_called()
 
-    @patch("whatstraining.load", return_value={})
-    @patch("errlog.note")
+    @patch("forever_app.professions.whatstraining.load", return_value={})
+    @patch("forever_app.program.errlog.note")
     def test_combined_reload_fails_then_retries_in_one_publication(self, _log, _training):
         from types import SimpleNamespace
         from unittest.mock import Mock
@@ -192,7 +192,7 @@ class Publication(unittest.TestCase):
         self.app.reference.read_again.return_value = None       # no other addon changed
         pending = []
         self.app.callbacks.post.side_effect = lambda fn, *args, **_drop: pending.append(partial(fn, *args))
-        with tempfile.TemporaryDirectory() as tmp, patch("background.Thread") as thread:
+        with tempfile.TemporaryDirectory() as tmp, patch("forever_app.program.background.Thread") as thread:
             thread.side_effect = lambda target, daemon: SimpleNamespace(start=target)
             self.app.folders = [(n, str(sample(Path(tmp) / n))) for n in ("A", "B")]
             required = Path(self.app.folders[1][1]) / "DataStore_Characters.lua"
@@ -213,8 +213,8 @@ class Publication(unittest.TestCase):
             self.view.repaint.assert_called_once()
             self.assertFalse(self.view.busy["loading"])
 
-    @patch("whatstraining.load", return_value={})
-    @patch("errlog.note")
+    @patch("forever_app.professions.whatstraining.load", return_value={})
+    @patch("forever_app.program.errlog.note")
     def test_failed_repaint_keeps_complete_new_bindings(self, _log, _training):
         self.view.repaint.side_effect = RuntimeError("paint failed")
         fresh = dict(self.data, item_names={12: "Cloth"})

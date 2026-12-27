@@ -3,9 +3,8 @@ import datetime as dt
 import unittest
 from unittest.mock import patch
 
-import accounts
-import altdata
-import auctions
+from forever_app.market import auctions
+from forever_app.saved import accounts, altdata
 from forever_altstatus.market import prices
 from tests import realistic
 

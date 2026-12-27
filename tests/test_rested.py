@@ -1,7 +1,7 @@
 """Slow rested XP is said to be slow, and only when it still builds."""
 import unittest
 
-from tab_characters import rested, rests_slowly
+from forever_app.characters.tab_characters import rested, rests_slowly
 
 
 def row(**changes):

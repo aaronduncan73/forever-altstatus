@@ -2,7 +2,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-import companion
+from forever_app.start import companion
 
 
 class Altoholic(unittest.TestCase):

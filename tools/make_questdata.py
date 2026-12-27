@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tools")]
-import outdoor  # noqa: E402
+from forever_app.maps import outdoor  # noqa: E402
 from make_voidquest import array, tables  # noqa: E402
 
 OUTPUT = ROOT / "data" / "voidquest" / "quests.json"

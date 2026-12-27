@@ -7,14 +7,7 @@ from unittest.mock import patch
 
 from PIL import Image
 
-import gamemaps
-import mapview
-import maplayers
-import outdoor
-import travel
-import worldmap
-import zoneart
-import zoneborders
+from forever_app.maps import gamemaps, maplayers, mapview, outdoor, travel, worldmap, zoneart, zoneborders
 from forever_altstatus.maps import geometry
 from forever_altstatus.maps.request import ArtworkCache, ZoneRequest
 
@@ -66,7 +59,7 @@ class Territory(unittest.TestCase):
             self.assertEqual(len({at(image, bounds, spot) for image, bounds in pictures}), 1)
 
     def test_an_unreadable_neighbour_shows_what_lies_under_it(self):
-        with patch("errlog.note"):
+        with patch("forever_app.program.errlog.note"):
             image = atlas({SWAMP}).render_bounds(DEADWIND, VIEW, 700)
         edge = travel.to_world(DEADWIND, .97, .3)
         self.assertEqual(at(image, VIEW, KARAZHAN), rgb(COLOURS[DEADWIND]))

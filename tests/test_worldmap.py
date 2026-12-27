@@ -3,9 +3,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-import outdoor
-import travel
-import worldmap as wm
+from forever_app.maps import outdoor, travel, worldmap as wm
 
 try:
     from PIL import Image

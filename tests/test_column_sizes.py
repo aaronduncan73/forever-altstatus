@@ -7,11 +7,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-import ownfiles
-from commands import Registry
-import theme
-from tab_characters import CharactersTab
-from widgets import Table
+from forever_app.program import ownfiles
+from forever_app.window.commands import Registry
+from forever_app.window import theme
+from forever_app.characters.tab_characters import CharactersTab
+from forever_app.window.widgets import Table
 
 
 class ColumnSizes(unittest.TestCase):

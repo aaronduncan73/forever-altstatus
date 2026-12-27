@@ -3,9 +3,8 @@ import json
 import unittest
 from unittest.mock import patch
 
-import gathering as vg
-import luasv
-import maplayers
+from forever_app.maps import gathering as vg, maplayers
+from forever_app.saved import luasv
 from tools.make_voidgather import LEDGER, SOURCES, parse
 
 
@@ -48,7 +47,7 @@ end'''
 
     def test_world_skill_range(self):
         from dataclasses import replace
-        import worldmap
+        from forever_app.maps import worldmap
         zone = worldmap.Zone(1424, None, "All", None, 0)
         with patch.object(vg, "bundled", return_value=({}, vg.bundled()[1])):
             saved = {1424: [("h", 1, 2, "Mageroyal"), ("h", 2, 3, "Liferoot"),
@@ -85,7 +84,7 @@ end'''
             from PIL import Image
         except ImportError:
             return
-        import outdoor
+        from forever_app.maps import outdoor
         image = Image.new("RGB", (600, 400))
         for enabled, count in ((set(), 0), ({"gathering"}, 4)):
             maplayers.features(image, outdoor.ZONES[1429][1], features, enabled)

@@ -9,10 +9,9 @@ import tkinter as tk
 import unittest
 from unittest.mock import patch
 
-import journal
-import onecopy
-import ownfiles
-import safefile
+from forever_app.dungeons import journal
+from forever_app.program import ownfiles, safefile
+from forever_app.start import onecopy
 
 ROOT = Path(__file__).resolve().parents[1]
 OTHER = """
@@ -74,16 +73,16 @@ class OneWindow(unittest.TestCase):
         first = self.other(stays=60)
         self.assertEqual(first.stdout.readline().strip(), "True")
         for answer in (True, False):
-            with patch("onecopy._open_anyway", return_value=answer) as asked:
+            with patch("forever_app.start.onecopy._open_anyway", return_value=answer) as asked:
                 self.assertIs(onecopy.take(patience=.3), answer)
             asked.assert_called_once_with()
             self.assertFalse((self.home / onecopy.ASK).exists())
 
     def test_a_folder_without_locks_still_opens(self):
-        with patch("onecopy._locked", side_effect=OSError("no locks")), patch("errlog.note"):
+        with patch("forever_app.start.onecopy._locked", side_effect=OSError("no locks")), patch("forever_app.program.errlog.note"):
             self.assertTrue(onecopy.take(patience=0))
         onecopy.release()
-        with patch("onecopy.open", side_effect=PermissionError("read only"), create=True), patch("errlog.note"):
+        with patch("forever_app.start.onecopy.open", side_effect=PermissionError("read only"), create=True), patch("forever_app.program.errlog.note"):
             self.assertTrue(onecopy.take(patience=0))
 
     def test_the_open_window_comes_forward(self):
@@ -101,7 +100,7 @@ class OneWindow(unittest.TestCase):
 
     def test_a_second_run_opens_nothing(self):
         import altgui
-        with patch("onecopy.take", return_value=False), patch("altgui.keep_open") as opened, patch("builtins.print"):
+        with patch("forever_app.start.onecopy.take", return_value=False), patch("altgui.keep_open") as opened, patch("builtins.print"):
             altgui.run("somewhere")
         opened.assert_not_called()
 

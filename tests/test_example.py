@@ -9,13 +9,13 @@ import time
 import unittest
 from unittest.mock import patch
 
-import altdata
-import example
-import folders
+from forever_app.program import folders
+from forever_app.saved import altdata
+from forever_app.start import example
 from forever_altstatus.market import prices
-import ownfiles
+from forever_app.program import ownfiles
 from tests.window_fixture import opened
-import voidquest
+from forever_app.quests import voidquest
 
 ROOT = Path(__file__).resolve().parents[1]
 PEOPLE = {"Fern", "Ilse", "Maren", "Rurik", "Tobin"}

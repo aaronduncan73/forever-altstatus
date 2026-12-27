@@ -7,7 +7,7 @@ import tempfile
 import unittest
 import zlib
 
-import gamecasc
+from forever_app.maps import gamecasc
 
 
 def fake_game(game):

@@ -5,10 +5,8 @@ from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-import addonsource
-import journal
-import routeorder as ro
-import strategies
+from forever_app.dungeons import journal, routeorder as ro, strategies
+from forever_app.saved import addonsource
 
 
 class Defaults(unittest.TestCase):

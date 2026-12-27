@@ -8,12 +8,9 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, Mock, patch
 
-import background
-import folders
-import helpui
-import network
-import theme
-import updater as u
+from forever_app.help import helpui
+from forever_app.program import background, folders, network, updater as u
+from forever_app.window import theme
 
 
 class Update(unittest.TestCase):

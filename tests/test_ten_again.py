@@ -111,7 +111,7 @@ class InTheWindow(unittest.TestCase):
             self.assertEqual([t.what for t in of(todo.SAVED)], ["Pay for a hat: 1c is there"])
             text = app.panel.drawer_text
             self.assertIn("100%", text.get("1.0", "end"))
-            with patch("savingup.simpledialog.askstring", return_value="9000g for a castle"):
+            with patch("forever_app.characters.savingup.simpledialog.askstring", return_value="9000g for a castle"):
                 tasks.savings.ask("Ada", goal)
             self.assertIn("a castle", text.get("1.0", "end"))
             self.assertEqual(of(todo.SAVED), [])

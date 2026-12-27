@@ -4,7 +4,7 @@ import tkinter as tk
 import unittest
 from tkinter import ttk
 
-import tabpark
+from forever_app.window import tabpark
 
 
 class FakeUser32:

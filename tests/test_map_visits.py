@@ -8,18 +8,14 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-import ownfiles
-import dungeonshare
-import journal
-import outdoor
-import strategies
-import theme
-import travel
-import zoneart
+from forever_app.dungeons import dungeonshare, journal, strategies
+from forever_app.maps import outdoor, travel, zoneart
+from forever_app.program import ownfiles
+from forever_app.window import theme
 from forever_altstatus.maps.request import ArtworkCache, FloorRequest, Frame, ZoneRequest
 from forever_ui.visits import Visit, Visits
 from tests.window_fixture import opened
-from zonemaps import ZoneMaps
+from forever_app.quests.zonemaps import ZoneMaps
 
 try:
     from PIL import Image, ImageDraw
@@ -149,7 +145,7 @@ FDJ.ORDER = { "Gloomy Cellar" }
                 patch.multiple(ownfiles, HERE=str(self.home), ROLES_FILE=str(self.home / "roles.json"),
                                SETTINGS_FILE=str(self.home / "settings.json"),
                                load_settings=lambda: dict(SETTINGS)), \
-                patch("errlog.note"), opened(self, self.sv) as ui:
+                patch("forever_app.program.errlog.note"), opened(self, self.sv) as ui:
             ui.app.root.geometry("1300x850+0+0")
             tab = ui.dungeons
             self.queue = []
@@ -296,7 +292,7 @@ FDJ.ORDER = { "Gloomy Cellar" }
             self.open(ui, tab, RAID, raid=True)
             self.assertEqual(bar.key, "Default")
 
-        with patch("instanceref.default_strategy", side_effect=lambda _name: json.loads(json.dumps(default))):
+        with patch("forever_app.dungeons.instanceref.default_strategy", side_effect=lambda _name: json.loads(json.dumps(default))):
             self.window(check)
 
     def test_route_import_can_be_retried_after_a_failed_write(self):
@@ -320,11 +316,11 @@ FDJ.ORDER = { "Gloomy Cellar" }
                     raise error
                 return real(folder, data)
 
-            with patch("dungeonroutes.filedialog.askopenfilename", return_value=str(file)), \
-                    patch("dungeonroutes.messagebox") as ask:
+            with patch("forever_app.dungeons.dungeonroutes.filedialog.askopenfilename", return_value=str(file)), \
+                    patch("forever_app.dungeons.dungeonroutes.messagebox") as ask:
                 ask.askokcancel.return_value = True
                 ask.askretrycancel.return_value = False
-                with patch("safefile.os.replace", side_effect=OSError(28, "No space left on device")):
+                with patch("forever_app.program.safefile.os.replace", side_effect=OSError(28, "No space left on device")):
                     tab.routes.exchange_route(False)
                 self.assertIn("No space left", ask.askretrycancel.call_args.args[1])
                 ask.showerror.assert_not_called()
@@ -332,7 +328,7 @@ FDJ.ORDER = { "Gloomy Cellar" }
                 self.assertEqual(json.dumps(tab.book.notes(), sort_keys=True), memory)
 
                 ask.askretrycancel.return_value = True
-                with patch("journal.save_notes", side_effect=save_second_time):
+                with patch("forever_app.dungeons.journal.save_notes", side_effect=save_second_time):
                     tab.routes.exchange_route(False)
                 self.assertFalse(results)
                 saved = journal.load_notes(self.home, strict=True)[CELLAR]
@@ -359,7 +355,7 @@ FDJ.ORDER = { "Gloomy Cellar" }
             bar.preview(doc, tab.routes.strategy_floors(tab.index.picked_entry()))
             accept = next(b for row in bar.panel.winfo_children() for b in row.winfo_children()
                           if b.winfo_class() == "TButton" and b.cget("text") == "Import")
-            with patch("journal.save_notes", side_effect=OSError(28, "No space left on device")):
+            with patch("forever_app.dungeons.journal.save_notes", side_effect=OSError(28, "No space left on device")):
                 accept.invoke()
             self.assertNotIn("Guild", tab.book.note_entry(CELLAR)["strategies"])
             self.assertIn("Nothing was changed", bar.error.cget("text"))
@@ -398,7 +394,7 @@ class Providers(unittest.TestCase):
 
     def test_missing_or_broken_artwork_falls_back_to_clean(self):
         for load in (Mock(return_value=None), Mock(side_effect=ValueError)):
-            with self.provider(load), patch("errlog.note"):
+            with self.provider(load), patch("forever_app.program.errlog.note"):
                 self.assertEqual(zoneart.draw(self.request, self.sources).info["map_style"], "clean")
 
 

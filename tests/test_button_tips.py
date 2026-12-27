@@ -6,8 +6,8 @@ from tkinter import ttk
 import unittest
 from unittest.mock import patch
 
-import buttontips
-import widgets
+from forever_app.help import buttontips
+from forever_app.window import widgets
 from tests.test_large_text import descendants
 from tests.test_tab_links import LinkWindow
 

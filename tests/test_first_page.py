@@ -2,11 +2,11 @@
 import unittest
 from unittest.mock import patch
 
-from addonhelp import Fix
-import background
+from forever_app.start.addonhelp import Fix
+from forever_app.program import background
 from forever_altstatus import ingame, todo
 from forever_altstatus.todo import HAND_IN, NEXT, RANK, Task
-import nextsteps
+from forever_app.characters import nextsteps
 from tests import realistic
 from tests.window_fixture import route_shown, until
 
@@ -161,7 +161,7 @@ class InTheWindow(unittest.TestCase):
             self.assertIsNone(self.plans.get("Ada"))
 
     def test_a_route_that_cannot_be_planned(self):
-        with patch.object(self.plans, "prepare", side_effect=KeyError("zone")), patch("errlog.note"):
+        with patch.object(self.plans, "prepare", side_effect=KeyError("zone")), patch("forever_app.program.errlog.note"):
             self.show("Dora")
             self.assertEqual(self.stops(), [])
             self.app.routes.open_next("Dora")
@@ -176,7 +176,7 @@ class Tabs(unittest.TestCase):
         self.addCleanup(opened.__exit__, None, None, None)
         self.app, self.book, self.choice = self.ui.app, self.ui.notebook, self.ui.app.tab_choice
         self.enterContext(patch.object(self.app.saving, "persist_settings"))
-        self.enterContext(patch("widgets.show_menu"))
+        self.enterContext(patch("forever_app.window.widgets.show_menu"))
 
     def shown(self):
         self.app.root.update()
@@ -224,7 +224,7 @@ class Tabs(unittest.TestCase):
 class Newcomers(unittest.TestCase):
     def test_the_welcome_page_is_short(self):
         with realistic.window(self) as ui, patch.object(ui.app.saving, "persist_settings"), \
-                patch("setupcheck.fix", return_value=Fix("It isn't installed.", "Install addon")):
+                patch("forever_app.start.setupcheck.fix", return_value=Fix("It isn't installed.", "Install addon")):
             ui.app.settings.pop("setup_shown")
             ui.app.welcome()
             said = ui.details.drawer_text.get("1.0", "end")

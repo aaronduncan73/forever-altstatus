@@ -5,8 +5,8 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from forever_altstatus.saved import companion as companion_data
-import gearplan
-import raidquests
+from forever_app.dungeons import raidquests
+from forever_app.equipment import gearplan
 
 
 class RaidGates(unittest.TestCase):
@@ -44,7 +44,7 @@ class RaidGates(unittest.TestCase):
             p.write_text("invalid")
             self.assertEqual(raidquests.load(p)[6643]["needs"], "Molten Core")
 
-    @patch("gearplan.worth_fetching", return_value=True)
+    @patch("forever_app.equipment.gearplan.worth_fetching", return_value=True)
     def test_equipment_keeps_other_source_for_same_item(self, _):
         p = gearplan.Planner.__new__(gearplan.Planner)
         p._reward_ids, p.completed, p.dungeons = [100], {}, []

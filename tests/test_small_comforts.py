@@ -6,11 +6,11 @@ import unittest
 from forever_altstatus import wording
 from forever_altstatus.quests.headway import Headway, Need
 from forever_altstatus.saved import progress
-import legacyui
+from forever_app.legacy import legacyui
 from tests import realistic
 from tests.test_large_text import descendants
-import travel
-import widgets
+from forever_app.maps import travel
+from forever_app.window import widgets
 
 
 class Words(unittest.TestCase):

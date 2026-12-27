@@ -6,9 +6,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import citystreets as streets
+from forever_app.maps import citystreets as streets
 from tools import make_citystreets as make, streetfill
-import travel
+from forever_app.maps import travel
 
 
 ROOT = Path(__file__).resolve().parents[1]

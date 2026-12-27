@@ -8,7 +8,7 @@ import math
 import tkinter as tk
 from tkinter import ttk
 
-import theme
+from forever_app.window import theme
 from forever_altstatus.journeys import hazards
 from forever_altstatus.journeys.book import LONGEST, POINTS, new_id
 from forever_ui.route_edit import Placed

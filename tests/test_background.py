@@ -2,7 +2,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
-import background
+from forever_app.program import background
 
 
 class Inline:
@@ -10,7 +10,7 @@ class Inline:
         self.start = target
 
 
-@patch("background.Thread", Inline)
+@patch("forever_app.program.background.Thread", Inline)
 class Jobs(unittest.TestCase):
     def test_a_result(self):
         window, done, dropped = Mock(), Mock(), Mock()
@@ -21,7 +21,7 @@ class Jobs(unittest.TestCase):
         window.post.call_args.kwargs["on_drop"]()
         dropped.assert_called_once_with(5)
 
-    @patch("background.errlog.note")
+    @patch("forever_app.program.background.errlog.note")
     def test_a_failure_is_logged_and_told(self, note):
         window, failed = Mock(), Mock()
         background.start(window, lambda: 1 / 0, Mock(), failed)
@@ -30,7 +30,7 @@ class Jobs(unittest.TestCase):
         self.assertIsInstance(error, ZeroDivisionError)
         note.assert_called_once_with()
 
-    @patch("background.errlog.note")
+    @patch("forever_app.program.background.errlog.note")
     def test_a_failure_nobody_waits_for(self, note):
         window = Mock()
         background.start(window, lambda: 1 / 0, Mock())

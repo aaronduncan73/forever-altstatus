@@ -8,8 +8,7 @@ from importlib import import_module
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-import outdoor
-import travel
+from forever_app.maps import outdoor, travel
 from forever_altstatus.journeys import search
 from tests.drawn import draw_map
 
@@ -225,7 +224,7 @@ class TravelTest(unittest.TestCase):
         self.assertEqual(image.info["map_style"], "game")
         self.assertEqual(image.getpixel((75, 270))[:3], (255, 220, 82))
         maps.render_bounds.side_effect = ValueError("Unknown layout")
-        with patch("errlog.note") as note:
+        with patch("forever_app.program.errlog.note") as note:
             fallback = draw_map(self.dir.name, self.om, 9001, 300,
                                        style="game", game_maps=maps)
         self.assertEqual(fallback.info["map_style"], "clean")

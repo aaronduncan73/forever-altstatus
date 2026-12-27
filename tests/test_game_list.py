@@ -6,12 +6,12 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import companion
+from forever_app.start import companion
 from forever_altstatus import ingame, todo
 from forever_altstatus.saved import companion as saved
 from forever_altstatus.todo import BAGS, MAIL, NOTE, POINTS, RESTED, SPELLS, Task
-import gamelist
-import luasv
+from forever_app.saved import luasv
+from forever_app.start import gamelist
 from tests import realistic
 
 NOTED = dt.datetime(2026, 12, 20, 12)           # when a reminder was written
