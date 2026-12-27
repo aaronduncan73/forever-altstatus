@@ -3,7 +3,9 @@ from dataclasses import replace
 from functools import partial
 from typing import Any, NamedTuple
 
+from forever_altstatus.quests import chains
 from forever_altstatus.quests.routes import Finished
+from forever_app.equipment.gearplan import HORDE_RACES
 from forever_app.program import background, errlog
 from forever_ui.jobs import Slot
 from forever_app.saved.questheadway import Progress
@@ -128,11 +130,19 @@ class RoutePlans:
         plan_route = partial(
             worker_view(zx).plan_route, row["class"], row["race"], row["level"], app.reference.plan.completed.get(who, set()) | ticked,
             set(log).difference(ticked) | worked, app.zones_tab.zone_pace(), whereabouts.middle(where), self.rewards(who),
-            above=app.zones_tab.zone_above(), time=replace(evening.sitting.time(evening.minutes), into=row.get("xp") or 0),
+            above=app.zones_tab.zone_above(), time=replace(evening.sitting.time(evening.minutes), into=row.get("xp") or 0, follow=evening.steps(zx)),
             finished=Finished(finished | worked, finished.short - worked),
             journey=journeys, skills=app.prof_rows.get(who), reputations=app.reps.get(who), spells=row.get("known_spells"),
             factions=app.factions, first=routes.route_first.get(evening.owner), lockouts=app.loaded.get("lockouts", {}).get(who))
-        return lambda: Planned(where, journeys, plan_route())
+        read = self.reader(who, zx, frozenset(app.reference.plan.completed.get(who, set()) | ticked), journeys)
+        return lambda: Planned(where, journeys, chains.explain(plan_route(), read))
+
+    def reader(self, who, zx, done, journeys):
+        """What the answers about quest chains are made from."""
+        row, view = self.app.by_name[who], worker_view(zx)
+        return chains.Reader(view, partial(view.chain_line, cls=row["class"], race=row["race"]), done, self.rewards(who),
+                             max(self.app.zones_tab.zone_above(), 3), "H" if row["race"] in HORDE_RACES else "A",
+                             partial(view.travel_minutes, journey=journeys))
 
     def label(self, who, route):
         """Tell quests of one name apart, for as long as the route is shown."""
@@ -141,3 +151,4 @@ class RoutePlans:
             for quest in hub["quests"]:
                 quest["label"] = name(quest["id"], quest["name"])
             hub["unlocks"] = [(quest, name(quest, given)) for quest, given in hub["unlocks"]]
+            hub["chains"] = [replace(chain, name=name(chain.quest, chain.name)) for chain in hub.get("chains", ())]

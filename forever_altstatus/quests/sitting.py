@@ -27,6 +27,7 @@ class Sitting:
     at: tuple | None = None     # (zone ID, x, y) of the last stop done
     stops: int = 0              # done
     skipped: tuple = ()         # (name, quest IDs, until)
+    following: int = 0          # a quest of the chain they want to do first
 
     def ticked(self, hub, now):
         later = tuple(q["id"] for q in hub["quests"] if q.get("later"))
@@ -37,14 +38,15 @@ class Sitting:
 
     def skip(self, hub, name, today):
         until = (today + dt.timedelta(SKIP_DAYS)).isoformat()
-        return replace(self, skipped=(*self.skipped, (name, tuple(q["id"] for q in hub["quests"]), until)))
+        following = 0 if any(q.get("wanted") for q in hub["quests"]) else self.following
+        return replace(self, following=following, skipped=(*self.skipped, (name, tuple(q["id"] for q in hub["quests"]), until)))
 
     def again(self):
         """The whole time again, from where they are."""
         return replace(self, used=0, stops=0)
 
     def restart(self):
-        return Sitting(seen=self.seen, skipped=self.skipped)
+        return Sitting(seen=self.seen, skipped=self.skipped, following=self.following)
 
     def bring_back(self):
         return replace(self, skipped=())
@@ -57,7 +59,7 @@ class Sitting:
 
     def saved(self):
         return dict(seen=self.seen, when=self.when, used=self.used, done=list(self.done), worked=list(self.worked), stops=self.stops,
-                    at=list(self.at) if self.at else None,
+                    at=list(self.at) if self.at else None, following=self.following,
                     skipped=[[name, list(ids), until] for name, ids, until in self.skipped])
 
 
@@ -74,7 +76,8 @@ def read(saved, seen, now):
     today = dt.date.fromtimestamp(now).isoformat()
     skipped = tuple((str(s[0]), numbers(s[1]), str(s[2])) for s in saved.get("skipped") or ()
                     if isinstance(s, (list, tuple)) and len(s) == 3 and numbers(s[1]) and str(s[2]) > today)
-    fresh = Sitting(seen=seen, skipped=skipped)
+    following = saved.get("following")
+    fresh = Sitting(seen=seen, skipped=skipped, following=following if isinstance(following, int) else 0)
     times = numbers([saved.get("when"), saved.get("used"), saved.get("stops")])
     if times is None:
         return fresh

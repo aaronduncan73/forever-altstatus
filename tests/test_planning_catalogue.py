@@ -15,6 +15,7 @@ def catalogue():
     zx.zones = {1: "Westfall", 2: "Duskwood", 3: "Elwynn Forest", 4: "Redridge Mountains",
                 5: "Loch Modan", 6: "Wetlands", 7: "Dun Morogh"}
     zx.parent, zx.instances, zx.instance_names = {}, {9}, {9: "Cave"}
+    zx._followers = None
     zx.db = SimpleNamespace(other_faction=lambda *_: False, _safe=lambda _key: None, elites=lambda *_: [])
     zx.rules, zx.raid_quests = {}, {5: {"needs": "Molten Core"}}
     records = {i: dict(name=f"Quest {i}", zone=i, level=20, req=16, races=0, classes=0,

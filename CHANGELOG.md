@@ -1,5 +1,15 @@
 # What's new
 
+## Unreleased
+
+What next?:
+
+- **It says what to do with a quest chain.** A stop used to say only what a quest "leads on to". Now it says **Carry on**, with the
+  stop where the chain goes on, **Pick it up, do it later** or **Leave it for now**. Below that is why: where it leads and how
+  long that takes, what the steps that are left give, and from which level a step can join the route.
+- **Follow this chain** puts its steps first, for when you would rather finish it. **Back to the suggested route** undoes that.
+- The to-do list says which quest to pick up for later.
+
 ## 1.90.0
 
 What next?:

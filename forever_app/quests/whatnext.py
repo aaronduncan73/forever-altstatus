@@ -1,9 +1,10 @@
 """How long there is for What next?, and the stops done or skipped. It is kept when the program closes."""
+from dataclasses import replace
 import datetime as dt
 from functools import partial
 import time
 
-from forever_altstatus.quests import sitting
+from forever_altstatus.quests import chains, sitting
 from forever_altstatus.wording import plural, spell
 from forever_app.quests.routeui import title
 
@@ -54,6 +55,29 @@ class Evening:
         done, skipped = self.after(hub)
         return [("  Done", "link", ("call", partial(self.keep, done))),
                 ("  Skip", "link", ("call", partial(self.keep, skipped)))]
+
+    def follow(self, quest):
+        """Put the chain of this quest first. 0: go back to the suggested route."""
+        self.keep(replace(self.sitting, following=quest))
+
+    def steps(self, zx):
+        """The open steps of the chain they follow."""
+        if not self.sitting.following:
+            return frozenset()
+        row = self.app.by_name[self.who]
+        done = self.app.reference.plan.completed.get(self.who, set()) | set(self.sitting.done)
+        return chains.open_steps(zx.chain_line(self.sitting.following, row["class"], row["race"]), done,
+                                 self.app.quest_logs.get(self.who, ()))
+
+    def chain(self, parts, zx, stops):
+        """That the route follows a chain, and the way back."""
+        steps = self.steps(zx)
+        if not steps:
+            return
+        parts += [("\nFollowing the chain of ", "sub"), (zx.records[self.sitting.following]["name"], "", ("quest", self.sitting.following)),
+                  (" (your choice)  ·  ", "sub"), ("Back to the suggested route", "link", ("call", partial(self.follow, 0))), ("\n", "")]
+        if not any(q["id"] in steps for hub in stops for q in hub["quests"]):
+            parts.append(("None of its steps fits this route: they take too long for the time you have, or are too hard for now.\n", "dim"))
 
     def choose(self, minutes):
         self.app.settings[MINUTES] = minutes

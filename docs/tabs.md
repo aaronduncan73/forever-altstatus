@@ -193,6 +193,11 @@ be done already.
   shows the walks, flights and crossings behind its travel time, with a **Map** link
   to see the route. A few other good places to start are listed at the end, and
   the route is compared with the dungeons worth running now ([Dungeon or questing](dungeons.md#dungeon-or-questing)).
+- **Quest chains** in What next?: when a stop opens up the next step of a longer chain, it says what to do with it.
+  **Carry on** names the stop where the chain goes on. **Pick it up, do it later** means take the quest while you are
+  there, because the other stops give more for the time. **Leave it for now** means that somebody else starts it, or that it is
+  too hard. Below that is why: where it leads, what the rest of the chain gives and from which level a step can join the route.
+  **Follow this chain** puts its steps first until you choose **Back to the suggested route** or skip one of them.
 - **Upgrades** counts the quest rewards in each zone that beat their gear. They are looked for by themselves when
   item details may be downloaded or are already saved; **More > Check upgrades** looks again.
 - **More** also has the quest log, saved journeys, the levelling route, and how many levels above the character

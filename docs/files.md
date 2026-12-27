@@ -251,6 +251,7 @@ What every tab uses.
 | `quests/routeplans.py` | Works out each character's route once, for the page and for the to-do list. |
 | `quests/whatnext.py` | The time there is for What next?, and the stops ticked off or skipped. |
 | `quests/routeui.py` | The text those pages share. |
+| `quests/chainlines.py` | What next?'s answer for a quest chain, in words. |
 | `quests/fastguide.py` | The bundled levelling path, joined to a character. |
 | `quests/stopjourneys.py` | The way between the stops of a route. |
 | `quests/queststops.py` | Turns quests into stops. |
@@ -379,6 +380,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `professions/recipes.py` | Rules for choosing current ranks and learned recipes from decoded observations. |
 | `professions/trainers.py` | Which rank a profession trainer teaches, from their title. |
 | `professions/training.py` | Where to learn a profession's next rank or a weapon skill, and when. |
+| `quests/chains.py` | Whether to carry on with a quest chain that a stop opens up, or to move on. |
 | `quests/checklist.py` | One row for each thing a quest asks for: how much is done, and what is left. |
 | `quests/danger.py` | How hard a quest's fights are, from the levels and ranks of what it asks you to kill. |
 | `quests/destination.py` | Select the next quest visit from explicit chain states, places and journey times. |

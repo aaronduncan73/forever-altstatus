@@ -170,6 +170,8 @@ class ZonesTab(ZoneMaps, MapRules):
                  "above the character are marked harder and counted at half again the time. Those more "
                  "than 3 above (or the levels you chose under More, if more) are listed under the route instead. "
                  "Quests that need an elite are listed under Worth a group, until the character is 4 levels above it. "
+                 "When a stop opens up the next step of a longer chain, it says whether to carry on, pick it up for later or leave it. "
+                 "Follow this chain puts its steps first. "
                  "Click a quest for its details.")
         self.app.help.add(self.zone_frame, "Zones",
                  "Quest XP is what the quests a character hasn't done (from Questie, or the bundled VoidQuest data without it) are worth "

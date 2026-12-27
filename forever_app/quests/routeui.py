@@ -3,7 +3,9 @@ from functools import partial
 
 from forever_app.program import errlog
 from forever_altstatus.quests import danger
+from forever_altstatus.quests.chains import NOW
 from forever_altstatus.wording import listed, plural
+from forever_app.quests import chainlines
 from forever_app.quests.referencedata import NO_QUESTS
 from forever_app.saved import whereabouts
 
@@ -104,7 +106,8 @@ def handed_in(e, turn_ins):
     return ["hand in at stop %d" % stop if stop else "hand in" + (" to " + e["to"] if e["to"] else "") + " another time"]
 
 
-def quests(parts, h, progress, turn_ins=None):
+def quests(parts, h, progress, turn_ins=None, chosen=((), None)):
+    """`chosen`: the steps of the chain they follow, and what follows another one."""
     for e in h["quests"]:
         parts.append(("\t", ""))
         parts.append((e.get("label") or e["name"], "", ("quest", e["id"])))
@@ -127,12 +130,8 @@ def quests(parts, h, progress, turn_ins=None):
         if e.get("elites"):
             parts.append(("  elite", "dim"))
         parts.append(("\n", ""))
-    if h["unlocks"]:
-        parts.append(("\tLeads on to: ", "dim"))
-        for i, (qid, name) in enumerate(h["unlocks"][:6]):
-            parts.append((", " if i else "", "dim"))
-            parts.append((name, "", ("quest", qid)))
-        parts.append(("\n", ""))
+    chainlines.lines(parts, h, *chosen)
+    chainlines.leads_on(parts, h)
 
 
 def credit(hub):
@@ -140,8 +139,8 @@ def credit(hub):
     return "Quest stop" + (f" · {others} more quest{'' if others == 1 else 's'} around it" if others else "")
 
 
-def stops(parts, route, journey, progress, show_map, own=None):
-    """`own` gives more links for a stop."""
+def stops(parts, route, journey, progress, show_map, own=None, chosen=((), None)):
+    """`own` gives more links for a stop. `chosen`: see quests."""
     hubs = route["stops"]
     turn_ins = {e["id"]: n for n, h in enumerate(hubs, 1) for e in h["quests"] if e.get("carried")}
     level = hubs[0].get("level")
@@ -169,7 +168,11 @@ def stops(parts, route, journey, progress, show_map, own=None):
                        worth(h), round(h["minutes"] + (h["travel"] or 0))), "dim"))
         if directions:
             parts.append((" ".join(directions) + "\n", "directions"))
-        quests(parts, h, progress, turn_ins)
+        quests(parts, h, progress, turn_ins, chosen)
+        if hubs[n:] and any(chain.answer != NOW for chain in h.get("chains", ())):
+            after = hubs[n]
+            parts.append(("\tNow go on to stop %d: %s in about %d min.\n" % (
+                n + 1, worth(after), round(after["minutes"] + after["travel"])), "dim"))
 
 
 def coming_up(parts, blocked, label):

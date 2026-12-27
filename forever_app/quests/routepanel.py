@@ -382,6 +382,7 @@ class RoutePanel:
             format(xp, ","), experience.levels_worth(row["level"], row.get("xp") or 0, xp)),
             "dim"), *self.app.dungeons_tab.advice.headline(who)]
 
+        evening.chain(parts, zx, stops)
         owner = self.app.who.char_key(who)
         if route.get("chosen"):
             parts.append(("\nRoute starts at %s (your choice) · " % title(stops[0]), "sub"))
@@ -389,7 +390,7 @@ class RoutePanel:
         else:
             self.route_first.pop(owner, None)
         self.render_stops(parts, route, journeys_for_route, progress, partial(self.app.zones_tab.open_outdoor, who=who),
-                          evening.links)
+                          evening.links, (evening.steps(zx), evening.follow))
         worth_a_group(parts, route.get("group"), who)
         coming_up(parts, route.get("blocked"), partial(self.quest_label, zx, row))
         dungeon_note()

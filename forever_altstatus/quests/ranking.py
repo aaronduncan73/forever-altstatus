@@ -11,15 +11,15 @@ def cost(quest):
 
 
 def select_quests(quests, limit, conflict, room=float("inf")):
-    """Keep log quests even beyond the limit, then compatible pickups by XP/minute.
+    """Keep log quests and the chain they follow even beyond the limit, then compatible pickups by XP/minute.
     Past `room`, the time that is left, nothing is added to the first quest."""
-    ordered = sorted(quests, key=lambda q: (q["status"] != "log", -q["xp"] / cost(q)))
+    ordered = sorted(quests, key=lambda q: (not q.get("wanted"), q["status"] != "log", -q["xp"] / cost(q)))
     kept = []
     total = 0.0
     for quest in ordered:
         if kept and total + cost(quest) > room:
             continue
-        if quest["status"] != "log":
+        if quest["status"] != "log" and not quest.get("wanted"):
             if total + cost(quest) > limit:
                 continue
             if any(conflict(quest["id"], other["id"]) for other in kept):
@@ -30,9 +30,9 @@ def select_quests(quests, limit, conflict, room=float("inf")):
 
 
 def worthwhile(quests, pace):
-    """What is worth doing at a stop when the best stop gives `pace` XP a minute: never leave out a hand-in or an upgrade,
-    and nothing at all when every quest falls short, for then the stop as a whole is the poor one."""
-    kept = [q for q in quests if q["ready"] or q["upgrade"] or q["xp"] / cost(q) >= pace * WORTH]
+    """What is worth doing at a stop when the best stop gives `pace` XP a minute: never leave out a hand-in, an upgrade
+    or the chain they follow, and nothing at all when every quest falls short, for then the stop as a whole is the poor one."""
+    kept = [q for q in quests if q["ready"] or q["upgrade"] or q.get("wanted") or q["xp"] / cost(q) >= pace * WORTH]
     return kept or quests
 
 
@@ -41,7 +41,7 @@ def score_stop(hub, travel, extra, zone_name):
     the choice, with the way there ("onward"), but its XP is earned "later", not at this stop."""
     quests = hub["quests"]
     xp = sum(q["xp"] for q in quests)
-    if not xp:
+    if not xp and not any(q.get("wanted") for q in quests):
         return False
     overhead = 1 if all(q["ready"] for q in quests) else OVERHEAD
     minutes = sum(q["minutes"] for q in quests) + overhead

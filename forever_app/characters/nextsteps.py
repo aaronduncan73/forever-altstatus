@@ -4,6 +4,7 @@ from functools import partial
 from forever_altstatus import todo
 from forever_altstatus.quests.experience import MAX_LEVEL
 from forever_altstatus.wording import plural
+from forever_app.quests.chainlines import to_pick_up
 from forever_app.quests.routeui import title, travel, worth
 from forever_app.quests.whatnext import Evening
 
@@ -30,7 +31,7 @@ def line(who, place, hub, open_page):
         what += ": " + worth(hub)
     names = [q.get("label") or q["name"] for q in quests]
     more = " and %d more" % (len(names) - NAMES) if names[NAMES:] else ""
-    where = "  ·  ".join((title(hub), way(hub), ", ".join(names[:NAMES]) + more))
+    where = "  ·  ".join((title(hub), way(hub), ", ".join(names[:NAMES]) + more, *filter(None, [to_pick_up(hub)])))
     return todo.Task(todo.NEXT, who, what, where, ("call", open_page), place, title(hub), "gain" if ready else "")
 
 

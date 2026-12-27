@@ -84,6 +84,7 @@ class Time:
     stops: int = 5
     skipped: frozenset = frozenset()
     into: int = 0               # XP they already have towards the next level
+    follow: frozenset = frozenset()     # the open steps of a chain they want to do first
 
     def fits(self, hub, elapsed):
         """A stop may run a tenth over: every one of these times is a guess."""
@@ -192,7 +193,7 @@ class QuestRoute:
             "id": qid, "name": q["name"], "level": q["level"], "xp": self.source.xp_at(qid, level),
             "work": (minutes or 5.0) * (1.5 if hard else 1.0), "how": how, "carried": qid in self.carried,
             "places": None if ready else {kind: self.outside(places[kind]) for kind in ("do", "end")},
-            "status": "log" if logged else "take", "ready": ready,
+            "status": "log" if logged else "take", "ready": ready, "wanted": qid in self.options.time.follow,
             "upgrade": self.options.rewards.get(qid) or 0, "hard": hard, "mobs": mobs, "elites": elites,
             "zone_id": zone, "where": (spot[1], spot[2]) if spot else None,
             "from": (places["start"] or (0, 0, 0, ""))[3],
@@ -290,7 +291,10 @@ class QuestRoute:
         owed, waits = handins.owing(found, turns)
 
         def order(hub):
-            if time.fits(hub, elapsed + (0 if handins.carried(hub) else owed)):
+            followed = any(q["wanted"] for q in hub["quests"])
+            if time.fits(hub, elapsed + (0 if followed or handins.carried(hub) else owed)):
+                if followed:
+                    return 0, -1, hub["travel"]
                 return (0, 1, 0) if waits(hub) else (0, *priority(hub, self.source.NEAR_HAND_IN))
             return 1, hub["minutes"] + hub["travel"], 0
         return sorted(found, key=order)
