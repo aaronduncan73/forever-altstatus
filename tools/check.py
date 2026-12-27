@@ -20,7 +20,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 PYTHON = sys.executable
-DATA = ("make_citystreets", "make_itemquests", "make_journeys", "make_questnotes", "make_routes", "make_zoneborders")
+DATA = ("make_citystreets", "make_flights", "make_itemquests", "make_journeys", "make_questnotes", "make_routes", "make_zoneborders")
 PARTS = 3
 
 

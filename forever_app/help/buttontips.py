@@ -201,6 +201,10 @@ PLACES = {
     ("Saved journeys", "Import"): "Bring in journeys and hazards from another player's file.",
     ("Settings", "Clear all"): "Delete every saved game map picture. They are made again when next needed.",
     ("Flight times", "Save"): "Use the times you chose in directions.",
+    ("Flight times", "Share"): "Save your own flight times as a file for other players.",
+    ("Flight times", "Import"): "Bring in the flight times in a file that another player sent you.",
+    ("Flight times", "Remove"): "Take the selected flights of other players out.",
+    ("Import flight times", "Import"): "Keep the ticked flight times.",
     ("Save as a web page", "Save"): "Choose where the file goes. It opens once it is written.",
 }
 

@@ -20,7 +20,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 
-from forever_app.maps import citystreets, flighttimes, outdoor, shortestpath
+from forever_app.maps import bundledflights, citystreets, flighttimes, outdoor, shortestpath
 from forever_app.program import folders
 from forever_altstatus.maps import canvas, geometry, landmarks
 from forever_altstatus.journeys import hazards, network, search, tracks as walked
@@ -261,6 +261,7 @@ class OpenMap:
         if not any((a, b) in self.times for a, b, _, _ in self.paths):
             self.travel, self.times = {}, {}
         self.measured = flighttimes.load()
+        self.shipped = bundledflights.load()
         self.schedule = _timetable(self)
         self.transports = _stops(self, self.transports)
         self.docks = {}
@@ -271,6 +272,11 @@ class OpenMap:
     def flight(self, start, end, side):
         """(seconds in the air, whether that is an estimate) for one direct flight, or None."""
         seconds = self.measured.get((side, start, end))
+        return (seconds, False) if seconds else self.standard(start, end, side)
+
+    def standard(self, start, end, side):
+        """The same as it comes with the program, without the times this player chose to use."""
+        seconds = self.shipped.get((side, start, end))
         return (seconds, False) if seconds else self.times.get((start, end))
 
     def node_spot(self, nid):

@@ -1,4 +1,4 @@
-"""Flight times measured by you or the InFlight addon, kept in a private file on this computer.
+"""Flight times measured by you, other players or the InFlight addon, kept in a private file on this computer.
 
 `check` compares them with the times in use and changes nothing. `save`
 stores what can be trusted. The planner reads only that file, so InFlight stays optional.
@@ -10,6 +10,7 @@ from functools import lru_cache
 import hashlib
 from pathlib import Path
 import re
+from typing import Any
 
 from forever_app.program import folders, safefile
 from forever_app.saved import luasv
@@ -20,7 +21,7 @@ LIMIT = 8 * 1024 * 1024
 SIDES = {"Alliance": 1, "Horde": 2}
 PACE = 25, 35       # yards a second. Known Forever flights keep to 28-30
 CLOSE = .05         # times this near each other agree
-CLASSIC, FOREVER, MINE = "Classic Era", "Forever", "your flight"
+CLASSIC, FOREVER, MINE, OTHERS = "Classic Era", "Forever", "your flight", "other players"
 USE, REVIEW, SAME = "use", "review", "same"
 
 
@@ -40,7 +41,7 @@ class Row:
     estimated: bool     # whether that is only a guess
     pace: float         # yards a second InFlight's time works out to
     advice: str
-    flown: str = ""     # your own timed flights in words, when they are the source
+    flown: str = ""     # the timed flights in words, when they are the source
 
     @property
     def key(self):
@@ -50,7 +51,7 @@ class Row:
     def reason(self):
         if self.flown:
             odd = not PACE[0] <= self.pace <= PACE[1]
-            return "Yours: " + self.flown + (" (unusual speed)" if odd else "")
+            return ("" if self.source == OTHERS else "Yours: ") + self.flown + (" (unusual speed)" if odd else "")
         if self.advice == REVIEW:
             return ("An unusual speed for this distance" if not PACE[0] <= self.pace <= PACE[1] else
                     "Differs from a measured time")
@@ -142,18 +143,21 @@ def advise_flown(times, current, estimated, pace):
     return REVIEW if advice == USE and not estimated and len(times.samples) < 2 else advice
 
 
-def check(om, addon, saved=None, flown=None):
+def check(om, addon, saved=None, flown=None, others=None):
     """Compare with the times in use. `om` is a travel.OpenMap. Nothing is written.
 
-    `flown` is flightlog.summarise's routes. Your own flights come before InFlight's times.
+    `flown` is flightlog.summarise's routes and `others` is flightshare.together's. Your own flights
+    come first, then those of other players, then the times that come with InFlight.
     """
     flown = {(t.side, t.start, t.end): t for t in (flown or {}).values() if not t.via}
     try:
         found, report = collect(Path(addon), saved)
     except Unsupported as err:
-        if not flown:
+        if not flown and not others:
             raise
         found, report = {}, Report(missing=str(err))
+    others = {k: v for k, v in (others or {}).items() if k not in flown and found.get(k, (0, ""))[1] != MINE}
+    found.update((key, (seconds, OTHERS)) for key, (seconds, _) in others.items())
     found.update((key, (t.seconds, MINE)) for key, t in flown.items())
     direct = {(a, b): length for a, b, length, _ in om.paths}
     for (side, start, end), (seconds, source) in sorted(found.items()):
@@ -163,11 +167,12 @@ def check(om, addon, saved=None, flown=None):
             report.longer += 1
         elif om.nodes[start][4] & om.nodes[end][4] & side:
             length = direct[start, end]
-            current, estimated = om.times.get((start, end), (length/30, True))
+            current, estimated = om.standard(start, end, side) or (length/30, True)
             mine, pace = flown.get((side, start, end)), length/seconds
             row = Row(side, start, end, seconds, source, current, estimated, pace,
                       advise_flown(mine, current, estimated, pace) if mine else
-                      advise(seconds, source, current, estimated, pace), mine.words if mine else "")
+                      advise(seconds, source, current, estimated, pace),
+                      mine.words if mine else others[side, start, end][1] if source == OTHERS else "")
             if row.advice == SAME:
                 report.agree += 1
             else:
@@ -182,6 +187,9 @@ def valid(path):
     if set(data) != {"version", "source", "times", "choices"} or data["version"] != 1:
         raise ValueError("Unknown flight times file")
     if not isinstance(data["source"], dict) or not isinstance(data["choices"], dict) or not isinstance(data["times"], dict):
+        raise ValueError("Invalid flight times file")
+    theirs = data["source"].get("others", [])
+    if not isinstance(theirs, list) or not all(isinstance(key, str) and key in data["times"] for key in theirs):
         raise ValueError("Invalid flight times file")
     for key, value in data["times"].items():
         if not re.fullmatch(r"[12]:\d{1,6}:\d{1,6}", key) or type(value) not in (int, float) or not 5 <= value < 3600:
@@ -199,7 +207,7 @@ def stamp(path=None):
         return None
 
 
-def stored(path=None):
+def stored(path=None) -> dict[str, Any]:
     try:
         return safefile.read_json(path or PATH, valid)
     except (OSError, ValueError, RecursionError):
@@ -219,12 +227,16 @@ def load():
 
 def document(report, choices, before=None):
     """What to store. `choices` are the player's own yes or no, and outlast every update.
-    Without InFlight, the times it gave `before` stay as they are."""
-    listed = {r.key for r in report.rows}
+    Without InFlight, the times it gave `before` stay as they are. Another player's time goes when their flights go."""
+    listed = {r.key for r in report.rows} | set((before or {}).get("source", {}).get("others", ()))
     used = {k: v for k, v in (before or {}).get("times", {}).items() if report.missing and k not in listed}
     used |= {r.key: r.seconds for r in report.rows if choices.get(r.key, r.advice == USE)}
-    source = (before or {}).get("source", {}) if report.missing else dict(
+    source: dict[str, Any] = dict((before or {}).get("source", {})) if report.missing else dict(
         addon="InFlight", version=report.version, sha256=report.digest)
+    source.pop("others", None)
+    theirs = [r.key for r in report.rows if r.source == OTHERS and r.key in used]
+    if theirs:
+        source["others"] = theirs
     return dict(version=1, source=source,
                 times=used, choices=dict(sorted(choices.items())))
 
@@ -238,6 +250,17 @@ def save(report, choices, path=None):
         return False
     safefile.replace_json(path, data, valid)
     return True
+
+
+def withdraw(left, path=None):
+    """Stop using other players' times for the routes that aren't in `left` any more."""
+    path = path or PATH
+    data = stored(path)
+    gone = {k for k in data["source"].get("others", ()) if tuple(map(int, k.split(":"))) not in left}
+    if gone:
+        source = {**data["source"], "others": [k for k in data["source"]["others"] if k not in gone]}
+        safefile.replace_json(path, {**data, "source": source,
+                                     "times": {k: v for k, v in data["times"].items() if k not in gone}}, valid)
 
 
 def undo(path=None):

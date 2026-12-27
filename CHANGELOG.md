@@ -22,6 +22,12 @@ Equipment:
 - Upgrades that wait at the end of a long quest chain, with five or more quests to do first, come last in the list. Click
   **Gain** to go by that alone.
 
+Flight times:
+
+- **Swap flight times with other players.** The new page **Other players** in Data > Flight times saves the flights you tick as a
+  file for guildmates, and adds the ones in theirs. The file names no character. Their times are offered where you haven't
+  flown yourself, your own always come first, and the same file twice counts once.
+
 Market:
 
 - **How to sell it**, when you click a craft in Crafting profit, says what to do with it in four short lines: the price to list at,

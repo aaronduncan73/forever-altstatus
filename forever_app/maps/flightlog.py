@@ -150,6 +150,7 @@ class Times:
     samples: tuple
     last: int
     changed: bool = False       # an update changed the time, so older flights no longer count
+    build: str = ""             # the newest game version among them
 
     @property
     def seconds(self):
@@ -185,7 +186,7 @@ def problem(f, om):
     return ""
 
 
-def _times(route, flights):
+def total(route, flights):
     """Keep every flight, unless the newest game version made this route clearly longer or shorter."""
     versions = defaultdict(list)
     for f in sorted(flights, key=lambda f: f.at):
@@ -195,7 +196,8 @@ def _times(route, flights):
     now = median(f.base for f in newest)
     changed = bool(older) and abs(median(older) - now) > max(3, now * ODD)
     used = newest if changed else flights
-    return Times(*route, tuple(round(f.base, 1) for f in used), max(f.at for f in used), changed)
+    return Times(*route, tuple(round(f.base, 1) for f in used), last=max(f.at for f in used),
+                 changed=changed, build=newest[0].build)
 
 
 def summarise(om, flights):
@@ -207,7 +209,7 @@ def summarise(om, flights):
             left_out[why] += 1
         else:
             routes[f.side, f.start, f.end, f.via].append(f)
-    return {route: _times(route, found) for route, found in routes.items()}, dict(left_out)
+    return {route: total(route, found) for route, found in routes.items()}, dict(left_out)
 
 
 @dataclass(frozen=True)

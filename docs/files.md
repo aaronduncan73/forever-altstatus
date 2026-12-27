@@ -303,6 +303,9 @@ What every tab uses.
 | `maps/flightlog.py` | Flights timed by the companion, kept and summed up. |
 | `maps/flighttimes.py` | The measured flight times the planner uses. |
 | `maps/flightsui.py` | Data > Flight times. |
+| `maps/flightshare.py` | Flight times as a file for another player, and what others sent. |
+| `maps/flightshareui.py` | The page and windows for that. |
+| `maps/bundledflights.py` | Reviewed flight times that come with the program. |
 | `maps/travel.py` | Directions to a place, and the landmarks on the way. |
 | `maps/whoserves.py` | Everyone who trains, sells or keeps an inn, in one list for every page. |
 | `maps/services.py` | The nearest vendor, trainer, inn and so on. |
@@ -453,6 +456,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `make_disenchant.py` | Builds the disenchanting estimates. |
 | `make_elites.py` | Builds the list of quests that need an elite. |
 | `make_fastlevel.py` | Builds the levelling path. |
+| `make_flights.py` | Review shared flight times, and build the ones that come with the program. |
 | `make_icns.py` | Draws the Mac icon. |
 | `make_itemquests.py` | Builds the item and quest links. |
 | `make_journeys.py` | Review shared walks, and build the ones that come with the program. |

@@ -43,7 +43,8 @@ Nothing is downloaded by these tools. Fetch the source yourself at the revision 
 The XP of the quests in Forever's new dungeons isn't in any of these files. `forever_altstatus/quests/dungeonxp.py` has the figures
 that warcraft.wiki.gg gives, and estimates the others from quests of about the same level.
 
-The walked journeys that come with the program are reviewed and built by `make_journeys.py`.
+The walked journeys that come with the program are reviewed and built by `make_journeys.py`, and the flight times that
+players sent by `make_flights.py`. None is approved yet, so there is no `data/flighttimes` folder.
 `make_world_bands.py` prints the world map's level bands from a game folder.
 
 ## Updating a folder

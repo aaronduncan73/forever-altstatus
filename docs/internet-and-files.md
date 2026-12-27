@@ -71,6 +71,7 @@ To back it up, close the program and copy the folder. **Data > Bring settings fr
 | `dungeon-notes.json`, `quest-notes-personal.json`, `map-journeys.json`, `dungeon-maps\` | Dungeon notes and routes, quest notes, journeys and hazards, and your own map pictures. |
 | `gear-roles.json`, `stat-weights.json`, `profession-plan.json` | Roles, stat weights and levelling plans. |
 | `progress.json`, `flight-times.json`, `flight-log.json` | What it recorded from your own play. |
+| `shared-flights.json` | Flight times that other players sent you. |
 | `portraits\`, `icons\`, `wowhead-cache.json`, `wowhead-spells-cache.json`, `foreverbuilds-db.json.gz` | Downloads. It fetches them again when they are gone. |
 | `sv-path.txt`, `altstatus-error.log` | The game folder for the scripts, and what went wrong. |
 

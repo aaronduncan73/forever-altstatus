@@ -65,6 +65,10 @@ import shows each item on a map and changes nothing until you press **Import**. 
 let others share on are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
 credited to the name you type.
 
+**Data > Flight times > Other players** does the same for flight times, as a `.flights.json` file. It holds the flights you
+tick, and no character. Times from others fill the gaps under **Times to use**: yours come first, and theirs are used once
+you press **Save**. The same file twice counts once, and **Remove** takes someone's times out again.
+
 With **Game maps first**, the next choices are Dungeon Journal, Atlas and your
 picture, in that order. While the local files are checked, the next available map
 opens. Game appears once every floor is ready. A short message explains a fallback.

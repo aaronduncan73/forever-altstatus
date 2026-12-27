@@ -16,7 +16,7 @@ import sys
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from forever_app.maps import flighttimes, travel
+from forever_app.maps import flightshare, flighttimes, travel
 
 TAGS = "https://api.github.com/repos/LudiusMaximus/InFlight/tags?per_page=1"
 
@@ -52,7 +52,8 @@ def main(argv=None):
     if not args.addons:
         return None if args.undo or args.validate else parser.error("Give the AddOns folder.")
     om = travel.OpenMap(args.addons)
-    report = flighttimes.check(om, args.addons / "InFlight", args.saved)
+    report = flighttimes.check(om, args.addons / "InFlight", args.saved,
+                               others=flightshare.together(flightshare.load()[1]))
     choices = flighttimes.stored()["choices"]
     show(report, choices, om)
     if args.latest:

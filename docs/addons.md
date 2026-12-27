@@ -48,7 +48,10 @@ that you end up with `...\Interface\AddOns\ForeverAltStatus\ForeverAltStatus.toc
 
 In the game there's little to do. Log each character in once. When you pass by, open the bank, the mailbox and each
 profession's window once, and a flight master's map once on each continent. Visit vendors and trainers as you normally
-would. It also times each whole flight you take: **Data > Flight times** shows them, and which routes still need one. It
+would. It also times each whole flight you take: **Data > Flight times** shows them, and which routes still need one.
+**Other players** on that page saves your times as a file for guildmates, and adds theirs.
+
+The companion addon
 replaces the older VendorPrices addon, whose saved prices are still read, so VendorPrices can be removed.
 
 ## What to type in the game

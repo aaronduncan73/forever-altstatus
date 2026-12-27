@@ -1,11 +1,11 @@
-"""Data > Flight times: what to time next, and which measured times the planner uses."""
+"""Data > Flight times: what to time next, which measured times the planner uses, and other players' times."""
 from datetime import date
 from functools import partial
 from pathlib import Path
 from tkinter import ttk
 
 from forever_app.equipment import gearplan
-from forever_app.maps import flightlog, flighttimes, travel
+from forever_app.maps import flightlog, flightshare, flightshareui, flighttimes, travel
 from forever_app.program import errlog
 from forever_app.window import theme
 
@@ -33,6 +33,7 @@ class FlightTimes:
         self.read()
         self.next = NextFlights(self.page("What to time next"), self)
         self.build(self.page("Times to use"))
+        self.others = flightshareui.OtherPlayers(self.page("Other players"), self)
         self.compare()
 
     def page(self, text):
@@ -74,13 +75,17 @@ class FlightTimes:
         self.choices = dict(flighttimes.stored()["choices"])
         try:
             saved = self.app.sv_dir.anchor if self.app.combined else self.app.sv_dir
-            self.report = flighttimes.check(self.om, self.addons / "InFlight", Path(saved) / "InFlight.lua", self.flown)
+            self.report = flighttimes.check(self.om, self.addons / "InFlight", Path(saved) / "InFlight.lua", self.flown,
+                                            flightshare.together(self.others.records))
         except (flighttimes.Unsupported, OSError) as err:
             errlog.note()
-            self.note.configure(text=f"No flights of your own yet, and {err}. The times already stored stay in use.")
+            self.report = None
+            self.note.configure(text=f"No flights of your own or from other players yet, and {err}. "
+                                     "The times already stored stay in use.")
         else:
             r = self.report
-            source = "Your flights agree" if r.missing else f"Your flights and InFlight {r.version} agree"
+            sources = ["Your flights"] + ["other players"] * bool(self.others.records) + [f"InFlight {r.version}"] * (not r.missing)
+            source = " and ".join(filter(None, (", ".join(sources[:-1]), sources[-1]))) + " agree"
             self.note.configure(text=(
                 f"{source} with {r.agree} measured flights. These {len(r.rows)} differ. Times that "
                 "replace an estimate at a normal speed are used once you press Save. Check the others on a real "

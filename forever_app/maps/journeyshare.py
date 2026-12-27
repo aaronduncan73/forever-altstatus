@@ -33,17 +33,21 @@ def _no_constant(name):
     raise ValueError("Invalid number " + name)
 
 
-def read(path):
-    """A file from another player as a Book. ValueError when anything in it is unexpected."""
+def document(path, what="a shared journeys file"):
+    """The JSON of a file from another player. Its reader still has to check everything in it."""
     with open(path, "rb") as stream:
         data = stream.read(LIMIT + 1)
     if len(data) > LIMIT:
         raise ValueError("The file is too large.")
     try:
-        doc = json.loads(data.decode("utf-8-sig"), object_pairs_hook=_once, parse_constant=_no_constant)
+        return json.loads(data.decode("utf-8-sig"), object_pairs_hook=_once, parse_constant=_no_constant)
     except (UnicodeError, RecursionError, json.JSONDecodeError) as err:
-        raise ValueError("This isn't a shared journeys file.") from err
-    return exchange.unpack(doc, travel.zone_at)
+        raise ValueError(f"This isn't {what}.") from err
+
+
+def read(path):
+    """A file from another player as a Book. ValueError when anything in it is unexpected."""
+    return exchange.unpack(document(path), travel.zone_at)
 
 
 def write(path, doc):
@@ -60,6 +64,15 @@ def write(path, doc):
     except OSError:
         path.unlink(missing_ok=True)
         raise
+
+
+def scrubber(app):
+    """What masks the names of this computer's characters and accounts, or None when they can't be read."""
+    try:
+        return questnotes.scrubber(app.local_names())
+    except (OSError, ValueError, TypeError, AttributeError):
+        errlog.note()
+        return None
 
 
 def position(spot):
@@ -98,11 +111,7 @@ class Sharing:
         return self.app.settings.get("share_credit", "")
 
     def names(self):
-        try:
-            return questnotes.scrubber(self.app.local_names())
-        except (OSError, ValueError, TypeError, AttributeError):
-            errlog.note()
-            return None
+        return scrubber(self.app)
 
     def pack(self, chosen, credit, reuse, scrub):
         self.app.settings["share_credit"] = credit
