@@ -6,7 +6,7 @@ import webbrowser
 
 from forever_app.saved import altdata
 from forever_altstatus.professions.recipes import colour_at
-from forever_altstatus.market import prices as market_prices
+from forever_altstatus.market import prices as market_prices, selling
 from forever_app.professions import skillup
 from forever_app.window import theme
 from forever_altstatus.market import profit as economics
@@ -288,8 +288,13 @@ class MarketChart:
         parts += [(line + "\n", "") for line in lines[1:]]
 
         record = self.table.get(item_id) or {}
+        found = selling.offer(record, craft["cost"], craft["made"]) if craft else None
+        if found:
+            column = self.app.layout.px
+            text.tag_configure("sell", foreground=theme.DIM, tabs=(column(88), column(164)), lmargin2=column(88))
+            parts += self.how_to_sell(found, craft)
         parts.append(("\nAt the auction house\n", "sub"))
-        self._price_history(record, parts)
+        self._price_history(record, parts, found)
 
         pays, charges = self.sell_prices().get(item_id), self.app.vendor_prices.get(item_id)
         if pays or charges:
@@ -303,17 +308,8 @@ class MarketChart:
 
         if craft:
             parts.append(("\nCrafting\n", "sub"))
-            profit = craft.get("profit")
-            parts.append(("Sells for %s, reagents %s" % (
-                altdata.price_text(craft["sells"]),
-                "?" if craft["cost"] is None else altdata.price_text(craft["cost"])), ""))
-            if profit is not None:
-                parts.append((", profit %s%s\n" % ("-" if profit < 0 else "",
-                                                    altdata.price_text(abs(profit))),
-                              "bad" if profit < 0 else "gain"))
-            else:
-                parts.append(("\n", ""))
-            parts.append(("\n", ""))
+            if not found:
+                self._craft_worth(craft, parts)
             makers = {who for who, _colour in craft["makers"]}
             for line in self.profession_lines(craft):
                 who = line.split("  ")[0]
@@ -441,7 +437,39 @@ class MarketChart:
             "seen on only one scan day this week" if kind == "once" else
             "it went from %s to %s this week" % (altdata.price_text(low), altdata.price_text(high)))
 
-    def _price_history(self, record, parts):
+    def how_to_sell(self, found, craft):
+        """Four short lines: the price, how low it may go, how many to start with, and what each takes."""
+        money = altdata.price_text
+        cheapest = "cheapest was %s%s" % (money(found.cheapest), found.seen.strftime(", %d %b") if found.seen else "")
+        parts = [("\nHow to sell it", "sub")]
+        if found.profit is not None:
+            parts.append(("  ·  %s profit each" % money(found.profit), "gain") if found.pays else ("  ·  at a loss right now", "bad"))
+        parts.append(("\n", ""))
+
+        def line(label, value, why):
+            parts.extend([(label + "\t", "sell"), (value + "\t", ""), (why + "\n", "dim")])
+        line("List at", money(found.price) if found.pays else "not yet", cheapest)
+        if found.lowest is None:
+            line("Lowest price", "?", "a reagent has no price")
+        else:
+            line("Lowest price", money(found.lowest), "covers reagents and the %s cut" % economics.CUT_LABEL)
+        if found.pays:
+            line("Start with", str(found.first), ", ".join(
+                (["%s listed" % format(found.listed, ",")] if found.listed is not None else [])
+                + (["about %s a day sell or expire" % format(round(found.gone), ",")] if found.gone >= 1 else [])))
+        if craft["reagents"]:
+            parts.append(("Each takes\t" if craft["made"] == 1 else "%d take\t" % craft["made"], "sell"))
+            for n, (reagent, count, _each, _source) in enumerate(craft["reagents"]):
+                parts += [("%s%d " % (", " if n else "", count), ""), (self.market_name(reagent), "", ("item", reagent))]
+            parts.append(("  (%s)\n" % money(craft["cost"]) if craft["cost"] is not None else "\n", "dim"))
+        if craft["reagents"] and found.pays:
+            crafts = found.first // craft["made"]
+            parts += [self.app.shopping.link([(reagent, count * crafts) for reagent, count, *_ in craft["reagents"]],
+                                             "Put the materials for %d on the shopping list" % found.first), ("\n", "")]
+        return parts
+
+    def _price_history(self, record, parts, told=None):
+        """`told`: How to sell it has said already what was listed last, and for how much."""
         if record.get("m") is not None:
             days = record.get("days") or []
             basis = market_prices.price_basis(record)
@@ -460,10 +488,10 @@ class MarketChart:
             why = self.doubt_text(record)
             if why:
                 parts.append((why + "\n", "bad"))
-            if basis["seen"]:
+            if basis["seen"] and not told:
                 parts.append(("Cheapest listing when last seen (%s): %s\n" % (
                     basis["seen"].strftime("%d %b"), altdata.price_text(basis["ask"])), ""))
-            if days and days[-1][3] is not None:
+            if days and days[-1][3] is not None and not told:
                 parts.append(("%s listed when last seen (%s)\n" % (
                     format(days[-1][3], ","), days[-1][0].strftime("%d %b")), "dim"))
             change = market_prices.price_change(days)
@@ -481,6 +509,15 @@ class MarketChart:
                               "gain" if word == "yes" else "dim"))
         else:
             parts.append(("No auction price in Auctionator's data\n", "dim"))
+
+    @staticmethod
+    def _craft_worth(craft, parts):
+        profit = craft.get("profit")
+        parts.append(("Sells for %s, reagents %s" % (
+            altdata.price_text(craft["sells"]),
+            "?" if craft["cost"] is None else altdata.price_text(craft["cost"])), ""))
+        parts.append(("\n\n", "") if profit is None else (", profit %s%s\n\n" % (
+            "-" if profit < 0 else "", altdata.price_text(abs(profit))), "bad" if profit < 0 else "gain"))
 
     def _vendor_details(self, charges, item_id, parts, record, pays):
         if charges:

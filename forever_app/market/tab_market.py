@@ -105,7 +105,11 @@ class MarketTab(MarketChart):
                  "Profit goes by what sellers ask, and nobody may be buying (see Above vendor price). Grey rows "
                  "come last: no way to learn them is known. Hover over Item, "
                  "Profession or How to learn for the item, the recipe with your characters' "
-                 "skill in that profession, or the recipe (View > Settings turns these off).")
+                 "skill in that profession, or the recipe (View > Settings turns these off). Click a row for How to sell it: "
+                 "the price to list at (just under the cheapest listing), the lowest that covers the reagents and the cut, "
+                 "how many to start with, and what each takes. Its profit goes by the last listing, the list's by the "
+                 "usual price. How many to start with is how many listings go in a day, five at most: they may have "
+                 "sold or expired.")
         self.app.help.add(self.market_frame, "Selling",
                  "What your shown characters hold in bags, bank and mail that has an auction "
                  "price, most valuable first, at the usual price. Listed is how many were up "

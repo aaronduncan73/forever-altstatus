@@ -10,6 +10,12 @@ What next?:
 - **Follow this chain** puts its steps first, for when you would rather finish it. **Back to the suggested route** undoes that.
 - The to-do list says which quest to pick up for later.
 
+Market:
+
+- **How to sell it**, when you click a craft in Crafting profit, says what to do with it in four short lines: the price to list at,
+  the lowest price that still covers the reagents and the auction house's cut, how many to start with, and what each takes. A link
+  puts those materials on the shopping list.
+
 ## 1.90.0
 
 What next?:

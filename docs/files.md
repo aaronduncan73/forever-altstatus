@@ -366,6 +366,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `maps/request.py` | The inputs of one map picture. |
 | `market/auctionator.py` | Auctionator's Lua strings and CBOR blocks. |
 | `market/salvage.py` | What disenchanting an item brings on average. |
+| `market/selling.py` | How to sell a craft: the price to list at, the lowest that still pays, and how many to start with. |
 | `market/shopping.py` | What is on the shopping list, and Auctionator's text for it. |
 | `market/watch.py` | Prices you asked to be told about. |
 | `market/prices.py` | Keep the current ask, scan-window basis and CLI history distinct. |

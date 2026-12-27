@@ -349,6 +349,10 @@ it there. What a vendor pays is known once the item's tooltip has been downloade
 over the vendor's price, with the profit each and which vendor sells them where. Set the smallest markup and
 profit worth the trip in **View > Settings**.
 
+Click a craft for **How to sell it**: the price to list at, just under the cheapest listing, the lowest price that covers the
+reagents and the auction house's cut, how many to start with, and what each takes, with a link that puts it on the shopping list.
+How many is a careful guess, from how many listings go in a day. The scans can't tell a sale from a listing that ran out.
+
 **Sell or disenchant** lists green and blue gear in bags, banks and mail that nobody would wear, when one of your characters knows
 Enchanting. It compares what a piece sells for with what its materials are worth on average, from Classic's odds. Rows where
 disenchanting brings more are green.
