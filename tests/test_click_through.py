@@ -122,7 +122,8 @@ class Hand:
 
     def close_extras(self):
         for child in self.root.winfo_children():
-            if isinstance(child, tk.Toplevel) and child.winfo_ismapped() and not child.overrideredirect():
+            # One that belonged to the window before it, or a tooltip, may have gone with that.
+            if isinstance(child, tk.Toplevel) and child.winfo_exists() and child.winfo_ismapped() and not child.overrideredirect():
                 child.event_generate("<Escape>")
                 if child.winfo_exists():
                     child.destroy()

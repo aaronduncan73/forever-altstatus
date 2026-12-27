@@ -14,6 +14,7 @@ import gamelist
 import luasv
 from tests import realistic
 
+NOTED = dt.datetime(2026, 12, 20, 12)           # when a reminder was written
 PEOPLE = [ingame.Person("Ada", "Ada Vale", "Player-1-0A", "Mage", 26, 500, "Darkshire, Duskwood"),
           ingame.Person("Bram", "Bram Stone", "", "Rogue", 9, 400), ingame.Person("Cora", "Cora Fen", "", "Druid", 3, 300)]
 
@@ -95,9 +96,9 @@ class Ticked(unittest.TestCase):
         self.assertEqual(saved.ticked({"ticked": "x"}), {})
 
     def test_the_same_words_can_be_a_new_reminder(self):
-        kept = todo.remind(None, "a", "Buy arrows", dt.datetime.fromtimestamp(1000))
-        self.assertTrue(todo.ticked_off(kept[0], {"note:Buy arrows": 1500}))
-        self.assertFalse(todo.ticked_off(kept[0], {"note:Buy arrows": 900}))
+        kept = todo.remind(None, "a", "Buy arrows", NOTED)
+        self.assertTrue(todo.ticked_off(kept[0], {"note:Buy arrows": NOTED.timestamp() + 500}))
+        self.assertFalse(todo.ticked_off(kept[0], {"note:Buy arrows": NOTED.timestamp() - 100}))
         self.assertFalse(todo.ticked_off(kept[0], {}))
         self.assertTrue(todo.ticked_off({"char": "a", "text": "Buy arrows"}, {"note:Buy arrows": 900}))       # written by an earlier version
 
@@ -121,13 +122,13 @@ class InTheWindow(unittest.TestCase):
                 return luasv.load(Path(gamelist.folder(sv), "List.lua").read_text(encoding="utf-8"))["ForeverAltStatusList"]["chars"]
             who = app.who.picked()
             row = app.by_name[who]
-            app.settings["reminders"] = todo.remind(None, app.who.char_key(who), "Buy arrows", dt.datetime.fromtimestamp(1000))
+            app.settings["reminders"] = todo.remind(None, app.who.char_key(who), "Buy arrows", NOTED)
             tab.fill_characters()
             mine = in_the_game()[row["name"]]
             self.assertIn({"key": "note:Buy arrows", "what": "Buy arrows"}, [{k: e[k] for k in ("key", "what")} for e in mine["todo"].values()])
             self.assertEqual((mine["guid"], mine["at"], mine["level"]), (row["guid"], row["logout"], row["level"]))
 
-            app.loaded["ticked"] = {who: {"note:Buy arrows": 2000}}     # on /fas, and saved at logout
+            app.loaded["ticked"] = {who: {"note:Buy arrows": NOTED.timestamp() + 500}}     # on /fas, and saved at logout
             tab.fill_characters()
             self.assertEqual(app.settings["reminders"], [])
             self.assertNotIn("note:Buy arrows", [e["key"] for e in in_the_game()[row["name"]]["todo"].values()])
