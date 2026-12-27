@@ -198,7 +198,7 @@ foreach ($file in Get-OwnFiles $Folder) {
     }
     $there = Join-Path $Into $file.Relative
     if (-not (Test-Path -LiteralPath $there)) { $sorted.Mine += $file; continue }
-    if ((Get-FileHash -LiteralPath $file.Path).Hash -eq (Get-FileHash -LiteralPath $there).Hash) { $same++ } else { $sorted.Differs += $file }
+    if (@(Get-BlobIds $file.Path)[0] -eq @(Get-BlobIds $there)[0]) { $same++ } else { $sorted.Differs += $file }
 }
 
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
