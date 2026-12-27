@@ -60,16 +60,16 @@ builds them.
 
 ## A folder of loose scripts
 
-A copy of the scripts that was put together by hand should become a clone, because the program's files will move into
-folders. This does it, also over SSH:
+A copy of the scripts that was put together by hand can't follow the program once its files move into folders. Clone
+the repository, and bring over what is yours. This works over SSH too:
 
 ```powershell
-.\tools\Convert-FlatCopy.ps1 -Folder 'D:\Tools\altstatus' -PlanOnly   # only shows what would happen
-.\tools\Convert-FlatCopy.ps1 -Folder 'D:\Tools\altstatus'
+.\tools\Move-FlatCopy.ps1 -Folder 'D:\Tools\altstatus' -Into 'D:\Git\forever-altstatus' -PlanOnly   # only shows the plan
+.\tools\Move-FlatCopy.ps1 -Folder 'D:\Tools\altstatus' -Into 'D:\Git\forever-altstatus'
 ```
 
-Your settings, notes, caches and scripts of your own go along. The old folder stays beside the new one, complete. On a
-folder that is a clone already, the same command fetches the latest version.
+Your settings, notes, caches and scripts of your own are copied into the clone, and nothing there is replaced. The old
+folder gets another name and keeps everything.
 
 ## Changing the code
 

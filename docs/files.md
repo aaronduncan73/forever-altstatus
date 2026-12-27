@@ -411,7 +411,7 @@ No window code and no imports from the top level, so all of it can be tested by 
 | `Forever Alt Status.pyw` | Opens the window with no console. The shortcut runs it. |
 | `Get-AltStatus.ps1`, `Get-AHPrice.ps1` | The same from PowerShell. They find Python first. |
 | `Install-Shortcut.ps1` | Makes the Start menu and desktop shortcuts for the source. |
-| `tools/Convert-FlatCopy.ps1` | Turns a folder of loose scripts into a clone, and keeps what is yours. |
+| `tools/Move-FlatCopy.ps1` | Brings your own files from a folder of loose scripts into your clone. |
 | `addon/ForeverAltStatus/` | The [companion addon](saved-files.md#the-companion-addon). |
 | `data/` | [Bundled data](bundled-data.md). |
 | `tests/` | [Tests](testing.md), with invented saved files in `sample-sv`. |
