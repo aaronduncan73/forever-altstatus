@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.92.0
 
 What next?:
 
@@ -19,7 +19,8 @@ Dungeons and Equipment:
 
 - **One set of levels.** Equipment went by a list whose levels differ from the Dungeons tab's for 26 of 36 dungeons, so a dungeon
   could say that nothing in it beats what they wear while Equipment found upgrades there.
-- **Loot** and **Upgrades** list every drop that the verdict counts. 129 of 1,617 pieces of gear were on no page.
+- **Loot** and **Upgrades** list every drop that the verdict counts. 112 of 1,600 pieces of gear were on no page. Drops of the
+  Scourge Invasion's bosses no longer count, because that event isn't on.
 - **Strategy** always shows the bosses and the floor of the dungeon you picked. One time in three it kept those of the one before.
 - **Browse…** finds the file when you share dungeon notes, and a file for another dungeon opens that dungeon.
 
@@ -40,7 +41,7 @@ Quicker:
   scan, and the item cache is written only when it has something new.
 - The window answers sooner after it opens and after F5, and Zones opens at once the first time.
 - **Another account opens at once** while the first one's evenings are still being planned. That could stop the window for a minute.
-- The wheel zooms the enlarged map three times as fast, and the map takes half the memory. Quest pages no longer keep their road maps.
+- Zooming the enlarged map takes a third of the time, and the map half the memory. Quest pages no longer keep their road maps.
 - Closing the window during a long download ends the program at once.
 - The downloads are smaller: the portable one for Windows and the one for a Mac by 4 MB, the installer by 2 MB.
 
@@ -61,12 +62,7 @@ Your files:
   A file that is only locked for a moment loses nothing, and a setting of the wrong kind no longer keeps the window shut.
 - A new item list from foreverbuilds.io is checked before it takes the place of the one that works.
 - The companion addon is updated as a whole or not at all, such as when the disk is full.
-
-For whoever works on the code:
-
-- A window test fails on a fault that the window only writes in its log. New tests hold the rules for routes, plans, prices and
-  what the saved files say, and new checks press the companion addon's events.
-- A file of another addon that has changed its layout is named in the error log.
+- When another addon has changed the layout of its files, the error log says which one.
 
 ## 1.91.0
 
