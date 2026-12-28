@@ -2,6 +2,7 @@
 from forever_app.maps import gamemaps
 from forever_app.saved import accounts
 import os
+from pathlib import Path
 import re
 from forever_app.window import theme
 from forever_altstatus.market import profit as economics
@@ -14,6 +15,16 @@ from forever_app.online import armory, wowhead
 
 
 BESIDE = 80                 # what the title bar and the taskbar take of the screen's height
+
+
+def game_folder(app):
+    """The game's folder, or the characters' files themselves when they are a copy that lies in no game's folder."""
+    if app.game_addons:
+        return Path(app.game_addons).resolve().parents[2]
+    if not app.sv_dir:
+        raise ValueError("Cannot locate the game directory")
+    files = Path(app.sv_dir).resolve()
+    return files.parents[4] if len(files.parents) > 4 else files
 
 
 class SettingsWindow:
@@ -40,8 +51,6 @@ class SettingsWindow:
         self.app.market_tab.market_leave()
 
     def map_cache_controls(self, parent):
-        from pathlib import Path
-
         summary = ttk.Label(parent, text="Measuring game map pictures…")
         summary.pack(anchor="w", pady=(5, 2))
         actions = ttk.Frame(parent)
@@ -98,12 +107,7 @@ class SettingsWindow:
 
         def start(mode=None):
             def work():
-                if self.app.game_addons:
-                    game = Path(self.app.game_addons).resolve().parents[2]
-                elif self.app.sv_dir:
-                    game = Path(self.app.sv_dir).resolve().parents[4]
-                else:
-                    raise ValueError("Cannot locate the game directory")
+                game = game_folder(self.app)
                 if mode is None:
                     return gamemaps.cache_info(ownfiles.HERE, game)
                 return gamemaps.clear_cache(ownfiles.HERE, game, all_versions=mode == "all")
@@ -159,6 +163,30 @@ class SettingsWindow:
         section("Internet")
         self.app.internet.section(body, tick, wowhead, armory)
         self._tooltip_settings(section, tick, body)
+        self._market_settings(section, body)
+        self._map_settings(section, body)
+
+        self._strategy_settings(section, body)
+        section("Text size")
+        sizes = ttk.Frame(body)
+        sizes.pack(anchor="w")
+        for size in theme.SIZES:
+            ttk.Radiobutton(sizes, text=str(size), value=size, variable=self.app.layout.size_var,
+                            command=lambda s=size: self.app.layout.set_text_size(s)).pack(
+                side="left", padx=(0, 12))
+        ttk.Label(body, text="Saved in %s" % os.path.basename(ownfiles.SETTINGS_FILE),
+                  foreground=theme.FAINT, font=theme.font(-1)).pack(anchor="w",
+                                                                    pady=(14, 0))
+
+        def fit():
+            if win.winfo_exists():
+                self.keep_on_screen(win, body, close, area)
+        for part in body.winfo_children():
+            part.bind("<Configure>", lambda _event: win.after_idle(fit), add="+")       # larger text, or another set of buttons
+        fit()
+        win.focus_set()
+
+    def _market_settings(self, section, body):
         section("Market tab")
         ttk.Label(body, text="Above vendor price shows items whose auction price is:",
                   padding=(0, 6, 0, 2)).pack(anchor="w")
@@ -187,27 +215,6 @@ class SettingsWindow:
                         command=save_flip).pack(side="left", padx=6)
             ttk.Label(row, text=unit).pack(side="left")
             variable.trace_add("write", save_flip)
-        self._map_settings(section, body)
-
-        self._strategy_settings(section, body)
-        section("Text size")
-        sizes = ttk.Frame(body)
-        sizes.pack(anchor="w")
-        for size in theme.SIZES:
-            ttk.Radiobutton(sizes, text=str(size), value=size, variable=self.app.layout.size_var,
-                            command=lambda s=size: self.app.layout.set_text_size(s)).pack(
-                side="left", padx=(0, 12))
-        ttk.Label(body, text="Saved in %s" % os.path.basename(ownfiles.SETTINGS_FILE),
-                  foreground=theme.FAINT, font=theme.font(-1)).pack(anchor="w",
-                                                                    pady=(14, 0))
-
-        def fit():
-            if win.winfo_exists():
-                self.keep_on_screen(win, body, close, area)
-        for part in body.winfo_children():
-            part.bind("<Configure>", lambda _event: win.after_idle(fit), add="+")       # larger text, or another set of buttons
-        fit()
-        win.focus_set()
 
     def _strategy_settings(self, section, body):
         section("Strategy shown in dungeons and raids")

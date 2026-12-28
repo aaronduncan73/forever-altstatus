@@ -2,16 +2,21 @@
 from contextlib import contextmanager
 import time
 import gc
+import sys
 import tkinter as tk
+import traceback
 from unittest.mock import patch
 
 import altgui
 from forever_app.characters import progressui
-from forever_app.program import ownfiles
+from forever_app.program import errlog, ownfiles
 from forever_app.window import tabfills, theme, widgets
 
 
 YOURS = ownfiles.SETTINGS_FILE
+WRITE = errlog.note
+EXPECTED = (OSError, ImportError)          # no network, no Windows, no optional addon
+FAULTS = []             # what the open window put in its error log and nobody looked at
 
 
 @contextmanager
@@ -21,8 +26,27 @@ def opened(test, folder):
     settings = str(folder) + "/altstatus-settings.json" if ownfiles.SETTINGS_FILE == YOURS else ownfiles.SETTINGS_FILE
     with patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
             patch.object(tabfills, "PAUSE", 0), patch.object(ownfiles, "SETTINGS_FILE", settings), \
-            patch.object(progressui, "path", lambda: str(folder) + "/progress.json"):
+            patch.object(progressui, "path", lambda: str(folder) + "/progress.json"), quiet_faults():
         yield from _opened(test, folder)
+        if FAULTS:
+            raise AssertionError("The window only logged this, and the page it was for stayed empty or old:\n\n" + "\n".join(FAULTS))
+
+
+@contextmanager
+def quiet_faults():
+    """What the program puts in its error log fails the test. One that breaks something on purpose patches errlog.note, or empties FAULTS."""
+    FAULTS.clear()
+    if errlog.note is not WRITE:            # patched already
+        yield
+        return
+
+    def note(where=None):
+        error = sys.exc_info()[1]
+        if error and not isinstance(error, EXPECTED) and not isinstance(error.__cause__, EXPECTED):
+            FAULTS.append((where or "") + "".join(traceback.format_exception(error))[-1500:])
+        WRITE(where)
+    with patch.object(errlog, "note", note):
+        yield
 
 
 def _opened(test, folder):

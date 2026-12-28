@@ -8,7 +8,7 @@ from unittest.mock import patch
 from forever_app.program import ownfiles
 from forever_app.saved import accounts, altdata, charread
 from forever_altstatus.saved.reader import ChangedInput, Unusable
-from tests.window_fixture import opened
+from tests.window_fixture import FAULTS, opened
 from tools.smoke_package import sample, sample_market
 
 SKILLS = 'ForeverAltStatusDB = {chars={Ada={level=24,completed={[7]=true}}}}'
@@ -118,6 +118,7 @@ class DamagedFileTests(unittest.TestCase):
             row = bar.grid_slaves(row=bar.DAMAGED, column=0)[0]
             words = [w.cget("text") for w in row.winfo_children() if w.winfo_class() == "TLabel"]
             self.assertTrue(any("ForeverAltStatus.lua is damaged" in t for t in words), words)
+            FAULTS.clear()              # as it should be: the damage is in the log
             next(b for c in row.winfo_children() for b in c.winfo_children()
                  if b.winfo_class() == "TButton").invoke()
             window.describe_load("Refreshed.")

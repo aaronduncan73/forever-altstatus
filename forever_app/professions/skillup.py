@@ -7,7 +7,7 @@ from pathlib import Path
 import re
 
 from forever_app.professions import profroutes
-from forever_app.program import folders
+from forever_app.program import errlog, folders
 from forever_app.saved import luasv
 
 
@@ -144,7 +144,7 @@ def _load(bundle, bundle_stamp, folder, stamps):
                     return dict(fresh, installed=True)
         except (OSError, AttributeError, IndexError, KeyError, ValueError, TypeError,
                 OverflowError, RecursionError):
-            pass
+            errlog.note("the installed SkillUp Forever, the program's own copy is used")
     return data
 
 

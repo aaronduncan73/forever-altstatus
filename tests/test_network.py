@@ -14,7 +14,7 @@ from forever_app.online import armory, wowhead
 from forever_app.program import diagnostics, errlog, network, ownfiles, updater
 from forever_app.quests import questnotes
 from forever_app.window import theme
-from tests.window_fixture import opened
+from tests.window_fixture import FAULTS, opened
 
 ROOT = Path(__file__).resolve().parent.parent
 REFUSE = AssertionError("a connection was opened")
@@ -180,6 +180,7 @@ class Window(Quiet):
             root.report_callback_exception = before
             self.assertIn("error log", say.call_args.args[0])
             self.assertIn("KeyError: 'gone'", Path(errlog.LOG_FILE).read_text())
+            FAULTS.clear()              # that was the test
         self.launch({}, check)
 
 

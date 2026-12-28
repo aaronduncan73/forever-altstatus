@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import re
 
-from forever_app.program import folders
+from forever_app.program import errlog, folders
 from forever_app.saved import luasv
 
 ROOT = Path(folders.PROGRAM)
@@ -110,7 +110,7 @@ def _load(bundle, bundle_stamp, folder, stamps):
             if version(toc) > VERSION and re.search(r"(?mi)^##\s*Interface:.*\b16001\b", toc):
                 return dict(convert(folder / "Classes/Camelot"), installed=True)
         except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError):
-            pass
+            errlog.note("the installed What's Training, the program's own copy is used")
     try:
         obj = json.loads(bundle.read_text(encoding="utf-8"))
         if obj.get("format") == 1 and all(isinstance(obj.get(k), dict)

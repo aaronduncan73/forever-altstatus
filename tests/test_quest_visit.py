@@ -62,7 +62,7 @@ class QuestVisit(unittest.TestCase):
                                               (1444, 63, 53, "Ahi"), (1434, 34.9, 32.6, "Sailfin")]]
         from forever_app.quests.questnotes import Book, document
         book = self.panel.quest_book = Book.__new__(Book)
-        book.personal, book.shared, book.problem = document(), document(), ""
+        book.personal, book.shared, book.problem, book.drafts = document(), document(), "", {}
         book.personal["notes"]["6607"] = dict(spots=self.spots, tip="", by="", checked="2026-12-21")
         db = SimpleNamespace(quest_details=self.record, npc_places=lambda *a, **kw: self.points,
                              item=lambda _: {}, npc=lambda _: {}, item_sources=lambda _: {},

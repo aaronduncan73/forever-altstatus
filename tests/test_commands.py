@@ -68,6 +68,7 @@ class Commands(unittest.TestCase):
                 root.update()
                 self.assertEqual(box.get(*(["1.0", "end-1c"] if box.winfo_class() == "Text" else [])), "Pull the left pack")
                 self.assertEqual(root.focus_get(), ui.search.search_entry)
+                self.assertFalse(root.bind_class(box.winfo_class(), "<Alt-Left>"))
                 box.destroy()
         self.assertIn("reload", dict(ui.commands.matches("F5")))
         self.assertIn("raid:Onyxia's Lair", dict(ui.commands.matches("onyxia")))
@@ -224,7 +225,9 @@ class Commands(unittest.TestCase):
                 patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
                 patch.multiple(ownfiles, HERE=tmp, SETTINGS_FILE=str(Path(tmp)/"settings.json"),
                                ROLES_FILE=str(Path(tmp)/"roles.json"), load_settings=lambda: opts):
-            (Path(tmp)/"DataStore_Characters.lua").write_text(
+            saved = Path(tmp)/"SavedVariables"
+            saved.mkdir()
+            (saved/"DataStore_Characters.lua").write_text(
                 'DataStore_Characters_Info = {{name="Ada",BaseInfo=3092}}')
-            with opened(self, tmp) as ui:
+            with opened(self, saved) as ui:
                 check(ui.app.root, ui)

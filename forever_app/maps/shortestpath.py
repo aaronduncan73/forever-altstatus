@@ -5,7 +5,7 @@ import math
 from pathlib import Path
 import re
 
-from forever_app.program import folders
+from forever_app.program import errlog, folders
 from forever_app.saved import luasv
 
 DATA = Path(folders.PROGRAM)
@@ -103,5 +103,5 @@ def _load(bundle, bundled_stamp, addon, stamps):
             if version and tuple(map(int, version.groups())) > VERSION:
                 data.update(convert(addon / "Data"))
         except (OSError, KeyError, ValueError, TypeError, AttributeError, RecursionError, OverflowError):
-            pass  # Incomplete or incompatible installation. Keep the snapshot.
+            errlog.note("the installed ShortestPath Forever, the program's own copy is used")
     return data

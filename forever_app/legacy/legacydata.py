@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import re
 
-from forever_app.program import folders
+from forever_app.program import errlog, folders
 from forever_app.saved import luasv
 
 ROOT = Path(folders.PROGRAM)
@@ -87,5 +87,5 @@ def catalogue(addons=None, bundle=BUNDLE):
                 if version(other) > version(data) and other["places"]:
                     return other, "Legacy Forever"
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RecursionError, OverflowError):
-            pass
+            errlog.note("the installed Legacy Forever, the program's own copy is used")
     return data, "Bundled"
