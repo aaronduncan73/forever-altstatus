@@ -31,9 +31,9 @@ class RoutePlanning(unittest.TestCase):
         self.assertEqual([s["zone_id"] for s in result["stops"]], [1, 3])
         self.assertEqual(result["stops"][0]["unlocks"], [(3, "3")])
         self.assertEqual((done, log), (set(), set()))
-        self.assertEqual(reader.quest_places.call_count, 3)
+        asked = reader.quest_places.call_count
         reader.plan_route("Mage", "Human", 14, done, log)
-        self.assertEqual(reader.quest_places.call_count, 6)
+        self.assertEqual(reader.quest_places.call_count, 2 * asked)
 
     def test_alternatives_share_no_mutable_entries_with_later_stops(self):
         result = self.reader.plan_route("Mage", "Human", 14, set(), set())

@@ -1,0 +1,115 @@
+"""What next? weighs a whole evening, and remembers what the stops done have given (invented quests)."""
+import unittest
+from unittest.mock import patch
+
+from forever_altstatus.quests import evenings, experience, sitting
+from forever_altstatus.quests.sitting import Sitting, read
+from forever_app.quests.routeplans import RoutePlans
+from forever_app.quests.stopjourneys import QuestJourneys
+from forever_app.quests.whatnext import Evening
+from tests import realistic
+from tests.test_route_rules import ids, plan, quest
+from tests.window_fixture import route_shown
+
+HUB = {"zone_id": 40, "x": 12.5, "y": 30.0, "minutes": 25, "travel": 5, "xp": 900, "quests": [{"id": 7}]}
+
+
+class Weighing(unittest.TestCase):
+    CHAIN = {1: quest(1, 50, 50, xp=100), 2: quest(1, 50, 50, xp=100, pre_any=[1]), 3: quest(1, 50, 50, xp=9000, pre_any=[2])}
+    RICH = {zone: quest(zone, 50, 50, xp=1000) for zone in (4, 5)}
+
+    def best(self, **given):
+        return plan({**self.CHAIN, **self.RICH}, active={1, 4, 5}, counted={2, 3}, follow={1: [2], 2: [3]}, budget=45, **given)
+
+    def test_a_poor_start_can_lead_to_the_best_evening(self):
+        """Stop by stop, the two rich ones come first, and there is no time left for the end of the chain."""
+        with patch.object(evenings, "TRIED", 1):
+            self.assertEqual(ids(self.best()), [[4], [5], [1]])
+        route = self.best()
+        self.assertEqual(ids(route)[:3], [[1], [2], [3]])
+        self.assertEqual(sum(stop["xp"] for stop in route["stops"]), 10200)
+        self.assertEqual([stop["start"] for stop in route["stops"]], [0, 10, 20, 30])
+
+    def test_the_start_they_chose_stays(self):
+        with patch("forever_altstatus.quests.routes.RouteOptions.first", (4, (4,)), create=True), \
+                patch("forever_altstatus.quests.routes.choose_start", side_effect=lambda ranked, _first: self.chosen(ranked)):
+            route = self.best()
+        self.assertTrue(route["chosen"])
+        self.assertEqual(ids(route)[0], [4])
+        self.assertNotIn([4], [[q["id"] for q in hub["quests"]] for hub in route["others"]])
+
+    @staticmethod
+    def chosen(ranked):
+        for hub in ranked:
+            hub["key"] = hub["zone_id"], tuple(q["id"] for q in hub["quests"])
+        first = next(hub for hub in ranked if hub["zone_id"] == 4)
+        return first, [hub for hub in ranked if hub is not first], True
+
+    def test_other_starts_are_offered_without_the_one_it_takes(self):
+        route = self.best()
+        self.assertEqual(sorted(ids({"stops": route["others"]})), [[4], [5]])
+
+    def test_what_is_finished_is_handed_in_on_the_way(self):
+        """Three minutes off: before everything else. Farther away it has to be worth it."""
+        places = {1: quest(2, 50, 50, do=False, xp=10), 2: quest(3, 50, 50, xp=9000)}
+        for away, first in ((3, [1]), (4, [2])):
+            self.assertEqual(ids(plan(places, {2: away, 3: 0}, finished={1}, budget=14))[0], first, away)
+
+    def test_a_short_evening_is_not_better_for_its_good_hour(self):
+        """One stop with 9,000 XP in 10 minutes, and nothing else that comes near: the time is still filled."""
+        self.assertEqual(len(plan({1: quest(1, 50, 50, xp=9000), 2: quest(2, 50, 50, xp=100)}, {2: 40})["stops"]), 2)
+
+    def test_two_routes_never_share_what_they_cast(self):
+        """A hearthstone used in one of them is still there for the other, and so are the reagents."""
+        one = QuestJourneys(None, str, 1, 20, set(), {"bags": {17031: 1}})
+        other = one.fork()
+        other.accept({"journey": {"legs": [{"kind": "teleport", "reagents": [(17031, 1)], "cooldown": 3600, "spell": 8690}]}})
+        self.assertEqual((one.character["bags"], one.character["used"]), ({17031: 1}, set()))
+        self.assertEqual((other.character["bags"], other.character["used"]), ({17031: 0}, {8690}))
+
+
+class Remembering(unittest.TestCase):
+    """The game's files say what a character has gained only once they have logged out."""
+
+    def test_levels_from_the_stops_done(self):
+        self.assertEqual(experience.after(1, 55, 344), (1, 399))
+        self.assertEqual(experience.after(1, 55, 345), (2, 0))
+        self.assertEqual(experience.after(1, 0, 400 + 900 + 1), (3, 1))
+        self.assertEqual(experience.after(59, 0, 10 ** 7)[0], 60)
+
+    def test_it_is_kept_until_the_game_saves_them(self):
+        done = Sitting(seen=5).ticked(HUB, 1000.0).ticked(HUB, 1000.0)
+        now = done.reached({"level": 2, "xp": 100})
+        self.assertEqual((now["level"], now["xp"]), (3, 1000))                          # 900 of the 1,900 were for level 3
+        self.assertEqual(read(done.saved(), 5, 1060.0).gained, 1800)
+        self.assertEqual(read(done.saved(), 6, 1060.0).gained, 0)                       # logged out: it is in their own XP now
+        self.assertEqual(done.restart().gained, 0)
+        self.assertEqual(read({**done.saved(), "gained": "much"}, 5, 1060.0).gained, 0)
+        self.assertEqual(read({k: v for k, v in done.saved().items() if k != "gained"}, 5, 1060.0).gained, 0)      # ticked with 1.91
+
+    def test_the_plan_goes_on_from_the_level_they_have_by_now(self):
+        with realistic.window(self) as ui, patch.object(ui.app.saving, "persist_settings"):
+            app = ui.app
+            ui.notebook.select(ui.zones.zone_frame)
+            app.root.update()
+            app.routes.open_next("Dora")
+            route_shown(ui)
+            row = app.by_name["Dora"]
+            need = experience.XP_TO_LEVEL[row["level"] - 1] - (row.get("xp") or 0)
+            evening = Evening(app.routes, "Dora", row)
+            asked = []
+            original = type(app.reference.zones).plan_route
+
+            def spy(view, cls, race, level, *args, **more):
+                asked.append((level, more["time"].into))
+                return original(view, cls, race, level, *args, **more)
+            with patch.object(type(app.reference.zones), "plan_route", spy):
+                evening.keep(evening.sitting.ticked({**HUB, "xp": need + 7}, sitting.dt.datetime.now().timestamp()))
+                route_shown(ui)
+            self.assertEqual(asked[-1], (row["level"] + 1, 7))
+            self.assertIn("Level %d. Starting from" % (row["level"] + 1), app.panel.drawer_text.get("1.0", "end"))
+            self.assertIsInstance(app.routes.plans, RoutePlans)
+
+
+if __name__ == "__main__":
+    unittest.main()

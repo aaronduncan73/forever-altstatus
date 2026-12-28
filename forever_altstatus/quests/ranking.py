@@ -50,7 +50,7 @@ def score_stop(hub, travel, extra, zone_name):
     later = sum(q["xp"] for q in quests if q.get("later"))
     upgrades = sum(1 for q in quests if q["upgrade"])
     bonus = min(1.45, 1 + 0.15 * upgrades)
-    hub.update(zone=zone_name(hub["zone_id"]), minutes=minutes, travel=travel, xp=xp - later, later=later, onward=onward,
+    hub.update(credit=bonus, zone=zone_name(hub["zone_id"]), minutes=minutes, travel=travel, xp=xp - later, later=later, onward=onward,
                score=(xp + extra / 2.0) / hours * bonus, rate=xp / hours)
     return True
 

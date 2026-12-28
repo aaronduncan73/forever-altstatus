@@ -98,8 +98,7 @@ def plan(quest, level, quest_level=44, finished=(), source=None, active=True, re
     options = routes.RouteOptions(level, None, {}, routes.Time(), None, reach)
     quests = routes.RouteQuests({quest: record}, {}, set() if active else {quest}, set(),
                                 {quest} if active else set(), set(finished))
-    journey = SimpleNamespace(estimate=lambda *_: 5, accept=lambda hub, _pos: (33, hub["x"], hub["y"]))
-    return routes.QuestRoute(source or Source(), options, quests, journey).plan((33, 1, 1), [])
+    return routes.QuestRoute(source or Source(), options, quests, routes.Journey.bind(lambda *_, journey: 5, None)).plan((33, 1, 1), [])
 
 
 class RouteTests(unittest.TestCase):

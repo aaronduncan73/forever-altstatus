@@ -344,7 +344,7 @@ class RoutePanel:
             self.plans.want([who])
 
     def _show_route(self, who, text, evening, where, journeys_for_route, route):
-        row, plan, zx = self.app.by_name[who], self.app.reference.plan, self.app.reference.zones
+        row, plan, zx = evening.sitting.reached(self.app.by_name[who]), self.app.reference.plan, self.app.reference.zones
         parts = invitation(self.app, who)
 
         nearby_instances = partial(self._nearby_instances, who, row, plan, parts)

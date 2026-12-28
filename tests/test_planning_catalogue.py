@@ -54,9 +54,10 @@ def upgrades(prefs=None, unknown=False):
 
 
 # Bram in the Wetlands takes them all, so the XP comes when the route gets to him.
-EXPECTED = [("Westfall", 10, 20, [1], 0), ("Wetlands", 10, 20, [6], 0), ("Wetlands", 65, 70, [1, 6, 9], 2350),
-            ("Duskwood", 10, 20, [2], 0), ("Wetlands", 65, 70, [2], 800),
-            ("Elwynn Forest", 10, 20, [3], 0), ("Wetlands", 65, 70, [3], 750)]
+# 117 minutes. Stop by stop it took 128 for the same XP: three ways between Wetlands and the south instead of two.
+EXPECTED = [("Westfall", 10, 20, [1], 0), ("Elwynn Forest", 10, 20, [3], 0), ("Wetlands", 65, 70, [1, 3, 9], 2450),
+            ("Wetlands", 10, 20, [6], 0), ("Wetlands", 65, 70, [6], 650),
+            ("Duskwood", 10, 20, [2], 0), ("Wetlands", 65, 70, [2], 800)]
 BLOCKED = [(2, "Quest 2", [("Quest 1", 1)]), (7, "Quest 7", [("level 21", None)])]
 GEAR = ([(4, 16, 7.199999999999999, 9.0), (3, 16, 6.0, 6.0), (7, 11, 3.6, 2.4)],
         ["crafted", "quest", "dungeon"], [])
@@ -170,13 +171,12 @@ class PlanningCatalogue(unittest.TestCase):
             seen.append(spent)
             return dict(seconds=600 if spent else 60, legs=[] if spent else [leg])
 
-        with patch("forever_app.maps.travel.plan", side_effect=estimate), patch.object(journey, "accept",
-                                                                      wraps=journey.accept) as accept:
+        with patch("forever_app.maps.travel.plan", side_effect=estimate):
             result = zx.plan_route("Mage", "Human", 20, set(), set(), where=(7, 10, 20),
                                    first=(5, (5,)), journey=journey, time=routes.Time(stops=2))
         self.assertTrue(result["chosen"])
         self.assertEqual([s["travel"] for s in result["stops"]], [1, 10, 10])    # the last hands them in
         self.assertGreaterEqual(seen.count(False), 2)
         self.assertTrue(seen[-1])
-        self.assertEqual(accept.call_count, 3)
-        self.assertEqual(journey.character["used"], {"hearth"})
+        self.assertEqual([bool(s.get("journey", {}).get("legs")) for s in result["stops"]], [True, False, False])
+        self.assertEqual(journey.character["used"], set())              # each route it compares has a hearthstone of its own

@@ -1,4 +1,5 @@
 """Journeys between the stops of What next, preparation and the levelling route."""
+from copy import copy
 import math
 
 from forever_app.maps import outdoor, travel
@@ -13,7 +14,7 @@ class QuestJourneys:
         self.character.update(bags=dict(self.character.get("bags", {})), used=set())
         self.om, self.zone_name = om, zone_name
         self.side, self.level, self.known = side, level, known
-        self.cache = {}
+        self.cache, self.roads = {}, {}
 
     def _spot(self, zone, x, y):
         mid = outdoor.zone_id(self.zone_name(zone))
@@ -54,6 +55,24 @@ class QuestJourneys:
         else:
             del hub["journey"]      # the player's hazards close every way
 
+    def by_road(self, pos, hub):
+        """Minutes to a stop in the same zone, along its roads. None for one that is refined already, or without them."""
+        if not self.nets or pos[0] != hub["zone_id"] or None in pos[1:3]:
+            return None
+        key = tuple(pos[:3]), hub["zone_id"], hub["x"], hub["y"]
+        if key not in self.roads:
+            start, goal = self._spot(*pos[:3]), self._spot(hub["zone_id"], hub["x"], hub["y"])
+            way = travel.plan(self.om, start, goal, self.side, self.level, self.nets, self.zone_name(pos[0]),
+                              known=self.known) if start and goal and start != goal else None
+            self.roads[key] = way and way["seconds"] / 60
+        return self.roads[key]
+
+    def fork(self):
+        """The same traveller for another route: each spends its own reagents and cooldowns, and what is known of the ways they share."""
+        other = copy(self)
+        other.character = dict(self.character, bags=dict(self.character["bags"]), used=set(self.character["used"]))
+        return other
+
     def accept(self, hub):
         """Spend reagents only for the selected stop, never for competing hubs."""
         for leg in (hub.get("journey") or {}).get("legs", ()):
@@ -62,7 +81,7 @@ class QuestJourneys:
                     self.character["bags"][item] -= count
                 if leg["cooldown"]:
                     self.character["used"].add(leg["spell"])
-                self.cache.clear()
+                self.cache = {}
 
     def at_level(self, level):
         """New speed and cache, same spent cooldowns and remaining reagents."""

@@ -118,8 +118,8 @@ class RoutePlans:
 
     def prepare(self, who):
         """Read what the window knows now. -> the work left for another thread, which gives what was Planned"""
-        app, routes, row = self.app, self.routes, self.app.by_name[who]
-        zx, evening = app.reference.zones, Evening(routes, who, row)
+        app, routes, evening = self.app, self.routes, Evening(self.routes, who, self.app.by_name[who])
+        zx, row = app.reference.zones, evening.sitting.reached(app.by_name[who])
         zx.quests()
         where = evening.sitting.at or routes.where_is(who)
         ticked = set(evening.sitting.done)

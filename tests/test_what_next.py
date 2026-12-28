@@ -168,7 +168,7 @@ class WhatNext(unittest.TestCase):
     def test_a_new_character_stays_in_their_zone(self):
         zx = self.stock({1: (1, 45, 60), 2: (2, 42, 50)}, {1: 400, 2: 700})
         for level, first in ((8, 1), (30, 2)):
-            route = zx.plan_route("Mage", "Human", level, set(), {1, 2}, where=(1, 50.0, 50.0), journey=lambda *_: 2.0)
+            route = zx.plan_route("Mage", "Human", level, set(), {1, 2}, where=(1, 50.0, 50.0), journey=lambda *_: 2.0, time=routes.Time(stops=1))
             self.assertEqual(route["stops"][0]["zone_id"], first, level)
 
     def test_the_way_across_the_sea_is_never_guessed(self):

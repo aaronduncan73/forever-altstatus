@@ -1,11 +1,12 @@
 """One What next calculation. No shared mutable character or journey state."""
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any
 
-from . import danger, eligibility, handins
+from . import danger, eligibility, evenings, handins
 from .groups import hubs, settle
 
-from .experience import MAX_LEVEL, XP_TO_LEVEL
+from .experience import after
 from .ranking import OVERHEAD, choose_start, priority, score_stop, select_quests, worthwhile
 
 
@@ -16,8 +17,8 @@ SETTLED = 10    # below this level a character has no mount or flight points wor
 @dataclass(frozen=True)
 class Journey:
     """Compare freely. Only the selected hub may spend a cooldown or reagent."""
-    estimate: Callable
-    planner: object
+    estimate: Any
+    planner: Any
 
     @classmethod
     def bind(cls, estimate, planner):
@@ -28,6 +29,15 @@ class Journey:
         """The real way to a stop that will be shown."""
         if pos and hasattr(self.planner, "refine"):
             self.planner.refine(pos, hub)
+
+    def by_road(self, pos, hub):
+        """Minutes to a stop of the finished route, inside a zone as well."""
+        minutes = self.planner.by_road(pos, hub) if pos and hasattr(self.planner, "by_road") else None
+        return hub["travel"] if minutes is None else minutes
+
+    def fork(self):
+        """For another way to go on. What one route casts or uses up is still there for the other."""
+        return Journey.bind(self.estimate.func, self.planner.fork()) if hasattr(self.planner, "fork") else self
 
     def accept(self, hub, pos=None):
         if "quests" in hub:
@@ -245,6 +255,7 @@ class QuestRoute:
             return False
         if hub["zone_id"] == self.options.home and self.level < SETTLED:
             hub["score"] *= HOME
+            hub["credit"] *= HOME
         hub["unlocks"] = [(qid, self.records[qid]["name"]) for qid in unlocks]
         return True
 
@@ -267,10 +278,8 @@ class QuestRoute:
 
     def gain(self, xp):
         """What is planned next is planned for the level they will have by then."""
-        before, self.into = self.level, self.into + xp
-        while self.level < MAX_LEVEL and self.into >= XP_TO_LEVEL[self.level - 1]:
-            self.into -= XP_TO_LEVEL[self.level - 1]
-            self.level += 1
+        before = self.level
+        self.level, self.into = after(self.level, self.into, xp)
         if self.level > before and self.counted_at:
             self.counted = self.counted_at(self.level, self.done)
             self.entries.clear()
@@ -299,31 +308,19 @@ class QuestRoute:
             return 1, hub["minutes"] + hub["travel"], 0
         return sorted(found, key=order)
 
+    fork = evenings.fork
+
     def plan(self, pos, blocked):
         dungeon = self.separate_instances()
-        route, others, chosen = [], [], False
-        elapsed = 0.0
-        time = self.options.time
-        aside = {}
-        working, most = 0, time.stops * 3 // 2      # stops that only take what is handed in come on top
-        for turn in range(most):
-            ranked = self.ranked(pos, elapsed, most - turn)
-            # Not those that open up on the way, and each only once.
-            aside = aside or {kind: list(getattr(self, kind)) for kind in ("group", "waiting", "tough")}
-            if turn == 0 and ranked:
-                best, others, chosen = choose_start(ranked, self.options.first)
-            else:
-                best = next((h for h in ranked if time.fits(h, elapsed)), None)
-            if best is None:
-                break
-            pos = self.accept(best, pos)
-            route.append(best)
-            best["start"] = elapsed
-            elapsed += best["minutes"] + best["travel"]
-            working += not all(q["ready"] for q in best["quests"])
-            if (elapsed >= time.budget or working >= time.stops) and not self.carried:
-                break
+        most = self.options.time.stops * 3 // 2         # stops that only take what is handed in come on top
+        ranked = self.ranked(pos, 0.0, most) if most else []
+        first, others, chosen = choose_start(ranked, self.options.first) if ranked else (None, [], False)
+        # Not those that open up on the way, and each only once.
+        aside = {kind: list(getattr(self, kind)) for kind in ("group", "waiting", "tough")}
+        route = evenings.best(self, pos, [first] if chosen else ranked, most)
+        if route:
+            others = [hub for hub in ranked if hub["key"] != route[0]["key"]][:len(others)]
         return {"stops": route, "others": others, "chosen": chosen,
-                "dungeon": dungeon, "blocked": blocked, "waiting": sorted(aside.get("waiting", ()), key=lambda w: w[1]),
-                "tough": sorted(aside.get("tough", ()), key=lambda t: (t[3] or t[2], t[1])),
-                "group": sorted(aside.get("group", ()), key=lambda e: (e["status"] != "log", -e["xp"], e["name"]))}
+                "dungeon": dungeon, "blocked": blocked, "waiting": sorted(aside["waiting"], key=lambda w: w[1]),
+                "tough": sorted(aside["tough"], key=lambda t: (t[3] or t[2], t[1])),
+                "group": sorted(aside["group"], key=lambda e: (e["status"] != "log", -e["xp"], e["name"]))}

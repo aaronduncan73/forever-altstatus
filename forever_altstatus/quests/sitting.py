@@ -2,6 +2,7 @@
 import datetime as dt
 from dataclasses import dataclass, replace
 
+from .experience import after
 from .routes import Time
 
 CHOICES = (30, "30 min"), (60, "1 hour"), (120, "2 hours"), (240, "4 hours")
@@ -28,13 +29,19 @@ class Sitting:
     stops: int = 0              # done
     skipped: tuple = ()         # (name, quest IDs, until)
     following: int = 0          # a quest of the chain they want to do first
+    gained: int = 0             # XP, from the stops done
 
     def ticked(self, hub, now):
         later = tuple(q["id"] for q in hub["quests"] if q.get("later"))
         ids = tuple(q["id"] for q in hub["quests"] if not q.get("later"))
         return replace(self, when=now, used=self.used + hub["minutes"] + hub["travel"], done=self.done + ids,
                        worked=tuple(q for q in self.worked if q not in ids) + later,
-                       at=(hub["zone_id"], hub["x"], hub["y"]), stops=self.stops + 1)
+                       at=(hub["zone_id"], hub["x"], hub["y"]), stops=self.stops + 1, gained=self.gained + hub.get("xp", 0))
+
+    def reached(self, row):
+        """The character as the stops done leave them. The game says it itself once it saves them again."""
+        level, into = after(row["level"], row.get("xp") or 0, self.gained)
+        return dict(row, level=level, xp=into)
 
     def skip(self, hub, name, today):
         until = (today + dt.timedelta(SKIP_DAYS)).isoformat()
@@ -59,7 +66,7 @@ class Sitting:
 
     def saved(self):
         return dict(seen=self.seen, when=self.when, used=self.used, done=list(self.done), worked=list(self.worked), stops=self.stops,
-                    at=list(self.at) if self.at else None, following=self.following,
+                    at=list(self.at) if self.at else None, following=self.following, gained=self.gained,
                     skipped=[[name, list(ids), until] for name, ids, until in self.skipped])
 
 
@@ -85,6 +92,7 @@ def read(saved, seen, now):
         when, used, stops = times
         fresh = replace(fresh, when=when, used=used, stops=int(stops))
     if saved.get("seen") == seen:
-        fresh = replace(fresh, when=times[0], done=numbers(saved.get("done")) or (),
+        gained = saved.get("gained")
+        fresh = replace(fresh, when=times[0], done=numbers(saved.get("done")) or (), gained=gained if isinstance(gained, int) else 0,
                         worked=numbers(saved.get("worked")) or (), at=numbers(saved.get("at"), 3))
     return fresh

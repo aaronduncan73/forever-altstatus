@@ -157,7 +157,9 @@ class InTheWindow(unittest.TestCase):
                 return page.drawer_text.get("1.0", "end")
             app.routes.open_next("Dora")
             self.assertNotIn("Following the chain", shown())
-            quest = plans.get("Dora").route["stops"][1]["quests"][0]
+            route = plans.get("Dora").route
+            now = {q["id"]: q for stop in route["others"] for q in stop["quests"]}         # what could be done first instead
+            quest = next(q for stop in route["stops"][1:] for q in stop["quests"] if q["id"] in now)
             evening = whatnext.Evening(app.routes, "Dora", app.by_name["Dora"])
             with patch.object(type(app.reference.zones), "chain_line", return_value=[(quest["id"], 1, "")]):
                 evening.follow(quest["id"])

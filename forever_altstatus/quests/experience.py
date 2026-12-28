@@ -36,6 +36,15 @@ def far_below(quest_level, char_level):
     return char_level < MAX_LEVEL and quest_level <= char_level - 8
 
 
+def after(level, into, xp):
+    """-> (level, XP into it) once `xp` more is earned."""
+    into += xp
+    while level < MAX_LEVEL and into >= XP_TO_LEVEL[level - 1]:
+        into -= XP_TO_LEVEL[level - 1]
+        level += 1
+    return level, into
+
+
 def levels_worth(level, into, xp):
     """How many levels `xp` buys from `level` with `into` XP already earned. The rest of a level is a part of one."""
     levels = 0.0

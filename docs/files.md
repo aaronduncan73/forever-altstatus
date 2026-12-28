@@ -392,6 +392,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `quests/dungeonworth.py` | Is a dungeon worth a run for one character, or is questing the better use of the time?. |
 | `quests/dungeonxp.py` | XP for the quests of Forever's new dungeons: what is known, and an estimate for the rest. |
 | `quests/eligibility.py` | Character gates and quest progress. |
+| `quests/evenings.py` | What next? weighs whole evenings: several routes side by side, and the best of them is kept. |
 | `quests/experience.py` | Quest XP, and how long quests really took. |
 | `quests/groups.py` | Shared stop grouping for journeys, preparation and hearth suggestions. |
 | `quests/handins.py` | What a route's quests pay, counted where they are handed in. |

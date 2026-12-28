@@ -114,7 +114,8 @@ class HowMuch(unittest.TestCase):
             asked.clear()
             route = plan(places, active={1, 2}, counted_at=counted_at, into=into)
             self.assertEqual([stop["level"] for stop in route["stops"]][:2], levels, into)
-            self.assertEqual(asked, [(21, {1})] if levels[-1] == 21 else [])
+            self.assertEqual((21, {1}) in asked, levels[-1] == 21)
+            self.assertEqual({level for level, _done in asked}, {21} if levels[-1] == 21 else set())
             self.assertEqual(3 in sum(ids(route), []), levels[-1] == 21)
 
 

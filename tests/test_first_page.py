@@ -122,18 +122,23 @@ class InTheWindow(unittest.TestCase):
 
     def test_done_and_skip(self):
         self.show("Dora")
-        first, second = (t.about for t in self.stops()[:2])
+        app, plans = self.app, self.plans
+
+        def quests():
+            """Of each stop of the route. Two of them can be at the same place, one after the other."""
+            return [{q["id"] for q in stop["quests"]} for stop in plans.get("Dora").route["stops"]]
+        first, second = quests()[:2]
 
         def choose(words):
             row = next(iid for iid, t in self.box.lines.items() if t.kind == NEXT)
             dict(filter(None, self.box.menu(row)))[words]()
             until(self.ui, lambda: not self.plans.wanted)
         choose("Done, on to the next stop")
-        self.assertNotIn(first, [t.about for t in self.stops()])
-        self.assertEqual(self.app.settings["route_sittings"][self.app.who.char_key("Dora")]["stops"], 1)
-        self.assertEqual(self.stops()[0].about, second)
+        self.assertFalse(first & set().union(*quests()))
+        self.assertEqual(app.settings["route_sittings"][app.who.char_key("Dora")]["stops"], 1)
+        self.assertEqual(quests()[0], second)
         choose("Skip this stop for a week")
-        self.assertNotIn(second, [t.about for t in self.stops()])
+        self.assertFalse(second & set().union(*quests()))
         choose("Hide the next stops for Dora for a week")
         self.assertEqual(self.stops(), [])
         self.assertEqual(self.box.put_away.cget("text"), "Hidden (1)")

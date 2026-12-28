@@ -1,0 +1,99 @@
+"""A whole evening of What next?, instead of the best next stop again and again.
+
+The best stop now can be the wrong start: it leads away from better ones, or uses up the time they would take. So several routes
+are planned side by side, and the one with the most XP by the hour is kept. The route made stop by stop is always among them."""
+from copy import copy
+from dataclasses import dataclass, field
+from typing import Any
+
+KEPT, TRIED = 6, 4      # the routes that go on after each stop, and the next stops tried in each of them
+FINAL = 4               # how many of them are compared by road
+ON_THE_WAY = 3          # minutes: a hand-in this near goes first, whatever else there is
+FULL = .9               # of the time there is. A shorter evening isn't better for its good hour
+
+
+def worth(stops):
+    """Their XP, with the credit that a stop gets for rewards better than what is worn, and for being where a new character lives."""
+    return sum(hub["xp"] * hub["credit"] for hub in stops)
+
+
+@dataclass(frozen=True)
+class Draft:
+    """A route in the making, and the character as it leaves them."""
+    state: Any              # routes.QuestRoute
+    pos: tuple | None
+    stops: list = field(default_factory=list)
+    elapsed: float = 0.0
+    working: int = 0        # stops with something to do, and not only to hand in
+
+    def rate(self):
+        return worth(self.stops) / max(1, self.elapsed)
+
+    def ahead(self, pace):
+        """How much more it has than `pace` gives in the same time."""
+        return worth(self.stops) - pace * self.elapsed
+
+    def after(self, chosen):
+        hub: dict = dict(chosen, quests=list(chosen["quests"]), start=self.elapsed)
+        state = self.state.fork()
+        pos = state.accept(hub, self.pos)
+        return Draft(state, pos, [*self.stops, hub], self.elapsed + hub["minutes"] + hub["travel"],
+                     self.working + (not all(quest["ready"] for quest in hub["quests"])))
+
+    def over(self, time, most):
+        return len(self.stops) >= most or (self.elapsed >= time.budget or self.working >= time.stops) and not self.state.carried
+
+    def by_road(self, start):
+        """The same stops, with the time that every way takes by road."""
+        pos, stops, elapsed = start, [], 0.0
+        for hub in self.stops:
+            stops.append(dict(hub, start=elapsed, travel=self.state.journey.by_road(pos, hub)))
+            pos, elapsed = (hub["zone_id"], hub["x"], hub["y"]), elapsed + hub["minutes"] + stops[-1]["travel"]
+        return Draft(self.state, self.pos, stops, elapsed, self.working)
+
+
+def next_stops(ranked, tried):
+    """The ones to try: only the first when it is a hand-in on the way, or a step of the chain they follow."""
+    first = ranked[0]
+    settled = first["travel"] <= ON_THE_WAY and any(quest["ready"] for quest in first["quests"])
+    return ranked[:1] if settled or any(quest["wanted"] for quest in first["quests"]) else ranked[:tried]
+
+
+def grow(begin, firsts, most, kept, tried, pace=0.0):
+    """Finished routes: `kept` of them go on after each stop, those that are ahead of `pace` (XP a minute) by the most."""
+    time, drafts, finished = begin.state.options.time, [begin], []
+    while drafts:
+        grown = []
+        for draft in drafts:
+            ranked = draft.state.ranked(draft.pos, draft.elapsed, most - len(draft.stops)) if draft.stops else firsts
+            fitting = [hub for hub in ranked if time.fits(hub, draft.elapsed)]
+            longer = [draft.after(hub) for hub in next_stops(fitting, tried)] if fitting else []
+            finished += [d for d in longer if d.over(time, most)] or ([] if longer else [draft])
+            grown += [d for d in longer if not d.over(time, most)]
+        grown.sort(key=lambda draft: draft.ahead(pace))
+        better = {frozenset(d.state.done | d.state.carried): d for d in grown}      # of the same quests in another order
+        drafts = sorted(better.values(), key=lambda draft: -draft.ahead(pace))[:kept]
+    return finished
+
+
+def best(state, pos, firsts, most):
+    """The stops of the best route that begins with one of `firsts`."""
+    begin = Draft(state, pos)
+    usual, = grow(begin, firsts, most, 1, 1)
+    if not usual.stops:
+        return []
+    full = FULL * min(state.options.time.budget, usual.elapsed)
+    others = [d for d in grow(begin, firsts, most, KEPT, TRIED, usual.rate()) if d.elapsed >= full]
+    final = [usual, *sorted(others, key=Draft.rate, reverse=True)[:FINAL]]
+    return max((draft.by_road(pos) for draft in final), key=Draft.rate).stops
+
+
+def fork(state):
+    """The same moment once more, for another way to go on from it."""
+    other = copy(state)
+    for name in ("done", "log", "finished", "short", "used", "carried"):
+        setattr(other, name, set(getattr(state, name)))
+    for name in ("waiting", "tough", "group"):
+        setattr(other, name, list(getattr(state, name)))
+    other.entries, other.journey = dict(state.entries), state.journey.fork()
+    return other
