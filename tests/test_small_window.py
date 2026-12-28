@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from forever_app.characters import tab_characters
+from forever_app.program import macos
 from tests import realistic
 from forever_app.window import theme, widgets, windowlayout
 from forever_app.window.windowlayout import WindowLayout
@@ -150,7 +151,10 @@ class Words(unittest.TestCase):
 
 class SettingsOnALaptop(unittest.TestCase):
     def test_the_last_row_can_be_reached(self):
-        with realistic.window(self) as ui, patch.object(tk.Misc, "winfo_screenheight", return_value=768):
+        # A Mac says itself what the menu bar, the title bar and the Dock leave of its screen.
+        room = 1366, 768 - 48 - 53 if macos.ON else 2000
+        with realistic.window(self) as ui, patch.object(tk.Misc, "winfo_screenheight", return_value=768), \
+                patch.object(tk.Wm, "maxsize", return_value=room):
             root = ui.app.root
             root.geometry("900x560+0+0")
             ui.app.commands.run("settings")
