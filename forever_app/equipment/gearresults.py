@@ -647,7 +647,7 @@ class UpgradeSearch(GearSearch):
         if self.first_check:
             self.progress("Checking the foreverbuilds item database...")
             with _database_update:
-                status = itemstats.update_item_db(ownfiles.HERE)
+                status = itemstats.update_item_db(ownfiles.HERE, force=self.itemdb is False)
             updated = status == "updated"
             self.read_itemdb(status)
         return self.fetch(self.ids, lambda done, total, _item: self.progress(

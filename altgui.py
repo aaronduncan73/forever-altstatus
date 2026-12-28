@@ -35,7 +35,7 @@ from forever_app.program import errlog, folders
 from forever_app.saved import accounts
 from forever_app.start import accountchoice, companion, example, firstrun, gamefolder
 from forever_altstatus.saved.reader import Unusable
-from forever_app.program import macos, macupdate, ownfiles
+from forever_app.program import macos, macupdate, network, ownfiles
 from forever_app.quests import referencedata
 from forever_app.start import onecopy
 from forever_app.window import theme
@@ -51,6 +51,7 @@ def run(sv_dir=None):
         if folders.MAC_APP and not folders.EXAMPLE:
             macupdate.settle()          # it was closed before its window could do this
     finally:
+        network.configure({"work_offline": True})       # a long list of downloads ends with the window, not a minute later
         onecopy.release()
         if folders.EXAMPLE:
             example.clear()

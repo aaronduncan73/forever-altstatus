@@ -5,6 +5,7 @@ from functools import lru_cache, partial
 import io
 import os
 from pathlib import Path
+import re
 import tkinter as tk
 from tkinter import filedialog, ttk
 
@@ -20,7 +21,7 @@ from forever_app.program import safefile
 from forever_app.window import pictures, theme
 from forever_app.online.weblinks import WOWHEAD_ITEM_PAGE
 
-SETTING = "web_page"            # {"parts": [...], "file": the one that is kept up to date, or None}
+SETTING = "web_page"            # {"parts": [...], "file": the one that is kept up to date, or None, "accounts": whose it is, "without": [keys]}
 TITLE = "Save as a web page"
 PARTS = (("todo", "What there is to do"), ("gear", "Gear"), ("skills", "Professions"), ("gold", "Gold and time played"),
          ("pictures", "Their pictures"))
@@ -71,16 +72,28 @@ class SavePage:
         kept = self.app.settings.get(SETTING)
         return kept if isinstance(kept, dict) else {}
 
-    def start(self, path, parts, done, failed):
-        names = self.app.who.visible()
+    def accounts(self):
+        return sorted(account for account, _path in self.app.folders)
+
+    def wanted(self, kept):
+        """Who goes on the page when it is written again. The ticks in the Characters menu don't last until the next start, so
+        whoever was left out is remembered, and another account's characters never take their place."""
+        if kept.get("accounts", self.accounts()) != self.accounts():
+            return []
+        without = kept.get("without")
+        return self.app.who.visible() if without is None else [
+            who for who in self.app.order if self.app.who.char_key(who) not in without]
+
+    def start(self, path, parts, names, done, failed):
         newest = max(self.app.by_name[who]["logout"] or 0 for who in names)
         seen = dt.datetime.fromtimestamp(newest).strftime("%d %B %Y, %H:%M")
-        background.start(self.app.callbacks, partial(write, path, [self.person(who, parts) for who in names], seen), done, failed)
+        people = [self.person(who, parts, [other for other in self.app.order if other not in names]) for who in names]
+        background.start(self.app.callbacks, partial(write, path, people, seen), done, failed)
 
-    def person(self, who, parts):
-        """Their `picture` is still the name of a file."""
+    def person(self, who, parts, left_out=()):
+        """Their `picture` is still the name of a file. What there is to do doesn't name whoever was left out."""
         row, gear = self.app.by_name[who], self.app.equipment.get(who) or {}
-        lists = (("todo", "To do on " + day(dt.date.today()), self.tasks), ("gear", "Gear", self.gear), ("skills", "Professions", self.skills))
+        lists = (("todo", "To do on " + day(dt.date.today()), partial(self.tasks, left_out)), ("gear", "Gear", self.gear), ("skills", "Professions", self.skills))
         return Person(who, theme.class_colour(row["class"]), "%d %s %s" % (row["level"], row["race"], row["class"]),
                       tuple((label, words) for label, words in self.facts(who, row, gear, "gold" in parts) if words),
                       tuple((heading, tuple(entries(who))) for key, heading, entries in lists if key in parts),
@@ -101,8 +114,10 @@ class SavePage:
             yield "Gold", money(row["copper"])
             yield "Time played", dur(row["played"]) if row.get("played") else ""
 
-    def tasks(self, who):
-        return [Line(task.what, task.where) for task in self.app.characters_tab.todo.tasks if task.who == who]
+    def tasks(self, left_out, who):
+        names = re.compile(r"(?<!\w)(?:%s)(?!\w)" % "|".join(map(re.escape, sorted(left_out, key=len, reverse=True))) if left_out else "$^")
+        return [Line(*(names.sub("another character", words) for words in (task.what, task.where)))
+                for task in self.app.characters_tab.todo.tasks if task.who == who]
 
     def gear(self, who):
         worn = (self.app.equipment.get(who) or {}).get("slots") or {}
@@ -119,8 +134,10 @@ class SavePage:
 
     def again(self):
         kept = self.saved()
-        if kept.get("file") and self.app.who.visible():
-            self.start(Path(kept["file"]), kept.get("parts") or (), lambda _done: None, partial(self.failed, Path(kept["file"]).name))
+        names = self.wanted(kept)
+        if kept.get("file") and names:
+            self.start(Path(kept["file"]), kept.get("parts") or (), names, lambda _done: None,
+                       partial(self.failed, Path(kept["file"]).name))
 
     def failed(self, name, error):
         self.app.say("Couldn’t write %s: %s." % (name, getattr(error, "strerror", None) or error),
@@ -158,12 +175,14 @@ class SavePage:
                                             initialfile=before.name, initialdir=before.parent if before.is_absolute() else None)
         if path:
             window.destroy()
-            choice = {"parts": parts, "file": str(path) if keep else None}
-            self.start(Path(path), parts, lambda _done: self.finished(path, choice), partial(self.failed, Path(path).name))
+            names = self.app.who.visible()
+            choice = {"parts": parts, "file": str(path) if keep else None, "accounts": self.accounts(),
+                      "without": [self.app.who.char_key(who) for who in self.app.order if who not in names]}
+            self.start(Path(path), parts, names, lambda _done: self.finished(path, choice, names), partial(self.failed, Path(path).name))
 
-    def finished(self, path, choice):
+    def finished(self, path, choice, names):
         self.remember(choice)
-        self.app.say("Saved %s, with %s.%s" % (Path(path).name, plural(len(self.app.who.visible()), "character"),
+        self.app.say("Saved %s, with %s.%s" % (Path(path).name, plural(len(names), "character"),
                                                " It is written again whenever the game has saved something new." if choice["file"] else ""))
         folders.show(path)
 

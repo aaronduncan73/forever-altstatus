@@ -11,10 +11,16 @@ SETTINGS_FILE = os.path.join(HERE, "altstatus-settings.json")
 # and at startup). Off means only the Data menu and Fetch buttons download.
 # portraits: show each character's armory picture on the Equipment tab.
 DEFAULT_SETTINGS = {"auto_download": True, "portraits": True}
+# What the window needs these to be before it can open. Anything else in their place, such as after an edit by hand, is left out.
+KINDS = {"goals": list, "map_characters": dict, "map_layers": dict, "removed": dict, "seen_version": str, "window": dict}
 
 
 def load_settings():
-    return {**DEFAULT_SETTINGS, **safefile.load(SETTINGS_FILE)}
+    saved = safefile.load(SETTINGS_FILE, DEFAULT_SETTINGS)
+    settings = {**DEFAULT_SETTINGS, **{key: value for key, value in saved.items() if isinstance(value, KINDS.get(key, object))}}
+    if "removed" in settings:
+        settings["removed"] = {key: gone for key, gone in settings["removed"].items() if isinstance(gone, dict) and "name" in gone}
+    return settings
 
 
 def save_settings(settings):

@@ -9,6 +9,7 @@ from unittest.mock import patch
 from forever_altstatus import webpage
 from forever_altstatus.webpage import Line, Person
 from forever_app.characters import savepage
+from forever_altstatus.todo import Task
 from forever_app.help import buttontips
 from tests import realistic
 from tests.test_large_text import descendants
@@ -91,13 +92,14 @@ class InTheWindow(unittest.TestCase):
             self.assertIn("Gear", words)
             self.assertIn("Gold", words)
             self.assertNotIn("Professions", words)
-            self.assertEqual(app.settings[savepage.SETTING], {"parts": ["gear", "gold"], "file": str(self.path)})
+            kept = app.settings[savepage.SETTING]
+            self.assertEqual((kept["parts"], kept["file"], kept["without"]), (["gear", "gold"], str(self.path), []))
 
             # Written again only when there is something new.
             before = os.stat(self.path).st_mtime_ns
             with patch.object(savepage.safefile, "_stage", side_effect=AssertionError("nothing changed")):
                 done = []
-                page.start(self.path, ["gear", "gold"], done.append, self.fail)
+                page.start(self.path, ["gear", "gold"], names, done.append, self.fail)
                 until(ui, lambda: done)
             self.assertEqual(os.stat(self.path).st_mtime_ns, before)
             app.by_name[names[0]]["copper"] = 1230000
@@ -107,6 +109,38 @@ class InTheWindow(unittest.TestCase):
             page.stop(app.layout.child_window(savepage.TITLE))
             self.assertIsNone(app.settings[savepage.SETTING]["file"])
             self.assertEqual(app.settings[savepage.SETTING]["parts"], ["gear", "gold"])
+
+    def test_whoever_was_left_out_stays_out(self):
+        """The ticks are all back at the next start, and another account can be open then."""
+        with realistic.window(self) as ui, patch.object(ui.app.saving, "persist_settings"), \
+                patch.object(savepage.folders, "show") as show, \
+                patch.object(savepage.filedialog, "asksaveasfilename", return_value=str(self.path)):
+            app = ui.app
+            page = savepage.SavePage.__new__(savepage.SavePage)
+            page.app = app
+            first, second, *_ = app.who.visible()
+            app.who.shown[first].set(False)
+            page.save(app.layout.child_window(savepage.TITLE), ["gold"], True)
+            until(ui, lambda: show.called)
+            self.assertFalse(self.says(first))
+            app.who.set_all(True)
+            app.by_name[second]["copper"] = 1230000
+            page.again()
+            until(ui, lambda: self.says("123g"))
+            self.assertFalse(self.says(first))
+
+            # Nor is their name in what the others have to do.
+            tasks = [Task("send", second, "Send %s 2 Chunk of Boar Meat" % first, "in %s's bags" % first)]
+            with patch.object(app.characters_tab.todo, "tasks", tasks):
+                self.assertEqual(page.tasks([first], second), [Line("Send another character 2 Chunk of Boar Meat", "in another character's bags")])
+                self.assertEqual(page.tasks([], second), [Line(tasks[0].what, tasks[0].where)])
+
+            before = self.path.read_bytes()
+            app.by_name[second]["copper"] = 4560000
+            with patch.object(app, "folders", [("Another", app.sv_dir)]), patch.object(page, "start") as start:
+                page.again()
+                start.assert_not_called()
+            self.assertEqual(self.path.read_bytes(), before)
 
     def test_a_folder_that_is_gone_is_said_and_nothing_else(self):
         with realistic.window(self) as ui, patch.object(savepage.errlog, "note"), patch("forever_app.program.background.errlog.note"):

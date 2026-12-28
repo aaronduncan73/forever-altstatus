@@ -1,10 +1,18 @@
-"""Say in the notice bar what couldn't be read: one of the game's files, or the quest data."""
+"""Say in the notice bar what couldn't be read: one of the game's files, one of your own, or the quest data."""
 
 
 def damaged_files(bar, warnings):
     more = " (and %d more)" % (len(warnings) - 1) if len(warnings) > 1 else ""
     _tell(bar, bar.DAMAGED, warnings, lambda: warnings[0] + more,
           hint="Everything else is shown as usual. The game writes these files again when a character logs out.")
+
+
+def own_files(bar, unreadable):
+    """One with settings, plans or records. `unreadable`: {its name: what is used in its place}."""
+    said = ["%s can't be read, so %s." % found for found in unreadable.items()]
+    _tell(bar, bar.OWN, said, lambda: " ".join(said),
+          hint="It is in the program's folder. The next change is saved in its place, and the damaged one is kept beside it with "
+               ".damaged in its name.")
 
 
 def quest_data(app):

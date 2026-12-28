@@ -15,8 +15,8 @@ from forever_app.start import carryover
 from forever_app.window import theme
 
 
-def window(test, folder, check):
-    settings = dict(setup_shown=True, auto_download=False, check_updates_on_start=False,
+def window(test, folder, check, more=None):
+    settings = dict(more or {}, setup_shown=True, auto_download=False, check_updates_on_start=False,
                     portraits=False)
     (folder / "DataStore_Characters.lua").write_text(
         'DataStore_Characters_Info = {{name="Ada",BaseInfo=3092,zone="Elwynn Forest"}}')
@@ -43,6 +43,7 @@ class SafeSaving(unittest.TestCase):
         log = patch("forever_app.program.errlog.note")
         self.log = log.start()
         self.addCleanup(log.stop)
+        self.addCleanup(safefile.unreadable.clear)
 
     def test_failed_dump_sync_or_publish_never_truncates(self):
         self.assertTrue(ownfiles.save_settings({"goals": [1]}))
@@ -71,6 +72,58 @@ class SafeSaving(unittest.TestCase):
         self.path.write_bytes(b"{")
         self.assertTrue(ownfiles.save_settings({"text_size": 14}))
         self.assertEqual(json.loads(safefile.backup(self.path).read_bytes()), {"text_size": 11})
+
+    def test_what_cannot_be_read_is_kept_for_somebody_to_mend(self):
+        slip = b'{"reminders": [{"text": "sell the pet"}],}'            # a comma too many, as after an edit by hand
+        self.path.write_bytes(slip)
+        settings = ownfiles.load_settings()
+        self.assertEqual(safefile.unreadable, {self.path.name: "it starts empty"})
+        for size in (12, 13):
+            settings["text_size"] = size
+            self.assertTrue(ownfiles.save_settings(settings))
+        self.assertEqual(ownfiles.load_settings()["text_size"], 13)
+        kept = self.path.with_suffix(".damaged.json")
+        self.assertEqual(kept.read_bytes(), slip)
+        self.path.write_bytes(b"{")                                     # and again, another day
+        self.assertTrue(ownfiles.save_settings(settings))
+        self.assertEqual((kept.read_bytes(), kept.with_name(self.path.stem + "-2.damaged.json").read_bytes()), (slip, b"{"))
+
+    def test_a_file_that_was_locked_for_a_moment_loses_nothing(self):
+        kept = {"reminders": [{"text": "sell the pet"}], "text_size": 11, "auto_download": False}
+        ownfiles.save_settings(kept)
+        ownfiles.save_settings(kept)
+        with patch.object(Path, "open", side_effect=PermissionError(13, "used by another process")):
+            settings = ownfiles.load_settings()
+        self.assertNotIn("reminders", settings)
+        for size in (12, 13):
+            settings["text_size"] = size
+            self.assertTrue(ownfiles.save_settings(settings))
+        self.assertEqual(ownfiles.load_settings(), {**ownfiles.DEFAULT_SETTINGS, **kept, "text_size": 13})
+
+    def test_the_window_says_which_file_it_could_not_read(self):
+        (self.home / "settings.json").write_bytes(b"{,}")
+        safefile.load(self.home / "settings.json")
+
+        def check(ui):
+            bar = ui.app.update_bar
+            words = bar.notices[bar.OWN][0].winfo_children()[1].cget("text")
+            self.assertEqual(words, "settings.json can't be read, so it starts empty.")
+
+        window(self, self.home, check)
+
+    def test_a_setting_of_another_kind_does_not_keep_the_window_shut(self):
+        for wrong in (7, "text", True, None, [[1]], {"a": 1}):
+            self.path.write_text(json.dumps(dict.fromkeys(ownfiles.KINDS, wrong) | {"text_size": 11, "work_offline": True}))
+            settings = ownfiles.load_settings()
+            self.assertEqual(settings["text_size"], 11)
+            self.assertEqual([key for key, kind in ownfiles.KINDS.items() if not isinstance(settings.get(key, kind()), kind)], [])
+            self.assertFalse(settings.get("removed"))
+
+            def check(ui):
+                self.assertTrue(ui.app.by_name)
+
+            with patch.object(ownfiles, "load_settings", return_value=settings):
+                window(self, self.home, check, settings)
 
     def test_plan_role_retained_on_f5_and_retry(self):
         def check(ui):

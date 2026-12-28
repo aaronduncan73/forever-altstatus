@@ -118,10 +118,17 @@ def install(sv_dir, bundled=None):
     os.makedirs(now["target"], exist_ok=True)
     # Publish the version last. If a Lua copy fails, Refresh must still
     # offer the update instead of reporting a partially installed version.
-    for name in sorted(os.listdir(bundled), key=lambda n: (n == NAME + ".toc", n)):
-        source, target = os.path.join(bundled, name), os.path.join(now["target"], name)
-        if os.path.isfile(source):
-            shutil.copy2(source, target)
+    names = sorted((n for n in os.listdir(bundled) if os.path.isfile(os.path.join(bundled, n))), key=lambda n: (n == NAME + ".toc", n))
+    fresh = {name: os.path.join(now["target"], name + ".new") for name in names}
+    try:
+        for name in names:                  # all of them beside the old ones first: a full disk must not cost the game its addon
+            shutil.copy2(os.path.join(bundled, name), fresh[name])
+        for name in names:
+            os.replace(fresh[name], os.path.join(now["target"], name))
+    finally:
+        for path in fresh.values():
+            if os.path.exists(path):
+                os.unlink(path)
     return status(sv_dir, bundled)
 
 

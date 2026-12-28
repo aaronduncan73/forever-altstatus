@@ -29,7 +29,7 @@ profession-plan.json
 /shared-flights.json
 /*.flights.json
 /progress.json
-/map-journeys.damaged.json
+/*.damaged.json
 dungeon-maps/
 /cache/gamemaps/
 /quest-notes-personal.json

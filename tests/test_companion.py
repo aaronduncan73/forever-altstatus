@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -64,6 +65,24 @@ class CompanionTest(unittest.TestCase):
                 companion.install(self.sv, self.bundle)
         self.assertEqual(companion.status(self.sv, self.bundle)["state"], "older")
         self.assertEqual(companion.install(self.sv, self.bundle)["state"], "same")
+
+    def test_a_full_disk_costs_the_game_nothing(self):
+        target = os.path.join(self.addons, companion.NAME)
+        toc(target, "1.0.0")
+
+        def files():
+            return {name: Path(target, name).read_text() for name in os.listdir(target)}
+
+        def cut(source, destination, **_):
+            with open(destination, "w") as f:
+                f.write("--")
+            raise OSError(28, "No space left on device")
+        before = files()
+        with patch.object(companion.shutil, "copyfile", cut), self.assertRaises(OSError):
+            companion.install(self.sv, self.bundle)
+        self.assertEqual(files(), before)
+        self.assertEqual(companion.install(self.sv, self.bundle)["state"], "same")
+        self.assertEqual(set(files()), set(before))
 
     def test_no_game_folder(self):
         os.removedirs(self.addons)

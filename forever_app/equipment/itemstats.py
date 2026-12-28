@@ -1,5 +1,6 @@
 """What an item gives: read from a Wowhead tooltip or the foreverbuilds item database."""
 from collections import defaultdict
+from contextlib import contextmanager
 import os
 import re
 
@@ -127,6 +128,7 @@ ITEMDB_FILE = "foreverbuilds-db.json.gz"
 ITEMDB_SITE = "https://foreverbuilds.io"
 ITEMDB_KNOWN_BUILD = "8880d55831501f2a"      # the build seen on 2026-12-04
 ITEMDB_MAX_AGE_DAYS = 14
+ITEMDB_LEAST = 1000                          # items with stats, of some 11,000. With fewer, the site changed its layout
 
 DB_SLOT = {1: "head", 2: "neck", 3: "shoulder", 4: "back", 5: "chest", 6: "wrist",
            7: "hands", 8: "waist", 9: "legs", 10: "feet", 11: "finger", 12: "trinket"}
@@ -155,14 +157,11 @@ def item_db_path(tools_dir):
 
 
 def update_item_db(tools_dir, force=False):
-    """Download foreverbuilds' item database if ours is missing or old.
+    """Download foreverbuilds' item database if ours is missing or old. `force`: even when it is new, as when it can't be read.
     -> 'fresh' / 'updated' / an error message (the old file is kept)."""
     from http.client import HTTPException
-    import gzip
-    import json
     from forever_app.program import network
     import time
-    import zlib
     path = item_db_path(tools_dir)
     try:
         age = (time.time() - os.path.getmtime(path)) / 86400
@@ -189,8 +188,8 @@ def update_item_db(tools_dir, force=False):
     for build in dict.fromkeys(builds):
         try:
             data = get("%s/sim-engine/%s/database.json.gz" % (ITEMDB_SITE, build))
-            json.loads(gzip.decompress(data))          # make sure it is whole
-        except (OSError, EOFError, ValueError, zlib.error, HTTPException) as err:
+            check_item_db(data)
+        except (OSError, ValueError, HTTPException) as err:
             last = str(err)
             continue
         tmp = path + ".tmp"
@@ -199,6 +198,25 @@ def update_item_db(tools_dir, force=False):
         os.replace(tmp, path)
         return "updated"
     return "could not download the item database (%s)" % last
+
+
+@contextmanager
+def readable():
+    """Whatever is wrong with the item database, cut short, damaged or laid out in another way: a ValueError."""
+    import zlib
+    try:
+        yield
+    except (OSError, EOFError, zlib.error, LookupError, TypeError, AttributeError, RecursionError) as err:
+        raise ValueError("the item database can't be read: %r" % err) from err
+
+
+def check_item_db(data):
+    """Raise ValueError unless this download is whole and still laid out as below: it takes the place of one that works."""
+    with readable():
+        db = ItemDB.of(data)
+        described = sum(1 for item in db.items if (db.info(item) or {}).get("stats"))
+    if described < ITEMDB_LEAST:
+        raise ValueError("only %d of its %d items have stats" % (described, len(db.items)))
 
 
 def link_bonus_ids(link):
@@ -216,20 +234,29 @@ def link_bonus_ids(link):
 
 
 class ItemDB:
-    """foreverbuilds' database.json.gz, turned into parse_tooltip()-style info."""
+    """foreverbuilds' database.json.gz, turned into parse_tooltip()-style info.
+    OSError without the file, and ValueError for one that is damaged or laid out in another way."""
 
     def __init__(self, tools_dir):
-        import gzip
-        import json
         with open(item_db_path(tools_dir), "rb") as fh:
             raw = fh.read()
-        try:
+        with readable():
+            self._take(raw)
+
+    @classmethod
+    def of(cls, raw):
+        db = cls.__new__(cls)
+        db._take(raw)
+        return db
+
+    def _take(self, raw):
+        import gzip
+        import json
+        if raw[:2] == b"\x1f\x8b":                # it can be plain JSON as well
             raw = gzip.decompress(raw)
-        except OSError:
-            pass                                  # already plain JSON
         data = json.loads(raw)
-        self.items = {i["id"]: i for i in data.get("items", [])}
-        self.suffixes = {s["id"]: s for s in data.get("randomSuffixes", [])}
+        self.items = {i["id"]: i for i in data["items"]}
+        self.suffixes = {s["id"]: s for s in data["randomSuffixes"]}
 
     def __contains__(self, item_id):
         return item_id in self.items

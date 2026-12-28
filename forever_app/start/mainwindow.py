@@ -1,7 +1,7 @@
 """Window layout, menus, refresh and shutdown. Imported after Tk is available."""
 from forever_app.window.commands import Registry
 from forever_app.help import buttontips
-from forever_app.program import background, ownfiles
+from forever_app.program import background, ownfiles, safefile
 from forever_app.start import accountchoice
 import tkinter as tk
 from tkinter import ttk
@@ -426,6 +426,7 @@ class MainWindow:
             text += " Auctionator data incomplete. Some prices may be missing."
         damaged = self.app.loaded.get("load_warnings", ())
         refreshview.damaged_files(self.app.update_bar, damaged)
+        refreshview.own_files(self.app.update_bar, safefile.unreadable)
         refreshview.quest_data(self.app)
         self.say(text, [*news, *damaged, *warnings, "Everything here comes from the game's saved files,",
                    "so the game doesn't need to be running.",

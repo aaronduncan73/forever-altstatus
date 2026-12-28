@@ -11,6 +11,7 @@ import tempfile
 from forever_app.program import errlog
 
 _known = {}         # file -> its content as this program last read or wrote it
+unreadable = {}     # name of a file that couldn't be read -> what is used in its place, in words for the player
 
 
 def _plain(data):
@@ -65,6 +66,8 @@ def read_json(path, reader=read_object):
     except (OSError, ValueError, RecursionError) as original:
         data = _from_backup(path, reader, original)
         errlog.note(f"Recovered {path.name} from its backup")
+        if not isinstance(original, FileNotFoundError):
+            unreadable[path.name] = "what was in it before the last save is used"
     _remember(path, data)
     return data
 
@@ -79,14 +82,26 @@ def _from_backup(path, reader, original):
     raise original
 
 
-def load(path):
+def load(path, unset=None):
+    """What is in the file, or nothing. `unset`: what the program goes by where the file doesn't say, and saves with the rest."""
     try:
         return read_json(path)
     except FileNotFoundError:
         return {}
-    except (OSError, ValueError, RecursionError):
+    except (OSError, ValueError, RecursionError) as error:
         errlog.note()
+        if isinstance(error, OSError):
+            _remember(path, unset or {})        # out of reach for now. A save adds to what is in it, and takes nothing away
+        unreadable[Path(path).name] = "it starts empty"
         return {}
+
+
+def damaged(path):
+    """Where a file that can't be read any more goes, so that somebody can still mend it: beside any from before."""
+    path, number = Path(path), 1
+    while (kept := path.with_name(path.stem + ("-%d" % number if number > 1 else "") + ".damaged.json")).exists():
+        number += 1
+    return kept
 
 
 def _stage(path, mode, emit):
@@ -123,7 +138,7 @@ def replace_json(path, data, reader=read_object):
             try:
                 reader(old)
             except (ValueError, RecursionError):
-                pass  # Keep the last good backup if the primary was damaged.
+                os.replace(old, damaged(path))      # and the last good backup stays
             else:
                 os.replace(old, backup(path))
             finally:
