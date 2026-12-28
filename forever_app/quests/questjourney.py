@@ -1,4 +1,5 @@
 """Worker-side travel and map projections for one quest's remaining visits."""
+from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass, field
 
@@ -110,7 +111,7 @@ class Journey:
     origin: tuple | None
     taxi: tuple | None
     style: str
-    walking: object = lambda addons, row: travel.walknets(addons)     # networks under the player's hazards
+    walking: Callable = lambda addons, row: travel.walknets(addons)     # networks under the player's hazards
     hazards: tuple = ()             # and walked paths: a change to either means new timings
     legs: dict = field(default_factory=dict)
     label: str = ""
@@ -137,13 +138,15 @@ class Journey:
             self.label = self.om.place_name(self.start) or zone
         if not self.om:
             return self
-        self.nets = {c: Walks(net) for c, net in self.walking(self.addons, self.row).items()}
+        self.nets = self.walking(self.addons, self.row)
         return self.arrange(facts, wishes, cancelled)
 
     def arrange(self, facts, wishes, cancelled):
         """Apply the player's choices, timing only the legs not seen before."""
+        nets = {c: Walks(net) for c, net in self.nets.items()}  # only for now: they grow to megabytes, and the page keeps self
+
         def legs(a, b, state):
-            return self.ways(a, b, state, cancelled)
+            return self.ways(a, b, state, nets, cancelled)
 
         try:
             plan = itinerary.plan(objectives(facts), legs, None, (frozenset(), ()), wishes)
@@ -154,7 +157,7 @@ class Journey:
         self.plan = plan
         return self
 
-    def ways(self, a, b, state, cancelled):
+    def ways(self, a, b, state, nets, cancelled):
         """The quickest way, then the quickest without the ability it used, and so on.
         `state` is (abilities on cooldown, reagents spent) on this trip so far."""
         key = self.start_key if a is None else a.point, b.point, state
@@ -172,7 +175,7 @@ class Journey:
             if cancelled.is_set():
                 raise Cancelled
             route = travel.plan(self.om, origin, position(b.point), self.side, self.row.get("level") or 1,
-                                self.nets, a.name if a else self.label, known=self.known,
+                                nets, a.name if a else self.label, known=self.known,
                                 character=dict(self.row, bags=bags, used=blocked))
             if route is None:
                 break

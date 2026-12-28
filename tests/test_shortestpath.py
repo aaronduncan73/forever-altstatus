@@ -63,8 +63,10 @@ class Journeys(unittest.TestCase):
         self.assertEqual(self.flight(6, 2), 210 + travel.TAKE_OFF)
         self.assertEqual(self.flight(2, 7), 259 + 128 + travel.TAKE_OFF)
         self.om.times[2, 6] = (170, True)
+        self.om.stops.clear()
         self.assertEqual(self.flight(2, 6), 170 + travel.TAKE_OFF)
         del self.om.times[2, 6]
+        self.om.stops.clear()
         length = next(d for a, b, d, _ in self.om.paths if (a, b) == (2, 6))
         self.assertAlmostEqual(self.flight(2, 6), length / travel.FLY + travel.TAKE_OFF)
 

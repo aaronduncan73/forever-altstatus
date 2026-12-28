@@ -322,7 +322,7 @@ class ZonesTab(ZoneMaps, MapRules):
         log = self.app.quest_logs.get(who, set())
         finished = Progress(self.app, who).ready()
         context = log, self.app.prof_rows.get(who), self.app.reps.get(who), row.get("known_spells"), self.app.factions
-        journey = self.app.routes.quest_journey(zx, row, who)
+        journey = self.app.routes.quest_journey(zx, row, who, roads=False)
 
         def keep(result):
             self.hearth_cache[who] = result

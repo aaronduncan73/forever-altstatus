@@ -164,7 +164,7 @@ class TravelTest(unittest.TestCase):
 
         def journey(*edges, reach=None):
             graph = SimpleNamespace(points=points, labels=dict.fromkeys(points, ""), speed=100, fields={}, nets={},
-                                    rules=SimpleNamespace(take_off=20), edges=defaultdict(list))
+                                    rules=SimpleNamespace(take_off=20), edges=defaultdict(list), guesses={})
             for src, dst, (seconds, leg) in edges:
                 graph.edges[src].append((dst, seconds, leg))
             return search.result(graph, None, [], reach)

@@ -17,28 +17,40 @@ def shortest(graph, all_stops=False):
     """The cheapest cost to each node and how each (node, arrived by air) was reached.
 
     Arriving by air can be the dearer way to a flight point and still the cheaper
-    way through it, so both arrivals stay open until neither can win."""
+    way through it, so both arrivals stay open until neither can win.
+    A guessed walk waits on the heap at the least it can cost, and is measured when its
+    turn comes. That never happens once the goal is reached for less."""
     start = "S", False
     costs = {start: 0.0}
     best, back = {}, {}
     order = count()
-    heap = [(0.0, next(order), start)]
+    heap = [(0.0, next(order), start, None)]
+
+    def reached(state, dest, total, leg):
+        arrival = dest, leg["kind"] == "fly"
+        if total < costs.get(arrival, 1e18):
+            costs[arrival], back[arrival] = total, (state, leg)
+            heapq.heappush(heap, (total, next(order), arrival, None))
+
     while heap:
-        cost, _, state = heapq.heappop(heap)
+        cost, _, state, dest = heapq.heappop(heap)
+        node, flying = state
+        if dest:
+            found = graph.walk(node, dest) if dest not in best else None
+            if found:
+                reached(state, dest, costs[state] + found[0], found[1])
+            continue
         if cost > costs[state]:
             continue
-        node, flying = state
         if node in best and not flying:
             continue  # already reached in the air for less, which leaves every option open
         best.setdefault(node, cost)
         if node == "G" and not all_stops:
             break
         for dest, seconds, leg in departures(graph, node, flying):
-            total = cost + seconds
-            arrival = dest, leg["kind"] == "fly"
-            if total < costs.get(arrival, 1e18):
-                costs[arrival], back[arrival] = total, (state, leg)
-                heapq.heappush(heap, (total, next(order), arrival))
+            reached(state, dest, cost + seconds, leg)
+        for dest, least in graph.guesses.get(node, ()):
+            heapq.heappush(heap, (cost + least, next(order), state, dest))
     return best, back
 
 

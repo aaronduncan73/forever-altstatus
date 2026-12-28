@@ -39,7 +39,8 @@ def analyse(script):
     packed = [(os.path.join(ROOT, name), name) for name in ("data", "addon")] if MAC else []
     packed += [(os.path.join(ROOT, "CHANGELOG.md"), ".")] * MAC     # Help > What's new
     return Analysis([os.path.join(ROOT, script)], pathex=[ROOT], datas=packed,
-                    hiddenimports=HIDDEN + ["certifi"] * MAC)
+                    hiddenimports=HIDDEN + ["certifi"] * MAC,
+                    excludes=["PIL._avif", "PIL.AvifImagePlugin"])     # 8 MB for a kind of picture nothing here uses
 
 
 window = analyse("Forever Alt Status.pyw")

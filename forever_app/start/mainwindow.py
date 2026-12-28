@@ -274,6 +274,7 @@ class MainWindow:
         self.search = SearchBar(self.app, self.notebook)
         self.search.build()
 
+        self.app.callbacks.after(1, self.app.fills.after, self.app.reference.look_ahead)     # once the first page is on the screen
         self.refresh()
         self.app.characters_tab.refresh_notice()
         self.app.whats_new.first_time()

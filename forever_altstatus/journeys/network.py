@@ -34,61 +34,117 @@ def nearby(cells, continent, x, y):
     return sorted(candidates)
 
 
-def transfers(points, radius):
-    """Find short walks in adjacent cells. Retain insertion order on equal costs.
+class Nearby:
+    """The stops within a short walk of a spot, in the order they were given.
 
     A dock is departure-only and an arrival is exit-only. A cell is as wide
     as the maximum walk, so a valid destination is at most one cell away.
     """
-    stops = [node for node in points if node not in ("S", "G")]
-    cells = defaultdict(list)
-    for index, node in enumerate(stops):
-        if node[0] != "a":
-            cells[cell(points[node], radius)].append(index)
 
-    for src in stops:
-        if src[0] == "d":
-            continue
-        continent, x, y = cell(points[src], radius)
-        for index in nearby(cells, continent, x, y):
-            dst = stops[index]
-            if src != dst and yards(points[src], points[dst]) < radius:
+    def __init__(self, points, radius):
+        self.points, self.radius = points, radius
+        self.stops = [node for node in points if node not in ("S", "G")]
+        self.cells = defaultdict(list)
+        for index, node in enumerate(self.stops):
+            if node[0] != "a":
+                self.cells[cell(points[node], radius)].append(index)
+
+    def of(self, spot, itself=None):
+        for index in nearby(self.cells, *cell(spot, self.radius)):
+            stop = self.stops[index]
+            if stop != itself and yards(spot, self.points[stop]) < self.radius:
+                yield stop
+
+
+def transfers(points, radius):
+    """Find short walks in adjacent cells. Retain insertion order on equal costs."""
+    around = Nearby(points, radius)
+    for src in around.stops:
+        if src[0] != "d":
+            for dst in around.of(points[src], src):
                 yield src, dst
 
 
-class Network:
-    def __init__(self, start, goal, start_label, speed, rules):
-        self.points = {"S": start, "G": goal}
-        self.labels = {"S": start_label, "G": "the entrance"}
-        self.speed = speed
-        self.rules = rules
-        self.edges = defaultdict(list)
-        self.fields = {}
-        self.free = {}      # the same without the player's rules, worked out when needed
+class Stops:
+    """Flight points and docks, with the walks and rides between them. They are the same for every journey of one
+    traveller, and take longer to put together than the quickest way takes to find: travel.plan keeps them."""
 
-    def add(self, src, dst, seconds, leg):
-        self.edges[src].append((dst, seconds, leg))
+    def __init__(self, om, side, known, docks, speed, rules):
+        self.docks, self.speed, self.rules = docks, speed, rules
+        self.points, self.labels = {}, {}
+        self.locations(om, side)
+        self.around = Nearby(self.points, max(rules.transfer_radius, rules.town_radius))
+        self.hops = [(a, b) for a, b in transfers(self.points, self.around.radius) if self.joined(b, self.labels[a], self.points[a])]
+        self.rides = defaultdict(list)
+        self.transport(om, side, known)
+        self.edges = defaultdict(list)          # the walks first, then the rides
+        for a, b in self.hops:
+            distance = yards(self.points[a], self.points[b]) * rules.detour
+            self.edges[a].append((b, distance / speed, {"kind": "walk", "yards": distance}))
+        for src, rides in self.rides.items():
+            self.edges[src].extend(rides)
 
-    def locations(self, om, side, docks):
+    def joined(self, stop, town, spot):
+        """Near enough to walk over, or another stop of the same town."""
+        return self.labels[stop] == town or yards(spot, self.points[stop]) < self.rules.transfer_radius
+
+    def locations(self, om, side):
         for nid, name, where, _f in om.flight_points(side):
             self.points["f", nid] = where
             self.labels["f", nid] = name
-        for i, (_, route, here, there) in enumerate(docks):
+        for i, (_, route, here, there) in enumerate(self.docks):
             self.points["d", i] = here
             self.points["a", i] = there
             info = om.schedule.get((here, there), {})
             self.labels["d", i] = info.get("origin") or om.place_name(here) or route
             self.labels["a", i] = info.get("destination") or om.place_name(there) or route
 
-    def casts(self, options, offset, name_at):
+    def transport(self, om, side, known):
+        for frm, to, length, _line in om.paths:
+            if known is not None and to not in known:
+                continue
+            if ("f", frm) in self.points and ("f", to) in self.points:
+                duration, estimated = om.flight(frm, to, side) or (length / self.rules.flight_speed, True)
+                seconds = duration / self.rules.flight_pace + self.rules.take_off
+                self.rides["f", frm].append((("f", to), seconds,
+                                             dict(kind="fly", yards=length, seconds=seconds, estimated=estimated)))
+        for i, (kind, route, here, there) in enumerate(self.docks):
+            if kind == "portal":
+                load = next(p[3] for p in om.travel["portals"] if p[0] == route)
+                leg = dict(kind=kind, route=route, seconds=load)
+            else:
+                leg = om.schedule.get((here, there), dict(kind=kind, route=route, seconds=self.rules.sailing_time))
+            self.rides["d", i].append((("a", i), leg["seconds"], leg))
+
+
+class Network:
+    """The stops, with one journey's start and goal."""
+
+    def __init__(self, start, goal, start_label, stops):
+        self.stops = stops
+        self.points = {"S": start, "G": goal, **stops.points}
+        self.labels = {"S": start_label, "G": "the entrance", **stops.labels}
+        self.speed = stops.speed
+        self.rules = stops.rules
+        self.edges = defaultdict(list)
+        self.guesses = defaultdict(list)        # walks measured only when they could still be part of the way
+        self.landings = []
+        self.fields = {}
+        self.free = {}      # the same without the player's rules, worked out when needed
+
+    def add(self, src, dst, seconds, leg):
+        self.edges[src].append((dst, seconds, leg))
+
+    def casts(self, options, name_at):
         # Cast from the origin only. A landing cannot be used to chain casts.
         start = self.points["S"]
-        for i, (landing, cast) in enumerate(options):
+        for i, (landing, cast) in enumerate(options, len(self.stops.docks)):
             if landing[0] == start[0] and yards(landing, start) < self.rules.arrival_radius:
                 continue
-            key = ("a", offset + i)
+            key = ("a", i)
             self.points[key] = landing
             self.labels[key] = name_at(landing)
+            self.landings.append(key)
             self.add("S", key, cast["seconds"], cast)
 
     def walking(self, nets, side):
@@ -103,26 +159,47 @@ class Network:
                 self.fields[end] = net.field(side if side in (1, 2) else 3, point[1:])
         start, goal = self.points["S"], self.points["G"]
         self.connect_endpoints(start, goal)
-        for a, b in transfers(self.points, max(self.rules.transfer_radius, self.rules.town_radius)):
-            if self.labels[a] == self.labels[b] or yards(self.points[a], self.points[b]) < self.rules.transfer_radius:
-                self.walk(a, b)
+        guarded = any(net.guard for net in nets.values())       # the player's rules may close any of the walks
+        for a, b in self.stops.hops if guarded else ():
+            self.connect(a, b)
+        for landing in self.landings:
+            spot, town = self.points[landing], self.labels[landing]
+            for stop in self.stops.around.of(spot):
+                if self.stops.joined(stop, town, spot):
+                    self.connect(landing, stop)
+        for src, legs in (self.stops.rides if guarded else self.stops.edges).items():
+            self.edges[src].extend(legs)
 
     def connect_endpoints(self, start, goal):
         for key, spot in self.points.items():
             if key in ("S", "G"):
                 continue
             if spot[0] == start[0] and key[0] != "a":
-                self.walk("S", key)
+                self.guess("S", key)
             if spot[0] == goal[0] and key[0] != "d":
-                self.walk(key, "G")
+                self.guess(key, "G")
         if start[0] == goal[0]:
-            self.walk("S", "G")
+            self.guess("S", "G")
+
+    def connect(self, a, b):
+        found = self.walk(a, b)
+        if found:
+            self.add(a, b, *found)
+
+    def guess(self, a, b):
+        """Measuring a walk to every stop of a continent takes most of a journey's time, and the way uses one or
+        two of them. So note the least it can take, and let the search ask for the rest."""
+        net = self.nets.get(self.points[a][0])
+        if net is None:
+            self.connect(a, b)
+        else:
+            self.guesses[a].append((b, yards(self.points[a], self.points[b]) * net.least / self.speed))
 
     def walk(self, a, b):
+        """(seconds, leg) of a walk between two places, or None where the player's rules close it."""
         net = self.nets.get(self.points[a][0])
         if net is not None and net.guard:
-            self.guarded_walk(net, a, b)
-            return
+            return self.guarded_walk(net, a, b)
         straight = yards(self.points[a], self.points[b])
         distance = straight * self.rules.detour
         end, other = (a, b) if a in self.fields else (b, a)
@@ -134,7 +211,7 @@ class Network:
                 distance = found[1]
             elif straight > 1000:
                 distance = straight * self.rules.off_network
-        self.add(a, b, distance / self.speed, {"kind": "walk", "yards": distance})
+        return distance / self.speed, {"kind": "walk", "yards": distance}
 
     def guarded_walk(self, net, a, b):
         """A walk under the player's rules. What they add is weighed here and never shown as
@@ -155,11 +232,10 @@ class Network:
         if found and found[0] < limit:
             distance, toll = found[0], net.guard.along(found[1])
         elif toll is None or straight > 150 and self.closed(net, a, b, limit):
-            return
+            return None
         else:
             distance = straight * (self.rules.off_network if straight > 1000 else self.rules.detour)
-        if toll is not None:
-            self.add(a, b, (distance + toll) / self.speed, {"kind": "walk", "yards": distance})
+        return None if toll is None else ((distance + toll) / self.speed, {"kind": "walk", "yards": distance})
 
     def closed(self, net, a, b, limit):
         """True when a rule is all that stops this walk."""
@@ -171,20 +247,3 @@ class Network:
         found = self.free[end] and net.free.join(self.free[end], self.points[other][1:])
         found = found and found[1:]
         return bool(found and found[0] < limit)
-
-    def transport(self, om, side, known, docks):
-        for frm, to, length, _line in om.paths:
-            if known is not None and to not in known:
-                continue
-            if ("f", frm) in self.points and ("f", to) in self.points:
-                duration, estimated = om.flight(frm, to, side) or (length / self.rules.flight_speed, True)
-                seconds = duration / self.rules.flight_pace + self.rules.take_off
-                self.add(("f", frm), ("f", to), seconds,
-                         dict(kind="fly", yards=length, seconds=seconds, estimated=estimated))
-        for i, (kind, route, here, there) in enumerate(docks):
-            if kind == "portal":
-                load = next(p[3] for p in om.travel["portals"] if p[0] == route)
-                leg = dict(kind=kind, route=route, seconds=load)
-            else:
-                leg = om.schedule.get((here, there), dict(kind=kind, route=route, seconds=self.rules.sailing_time))
-            self.add(("d", i), ("a", i), leg["seconds"], leg)

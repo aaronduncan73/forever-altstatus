@@ -18,13 +18,25 @@ def loads(data):
     return _item(data, 0)[0]
 
 
-def tables(data):
-    """Every table in `data`, one after the other, merged into one."""
+def tables(data, step=None):
+    """Every table in `data`, one after the other, merged into one. `step(key, data, at)` can say where the value
+    of a key nobody needs ends, and it isn't built. None from it means that it is read like any other."""
     found, at = {}, 0
     while at < len(data):
-        value, at = _item(data, at)
-        if isinstance(value, dict):
-            found.update(value)
+        head = data[at]
+        if step is None or head >> 5 != 5 or head & 31 == OPEN:
+            value, at = _item(data, at)
+            if isinstance(value, dict):
+                found.update(value)
+            continue
+        count, at = _number(data, at + 1, head & 31)
+        for _ in range(count):
+            key, at = _item(data, at)
+            end = step(key, data, at)
+            if end is None:
+                found[key], at = _item(data, at)
+            else:
+                at = end
     return found
 
 

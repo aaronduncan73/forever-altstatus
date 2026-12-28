@@ -186,6 +186,16 @@ def prime(item_ids, progress=None, with_icons=True, on_item=None, *, spells=Fals
         return _prime(item_ids, progress, with_icons, on_item, spells=spells)
 
 
+def _save_news(cache, lock, path, counts):
+    """Write the cache if something was fetched since the last time: every refresh asks for hundreds of items that are
+    all here already."""
+    with lock:
+        snapshot, fetched = dict(cache), counts["fetched"]
+    if fetched > counts["saved"]:
+        save_cache(snapshot, path)
+        counts["saved"] = fetched       # only now: a write that failed is tried again at the end
+
+
 def _prime(item_ids, progress=None, with_icons=True, on_item=None, *, spells=False):
     """Fetch everything not already cached. -> (fetched, failed, skipped).
 
@@ -210,7 +220,7 @@ def _prime(item_ids, progress=None, with_icons=True, on_item=None, *, spells=Fal
                  and not whole(os.path.join(ICON_DIR, cache[str(i)]["icon"] + ".jpg"))]
     jobs = todo + icon_only
     lock = threading.Lock()
-    counts = {"fetched": 0, "failed": 0, "done": 0}
+    counts = {"fetched": 0, "failed": 0, "done": 0, "saved": 0}
 
     def one(item_id):
         info = cache.get(str(item_id))
@@ -241,18 +251,13 @@ def _prime(item_ids, progress=None, with_icons=True, on_item=None, *, spells=Fal
         if on_item:
             on_item(item_id, info)
 
-    def checkpoint():
-        with lock:
-            snapshot = dict(cache)
-        save_cache(snapshot, path)
-
     try:
         with ThreadPoolExecutor(max_workers=WORKERS) as pool:
             for n, _ in enumerate(pool.map(one, jobs), 1):
                 if n % 25 == 0:
-                    checkpoint()            # a long first run
+                    _save_news(cache, lock, path, counts)       # a long first run
     finally:
-        save_cache(cache, path)     # whatever went wrong, keep what was fetched
+        _save_news(cache, lock, path, counts)   # whatever went wrong, keep what was fetched
     return counts["fetched"], counts["failed"], len(wanted) - len(todo)
 
 

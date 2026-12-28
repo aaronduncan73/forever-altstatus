@@ -80,14 +80,30 @@ def read_strings(path):
     return {k: v for k, v in realms.items() if v}
 
 
-def decode(path, report):
-    realms = read_strings(path)
+# Most of a scan is gear with a random enchantment ("gr:<item>:<suffix>"), which nothing here has a price for. Building
+# the history of all of it to drop it again took longer than the rest of the file, so such a record is matched whole:
+# four fields of one letter, each a number, or a list or table of days with a number each.
+_NUMBER = rb"(?:[\x00-\x17]|\x18.|\x19..|\x1a.{4}|\x1b.{8})"
+_DAY = rb"(?:[\x43\x63][0-9]{3}|[\x44\x64][0-9]{4}|[\x45\x65][0-9]{5})"
+_ENCHANTED = re.compile(rb"\xa4(?:[\x41\x61][a-z](?:%s|(?:[\x80\xa0-\xb7]|\xb8.|\xb9..)(?:%s%s)*+)){4}"
+                        % (_NUMBER, _DAY, _NUMBER), re.DOTALL)
+
+
+def past_enchanted(key, data, at):
+    """For cbor.tables: where the record of a randomly enchanted item ends."""
+    found = _ENCHANTED.match(data, at) if key[:3] == "gr:" else None
+    return found and found.end()
+
+
+def decode(path, report, *, strings=None, step=None):
+    """{realm: {item: its record}}. `strings` when read_strings was asked before, `step` as for cbor.tables."""
+    realms = read_strings(path) if strings is None else strings
     out = {}
     for realm, parts in realms.items():
         merged = {}
         for blob in parts:
             try:
-                merged.update(cbor.tables(blob))
+                merged.update(cbor.tables(blob, step))
             except Exception as exc:                      # noqa: BLE001
                 report("  (skipped a damaged block in %s: %s)" % (realm, exc))
         out[realm] = merged

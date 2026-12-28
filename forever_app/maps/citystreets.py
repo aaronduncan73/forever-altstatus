@@ -1,4 +1,5 @@
 """Validated, optional street overlays. All routing costs use the Journal's WalkNet."""
+from collections import defaultdict
 from copy import copy
 from datetime import date
 from functools import lru_cache
@@ -78,11 +79,16 @@ def read(path):
 def gates(base, mid, points, offset):
     """Stitch near the map perimeter, and further in only where the two run together.
     Never bridge a central building."""
+    cells = defaultdict(list)           # as wide as a gate, so that whatever is near enough is at most one cell away
+    for j, (x, y) in enumerate(points):
+        cells[x // GATE, y // GATE].append(j)
     for i in base.at:
         p = base.X[i], base.Y[i]
         if not inside(mid, p, -GATE):
             continue
-        distance, k = min((math.dist(p, q), j) for j, q in enumerate(points))
+        column, row = p[0] // GATE, p[1] // GATE
+        distance, k = min(((math.dist(p, points[j]), j) for x in (column-1, column, column+1) for y in (row-1, row, row+1)
+                           for j in cells.get((x, y), ())), default=(math.inf, 0))
         if distance <= (TOUCH if inside(mid, p, 130) else GATE):
             yield i, offset+k, distance, distance, 15
 
@@ -110,6 +116,10 @@ class Overlay:
         n = len(base.X)
         shifted = [(a+n, b+n, d, c, f) for a, b, d, c, f in edges]
         self.through = factory(base.X+x, base.Y+y, old+shifted+links) if links else None
+
+    @property
+    def least(self):
+        return min(net.least for net in (self.base, self.local, self.through) if net)
 
     def rebuilt(self, guard, turned=False):
         """The same streets and paths, priced by the player's areas and barriers."""

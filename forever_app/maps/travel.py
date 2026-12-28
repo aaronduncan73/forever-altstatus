@@ -17,7 +17,7 @@ them: X grows to the north, Y grows to the west.
 import heapq
 import math
 import re
-from functools import lru_cache
+from functools import cached_property, lru_cache
 from pathlib import Path
 
 from forever_app.maps import bundledflights, citystreets, flighttimes, outdoor, shortestpath
@@ -265,6 +265,7 @@ class OpenMap:
         self.schedule = _timetable(self)
         self.transports = _stops(self, self.transports)
         self.docks = {}
+        self.stops, self.landings = {}, {}      # what plan() keeps: network.Stops, and names of places to cast to
 
     def __bool__(self):
         return bool(self.nodes)
@@ -365,6 +366,12 @@ class WalkNet:
                 for by in range(int(min(Y[a], Y[b]) // self.BUCKET), int(max(Y[a], Y[b]) // self.BUCKET) + 1):
                     self.buckets.setdefault((bx, by), []).append(e)
 
+    @cached_property
+    def least(self):
+        """No walk here is shorter than this share of the straight line. The addon rounds the lengths of its paths."""
+        straight = (math.dist((self.X[a], self.Y[a]), (self.X[b], self.Y[b])) for a, b in zip(self.A, self.B))
+        return min((length / line for length, line in zip(self.L, straight) if line > length), default=1)
+
     def rebuilt(self, guard, turned=False):
         """The same paths with the guard's prices. `turned` swaps every direction."""
         flags = [f & 3 | (f & 4) << 1 | (f & 8) >> 1 for f in self.F] if turned else self.F
@@ -431,8 +438,8 @@ class WalkNet:
         return found
 
     def field(self, side, target, *, seeds=None):
-        """Costs from every node to target (X, Y): a dict, or None when the
-        target is off the network."""
+        """Costs from the nodes around target (X, Y) to it: a dict, or None when the target is
+        off the network. `settle` carries it on for as far as somebody asks."""
         seeds = self._near(side, *target) if seeds is None else seeds
         if not seeds:
             return None
@@ -447,10 +454,23 @@ class WalkNet:
                         dist[node], walk[node], nxt[node] = cost, d + part * L[e], None
                         enter[node] = (qx, qy)
                         heapq.heappush(heap, (cost, node))
-        while heap:
+        return {"side": side, "target": target, "dist": dist, "walk": walk, "next": nxt, "enter": enter,
+                "heap": heap, "within": -1}
+
+    def settle(self, field, nodes):
+        """Carry a field on until these nodes have their cost, or everything has that can. Nodes leave the heap
+        in the order of their costs, so what is within the last of them doesn't change any more."""
+        heap, side = field["heap"], field["side"]
+        dist, walk, nxt = field["dist"], field["walk"], field["next"]
+        wanted = {node for node in nodes if dist.get(node, math.inf) > field["within"]}
+        A, B, L, C, F = self.A, self.B, self.L, self.C, self.F
+        while heap and wanted:
             cost, u = heapq.heappop(heap)
             if cost > dist[u]:
                 continue
+            field["within"] = cost
+            if u in wanted:
+                wanted.discard(u)
             for e in self.at.get(u, ()):
                 f = F[e]
                 if side != 3 and not f & side:
@@ -465,7 +485,6 @@ class WalkNet:
                 if v not in dist or to < dist[v]:
                     dist[v], walk[v], nxt[v] = to, walk[u] + L[e], u
                     heapq.heappush(heap, (to, v))
-        return {"side": side, "target": target, "dist": dist, "walk": walk, "next": nxt, "enter": enter}
 
     def join(self, field, start, *, entries=None):
         """(cost, walking yards, first node, joined spot) from start (X, Y)
@@ -474,12 +493,14 @@ class WalkNet:
         dist, walk = field["dist"], field["walk"]
         best = None
         entries = self._near(field["side"], *start, True) if entries is None else entries
-        for d, e, t, qx, qy, toll in self.open_joins(entries, start, True):
-            for node, part, bit in ((A[e], t, 8), (B[e], 1 - t, 4)):
-                if F[e] & bit and node in dist:
-                    cost = self.OFF * d + part * C[e] + dist[node] + toll
-                    if best is None or cost < best[0]:
-                        best = (cost, d + part * L[e] + walk[node], node, (qx, qy))
+        ways = [(d, e, qx, qy, toll, node, part) for d, e, t, qx, qy, toll in self.open_joins(entries, start, True)
+                for node, part, bit in ((A[e], t, 8), (B[e], 1 - t, 4)) if F[e] & bit]
+        self.settle(field, {way[5] for way in ways})
+        for d, e, qx, qy, toll, node, part in ways:
+            if node in dist:
+                cost = self.OFF * d + part * C[e] + dist[node] + toll
+                if best is None or cost < best[0]:
+                    best = (cost, d + part * L[e] + walk[node], node, (qx, qy))
         return best
 
     def line(self, field, start, *, entries=None):
@@ -625,6 +646,17 @@ def _usable_docks(om, side):
     return usable
 
 
+def _docks(om, side, allowed):
+    """The boats, zeppelins, trams and portals this side can take between these continents."""
+    if side not in om.docks:
+        om.docks[side] = _usable_docks(om, side)
+    docks = [t for t in om.docks[side] if {t[2][0], t[3][0]} <= allowed]
+    for name, a, b, _seconds, faction in om.travel.get("portals", ()):
+        if side & faction == side and {a[0], b[0]} <= allowed:
+            docks.append(("portal", name, tuple(a), tuple(b)))
+    return docks
+
+
 # Minimum levels match the bundled VoidQuest trainer spells. Restrict this
 # list deliberately: an unknown spell from a newer addon isn't a free ride.
 SPELLS = {
@@ -696,29 +728,26 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
     if not start or not goal:
         return None
     speed = ground_speed(om, character, level)
+    pace = FLIER if (character or {}).get("flier") else 1
     # Allow journeys to and from the island without treating a starter
     # area as an unrestricted shortcut between the two main continents.
-    allowed = {0, 1, start[0], goal[0]}
-    if side not in om.docks:
-        om.docks[side] = _usable_docks(om, side)
-    docks = [t for t in om.docks[side] if {t[2][0], t[3][0]} <= allowed]
-    for name, a, b, _seconds, faction in om.travel.get("portals", ()):
-        if side & faction == side and {a[0], b[0]} <= allowed:
-            docks.append(("portal", name, tuple(a), tuple(b)))
+    allowed = frozenset((0, 1, start[0], goal[0]))
+    key = side, speed, pace, allowed, None if known is None else frozenset(known)
+    stops = om.stops.get(key)
+    if stops is None:
+        rules = network.TravelRules(FLY, TAKE_OFF, SAIL, DETOUR, NEAR_STOP, ALREADY_THERE, OFF_NETWORK, pace)
+        stops = om.stops[key] = network.Stops(om, side, known, _docks(om, side, allowed), speed, rules)
 
     def landing_name(point):
-        return om.place_name(point) or outdoor.ZONES.get(zone_at(*point), ("arrival",))[0]
-
-    rules = network.TravelRules(FLY, TAKE_OFF, SAIL, DETOUR, NEAR_STOP, ALREADY_THERE, OFF_NETWORK,
-                                FLIER if (character or {}).get("flier") else 1)
+        if point not in om.landings:
+            om.landings[point] = om.place_name(point) or outdoor.ZONES.get(zone_at(*point), ("arrival",))[0]
+        return om.landings[point]
 
     def way(casts):
-        graph = network.Network(start, goal, start_label, speed, rules)
-        graph.locations(om, side, docks)
-        graph.casts(casts, len(docks), landing_name)
+        graph = network.Network(start, goal, start_label, stops)
+        graph.casts(casts, landing_name)
         graph.walking(nets or {}, side)
-        graph.transport(om, side, known, docks)
-        return search.result(graph, known, docks, reach)
+        return search.result(graph, known, stops.docks, reach)
 
     quickest = way(teleports(om, character, side, level))
     if quickest and any(leg["kind"] == "teleport" for leg in quickest["legs"]):

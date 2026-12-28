@@ -1,5 +1,4 @@
-"""An in-window map lens. Only zoom changes the raster, panning moves canvas items."""
-from collections import OrderedDict
+"""An in-window map lens. Zoom scales the part in view, panning moves canvas items."""
 import math
 import tkinter as tk
 from tkinter import ttk
@@ -145,7 +144,8 @@ class LargeMap(ttk.Frame):
         self.canvas.focus_set()
         self.box = self.pin = self.press = self.image = self.route = None
         self.refit = None       # the last Fit, until the reader zooms or pans
-        self.scene, self.cache, self.step = scene, OrderedDict(), 0
+        self.scene, self.step = scene, 0
+        self.photo = self.drawn = self.job = None       # the scaled part of the picture, where it lies in the whole, a wheel's redraw
         self.latest = track(self.canvas, self.readout, self.locate, self.hover)
         self.canvas.bind("<MouseWheel>", self.wheel)
         self.canvas.bind("<Button-4>", self.wheel)
@@ -183,7 +183,8 @@ class LargeMap(ttk.Frame):
     def close(self):
         self.master._large_map = None
         self.visit.end()
-        self.cache.clear()
+        if self.job is not None:
+            self.after_cancel(self.job)
         self.destroy()
         if self.previous and self.previous.winfo_exists():
             self.previous.focus_set()
@@ -242,12 +243,12 @@ class LargeMap(ttk.Frame):
         if self.box:
             self.refit = None
             delta = 1 if event.delta > 0 or event.num == 4 else -1
-            self.zoom(max(0, min(7, self.step + delta)), event.x, event.y)
+            self.zoom(max(0, min(7, self.step + delta)), event.x, event.y, later=True)
             self.latest.put(event)
         return "break"
 
-    def zoom(self, step, x=None, y=None, middle=(.5, .5)):
-        from PIL import Image, ImageTk
+    def zoom(self, step, x=None, y=None, middle=(.5, .5), later=False):
+        """`later`: draw once all turns of the wheel that are waiting have been added up."""
         if self.image is None:
             return
         cw, ch = self.canvas.winfo_width(), self.canvas.winfo_height()
@@ -262,15 +263,20 @@ class LargeMap(ttk.Frame):
         else:
             left, top = cw/2 - middle[0]*w, ch/2 - middle[1]*h
         self.box, self.step = (left, top, w, h), step
-        key = w, h
-        if key not in self.cache:
-            if len(self.cache) >= 3:
-                self.cache.popitem(last=False)
-            self.cache[key] = ImageTk.PhotoImage(self.image.resize(key, Image.Resampling.LANCZOS),
-                                                 master=self.canvas)
-        self.cache.move_to_end(key)
+        if not later:
+            self.draw()
+        elif self.job is None:
+            self.job = self.after_idle(self.draw)
+
+    def draw(self):
+        if self.job is not None:
+            self.after_cancel(self.job)
+            self.job = None
+        assert self.box
+        left, top, w, h = self.box
         self.canvas.delete("all")
-        self.canvas.create_image(left, top, anchor="nw", image=self.cache[key])
+        self.drawn = None
+        self.cover()
         for kind, points, options in self.scene:
             coords = [left + p*w if i % 2 == 0 else top + p*h for i, p in enumerate(points)]
             getattr(self.canvas, "create_" + kind)(*coords, **options)
@@ -278,6 +284,35 @@ class LargeMap(ttk.Frame):
             self.layer.drop()
             self.layer.draw()
         self.draw_pin()
+
+    def cover(self):
+        """Scale the part of the picture in view, with a margin to drag into. The whole of it is up to
+        twelve million points, ten times what the window shows."""
+        from PIL import Image, ImageTk
+        assert self.box and self.image
+        left, top, w, h = self.box
+        iw, ih = self.image.size
+        cw, ch = self.canvas.winfo_width(), self.canvas.winfo_height()
+        across, down = (max(0, math.floor(-left)), min(w, math.ceil(cw-left))), (max(0, math.floor(-top)), min(h, math.ceil(ch-top)))
+        if across[0] >= across[1] or down[0] >= down[1]:
+            return              # dragged out of the window
+        if self.drawn:
+            a, b, c, d = self.drawn
+            if a <= across[0] and b <= down[0] and across[1] <= c and down[1] <= d:
+                return
+        a, b = max(0, across[0]-cw//4), max(0, down[0]-ch//4)
+        c, d = min(w, across[1]+cw//4), min(h, down[1]+ch//4)
+        self.drawn = a, b, c, d
+        # Across first, then down, as Pillow does with the whole picture. In one call it takes whichever is quicker for this
+        # part, and sharp edges come out a little different.
+        edge = math.ceil(3 * max(1, ih/h)) + 1
+        first, last = max(0, math.floor(b*ih/h) - edge), min(ih, math.ceil(d*ih/h) + edge)
+        rows = self.image.crop((0, first, iw, last)).resize((c-a, last-first), Image.Resampling.LANCZOS, box=(a*iw/w, 0, c*iw/w, last-first))
+        self.photo = ImageTk.PhotoImage(rows.resize((c-a, d-b), Image.Resampling.LANCZOS, box=(0, b*ih/h - first, c-a, d*ih/h - first)),
+                                        master=self.canvas)
+        self.canvas.delete("picture")
+        self.canvas.create_image(left+a, top+b, anchor="nw", image=self.photo, tags="picture")
+        self.canvas.tag_lower("picture")
 
     def hover(self, event):
         if self.layer:
@@ -301,6 +336,7 @@ class LargeMap(ttk.Frame):
         a, b = left + event.x-x, top + event.y-y
         self.canvas.move("all", a-self.box[0], b-self.box[1])
         self.box = a, b, w, h
+        self.cover()
         self.latest.put(event)
 
     def release(self, event):

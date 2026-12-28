@@ -8,10 +8,13 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from forever_app.dungeons import journal
 from forever_app.equipment import gearplan
+from forever_app.maps import whoserves
+from forever_app.professions import skillup
 from forever_app.program import errlog
 from forever_app.quests import questdata, questiedb
 from forever_app.saved import addonsource
 from forever_app.start import companion
+from forever_altstatus.professions import training
 
 if TYPE_CHECKING:
     from forever_app.start.appcore import App
@@ -53,6 +56,17 @@ def read(sv_dir, loaded):
     return Reading(None, None, gearplan.Planner(sv_dir, None, *done), book, failed, stamp)
 
 
+def look_ahead(plan):
+    """Three lists made from everybody in the quest data, which the tabs ask for as soon as they are drawn. They stay with
+    the data, so make them on the thread that read it: together they hold the window up for a fifth of a second."""
+    try:
+        training.skill_trainers(plan.db)
+        plan.db.rewards_of(0)
+        whoserves.quest_data(plan)
+    except UNREADABLE:
+        errlog.note()                               # whoever asks for it says what is missing
+
+
 def history(loaded):
     """What a planner has to know about the characters: the quests they have done and the raids they are locked to."""
     return loaded.get("completed") or {}, loaded.get("lockouts") or {}
@@ -82,6 +96,12 @@ class ReferenceData:
         loot.completed, loot.lockouts = history(self.app.snapshot.data)
         self.plan, self.loot = loot if self.plan else None, loot
 
+    def look_ahead(self):
+        """At the start, for a thread that reads while the window shows its first page."""
+        skillup.load(self.app.game_addons)
+        if self.plan:
+            look_ahead(self.plan)
+
     def knows_done(self, who):
         """Whether the quests they have finished are recorded. Otherwise any quest may be done already."""
         return self.plan is not None and who in self.plan.completed
@@ -92,5 +112,9 @@ class ReferenceData:
 
     def read_again(self, loaded, everything):
         """For the thread that read `loaded`. -> Reading, or None when what there is will do."""
-        same = self.stamp == addonsource.stamp(self.app.game_addons)
-        return None if same and not everything and not self.failed else read(self.app.sv_dir, loaded)
+        if self.stamp == addonsource.stamp(self.app.game_addons) and not everything and not self.failed:
+            return None
+        reading = read(self.app.sv_dir, loaded)
+        if reading.plan:
+            look_ahead(reading.plan)
+        return reading

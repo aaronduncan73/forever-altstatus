@@ -31,7 +31,8 @@ def walked(nets, start=START, goal=GOAL):
 
 
 def planned(nets, start=START, goal=GOAL):
-    om = SimpleNamespace(docks={3: []}, travel={}, schedule={}, paths=(), times={}, flight_points=lambda side: ())
+    om = SimpleNamespace(docks={3: []}, stops={}, landings={}, travel={}, schedule={}, paths=(), times={},
+                         flight_points=lambda side: ())
     return travel.plan(om, (0, *start), (0, *goal), nets=nets)
 
 
@@ -203,7 +204,8 @@ class Stored(unittest.TestCase):
     def test_a_saved_walk_starts_where_it_was_saved(self):
         rules, named = maprules.MapRules(), self.book.journeys[0]
         nets = {0: network()}
-        om = SimpleNamespace(docks={3: []}, travel={}, schedule={}, paths=(), times={}, flight_points=lambda side: ())
+        om = SimpleNamespace(docks={3: []}, stops={}, landings={}, travel={}, schedule={}, paths=(), times={},
+                             flight_points=lambda side: ())
 
         def plan(start, goal):
             return travel.plan(om, start, goal, level=1, nets=nets)
