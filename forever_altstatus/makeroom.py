@@ -144,7 +144,8 @@ class Room:
             if other:
                 return Line(SEND, item, "to %s, %s" % other[:2], item.room, to=other.who)
             hoard = max(self.around.held.get(item.id, {}).items(), key=lambda h: h[1], default=("", 0))
-            if not item.gear and hoard[1] >= max(HOARD, item.count):
+            own = item.count + (self.around.bank or {}).get(item.id, 0)     # or two who hold it are told to send it to each other
+            if not item.gear and hoard[1] >= HOARD and hoard[1] > own:
                 return Line(SEND, item, "to %s, who has %d" % hoard, item.room, to=hoard[0])
         if item.usable and (not item.requires or item.requires > self.around.level - OUTGROWN):
             return self.keep(item, "to use")

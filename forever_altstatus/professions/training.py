@@ -15,6 +15,25 @@ SECONDARY = ("Cooking", "First Aid", "Fishing", "Poisons")
 # for Expert and a quest for Artisan instead of a trainer.
 NEXT_RANK = {75: ("Journeyman", 50, 10), 150: ("Expert", 125, 20),
              225: ("Artisan", 200, 35)}
+# (skill, level) where a profession asks for something else. A trainer teaches gathering earlier
+# (icy-veins.com/wow-forever/professions-overview), two of the Expert books ask for no level, and
+# the Artisan quests ask for skill 225 (both from Questie's WoW Forever data).
+GATHERING = {"Journeyman": (50, 1), "Expert": (125, 10), "Artisan": (200, 25)}
+OWN_RULES = {"Herbalism": GATHERING, "Mining": GATHERING, "Skinning": GATHERING,
+             "Cooking": {"Expert": (125, 1), "Artisan": (225, 35)},
+             "First Aid": {"Journeyman": (50, 1), "Expert": (125, 1), "Artisan": (225, 35)},
+             "Fishing": {"Journeyman": (50, 1), "Artisan": (225, 35)}}
+
+
+def rank_step(profession, maximum):
+    """-> (next rank, skill needed, level needed) after this cap, or None after the last one."""
+    return rank_steps(profession).get(maximum)
+
+
+def rank_steps(profession):
+    """NEXT_RANK with this profession's own rules in it."""
+    own = OWN_RULES.get(profession, {})
+    return {maximum: (name, *own.get(name, (skill, level))) for maximum, (name, skill, level) in NEXT_RANK.items()}
 
 
 def _how(profession, name):
@@ -25,9 +44,10 @@ def _how(profession, name):
 
 def rank_after(profession, maximum, level):
     """What comes after this rank, from which skill and how, in a sentence. "" after the last one."""
-    if maximum not in NEXT_RANK:
+    step = rank_step(profession, maximum)
+    if not step:
         return ""
-    name, skill, need_level = NEXT_RANK[maximum]
+    name, skill, need_level = step
     return "%s can be learned from %d on (%s)%s. Without it, skill stops at %d." % (
         name, skill, _how(profession, name), "" if level >= need_level else ", at level %d" % need_level, maximum)
 
@@ -35,7 +55,7 @@ def rank_after(profession, maximum, level):
 def next_rank(profession, rank, maximum, level):
     """-> None, or (state, text) where state is "ready" (can train now),
     "level" (skill is there, character is too low) or "soon" (within 10)."""
-    step = NEXT_RANK.get(maximum)
+    step = rank_step(profession, maximum)
     if not step:
         return None
     name, skill, need_level = step

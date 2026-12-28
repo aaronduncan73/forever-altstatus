@@ -48,6 +48,12 @@ class Advice(unittest.TestCase):
         bound = Item(1, "Cloth", 20, 1, bound=True, stack=20)
         self.assertNotEqual(about(bound, uses={1: [Use("Bram", "for Tailoring")]}).action, SEND)
 
+    def test_two_who_hold_it_do_not_send_it_to_each_other(self):
+        """Ada carries 34 and has 20 in the bank. Bram carries 18 of his 58."""
+        ada = about(Item(1, "Snapper", 34, 2, stack=20), bank={1: 20}, held={1: {"Bram": 58}}, asks={1: 100})
+        bram = about(Item(1, "Snapper", 18, 1, stack=20), bank={1: 40}, held={1: {"Ada": 54}}, asks={1: 100})
+        self.assertEqual((ada.action, ada.to, bram.action), (SEND, "Bram", SELL))
+
     def test_the_bank_fills_up(self):
         uses = {n: [Use("Ada", "for Alchemy")] for n in (1, 2, 3)}
         items = [Item(1, "A", 20, 1, stack=20), Item(2, "B", 20, 1, stack=20), Item(3, "C", 5, 1, stack=20)]

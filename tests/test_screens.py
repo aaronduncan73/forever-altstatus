@@ -107,6 +107,26 @@ class Screens(unittest.TestCase):
             self.assertIn("Ada", self.panel())
         self.open(check)
 
+    def test_strategy_opens_on_the_dungeon_picked_on_another_page(self):
+        """Its floor may count as mapped before the page is opened, and then no <Map> comes: another dungeon's bosses stayed."""
+        def check():
+            tab = self.ui.dungeons
+            names = [e["name"] for e in tab.index.dungeon_list() if tab.loot.bosses_of(e)][:2]
+            floor = tab.strategy.strategy_map
+            floor.winfo_ismapped = lambda: True
+            for event in ("<Map>", "<Configure>"):
+                floor.unbind(event)
+            for name in (*names, names[0]):
+                tab.dj_pages.select(tab.loot.dj_over_box)
+                self.app.links.open_dungeon(name)
+                self.hand.settle(.1)
+                tab.dj_pages.select(tab.strategy.strategy_page)
+                self.hand.settle(.1)
+                rows = tab.strategy.boss_list
+                self.assertEqual({rows.set(row, "boss") for row in rows.get_children()},
+                                 set(tab.strategy.encounters(tab.index.picked_entry())), name)
+        self.open(check)
+
     def test_dungeon_quests_and_preparation(self):
         def check():
             tab = self.ui.dungeons

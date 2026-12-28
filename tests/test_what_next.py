@@ -45,11 +45,20 @@ class WhatNext(unittest.TestCase):
         for pos, fn, expected in [
                 (None, self.plan, self.zx.ZONE_CHANGE / 2),
                 ((1, None, None), self.plan, self.zx.ZONE_CHANGE),
-                ((2, 42, 60), self.plan, 10 * self.zx.TRAVEL_PER_UNIT),
+                ((2, 42, 60), lambda *_: None, 10 * self.zx.TRAVEL_PER_UNIT),
                 (self.pos, lambda *_: None, self.zx.ZONE_CHANGE),
                 (self.pos, lambda *_: 4.5, 4.5)]:
             self.assertAlmostEqual(self.zx.travel_minutes(pos, self.hub, fn), expected)
             self.assertEqual(self.plan.directions(self.hub), [])
+
+    def test_a_way_inside_a_zone_takes_as_long_as_the_zone_is_wide(self):
+        """Ten percent of the map is 350 yards in Westfall and 1,000 in The Barrens."""
+        self.zx.zones[4], self.zx.zones[5] = "Westfall", "The Barrens"
+        plan = stopjourneys.QuestJourneys(self.om, self.zx.zone_name, 1, 20, set())
+        for zone, name in ((4, "Westfall"), (5, "The Barrens")):
+            mid, hub = outdoor.zone_id(name), dict(zone_id=zone, x=60, y=50)
+            yards = math.dist(travel.to_world(mid, .5, .5)[1:], travel.to_world(mid, .6, .5)[1:])
+            self.assertAlmostEqual(self.zx.travel_minutes((zone, 50, 50), hub, plan), yards * travel.DETOUR / travel.RUN / 60)
 
     def test_a_chosen_stop_follows_the_road(self):
         """Volkl's way from Darkshire to Stranglethorn was one line across the mountains."""

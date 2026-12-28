@@ -37,18 +37,15 @@ def far_below(quest_level, char_level):
 
 
 def levels_worth(level, into, xp):
-    """How many levels `xp` buys from `level` with `into` XP already earned."""
+    """How many levels `xp` buys from `level` with `into` XP already earned. The rest of a level is a part of one."""
     levels = 0.0
     while xp > 0 and level < MAX_LEVEL:
-        need = max(1, XP_TO_LEVEL[level - 1] - into)
-        if xp >= need:
-            xp -= need
-            levels += 1
-            level += 1
-            into = 0
-        else:
-            levels += xp / need
-            xp = 0
+        whole = XP_TO_LEVEL[level - 1]
+        here = min(xp, max(1, whole - into))
+        levels += here / whole
+        xp -= here
+        level += 1
+        into = 0
     return levels
 
 PACE_GAP = 20 * 60          # no quest event for this long = a break

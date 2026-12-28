@@ -31,6 +31,15 @@ class Sorting(unittest.TestCase):
                 self.assertEqual(experience.far_below(quest, level), experience.quest_xp(10000, quest, level) == 5000, (quest, level))
         self.assertFalse(experience.far_below(1, experience.MAX_LEVEL))
 
+    def test_the_rest_of_a_level_is_a_part_of_one(self):
+        """Four fifths through a level, its last fifth is a fifth of a level, not a whole one."""
+        need = experience.XP_TO_LEVEL[35]
+        self.assertAlmostEqual(experience.levels_worth(36, need * 4 // 5, need // 5), .2)
+        self.assertAlmostEqual(experience.levels_worth(36, need * 4 // 5, need // 10), .1)
+        self.assertAlmostEqual(experience.levels_worth(36, need * 4 // 5, need // 5 + experience.XP_TO_LEVEL[36] // 2), .7)
+        self.assertEqual(experience.levels_worth(36, 0, need), 1)
+        self.assertEqual(experience.levels_worth(60, 0, need), 0)
+
     def test_the_three_parts(self):
         self.assertEqual(log(state=1).verdict(1, self.LOW), questlog.HAND_IN)
         self.assertEqual(log().verdict(1, self.LOW), questlog.LEAVE)

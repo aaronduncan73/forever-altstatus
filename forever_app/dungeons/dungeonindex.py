@@ -115,10 +115,8 @@ class DungeonIndex:
         for name, rec, match in addonsource.paired(j, al):
             if match:
                 used.add(match["key"])
-            low, high = rec["levels"] or (match["levels"][1:] if match else (1, 60))
-            enter = min(match["levels"][0], low) if match else low
             out.append({"name": name, "key": match["key"] if match else
-                        addonsource.place_key(name), "levels": (enter, low, high),
+                        addonsource.place_key(name), "levels": addonsource.levels(rec, match),
                         "forever": match["forever"] if match else False,
                         "al": match, "fdj": rec})
         for d in al:

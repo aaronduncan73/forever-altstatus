@@ -1,4 +1,6 @@
 """Journeys between the stops of What next, preparation and the levelling route."""
+import math
+
 from forever_app.maps import outdoor, travel
 
 
@@ -31,6 +33,13 @@ class QuestJourneys:
                                           self.zone_name(pos[0]), known=self.known,
                                           character=self.character) if a and b else None
         return self.cache[key]
+
+    def within(self, pos, hub):
+        """Minutes to walk or ride across one zone, by its real size: The Barrens is three times as wide as Westfall. Or None."""
+        a, b = self._spot(*pos[:3]), self._spot(hub["zone_id"], hub["x"], hub["y"])
+        if not self.om or not a or not b or a[0] != b[0]:
+            return None
+        return math.dist(a[1:], b[1:]) * travel.DETOUR / travel.ground_speed(self.om, self.character, self.level) / 60
 
     def refine(self, pos, hub):
         """Follow the roads to a chosen stop, from the exact places. Comparing every stop this

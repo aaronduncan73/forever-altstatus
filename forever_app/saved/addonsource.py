@@ -123,6 +123,12 @@ def paired(journal, dungeons):
     return out
 
 
+def levels(record, listed):
+    """(enter, recommended from, to): the Dungeon Journal's, or AtlasLoot's where it has none."""
+    low, high = record["levels"] or (listed["levels"][1:] if listed else (1, 60))
+    return min(listed["levels"][0], low) if listed else low, low, high
+
+
 def picture_slug(name):
     """A file name for an instance's own picture: "Onyxia's Lair" -> "onyxia-s-lair"."""
     return re.sub(r"[^a-z0-9]+", "-", str(name).casefold()).strip("-") or "map"

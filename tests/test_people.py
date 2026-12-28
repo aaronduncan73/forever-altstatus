@@ -102,6 +102,13 @@ class Sources(unittest.TestCase):
         reps = altdata.load_all(self.sv)["reputation"][1]
         self.assertEqual((reps["Ada"], reps["Bram"][72]), ({72: 9000}, 7300))
 
+    def test_altoholic_marks_a_standing_below_zero_with_a_bit(self):
+        """It saves Hated, 8,000 below zero, as 8000 << 8 | standing 1 << 4 | 8. That was shown as Friendly."""
+        (self.sv / OURS).unlink()
+        self.change("DataStore_Reputations.lua", "DataStore_Reputations_Characters", lambda rows: rows[1].update(
+            lastUpdate=realistic.NOW + 5000, Factions={72: 9000 << 8 | 6 << 4, 87: 2048024}))
+        self.assertEqual(altdata.load_all(self.sv)["reputation"][1]["Ada"], {72: 9000, 87: -8000})
+
     def test_baganator_counts_until_it_is_switched_off(self):
         self.assertEqual({r["source"] for r in self.all["items"] if r["where"] == "bags"}, {"Baganator"})
         stamp = (self.sv / "Syndicator.lua").stat().st_mtime

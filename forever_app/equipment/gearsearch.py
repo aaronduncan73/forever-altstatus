@@ -30,8 +30,11 @@ class GearSearch:
         # Only the request owns the lazy reward index, scoring revision and scratch fields.
         plan = worker_view(source)
         plan.role_weights = self.weights
-        plan.journal = {listed["name"]: [(b["name"], [i["id"] for i in b["loot"]]) for b in rec["bosses"] if not b["hidden"]]
-                        for _name, rec, listed in addonsource.paired(self.journal, plan.dungeons) if listed}
+        known = {listed["name"]: (rec, listed) for _name, rec, listed in addonsource.paired(self.journal, plan.dungeons) if listed}
+        plan.journal = {name: [(b["name"], [i["id"] for i in b["loot"]]) for b in rec["bosses"] if not b["hidden"]]
+                        for name, (rec, _listed) in known.items()}
+        # The levels that the Dungeons tab shows: AtlasLoot's differ for half of the dungeons.
+        plan.dungeons = [dict(d, levels=addonsource.levels(*known[d["name"]])) if d["name"] in known else d for d in plan.dungeons]
         return plan
 
     def fetch(self, ids, progress=None):

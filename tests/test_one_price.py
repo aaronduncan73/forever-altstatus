@@ -1,11 +1,14 @@
 """One price for each item, from the character's own side, and how old it is."""
 import datetime as dt
+from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 
 from forever_app.market import auctions
 from forever_app.saved import accounts, altdata
-from forever_altstatus.market import prices
+from forever_altstatus.market import auctionator, prices
+from forever_altstatus.saved import cbor
 from tests import realistic
 
 START = prices.SCAN_DAY_0
@@ -61,6 +64,19 @@ class Sides(unittest.TestCase):
     def test_from_the_name_auctionator_gives_them(self):
         realms = {"PvE Alliance": {1: 1, 2: 2}, "PvP Alliance": {1: 9}, "PvE Horde": {1: 5}, "Old Realm": {1: 7}}
         self.assertEqual(prices.by_side(realms), {"A": {1: 1, 2: 2}, "H": {1: 5}, "": {1: 7}})
+
+    def test_a_file_with_both_sides_as_the_game_writes_it(self):
+        """The game doesn't indent, so the "}," after the first side was taken for the end of all prices."""
+        def side(ask):
+            return "".join("\\%03d" % byte for byte in cbor.packed({"2589": {"m": ask}}))
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "Auctionator.lua"
+            for last in ("\r\nAUCTIONATOR_SAVEDVARS = {\r\n}\r\n", "\r\n", ""):
+                path.write_bytes(('\r\nAUCTIONATOR_PRICE_DATABASE = {\r\n["__dbversion"] = 8,\r\n["PvE Alliance"] = {\r\n"%s",\r\n["serialized"] = true,'
+                                  '\r\n},\r\n["PvE Horde"] = {\r\n"%s",\r\n["serialized"] = true,\r\n},\r\n}%s' % (side(45), side(80), last)).encode())
+                self.assertEqual(auctionator.decode(path, self.fail), {"PvE Alliance": {"2589": {"m": 45}}, "PvE Horde": {"2589": {"m": 80}}})
+            path.write_bytes(path.read_bytes()[:-1])
+            self.assertRaises(ValueError, auctionator.decode, path, self.fail)
 
     def test_never_the_other_side(self):
         self.assertEqual(prices.own({"A": {1: 1}, "H": {1: 5}}, "H"), {1: 5})

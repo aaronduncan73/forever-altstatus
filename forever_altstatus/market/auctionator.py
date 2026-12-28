@@ -58,7 +58,7 @@ def read_strings(path):
         if "AUCTIONATOR_" not in text:
             raise ValueError("Not an Auctionator file: %s" % path)
         return {}           # installed, with no scan yet
-    end = text.find("\n}", start)
+    end = (text + "\n").find("\n}\n", start)      # "}," closes one auction house. There is one for each side.
     if end < 0:
         raise ValueError("Auctionator's prices are cut short: %s" % path)
     block = text[start:end]

@@ -9,6 +9,7 @@ from forever_app.equipment import itemstats
 import re
 from forever_app.dungeons import strategies
 import tkinter as tk
+from forever_altstatus.equipment import places
 from forever_altstatus.facts import SLOT_NAMES
 from forever_altstatus.wording import plural
 from collections import defaultdict
@@ -89,15 +90,16 @@ class DungeonLoot:
 
     # ---- the bosses and what they drop ----------------------------------------
     def bosses_of(self, e):
-        """[{name, level, rare, trash, description, loot: [{id, name, slot}]}]."""
-        if e["fdj"]:
-            return [b for b in e["fdj"]["bosses"] if not b["hidden"]]
-        if e["al"]:
-            return [{"name": b["name"], "level": None, "rare": False, "trash": False,
-                     "description": "", "loot": [{"id": i, "name": "", "slot": ""}
-                                                 for i in b["items"]]}
-                    for b in e["al"]["bosses"]]
-        return []
+        """[{name, level, rare, trash, description, loot: [{id, name, slot}]}]. The Dungeon Journal's, with the drops that
+        only AtlasLoot lists: Equipment and the verdict count those too."""
+        bosses = [b for b in e["fdj"]["bosses"] if not b["hidden"]] if e["fdj"] else []
+        known = {drop["id"] for b in bosses for drop in b["loot"]}
+        more = {b["name"]: [{"id": i, "name": "", "slot": ""} for i in b["items"] if i not in known]
+                for b in (e["al"] or {}).get("bosses", ()) if not (bosses and places.quest_list(b["name"]))}
+        rest = more.pop("Trash", []) if any(b["trash"] for b in bosses) else []
+        out: list[dict] = [dict(b, loot=[*b["loot"], *more.pop(b["name"], ()), *(rest if b["trash"] else ())]) for b in bosses]
+        return out + [{"name": name, "level": None, "rare": False, "trash": name == "Trash", "description": "", "loot": loot}
+                      for name, loot in more.items() if loot or not bosses]
 
     def loot_quests(self, e, who=None):
         if self.app.reference.plan is None:

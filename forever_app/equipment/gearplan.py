@@ -530,9 +530,11 @@ class ZoneXP:
             return self.ZONE_CHANGE / 2.0
         if None in pos[1:3]:
             return self._guess(pos[0], hub["zone_id"])
-        if pos[0] == hub["zone_id"]:
-            return math.hypot(pos[1] - hub["x"], pos[2] - hub["y"]) * self.TRAVEL_PER_UNIT
         planner = journey or getattr(self, "_journey", None)
+        if pos[0] == hub["zone_id"]:
+            within = getattr(planner, "within", None)
+            on_foot = within(pos, hub) if within else None
+            return on_foot if on_foot is not None else math.hypot(pos[1] - hub["x"], pos[2] - hub["y"]) * self.TRAVEL_PER_UNIT
         if not planner:
             return self._guess(pos[0], hub["zone_id"])
         try:

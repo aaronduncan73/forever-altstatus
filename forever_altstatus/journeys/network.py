@@ -14,6 +14,7 @@ class TravelRules:
     arrival_radius: float
     off_network: float
     flight_pace: float = 1      # a perk divides the time in the air, never the boarding
+    town_radius: float = 1000   # two stops of one town: Stormwind's harbour is 884 yards from its flight master
 
 
 def yards(a, b):
@@ -102,8 +103,9 @@ class Network:
                 self.fields[end] = net.field(side if side in (1, 2) else 3, point[1:])
         start, goal = self.points["S"], self.points["G"]
         self.connect_endpoints(start, goal)
-        for a, b in transfers(self.points, self.rules.transfer_radius):
-            self.walk(a, b)
+        for a, b in transfers(self.points, max(self.rules.transfer_radius, self.rules.town_radius)):
+            if self.labels[a] == self.labels[b] or yards(self.points[a], self.points[b]) < self.rules.transfer_radius:
+                self.walk(a, b)
 
     def connect_endpoints(self, start, goal):
         for key, spot in self.points.items():

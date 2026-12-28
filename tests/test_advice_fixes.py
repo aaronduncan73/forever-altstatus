@@ -132,7 +132,7 @@ class Professions(unittest.TestCase):
     def test_expert_from_125(self):
         self.assertEqual(training.rank_after("Cooking", 150, 30),
                          "Expert can be learned from 125 on (buy the book). Without it, skill stops at 150.")
-        self.assertIn("from 125 on (buy the book), at level 20.", training.rank_after("First Aid", 150, 12))
+        self.assertIn("from 125 on (buy the book), at level 20.", training.rank_after("Fishing", 150, 12))
         self.assertEqual(training.rank_after("Cooking", 300, 60), "")
 
 

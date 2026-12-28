@@ -83,7 +83,7 @@ class InstanceSources(unittest.TestCase):
         cave, = self.tab.index.dungeon_list()
         journal = dict(cave, fdj=dict(bosses=[], quests=[dict(id=12, name="Trial", faction="Both",
                        classes=None, reward_items=[{"id": 902}])]))
-        self.assertFalse(self.tab.loot.dungeon_sources(journal, "Ada", set()))
+        self.assertEqual(set(self.tab.loot.dungeon_sources(journal, "Ada", set())), {900})     # what only AtlasLoot lists
         path = addonsource.reference(self.addons, "QuestieDB")
         path.parent.mkdir()
         path.write_text("## Interface: 16001\n## X-Quest-7-S: %s\n" % base64.b64encode(b"\xa2\x01eTrial\x04\x05").decode())
@@ -148,6 +148,14 @@ class Bundled(unittest.TestCase):
         self.assertEqual(sides["Stratholme: Living"] & sides["Stratholme: Undead"], atlasloot.BOTH_SIDES)
         self.assertIn("Baron Rivendare", sides["Stratholme: Undead"])
         self.assertIn("Balnazzar", sides["Stratholme: Living"])
+
+    def test_a_boss_is_called_as_in_the_journal_and_can_be_met(self):
+        """AtlasLoot has blanks around some names, and lists the bosses of an event that isn't on."""
+        blocks = "".join('\t\t{ name = AL["%s"], npcID = %d, %s {1, 90%d}, },\n' % (name, npc, more, npc) for npc, (name, more) in enumerate((
+            ("High Interrogator Gerstahn ", ""), ("Sever", 'specialType = "scourgeInvasion",'), ("Trash Mobs", ""))))
+        (cave,) = atlasloot.instances('data["Cave"] = {\n ContentType = DUNGEON_CONTENT,\n LevelRange = {10,16,24},\n' + blocks + "}\n", {})
+        self.assertEqual([(b["name"], b["items"]) for b in cave["bosses"]], [("High Interrogator Gerstahn", [900]), ("Trash", [902])])
+        self.assertFalse({"Scorn", "Sever", "Trash Mobs"} & {b["name"].strip() for p in atlasloot.bundled() for b in p["bosses"]})
 
     def test_an_installed_copy_gives_the_same_names(self):
         text = "".join('data["%s"] = {\n ContentType = DUNGEON_FOREVER,\n LevelRange = {1,2,3},\n\t\t{ name = "Bram", {1, 900}, },\n}\n' % key

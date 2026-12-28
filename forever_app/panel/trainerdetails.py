@@ -167,7 +167,7 @@ class TrainerDetails:
                     self.open_trainer, who, profession, craft, rank, other["npc"]))))
             parts.append(("\n", ""))
         parts.append(("\nRank training  ·  estimated from title\n", "sub"))
-        for old, (name, need, level) in training.NEXT_RANK.items():
+        for old, (name, need, level) in training.rank_steps(profession).items():
             if (not trainers.teaches_rank(title, chosen["name"], name) or (profession, name) in training.RANK_BOOKS
                     or (profession, name) in training.RANK_QUESTS):
                 continue

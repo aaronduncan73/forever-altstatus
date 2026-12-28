@@ -19,6 +19,7 @@ EARLIER = {"Sunken Temple": "Sunken Temple (Atal'Hakkar)", "Stratholme: Living":
 UNDEAD = {"Magistrate Barthilas", "Stonespine", "Baroness Anastari", "Black Guard Swordsmith", "Nerub'enkan", "Maleki the Pallid",
           "Ramstein the Gorger", "Baron Rivendare"}
 BOTH_SIDES = {"Trash", "Plans"}
+INVASION = '"scourgeInvasion"'      # Bosses of the Scourge Invasion, which isn't on: nobody can meet them
 
 
 def bundled():
@@ -68,12 +69,15 @@ def instances(text, rates):
         bosses = []
         # Each boss block: name = ..., optional npcID, then item rows.
         for block in re.split(r"\n\t\t\{", body)[1:]:
+            if INVASION in block:
+                continue
             boss = re.search(r'name\s*=\s*(?:AL\["([^"]+)"\]|"([^"]+)")', block)
             npc = re.search(r"npcID\s*=\s*\{?\s*(\d+)", block)
             items = [int(i) for i in re.findall(r"\{\s*\d+\s*,\s*(\d{2,})\s*[,}]", block)]
             if boss and items:
                 npc_id = int(npc.group(1)) if npc else None
-                bosses.append({"name": boss.group(1) or boss.group(2), "npc": npc_id,
+                called = (boss.group(1) or boss.group(2)).strip()
+                bosses.append({"name": "Trash" if called == "Trash Mobs" else called, "npc": npc_id,
                                "items": items,
                                "rates": rates.get(npc_id, {}) if npc_id else {}})
         out += _sides({"key": key,

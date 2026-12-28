@@ -142,7 +142,7 @@ def collect_reputation(sv_dir, af=None, *, label=short, people=NOBODY):
         if who in reps and (saved_people.whole(record.get("lastUpdate")) or 0) <= (seen[who] or math.inf) + saved_people.SAME:
             continue
         factions = record.get("Factions") or {}
-        reps[who] = {int(f): int(v) >> 8 for f, v in factions.items()
+        reps[who] = {int(f): -(int(v) >> 8) if int(v) & 8 else int(v) >> 8 for f, v in factions.items()     # bit 3: below zero
                      if int(f) not in groups.values() or int(f) in groups}
     for name, person in people.items():
         if person.reps and (person.newest or label(name) not in reps):

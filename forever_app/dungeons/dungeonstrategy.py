@@ -90,8 +90,13 @@ class DungeonStrategy:
         """Share the floor picker of the Map page, once that is there."""
         self.strategy_floor.configure(textvariable=self.tab.routes.dj_floor)
         self.strategy_floor.bind("<<ComboboxSelected>>", lambda _: self.tab.routes.draw_map())
-        self.strategy_map.bind("<Map>", lambda _: self.app.callbacks.after_idle(self.tab.routes.draw_map))
-        self.strategy_map.bind("<Configure>", lambda _: self.app.callbacks.after_idle(self.tab.routes.draw_map))
+        def draw(_event):
+            self.app.callbacks.after_idle(self.tab.routes.draw_map, name="strategy floor")
+        self.strategy_map.bind("<Map>", draw)
+        self.strategy_map.bind("<Configure>", draw)
+        # Notes that change while this page is hidden can map its floor already. Then opening it brings no <Map>, and the
+        # list and floor would still be those of the dungeon that was here before.
+        self.tab.dj_pages.bind("<<NotebookTabChanged>>", draw, add="+")
         self.strategy_bar = StrategyBar(self.strategy_page.content, self.apply_strategy)
 
     def card_changed(self, owner):

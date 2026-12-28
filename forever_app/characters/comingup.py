@@ -79,7 +79,7 @@ class ComingUp:
 
     def ranks(self, news, who, level):
         for profession, (rank, maximum) in sorted((self.app.prof_rows.get(who) or {}).items()):
-            step = training.NEXT_RANK.get(maximum)
+            step = training.rank_step(profession, maximum)
             if step and level < step[2] <= level + AHEAD:
                 news[step[2]] += [("\t%s %s" % (step[0], profession), ""), ("  %s\n" % (
                     "the skill is there" if rank >= step[1] else "needs skill %d, they have %d" % (step[1], rank)), "dim")]

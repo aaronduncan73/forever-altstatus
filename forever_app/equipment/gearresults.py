@@ -27,7 +27,6 @@ from forever_app.online import wowhead
 
 
 NO_GEAR = "What %s wears isn't recorded yet, so better gear can't be looked for."
-MARGIN = 2                  # levels by which the loot list and the Dungeon Journal can differ on where a dungeon starts
 ROOMY = 620                 # the width, in 96 dpi pixels, from which the list also shows Replaces
 _database_update = threading.Lock()
 
@@ -703,8 +702,7 @@ class UpgradeSearch(GearSearch):
     def beyond(self, plan, row):
         """The loot of the dungeons they are still too low for, up to the same number of levels ahead of when they can go."""
         wide = plan.candidates(self.who, row["class"], row["race"], row["level"], ahead=SOON + self.ahead)
-        ends = row["level"], row["level"] + SOON + MARGIN
-        late = {d["name"] for d in plan.dungeons if ends[0] - MARGIN < d["levels"][1] <= ends[1]}
+        late = {d["name"] for d in plan.dungeons if row["level"] < d["levels"][1] <= row["level"] + SOON}
         picked = ((item, [s for s in sources if s["name"] in late or s["kind"] == "quest" and s["dungeon"]])
                   for item, sources in wide.items())
         return {item: sources for item, sources in picked if sources}
