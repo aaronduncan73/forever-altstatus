@@ -1,4 +1,5 @@
 """A site that doesn't answer is left alone for a while, and saved details are shown first."""
+import gc
 import gzip
 import json
 from pathlib import Path
@@ -97,6 +98,7 @@ class ItemStats(unittest.TestCase):
         self.assertEqual(itemstats.ItemDB(self.folder).name(5000), "New")
 class Closing(unittest.TestCase):
     def setUp(self):
+        gc.collect()                    # an earlier test's window, or the thread would throw it away, a second for each of its variables
         network.configure({})
         self.addCleanup(network.configure, {})
 

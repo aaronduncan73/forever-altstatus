@@ -187,6 +187,8 @@ def launch(sv_dir, session=None):
             root.mainloop()
         finally:
             close()
+        if window.reopen["sv"]:         # another window follows in this process
+            widgets.let_go(root)
         return window.reopen["sv"]
     finally:
         widgets.close(root)

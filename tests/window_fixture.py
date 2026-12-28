@@ -69,6 +69,7 @@ def _opened(test, folder):
         if close:
             close()
         widgets.close(root)
+        widgets.let_go(root)
         for job in root.tk.call("after", "info"):
             root.tk.call("after", "cancel", job)
         root = window = close = None

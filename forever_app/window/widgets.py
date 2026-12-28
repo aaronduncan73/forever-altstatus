@@ -1,8 +1,9 @@
 """Widgets shared by every tab of the window: the sortable table, the
 game-style tooltip, and a small "?" help button."""
 
+import gc
 import tkinter as tk
-from tkinter import ttk
+from tkinter import font as tkfont, ttk
 
 from forever_app.window.listkeys import ListKeys
 from forever_app.program import macos
@@ -730,6 +731,24 @@ def close(root):
 
 def _nothing(*_):
     pass
+
+
+def let_go(root):
+    """The variables, fonts and pictures of a closed window tell Tcl when they are thrown away. A worker that was still busy for it
+    may be the one to do that. It would wait a second for each of hundreds, and the next window with it."""
+    from PIL import ImageTk
+    for part in gc.get_objects():
+        kind = type(part)
+        if issubclass(kind, tk.Variable) and part._tk is root.tk:
+            part._tk = None
+        elif issubclass(kind, tk.Image) and part.tk is root.tk:
+            part.name = None
+        elif issubclass(kind, tkfont.Font) and part._tk is root.tk:
+            part.delete_font = False
+        elif issubclass(kind, ImageTk.PhotoImage):
+            photo = getattr(part, "_PhotoImage__photo", None)
+            if photo is not None and photo.tk is root.tk:
+                del part._PhotoImage__photo
 
 
 class MenuBar(tk.Frame):
