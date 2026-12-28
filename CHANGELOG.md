@@ -1,5 +1,73 @@
 # What's new
 
+## Unreleased
+
+What next?:
+
+- **It weighs whole evenings.** It used to add the best next stop again and again, and the best stop now can lead away from better
+  ones. Now it plans several routes side by side and keeps the one with the most XP an hour. For eleven characters with two hours
+  each, that came to 23% more XP an hour.
+- **Done remembers the XP of the stop.** The rest was planned as if the character hadn't earned it. A new character lost more
+  than half of the evening's XP that way after three stops.
+- A walk inside a zone counts with the zone's real size. The Barrens is three times as wide as Westfall, and a walk across took as long.
+- Journeys can fly to Stormwind and take the boat from its harbour. From Lakeshire or Darkshire to Auberdine that saves three to
+  four minutes.
+- The line about the hearthstone, on Zones, no longer sends a new character to Silithus or to another race's starting zone. A
+  hearthstone set in the inn at Kharanos is recognised.
+
+Dungeons and Equipment:
+
+- **One set of levels.** Equipment went by a list whose levels differ from the Dungeons tab's for 26 of 36 dungeons, so a dungeon
+  could say that nothing in it beats what they wear while Equipment found upgrades there.
+- **Loot** and **Upgrades** list every drop that the verdict counts. 129 of 1,617 pieces of gear were on no page.
+- **Strategy** always shows the bosses and the floor of the dungeon you picked. One time in three it kept those of the one before.
+- **Browse…** finds the file when you share dungeon notes, and a file for another dungeon opens that dungeon.
+
+Characters, professions and zones:
+
+- When a profession's next rank can be learned goes by that profession: gathering is taught at lower levels than crafts, and the
+  Artisan quests for Cooking, First Aid and Fishing ask for skill 225.
+- **Levels' worth** counts the rest of a level as a part of one. Most zones looked better than they are.
+- How far to plan a profession that is already learned says nothing about whether to learn it.
+- Somebody without a profession is told to learn one, and no longer to open its window.
+- A faction that hates the character is no longer shown as Friendly when the standing comes from Altoholic.
+- **Make room** no longer tells two characters to send each other the same thing.
+- The Market reads the auction house of both sides when one account scans both. It used to read only the first.
+
+Quicker:
+
+- After a logout, Characters is up to date in half the time, and so is Zones. Auction prices are read again only when there was a
+  scan, and the item cache is written only when it has something new.
+- The window answers sooner after it opens and after F5, and Zones opens at once the first time.
+- **Another account opens at once** while the first one's evenings are still being planned. That could stop the window for a minute.
+- The wheel zooms the enlarged map three times as fast, and the map takes half the memory. Quest pages no longer keep their road maps.
+- Closing the window during a long download ends the program at once.
+- The download for Windows is 4 MB smaller.
+
+Easier to use:
+
+- **Settings** scrolls on a small screen, and **Close** is always in sight. So are **Enlarge map** and **Layers** below a dungeon's map.
+- A quest note that you are writing is still there after Escape, a click on an item or another character.
+- Ctrl+K in a note goes to Search and leaves the rest of the line alone.
+- **Enter in Search** opens what has exactly that name, or goes into the list.
+- Tab goes on from a note to the next box, and tabs and links show when the keyboard is on them.
+- The tabs stay where they are when you choose another one.
+- Five sentences in the help said something else than the program does.
+
+Your files:
+
+- **The web page** that is kept up to date leaves out whoever you left out, also after the program was closed, and never names them.
+- One of your own files that can't be read is kept beside the new one, with `.damaged` in its name, and a line at the top says so.
+  A file that is only locked for a moment loses nothing, and a setting of the wrong kind no longer keeps the window shut.
+- A new item list from foreverbuilds.io is checked before it takes the place of the one that works.
+- The companion addon is updated as a whole or not at all, such as when the disk is full.
+
+For whoever works on the code:
+
+- A window test fails on a fault that the window only writes in its log. New tests hold the rules for routes, plans, prices and
+  what the saved files say, and new checks press the companion addon's events.
+- A file of another addon that has changed its layout is named in the error log.
+
 ## 1.91.0
 
 What next?:

@@ -89,8 +89,8 @@ TOPICS = {
              "Alerts, such as mail about to run out. Click one to go to it."),
             ("See what to do next on every character", "show", "characters.todo.table.tree",
              "The most pressing first. Click a line to go there. Only, at the top, keeps to the character you picked."),
-            ("Find anything by name", "do", "search", "Items, quests, recipes, dungeons and characters. "
-             "Press Enter with nothing typed for the pages you looked at last."),
+            ("Find anything by name", "do", "search", "Items, quests, recipes, dungeons and characters. Enter opens what has that name, "
+             "and the pages you looked at last while nothing is typed."),
             ("See the list in the game", "do", "gamelist", "Type /fas there, and click a line to tick it off.")))},
     "Equipment": {"": Topic(
         "What a character is wearing, and where to find something better.", (

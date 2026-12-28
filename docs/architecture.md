@@ -63,6 +63,9 @@ the rest still loads. A part that can't be read is tried again
 without the character whose record is wrong (`saved/apart.py`), so one record never empties a list for everyone. Only when no character can be read does the
 program stop, with `Unusable` and a sentence for the player.
 
+The program's own files go through `safefile`. One that can't be read gives way to its backup, or starts empty. `safefile.unreadable`
+says which, the bar at the top tells the player, and the next save puts the damaged one aside instead of replacing it.
+
 ## Threads
 
 Tk may be used from one thread only. Slow work follows one pattern:

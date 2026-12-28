@@ -10,7 +10,7 @@ first start has the same page. In the game's folder the program writes only two 
 
 | Site | Used for | When |
 |---|---|---|
-| `foreverbuilds.io` | WoW Forever item stats for the upgrade finder | Downloaded into `foreverbuilds-db.json.gz` the first time upgrades are looked for: when you open Equipment or Zones, or press **Find upgrades**. Refreshed every 14 days. |
+| `foreverbuilds.io` | WoW Forever item stats for the upgrade finder | Downloaded into `foreverbuilds-db.json.gz` the first time upgrades are looked for: when you open Equipment or Zones, or press **Find upgrades**. Refreshed every 14 days. A new one is checked before it takes the place of the one that works. |
 | `worldofwarcraft.blizzard.com`, `render.worldofwarcraft.com` | The character pictures on the Equipment tab, from each character's public armory page | Downloaded when you pick a character, saved in `portraits\`, and downloaded again only after that character has logged out. Untick **Data > Show character pictures from the armory** to turn them off. |
 | `wow-forever.gg` | Where an item or its recipe comes from, on **WoW Forever (wow-forever.gg)** | Only opened in your browser when you click **Look it up on wow-forever.gg** on the Market tab. The window never downloads from it. |
 | `nether.wowhead.com`, `wow.zamimg.com` | Item tooltips, names of reagents nobody carries, spell names for Spells to train, and icons | Fetched in the background and cached in `wowhead-cache.json`, `wowhead-spells-cache.json` and `icons\`. **Data > Fetch icons and tooltips from Wowhead** fills the cache in one go. |
@@ -78,7 +78,8 @@ To back it up, close the program and copy the folder. **Data > Bring settings fr
 **Look around first** keeps nothing: its made-up characters are in a temporary folder that is deleted when you close that
 window. A web page that you saved with **Data > Save as a web page…** is wherever you put it.
 
-A file that ends in `.bak` is the version before the last save. `.gitignore` keeps all of these out of git.
+A file that ends in `.bak` is the version before the last save. One that ends in `.damaged.json` couldn't be read any more, such as
+after a slip in an edit by hand. The program went on without it and kept it for you to mend. `.gitignore` keeps all of these out of git.
 
 Only one window opens on a folder. Starting the program again brings the open one forward: `altstatus.lock` tells the
 second start about it, and `altstatus.show` is there for the moment it asks. Both are empty and can be deleted when the

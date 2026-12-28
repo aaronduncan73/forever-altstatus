@@ -179,10 +179,11 @@ be done already.
   done it yet, so it's your average for the zone).
 - **What next?** plans the time you have (30 minutes, 1, 2 or 4 hours) as a route of stops, starting where
   the character last took or handed in a quest. Press **Done** at a stop and the rest is planned again from there, in
-  the time that is left. **Skip** leaves a stop out for a week, or until you bring it back. Your place is kept when the
+  the time that is left and with the XP of that stop. **Skip** leaves a stop out for a week, or until you bring it back. Your place is kept when the
   program closes. Ticks count until the character next logs out, when the game's own record takes over. A stop is a group of quests close
   together in one zone: the ones in the log, and ones the character can take now.
-  Stops are picked for the most XP per hour including travel. XP counts where a quest is handed in, a quest that brings much
+  Several routes for the whole time are planned side by side, and the one with the most XP per hour is kept, travel
+  included. XP counts where a quest is handed in, a quest that brings much
   less than the others stays out, and quests that open as the level rises on the way are planned in. A hearthstone or teleport is
   used only where it saves five minutes. There is extra credit for
   quests that lead on to more and for rewards that beat their gear. Each quest says
@@ -392,7 +393,8 @@ Alt+Left to return.
 ## Search
 
 Top right, or Ctrl+K. It finds items, quests, recipes, spells, people, monsters, zones, factions, dungeons, raids and characters by name or ID.
-The page follows what you type, and a slip in the spelling gets the nearest name.
+The page follows what you type, and a slip in the spelling gets the nearest name. Enter opens what has exactly the name
+you typed. Otherwise it goes into the list, as Down does.
 
 Search for a tab or feature such as **Gear sets**, **Preferences** (equipment), **World map** or **What
 next?**. **Preparation** and **Large map** use the current dungeon or raid. Try **lockout** for Raids.
@@ -436,7 +438,7 @@ tick for each. Links and the search still open a hidden one, and Characters is a
 Nearly everything works from the keyboard. Press Tab until a blue ring shows around a list, a dungeon map or the bag
 pictures. The arrow keys go from one row, boss or item to the next, Enter opens it, and Shift+F10 or the menu key
 opens its menu. In a list, Page Up, Page Down, Home and End work too. Down goes from a **Find** box to the first row it
-found, and from **Search** to what it found.
+found, and from **Search** to what it found. In a note, Tab goes on to the next box.
 
 **F6** goes into the details panel. There the arrow keys go from link to link, however many a page has, and Enter follows
 the marked one. Alt+Left goes back to the line and the link you left. F6 or Escape returns to the list you came from. On
@@ -474,5 +476,5 @@ gold and time played, and their pictures.
 <img src="web-page.png" width="320" alt="The saved page on a phone: a druid's level, rested XP, item level, where they are parked and their gold, and below that what there is to do.">
 
 Tick **Write it again whenever the game has saved something new**, and the program keeps the file up to date while it is
-open. Saved in a folder that your phone sees too, such as iCloud Drive, OneDrive or Dropbox, the page is up to date there
-as well. **Stop updating it**, in the same window, ends that. The file stays where it is.
+open. Whoever the **Characters** menu left out when you saved the page stays out of it, and is never named there. Saved in a folder
+that your phone sees too, such as iCloud Drive, OneDrive or Dropbox, the page is up to date there as well. **Stop updating it**, in the same window, ends that. The file stays where it is.
