@@ -3,11 +3,13 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 from forever_app.dungeons import journal
 from forever_app.maps import gamemaps
+from forever_app.window import settingsui
 
 
 CURRENT = "a" * 32
@@ -107,6 +109,18 @@ class MapCacheTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             gamemaps.clear_cache(self.home, self.game, all_versions=True)
         self.assertTrue(path.exists())
+
+    def test_a_copy_of_the_characters_is_no_game(self):
+        """Such a copy can lie anywhere, also beside the program: four folders up from it is only the game's in a game."""
+        copied = self.home.parent / "backup" / "laptop" / "december" / "saved"
+        saved = self.game / "_forever_" / "WTF" / "Account" / "ME" / "SavedVariables"
+        addons = self.game / "_forever_" / "Interface" / "AddOns"
+        for folder, found in ((copied, copied), (saved, self.game)):
+            self.assertEqual(settingsui.game_folder(SimpleNamespace(game_addons=None, sv_dir=str(folder))), found)
+        self.assertEqual(settingsui.game_folder(SimpleNamespace(game_addons=str(addons), sv_dir=str(saved))), self.game)
+        self.picture()
+        copied.mkdir(parents=True)
+        self.assertEqual(len(gamemaps.cache_info(self.home, copied).folders), 1)
 
     def link(self, link, target):
         try:

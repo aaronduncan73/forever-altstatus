@@ -24,7 +24,32 @@ def game_folder(app):
     if not app.sv_dir:
         raise ValueError("Cannot locate the game directory")
     files = Path(app.sv_dir).resolve()
-    return files.parents[4] if len(files.parents) > 4 else files
+    in_a_game = [folder.name.lower() for folder in files.parents[1:3]] == ["account", "wtf"]
+    return files.parents[4] if in_a_game and len(files.parents) > 4 else files
+
+
+def keep_on_screen(win, body, close, area):
+    """As tall as what is in it, or as the screen has room for: then it scrolls. Its last row is never out of reach.
+    It asks once for each size. A Mac may give less than that, and you can make it lower yourself."""
+    seen = {"needed": (0, 0)}
+
+    def fit():
+        if not win.winfo_exists():
+            return
+        # There is always room for the scroll bar, so nothing in it changes its width when the bar comes or goes.
+        needed = body.winfo_reqwidth() + area.bar.winfo_reqwidth(), body.winfo_reqheight() + close.winfo_reqheight() + 22
+        if needed == seen["needed"]:
+            return
+        seen["needed"] = needed
+        room = min(win.winfo_screenheight() - BESIDE, win.maxsize()[1])
+        tall = min(needed[1], room)
+        x, y = (int(n) for n in re.findall(r"[+](-?\d+)", win.geometry()))
+        win.geometry("%dx%d+%d+%d" % (needed[0], tall, x, max(0, min(y, room - tall))))
+        area.settle()
+    for part in body.winfo_children():
+        part.bind("<Configure>", lambda _event: win.after_idle(fit), add="+")       # larger text, or another set of buttons
+    win.update_idletasks()
+    fit()
 
 
 class SettingsWindow:
@@ -135,7 +160,7 @@ class SettingsWindow:
         close.pack(side="bottom", anchor="e", padx=18, pady=(8, 14))
         area = ScrollArea(win, lambda _width, _height: body.winfo_reqheight(), theme.BG)
         area.pack(fill="both", expand=True)
-        body = ttk.Frame(area.content, padding=(18, 14, 18, 0))
+        body = ttk.Frame(area.content, padding=(18, 14, 4, 0))
         body.pack(fill="both", expand=True)
 
         def section(text):
@@ -178,12 +203,7 @@ class SettingsWindow:
                   foreground=theme.FAINT, font=theme.font(-1)).pack(anchor="w",
                                                                     pady=(14, 0))
 
-        def fit():
-            if win.winfo_exists():
-                self.keep_on_screen(win, body, close, area)
-        for part in body.winfo_children():
-            part.bind("<Configure>", lambda _event: win.after_idle(fit), add="+")       # larger text, or another set of buttons
-        fit()
+        keep_on_screen(win, body, close, area)
         win.focus_set()
 
     def _market_settings(self, section, body):
@@ -250,16 +270,6 @@ class SettingsWindow:
         tick("Show details over the Market tab's Item, Profession and How to learn columns",
              self.app.market_tab.market_tips_var, self.toggle_market_tips)
         ttk.Button(body, text="Show the line about each tab again", command=self.app.tab_notes.bring_back).pack(anchor="w", pady=4)
-
-    def keep_on_screen(self, win, body, close, area):
-        """As tall as what is in it, or as the screen has room for: then it scrolls. Its last row is never out of reach."""
-        win.update_idletasks()
-        room = win.winfo_screenheight() - BESIDE
-        tall = body.winfo_reqheight() + close.winfo_reqheight() + 22
-        width = body.winfo_reqwidth() + (area.bar.winfo_reqwidth() if tall > room else 0)
-        tall = min(tall, room)
-        x, y = (int(n) for n in re.findall(r"[+](-?\d+)", win.geometry()))
-        win.geometry("%dx%d+%d+%d" % (width, tall, x, max(0, min(y, room - tall))))
 
     def _map_settings(self, section, body):
         section("Outdoor maps")

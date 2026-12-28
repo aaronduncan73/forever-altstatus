@@ -9,6 +9,7 @@ from forever_app.characters import tab_characters
 from tests import realistic
 from forever_app.window import theme, widgets, windowlayout
 from forever_app.window.windowlayout import WindowLayout
+from forever_ui.scrollarea import ScrollArea
 
 
 class Dividers(unittest.TestCase):
@@ -159,6 +160,36 @@ class SettingsOnALaptop(unittest.TestCase):
             close = next(w for w in window.winfo_children() if isinstance(w, ttk.Button))
             self.assertEqual(close.cget("text"), "Close")
             self.assertLessEqual(close.winfo_rooty() + close.winfo_height(), 768 - 48)
+            area = next(w for w in window.winfo_children() if isinstance(w, ScrollArea))
+            last = area.content.winfo_children()[0].winfo_children()[-1]
+            self.assertIn("Saved in", last.cget("text"))
+            area.canvas.yview_moveto(1)
+            root.update()
+            self.assertLessEqual(last.winfo_rooty() + last.winfo_height(), area.winfo_rooty() + area.winfo_height())
+
+    def test_less_room_than_it_asked_for_is_enough(self):
+        """A Mac makes a window lower than it was told to be, and so may you. It doesn't ask for its size again and again."""
+        real, asked = tk.Toplevel.geometry, []
+
+        def lower(window, new=None):
+            answer = real(window, new)
+            if new and "x" in new:
+                asked.append(new)
+                if len(asked) < 50:
+                    window.after_idle(real, window, "%dx500" % int(new.split("x")[0]))
+            return answer
+        with realistic.window(self) as ui, patch.object(tk.Misc, "winfo_screenheight", return_value=2000), \
+                patch.object(tk.Toplevel, "geometry", lower):
+            ui.app.commands.run("settings")
+            for _ in range(5):
+                ui.app.root.update()
+            window = next(w for w in ui.app.root.winfo_children() if isinstance(w, tk.Toplevel) and w.winfo_viewable())
+            self.assertLessEqual(len(asked), 3)
+            self.assertEqual(window.winfo_height(), 500)
+            area = next(w for w in window.winfo_children() if isinstance(w, ScrollArea))
+            body = area.content.winfo_children()[0]
+            self.assertTrue(area.bar.winfo_ismapped())
+            self.assertGreaterEqual(body.winfo_width(), body.winfo_reqwidth())      # the scroll bar covers nothing
 
 
 class TabRow(unittest.TestCase):

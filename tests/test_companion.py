@@ -78,7 +78,7 @@ class CompanionTest(unittest.TestCase):
                 f.write("--")
             raise OSError(28, "No space left on device")
         before = files()
-        with patch.object(companion.shutil, "copyfile", cut), self.assertRaises(OSError):
+        with patch.object(companion.shutil, "copy2", cut), self.assertRaises(OSError):
             companion.install(self.sv, self.bundle)
         self.assertEqual(files(), before)
         self.assertEqual(companion.install(self.sv, self.bundle)["state"], "same")

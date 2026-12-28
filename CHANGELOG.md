@@ -42,7 +42,7 @@ Quicker:
 - **Another account opens at once** while the first one's evenings are still being planned. That could stop the window for a minute.
 - The wheel zooms the enlarged map three times as fast, and the map takes half the memory. Quest pages no longer keep their road maps.
 - Closing the window during a long download ends the program at once.
-- The download for Windows is 4 MB smaller.
+- The downloads are smaller: the portable one for Windows and the one for a Mac by 4 MB, the installer by 2 MB.
 
 Easier to use:
 
