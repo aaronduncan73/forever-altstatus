@@ -224,6 +224,37 @@ class Documents(unittest.TestCase):
             two.save(97328, dict(note, tip="Changed"))
         self.assertEqual(one.personal, q.Book(self.home).personal)
 
+    def test_what_is_typed_outlasts_a_closed_page(self):
+        import tkinter as tk
+        from forever_app.quests.questnotesui import Editor, embed
+        try:
+            root = tk.Tk()
+        except tk.TclError:
+            self.skipTest("No Tk display")
+        self.addCleanup(root.destroy)
+        text = tk.Text(root)
+        text.pack()
+        book = q.Book(self.home)
+
+        def page():
+            editor = Editor(text, book, 97328, None, lambda: None)
+            embed(text, editor)
+            root.update()
+            return editor
+        first = page()
+        self.assertIsNone(first.form)
+        first.edit()
+        first.tip.insert("1.0", "Ask at the gate.")
+        first.tip.focus_force()
+        root.update()
+        first.tip.event_generate("<KeyRelease>", keysym="period")
+        first.destroy()                         # Escape, a link, a row in a list
+        again = page()
+        self.assertEqual(again.tip.get("1.0", "end-1c"), "Ask at the gate.")
+        again.save()
+        self.assertEqual(book.personal["notes"]["97328"]["tip"], "Ask at the gate.")
+        self.assertIsNone(page().form)
+
     def test_drawer_selection_and_review(self):
         import tkinter as tk
         from forever_app.quests.questnotesui import Share, Review, embed

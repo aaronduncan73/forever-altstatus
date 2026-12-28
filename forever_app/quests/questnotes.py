@@ -183,6 +183,7 @@ class Book:
         self.path = self.folder / PERSONAL
         self.on_disk = None
         self.dirty = False
+        self.drafts = {}                # quest -> what was typed and not saved yet, for when its page opens again
         self.notify = None
         try:
             self.personal = self.on_disk = safefile.read_json(self.path, read)

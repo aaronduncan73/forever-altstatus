@@ -1,7 +1,7 @@
 """Which inn to set a hearthstone to: the one nearest to where most quest XP is waiting, if moving is worth it."""
 from typing import NamedTuple
 
-from forever_altstatus.quests import eligibility
+from forever_altstatus.quests import eligibility, zoneworth
 from forever_altstatus.quests.groups import hubs
 from forever_app.maps import outdoor, travel
 from forever_altstatus.quests import experience
@@ -24,7 +24,8 @@ class Advice(NamedTuple):
     pin: tuple
 
 
-def richest(zx, row, done, log, finished):
+def richest(zx, row, done, log, finished, home=None):
+    """Where the most quest XP is waiting. As in the list of zones, the places where other races start come last."""
     level = row["level"]
     if level >= experience.MAX_LEVEL:
         return None
@@ -47,12 +48,17 @@ def richest(zx, row, done, log, finished):
     for h in stops:
         h["xp"] = sum(e["xp"] for e in h["quests"])
         h["zone"] = zx.zone_name(h["zone_id"])
-    return max(stops, key=lambda h: h["xp"], default=None)
+    return max(stops, key=lambda h: (h["zone"] == home or not zoneworth.foreign(h["zone"], row["race"]), h["xp"]), default=None)
+
+
+def without_casts(om, row) -> dict:
+    """The hearthstone they have now would take them from any inn to where it is set, and then all inns are as near."""
+    return dict(row, used={cast[0] for cast in om.travel.get("teleports", ())} | {8690})
 
 
 def inns(goal, journey, plan):
     """Every inn of theirs that the quests can be reached from."""
-    om, row, side = journey.om, journey.character, journey.side
+    om, row, side = journey.om, without_casts(journey.om, journey.character), journey.side
     found = []
     # Direction matters: a flight may depart from an unknown node but
     # cannot land at one. Do not reverse a single search from the hub.

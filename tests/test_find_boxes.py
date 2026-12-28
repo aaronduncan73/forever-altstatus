@@ -117,5 +117,23 @@ class NotDrawnYet(unittest.TestCase):
                     box.destroy()
 
 
+class EnterInSearch(unittest.TestCase):
+    def test_it_opens_what_has_that_name_and_else_goes_into_the_list(self):
+        with realistic.window(self) as ui:
+            panel, box = ui.app.panel, ui.search.search_entry
+
+            def enter(words):
+                box.focus_force()
+                ui.search.search_var.set(words)
+                box.event_generate("<Return>")
+                ui.app.root.update()
+                return panel.nav["stack"][-1].key[0]
+            self.assertNotEqual(enter("ada"), "search")
+            self.assertEqual(enter("ad"), "search")
+            self.assertIs(ui.app.root.focus_get(), panel.drawer_text)
+            self.assertEqual(enter("zzqx"), "search")
+            self.assertIs(ui.app.root.focus_get(), box)
+
+
 if __name__ == "__main__":
     unittest.main()

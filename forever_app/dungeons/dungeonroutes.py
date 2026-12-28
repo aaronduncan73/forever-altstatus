@@ -11,7 +11,7 @@ from forever_app.dungeons.floorrender import FloorRender, boss_keys
 
 ROUTE_FILES = [("Map route", "*.route.json"), ("JSON", "*.json")]
 from forever_app.maps import maplayers
-from forever_app.window import theme
+from forever_app.window import theme, widgets
 from forever_altstatus.maps.request import ArtworkCache
 from forever_ui.jobs import Slot
 from forever_ui.visits import Visits
@@ -96,11 +96,12 @@ class DungeonRoutes:
         self.dj_map = tk.Canvas(self.dj_map_page, bg=theme.PANEL, highlightthickness=0)
         self.dj_map.pack(side="top", fill="both", expand=True)
         boss_keys(self.dj_map, self.app.tooltip)
-        self.app.zones_tab.floor_bar_controls(self.dj_map_page, self.dj_map)
-        self.app.zones_tab.map_controls(self.dj_map_page, "instance", lambda: self.draw_map())
+        bar = self.app.zones_tab.floor_bar_controls(self.dj_map_page, self.dj_map)
+        self.app.zones_tab.map_controls(bar, "instance", lambda: self.draw_map(), beside=True)
         self.dj_legend = tk.Label(self.dj_map_page, bg=theme.BG, fg=theme.TEXT, anchor="w",
                              justify="left", font=theme.font(0))
         self.dj_legend.pack(side="top", fill="x", padx=4, pady=(2, 2))
+        widgets.give_way(self.dj_map)
         self.dj_legend.bind("<Configure>", lambda ev: self.dj_legend.configure(wraplength=max(100, ev.width - 8)))
 
     def _build_events(self):

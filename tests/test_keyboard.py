@@ -1,11 +1,13 @@
 """Enter and the menu key work the same on every list, and the keyboard gets into the details panel and back."""
+import tkinter as tk
+from tkinter import ttk
 import unittest
 from unittest.mock import Mock, patch
 
 from forever_app.panel import detailspanel
 from tests import realistic
 from tests.window_fixture import until
-from forever_app.window import widgets
+from forever_app.window import theme, widgets
 
 LISTS = (("Characters", "characters.chars_tab"), ("Items", "items.items_tab"), ("Market", "market.market_tab"),
          ("Professions", "professions.recipe_tab"), ("Reputation & skills", "reputation.skill_tab"),
@@ -16,6 +18,38 @@ def reach(ui, path):
     for name in path.split("."):
         ui = getattr(ui, name)
     return ui
+
+
+class Notes(unittest.TestCase):
+    def test_tab_goes_on_to_the_next_box_and_leaves_the_note_alone(self):
+        with realistic.window(self) as ui:
+            root = ui.app.root
+            boxes = [tk.Text(root, height=1, width=9) for _ in range(2)]
+            for n, box in enumerate(boxes):
+                box.place(x=0, y=40*n)
+            boxes[0].insert("1.0", "Left pack first")
+            boxes[0].focus_force()
+            root.update()
+            boxes[0].event_generate("<Tab>")
+            root.update()
+            self.assertEqual(boxes[0].get("1.0", "end-1c"), "Left pack first")
+            self.assertIs(root.focus_get(), boxes[1])
+
+
+class Focus(unittest.TestCase):
+    def test_a_link_and_the_tabs_show_that_the_keyboard_is_there(self):
+        with realistic.window(self) as ui:
+            root, link = ui.app.root, ui.characters.game_link
+            before = str(link.cget("background"))
+            link.focus_force()
+            root.update()
+            self.assertNotEqual(str(link.cget("background")), before)
+            ui.notebook.focus_force()
+            root.update()
+            self.assertEqual(str(link.cget("background")), before)
+            style = ttk.Style(root)
+            self.assertNotEqual(style.lookup("TNotebook.Tab", "focuscolor"), style.lookup("TNotebook.Tab", "background"))
+            self.assertNotEqual(style.lookup("TNotebook.Tab", "focuscolor"), theme.BG)
 
 
 class Lists(unittest.TestCase):

@@ -124,6 +124,8 @@ class Editor(ttk.Frame):
                 button(row, "Use", lambda p=s: self.accept(p))
                 line(row, f"{s['kind'].title()} · {zone} {s['x']:g}, {s['y']:g}")
         fit(self)
+        if qid in book.drafts:
+            self.edit()
 
     def accept(self, s):
         if self.form:
@@ -144,6 +146,7 @@ class Editor(ttk.Frame):
         except (OSError, ValueError) as error:
             self.status.configure(text=str(error))
             return
+        self.book.drafts.pop(self.qid, None)
         self.redraw()
 
     def edit(self, adding=False):
@@ -155,12 +158,17 @@ class Editor(ttk.Frame):
         self.form = panel = ttk.Frame(self.body)
         panel.pack(fill="x")
         line(panel, "Personal tip · up to 300 characters", theme.GOLD)
+        typed = self.book.drafts.get(self.qid)
+        note = self.note | (typed or {})
+        self.spots = list(note.get("spots", []))
         self.tip = box(panel)
-        self.tip.insert("1.0", self.note.get("tip", ""))
+        self.tip.insert("1.0", note.get("tip", ""))
         line(panel, "Source · optional HTTPS link")
-        self.source = field(panel, self.note.get("source", ""))
+        self.source = field(panel, note.get("source", ""))
         line(panel, "Public credit · optional alias")
-        self.credit = field(panel, self.note.get("by", ""))
+        self.credit = field(panel, note.get("by", ""))
+        for part in self.tip, self.source, self.credit:
+            part.bind("<KeyRelease>", self.keep, add="+")
         self.items = bar(panel)
         self.render_spots()
         self.coords = ttk.Frame(panel)
@@ -169,11 +177,22 @@ class Editor(ttk.Frame):
         self.status.pack(in_=self.body, fill="x", after=panel)
         footer = bar(panel)
         button(footer, "Save note", self.save)
-        button(footer, "Cancel", self.redraw)
+        button(footer, "Cancel", self.cancel)
+        if typed:
+            self.status.configure(text="Not saved yet. Save note to keep it.", foreground=theme.GOLD)
         if adding:
             self.edit_spot()
         else:
             self.tip.focus_set()
+
+    def keep(self, _event=None):
+        """The page can close at any time: Escape, a link, a row in a list."""
+        self.book.drafts[self.qid] = dict(tip=self.tip.get("1.0", "end-1c"), source=self.source.get(), by=self.credit.get(),
+                                          spots=list(self.spots))
+
+    def cancel(self):
+        self.book.drafts.pop(self.qid, None)
+        self.redraw()
 
     def render_spots(self):
         for w in self.items.winfo_children():

@@ -47,7 +47,7 @@ class EmptyPages(unittest.TestCase):
                 self.assertEqual(list(buttons), [button, "Open Setup check"])
                 self.assertIn("isn't", said)
                 self.assertIn("After that, ", said)
-            self.assertEqual(set(emptypages.NEEDS), {"professions", "recipes", "reputation", "skills", "gear", "bags", "items", "market"})
+            self.assertEqual(set(emptypages.NEEDS) - {"untrained"}, {"professions", "recipes", "reputation", "skills", "gear", "bags", "items", "market"})
             with patch("webbrowser.open") as browser:
                 buttons["Get Auctionator"].invoke()
             browser.assert_called_once_with(capabilities.BY_FOLDER["Auctionator"].page)
@@ -60,6 +60,16 @@ class EmptyPages(unittest.TestCase):
                 self.assertEqual(list(buttons), ["Open Setup check"])
                 self.assertNotIn("After that", said)
             self.assertIn("full scan", self.note(ui, "market")[0])
+
+    def test_somebody_without_a_profession_is_not_told_to_log_out_again(self):
+        with realistic.window(self) as ui, patch.object(companion, "status", return_value=SAME):
+            app = ui.app
+            app.prof_rows = {"Ada": {}}
+            app.recipes.clear()
+            app.navigation.mark_empty_tabs()
+            over, under = (app.navigation.notes.shown.get(table.body) for table in (ui.professions.prof_tab, ui.professions.recipe_tab))
+            self.assertIn("None of your characters has learned one.", "\n".join(words(over)[0]))
+            self.assertFalse(under is not None and under.winfo_manager(), "there is no profession window to open")
 
     def test_installing_from_the_page(self):
         with realistic.window(self) as ui, patch.object(companion, "status", return_value=OLD):

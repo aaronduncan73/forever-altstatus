@@ -15,6 +15,7 @@ from tkinter import ttk
 from forever_app.online import weblinks
 from forever_app.program import ownfiles
 from forever_app.window import widgets
+from forever_app.window.emptypages import no_profession
 from forever_ui.preferred_crafts import PreferredCrafts
 from forever_app.professions.sharedstock import SharedStock
 from forever_app.professions.learnlist import LearnList
@@ -46,8 +47,8 @@ class ProfessionsTab:
         self.find.box.leads_to(self.recipe_tab.keyboard, self.learn.table.keyboard)
         self.recipe_tab.context_menu(lambda iid: self.preferred.menu(*self.recipe_rows[iid]))
         nav.visit(self.prof_frame, lambda who: who and self.follow_profession(who))
-        nav.empty(lambda show: show(self.prof_tab.body, None if self.app.prof_rows else "professions"))
-        nav.empty(lambda show: show(self.recipe_tab.body, None if any(self.app.recipes.values()) else "recipes"))
+        nav.empty(lambda show: show(self.prof_tab.body, no_profession(self.app.prof_rows)))
+        nav.empty(lambda show: show(self.recipe_tab.body, None if any(self.app.recipes.values()) or no_profession(self.app.prof_rows) else "recipes"))
 
     def go_professions(self, who):
         self.app.navigation.go_to(self.prof_frame, who)
@@ -346,10 +347,10 @@ class ProfessionsTab:
         return each if each is not None else profplan.R.VENDOR_PRICES.get(route.show(key))
 
     def change_plan(self, who, prof, status=None, target=None):
-        profplan.set_status(self.plan_data["data"], who, prof,
-                            status or ((self.plan_data["data"]["plans"].get(who) or {})
-                                       .get(prof) or {}).get("status") or "proposed",
-                            target=target)
+        if status:
+            profplan.set_status(self.plan_data["data"], who, prof, status, target=target)
+        else:
+            profplan.set_target(self.plan_data["data"], who, prof, target)
         self.save_plan_data()
         self.open_plan(who, prof, again=True)
 
@@ -560,7 +561,7 @@ class ProfessionsTab:
             bits.append("%s: %s" % (
                 plural(len(unnamed), "unnamed reagent"),
                 "looking them up on Wowhead..." if self.app.downloads.fetch_busy()
-                else "Data > Fetch from Wowhead names them"))
+                else "Data > Fetch icons and tooltips from Wowhead names them"))
         self.recipe_heading.configure(text="   ·   ".join(bits))
         # Default order is the game's: category, then name.
         if self.recipe_tab.last_sort:

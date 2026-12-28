@@ -24,6 +24,7 @@ class ScrollArea(tk.Frame):
         self.wheel = "Wheel" + str(self)
         for event in WHEEL:
             self.bind_class(self.wheel, event, self._turn)
+        self.bind_class(self.wheel, "<FocusIn>", self._reveal)
 
     def settle(self):
         """Call it when the contents have changed."""
@@ -52,6 +53,13 @@ class ScrollArea(tk.Frame):
             widget.bindtags((*widget.bindtags(), self.wheel))
         for child in widget.winfo_children():
             self._listen(child)
+
+    def _reveal(self, event):
+        """The keyboard went to something in it, which may be out of sight."""
+        top = event.widget.winfo_rooty() - self.content.winfo_rooty()
+        start, height = self.canvas.canvasy(0), self.canvas.winfo_height()
+        if top < start or top + event.widget.winfo_height() > start + height:
+            self.canvas.yview_moveto((top - height // 3) / max(1, self.content.winfo_height()))
 
     def _turn(self, event):
         self.canvas.yview_scroll(-1 if event.delta > 0 or event.num == 4 else 1, "units")

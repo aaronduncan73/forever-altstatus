@@ -63,7 +63,7 @@ COLUMNS = {
     "Status": "How far the character is: done, in the log, ready to take, or what comes first.",
     "Recipe": "Orange always gives a skill point, yellow usually, green sometimes and grey never.",
     "Category": "The kind of recipe.",
-    "Skill-up": "The skill at which it stops giving points easily.",
+    "Skill-up": "How often one gives a skill point: orange always, yellow usually, green sometimes and grey never.",
     "Skill needed": "The skill it takes to learn it.",
     "Cost": "The trainer's fee before any discount, or the price of the recipe. ? means it hasn't been seen.",
     "From everyone": "How many with what all your characters could send, buying what a vendor sells. — means no limit is known.",
@@ -178,8 +178,8 @@ THINGS = {
     "equipment.upgrade_note": ("What the list shows", "How many upgrades there are, up to which level, and when they were checked. "
                                "About this list has the rest."),
     "zones.zone_note": ("What the list counts", "Which quests are in, and what the hours are based on."),
-    "zones.hearth_note": ("Hearthstone", "The inn nearest to where most quest XP is waiting, from quests within two levels. One that saves "
-                          "three minutes a trip or less isn't worth moving for."),
+    "zones.hearth_note": ("Hearthstone", "The inn nearest to where most quest XP waits, within two levels and not where another race "
+                          "starts. One that saves three minutes a trip or less isn't worth moving for."),
     "dungeons.index.search_box": ("Find a dungeon or raid", "Type part of its name."),
     "dungeons.index.dj_band": ("Levels", "Green is the recommended range, orange is where you can enter but are too low. "
                                          "Gold is the character."),

@@ -16,6 +16,9 @@ class Command:
     enabled: Callable = lambda: True
 
 
+TYPED_IN = "Text", "Entry", "TEntry", "TCombobox", "TSpinbox"
+
+
 class Registry:
     def __init__(self, root):
         self.root = root
@@ -29,6 +32,10 @@ class Registry:
         self.actions[id] = action
         for key in macos.keys(keys):
             self.root.bind(key, lambda event, name=id: self.run(name))
+            for box in TYPED_IN if key.startswith("<Control-") else ():
+                # Tk lets a box act on a key first, and its own Ctrl+K deletes the rest of the line. Alt+Left stays the box's:
+                # on a Mac it goes back a word.
+                self.root.bind_class(box, key, lambda _event: None)
         return action
 
     def run(self, id, *args):

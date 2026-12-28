@@ -270,5 +270,12 @@ class TravelTest(unittest.TestCase):
         self.assertIn((255, 220, 82), colours)   # the gold entrance
 
 
+class InnNames(unittest.TestCase):
+    def test_a_hearthstone_that_names_its_inn_leads_to_the_town(self):
+        om = travel.OpenMap(None)
+        self.assertIsNotNone(om.find("Kharanos"))
+        self.assertEqual(om.find("Thunderbrew Distillery"), om.find("Kharanos"))
+
+
 if __name__ == "__main__":
     unittest.main()

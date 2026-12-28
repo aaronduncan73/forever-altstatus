@@ -82,11 +82,10 @@ class ItemsTab:
         self.items_tab.tree.tag_configure("expiring", foreground=theme.BAD)
         self.app.help.add(self.items_tab.frame, None,
                  "Every stack in bags, bank and mail (bank only where that character has "
-                 "opened it), valued at the last known Auctionator "
-                 "buyout. Type in Find to filter by name, pick Bags, Bank or Mail to see one "
+                 "opened it), valued at its usual auction price. Type in Find to filter by name, pick Bags, Bank or Mail to see one "
                  "place, and tick Group by item for one row per item with totals. Spread out has "
                  "only what is kept in several places, and how many slots one place would free. Days left "
-                 "is how long mail has before it runs out (from DataStore_Mails, counted from "
+                 "is how long mail has before it runs out (counted from "
                  "when the mailbox was last opened); under %d days it shows red. Right-click "
                  "a row to copy it or open the item." % MAIL_WARN_DAYS)
 

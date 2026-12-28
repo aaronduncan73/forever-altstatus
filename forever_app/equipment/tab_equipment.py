@@ -574,7 +574,7 @@ class EquipmentTab(GearComparison, GearResults):
             label = gearplan.SLOT_LABEL[slot]
             link = tk.Label(self.weakest, text="%s %s" % (label, at or "empty"), bg=DOLL_BG, fg=theme.LINK, cursor="hand2",
                             font=theme.font(-1), takefocus=True)
-            link.pack(side="left", padx=(6, 0))
+            widgets.mark_reached(link).pack(side="left", padx=(6, 0))
             for event in ("<Button-1>", "<Return>", "<space>"):
                 link.bind(event, lambda _e, label=label: self.pick_slot(label))
 

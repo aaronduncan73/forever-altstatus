@@ -287,6 +287,7 @@ def apply(root, size=None):
 def style_plain_widgets(root):
     """Plain Tk widgets: lists, text areas, menus, canvases, windows."""
     root.configure(bg=BG)
+    root.bind_class("Text", "<Tab>", lambda _event: None)       # on to the next box, instead of a tab in the note
     for pattern, value in (
             ("*Background", BG), ("*Foreground", TEXT),
             ("*Listbox.background", PANEL), ("*Listbox.foreground", TEXT),
@@ -361,11 +362,12 @@ def style_tabs(style):
     """The tabs of a notebook."""
     style.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(8, 6, 8, 0))
     style.configure("TNotebook.Tab", background=HEAD, foreground=DIM, padding=(16, 6),
-                    bordercolor=BORDER, lightcolor=HEAD, darkcolor=HEAD, font=font(0, True))
+                    bordercolor=BORDER, lightcolor=HEAD, darkcolor=HEAD, focuscolor=LINK, font=font(0, True))
     style.map("TNotebook.Tab",
               background=[("selected", PANEL), ("active", HEAD_ACTIVE)],
               foreground=[("selected", GOLD), ("active", TEXT)],
               lightcolor=[("selected", GOLD)],
+              padding=[],                         # the theme's own makes the chosen one smaller, and moves those after it
               expand=[("selected", (0, 2, 0, 0))])
 
 

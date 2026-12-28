@@ -91,6 +91,7 @@ TIPS = {
     "Export": "Write the file.",
     "Export notes only": "Leave the route out of the file, and save the notes.",
     "Preview": "See what is in the file before anything is added.",
+    "Browse": "Find the file, or the folder for it.",
     "Confirm overwrite": "Replace the file that is already there.",
     "Edit card": "Change this boss's notes and assignments.",
     "Add slot": "Add a job for someone in the group, such as an interrupt or a tank swap.",

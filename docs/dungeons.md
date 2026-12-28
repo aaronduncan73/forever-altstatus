@@ -75,11 +75,11 @@ chat, then click again for the next piece. Long boss summaries repeat the boss n
 
 ## Sharing notes and routes
 
-Legacy text stays under **Other notes**. Structured cards use version 3 exports. Enter a file path inline to
-import or export. **Export notes + route** shares only the selected strategy, slots and credit, plus a
+Legacy text stays under **Other notes**. Structured cards use version 3 exports. Press **Browse…** to
+choose the file, or enter its path. **Export notes + route** shares only the selected strategy, slots and credit, plus a
 selected personal route on the main map. Choose the map's **Default** route to share just the notes.
 
-**Import notes + route** previews older and current files. Add a new set to keep both versions, or explicitly
+**Import notes + route** opens the dungeon or raid that the file is for, and previews older and current files. Add a new set to keep both versions, or explicitly
 replace all notes and credit in a chosen set. Compatible routes can be added separately. Changing strategy
 never switches routes.
 

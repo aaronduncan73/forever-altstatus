@@ -1,12 +1,12 @@
 """Inline strategy controls shared by Dungeons and Raids."""
 from functools import partial
 import tkinter as tk
-from tkinter import ttk
+from tkinter import filedialog, ttk
 from urllib.parse import urlsplit
 import webbrowser
 
 from forever_app.dungeons import bossreview, dungeonshare, instanceref, journal, notemarkup, strategies
-from forever_app.window import theme
+from forever_app.window import theme, widgets
 from forever_ui import textlinks
 from forever_ui.boss_card import BossCard
 from forever_ui.notetext import formatting_hint, note_writer, toolbar
@@ -86,6 +86,7 @@ class RunNotes(ttk.Frame):
                               cursor="hand2", takefocus=True)
         for event in ("<Button-1>", "<Return>", "<space>"):
             self.jump.bind(event, self.jump_to_trash)
+        widgets.mark_reached(self.jump)
         self.bind("<Map>", self.schedule)
 
     def load(self, owner, data, readonly, credit):
@@ -281,7 +282,7 @@ class StrategyBar(ttk.Frame):
         self.pick.bind("<<ComboboxSelected>>", self.choose)
         self.action = ttk.Button(bar)
         self.action.pack(side="right")
-        self.credit = ttk.Label(bar, anchor="w")
+        self.credit = widgets.mark_reached(ttk.Label(bar, anchor="w", foreground=theme.LINK))
         # Reserve the short source link and action before the flexible set picker.
         self.credit.pack(side="right", padx=(0, 10))
         self.pick.pack(side="left", padx=8, fill="x", expand=True)
@@ -461,7 +462,21 @@ class StrategyBar(ttk.Frame):
             except (OSError, ValueError, RuntimeError) as exc:
                 self.warn(str(exc))
 
+        def browse():
+            nonlocal pending
+            kinds = [("Strategy files", "*.strategy.json"), ("All files", "*.*")]
+            parent, now = self.winfo_toplevel(), Path(field.get().strip().strip('"'))
+            chosen = (filedialog.asksaveasfilename(parent=parent, title="Export notes and route", initialdir=now.parent, filetypes=kinds,
+                                                   initialfile=now.name) if export else
+                      filedialog.askopenfilename(parent=parent, title="Import notes and route", filetypes=kinds))
+            if chosen:
+                pending = Path(chosen) if export else None      # the system's window asked about replacing it
+                field.delete(0, "end")
+                field.insert(0, chosen)
+                accept()
+
         button = self.buttons(row, "Export" if export else "Preview", accept)
+        ttk.Button(row, text="Browse…", command=browse).pack(side="right", padx=(6, 0))
         field = self.field(row, "File path", initial)
         field.focus_set()
         field.xview_moveto(1)

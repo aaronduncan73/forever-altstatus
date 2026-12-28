@@ -666,6 +666,12 @@ def save_plans(folder, data):
     return safefile.write_json(path, clean)
 
 
+def set_target(data, who, profession, target):
+    """How far the plan goes. That says nothing about learning the profession."""
+    data.setdefault("plans", {}).setdefault(who, {}).setdefault(
+        profession, {"status": None, "history": []})["target"] = int(target)
+
+
 def set_status(data, who, profession, status, target=None, today=None):
     """Record a plan's new status, keeping the old one in its history."""
     if status not in STATUSES:

@@ -176,6 +176,14 @@ def clickable(parent, title, command):
     label = ttk.Label(parent, text=title, foreground=theme.LINK, cursor="hand2", takefocus=True)
     for event in ("<Button-1>", "<Return>", "<space>"):
         label.bind(event, lambda _e: command())
+    return mark_reached(label)
+
+
+def mark_reached(label):
+    """While the keyboard is on it, a link looks like the marked one in the details panel."""
+    usual = {name: str(label.cget(name)) for name in ("background", "foreground")}
+    label.bind("<FocusIn>", lambda _e: label.configure(background=theme.SELECT, foreground="#ffffff"), add="+")
+    label.bind("<FocusOut>", lambda _e: label.configure(**usual), add="+")
     return label
 
 
@@ -819,6 +827,13 @@ class Tooltip:
         widget.bind("<Leave>", self.hide)
         for child in widget.winfo_children():
             self.bind(child, lines, colour)
+
+
+def give_way(canvas):
+    """In a small window the map gets smaller, and not what stands below it: whatever was packed last is the first without room."""
+    parts = canvas.master.pack_slaves()
+    for part in reversed(parts[parts.index(canvas) + 1:]):
+        part.pack(before=canvas, side="bottom")
 
 
 def map_button(parent, text, command=None, **options):

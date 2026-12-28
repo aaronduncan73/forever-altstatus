@@ -5,7 +5,7 @@ import os
 from forever_app.program import ownfiles
 import re
 from forever_app.dungeons import strategies
-from forever_app.window import theme
+from forever_app.window import theme, widgets
 from forever_app.dungeons.floorrender import boss_keys
 import tkinter as tk
 from tkinter import ttk
@@ -49,8 +49,9 @@ class DungeonStrategy:
         strategy_columns.add(strategy_chart, weight=3)
         self.strategy_map.pack(fill="both", expand=True)
         boss_keys(self.strategy_map, self.app.tooltip)
-        self.app.zones_tab.floor_bar_controls(strategy_chart, self.strategy_map)
-        self.app.zones_tab.map_controls(strategy_chart, "instance", lambda: self.tab.routes.draw_map())
+        bar = self.app.zones_tab.floor_bar_controls(strategy_chart, self.strategy_map)
+        self.app.zones_tab.map_controls(bar, "instance", lambda: self.tab.routes.draw_map(), beside=True)
+        widgets.give_way(self.strategy_map)
         self.columns = strategy_columns
 
     def _build_list(self):
@@ -90,8 +91,10 @@ class DungeonStrategy:
         """Share the floor picker of the Map page, once that is there."""
         self.strategy_floor.configure(textvariable=self.tab.routes.dj_floor)
         self.strategy_floor.bind("<<ComboboxSelected>>", lambda _: self.tab.routes.draw_map())
+
         def draw(_event):
             self.app.callbacks.after_idle(self.tab.routes.draw_map, name="strategy floor")
+
         self.strategy_map.bind("<Map>", draw)
         self.strategy_map.bind("<Configure>", draw)
         # Notes that change while this page is hidden can map its floor already. Then opening it brings no <Map>, and the
@@ -318,9 +321,13 @@ class DungeonStrategy:
         self.tab.dj_pages.select(self.strategy_page)
 
         def preview(path):
-            doc = dungeonshare.read(path)
-            if doc["dungeon"] != e["name"]:
-                raise ValueError("Select " + doc["dungeon"] + " to import this strategy.")
-            self.strategy_bar.preview(doc, self.tab.routes.strategy_floors(e))
+            doc, into = dungeonshare.read(path), e
+            if doc["dungeon"] != e["name"]:                 # the file says which one it is for
+                self.tab.app.links.open_dungeon(doc["dungeon"])
+                into = self.tab.index.picked_entry()
+                if not into or into["name"] != doc["dungeon"]:
+                    raise ValueError("Select " + doc["dungeon"] + " to import this strategy.")
+                self.tab.dj_pages.select(self.strategy_page)
+            self.strategy_bar.preview(doc, self.tab.routes.strategy_floors(into))
 
         self.strategy_bar.file_row("", preview)

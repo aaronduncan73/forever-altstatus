@@ -2,13 +2,18 @@
 from forever_app.maps import gamemaps
 from forever_app.saved import accounts
 import os
+import re
 from forever_app.window import theme
 from forever_altstatus.market import profit as economics
 import tkinter as tk
 from tkinter import ttk
 from forever_app.program import ownfiles
+from forever_ui.scrollarea import ScrollArea
 
 from forever_app.online import armory, wowhead
+
+
+BESIDE = 80                 # what the title bar and the taskbar take of the screen's height
 
 
 class SettingsWindow:
@@ -121,8 +126,12 @@ class SettingsWindow:
 
     def open_settings(self):
         win = self.app.layout.child_window("Settings")
-        win.resizable(False, False)
-        body = ttk.Frame(win, padding=(18, 14, 18, 16))
+        win.resizable(False, True)
+        close = ttk.Button(win, text="Close", command=win.destroy)
+        close.pack(side="bottom", anchor="e", padx=18, pady=(8, 14))
+        area = ScrollArea(win, lambda _width, _height: body.winfo_reqheight(), theme.BG)
+        area.pack(fill="both", expand=True)
+        body = ttk.Frame(area.content, padding=(18, 14, 18, 0))
         body.pack(fill="both", expand=True)
 
         def section(text):
@@ -191,8 +200,13 @@ class SettingsWindow:
         ttk.Label(body, text="Saved in %s" % os.path.basename(ownfiles.SETTINGS_FILE),
                   foreground=theme.FAINT, font=theme.font(-1)).pack(anchor="w",
                                                                     pady=(14, 0))
-        ttk.Button(body, text="Close", command=win.destroy).pack(anchor="e", pady=(10, 0))
-        self.keep_on_screen(win)
+
+        def fit():
+            if win.winfo_exists():
+                self.keep_on_screen(win, body, close, area)
+        for part in body.winfo_children():
+            part.bind("<Configure>", lambda _event: win.after_idle(fit), add="+")       # larger text, or another set of buttons
+        fit()
         win.focus_set()
 
     def _strategy_settings(self, section, body):
@@ -230,12 +244,15 @@ class SettingsWindow:
              self.app.market_tab.market_tips_var, self.toggle_market_tips)
         ttk.Button(body, text="Show the line about each tab again", command=self.app.tab_notes.bring_back).pack(anchor="w", pady=4)
 
-    def keep_on_screen(self, win):
-        """Move a tall window up so its last row can be reached."""
+    def keep_on_screen(self, win, body, close, area):
+        """As tall as what is in it, or as the screen has room for: then it scrolls. Its last row is never out of reach."""
         win.update_idletasks()
-        room = win.winfo_screenheight() - win.winfo_reqheight() - 80
-        if win.winfo_y() > room:
-            win.geometry(f"+{win.winfo_x()}+{max(0, room)}")
+        room = win.winfo_screenheight() - BESIDE
+        tall = body.winfo_reqheight() + close.winfo_reqheight() + 22
+        width = body.winfo_reqwidth() + (area.bar.winfo_reqwidth() if tall > room else 0)
+        tall = min(tall, room)
+        x, y = (int(n) for n in re.findall(r"[+](-?\d+)", win.geometry()))
+        win.geometry("%dx%d+%d+%d" % (width, tall, x, max(0, min(y, room - tall))))
 
     def _map_settings(self, section, body):
         section("Outdoor maps")

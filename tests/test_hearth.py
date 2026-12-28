@@ -19,6 +19,33 @@ class Hearth(unittest.TestCase):
         h = hearth.richest(z, row, {7}, {0, 1, 2, 5}, {0, 1, 2})
         self.assertEqual((h["x"], h["xp"]), (75, 1400))
 
+    def test_another_races_start_comes_last_as_in_the_list_of_zones(self):
+        z = gearplan.ZoneXP.__new__(gearplan.ZoneXP)
+        z.records = {i: dict(req=1, level=5, zone=i) for i in (12, 141)}
+        z.open_quests = Mock(return_value=(z.records, set(z.records)))
+        z.zone_name = {12: "Elwynn Forest", 141: "Teldrassil"}.get
+        z.instance_of = lambda i: None
+        z.xp_at = lambda i, level: {12: 2545, 141: 2895}[i]
+        z.quest_places = lambda i: {"do": (i, 50, 50)}
+
+        def best(race, home=None):
+            return hearth.richest(z, {"class": "Mage", "race": race, "level": 5}, set(), set(), set(), home)["zone"]
+        self.assertEqual(best("Human"), "Elwynn Forest")
+        self.assertEqual(best("Night Elf"), "Teldrassil")
+        self.assertEqual(best("Human", home="Teldrassil"), "Teldrassil")        # they are there already
+
+    def test_the_hearthstone_they_have_now_doesnt_bring_an_inn_nearer(self):
+        om = Mock(travel={"teleports": [(8690, 6948, None, 10, (), False)]})
+        om.find.return_value = 1, 2, 3
+        row = {"class": "Warrior", "level": 5, "bind": "Valley of Trials", "bags": {6948: 1}}
+        self.assertTrue(list(hearth.travel.teleports(om, row, 2, 5)))
+        journey = Mock(om=om, side=2, character=row)
+        keeper = Mock(kinds=("Innkeeper",), zone=1451, spot=(1, 2, 3))
+        with patch("forever_app.quests.hearth.whoserves.everyone", return_value=[keeper]), \
+                patch("forever_app.quests.hearth.travel.plan", return_value={"seconds": 1}) as plan:
+            hearth.inns((1, 2, 3), journey, None)
+        self.assertFalse(list(hearth.travel.teleports(om, plan.call_args.kwargs["character"], 2, 5)))
+
     @patch("forever_app.quests.hearth.travel.plan")
     def test_friendly_inn_to_hub_not_reverse(self, plan):
         a = hearth.travel.to_world(1429, .42, .65)

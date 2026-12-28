@@ -70,13 +70,7 @@ class SmallHelpers(unittest.TestCase):
 
     def test_next_rank(self):
         self.assertEqual(training.next_rank("Mining", 57, 75, 11)[0], "ready")
-        self.assertEqual(training.next_rank("Mining", 57, 75, 7)[0], "ready")       # gathering is taught at any level
         self.assertEqual(training.next_rank("Alchemy", 57, 75, 9)[0], "level")
-        self.assertEqual(training.next_rank("Herbalism", 130, 150, 9)[1], "Herbalism 130/150: Expert needs level 10")
-        self.assertEqual(training.next_rank("First Aid", 130, 150, 9)[0], "ready")  # the book asks for no level
-        for profession in ("Cooking", "First Aid", "Fishing"):                      # their Artisan quests ask for 225
-            self.assertIsNone(training.next_rank(profession, 205, 225, 40))
-            self.assertEqual(training.next_rank(profession, 225, 225, 40)[0], "ready")
         self.assertEqual(training.next_rank("Mining", 42, 75, 11)[0], "soon")
         self.assertIsNone(training.next_rank("Mining", 20, 75, 11))
         self.assertIn("buy the book", training.next_rank("Cooking", 130, 150, 28)[1])

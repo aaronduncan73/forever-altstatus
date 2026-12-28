@@ -19,6 +19,7 @@ class Need(NamedTuple):
 
 NEEDS = {
     "professions": Need("No professions yet", FROM_OURS, OWN, ONCE),
+    "untrained": Need("No professions yet", "None of your characters has learned one.", OWN, "Learn one from a trainer, and log out."),
     "recipes": Need("No recipes yet", FROM_OURS, OWN, "Open each profession window once, and log out."),
     "reputation": Need("No reputations yet", FROM_OURS, OWN, ONCE),
     "skills": Need("No weapon skills yet", FROM_OURS, OWN, ONCE),
@@ -28,6 +29,11 @@ NEEDS = {
     "market": Need("No auction prices yet", "They come from the Auctionator addon.", "Auctionator",
                    "Do a full scan at the auction house, and log out or type /reload."),
 }
+
+
+def no_profession(known):
+    """Why there is none to show, or None. Without one there is no window to open for recipes either. `known`: {who: theirs}"""
+    return None if any(known.values()) else "untrained" if known else "professions"
 
 
 class EmptyPages:

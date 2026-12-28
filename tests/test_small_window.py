@@ -147,6 +147,55 @@ class Words(unittest.TestCase):
                 self.assertLessEqual(index.dj_sub.winfo_reqwidth(), index.dj_sub.winfo_width() + 4)
 
 
+class SettingsOnALaptop(unittest.TestCase):
+    def test_the_last_row_can_be_reached(self):
+        with realistic.window(self) as ui, patch.object(tk.Misc, "winfo_screenheight", return_value=768):
+            root = ui.app.root
+            root.geometry("900x560+0+0")
+            ui.app.commands.run("settings")
+            for _ in range(5):
+                root.update()
+            window = next(w for w in root.winfo_children() if isinstance(w, tk.Toplevel) and w.winfo_viewable())
+            close = next(w for w in window.winfo_children() if isinstance(w, ttk.Button))
+            self.assertEqual(close.cget("text"), "Close")
+            self.assertLessEqual(close.winfo_rooty() + close.winfo_height(), 768 - 48)
+
+
+class TabRow(unittest.TestCase):
+    def test_the_tabs_stay_where_they_are_when_another_is_chosen(self):
+        def starts(tabs):
+            at = {}
+            for x in range(tabs.winfo_width()):
+                at.setdefault(tabs.identify(x, 20) and tabs.index("@%d,20" % x), x)
+            return at
+        with realistic.window(self) as ui:
+            tabs, seen = ui.notebook, []
+            for page in tabs.tabs()[:3]:
+                tabs.select(page)
+                ui.app.root.update()
+                seen.append(starts(tabs))
+            self.assertEqual(seen, seen[:1] * 3)
+
+
+class BelowTheMap(unittest.TestCase):
+    def test_a_laptop_shows_the_buttons_under_a_dungeons_map(self):
+        with realistic.window(self) as ui:
+            root, dungeons = ui.app.root, ui.dungeons
+            root.geometry("1366x728+0+0")
+            ui.app.commands.run("tab:Dungeons")
+            for page, canvas in ((dungeons.routes.dj_map_page, dungeons.routes.dj_map),
+                                 (dungeons.strategy.strategy_page, dungeons.strategy.strategy_map)):
+                dungeons.dj_pages.select(page)
+                for _ in range(5):
+                    root.update()
+                bar = canvas.coords_label.master
+                for button in bar.winfo_children():
+                    self.assertTrue(button.winfo_viewable())
+                    end = button.winfo_rooty() + button.winfo_reqheight()
+                    self.assertLessEqual(end, canvas.master.winfo_rooty() + canvas.master.winfo_height())
+                self.assertEqual({str(w.cget("text")).strip() for w in bar.winfo_children()} & {"Enlarge map", "Layers"}, {"Enlarge map", "Layers"})
+
+
 class Columns(unittest.TestCase):
     def test_alerts_outlast_the_less_useful_columns(self):
         floors = {name: 100 for name in ("Character", "Race", "XP", "Played", "Full in", "To level", "Offline", "Alerts")}

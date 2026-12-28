@@ -2,12 +2,16 @@
 from operator import attrgetter
 from tkinter import ttk
 import time
+import ast
+from pathlib import Path
+import re
 import unittest
 from unittest.mock import patch
 
 from forever_app.help import helptopics
 from forever_app.window import theme
 from tests import test_item_links as base
+from tests import realistic
 
 
 class Words(unittest.TestCase):
@@ -22,6 +26,22 @@ class Words(unittest.TestCase):
                         self.assertIn(kind, helptopics.KINDS)
                         self.assertLessEqual(len(label), 40)      # fits the panel at the largest text
                         self.assertTrue(note.endswith("."), note)
+
+
+class MenuNames(unittest.TestCase):
+    def test_a_message_names_an_entry_that_is_in_the_menu(self):
+        named = {}
+        for path in (Path(__file__).parents[1] / "forever_app").rglob("*.py"):
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+                if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                    for words in re.findall(r"\bData > ([A-Z][^.,;:()\"]*)", node.value):
+                        named[words.strip()] = path.name
+        with realistic.window(self) as ui:
+            menu = ui.app.data_menu
+            there = [menu.entrycget(n, "label").rstrip(".\u2026") for n in range(menu.index("end") + 1) if menu.type(n) != "separator"]
+        there.append("Account")                     # only with more than one
+        self.assertGreater(len(named), 5)
+        self.assertEqual({words: where for words, where in named.items() if not any(words.startswith(e) or e.startswith(words) for e in there)}, {})
 
 
 class HelpWindow(base.ItemLinkWindow):

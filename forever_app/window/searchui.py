@@ -230,9 +230,15 @@ class SearchBar:
         self.open_search(query)
 
     def run_search(self, _event=None):
+        """Enter: to what has exactly this name, or else into the list, as Down does."""
         self.app.callbacks.cancel("search")
         self.open_search()
-        self.app.say("Searched for '%s'." % self.search_var.get().strip())
+        links = [part for part in self.find(self.shown) if len(part) == 3 and part[2]] if self.shown else []
+        same = next((link for name, _look, link in links if name.casefold() == self.shown.casefold()), None)
+        if same:
+            self.app.panel.open_link(same)
+        elif links:
+            self.app.panel.enter()
         return "break"
 
     def focus_search(self, _event=None):

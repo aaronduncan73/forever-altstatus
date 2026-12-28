@@ -322,7 +322,7 @@ class ZonesTab(ZoneMaps, MapRules):
         log = self.app.quest_logs.get(who, set())
         finished = Progress(self.app, who).ready()
         context = log, self.app.prof_rows.get(who), self.app.reps.get(who), row.get("known_spells"), self.app.factions
-        journey = self.app.routes.quest_journey(zx, row, who, roads=False)
+        journey, home = self.app.routes.quest_journey(zx, row, who, roads=False), self.home(who, row)
 
         def keep(result):
             self.hearth_cache[who] = result
@@ -331,7 +331,7 @@ class ZonesTab(ZoneMaps, MapRules):
         publish = self.app.snapshot.guard(keep)
 
         def work():
-            hub = hearth.richest(worker_view(zx).route_view(*context), row, done, log, finished)
+            hub = hearth.richest(worker_view(zx).route_view(*context), row, done, log, finished, home)
             if not hub:
                 return "No inn to suggest: no open quest within two levels has a known place."
             return hearth.recommend(hub, journey, worker_view(plan)) or "No inn to suggest: none of theirs is within reach of the most quest XP."

@@ -41,6 +41,8 @@ OFF_NETWORK = 2.5  # a long walk the walking network can't find: mountains or se
 
 _cache = {}
 
+INN_IN = {"Thunderbrew Distillery": "Kharanos"}        # GetBindLocation names the inn there, and the lists only know the town
+
 
 def _cached(path, build):
     """build(text) for a file, kept until the file changes."""
@@ -304,10 +306,10 @@ class OpenMap:
                 if nid in ids or n[0].casefold() in names}
 
     def find(self, name):
-        """A world spot for a place name: a subzone or a flight point."""
+        """A world spot for a place name: a subzone, a flight point, or an inn that a hearthstone names instead of its town."""
         if not name:
             return None
-        key = name.casefold()
+        key = (INN_IN.get(name) or name).casefold()
         for sub, _map, spot in self.subzones:
             if sub.casefold() == key:
                 return spot
@@ -740,7 +742,7 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
 
     def landing_name(point):
         if point not in om.landings:
-            om.landings[point] = om.place_name(point) or outdoor.ZONES.get(zone_at(*point), ("arrival",))[0]
+            om.landings[point] = om.place_name(point) or outdoor.ZONES.get(zone_at(*point) or 0, ("arrival",))[0]
         return om.landings[point]
 
     def way(casts):

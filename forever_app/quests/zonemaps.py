@@ -124,6 +124,7 @@ class ZoneMaps:
         return label
 
     def floor_bar_controls(self, parent, canvas):
+        """The row above a dungeon's floor, for whoever puts more in it."""
         def enlarge():
             image = canvas.floor_image
             if image is None or not canvas.floor_box:
@@ -138,8 +139,9 @@ class ZoneMaps:
         canvas.coords_label.button.state(["disabled"])
         mapview.track(canvas, canvas.coords_label,
                       lambda x, y: mapview.coordinates(x, y, canvas.floor_box))
+        return canvas.coords_label.master
 
-    def map_controls(self, parent, kind, redraw, resources=None):
+    def map_controls(self, parent, kind, redraw, resources=None, beside=False):
         button = ttk.Menubutton(parent, text="Layers")
         menu = tk.Menu(button, tearoff=False)
         button.configure(menu=menu)
@@ -184,7 +186,10 @@ class ZoneMaps:
             if key == "gathering" and resources is not None:
                 filter_menu()
         sync()
-        button.pack(anchor="w", pady=2)
+        if beside:
+            button.pack(side="left", padx=6, pady=2)
+        else:
+            button.pack(anchor="w", pady=2)
 
     def open_world(self, continent=None, who=None):
         return WorldView(self).run(continent, who)

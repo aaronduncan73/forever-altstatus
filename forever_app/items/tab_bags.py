@@ -73,7 +73,7 @@ class BagsTab:
                  "Soonest first unless sorted by quality. Red means under %d days, amber "
                  "under 7. Hover for the sender and return status. Returned mail is deleted "
                  "at expiry. Reopen the mailbox and log out to update "
-                 "the estimates. Baganator takes priority for attachments." % MAIL_WARN_DAYS)
+                 "the estimates. They come from the addon that saw the mailbox last." % MAIL_WARN_DAYS)
         self.bag_split = ttk.PanedWindow(self.bag_frame, orient="horizontal")
         self.bag_split.pack(side="top", fill="both", expand=True)
         over_box = ttk.Frame(self.bag_split)

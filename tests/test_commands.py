@@ -1,4 +1,6 @@
 import tempfile
+import tkinter as tk
+from tkinter import ttk
 from tests.window_fixture import opened
 import unittest
 from pathlib import Path
@@ -55,6 +57,18 @@ class Commands(unittest.TestCase):
         root.event_generate("<Control-k>")
         root.update()
         self.assertEqual(root.focus_get(), ui.search.search_entry)
+        for box in tk.Text(root), ttk.Entry(root):
+            with self.subTest("a shortcut leaves what is typed alone", box=box.winfo_class()):
+                box.place(x=0, y=0)
+                box.insert("insert", "Pull the left pack")
+                box.mark_set("insert", "1.4") if box.winfo_class() == "Text" else box.icursor(4)
+                box.focus_force()
+                root.update()
+                box.event_generate("<Control-k>")
+                root.update()
+                self.assertEqual(box.get(*(["1.0", "end-1c"] if box.winfo_class() == "Text" else [])), "Pull the left pack")
+                self.assertEqual(root.focus_get(), ui.search.search_entry)
+                box.destroy()
         self.assertIn("reload", dict(ui.commands.matches("F5")))
         self.assertIn("raid:Onyxia's Lair", dict(ui.commands.matches("onyxia")))
 
@@ -155,7 +169,7 @@ class Commands(unittest.TestCase):
         entry.insert(0, "Barrow Deeps")
         entry.focus_force()
         with patch.object(app.panel, "rich_text") as output, patch.object(app.dungeons_tab.index, "dungeon_list", return_value=[]):
-            entry.event_generate("<Return>")
+            ui.search.open_search()
             root.update()
             parts = output.call_args.args[1]
         links = {}
