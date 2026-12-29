@@ -11,6 +11,7 @@ from forever_app.maps import maplayers, outdoor, travel
 from forever_app.program import errlog
 from forever_app.saved import addonsource
 from forever_altstatus.quests import experience
+from forever_altstatus.screen import dense, ordinary
 
 
 NAMES = {1: "Kalimdor", 0: "Eastern Kingdoms"}
@@ -317,7 +318,7 @@ class Page:
         if pin:
             return ("character", pin)
         for cx, cy, doors in self.markers:
-            if (cx - x) ** 2 + (cy - y) ** 2 <= 8 ** 2:
+            if (cx - x) ** 2 + (cy - y) ** 2 <= dense(8) ** 2:
                 return ("doors", doors)
         for key, (l, t, r, b) in self.labels.items():
             if l <= x <= r and t <= y <= b:
@@ -338,7 +339,7 @@ def _markers(doors, bounds, width, height):
         if not (0 <= a < width and 0 <= b < height):
             continue
         for cx, cy, entries in clusters:
-            if (a - cx) ** 2 + (b - cy) ** 2 < 17 ** 2:
+            if (a - cx) ** 2 + (b - cy) ** 2 < dense(17) ** 2:
                 if (name, raid) not in entries:
                     entries.append((name, raid))
                 break
@@ -393,9 +394,9 @@ def _names(page, zones, anchors, enabled):
     Names that would overlap are left out; the continent page shows them all."""
     from PIL import ImageDraw
     draw = ImageDraw.Draw(page.image)
-    size = max(10, min(13, page.image.width // 24))
-    big, small = travel._font(size, True), travel._font(size - 1)
-    show_levels = page.image.width >= 240  # too cramped below that: the hover has them
+    size, stroke = max(10, min(13, ordinary(page.image.width) // 24)), dense(2)
+    big, small = travel._font(dense(size), True), travel._font(dense(size - 1))
+    show_levels = page.image.width >= dense(240)  # too cramped below that: the hover has them
     taken = []
     order = sorted(anchors, key=lambda m: (m not in CITIES, -outdoor_area(m, page)))
     for mid in order:
@@ -420,11 +421,11 @@ def _names(page, zones, anchors, enabled):
         taken.append(box)
         fill = "#ffd56a" if mid in CITIES else "#fff1cf"
         draw.text((x, t + 1), name, anchor="mt", font=big, fill=fill,
-                  stroke_width=2, stroke_fill="#1a1208")
+                  stroke_width=stroke, stroke_fill="#1a1208")
         if levels:
             draw.text((x, t + 2 + big.size), levels, anchor="mt", font=small,
                       fill=COLOURS[z.status] if z.status != "All" else "#e9d9b0",
-                      stroke_width=2, stroke_fill="#1a1208")
+                      stroke_width=stroke, stroke_fill="#1a1208")
     return taken
 
 
@@ -437,8 +438,9 @@ def outdoor_area(mid, page):
 def _annotate(page, zones, anchors, enabled):
     from PIL import ImageDraw
     draw = ImageDraw.Draw(page.image)
-    font = travel._font(min(15, max(10, page.image.width // 32)), True)
-    taken = [(x-8, y-8, x+8, y+8) for x, y, _ in page.markers]
+    font = travel._font(dense(min(15, max(10, ordinary(page.image.width) // 32))), True)
+    mark, thin, corner = dense(8), dense(2), dense(4)
+    taken = [(x-mark, y-mark, x+mark, y+mark) for x, y, _ in page.markers]
     labels = []
     for mid in sorted(anchors, key=lambda m: (m not in CITIES, -len(zones[m].name))):
         z = zones[mid]
@@ -446,8 +448,8 @@ def _annotate(page, zones, anchors, enabled):
         title = "  ".join(filter(None, _caption(z, enabled)))
         if not title:
             continue
-        box = _place(page.image.size, (x, y), round(draw.textlength(title, font=font)) + 10,
-                     font.size + 6, taken)
+        box = _place(page.image.size, (x, y), round(draw.textlength(title, font=font)) + dense(10),
+                     font.size + dense(6), taken)
         if not box:
             continue  # The linked index always offers every zone.
         taken.append(box)
@@ -455,24 +457,24 @@ def _annotate(page, zones, anchors, enabled):
         l, t, r, b = box
         if not (l <= x <= r and t <= y <= b):
             line = (x, y, min(max(l, x), r), min(max(t, y), b))
-            draw.line(line, fill="#12202c", width=3)
-            draw.line(line, fill="#f8e6b7", width=1)
-            draw.ellipse((x-2, y-2, x+2, y+2), fill="#ffefb8", outline="#12202c")
+            draw.line(line, fill="#12202c", width=dense(3))
+            draw.line(line, fill="#f8e6b7", width=dense(1))
+            draw.ellipse((x-thin, y-thin, x+thin, y+thin), fill="#ffefb8", outline="#12202c")
         labels.append((box, title, z))
     for box, title, z in labels:
         l, t, r, b = box
-        draw.rounded_rectangle(box, 4, fill="#172430", outline="#ecbd6d" if z.mid in CITIES else "#536575")
+        draw.rounded_rectangle(box, corner, fill="#172430", outline="#ecbd6d" if z.mid in CITIES else "#536575")
         draw.text(((l+r)//2, (t+b)//2), title, anchor="mm", font=font, fill=COLOURS[z.status])
     for x, y, entries in page.markers:
         colour = "#ffbd4a" if any(raid for _, raid in entries) else "#cf99ff"
         if len(entries) > 1:
-            draw.rounded_rectangle((x-8, y-8, x+8, y+8), radius=5, fill=colour,
-                                   outline="#211138", width=2)
-            draw.text((x, y), str(len(entries)), font=travel._font(11, True),
+            draw.rounded_rectangle((x-mark, y-mark, x+mark, y+mark), radius=dense(5), fill=colour,
+                                   outline="#211138", width=thin)
+            draw.text((x, y), str(len(entries)), font=travel._font(dense(11), True),
                       anchor="mm", fill="#1b1830")
         else:
-            draw.polygon([(x, y-8), (x+8, y), (x, y+8), (x-8, y)], fill=colour,
-                         outline="#211138", width=2)
+            draw.polygon([(x, y-mark), (x+mark, y), (x, y+mark), (x-mark, y)], fill=colour,
+                         outline="#211138", width=thin)
 
 
 def _pixels(picture) -> Any:
@@ -516,7 +518,7 @@ def _continent(atlas, c, zones, width, style, art, preview=False, pins=(), enabl
     coverage = Image.new("L", size)
     coverage.putdata([ids.get(mid, 0) for mid in _pixels(regions)])
     anchors = {}
-    thickness = 3 if width < 600 else 5
+    thickness = dense(3 if width < dense(600) else 5) | 1       # odd, as the filter needs it
     for mid, (_, box) in outdoor.ZONES.items():
         if box[0] != c:
             continue
@@ -560,24 +562,25 @@ def render(atlas, continent, zones, width, style="clean", art=None, pins=(), ena
     from PIL import Image, ImageDraw
     if continent is not None:
         return _continent(atlas, continent, zones, width, style, art, False, pins, enabled)
-    half = (width - 8) // 2
+    gap, foot = dense(8), dense(36)             # between the two, and for the name under each
+    half = (width - gap) // 2
     pages = [_continent(atlas, c, zones, half, style, art, True, pins, enabled) for c in NAMES]
-    height = max(p.image.height for p in pages) + 42
+    height = max(p.image.height for p in pages) + foot + dense(6)
     image = Image.new("RGBA", (width, height), "#171e27")
     draw = ImageDraw.Draw(image)
     labels = {}
     for i, (c, page) in enumerate(zip(NAMES, pages)):
-        left = i * (half + 8)
+        left = i * (half + gap)
         if page.style != "game":
-            draw.rectangle((left, 0, left + half - 1, height - 37), fill="#234456")
-        top = (height - 36 - page.image.height) // 2
+            draw.rectangle((left, 0, left + half - 1, height - foot - 1), fill="#234456")
+        top = (height - foot - page.image.height) // 2
         image.alpha_composite(page.image, (left, top))
         for (x, y, r, b), pin in page.image.info.get("pin_hits", ()):
             image.info.setdefault("pin_hits", []).append(((x+left, y+top, r+left, b+top), pin))
         rect = left, 0, left + half - 1, height - 1
         draw.rectangle(rect, outline="#84704c")
-        draw.text((left + half // 2, height - 18), NAMES[c], anchor="mm",
-                  font=travel._font(min(16, half // 11), True), fill="#ffdc92")
+        draw.text((left + half // 2, height - foot // 2), NAMES[c], anchor="mm",
+                  font=travel._font(min(dense(16), half // 11), True), fill="#ffdc92")
         labels["continent", c] = rect
     actual = pages[0].style if pages[0].style == pages[1].style else "mixed"
     return Page(image, actual, None, labels, [])

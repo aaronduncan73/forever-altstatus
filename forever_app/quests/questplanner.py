@@ -7,6 +7,7 @@ from forever_altstatus.quests.destination import resolve
 from forever_app.quests.questjourney import duration, leg_label, location, summary
 from forever_app.panel.questmap import LegMap
 from forever_app.quests.questnotesui import embed, while_open
+from forever_app.window.theme import dense
 
 ROLES = {"start": "Pick up from ", "do": "", "end": "Hand in to "}
 
@@ -81,7 +82,7 @@ class Planner:
         self.text.yview_moveto(top)
 
     def map_size(self):
-        return min(480, max(170, self.text.winfo_width() - 40)), 260
+        return min(dense(480), max(dense(170), self.text.winfo_width() - dense(40))), dense(260)
 
     def keep_view(self, index):
         self.view = index

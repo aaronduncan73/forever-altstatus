@@ -4,6 +4,8 @@ import time
 from typing import NamedTuple
 
 from forever_app.maps import outdoor, travel
+from forever_altstatus.maps import canvas
+from forever_altstatus.screen import dense
 
 
 class Pin(NamedTuple):
@@ -103,7 +105,8 @@ def features(image, bounds, items, enabled):
         if continent == c and south <= x <= north and east <= y <= west:
             a = round((west-y)/(west-east)*(image.width-1))
             b = round((north-x)/(north-south)*(image.height-1))
-            box = (a-4, b-4, a+4, b+4)
+            r = dense(4)
+            box = (a-r, b-r, a+r, b+r)
             if item.quest:
                 pen.rectangle(box, fill=item.colour, outline="#08121c")
             else:
@@ -115,13 +118,13 @@ def features(image, bounds, items, enabled):
 def nearby(image, x, y):
     return [entry for _, entry in sorted(
         (((a-x)**2 + (b-y)**2, item) for a, b, item in image.info.get("features", ())
-         if abs(a-x) <= 5 and abs(b-y) <= 5), key=lambda pair: pair[0])]
+         if abs(a-x) <= dense(5) and abs(b-y) <= dense(5)), key=lambda pair: pair[0])]
 
 
 def entrance(image, x, y):
     """(name, is a raid) of the instance marker under the pointer, or None."""
     near = [(abs(a-x) + abs(b-y), name, raid) for a, b, name, raid in image.info.get("instances", ())
-            if abs(a-x) + abs(b-y) <= 9]
+            if abs(a-x) + abs(b-y) <= dense(9)]
     return min(near)[1:] if near else None
 
 
@@ -146,20 +149,21 @@ def draw(image, bounds, pins, enabled, taken):
     from PIL import ImageDraw
     pen = ImageDraw.Draw(image)
     width, height = image.size
-    font_size = round(12 * min(2, max(1, width / 950)))
+    font_size = round(12 * canvas.label_scale(width))
     font = travel._font(font_size, True)
-    line = font_size + 6
+    line = font_size + dense(6)
+    beside, mark, lead = dense(8), dense(5), dense(2)
     half = (line - 2) // 2
     hits = []
     for x, y, pin in project(tuple(bounds), image.size, tuple(pins), enabled):
         text = pin.name + (" approx." if not pin.at else "")
-        length = min(width - 4, round(pen.textlength(text, font=font)) + 10)
+        length = min(width - 4, round(pen.textlength(text, font=font)) + 2 * mark)
         colour = "#69f4e1"
         box = None
         for step in range(height // line + 1):
             for dy in (step * line, -step * line):
                 top = max(1, min(height-line, y-half+dy))
-                for left in (x+8, x-8-length):
+                for left in (x+beside, x-beside-length):
                     left = max(1, min(width-length-1, left))
                     if all(left+length < a or left > r or top+line-2 < b or top > d
                            for a, b, r, d in taken):
@@ -173,20 +177,21 @@ def draw(image, bounds, pins, enabled, taken):
             taken.append(box)
             end = max(left, min(x, left+length)), top+half
             if pin.at:
-                pen.line((x, y, *end), fill="#22615b", width=2)
+                pen.line((x, y, *end), fill="#22615b", width=lead)
             else:
                 # Keep the centre transparent even when drawing a leader.
                 from math import hypot
                 dx, dy = end[0]-x, end[1]-y
-                scale = 5 / max(5, hypot(dx, dy))
-                pen.line((x+dx*scale, y+dy*scale, *end), fill="#22615b", width=2)
-            pen.rounded_rectangle(box, radius=4, fill="#102b32", outline=colour)
-            pen.text((left+5, top+half), text, font=font, fill="#ffffff", anchor="lm")
+                scale = mark / max(mark, hypot(dx, dy))
+                pen.line((x+dx*scale, y+dy*scale, *end), fill="#22615b", width=lead)
+            pen.rounded_rectangle(box, radius=dense(4), fill="#102b32", outline=colour)
+            pen.text((left+mark, top+half), text, font=font, fill="#ffffff", anchor="lm")
             hits.append((box, pin))
-        pen.ellipse((x-5, y-5, x+5, y+5), fill=colour if pin.at else None, outline="#0d2530", width=2)
+        pen.ellipse((x-mark, y-mark, x+mark, y+mark), fill=colour if pin.at else None, outline="#0d2530", width=lead)
+        ring = (x-mark-1, y-mark-1, x+mark+1, y+mark+1)
         if not pin.at:
-            pen.ellipse((x-6, y-6, x+6, y+6), outline=colour)
-        hits.append(((x-6, y-6, x+6, y+6), pin))
+            pen.ellipse(ring, outline=colour)
+        hits.append((ring, pin))
     image.info["pin_hits"] = hits
 
 

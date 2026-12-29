@@ -56,7 +56,7 @@ class Step:
         body.pack(side="left", fill="x", expand=True)
         self.title = ttk.Label(body, text=title, font=theme.font(1, True))
         self.title.pack(anchor="w")
-        self.words = ttk.Label(body, wraplength=WIDTH, justify="left")
+        self.words = ttk.Label(body, wraplength=theme.dense(WIDTH), justify="left")
         self.words.pack(anchor="w", pady=(2, 0))
         self.buttons = ttk.Frame(body)
         for text, command in buttons:
@@ -109,12 +109,12 @@ class FirstRun:
             Step(frame, 1, "Find the game", [("Choose folder…", self.choose)]),
             Step(frame, 2, "Add its addon to the game", [("Add the addon", self.add)]),
             Step(frame, 3, "Log your characters in and out", [("Choose the account…", self.open)])]
-        ttk.Label(frame, text=SAFE, style="Dim.TLabel", wraplength=WIDTH + 40, justify="left").pack(anchor="w", pady=(20, 0))
+        ttk.Label(frame, text=SAFE, style="Dim.TLabel", wraplength=theme.dense(WIDTH + 40), justify="left").pack(anchor="w", pady=(20, 0))
         widgets.clickable(frame, plainfacts.TITLE, self.facts).pack(anchor="w")
         end = ttk.Frame(frame)
         end.pack(fill="x", pady=(14, 0))
         ttk.Button(end, text="Look around first", command=self.tour).pack(side="left")
-        self.about_tour = ttk.Label(end, text=TOUR, style="Dim.TLabel", wraplength=WIDTH - 160, justify="left")
+        self.about_tour = ttk.Label(end, text=TOUR, style="Dim.TLabel", wraplength=theme.dense(WIDTH - 160), justify="left")
         self.about_tour.pack(side="left", padx=(12, 16))
         ttk.Button(end, text="Quit", command=self.root.destroy).pack(side="right")
         self.show()

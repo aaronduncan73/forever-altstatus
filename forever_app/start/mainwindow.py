@@ -542,12 +542,12 @@ class MainWindow:
             width, height, x, y = self.app.panel.wm_geometry()
             if self.app.panel.nav["open"] and self.app.panel.nav.get("grown"):
                 width, x = width - self.app.panel.nav["grown"], self.app.panel.nav["moved_from"]
-            saved["geometry"] = "%dx%d+%d+%d" % (width, height, x, y)
+            saved["geometry"] = "%dx%d+%d+%d" % tuple(map(theme.ordinary, (width, height, x, y)))
         try:
             saved["tab"] = self.notebook.tab(self.notebook.select(), "text")
         except tk.TclError:
             pass
-        saved["panel_width"] = self.app.panel.width
+        saved["panel_width"] = theme.ordinary(self.app.panel.width)
         self.layout.save_into(saved)
         self.app.settings["window"] = saved
         if self.who.focus["key"]:

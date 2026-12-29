@@ -156,7 +156,7 @@ class ProfessionsTab:
         self.find.build(self.recipe_head)
         self.recipe_heading = ttk.Label(self.recipe_head, anchor="w", padding=(4, 8, 4, 2), font=theme.font(1, True))
         self.recipe_heading.pack(side="left", fill="x", expand=True)
-        widgets.on_width(self.recipe_heading, lambda width: self.recipe_heading.configure(wraplength=max(200, width - 12)))
+        widgets.on_width(self.recipe_heading, lambda width: self.recipe_heading.configure(wraplength=max(200, width - theme.dense(12))))
         self.learn.build(self.recipe_box)
         self.recipe_tab = self.app.layout.Table(
             "Recipes", ("Recipe", "Category", "Skill-up", "Can make", "From everyone", "Gathered / crafted (have)",
@@ -208,7 +208,7 @@ class ProfessionsTab:
         self.show_plan.pack(side="left", padx=8)
         self.plan_notice = ttk.Label(plan_bar, anchor="w", justify="left")
         self.plan_notice.pack(side="left", fill="x", expand=True)
-        self.plan_notice.bind("<Configure>", lambda e: self.plan_notice.configure(wraplength=max(100, e.width - 8)))
+        self.plan_notice.bind("<Configure>", lambda e: self.plan_notice.configure(wraplength=max(100, e.width - theme.dense(8))))
 
         self.plan_prof_box.bind("<<ComboboxSelected>>", lambda e: self.pick_plan())
 

@@ -137,5 +137,5 @@ def formatting_hint(parent):
     hint = ttk.Label(parent, text="Formatting: **bold**, *italic*, __underline__, # heading, "
                      "~small~, [label](https://…), - bullet", foreground=theme.DIM,
                      font=theme.font(-1), anchor="w")
-    hint.bind("<Configure>", lambda e: hint.configure(wraplength=max(60, e.width - 6)))
+    hint.bind("<Configure>", lambda e: hint.configure(wraplength=max(60, e.width - theme.dense(6))))
     return hint

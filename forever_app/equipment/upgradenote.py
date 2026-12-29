@@ -63,7 +63,7 @@ class UpgradeNote(ttk.Frame):
 
     def fit(self, width):
         """As much as goes on one line. The page has the rest."""
-        room = max(200, width - 12)
+        room = max(200, width - theme.dense(12))
         self.words.configure(wraplength=room)
         if self.listed is not NOTHING:
             measure = font.Font(font=self.words.cget("font") or theme.font(0)).measure

@@ -143,9 +143,10 @@ class MarketChart:
         points = [(x_of(d[0]), y_of(d[2])) for d in days]
         if len(points) > 1:
             self.chart.create_line(*[c for point in points for c in point], fill=theme.GOLD,
-                              width=2)
+                              width=theme.dense(2))
+        dot = theme.dense(3)
         for x, y in points:
-            self.chart.create_oval(x - 3, y - 3, x + 3, y + 3, fill=theme.GOLD, outline="")
+            self.chart.create_oval(x - dot, y - dot, x + dot, y + dot, fill=theme.GOLD, outline="")
         self.chart.create_text(left, bottom + self.app.layout.px(4), anchor="nw", fill=theme.DIM, font=font,
                           text=first.strftime("%d %b"))
         if span:

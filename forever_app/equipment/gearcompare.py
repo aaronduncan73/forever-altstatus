@@ -367,7 +367,7 @@ class GearComparison:
                                     gearplan.roles_for(cls)[0])
         role_box = ttk.Combobox(top, textvariable=role_box_var, state="readonly", width=12)
         role_box.pack(side="left", padx=6)
-        ttk.Label(body, style="Small.TLabel", wraplength=460, justify="left",
+        ttk.Label(body, style="Small.TLabel", wraplength=theme.dense(460), justify="left",
                   text="How much one point of each stat is worth when scoring upgrades "
                        "(Strength is usually 1). Crit, hit, dodge and the like are per 1%%. "
                        "0 ignores a stat. Changed values are gold; the default is shown "
@@ -540,12 +540,12 @@ class ComparisonGrid:
             return
         win.draw = self.draw
         tk.Label(win, bg=DOLL_BG, fg=self.DIM, padx=10, pady=6, justify="left",
-                 wraplength=640, anchor="w", text=LEGEND).pack(fill="x")
+                 wraplength=theme.dense(640), anchor="w", text=LEGEND).pack(fill="x")
         win.update_idletasks()
-        win.geometry("%dx%d" % (min(self.grid.winfo_reqwidth() + 24,
-                                    self.tab.app.root.winfo_screenwidth() - 80),
-                                min(self.grid.winfo_reqheight() + 90,
-                                    self.tab.app.root.winfo_screenheight() - 120)))
+        win.geometry("%dx%d" % (min(self.grid.winfo_reqwidth() + theme.dense(24),
+                                    self.tab.app.root.winfo_screenwidth() - theme.dense(80)),
+                                min(self.grid.winfo_reqheight() + theme.dense(90),
+                                    self.tab.app.root.winfo_screenheight() - theme.dense(120))))
         # Fetch any missing icons; the window fills them in as they arrive.
         missing = [c.item for c in self.columns if c.item and self.tab.icon_for(c.item) is None]
         if missing and ImageTk and self.tab.app.internet.auto_var.get():
@@ -570,8 +570,8 @@ class ComparisonGrid:
             label = tk.Label(self.grid, text=text, bg=DOLL_BG, fg=fg, anchor=anchor,
                              justify="center" if anchor == "center" else "left",
                              font=theme.font(0, bold),
-                             wraplength=(105 if len(self.columns) <= 3 else 76) if self.in_panel else
-                             (190 if anchor == "center" else 0))
+                             wraplength=theme.dense((105 if len(self.columns) <= 3 else 76) if self.in_panel else
+                                                    (190 if anchor == "center" else 0)))
             label.grid(row=row, column=col, sticky="ew",
                        padx=(4 if len(self.columns) <= 3 else 2) if self.in_panel else 8,
                        pady=1, **grid_opts)
@@ -583,11 +583,11 @@ class ComparisonGrid:
             photo = self.tab.icon_for(c.item) if c.item else None
             if photo is not None:
                 box = tk.Label(self.grid, image=photo, bg=theme.ICON_BG, bd=0,
-                               highlightbackground=colour, highlightthickness=2)
+                               highlightbackground=colour, highlightthickness=theme.dense(2))
                 box.image = photo
             else:
                 box = tk.Frame(self.grid, bg=theme.ICON_BG, highlightbackground=colour,
-                               highlightthickness=2, width=30, height=30)
+                               highlightthickness=theme.dense(2), width=theme.dense(30), height=theme.dense(30))
             box.grid(row=0, column=n, pady=(0, 4))
             cell(1, n, c.name, fg=colour, bold=True, anchor="center")
             cell(2, n, "worn now" if c.gain is None else "upgrade", fg=self.DIM,

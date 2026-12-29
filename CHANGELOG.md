@@ -10,6 +10,14 @@ Auction prices:
 - Pieces with another ending are listed apart, in Market's price history as well, and Search finds them by their full name. When no
   scan has a price for an ending, the program shows the cheapest one's with a **?**.
 
+Windows at 125%, 150% or more:
+
+- **Text is sharp.** Many laptops and large screens show everything larger, and Windows did that for this program by stretching its
+  picture. Now the program draws itself at the size of your screen.
+- Rows, columns, buttons, icons, bags and the names on the maps grow with the text. At 100% nothing has changed, and your window
+  opens at the size and place you left it. On a second screen with another setting Windows still stretches the window.
+- When the program opens for the first time, its window leaves room for the taskbar, also on a small screen.
+
 ## 1.93.0
 
 What next? and Zones count kills:

@@ -26,8 +26,8 @@ def go_to(widget):
 class ListKeys:
     """For one Treeview. Set `open(row)` for Enter, and `popup(row, x, y)` for the menu key: a menu just below the row."""
 
-    EDGES = (dict(relwidth=1, height=2), dict(relwidth=1, height=2, rely=1, anchor="sw"),
-             dict(relheight=1, width=2), dict(relheight=1, width=2, relx=1, anchor="ne"))
+    EDGES = (("height", dict(relwidth=1)), ("height", dict(relwidth=1, rely=1, anchor="sw")),
+             ("width", dict(relheight=1)), ("width", dict(relheight=1, relx=1, anchor="ne")))
 
     def __init__(self, tree):
         self.tree = tree
@@ -48,8 +48,8 @@ class ListKeys:
     def arrive(self, _event=None):
         """The arrow keys do nothing in a list with no row to start from."""
         self.ring = self.ring or [tk.Frame(self.tree, bg=theme.LINK) for _ in self.EDGES]
-        for line, edge in zip(self.ring, self.EDGES):
-            line.place(edge)
+        for line, (thin, edge) in zip(self.ring, self.EDGES):
+            line.place({**edge, thin: theme.dense(2)})
         if not self.tree.focus():
             self.start(*self.tree.selection()[:1])
 

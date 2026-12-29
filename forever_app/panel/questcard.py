@@ -184,8 +184,8 @@ class QuestCard(ttk.Frame):
         split = self.app.layout.main_split
         if self.old_width is None:
             self.old_width = split.winfo_width() - split.sashpos(0)
-        width = max(self.old_width, 790) if self.choice.expanded else self.old_width
-        split.sashpos(0, max(320, split.winfo_width() - width))
+        width = max(self.old_width, theme.dense(790)) if self.choice.expanded else self.old_width
+        split.sashpos(0, max(theme.dense(320), split.winfo_width() - width))
         self.expand.configure(text=" Shrink map" if self.choice.expanded else " Enlarge map")
 
     def toggle(self):
@@ -194,11 +194,12 @@ class QuestCard(ttk.Frame):
         while_open(self, self.draw)
 
     def map_size(self):
-        width = max(170, self.master.winfo_width() - 62)
+        dense = theme.dense
+        width = max(dense(170), self.master.winfo_width() - dense(62))
         if self.choice.expanded:
-            return (max(width, min(720, self.app.layout.main_split.winfo_width() - 390)),
-                    max(260, self.master.winfo_height() - 342))
-        return min(365, width), 205
+            return (max(width, min(dense(720), self.app.layout.main_split.winfo_width() - dense(390))),
+                    max(dense(260), self.master.winfo_height() - dense(342)))
+        return min(dense(365), width), dense(205)
 
     def draw(self):
         if not self.cancelled.is_set() and self.map and self.map.winfo_exists():

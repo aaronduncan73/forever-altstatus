@@ -11,9 +11,6 @@ from forever_ui.hazard_edit import HazardEdit, HazardLayer
 from forever_ui.visits import Visits
 
 TICK = {True: "☑", False: "☐"}
-SIZE = 460, 300
-
-
 KINDS = {exchange.HAZARDS: "Hazard", exchange.JOURNEYS: "Journey", exchange.PATHS: "Path"}
 
 
@@ -47,7 +44,7 @@ def table(parent, columns, height):
     tree = ttk.Treeview(parent, columns=[c[0] for c in columns[1:]], height=height, selectmode="browse")
     for name, text, width in columns:
         tree.heading(name, text=text, anchor="w")
-        tree.column(name, width=width)
+        tree.column(name, width=theme.dense(width))
     tree.pack(fill="both", expand=True)
     return tree
 
@@ -100,7 +97,7 @@ class ShareJourneys:
         self.button = ttk.Button(bar, text="Save file…", command=self.save)
         self.button.pack(side="left", padx=(0, 6))
         ttk.Button(bar, text="Close", command=window.destroy).pack(side="left")
-        self.note = ttk.Label(box, foreground=theme.DIM, justify="left", wraplength=520)
+        self.note = ttk.Label(box, foreground=theme.DIM, justify="left", wraplength=theme.dense(520))
         self.note.pack(anchor="w", pady=(6, 0))
         if self.scrub is None:
             self.note.configure(text="Can't check for your character names. Check access to SavedVariables.")
@@ -164,7 +161,8 @@ class ImportJourneys:
         self.list = table(box, (("#0", "Name", 230), ("kind", "Kind", 70), ("state", "", 140), ("what", "What to do", 100)), 7)
         self.list.bind("<<TreeviewSelect>>", lambda _: self.read())
         self.list.bind("<Double-1>", lambda _: self.turn())
-        self.canvas = tk.Canvas(box, width=SIZE[0], height=SIZE[1], bg=theme.PANEL, highlightthickness=0)
+        self.size = theme.dense(460), theme.dense(300)
+        self.canvas = tk.Canvas(box, width=self.size[0], height=self.size[1], bg=theme.PANEL, highlightthickness=0)
         self.canvas.pack(pady=(6, 0))
         self.text = reading(box, 7)
         bar = ttk.Frame(box)
@@ -174,7 +172,7 @@ class ImportJourneys:
                              ("Undo import", self.undo), ("Close", window.destroy)):
             self.buttons[text] = ttk.Button(bar, text=text, width=0, command=action)
             self.buttons[text].pack(side="left", padx=(0, 6))
-        self.note = ttk.Label(box, foreground=theme.DIM, justify="left", wraplength=520)
+        self.note = ttk.Label(box, foreground=theme.DIM, justify="left", wraplength=theme.dense(520))
         self.note.pack(anchor="w", pady=(6, 0))
         window.bind("<Destroy>", lambda e: e.widget is window and self.visits.end(), add="+")
         self.sync()
@@ -240,8 +238,8 @@ class ImportJourneys:
             return
         from PIL import ImageTk
         picture = image.copy()
-        picture.thumbnail(SIZE)
-        left, top = (SIZE[0]-picture.width)//2, (SIZE[1]-picture.height)//2
+        picture.thumbnail(self.size)
+        left, top = (self.size[0]-picture.width)//2, (self.size[1]-picture.height)//2
         self.photo = ImageTk.PhotoImage(picture, master=self.canvas)
         self.canvas.create_image(left, top, anchor="nw", image=self.photo)
         hazards = getattr(item, "rules", None) or () if not isinstance(item, Rule) else (item,)
@@ -250,9 +248,10 @@ class ImportJourneys:
         layer.draw()
         if not isinstance(item, Rule):
             spots = [layer.place(spot[1:]) for spot in exchange.spots(item)]
-            self.canvas.create_line(*[v for s in spots for v in s], fill="#39e6ff", width=3, dash=(7, 4))
+            self.canvas.create_line(*[v for s in spots for v in s], fill="#39e6ff", width=theme.dense(3), dash=(7, 4))
+            r = theme.dense(4)
             for x, y in spots:
-                self.canvas.create_oval(x-4, y-4, x+4, y+4, fill="#39e6ff", outline="black")
+                self.canvas.create_oval(x-r, y-r, x+r, y+r, fill="#39e6ff", outline="black")
 
     def accept(self):
         before = self.owner.book

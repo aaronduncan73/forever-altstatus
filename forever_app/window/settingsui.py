@@ -37,11 +37,11 @@ def keep_on_screen(win, body, close, area):
         if not win.winfo_exists():
             return
         # There is always room for the scroll bar, so nothing in it changes its width when the bar comes or goes.
-        needed = body.winfo_reqwidth() + area.bar.winfo_reqwidth(), body.winfo_reqheight() + close.winfo_reqheight() + 22
+        needed = body.winfo_reqwidth() + area.bar.winfo_reqwidth(), body.winfo_reqheight() + close.winfo_reqheight() + theme.dense(22)
         if needed == seen["needed"]:
             return
         seen["needed"] = needed
-        room = min(win.winfo_screenheight() - BESIDE, win.maxsize()[1])
+        room = min(win.winfo_screenheight() - theme.dense(BESIDE), win.maxsize()[1])
         tall = min(needed[1], room)
         x, y = (int(n) for n in re.findall(r"[+](-?\d+)", win.geometry()))
         win.geometry("%dx%d+%d+%d" % (needed[0], tall, x, max(0, min(y, room - tall))))

@@ -21,7 +21,7 @@ def least_height(child, size):
             need -= max(0, int(str(widget.cget("height"))) - ROWS_KEPT) * theme.row_height()
         elif widget.winfo_manager() or widget is child:
             trees.extend(widget.winfo_children())
-    return max(40, min(need, int(size * .42)))
+    return max(theme.dense(40), min(need, int(size * .42)))
 
 
 class Tabs(ttk.Notebook):
@@ -86,13 +86,14 @@ class WindowLayout:
         labels = [notebook.tab(t, "text") for t in notebook.tabs() if notebook.tab(t, "state") != "hidden"]
         if not labels or notebook.winfo_width() < 50:
             return
-        width = notebook.winfo_width() - 16
+        dense = theme.dense
+        width = notebook.winfo_width() - dense(16)
         offset = 0
         used = sum(self.measure(label, offset, True) for label in labels)
-        while used + 8 * len(labels) > width and theme.SIZE + offset > 9:
+        while used + dense(8) * len(labels) > width and theme.SIZE + offset > 9:
             offset -= 1
             used = sum(self.measure(label, offset, True) for label in labels)
-        padding = max(1, min(16, (width - used) // (2 * len(labels)) - 3))
+        padding = float(max(1, min(dense(16), (width - used) // (2 * len(labels)) - dense(3))))      # measured: see density.py
         if (padding, offset) != self.tab_rows[notebook]:
             self.tab_rows[notebook] = padding, offset
             self.tab_style.configure(notebook.cget("style") + ".Tab", padding=(padding, 6), font=theme.font(offset, True))
@@ -166,10 +167,11 @@ class WindowLayout:
 
     def from_pixels(self, positions, size, upright):
         """Shares from the distances older versions saved, using how big the window was then."""
+        size = theme.ordinary(size)
         try:
             then = str(self.sash_window).split("+")[0].split("x")[upright]
             root = self.app.root
-            size += int(then) - (root.winfo_height() if upright else root.winfo_width())
+            size += int(then) - theme.ordinary(root.winfo_height() if upright else root.winfo_width())
         except (ValueError, IndexError):
             pass
         return [at / size for at in positions if isinstance(at, (int, float))] if size > 100 else []
@@ -178,7 +180,7 @@ class WindowLayout:
         """Put the dividers at their shares, if any. A list keeps a few rows, however small the window is."""
         pane = self.splits[name][0]
         upright = str(pane.cget("orient")) == "vertical"
-        least = [least_height(pane.nametowidget(child), size) if upright else 40 for child in pane.panes()]
+        least = [least_height(pane.nametowidget(child), size) if upright else theme.dense(40) for child in pane.panes()]
         if name in self.least:
             least[0] = min(self.px(self.least[name]), size // 2)
         for i in range(len(least) - 1):
@@ -253,7 +255,7 @@ class WindowLayout:
 
     def px(self, n):
         """A canvas distance scaled to the text size (as drawn at size 9)."""
-        return int(round(n * theme.SIZE / 9.0))
+        return int(round(n * theme.scale()))
 
     def Table(self, *args, **kwargs):
         """A sortable, striped table: a notebook tab of its own, or inside

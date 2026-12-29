@@ -17,7 +17,7 @@ def listing(parent, columns, height=16):
     tree = ttk.Treeview(parent, columns=[key for key, _, _ in columns[1:]], height=height, selectmode="browse")
     for key, text, width in columns:
         tree.heading(key, text=text, anchor="w")
-        tree.column(key, width=width)
+        tree.column(key, width=theme.dense(width))
     tree.pack(fill="both", expand=True)
     return tree
 
@@ -57,7 +57,7 @@ class FlightTimes:
         self.flown, self.left_out = flightlog.summarise(self.om, fresh)
 
     def build(self, box):
-        self.note = ttk.Label(box, justify="left", wraplength=780)
+        self.note = ttk.Label(box, justify="left", wraplength=theme.dense(780))
         self.note.pack(anchor="w", pady=(0, 6))
         self.list = listing(box, (("#0", "Flight", 250), ("side", "Faction", 70), ("now", "Now", 80),
                                   ("new", "Measured", 75), ("why", "", 270), ("use", "Use it", 60)))
@@ -142,7 +142,7 @@ class NextFlights:
 
     def __init__(self, box, owner):
         self.owner, app = owner, owner.app
-        self.note = ttk.Label(box, justify="left", wraplength=780)
+        self.note = ttk.Label(box, justify="left", wraplength=theme.dense(780))
         self.note.pack(anchor="w", pady=(0, 6))
         self.list = listing(box, (("#0", "Flight", 290), ("now", "Now", 80), ("mine", "Yours", 65),
                                   ("detail", "Your flights", 170), ("last", "Last flown", 85), ("next", "", 220)), 18)

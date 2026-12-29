@@ -38,11 +38,12 @@ from forever_altstatus.saved.reader import Unusable
 from forever_app.program import macos, macupdate, network, ownfiles
 from forever_app.quests import referencedata
 from forever_app.start import onecopy
-from forever_app.window import theme
+from forever_app.window import density, theme
 
 
 def run(sv_dir=None):
     """Open the window, or bring forward the one that is open already."""
+    density.draw_sharply()
     if not onecopy.take():
         print("%s is already open. Its window came to the front." % theme.APP_NAME)
         return
@@ -94,8 +95,8 @@ def restore_window(root, saved):
         return
     match = re.match(r"(\d+)x(\d+)([+-]-?\d+)([+-]-?\d+)$", saved.get("geometry") or "")
     if match:
-        width, height, x, y = (int(v.replace("+", "")) for v in match.groups())
-        if width >= 600 and height >= 400 and _point_on_screen(root, x + 60, y + 10) \
+        width, height, x, y = (theme.dense(int(v.replace("+", ""))) for v in match.groups())
+        if width >= theme.dense(600) and height >= theme.dense(400) and _point_on_screen(root, x + 60, y + 10) \
                 and _point_on_screen(root, x + width - 60, y + 10):
             root.geometry("%dx%d+%d+%d" % (width, height, x, y))
     if saved.get("zoomed"):
@@ -107,13 +108,13 @@ def restore_window(root, saved):
 
 
 def _size_window(root, settings):
-    # Big enough for the Equipment tab, but never larger than the screen.
-    width = min(1360, root.winfo_screenwidth() - 40)
-    height = min(820, root.winfo_screenheight() - 80)
+    # Big enough for the Equipment tab, but never larger than the screen without the taskbar, the title and the menu.
+    width = min(theme.dense(1360), root.winfo_screenwidth() - theme.dense(40))
+    height = min(theme.dense(820), root.winfo_screenheight() - theme.dense(160))
     root.geometry("%dx%d+%d+%d" % (width, height,
                                    max(0, (root.winfo_screenwidth() - width) // 2),
                                    max(0, (root.winfo_screenheight() - height) // 3)))
-    root.minsize(900, 560)
+    root.minsize(min(theme.dense(900), width), min(theme.dense(560), height))
     restore_window(root, settings.get("window"))
 
 

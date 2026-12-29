@@ -69,7 +69,7 @@ class DungeonIndex:
     def fit_names(self):
         """In a narrow list the wings of one place keep the end of their name, which tells them apart."""
         tree = self.dungeon_tab.tree
-        room = tree.column("Dungeon", "width") - 8
+        room = tree.column("Dungeon", "width") - theme.dense(8)
         for iid, entry in self.dungeon_rows.items():
             name = entry["name"]
             if tree.exists(iid):

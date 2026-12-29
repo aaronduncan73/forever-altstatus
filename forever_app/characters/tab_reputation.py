@@ -5,7 +5,7 @@ from forever_app.window import theme
 import tkinter as tk
 from forever_altstatus.facts import standing
 from forever_ui.canvaskeys import CanvasKeys
-from forever_app.window.theme import DOLL_BG
+from forever_app.window.theme import DOLL_BG, dense
 from tkinter import ttk
 from forever_altstatus.professions import training
 from forever_altstatus.wording import plural
@@ -199,12 +199,12 @@ class ReputationTab:
         extra = voidquest.unmet(self.app.factions, self.app.reps)
         row = len(ordered) + (1 if ordered or not who else 2)
         if extra:
-            c.create_text(6, (row + .5) * row_h, anchor="w", fill=theme.GOLD,
+            c.create_text(dense(6), (row + .5) * row_h, anchor="w", fill=theme.GOLD,
                           font=theme.font(-1, True), text="Not met yet")
             for name in extra:
                 row += 1
                 targets[row] = (name, who, None)
-                c.create_text(6, (row + .5) * row_h, anchor="w", fill=theme.LINK,
+                c.create_text(dense(6), (row + .5) * row_h, anchor="w", fill=theme.LINK,
                               font=theme.font(-1), text=name)
             row += 1
 
@@ -224,7 +224,7 @@ class ReputationTab:
 
         c.bind("<Button-1>", click)
         c.bind("<Motion>", hover)
-        self.rows = [(args, (4, at * row_h + 3, width, (at + 1) * row_h - 3)) for at, args in targets.items()]
+        self.rows = [(args, (dense(4), at * row_h + dense(3), width, (at + 1) * row_h - dense(3))) for at, args in targets.items()]
         return row * row_h
 
     def fill_one_reputation(self, who):
@@ -235,9 +235,10 @@ class ReputationTab:
         left_w, whole = self.app.layout.px(130), self.app.layout.px(840) + self.app.layout.px(420)
         font, bold = theme.font(-1), theme.font(-1, True)
         mine = self.app.reps.get(who, {})
-        for x, text in ((6, "Faction"), (name_w + 6, "Group"),
-                        (name_w + group_w + 6, "%s's standing" % who),
-                        (name_w + group_w + bar_w + 16, "To next standing"),
+        gap = dense(6)
+        for x, text in ((gap, "Faction"), (name_w + gap, "Group"),
+                        (name_w + group_w + gap, "%s's standing" % who),
+                        (name_w + group_w + bar_w + dense(16), "To next standing"),
                         (name_w + group_w + bar_w + left_w, "Vendors sell next")):
             c.create_text(x, row_h / 2, text=text, anchor="w", fill=theme.GOLD, font=bold)
         ordered = self.in_order(mine)
@@ -246,27 +247,27 @@ class ReputationTab:
             if r % 2:
                 c.create_rectangle(0, y, whole, y + row_h,
                                    fill=theme.STRIPE, width=0)
-            c.create_text(6, y + row_h / 2, anchor="w", fill=theme.TEXT, font=font,
+            c.create_text(gap, y + row_h / 2, anchor="w", fill=theme.TEXT, font=font,
                           text=self.app.factions.get(f) or "faction %d" % f)
-            c.create_text(name_w + 6, y + row_h / 2, anchor="w", fill=theme.DIM, font=font,
+            c.create_text(name_w + gap, y + row_h / 2, anchor="w", fill=theme.DIM, font=font,
                           text=self.app.faction_groups.get(f) or "")
             name, into, size = standing(value)
             colour = STANDING_COLOUR[name]
             left, right = name_w + group_w, name_w + group_w + bar_w
-            c.create_rectangle(left, y + 3, right, y + row_h - 3,
+            c.create_rectangle(left, y + dense(3), right, y + row_h - dense(3),
                                fill=theme.ICON_BG, outline=theme.BORDER)
             share = 1.0 if name == "Exalted" else max(0.0, min(1.0, into / size))
             if share > 0:
-                c.create_rectangle(left + 1, y + row_h - 8, left + 1 + (right - left - 2) * share,
-                                   y + row_h - 5, fill=colour, width=0)
-            c.create_text((left + right) / 2, y + row_h / 2 - 2, fill=colour, font=bold,
+                c.create_rectangle(left + 1, y + row_h - dense(8), left + 1 + (right - left - 2) * share,
+                                   y + row_h - dense(5), fill=colour, width=0)
+            c.create_text((left + right) / 2, y + row_h / 2 - dense(2), fill=colour, font=bold,
                           text=self.rep_text(value))
-            c.create_text(right + 10, y + row_h / 2, anchor="w", fill=theme.DIM, font=font,
+            c.create_text(right + dense(10), y + row_h / 2, anchor="w", fill=theme.DIM, font=font,
                           text="" if name == "Exalted" else "%s more" % format(size - into, ","))
             c.create_text(right + left_w, y + row_h / 2, anchor="w", fill=theme.DIM, font=font,
                           text=self.next_goods(self.app.factions.get(f), value))
         if not ordered:
-            c.create_text(6, row_h * 1.5, anchor="w", fill=theme.DIM, font=font,
+            c.create_text(gap, row_h * 1.5, anchor="w", fill=theme.DIM, font=font,
                           text="No reputations saved for %s yet. Log in and out once with "
                                "the companion addon on." % who)
         c.configure(scrollregion=(0, 0, whole,
@@ -312,11 +313,12 @@ class ReputationTab:
             self.fill_one_reputation(self.drawn)
             self.fill_skills(who_list)
             return
-        name_w, group_w, cell_w, row_h, pad = self.app.layout.px(190), self.app.layout.px(140), self.app.layout.px(140), self.app.layout.px(30), 3
+        name_w, group_w, cell_w, row_h, pad = self.app.layout.px(190), self.app.layout.px(140), self.app.layout.px(140), self.app.layout.px(30), dense(3)
         font, bold = theme.font(-1), theme.font(-1, True)
         fg, dim = theme.TEXT, theme.DIM
-        c.create_text(6, row_h / 2, text="Faction", anchor="w", fill=theme.GOLD, font=bold)
-        c.create_text(name_w + 6, row_h / 2, text="Group", anchor="w", fill=theme.GOLD, font=bold)
+        gap = dense(6)
+        c.create_text(gap, row_h / 2, text="Faction", anchor="w", fill=theme.GOLD, font=bold)
+        c.create_text(name_w + gap, row_h / 2, text="Group", anchor="w", fill=theme.GOLD, font=bold)
         x0 = name_w + group_w
         for col, w in enumerate(who_list):
             head = "rephead_%d" % col
@@ -335,9 +337,9 @@ class ReputationTab:
             if r % 2:
                 c.create_rectangle(0, y, x0 + len(who_list) * cell_w, y + row_h,
                                    fill=theme.STRIPE, width=0)
-            c.create_text(6, y + row_h / 2, anchor="w", fill=fg, font=font,
+            c.create_text(gap, y + row_h / 2, anchor="w", fill=fg, font=font,
                           text=self.app.factions.get(f) or "faction %d" % f)
-            c.create_text(name_w + 6, y + row_h / 2, anchor="w", fill=dim, font=font,
+            c.create_text(name_w + gap, y + row_h / 2, anchor="w", fill=dim, font=font,
                           text=self.app.faction_groups.get(f) or "")
             for col, w in enumerate(who_list):
                 value = self.app.reps.get(w, {}).get(f)
@@ -353,10 +355,10 @@ class ReputationTab:
                                    fill=theme.ICON_BG, outline=theme.BORDER)
                 share = 1.0 if name == "Exalted" else max(0.0, min(1.0, into / size))
                 if share > 0:
-                    c.create_rectangle(left + 1, y + row_h - pad - 4,
+                    c.create_rectangle(left + 1, y + row_h - pad - dense(4),
                                        left + 1 + (right - left - 2) * share,
-                                       y + row_h - pad - 2, fill=colour, width=0)
-                c.create_text((left + right) / 2, y + row_h / 2 - 3, fill=colour,
+                                       y + row_h - pad - dense(2), fill=colour, width=0)
+                c.create_text((left + right) / 2, y + row_h / 2 - dense(3), fill=colour,
                               font=font, text=self.rep_text(value))
         height = self.faction_links(ordered, None, name_w, row_h)
         c.configure(scrollregion=(0, 0, x0 + len(who_list) * cell_w, height))

@@ -65,7 +65,7 @@ class EmptyPages:
         px = self.app.layout.px
         for label in note.winfo_children():
             if isinstance(label, tk.Label):
-                label.configure(wraplength=min(px(420), max(px(200), room - 40)) if room > 1 else px(420))
+                label.configure(wraplength=min(px(420), max(px(200), room - theme.dense(40))) if room > 1 else px(420))
 
     def fill(self, note, need):
         help_with = fix(self.app, need.addon)

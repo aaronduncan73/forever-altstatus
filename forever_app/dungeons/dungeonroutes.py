@@ -73,7 +73,7 @@ class DungeonRoutes:
         map_info.pack(fill="x")
         self.map_status = ttk.Label(map_info, foreground=theme.DIM, font=theme.font(-1))
         self.map_status.pack(side="left")
-        self.route_text = ttk.Label(self.dj_map_page, wraplength=650)
+        self.route_text = ttk.Label(self.dj_map_page, wraplength=theme.dense(650))
         self.route_text.pack(fill="x")
         self.dj_edit = tk.BooleanVar(value=False)
         self.copy_walk = ttk.Button(map_info, text="Copy to my routes", command=self.copy_recommended)
@@ -102,7 +102,7 @@ class DungeonRoutes:
                              justify="left", font=theme.font(0))
         self.dj_legend.pack(side="top", fill="x", padx=4, pady=(2, 2))
         widgets.give_way(self.dj_map)
-        self.dj_legend.bind("<Configure>", lambda ev: self.dj_legend.configure(wraplength=max(100, ev.width - 8)))
+        self.dj_legend.bind("<Configure>", lambda ev: self.dj_legend.configure(wraplength=max(100, ev.width - theme.dense(8))))
 
     def _build_events(self):
         self.route_step.bind("<<ComboboxSelected>>", self.select_route_step)

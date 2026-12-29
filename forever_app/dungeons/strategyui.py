@@ -169,13 +169,13 @@ class RunNotes(ttk.Frame):
         box = ttk.Frame(self)
         text = self.reader = tk.Text(box, width=1, height=1, wrap="word", takefocus=True,
                                     bg=theme.PANEL, fg=theme.TEXT, relief="flat",
-                                    padx=14, pady=8, spacing1=1, spacing3=2,
+                                    padx=14, pady=8, spacing1=1, spacing3=theme.dense(2),
                                     font=theme.font(1), selectbackground=theme.SELECT)
         scroll = ttk.Scrollbar(box, command=text.yview)
         text.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
         text.pack(fill="both", expand=True)
-        text.tag_configure("heading", foreground=theme.GOLD, font=theme.font(1, True), spacing3=3)
+        text.tag_configure("heading", foreground=theme.GOLD, font=theme.font(1, True), spacing3=theme.dense(3))
         text.tag_configure("dim", foreground=theme.DIM, font=theme.font(-1))
         text.tag_configure("link", foreground=theme.LINK, underline=True)
         self.links = textlinks.of(text)
@@ -290,7 +290,7 @@ class StrategyBar(ttk.Frame):
         self.credit.bind("<Return>", self.open_credit)
         self.credit.bind("<space>", self.open_credit)
         self.panel = ttk.Frame(self)
-        self.error = ttk.Label(self, foreground=theme.BAD, wraplength=600)
+        self.error = ttk.Label(self, foreground=theme.BAD, wraplength=theme.dense(600))
 
     def open_credit(self, _event):
         if self.url:
@@ -299,7 +299,7 @@ class StrategyBar(ttk.Frame):
             self.begin()
             row = self.row()
             ttk.Button(row, text="Close", command=self.cancel).pack(side="right")
-            ttk.Label(row, text=self.attribution, wraplength=max(100, self.winfo_width() - 150)).pack(side="left")
+            ttk.Label(row, text=self.attribution, wraplength=max(100, self.winfo_width() - theme.dense(150))).pack(side="left")
 
     def cancel(self):
         for item in self.panel.winfo_children():
@@ -401,7 +401,7 @@ class StrategyBar(ttk.Frame):
         if action == "Delete":
             self.buttons(frame, "Delete set", lambda: self.run(strategies.delete))
             ttk.Label(frame, text=f'Delete “{self.key}” and all its notes? Routes stay.',
-                      wraplength=420).pack(side="left")
+                      wraplength=theme.dense(420)).pack(side="left")
             return
         initial = self.key if action == "Rename" else ""
         if action == "Copy":
@@ -491,11 +491,11 @@ class StrategyBar(ttk.Frame):
         if source:
             details.append(source.get("label") or source.get("url", ""))
         ttk.Label(self.row(), text="Import   ·   " + "   ·   ".join(details),
-                  foreground=theme.GOLD, wraplength=640).pack(anchor="w")
+                  foreground=theme.GOLD, wraplength=theme.dense(640)).pack(anchor="w")
         sample = notemarkup.strip(notes.get("general") or notes.get("trash") or "") or next(
             (strategies.preview(s) for s in notes.get("bosses", {}).values() if s), "")
         if sample:
-            ttk.Label(self.row(), text=" ".join(sample.split())[:120], wraplength=640).pack(anchor="w")
+            ttk.Label(self.row(), text=" ".join(sample.split())[:120], wraplength=theme.dense(640)).pack(anchor="w")
         mode = tk.StringVar(value="add")
 
         def select_mode(value):

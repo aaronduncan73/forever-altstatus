@@ -225,7 +225,7 @@ class CharactersTab:
 
         def beside_links(_event):
             """The totals go on below, rather than behind the links."""
-            table.footer.configure(wraplength=max(120, table.footer.winfo_width() - links.winfo_reqwidth() - 24))
+            table.footer.configure(wraplength=max(120, table.footer.winfo_width() - links.winfo_reqwidth() - theme.dense(24)))
         table.footer.bind("<Configure>", beside_links)
         links.bind("<Configure>", beside_links)
         self.todo.build(table.frame)
@@ -239,7 +239,7 @@ class CharactersTab:
         row, tasks = theme.row_height(), self.todo.rows()
         taken = sum(w.winfo_reqheight() for w in frame.pack_slaves() if w not in (table.body, self.todo.frame))
         heading = table.body.winfo_reqheight() - int(str(table.tree.cget("height"))) * row
-        below = self.todo.title.master.winfo_reqheight() + 12 + (heading if tasks else 0)
+        below = self.todo.title.master.winfo_reqheight() + theme.dense(12) + (heading if tasks else 0)
         people = len(table.tree.get_children())
         rows = max(1, todo.share_rows((frame.winfo_height() - taken - heading - below) // row, people, tasks))
         if rows != int(str(table.tree.cget("height"))):
@@ -357,7 +357,7 @@ class CharactersTab:
             parked, parked_key = self.parked(row)
             for col, label in (("Parked", parked), ("Alerts", short_alerts)):
                 width = int(self.chars_tab.tree.tk.call("font", "measure", theme.font(), label))
-                widths[col] = max(widths[col], width + 12)
+                widths[col] = max(widths[col], width + theme.dense(12))
             self.chars_tab.add(
                 (name,) + ((row["account"],) if self.app.show_account else ()) + (
                  row["level"], row["class"], row["race"],

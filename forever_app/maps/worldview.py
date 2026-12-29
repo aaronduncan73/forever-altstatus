@@ -7,6 +7,7 @@ from functools import partial
 from tkinter import ttk
 from forever_app.program import ownfiles
 from forever_app.saved.snapshot import worker_view
+from forever_app.window.theme import dense
 
 
 class WorldView:
@@ -45,7 +46,7 @@ class WorldView:
         self.heading.append(("\n", None))
         self.tab.app.panel.rich_text(self.text, self.heading + [("Drawing map…", "dim")])
         self.text.update_idletasks()
-        self.width = min(600, max(260, self.text.winfo_width() - 35))
+        self.width = min(dense(600), max(dense(260), self.text.winfo_width() - dense(35)))
 
         self.door_lines = {}
 
@@ -151,7 +152,7 @@ class WorldView:
             ttk.Label(bar, text=f"  Level {self.row['level']}").pack(side="left")
         for picker in (self.player, self.mode):
             picker.bind("<<ComboboxSelected>>", self.change)
-        self.text.window_create("2.0", window=bar, pady=3)
+        self.text.window_create("2.0", window=bar, pady=dense(3))
         panel = tk.Frame(self.text, bg=self.text.cget("bg"))
         self.tab.app.panel.keep_widgets((bar, panel))
         photo = ImageTk.PhotoImage(page.image, master=self.text)
@@ -160,7 +161,7 @@ class WorldView:
         hint = "Choose a continent" if self.continent is None else "Choose a zone or ◆ entrance"
         info = tk.Label(panel, text=hint, anchor="w", bg=self.text.cget("bg"), fg=self.text.cget("fg"))
         info.place(x=0, y=0, relwidth=1)
-        picture.pack(pady=(info.winfo_reqheight(), 0))
+        picture.pack(pady=(float(info.winfo_reqheight()), 0))         # measured: see density.py
 
         def hover(event):
             target = page.hit(event.x, event.y)

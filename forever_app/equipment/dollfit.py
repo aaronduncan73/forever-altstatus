@@ -1,7 +1,9 @@
 """The worn gear beside the character's picture: names in full, in whatever room there is."""
 import tkinter as tk
 
-NAME_ROOM = 118             # the narrowest a name column may be, in 96 dpi pixels, before the picture gives way
+from forever_app.window.theme import dense
+
+NAME_ROOM = 118             # the narrowest a name column may be at text size 9, before the picture gives way
 AROUND = 24                 # beside each weapon under the picture
 ROW = 52                    # so that the two sides stay level, though only some pieces have a line for an enchant
 APART = 1                   # above and below each piece, when the rows are as close as they get
@@ -54,8 +56,8 @@ class DollFit:
 
     def natural(self):
         """The width that has every name on one line, with the picture between them."""
-        return max(2 * self.icon + BETWEEN + self.picture_room + sum(self.names),
-                   sum(name + AROUND for _box, _text, name in self.weapons))
+        return max(2 * self.icon + dense(BETWEEN) + self.picture_room + sum(self.names),
+                   sum(name + dense(AROUND) for _box, _text, name in self.weapons))
 
     def show(self, picture, room):
         """`picture` stands in the middle column, which is `room` wide."""
@@ -74,14 +76,14 @@ class DollFit:
             below = self._weapons(width, beside)
             if tall(0) <= height:
                 break
-        least = next((size for size in range(ROW, 0, -1) if tall(size) <= height), 0)
+        least = next((size for size in range(dense(ROW), 0, -1) if tall(size) <= height), 0)
         for line in self.rows:
             self.grid.rowconfigure(line, minsize=least)
         return tall(least)
 
     def _sides(self, width, pictured):
         """The columns with the picture between them. -> how tall each row has to be, and the picture"""
-        free, drawn, taken = width - 2 * self.icon - BETWEEN, 0, 0
+        free, drawn, taken = width - 2 * self.icon - dense(BETWEEN), 0, 0
         if self.picture and pictured and free - self.picture_room >= 2 * self.px(NAME_ROOM):
             self.picture.grid()
             drawn, taken = self.picture.winfo_reqheight(), self.picture_room
@@ -92,7 +94,7 @@ class DollFit:
         for row in self.rows.values():
             for (_box, text), room in zip(row, rooms):
                 self.wrap(_labels(text), room)
-        needs = [max(max(box.winfo_reqheight(), _height(_labels(text))) for box, text in row) + 2 * APART
+        needs = [max(max(box.winfo_reqheight(), _height(_labels(text))) for box, text in row) + 2 * dense(APART)
                  for row in self.rows.values()]
         return needs, drawn
 
@@ -103,7 +105,7 @@ class DollFit:
         above, below = (8, 0) if beside else (18, 4)
         self.strip.grid_configure(pady=(above, below))
         gap = 6 if beside else 0
-        around = AROUND + (self.icon + gap if beside else 0)
+        around = dense(AROUND) + (self.icon + dense(gap) if beside else 0)
         rooms = _shares(width, [name + around for _box, _text, name in self.weapons])
         tall = 0
         for (box, text, _name), room in zip(self.weapons, rooms):
@@ -113,10 +115,10 @@ class DollFit:
             text.pack_configure(side="left" if beside else "top")
             sizes = box.winfo_reqheight(), _height(labels)
             tall = max(tall, max(sizes) if beside else sum(sizes))
-        return above + tall + below
+        return dense(above) + tall + dense(below)
 
     @staticmethod
     def wrap(labels, room, anchor=None):
         for label in labels:
             side = anchor or str(label.cget("anchor"))
-            label.configure(wraplength=max(40, room), anchor=side, justify={"e": "right", "w": "left"}.get(side, "center"))
+            label.configure(wraplength=max(dense(40), room), anchor=side, justify={"e": "right", "w": "left"}.get(side, "center"))

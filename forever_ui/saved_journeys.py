@@ -63,7 +63,7 @@ class SavedJourneys:
         self.list = ttk.Treeview(box, columns=("from", "to", "state"), height=10, selectmode="browse")
         for column, text, width in (("#0", "Journey", 190), ("from", "From", 160), ("to", "To", 160), ("state", "", 170)):
             self.list.heading(column, text=text, anchor="w")
-            self.list.column(column, width=width)
+            self.list.column(column, width=theme.dense(width))
         self.list.pack(fill="both", expand=True)
         self.list.bind("<<TreeviewSelect>>", lambda _: self.sync())
         self.list.bind("<Double-1>", lambda _: self.open())
@@ -88,7 +88,7 @@ class SavedJourneys:
         self.notes = tk.Text(box, width=60, height=4, wrap="word", bg=theme.PANEL, fg=theme.TEXT,
                              insertbackground=theme.TEXT, relief="flat")
         self.notes.pack(fill="x", pady=(6, 0))
-        self.note = ttk.Label(box, foreground=theme.DIM, justify="left", wraplength=640)
+        self.note = ttk.Label(box, foreground=theme.DIM, justify="left", wraplength=theme.dense(640))
         self.note.pack(fill="x", pady=(6, 0))
         self.fill()
 

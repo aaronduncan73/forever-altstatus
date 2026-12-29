@@ -66,7 +66,7 @@ class DungeonLoot:
         self.dj_loot_box = ttk.Frame(dj_boss_split)
         dj_boss_split.add(self.dj_loot_box, weight=3)
         self.app.layout.remember_split("dungeon bosses", dj_boss_split,
-                       lambda size: dj_boss_split.sashpos(0, max(220, min(300, size // 3))))
+                       lambda size: dj_boss_split.sashpos(0, max(theme.dense(220), min(theme.dense(300), size // 3))))
         self.dj_portrait = tk.Label(self.dj_loot_box, bg=theme.PANEL, fg=theme.TEXT,
                                anchor="w", justify="left", compound="left", padx=6, pady=3,
                                font=theme.font(1, True))

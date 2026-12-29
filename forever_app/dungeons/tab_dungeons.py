@@ -37,7 +37,7 @@ class DungeonTab:
         right = ttk.Frame(self.dungeon_split)
         self.dungeon_split.add(right, weight=3)
         self.app.layout.remember_split("dungeons", self.dungeon_split,
-                                       lambda size: self.dungeon_split.sashpos(0, max(300, min(430, size // 3))),
+                                       lambda size: self.dungeon_split.sashpos(0, max(theme.dense(300), min(theme.dense(430), size // 3))),
                                        least=290)
         self.index.build_heading(right)
         self.dj_pages = ttk.Notebook(right, style="Pages.TNotebook")

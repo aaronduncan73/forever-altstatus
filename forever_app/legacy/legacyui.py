@@ -55,7 +55,7 @@ class LegacyPage(ttk.Frame):
         self.info.pack(fill="x", pady=(0, 6))
         self.fix = ttk.Button(self)
         for label in (self.score, self.info):
-            label.bind("<Configure>", lambda e: e.widget.configure(wraplength=max(180, e.width - 8)))
+            label.bind("<Configure>", lambda e: e.widget.configure(wraplength=max(180, e.width - theme.dense(8))))
         filters = ttk.Frame(self)
         filters.pack(fill="x", pady=(0, 6))
         self.character = tk.StringVar(value="All characters")
@@ -146,7 +146,7 @@ class LegacyPage(ttk.Frame):
             self.info.configure(text=self.recorded() + "   ·   " + source)
         else:
             self.mark(Fix())
-        scale = theme.SIZE / 9
+        scale = theme.scale()
         for key, width in zip(("#0", "points", "progress", "status"), (214, 76, 86, 94)):
             n = int(width * scale)
             self.tree.column(key, width=n, minwidth=n, stretch=key == "#0",

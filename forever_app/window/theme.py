@@ -8,6 +8,9 @@ from forever_app.program.about import APP_NAME as APP_NAME, REPO as REPO, VERSIO
 from forever_app.program import errlog
 from forever_altstatus.wording import money as money
 from forever_app.program import macos
+from forever_app.window import density
+from forever_altstatus import screen
+from forever_altstatus.screen import dense as dense, ordinary as ordinary
 
 APP_USER_MODEL_ID = "ForeverAltStatus.Window"  # also passed to Inno Setup at build time
 SOURCE_APP_USER_MODEL_ID = APP_USER_MODEL_ID + ".Source"
@@ -114,9 +117,14 @@ def font(size=0, bold=False, italic=False):
     return _FONTS[key].name
 
 
+def scale():
+    """How much larger a distance that goes with the text has to be than at text size 9 on an ordinary screen."""
+    return SIZE / 9 * screen.DENSITY
+
+
 def row_height():
     """Table row height for the current text size (24 at the default 9)."""
-    return SIZE * 2 + 6
+    return dense(SIZE * 2 + 6)
 
 
 def set_size(root, size):
@@ -201,7 +209,7 @@ def style_ticks(root, style):
             (indicator, {"side": "left", "sticky": ""}),
             (kind + ".focus", {"side": "left", "sticky": "w", "children": [
                 (kind + ".label", {"sticky": "nswe"})]})]})])
-        style.configure("T" + kind, background=BG, foreground=TEXT)
+        style.configure("T" + kind, background=BG, foreground=TEXT, padding=2)
         style.map("T" + kind, background=[("active", BG)], foreground=[("disabled", BUTTON_OFF)])
 
 
@@ -224,7 +232,7 @@ def style_buttons(style):
                   darkcolor=[("disabled", BG), ("pressed", SELECT), ("active", hover)],
                   foreground=[("disabled", BUTTON_OFF)],
                   bordercolor=[("disabled", BORDER), ("active", GOLD), ("focus", "#ffffff")])
-    style.configure("TMenubutton", arrowcolor=GOLD)
+    style.configure("TMenubutton", arrowcolor=GOLD, arrowsize=dense(5), arrowpadding=dense(3))
     # The character picker at the top. Its words take the class colour, so its background stays plain.
     style.configure("Who.TMenubutton", background=PANEL, bordercolor=BUTTON[1], lightcolor=PANEL, darkcolor=PANEL,
                     arrowcolor=GOLD, padding=(10, 3), relief="solid", borderwidth=1, font=font(1, True))
@@ -265,6 +273,9 @@ def apply(root, size=None):
     from tkinter import ttk
     if size in SIZES:
         SIZE = size
+    screen.DENSITY = density.of(root)
+    if screen.DENSITY != 1:
+        density.grow_gaps(root, screen.DENSITY)
     families = set(tkfont.families(root))
     FAMILY = next((name for name in ("Segoe UI", "Helvetica Neue", "Liberation Sans", "Noto Sans", "DejaVu Sans",
                                      "Helvetica") if name in families), FAMILY)
@@ -329,10 +340,10 @@ def style_base(style):
 
 def style_fields(style):
     """Boxes to type in or pick from."""
-    for widget in ("TCombobox", "TSpinbox", "TEntry"):
+    for widget, arrow in (("TCombobox", 14), ("TSpinbox", 10), ("TEntry", 0)):
         style.configure(widget, fieldbackground=PANEL, background=HEAD, foreground=TEXT,
                         arrowcolor=GOLD, bordercolor=BORDER, lightcolor=PANEL,
-                        darkcolor=PANEL, padding=(6, 3), insertcolor=TEXT)
+                        darkcolor=PANEL, padding=(6, 3), insertcolor=TEXT, arrowsize=dense(arrow))
         style.map(widget, fieldbackground=[("readonly", PANEL), ("disabled", BG)],
                   foreground=[("disabled", FAINT)],
                   selectbackground=[("readonly", PANEL)],
@@ -346,7 +357,7 @@ def find_room(style):
     """Keep the end of a Find box free for how much is left and the cross, so what is typed never runs under them."""
     import tkinter.font as tkfont
     count, cross = (tkfont.Font(root=style.master, font=f).measure(words) for f, words in ((font(-1), "8888 of 8888"), (font(4), "×")))
-    style.configure("Find.TEntry", padding=(6, 3, count + cross + 14, 3))
+    style.configure("Find.TEntry", padding=(6, 3, float(count + cross + dense(14)), 3))
 
 
 def style_find(style):
@@ -368,13 +379,14 @@ def style_tabs(style):
               foreground=[("selected", GOLD), ("active", TEXT)],
               lightcolor=[("selected", GOLD)],
               padding=[],                         # the theme's own makes the chosen one smaller, and moves those after it
-              expand=[("selected", (0, 2, 0, 0))])
+              expand=[("selected", (0, dense(2), 0, 0))])
 
 
 def style_tables(style):
     """Tables and their headings."""
     style.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=TEXT,
-                    rowheight=row_height(), borderwidth=0, relief="flat", font=font())
+                    rowheight=row_height(), borderwidth=0, relief="flat", font=font(), indent=dense(20))
+    style.configure("Treeview.Item", indicatorsize=dense(12))
     style.map("Treeview", background=[("selected", SELECT)],
               foreground=[("selected", "#ffffff")])
     style.configure("Treeview.Heading", background=HEAD, foreground=GOLD, relief="flat",
@@ -390,12 +402,13 @@ def style_bars(style):
     for orient in ("Vertical", "Horizontal"):
         style.configure("%s.TScrollbar" % orient, background=HEAD, troughcolor=BG,
                         bordercolor=BG, lightcolor=HEAD, darkcolor=HEAD, arrowcolor=DIM,
-                        gripcount=0, arrowsize=12)
+                        gripcount=0, arrowsize=dense(12), sliderlength=dense(30))
         style.map("%s.TScrollbar" % orient, background=[("active", HEAD_ACTIVE)],
                   arrowcolor=[("active", GOLD)])
 
+    style.configure("TScale", arrowsize=dense(14), sliderlength=dense(30))
     style.configure("TPanedwindow", background=BG)
-    style.configure("Sash", sashthickness=6, gripcount=0, background=BORDER)
+    style.configure("Sash", sashthickness=dense(6), gripcount=0, background=BORDER)
     style.configure("TSeparator", background=BORDER)
     style.configure("Horizontal.TProgressbar", background=GOLD, troughcolor=PANEL,
                     bordercolor=BORDER, lightcolor=GOLD, darkcolor=GOLD)

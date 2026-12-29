@@ -44,7 +44,7 @@ def facts(saved, addons):
 def show(root, saved, addons):
     window = widgets.child_window(root, TITLE)
     text = widgets.text_area(window, 84, 34)
-    text.configure(spacing3=3)
+    text.configure(spacing3=theme.dense(3))
     text.tag_configure("link", foreground=theme.LINK, underline=True)
     text.tag_bind("link", "<Button-1>", lambda _e: webbrowser.open(HOME))
     text.tag_bind("link", "<Enter>", lambda _e: text.configure(cursor="hand2"))

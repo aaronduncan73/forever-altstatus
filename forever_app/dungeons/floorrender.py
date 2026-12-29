@@ -133,8 +133,8 @@ class FloorRender:
         self.tab.routes.dj_legend.configure(text="")
         self.tab.routes.dj_map_note.configure(text="")
         self.canvas.create_text(
-            20,
-            20,
+            theme.dense(20),
+            theme.dense(20),
             anchor="nw",
             fill=theme.DIM,
             font=theme.font(1),
@@ -168,7 +168,7 @@ class FloorRender:
             credit = "  ·  " + journal.ATLAS_CREDIT if self.source == "atlas" else ""
             self.tab.strategy.strategy_source.configure(
                 text=f"{label}  ·  {route}{credit}",
-                wraplength=max(150, self.tab.strategy.floor_bar.winfo_width() - 340),
+                wraplength=max(150, self.tab.strategy.floor_bar.winfo_width() - theme.dense(340)),
             )
         self.variant_controls(entry_notes, names, active, default_label)
 
@@ -217,11 +217,11 @@ class FloorRender:
         if itinerary:
             canvas_text += "\n\n" + "\n\n".join(title + "\n" + guide for title, guide, _ in itinerary)
         self.canvas.create_text(
-            12,
-            12,
+            theme.dense(12),
+            theme.dense(12),
             anchor="nw",
             fill=theme.TEXT,
-            width=max(150, self.canvas.winfo_width() - 24),
+            width=max(150, self.canvas.winfo_width() - theme.dense(24)),
             font=theme.font(1),
             text=canvas_text,
         )
@@ -231,8 +231,8 @@ class FloorRender:
         cw, ch = max(50, self.canvas.winfo_width()), max(50, self.canvas.winfo_height())
         if self.image is None:
             self.canvas.create_text(
-                20,
-                20,
+                theme.dense(20),
+                theme.dense(20),
                 anchor="nw",
                 fill=theme.DIM,
                 font=theme.font(1),
@@ -379,7 +379,7 @@ class FloorRender:
                 cy + self.tab.app.layout.px(8),
                 fill=theme.ENTRANCE,
                 outline=theme.BLACK,
-                width=2,
+                width=theme.dense(2),
             )
 
     def bosses(self):
@@ -422,7 +422,7 @@ class FloorRender:
             cy + size,
             fill=theme.BOSS_OTHER if alt else theme.BOSS_RARE if rare else theme.BOSS,
             outline=theme.GOLD if selected else theme.GOOD if useful else theme.BLACK,
-            width=3 if useful or selected else 2,
+            width=theme.dense(3 if useful or selected else 2),
             tags=(tag,),
         )
         self.canvas.create_text(

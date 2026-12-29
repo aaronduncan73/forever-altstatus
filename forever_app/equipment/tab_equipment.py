@@ -124,7 +124,7 @@ class EquipmentTab(GearComparison, GearResults):
         self.subheading = tk.Label(self.doll, anchor="w", justify="left", bg=DOLL_BG, fg=DOLL_DIM, padx=12,
                               font=theme.font(-1))
         self.subheading.pack(fill="x", pady=(2, 2))
-        widgets.on_width(self.subheading, lambda width: self.subheading.configure(wraplength=width - 2 * BESIDE))
+        widgets.on_width(self.subheading, lambda width: self.subheading.configure(wraplength=width - 2 * theme.dense(BESIDE)))
         self.weakest = tk.Frame(self.doll, bg=DOLL_BG)
         self.weakest.pack(fill="x", padx=12, pady=(0, 8))
         self.gear_area = ScrollArea(self.doll, self.fit_gear, DOLL_BG)
@@ -342,12 +342,12 @@ class EquipmentTab(GearComparison, GearResults):
 
     def place_divider(self, total):
         """Give larger text more space without overriding a saved sash."""
-        room = max(600, min(800, theme.SIZE * 56))
-        self.equip_split.sashpos(0, max(360, min(self.gear_width(), total - room)))
+        room = max(theme.dense(600), min(theme.dense(800), self.app.layout.px(504)))
+        self.equip_split.sashpos(0, max(theme.dense(360), min(self.gear_width(), total - room)))
 
     def icon_for(self, item_id):
         if item_id not in self.photos:
-            self.photos[item_id] = item_icon(item_id, self.art["cache"], 30)
+            self.photos[item_id] = item_icon(item_id, self.art["cache"], theme.dense(30))
         return self.photos[item_id]
 
     def slot_tile(self, parent, slot_id, item, anchor):
@@ -357,11 +357,11 @@ class EquipmentTab(GearComparison, GearResults):
         photo = self.icon_for(item["item_id"]) if item else None
         if photo is not None:
             box = tk.Label(parent, image=photo, bg=theme.ICON_BG, bd=0,
-                           highlightbackground=colour, highlightthickness=2)
+                           highlightbackground=colour, highlightthickness=theme.dense(2))
             box.image = photo
         else:
             box = tk.Frame(parent, bg=theme.ICON_BG, highlightbackground=colour,
-                           highlightthickness=2, width=30, height=30)
+                           highlightthickness=theme.dense(2), width=theme.dense(30), height=theme.dense(30))
             box.pack_propagate(False)
 
         text = tk.Frame(parent, bg=DOLL_BG)
@@ -495,7 +495,7 @@ class EquipmentTab(GearComparison, GearResults):
         background.start(self.app.callbacks, work, done, done)
 
     def portrait_tile(self, parent, name, width):
-        height = len(LEFT_SLOTS) * ROW - 8
+        height = theme.dense(len(LEFT_SLOTS) * ROW - 8)
         photo = self.portrait_photo(name, height, width) if self.portrait_var.get() else None
         if photo is None:
             return None
@@ -651,11 +651,12 @@ class EquipmentTab(GearComparison, GearResults):
         self.gear_area.settle()
 
     def fit_gear(self, width, height):
-        return self.fitted.fit(width - 2 * BESIDE, height - BESIDE) + BESIDE
+        beside = theme.dense(BESIDE)
+        return self.fitted.fit(width - 2 * beside, height - beside) + beside
 
     def gear_width(self):
         """What the gear and the lines above it would like."""
-        return max(self.doll.winfo_reqwidth(), self.fitted.natural() + 2 * BESIDE)
+        return max(self.doll.winfo_reqwidth(), self.fitted.natural() + 2 * theme.dense(BESIDE))
 
     def fit_places(self, width):
         """A narrow list drops the kind of place, so that the names and the gain can be read."""
@@ -668,7 +669,7 @@ class EquipmentTab(GearComparison, GearResults):
         total, at = self.equip_split.winfo_width(), self.equip_split.sashpos(0)
         if total < 100:
             return
-        most = max(360, total - 600)
+        most = max(theme.dense(360), total - theme.dense(600))
         if at > most:
             self.squeezed = self.squeezed or at
             self.equip_split.sashpos(0, most)
@@ -681,7 +682,7 @@ class EquipmentTab(GearComparison, GearResults):
         """Move the divider so the picture has room beside the gear names, if the lists can spare it."""
         want, (total, places) = self.gear_width(), self.app.layout.where("equipment")
         if total >= 100 and places[0] < want:
-            self.app.layout.move_split("equipment", max(360, min(want, total - 600)))
+            self.app.layout.move_split("equipment", max(theme.dense(360), min(want, total - theme.dense(600))))
 
     def fill_equipment(self):
         who = self.app.who.picked()
@@ -716,16 +717,17 @@ class EquipmentTab(GearComparison, GearResults):
             # draw the picture narrower.
             base = self.gear_width()
             total = self.equip_split.winfo_width()
-            room = 300 if total < 100 else min(300, total - 600 - base)
+            most, least = theme.dense(300), theme.dense(220)
+            room = max(least, most if total < 100 else min(most, total - theme.dense(600) - base))
             # The same size on every character unless the window is too
             # narrow for it; the divider moves to make room.
-            tile = self.portrait_tile(self.grid, name, max(220, room))
+            tile = self.portrait_tile(self.grid, name, room)
             if tile is not None:
                 # A fixed column, so the right-hand gear doesn't move about
                 # with each figure's width.
-                self.grid.columnconfigure(2, minsize=max(220, room) // 2 + 8)
+                self.grid.columnconfigure(2, minsize=room // 2 + theme.dense(8))
                 tile.grid(row=0, column=2, rowspan=len(LEFT_SLOTS), padx=4, sticky="s")
-                self.fitted.show(tile, max(tile.winfo_reqwidth(), max(220, room) // 2) + 8)
+                self.fitted.show(tile, max(tile.winfo_reqwidth(), room // 2) + theme.dense(8))
                 self.make_room()
         elif self.portrait_var.get() and self.full_name(name):
             # Say why there's no picture rather than leave a silent gap.
@@ -742,7 +744,7 @@ class EquipmentTab(GearComparison, GearResults):
                 note = tk.Label(self.grid, text=why, bg=DOLL_BG, fg=DOLL_DIM,
                                 font=theme.font(-1, False, True), justify="center")
                 note.grid(row=0, column=2, rowspan=len(LEFT_SLOTS), padx=12)
-                self.fitted.show(note, note.winfo_reqwidth() + 24)
+                self.fitted.show(note, note.winfo_reqwidth() + theme.dense(24))
                 self.make_room()
                 if name in self.portraits["failed"]:
                     self.app.tooltip.bind(note, ["No armory picture for %s" % name,

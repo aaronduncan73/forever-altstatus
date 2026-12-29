@@ -57,8 +57,8 @@ def grid(text, index, rows, limit=6):
     face = theme.font(0)
     bold = theme.font(0, True)
     measure = font.Font(font=bold)
-    step = measure.metrics("linespace") + 8
-    widths = [max(map(measure.measure, column)) + 16 for column in zip(*rows)]
+    step = measure.metrics("linespace") + theme.dense(8)
+    widths = [max(map(measure.measure, column)) + theme.dense(16) for column in zip(*rows)]
     width, height = sum(widths), len(rows)*step
     view = tk.Canvas(frame, bg=theme.BG, highlightthickness=0, height=min(height, limit*step),
                      width=1, scrollregion=(0, 0, width, height), yscrollincrement=step)
@@ -73,14 +73,14 @@ def grid(text, index, rows, limit=6):
         y = i * step
         if i % 2:
             view.create_rectangle(0, y, width, y+step, fill=theme.PANEL, outline="")
-        x = 8
+        x = theme.dense(8)
         for cell, size in zip(row, widths):
             view.create_text(x, y+step//2, anchor="w", text=cell, font=face if i else bold,
                              fill=theme.TEXT if i else theme.GOLD)
             x += size
 
     def resize(event=None):
-        room = max(120, text.winfo_width() - 42 - (vertical.winfo_reqwidth() if len(rows) > limit else 0))
+        room = max(120, text.winfo_width() - theme.dense(42) - (vertical.winfo_reqwidth() if len(rows) > limit else 0))
         view.configure(width=min(room, width))
         if room < width:
             horizontal.grid(row=1, column=0, sticky="ew")

@@ -102,6 +102,20 @@ background.start(self.app.callbacks, work, done, failed)
 - A page of the details panel says in its `detail_window` call whose it is, what happens after a refresh, and how it follows a character (`panelpages.py`).
 - For shared details, start with `detailspanel`, `questdetails`, `trainerdetails` or `routepanel`. Public helpers that are usable without a window remain in `details` and `routeui`.
 
+## Distances
+
+Windows can show everything at 125% or 150%, and the program then draws that much larger itself, because Windows would only stretch
+and blur it. Write a distance as you see it at 100%:
+
+- Text has its size in points and grows by itself. Take the font from `theme.font()`.
+- Gaps (`padx`, `pady`, `padding`) are plain numbers. `density.py` grows them for every widget at once. Only give a gap that you
+  measured as a float, and it stays as it is.
+- Everything else goes through `theme.dense(n)`, or through `layout.px(n)` where it goes with the text size too: canvas
+  coordinates, line widths, column widths, `wraplength`, the size of a picture and the names drawn into it.
+- What you save goes through `theme.ordinary(n)`, so that it is right on another screen as well.
+
+`tests/test_density.py` opens the window at 100% and at 150% and names every control that stays small.
+
 ## Maps
 
 - A map picture starts as a request (`forever_altstatus.maps.request`): plain values, no widgets and no file paths. Artwork is kept by its file revision and geometry. Layers, pins and routes are painted on a copy, so changing them never loads a picture.

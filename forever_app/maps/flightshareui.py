@@ -75,8 +75,8 @@ class ShareFlights:
         self.scrub = journeyshare.scrubber(app)
         box = ttk.Frame(window, padding=12)
         box.pack(fill="both", expand=True)
-        ttk.Label(box, text=SENT, justify="left", wraplength=700).pack(anchor="w", pady=(0, 6))
-        self.note = ttk.Label(box, foreground=theme.DIM, justify="left", wraplength=700)
+        ttk.Label(box, text=SENT, justify="left", wraplength=theme.dense(700)).pack(anchor="w", pady=(0, 6))
+        self.note = ttk.Label(box, foreground=theme.DIM, justify="left", wraplength=theme.dense(700))
         self.ticks = Ticks(box, owner.name, "", self.sync)
         form = ttk.Frame(box)
         form.pack(fill="x", pady=(8, 0))
@@ -140,7 +140,7 @@ class ImportFlights:
         for text, action in (("Choose file…", self.choose), ("Import", self.accept), ("Close", window.destroy)):
             self.buttons[text] = ttk.Button(bar, text=text, width=0, command=action)
             self.buttons[text].pack(side="left", padx=(0, 6))
-        self.note = ttk.Label(box, foreground=theme.DIM, justify="left", wraplength=700)
+        self.note = ttk.Label(box, foreground=theme.DIM, justify="left", wraplength=theme.dense(700))
         self.note.pack(anchor="w", pady=(6, 0))
         self.sync()
 
@@ -188,7 +188,7 @@ class OtherPlayers:
 
     def __init__(self, box, owner):
         self.owner, self.records, self.trouble = owner, (), False
-        self.note = ttk.Label(box, justify="left", wraplength=780)
+        self.note = ttk.Label(box, justify="left", wraplength=theme.dense(780))
         self.note.pack(anchor="w", pady=(0, 6))
         self.list = table(box, (("#0", "Flight", 270), ("side", "Faction", 70), ("by", "From", 140), ("time", "Time", 90),
                                 ("count", "Flights", 60), ("month", "Last flown", 80), ("mine", "Yours", 70)), 16)

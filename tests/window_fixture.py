@@ -11,6 +11,7 @@ import altgui
 from forever_app.characters import progressui
 from forever_app.program import errlog, ownfiles
 from forever_app.window import tabfills, theme, widgets
+from forever_altstatus import screen
 
 
 YOURS = ownfiles.SETTINGS_FILE
@@ -25,6 +26,7 @@ def opened(test, folder):
     settings are saved beside its characters, unless the test has another place for them: never over your own."""
     settings = str(folder) + "/altstatus-settings.json" if ownfiles.SETTINGS_FILE == YOURS else ownfiles.SETTINGS_FILE
     with patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
+            patch.object(screen, "DENSITY", screen.DENSITY), \
             patch.object(tabfills, "PAUSE", 0), patch.object(ownfiles, "SETTINGS_FILE", settings), \
             patch.object(progressui, "path", lambda: str(folder) + "/progress.json"), quiet_faults():
         yield from _opened(test, folder)

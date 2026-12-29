@@ -23,6 +23,7 @@ from pathlib import Path
 from forever_app.maps import bundledflights, citystreets, flighttimes, outdoor, shortestpath
 from forever_app.program import folders
 from forever_altstatus.maps import canvas, geometry, landmarks
+from forever_altstatus.screen import dense
 from forever_altstatus.journeys import hazards, network, search, tracks as walked
 
 RUN = 7.0          # yards a second on foot
@@ -929,13 +930,13 @@ def clean_base(om, bounds, width, map_id, nets=None):
         _, s, e, n, w = outdoor.ZONES[map_id][1]
         l, t = px(n, w)
         r, b = px(s, e)
-        font = _font(10)
+        font = _font(dense(10))
         for i in range(0, 101, 20):
             x, y = l + (r-l)*i/100, t + (b-t)*i/100
             draw.line((x, t, x, b), fill="#416071")
             draw.line((l, y, r, y), fill="#416071")
             draw.text((x, t-2), str(i), font=font, fill="#c1d4d7", anchor="ms")
-            draw.text((l-4, y), str(i), font=font, fill="#c1d4d7", anchor="rm")
+            draw.text((l-dense(4), y), str(i), font=font, fill="#c1d4d7", anchor="rm")
         draw.rectangle((l, t, r, b), outline="#89a8ad")
         image.info["schematic"] = True
         return image
@@ -969,5 +970,5 @@ def clean_base(om, bounds, width, map_id, nets=None):
             if not (south <= X[a] <= north and east <= Y[a] <= west) and \
                     not (south <= X[b] <= north and east <= Y[b] <= west):
                 continue
-            draw.line([px(X[a], Y[a]), px(X[b], Y[b])], fill=ROAD, width=2)
+            draw.line([px(X[a], Y[a]), px(X[b], Y[b])], fill=ROAD, width=dense(2))
     return image

@@ -8,6 +8,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from forever_app.window import theme
+from forever_app.window.theme import dense
 from forever_altstatus.journeys.edits import Problem, Trip, original
 
 MOVED = 5           # pixels before a press becomes a drag
@@ -194,7 +195,7 @@ class WalkLayer(Placed):
         for width, colour in ((6, "black"), (3, CYAN)):
             for i, line in enumerate(lines):
                 lit = colour == CYAN and self.hot == ("line", i)
-                canvas.create_line(*line, width=width + lit, fill=HOT if lit else colour, joinstyle="round",
+                canvas.create_line(*line, width=dense(width + lit), fill=HOT if lit else colour, joinstyle="round",
                                    capstyle="round", tags="walk")
         self.dot(self.place(edit.stops()[0]), 5, CYAN)
         for i, point in enumerate(edit.points):
@@ -202,20 +203,20 @@ class WalkLayer(Placed):
             self.dot(self.place(point), 7 if chosen else 6, EDIT if chosen else "white")
         if edit.star:
             x, y = self.place(edit.stops()[-1])
-            tips = [(9 if i % 2 == 0 else 4, math.radians(i*36)) for i in range(10)]
+            tips = [(dense(9 if i % 2 == 0 else 4), math.radians(i*36)) for i in range(10)]
             canvas.create_polygon([v for r, a in tips for v in (x + r*math.sin(a), y - r*math.cos(a))],
                                   fill="#ffdc52", outline="black", tags="walk")
 
     def dot(self, at, r, fill, tags="walk"):
-        x, y = at
-        self.canvas.create_oval(x-r, y-r, x+r, y+r, fill=fill, outline="black", width=2, tags=tags)
+        (x, y), r = at, dense(r)
+        self.canvas.create_oval(x-r, y-r, x+r, y+r, fill=fill, outline="black", width=dense(2), tags=tags)
 
     def hit(self, x, y):
         """("point", index) for a handle, ("line", piece) for the walk, or None."""
         for i, point in enumerate(self.edit.points):
-            if math.dist((x, y), self.place(point)) <= 10:
+            if math.dist((x, y), self.place(point)) <= dense(10):
                 return "point", i
-        return self.closest(x, y, 7)
+        return self.closest(x, y, dense(7))
 
     def closest(self, x, y, reach):
         found = [(reach, None)]
@@ -244,7 +245,7 @@ class WalkLayer(Placed):
         if not self.grab:
             return False
         (kind, i), x, y, moved = self.grab
-        if not moved and math.dist((x, y), (event.x, event.y)) < MOVED:
+        if not moved and math.dist((x, y), (event.x, event.y)) < dense(MOVED):
             return True
         if not moved:
             self.grab[3] = True
@@ -253,7 +254,7 @@ class WalkLayer(Placed):
         ends = stops[i], stops[i + (2 if kind == "point" else 1)]
         self.canvas.delete("preview")
         for end in ends:
-            self.canvas.create_line(*self.place(end), event.x, event.y, fill=EDIT, width=2, dash=(6, 4), tags="preview")
+            self.canvas.create_line(*self.place(end), event.x, event.y, fill=EDIT, width=dense(2), dash=(6, 4), tags="preview")
         self.dot((event.x, event.y), 7, EDIT, "preview")
         return True
 
@@ -349,7 +350,7 @@ class WalkBar(ttk.Frame):
         self.note = ttk.Label(first if wide else self, foreground=theme.GOLD, justify="left")
         self.note.pack(anchor="w", **(dict(side="left", padx=6) if wide else dict(fill="x", pady=2)))
         if not wide:
-            self.note.bind("<Configure>", lambda e: self.note.configure(wraplength=max(160, e.width - 4)))
+            self.note.bind("<Configure>", lambda e: self.note.configure(wraplength=max(160, e.width - theme.dense(4))))
         edit.listen(self, self.sync)
         self.sync()
 

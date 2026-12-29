@@ -20,7 +20,7 @@ class Pointer:
 
     def show(self, widget):
         x, y = widget.winfo_rootx() - self.root.winfo_rootx(), widget.winfo_rooty() - self.root.winfo_rooty()
-        wide, high, edge = widget.winfo_width(), widget.winfo_height(), 3
+        wide, high, edge = widget.winfo_width(), widget.winfo_height(), theme.dense(3)
         for side, box in zip(self.sides, ((x - edge, y - edge, wide + 2 * edge, edge), (x - edge, y + high, wide + 2 * edge, edge),
                                           (x - edge, y, edge, high), (x + wide, y, edge, high))):
             side.place(x=box[0], y=box[1], width=box[2], height=box[3])
@@ -90,8 +90,9 @@ class HelpPanel:
         self.window.details.clear_atlas()
         self.shown = tab, page = self.where()
         topic = helptopics.find(tab, page)
-        text.tag_configure("help", lmargin1=0, lmargin2=0, spacing3=8)
-        text.tag_configure("help_note", lmargin1=4, lmargin2=4, spacing1=2, spacing3=10, foreground=theme.DIM)
+        text.tag_configure("help", lmargin1=0, lmargin2=0, spacing3=theme.dense(8))
+        text.tag_configure("help_note", lmargin1=theme.dense(4), lmargin2=theme.dense(4), spacing1=theme.dense(2),
+                           spacing3=theme.dense(10), foreground=theme.DIM)
         text.tag_configure("help_key", tabs=(self.app.layout.px(110),), lmargin2=self.app.layout.px(110))
         title = tab if not page or topic is not helptopics.TOPICS[tab].get(page) else "%s  ›  %s" % (tab, page)
         self.app.panel.rich_text(text, [(title + "\n", "head"), (topic.about + "\n", "help"), ("What you can do here\n", "sub")])

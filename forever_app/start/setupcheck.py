@@ -27,7 +27,7 @@ class SetupCheck:
         text = self.app.panel.detail_window(("setup",), "Setup check", self.open, refresh=True, after=panelpages.in_place)
         if text is None:
             return
-        text.tag_configure("cap", tabs=(self.app.layout.px(184),), spacing1=6, font=theme.font(0, True))
+        text.tag_configure("cap", tabs=(self.app.layout.px(184),), spacing1=theme.dense(6), font=theme.font(0, True))
         addons, rows, asked, steps = self.look()
         self.app.panel.rich_text(text, [("Setup check\n", "head"), *self.to_do(asked, steps), *self.features(rows),
                                         *self.found(addons, asked), *self.characters(), *self.sources()])

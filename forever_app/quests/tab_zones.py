@@ -6,7 +6,7 @@ from forever_app.maps import outdoor
 import tkinter as tk
 from forever_app.maps import zoneart
 from forever_app.professions import whatstraining
-from forever_app.window import widgets
+from forever_app.window import theme, widgets
 from forever_altstatus.maps.request import ArtworkCache
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -122,13 +122,13 @@ class ZonesTab(ZoneMaps, MapRules):
         self.zone_note = ttk.Label(zone_box, anchor="w", padding=(2, 4), justify="left")
         self.zone_note.pack(side="top", fill="x")
         self.zone_note.bind("<Configure>", lambda e: self.zone_note.configure(
-            wraplength=max(200, e.width - 12)))
+            wraplength=max(200, e.width - theme.dense(12))))
         hearth_line = ttk.Frame(zone_box)
         hearth_line.pack(side="top", fill="x")
         self.hearth_map = widgets.map_button(hearth_line, "Inn map")
         self.hearth_note = ttk.Label(hearth_line, anchor="w", padding=(2, 3), justify="left")
         self.hearth_note.pack(side="left", fill="x", expand=True)
-        self.hearth_note.bind("<Configure>", lambda e: self.hearth_note.configure(wraplength=max(160, e.width - 12)))
+        self.hearth_note.bind("<Configure>", lambda e: self.hearth_note.configure(wraplength=max(160, e.width - theme.dense(12))))
         self.hearth_cache = {}
 
         self.zone_split = ttk.PanedWindow(zone_box, orient="vertical")
@@ -151,7 +151,7 @@ class ZonesTab(ZoneMaps, MapRules):
         self.story_button.pack(side="right", padx=4, pady=2)
         self.zone_why = ttk.Label(why, anchor="w", padding=(2, 3), justify="left")
         self.zone_why.pack(side="left", fill="x", expand=True)
-        self.zone_why.bind("<Configure>", lambda e: self.zone_why.configure(wraplength=max(160, e.width - 12)))
+        self.zone_why.bind("<Configure>", lambda e: self.zone_why.configure(wraplength=max(160, e.width - theme.dense(12))))
         self.zone_quests = self.app.layout.Table("Quests", ("Quest", "Level", "XP", "Kill XP", "Time", "XP/hr", "Upgrade"),
                             (240, 50, 70, 70, 70, 70, 260), {"Level", "XP", "Kill XP", "Time", "XP/hr"},
                             parent=pane, stretch=("Quest", "Upgrade"))

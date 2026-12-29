@@ -343,7 +343,7 @@ class LargeMap(ttk.Frame):
         if self.layer and self.layer.release(event):
             self.press = None
             return
-        if self.press and abs(event.x-self.press[0]) + abs(event.y-self.press[1]) < 4:
+        if self.press and abs(event.x-self.press[0]) + abs(event.y-self.press[1]) < theme.dense(4):
             value = self.locate(event.x, event.y)
             if value:
                 self.clipboard_clear()
@@ -362,4 +362,5 @@ class LargeMap(ttk.Frame):
         if self.pin:
             left, top, w, h = self.box
             x, y = left + self.pin[0]*w, top + self.pin[1]*h
-            self.canvas.create_oval(x-7, y-7, x+7, y+7, fill="#ffbf31", outline="#241900", width=2, tags="pin")
+            r = theme.dense(7)
+            self.canvas.create_oval(x-r, y-r, x+r, y+r, fill="#ffbf31", outline="#241900", width=theme.dense(2), tags="pin")

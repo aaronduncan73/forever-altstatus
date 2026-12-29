@@ -1,5 +1,6 @@
 """Draw one layer at a time, preserving the marker priority of the map."""
 from .canvas import MapCanvas
+from forever_altstatus.screen import dense
 
 
 FACTION_COLOUR = {1: "#5aa0ff", 2: "#ff5a4a", 3: "#7ddc6a"}
@@ -32,12 +33,13 @@ class ZoneMap(MapCanvas):
             colour = self.flight_colour(f, side)
             if known is not None and f & side and _nid not in known:
                 # Not learned yet: a hollow ring in the faction's colour.
-                self.draw.ellipse((x - 5, y - 5, x + 5, y + 5), outline="black", width=4)
-                self.draw.ellipse((x - 4, y - 4, x + 4, y + 4), outline=colour, width=2)
+                self.dot(x, y, 5, outline="black", width=dense(4))
+                self.dot(x, y, 4, outline=colour, width=dense(2))
                 self.image.info["unknown_fp"] = True
             else:
-                self.draw.ellipse((x - 4, y - 4, x + 4, y + 4), fill=colour, outline="black", width=1)
-            self.taken.append((x - 4, y - 4, x + 4, y + 4))
+                self.dot(x, y, 4, fill=colour, outline="black", width=1)
+            r = dense(4)
+            self.taken.append((x - r, y - r, x + r, y + r))
             self.beside(x, y, name, self.small, colour, force=self.near_origin(where))
 
     def transports(self, om, outdoor, zone_at):
@@ -50,7 +52,8 @@ class ZoneMap(MapCanvas):
                 continue
             shown.add(key)
             x, y = self.px(*here[1:])
-            self.draw.rectangle((x - 3, y - 3, x + 3, y + 3), fill="#e8e8e8", outline="black")
+            r = dense(3)
+            self.draw.rectangle((x - r, y - r, x + r, y + r), fill="#e8e8e8", outline="black")
             text = dock_label(om, outdoor, zone_at, kind, route, here, there)
             self.beside(x, y, text, self.small, self.ink["dock"], force=self.near_origin(here))
 
@@ -69,7 +72,8 @@ class ZoneMap(MapCanvas):
             if not self.visible_instance(where, entrance):
                 continue
             x, y = self.px(*where[1:])
-            self.draw.polygon([(x, y - 5), (x + 5, y), (x, y + 5), (x - 5, y)], fill="#c58cff", outline="black")
+            r = dense(5)
+            self.draw.polygon([(x, y - r), (x + r, y), (x, y + r), (x - r, y)], fill="#c58cff", outline="black")
             self.beside(x, y, name, self.small, self.ink["instance"])
             hits.append((x, y, name, raid))
 

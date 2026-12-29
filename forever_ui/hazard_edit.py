@@ -9,6 +9,7 @@ import tkinter as tk
 from tkinter import ttk
 
 from forever_app.window import theme
+from forever_app.window.theme import dense
 from forever_altstatus.journeys import hazards
 from forever_altstatus.journeys.book import LONGEST, POINTS, new_id
 from forever_ui.route_edit import Placed
@@ -142,14 +143,15 @@ class HazardLayer(Placed):
             self.shape(rule, COLOURS[rule.strength] if chosen or rule.state(self.edit.level)[0] else QUIET, chosen)
         spots = [self.place(p) for p in self.edit.points]
         if len(spots) > 1:
-            canvas.create_line(*[v for s in spots for v in s], fill="white", width=2, dash=(5, 3), tags="hazard")
+            canvas.create_line(*[v for s in spots for v in s], fill="white", width=dense(2), dash=(5, 3), tags="hazard")
+        r = dense(4)
         for x, y in spots:
-            canvas.create_oval(x-4, y-4, x+4, y+4, fill="white", outline="black", tags="hazard")
+            canvas.create_oval(x-r, y-r, x+r, y+r, fill="white", outline="black", tags="hazard")
         if canvas.find_withtag("walk"):
             canvas.tag_lower("hazard", "walk")
 
     def shape(self, rule, colour, chosen):
-        canvas, width = self.canvas, 3 if chosen else 2
+        canvas, width = self.canvas, dense(3 if chosen else 2)
         spots = [self.place(p) for p in rule.points]
         style = dict(outline=colour, width=width, fill=colour, stipple="gray25", tags="hazard")
         if rule.kind == CIRCLE:
@@ -160,14 +162,15 @@ class HazardLayer(Placed):
             canvas.create_polygon(*[v for s in spots for v in s], **style)
         else:
             flat = [v for s in spots for v in s]
-            canvas.create_line(*flat, fill="black", width=width+3, tags="hazard")
-            canvas.create_line(*flat, fill=colour, width=width+1, tags="hazard",
+            canvas.create_line(*flat, fill="black", width=width+dense(3), tags="hazard")
+            canvas.create_line(*flat, fill=colour, width=width+dense(1), tags="hazard",
                                dash=() if rule.strength == BLOCK else (8, 4))
             for a, b in zip(spots, spots[1:]) if rule.way else ():
                 self.arrow(a, b, rule.way, colour)
         if chosen:
+            r = dense(5)
             for x, y in spots:
-                canvas.create_rectangle(x-5, y-5, x+5, y+5, fill="white", outline="black", tags="hazard")
+                canvas.create_rectangle(x-r, y-r, x+r, y+r, fill="white", outline="black", tags="hazard")
 
     def span(self, rule):
         """A circle's radius in pixels."""
@@ -177,12 +180,13 @@ class HazardLayer(Placed):
     def arrow(self, a, b, way, colour):
         """Across the barrier, in the direction that is closed."""
         length = math.dist(a, b)
-        if length < 12:
+        if length < dense(12):
             return
         # On screen, right of a to b is (-dy, dx).
         x, y = (a[0]+b[0])/2, (a[1]+b[1])/2
-        dx, dy = -(b[1]-a[1])/length*11*way, (b[0]-a[0])/length*11*way
-        for fill, wide in (("black", 5), (colour, 2)):
+        out = dense(11)*way/length
+        dx, dy = -(b[1]-a[1])*out, (b[0]-a[0])*out
+        for fill, wide in (("black", dense(5)), (colour, dense(2))):
             self.canvas.create_line(x-dx, y-dy, x+dx, y+dy, fill=fill, width=wide, arrow="last", tags="hazard")
 
     def corner(self, x, y):
@@ -193,7 +197,7 @@ class HazardLayer(Placed):
         if rule.kind == CIRCLE:
             middle = spots[0][1]
             spots.insert(0, (-1, (middle[0] + self.span(rule), middle[1])))
-        return next((i for i, spot in spots if math.dist(spot, (x, y)) <= REACH), None)
+        return next((i for i, spot in spots if math.dist(spot, (x, y)) <= dense(REACH)), None)
 
     @property
     def busy(self):
@@ -227,7 +231,7 @@ class HazardLayer(Placed):
             x, y = self.place(self.centre)
             r = math.dist((x, y), (event.x, event.y))
             self.canvas.delete("circle")
-            self.canvas.create_oval(x-r, y-r, x+r, y+r, outline="white", width=2, dash=(5, 3), tags=("hazard", "circle"))
+            self.canvas.create_oval(x-r, y-r, x+r, y+r, outline="white", width=dense(2), dash=(5, 3), tags=("hazard", "circle"))
         elif self.grab is not None and point:
             self.edit.reshape(self.grab, point)
         return True
@@ -271,11 +275,11 @@ class HazardPanel(ttk.Frame):
                        command=lambda k=kind: edit.begin(k)).pack(side="left", padx=(0, 4))
         self.note = ttk.Label(self, foreground=theme.GOLD, justify="left")
         self.note.pack(fill="x", pady=2)
-        self.note.bind("<Configure>", lambda e: self.note.configure(wraplength=max(160, e.width - 4)))
+        self.note.bind("<Configure>", lambda e: self.note.configure(wraplength=max(160, e.width - theme.dense(4))))
         self.list = ttk.Treeview(self, columns=("rule", "now"), height=12 if tall else 4, selectmode="browse")
         for column, text, width in (("#0", "Hazard", 130), ("rule", "Rule", 110), ("now", "For this character", 190)):
             self.list.heading(column, text=text, anchor="w")
-            self.list.column(column, width=width, minwidth=60)
+            self.list.column(column, width=dense(width), minwidth=dense(60))
         self.list.pack(fill="both", expand=tall)
         self.list.bind("<<TreeviewSelect>>", self.pick)
         self.form = ttk.Frame(self)

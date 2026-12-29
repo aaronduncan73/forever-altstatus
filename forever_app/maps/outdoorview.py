@@ -6,6 +6,7 @@ from forever_app.maps import exploration, gamemaps, gathering, maplayers, maprul
 from forever_app.program import errlog
 import tkinter as tk
 from forever_app.maps import travel, zoneart
+from forever_app.window.theme import dense
 from forever_app.quests import voidquest
 from forever_altstatus.journeys import edits
 from forever_altstatus.maps.request import ZoneRequest
@@ -55,7 +56,7 @@ class OutdoorRequest:
         self.visit = self.tab.app.panel.nav["visit"]
         self.visit.on_end(lambda: setattr(self.text, "outdoor_photo", None))
         self.text.update_idletasks()
-        self.width = min(720, max(240, self.text.winfo_width() - 35))
+        self.width = min(dense(720), max(dense(240), self.text.winfo_width() - dense(35)))
         self.preference = (self.tab.app.dungeons_tab.book.notes().get(self.instance) or {}).get("entrance_source") if self.instance else None
 
         self.tab.app.panel.rich_text(self.text, [(self.title + "\n", "head"), ("Loading map…", "dim")])
@@ -97,7 +98,7 @@ class OutdoorRequest:
         self.tab.app.panel.keep_widget(picker)
         self.text.configure(state="normal")
         self.text.insert("2.0", "Map source  \n")
-        self.text.window_create("2.end", window=picker, pady=4)
+        self.text.window_create("2.end", window=picker, pady=dense(4))
         self.text.configure(state="disabled")
 
     def ready(self, result):

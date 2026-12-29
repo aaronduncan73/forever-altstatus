@@ -30,9 +30,7 @@ def wrap_controls(bar, *groups):
         frame = ttk.Frame(bar)
         frame.lower()  # Controls belong to the bar, above their layout frames.
         for child in controls[:count]:
-            opts = child.pack_info()
-            child.pack_forget()
-            child.pack(in_=frame, side="left", padx=opts["padx"])
+            child.pack(in_=frame, side="left", pady=0)       # it keeps its padx
         del controls[:count]
         blocks.append(frame)
 
@@ -158,7 +156,7 @@ class UpdateBar(ttk.Frame):
             # into the remaining space at large text sizes.
             widget = ttk.Label(row, text=text, foreground=foreground, width=1)
             widget.grid(row=line, column=0, columnspan=span, sticky="ew")
-            widget.bind("<Configure>", lambda e: widget.configure(wraplength=max(1, e.width - 4)))
+            widget.bind("<Configure>", lambda e: widget.configure(wraplength=max(1, e.width - theme.dense(4))))
             return widget
 
         controls = ttk.Frame(row)
@@ -199,7 +197,7 @@ def child_window(root, title):
         win.iconphoto(False, root.app_icon)
     except (AttributeError, tk.TclError):
         pass
-    win.geometry("+%d+%d" % (root.winfo_rootx() + 60, root.winfo_rooty() + 70))
+    win.geometry("+%d+%d" % (root.winfo_rootx() + theme.dense(60), root.winfo_rooty() + theme.dense(70)))
     win.bind("<Escape>", lambda e: win.destroy())
     theme.window_chrome(win)
     return win
@@ -207,7 +205,7 @@ def child_window(root, title):
 
 def text_area(window, width, height):
     """Text to read in a window of its own, no taller than the screen has room for."""
-    height = min(height, max(12, (window.winfo_screenheight() - 160) // theme.row_height()))
+    height = min(height, max(12, (window.winfo_screenheight() - theme.dense(160)) // theme.row_height()))
     box = ttk.Frame(window)
     box.pack(fill="both", expand=True, padx=10, pady=10)
     text = tk.Text(box, width=width, height=height, wrap="word", bg=theme.PANEL, fg=theme.TEXT, relief="flat", padx=14, pady=10,
@@ -216,7 +214,7 @@ def text_area(window, width, height):
     text.configure(yscrollcommand=bar.set)
     bar.pack(side="right", fill="y")
     text.pack(side="left", fill="both", expand=True)
-    text.tag_configure("h", font=theme.font(2, True), foreground=theme.GOLD, spacing1=10, spacing3=4)
+    text.tag_configure("h", font=theme.font(2, True), foreground=theme.GOLD, spacing1=theme.dense(10), spacing3=theme.dense(4))
     text.tag_configure("ok", foreground=theme.GOOD)
     text.tag_configure("bad", foreground=theme.BAD)
     text.tag_configure("dim", foreground=theme.DIM)
@@ -297,7 +295,7 @@ class Table:
         self.footer.pack(side="bottom", fill="x", before=self.body)
         # Wrap the footer to the table's width rather than run off the edge.
         self.footer.bind("<Configure>", lambda e: self.footer.configure(
-            wraplength=max(200, e.width - 12)))
+            wraplength=max(200, e.width - theme.dense(12))))
 
     def set_columns(self, columns, widths, right_aligned):
         """(Re)define the columns - Professions changes them on refresh."""
@@ -317,8 +315,8 @@ class Table:
             # a name never sits far from its numbers.
             stretchy = not self.stretch or column in self.stretch
             # Never narrower than the heading itself, sort arrow included.
-            least = max(width, self._heading_width(column + " \u25b2"))
-            width = self.natural[column] = max(least, round(width * theme.SIZE / 9))
+            least = max(theme.dense(width), self._heading_width(column + " \u25b2"))
+            width = self.natural[column] = max(least, round(width * theme.scale()))
             self.tree.column(column, width=width, stretch=stretchy,
                              minwidth=self._narrowest(column),
                              anchor="e" if column in right_aligned else "w")
@@ -340,9 +338,9 @@ class Table:
     def _narrowest(self, column):
         """How far a shortage may narrow a column. Names give up least, headings stay whole."""
         if self.stretch:
-            return 40
+            return theme.dense(40)
         if column == self.columns[0]:
-            return round(min(self.natural[column] * 0.9, 150 * theme.SIZE / 9))
+            return round(min(self.natural[column] * 0.9, 150 * theme.scale()))
         return max(self._heading_width(column + " \u25b2"), round(self.natural[column] * 0.6))
 
     def share(self, _event=None):
@@ -377,7 +375,7 @@ class Table:
             if not all(cell) or cell[1] == "#0" or self.tree.identify_region(event.x, event.y) != "cell":
                 return
             text = str(self.tree.set(*cell))
-            if int(self.tree.tk.call("font", "measure", theme.font(), text)) + 8 > self.tree.column(cell[1], "width"):
+            if int(self.tree.tk.call("font", "measure", theme.font(), text)) + theme.dense(8) > self.tree.column(cell[1], "width"):
                 tooltip.show(event, [text])
 
         def left(_event):
@@ -508,7 +506,7 @@ class Table:
     def _heading_width(text):
         import tkinter.font as tkfont
         try:
-            return tkfont.Font(font=theme.font(0, True)).measure(text) + 20
+            return tkfont.Font(font=theme.font(0, True)).measure(text) + theme.dense(20)
         except tk.TclError:
             return 0
 
@@ -544,7 +542,7 @@ class Table:
         width = max(minimum, self._heading_width(label))
         for item in self.tree.get_children():
             value = self.tree.set(item, column)
-            width = max(width, int(self.tree.tk.call("font", "measure", theme.font(), value)) + 12)
+            width = max(width, int(self.tree.tk.call("font", "measure", theme.font(), value)) + theme.dense(12))
         return width
 
     def minimums(self, **samples):
@@ -553,7 +551,7 @@ class Table:
         for column, sample in samples.items():
             label = self.heading_labels.get(column, column)
             header = self._heading_width(label + " ▲")
-            value = int(self.tree.tk.call("font", "measure", theme.font(), sample)) + 14
+            value = int(self.tree.tk.call("font", "measure", theme.font(), sample)) + theme.dense(14)
             width = max(header, value)
             self.natural[column] = width
             self.tree.column(column, minwidth=width, width=width)
@@ -583,7 +581,7 @@ class Table:
         isn't clipped."""
         import tkinter.font as tkfont
         try:
-            need = tkfont.Font(font=theme.font(0, True)).measure(text) + 16
+            need = tkfont.Font(font=theme.font(0, True)).measure(text) + theme.dense(16)
             if self.tree.column(column, "width") < need:
                 self.tree.column(column, width=need)
         except tk.TclError:
@@ -824,9 +822,9 @@ class Tooltip:
             tk.Label(panel, text=line, bg=theme.TIP_BG, anchor="w", justify="left",
                      fg=(colour or theme.TEXT) if position == 0 else "#dcdcdc",
                      font=theme.font(1 if position == 0 else -1, position == 0),
-                     wraplength=round(wrap * theme.SIZE / 9)
+                     wraplength=round(wrap * theme.scale())
                      ).pack(fill="x", padx=9, pady=(6 if position == 0 else 1, 0))
-        tk.Frame(panel, bg=theme.TIP_BG, height=7).pack()
+        tk.Frame(panel, bg=theme.TIP_BG, height=theme.dense(7)).pack()
         # Keep it on screen: flip to the left or above near the edges.
         window.update_idletasks()
         w, h = window.winfo_reqwidth(), window.winfo_reqheight()

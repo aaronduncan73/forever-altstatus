@@ -107,6 +107,7 @@ What every tab uses.
 | `window/tabfills.py` | When each tab is drawn again: the one in view at once, the others one by one or as they are opened. |
 | `window/refreshview.py` | Tells the player what couldn't be read: one of the game's files, or Questie's quests. |
 | `window/theme.py` | Colours, fonts, styles, the icon and the version number. |
+| `window/density.py` | Screens that show everything larger, such as Windows at 150%: text stays sharp, and every gap grows with it. |
 | `window/widgets.py` | The sortable table, tooltip, menus, map button and other pieces every tab uses. |
 | `window/findbox.py` | The box to type in above a list, with how much is left and a cross to clear it. |
 | `window/listkeys.py` | The keyboard in a list: a ring and a row to start from when Tab comes to it, Enter, and the menu key. |
@@ -345,6 +346,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `spread.py` | The slots one place for an item would free. |
 | `locks.py` | How much Lockpicking a box takes, and who could open it. |
 | `savings.py` | What characters save up for, and how long the rest should take. |
+| `screen.py` | How much larger this screen shows everything. Every distance in a window or a map picture goes through its `dense()`. |
 | `purses.py` | Whose gold pays for training and savings, with each coin counted once. |
 | `stocks.py` | Reagents, tools and ammunition: who uses them up, and when they are low. |
 | `equipment/held.py` | Gear the characters already hold: who can get each piece, and who gains most. |

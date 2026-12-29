@@ -50,6 +50,7 @@ CI fails when the tests reach less than the share of the code named in the workf
 | `test_architecture.py` | A layer imports what it may not, files import each other in a loop, or a name that moved is still used. |
 | `test_app_services.py` | A screen puts something on `App` that isn't declared, or uses something that isn't there. |
 | `test_button_tips.py`, `test_whats_this.py`, `test_help.py` | A control or page has no help, or help points at something gone. |
+| `test_density.py` | A control stays small on a screen that shows everything larger, or a gap grows twice. |
 | `test_docs.py` | A link in a page is broken, a page can't be reached, or a module is missing from [Every file](files.md). |
 | `test_maintainability.py` | The checker itself is wrong. |
 

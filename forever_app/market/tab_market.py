@@ -274,7 +274,7 @@ class MarketTab(MarketChart):
                                style="Small.TLabel", justify="left")
         self.chart_note.pack(side="top", fill="x")
         self.chart_note.bind("<Configure>", lambda e: self.chart_note.configure(
-            wraplength=max(200, e.width - 12)))
+            wraplength=max(200, e.width - theme.dense(12))))
         self.chart = tk.Canvas(chart_box, background=theme.PANEL, highlightthickness=0,
                           height=self.app.layout.px(170))
         self.chart.pack(side="top", fill="both", expand=True, padx=4, pady=(0, 4))

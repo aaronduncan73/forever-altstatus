@@ -9,6 +9,7 @@ from forever_app.quests import chainlines
 from forever_app.quests.killwords import fights, worth
 from forever_app.quests.referencedata import NO_QUESTS
 from forever_app.saved import whereabouts
+from forever_app.window.theme import dense
 
 
 def title(h):
@@ -250,7 +251,7 @@ def role_picker(app, text, selected, changed):
     picker.pack(side="left")
     picker.bind("<<ComboboxSelected>>", lambda _: changed(("", "damage", "tank")[picker.current()]))
     text.configure(state="normal")
-    text.window_create("2.0", window=box, pady=4)
+    text.window_create("2.0", window=box, pady=dense(4))
     text.configure(state="disabled")
     app.panel.keep_widget(box)
 

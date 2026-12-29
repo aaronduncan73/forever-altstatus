@@ -10,7 +10,6 @@ from forever_ui.hazard_edit import HazardEdit, HazardLayer
 from forever_ui.journey_share import TICK, table
 from forever_ui.visits import Visits
 
-SIZE = 560, 360
 WALKED, SUGGESTED, FRESH = "#39e6ff", "#ffd100", "#ff7a3d"
 WAIT = 250          # ms after the last change before the walk is looked at again
 
@@ -35,17 +34,17 @@ def context(walk):
     return ", ".join(filter(None, bits))
 
 
-def closer(image, bounds, points):
-    """(picture, its bounds) of the part of a map around a walk, as large as the window has room for."""
+def closer(image, bounds, points, size):
+    """(picture of `size`, its bounds) of the part of a map around a walk."""
     continent, south, east, north, west = bounds
     across, down = image.width/(west-east), image.height/(north-south)
     xs, ys = [(west-p[1])*across for p in points], [(north-p[0])*down for p in points]
-    wide = max(SIZE[0]/2, 1.3*(max(xs)-min(xs)), 1.3*(max(ys)-min(ys))*SIZE[0]/SIZE[1])
-    wide = min(wide, image.width, image.height*SIZE[0]/SIZE[1])
-    high = wide*SIZE[1]/SIZE[0]
+    wide = max(size[0]/2, 1.3*(max(xs)-min(xs)), 1.3*(max(ys)-min(ys))*size[0]/size[1])
+    wide = min(wide, image.width, image.height*size[0]/size[1])
+    high = wide*size[1]/size[0]
     left = min(max(0, (min(xs)+max(xs)-wide)/2), image.width-wide)
     top = min(max(0, (min(ys)+max(ys)-high)/2), image.height-high)
-    picture = image.resize(SIZE, box=(left, top, left+wide, top+high))
+    picture = image.resize(size, box=(left, top, left+wide, top+high))
     return picture, (continent, north-(top+high)/down, west-(left+wide)/across, north-top/down, west-left/across)
 
 
@@ -77,9 +76,10 @@ class RecordedWalks:
     def build(self, box):
         self.list = table(box, (("#0", "Walk", 300), ("far", "Walked", 80), ("time", "Moving", 70), ("why", "", 200)), 5)
         self.list.bind("<<TreeviewSelect>>", lambda _: self.choose())
-        self.canvas = tk.Canvas(box, width=SIZE[0], height=SIZE[1], bg=theme.PANEL, highlightthickness=0)
+        self.size = theme.dense(560), theme.dense(360)
+        self.canvas = tk.Canvas(box, width=self.size[0], height=self.size[1], bg=theme.PANEL, highlightthickness=0)
         self.canvas.pack(pady=(6, 0))
-        self.note = ttk.Label(box, foreground=theme.DIM, justify="left", wraplength=640)
+        self.note = ttk.Label(box, foreground=theme.DIM, justify="left", wraplength=theme.dense(640))
         self.note.pack(anchor="w", pady=(6, 0))
         self.trimming(box)
         self.fresh = ttk.Treeview(box, show="tree", height=3, selectmode="browse")
@@ -95,7 +95,7 @@ class RecordedWalks:
         for text, action in (("Save journey", self.save), ("Add paths only", self.add_paths)):
             self.buttons[text] = ttk.Button(form, text=text, width=0, command=action)
             self.buttons[text].pack(side="left", padx=(0, 6))
-        self.status = ttk.Label(box, justify="left", wraplength=640)
+        self.status = ttk.Label(box, justify="left", wraplength=theme.dense(640))
         self.status.pack(anchor="w", pady=(6, 0))
 
     def trimming(self, box):
@@ -104,7 +104,7 @@ class RecordedWalks:
         self.begin, self.end = tk.DoubleVar(self.window, 0), tk.DoubleVar(self.window, 1)
         for text, variable in (("Cut from the start", self.begin), ("Cut from the end", self.end)):
             ttk.Label(bar, text=text).pack(side="left", padx=(0, 4))
-            ttk.Scale(bar, variable=variable, from_=0, to=1, length=130,
+            ttk.Scale(bar, variable=variable, from_=0, to=1, length=theme.dense(130),
                       command=lambda _: self.later()).pack(side="left", padx=(0, 10))
         self.loops = tk.BooleanVar(self.window, True)
         self.loop_box = ttk.Checkbutton(bar, text="Leave out loops", variable=self.loops, command=self.later)
@@ -223,8 +223,8 @@ class RecordedWalks:
         if image is None:
             return
         from PIL import ImageTk
-        picture, bounds = closer(image, bounds, self.stretch.points)
-        left, top = (SIZE[0]-picture.width)//2, (SIZE[1]-picture.height)//2
+        picture, bounds = closer(image, bounds, self.stretch.points, self.size)
+        left, top = (self.size[0]-picture.width)//2, (self.size[1]-picture.height)//2
         self.photo = ImageTk.PhotoImage(picture, master=self.canvas)
         self.place = HazardLayer(self.canvas, HazardEdit(bounds[0], (), None, None, None), bounds,
                                  lambda: (left, top, picture.width, picture.height)).place
@@ -240,11 +240,11 @@ class RecordedWalks:
         if not self.place or not self.trimmed:
             return
         if self.found and self.found.suggested:
-            self.line(self.found.suggested[1], SUGGESTED, width=2, dash=(6, 4))
-        self.line(self.trimmed, "black", width=5)
-        self.line(self.trimmed, WALKED, width=3, arrow="last")
+            self.line(self.found.suggested[1], SUGGESTED, width=theme.dense(2), dash=(6, 4))
+        self.line(self.trimmed, "black", width=theme.dense(5))
+        self.line(self.trimmed, WALKED, width=theme.dense(3), arrow="last")
         for n, path in enumerate(self.found.fresh if self.found else ()):
-            self.line(path, FRESH if n in self.picked else theme.DIM, width=4)
+            self.line(path, FRESH if n in self.picked else theme.DIM, width=theme.dense(4))
 
     # ---- keeping it
 
@@ -290,7 +290,7 @@ class PathsInUse:
 
     def __init__(self, box, owner):
         self.owner = owner
-        ttk.Label(box, justify="left", wraplength=640,
+        ttk.Label(box, justify="left", wraplength=theme.dense(640),
                   text="Directions use these paths as well as the ones the program knows.").pack(anchor="w", pady=(0, 6))
         self.list = table(box, (("#0", "Path", 260), ("where", "Starts at", 180), ("far", "Length", 70), ("state", "", 200)), 14)
         self.list.bind("<<TreeviewSelect>>", lambda _: self.sync())

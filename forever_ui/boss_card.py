@@ -122,7 +122,7 @@ class BossCard(ttk.Frame):
         if not any(tags or url for _, tags, url in chunks):
             label = tk.Label(form, text=value, bg=theme.PANEL, fg=theme.TEXT, anchor="nw",
                              justify="left", padx=6, pady=5, width=1, font=theme.font(0))
-            label.bind("<Configure>", lambda e: label.configure(wraplength=max(64, e.width - 14)))
+            label.bind("<Configure>", lambda e: label.configure(wraplength=max(64, e.width - theme.dense(14))))
             return label
         text = tk.Text(form, width=1, height=1, wrap="word", relief="flat", padx=6,
                        pady=5, bg=theme.PANEL, fg=theme.TEXT, font=theme.font(),
@@ -164,10 +164,10 @@ class BossCard(ttk.Frame):
             ttk.Label(table, text=heading, foreground=theme.GOLD).grid(
                 row=0, column=i, sticky="w", padx=5)
         for row, (slot, task) in enumerate(slots.items(), 1):
-            ttk.Label(table, text=slot, wraplength=135).grid(row=row, column=0, sticky="w", padx=5)
+            ttk.Label(table, text=slot, wraplength=theme.dense(135)).grid(row=row, column=0, sticky="w", padx=5)
             label = ttk.Label(table, text=notemarkup.strip(task), width=1)
             label.grid(row=row, column=1, sticky="ew", padx=5)
-            label.bind("<Configure>", lambda e: e.widget.configure(wraplength=max(60, e.width-4)))
+            label.bind("<Configure>", lambda e: e.widget.configure(wraplength=max(60, e.width - theme.dense(4))))
             var = tk.StringVar(value=names.get(slot, ""))
             combo = ttk.Combobox(table, textvariable=var, values=self.people(), width=16)
             combo.name_var = var
@@ -265,7 +265,7 @@ class BossCard(ttk.Frame):
         return text
 
     def form(self):
-        canvas = tk.Canvas(self.body, bg=theme.BG, highlightthickness=0, height=100)
+        canvas = tk.Canvas(self.body, bg=theme.BG, highlightthickness=0, height=theme.dense(100))
         bar = ttk.Scrollbar(self.body, command=canvas.yview)
         bar.pack(side="right", fill="y")
         canvas.configure(yscrollcommand=bar.set, yscrollincrement=16)

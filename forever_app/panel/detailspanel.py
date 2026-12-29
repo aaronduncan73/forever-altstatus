@@ -63,7 +63,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         # window, with Back to retrace the links followed and x (or Escape) to
         # close it again.
         saved = (self.app.settings.get("window") or {}).get("panel_width")
-        self.width = saved if type(saved) is int and self.NARROWEST <= saved <= 1600 else 440
+        self.width = theme.dense(saved if type(saved) is int and self.NARROWEST <= saved <= 1600 else 440)
         self.app.layout.main_split.bind("<ButtonRelease-1>", self.dragged, add="+")
         self.drawer = tk.Frame(self.app.layout.main_split, bg=theme.PANEL, highlightthickness=1,
                           highlightbackground=theme.BORDER)
@@ -269,7 +269,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         """Open as wide next time as the divider was left. A map enlarged for a moment doesn't count."""
         split = self.app.layout.main_split
         if self.nav["open"] and not any(getattr(w, "old_width", None) for w in self.atlas_widgets):
-            self.width = max(self.NARROWEST, split.winfo_width() - split.sashpos(0))
+            self.width = max(theme.dense(self.NARROWEST), split.winfo_width() - split.sashpos(0))
 
     def head_button(self, text, command):
         label = tk.Label(self.drawer_head, text=text, bg=theme.BUTTON[0], fg=theme.BUTTON[2],
@@ -319,7 +319,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                 self.app.root.geometry("%dx%d+%d+%d" % (width + grow, height, x, y))
         self.app.layout.main_split.add(self.drawer, weight=0)
         self.app.root.update_idletasks()
-        self.app.layout.main_split.sashpos(0, max(420, self.app.layout.main_split.winfo_width() - self.width))
+        self.app.layout.main_split.sashpos(0, max(theme.dense(420), self.app.layout.main_split.winfo_width() - self.width))
 
     def editing_form(self):
         return any(getattr(w, "form", None) is not None for w in self.atlas_widgets)
@@ -501,7 +501,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
     def big_icon(self, item_id):
         """The item's icon at full size (56px) for the details panel."""
         if self.big_photos.get(item_id) is None:
-            self.big_photos[item_id] = item_icon(item_id, self.app.gear_tab.art["cache"], 56)
+            self.big_photos[item_id] = item_icon(item_id, self.app.gear_tab.art["cache"], theme.dense(56))
         return self.big_photos[item_id]
 
     def add_item_picture(self, text, item_id, key):
@@ -526,11 +526,11 @@ class DetailsPanel(QuestDetails, TrainerDetails):
                 self.app.callbacks.after(500, check)
             return
         frame = tk.Label(text, image=photo, bd=0, bg=theme.ICON_BG,
-                         highlightthickness=2,
+                         highlightthickness=theme.dense(2),
                          highlightbackground=self.item_colour(item_id))
         frame.image = photo
         text.configure(state="normal")
-        text.window_create("1.0", window=frame, align="center", padx=0, pady=2)
+        text.window_create("1.0", window=frame, align="center", padx=0, pady=theme.dense(2))
         text.insert("1.0 + 1 chars", "  ")
         text.configure(state="disabled")
 

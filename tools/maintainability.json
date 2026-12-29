@@ -34,7 +34,7 @@
   "forever_app/help/helpui.py::HelpMenu.install_update.run": {"BLE001": 1},
   "forever_app/items/tab_bags.py::BagsTab.bag_panel": {"PLR0913": 8, "parameters": 8},
   "forever_app/items/tab_bags.py::BagsTab.draw_cell": {"PLR0912": 14},
-  "forever_app/items/tab_bags.py::BagsTab.fill_bags": {"PLR0915": 66},
+  "forever_app/items/tab_bags.py::BagsTab.fill_bags": {"PLR0915": 64},
   "forever_app/items/tab_bags.py::BagsTab.hit_box": {"PLR0913": 8, "parameters": 8},
   "forever_app/legacy/legacy.py::attribution": {"depth": 5},
   "forever_app/legacy/legacy.py::challenges": {"PLR0912": 16},

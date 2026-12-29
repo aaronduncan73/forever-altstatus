@@ -10,10 +10,10 @@ from forever_app.window import theme
 
 
 def line(parent, text="", colour=None):
-    label = ttk.Label(parent, text=text, wraplength=300, justify="left",
+    label = ttk.Label(parent, text=text, wraplength=theme.dense(300), justify="left",
                       foreground=colour or theme.TEXT)
     label.pack(anchor="w", fill="x", pady=2)
-    label.bind("<Configure>", lambda e: label.configure(wraplength=max(e.width - 6, 120)))
+    label.bind("<Configure>", lambda e: label.configure(wraplength=max(e.width - theme.dense(6), 120)))
     return label
 
 
@@ -53,7 +53,7 @@ def box(parent, height=3):
 
 def embed(text, widget, index="end"):
     text.configure(state="normal")
-    text.window_create(index, window=widget, pady=3)
+    text.window_create(index, window=widget, pady=theme.dense(3))
     text.tag_remove("hang", index + " linestart", index + " lineend")
     text.configure(state="disabled")
 
@@ -82,8 +82,8 @@ def fit(frame):
     def resize(event=None):
         if not frame.winfo_exists():
             return
-        width = max(200, text.winfo_width() - 38)
-        height = max(120, text.winfo_height() - 56)
+        width = max(200, text.winfo_width() - theme.dense(38))
+        height = max(120, text.winfo_height() - theme.dense(56))
         content = body.winfo_reqheight()
         if content > height:
             scroll.grid(row=0, column=1, sticky="ns")

@@ -79,8 +79,9 @@ class CanvasKeys:
         if now is None:
             return
         what, (left, top, right, bottom), _ = now
-        self.canvas.create_rectangle(left - 3, top - 3, right + 3, bottom + 3, outline=theme.LINK, width=2, tags=RING)
-        self.bring_into_view(top - 12, bottom + 12)
+        out, room = theme.dense(3), theme.dense(12)
+        self.canvas.create_rectangle(left - out, top - out, right + out, bottom + out, outline=theme.LINK, width=theme.dense(2), tags=RING)
+        self.bring_into_view(top - room, bottom + room)
         if tell and self.hover:
             self.hover(self.place(right, bottom), what)
 

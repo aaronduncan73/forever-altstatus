@@ -10,7 +10,7 @@ from forever_altstatus.saved import endings
 import tkinter as tk
 from collections import defaultdict
 from forever_app.saved.altdata import money
-from forever_app.window.theme import DOLL_BG, QUALITY
+from forever_app.window.theme import DOLL_BG, QUALITY, dense
 from forever_altstatus.saved.mail import MAIL_WARN_DAYS, inventory_worth, mail_time, ran_out, slots_worth, soon
 from forever_altstatus.wording import plural
 from tkinter import ttk
@@ -79,7 +79,7 @@ class BagsTab:
         self.bag_split.pack(side="top", fill="both", expand=True)
         over_box = ttk.Frame(self.bag_split)
         self.bag_split.add(over_box, weight=0)
-        self.bag_canvas = tk.Canvas(over_box, bg=DOLL_BG, highlightthickness=0, width=470)
+        self.bag_canvas = tk.Canvas(over_box, bg=DOLL_BG, highlightthickness=0, width=dense(470))
         self.bag_ybar = ttk.Scrollbar(over_box, orient="vertical", command=self.bag_canvas.yview)
         self.bag_canvas.configure(yscrollcommand=self.bag_ybar.set)
         self.bag_ybar.pack(side="right", fill="y")
@@ -156,7 +156,7 @@ class BagsTab:
         self.bag_photos = {}
 
     def _build_events(self):
-        self.SLOT_PX, self.GAP = 41, 3
+        self.SLOT_PX, self.GAP = dense(41), dense(3)
 
         # Bind once for the whole grid. Resizing and typing in Search can
         # rebuild hundreds of cells without registering new Tcl callbacks.
@@ -243,9 +243,14 @@ class BagsTab:
                 lines.append("Soulbound" if b["bound"] else "Not bound - can be traded")
         return lines
 
-    def draw_bag(self, c, x, y, b, w=44, h=30):
+    @staticmethod
+    def draw_corner(c, right, top, side, tags=()):
+        """The gold corner of what is soulbound."""
+        c.create_polygon(right - side, top, right, top, right, top + side, fill=theme.GOLD, outline="", tags=tags)
+
+    def draw_bag(self, c, x, y, b, w):
         """One bag box; returns its canvas tag for hover binding."""
-        tag = "bag%d_%d" % (x, y)
+        tag, h = "bag%d_%d" % (x, y), dense(30)
         if b["kind"] == "empty":
             c.create_rectangle(x, y, x + w, y + h, outline=theme.EMPTY_TEXT, dash=(3, 3),
                                fill="", tags=tag)
@@ -258,8 +263,7 @@ class BagsTab:
             c.create_text(x + w / 2, y + h / 2, text=str(b["slots"]), fill=theme.WHITE,
                           font=theme.font(2, True), tags=tag)
             if b["bound"]:
-                c.create_polygon(x + w - 12, y + 1, x + w - 1, y + 1, x + w - 1, y + 12,
-                                 fill=theme.GOLD, outline="", tags=tag)
+                self.draw_corner(c, x + w - 1, y + 1, dense(11), tag)
         c.addtag_withtag("bag", tag)
         self.boxes[tag] = b
         return tag
@@ -297,73 +301,68 @@ class BagsTab:
         elif self.bag_state["who"] not in names:
             self.bag_state["who"] = names[0] if names else None
         fg, dim, bold = theme.TEXT, theme.DIM, theme.font(-1, True)
-        row_h = max(40, self.app.layout.px(30) + 10)
-        box_w = max(28, self.app.layout.measure("20", 2, True) + 6)
-        x_lvl = 20 + max(self.app.layout.measure("Character", -1, True),
+        row_h = max(dense(40), self.app.layout.px(30) + dense(10))
+        box_w = max(dense(28), self.app.layout.measure("20", 2, True) + dense(6))
+        x_lvl = dense(20) + max(self.app.layout.measure("Character", -1, True),
                          max((self.app.layout.measure(n, 1, True) for n in names), default=0))
-        x_bags = x_lvl + max(self.app.layout.measure("Lvl", -1, True), self.app.layout.measure("60")) + 12
-        x_free = x_bags + 5 * (box_w + 3) + self.app.layout.measure("Free", -1, True) + 5
-        x_bank = x_free + 12
-        x_mail = x_bank + max(self.app.layout.measure("Bank free", -1, True), self.app.layout.measure("120 of 120")) + 12
+        x_bags = x_lvl + max(self.app.layout.measure("Lvl", -1, True), self.app.layout.measure("60")) + dense(12)
+        x_free = x_bags + 5 * (box_w + dense(3)) + self.app.layout.measure("Free", -1, True) + dense(5)
+        x_bank = x_free + dense(12)
+        x_mail = x_bank + max(self.app.layout.measure("Bank free", -1, True), self.app.layout.measure("120 of 120")) + dense(12)
         x_mail += max(self.app.layout.measure("Mail", -1, True), self.app.layout.measure("100", 1, True))
-        x_worth = x_mail + self.app.layout.measure("9999g 99s") + 14
-        for x, text, anchor in ((10, "Character", "w"), (x_lvl, "Lvl", "w"),
-                                (x_bags, "Bags", "w"), (x_free, "Free", "e"),
-                                (x_bank, "Bank free", "w"), (x_mail, "Mail", "e"),
-                                (x_worth, "Worth", "e")):
-            c.create_text(x, 14, text=text, anchor=anchor, fill=theme.GOLD, font=bold)
+        x_worth = x_mail + self.app.layout.measure("9999g 99s") + dense(14)
+        for x, text in (dense(10), "Character"), (x_lvl, "Lvl"), (x_bags, "Bags"), (x_bank, "Bank free"):
+            c.create_text(x, dense(14), text=text, anchor="w", fill=theme.GOLD, font=bold)
+        for x, text in (x_free, "Free"), (x_mail, "Mail"), (x_worth, "Worth"):
+            c.create_text(x, dense(14), text=text, anchor="e", fill=theme.GOLD, font=bold)
         for r, w in enumerate(names):
-            y = 30 + r * row_h
+            y = dense(30) + r * row_h
+            middle = y + dense(15)
             row, b = self.app.by_name[w], self.app.bags.get(w)
             band = "row_%d" % r, "row"
             picked = w == self.bag_state["who"]
-            c.create_rectangle(0, y - 4, 2000, y + row_h - 6, width=0, tags=band,
+            c.create_rectangle(0, y - dense(4), dense(2000), y + row_h - dense(6), width=0, tags=band,
                                fill=theme.SELECT if picked else
                                theme.STRIPE if r % 2 == 0 else DOLL_BG)
-            c.create_text(10, y + 15, text=w, anchor="w",
+            c.create_text(dense(10), middle, text=w, anchor="w",
                           fill=theme.class_colour(row.get("class")),
                           font=theme.font(1, True), tags=band)
-            c.create_text(x_lvl, y + 15, text=str(row["level"]), anchor="w", fill=dim,
+            c.create_text(x_lvl, middle, text=str(row["level"]), anchor="w", fill=dim,
                           tags=band)
             cells = self.app.mail.get(w)
             urgent = soon(cells)
             mail_tag = "inbox_" + w
-            c.create_text(x_mail, y + 15, text="–" if cells is None else str(len(cells)),
+            c.create_text(x_mail, middle, text="–" if cells is None else str(len(cells)),
                           anchor="e", fill=theme.BAD if urgent else theme.LINK,
                           font=theme.font(1, True), tags=(mail_tag, "mail_count"))
             worth = inventory_worth(b, cells, self.bag_prices(w))
             if worth:
-                c.create_text(x_worth, y + 15, anchor="e", fill=theme.GOLD, tags=band,
+                c.create_text(x_worth, middle, anchor="e", fill=theme.GOLD, tags=band,
                               text=theme.money(worth) if worth < 10000 else
                               "%dg %02ds" % (worth // 10000, worth // 100 % 100))
             if not b:
-                c.create_text(x_bags, y + 15, anchor="w", fill=dim, tags=band,
+                c.create_text(x_bags, middle, anchor="w", fill=dim, tags=band,
                               text="No bags recorded")
                 continue
             for i, bag in enumerate(b["bags"]):
-                tag = self.draw_bag(c, x_bags + i * (box_w + 3), y, bag, box_w)
+                tag = self.draw_bag(c, x_bags + i * (box_w + dense(3)), y, bag, box_w)
                 for part in band:
                     c.addtag_withtag(part, tag)
             free = sum(g["free"] for g in bagsize.ordinary(b["bags"]))
-            c.create_text(x_free, y + 15, text=str(free), anchor="e", tags=band,
+            c.create_text(x_free, middle, text=str(free), anchor="e", tags=band,
                           fill=theme.BAD if free <= 3 else fg, font=theme.font(1, True))
-            if b["bank"] is None:
-                text, colour = "not opened", dim
-            else:
-                bank_free, total = (sum(g[k] for g in bagsize.ordinary(b["bank"])) for k in ("free", "slots"))
-                text = "%d of %d" % (bank_free, total)
-                colour = theme.BAD if bank_free <= 3 else fg
-            c.create_text(x_bank, y + 15, anchor="w", fill=colour, text=text, tags=band)
-        c.configure(scrollregion=(0, 0, x_worth + 10, 40 + len(names) * row_h),
-                    width=x_worth + 10)
+            text, colour = self.bank_room(b["bank"])
+            c.create_text(x_bank, middle, anchor="w", fill=colour, text=text, tags=band)
+        wide = x_worth + dense(10)
+        c.configure(scrollregion=(0, 0, wide, dense(40) + len(names) * row_h), width=wide)
 
         def widen():
             if not self.bag_split.winfo_ismapped():
                 return
             # Leave a usable item grid when a larger font or the drawer
             # constrains the overview. All columns remain reachable.
-            room = max(120, self.bag_split.winfo_width() - max(320, self.app.layout.px(214)))
-            need = x_worth + 10 + self.bag_ybar.winfo_reqwidth()
+            room = max(dense(120), self.bag_split.winfo_width() - max(dense(320), self.app.layout.px(214)))
+            need = wide + self.bag_ybar.winfo_reqwidth()
             at = self.bag_split.sashpos(0)
             target = min(room, need if at == self.bag_state.get("auto_width") else max(at, need))
             self.bag_state["auto_width"] = min(room, need)
@@ -372,6 +371,14 @@ class BagsTab:
         self.widen_soon(widen)
         self.draw_inventory()
         self.row_keys.redrawn()
+
+    @staticmethod
+    def bank_room(bank):
+        """-> (words, colour)"""
+        if bank is None:
+            return "not opened", theme.DIM
+        free, total = (sum(g[k] for g in bagsize.ordinary(bank)) for k in ("free", "slots"))
+        return "%d of %d" % (free, total), theme.BAD if free <= 3 else theme.TEXT
 
     def widen_soon(self, widen):
         self.bag_state["widen"] = widen
@@ -382,7 +389,7 @@ class BagsTab:
         for r, who in enumerate(self.app.who.visible()):
             box = c.coords("row_%d" % r)
             if box:
-                rows.append((who, (4, box[1] + 3, c.winfo_width() - 6, box[3] - 3)))
+                rows.append((who, (dense(4), box[1] + dense(3), c.winfo_width() - dense(6), box[3] - dense(3))))
         return rows
 
     def overview_resized(self, event):
@@ -431,7 +438,7 @@ class BagsTab:
 
     def bag_icon(self, item_id):
         if item_id not in self.bag_photos:
-            self.bag_photos[item_id] = item_icon(item_id, self.app.gear_tab.art["cache"], self.SLOT_PX - 4)
+            self.bag_photos[item_id] = item_icon(item_id, self.app.gear_tab.art["cache"], self.SLOT_PX - dense(4))
         return self.bag_photos[item_id]
 
     def item_menu(self, event, kind):
@@ -467,12 +474,13 @@ class BagsTab:
 
     def draw_coins(self, c, x, y, cash):
         mid = x + self.SLOT_PX / 2
-        c.create_oval(x + 14, y + 3, x + 27, y + 16, fill=theme.QUEST_MARK, outline=theme.GOLD, width=2)
-        c.create_oval(x + 17, y + 6, x + 24, y + 13, outline=theme.QUEST_RING)
+        c.create_oval(x + dense(14), y + dense(3), x + dense(27), y + dense(16),
+                      fill=theme.QUEST_MARK, outline=theme.GOLD, width=dense(2))
+        c.create_oval(x + dense(17), y + dense(6), x + dense(24), y + dense(13), outline=theme.QUEST_RING)
         amount = theme.money(cash)
         if cash >= 10000:
             amount = amount.replace(" ", "\n", 1)
-        c.create_text(mid, y + 29, text=amount, fill=theme.GOLD,
+        c.create_text(mid, y + dense(29), text=amount, fill=theme.GOLD,
                       font=(theme.FAMILY, macos.points(7), "bold"), justify="center")
 
     def lights_up(self, s, needle):
@@ -493,46 +501,46 @@ class BagsTab:
         match = self.lights_up(s, needle)
         border = QUALITY.get(s["quality"], theme.WHITE) if (s["quality"] or 0) >= 2 else theme.BORDER
         c.create_rectangle(x, y, x + self.SLOT_PX, y + self.SLOT_PX, fill=theme.SLOT_BG,
-                           outline=border, width=2 if border != theme.BORDER else 1)
+                           outline=border, width=dense(2) if border != theme.BORDER else 1)
         photo = self.bag_icon(item) if item else None
         mid = x + self.SLOT_PX / 2
         if not item and cash:
             self.draw_coins(c, x, y, cash)
         elif not item:
-            c.create_rectangle(x + 6, y + 11, x + 35, y + 30, outline=theme.TEXT)
-            c.create_line(x + 6, y + 11, mid, y + 23, x + 35, y + 11, fill=theme.TEXT)
+            left, right, top = x + dense(6), x + dense(35), y + dense(11)
+            c.create_rectangle(left, top, right, y + dense(30), outline=theme.TEXT)
+            c.create_line(left, top, mid, y + dense(23), right, top, fill=theme.TEXT)
         elif photo is not None:
             c.create_image(mid, y + self.SLOT_PX / 2, image=photo)
         else:
-            c.create_text(mid, y + self.SLOT_PX / 2 - 2,
+            c.create_text(mid, y + self.SLOT_PX / 2 - dense(2),
                           text="".join(p[0] for p in name.split()[:2]),
                           fill=QUALITY.get(s["quality"], theme.WHITE),
                           font=(theme.FAMILY, macos.points(10), "bold"))
         if s["bound"]:
-            c.create_polygon(x + self.SLOT_PX - 12, y + 1, x + self.SLOT_PX - 1, y + 1,
-                             x + self.SLOT_PX - 1, y + 12, fill=theme.GOLD, outline="")
+            self.draw_corner(c, x + self.SLOT_PX - 1, y + 1, dense(11))
         if item and s["count"] > 1:
             for offset, colour in ((0, theme.BLACK), (1, theme.WHITE)):
-                c.create_text(x + self.SLOT_PX - 2 - offset, y + self.SLOT_PX - 1 - offset, anchor="se",
+                c.create_text(x + self.SLOT_PX - dense(2) - offset, y + self.SLOT_PX - dense(1) - offset, anchor="se",
                               text=str(s["count"]), fill=colour, font=(theme.FAMILY, 8, "bold"))
         lines = [name]
         if why:
-            c.create_rectangle(x + 2, y + 2, x + 30, y + 15, fill=theme.SAFE_BG, outline="")
-            c.create_text(x + 16, y + 8, text="Safe", fill=theme.SAFE_TEXT, font=(theme.FAMILY, 8, "bold"))
+            c.create_rectangle(x + dense(2), y + dense(2), x + dense(30), y + dense(15), fill=theme.SAFE_BG, outline="")
+            c.create_text(x + dense(16), y + dense(8), text="Safe", fill=theme.SAFE_TEXT, font=(theme.FAMILY, 8, "bold"))
             lines.extend(["Safe to destroy", *why, "Based on saved quests · VoidQuest"])
         if in_mail:
             days = s["left"]
             colour = (theme.DIM if days is None else theme.BAD if days < MAIL_WARN_DAYS
                       else theme.WARN if days < 7 else theme.TEXT)
             if s["returned"]:
-                c.create_text(x + 2, y, text="R", fill=theme.BAD, anchor="nw",
+                c.create_text(x + dense(2), y, text="R", fill=theme.BAD, anchor="nw",
                               font=(theme.FAMILY, 9, "bold"))
                 lines.append("Returned · deleted at expiry")
             if cash:
                 lines.append(theme.money(cash))
             lines.append("From " + (s["sender"] or "unknown sender"))
             lines.append("Expiry unknown" if days is None else mail_time(days) + " left")
-            c.create_text(mid, y + self.SLOT_PX + 3, text=mail_time(days), anchor="n",
+            c.create_text(mid, y + self.SLOT_PX + dense(3), text=mail_time(days), anchor="n",
                           fill=colour if match else theme.FAINT, font=theme.font(-1, True))
         if item:
             self._item_lines(lines, s)
@@ -546,7 +554,7 @@ class BagsTab:
         """Frame the item a link asked for, and note where its first stack in that place is."""
         if not item or item != self.bag_state.get("found"):
             return
-        c.create_rectangle(x - 1, y - 1, x + self.SLOT_PX + 1, y + self.SLOT_PX + 1, outline=theme.GOLD, width=3)
+        c.create_rectangle(x - 1, y - 1, x + self.SLOT_PX + 1, y + self.SLOT_PX + 1, outline=theme.GOLD, width=dense(3))
         if self.bag_state["place"] == self.drawing and self.bag_state["found_y"] is None:
             self.bag_state["found_y"] = max(0, y - self.SLOT_PX)
 
@@ -572,13 +580,14 @@ class BagsTab:
         self.drawing = "mail"
         cash = sum(s["money"] for s in cells or ())
         title = "Mail" if cells is None else "Mail · %s" % plural(len(cells), "letter")
-        c.create_text(x + 10, y + 14, text=title, anchor="w", fill=theme.WHITE, font=theme.font(1, True))
-        top = y + 34
+        edge = dense(10)
+        c.create_text(x + edge, y + dense(14), text=title, anchor="w", fill=theme.WHITE, font=theme.font(1, True))
+        top = y + dense(34)
         if cells is not None:
             amount = theme.money(cash)
-            if self.app.layout.measure(title, 1, True) + self.app.layout.measure(amount) + 36 > width:
+            if self.app.layout.measure(title, 1, True) + self.app.layout.measure(amount) + dense(36) > width:
                 top += self.app.layout.px(20)
-            c.create_text(x + width - 10, top - 20, text=amount, anchor="e", fill=theme.GOLD)
+            c.create_text(x + width - edge, top - dense(20), text=amount, anchor="e", fill=theme.GOLD)
         note = ""
         if cells is None:
             note = "No mail seen yet. Open the mailbox once, and log out."
@@ -590,22 +599,25 @@ class BagsTab:
             note += "%sSince it was last opened: %s%s." % (" " if note else "", ", ".join(lost),
                                                           " and %d more ran out" % (len(gone) - 4) if gone[4:] else "")
         if note:
-            msg = c.create_text(x + 10, top, text=note, anchor="nw", fill=theme.DIM,
-                                width=width - 20, font=theme.font(-1))
-            top = c.bbox(msg)[3] + 8
+            msg = c.create_text(x + edge, top, text=note, anchor="nw", fill=theme.DIM,
+                                width=width - 2 * edge, font=theme.font(-1))
+            top = c.bbox(msg)[3] + dense(8)
         if cells:
-            step = max(62, self.app.layout.measure("Unknown", -1, True) + 10)
-            cols = max(1, (width - 12) // step)
-            row_h = self.SLOT_PX + int(self.app.root.tk.call("font", "metrics", theme.font(-1, True), "-linespace")) + 12
+            step = max(dense(62), self.app.layout.measure("Unknown", -1, True) + dense(10))
+            cols = max(1, (width - dense(12)) // step)
+            row_h = self.SLOT_PX + int(self.app.root.tk.call("font", "metrics", theme.font(-1, True), "-linespace")) + dense(12)
             needle = self.bag_query.get().strip().lower()
             if self.bag_sorted.get():
                 cells = sorted(cells, key=self.quality_order)
             for i, cell in enumerate(cells):
-                left = x + 6 + (i % cols) * step + (step - self.SLOT_PX) // 2
+                left = x + dense(6) + (i % cols) * step + (step - self.SLOT_PX) // 2
                 self.draw_cell(c, left, top + (i // cols) * row_h, cell, needle, True)
             top += ((len(cells) + cols - 1) // cols) * row_h
         c.create_rectangle(x, y, x + width, top, outline=theme.BORDER)
         return top - y
+
+    def grid_width(self, columns):
+        return columns * (self.SLOT_PX + self.GAP) - self.GAP + dense(20)
 
     def bag_panel(self, c, x0, y0, title, holders, contents, columns, money_text=None):
         """Draw one Baganator panel; returns its (width, height)."""
@@ -618,38 +630,37 @@ class BagsTab:
             full.sort(key=self.quality_order)
             contents = [full + [None] * empty]
         worth = slots_worth(contents, self.bag_prices(self.bag_state["who"]))
-        width = columns * (self.SLOT_PX + self.GAP) - self.GAP + 20
-        c.create_text(x0 + 10, y0 + 12, text=title, anchor="w", fill=theme.WHITE,
+        edge = dense(10)
+        width = self.grid_width(columns)
+        c.create_text(x0 + edge, y0 + dense(12), text=title, anchor="w", fill=theme.WHITE,
                       font=theme.font(1, True))
         # The bags along the top, each with its slot count.
-        bx = x0 + 10
+        bx, by, w = x0 + edge, y0 + dense(26), dense(30)
         for b in holders:
-            w = 30
-            c.create_rectangle(bx, y0 + 26, bx + w, y0 + 26 + w,
+            c.create_rectangle(bx, by, bx + w, by + w,
                                fill=self.size_colour(b["slots"]) if b["kind"] != "empty"
                                else theme.BAG_NONE,
                                outline=QUALITY.get(b["quality"], theme.EMPTY_TEXT))
-            c.create_text(bx + w / 2, y0 + 26 + w / 2,
+            c.create_text(bx + w / 2, by + w / 2,
                           text=str(b["slots"]) if b["kind"] != "empty" else "",
                           fill=theme.WHITE, font=(theme.FAMILY, 8, "bold"))
             if b["bound"]:
-                c.create_polygon(bx + w - 9, y0 + 27, bx + w - 1, y0 + 27,
-                                 bx + w - 1, y0 + 35, fill=theme.GOLD, outline="")
-            self.hit_box(c, bx, y0 + 26, w, w, None, self.bag_lines(b), theme.WHITE)
-            bx += w + 4
+                self.draw_corner(c, bx + w - 1, by + 1, dense(8))
+            self.hit_box(c, bx, by, w, w, None, self.bag_lines(b), theme.WHITE)
+            bx += w + dense(4)
         used = sum(1 for slots in contents for s in slots if s)
         total = sum(len(slots) for slots in contents)
         count = "%d/%d" % (used, total)
-        extra = self.app.layout.px(18) if bx + self.app.layout.measure(count, -1) + 10 > x0 + width else 0
-        c.create_text(x0 + width - 10, y0 + (58 + extra // 2 if extra else 41),
+        extra = self.app.layout.px(18) if bx + self.app.layout.measure(count, -1) + edge > x0 + width else 0
+        c.create_text(x0 + width - edge, y0 + (dense(58) + extra // 2 if extra else dense(41)),
                       anchor="e", fill=theme.DIM, text=count, font=theme.font(-1))
         # The items, bag after bag, in one grid.
-        y_grid = y0 + 66 + extra
+        y_grid = y0 + dense(66) + extra
         n = 0
         for slots in contents:
             for s in slots:
                 col, line = n % columns, n // columns
-                x = x0 + 10 + col * (self.SLOT_PX + self.GAP)
+                x = x0 + edge + col * (self.SLOT_PX + self.GAP)
                 y = y_grid + line * (self.SLOT_PX + self.GAP)
                 n += 1
                 if s is None:
@@ -658,15 +669,15 @@ class BagsTab:
                     continue
                 self.draw_cell(c, x, y, s, needle)
         rows_used = (n + columns - 1) // columns
-        height = y_grid - y0 + rows_used * (self.SLOT_PX + self.GAP) + 6
+        height = y_grid - y0 + rows_used * (self.SLOT_PX + self.GAP) + dense(6)
         value = "Worth %s at AH prices" % theme.money(worth) if worth else ""
         if worth:
-            c.create_text(x0 + 10, y0 + height, anchor="nw", fill=theme.DIM,
+            c.create_text(x0 + edge, y0 + height, anchor="nw", fill=theme.DIM,
                           text=value, font=theme.font(-1))
         if money_text is not None:
-            if self.app.layout.measure(value, -1) + self.app.layout.measure(money_text, -1) + 30 > width:
+            if self.app.layout.measure(value, -1) + self.app.layout.measure(money_text, -1) + dense(30) > width:
                 height += self.app.layout.px(18)
-            c.create_text(x0 + width - 10, y0 + height, anchor="ne",
+            c.create_text(x0 + width - edge, y0 + height, anchor="ne",
                           fill=theme.GOLD, text=money_text, font=theme.font(-1))
         if worth or money_text is not None:
             height += self.app.layout.px(20)
@@ -691,9 +702,10 @@ class BagsTab:
         """Wrap whole panels first, then reduce the grid columns on narrow panes."""
         c = self._blank()
         who = self.bag_state["who"]
-        room = max(210, c.winfo_width() - 8)
+        edge, gap = dense(4), dense(12)
+        room = max(dense(210), c.winfo_width() - 2 * edge)
         self.bag_state.update(width=c.winfo_width(), found_y=None)
-        self.bag_worth.configure(wraplength=room - 12)
+        self.bag_worth.configure(wraplength=room - gap)
         if not who:
             self.bag_worth.configure(text="")
             self.inv_title.configure(text="")
@@ -705,39 +717,37 @@ class BagsTab:
         self.inv_title.configure(text=who, fg=theme.class_colour(row.get("class")))
         b = self.app.bags.get(who)
         cells = self.app.mail.get(who)
-        x = y = 4
-        bottom = 4
+        x = y = bottom = edge
         if b:
             for title, holders, slots, limit in (
                     ("Bags", b["bags"], b["bag_slots"], 10),
                     ("Bank", b["bank"], b["bank_slots"], 12)):
-                columns = min(limit, max(1, (room - 20 + self.GAP) // (self.SLOT_PX + self.GAP)))
-                width = columns * (self.SLOT_PX + self.GAP) - self.GAP + 20
-                if x + width > room + 4:
-                    x, y = 4, bottom + 12
+                columns = min(limit, max(1, (room - dense(20) + self.GAP) // (self.SLOT_PX + self.GAP)))
+                if x + self.grid_width(columns) > room + edge:
+                    x, y = edge, bottom + gap
                 if holders is None:
-                    msg = c.create_text(x + 6, y, anchor="nw", fill=theme.DIM, width=room - 16,
+                    msg = c.create_text(x + dense(6), y, anchor="nw", fill=theme.DIM, width=room - dense(16),
                                         text="Bank not seen yet: open it once on %s." % who)
                     bottom = max(bottom, c.bbox(msg)[3])
-                    x, y = 4, bottom + 12
+                    x, y = edge, bottom + gap
                     continue
                 w, h = self.bag_panel(c, x, y, title, holders, slots, columns,
                                  money(row.get("copper")) if title == "Bags" else None)
                 bottom = max(bottom, y + h)
-                x += w + 12
+                x += w + gap
         else:
-            msg = c.create_text(12, y, anchor="nw", width=room - 16, fill=theme.DIM,
+            msg = c.create_text(gap, y, anchor="nw", width=room - dense(16), fill=theme.DIM,
                                 text="No bags or bank recorded for %s yet. The companion addon notes them when a character logs out, "
                                      "and the bank once it has been opened. Help > Setup check says whether the addon is there." % who)
-            y = c.bbox(msg)[3] + 12
-        if room + 4 - x < max(240, self.app.layout.px(188)):
-            x, y = 4, bottom + 12
-        width = min(room + 4 - x, 620)
+            y = c.bbox(msg)[3] + gap
+        if room + edge - x < max(dense(240), self.app.layout.px(188)):
+            x, y = edge, bottom + gap
+        width = min(room + edge - x, dense(620))
         h = self.mail_panel(c, x, y, width, cells, self.app.mail_gone.get(who) or ())
-        height = max(bottom, y + h) + 10
+        height = max(bottom, y + h) + dense(10)
         self.bag_state.update(mail_y=y, height=height)
         self.bag_search.found(sum(self.matching), len(self.matching))
-        c.configure(scrollregion=(0, 0, room + 8, height))
+        c.configure(scrollregion=(0, 0, room + 2 * edge, height))
         if self.bag_state.get("jump") == who:
             self.scroll_mail()
         total = inventory_worth(b, cells, self.bag_prices(who))
