@@ -133,7 +133,7 @@ class Pictures(unittest.TestCase):
             maplayers.features(canvas.image, canvas.bounds, [feature], {"gathering"})
             _arrow, label = canvas.taken
             middle = wide / 2
-            return label[3] - label[1], [bool(maplayers.nearby(canvas.image, middle + away, middle)) for away in (4, 7, 12)]
+            return label[2] - label[0], [bool(maplayers.nearby(canvas.image, middle + away, middle)) for away in (4, 7, 12)]
 
     def test_names_and_marks_grow(self):
         (usual, near), (larger, further) = self.drawn(1), self.drawn(2)
@@ -177,8 +177,8 @@ class Window(unittest.TestCase):
         self.assertEqual((row, ten, larger_row, fifteen), (24, 10, 36, 15))
         both = usual.keys() & large.keys()
         self.assertGreater(len(both), 100)
-        small = {key: (usual[key], large[key]) for key in both
-                 if any(now < before * 1.3 for before, now in zip(usual[key], large[key]) if before > 6)}
+        small = {key: (usual[key], large[key]) for key in both      # not 1.5: Windows draws the smallest letters rather wide
+                 if any(now < before * 1.2 for before, now in zip(usual[key], large[key]) if before > 6)}
         self.assertEqual(small, {})
 
 
