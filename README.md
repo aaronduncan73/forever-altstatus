@@ -17,14 +17,14 @@ Curious first? **Look around first**, in its first window, opens the whole progr
 Already have it? [What's new](CHANGELOG.md) · [Updating and backing up](#updating-and-backing-up) ·
 [If something is wrong](#if-something-is-wrong)
 
-![Characters tab: a table of all characters with level, class, rested XP, gold, where they are parked and what needs doing. Below it is one to-do list for all of them, such as quests to hand in, a trainer two minutes away and better gear waiting in a bank. It says to log in on Dorn next.](docs/characters.png)
+![Characters tab: a table of all characters with level, class, rested XP, gold, where they are parked and what needs doing. Below it is one to-do list for all of them, such as quests to hand in, a trainer two minutes away and better gear waiting in a bank. It says to log in on Elsa next.](docs/characters.png)
 
 **What next?** plans a route for the time you have: which quests, in which order, how to get there and what is still
 missing. **Equipment** lists better gear, who drops it and how often.
 
 <p>
 <a href="docs/tabs.md#zones"><img src="docs/cut-route.png" width="400" alt="What next? for a level 14 rogue: a route of 12 stops. The first, in Westfall, has 7 quests and takes about 26 minutes. It gives 5,085 XP there, 1,250 XP for a quest that is handed in at the next stop, and about 5,510 XP from kills. Each quest says how far it is, and one says that another character has what is missing."></a>
-<a href="docs/tabs.md#equipment"><img src="docs/cut-upgrades.png" width="400" alt="Equipment: upgrades for the same rogue. The best is Cruel Barb, which Edwin VanCleef in The Deadmines drops 21% of the time. Below are the places to go, The Deadmines first with 10 upgrades."></a>
+<a href="docs/tabs.md#equipment"><img src="docs/cut-upgrades.png" width="400" alt="Equipment: upgrades for the same rogue. The best is Cruel Barb, which Edwin VanCleef in The Deadmines drops 21% of the time. Below are the places to go. Hall of Thanes comes first, with 4 upgrades to wear today."></a>
 </p>
 
 **Dungeons** and **Raids** have maps with a route, and strategies that you can make your own. **Bags & Mail** shows what

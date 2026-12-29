@@ -2,7 +2,7 @@
 from urllib.parse import quote, urlencode
 
 APP_NAME = "Forever Alt Status"
-VERSION = "1.93.0"
+VERSION = "1.94.0"
 REPO = "aaronduncan73/forever-altstatus"     # on GitHub: Help > Check for updates
 LONGEST = 2000            # Windows opens no address over 2,083 characters
 

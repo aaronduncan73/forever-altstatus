@@ -109,7 +109,7 @@ orders its remaining stops, hand-in included, and lets you reorder or leave out 
 
 ## Equipment
 
-![A rogue's gear on the left, with the slots that are furthest behind. On the right 85 upgrades with their gain and source, and below them the places to go, ranked by total gain.](equipment.png)
+![A rogue's gear on the left, with the slots that are furthest behind. On the right 85 upgrades with their gain and source, and below them the places to go, ranked by what can be worn today.](equipment.png)
 
 A paper doll for any character, with the character's picture from Blizzard's armory in the middle (click it
 for their armory page; the armory only lists characters from level 10). Click a worn item for its details: its
@@ -337,7 +337,7 @@ listed at that price in a scan of the last week. A price to sell at only counts 
 
 ## Market
 
-![Crafts ranked by profit, with who makes or could learn each, the selling price and the cost of its reagents. Below them the price history of the chosen one.](market.png)
+![Crafts ranked by profit, with who makes or could learn each, the selling price, the cost of its reagents and whether it sells. Below them the price history of the chosen one.](market.png)
 
 Needs Auctionator. Alliance and Horde have their own auction house: every page uses the prices of the side a character is
 on, and Market follows the picked character. The price is an item's **usual price** everywhere: the middle of its cheapest

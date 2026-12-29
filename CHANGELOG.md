@@ -1,13 +1,13 @@
 # What's new
 
-## Unreleased
+## 1.94.0
 
 Swap quest times with your friends:
 
 - **Data > Quest times…** is new. **Share…** turns how long quests took your characters into a text to paste into Discord, or into a
   file. **Import…** reads what a friend sent you. What next? and Zones then know how long those quests take before any of your
   characters has done them. Where four characters did the same quest, the times of three foretold the fourth twice as well as counting
-  what the quest asks for.
+  what the quest asks for. Your friends need this version too.
 - **You see everything before it leaves, and before you keep it.** The text holds the quest, your character's level, the seconds
   and the month, and no name of a character, guild or account. What a friend sent is checked, and the list says what is new, what
   you have already and what is unusual. The same text twice changes nothing.
