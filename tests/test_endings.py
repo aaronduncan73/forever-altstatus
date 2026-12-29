@@ -3,6 +3,7 @@ from collections import Counter
 from contextlib import redirect_stdout
 from io import StringIO
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -134,6 +135,7 @@ class Prices(unittest.TestCase):
         scanned(self.sv, **{"900003": record(140, 9), "gr_900003_2": record(300, 5), "gr_900003_5": record(700, 8, 9)})
         self.assertEqual(self.read((MAIL, STAMINA))[1][MAIL, STAMINA]["m"], 700)
         scanned(self.sv, **{"900003": record(140, 9), "gr_900003_2": record(300, 9), "gr_900003_5": record(700, 5, 6)})
+        os.utime(self.sv / "Auctionator.lua", (1000, 1000))     # it is as long as the first, and Windows can give both one time
         self.assertEqual(self.read((MAIL, STAMINA))[1][MAIL, STAMINA]["m"], 300)
 
     def test_old_ones_are_judged_by_the_whole_scan(self):
