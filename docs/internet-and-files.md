@@ -24,6 +24,9 @@ character on the Equipment tab, or start the window. To stop that, untick
 happen only when you ask (**Data > Fetch icons and tooltips from Wowhead**, the **Fetch icons**
 button, or **Find upgrades**).
 
+The program uploads nothing. **Share...** shows you what it would share, and then puts a text on the clipboard or saves a file.
+You send that yourself.
+
 **Data > Work offline** stops every download, including the update check, until you untick
 it. The **Internet** part of **View > Settings** can also switch off item names and icons, item
 stats or shared quest notes on their own. Links you click still open in your browser.
@@ -71,7 +74,7 @@ To back it up, close the program and copy the folder. **Data > Bring settings fr
 | `dungeon-notes.json`, `quest-notes-personal.json`, `map-journeys.json`, `dungeon-maps\` | Dungeon notes and routes, quest notes, journeys and hazards, and your own map pictures. |
 | `gear-roles.json`, `stat-weights.json`, `profession-plan.json` | Roles, stat weights and levelling plans. |
 | `progress.json`, `flight-times.json`, `flight-log.json` | What it recorded from your own play. |
-| `shared-flights.json` | Flight times that other players sent you. |
+| `shared-flights.json`, `shared-quests.json` | Flight times and quest times that other players sent you. |
 | `portraits\`, `icons\`, `wowhead-cache.json`, `wowhead-spells-cache.json`, `foreverbuilds-db.json.gz` | Downloads. It fetches them again when they are gone. |
 | `sv-path.txt`, `altstatus-error.log` | The game folder for the scripts, and what went wrong. |
 

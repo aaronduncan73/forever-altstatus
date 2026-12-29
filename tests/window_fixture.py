@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 import time
 import gc
+from pathlib import Path
 import sys
 import tkinter as tk
 import traceback
@@ -10,6 +11,7 @@ from unittest.mock import patch
 import altgui
 from forever_app.characters import progressui
 from forever_app.program import errlog, ownfiles
+from forever_app.quests import questshare
 from forever_app.window import tabfills, theme, widgets
 from forever_altstatus import screen
 
@@ -28,7 +30,8 @@ def opened(test, folder):
     with patch.multiple(theme, _ROOT=[], _FONTS={}, SIZE=theme.SIZE, FAMILY=theme.FAMILY), \
             patch.object(screen, "DENSITY", screen.DENSITY), \
             patch.object(tabfills, "PAUSE", 0), patch.object(ownfiles, "SETTINGS_FILE", settings), \
-            patch.object(progressui, "path", lambda: str(folder) + "/progress.json"), quiet_faults():
+            patch.object(progressui, "path", lambda: str(folder) + "/progress.json"), \
+            patch.object(questshare.SWAP, "path", Path(folder) / questshare.SWAP.file), quiet_faults():
         yield from _opened(test, folder)
         if FAULTS:
             raise AssertionError("The window only logged this, and the page it was for stayed empty or old:\n\n" + "\n".join(FAULTS))

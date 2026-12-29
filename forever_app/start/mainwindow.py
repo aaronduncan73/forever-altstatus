@@ -178,6 +178,8 @@ class MainWindow:
         self.commands.menu(self.data_menu, "migrate", label="Bring settings from another copy...", command=self.bring_settings)
         self.commands.menu(self.data_menu, "flights", label="Flight times…", command=self.flight_times,
                            aliases=("inflight", "flight timings"))
+        self.commands.menu(self.data_menu, "quest-times", label="Quest times…", command=self.quest_times,
+                           aliases=("quest timings", "share quest times", "discord"))
         self.commands.menu(self.data_menu, "install", aliases=("addon", "fas"),
                       label="Install companion addon", command=self.app.characters_tab.install_companion)
         self.available = accounts.siblings(self.app.sv_dir)
@@ -297,6 +299,18 @@ class MainWindow:
     def flight_times(self):
         from forever_app.maps import flightsui
         return flightsui.open_window(self.app)
+
+    def quest_times(self):
+        from forever_app.quests import questshareui, referencedata
+        if self.app.reference.zones is None:
+            return self.say(referencedata.NO_QUESTS)
+        return questshareui.QuestTimes(self.app, self.again)
+
+    def again(self):
+        """Work everything out once more from the data that is here, because something else it counts with has changed."""
+        self.app.snapshot.publish(self.app.snapshot.data)
+        self.refresh(published=True)
+        panelpages.refresh(self.app.panel)
 
     def refresh(self, *, published=False):
 

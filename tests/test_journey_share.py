@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from forever_app.maps import journeyshare, travel
 from forever_app.quests import questnotes
+from forever_altstatus import messages
 from forever_altstatus.journeys import book, exchange
 from forever_altstatus.journeys.book import Book, Named
 from forever_altstatus.journeys.exchange import ADD, BOTH, CHANGED, NEW, SAME, SKIP, THEIRS
@@ -141,7 +142,7 @@ class Files(unittest.TestCase):
             with self.assertRaises(ValueError):
                 journeyshare.read(self.path)
         self.path.write_text(text)
-        with patch.object(journeyshare, "LIMIT", 50), self.assertRaises(ValueError):
+        with patch.object(messages, "LIMIT", 50), self.assertRaises(ValueError):
             journeyshare.read(self.path)
 
     def test_your_own_file_looks_as_before_and_credit_is_kept(self):

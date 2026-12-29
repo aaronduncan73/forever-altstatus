@@ -83,6 +83,7 @@ From the game's files to plain facts about each character.
 | `saved/snapshot.py` | How long loaded data, caches and timers live. |
 | `saved/questlog.py` | A character's quest log, sorted into hand in, still to do and little left to gain. |
 | `saved/questheadway.py` | One character's quest progress, from what is loaded. |
+| `saved/swaps.py` | What players swap, such as flight times and quest times: checks what comes in, and keeps it in a private file. |
 
 ### The internet: `online/`
 
@@ -122,6 +123,7 @@ What every tab uses.
 | `window/searchui.py` | The list of search results. |
 | `window/pictures.py` | Pillow, if it is installed, and item icons as pictures. |
 | `window/settingsui.py` | View > Settings, and the caches. |
+| `window/swapui.py` | The two windows for that: one shares what is ticked, as text or as a file, and one brings in what others sent. |
 | `window/tabchoice.py` | **View > Tabs**: which tabs there are. A link or the search still opens a hidden one. |
 
 ### Help: `help/`
@@ -252,7 +254,7 @@ What every tab uses.
 | `quests/routeplans.py` | Works out each character's route once, for the page and for the to-do list. |
 | `quests/whatnext.py` | The time there is for What next?, and the stops ticked off or skipped. |
 | `quests/routeui.py` | The text those pages share. |
-| `quests/killwords.py` | The XP of kills in words, apart from that of the quests. |
+| `quests/killwords.py` | The XP of a quest's kills and how long it takes, in words. |
 | `quests/questwork.py` | What a quest or a whole zone takes and gives a character, for Zones and a quest's own page. |
 | `quests/chainlines.py` | What next?'s answer for a quest chain, in words. |
 | `quests/fastguide.py` | The bundled levelling path, joined to a character. |
@@ -269,6 +271,9 @@ What every tab uses.
 | `quests/itemquests.py` | Which items start, need or come from a quest. |
 | `quests/questnotes.py` | Community and personal quest notes. |
 | `quests/questnotesui.py` | Editing them. |
+| `quests/questshare.py` | Quest times that players swap: your own, what others sent, and what they add up to. |
+| `quests/questshareui.py` | Data > Quest times. |
+| `quests/bundledtimes.py` | Quest times from other players that come with the program. |
 
 ### Dungeons and Raids: `dungeons/`
 
@@ -306,8 +311,8 @@ What every tab uses.
 | `maps/flightlog.py` | Flights timed by the companion, kept and summed up. |
 | `maps/flighttimes.py` | The measured flight times the planner uses. |
 | `maps/flightsui.py` | Data > Flight times. |
-| `maps/flightshare.py` | Flight times as a file for another player, and what others sent. |
-| `maps/flightshareui.py` | The page and windows for that. |
+| `maps/flightshare.py` | Flight times that players swap: your own, what others sent, and what they add up to. |
+| `maps/flightshareui.py` | The page for that. |
 | `maps/bundledflights.py` | Reviewed flight times that come with the program. |
 | `maps/travel.py` | Directions to a place, and the landmarks on the way. |
 | `maps/whoserves.py` | Everyone who trains, sells or keeps an inn, in one list for every page. |
@@ -345,6 +350,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `parcels.py` | Who should mail what to whom. |
 | `spread.py` | The slots one place for an item would free. |
 | `locks.py` | How much Lockpicking a box takes, and who could open it. |
+| `messages.py` | What players send each other as text for a chat: a document in numbered parts, and back. |
 | `savings.py` | What characters save up for, and how long the rest should take. |
 | `screen.py` | How much larger this screen shows everything. Every distance in a window or a map picture goes through its `dense()`. |
 | `purses.py` | Whose gold pays for training and savings, with each coin counted once. |
@@ -396,7 +402,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `quests/dungeonworth.py` | Is a dungeon worth a run for one character, or is questing the better use of the time?. |
 | `quests/dungeonxp.py` | XP for the quests of Forever's new dungeons: what is known, and an estimate for the rest. |
 | `quests/eligibility.py` | Character gates and quest progress. |
-| `quests/effort.py` | How long a quest should take: what it asks for, evened out with your characters' own times. |
+| `quests/effort.py` | How long a quest should take: what it asks for, evened out with your characters' own times and other players'. |
 | `quests/evenings.py` | What next? weighs whole evenings: several routes side by side, and the best of them is kept. |
 | `quests/experience.py` | Quest XP, and how long quests really took. |
 | `quests/groups.py` | Shared stop grouping for journeys, preparation and hearth suggestions. |
@@ -472,6 +478,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `make_legacy.py` | Builds the Legacy catalogue. |
 | `make_questdata.py` | Builds the bundled quest data. |
 | `make_questnotes.py` | Checks the community quest notes and builds their descriptor. |
+| `make_questtimes.py` | Collects the quest times that players sent, and builds the ones that come with the program. |
 | `make_raidquests.py` | Builds the quests that open raids. |
 | `make_routes.py` | Exports a named walk as a recommended one. |
 | `make_shortestpath.py` | Builds the travel data. |

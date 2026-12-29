@@ -400,7 +400,8 @@ class RoutePanel:
         flights = ("using the %d flight points %s has learned" % (len(record[0]), who)
                    if record else "assuming every flight point is known until %s opens a "
                    "flight master's map with the companion addon" % who)
-        parts.append(("\nThe time for a quest is evened out from how long it took your characters and what it asks for: about half "
+        parts.append(("\nThe time for a quest is evened out from how long it took your characters, how long it took other players "
+                      "(Data > Quest times) and what it asks for: about half "
                       "a minute for each creature to kill or thing to find. Travel within a zone is a rough guess (about 6 minutes across it); "
                       "between zones the directions use approximate positions, %s. "
                       "Without a route, travel time is an estimate.\n" % flights,

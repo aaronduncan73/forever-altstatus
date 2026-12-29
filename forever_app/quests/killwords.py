@@ -1,4 +1,4 @@
-"""The XP of a quest's kills in words, apart from that of the quest itself."""
+"""What a quest gives and takes in words: the XP of its kills, apart from that of the quest itself, and its time."""
 from forever_altstatus.quests import experience
 from forever_altstatus.wording import listed, plural, spell
 
@@ -35,6 +35,23 @@ def fights(quest):
         return "its kills count for another quest here too"
     said = plural(round(needs.kills), "kill" if round(needs.kills) == count else "more kill")
     return "%s more from %s" % (roughly(quest["kills"]), said) if quest["kills"] else said + " too low to give XP"
+
+
+def takes(found, pace, quest, zone, begun=False):
+    """'Takes about 9 minutes: your characters did it 3 times.' What a quest's page says of its time, and what that rests on.
+    `found` is QuestWork's answer for it, and `pace` holds the times it was made from."""
+    minutes, how = found["minutes"], found["how"]
+    if how == "timed":
+        times = len(pace["quests"][quest])
+        basis = ": your characters did it " + ("once" if times == 1 else "%d times" % times)
+    elif how == "players":
+        players = pace["others"][quest].players
+        basis = ": %s timed it" % ("another player" if players == 1 else "%d other players" % players)
+    else:
+        basis = {"counted": ", counted from what it asks for", "zone": ", your average for a quest in " + zone}.get(
+            how, ", your average for a quest")
+    return "%s %s%s.\n" % ("From start to end it takes" if begun else "Takes",
+                           "less than a minute" if minutes < 1 else "about " + spell(minutes), basis)
 
 
 def route(stops, row):

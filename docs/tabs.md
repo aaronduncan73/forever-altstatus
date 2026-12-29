@@ -180,7 +180,15 @@ be done already.
   long the quest really took your own characters: the more of them did it, the more their times weigh. Questie notes
   when each quest is taken and handed in. The time between is shared among the quests in the log, and breaks of
   20 minutes or more are left out. Each quest in the list below shows its own **Kill XP**, **Time** and **XP/hr**
-  too ("~" means that none of your characters has done it yet).
+  too ("~" means that none of your characters has done it yet). A quest's own page says how long it should take and
+  where that comes from: your characters, other players, or what the quest asks for.
+- **Data > Quest times...** swaps those times with other players. **Share...** lists how long each quest took your characters.
+  What you tick becomes a text to paste into Discord, in a channel or a private message, or a file to drop into the chat.
+  It holds the quest, the character's level, the seconds and the month, and no name of a character, guild or account. A long
+  text comes in parts, one for each message, and the window says which is next. **Import...** reads what you copied
+  from Discord, or a file. It shows what is new, what you have already and what is unusual, and nothing is kept until you press
+  **Import**. What next? and Zones then go by the other players' times for quests that none of your characters has done yet, and even
+  out your own with them. The same text twice changes nothing, and **Remove** takes someone's times out again.
 - **What next?** plans the time you have (30 minutes, 1, 2 or 4 hours) as a route of stops, starting where
   the character last took or handed in a quest. Press **Done** at a stop and the rest is worked out again from there, in
   the time that is left and with the XP of that stop. It stays as it was planned, unless another way gives a tenth

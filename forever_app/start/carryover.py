@@ -8,8 +8,8 @@ import shutil
 USER_FILES = ("altstatus-settings.json", "sv-path.txt", "gear-roles.json", "stat-weights.json",
               "quest-notes-personal.json", "dungeon-notes.json", "profession-plan.json",
               "map-journeys.json", "flight-times.json", "flight-log.json",
-              "shared-flights.json", "progress.json", "wowhead-cache.json",
-              "foreverbuilds-db.json.gz")
+              "shared-flights.json", "shared-quests.json", "progress.json",
+              "wowhead-cache.json", "foreverbuilds-db.json.gz")
 USER_FOLDERS = ("icons", "portraits", "dungeon-maps")
 
 
@@ -32,10 +32,11 @@ def carry_over(source, target):
     # Check all incoming personal documents before replacing anything.
     from forever_app.dungeons import journal
     from forever_app.maps import flightlog, flightshare, flighttimes, maprules
-    from forever_app.quests import questnotes
+    from forever_app.quests import questnotes, questshare
     readers = {journal.NOTES_FILE: journal._read_notes, questnotes.PERSONAL: questnotes.read,
                maprules.book.FILE: maprules.read, flighttimes.FILE: flighttimes.valid,
-               flightlog.FILE: flightlog.valid, flightshare.FILE: flightshare.valid}
+               flightlog.FILE: flightlog.valid,
+               **{swap.file: swap.valid for swap in (flightshare.SWAP, questshare.SWAP)}}
     documents = {}
     for name in names:
         if name in PERSONAL:

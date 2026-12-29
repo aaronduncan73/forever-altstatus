@@ -2,6 +2,7 @@
 
 The same XP formula as Questie's QuestieXP.lua, with Forever's 50% floor.
 """
+from typing import NamedTuple
 
 XP_TO_LEVEL = [400, 900, 1400, 2100, 2800, 3600, 4500, 5400, 6500, 7600,
                8800, 10100, 11400, 12900, 14400, 16000, 17700, 19400, 21300, 23200,
@@ -60,6 +61,13 @@ def levels_worth(level, into, xp):
 PACE_GAP = 20 * 60          # no quest event for this long = a break
 
 
+class Took(NamedTuple):
+    """One time that a character did a quest."""
+    secs: float
+    level: int | None = None        # theirs, as they handed it in
+    when: float = 0
+
+
 def quest_pace(journeys, quest_zone, gap=PACE_GAP):
     """How long quests really took, from Questie's journeys.
 
@@ -72,7 +80,7 @@ def quest_pace(journeys, quest_zone, gap=PACE_GAP):
     (or every quest in the log, or the quest about to be taken, travelling
     to it). A quest's time is its share from taking it to handing it in.
 
-    -> {"zones": {zone: {"secs", "quests"}}, "quests": {questID: [secs]},
+    -> {"zones": {zone: {"secs", "quests"}}, "quests": {questID: [Took]},
         "secs", "count"} (the last two over every zone)."""
     zones, quests = {}, {}
     for events in journeys.values():
@@ -104,7 +112,7 @@ def quest_pace(journeys, quest_zone, gap=PACE_GAP):
             z["secs"] += secs            # abandoned quests cost time too
             if kind == "Complete":
                 z["quests"] += 1
-                quests.setdefault(qid, []).append(secs)
+                quests.setdefault(qid, []).append(Took(secs, e.get("Level"), t))
     return {"zones": zones, "quests": quests,
             "secs": sum(z["secs"] for z in zones.values()),
             "count": sum(z["quests"] for z in zones.values())}

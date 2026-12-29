@@ -8,6 +8,7 @@ Changes gather on `main` under `## Unreleased` in `CHANGELOG.md`. A release is m
 2. **Name it.** In `CHANGELOG.md` turn `## Unreleased` into `## 1.84.0`. Set `VERSION` in `about.py` to the same.
    If a file in `addon/` has changed since the last release, its `.toc` needs a higher version too.
    Look at the pictures in `docs/` and their descriptions if a screen has changed, and at the Read Me if a tab or a menu has.
+   If players have sent times since the last release, [collect them](bundled-data.md#times-that-players-send) first.
 3. **Check and push.** Run `python tools/check.py`, commit as "Version 1.84.0" and push `main`.
 4. **Try the build.** On GitHub, Actions > Windows/Mac release > Run workflow. It runs every test on Windows and Mac,
    builds both programs and opens them on invented characters, but publishes nothing. The files are kept with the run.

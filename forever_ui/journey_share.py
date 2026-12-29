@@ -41,11 +41,23 @@ def describe(item, position):
 
 
 def table(parent, columns, height):
-    tree = ttk.Treeview(parent, columns=[c[0] for c in columns[1:]], height=height, selectmode="browse")
+    box = ttk.Frame(parent)
+    box.pack(fill="both", expand=True)
+    tree = ttk.Treeview(box, columns=[c[0] for c in columns[1:]], height=height, selectmode="browse")
     for name, text, width in columns:
         tree.heading(name, text=text, anchor="w")
         tree.column(name, width=theme.dense(width))
-    tree.pack(fill="both", expand=True)
+    bar = ttk.Scrollbar(box, orient="vertical", command=tree.yview)
+
+    def scrolled(first, last):
+        """The bar is there only while some rows are out of sight."""
+        bar.set(first, last)
+        if float(first) <= 0 and float(last) >= 1:
+            bar.pack_forget()
+        elif not bar.winfo_manager():
+            bar.pack(side="right", fill="y", before=tree)
+    tree.configure(yscrollcommand=scrolled)
+    tree.pack(side="left", fill="both", expand=True)
     return tree
 
 

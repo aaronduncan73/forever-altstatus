@@ -27,7 +27,9 @@ profession-plan.json
 /flight-times.json
 /flight-log.json
 /shared-flights.json
+/shared-quests.json
 /*.flights.json
+/*.quests.json
 /progress.json
 /*.damaged.json
 dungeon-maps/

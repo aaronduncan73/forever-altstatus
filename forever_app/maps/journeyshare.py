@@ -5,44 +5,27 @@ from pathlib import Path
 from forever_app.maps import outdoor, travel, zoneart, zoneborders
 from forever_app.program import errlog, ownfiles
 from forever_app.quests import questnotes
+from forever_altstatus import messages
 from forever_altstatus.journeys import book, exchange
 from forever_altstatus.maps.request import ZoneRequest
 from forever_ui.journey_share import ImportJourneys, ShareJourneys
 
 ENDING = ".maproutes.json"
-LIMIT = 2 * 1024 * 1024
 FILES = [("Shared journeys", "*" + ENDING), ("JSON", "*.json")]
 PREVIEW = 460
 
 
 def encode(doc):
     data = (json.dumps(doc, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
-    if len(data) > LIMIT:
+    if len(data) > messages.LIMIT:
         raise ValueError("Too much for one file. Tick fewer.")
     return data
 
 
-def _once(pairs):
-    found = dict(pairs)
-    if len(found) != len(pairs):
-        raise ValueError("Repeated field")
-    return found
-
-
-def _no_constant(name):
-    raise ValueError("Invalid number " + name)
-
-
-def document(path, what="a shared journeys file"):
+def document(path):
     """The JSON of a file from another player. Its reader still has to check everything in it."""
     with open(path, "rb") as stream:
-        data = stream.read(LIMIT + 1)
-    if len(data) > LIMIT:
-        raise ValueError("The file is too large.")
-    try:
-        return json.loads(data.decode("utf-8-sig"), object_pairs_hook=_once, parse_constant=_no_constant)
-    except (UnicodeError, RecursionError, json.JSONDecodeError) as err:
-        raise ValueError(f"This isn't {what}.") from err
+        return messages.parse(stream.read(messages.LIMIT + 1), "a shared journeys file")
 
 
 def read(path):

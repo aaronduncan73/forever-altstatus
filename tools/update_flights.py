@@ -53,7 +53,7 @@ def main(argv=None):
         return None if args.undo or args.validate else parser.error("Give the AddOns folder.")
     om = travel.OpenMap(args.addons)
     report = flighttimes.check(om, args.addons / "InFlight", args.saved,
-                               others=flightshare.together(flightshare.load()[1]))
+                               others=flightshare.together(flightshare.SWAP.load()[1]))
     choices = flighttimes.stored()["choices"]
     show(report, choices, om)
     if args.latest:

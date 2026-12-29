@@ -34,7 +34,7 @@ class Commands(unittest.TestCase):
         self.assertEqual(labels(ui.who.picker), ["Ada (20)", None, "Show all", "Show none", None, "Remove a character"])
         data = ["Refresh from the saved files", "Refresh when the game saves new data", None,
                 "Choose WoW folder...", "Bring settings from another copy...",
-                "Flight times…", "Install companion addon", None,
+                "Flight times…", "Quest times…", "Install companion addon", None,
                 "Save as a web page…", "Share my notes…", "Import notes…", None, "Work offline"]
         data += ["Fetch icons and tooltips from Wowhead", "Download icons, names and quest notes automatically",
                  "Show character pictures from the armory"]

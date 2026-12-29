@@ -8,7 +8,7 @@ from forever_app.online import weblinks
 from forever_app.panel import questcard, questchecklist
 from forever_app.program import errlog
 from forever_app.saved.questlog import QuestLog
-from forever_app.quests.killwords import fights
+from forever_app.quests.killwords import fights, takes
 from forever_app.quests.routeui import elite_words
 from forever_app.quests import queststops
 from forever_app.saved.questheadway import Progress
@@ -109,6 +109,8 @@ class QuestDetails:
                 if xp:
                     parts.append(("Worth %s XP to %s at level %d%s\n"
                                   % (format(xp, ","), who, row["level"], self._kills(who, quest_id)), ""))
+        if who and row and quest_id not in done and self.app.reference.zones is not None:
+            parts.append((self._time(who, quest_id, quest_id in in_log), "dim"))
 
     def _kills(self, who, quest_id):
         """What the kills give on top. Not in a dungeon, or for an elite that takes a group: there the XP is shared."""
@@ -120,6 +122,18 @@ class QuestDetails:
         found = self.app.zones_tab.work.of(who, quest_id, zones.zone_name(record["zone"]))
         said = fights({**found, "needs": found["asks"]})
         return ", and " + said if said else ""
+
+    def _time(self, who, quest_id, begun):
+        """How long it takes, and what that rests on. In a dungeon only what somebody timed says anything."""
+        zones = self.app.reference.zones
+        record = zones.info(quest_id)
+        if not record:
+            return ""
+        zone = zones.zone_name(record["zone"])
+        found = self.app.zones_tab.work.of(who, quest_id, zone)
+        if found["minutes"] is None or zones.instance_of(record["zone"]) and found["how"] not in ("timed", "players"):
+            return ""
+        return takes(found, self.app.zones_tab.zone_pace(), quest_id, zone, begun)
 
     def _elites(self, q, quest_id, who, level):
         """The line under the name of a quest that needs an elite, until the fighting is over."""

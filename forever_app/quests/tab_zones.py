@@ -17,7 +17,7 @@ from forever_app.equipment import gearplan
 from forever_app.maps.maprules import MapRules
 from forever_app.saved.questheadway import Progress
 from forever_app.quests.referencedata import NO_QUESTS
-from forever_app.quests import zonestory
+from forever_app.quests import questshare, zonestory
 from forever_app.quests.killwords import figures
 from forever_app.quests.questwork import QuestWork
 from forever_app.quests.zonemaps import ZoneMaps
@@ -189,7 +189,8 @@ class ZonesTab(ZoneMaps, MapRules):
                  "quests should take. Each is counted from what it asks for: 36 seconds a kill, half a minute "
                  "for a thing to find, and the walk. That is evened out with how long it really took your characters "
                  "(Questie notes when each quest is taken and handed in; breaks of 20 minutes or more don't count): the "
-                 "more of them did a quest, the more their times weigh. XP/hr is the XP of quests and "
+                 "more of them did a quest, the more their times weigh. Times that other players sent you (Data > Quest times) "
+                 "count as well, after your own. XP/hr is the XP of quests and "
                  "kills divided by that time, so it compares zones by pace rather than size.")
         self.app.help.add(self.zone_frame, "Quests",
                  "Click a zone to list its quests, and click a quest for its details "
@@ -199,7 +200,8 @@ class ZonesTab(ZoneMaps, MapRules):
                  "hand in to, or where to pick the chain up. Quests that need an earlier one in the "
                  "chain are listed when that one is also within reach. A + after the level means the "
                  "quest needs an elite. Kill XP is what the creatures it asks for give, and Time how long it should take. "
-                 "\"~\" means that none of your characters has done it yet, so it is only counted from what it asks for.")
+                 "\"~\" means that none of your characters has done it yet, so it comes from what it asks for, and from other "
+                 "players' times if you have any. The quest's own page says which.")
         self.zone_rows = {}                       # zone table row -> (zone, upgrades there)
         self.quest_rows = {}                      # quest list row -> questID
 
@@ -252,14 +254,15 @@ class ZonesTab(ZoneMaps, MapRules):
         self.zone_note.configure(text=message)
 
     def zone_pace(self):
-        """How long quests took your characters (Questie's journeys), worked
-        out once per load; None without quest data."""
+        """How long quests took your characters (Questie's journeys) and other players, worked out once per load; None without
+        quest data."""
         if self.zone_state["pace"] is None and self.app.reference.zones is not None:
             try:
-                self.zone_state["pace"] = self.app.reference.zones.pace(self.app.journeys)
+                pace = self.app.reference.zones.pace(self.app.journeys)
             except Exception:
                 errlog.note()
-                self.zone_state["pace"] = {"zones": {}, "quests": {}, "secs": 0, "count": 0}
+                pace = {"zones": {}, "quests": {}, "secs": 0, "count": 0}
+            self.zone_state["pace"] = {**pace, "others": questshare.others()}
         return self.zone_state["pace"]
 
     def quest_time(self, who, qid, zone, xp):

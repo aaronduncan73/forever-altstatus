@@ -1,33 +1,51 @@
-"""How long a quest should take: what it asks for, evened out with how long it took your own characters."""
+"""How long a quest should take: what it asks for, evened out with how long it took your own characters and other players."""
 from statistics import median
+from typing import NamedTuple
 
 from . import kills
 
-COUNTED = 2     # what the minutes counted from a quest's work weigh, against 1 for each time that somebody did it
+COUNTED = 2     # what was expected of a quest weighs as much as doing it twice
 NOTHING = kills.Work()
+
+
+class Others(NamedTuple):
+    """How long a quest took other players: the middle one of their times."""
+    seconds: float
+    players: int
+
+
+def _evened(seconds, times, expected):
+    """Minutes: what was measured, evened out with what was expected. The more often it was measured, the more that weighs."""
+    minutes = max(0.5, seconds / 60.0)
+    return minutes if expected is None else (minutes * times + expected * COUNTED) / (times + COUNTED)
 
 
 def quest_minutes(pace, qid, zone, counted=None):
     """-> (minutes, how): how long a quest is likely to take. how is
-    "timed" (median of your own times for it), "counted" (nobody has done
-    it yet, so what its work should take), "zone" (your average for quests
-    in that zone) or "overall" (your average for any quest); None when
-    nothing has been timed at all.
+    "timed" (median of your own times for it), "players" (nobody here has
+    done it yet, so other players' times), "counted" (nobody at all, so what
+    its work should take), "zone" (your average for quests in that zone) or
+    "overall" (your average for any quest); None when nothing has been timed
+    at all.
 
     `counted` is what the kills and the rest of its work should take. It
-    evens out your own times as well: they share the minutes of a whole
-    log, and one character may have had a bad evening. The more often a
-    quest was done, the more its times weigh."""
-    times = pace["quests"].get(qid) if pace else None
-    if times:
-        own = max(0.5, median(times) / 60.0)
-        return own if counted is None else (own * len(times) + counted * COUNTED) / (len(times) + COUNTED), "timed"
-    if counted is not None:
-        return counted, "counted"
-    z = pace["zones"].get(zone) if pace else None
+    evens out other players' times, and those your own: a quest's time is
+    a share of the minutes of a whole log, and one character may have had a
+    bad evening. The more often a quest was done, the more its times weigh.
+    `pace` is experience.quest_pace's, with the "others" (qid -> Others)."""
+    pace = pace or {"quests": {}, "zones": {}, "secs": 0, "count": 0}
+    expected, how = counted, "counted"
+    others, own = pace.get("others", {}).get(qid), pace["quests"].get(qid)
+    if others:
+        expected, how = _evened(others.seconds, others.players, expected), "players"
+    if own:
+        expected, how = _evened(median(took.secs for took in own), len(own), expected), "timed"
+    if expected is not None:
+        return expected, how
+    z = pace["zones"].get(zone)
     if z and z["quests"] >= 5:
         return max(0.5, z["secs"] / z["quests"] / 60.0), "zone"
-    if pace and pace["count"] >= 5:
+    if pace["count"] >= 5:
         return max(0.5, pace["secs"] / pace["count"] / 60.0), "overall"
     return None, None
 

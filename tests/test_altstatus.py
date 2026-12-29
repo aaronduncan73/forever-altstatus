@@ -346,9 +346,9 @@ class QuestPace(unittest.TestCase):
                    q(9000, "Accept", 3),           # after a long break
                    q(9120, "Complete", 3)]
         pace = experience.quest_pace({"Ada": journey}, zone)
-        self.assertEqual(pace["quests"][1], [360.0])     # 60 alone + 300
-        self.assertEqual(pace["quests"][2], [600.0])     # 300 + 300
-        self.assertEqual(pace["quests"][3], [120.0])
+        self.assertEqual([t.secs for t in pace["quests"][1]], [360.0])     # 60 alone + 300
+        self.assertEqual([t.secs for t in pace["quests"][2]], [600.0])     # 300 + 300
+        self.assertEqual([t.secs for t in pace["quests"][3]], [120.0])
         self.assertEqual(pace["zones"]["Vale"], {"secs": 960.0, "quests": 2})
         self.assertEqual(effort.quest_minutes(pace, 2, "Vale"), (10.0, "timed"))
         self.assertEqual(effort.quest_minutes(pace, 9, "Vale"), (None, None))

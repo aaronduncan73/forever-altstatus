@@ -1246,16 +1246,6 @@
                 }
             }
         ],
-        "./forever_app/items/tab_bags.py": [
-            {
-                "code": "reportArgumentType",
-                "range": {
-                    "startColumn": 51,
-                    "endColumn": 57,
-                    "lineCount": 1
-                }
-            }
-        ],
         "./forever_app/legacy/legacy.py": [
             {
                 "code": "reportOptionalSubscript",

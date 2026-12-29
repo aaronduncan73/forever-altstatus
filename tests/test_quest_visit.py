@@ -38,7 +38,7 @@ class QuestVisit(unittest.TestCase):
         self.progress = {6609: 1}
         origin = travel.OpenMap(None).find("Menethil Harbor")
         zones = SimpleNamespace(
-            zone_upgrades=lambda _: ({}, {}), artwork=None, hazards=tuple,
+            zone_upgrades=lambda _: ({}, {}), artwork=None, hazards=tuple, work=SimpleNamespace(of=lambda *_: {"minutes": None}),
             journey_position=lambda who: origin, map_style=lambda: "clean",
             walking=lambda addons, row: travel.walknets(addons), map_task=lambda work, ready: self.queue.append((work, ready)))
         routes = SimpleNamespace(traveller=lambda who, row: row, origin_label=lambda who, default: "Last saved position")

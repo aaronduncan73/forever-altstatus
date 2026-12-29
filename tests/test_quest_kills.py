@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import unittest
 
 from forever_altstatus.quests import danger, effort, handins, headway, kills, routes
+from forever_altstatus.quests.experience import Took
 from forever_altstatus.quests.kills import Foes, Work
 from forever_app.quests import killwords, routeui
 from forever_app.quests.questdata import BundledDB
@@ -291,8 +292,21 @@ class Zones(unittest.TestCase):
         self.assertEqual(work.together("Ada", {"zone": "Elwynn", "quests": [(99,)]}), (None, 0))
 
     def test_one_quest_keeps_its_own_time(self):
-        found = self.tab({"quests": {1: [600] * 2}, "zones": {}, "count": 2, "secs": 1200}).of("Ada", 1, "Elwynn")
+        found = self.tab({"quests": {1: [Took(600)] * 2}, "zones": {}, "count": 2, "secs": 1200}).of("Ada", 1, "Elwynn")
         self.assertEqual((found["how"], found["minutes"]), ("timed", (2 * 10 + 2 * (kills.QUEST + 10 * kills.KILL)) / 4))
+
+    def test_a_quests_page_says_what_its_time_rests_on(self):
+        pace = {"quests": {1: [Took(600)] * 3, 2: [Took(20)]}, "others": {6: effort.Others(300, 4), 7: effort.Others(300, 1)}}
+        for quest_id, minutes, how, begun, words in (
+                (1, 9.4, "timed", False, "Takes about 9 minutes: your characters did it 3 times.\n"),
+                (2, .5, "timed", False, "Takes less than a minute: your characters did it once.\n"),
+                (6, 100, "players", True, "From start to end it takes about 1.7 hours: 4 other players timed it.\n"),
+                (7, 5, "players", False, "Takes about 5 minutes: another player timed it.\n"),
+                (9, 5, "counted", False, "Takes about 5 minutes, counted from what it asks for.\n"),
+                (9, 5, "zone", False, "Takes about 5 minutes, your average for a quest in Elwynn.\n"),
+                (9, 5, "overall", False, "Takes about 5 minutes, your average for a quest.\n")):
+            with self.subTest(words=words):
+                self.assertEqual(killwords.takes({"minutes": minutes, "how": how}, pace, quest_id, "Elwynn", begun), words)
 
 
 if __name__ == "__main__":

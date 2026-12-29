@@ -2,7 +2,7 @@
 import unittest
 
 from forever_altstatus.quests import effort, routes
-from forever_altstatus.quests.experience import XP_TO_LEVEL
+from forever_altstatus.quests.experience import XP_TO_LEVEL, Took
 
 FAR = {"do": None, "end": None, "start": None}
 
@@ -61,8 +61,8 @@ def ids(route):
 
 
 class HowLong(unittest.TestCase):
-    PACE = {"quests": {1: [240, 60, 120], 2: [60, 600], 3: [6]}, "zones": {"Westfall": {"secs": 1500, "quests": 5}, "Duskwood": {"secs": 9, "quests": 4}},
-            "count": 5, "secs": 3000}
+    PACE = {"quests": {1: [Took(240), Took(60), Took(120)], 2: [Took(60), Took(600)], 3: [Took(6)]},
+            "zones": {"Westfall": {"secs": 1500, "quests": 5}, "Duskwood": {"secs": 9, "quests": 4}}, "count": 5, "secs": 3000}
 
     def test_your_own_times_come_first(self):
         for qid, zone, found in ((1, "Westfall", (2, "timed")), (2, "Westfall", (5.5, "timed")), (3, "Westfall", (.5, "timed")),
@@ -80,6 +80,15 @@ class HowLong(unittest.TestCase):
             with self.subTest(qid=qid):
                 self.assertEqual(effort.quest_minutes(self.PACE, qid, "Westfall", 12), found)
         self.assertEqual(effort.quest_minutes(None, 1, "Westfall", 12), (12, "counted"))
+
+    def test_other_players_come_after_your_own_and_before_what_it_asks_for(self):
+        """Three players' 4 minutes. They even out the 2 that it took you, in the place of what the quest asks for."""
+        pace = {**self.PACE, "others": {1: effort.Others(240, 3), 9: effort.Others(240, 3)}}
+        expected = (4 * 3 + 12 * 2) / 5
+        for qid, counted, found in ((9, 12, (expected, "players")), (9, None, (4, "players")), (1, 12, ((2 * 3 + expected * 2) / 5, "timed")),
+                                    (3, 12, ((.5 + 2 * 12) / 3, "timed")), (8, 12, (12, "counted")), (8, None, (5, "zone"))):
+            with self.subTest(qid=qid, counted=counted):
+                self.assertEqual(effort.quest_minutes(pace, qid, "Westfall", counted), found)
 
     def test_a_fight_above_ones_level_takes_half_as_long_again(self):
         easy, hard = ({q["id"]: q for q in plan({1: quest(1, 50, 50, level=level)})["stops"][0]["quests"]}[1] for level in (22, 23))

@@ -118,7 +118,8 @@ On every tab:
 On a Mac, use Cmd for Ctrl.
 
 More: [your to-do list in the game](docs/addons.md#your-to-do-list-in-the-game),
-[your characters on your phone](docs/tabs.md#on-your-phone-or-for-a-friend), [maps and journeys](docs/maps.md), and
+[your characters on your phone](docs/tabs.md#on-your-phone-or-for-a-friend),
+[quest times to swap with friends on Discord](docs/tabs.md#zones), [maps and journeys](docs/maps.md), and
 [your characters in a spreadsheet or a script](docs/command-line.md).
 
 ## Updating and backing up

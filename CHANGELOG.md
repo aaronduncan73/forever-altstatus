@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+Swap quest times with your friends:
+
+- **Data > Quest times…** is new. **Share…** turns how long quests took your characters into a text to paste into Discord, or into a
+  file. **Import…** reads what a friend sent you. What next? and Zones then know how long those quests take before any of your
+  characters has done them. Where four characters did the same quest, the times of three foretold the fourth twice as well as counting
+  what the quest asks for.
+- **You see everything before it leaves, and before you keep it.** The text holds the quest, your character's level, the seconds
+  and the month, and no name of a character, guild or account. What a friend sent is checked, and the list says what is new, what
+  you have already and what is unusual. The same text twice changes nothing.
+- A long text comes in parts, one for each message. They can be copied back in any order, with the rest of the chat in between.
+- **Flight times** can be sent as text as well, under **Data > Flight times > Other players**.
+- A quest's page says how long it should take, and where that comes from: your characters, other players, or what the quest asks for.
+- If you allow it, your times can come with later versions of the program. A quest's time does so once three players agree on it.
+
 Auction prices:
 
 - **Gear "of the Bear" has a price of its own.** Every ending of a green item shares one item number, and the program took the price

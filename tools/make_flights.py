@@ -36,7 +36,7 @@ def load(ledger):
         return {}
     out = {}
     for row in json.loads(ledger.read_text(encoding="utf-8")):
-        found, = flightshare.unpack(row["file"])
+        found, = flightshare.SWAP.unpack(row["file"])
         if row["state"] not in STATES or not found.by or not found.reuse or key(found) in out:
             raise ValueError("Invalid review of " + key(found))
         out[key(found)] = [row["state"], found]
@@ -44,7 +44,7 @@ def load(ledger):
 
 
 def store(ledger, rows):
-    data = [dict(state=state, file=flightshare.pack([r], r.sender, r.by, True)) for _, (state, r) in sorted(rows.items())]
+    data = [dict(state=state, file=flightshare.SWAP.pack([r], r.sender, r.by, True)) for _, (state, r) in sorted(rows.items())]
     ledger.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
 
 
@@ -52,7 +52,7 @@ def add(ledger, paths):
     """All or nothing. -> what happened to each flight."""
     rows, said, om = load(ledger), [], travel.OpenMap(None)
     for path in paths:
-        for record in flightshare.read(path):
+        for record in flightshare.SWAP.read(path):
             if not record.by or not record.reuse:
                 raise ValueError(f"{Path(path).name} has no credit, or no permission to pass it on")
             if flightshare.direct(om, record.route) is None or not flightshare.usual(om, record):

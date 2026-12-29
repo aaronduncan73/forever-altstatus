@@ -43,9 +43,27 @@ Nothing is downloaded by these tools. Fetch the source yourself at the revision 
 The XP of the quests in Forever's new dungeons isn't in any of these files. `forever_altstatus/quests/dungeonxp.py` has the figures
 that warcraft.wiki.gg gives, and estimates the others from quests of about the same level.
 
-The walked journeys that come with the program are reviewed and built by `make_journeys.py`, and the flight times that
-players sent by `make_flights.py`. None is approved yet, so there is no `data/flighttimes` folder.
+The walked journeys that come with the program are reviewed and built by `make_journeys.py`. For the flight times and quest
+times see [below](#times-that-players-send). There are none yet, so there is no `data/flighttimes` or `data/questtimes`.
 `make_world_bands.py` prints the world map's level bands from a game folder.
+
+## Times that players send
+
+Players share their quest times as text for Discord or as files (**Data > Quest times**). Before a release:
+
+1. Save what they sent in one folder, under any names: the text of their messages, and the files. Several messages in one
+   file do no harm, and neither does the rest of the chat.
+2. `python tools/make_questtimes.py FOLDER` says what it holds and what is left out, and changes nothing.
+3. `python tools/make_questtimes.py FOLDER --accept` keeps it in `tools/questtimes_accepted.json` and builds `data/questtimes`.
+   The same folder again changes nothing, so it can stay and grow from one release to the next.
+4. Commit both.
+
+Only times that their sender ticked as free to share on are taken, and both files are public. A quest's time comes with the
+program once three players agree on it, which means that they are within half and twice the middle one. Until then the program
+counts from what the quest asks for. `--forget NUMBER` takes a player out again.
+
+Flight times are looked at one by one: `python tools/make_flights.py add FILE`, then `approve`. A file may hold the text of the
+messages here as well.
 
 ## Updating a folder
 
