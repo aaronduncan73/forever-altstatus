@@ -218,7 +218,7 @@ class DungeonAdvice:
         return [*parts[:-1], (". The reasons are below the route.\n", "directions")]
 
     def beside_route(self, who, route):
-        """What next?'s section: the route above against the dungeons. `route` is (minutes, xp, upgrades) or None."""
+        """What next?'s section: the route above against the dungeons. `route` is (minutes, the XP of its quests, upgrades) or None."""
         self.look(who)
         rows = self.ranked(who)
         if not rows:
@@ -228,7 +228,7 @@ class DungeonAdvice:
         if route:
             minutes, xp, upgrades = route
             row = self.app.by_name[who]
-            parts.append(("Questing, as above: %s in about %s%s.\n" % (
+            parts.append(("Questing, as above: %s in about %s%s, without the kills.\n" % (
                 about(experience.levels_worth(row["level"], row.get("xp") or 0, xp)),
                 spell(minutes),
                 ", with %s" % plural(upgrades, "upgrade") if upgrades else ""), "directions"))

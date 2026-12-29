@@ -76,7 +76,7 @@ class DungeonQuests:
         prep = preparation.guide(view, e, row, done, log, finished, self.app.bags.get(who), self.app.equipment.get(who))
         if build:
             journey = self.app.routes.quest_journey(view, row, who)
-            tasks = preparation.tasks(view, prep, row["level"], log, self.app.zones_tab.zone_pace())
+            tasks = preparation.tasks(view, prep, row["level"], log, self.app.zones_tab.zone_pace(), self.tab.index.faction_of(who))
             route = view.plan_route(row["class"], row["race"], row["level"], done, log,
                                     where=whereabouts.middle(self.app.routes.where_is(who)), journey=journey, tasks=tasks)
             if tasks:

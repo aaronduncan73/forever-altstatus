@@ -160,7 +160,7 @@ picture, the picture makes way, and in a narrow list **Replaces** is only in the
 
 ## Zones
 
-![Zones ranked by the quest XP that is left, with hours and XP per hour. Beside them What next? lists a route of 6 stops, each with its quests, XP and travel.](zones-what-next.png)
+![Zones ranked by the quest XP that is left, with the XP of the kills, hours and XP per hour. Beside them What next? lists a route of 12 stops, each with its quests, the XP of quests and kills, and travel.](zones-what-next.png)
 
 Where to quest next. If it isn't known which quests a character has finished, the tab says so: some of those it lists may
 be done already.
@@ -171,19 +171,26 @@ be done already.
   is 8 or more levels below the character, and so gives half its XP, are left out unless one gives an
   upgrade. **More > Show easy zones** brings them back. For a new character, the zone they are in comes first: the
   others are a long way off without a mount. Another race's starting zone comes last for everybody else.
-- **Hours** and **XP/hr** show how long a zone's quests should take and how fast they
-  level you, from how long quests really took your own characters. Questie notes when
-  each quest is taken and handed in; the time between is shared among the quests in
-  the log, and breaks of 20 minutes or more are left out. Each quest in the list below
-  shows its usual **Time** and **XP/hr** too ("~" means none of your characters has
-  done it yet, so it's your average for the zone).
+- **Kill XP** is what the creatures give that those quests ask for. That can be more than the reward: at level 31 the first
+  step of Tiger Mastery gives 1,250 XP, and its ten tigers about 1,890. It goes by the levels of the creature and the
+  character: one far below them gives nothing, and an elite gives twice as much.
+- **Hours** and **XP/hr** show how long a zone's quests should take and how fast they level you, kills included.
+  Each quest is counted from what it asks for: 36 seconds a kill, half a minute for a thing to find, and the walk.
+  A little under half of the creatures looted are expected to have what a quest wants. That is evened out with how
+  long the quest really took your own characters: the more of them did it, the more their times weigh. Questie notes
+  when each quest is taken and handed in. The time between is shared among the quests in the log, and breaks of
+  20 minutes or more are left out. Each quest in the list below shows its own **Kill XP**, **Time** and **XP/hr**
+  too ("~" means that none of your characters has done it yet).
 - **What next?** plans the time you have (30 minutes, 1, 2 or 4 hours) as a route of stops, starting where
-  the character last took or handed in a quest. Press **Done** at a stop and the rest is planned again from there, in
-  the time that is left and with the XP of that stop. **Skip** leaves a stop out for a week, or until you bring it back. Your place is kept when the
+  the character last took or handed in a quest. Press **Done** at a stop and the rest is worked out again from there, in
+  the time that is left and with the XP of that stop. It stays as it was planned, unless another way gives a tenth
+  more XP an hour. **Skip** leaves a stop out for a week, or until you bring it back. Your place is kept when the
   program closes. Ticks count until the character next logs out, when the game's own record takes over. A stop is a group of quests close
   together in one zone: the ones in the log, and ones the character can take now.
   Several routes for the whole time are planned side by side, and the one with the most XP per hour is kept, travel
-  included. XP counts where a quest is handed in, a quest that brings much
+  included. The XP of the quests, of the kills they ask for and of being rested is shown apart. When two quests of
+  a stop want the same creature, a kill counts for both, and one of them says how many more it needs. The XP of a
+  quest counts where it is handed in, a quest that brings much
   less than the others stays out, and quests that open as the level rises on the way are planned in. A hearthstone or teleport is
   used only where it saves five minutes. There is extra credit for
   quests that lead on to more and for rewards that beat their gear. Each quest says

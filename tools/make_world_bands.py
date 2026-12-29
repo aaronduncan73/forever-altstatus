@@ -10,10 +10,12 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from forever_app.equipment import gearplan
 from forever_app.maps import outdoor, worldmap
+from forever_app.quests.questiedb import QuestieDB
 
 
 def generate(client, stamp):
-    zx = gearplan.ZoneXP(str(client / "WTF/Account/Synthetic/SavedVariables"))
+    saved = str(client / "WTF/Account/Synthetic/SavedVariables")
+    zx = gearplan.ZoneXP(saved, QuestieDB(saved))
     data = worldmap.profiles(zx)
     # The addon guide supplies a reference only, never a recommendation.
     data.setdefault(1430, ((55, 60), None))

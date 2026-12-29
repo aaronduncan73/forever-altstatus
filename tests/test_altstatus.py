@@ -32,7 +32,7 @@ from forever_altstatus import facts
 from forever_altstatus.professions import training
 from forever_altstatus.saved import characters, companion as companion_data
 from forever_altstatus.saved.reader import FolderReader
-from forever_altstatus.quests import experience
+from forever_altstatus.quests import effort, experience
 
 
 class LuaReading(unittest.TestCase):
@@ -350,8 +350,8 @@ class QuestPace(unittest.TestCase):
         self.assertEqual(pace["quests"][2], [600.0])     # 300 + 300
         self.assertEqual(pace["quests"][3], [120.0])
         self.assertEqual(pace["zones"]["Vale"], {"secs": 960.0, "quests": 2})
-        self.assertEqual(gearplan.quest_minutes(pace, 2, "Vale"), (10.0, "timed"))
-        self.assertEqual(gearplan.quest_minutes(pace, 9, "Vale"), (None, None))
+        self.assertEqual(effort.quest_minutes(pace, 2, "Vale"), (10.0, "timed"))
+        self.assertEqual(effort.quest_minutes(pace, 9, "Vale"), (None, None))
 
     def test_quests_close_together_are_one_stop(self):
         zx = gearplan.ZoneXP.__new__(gearplan.ZoneXP)

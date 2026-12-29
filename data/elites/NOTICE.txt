@@ -1,8 +1,15 @@
-Quests that need an elite
-elites.json holds quest numbers with the name and level of the elite each one needs, worked
-out by tools/make_elites.py from QuestieDB 1.1.16 for Forever on 26 December 2026. It lists a
-quest when every NPC that can give something it asks for is an elite, a rare elite or a boss,
-and leaves out quests inside dungeons and raids. A level nobody knows is null.
+Quests that need an elite, and what each quest asks for
+Both lists were worked out by tools/make_elites.py from QuestieDB 1.1.16 for Forever on 29
+December 2026, and leave out quests inside dungeons and raids.
+
+elites.json holds quest numbers with the name and level of the elite each one needs. It lists
+a quest when every NPC that can give something it asks for is an elite, a rare elite or a
+boss. A level nobody knows is null.
+
+work.json holds quest numbers with how many things there are to find or use, minutes more for
+what the data doesn't say, and the creatures to kill: how many, their level, whether they are
+elites, and the numbers of those that will do. The amounts are read from the quests' own
+words. For something that creatures drop, the kills are an estimate.
 
 https://github.com/Questie/Questie
 Code: Logonz. Data: Muehe, TheCrux (BreakBB), Drejjmit, Dyaxler, Cheeq, TechnoHunter,

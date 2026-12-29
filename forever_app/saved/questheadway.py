@@ -117,7 +117,7 @@ class Progress:
         """What the route may treat as a hand-in, and what it must not."""
         found = {qid: self.quest(qid) for qid in log}
         return routes.Finished(self.ready() | {q for q, h in found.items() if h.hand_in},
-                               {q for q, h in found.items() if h.short})
+                               {q for q, h in found.items() if h.short}, {q: h.left for q, h in found.items()})
 
     def ready(self, sure=False):
         """The quests in the log that have nothing left to do. `sure` leaves out what an incomplete reading says."""

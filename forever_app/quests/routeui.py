@@ -6,6 +6,7 @@ from forever_altstatus.quests import danger
 from forever_altstatus.quests.chains import NOW
 from forever_altstatus.wording import listed, plural
 from forever_app.quests import chainlines
+from forever_app.quests.killwords import fights, worth
 from forever_app.quests.referencedata import NO_QUESTS
 from forever_app.saved import whereabouts
 
@@ -21,14 +22,6 @@ def travel(h):
     if h["travel"] is None:
         return "across the sea, travel time not known,"
     return ("%d min" % round(h["travel"]) if h["travel"] >= 1 else "<1 min") + how
-
-
-def worth(h):
-    """The XP of a stop: what is earned there, and what comes when the rest is handed in somewhere else."""
-    here, later = h["xp"], h.get("later")
-    if not later:
-        return "%s XP" % format(here, ",")
-    return ("%s XP here and " % format(here, ",") if here else "") + "%s XP when handed in" % format(later, ",")
 
 
 def hand_in(e, progress):
@@ -123,6 +116,8 @@ def quests(parts, h, progress, turn_ins=None, chosen=((), None)):
         bits += handed_in(e, turn_ins or {})
         parts.append(("  (%s)" % ", ".join(bits), "dim"))
         parts.append(("  %s XP" % format(e["xp"], ","), ""))
+        if fights(e):
+            parts.append((", " + fights(e), "dim"))
         if e["upgrade"]:
             parts.append(("  +%.1f upgrade" % e["upgrade"], "gain"))
         if e["hard"]:

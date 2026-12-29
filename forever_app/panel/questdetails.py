@@ -8,6 +8,7 @@ from forever_app.online import weblinks
 from forever_app.panel import questcard, questchecklist
 from forever_app.program import errlog
 from forever_app.saved.questlog import QuestLog
+from forever_app.quests.killwords import fights
 from forever_app.quests.routeui import elite_words
 from forever_app.quests import queststops
 from forever_app.saved.questheadway import Progress
@@ -106,8 +107,19 @@ class QuestDetails:
                 xp = experience.quest_xp(base[1], base[0] or q["level"],
                                        max(row["level"], q["req"]))
                 if xp:
-                    parts.append(("Worth %s XP to %s at level %d\n"
-                                  % (format(xp, ","), who, row["level"]), ""))
+                    parts.append(("Worth %s XP to %s at level %d%s\n"
+                                  % (format(xp, ","), who, row["level"], self._kills(who, quest_id)), ""))
+
+    def _kills(self, who, quest_id):
+        """What the kills give on top. Not in a dungeon, or for an elite that takes a group: there the XP is shared."""
+        zones, row = self.app.reference.zones, self.app.by_name[who]
+        record = zones.info(quest_id)
+        if not record or zones.instance_of(record["zone"]) or not danger.alone(
+                row["level"], Progress(self.app, who).elites(quest_id), record["level"]):
+            return ""
+        found = self.app.zones_tab.work.of(who, quest_id, zones.zone_name(record["zone"]))
+        said = fights({**found, "needs": found["asks"]})
+        return ", and " + said if said else ""
 
     def _elites(self, q, quest_id, who, level):
         """The line under the name of a quest that needs an elite, until the fighting is over."""

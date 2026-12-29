@@ -477,9 +477,10 @@ class ZoneXP:
                    journey=None, skills=None, reputations=None, spells=None, factions=None, first=None,
                    tasks=None, lockouts=None):
         """What to do next, as a route of stops: each stop is a cluster of
-        quests close together in one zone, picked for the most XP per hour
-        (your own quest times from `pace`, travel to it from where the last
-        stop ended, a few minutes at each stop for hand-ins), with credit
+        quests close together in one zone, picked for the most XP per hour,
+        of the quests and of the kills they ask for (the time of each quest,
+        evened out with your own from `pace`, travel to it from where the last
+        stop ended, a minute at each stop to look around), with credit
         for quests that lead on to more and for rewards that beat your gear
         (rewards: {questID: best gain}). `where` is (zoneID, x, y) or None.
         `time` says how long there is and what to leave out.
@@ -487,7 +488,9 @@ class ZoneXP:
         -> {"stops": [stop], "others": [stop]} ("others" are the next-best
         first stops). stop = {"zone", "zone_id", "x", "y", "quests": [entry],
         "minutes", "travel", "xp", "rate", "unlocks": [(questID, name)],
-        "later": the XP of what is done there and handed in somewhere else};
+        "later": the XP of what is done there and handed in somewhere else,
+        "kills": that of the creatures killed there, "rested": the same again,
+        as long as they are rested};
         entry = {"id", "name", "level", "xp", "minutes", "how", "status"
         ("log" or "take"), "upgrade", "hard", "where" (x, y) or None,
         "from" and "to" (who gives it and takes it back, or "")}.
@@ -869,11 +872,6 @@ class ZoneXP:
         records = self.quests()
         return eligibility.reachable(records, self.applies(cls, race), level, done,
                                      getattr(self, "_active", ()), above)
-
-
-def quest_minutes(pace, qid, zone):
-    """Keep the established reader API for the UI and preparation trips."""
-    return routes.quest_minutes(pace, qid, zone)
 
 
 def same_dungeon(here, dungeon, also=None):

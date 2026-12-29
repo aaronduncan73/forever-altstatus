@@ -18,6 +18,8 @@ from forever_app.maps.maprules import MapRules
 from forever_app.saved.questheadway import Progress
 from forever_app.quests.referencedata import NO_QUESTS
 from forever_app.quests import zonestory
+from forever_app.quests.killwords import figures
+from forever_app.quests.questwork import QuestWork
 from forever_app.quests.zonemaps import ZoneMaps
 from forever_app.saved import whereabouts
 from forever_altstatus.equipment import places
@@ -90,6 +92,7 @@ class ZonesTab(ZoneMaps, MapRules):
     def _build_filters(self):
         self.zone_target = None                       # (character, zone) a link asked for
         self.zone_state = {"cache": {}, "tried": set(), "pace": None}
+        self.work = QuestWork(self)
 
         # ---- Zones: where the quest XP is ---------------------------------------
         # Like the Zone Finder addon: each zone ranked by the XP of the quests a
@@ -133,11 +136,11 @@ class ZonesTab(ZoneMaps, MapRules):
         self.zone_split.pack(side="top", fill="both", expand=True)
 
     def _build_quests(self):
-        self.zone_tab = self.app.layout.Table("Zones", ("Zone", "Quest levels", "Quests", "Quest XP",
+        self.zone_tab = self.app.layout.Table("Zones", ("Zone", "Quest levels", "Quests", "Quest XP", "Kill XP",
                                    "Levels' worth", "Hours", "XP/hr", "Upgrades",
                                    "Upgrade gain"),
-                         (150, 90, 60, 80, 100, 60, 70, 80, 100),
-                         {"Quests", "Quest XP", "Levels' worth", "Hours", "XP/hr",
+                         (150, 90, 60, 80, 70, 100, 60, 70, 80, 100),
+                         {"Quests", "Quest XP", "Kill XP", "Levels' worth", "Hours", "XP/hr",
                           "Upgrades", "Upgrade gain"},
                          parent=self.zone_split)
         self.zone_tab.full_names(self.app.tooltip)
@@ -149,8 +152,8 @@ class ZonesTab(ZoneMaps, MapRules):
         self.zone_why = ttk.Label(why, anchor="w", padding=(2, 3), justify="left")
         self.zone_why.pack(side="left", fill="x", expand=True)
         self.zone_why.bind("<Configure>", lambda e: self.zone_why.configure(wraplength=max(160, e.width - 12)))
-        self.zone_quests = self.app.layout.Table("Quests", ("Quest", "Level", "XP", "Time", "XP/hr", "Upgrade"),
-                            (240, 50, 70, 70, 70, 260), {"Level", "XP", "Time", "XP/hr"},
+        self.zone_quests = self.app.layout.Table("Quests", ("Quest", "Level", "XP", "Kill XP", "Time", "XP/hr", "Upgrade"),
+                            (240, 50, 70, 70, 70, 70, 260), {"Level", "XP", "Kill XP", "Time", "XP/hr"},
                             parent=pane, stretch=("Quest", "Upgrade"))
         self.zone_quests.full_names(self.app.tooltip)
         self.zone_split.add(self.zone_tab.frame, weight=3)
@@ -162,9 +165,11 @@ class ZonesTab(ZoneMaps, MapRules):
                  "What next? plans the next couple of hours of questing as a route of "
                  "stops. A stop is a group of quests close together in one zone: the ones "
                  "already in the quest log, and ones the character can take now. Stops are "
-                 "picked for the most XP per hour: your own quest times (see Hours), "
+                 "picked for the most XP per hour, from the quests and from the kills they ask for: "
+                 "the time of each quest (see Hours), "
                  "travel from where the last stop ended (or where the character last "
-                 "handed in a quest), and a few minutes at each stop for hand-ins. Quests "
+                 "handed in a quest), and a minute at each stop to look around. A creature that two "
+                 "quests of a stop ask for is counted once. Rested XP is on top. Quests "
                  "that lead on to more get extra credit, and so do quest rewards that beat "
                  "the character's gear (once they have been checked). Quests whose mobs are more than 2 levels "
                  "above the character are marked harder and counted at half again the time. Those more "
@@ -180,12 +185,12 @@ class ZonesTab(ZoneMaps, MapRules):
                  "profession quests, and the other faction's quests are left out. Upgrades "
                  "are quest rewards there that beat what they wear, found by themselves when item "
                  "details are at hand, or with More > Check upgrades.\n\n"
-                 "Hours is how long the zone's quests should take, from how long quests "
-                 "really took your characters (Questie notes when each quest is taken and "
-                 "handed in; breaks of 20 minutes or more don't count). XP/hr is the quest "
-                 "XP divided by that time, so it compares zones by pace rather than size. "
-                 "Quests none of your characters have done are counted at your average for "
-                 "that zone, or your average for any quest if you haven't quested there.")
+                 "Kill XP is what the creatures those quests ask for give on the way. Hours is how long the "
+                 "quests should take. Each is counted from what it asks for: 36 seconds a kill, half a minute "
+                 "for a thing to find, and the walk. That is evened out with how long it really took your characters "
+                 "(Questie notes when each quest is taken and handed in; breaks of 20 minutes or more don't count): the "
+                 "more of them did a quest, the more their times weigh. XP/hr is the XP of quests and "
+                 "kills divided by that time, so it compares zones by pace rather than size.")
         self.app.help.add(self.zone_frame, "Quests",
                  "Click a zone to list its quests, and click a quest for its details "
                  "(who gives it, objectives, rewards). If it is part of a chain, the details "
@@ -193,9 +198,8 @@ class ZonesTab(ZoneMaps, MapRules):
                  "quest log, can take now, needs a level) and say what to do next: who to "
                  "hand in to, or where to pick the chain up. Quests that need an earlier one in the "
                  "chain are listed when that one is also within reach. A + after the level means the "
-                 "quest needs an elite. Time is the usual "
-                 "time it took your characters (the middle of their times); \"~\" means "
-                 "nobody has done it yet, so it's your average for the zone.")
+                 "quest needs an elite. Kill XP is what the creatures it asks for give, and Time how long it should take. "
+                 "\"~\" means that none of your characters has done it yet, so it is only counted from what it asks for.")
         self.zone_rows = {}                       # zone table row -> (zone, upgrades there)
         self.quest_rows = {}                      # quest list row -> questID
 
@@ -258,15 +262,14 @@ class ZonesTab(ZoneMaps, MapRules):
                 self.zone_state["pace"] = {"zones": {}, "quests": {}, "secs": 0, "count": 0}
         return self.zone_state["pace"]
 
-    def quest_time(self, qid, zone, xp):
-        """-> (minutes, shown text, XP/hr text) for one quest."""
-        mins, how = gearplan.quest_minutes(self.zone_pace(), qid, zone)
-        if mins is None:
-            return None, "", ""
-        text = ("%d min" % round(mins) if mins >= 1 else "<1 min")
-        if how != "timed":
-            text = "~" + text
-        return mins, text, format(int(xp * 60 / mins), ",") if xp else ""
+    def quest_time(self, who, qid, zone, xp):
+        """-> (its row in the table, its sort keys) for what one quest takes and gives besides its own XP."""
+        found = self.work.of(who, qid, zone)
+        mins, kills = found["minutes"], found["kills"] if xp else 0
+        rate = (xp + kills) * 60 / mins if mins and xp else 0
+        took = "" if mins is None else ("%d min" % round(mins) if mins >= 1 else "<1 min")
+        return ((figures(kills) if kills else "", took if found["how"] == "timed" or not took else "~" + took,
+                 figures(rate) if rate else ""), {"Kill XP": kills, "Time": mins or 0, "XP/hr": rate})
 
     def zone_xp(self, who, above=3):
         """{zone name: zone} of quest XP still on offer for `who`, or None without quest data."""
@@ -291,7 +294,8 @@ class ZonesTab(ZoneMaps, MapRules):
         journey = routes.quest_journey(zx, row, who, roads=False) if start else None
         numbers, home, worth = self.app.gear_tab.planner.zone_ids(self.app.reference.plan), self.home(who, row), {}
         for name, zone in zones.items():
-            work = sum(self.quest_time(q[0], name, 0)[0] or GUESS for q in zone["quests"])
+            work = self.work.together(who, zone)[0]
+            work = GUESS * len(zone["quests"]) if work is None else work
             way = zx.travel_minutes(start, {"zone_id": numbers[name], "x": 50, "y": 50}, journey) if name in numbers else None
             worth[name] = zoneworth.worth(zone["xp"], work, way, name != home and zoneworth.foreign(name, row["race"]))
             worth[name] *= HOME if name == home else 1
@@ -425,8 +429,8 @@ class ZonesTab(ZoneMaps, MapRules):
         at = self.app.routes.where_is(who) if row["level"] < SETTLED else None
         return self.app.reference.zones.zone_name(at[0]) if at else None
 
-    def _add_zone(self, name, xp, ups, worth, race, home=None):
-        """One zone's row, from the quests in it and the upgrades they give."""
+    def _add_zone(self, who, name, xp, ups, worth, home=None):
+        """One zone's row, from the quests in it, the kills for them and the upgrades they give."""
         z = xp.get(name) or {"zone": name, "xp": 0, "quests": [], "levels": 0}
         u = ups.get(name) or {"slots": {}, "quests": {}}
         if z["quests"]:
@@ -435,20 +439,20 @@ class ZonesTab(ZoneMaps, MapRules):
         else:
             lo, levels = 0, "-"
         gain = sum(u["slots"].values())
-        mins = [self.quest_time(q[0], name, 0)[0] for q in z["quests"]]
-        known = [m for m in mins if m is not None]
-        hours = sum(known) / 60.0 if len(known) == len(mins) else 0
-        rate = z["xp"] / hours if hours and z["xp"] else 0
-        where = " · where they are" if name == home else " · another race's start" if zoneworth.foreign(name, race) else ""
+        mins, kills = self.work.together(who, z)
+        hours, kills = (mins or 0) / 60, kills if z["xp"] else 0
+        rate = (z["xp"] + kills) / hours if hours and z["xp"] else 0
+        levels_worth = self.work.levels(who, z["xp"] + kills)
+        where = " · where they are" if name == home else " · another race's start" if zoneworth.foreign(name, self.app.by_name[who]["race"]) else ""
         iid = self.zone_tab.add(
             (name + where, levels, len(z["quests"]) or "-",
-             format(z["xp"], ",") if z["xp"] else "-",
-             "%.1f" % z["levels"] if z["xp"] else "-",
+             format(z["xp"], ",") if z["xp"] else "-", figures(kills) if kills else "",
+             "%.1f" % levels_worth if z["xp"] else "-",
              "%.1f" % hours if hours else "",
-             format(int(rate), ",") if rate else "",
+             figures(rate) if rate else "",
              len(u["slots"]) or "", "%.1f" % gain if gain else ""),
             {"Zone": name.lower(), "Quest levels": lo, "Quests": len(z["quests"]),
-             "Quest XP": worth.get(name, 0), "Levels' worth": z["levels"],
+             "Quest XP": worth.get(name, 0), "Kill XP": kills, "Levels' worth": levels_worth,
              "Hours": hours, "XP/hr": rate,
              "Upgrades": len(u["slots"]), "Upgrade gain": gain})
         self.zone_rows[iid] = (z, u)
@@ -460,7 +464,7 @@ class ZonesTab(ZoneMaps, MapRules):
 
     def show_zones(self, who=None):
         who = who or self.zone_picked()
-        self.app.who.focus["zones"] = who
+        self.person = self.app.who.focus["zones"] = who
         self.start_page(who)
         row = self.app.by_name.get(who)
         if not row:
@@ -481,14 +485,13 @@ class ZonesTab(ZoneMaps, MapRules):
         names = self.zones_shown(who, row["level"], xp, ups or {})
         home, worth = self.home(who, row), self.zone_worth(who, xp)
         for name in names:
-            self._add_zone(name, xp, ups or {}, worth, row["race"], home)
+            self._add_zone(who, name, xp, ups or {}, worth, home)
         self.settle_columns()
         note = self.quests_note(who, row, xp) + (up_note if ups is not None else self.no_upgrades_note(who))
         pace = self.zone_pace()
         if pace and pace["count"]:
-            note += (" Hours and XP/hr come from %s your characters have done "
-                     "(%.1f minutes each on average)." % (
-                         plural(pace["count"], "quest"), pace["secs"] / pace["count"] / 60.0))
+            note += (" Hours come from what each quest asks for and from %s your characters have done. XP/hr counts the kills too."
+                     % plural(pace["count"], "quest"))
         self.zone_note.configure(text=self.mark_route(who, row) + note.rstrip() + " " + self.easy_words())
         rows = self.zone_tab.tree.get_children("")
         if rows and not self.pick_target(who):
@@ -543,10 +546,10 @@ class ZonesTab(ZoneMaps, MapRules):
 
     def settle_columns(self):
         """The most XP first. The quest list leaves out what no zone has, so its columns stay put from zone to zone."""
-        self.zone_tab.hide_empty("Hours", "XP/hr", "Upgrades", "Upgrade gain")
+        self.zone_tab.hide_empty("Kill XP", "Hours", "XP/hr", "Upgrades", "Upgrade gain")
         self.zone_tab.sort_unless_chosen("Quest XP", True)
         self.zone_quests.hide_columns(*(there for there, needs in (
-            ("Time", "Hours"), ("XP/hr", "Hours"), ("Upgrade", "Upgrades")) if needs in self.zone_tab.hidden))
+            ("Kill XP", "Kill XP"), ("Time", "Hours"), ("XP/hr", "Hours"), ("Upgrade", "Upgrades")) if needs in self.zone_tab.hidden))
 
     def selected_zone_row(self):
         picked = self.zone_tab.tree.selection()
@@ -579,12 +582,10 @@ class ZonesTab(ZoneMaps, MapRules):
             gives = u["quests"].get(qid) or []
             text = ", ".join("%s (+%.1f)" % (self.app.panel.item_name(i), g)
                              for i, g, _s in sorted(gives, key=lambda h: -h[1]))
-            mins, took, rate = self.quest_time(qid, z["zone"], xp)
+            takes, keys = self.quest_time(self.zone_picked(), qid, z["zone"], xp)
             shown = "%d+" % level if progress.elites(qid) else level
-            self.quest_rows[self.zone_quests.add((name, shown, format(xp, ","), took, rate, text),
-                            {"Quest": name.lower(), "Level": level, "XP": xp,
-                             "Time": mins or 0,
-                             "XP/hr": xp * 60.0 / mins if mins and xp else 0,
+            self.quest_rows[self.zone_quests.add((name, shown, format(xp, ","), *takes, text),
+                            {"Quest": name.lower(), "Level": level, "XP": xp, **keys,
                              "Upgrade": -max([g for _i, g, _s in gives] or [0])})] = qid
             listed.add(qid)
         # Rewards from quests beyond the XP window (or with no XP data).
@@ -596,10 +597,9 @@ class ZonesTab(ZoneMaps, MapRules):
             s = gives[0][2]
             text = ", ".join("%s (+%.1f)" % (self.app.panel.item_name(i), g)
                              for i, g, _s in sorted(gives, key=lambda h: -h[1]))
-            mins, took, _rate = self.quest_time(qid, z["zone"], 0)
-            self.quest_rows[self.zone_quests.add((s["name"], s["level"], "-", took, "", text),
-                            {"Quest": s["name"].lower(), "Level": s["level"], "XP": 0,
-                             "Time": mins or 0, "XP/hr": 0,
+            takes, keys = self.quest_time(self.zone_picked(), qid, z["zone"], 0)
+            self.quest_rows[self.zone_quests.add((s["name"], s["level"], "-", *takes, text),
+                            {"Quest": s["name"].lower(), "Level": s["level"], "XP": 0, **keys,
                              "Upgrade": -max(g for _i, g, _s in gives)})] = qid
         # Quests that give an upgrade first (best first), then by level.
         for iid in self.zone_quests.tree.get_children(""):

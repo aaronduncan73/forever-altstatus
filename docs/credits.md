@@ -23,7 +23,7 @@ The quests, reputation rewards and class trainer data in `data/voidquest` come f
 VoidDB (GPL-3.0; see `data/voidquest/LICENSE` and `NOTICE.txt` for its own sources and
 credits).
 
-The list of quests that need an elite, in `data/elites`, was worked out from
+The lists of quests that need an elite and of what each quest asks for, in `data/elites`, were worked out from
 [Questie](https://github.com/Questie/Questie)'s database (GPL-3.0; see `data/elites/LICENSE` and `NOTICE.txt`).
 
 The recipes, trainers and fees in `data/skillup` are reduced from

@@ -11,7 +11,7 @@ NUMBERS = {word: n for n, word in enumerate(
     "zero one two three four five six seven eight nine ten eleven twelve".split())}
 NUMBERS.update(fifteen=15, twenty=20)
 _AMOUNT = re.compile(r"\b(\d+|" + "|".join(NUMBERS) + r")\b", re.IGNORECASE)
-_SERIES = re.compile(r"^(.*\S)\s+(?:\d+|[ivx]+)$", re.IGNORECASE)
+_SERIES = re.compile(r"^(.*\S)\s+(?:\d+|[ivx]+|\(.*\))$", re.IGNORECASE)
 _LAST = re.compile(r"^\s*(.*?)\s*:\s*(\d+)\s*/\s*(\d+)\s*$")
 _FIRST = re.compile(r"^\s*(\d+)\s*/\s*(\d+)\s+(.*?)\s*$")
 
@@ -97,6 +97,12 @@ class Headway:
         if self.hand_in:
             return False
         return self.state is not None or any(n.need is not None and not n.met for n in self.items)
+
+    @property
+    def left(self):
+        """How much of its work is still to do, from 0 to 1. All of it where nothing was counted."""
+        parts = [min(1, n.held / n.need) for n in self.items if n.need] + [g.have / g.need for g in self.goals]
+        return 1 - sum(parts) / len(parts) if parts else 1
 
     def summary(self):
         if self.state == -1:
@@ -187,7 +193,7 @@ def saved_goals(characters):
 
 
 def _stem(word):
-    return re.sub(r"(ies|ves|es|s|y|f)$", "", word)
+    return re.sub(r"(ies|ves|es|s|y|fe|f|e)$", "", word)
 
 
 def _words(text):
@@ -202,7 +208,7 @@ def amounts(names, text):
     """How many of each item the quest's own words ask for. None where they don't say."""
     series = [_SERIES.match(name) for name in names]
     if len(names) > 1 and all(series) and len({m[1].casefold() for m in series}) == 1:
-        return [1] * len(names)         # Page 1, Page 4, Page 6: one of each
+        return [1] * len(names)         # Page 1, Page 4, Page 6, or a stone (Azshara) and a stone (Jaedenar): one of each
     return [_amount(name, text) for name in names]
 
 
@@ -215,10 +221,11 @@ def _amount(name, text):
         if hits > best:
             best = hits
             answer = int(found[1]) if found[1].isdigit() else NUMBERS[found[1].casefold()]
-    if answer and best >= max(1, (len(wanted) + 1) // 2):
-        return answer
     # "a Mo'grosh Crystal", "the Wooden Figurine": one. A bare plural could be any number.
-    single = re.search(r"\b(?:a|an|the)\s+" + re.escape(name) + r"\b", text, re.IGNORECASE) or _listed(name, text)
+    single = re.search(r"\b(?:a|an|the)\s+" + re.escape(name) + r"\b", text, re.IGNORECASE)
+    if answer and best >= max(1, (len(wanted) + 1) // 2) and (best == len(wanted) or not single):
+        return answer
+    single = single or _listed(name, text)
     return 1 if single and not name.casefold().endswith("s") else None
 
 

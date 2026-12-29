@@ -118,7 +118,7 @@ class Answers(unittest.TestCase):
     def test_what_to_do_instead(self):
         progress = SimpleNamespace(uncertain=False, quest=lambda _quest: SimpleNamespace(hand_in=None, state=1))
         routeui.stops(parts := [], plan(world(LONG), budget=20), None, progress, print)
-        self.assertIn("\tNow go on to stop 2: 9,000 XP in about 14 min.\n", [p[0] for p in parts])
+        self.assertIn("\tNow go on to stop 2: 9,000 XP in about 10 min.\n", [p[0] for p in parts])
 
 
 class Following(unittest.TestCase):

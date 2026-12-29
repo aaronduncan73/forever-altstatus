@@ -1,5 +1,33 @@
 # What's new
 
+## Unreleased
+
+What next? and Zones count kills:
+
+- **The XP of kills counts.** What next? used to weigh only what quests give when they are handed in, which is less than half of
+  what a character earns. Now it plans with the kills as well, by the creature's level and the character's. At level 31 the first step
+  of Tiger Mastery gives 1,250 XP, and its ten tigers about 1,890. For eleven characters with two hours each, that plans
+  14% more XP an hour.
+- **Times go by what a quest asks for:** the creatures to kill, the things to find and the way between them. A quest that nobody had
+  done yet used to get an average of four or five minutes, so a long one looked like a bargain. On 48 hours of real play the times
+  were 29% too long in all. Now it is 3%, and a single evening is off by a quarter instead of two fifths. How long a quest took your
+  own characters still counts: the more of them did it, the more.
+- **Two quests that want the same creature** share the kills. The second one says how many more it needs.
+- The route says what comes from the quests, from the kills and from being rested, and how much that is an hour. What is done of a
+  quest already isn't planned again.
+- **Kill XP** is a new column on Zones, for each zone and for each quest, and **Hours** and **XP/hr** count the kills. A quest's own
+  page says what its kills give.
+- **After Done the rest of the route stays as it was planned,** unless another way gives a tenth more XP an hour. It used to change
+  about one time in three, mostly for no gain.
+- A route that gives the same in less time is always preferred, and an evening with time left over no longer beats a full one
+  because of its first good minutes.
+- Without Questie the program knows all this too, from a list of its own.
+
+The companion addon:
+
+- Version 1.19.2 is marked as made for the coming patch 1.60.2 too, so the game won't call it out of date. So is the to-do list in
+  the game. A What's Training made for that patch is read as well.
+
 ## 1.92.0
 
 What next?:

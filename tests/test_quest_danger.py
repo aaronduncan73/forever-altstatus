@@ -32,6 +32,9 @@ class Data:
     def elites(self, quest, friends):
         return danger.elites(self, quest, friends)
 
+    def work(self, _quest, _friends):
+        """Not described: the times are guessed."""
+
 
 class FoesTests(unittest.TestCase):
     def test_the_hardest_target_by_its_easiest_source(self):
@@ -196,7 +199,8 @@ class PageTests(unittest.TestCase):
             self.assertNotIn(" elite", page("Cora"))        # done: only the walk back is left
 
             app.who.choose_character("Cora")
-            ui.zones.show_zone_quests()
+            ui.notebook.select(ui.zones.zone_frame)
+            app.root.update()
             zone = {"zone": "Elwynn Forest", "quests": [(hogger, 'WANTED: "Hogger"', 11, 875), (2, "Plain", 12, 900)]}
             with patch.object(ui.zones, "selected_zone_row", return_value=(zone, {"quests": {}})):
                 ui.zones.show_zone_quests()

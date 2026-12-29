@@ -20,13 +20,12 @@ from forever_app.quests.stopjourneys import QuestJourneys
 from forever_app.program import errlog
 from forever_app.characters.errands import Errands
 from forever_app.professions import rankquests
-from forever_app.quests import fastguide, questiedb
+from forever_app.quests import fastguide, killwords, questiedb
 from forever_app.quests.routeplans import RoutePlans
 from forever_app.maps.services import place_words
 from forever_altstatus.professions import training
 from forever_altstatus.quests import experience
 from forever_altstatus.quests.parts import part_name
-from forever_altstatus.wording import spell
 
 
 class RoutePanel:
@@ -377,10 +376,7 @@ class RoutePanel:
             return
         minutes = sum(h["minutes"] + h["travel"] for h in stops)
         xp = sum(h["xp"] for h in stops)
-        parts += [("About %s, %s XP (%.1f levels).\n" % (
-            spell(minutes),
-            format(xp, ","), experience.levels_worth(row["level"], row.get("xp") or 0, xp)),
-            "dim"), *self.app.dungeons_tab.advice.headline(who)]
+        parts += [(killwords.route(stops, row), "dim"), *self.app.dungeons_tab.advice.headline(who)]
 
         evening.chain(parts, zx, stops)
         owner = self.app.who.char_key(who)
@@ -401,8 +397,8 @@ class RoutePanel:
         flights = ("using the %d flight points %s has learned" % (len(record[0]), who)
                    if record else "assuming every flight point is known until %s opens a "
                    "flight master's map with the companion addon" % who)
-        parts.append(("\nTimes are your characters' own (\"Hours\" on the Zones tab). "
-                      "Travel within a zone is a rough guess (about 6 minutes across it); "
+        parts.append(("\nThe time for a quest is evened out from how long it took your characters and what it asks for: about half "
+                      "a minute for each creature to kill or thing to find. Travel within a zone is a rough guess (about 6 minutes across it); "
                       "between zones the directions use approximate positions, %s. "
                       "Without a route, travel time is an estimate.\n" % flights,
                       "dim"))

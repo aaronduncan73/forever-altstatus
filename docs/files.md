@@ -251,6 +251,8 @@ What every tab uses.
 | `quests/routeplans.py` | Works out each character's route once, for the page and for the to-do list. |
 | `quests/whatnext.py` | The time there is for What next?, and the stops ticked off or skipped. |
 | `quests/routeui.py` | The text those pages share. |
+| `quests/killwords.py` | The XP of kills in words, apart from that of the quests. |
+| `quests/questwork.py` | What a quest or a whole zone takes and gives a character, for Zones and a quest's own page. |
 | `quests/chainlines.py` | What next?'s answer for a quest chain, in words. |
 | `quests/fastguide.py` | The bundled levelling path, joined to a character. |
 | `quests/stopjourneys.py` | The way between the stops of a route. |
@@ -392,12 +394,14 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `quests/dungeonworth.py` | Is a dungeon worth a run for one character, or is questing the better use of the time?. |
 | `quests/dungeonxp.py` | XP for the quests of Forever's new dungeons: what is known, and an estimate for the rest. |
 | `quests/eligibility.py` | Character gates and quest progress. |
+| `quests/effort.py` | How long a quest should take: what it asks for, evened out with your characters' own times. |
 | `quests/evenings.py` | What next? weighs whole evenings: several routes side by side, and the best of them is kept. |
 | `quests/experience.py` | Quest XP, and how long quests really took. |
 | `quests/groups.py` | Shared stop grouping for journeys, preparation and hearth suggestions. |
 | `quests/handins.py` | What a route's quests pay, counted where they are handed in. |
 | `quests/headway.py` | How far a quest in the log is: its objectives, and the items held for it. |
 | `quests/itinerary.py` | Order the remaining visits of one quest by estimated travel time. |
+| `quests/kills.py` | What a quest asks for, and the XP and the minutes of the creatures to kill for it. |
 | `quests/leftovers.py` | Only permanent exclusions constitute positive evidence for disposal. |
 | `quests/levelling.py` | Evaluate ordered Fast level steps against one character snapshot, without Tk. |
 | `quests/paths.py` | Literal VoidQuest Fast level data. |
@@ -455,7 +459,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `make_atlasmaps.py` | Builds the Atlas dungeon maps. |
 | `make_citystreets.py` | Builds the streets of the capitals from recorded walks. |
 | `make_disenchant.py` | Builds the disenchanting estimates. |
-| `make_elites.py` | Builds the list of quests that need an elite. |
+| `make_elites.py` | Builds the lists of quests that need an elite, and of what each quest asks for. |
 | `make_fastlevel.py` | Builds the levelling path. |
 | `make_flights.py` | Review shared flight times, and build the ones that come with the program. |
 | `make_icns.py` | Draws the Mac icon. |

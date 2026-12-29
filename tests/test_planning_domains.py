@@ -25,7 +25,7 @@ class RoutePlanning(unittest.TestCase):
     def test_progress_and_location_cache_are_per_run(self):
         reader = self.reader
         reader.records[3]["pre_all"] = [1]
-        reader.records[2]["exclusive"] = [1]
+        reader.records[1]["exclusive"], reader.records[2]["exclusive"] = [2], [1]
         done, log = set(), set()
         result = reader.plan_route("Mage", "Human", 14, done, log)
         self.assertEqual([s["zone_id"] for s in result["stops"]], [1, 3])

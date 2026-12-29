@@ -89,10 +89,10 @@ class HandIns(unittest.TestCase):
         self.assertEqual(ids(stops), [[1], [1]])
 
     def test_work_in_another_zone_counts_there_and_back(self):
-        quest = dict(id=1, work=5, ready=False, places={"do": (2, 50, 50), "end": (1, 10, 10)})
+        quest = dict(id=1, work=5, alone=700, ready=False, places={"do": (2, 50, 50), "end": (1, 10, 10)})
         hub = dict(zone_id=1, x=10, y=10, quests=[quest])
         handins.reckon(hub, lambda _pos, _goal: 7)
-        self.assertEqual((quest["minutes"], quest["later"]), (19, False))
+        self.assertEqual((quest["minutes"], quest["kills"], quest["later"]), (19, 700, False))
         handins.reckon(hub, lambda _pos, _goal: None)
         self.assertEqual(hub["quests"], [])
 

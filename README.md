@@ -23,7 +23,7 @@ Already have it? [What's new](CHANGELOG.md) · [Updating and backing up](#updati
 missing. **Equipment** lists better gear, who drops it and how often.
 
 <p>
-<a href="docs/tabs.md#zones"><img src="docs/cut-route.png" width="400" alt="What next? for a level 14 rogue: a route of 6 stops. The first, in Westfall, has 7 quests worth 6,335 XP and takes about 34 minutes. Each quest says how far it is, and one says that another character has what is missing."></a>
+<a href="docs/tabs.md#zones"><img src="docs/cut-route.png" width="400" alt="What next? for a level 14 rogue: a route of 12 stops. The first, in Westfall, has 7 quests and takes about 26 minutes. It gives 5,085 XP there, 1,250 XP for a quest that is handed in at the next stop, and about 5,510 XP from kills. Each quest says how far it is, and one says that another character has what is missing."></a>
 <a href="docs/tabs.md#equipment"><img src="docs/cut-upgrades.png" width="400" alt="Equipment: upgrades for the same rogue. The best is Cruel Barb, which Edwin VanCleef in The Deadmines drops 21% of the time. Below are the places to go, The Deadmines first with 10 upgrades."></a>
 </p>
 
@@ -97,7 +97,7 @@ everyone.
 |:---|:---|
 | [Characters](docs/tabs.md#characters) | Everyone's level, rested XP and gold. The **to-do list** has quests to hand in, the next quests to do, training, mail that runs out, and what one character can send another. |
 | [Equipment](docs/tabs.md#equipment) | What a character wears, and upgrades from quests, dungeons, crafting and the auction house. |
-| [Zones](docs/tabs.md#zones) | Where to quest next, and **What next?** for a route of quest stops. With Questie, both are timed from your own play. |
+| [Zones](docs/tabs.md#zones) | Where to quest next, and **What next?** for a route of quest stops. Both count the XP and the time of the kills, and with Questie they learn from your own play. |
 | [Dungeons and Raids](docs/dungeons.md) | Bosses, loot, quests, and maps with routes. Strategies that you can make your own, what to bring, and whether a dungeon beats questing. |
 | [Professions](docs/tabs.md#professions) | Everyone's professions and recipes, and the cheapest way to level one. |
 | [Reputation & skills](docs/tabs.md#reputation--skills) | Standing with each faction, what it unlocks, and weapon skills. |

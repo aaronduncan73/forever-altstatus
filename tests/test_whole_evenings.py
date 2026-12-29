@@ -19,7 +19,7 @@ class Weighing(unittest.TestCase):
     RICH = {zone: quest(zone, 50, 50, xp=1000) for zone in (4, 5)}
 
     def best(self, **given):
-        return plan({**self.CHAIN, **self.RICH}, active={1, 4, 5}, counted={2, 3}, follow={1: [2], 2: [3]}, budget=45, **given)
+        return plan({**self.CHAIN, **self.RICH}, active={1, 4, 5}, counted={2, 3}, follow={1: [2], 2: [3]}, budget=35, **given)
 
     def test_a_poor_start_can_lead_to_the_best_evening(self):
         """Stop by stop, the two rich ones come first, and there is no time left for the end of the chain."""
@@ -28,7 +28,7 @@ class Weighing(unittest.TestCase):
         route = self.best()
         self.assertEqual(ids(route)[:3], [[1], [2], [3]])
         self.assertEqual(sum(stop["xp"] for stop in route["stops"]), 10200)
-        self.assertEqual([stop["start"] for stop in route["stops"]], [0, 10, 20, 30])
+        self.assertEqual([stop["start"] for stop in route["stops"]], [0, 6, 12, 18])
 
     def test_the_start_they_chose_stays(self):
         with patch("forever_altstatus.quests.routes.RouteOptions.first", (4, (4,)), create=True), \
@@ -53,11 +53,20 @@ class Weighing(unittest.TestCase):
         """Three minutes off: before everything else. Farther away it has to be worth it."""
         places = {1: quest(2, 50, 50, do=False, xp=10), 2: quest(3, 50, 50, xp=9000)}
         for away, first in ((3, [1]), (4, [2])):
-            self.assertEqual(ids(plan(places, {2: away, 3: 0}, finished={1}, budget=14))[0], first, away)
+            self.assertEqual(ids(plan(places, {2: away, 3: 0}, finished={1}, budget=10))[0], first, away)
 
     def test_a_short_evening_is_not_better_for_its_good_hour(self):
-        """One stop with 9,000 XP in 10 minutes, and nothing else that comes near: the time is still filled."""
+        """One stop with 9,000 XP in 6 minutes, and nothing else that comes near: the time is still filled."""
         self.assertEqual(len(plan({1: quest(1, 50, 50, xp=9000), 2: quest(2, 50, 50, xp=100)}, {2: 40})["stops"]), 2)
+        far = {1: ({"xp": 20000}, {"do": (1, 50, 50), "end": (2, 50, 50)}), 3: quest(3, 50, 50, xp=9000)}
+        self.assertEqual(ids(plan(far, {2: 20}, budget=30)), [[1], [1]])     # 27 minutes, although the 11 for quest 3 give more an hour
+
+    def test_the_same_for_less_time_is_better(self):
+        """Stop by stop, quest 3 comes first, and then the way back to where they stand now."""
+        places = {1: ({"xp": 20000}, {"do": (1, 50, 50), "end": (2, 50, 50)}), 3: quest(3, 50, 50, xp=9000)}
+        with patch.object(evenings, "TRIED", 1):
+            self.assertEqual(ids(plan(places, {2: 20}, budget=43)), [[3], [1], [1]])
+        self.assertEqual(ids(plan(places, {2: 20}, budget=43)), [[1], [3], [1]])
 
     def test_two_routes_never_share_what_they_cast(self):
         """A hearthstone used in one of them is still there for the other, and so are the reagents."""
@@ -66,6 +75,35 @@ class Weighing(unittest.TestCase):
         other.accept({"journey": {"legs": [{"kind": "teleport", "reagents": [(17031, 1)], "cooldown": 3600, "spell": 8690}]}})
         self.assertEqual((one.character["bags"], one.character["used"]), ({17031: 1}, set()))
         self.assertEqual((other.character["bags"], other.character["used"]), ({17031: 0}, {8690}))
+
+
+class Steady(unittest.TestCase):
+    """Once a stop is done, the rest of the evening stays as it was planned."""
+    ALIKE = {zone: quest(zone, 50, 50, xp=1000 + 10 * zone) for zone in (2, 3, 4)}
+    RICH = {**ALIKE, 5: quest(5, 50, 50, xp=9000)}
+
+    def test_no_other_order_for_next_to_nothing(self):
+        self.assertEqual(ids(plan(self.ALIKE)), [[4], [3], [2]])
+        self.assertEqual(ids(plan(self.ALIKE, planned=((2,), (3,)))), [[2], [3], [4]])      # and then what else there is time for
+
+    def test_what_is_gone_is_passed_over(self):
+        self.assertEqual(ids(plan(self.ALIKE, planned=((9,), (3, 8), (2,)))), [[3], [2], [4]])
+
+    def test_a_much_better_way_comes_first(self):
+        self.assertEqual(ids(plan(self.RICH, planned=((2,), (3,)), budget=24)), [[5], [4]])
+        self.assertEqual(ids(plan(self.RICH, planned=((2,), (3,)))), [[2], [3], [5], [4]])  # there is time for all of them
+
+    def test_it_ends_with_the_time(self):
+        self.assertEqual(ids(plan(self.ALIKE, planned=((2,), (3,)), budget=11)), [[2]])
+
+    def test_how_long_it_is_kept(self):
+        now = Sitting(seen=5, ahead=((8, 9), (10,))).ticked(HUB, 1000.0)
+        self.assertEqual(now.time(120).planned, ((8, 9), (10,)))
+        self.assertEqual(read(now.saved(), 6, 1060.0).ahead, ((8, 9), (10,)))               # after /reload as well
+        self.assertEqual(read(now.saved(), 5, 1000.0 + sitting.PAUSE).ahead, ())
+        self.assertEqual((now.again().ahead, now.restart().ahead, now.bring_back().ahead), ((), (), ()))
+        for damaged in (None, 7, [None, ["x"], []]):
+            self.assertEqual(read({**now.saved(), "ahead": damaged}, 5, 1060.0).ahead, ())
 
 
 class Remembering(unittest.TestCase):

@@ -47,8 +47,11 @@ class Evening:
                       ("Bring back", "link", ("call", partial(self.keep, now.bring_back()))), ("\n", "")]
 
     def after(self, hub):
-        """The sitting with this stop done, and with it skipped."""
-        return self.sitting.ticked(hub, time.time()), self.sitting.skip(hub, title(hub), dt.date.today())
+        """The sitting with this stop done, and with it skipped. The stops after it stay ahead."""
+        planned = self.routes.plans.get(self.who)
+        stops = planned.route["stops"] if planned and planned.route else ()
+        now = replace(self.sitting, ahead=tuple(tuple(q["id"] for q in stop["quests"]) for stop in stops if stop is not hub))
+        return now.ticked(hub, time.time()), now.skip(hub, title(hub), dt.date.today())
 
     def links(self, hub):
         """For one stop, beside its map."""
@@ -58,7 +61,7 @@ class Evening:
 
     def follow(self, quest):
         """Put the chain of this quest first. 0: go back to the suggested route."""
-        self.keep(replace(self.sitting, following=quest))
+        self.keep(replace(self.sitting, following=quest, ahead=()))
 
     def steps(self, zx):
         """The open steps of the chain they follow."""
@@ -81,7 +84,7 @@ class Evening:
 
     def choose(self, minutes):
         self.app.settings[MINUTES] = minutes
-        self.keep(self.sitting)
+        self.keep(replace(self.sitting, ahead=()))
 
     def keep(self, changed):
         """Save it and plan again."""

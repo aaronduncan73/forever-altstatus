@@ -1,8 +1,9 @@
 """Instance preparation from the active character's quest rules and saved progress."""
 from collections import defaultdict
+from functools import partial
 
 from forever_app.equipment import gearplan
-from forever_altstatus.quests import eligibility
+from forever_altstatus.quests import effort, eligibility, handins
 from forever_app.dungeons import instanceref
 
 # Access and optional routes are deliberately distinct. Absence from a snapshot
@@ -213,7 +214,8 @@ def guide(zx, entry, row, done, log, finished, bags, gear):
                 items=list(bring(zx, name, targets, bags, gear, done)))
 
 
-def tasks(zx, guide, level, log, pace):
+def tasks(zx, guide, level, log, pace, side="A"):
+    """The steps outdoors as entries of a route. `side`: the character's, "A" or "H"."""
     entries = []
     for i, (action, spot) in guide["actions"].items():
         if not spot:
@@ -222,7 +224,8 @@ def tasks(zx, guide, level, log, pace):
         label = spot[3] if len(spot) > 3 else ""
         q = zx.records[i]
         ready = action == "Hand in"
-        mins = 1 if ready else gearplan.quest_minutes(pace, i, zx.zone_name(zone))[0] or 5
+        way = partial(handins.walk, estimate=zx.travel_minutes, logged=i in log)
+        mins = 1 if ready else effort.of(zx, i, zx.zone_name(zone), side, pace, way)[1] or 5
         entries.append(dict(id=i, name=q["name"], level=q["level"], zone_id=zone,
                             where=(x, y), xp=zx.xp_at(i, level), minutes=mins,
                             status="log" if i in log else "take", ready=ready,

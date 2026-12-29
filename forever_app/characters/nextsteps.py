@@ -5,7 +5,8 @@ from forever_altstatus import todo
 from forever_altstatus.quests.experience import MAX_LEVEL
 from forever_altstatus.wording import plural
 from forever_app.quests.chainlines import to_pick_up
-from forever_app.quests.routeui import title, travel, worth
+from forever_app.quests.killwords import in_all
+from forever_app.quests.routeui import title, travel
 from forever_app.quests.whatnext import Evening
 
 STOPS = 3           # of a character's route in their own list
@@ -27,8 +28,8 @@ def line(who, place, hub, open_page):
     quests = hub["quests"]
     ready = all(q.get("ready") for q in quests)
     what = "%s %s" % ("Hand in" if ready else "Do", plural(len(quests), "quest"))
-    if hub["xp"] or hub.get("later"):
-        what += ": " + worth(hub)
+    if hub["xp"] or hub.get("later") or hub.get("kills"):
+        what += ": " + in_all(hub)
     names = [q.get("label") or q["name"] for q in quests]
     more = " and %d more" % (len(names) - NAMES) if names[NAMES:] else ""
     where = "  ·  ".join((title(hub), way(hub), ", ".join(names[:NAMES]) + more, *filter(None, [to_pick_up(hub)])))

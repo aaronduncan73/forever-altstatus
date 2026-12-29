@@ -130,8 +130,9 @@ class RoutePlans:
         plan_route = partial(
             worker_view(zx).plan_route, row["class"], row["race"], row["level"], app.reference.plan.completed.get(who, set()) | ticked,
             set(log).difference(ticked) | worked, app.zones_tab.zone_pace(), whereabouts.middle(where), self.rewards(who),
-            above=app.zones_tab.zone_above(), time=replace(evening.sitting.time(evening.minutes), into=row.get("xp") or 0, follow=evening.steps(zx)),
-            finished=Finished(finished | worked, finished.short - worked),
+            above=app.zones_tab.zone_above(), time=replace(evening.sitting.time(evening.minutes), into=row.get("xp") or 0,
+                                                            rested=row.get("rest_xp_est") or 0, follow=evening.steps(zx)),
+            finished=Finished(finished | worked, finished.short - worked, finished.left),
             journey=journeys, skills=app.prof_rows.get(who), reputations=app.reps.get(who), spells=row.get("known_spells"),
             factions=app.factions, first=routes.route_first.get(evening.owner), lockouts=app.loaded.get("lockouts", {}).get(who))
         read = self.reader(who, zx, frozenset(app.reference.plan.completed.get(who, set()) | ticked), journeys)

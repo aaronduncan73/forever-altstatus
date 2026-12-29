@@ -7,7 +7,7 @@ from collections import defaultdict
 from typing import NamedTuple
 
 from forever_app.program import errlog
-from forever_altstatus.quests import danger
+from forever_altstatus.quests import danger, kills
 from forever_altstatus.saved import cbor
 
 # --------------------------------------------------------------------------
@@ -147,6 +147,13 @@ class QuestieDB:
     def elites(self, quest_id, friends):
         """[(name, level or None)] for what the quest needs that only an elite can give. `friends` is "A" or "H"."""
         return danger.elites(self, quest_id, friends)
+
+    def work(self, quest_id, friends):
+        """What the quest asks for, as kills.Work, or None when that isn't known."""
+        cache = self.__dict__.setdefault("_work_cache", {})
+        if (quest_id, friends) not in cache:
+            cache[quest_id, friends] = kills.work(self, quest_id, friends)
+        return cache[quest_id, friends]
 
     def object_name(self, object_id):
         return self._small("Object-%d-S" % object_id).get(1)

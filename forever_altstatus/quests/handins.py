@@ -3,6 +3,7 @@ import math
 
 NEARBY = 20             # map percent: a hand-in this close to the work is part of the same stop
 CELL = 20               # and those this close to each other are one trip
+FAR = 4.5               # minutes for a way that leads farther, when nobody plans it: several quests share one
 
 
 def _elsewhere(kind, spot, hub):
@@ -12,12 +13,12 @@ def _elsewhere(kind, spot, hub):
 
 
 def reckon(hub, estimate):
-    """Note for each quest of a stop what the ways cost that lead away from it, shared by the quests that go the same way.
+    """Begin with each quest of a stop by itself, and note what the ways cost that lead away from it, shared by those that go the same.
     Work in another zone counts there and back in its "minutes". A hand-in somewhere else makes it "later", with the way
     there in "onward". `estimate(place, hub)` gives minutes, or None where there is no way: such quests are left out."""
     trips = {}
     for quest in hub["quests"]:
-        quest.update(minutes=quest["work"], onward=0, later=False)
+        quest.update(minutes=quest["work"], kills=quest["alone"], onward=0, later=False)
         for kind, spot in (quest["places"] or {}).items():
             if spot and _elsewhere(kind, spot, hub):
                 key = kind, spot[0], round(spot[1] / CELL), round(spot[2] / CELL)
@@ -34,6 +35,18 @@ def reckon(hub, estimate):
             else:
                 quest.update(onward=minutes / len(going), later=True)
     hub["quests"] = [quest for quest in hub["quests"] if quest["id"] not in lost]
+
+
+def walk(places, estimate, logged=False, far=0.0):
+    """Minutes between the places of one quest: from its giver to the work, and on to the hand-in. Half of them, because the other
+    quests of a stop go the same ways. `far` is for each way that leads too far off to be part of the stop. A route needs none of
+    that: there it is left to `reckon`."""
+    start, do, end = (places[kind] for kind in ("start", "do", "end"))
+    last = do or (None if logged else start)
+    ways = [(start, do, math.inf)] if start and do and not logged else []
+    ways += [(last, end, NEARBY)] if last and end else []
+    near = [(a, b) for a, b, most in ways if a[0] == b[0] and math.dist(a[1:3], b[1:3]) <= most]
+    return sum(estimate(a, {"zone_id": b[0], "x": b[1], "y": b[2]}) or 0 for a, b in near) / 2 + far * (len(ways) - len(near))
 
 
 def carried(hub):

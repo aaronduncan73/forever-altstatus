@@ -30,18 +30,21 @@ class Sitting:
     skipped: tuple = ()         # (name, quest IDs, until)
     following: int = 0          # a quest of the chain they want to do first
     gained: int = 0             # XP, from the stops done
+    rested: int = 0             # how much of what they were rested for is used up
+    ahead: tuple = ()           # the quest IDs of each stop that was to follow
 
     def ticked(self, hub, now):
         later = tuple(q["id"] for q in hub["quests"] if q.get("later"))
         ids = tuple(q["id"] for q in hub["quests"] if not q.get("later"))
         return replace(self, when=now, used=self.used + hub["minutes"] + hub["travel"], done=self.done + ids,
                        worked=tuple(q for q in self.worked if q not in ids) + later,
-                       at=(hub["zone_id"], hub["x"], hub["y"]), stops=self.stops + 1, gained=self.gained + hub.get("xp", 0))
+                       at=(hub["zone_id"], hub["x"], hub["y"]), stops=self.stops + 1,
+                       gained=self.gained + sum(hub.get(kind, 0) for kind in ("xp", "kills", "rested")), rested=self.rested + 2 * hub.get("rested", 0))
 
     def reached(self, row):
         """The character as the stops done leave them. The game says it itself once it saves them again."""
         level, into = after(row["level"], row.get("xp") or 0, self.gained)
-        return dict(row, level=level, xp=into)
+        return dict(row, level=level, xp=into, rest_xp_est=max(0, (row.get("rest_xp_est") or 0) - self.rested))
 
     def skip(self, hub, name, today):
         until = (today + dt.timedelta(SKIP_DAYS)).isoformat()
@@ -50,23 +53,25 @@ class Sitting:
 
     def again(self):
         """The whole time again, from where they are."""
-        return replace(self, used=0, stops=0)
+        return replace(self, used=0, stops=0, ahead=())
 
     def restart(self):
         return Sitting(seen=self.seen, skipped=self.skipped, following=self.following)
 
     def bring_back(self):
-        return replace(self, skipped=())
+        return replace(self, skipped=(), ahead=())
 
     def over(self, minutes):
         return self.used > 0 and minutes - self.used < LAST
 
     def time(self, minutes):
-        return Time(max(0, minutes - self.used), 0 if self.over(minutes) else STOPS, frozenset(q for _n, ids, _u in self.skipped for q in ids))
+        return Time(max(0, minutes - self.used), 0 if self.over(minutes) else STOPS, frozenset(q for _n, ids, _u in self.skipped for q in ids),
+                    planned=self.ahead)
 
     def saved(self):
         return dict(seen=self.seen, when=self.when, used=self.used, done=list(self.done), worked=list(self.worked), stops=self.stops,
-                    at=list(self.at) if self.at else None, following=self.following, gained=self.gained,
+                    at=list(self.at) if self.at else None, following=self.following, gained=self.gained, rested=self.rested,
+                    ahead=[list(ids) for ids in self.ahead],
                     skipped=[[name, list(ids), until] for name, ids, until in self.skipped])
 
 
@@ -90,9 +95,11 @@ def read(saved, seen, now):
         return fresh
     if now - times[0] < PAUSE:
         when, used, stops = times
-        fresh = replace(fresh, when=when, used=used, stops=int(stops))
+        ahead = saved.get("ahead")
+        fresh = replace(fresh, when=when, used=used, stops=int(stops),
+                        ahead=tuple(ids for ids in map(numbers, ahead) if ids) if isinstance(ahead, list) else ())
     if saved.get("seen") == seen:
-        gained = saved.get("gained")
-        fresh = replace(fresh, when=times[0], done=numbers(saved.get("done")) or (), gained=gained if isinstance(gained, int) else 0,
+        gained, rested = (saved.get(name) if isinstance(saved.get(name), int) else 0 for name in ("gained", "rested"))
+        fresh = replace(fresh, when=times[0], done=numbers(saved.get("done")) or (), gained=gained, rested=rested,
                         worked=numbers(saved.get("worked")) or (), at=numbers(saved.get("at"), 3))
     return fresh

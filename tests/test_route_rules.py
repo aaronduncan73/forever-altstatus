@@ -1,7 +1,7 @@
 """The rules of What next?, each by itself: the time there is, how long a quest takes, what follows, and the order (invented quests)."""
 import unittest
 
-from forever_altstatus.quests import routes
+from forever_altstatus.quests import effort, routes
 from forever_altstatus.quests.experience import XP_TO_LEVEL
 
 FAR = {"do": None, "end": None, "start": None}
@@ -68,11 +68,18 @@ class HowLong(unittest.TestCase):
         for qid, zone, found in ((1, "Westfall", (2, "timed")), (2, "Westfall", (5.5, "timed")), (3, "Westfall", (.5, "timed")),
                                  (9, "Westfall", (5, "zone")), (9, "Duskwood", (10, "overall"))):
             with self.subTest(qid=qid, zone=zone):
-                self.assertEqual(routes.quest_minutes(self.PACE, qid, zone), found)
+                self.assertEqual(effort.quest_minutes(self.PACE, qid, zone), found)
 
     def test_a_few_quests_make_no_average(self):
-        self.assertEqual(routes.quest_minutes({**self.PACE, "count": 4}, 9, "Duskwood"), (None, None))
-        self.assertEqual(routes.quest_minutes(None, 1, "Westfall"), (None, None))
+        self.assertEqual(effort.quest_minutes({**self.PACE, "count": 4}, 9, "Duskwood"), (None, None))
+        self.assertEqual(effort.quest_minutes(None, 1, "Westfall"), (None, None))
+
+    def test_what_it_asks_for_evens_them_out(self):
+        """The more often a quest was done, the more its times weigh. One that nobody has done takes what its work does, not the average."""
+        for qid, found in ((1, ((3 * 2 + 2 * 12) / 5, "timed")), (3, ((.5 + 2 * 12) / 3, "timed")), (9, (12, "counted"))):
+            with self.subTest(qid=qid):
+                self.assertEqual(effort.quest_minutes(self.PACE, qid, "Westfall", 12), found)
+        self.assertEqual(effort.quest_minutes(None, 1, "Westfall", 12), (12, "counted"))
 
     def test_a_fight_above_ones_level_takes_half_as_long_again(self):
         easy, hard = ({q["id"]: q for q in plan({1: quest(1, 50, 50, level=level)})["stops"][0]["quests"]}[1] for level in (22, 23))
@@ -80,21 +87,21 @@ class HowLong(unittest.TestCase):
 
 
 class HowMuch(unittest.TestCase):
-    """An evening has an end. Each quest here takes 5 minutes, talking at a stop 5, and the way to it what `ways` says."""
+    """An evening has an end. Each quest here takes 5 minutes, a look around at a stop 1, and the way to it what `ways` says."""
 
     def test_a_stop_may_run_a_tenth_over(self):
-        for budget, fits in ((100, True), (99, False)):
+        for budget, fits in ((93, True), (92, False)):
             route = plan({1: quest(1, 50, 50), 2: quest(2, 50, 50)}, {2: 90}, budget=budget)
             self.assertEqual(ids(route), [[1], [2]] if fits else [[1]], budget)
 
     def test_no_more_stops_than_asked_for(self):
         places = {zone: quest(zone, 50, 50) for zone in range(1, 9)}
         self.assertEqual([len(plan(places, stops=stops)["stops"]) for stops in (1, 3)], [1, 3])
-        self.assertEqual(len(plan(places, stops=8, budget=45)["stops"]), 3)       # 10 minutes for the first, 15 for each other
+        self.assertEqual(len(plan(places, stops=8, budget=35)["stops"]), 3)       # 6 minutes for the first, 11 for each other
 
     def test_each_stop_starts_when_the_one_before_it_ends(self):
         route = plan({1: quest(1, 50, 50), 2: quest(2, 50, 50, xp=500), 3: quest(3, 50, 50, xp=100)}, {2: 7})
-        self.assertEqual([stop["start"] for stop in route["stops"]], [0, 10, 27])
+        self.assertEqual([stop["start"] for stop in route["stops"]], [0, 6, 19])
 
     def test_a_quest_is_done_once(self):
         places = {qid: quest(1 + qid % 3, 50, 50) for qid in range(1, 10)}
@@ -127,13 +134,13 @@ class HandIns(unittest.TestCase):
         self.assertEqual(ids(route), [[1], [1, 2]])
         first, last = route["stops"]
         self.assertEqual((first["xp"], first["later"], first["onward"]), (0, 3000, 12))
-        self.assertEqual([(q["ready"], q["how"], q["minutes"]) for q in last["quests"]], [(True, "hand in", 1), (False, None, 5)])
+        self.assertEqual([(q["ready"], q["how"], q["minutes"]) for q in last["quests"]], [(True, "hand in", .2), (False, None, 5)])
         self.assertEqual(last["xp"], 5500)
 
     def test_time_is_kept_for_the_way_to_a_hand_in(self):
-        """10 minutes here, 5 + 10 for the second stop, and then 20 + 2 to hand the first one in."""
+        """6 minutes here, 5 + 6 for the second stop, and then 20 + 1.2 to hand the first one in."""
         places = {1: ({"xp": 20000}, {"do": (1, 50, 50), "end": (2, 50, 50)}), 3: quest(3, 50, 50, xp=9000)}
-        for budget, stops in ((43, [[1], [3], [1]]), (42, [[1], [1]])):
+        for budget, stops in ((40, [[1], [3], [1]]), (34, [[1], [1]])):
             self.assertEqual(ids(plan(places, {2: 20}, budget=budget)), stops, budget)
 
     def test_a_finished_dungeon_quest_is_handed_in_outside(self):
@@ -178,7 +185,7 @@ class What(unittest.TestCase):
 
     def test_one_that_pays_badly_waits_for_its_own_turn(self):
         """Less than half of what the best stop gives a minute: it only fills the time that is left."""
-        for xp, stops in ((200, [[1, 2]]), (199, [[1], [2]])):
+        for xp, stops in ((295, [[1, 2]]), (294, [[1], [2]])):
             self.assertEqual(ids(plan({1: quest(1, 50, 50, xp=1000), 2: quest(1, 50, 50, xp=xp)})), stops, xp)
 
 

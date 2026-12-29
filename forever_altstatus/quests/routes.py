@@ -1,13 +1,14 @@
 """One What next calculation. No shared mutable character or journey state."""
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from typing import Any
 
-from . import danger, eligibility, evenings, handins
+from . import danger, effort, eligibility, evenings, handins, kills
 from .groups import hubs, settle
 
 from .experience import after
-from .ranking import OVERHEAD, choose_start, priority, score_stop, select_quests, worthwhile
+from .ranking import OVERHEAD, choose_start, gives, priority, score_stop, select_quests, worthwhile
 
 
 HOME = 2        # how much more a stop is worth to a new character in the zone they are in
@@ -22,7 +23,6 @@ class Journey:
 
     @classmethod
     def bind(cls, estimate, planner):
-        from functools import partial
         return cls(partial(estimate, journey=planner), planner)
 
     def refine(self, pos, hub):
@@ -49,13 +49,15 @@ class Journey:
 
 
 class Finished(frozenset):
-    """Quests to hand in now. `short` are in the log and known to need more first."""
+    """Quests to hand in now. `short` are in the log and known to need more first. `left` says how much of a quest's work is still to
+    do, from 0 to 1, where that was counted."""
 
     short: frozenset
+    left: dict
 
-    def __new__(cls, ready=(), short=()):
+    def __new__(cls, ready=(), short=(), left=None):
         made = super().__new__(cls, ready)
-        made.short = frozenset(short)
+        made.short, made.left = frozenset(short), left or {}
         return made
 
 
@@ -94,7 +96,9 @@ class Time:
     stops: int = 5
     skipped: frozenset = frozenset()
     into: int = 0               # XP they already have towards the next level
+    rested: int = 0             # XP that comes twice as fast from kills
     follow: frozenset = frozenset()     # the open steps of a chain they want to do first
+    planned: tuple = ()         # the quest IDs of each stop that was to follow the one they just did
 
     def fits(self, hub, elapsed):
         """A stop may run a tenth over: every one of these times is a guess."""
@@ -121,25 +125,6 @@ def destination(places, ready, logged):
     return places["start"] or places["do"]
 
 
-def quest_minutes(pace, qid, zone):
-    """-> (minutes, how): how long a quest is likely to take. how is
-    "timed" (median of your own times for it), "zone" (your average for
-    quests in that zone) or "overall" (your average for any quest); None
-    when nothing has been timed at all."""
-    times = pace["quests"].get(qid) if pace else None
-    if times:
-        times = sorted(times)
-        mid = len(times) // 2
-        median = times[mid] if len(times) % 2 else (times[mid - 1] + times[mid]) / 2
-        return max(0.5, median / 60.0), "timed"
-    z = pace["zones"].get(zone) if pace else None
-    if z and z["quests"] >= 5:
-        return max(0.5, z["secs"] / z["quests"] / 60.0), "zone"
-    if pace and pace["count"] >= 5:
-        return max(0.5, pace["secs"] / pace["count"] / 60.0), "overall"
-    return None, None
-
-
 class QuestRoute:
     """Simulated completions, available quests and travel belong to one run."""
 
@@ -153,6 +138,8 @@ class QuestRoute:
         self.log = (set(quests.active) - self.done).intersection(self.records)
         self.finished = self.log.intersection(quests.finished or ())
         self.short = self.log.intersection(getattr(quests.finished, "short", ()))
+        self.left = getattr(quests.finished, "left", {})
+        self.rested = options.time.rested
         self.waiting = []
         self.tough = []         # (questID, name, its level, its mobs' level or None)
         self.group = []         # entries that need an elite, too strong for this character alone
@@ -195,24 +182,33 @@ class QuestRoute:
             return None
         elites = db.elites(qid, self.options.friends) if db and not ready else []
         hard = (mobs or q["level"]) > level + 2 and not ready
-        if ready:
-            minutes, how = 1.0, "hand in"
-        else:
-            minutes, how = quest_minutes(self.options.pace, qid, self.source.zone_name(zone))
         made = {
             "id": qid, "name": q["name"], "level": q["level"], "xp": self.source.xp_at(qid, level),
-            "work": (minutes or 5.0) * (1.5 if hard else 1.0), "how": how, "carried": qid in self.carried,
+            **self.effort(qid, zone, hard), "carried": qid in self.carried,
             "places": None if ready else {kind: self.outside(places[kind]) for kind in ("do", "end")},
             "status": "log" if logged else "take", "ready": ready, "wanted": qid in self.options.time.follow,
             "upgrade": self.options.rewards.get(qid) or 0, "hard": hard, "mobs": mobs, "elites": elites,
             "zone_id": zone, "where": (spot[1], spot[2]) if spot else None,
             "from": (places["start"] or (0, 0, 0, ""))[3],
             "to": (places["end"] or (0, 0, 0, ""))[3]}
-        made["minutes"] = made["work"]
+        made.update(minutes=made["work"], kills=made["alone"])
         if danger.alone(level, elites, q["level"]):
             return made
         self.group.append(dict(made, zone=self.source.zone_name(zone)))
         return None
+
+    def effort(self, qid, zone, hard):
+        """What it asks for ("asks"), the XP of its kills ("alone"), how long it takes ("work"), and how that is known ("how")."""
+        if qid in self.finished:
+            return {"work": kills.HAND_IN, "how": "hand in", "asks": effort.NOTHING, "alone": 0}
+        logged = qid in self.log
+        whole, minutes, how = effort.of(self.source, qid, self.source.zone_name(zone), self.options.friends, self.options.pace,
+                                        partial(handins.walk, estimate=self.journey.estimate, logged=logged))
+        left = self.left.get(qid, 1) if logged else 1
+        asks = (whole or effort.NOTHING).part(left)
+        rest = asks.minutes / whole.minutes if whole else left
+        return {"work": max(kills.HAND_IN, (minutes or 5.0) * rest) * (1.5 if hard else 1.0), "how": how,
+                "asks": asks, "alone": asks.xp(self.level)}
 
     def outside(self, spot):
         """The place, unless it can't be reached by a stop."""
@@ -247,6 +243,7 @@ class QuestRoute:
             return False
         handins.reckon(hub, self.journey.estimate)
         quests = select_quests(hub["quests"], source.STOP_MINUTES, source.conflict, max(0, left - travel - OVERHEAD))
+        effort.share(quests, self.level)
         hub["quests"] = quests
         unlocks = self.unlocks({q["id"] for q in quests if not q["later"]})
         extra = sum(source.xp_at(qid, self.level) for qid in unlocks
@@ -260,7 +257,7 @@ class QuestRoute:
         return True
 
     def accept(self, hub, pos):
-        hub["quests"].sort(key=lambda q: (q["status"] != "log", -q["xp"]))
+        hub["quests"].sort(key=lambda q: (q["status"] != "log", -gives(q)))
         pos = self.journey.accept(hub, pos)
         later = {q["id"] for q in hub["quests"] if q["later"]}
         ids = {q["id"] for q in hub["quests"]} - later
@@ -272,8 +269,9 @@ class QuestRoute:
             carrying.update(later)
         for qid in later:
             self.entries.pop(qid, None)         # from now on it is a hand-in
-        hub["level"] = self.level
-        self.gain(hub["xp"])
+        hub["level"], hub["rested"] = self.level, min(hub["kills"], self.rested // 2)
+        self.rested -= 2 * hub["rested"]        # what is left of it counts down by all the XP of a kill
+        self.gain(hub["xp"] + hub["kills"] + hub["rested"])
         return pos
 
     def gain(self, xp):

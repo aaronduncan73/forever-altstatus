@@ -1,8 +1,13 @@
 """Selection and scoring rules for one stop, independent of saved files and Tk."""
 
 
-OVERHEAD = 5                # minutes at a stop for talking, selling and looking around
+OVERHEAD = 1                # minutes at a stop for selling and looking around: 480 visits to a giver took that on average
 WORTH = .5                  # of the best stop's XP a minute: a quest that gives less only fills the time
+
+
+def gives(quest):
+    """The XP of a quest, with that of the creatures killed for it."""
+    return quest["xp"] + quest.get("kills", 0)
 
 
 def cost(quest):
@@ -13,7 +18,7 @@ def cost(quest):
 def select_quests(quests, limit, conflict, room=float("inf")):
     """Keep log quests and the chain they follow even beyond the limit, then compatible pickups by XP/minute.
     Past `room`, the time that is left, nothing is added to the first quest."""
-    ordered = sorted(quests, key=lambda q: (not q.get("wanted"), q["status"] != "log", -q["xp"] / cost(q)))
+    ordered = sorted(quests, key=lambda q: (not q.get("wanted"), q["status"] != "log", -gives(q) / cost(q)))
     kept = []
     total = 0.0
     for quest in ordered:
@@ -32,26 +37,26 @@ def select_quests(quests, limit, conflict, room=float("inf")):
 def worthwhile(quests, pace):
     """What is worth doing at a stop when the best stop gives `pace` XP a minute: never leave out a hand-in, an upgrade
     or the chain they follow, and nothing at all when every quest falls short, for then the stop as a whole is the poor one."""
-    kept = [q for q in quests if q["ready"] or q["upgrade"] or q.get("wanted") or q["xp"] / cost(q) >= pace * WORTH]
+    kept = [q for q in quests if q["ready"] or q["upgrade"] or q.get("wanted") or gives(q) / cost(q) >= pace * WORTH]
     return kept or quests
 
 
 def score_stop(hub, travel, extra, zone_name):
     """Credit local follow-ups and upgrades. Display only the actual XP rate. What is handed in somewhere else counts for
-    the choice, with the way there ("onward"), but its XP is earned "later", not at this stop."""
+    the choice, with the way there ("onward"), but its XP is earned "later", not at this stop. That of its "kills" is."""
     quests = hub["quests"]
-    xp = sum(q["xp"] for q in quests)
+    xp = sum(gives(q) for q in quests)
     if not xp and not any(q.get("wanted") for q in quests):
         return False
-    overhead = 1 if all(q["ready"] for q in quests) else OVERHEAD
-    minutes = sum(q["minutes"] for q in quests) + overhead
+    minutes = sum(q["minutes"] for q in quests) + OVERHEAD
     onward = sum(q.get("onward", 0) for q in quests)
     hours = (minutes + travel + onward) / 60.0
     later = sum(q["xp"] for q in quests if q.get("later"))
+    kills = xp - sum(q["xp"] for q in quests)
     upgrades = sum(1 for q in quests if q["upgrade"])
     bonus = min(1.45, 1 + 0.15 * upgrades)
-    hub.update(credit=bonus, zone=zone_name(hub["zone_id"]), minutes=minutes, travel=travel, xp=xp - later, later=later, onward=onward,
-               score=(xp + extra / 2.0) / hours * bonus, rate=xp / hours)
+    hub.update(credit=bonus, zone=zone_name(hub["zone_id"]), minutes=minutes, travel=travel, onward=onward,
+               xp=xp - later - kills, later=later, kills=kills, score=(xp + extra / 2.0) / hours * bonus, rate=xp / hours)
     return True
 
 
