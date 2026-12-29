@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.93.0
 
 What next? and Zones count kills:
 
