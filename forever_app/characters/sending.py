@@ -125,6 +125,6 @@ class Sending:
     def lines(self, parts, sender, wants):
         for want in wants:
             places = dict(self.app.item_links.held(want.item)).get(sender) or {}
-            where = " and ".join(places)
+            where = " and ".join(place for place, _ending in places)
             parts += [("\t%d " % want.count, ""), (self.name(want), "", ("item", want.item)), ("  %s" % want.why, "dim"),
                       ("  ·  in their %s\n" % where if where else "\n", "dim")]

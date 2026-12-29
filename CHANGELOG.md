@@ -1,5 +1,15 @@
 # What's new
 
+## Unreleased
+
+Auction prices:
+
+- **Gear "of the Bear" has a price of its own.** Every ending of a green item shares one item number, and the program took the price
+  of the cheapest one. Now a piece goes by its own ending, and shows the same price on every page: Items, Bags & Mail, Market,
+  Make room and the item's own page. One player's seven such pieces sell for 7g 61s together, where the program said 2g 15s.
+- Pieces with another ending are listed apart, in Market's price history as well, and Search finds them by their full name. When no
+  scan has a price for an ending, the program shows the cheapest one's with a **?**.
+
 ## 1.93.0
 
 What next? and Zones count kills:

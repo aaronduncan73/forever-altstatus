@@ -10,6 +10,7 @@ from forever_altstatus.market import prices as market_prices, selling
 from forever_app.professions import skillup
 from forever_app.window import theme
 from forever_altstatus.market import profit as economics
+from forever_altstatus.saved import endings
 from forever_altstatus.wording import plural
 from forever_app.online import weblinks
 
@@ -42,6 +43,7 @@ class MarketChart:
     market_rows: dict
     COLOUR_WORD: dict
     market_name: Callable
+    record: Callable
     item_where: Callable
     any_name: Callable
     sell_prices: Callable
@@ -54,20 +56,20 @@ class MarketChart:
 
     def open_forever_gg(self):
         if self.chart_state["item"]:
-            webbrowser.open(weblinks.FOREVER_GG_ITEM % self.chart_state["item"])
+            webbrowser.open(weblinks.FOREVER_GG_ITEM % endings.number(self.chart_state["item"]))
 
-    def show_chart(self, item_id, craft=None):
-        self.chart_state.update(item=item_id, craft=craft)
+    def show_chart(self, kind, craft=None):
+        self.chart_state.update(item=kind, craft=craft)
         self.draw_chart()
 
-    def _chart_words(self, item_id, record, craft):
+    def _chart_words(self, kind, record, craft):
         """Around the chart: what the item sells for, who can make it, and from what."""
-        pays = self.sell_prices().get(item_id)
-        self.chart_title.configure(text="%s  -  usually %s, %s when last seen%s" % (
-            self.any_name(item_id), theme.money(market_prices.usual_price(record)),
-            theme.money(record["m"]),
+        pays = self.sell_prices().get(endings.number(kind))
+        self.chart_title.configure(text="%s%s  -  usually %s, %s when last seen%s" % (
+            self.any_name(kind), ", its cheapest ending" if record.get("varied") else "",
+            theme.money(market_prices.usual_price(record)), theme.money(record["m"]),
             ("  -  a vendor pays %s%s" % (theme.money(pays), ", more than the auction "
-                                          "house" if self.under_vendor(item_id) else ""))
+                                          "house" if self.under_vendor(kind) else ""))
             if pays else ""))
         self.chart_who.configure(state="normal")
         self.chart_who.delete("1.0", "end")
@@ -93,14 +95,14 @@ class MarketChart:
     def draw_chart(self, *_):
         self.chart.delete("all")
         self.chart.unbind("<Motion>")
-        item_id, craft = self.chart_state["item"], self.chart_state["craft"]
-        record = self.table.get(item_id) if item_id else None
+        kind, craft = self.chart_state["item"], self.chart_state["craft"]
+        record = self.record(kind) if kind else None
         if not record:
             self.chart_title.configure(text="Price history")
             self.chart_note.configure(text="Click a row for its price history.")
             return
         days = record.get("days") or []
-        self._chart_words(item_id, record, craft)
+        self._chart_words(kind, record, craft)
         width, height = self.chart.winfo_width(), self.chart.winfo_height()
         font = theme.font(-1)
         left, right, top, bottom = self.app.layout.px(70), width - self.app.layout.px(16), self.app.layout.px(26), height - self.app.layout.px(22)
@@ -272,22 +274,22 @@ class MarketChart:
         rows = self.crafts(self.traders(), True)
         return next((r for r in rows if (r["item"], r["profession"]) == (craft["item"], craft["profession"])), craft)
 
-    def open_market_item(self, item_id, craft=None):
+    def open_market_item(self, kind, craft=None):
         """A Market row in the details panel: the item's tooltip, then its
         auction prices and vendor prices, then (for a crafting row) the
         profit and the recipe with each shown character's skill."""
-        key = ("market", item_id, craft["profession"] if craft else None)
-        text = self.app.panel.detail_window(key, self.any_name(item_id),
-                             lambda: self.open_market_item(item_id, self.current_craft(craft)))
+        key, item_id = ("market", kind, craft["profession"] if craft else None), endings.number(kind)
+        text = self.app.panel.detail_window(key, self.any_name(kind),
+                             lambda: self.open_market_item(kind, self.current_craft(craft)))
         if text is None:
             return
         text.tag_configure("q", foreground=self.app.panel.item_colour(item_id), font=theme.font(3, True))
         lines = self.app.panel.item_lines(item_id)
-        title = lines[0] if lines and not lines[0].startswith("item ") else self.any_name(item_id)
+        title = lines[0] if kind == item_id and lines and not lines[0].startswith("item ") else self.any_name(kind)
         parts = [(title + "\n", "q")]
         parts += [(line + "\n", "") for line in lines[1:]]
 
-        record = self.table.get(item_id) or {}
+        record = self.record(kind) or {}
         found = selling.offer(record, craft["cost"], craft["made"]) if craft else None
         if found:
             column = self.app.layout.px
@@ -339,6 +341,11 @@ class MarketChart:
         self.market_hover["key"] = None
         self.app.tooltip.hide()
 
+    def _item_lines(self, kind):
+        """The item's tooltip. Gear with an ending goes by its full name."""
+        lines = self.app.panel.item_lines(endings.number(kind))
+        return [self.any_name(kind), *lines[1:]] if isinstance(kind, tuple) else lines
+
     def market_motion(self, event):
         if not self.market_tips_var.get():
             return
@@ -360,16 +367,16 @@ class MarketChart:
                     lines += ["  %s%s" % (who, " (%s)" % self.COLOUR_WORD[c] if c in self.COLOUR_WORD
                                           else "") for who, c in self.by_colour(people)]
             if lines:
-                self.app.tooltip.show(event, [self.market_name(self.market_rows[iid][0])] + lines,
-                         self.app.panel.item_colour(self.market_rows[iid][0]))
+                kind = self.market_rows[iid][0]
+                self.app.tooltip.show(event, [self.market_name(kind)] + lines, self.app.panel.item_colour(endings.number(kind)))
             return
         index = int(column[1:]) - 1
         if not 0 <= index < len(self.market_tab.columns):
             return
         name = self.market_tab.columns[index]
-        item_id, craft = self.market_rows[iid]
+        kind, craft = self.market_rows[iid]
         if name == "Item":
-            self.app.tooltip.show(event, self.app.panel.item_lines(item_id), self.app.panel.item_colour(item_id))
+            self.app.tooltip.show(event, self._item_lines(kind), self.app.panel.item_colour(endings.number(kind)))
         elif craft and name == "Profession":
             lines = self.profession_lines(craft)
             if lines:
@@ -435,9 +442,10 @@ class MarketChart:
         if not found or found[0] == "old":          # the line above already says that it is old
             return ""
         kind, low, high = found
-        return "Doubtful price: " + (
-            "seen on only one scan day this week" if kind == "once" else
-            "it went from %s to %s this week" % (altdata.price_text(low), altdata.price_text(high)))
+        return "Doubtful price: " + {
+            "varied": "each ending has a price of its own, and this is that of the cheapest",
+            "once": "seen on only one scan day this week"}.get(
+            kind, "it went from %s to %s this week" % (altdata.price_text(low), altdata.price_text(high)))
 
     def how_to_sell(self, found, craft):
         """Four short lines: the price, how low it may go, how many to start with, and what each takes."""

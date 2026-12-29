@@ -8,6 +8,7 @@ from forever_app.quests import questiedb
 import os
 from forever_app.window import theme
 from forever_altstatus.market import profit as economics
+from forever_altstatus.saved import endings
 from forever_altstatus.wording import part, plural
 from forever_ui import textlinks
 import tkinter as tk
@@ -36,6 +37,7 @@ class MarketTab(MarketChart):
         self.notebook = notebook
         self.salvage = marketsalvage.Salvage(self)
         self.table = {}                 # {item: its scans}, on the side of the picked character
+        self.endings = {}               # {(item, ending): the same}, for the gear that somebody has
 
     def bind_navigation(self, nav):
         nav.on_click(self.market_tab, lambda iid: iid in self.market_rows and self.open_market_item(
@@ -54,7 +56,8 @@ class MarketTab(MarketChart):
     def market_menu(self, iid):
         if iid not in self.market_rows:
             return []
-        item, craft = self.market_rows[iid]
+        kind, craft = self.market_rows[iid]
+        item = endings.number(kind)
         makers = [(f"{who}'s {craft['profession']} recipes", partial(
             self.app.item_links.profession, who, craft["profession"], item))
             for who, _colour in craft["makers"][:4]] if craft else []
@@ -114,7 +117,8 @@ class MarketTab(MarketChart):
                  "What your shown characters hold in bags, bank and mail that has an auction "
                  "price, most valuable first, at the usual price. Listed is how many were up "
                  "for sale at the last scan; 7-day compares the last scan's price with the "
-                 "week before it, so a big number may just be one odd scan.")
+                 "week before it, so a big number may just be one odd scan. Green gear such as \"of the Bear\" goes by the "
+                 "price of its own ending. When no scan has one, it is the cheapest ending's, with a ?.")
         self.app.help.add(self.market_frame, "Below sell-to-vendor price",
                  "Items listed on the auction house, at the last scan, for less than a vendor "
                  "pays for them: buy them and sell them to any vendor. These rows have a "
@@ -275,7 +279,7 @@ class MarketTab(MarketChart):
                           height=self.app.layout.px(170))
         self.chart.pack(side="top", fill="both", expand=True, padx=4, pady=(0, 4))
 
-        self.market_rows = {}                     # table row -> (itemID, crafting row or None)
+        self.market_rows = {}                     # table row -> (kind of item, crafting row or None)
         self.market_tips_var = tk.BooleanVar(value=bool(self.app.settings.get("market_tooltips", True)))
 
     def _build_prices(self):
@@ -333,24 +337,28 @@ class MarketTab(MarketChart):
             self.app.gear_tab.planner.sell_size = len(cache)
         return self.app.gear_tab.planner.sell_prices or {}
 
-    def under_vendor(self, item_id):
+    def record(self, kind):
+        """What the scans saw of an item, or of gear with this ending."""
+        return market_prices.of(kind, self.table, self.endings)
+
+    def under_vendor(self, kind):
         """True when the last scan's cheapest listing is below what a vendor pays."""
-        record = self.table.get(item_id) or {}
-        pays = self.sell_prices().get(item_id)
+        record = self.record(kind) or {}
+        pays = self.sell_prices().get(endings.number(kind))
         return bool(pays and record.get("m") is not None and record["m"] < pays)
 
-    def any_name(self, item_id):
-        name = self.market_name(item_id)
+    def any_name(self, kind):
+        name = self.market_name(kind)
         if name.startswith("item "):
-            name = ((self.app.gear_tab.art["cache"] or {}).get(str(item_id)) or {}).get("name") or name
+            name = ((self.app.gear_tab.art["cache"] or {}).get(str(endings.number(kind))) or {}).get("name") or name
         return name
 
-    def market_name(self, item_id):
+    def market_name(self, kind):
         known = self.app.item_names, self.app.items
         if self.names_from is None or any(a is not b for a, b in zip(self.names_from, known)):
             self.names_from = known               # both are replaced when the saved files are read again
-            self.held_names = {r["id"]: r["item"] for r in self.app.items if r.get("id")}
-        return self.held_names.get(item_id) or self.app.item_names.get(item_id) or "item %d" % item_id
+            self.held_names = {endings.of(r): r["item"] for r in self.app.items if r.get("id")}
+        return self.held_names.get(kind) or self.app.item_names.get(endings.number(kind)) or "item %d" % endings.number(kind)
 
     def names_font(self):
         """A TrueType font for drawing names, at the window's text size."""
@@ -463,20 +471,21 @@ class MarketTab(MarketChart):
         side = "H" if horde and sum(horde) * 2 > len(horde) else "A"
         return itemsources.Sources(db, zones, side).find(item_id)
 
-    def reveal(self, item_id, view=None):
+    def reveal(self, kind, view=None):
         """Select the item's row in this view, or in the one on show. The filters stay. Its chart shows either way."""
         self.notebook.select(self.market_frame)
         if view:
             self.market_view.set(view)
             self.fill_market()
-        iid = next((i for i, (item, _craft) in self.market_rows.items() if item == item_id), None)
+        same = [iid for iid, (found, _craft) in self.market_rows.items() if endings.number(found) == endings.number(kind)]
+        iid = next((i for i in same if self.market_rows[i][0] == kind), same[0] if same and kind == endings.number(kind) else None)
         if iid:
             self.market_tab.tree.selection_set(iid)
             self.market_tab.tree.focus(iid)
             self.market_tab.see(iid)
         else:
-            self.app.say("%s isn't in this Market list. Its price chart is shown." % self.any_name(item_id))
-        self.show_chart(item_id, self.market_rows[iid][1] if iid else None)
+            self.app.say("%s isn't in this Market list. Its price chart is shown." % self.any_name(kind))
+        self.show_chart(*self.market_rows[iid] if iid else (kind,))
 
     def learn_text(self, row):
         source = row.get("source") or ""
@@ -522,7 +531,7 @@ class MarketTab(MarketChart):
             self.app.navigation.mark_empty_tabs()
 
     def fill_market(self, *_):
-        self.table = self.app.auctions.table()
+        self.table, self.endings = self.app.auctions.table(), self.app.auctions.endings()
         self.show_age()
         view = self.market_view.get()
         columns, best = self._view_layout(view)
@@ -637,8 +646,8 @@ class MarketTab(MarketChart):
         lost = self.out_of_reach(row)
         return market_prices.rank(market_prices.rank(row["profit"], doubtful or lost), lost)
 
-    def doubt(self, item_id):
-        return market_prices.doubt(self.table.get(item_id) or {})
+    def doubt(self, kind):
+        return market_prices.doubt(self.record(kind) or {})
 
     @staticmethod
     def _profit_text(profit):
@@ -758,11 +767,12 @@ class MarketTab(MarketChart):
             unverified += unknown
             if free <= 0 and not unknown:
                 continue
-            if item_id not in self.table:
+            record = self.record(endings.of(r))
+            if record is None:
                 unpriced += 1
                 continue
-            h = held.setdefault(item_id, {"name": r["item"], "count": 0, "unknown": 0,
-                                          "who": defaultdict(int)})
+            h = held.setdefault(endings.of(r), {"name": r["item"], "count": 0, "unknown": 0,
+                                                "who": defaultdict(int), "record": record})
             h["count"] += max(0, free)
             h["unknown"] += unknown
             h["who"][r["character"]] += max(0, free) + unknown
@@ -772,8 +782,8 @@ class MarketTab(MarketChart):
         allowed = self.traders()
         held, left_bound, unverified, unpriced = self._sellable(allowed, needle)
         total = 0
-        for item_id, h in held.items():
-            total += self._holding_row(item_id, h)
+        for kind, h in held.items():
+            total += self._holding_row(kind, h)
         self.market_tab.footer.configure(
             text=("%s unpriced · " % plural(unpriced, "stack") if unpriced else "") +
                  "%s with an auction price   ·   %s at their usual "
@@ -783,8 +793,8 @@ class MarketTab(MarketChart):
                      + ("   ·   +N? = copies that may be soulbound, not counted in the totals" if unverified else "")))
         return len(self._sellable(allowed, "")[0]) if needle else len(held)
 
-    def _holding_row(self, item_id, h):
-        record = self.table[item_id]
+    def _holding_row(self, kind, h):
+        record = h["record"]
         days = record.get("days") or []
         each = market_prices.usual_price(record)
         value = each * h["count"]
@@ -793,20 +803,20 @@ class MarketTab(MarketChart):
             ", ".join("%s %d" % kv for kv in people)
         listed = days[-1][3] if days and days[-1][3] is not None else None
         change = market_prices.price_change(days)
-        pays = self.sell_prices().get(item_id)
+        pays = self.sell_prices().get(endings.number(kind))
         count_text = "%d" % h["count"] + (" +%d?" % h["unknown"] if h["unknown"]
                                            else "")
         self.market_rows[self.market_tab.add(
-            (h["name"], count_text, who_text, altdata.price_text(each) + DOUBT * bool(self.doubt(item_id)), altdata.price_text(value),
+            (h["name"], count_text, who_text, altdata.price_text(each) + DOUBT * bool(self.doubt(kind)), altdata.price_text(value),
              altdata.price_text(record["m"]), altdata.price_text(pays) if pays else "",
              "" if listed is None else format(listed, ","),
              self.change_text(change)),
             {"Item": h["name"].lower(), "Count": h["count"],
-             "Held by": who_text.lower(), "Each": each, "Total": market_prices.rank(value, self.doubt(item_id)),
+             "Held by": who_text.lower(), "Each": each, "Total": market_prices.rank(value, self.doubt(kind)),
              "Last scan": record["m"], "Vendor pays": pays or 0,
              "Listed": listed or 0,
              "7-day": change if change is not None else -9},
-            tags=("cheap",) if self.under_vendor(item_id) else ())] = (item_id, None)
+            tags=("cheap",) if self.under_vendor(kind) else ())] = (kind, None)
         return value
 
     def _sort_market(self, best):

@@ -78,7 +78,7 @@ class Scans(unittest.TestCase):
 
     def test_the_side_with_the_most_prices(self):
         big, small = {"1": {}, "2": {}}, {"1": {}}
-        self.assertEqual(prices.by_side({"PvE Alliance": small, "PvP Alliance": big, "PvE Horde": small}), {"A": big, "H": small})
+        self.assertEqual(prices.by_side({"PvE Alliance": small, "PvP Alliance": big, "PvE Horde": small}), {"A": "PvP Alliance", "H": "PvE Horde"})
         self.assertEqual(prices.select({"a": small, "b": big}), ("b", big))
         self.assertEqual(prices.select({"a": small, "b": big}, "a"), ("a", small))
         self.assertEqual([prices.own(markets, "H") for markets in ({"A": 1}, {"A": 1, "": 2}, {"H": 3, "": 2})], [{}, 2, 3])

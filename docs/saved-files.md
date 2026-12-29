@@ -19,7 +19,7 @@ gives the player is in [Addons](addons.md). This page is about the code that rea
 | `ForeverAltStatus.lua` | `forever_altstatus/saved/companion.py` and `people.py`, `flightlog`, `legacy` | What our companion records, see below. |
 | `Syndicator.lua` | `inventory` | Baganator's bags, bank and mail. |
 | `Questie.lua` | `altdata`, `charread` | When quests were taken and handed in. |
-| `Auctionator.lua` | `forever_altstatus/market/auctionator.py` | Auction scans, as CBOR inside a Lua string. |
+| `Auctionator.lua` | `forever_altstatus/market/auctionator.py` | Auction scans, as CBOR inside a Lua string. Gear "of the Bear" has a price for each ending, see below. |
 | `AltsForever.lua` | `forever_altstatus/saved/people.py`, `altdata` | Whole characters, and everyone's gold for each day. |
 | `Skillet.lua`, `VendorPrices.lua` | `altdata` | Fallbacks for characters the companion hasn't seen. |
 
@@ -33,6 +33,16 @@ the `Person` handed to them and put its part in the shape that Altoholic's file 
 where a character came from.
 
 For what only the companion records, such as recipes, it comes first, because we know when and how that was recorded.
+
+## Gear with a random ending
+
+"Archer's Boots of the Bear" and "of the Owl" have the same item number. What tells them apart is a bonus in the item's
+link, so the number and that bonus together are the piece's **kind** (`forever_altstatus/saved/endings.py`). Anything else
+has its item number for a kind. Rows, prices and tables of the pages go by the kind.
+
+Auctionator keeps the cheapest ending's price under the item number, and each ending's under `gr:<item>:<number>`. Which
+number stands for which bonus is in its own `Data_Forever\Suffixes.lua`. Most of a scan is such records, so only those of
+endings that somebody has are read.
 
 ## How a file is read
 

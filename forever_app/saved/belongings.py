@@ -10,7 +10,7 @@ import time
 
 from forever_app.saved.addontables import datastore_names, datastore_records, load, load_companion, short
 from forever_app.saved import charread
-from forever_altstatus.saved import datastore, mail as mail_rules, people as saved_people
+from forever_altstatus.saved import datastore, endings, mail as mail_rules, people as saved_people
 from forever_altstatus.saved.people import NOBODY
 from forever_altstatus.saved.reader import FolderReader, Unusable, array_values, values
 from forever_app.online import wowhead
@@ -36,7 +36,7 @@ def syndicator_names(sv_dir):
     if os.path.exists(path):
         with open(path, encoding="utf-8", errors="replace") as fh:
             for match in datastore.ITEM_LINK.finditer(fh.read()):
-                names.setdefault(int(match.group(1)), match.group(2))
+                names.setdefault(*_named(match))
     return names
 
 
@@ -49,8 +49,13 @@ def saved_names(sv_dir, people=NOBODY):
         for link in person.links():
             found = datastore.ITEM_LINK.search(link)
             if found:
-                names.setdefault(int(found.group(1)), found.group(2))
+                names.setdefault(*_named(found))
     return names
+
+
+def _named(link):
+    """(itemID, name) from a link. The ending isn't part of it: other pieces with that number have another."""
+    return int(link[1]), endings.plain(link[2]) if endings.bonuses(link[0]) else link[2]
 
 
 def _later(people, label):
@@ -103,8 +108,8 @@ def stock(sv_dir, *, label=short, people=NOBODY):
     for name, person in people.items():
         if person.bags and (person.newest or label(name) not in out):
             counts = Counter()
-            for (item, _bound), count in saved_people.held(person).items():
-                counts[item] += count
+            for (kind, _bound), count in saved_people.held(person).items():
+                counts[endings.number(kind)] += count
             out[label(name)] = dict(counts)
     return out
 
@@ -223,6 +228,7 @@ def collect_mail(sv_dir, label=short, *, opened=None, people=NOBODY):
                 "left": left,
                 "returned": bool(m.get("returned")),
                 "item_id": m.get("itemID"),
+                "link": link or None,
                 "name": match.group(2) if match else (m.get("subject") or "a letter"),
                 "count": m.get("count") or 1,
                 "money": m.get("money") or 0,
@@ -261,8 +267,8 @@ def collect_mailboxes(sv_dir, *, label=short, bags, people=NOBODY):
 
 
 def collect_items(sv_dir, *, bags=None, label=short, observed=None, links=None, mail=None, people=NOBODY):
-    """-> list of {item, id, character, where, count, bound, unknown,
-    source}, one per item, holder and place. prices.valued adds the worth.
+    """-> list of {item, id, kind, character, where, count, bound, unknown,
+    source}, one per kind of item, holder and place. prices.valued adds the worth.
     bound: how many of the count are confirmed soulbound; unknown: how many
     have no binding recorded (all of them in Altoholic's copy, where bound is
     None). Bank quantities come from the same selected tabs as Bags. A
@@ -308,8 +314,8 @@ def _bag_counts(containers, names):
         for index in (bag.get("items") or {}):
             slot = datastore.slot(bag, index)
             if slot:
-                counts[slot["id"], None] += slot["count"]
-                names.setdefault(slot["id"], slot["name"])
+                counts[endings.of(slot), None] += slot["count"]
+                inventory.note_name(names, endings.of(slot), slot["name"])
     return counts
 
 
@@ -318,10 +324,11 @@ def _mail_rows(who, cells, names):
     counts, sources = Counter(), defaultdict(set)
     for cell in cells:
         if cell["id"]:
-            counts[int(cell["id"]), cell["bound"]] += int(cell["count"] or 1)
-            sources[int(cell["id"])].add(cell.get("source") or ("Altoholic" if cell["bound"] is None else "Baganator"))
-            names.setdefault(int(cell["id"]), cell["name"])
-    return inventory.stock_rows(who, "mail", counts, {item: " + ".join(sorted(s)) for item, s in sources.items()}, names)
+            kind = endings.kind(int(cell["id"]), cell.get("link"))
+            counts[kind, cell["bound"]] += int(cell["count"] or 1)
+            sources[kind].add(cell.get("source") or ("Altoholic" if cell["bound"] is None else "Baganator"))
+            inventory.note_name(names, kind, cell["name"])
+    return inventory.stock_rows(who, "mail", counts, {kind: " + ".join(sorted(s)) for kind, s in sources.items()}, names)
 
 
 def holdings_stock(folder):

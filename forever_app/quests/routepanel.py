@@ -58,8 +58,11 @@ class RoutePanel:
 
     def traveller(self, who, row):
         """Snapshot carried items only. Neither bank nor mail can pay a cast."""
-        return dict(row, bags={i["id"]: i["count"] for i in self.app.items
-                               if i["character"] == who and i["where"] == "bags"},
+        bags = Counter()
+        for i in self.app.items:
+            if i["character"] == who and i["where"] == "bags":
+                bags[i["id"]] += i["count"]
+        return dict(row, bags=bags,
                     engineering=self.app.prof_rows.get(who, {}).get("Engineering", (0, 0))[0],
                     flier=self.flier(who, row))
 

@@ -63,7 +63,7 @@ class LastScan(unittest.TestCase):
 class Sides(unittest.TestCase):
     def test_from_the_name_auctionator_gives_them(self):
         realms = {"PvE Alliance": {1: 1, 2: 2}, "PvP Alliance": {1: 9}, "PvE Horde": {1: 5}, "Old Realm": {1: 7}}
-        self.assertEqual(prices.by_side(realms), {"A": {1: 1, 2: 2}, "H": {1: 5}, "": {1: 7}})
+        self.assertEqual(prices.by_side(realms), {"A": "PvE Alliance", "H": "PvE Horde", "": "Old Realm"})
 
     def test_a_file_with_both_sides_as_the_game_writes_it(self):
         """The game doesn't indent, so the "}," after the first side was taken for the end of all prices."""

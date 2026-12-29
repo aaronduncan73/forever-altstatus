@@ -5,7 +5,7 @@ ITEM_LINK = re.compile(r"Hitem:(\d+)[^|]*\|h\[([^\]]+)\]")
 
 
 def slot(bag, index):
-    """One slot of a DataStore bag: None or {id, count, quality, name, bound}.
+    """One slot of a DataStore bag: None or {id, count, quality, name, bound, link}.
     Each slot packs count (bits 0-15) and item ID (bits 16+)."""
     packed = (bag.get("items") or {}).get(index)
     if not packed:
@@ -17,7 +17,7 @@ def slot(bag, index):
     return {"id": packed >> 16, "count": packed & 0xFFFF or 1,
             "quality": int(quality.group(1)) if quality else 1,
             "name": found.group(2) if found else "item %d" % (packed >> 16),
-            "bound": None}                   # Altoholic doesn't record it: unknown
+            "bound": None, "link": link or None}        # Altoholic doesn't record whether it is bound
 
 
 def bag_contents(bag, kind):

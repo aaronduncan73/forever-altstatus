@@ -6,6 +6,7 @@ from forever_app.maps import outdoor
 from forever_app.quests import questiedb
 import re
 from forever_app.window import search as finder
+from forever_altstatus.saved import endings
 import tkinter as tk
 from functools import partial
 from tkinter import ttk
@@ -85,6 +86,7 @@ class SearchBar:
         return self.index("people", finder.people)
 
     def item_entries(self):
+        """[(item, name)]. Gear that somebody has with an ending is in there under its full name too."""
         names = dict(self.app.item_names)
         for key, entry in (self.app.gear_tab.art["cache"] or {}).items():
             if isinstance(entry, dict) and entry.get("name"):
@@ -94,7 +96,8 @@ class SearchBar:
             for item_id, entry in db.items.items():
                 if entry.get("name"):
                     names.setdefault(item_id, entry["name"])
-        return names
+        full = {(row["id"], row["item"]) for row in self.app.items if row.get("id") and endings.words(row)}
+        return [*names.items(), *sorted(full)]
 
     def recipe_entries(self):
         return [(spell, rec.get("recipe_name") or (self.app.panel.item_name(rec["item"]) if rec.get("item") else ""))
@@ -116,7 +119,7 @@ class SearchBar:
     def known_words(self):
         """Every word in every name."""
         if self.words is None:
-            names = [*self.item_entries().values(), *self.quest_names().values(), *(p.name for p in self.people().values()),
+            names = [*(name for _item, name in self.item_entries()), *self.quest_names().values(), *(p.name for p in self.people().values()),
                      *self.app.factions.values(), *self.app.by_name]
             for entries in (self.recipe_entries(), self.dungeon_entries()[0], self.zone_entries()):
                 names += [name for _key, name in entries]
@@ -183,7 +186,7 @@ class SearchBar:
             (name, "", ("char", who)), ("  level %d %s" % (app.by_name[who]["level"], app.by_name[who]["class"]), "dim")])
         section("Zones", finder.rank(query, self.zone_entries(), 8), lambda zone, name: [
             (name, "", ("call", partial(app.zones_tab.open_outdoor, zone=zone))), ("  map", "dim")])
-        section("Items", finder.rank(query, self.item_entries().items(), 20), numbered("item"))
+        section("Items", finder.rank(query, self.item_entries(), 20), numbered("item"))
         section("Recipes", finder.rank(query, self.recipe_entries(), 15), self._recipe)
         section("Quests", finder.rank(query, self.quest_names().items(), 20), numbered("quest"))
         folk = self.people()

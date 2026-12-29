@@ -16,6 +16,8 @@ snapshot), and an absent position means it was never observed.
 import re
 from collections import Counter, defaultdict, namedtuple
 
+from forever_altstatus.saved import endings
+
 Stack = namedtuple("Stack", "item_id count bound link quality name expires", defaults=(None,))     # a letter: when it runs out
 
 UNBOUND = "Altoholic", "Alts Forever"       # these don't note what is soulbound
@@ -115,13 +117,13 @@ def containers(character):
 
 
 def totals(slots):
-    """Counter of (item_id, bound) -> count over a flat or nested slot list."""
+    """Counter of (kind, bound) -> count over a flat or nested slot list."""
     out = Counter()
     for s in slots or ():
         if isinstance(s, list):
             out.update(totals(s))
         elif s is not None:
-            out[s.item_id, s.bound] += s.count
+            out[endings.kind(s.item_id, s.link), s.bound] += s.count
     return out
 
 
@@ -136,25 +138,36 @@ def slot_names(c, into):
         for slots in group:
             for s in slots:
                 if s is not None:
-                    into.setdefault(s.item_id, s.name)
+                    note_name(into, endings.kind(s.item_id, s.link), s.name)
     return into
+
+
+def note_name(names, kind, name):
+    """Gear with an ending goes under its own name. Its item number, which the other endings share, gets the rest of it."""
+    item = endings.number(kind)
+    unknown = None, "item %d" % item
+    if names.get(kind) in unknown:
+        names[kind] = name
+    if names.get(item) in unknown:
+        names[item] = endings.plain(name)
 
 
 def stock_rows(who, bucket, counts, source, names):
     """Observed stock only. Pricing, reservations and demand belong to callers."""
     per = defaultdict(lambda: [0, 0, 0])            # count, bound, unknown
-    for (item_id, bound), n in counts.items():
-        entry = per[item_id]
+    for (kind, bound), n in counts.items():
+        entry = per[kind]
         entry[0] += n
         if bound is True:
             entry[1] += n
         elif bound is None:
             entry[2] += n
-    for item_id, (count, bound, unknown) in per.items():
-        origin = source[item_id] if isinstance(source, dict) else source
+    for kind, (count, bound, unknown) in per.items():
+        origin = source[kind] if isinstance(source, dict) else source
+        item_id = endings.number(kind)
         yield {
-            "item": names.get(item_id) or "item %d" % item_id,
-            "character": who, "where": bucket, "id": item_id, "count": count,
+            "item": names.get(kind) or names.get(item_id) or "item %d" % item_id,
+            "character": who, "where": bucket, "id": item_id, "kind": kind, "count": count,
             "bound": None if origin in UNBOUND else bound,
             "unknown": unknown, "source": origin,
         }
@@ -167,9 +180,8 @@ def bank_counts(entry, names):
     for holder, slots in zip(entry["bank"] or (), entry["bank_slots"] or ()):
         for slot in slots:
             if slot:
-                iid = slot["id"]
-                counts[iid, slot["bound"]] += slot["count"]
-                sources[iid].add(holder["source"])
-                if names.get(iid) in (None, "item %d" % iid):
-                    names[iid] = slot["name"]
-    return counts, {iid: " + ".join(sorted(src)) for iid, src in sources.items()}
+                kind = endings.of(slot)
+                counts[kind, slot["bound"]] += slot["count"]
+                sources[kind].add(holder["source"])
+                note_name(names, kind, slot["name"])
+    return counts, {kind: " + ".join(sorted(src)) for kind, src in sources.items()}

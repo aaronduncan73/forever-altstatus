@@ -1,9 +1,11 @@
 """Links from an item, recipe or character to the tab that has the rest, each with a way back."""
+from collections import Counter, defaultdict
 from functools import partial
 
 from forever_app.program import errlog
 from forever_app.saved import altdata
 from forever_altstatus.market import profit as economics
+from forever_altstatus.saved import endings
 
 
 class ItemLinks:
@@ -50,26 +52,29 @@ class ItemLinks:
         """The character's bags, bank or mail, with the item framed."""
         self.go(partial(self.window.bags.find_item, who, item_id, place))
 
-    def market(self, item_id, view=None):
-        self.go(partial(self.window.market.reveal, item_id, view))
+    def market(self, kind, view=None):
+        self.go(partial(self.window.market.reveal, kind, view))
 
     def held(self, item_id):
-        """[(character, {place: count})], for the characters shown."""
-        found = {}
+        """[(character, {(place, " of the Bear" or ""): count})], for the characters shown."""
+        found = defaultdict(Counter)
         for row in self.app.items:
             if row.get("id") == item_id:
-                places = found.setdefault(row["character"], {})
-                places[row["where"]] = places.get(row["where"], 0) + row["count"]
+                found[row["character"]][row["where"], endings.words(row)] += row["count"]
         return sorted(found.items())
 
     def price(self, item_id):
-        """The item's usual price and the way to its Market chart."""
-        price = self.app.auctions.usual(item_id)
-        if price is None:
+        """The item's usual price and the way to its Market chart. Each ending that somebody has goes first, with its own."""
+        auctions, parts = self.app.auctions, []
+        if auctions.usual(item_id) is None:
             return []
-        return [("\nAuction house\n", "sub"), ("Usual price %s  ·  " % altdata.price_text(price), ""),
-                ("Show in Market", "link", ("call", partial(self.market, item_id))), ("\n", ""),
-                *self.window.characters.todo.watch.parts(item_id), *self.shop(item_id)]
+        own = {row["kind"]: "O" + endings.words(row)[2:] for row in self.app.items if row.get("id") == item_id and endings.words(row)
+               and auctions.record(row["kind"]) is not auctions.record(item_id)}
+        for kind, name in (own | {item_id: "The cheapest ending" if own else ""}).items():
+            price = altdata.price_text(auctions.usual(kind)) + auctions.doubt(kind)
+            parts += [(name + ": usually " if name else "Usual price ", ""), (price + "  ·  ", ""),
+                      ("Show in Market", "link", ("call", partial(self.market, kind))), ("\n", "")]
+        return [("\nAuction house\n", "sub"), *parts, *self.window.characters.todo.watch.parts(item_id), *self.shop(item_id)]
 
     def shop(self, item_id):
         """The way onto the shopping list, or how many are on it."""

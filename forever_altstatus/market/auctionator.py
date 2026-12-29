@@ -1,4 +1,5 @@
 """Auctionator's Lua strings and CBOR blocks. No launcher or UI dependencies."""
+from collections import defaultdict
 import re
 
 from ..saved import cbor
@@ -80,19 +81,63 @@ def read_strings(path):
     return {k: v for k, v in realms.items() if v}
 
 
-# Most of a scan is gear with a random enchantment ("gr:<item>:<suffix>"), which nothing here has a price for. Building
-# the history of all of it to drop it again took longer than the rest of the file, so such a record is matched whole:
-# four fields of one letter, each a number, or a list or table of days with a number each.
+# Most of a scan is gear with a random ending ("gr:<item>:<ending>"), and only the endings that somebody has are wanted.
+# Building the history of all of it to drop it again took longer than the rest of the file, so such a record is matched
+# whole: four fields of one letter, each a number, or a list or table of days with a number each.
 _NUMBER = rb"(?:[\x00-\x17]|\x18.|\x19..|\x1a.{4}|\x1b.{8})"
 _DAY = rb"(?:[\x43\x63][0-9]{3}|[\x44\x64][0-9]{4}|[\x45\x65][0-9]{5})"
-_ENCHANTED = re.compile(rb"\xa4(?:[\x41\x61][a-z](?:%s|(?:[\x80\xa0-\xb7]|\xb8.|\xb9..)(?:%s%s)*+)){4}"
-                        % (_NUMBER, _DAY, _NUMBER), re.DOTALL)
+_RECORD = re.compile(rb"\xa4(?:[\x41\x61][a-z](?:%s|(?:[\x80\xa0-\xb7]|\xb8.|\xb9..)(?:%s%s)*+)){4}"
+                     % (_NUMBER, _DAY, _NUMBER), re.DOTALL)
 
 
-def past_enchanted(key, data, at):
-    """For cbor.tables: where the record of a randomly enchanted item ends."""
-    found = _ENCHANTED.match(data, at) if key[:3] == "gr:" else None
-    return found and found.end()
+def past_endings(varied, wanted=()):
+    """For cbor.tables: where the record of gear with an ending ends, unless its key is `wanted`. The item number goes into
+    `varied`, as text: what the scan has under that number alone is the price of the cheapest ending."""
+    match, note = _RECORD.match, varied.add
+
+    def step(key, data, at):
+        if key[:3] != "gr:":
+            return None
+        note(key[3:key.find(":", 3)])
+        found = None if key in wanted else match(data, at)
+        return found and found.end()
+    return step
+
+
+def varied(db):
+    """The same numbers, of a table that was read with everything in it."""
+    return {key.split(":")[1] for key in db if key.startswith("gr:")}
+
+
+def one(parts, key):
+    """The record of one key in the raw blocks of an auction house, without reading the rest. None when there is none."""
+    name = key.encode()
+    for data in parts:
+        at = data.find(name)
+        while at > 0 and data[at - 1] & 31 != len(name):        # how long it is comes before it, and rules out a longer one
+            at = data.find(name, at + 1)
+        if at > 0:
+            try:
+                return cbor.loads(data, at + len(name))
+            except (ValueError, IndexError):
+                continue                                        # that block is damaged
+    return None
+
+
+def endings(text):
+    """{ending: Auctionator's numbers for it}, from the list in Data_Forever/Suffixes.lua. It goes by the name: "of Stamina"
+    and two others are in there twice, and it has changed its mind about which of the two to use."""
+    names, twins = re.findall(r'^"([^"]+)"', text, re.MULTILINE), defaultdict(list)
+    for n, name in enumerate(names, 1):
+        twins[name].append(n)
+    found = ((int(bonus), int(n)) for bonus, n in re.findall(r"^\[(\d+)\] = (\d+),", text, re.MULTILINE))
+    return {bonus: tuple(twins[names[n - 1]]) for bonus, n in found if 0 < n <= len(names)}
+
+
+def keys(kind, numbers):
+    """Where its prices are: the keys for a piece with an ending. `numbers` as `endings` has them."""
+    item, ending = kind if isinstance(kind, tuple) else (kind, None)
+    return ["gr:%d:%d" % (item, n) for n in numbers.get(ending, ())]
 
 
 def decode(path, report, *, strings=None, step=None):

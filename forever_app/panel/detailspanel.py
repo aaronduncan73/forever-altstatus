@@ -15,6 +15,7 @@ from forever_app.quests import voidquest
 from forever_app.saved.altdata import money
 from forever_altstatus.equipment import droprates
 from forever_altstatus.facts import SLOT_NAMES
+from forever_altstatus.saved.endings import bonuses
 from forever_app.window.theme import QUALITY
 from collections import defaultdict
 from forever_app.dungeons.strategyui import note_writer
@@ -666,8 +667,8 @@ class DetailsPanel(QuestDetails, TrainerDetails):
             parts.append(("\nHeld by\n", "sub"))
         for who, places in held:
             parts += [(who, "", ("char", who)), (": ", "")]
-            for n, (where, count) in enumerate(places.items()):
-                words = "%d in %s" % (count, where)
+            for n, ((where, ending), count) in enumerate(places.items()):
+                words = "%d%s in %s" % (count, ending, where)
                 parts += [(", " if n else "", ""), (words, "", ("call", partial(links.bags, who, item_id, where)))
                           if who in self.app.who.visible() else (words, "")]
             parts.append(("\n", ""))
@@ -752,7 +753,7 @@ class DetailsPanel(QuestDetails, TrainerDetails):
         # the item link, worked out as the game does.
         if db:
             try:
-                bonus = itemstats.link_bonus_ids(item.get("link"))
+                bonus = bonuses(item.get("link"))
                 with_bonus = db.info(item_id, bonus) if bonus else None
                 plain = db.info(item_id) if with_bonus else None
             except Exception:

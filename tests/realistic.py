@@ -83,13 +83,13 @@ def banked():
     return [stack(2589, 20), {}, stack(2996, 3)]
 
 
-def _auctions():
-    """Three weeks of prices. Days are counted from the start of 2020."""
+def auctions(**more):
+    """Three weeks of prices, and those of `more`: {its key: copper}. Days are counted from the start of 2020."""
     day = (NOW - 1577836800) // 86400
     prices = {str(item): {"m": price, "h": {str(day - n): price + n * 3 for n in range(0, 21, 2)},
                           "l": {str(day - n): price - n for n in range(0, 21, 2)},
                           "a": {str(day - n): 40 + n for n in range(0, 21, 2)}}
-              for item, price in {2589: 45, 2996: 150, 2568: 900, 2320: 30, 900003: 14000, 900005: 40, 900007: 60}.items()}
+              for item, price in {2589: 45, 2996: 150, 2568: 900, 2320: 30, 900003: 14000, 900005: 40, 900007: 60, **more}.items()}
     blob = "".join("\\%03d" % byte for byte in packed(prices))
     return ('\nAUCTIONATOR_PRICE_DATABASE = {\n["__dbversion"] = 8,\n["PvE Alliance"] = {\n"%s",\n},\n}\n'
             "AUCTIONATOR_SAVEDVARS = {\n[\"TimeOfLastBrowseScan\"] = %d,\n}\n" % (blob, NOW))
@@ -162,7 +162,7 @@ def _altsforever():
             "goldDays": {today - n: now if n < 2 else now - 10000 for n in range(40)}}
 
 
-def _syndicator():
+def syndicator():
     out = {}
     for name, cls, race, level, *_ in PEOPLE:
         bags = [*carried(), [], [], []]
@@ -199,8 +199,8 @@ def _saved(sv):
     put("DataStore_Reputations", DataStore_Reputations_Characters=[
         {"lastUpdate": NOW, "Factions": {72: 1868880, 47: 796752, 54: 806480}} for _ in PEOPLE])
     put("DataStore_Mails", DataStore_Mails_Characters=[{"lastUpdate": NOW, "Mails": []} for _ in PEOPLE])
-    (sv / "Auctionator.lua").write_text(_auctions(), encoding="latin-1")
-    put("Syndicator", SYNDICATOR_DATA=_syndicator())
+    (sv / "Auctionator.lua").write_text(auctions(), encoding="latin-1")
+    put("Syndicator", SYNDICATOR_DATA=syndicator())
     put("ForeverAltStatus", ForeverAltStatusDB=_companion())
     put("AltsForever", AltsForeverDB=_altsforever())
     put("Questie", QuestieConfig={"char": {"Ada Lovelace - PvE": {"complete": {5: True, 7: True}, "journey": [
@@ -257,8 +257,8 @@ def write(home):
 
 
 @contextmanager
-def sample():
-    """These files in a folder that goes away again. -> SavedVariables
+def sample(change=None):
+    """These files in a folder that goes away again, after `change(SavedVariables)`. -> SavedVariables
 
     Whatever the program saves meanwhile goes there too, never to your own settings."""
     settings = dict(setup_shown=True, auto_download=False, check_updates_on_start=False, portraits=False,
@@ -266,6 +266,8 @@ def sample():
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         home = Path(folder) / "tools"
         sv = write(home)
+        if change:
+            change(sv)
         with patch.multiple(ownfiles, HERE=str(home), ROLES_FILE=str(home / "roles.json"),
                             SETTINGS_FILE=str(home / "settings.json"), load_settings=lambda: settings), \
                 patch.multiple(gamefolder, SV_FILE=str(home / "sv-path.txt"), SETTINGS_FILE=str(home / "settings.json")), \
@@ -276,8 +278,8 @@ def sample():
 
 
 @contextmanager
-def window(test):
+def window(test, change=None):
     """The real window on these files."""
-    with sample() as sv, opened(test, sv) as ui:
+    with sample(change) as sv, opened(test, sv) as ui:
         ui.app.root.geometry("1500x900+0+0")
         yield ui

@@ -4,7 +4,8 @@ from dataclasses import replace
 from functools import partial
 
 from forever_altstatus.equipment import held
-from forever_altstatus.makeroom import DESTROY, NO, PERHAPS, SELL, YES, Around, Worth, sale
+from forever_altstatus.makeroom import AUCTION, DESTROY, NO, PERHAPS, SELL, YES, Around, Worth, sale
+from forever_altstatus.saved import endings
 from forever_altstatus.wording import listed
 from forever_app.equipment import heldgear
 from forever_app.saved import inventoryfacts
@@ -108,26 +109,32 @@ class WorthKeeping:
     # ---- Nobody has -------------------------------------------------------------------
     def unwanted(self, item, holders, copies, everyone):
         """-> (answer, what to do with it), by the same rules for each of those who have some."""
-        found = defaultdict(list)
-        for who in holders:
-            answer, line, around = self.verdict(who, [slot for w, slot in copies if w == who])
+        found, stacks = defaultdict(list), defaultdict(list)
+        for who, slot in copies:
+            stacks[who, endings.of(slot)].append(slot)
+        for (who, _kind), some in stacks.items():
+            answer, line, around = self.verdict(who, some)
             found[answer].append((who, line, around))
         answer = next(a for a in ANSWERS if a in found)         # one of them may have a use for theirs
-        parts = []
-        for words, names in self.advice(found[answer]).items():
+        parts, several = [], len({kind for _who, kind in stacks}) > 1
+        for words, names in self.advice(found[answer], several).items():
             parts.append((words, ""))
-            if len(names) < len(holders) or answer == YES and found[answer][0][1].item.gear:
+            if several or len(names) < len(holders) or answer == YES and found[answer][0][1].item.gear:
                 parts += [(": ", ""), *self.people(names)]
             parts.append(("\n", ""))
-        return answer, parts + (self.taken_apart(holders[0], copies[0][1], everyone, found[answer]) if answer == NO else [])
+        return answer, parts + (self.taken_apart(stacks, everyone, found[answer], several) if answer == NO else [])
 
-    def taken_apart(self, who, slot, everyone, found):
-        """When disenchanting it brings more than selling it, with the way to the page that compares them all."""
-        better = self.app.market_tab.salvage.beats(who, slot, [w for w in everyone if w != who], found[0][1].worth)
-        if not better:
-            return []
-        return [("Disenchanting", "link", ("call", partial(self.app.item_links.market, slot["id"], marketsalvage.VIEW))),
-                (" brings more: about %s on average, by %s\n" % (theme.money(better[0]), better[1]), "")]
+    def taken_apart(self, stacks, everyone, found, several):
+        """When disenchanting it brings more than selling it, with the way to the page that compares them all. It gives the
+        same with any ending, so of `several` it is the one that sells for the least."""
+        for who, line, _around in sorted(found, key=lambda f: f[1].worth / f[1].item.count):
+            kind, others = line.item.kind, [w for w in everyone if w != who]
+            better = self.app.market_tab.salvage.beats(who, stacks[who, kind][0], others, line.worth / line.item.count)
+            if better:
+                return [("Disenchanting", "link", ("call", partial(self.app.item_links.market, kind, marketsalvage.VIEW))),
+                        ("%s brings more: about %s on average, by %s\n" % (
+                            " " + line.item.name if several else "", theme.money(better[0]), better[1]), "")]
+        return []
 
     def verdict(self, who, stacks):
         """-> (answer, Make room's line, what that depended on)"""
@@ -137,27 +144,30 @@ class WorthKeeping:
         around = Around(who, app.by_name[who]["level"], app.bags_tab.bag_prices(who), app.market_tab.sell_prices(), kept=self.uses.kept(who))
         return *Worth(around).answer(self.uses.item(who, stacks, leftover=leftover, needed=needed)), around
 
-    def advice(self, found):
-        """{words: whoever they are about}. Several characters on one side sell what they have together."""
+    def advice(self, found, several=False):
+        """{words: whoever they are about}. Several characters on one side sell what they have together, but gear with
+        `several` endings each for its own price."""
         out, together = defaultdict(list), defaultdict(list)
         for who, line, around in found:
             if line.action == SELL:
-                together[around.asks.get(line.item.id), around.vendor.get(line.item.id)].append((who, line, around))
+                together[line.item.kind, around.asks.get(line.item.kind), around.vendor.get(line.item.id)].append((who, line, around))
             else:
                 out[("No quest can want it again: " if line.action == DESTROY else "") + sentence(line.why)].append(who)
         for some in together.values():
-            out[self.sells(some)] += [who for who, _line, _around in some]
-        return out
+            out[self.sells(some, several)] += [who for who, _line, _around in some]
+        return {words: list(dict.fromkeys(names)) for words, names in out.items()}
 
-    @staticmethod
-    def sells(some):
+    def sells(self, some, named):
         """Such as "Sells for 1g 42s at the auction house"."""
-        _who, line, around = some[0]
+        who, line, around = some[0]
         count, worth, where = sum(other.item.count for _w, other, _a in some), line.worth, line.why
         if len(some) > 1:
             where, worth = sale(replace(line.item, count=count), around) or (where, 0)
-        price = " for " + theme.money(worth) if worth >= 1 else ""
-        return "%s%s %s" % ("All %d sell" % count if count > 1 else "Sells", price, where)
+        price = " for " + theme.money(worth) + (self.app.auctions.doubt(line.item.kind, who) if where.startswith(AUCTION) else "") if worth >= 1 else ""
+        what = "All %d sell" % count if count > 1 else "Sells"
+        if named:
+            what = line.item.name + (" sells" if count == 1 else " x%d sell" % count)
+        return "%s%s %s" % (what, price, where)
 
     def outgrown(self, item, everyone):
         """Recipes that still take it, but give no more skill."""

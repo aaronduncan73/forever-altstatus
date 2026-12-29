@@ -6,9 +6,9 @@ from forever_altstatus.saved import datastore
 
 class PackedBags(unittest.TestCase):
     def test_bag_slot(self):
-        bag = {"items": {1: 6948 * 65536 + 3},
-               "links": {1: "|cnIQ2:|Hitem:6948::::::::28:1489:::::::::|h[Hearthstone]|h|r"}}
-        self.assertEqual(datastore.slot(bag, 1), {"id": 6948, "count": 3, "quality": 2, "name": "Hearthstone",
+        link = "|cnIQ2:|Hitem:6948::::::::28:1489:::::::::|h[Hearthstone]|h|r"
+        bag = {"items": {1: 6948 * 65536 + 3}, "links": {1: link}}
+        self.assertEqual(datastore.slot(bag, 1), {"id": 6948, "count": 3, "quality": 2, "name": "Hearthstone", "link": link,
                                                   "bound": None})       # Altoholic doesn't say: unknown
         self.assertIsNone(datastore.slot(bag, 2))
 

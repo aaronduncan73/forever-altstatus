@@ -2,6 +2,8 @@
 import re
 from collections import Counter, defaultdict
 
+from . import endings
+
 MAIL_WARN_DAYS = 3
 LASTS = 30                                      # days a letter waits, and again after it went back
 GONE = "gone"
@@ -68,10 +70,13 @@ def _deadline(cell):
     return float("inf") if cell["left"] is None else cell["left"]
 
 
-def _closest(letters, left):
-    """Take out the letter whose time runs out at the same moment, or the first of equals."""
-    best = min(range(len(letters)), key=lambda n: abs(letters[n]["left"] - left)) if left is not None and letters else 0
-    return letters.pop(best) if letters else {}
+def _closest(letters, stack):
+    """Take out the letter with the same ending whose time runs out at the same moment, or the first of equals."""
+    if not letters:
+        return {}
+    ending, left = endings.bonuses(stack.get("link")), stack.get("left")
+    return letters.pop(min(range(len(letters)), key=lambda n: (
+        endings.bonuses(letters[n].get("link")) != ending, 0 if left is None else abs(letters[n]["left"] - left))))
 
 
 def mail_cells(letters, stacks):
@@ -94,10 +99,10 @@ def mail_cells(letters, stacks):
     for stack in stacks or ():
         if not stack:
             continue
-        letter = _closest(pending[stack["id"], stack["count"]], stack.get("left"))
+        letter = _closest(pending[stack["id"], stack["count"]], stack)
         cell = dict(left=None, returned=False, sender="", money=0)
         cell.update(letter)
-        cell.update({key: value for key, value in stack.items() if key != "left" or value is not None})
+        cell.update({key: value for key, value in stack.items() if key not in ("left", "link") or value is not None})
         if letter and stack["quality"] == 1:
             cell["quality"] = letter.get("quality", 1)
         if letter and stack["name"] == "item %d" % stack["id"]:
@@ -126,7 +131,7 @@ def mail_time(days):
 
 def slots_worth(slot_lists, prices):
     """The usual auction price times quantity. Letter money is already cash."""
-    return sum((prices.get(s["id"]) or 0) * s["count"]
+    return sum((prices.get(endings.of(s)) or 0) * s["count"]
                for slots in slot_lists or () for s in slots if s and s["id"])
 
 

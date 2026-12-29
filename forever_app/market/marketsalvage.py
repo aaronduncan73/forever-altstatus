@@ -3,6 +3,7 @@ from forever_app.items import disenchant
 from forever_app.saved import altdata
 from forever_altstatus.market import salvage
 from forever_altstatus.market.profit import net
+from forever_altstatus.saved import endings
 from forever_app.equipment import heldgear
 from forever_app.saved import inventoryfacts
 
@@ -44,11 +45,13 @@ class Salvage:
             return self.app.auctions.usual(ids.get(name))
         return one
 
-    def sells(self, item):
-        """What selling one brings: at the auction house after its cut, or to a vendor."""
-        usual = self.app.auctions.usual(item)
-        known = [None if usual is None else net(usual), self.tab.sell_prices().get(item)]
-        return max((p for p in known if p is not None), default=None)
+    def sells(self, slot):
+        """-> (what selling one brings: at the auction house after its cut, or to a vendor. The mark for a doubtful price)"""
+        usual, vendor = self.app.auctions.usual(endings.of(slot)), self.tab.sell_prices().get(slot["id"])
+        asked = None if usual is None else net(usual)
+        if asked is None or vendor is not None and vendor > asked:
+            return vendor, ""
+        return asked, self.app.auctions.doubt(endings.of(slot))
 
     def fill(self, needle):
         table, rows = self.tab.market_tab, self.tab.market_rows
@@ -59,14 +62,14 @@ class Salvage:
             total += result is not None
             if result is None or needle and not self.tab.matches(slot["name"], who):
                 continue
-            sells, (material, chance, low, high) = self.sells(slot["id"]), result.likeliest
+            (sells, doubt), (material, chance, low, high) = self.sells(slot), result.likeliest
             gain = result.worth - (sells or 0)
             better += gain > 0
             likely = "%s %s, %d%%" % (low if low == high else "%d–%d" % (low, high), material, round(chance))
-            rows[table.add((slot["name"], who, "?" if sells is None else altdata.price_text(sells), altdata.price_text(result.worth),
+            rows[table.add((slot["name"], who, "?" if sells is None else altdata.price_text(sells) + doubt, altdata.price_text(result.worth),
                             ("-" if gain < 0 else "") + altdata.price_text(abs(gain)), likely),
                            {"Item": slot["name"].lower(), "Held by": who.lower(), "Sells for": sells or 0, "Disenchanted": result.worth,
-                            "Gain each": gain, "Most likely": material.lower()}, ("gain",) if gain > 0 else ())] = slot["id"], None
+                            "Gain each": gain, "Most likely": material.lower()}, ("gain",) if gain > 0 else ())] = endings.of(slot), None
         table.footer.configure(text=self.summary(len(rows), better))
         return total
 

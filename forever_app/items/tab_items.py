@@ -6,6 +6,7 @@ from forever_app.saved import altdata
 from forever_app.window import theme
 import tkinter as tk
 from forever_app.saved.altdata import BUCKETS
+from forever_altstatus.saved import endings
 from forever_altstatus.saved.mail import MAIL_WARN_DAYS
 from collections import defaultdict
 from forever_altstatus.spread import freed
@@ -22,9 +23,8 @@ def grouped(picked):
     """One row for each item, with who has how many, the most valuable first. "rows" are the stacks it is made of."""
     groups = {}
     for r in picked:
-        g = groups.setdefault(r.get("id") or r["item"], {
-            "item": r["item"], "id": r.get("id"), "unit": r["unit"], "count": 0, "value": None, "who": defaultdict(int),
-            "where": set(), "left": None, "rows": [], "priced": 0})
+        g = groups.setdefault(endings.of(r) if r.get("id") else r["item"], {
+            **r, "count": 0, "value": None, "who": defaultdict(int), "where": set(), "left": None, "rows": [], "priced": 0})
         g["count"] += r["count"]
         if r["value"] is not None:
             g["value"], g["priced"] = (g["value"] or 0) + r["value"], g["priced"] + r["count"]
@@ -46,23 +46,24 @@ class ItemsTab:
 
     def bind_navigation(self, nav):
         self.item_rows = {}
-        nav.on_click(self.items_tab, lambda iid: self.item_rows.get(iid) and self.app.panel.open_item(self.item_rows[iid]))
+        nav.on_click(self.items_tab, lambda iid: self.item_rows.get(iid) and self.app.panel.open_item(endings.number(self.item_rows[iid])))
         self.items_tab.context_menu(self.items_menu)
         self.box.leads_to(self.items_tab.keyboard)
         self.wowhead_link = nav.wowhead_link
         nav.empty(lambda show: show(self.items_tab.body, None if self.app.items else "items"))
 
     def items_menu(self, iid):
-        item = self.item_rows.get(iid)
-        if not item:
+        kind = self.item_rows.get(iid)
+        if not kind:
             return []
+        item = endings.number(kind)
         who, places = self.items_tab.tree.set(iid, "Character"), self.items_tab.tree.set(iid, "Where")
         more = []
         if who in self.app.by_name:         # a grouped row can name several
             more.append(("Show in " + self.app.bags_tab.bag_label, lambda: self.app.item_links.bags(
                 who, item, places.split(", ")[0])))
         if item in self.app.auctions.table():
-            more.append(("Show in Market", lambda: self.app.item_links.market(item)))
+            more.append(("Show in Market", lambda: self.app.item_links.market(kind)))
         return [("Item details", lambda: self.app.panel.open_item(item)), *more,
                 ("Open on Wowhead", self.wowhead_link(weblinks.WOWHEAD_ITEM_PAGE, item))]
 
@@ -136,10 +137,9 @@ class ItemsTab:
 
         # Interfaces used by the other pages.
 
-    def mail_days(self, who, item_id):
+    def mail_days(self, who, kind):
         """Fewest days left on that character's mail holding this item."""
-        lefts = [l["left"] for l in self.app.mail.get(who, []) if l["id"] == item_id and l["left"] is not None]
-        return min(lefts) if lefts else None
+        return min((l["left"] for l in self.app.mail.get(who, []) if l["id"] and l["left"] is not None and endings.of(l) == kind), default=None)
 
     def days_text(self, left):
         if left is None:
@@ -158,16 +158,16 @@ class ItemsTab:
                              ("Get Auctionator", "link", ("url", capabilities.BY_FOLDER["Auctionator"].page))])
 
     # ---- The list -----------------------------------------------------------------------
-    def seen(self, item, who):
+    def seen(self, kind, who):
         """The day of its last auction listing where they trade, or None."""
-        days = (self.app.auctions.table(who).get(item) or {}).get("days")
+        days = (self.app.auctions.record(kind, who) or {}).get("days")
         return days[-1][0] if days else None
 
     def chosen(self) -> list[dict]:
         """The stacks In and Whose leave, each with the days left on mail."""
         place, person = self.where_var.get().lower(), self.whose()
         allowed = {person} if person else set(self.app.who.visible())
-        return [dict(row, left=self.mail_days(row["character"], row.get("id")) if row["where"] == "mail" else None)
+        return [dict(row, left=self.mail_days(row["character"], endings.of(row)) if row["where"] == "mail" else None)
                 for row in self.app.items if row["character"] in allowed and (place not in BUCKETS or row["where"] == place)]
 
     def listed(self, stacks):
@@ -214,17 +214,17 @@ class ItemsTab:
         people = sorted(row["who"].items(), key=lambda kv: -kv[1])
         who = people[0][0] if len(people) == 1 else ", ".join("%s %d" % pair for pair in people)
         where = ", ".join(b for b in BUCKETS if b in row["where"])
-        item, left = row.get("id"), row["left"]
-        seen = self.seen(item, people[0][0])
-        doubt = self.app.auctions.doubt(item, people[0][0]) if row["unit"] else ""
+        kind, left = endings.of(row), row["left"]
+        seen = self.seen(kind, people[0][0])
+        doubt = self.app.auctions.doubt(kind, people[0][0]) if row["unit"] else ""
         iid = self.items_tab.add(
             (row["item"], who, where, row["count"], altdata.price_text(row["unit"]) + doubt, altdata.price_text(row["value"]),
              altdata.day_words(seen), self.days_text(left), row["frees"] or ""),
             {"Item": row["item"].lower(), "Character": (-len(people), who.lower()), "Where": where, "Count": row["count"],
              "Each": row["unit"], "Last seen": seen.isoformat() if seen else "-", "Value": row["value"],
              "Days left": 999 if left is None else left, "Frees": row["frees"]},
-            tags=("expiring",) if left is not None and left < MAIL_WARN_DAYS else (self.quality_tag(item),))
-        self.item_rows[iid] = item
+            tags=("expiring",) if left is not None and left < MAIL_WARN_DAYS else (self.quality_tag(row["id"]),))
+        self.item_rows[iid] = kind
 
     def quality_tag(self, item):
         """The colour the game gives its name. White is the list's own."""

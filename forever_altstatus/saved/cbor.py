@@ -13,9 +13,9 @@ OPEN = 31                               # no length given: a list or table runs 
 BREAK = 0xFF
 
 
-def loads(data):
-    """The first value in `data`. Raises ValueError or IndexError when it is cut short."""
-    return _item(data, 0)[0]
+def loads(data, at=0):
+    """The first value in `data`, or the one that starts at `at`. Raises ValueError or IndexError when it is cut short."""
+    return _item(data, at)[0]
 
 
 def tables(data, step=None):
@@ -31,13 +31,22 @@ def tables(data, step=None):
             continue
         count, at = _number(data, at + 1, head & 31)
         for _ in range(count):
-            key, at = _item(data, at)
+            key, at = _name(data, at)
             end = step(key, data, at)
             if end is None:
                 found[key], at = _item(data, at)
             else:
                 at = end
     return found
+
+
+def _name(data, at):
+    """A key. Nearly all of them are short, and quicker read here than with a call for each part."""
+    head = data[at]
+    if 0x40 <= head < 0x58 or 0x60 <= head < 0x78:
+        end = at + 1 + (head & 31)
+        return data[at + 1:end].decode("utf-8", "replace"), end
+    return _item(data, at)
 
 
 def _number(data, at, info):

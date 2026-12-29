@@ -141,7 +141,7 @@ class Economy(unittest.TestCase):
         self.assertEqual((plain["fee"], first["fee"], first["skill"]), (None, 77, 35))
 
     def test_scan_basis_ties_and_stale(self):
-        record = altdata.collect_markets(self.sv)[""][2589]
+        record = altdata.collect_prices(self.sv)[0][""][2589]
         day = record["today"]
         self.assertEqual((record["m"], altdata.usual_price(record)), (12, 10.5))
         stale = dict(record, today=day.replace(year=day.year + 1))
@@ -181,15 +181,15 @@ class Economy(unittest.TestCase):
             self.assertEqual(decode.call_count, 2)
             accounts.load(folders)
             self.assertEqual(decode.call_count, 2)
-            self.assertEqual(altdata.collect_markets(other)[""][2589]["m"], 12)
+            self.assertEqual(altdata.collect_prices(other)[0][""][2589]["m"], 12)
             path = self.sv / "Auctionator.lua"
             before = path.stat()
             updated = path.read_bytes().replace(br"\012\097\104", br"\013\097\104")
             self.assertNotEqual(updated, path.read_bytes())
             path.write_bytes(updated)
             os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns + 2_000_000_000))
-            self.assertEqual(altdata.collect_markets(self.sv)[""][2589]["m"], 13)
-            self.assertEqual(altdata.collect_markets(other)[""][2589]["m"], 12)
+            self.assertEqual(altdata.collect_prices(self.sv)[0][""][2589]["m"], 13)
+            self.assertEqual(altdata.collect_prices(other)[0][""][2589]["m"], 12)
 
     def test_damaged_block_keeps_quotes_and_warns_again_on_cached_refresh(self):
         from forever_app.start.mainwindow import MainWindow

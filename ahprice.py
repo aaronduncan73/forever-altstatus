@@ -157,13 +157,15 @@ def name_for(item_id):
 
 def holdings(sv_dir, db, *, coverage=False):
     """Value the same bag, bank and mail quantities used by desktop Items."""
-    from forever_app.saved import belongings
+    from forever_app.saved import altdata, belongings
     from forever_altstatus.saved import people
 
     if people.saved_in(sv_dir) is None and not any(os.path.exists(os.path.join(sv_dir, name)) for name in (
             "Syndicator.lua", "DataStore_Containers.lua", "DataStore_Mails.lua")):
         raise SystemExit("No inventory SavedVariables found for --holdings")
-    rows, priced, stacks = prices.holdings(belongings.holdings_stock(sv_dir), db, name_for, coverage)
+    items = belongings.holdings_stock(sv_dir)
+    market, endings = altdata.whole(sv_dir, db, items)
+    rows, priced, stacks = prices.holdings(items, market, endings, name_for, coverage)
     if coverage:
         print(f"{priced} of {stacks} stacks priced · {stacks - priced} unpriced", file=sys.stderr)
     return rows

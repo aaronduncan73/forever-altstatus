@@ -28,7 +28,6 @@ import datetime as dt
 import os
 import math
 import re
-import sys
 
 from forever_app.saved.addontables import datastore_names, datastore_records, load, load_altsforever, load_companion, short
 from forever_app.saved.belongings import (
@@ -39,7 +38,7 @@ from forever_app.maps import flightlog
 from forever_app.program import errlog
 from forever_app.saved import charread, luasv
 from forever_altstatus.saved.reader import ForgivingReader, array_values as _as_list
-from forever_altstatus.market import prices, scan
+from forever_altstatus.market import auctionator, prices, scan
 from forever_altstatus.market.profit import above_vendor as above_vendor, crafting_profit as crafting_profit
 # Public collector API retained for report callers.
 from forever_altstatus.market.prices import (
@@ -52,7 +51,7 @@ from forever_altstatus.professions import addons as addon_recipes, recipes as re
 from forever_altstatus.quests import headway
 from forever_altstatus.wording import coin as coin
 from forever_app.window import theme
-from forever_altstatus.saved import companion as companion_data, golddays, people as saved_people, talents as saved_talents
+from forever_altstatus.saved import companion as companion_data, endings, golddays, people as saved_people, talents as saved_talents
 from forever_altstatus.saved.people import NOBODY
 from forever_altstatus.wording import plural
 from forever_app.quests.questiedb import addon_file
@@ -363,14 +362,37 @@ def _skillet_recipe_db(sv_dir):
     return out
 
 
-def collect_markets(sv_dir, *, warnings=None):
-    """{"A", "H" or "" for both: {itemID: its scans}}. A missing file has no current quotes."""
-    messages = [] if warnings is None else warnings
-    markets = scan.newest(sv_dir, messages, errlog.note)
-    if warnings is None:
-        for message in messages:
-            print(message, file=sys.stderr)
-    return markets
+def collect_prices(sv_dir, kinds=(), *, warnings=None):
+    """-> ({"A", "H" or "" for both: {itemID: its scans}}, {the same: {(itemID, ending): its scans}}), the second only for
+    the gear in `kinds`. A missing file has no current quotes. What is wrong with it goes in `warnings`."""
+    keys = _ending_keys(sv_dir, kinds)
+    markets, found = scan.newest(sv_dir, [] if warnings is None else warnings, errlog.note, {key for some in keys.values() for key in some})
+    return markets, {side: _endings(keys, records) for side, records in found.items()}
+
+
+def _endings(keys, records):
+    return {kind: record for kind, some in keys.items() if (record := prices.newest(map(records.get, some)))}
+
+
+def whole(sv_dir, db, items):
+    """The same two for one auction house that has been read already, with everything in it. For the command line."""
+    market = prices.scan(db, auctionator.varied(db))
+    keys = _ending_keys(sv_dir, set(map(endings.of, items)))
+    found = {key: record for some in keys.values() for key in some if (record := prices.history(db.get(key)))}
+    return market, _endings(keys, prices.dated(found, prices.day(market)))
+
+
+def _ending_keys(sv_dir, kinds):
+    """{(itemID, ending): under what Auctionator saves its prices}. Its own list says that, in the folder of the addon."""
+    kinds = [kind for kind in kinds if isinstance(kind, tuple)]
+    if not kinds:
+        return {}
+    try:
+        with open(addon_file(sv_dir, "Auctionator", "Data_Forever", "Suffixes.lua"), encoding="utf-8", errors="replace") as stream:
+            numbers = auctionator.endings(stream.read())
+    except OSError:
+        return {}
+    return {kind: auctionator.keys(kind, numbers) for kind in kinds}
 
 
 def vendor_places(sv_dir):
@@ -537,8 +559,9 @@ def _load_all(sv_dir, catalogues):
     mail, mail_gone = part("mail", ({}, {}), collect_mailboxes, sv_dir, label=label, bags=bags, people=people)
     for who, entry in bags.items():             # everything that counts what somebody holds sees the same letters
         entry["mail_slots"] = [cell for cell in mail.get(who, ()) if cell["id"]]
+    items = part("items", [], collect_items, sv_dir, bags=bags, label=label, observed=observed, links=links, mail=mail, people=people)
     warnings = []
-    markets = collect_markets(sv_dir, warnings=warnings)
+    markets, of_endings = collect_prices(sv_dir, set(map(endings.of, items)), warnings=warnings)
     completed, sources = part("completed quests", ({}, {}), charread.completion_history, questie, fas, label=label)
     data = {
         "characters": characters,
@@ -551,9 +574,9 @@ def _load_all(sv_dir, catalogues):
         "vendor": part("vendor prices", (set(VENDOR_REAGENTS), {}), collect_vendor, sv_dir),
         "vendor_seen": part("vendors", {}, vendor_places, sv_dir),
         "markets": markets,
+        "endings": of_endings,
         "catalog": part("recipe catalogue", {}, recipe_catalog, sv_dir, catalogues),
-        "items": part("items", [], collect_items, sv_dir, bags=bags, label=label, observed=observed,
-                      links=links, mail=mail, people=people),
+        "items": items,
         "reputation": part("reputation", ({}, {}, {}), collect_reputation, sv_dir, af, label=label, people=people),
         "skills": part("weapon skills", {}, collect_skills, af, fas, label=label),
         "talents": part("talents", {}, saved_talents.collect, af, fas, label=label),

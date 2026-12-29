@@ -10,7 +10,7 @@ import os
 from types import MappingProxyType
 from typing import Any, NamedTuple
 
-from . import characters, companion, datastore
+from . import characters, companion, datastore, endings
 from ..quests.headway import numbered
 
 COMPANION, ALTS_FOREVER, ALTOHOLIC = "Companion", "Alts Forever", "Altoholic"
@@ -299,12 +299,12 @@ def bags(person: Person, names: Mapping[int, str]) -> dict[str, Any]:
 
 
 def held(person: Person, *, bank: bool = True) -> Counter:
-    """Counter of (itemID, whether it is bound) in everything they carry, and in their bank."""
+    """Counter of (kind, whether it is bound) in everything they carry, and in their bank."""
     out: Counter = Counter()
     for bag in (*person.bags.values(), *((person.bank or {}).values() if bank else ())):
         for slot in bag.slots:
             if slot:
-                out[slot["id"], slot["bound"]] += slot["count"]
+                out[endings.of(slot), slot["bound"]] += slot["count"]
     return out
 
 

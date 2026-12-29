@@ -51,10 +51,11 @@ import math
 import os
 import re
 from collections import defaultdict
-from forever_app.equipment.itemstats import link_bonus_ids, parse_tooltip
+from forever_app.equipment.itemstats import parse_tooltip
 from forever_app.quests import questplaces
 from forever_app.quests.questiedb import addon_file, bundled
 from forever_altstatus.quests import experience
+from forever_altstatus.saved.endings import bonuses
 
 # --------------------------------------------------------------------------
 # AtlasLoot
@@ -338,7 +339,7 @@ class Planner:
             if key not in parsed:
                 lines = tooltips.get(item_id)
                 tip = parse_tooltip(lines) if lines else None
-                info = itemdb.info(item_id, link_bonus_ids(link)) if itemdb else None
+                info = itemdb.info(item_id, bonuses(link)) if itemdb else None
                 if info is None:
                     info = tip
                 elif tip:

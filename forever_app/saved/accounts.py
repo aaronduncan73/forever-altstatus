@@ -11,6 +11,7 @@ from forever_app.maps import flightlog
 from forever_app.saved import altdata, charread, identity
 from forever_app.start import gamefolder
 from forever_altstatus.market import prices
+from forever_altstatus.saved import endings
 from forever_altstatus.saved.reader import ChangedInput, Unusable
 
 COMBINED = "combined"
@@ -150,6 +151,8 @@ def merge(parts, mtimes):
     out["gathering"] = {}
     out["markets"] = {side: prices.market([(mtimes[name], data["markets"].get(side)) for name, data in parts])
                       for side in dict.fromkeys(side for _name, data in parts for side in data["markets"])}
+    out["endings"] = {side: prices.market([(mtimes[name], (data.get("endings") or {}).get(side)) for name, data in parts], prices.day(market))
+                      for side, market in out["markets"].items()}
     for name, data in parts:
         for mid, spots in data.get("gathering", {}).items():
             out["gathering"].setdefault(mid, set()).update(spots)
@@ -203,13 +206,22 @@ def merge(parts, mtimes):
     return out
 
 
+def share_endings(parts, folders):
+    """What somebody on one account holds can have its price in the scans of another."""
+    held = {kind for _name, data in parts for kind in map(endings.of, data["items"]) if isinstance(kind, tuple)}
+    for (_name, data), (_same, path) in zip(parts, folders):
+        if held and data["markets"]:
+            data["endings"] = altdata.collect_prices(path, held)[1]
+
+
 def price(data):
     """Everybody's items at the usual prices of their own side."""
     rows = data["characters"]
     shared = charread.shared_first_names(row["name"] for row in rows)
     horde = {row.get("display") or charread.label(row["name"], shared) for row in rows
              if row.get("race") in gearplan.HORDE_RACES}
-    prices.valued(data["items"], lambda who: prices.own(data["markets"], "H" if who in horde else "A"))
+    tables = {side: (prices.own(data["markets"], side), prices.own_endings(data, side)) for side in "AH"}
+    prices.valued(data["items"], lambda who: tables["H" if who in horde else "A"])
 
 
 def without(data, removed):
@@ -264,6 +276,7 @@ def load(folders, reader=altdata.load_all, *, publish_roster=True):
             mtimes[name] = os.stat(os.path.join(path, "Auctionator.lua")).st_mtime_ns
         except OSError:
             mtimes[name] = 0
+    share_endings(parts, folders)
     data = merge(parts, mtimes)
     for manifest in manifests:
         manifest.verify()

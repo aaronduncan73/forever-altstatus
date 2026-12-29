@@ -4,9 +4,12 @@ from dataclasses import dataclass, field
 import math
 from typing import NamedTuple
 
+from .saved.endings import Kind
+
 DESTROY, SELL, SEND, BANK, STACK, KEEP = "destroy", "sell", "send", "bank", "stack", "keep"
 ORDER = DESTROY, SELL, SEND, BANK, STACK, KEEP
 
+AUCTION, VENDOR = "at the auction house", "to any vendor"
 AH_KEEPS = .95                  # after the auction house's cut
 TROUBLE = 50                    # copper: an auction has to beat the vendor by this and a fifth
 OUTGROWN = 15                   # levels below the character at which food and potions are too weak
@@ -40,11 +43,17 @@ class Item:
     tool: str = ""                          # why they always need it: a tool, a reagent, their ammunition
     apart: int = 0                          # how many of the slots are in a quiver, herb bag or the like
     unsure: str = ""                        # why nobody can say that it is of no use
+    ending: int | None = None               # "of the Bear" and the like, each of which is traded at a price of its own
 
     @property
     def room(self) -> int:
         """The slots that come free for anything else when it goes."""
         return self.slots - self.apart
+
+    @property
+    def kind(self) -> Kind:
+        """What its price is saved under."""
+        return (self.id, self.ending) if self.ending else self.id
 
 
 class Use(NamedTuple):
@@ -61,7 +70,7 @@ class Around:
     """Everything outside the item itself that the advice depends on."""
     who: str
     level: int
-    asks: dict = field(default_factory=dict)        # item -> one at the auction house
+    asks: dict = field(default_factory=dict)        # kind of item -> one at the auction house
     vendor: dict = field(default_factory=dict)      # item -> what a vendor pays for one
     uses: dict = field(default_factory=dict)        # item -> [Use]
     held: dict = field(default_factory=dict)        # item -> {other character with room: how many}
@@ -80,15 +89,15 @@ class Line(NamedTuple):
 
 
 def sale(item: Item, around: Around) -> tuple[str, float] | None:
-    """("at the auction house" or "to any vendor", copper for all of them), whichever pays more. None when neither price is known."""
-    ask = None if item.bound or not item.quality else around.asks.get(item.id)
+    """(AUCTION or VENDOR, copper for all of them), whichever pays more. None when neither price is known."""
+    ask = None if item.bound or not item.quality else around.asks.get(item.kind)
     vendor = around.vendor.get(item.id)
     if ask is None and vendor is None:
         return None
     auction, shop = (ask or 0) * item.count * AH_KEEPS, (vendor or 0) * item.count
     if ask is not None and auction >= shop * 1.2 + TROUBLE:
-        return "at the auction house", auction
-    return ("to any vendor", shop) if vendor is not None else None
+        return AUCTION, auction
+    return (VENDOR, shop) if vendor is not None else None
 
 
 class Room:
@@ -116,7 +125,7 @@ class Room:
         if item.leftover:
             return Line(DESTROY, item, "; ".join(item.leftover), item.room)
         if not item.quality:
-            return Line(SELL, item, "to any vendor: junk", item.room, self.around.vendor.get(item.id, 0) * item.count)
+            return Line(SELL, item, VENDOR + ": junk", item.room, self.around.vendor.get(item.id, 0) * item.count)
         return None
 
     def needed(self, item: Item) -> Line | None:
@@ -161,7 +170,7 @@ class Room:
         if item.gear and item.bound:
             if item.worn is None or item.gear >= item.worn or not found:
                 return self.bank(item, "soulbound gear you may still want")
-            return Line(SELL, item, "to any vendor: you wear better there (item level %d against %d)" % (
+            return Line(SELL, item, VENDOR + ": you wear better there (item level %d against %d)" % (
                 item.worn, item.gear), item.room, found[1])
         if item.bound:
             return self.bank(item, "soulbound, so only this character can hold it")

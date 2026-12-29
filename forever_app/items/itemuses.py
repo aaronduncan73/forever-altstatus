@@ -8,6 +8,7 @@ from forever_altstatus import bagsize, locks
 from forever_altstatus.equipment import scoring
 from forever_altstatus.makeroom import Item, Use
 from forever_altstatus.professions import learnable
+from forever_altstatus.saved import endings
 from forever_app.equipment import itemstats
 from forever_app.saved import inventoryfacts
 from forever_app.characters.lockboxes import LockedBoxes
@@ -78,7 +79,8 @@ class ItemUses:
             not slot and not recipe and any(x.startswith("Use:") for x in lines), level if later or not slot else 0,
             (number(lines, "Item Level") or 0) if slot else 0, self.worn(who, slot) if slot else None, tool, apart,
             "it has an effect that can't be scored" if slot and about.get("special") else
-            "a locked box that nobody here can open yet" if locks.needed(lines) is not None else "")
+            "a locked box that nobody here can open yet" if locks.needed(lines) is not None else "",
+            next(iter(endings.bonuses(first.get("link"))), None))
 
     def tool(self, slot, lines):
         """Why something stays whoever has it."""

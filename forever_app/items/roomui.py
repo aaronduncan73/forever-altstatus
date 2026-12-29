@@ -8,7 +8,8 @@ from forever_app.items.itemuses import ItemUses
 from forever_app.window import theme
 from forever_app.saved.altdata import BAGS_WARN_FREE
 from forever_altstatus import bagsize, makeroom
-from forever_altstatus.makeroom import BANK, DESTROY, KEEP, SELL, SEND, STACK, Around
+from forever_altstatus.makeroom import AUCTION, BANK, DESTROY, KEEP, SELL, SEND, STACK, Around
+from forever_altstatus.saved import endings
 from forever_altstatus.wording import plural
 
 TITLES = {DESTROY: "Destroy", SELL: "Sell", SEND: "Send", BANK: "Put in the bank", STACK: "Put together", KEEP: "Keep"}
@@ -50,13 +51,13 @@ class MakeRoom:
         for bag, group in zip(bags["bags"], bags["bag_slots"]):
             for s in group:
                 if s and s["id"]:
-                    stacks[s["id"], bool(s["bound"])].append(s)
-                    apart[s["id"], bool(s["bound"])] += bagsize.special(bag)
-        names = {item: found[0]["name"] for (item, _bound), found in stacks.items()}
+                    stacks[endings.of(s), bool(s["bound"])].append(s)
+                    apart[endings.of(s), bool(s["bound"])] += bagsize.special(bag)
+        names = {found[0]["id"]: found[0]["name"] for found in stacks.values()}
         needed = self.uses.supplies.needed(who, names, sure=False)
         leftovers = inventoryfacts.leftovers(self.app, who, self.facts_came)
         return makeroom.Room(self.around(who, names)).advise(
-            self.uses.item(who, found, apart=apart[key], leftover=leftovers.get(key[0], ()), needed=needed.get(key[0], ""))
+            self.uses.item(who, found, apart=apart[key], leftover=leftovers.get(found[0]["id"], ()), needed=needed.get(found[0]["id"], ""))
             for key, found in stacks.items())
 
     # ---- On the page ------------------------------------------------------------------
@@ -86,10 +87,10 @@ class MakeRoom:
                   ("This list would free %d more.\n" % frees if frees else "Nothing here has to go.\n", "gain" if frees else ""),
                   ("Advice only, from the last time %s logged out. Check it before you sell or destroy anything.\n" % who, "dim")]
         for action in makeroom.ORDER:
-            self.group(parts, action, [line for line in lines if line.action == action])
+            self.group(parts, who, action, [line for line in lines if line.action == action])
         panel.rich_text(text, parts)
 
-    def group(self, parts, action, lines):
+    def group(self, parts, who, action, lines):
         if not lines:
             return
         frees, worth = sum(line.frees for line in lines), sum(line.worth for line in lines)
@@ -102,7 +103,8 @@ class MakeRoom:
             parts += [("\t", ""), (item.name, "", ("item", item.id)), (" x%d" % item.count if item.count > 1 else "", ""),
                       ("  " + line.why, "dim")]
             if line.worth >= 1:
-                parts.append(("  " + theme.money(line.worth), ""))
+                doubt = self.app.auctions.doubt(item.kind, who) if line.why.startswith(AUCTION) else ""
+                parts.append(("  " + theme.money(line.worth) + doubt, ""))
             if line.frees > 1:
                 parts.append(("  %d slots" % line.frees, "gain"))
             parts.append(("\n", ""))

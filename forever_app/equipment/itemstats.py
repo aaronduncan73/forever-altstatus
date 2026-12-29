@@ -219,20 +219,6 @@ def check_item_db(data):
         raise ValueError("only %d of its %d items have stats" % (described, len(db.items)))
 
 
-def link_bonus_ids(link):
-    """Bonus IDs (random suffixes) from an item link, e.g.
-    'item:6268::::::::13:1488:::1:12728::::::' -> [12728]."""
-    m = re.search(r"item:([-\d:]*)", link or "")
-    if not m:
-        return []
-    f = m.group(1).split(":")
-    try:
-        count = int(f[12] or 0)
-        return [int(x) for x in f[13:13 + count] if x]
-    except (IndexError, ValueError):
-        return []
-
-
 class ItemDB:
     """foreverbuilds' database.json.gz, turned into parse_tooltip()-style info.
     OSError without the file, and ValueError for one that is damaged or laid out in another way."""

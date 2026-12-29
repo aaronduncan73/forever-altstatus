@@ -336,6 +336,8 @@ on, and Market follows the picked character. The price is an item's **usual pric
 listings over the last week of scans. **?** after it means it may be far out. Beside **Shopping list** stands how long ago the whole
 auction house was last scanned, in amber after a week. Looking up a few items doesn't count as a scan.
 
+Green gear with a random ending, such as "of the Bear", has a price for each ending. A piece that somebody has goes by its own.
+
 **Crafting profit** lists everything your characters can make that sells at the auction house, with what one
 craft sells for, what its reagents cost (vendor price where a vendor sells them), the profit and whether it seems to sell, with each
 maker's skill-up colour, plus recipes your characters could learn now and how to learn them (from SkillUp
@@ -378,8 +380,8 @@ sell, which few people buy. Click a row for its price history and a **Look it up
 item's usual price over the last week of scans, so one odd scan doesn't throw them.
 
 A **?** after a price means it may be far out: the item was seen on only one scan day this week, went up or down four
-times over, or hasn't been listed this week. Profits at such a price come after the sound ones, and the item's details
-say what is wrong with it.
+times over, or hasn't been listed this week. It also stands after gear whose ending no scan has a price for: that is the price of
+the cheapest ending. Profits at such a price come after the sound ones, and the item's details say what is wrong with it.
 
 **Find** matches every word you type against the item, recipe, profession, how to learn it and who makes it
 ("tailoring vendor"). Hover the Item, Profession or How to learn column for a tooltip: the item, the recipe

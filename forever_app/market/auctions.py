@@ -28,14 +28,22 @@ class Auctions:
         """{item: what the scans saw of it}, for the side `who` is on."""
         return prices.own(self.app.loaded.get("markets") or {}, self.side(who))
 
-    def usual(self, item, who=None):
+    def endings(self, who=None):
+        """{(item, ending): the same}, for the gear that somebody has"""
+        return prices.own_endings(self.app.loaded, self.side(who))
+
+    def record(self, kind, who=None):
+        """What the scans saw of an item, or of gear with this ending."""
+        return prices.of(kind, self.table(who), self.endings(who))
+
+    def usual(self, kind, who=None):
         """What one usually costs, or None."""
-        record = self.table(who).get(item)
+        record = self.record(kind, who)
         return prices.usual_price(record) if record else None
 
-    def doubt(self, item, who=None):
+    def doubt(self, kind, who=None):
         """The mark for a price that may be far out, or ""."""
-        return DOUBT * bool(prices.doubt(self.table(who).get(item) or {}))
+        return DOUBT * bool(prices.doubt(self.record(kind, who) or {}))
 
     # ---- How old they are ---------------------------------------------------------------
     def scanned(self, who=None):

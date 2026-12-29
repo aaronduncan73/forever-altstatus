@@ -418,6 +418,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `saved/characters.py` | Character observations shared by the narrow command line and full account reads. |
 | `saved/companion.py` | What the companion addon saves about each character, checked before use. |
 | `saved/datastore.py` | Altoholic's DataStore packs a bag slot, and a bag, into one number each. |
+| `saved/endings.py` | Green gear with a random ending such as "of the Bear": which one a piece has, by its link. |
 | `saved/golddays.py` | Everyone's gold together on each day, as AltsForever keeps it. |
 | `saved/luatext.py` | Values written the way the game writes an addon's saved file. |
 | `saved/mail.py` | What is in a mailbox, when each letter runs out, and what it is worth. |

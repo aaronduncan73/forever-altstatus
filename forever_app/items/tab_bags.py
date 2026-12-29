@@ -6,6 +6,7 @@ from forever_app.saved import inventoryfacts
 from forever_app.window import theme
 from forever_ui.canvaskeys import CanvasKeys
 from forever_altstatus import bagsize
+from forever_altstatus.saved import endings
 import tkinter as tk
 from collections import defaultdict
 from forever_app.saved.altdata import money
@@ -198,17 +199,17 @@ class BagsTab:
         else:
             self.sort_button.grid(row=0, column=2, columnspan=1, sticky="e", pady=0)
 
-    def unit_price(self, item_id):
-        """What one usually sells for, or None."""
-        return self.bag_prices(self.bag_state["who"]).get(item_id)
+    def unit_price(self, slot):
+        """What one of these usually sells for, or None."""
+        return self.bag_prices(self.bag_state["who"]).get(endings.of(slot))
 
     def bag_prices(self, who):
-        """{item: its usual price}, for what this character has."""
+        """{kind of item: its usual price}, for what this character has."""
         if self.bag_state.get("prices_from") is not self.app.items:
             known = defaultdict(dict)
             for row in self.app.items:
                 if row.get("unit") is not None:
-                    known[row["character"]][row["id"]] = row["unit"]
+                    known[row["character"]][endings.of(row)] = row["unit"]
             self.bag_state.update(prices=known, prices_from=self.app.items)
         return self.bag_state["prices"].get(who, {})
 
@@ -433,12 +434,12 @@ class BagsTab:
             self.bag_photos[item_id] = item_icon(item_id, self.app.gear_tab.art["cache"], self.SLOT_PX - 4)
         return self.bag_photos[item_id]
 
-    def item_menu(self, event, item_id):
-        m = widgets.fresh_menu(self.inv_canvas)
+    def item_menu(self, event, kind):
+        m, item_id = widgets.fresh_menu(self.inv_canvas), endings.number(kind)
         m.add_command(label="Item details", command=lambda: (
             self.app.panel.nav["stack"].clear(), self.app.panel.open_item(item_id)))
         if item_id in self.app.auctions.table():
-            m.add_command(label="Show in Market", command=lambda: self.app.item_links.market(item_id))
+            m.add_command(label="Show in Market", command=lambda: self.app.item_links.market(kind))
         m.add_command(label="Open on Wowhead", command=lambda: self.app.panel.open_link(
             ("url", weblinks.WOWHEAD_ITEM_PAGE % item_id)))
         widgets.show_menu(m, event.x_root, event.y_root)
@@ -449,20 +450,20 @@ class BagsTab:
             self.use_cell(event, action, self.hit_cells[current[0]])
 
     def use_cell(self, event, action, cell):
-        item_id, lines, colour = cell
+        kind, lines, colour = cell
         if action == "hover":
-            self.inv_canvas.configure(cursor="hand2" if item_id else "")
+            self.inv_canvas.configure(cursor="hand2" if kind else "")
             self.app.tooltip.show(event, lines, colour)
-        elif item_id and action == "open":
+        elif kind and action == "open":
             self.app.tooltip.hide()
             self.app.panel.nav["stack"].clear()
-            self.app.panel.open_item(item_id)
-        elif item_id:
-            self.item_menu(event, item_id)
+            self.app.panel.open_item(endings.number(kind))
+        elif kind:
+            self.item_menu(event, kind)
 
-    def hit_box(self, c, x, y, width, height, item_id, lines, colour):
+    def hit_box(self, c, x, y, width, height, kind, lines, colour):
         target = c.create_rectangle(x, y, x + width, y + height, outline="", fill="", tags="cell")
-        self.hit_cells[target] = item_id, lines, colour
+        self.hit_cells[target] = kind, lines, colour
 
     def draw_coins(self, c, x, y, cash):
         mid = x + self.SLOT_PX / 2
@@ -539,7 +540,7 @@ class BagsTab:
         if not match:
             c.create_rectangle(x, y, x + self.SLOT_PX, y + self.SLOT_PX,
                                fill=theme.BLACK, stipple="gray75", outline="")
-        self.hit_box(c, x, y, self.SLOT_PX, self.SLOT_PX, item, lines, QUALITY.get(s["quality"], theme.WHITE))
+        self.hit_box(c, x, y, self.SLOT_PX, self.SLOT_PX, endings.of(s) if item else None, lines, QUALITY.get(s["quality"], theme.WHITE))
 
     def _frame_found(self, c, x, y, item):
         """Frame the item a link asked for, and note where its first stack in that place is."""
@@ -550,14 +551,14 @@ class BagsTab:
             self.bag_state["found_y"] = max(0, y - self.SLOT_PX)
 
     def _item_lines(self, lines, s):
-        item = s["id"]
         if s["count"] > 1:
             lines.append("Stack of %d" % s["count"])
         if s["bound"]:
             lines.append("Soulbound")
-        price = self.unit_price(item)
+        price = self.unit_price(s)
         if price is not None:
-            lines.append("Usually %s each at the auction house" % theme.money(price) +
+            lines.append("Usually %s%s each at the auction house" % (
+                theme.money(price), self.app.auctions.doubt(endings.of(s), self.bag_state["who"])) +
                          (", %s for the stack" % theme.money(price * s["count"])
                           if s["count"] > 1 else ""))
         else:
