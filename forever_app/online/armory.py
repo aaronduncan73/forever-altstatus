@@ -27,7 +27,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from forever_app.program import network
+from forever_app.program import network, safefile
 
 from forever_app.program.folders import HERE
 
@@ -121,7 +121,7 @@ def fetch(full_name, region="us"):
     tmp = path + ".part"
     with open(tmp, "wb") as fh:
         fh.write(blob)
-    os.replace(tmp, path)
+    safefile.put(tmp, path)
     now = time.time()
     os.utime(path, (now, now))
     return path

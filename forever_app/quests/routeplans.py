@@ -136,7 +136,13 @@ class RoutePlans:
             journey=journeys, skills=app.prof_rows.get(who), reputations=app.reps.get(who), spells=row.get("known_spells"),
             factions=app.factions, first=routes.route_first.get(evening.owner), lockouts=app.loaded.get("lockouts", {}).get(who))
         read = self.reader(who, zx, frozenset(app.reference.plan.completed.get(who, set()) | ticked), journeys)
-        return lambda: Planned(where, journeys, chains.explain(plan_route(), read))
+
+        def work():
+            route = chains.explain(plan_route(), read)
+            if journeys:
+                journeys.let_go()
+            return Planned(where, journeys, route)
+        return work
 
     def reader(self, who, zx, done, journeys):
         """What the answers about quest chains are made from."""

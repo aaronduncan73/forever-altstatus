@@ -4,7 +4,7 @@ from contextlib import contextmanager
 import os
 import re
 
-from forever_app.program import errlog
+from forever_app.program import errlog, safefile
 
 # --------------------------------------------------------------------------
 # Tooltips -> stats
@@ -195,7 +195,7 @@ def update_item_db(tools_dir, force=False):
         tmp = path + ".tmp"
         with open(tmp, "wb") as fh:
             fh.write(data)
-        os.replace(tmp, path)
+        safefile.put(tmp, path)
         return "updated"
     return "could not download the item database (%s)" % last
 

@@ -65,10 +65,13 @@ def share(names, parts):
 
 class File(unittest.TestSuite):
     """One file's tests. Memory is collected after them, and never during a test: when a worker's thread clears away
-    the closed window of an earlier test, Tcl ends the whole run."""
+    the closed window of an earlier test, Tcl ends the whole run. And a file that starts the program itself doesn't leave the
+    others with its way to share the time between threads, which takes the window tests on Windows ten times as long."""
 
     def run(self, result, debug=False):
+        turn = sys.getswitchinterval()
         super().run(result, debug)
+        sys.setswitchinterval(turn)
         gc.collect()
         return result
 

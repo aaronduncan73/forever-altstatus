@@ -1,8 +1,9 @@
 """What next? weighs a whole evening, and remembers what the stops done have given (invented quests)."""
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from forever_altstatus.quests import evenings, experience, sitting
+from forever_altstatus.quests import evenings, experience, routes, sitting
 from forever_altstatus.quests.sitting import Sitting, read
 from forever_app.quests.routeplans import RoutePlans
 from forever_app.quests.stopjourneys import QuestJourneys
@@ -76,6 +77,51 @@ class Weighing(unittest.TestCase):
         self.assertEqual((one.character["bags"], one.character["used"]), ({17031: 1}, set()))
         self.assertEqual((other.character["bags"], other.character["used"]), ({17031: 0}, {8690}))
 
+    def test_what_is_known_of_the_ways_is_shared(self):
+        """By all routes whose character can still cast the same."""
+        one = QuestJourneys(None, str, 1, 20, set(), {"bags": {17031: 2}})
+        rune, stone = ({"journey": {"legs": [{"kind": "teleport", "reagents": bag, "cooldown": rest, "spell": spell}]}}
+                       for bag, rest, spell in (([(17031, 1)], 0, 3561), ([], 3600, 8690)))
+        first, second, third = one.fork(), one.fork(), one.fork()
+        for hub in (rune, stone):
+            first.accept(hub)
+        for hub in (stone, rune):
+            second.accept(hub)
+        self.assertIs(first.cache, second.cache)
+        self.assertIsNot(first.cache, one.cache)
+        self.assertIs(third.cache, one.cache)
+
+    def test_a_way_by_road_is_looked_up_once(self):
+        one = QuestJourneys(None, str, 1, 20, set(), nets={0: None})
+        stops = [{"zone_id": 5, "x": 45, "y": y, "journey": {"legs": ()}} for y in (10, 10, 11)]
+        with patch.object(QuestJourneys, "_spot", return_value=(0, 1, 2)), \
+                patch("forever_app.maps.travel.plan", return_value={"seconds": 90, "legs": ()}) as search:
+            for hub in stops:
+                one.fork().refine((4, 50, 50, "Darkshire"), hub)
+        self.assertEqual((search.call_count, [hub["travel"] for hub in stops]), (2, [1.5] * 3))
+
+    def test_a_quest_is_worked_out_once_for_all_routes(self):
+        made, entry = [], routes.QuestRoute.entry
+
+        def spy(route, qid, q):
+            made.append((qid, route.level, qid in route.log, qid in route.carried))
+            return entry(route, qid, q)
+        with patch.object(routes.QuestRoute, "entry", spy):
+            self.best()
+        self.assertEqual(len(made), len(set(made)))
+        self.assertEqual({qid for qid, *_ in made}, {1, 2, 3, 4, 5})
+
+    def test_new_quests_are_looked_up_where_a_route_goes_on(self):
+        """Not for each of those that are dropped right after the stop that gave the level."""
+        looked = []
+        known = routes.RouteQuests({}, {}, set(), set(), set(), None, lambda level, _done: looked.append(level) or set())
+        route = routes.QuestRoute(None, SimpleNamespace(level=5, time=routes.Time(into=2700)), known, None)
+        route.gain(100)
+        self.assertEqual((route.level, looked), (6, []))
+        route.look_again()
+        route.look_again()
+        self.assertEqual(looked, [6])
+
 
 class Steady(unittest.TestCase):
     """Once a stop is done, the rest of the evening stays as it was planned."""
@@ -147,6 +193,9 @@ class Remembering(unittest.TestCase):
             self.assertEqual(asked[-1], (row["level"] + 1, 7))
             self.assertIn("Level %d. Starting from" % (row["level"] + 1), app.panel.drawer_text.get("1.0", "end"))
             self.assertIsInstance(app.routes.plans, RoutePlans)
+            planned = app.routes.plans.get("Dora")          # what it took to find the ways is let go of, and the directions stay
+            self.assertEqual((planned.journeys.nets, planned.journeys.cache, planned.journeys.caches), (None, {}, {}))
+            self.assertTrue(any(planned.journeys.directions(stop) for stop in planned.route["stops"]))
 
 
 if __name__ == "__main__":

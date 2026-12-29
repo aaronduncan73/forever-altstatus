@@ -3,9 +3,11 @@ import gc
 import io
 from pathlib import Path
 import re
+import sys
 import unittest
 from unittest.mock import patch
 
+import altgui
 from tools import run_tests
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -47,6 +49,15 @@ class Memory(unittest.TestCase):
             result = run_tests.run(files, stream=io.StringIO())
         self.assertEqual((seen, result.testsRun, collect.call_count), ([False, False], 2, 2))
         self.assertEqual(gc.isenabled(), before)
+
+    def test_a_file_that_starts_the_program_changes_nothing_for_the_next(self):
+        class One(unittest.TestCase):
+            def test(self):
+                sys.setswitchinterval(altgui.TURN)
+
+        before = sys.getswitchinterval()
+        run_tests.run([unittest.defaultTestLoader.loadTestsFromTestCase(One)], stream=io.StringIO())
+        self.assertEqual(sys.getswitchinterval(), before)
 
 
 if __name__ == "__main__":

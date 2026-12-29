@@ -7,8 +7,11 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import time
 
 from forever_app.program import errlog
+
+WAITS = .01, .02, .04, .08, .16     # seconds between two tries to replace a file
 
 _known = {}         # file -> its content as this program last read or wrote it
 unreadable = {}     # name of a file that couldn't be read -> what is used in its place, in words for the player
@@ -120,6 +123,17 @@ def _stage(path, mode, emit):
         raise
 
 
+def put(temp, path):
+    """Put `temp` in the place of `path`, at one stroke. Windows refuses that at the moment when another program reads the old
+    one, such as a virus scanner or OneDrive, so it is tried a few times."""
+    for wait in WAITS:
+        try:
+            return os.replace(temp, path)
+        except PermissionError:
+            time.sleep(wait)
+    return os.replace(temp, path)
+
+
 def replace_json(path, data, reader=read_object):
     """Raise on failure for transactional callers. Never rotate a broken primary."""
     path = Path(path)
@@ -138,12 +152,12 @@ def replace_json(path, data, reader=read_object):
             try:
                 reader(old)
             except (ValueError, RecursionError):
-                os.replace(old, damaged(path))      # and the last good backup stays
+                put(old, damaged(path))     # and the last good backup stays
             else:
-                os.replace(old, backup(path))
+                put(old, backup(path))
             finally:
                 old.unlink(missing_ok=True)
-        os.replace(temp, path)
+        put(temp, path)
         _known[str(path)] = own
     finally:
         temp.unlink(missing_ok=True)
@@ -159,7 +173,7 @@ def write_text(path, text):
         pass
     temp = _stage(path, "w", lambda f: f.write(text))
     try:
-        os.replace(temp, path)
+        put(temp, path)
     finally:
         temp.unlink(missing_ok=True)
 

@@ -1,5 +1,6 @@
 """Offline write faults, recovery and retention through the Tk refresh path."""
 import json
+import os
 from pathlib import Path
 from tests.window_fixture import opened, route_shown
 import tempfile
@@ -58,6 +59,28 @@ class SafeSaving(unittest.TestCase):
                 self.assertIs(ownfiles.save_settings({"goals": [2]}), False)
                 self.assertEqual(self.path.read_bytes(), old)
                 self.assertFalse(list(self.home.glob("*.tmp")))
+
+    def test_a_file_that_somebody_reads_is_replaced_a_moment_later(self):
+        """Windows refuses to replace a file while a virus scanner or OneDrive has it open."""
+        self.assertTrue(ownfiles.save_settings({"goals": [1]}))
+        replace, left = os.replace, [3]
+
+        def busy(temp, path):
+            left[0] -= 1
+            if left[0] >= 0:
+                raise PermissionError(13, "Access is denied")
+            replace(temp, path)
+        with patch("os.replace", busy), patch.object(safefile.time, "sleep") as waits:
+            self.assertTrue(ownfiles.save_settings({"goals": [2]}))
+        self.assertEqual(waits.call_count, 3)
+        self.assertEqual(ownfiles.load_settings()["goals"], [2])
+
+        old = self.path.read_bytes()            # and one that nobody lets go of stays as it is
+        with patch("os.replace", side_effect=PermissionError(13, "Access is denied")), patch.object(safefile.time, "sleep") as waits:
+            self.assertIs(ownfiles.save_settings({"goals": [3]}), False)
+        self.assertLess(sum(call.args[0] for call in waits.mock_calls), .5)
+        self.assertEqual(self.path.read_bytes(), old)
+        self.assertFalse(list(self.home.glob("*.tmp")))
 
     def test_missing_empty_invalid_primary_and_repair(self):
         ownfiles.save_settings({"text_size": 11})

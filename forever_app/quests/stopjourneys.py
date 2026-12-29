@@ -15,6 +15,11 @@ class QuestJourneys:
         self.om, self.zone_name = om, zone_name
         self.side, self.level, self.known = side, level, known
         self.cache, self.roads = {}, {}
+        self.caches = {self.means(): self.cache}        # one for each state of cooldowns and reagents. All forks share them
+
+    def means(self):
+        """What the character can still cast."""
+        return frozenset(self.character["used"]), frozenset(self.character["bags"].items())
 
     def _spot(self, zone, x, y):
         mid = outdoor.zone_id(self.zone_name(zone))
@@ -47,9 +52,12 @@ class QuestJourneys:
         way would take too long, so those estimates are straight lines, which can cross mountains."""
         if not self.nets or not hub.get("journey"):
             return
-        start, goal = self._spot(*pos[:3]), self._spot(hub["zone_id"], hub["x"], hub["y"])
-        route = travel.plan(self.om, start, goal, self.side, self.level, self.nets,
-                            self.zone_name(pos[0]), known=self.known, character=self.character)
+        key = tuple(pos[:3]), hub["zone_id"], hub["x"], hub["y"]
+        if key not in self.cache:
+            start, goal = self._spot(*pos[:3]), self._spot(hub["zone_id"], hub["x"], hub["y"])
+            self.cache[key] = travel.plan(self.om, start, goal, self.side, self.level, self.nets,
+                                          self.zone_name(pos[0]), known=self.known, character=self.character)
+        route = self.cache[key]
         if route:
             hub["journey"], hub["travel"] = route, route["seconds"] / 60
         else:
@@ -81,7 +89,11 @@ class QuestJourneys:
                     self.character["bags"][item] -= count
                 if leg["cooldown"]:
                     self.character["used"].add(leg["spell"])
-                self.cache = {}
+                self.cache = self.caches.setdefault(self.means(), {})
+
+    def let_go(self):
+        """The route is made, and only its directions are still asked for. What is known of the ways takes up to 40 MB."""
+        self.nets, self.cache, self.caches, self.roads = None, {}, {}, {}
 
     def at_level(self, level):
         """New speed and cache, same spent cooldowns and remaining reagents."""

@@ -26,7 +26,7 @@ import time
 import urllib.error
 import urllib.request
 
-from forever_app.program import errlog, network
+from forever_app.program import errlog, network, safefile
 
 from forever_app.program.folders import HERE
 
@@ -66,7 +66,7 @@ def save_cache(cache, path=None):
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         json.dump(cache, fh, indent=1, sort_keys=True)
-    os.replace(tmp, path)      # atomic, so a crash can't shred the cache
+    safefile.put(tmp, path)     # atomic, so a crash can't shred the cache
 
 
 # --------------------------------------------------------------------------
@@ -143,7 +143,7 @@ def ensure_icon(name):
         blob = _get(ICON_URL % name, binary=True)
         with open(part, "wb") as fh:
             fh.write(blob)
-        os.replace(part, path)      # a picture is only ever there in full
+        safefile.put(part, path)    # a picture is only ever there in full
     except network.Offline:
         return None
     except OSError:                 # no network, or the folder can't be written

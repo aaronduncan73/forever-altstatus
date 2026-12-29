@@ -167,7 +167,7 @@ def atomic_write(path, data):
             tmp.unlink(missing_ok=True)
             raise
     try:
-        os.replace(tmp, path)
+        safefile.put(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
 

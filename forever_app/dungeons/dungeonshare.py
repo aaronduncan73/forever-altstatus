@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from forever_app.dungeons import strategies
+from forever_app.program import safefile
 
 FORMAT = "forever-altstatus.dungeon-strategy"
 MAX_BYTES = 2 * 1024 * 1024
@@ -260,7 +261,7 @@ def write(path, doc, validator=validate):
         with NamedTemporaryFile(dir=Path(path).parent, delete=False) as out:
             temp = out.name
             out.write(data)
-        os.replace(temp, path)
+        safefile.put(temp, path)
     finally:
         if temp and os.path.exists(temp):
             os.unlink(temp)

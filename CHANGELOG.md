@@ -23,6 +23,14 @@ What next? and Zones count kills:
   because of its first good minutes.
 - Without Questie the program knows all this too, from a list of its own.
 
+Lighter and safer:
+
+- **Half the memory.** A finished route kept the road maps that it took to find the ways. With eleven characters planned, the program
+  now uses 315 MB in place of 775.
+- **Saving no longer fails because another program is reading the file.** Windows refuses to replace it at that moment, which happens
+  with OneDrive and virus scanners, and the program gave up at once. Now it tries again. That goes for everything it saves: your
+  settings, notes and strategies, the web page with your characters, pictures, and the companion addon when it is installed.
+
 The companion addon:
 
 - Version 1.19.2 is marked as made for the coming patch 1.60.2 too, so the game won't call it out of date. So is the to-do list in

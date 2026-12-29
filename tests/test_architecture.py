@@ -123,6 +123,12 @@ class Architecture(unittest.TestCase):
         """A new module goes into the folder of its subject: see docs/files.md."""
         self.assertEqual({path.stem for path in ROOT.glob("*.py")}, STARTED)
 
+    def test_only_safefile_replaces_files(self):
+        """Its `put` tries again when Windows refuses because another program reads the old file at that moment."""
+        replacing = {module_name(path) for path in program() for node in ast.walk(ast.parse(path.read_text(encoding="utf-8-sig")))
+                     if isinstance(node, ast.Attribute) and node.attr == "replace" and getattr(node.value, "id", "") == "os"}
+        self.assertEqual(replacing, {"forever_app.program.safefile"})
+
     def test_forbidden_edges(self):
         tree = ast.parse("def deferred():\n import altgui\n from tkinter import ttk\n import forever_ui.jobs")
         targets = set(dependencies(tree, PACKAGE.name, {}))

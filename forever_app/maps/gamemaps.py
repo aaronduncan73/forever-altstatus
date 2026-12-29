@@ -12,7 +12,7 @@ import zlib
 from tempfile import NamedTemporaryFile
 
 from forever_app.maps import gamecasc, mapdb, outdoor, zoneborders
-from forever_app.program import errlog
+from forever_app.program import errlog, safefile
 
 
 # Numeric floor anchors cross-checked against OpenMap Forever v0.8.17
@@ -281,7 +281,7 @@ def save_image(image, path):
         temp = Path(tmp.name)
     try:
         image.save(temp, format="PNG", compress_level=1)
-        os.replace(temp, path)
+        safefile.put(temp, path)
     finally:
         temp.unlink(missing_ok=True)
 

@@ -145,7 +145,8 @@ class QuestRoute:
         self.group = []         # entries that need an elite, too strong for this character alone
         self.journey = journey
         self.follow = quests.follow
-        self.entries = {}
+        self.entries = {}       # what is known of each quest at a level. All forks share it
+        self.grown = False      # whether they gained a level and the quests that come with it weren't looked up yet
         self.used = set(options.time.skipped)
         self.carried = set()    # done at an earlier stop, to be handed in at a later one
 
@@ -223,10 +224,11 @@ class QuestRoute:
             # Simulated stops change only the handed-in set. Keep existing log entries.
             if qid not in self.log and eligibility.status(qid, q, self.level, self.done, self.carried) != "open":
                 continue
-            if qid not in self.entries:
-                self.entries[qid] = self.entry(qid, q)
-            if self.entries[qid] is not None:
-                yield self.entries[qid].copy()
+            key = qid, self.level, qid in self.log, qid in self.finished, qid in self.carried
+            if key not in self.entries:
+                self.entries[key] = self.entry(qid, q)
+            if self.entries[key] is not None:
+                yield self.entries[key].copy()
 
     def unlocks(self, ids):
         after = self.done | ids
@@ -267,8 +269,6 @@ class QuestRoute:
         self.carried.difference_update(ids)
         for carrying in (self.log, self.finished, self.carried):
             carrying.update(later)
-        for qid in later:
-            self.entries.pop(qid, None)         # from now on it is a hand-in
         hub["level"], hub["rested"] = self.level, min(hub["kills"], self.rested // 2)
         self.rested -= 2 * hub["rested"]        # what is left of it counts down by all the XP of a kill
         self.gain(hub["xp"] + hub["kills"] + hub["rested"])
@@ -278,14 +278,19 @@ class QuestRoute:
         """What is planned next is planned for the level they will have by then."""
         before = self.level
         self.level, self.into = after(self.level, self.into, xp)
-        if self.level > before and self.counted_at:
+        self.grown = self.grown or self.level > before
+
+    def look_again(self):
+        """The quests that are open to them at the level they have by now. Most routes in the making never come this far."""
+        if self.grown and self.counted_at:
             self.counted = self.counted_at(self.level, self.done)
-            self.entries.clear()
             self.separate_instances()
+        self.grown = False
 
     def ranked(self, pos, elapsed, turns):
         """Every stop they could make now, the best first. Those that take too long follow, the shortest first.
         `turns`: how many stops the route has room for."""
+        self.look_again()
         time = self.options.time
         found = [h for h in hubs(self.available(), self.source.HUB_RADIUS)
                  if self.evaluate(h, pos, time.budget - elapsed)]

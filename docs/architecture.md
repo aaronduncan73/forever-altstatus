@@ -64,7 +64,8 @@ without the character whose record is wrong (`saved/apart.py`), so one record ne
 program stop, with `Unusable` and a sentence for the player.
 
 The program's own files go through `safefile`. One that can't be read gives way to its backup, or starts empty. `safefile.unreadable`
-says which, the bar at the top tells the player, and the next save puts the damaged one aside instead of replacing it.
+says which, the bar at the top tells the player, and the next save puts the damaged one aside instead of replacing it. Put a new file in
+the place of an old one with `safefile.put`: Windows refuses that while another program reads the old one, so it tries again.
 
 ## Threads
 
@@ -133,7 +134,7 @@ Keep the checkout runnable without a build or an editable install. The packages 
 
 The modules in `forever_app` adapt addon data, settings and optional dependencies. Keep Tk, launchers and `forever_app` out of the domain packages. Pass the relevant data, reader or callback to the operation. The architecture test checks ordinary static imports (including those inside functions) and cycles between any two of the program's files. Dynamic loading and runtime object references still need review.
 
-Keep eligibility in the character-specific quest reader and express future ranking changes in the scoring rules. Recheck prerequisites, exclusions and travel at every turn. The current entry cache assumes the same level, pace and reward information for a single run. If a route starts simulating level changes, invalidate the affected entries or include level in the cache key. Only a selected stop can consume a journey option.
+Keep eligibility in the character-specific quest reader and express future ranking changes in the scoring rules. Recheck prerequisites, exclusions and travel at every turn. The routes that are compared share `QuestRoute.entries`, which holds each quest at a level and as it stands: to pick up, in the log, finished, or on the way to its hand-in. Whatever else an entry comes to depend on belongs in that key. Their `QuestJourneys` share the ways too, one set for each state of cooldowns and reagents. Only a selected stop can consume a journey option. A finished route lets go of its roads (`let_go`), which take up to 40 MB, and keeps its directions.
 
 To add another package, extract one area behind an existing entry point. Keep the entry point working and test old and new callers together. Use the same procedure for a development tool only when it shares behaviour with the application.
 

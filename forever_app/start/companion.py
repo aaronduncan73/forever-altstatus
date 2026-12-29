@@ -11,7 +11,7 @@ import os
 import re
 import shutil
 
-from forever_app.program import folders
+from forever_app.program import folders, safefile
 
 NAME = "ForeverAltStatus"
 
@@ -124,7 +124,7 @@ def install(sv_dir, bundled=None):
         for name in names:                  # all of them beside the old ones first: a full disk must not cost the game its addon
             shutil.copy2(os.path.join(bundled, name), fresh[name])
         for name in names:
-            os.replace(fresh[name], os.path.join(now["target"], name))
+            safefile.put(fresh[name], os.path.join(now["target"], name))
     finally:
         for path in fresh.values():
             if os.path.exists(path):
