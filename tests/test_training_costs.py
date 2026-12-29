@@ -63,8 +63,8 @@ class TrainingPrices(unittest.TestCase):
                 (data / (f + ".lua")).touch()
             toc = folder / "WhatsTraining.toc"
 
-            def change(version):
-                toc.write_text("## Interface: 16001\n## Version: " + version + "\n")
+            def change(version, interface="16001"):
+                toc.write_text("## Interface: " + interface + "\n## Version: " + version + "\n")
                 wt._load.cache_clear()
 
             with patch.object(wt, "convert", return_value=self.data) as convert:
@@ -75,5 +75,9 @@ class TrainingPrices(unittest.TestCase):
                 change("12.1.0")
                 self.assertTrue(wt.load(tmp)["installed"])
                 convert.assert_called_once_with(data)
+                change("12.2.0", "11508, 16002")            # the next patch of Forever
+                self.assertTrue(wt.load(tmp)["installed"])
+                change("12.2.0", "11508")                   # Classic Era only
+                self.assertFalse(wt.load(tmp).get("installed"))
             change("12.1.1")
             self.assertEqual(wt.load(tmp), self.data)  # malformed update

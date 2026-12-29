@@ -107,7 +107,7 @@ def _load(bundle, bundle_stamp, folder, stamps):
     if folder and all(stamps):
         try:
             toc = (folder / "WhatsTraining.toc").read_text(encoding="utf-8-sig")
-            if version(toc) > VERSION and re.search(r"(?mi)^##\s*Interface:.*\b16001\b", toc):
+            if version(toc) > VERSION and re.search(r"(?mi)^##\s*Interface:.*\b160\d\d\b", toc):
                 return dict(convert(folder / "Classes/Camelot"), installed=True)
         except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError):
             errlog.note("the installed What's Training, the program's own copy is used")
