@@ -7,8 +7,10 @@ through once: every item with a sell price failed to open, and no test had one.
 from contextlib import contextmanager
 import datetime as dt
 import json
+import os
 from pathlib import Path
 import tempfile
+import time
 from unittest.mock import patch
 
 from forever_altstatus.saved.cbor import packed
@@ -22,7 +24,7 @@ from forever_app.online import wowhead
 
 CLASS_IDS = {"Warrior": 1, "Hunter": 3, "Priest": 5, "Shaman": 7, "Mage": 8}
 RACE_IDS = {"Human": 1, "Dwarf": 3, "Night Elf": 4, "Gnome": 7}
-NOW = 1797930000
+NOW = 1797930000                # when everybody logged out: 22 December 2026
 CAVE = "The Sunken Pantry"
 
 PEOPLE = [        # name, class, race, level, zone, subzone, map, x, y
@@ -257,10 +259,20 @@ def write(home):
 
 
 @contextmanager
+def an_hour_later():
+    """The clock of whoever looks at these files, whatever day it is. By the real one everybody is fully rested after a week
+    and every letter is lost after a month, and then tests fail that nobody touched."""
+    clock = time.time
+    ahead = NOW + 3600 - clock()
+    with patch.object(time, "time", lambda: clock() + ahead):           # date.today() goes by it too, datetime.now() doesn't
+        yield
+
+
+@contextmanager
 def sample(change=None):
     """These files in a folder that goes away again, after `change(SavedVariables)`. -> SavedVariables
 
-    Whatever the program saves meanwhile goes there too, never to your own settings."""
+    Whatever the program saves meanwhile goes there too, never to your own settings. Everybody logged out an hour ago."""
     settings = dict(setup_shown=True, auto_download=False, check_updates_on_start=False, portraits=False,
                     work_offline=True)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
@@ -268,8 +280,11 @@ def sample(change=None):
         sv = write(home)
         if change:
             change(sv)
-        with patch.multiple(ownfiles, HERE=str(home), ROLES_FILE=str(home / "roles.json"),
-                            SETTINGS_FILE=str(home / "settings.json"), load_settings=lambda: settings), \
+        for path in sv.iterdir():
+            os.utime(path, (NOW, NOW))          # the game writes them at each logout
+        with an_hour_later(), \
+                patch.multiple(ownfiles, HERE=str(home), ROLES_FILE=str(home / "roles.json"),
+                               SETTINGS_FILE=str(home / "settings.json"), load_settings=lambda: settings), \
                 patch.multiple(gamefolder, SV_FILE=str(home / "sv-path.txt"), SETTINGS_FILE=str(home / "settings.json")), \
                 patch.multiple(wowhead, HERE=str(home), CACHE_FILE=str(home / "wowhead-cache.json"),
                                SPELL_CACHE=str(home / "spells.json"), ICON_DIR=str(home / "icons")), \

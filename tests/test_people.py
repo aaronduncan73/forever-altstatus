@@ -16,13 +16,21 @@ def shown(slots):
     return [slot and (slot["id"], slot["count"], slot["name"]) for slot in slots or ()]
 
 
+class Day(unittest.TestCase):
+    def test_everybody_logged_out_an_hour_ago_whatever_day_it_is(self):
+        """The sample had a date of its own and the program went by today's: a release failed once everybody was fully rested."""
+        clock = time.time
+        for day in (0, 30, 1000):
+            with self.subTest(day), patch.object(time, "time", side_effect=lambda ahead=day * 86400: clock() + ahead), \
+                    realistic.sample() as sv:
+                self.assertEqual({row["offline_seconds"] // 3600 for row in altdata.load_all(sv)["characters"]}, {1})
+        self.assertIs(time.time, clock)
+
+
 class Sources(unittest.TestCase):
     """The same people were saved by every addon, so it must not matter which of them there is."""
 
     def setUp(self):
-        an_hour_ago = patch.object(realistic, "NOW", int(time.time()) - 3600)      # so that no letter has run out since
-        an_hour_ago.start()
-        self.addCleanup(an_hour_ago.stop)
         context = realistic.sample()
         self.sv = context.__enter__()
         self.addCleanup(context.__exit__, None, None, None)

@@ -9,8 +9,8 @@ from tests.window_fixture import opened, until
 from forever_app.window import widgets
 
 # The page to be on, where its box is, some words, and how much of the list they leave (one, when it isn't said).
-BOXES = (("Items", "items.box", "cloth", "16 of 36"), ("Market", "market.market_find", "vest", "1 of 2"),
-         ("Bags & Mail", "bags.bag_search", "cloth", "4 of 9"), ("Professions", "professions.find.box", "cloak", "1 of 3"),
+BOXES = (("Items", "items.box", "cloth", "16 of 40"), ("Market", "market.market_find", "vest", "1 of 2"),
+         ("Bags & Mail", "bags.bag_search", "cloth", "4 of 10"), ("Professions", "professions.find.box", "cloak", "1 of 3"),
          ("Dungeons", "dungeons.index.search_box", "pantry", None), ("Legacy", "legacy.legacy_page.find", "rank", "54 of 130"))
 
 

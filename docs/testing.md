@@ -36,6 +36,9 @@ with realistic.sample() as folder:          # only the files
     ...
 ```
 
+Everybody in it logged out an hour ago, whatever day it is, because `time.time()` and `date.today()` go by the sample's own clock
+there. With today's date the characters were fully rested after a week, and a release failed at tests that nobody had touched.
+
 `tests/realistic.py` writes invented characters, items and a dungeon in the layouts the addons and Wowhead really use. Add to it when a real file has a shape the sample lacks: a thin sample hid a fault that stopped every item with a sell price from opening. `tests/test_screens.py` opens the main screens over it. `tests/test_click_through.py` presses things at random, differently on every run, and fails on any fault, also one the window would only log. A failure names its number: set `CLICK_SEED` to take the same walk again and `CLICK_STEPS` for a longer one.
 
 A window test also fails on a fault that the window only wrote in its error log, because the page it was for stayed empty or old.
