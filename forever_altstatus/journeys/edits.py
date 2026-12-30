@@ -55,8 +55,8 @@ def original(journey):
 def _dearer(net, streets=None):
     """The same paths with a higher price off the road. City streets keep theirs."""
     result = copy(net)
-    result.C = [cost if cost <= length*ROAD or (streets is not None and e >= streets) else cost*OFF_ROAD
-                for e, (cost, length) in enumerate(zip(net.C, net.L))]
+    result.P = [price if cost <= length*ROAD or (streets is not None and e >= streets) else price + cost*(OFF_ROAD-1)
+                for e, (price, cost, length) in enumerate(zip(net.P, net.C, net.L))]
     return result
 
 

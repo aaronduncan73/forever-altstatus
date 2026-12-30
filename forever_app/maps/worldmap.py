@@ -488,7 +488,7 @@ def _continent(atlas, c, zones, width, style, art, preview=False, pins=(), enabl
     _, s, e, n, w = bounds
     height = round(width * (n - s) / (w - e))
     size = width, height
-    land = travel.land_mask(bounds, width, height)
+    land = outdoor.land_mask(bounds, width, height)
     base = Image.new("RGBA", size, "#234456")
     if land:
         base.paste("#dac597", (0, 0, width, height), land)

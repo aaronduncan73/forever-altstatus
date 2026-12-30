@@ -2,7 +2,7 @@
 import heapq
 from itertools import count
 
-from .network import yards
+from .network import by_street
 
 
 def departures(graph, node, flying):
@@ -80,6 +80,8 @@ def combine(path, take_off):
             last["seconds"] += leg["seconds"] - take_off
             last["estimated"] |= leg["estimated"]
             last["via"] = last.get("via", []) + [last["to"]]
+        elif "toll" in leg:
+            last["toll"] = last.get("toll", 0) + leg["toll"]
         last["to"], last["end"], last["dst"] = leg["to"], leg["end"], leg["dst"]
         last["yards"] += leg["yards"]
     if len(legs) <= 1:
@@ -93,21 +95,20 @@ def final_walk(graph, last):
         return
     network = graph.nets[last["end"][0]]
     found = network.line(graph.fields["G"], last["start"][1:])
-    if found and found[0] < yards(last["start"], last["end"]) * 4 + 400:
-        last["yards"], last["path"] = found[0], found[1]
+    if found and graph.rules.believable(last["start"], last["end"], found[0]):
+        last["yards"], last["path"] = found
 
 
 def street_walk(graph, leg):
-    """Also draw the walk to a flight or dock when it touches recorded streets."""
-    net = graph.nets.get(leg["start"][0])
-    guard = getattr(net, "guard", None)
-    if not guard and not hasattr(net, "vicinity"):
+    """Also draw the walk to a flight or dock when it touches recorded streets, or when the player's rules bend it."""
+    start, end = leg["start"], leg["end"]
+    net = graph.nets.get(start[0])
+    if net is None:
         return
-    start, end = leg["start"][1:], leg["end"][1:]
-    if guard or net.vicinity(start)[1] or net.vicinity(end)[1]:
-        found = net.route(graph.side, start, end)
-        if found and found[0] < yards(leg["start"], leg["end"])*4 + 400:
-            leg["yards"], leg["path"] = found
+    walk = graph.side, start[1:], end[1:]
+    found = net.route(*walk) if net.guard else by_street(net, *walk)
+    if found and graph.rules.believable(start, end, found[0]):
+        leg["yards"], leg["path"] = found
 
 
 def result(graph, known, docks, reach):

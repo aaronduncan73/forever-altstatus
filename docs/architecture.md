@@ -151,6 +151,8 @@ The modules in `forever_app` adapt addon data, settings and optional dependencie
 
 Keep eligibility in the character-specific quest reader and express future ranking changes in the scoring rules. Recheck prerequisites, exclusions and travel at every turn. The routes that are compared share `QuestRoute.entries`, which holds each quest at a level and as it stands: to pick up, in the log, finished, or on the way to its hand-in. Whatever else an entry comes to depend on belongs in that key. Their `QuestJourneys` share the ways too, one set for each state of cooldowns and reagents. Only a selected stop can consume a journey option. A finished route lets go of its roads (`let_go`), which take up to 40 MB, and keeps its directions.
 
+A walk can carry a `toll` in yards: what the player's hazards and hostile creatures add to it. It is weighed against time when ways are compared, and never shown as time. `maps/creatures.py` lays the pictures in `data/creatures` under the paths and gives every path its toll for one side and level. The search measures a walk only while it could still be part of the way, so what it is taken for until then has to be the least it can cost.
+
 To add another package, extract one area behind an existing entry point. Keep the entry point working and test old and new callers together. Use the same procedure for a development tool only when it shares behaviour with the application.
 
 ## Decisions, and why

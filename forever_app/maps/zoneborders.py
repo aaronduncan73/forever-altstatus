@@ -3,7 +3,7 @@ same artwork and border at every zoom, in either direction of a walk."""
 from functools import lru_cache
 from pathlib import Path
 
-from forever_app.maps import outdoor, travel
+from forever_app.maps import outdoor
 from forever_app.program import folders
 
 ROOT = Path(folders.PROGRAM) / "data/zoneborders"
@@ -48,7 +48,7 @@ def owner(continent, north, west) -> int | None:
 def zone_of(spot) -> int | None:
     """The map ID of the city or zone at a world spot, by the name the game gives it. None off every map. The cities go
     first: their streets lie across the outlines of the zones around them."""
-    inside = travel.zone_at(*spot)
+    inside = outdoor.zone_at(*spot)
     return inside if inside in outdoor.CITIES else owner(*spot) or inside
 
 
@@ -91,7 +91,7 @@ def draw(image, bounds):
     # Where a zone meets nothing there is no border to show.
     inner = owned.filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.MinFilter(9))
     lines = ImageChops.multiply(lines, inner)
-    land = travel.land_mask(bounds, *image.size)
+    land = outdoor.land_mask(bounds, *image.size)
     if land:
         lines = ImageChops.multiply(lines, land)
     image.paste(INK, (0, 0), lines.point(lambda v: v * 4 // 5))

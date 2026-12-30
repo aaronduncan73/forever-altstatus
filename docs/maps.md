@@ -54,6 +54,10 @@ a shortcut is much shorter. **Undo** goes back a step and **Reset journey** to t
 walk. Changes last until you close the program. Flights, boats and earlier walks stay as
 planned, and a walk drawn as a straight line is a guess that can't be dragged.
 
+Every walk keeps away from creatures that are strong for the character, and from the other side's guards. A yard within
+sight of one counts as up to seven, the stronger it is, so a safer way can win although it takes longer. The time shown is
+always the real one. Someone more than 5 levels above the creatures goes the quickest way.
+
 **Hazards** marks ground to stay away from, and **Save journey** keeps a walk. **Saved journeys**
 also has **Recorded walks…**. In game, type `/fas walk start`, walk, then `/fas walk stop`
 (`pause`, `resume` and `discard` work too) and `/reload`. The window shows the walk beside the

@@ -14,17 +14,17 @@ Nothing of the Dungeon Journal is copied.
 Coordinates are world yards (continent, X, Y) as the game and both addons use
 them: X grows to the north, Y grows to the west.
 """
-import heapq
 import math
 import re
-from functools import cached_property, lru_cache
+from functools import lru_cache
 from pathlib import Path
 
-from forever_app.maps import bundledflights, citystreets, flighttimes, outdoor, shortestpath
+from forever_app.maps import bundledflights, citystreets, flighttimes, outdoor, shortestpath, zoneborders
+from forever_app.maps.walknet import WalkNet, parse
 from forever_app.program import folders
 from forever_altstatus.maps import canvas, geometry, landmarks
 from forever_altstatus.screen import dense
-from forever_altstatus.journeys import hazards, network, search, tracks as walked
+from forever_altstatus.journeys import network, search, tracks as walked
 
 RUN = 7.0          # yards a second on foot
 RIDE = 11.2        # on a 60% mount
@@ -39,6 +39,7 @@ WORTH_A_CAST = 300   # seconds a hearthstone or teleport must save: it takes a c
 ALREADY_THERE = 250  # a teleport landing this close to the start is no journey
 FLIER = 1.2        # Frequent Flier, a Legacy perk: flights are 20% faster
 OFF_NETWORK = 2.5  # a long walk the walking network can't find: mountains or sea
+SHORT = 200        # yards through a zone that its directions don't mention
 
 _cache = {}
 
@@ -80,17 +81,7 @@ def to_zone(map_id, c, X, Y):
     return (west - Y) / (west - east), (north - X) / (north - south)
 
 
-def zone_at(c, X, Y):
-    """The smallest zone of ZONES holding a world spot, or None."""
-    best = None
-    for map_id, (_name, (zc, south, east, north, west)) in outdoor.ZONES.items():
-        if zc == c and south <= X <= north and east <= Y <= west:
-            area = (north - south) * (west - east)
-            if best is None or area < best[0]:
-                best = (area, map_id)
-    return best and best[1]
-
-
+zone_at = outdoor.zone_at
 yards = network.yards
 
 
@@ -340,234 +331,7 @@ class OpenMap:
         return best[1] if best else ""
 
 
-# ---------------------------------------------------------------- WalkNet
-
-class WalkNet:
-    """ForeverDungeonJournal's walking network for one continent.
-
-    Edges are (a, b, length, cost, flags). Flag 1 / 2: Alliance / Horde may
-    use it; 4: open from a towards b; 8: open from b towards a. Mirrors the
-    addon's own Systems/WalkNet.lua: a field of costs from the target, joined
-    from the player's spot by the nearest edges."""
-    OFF = 1.5
-    NEAR, FAR, BUCKET = 300, 900, 250
-    guard = None        # hazards.Guard when the player's areas and barriers apply
-
-    def __init__(self, X, Y, edges):
-        self.entries = {}
-        self.X, self.Y = X, Y
-        self.A, self.B, self.L, self.C, self.F = [], [], [], [], []
-        self.at = {}
-        self.buckets = {}
-        for a, b, length, cost, flags in edges:
-            e = len(self.A)
-            self.A.append(a); self.B.append(b); self.L.append(length)
-            self.C.append(cost); self.F.append(flags)
-            self.at.setdefault(a, []).append(e)
-            self.at.setdefault(b, []).append(e)
-            for bx in range(int(min(X[a], X[b]) // self.BUCKET), int(max(X[a], X[b]) // self.BUCKET) + 1):
-                for by in range(int(min(Y[a], Y[b]) // self.BUCKET), int(max(Y[a], Y[b]) // self.BUCKET) + 1):
-                    self.buckets.setdefault((bx, by), []).append(e)
-
-    @cached_property
-    def least(self):
-        """No walk here is shorter than this share of the straight line. The addon rounds the lengths of its paths."""
-        straight = (math.dist((self.X[a], self.Y[a]), (self.X[b], self.Y[b])) for a, b in zip(self.A, self.B))
-        return min((length / line for length, line in zip(self.L, straight) if line > length), default=1)
-
-    def rebuilt(self, guard, turned=False):
-        """The same paths with the guard's prices. `turned` swaps every direction."""
-        flags = [f & 3 | (f & 4) << 1 | (f & 8) >> 1 for f in self.F] if turned else self.F
-        result = WalkNet(*hazards.split(self.X, self.Y, zip(self.A, self.B, self.L, self.C, flags), guard))
-        result.guard = guard
-        return result
-
-    def approach(self, spot, joined, leaving):
-        """What the straight line between a spot and the network costs extra; None when closed."""
-        if not self.guard:
-            return 0
-        return self.guard.toll(spot, joined) if leaving else self.guard.toll(joined, spot)
-
-    def open_joins(self, found, spot, leaving):
-        """The joins the player's rules leave open, each with its extra cost."""
-        for join in found:
-            toll = self.approach(spot, join[3:], leaving)
-            if toll is not None:
-                yield *join, toll
-
-    def joins(self, side, x, y, reach, leaving=False):
-        X, Y = self.X, self.Y
-        found, seen = [], set()
-        for bx in range(int((x - reach) // self.BUCKET), int((x + reach) // self.BUCKET) + 1):
-            for by in range(int((y - reach) // self.BUCKET), int((y + reach) // self.BUCKET) + 1):
-                for e in self.buckets.get((bx, by), ()):
-                    if e in seen:
-                        continue
-                    seen.add(e)
-                    if side != 3 and not self.F[e] & side:
-                        continue
-                    a, b = self.A[e], self.B[e]
-                    dx, dy = X[b] - X[a], Y[b] - Y[a]
-                    length2 = dx * dx + dy * dy
-                    t = max(0.0, min(1.0, ((x - X[a]) * dx + (y - Y[a]) * dy) / length2)) if length2 else 0.0
-                    qx, qy = X[a] + t * dx, Y[a] + t * dy
-                    d = math.hypot(x - qx, y - qy)
-                    if d <= reach:
-                        found.append((d, e, t, qx, qy))
-        found.sort()
-        out, limit = [], None
-        for j in found:
-            if limit is not None and j[0] > limit:
-                break
-            if self.guard and self.approach((x, y), j[3:], leaving) is None:
-                continue
-            limit = limit if limit is not None else j[0] * 1.3 + 40
-            out.append(j)
-            if len(out) >= 12:
-                break
-        return out
-
-    def _near(self, side, x, y, leaving=False):
-        """The ways onto the network from a spot. Every journey asks this of the same flight
-        points and docks, so remember them."""
-        key = side, x, y, leaving
-        found = self.entries.get(key)
-        if found is None:
-            if len(self.entries) >= 2000:
-                self.entries.clear()
-            found = (self.joins(side, x, y, self.NEAR, leaving)
-                     or self.joins(side, x, y, self.FAR, leaving))
-            self.entries[key] = found
-        return found
-
-    def field(self, side, target, *, seeds=None):
-        """Costs from the nodes around target (X, Y) to it: a dict, or None when the target is
-        off the network. `settle` carries it on for as far as somebody asks."""
-        seeds = self._near(side, *target) if seeds is None else seeds
-        if not seeds:
-            return None
-        A, B, L, C, F = self.A, self.B, self.L, self.C, self.F
-        dist, walk, nxt, enter = {}, {}, {}, {}
-        heap = []
-        for d, e, t, qx, qy, toll in self.open_joins(seeds, target, False):
-            for node, part, bit in ((A[e], t, 4), (B[e], 1 - t, 8)):
-                if F[e] & bit:
-                    cost = self.OFF * d + part * C[e] + toll
-                    if node not in dist or cost < dist[node]:
-                        dist[node], walk[node], nxt[node] = cost, d + part * L[e], None
-                        enter[node] = (qx, qy)
-                        heapq.heappush(heap, (cost, node))
-        return {"side": side, "target": target, "dist": dist, "walk": walk, "next": nxt, "enter": enter,
-                "heap": heap, "within": -1}
-
-    def settle(self, field, nodes):
-        """Carry a field on until these nodes have their cost, or everything has that can. Nodes leave the heap
-        in the order of their costs, so what is within the last of them doesn't change any more."""
-        heap, side = field["heap"], field["side"]
-        dist, walk, nxt = field["dist"], field["walk"], field["next"]
-        wanted = {node for node in nodes if dist.get(node, math.inf) > field["within"]}
-        A, B, L, C, F = self.A, self.B, self.L, self.C, self.F
-        while heap and wanted:
-            cost, u = heapq.heappop(heap)
-            if cost > dist[u]:
-                continue
-            field["within"] = cost
-            if u in wanted:
-                wanted.discard(u)
-            for e in self.at.get(u, ()):
-                f = F[e]
-                if side != 3 and not f & side:
-                    continue
-                if B[e] == u:
-                    v, open_ = A[e], f & 4
-                else:
-                    v, open_ = B[e], f & 8
-                if not open_:
-                    continue
-                to = cost + C[e]
-                if v not in dist or to < dist[v]:
-                    dist[v], walk[v], nxt[v] = to, walk[u] + L[e], u
-                    heapq.heappush(heap, (to, v))
-
-    def join(self, field, start, *, entries=None):
-        """(cost, walking yards, first node, joined spot) from start (X, Y)
-        into a field, or None."""
-        A, B, L, C, F = self.A, self.B, self.L, self.C, self.F
-        dist, walk = field["dist"], field["walk"]
-        best = None
-        entries = self._near(field["side"], *start, True) if entries is None else entries
-        ways = [(d, e, qx, qy, toll, node, part) for d, e, t, qx, qy, toll in self.open_joins(entries, start, True)
-                for node, part, bit in ((A[e], t, 8), (B[e], 1 - t, 4)) if F[e] & bit]
-        self.settle(field, {way[5] for way in ways})
-        for d, e, qx, qy, toll, node, part in ways:
-            if node in dist:
-                cost = self.OFF * d + part * C[e] + dist[node] + toll
-                if best is None or cost < best[0]:
-                    best = (cost, d + part * L[e] + walk[node], node, (qx, qy))
-        return best
-
-    def line(self, field, start, *, entries=None):
-        """(walking yards, [(X, Y), ...]) from start into a field, or None."""
-        best = self.join(field, start, entries=entries)
-        if best is None:
-            return None
-        _cost, total, node, joined = best
-        nxt, enter = field["next"], field["enter"]
-        points = [tuple(start), joined]
-        while node is not None:
-            points.append((self.X[node], self.Y[node]))
-            if nxt[node] is None:
-                points.append(enter[node])
-            node = nxt[node]
-        points.append(tuple(field["target"]))
-        return total, points
-
-    def route(self, side, start, target):
-        """(walking yards, [(X, Y), ...]) from start to target (each (X, Y)),
-        or None when either is off the network."""
-        field = self.field(side, target)
-        return self.line(field, start) if field else None
-
-
-@lru_cache(maxsize=4)
-def _guarded(net, guard):
-    result = net.rebuilt(guard)
-    result.free = net                   # to tell "closed by a rule" from "no path is known"
-    result.outward = net.rebuilt(guard.turned(), turned=True) if guard.directed else result
-    return result
-
-
-def guarded(nets, guards):
-    """Networks that keep to the player's rules: {continent: Guard}. The rest are untouched."""
-    return {c: _guarded(net, guards[c]) if guards.get(c) and guards[c].rules else net for c, net in nets.items()}
-
-
-def _walknet(text):
-    nets = {}
-    body = text.partition("FDJ.WALKNET = {")[2].partition("\nFDJ.WALKGRIDS")[0]
-    closed_text = text.partition("FDJ.WALKNET_CLOSED = {")[2].partition("\n}")[0]
-    closed = {}
-    for m in re.finditer(r"\[(\d+)\] = \{([^}]*)\}", closed_text):
-        pairs = set()
-        for a, b in re.findall(r'"(\d+) (\d+)"', m[2]):
-            pairs.add((int(a), int(b)))
-            pairs.add((int(b), int(a)))
-        closed[int(m[1])] = pairs
-    for m in re.finditer(r"\[(\d+)\] = \{\s*mesh = \d+,\s*nodes = \{(.*?)\},\s*edges = \{(.*?)\},", body, re.S):
-        c = int(m[1])
-        numbers = [int(v) for v in re.findall(r"-?\d+", "".join(re.findall(r'"([^"]*)"', m[2])))]
-        X = [None] + numbers[0::2]
-        Y = [None] + numbers[1::2]
-        values = [int(v) for v in re.findall(r"\d+", "".join(re.findall(r'"([^"]*)"', m[3])))]
-        shut = closed.get(c, set())
-        edges = []
-        for i in range(0, len(values) - 4, 5):
-            a, b, length, cost, flags = values[i:i + 5]
-            if 0 < a < len(X) and 0 < b < len(X) and (a, b) not in shut:
-                edges.append((a, b, length, cost, flags))
-        nets[c] = WalkNet(X, Y, edges)
-    return nets
-
+# ---------------------------------------------------------------- walking
 
 @lru_cache(maxsize=8)
 def _tracked(net, tracks):
@@ -577,7 +341,7 @@ def _tracked(net, tracks):
 def walknets(addons, paths=()):
     """Journal networks with optional recorded streets, including standalone cities.
     `paths` are walked Tracks to use as well."""
-    nets = _cached(Path(addons) / "ForeverDungeonJournal/Data/WalkNet.lua", _walknet) if addons else None
+    nets = _cached(Path(addons) / "ForeverDungeonJournal/Data/WalkNet.lua", parse) if addons else None
     for continent in {p.continent for p in paths} & set(nets or ()):
         nets = {**nets, continent: _tracked(nets[continent], tuple(p for p in paths if p.continent == continent))}
     return citystreets.attach(nets or {}, WalkNet)
@@ -738,7 +502,8 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
     key = side, speed, pace, allowed, None if known is None else frozenset(known)
     stops = om.stops.get(key)
     if stops is None:
-        rules = network.TravelRules(FLY, TAKE_OFF, SAIL, DETOUR, NEAR_STOP, ALREADY_THERE, OFF_NETWORK, pace)
+        rules = network.TravelRules(FLY, TAKE_OFF, SAIL, DETOUR, NEAR_STOP, ALREADY_THERE, OFF_NETWORK, pace,
+                                    zone_of=zoneborders.zone_of)
         stops = om.stops[key] = network.Stops(om, side, known, _docks(om, side, allowed), speed, rules)
 
     def landing_name(point):
@@ -752,10 +517,13 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
         graph.walking(nets or {}, side)
         return search.result(graph, known, stops.docks, reach)
 
+    def weight(journey):
+        return journey["seconds"] + sum(leg.get("toll", 0) for leg in journey["legs"]) / speed
+
     quickest = way(teleports(om, character, side, level))
     if quickest and any(leg["kind"] == "teleport" for leg in quickest["legs"]):
         without = way(())
-        if without and without["seconds"] - quickest["seconds"] < WORTH_A_CAST:
+        if without and weight(without) - weight(quickest) < WORTH_A_CAST:
             return without
     return quickest
 
@@ -763,6 +531,57 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
 def minutes(seconds):
     m = max(1, round(seconds / 60))
     return "about %d min" % m
+
+
+def _spots(path, step):
+    """Points along a path, `step` yards or less apart, with both ends."""
+    for (ax, ay), (bx, by) in zip(path, path[1:]):
+        count = max(1, math.ceil(math.hypot(bx - ax, by - ay) / step))
+        yield from ((ax + (bx - ax) * n / count, ay + (by - ay) * n / count) for n in range(count))
+    yield path[-1]
+
+
+def _zones(leg):
+    """[(zone, the way through it, or "" where that is short)] of a walk. A corner that it only touches is left out, and
+    without a known path only the zones of its two ends are sure."""
+    continent, parts = leg["start"][0], []
+    for spot in _spots(leg["path"], 30) if leg.get("path") else (leg["start"][1:], leg["end"][1:]):
+        zone = zoneborders.zone_of((continent, *spot))
+        if zone is None:
+            continue
+        if not parts or parts[-1][0] != zone:
+            parts.append([zone, spot, spot])
+        parts[-1][2] = spot
+
+    def short(part):
+        return math.dist(part[1], part[2]) < SHORT
+    kept = []
+    for n, (zone, first, last) in enumerate(parts):
+        if kept and kept[-1][0] == zone:
+            kept[-1][2] = last
+        elif n in (0, len(parts) - 1) or not short(parts[n]):
+            kept.append([zone, first, last])
+    return [(outdoor.ZONES[part[0]][0], "" if short(part) else compass((continent, *part[1]), (continent, *part[2]))) for part in kept]
+
+
+def heading(leg, goal_name=None):
+    """"east through Deadwind Pass to Swamp of Sorrows, then north to Riverglades": a walk by the zones it goes through."""
+    whole, zones = compass(leg["start"], leg["end"]), _zones(leg)
+    if len(zones) > 1 and goal_name:
+        zones = [*(zone for zone in zones[:-1] if zone[0] != goal_name or zone is zones[0]), (goal_name, zones[-1][1])]
+    if len(zones) < 2:
+        return f"{whole} to {goal_name}" if goal_name else whole
+    steps = []          # [direction, the zones it leads to]
+    for (_, way), (zone, onwards) in zip(zones, zones[1:]):
+        way = way or onwards or whole
+        if steps and steps[-1][0] == way:
+            steps[-1][1].append(zone)
+        else:
+            steps.append([way, [zone]])
+    words = [f"{way} through {' and '.join(through)} to {zone}" if through else f"{way} to {zone}" for way, (*through, zone) in steps]
+    if zones[-1][1] not in ("", steps[-1][0]):
+        words.append(zones[-1][1])
+    return ", ".join(words[:-1]) + ", then " + words[-1] if len(words) > 1 else words[0]
 
 
 def describe(om, journey, goal_name, *, compact=False):
@@ -793,12 +612,11 @@ def describe(om, journey, goal_name, *, compact=False):
                 else:
                     text = text[:-1] + " (%s)." % leg["route"]
         else:
-            towards = compass(leg["start"], leg["end"])
             if compact:
                 # Adjacent transport sentences already name the dock or flight master.
-                lines.append("Head %s to %s." % (towards, goal_name) if len(journey["legs"]) == 1
-                             else "Head %s." % towards)
+                lines.append("Head %s." % heading(leg, goal_name if len(journey["legs"]) == 1 else None))
                 continue
+            towards = compass(leg["start"], leg["end"])
             if leg["dst"] == "G":
                 dest = goal_name
             elif leg["dst"][0] == "d":
@@ -869,33 +687,6 @@ ROAD = (122, 98, 62)
 
 
 COAST = (84, 74, 52)
-LAND_ORIGIN = {0: (1280, 1280), 1: (0, 0)}    # see tools/make_landmask.py
-
-
-def land_mask(bounds, W, H):
-    """The bundled coastline (data/landmask) cropped to the view and scaled
-    to W x H: 255 land, 0 sea. None when it isn't there."""
-    c, south, east, north, west = bounds
-    path = BUNDLED.parent / "landmask" / ("land%d.png" % c)
-    if c not in LAND_ORIGIN or not path.is_file():
-        return None
-    from PIL import Image
-    key = ("landmask", c)
-    hit = _cache.get(key)
-    if hit is None:
-        with Image.open(path) as im:
-            hit = _cache[key] = im.convert("L")
-
-    def pixel(yards):
-        return (32 - yards / (1600 / 3)) * 64
-
-    ox, oy = LAND_ORIGIN[c]
-    box = (pixel(west) - ox, pixel(north) - oy, pixel(east) - ox, pixel(south) - oy)
-    part = hit.transform((max(1, W // 2), max(1, H // 2)), Image.Transform.EXTENT, box,
-                         Image.Resampling.BILINEAR)
-    from PIL import ImageFilter
-    part = part.resize((W, H), Image.Resampling.BILINEAR).filter(ImageFilter.GaussianBlur(1.5))
-    return part.point(lambda v: 255 if v > 127 else 0)
 
 
 def clean_base(om, bounds, width, map_id, nets=None):
@@ -921,7 +712,7 @@ def clean_base(om, bounds, width, map_id, nets=None):
             if max(xs) < 0 or min(xs) > W or max(ys) < 0 or min(ys) > H:
                 continue
             pieces.append((zid, pts))
-    mask = land_mask(bounds, W, H)
+    mask = outdoor.land_mask(bounds, W, H)
     if mask is None and not pieces:
         # OpenMap supplies docks but no coastline or exploration polygons
         # on Zephras. Draw a coordinate chart, never an invented shoreline.
@@ -956,7 +747,7 @@ def clean_base(om, bounds, width, map_id, nets=None):
         ldraw.polygon(pts, fill=fill, outline=EDGE)
     image = Image.new("RGBA", (W, H), SEA + (255,))
     image.paste(land, (0, 0), mask)
-    coast = mask.filter(ImageFilter.FIND_EDGES).point(lambda v: 255 if v > 60 else 0)
+    coast = mask.filter(ImageFilter.FIND_EDGES).point([255 * (value > 60) for value in range(256)])
     image.paste(Image.new("RGBA", (W, H), COAST + (255,)), (0, 0), coast)
     draw = ImageDraw.Draw(image)
     # Roads.

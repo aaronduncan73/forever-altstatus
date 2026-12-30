@@ -1,6 +1,8 @@
 """Build one journey graph with explicit movement and transport rules."""
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 import math
 
 
@@ -15,6 +17,12 @@ class TravelRules:
     off_network: float
     flight_pace: float = 1      # a perk divides the time in the air, never the boarding
     town_radius: float = 1000   # two stops of one town: Stormwind's harbour is 884 yards from its flight master
+    zone_of: Callable = lambda _spot: None
+
+    def believable(self, start, end, distance):
+        """Whether the network's way can be right. Within one zone a very long way means that a path is missing there.
+        Between two zones it goes round the mountains."""
+        return distance < yards(start, end) * 4 + 400 or self.zone_of(start) != self.zone_of(end)
 
 
 def yards(a, b):
@@ -32,6 +40,23 @@ def nearby(cells, continent, x, y):
         for j in range(y - 1, y + 2):
             candidates.extend(cells.get((continent, i, j), ()))
     return sorted(candidates)
+
+
+def lasting(net):
+    """The walking network itself. What one route remembers of its searches is wrapped around it, takes megabytes and has to
+    go with the route, so whatever is kept for longer asks for this one."""
+    return getattr(net, "net", net)
+
+
+def by_street(net, side, start, end):
+    """(yards, path) of a walk between two world spots that touches the known streets of a city, or None."""
+    return _by_street(lasting(net), side, start, end)
+
+
+@lru_cache(maxsize=500)
+def _by_street(net, side, start, end):       # every journey asks for the same few
+    known = hasattr(net, "vicinity") and (net.vicinity(start)[1] or net.vicinity(end)[1])
+    return net.route(side, start, end) if known else None
 
 
 class Nearby:
@@ -77,12 +102,20 @@ class Stops:
         self.hops = [(a, b) for a, b in transfers(self.points, self.around.radius) if self.joined(b, self.labels[a], self.points[a])]
         self.rides = defaultdict(list)
         self.transport(om, side, known)
-        self.edges = defaultdict(list)          # the walks first, then the rides
-        for a, b in self.hops:
-            distance = yards(self.points[a], self.points[b]) * rules.detour
-            self.edges[a].append((b, distance / speed, {"kind": "walk", "yards": distance}))
-        for src, rides in self.rides.items():
-            self.edges[src].extend(rides)
+        self.edges = None, {}
+
+    def between(self, graph):
+        """The walks between stops, then the rides. They stay the same for as long as the walking networks do."""
+        used = {continent: lasting(net) for continent, net in graph.nets.items()}
+        if self.edges[0] != used:
+            edges = defaultdict(list)
+            for a, b in self.hops:
+                if found := graph.walk(a, b):
+                    edges[a].append((b, *found))
+            for src, rides in self.rides.items():
+                edges[src].extend(rides)
+            self.edges = used, edges
+        return self.edges[1]
 
     def joined(self, stop, town, spot):
         """Near enough to walk over, or another stop of the same town."""
@@ -159,15 +192,12 @@ class Network:
                 self.fields[end] = net.field(side if side in (1, 2) else 3, point[1:])
         start, goal = self.points["S"], self.points["G"]
         self.connect_endpoints(start, goal)
-        guarded = any(net.guard for net in nets.values())       # the player's rules may close any of the walks
-        for a, b in self.stops.hops if guarded else ():
-            self.connect(a, b)
         for landing in self.landings:
             spot, town = self.points[landing], self.labels[landing]
             for stop in self.stops.around.of(spot):
                 if self.stops.joined(stop, town, spot):
                     self.connect(landing, stop)
-        for src, legs in (self.stops.rides if guarded else self.stops.edges).items():
+        for src, legs in self.stops.between(self).items():
             self.edges[src].extend(legs)
 
     def connect_endpoints(self, start, goal):
@@ -188,12 +218,17 @@ class Network:
 
     def guess(self, a, b):
         """Measuring a walk to every stop of a continent takes most of a journey's time, and the way uses one or
-        two of them. So note the least it can take, and let the search ask for the rest."""
+        two of them. So note the least it can take, a straight line, and let the search ask for the rest."""
         net = self.nets.get(self.points[a][0])
         if net is None:
             self.connect(a, b)
         else:
-            self.guesses[a].append((b, yards(self.points[a], self.points[b]) * net.least / self.speed))
+            self.guesses[a].append((b, yards(self.points[a], self.points[b]) / self.speed))
+
+    def leg(self, distance, toll):
+        """(seconds, leg) of a walk. What is charged for dangerous ground is weighed here and never shown as time."""
+        leg = {"kind": "walk", "yards": distance}
+        return (distance + toll) / self.speed, dict(leg, toll=toll) if toll else leg
 
     def walk(self, a, b):
         """(seconds, leg) of a walk between two places, or None where the player's rules close it."""
@@ -201,24 +236,26 @@ class Network:
         if net is not None and net.guard:
             return self.guarded_walk(net, a, b)
         straight = yards(self.points[a], self.points[b])
-        distance = straight * self.rules.detour
+        distance, toll = straight * self.rules.detour, 0
         end, other = (a, b) if a in self.fields else (b, a)
         field = self.fields.get(end)
         if end in self.fields and (straight > 150 or (field and field.get("hits"))):
             network = self.nets[self.points[end][0]]
             found = field and network.join(field, self.points[other][1:])
-            if found and found[1] < straight * 4 + 400:
-                distance = found[1]
+            if found and self.rules.believable(self.points[a], self.points[b], found[1]):
+                distance, toll = found[1], found[4]
             elif straight > 1000:
                 distance = straight * self.rules.off_network
-        return distance / self.speed, {"kind": "walk", "yards": distance}
+        elif net is not None and end not in self.fields:
+            found = by_street(net, self.side, self.points[a][1:], self.points[b][1:])
+            if found and self.rules.believable(self.points[a], self.points[b], found[0]):
+                distance = found[0]
+        return self.leg(distance, toll)
 
     def guarded_walk(self, net, a, b):
-        """A walk under the player's rules. What they add is weighed here and never shown as
-        time. Ground closed by a rule is never crossed on a guess."""
+        """A walk under the player's rules. Ground closed by a rule is never crossed on a guess."""
         start, end = self.points[a][1:], self.points[b][1:]
         straight = math.dist(start, end)
-        limit = straight*4 + 400
         toll = net.guard.toll(start, end)
         found = None
         if a in self.fields or b in self.fields:
@@ -227,17 +264,19 @@ class Network:
                          else net.line(self.fields[b], start) if self.fields.get(b) else None)
                 if found and a in self.fields:
                     found = found[0], found[1][::-1]
-        elif toll != 0:
-            found = net.route(self.side, start, end)
-        if found and found[0] < limit:
+        else:
+            found = net.route(self.side, start, end) if toll != 0 else by_street(net, self.side, start, end)
+        if found and self.rules.believable(self.points[a], self.points[b], found[0]):
             distance, toll = found[0], net.guard.along(found[1])
-        elif toll is None or straight > 150 and self.closed(net, a, b, limit):
+            if toll is not None and net.ground:
+                toll += net.ground.along(found[1])
+        elif toll is None or straight > 150 and self.closed(net, a, b):
             return None
         else:
             distance = straight * (self.rules.off_network if straight > 1000 else self.rules.detour)
-        return None if toll is None else ((distance + toll) / self.speed, {"kind": "walk", "yards": distance})
+        return None if toll is None else self.leg(distance, toll)
 
-    def closed(self, net, a, b, limit):
+    def closed(self, net, a, b):
         """True when a rule is all that stops this walk."""
         end, other = (a, b) if a in self.fields else (b, a)
         if end not in self.fields:
@@ -245,5 +284,4 @@ class Network:
         if end not in self.free:
             self.free[end] = net.free.field(self.side, self.points[end][1:])
         found = self.free[end] and net.free.join(self.free[end], self.points[other][1:])
-        found = found and found[1:]
-        return bool(found and found[0] < limit)
+        return bool(found and self.rules.believable(self.points[a], self.points[b], found[1]))

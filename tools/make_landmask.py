@@ -5,7 +5,7 @@ outline is kept, so the clean maps know the coastline; no picture is copied.
 
     python tools/make_landmask.py "<AddOns>/OpenMap"
 
-Pixel (0, 0) of land<c>.png is LOD pixel ORIGIN[c] (see travel.LAND_ORIGIN):
+Pixel (0, 0) of land<c>.png is LOD pixel ORIGIN[c] (see outdoor.LAND_ORIGIN):
 LOD pixel = (32 - yards / (1600/3)) * 64, columns from world Y, rows from X.
 """
 import re

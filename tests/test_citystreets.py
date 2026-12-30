@@ -1,14 +1,18 @@
 """Offline schema-2 trail ingestion and street planning. No player data."""
+import gc
 import json
 import math
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
+import weakref
 
 from forever_app.maps import citystreets as streets
 from tools import make_citystreets as make, streetfill
 from forever_app.maps import travel
+from forever_app.quests.questjourney import Walks
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -239,7 +243,7 @@ class CityStreets(unittest.TestCase):
         for a, b in ((centre, outside), (outside, centre)):
             yards, path = net.route(1, a, b)
             self.assertIn(gate, path)
-            self.assertAlmostEqual(yards, 400 + 1158.34*.15, delta=1)
+            self.assertAlmostEqual(yards, 1158.34*.5, delta=1)      # the road's 400 yards are rounded: its ends are 405 apart
 
     def test_a_known_gap_on_open_ground_is_joined(self):
         walks = trail((4800, 5000), (4900, 5000)), trail((5000, 5000), (5100, 5000))
@@ -290,6 +294,45 @@ class CityStreets(unittest.TestCase):
                 yards, path = net.route(1, start, end)
                 self.assertTrue(low < yards < high, yards)
                 self.assertTrue(all(streets.inside(1455, p) for p in path))
+
+    def test_walks_between_stops_are_weighed_by_the_streets(self):
+        with patch.object(streets, "ROOT", ROOT/"data/citystreets"):
+            nets = streets.attach({}, travel.WalkNet)
+        om = travel.OpenMap(None)
+        stormwind, ironforge = (next(spot for _, name, spot, _ in om.flight_points(1) if name == city) for city in ("Stormwind", "Ironforge"))
+        # On foot the tram looks half a minute quicker than the flight by straight lines, and takes 14 seconds longer by the streets.
+        kinds = [leg["kind"] for leg in travel.plan(om, stormwind, ironforge, 1, 10, nets)["legs"]]
+        self.assertIn("fly", kinds)
+        self.assertNotIn("tram", kinds)
+
+    def test_what_one_route_remembers_goes_with_it(self):
+        """Each search takes megabytes. The walks between flight points and docks are kept for the next route, and nothing else."""
+        with patch.object(streets, "ROOT", ROOT/"data/citystreets"):
+            nets = streets.attach({}, travel.WalkNet)
+        om, square, inside = travel.OpenMap(None), world(5460, 5495), world(5020, 4650)
+
+        def route():
+            walks = Walks(nets[0])
+            travel.plan(om, square, inside, 1, 10, {0: walks})
+            self.assertTrue(walks.fields)
+            stops, = om.stops.values()
+            return weakref.ref(walks), stops.edges[1]
+        (first, kept), (second, again) = route(), route()
+        gc.collect()
+        self.assertEqual((first(), second()), (None, None))
+        self.assertIs(kept, again)
+
+    def test_streets_cost_nothing_extra_for_creatures(self):
+        self.install([recorder(self.raw, trail((5000, 8000), (5000, 9500)))])
+        gate, outside = world(5000, 9500)[1:], world(5000, 13000)[1:]
+        net = streets.attach({0: road(gate, outside)}, travel.WalkNet)[0]
+        wary = net.wary(SimpleNamespace(tolls=lambda paths: [900]*len(paths.L)))
+        self.assertIs(wary.local, net.local)
+        self.assertEqual((wary.base.T, wary.through.T), ([900], [900] + [0]*(len(net.through.A)-1)))
+        centre = world(5000, 8000)[1:]
+        plain, feared = (n.join(n.field(1, outside), centre) for n in (net, wary))
+        self.assertEqual((plain[1], plain[4]), (feared[1], 0))      # as long as before
+        self.assertAlmostEqual(feared[4], 900, delta=1)
 
     def test_no_data_or_broken_graph_preserves_original_network(self):
         base = {0: road((0, 0), (1, 1))}

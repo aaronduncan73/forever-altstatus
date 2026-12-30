@@ -9,7 +9,7 @@ import tkinter as tk
 import unittest
 from unittest.mock import Mock, patch
 
-from forever_app.maps import maprules, travel
+from forever_app.maps import maprules, travel, walknet
 from forever_altstatus.journeys import book
 from forever_altstatus.journeys.book import Book, Named
 from forever_altstatus.journeys.edits import Editor, Problem, Trip, approach
@@ -22,7 +22,7 @@ CLIFF = Rule("cliff", "Cliff", LINE, 0, ((-50, 400), (50, 400)), strength=BLOCK)
 
 
 def guarded(*rules, net=None, leaving=()):
-    return travel.guarded({0: net or network()}, {0: Guard(tuple(rules), frozenset(leaving))})
+    return walknet.guarded({0: net or network()}, {0: Guard(tuple(rules), frozenset(leaving))})
 
 
 def walked(nets, start=START, goal=GOAL):
@@ -139,7 +139,7 @@ class Walking(unittest.TestCase):
         length, path = nets[0].route(3, a[1:], b[1:])
         spot = path[len(path)//2]
         rule = Rule("s", "Street", CIRCLE, 0, (spot,), 15, BLOCK)
-        net = travel.guarded(nets, {0: Guard((rule,))})[0]
+        net = walknet.guarded(nets, {0: Guard((rule,))})[0]
         around = net.route(3, a[1:], b[1:])
         self.assertGreater(around[0], length)
         self.assertEqual(net.guard.along(around[1]), 0)

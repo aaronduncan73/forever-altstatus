@@ -30,7 +30,7 @@ class WhatNext(unittest.TestCase):
         self.assertAlmostEqual(minutes, sum(leg["seconds"] for leg in route["legs"]) / 60)
         lines = self.plan.directions(self.hub)
         self.assertEqual(lines, travel.describe(self.om, route, "Westfall", compact=True))
-        self.assertIn("Head north-west.", lines)
+        self.assertIn("Head north-west to Stormwind City.", lines)
         self.assertIn("Head west.", lines)
         self.assertIn("Fly from Stormwind", " ".join(lines))
 
@@ -61,7 +61,7 @@ class WhatNext(unittest.TestCase):
             self.assertAlmostEqual(self.zx.travel_minutes((zone, 50, 50), hub, plan), yards * travel.DETOUR / travel.RUN / 60)
 
     def test_a_chosen_stop_follows_the_road(self):
-        """Volkl's way from Darkshire to Stranglethorn was one line across the mountains."""
+        """The way from Darkshire to Stranglethorn was one line across the mountains."""
         self.zx.zones[4], self.zx.zones[5] = "Duskwood", "Stranglethorn Vale"
         start = self.om.find("Darkshire")
         x, y = travel.to_zone(outdoor.zone_id("Duskwood"), *start)

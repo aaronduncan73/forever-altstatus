@@ -64,7 +64,7 @@ class Planning(unittest.TestCase):
 
     def test_preferring_roads_is_a_choice_and_never_time(self):
         net = self.net          # hills dear enough that the road nearly wins already
-        net.C = [length*(.8 if cost < length else 1.2) for cost, length in zip(net.C, net.L)]
+        net.C = net.P = [length*(.8 if cost < length else 1.2) for cost, length in zip(net.C, net.L)]
         editor = Editor(journey(net), net, 1)
         self.assertEqual(editor.solve(Trip()).journey["legs"][-1]["yards"], 1000)
         plan = editor.solve(Trip(roads=True))
@@ -76,8 +76,8 @@ class Planning(unittest.TestCase):
 
     def test_city_streets_are_not_priced_as_open_ground(self):
         dear = edits._dearer(self.net, streets=1)
-        self.assertEqual(dear.C[0], self.net.C[0]*edits.OFF_ROAD)
-        self.assertEqual(dear.C[1:], self.net.C[1:])
+        self.assertEqual(dear.P[0], self.net.C[0]*edits.OFF_ROAD)
+        self.assertEqual(dear.P[1:], self.net.C[1:])
 
     def test_only_a_walk_on_known_paths_can_be_changed(self):
         for legs in ([], [self.flight], [dict(kind="walk", yards=5)]):

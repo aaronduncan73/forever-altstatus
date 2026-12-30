@@ -6,6 +6,7 @@ import re
 from collections import defaultdict
 from typing import NamedTuple
 
+from forever_app.maps import outdoor
 from forever_app.program import errlog
 from forever_altstatus.quests import danger, kills
 from forever_altstatus.saved import cbor
@@ -334,9 +335,8 @@ def zone_names(sv_dir):
     try:
         with open(path, encoding="utf-8", errors="replace") as fh:
             for name, number in re.findall(r"^\s*([A-Z][A-Z0-9_]+)\s*=\s*(\d+)", fh.read(), re.M):
-                names.setdefault(int(number), name.replace("_", " ").title()
-                                 .replace("'S", "'s").replace(" Of ", " of ")
-                                 .replace(" The ", " the "))
+                name = name.replace("_", " ").title().replace("'S", "'s").replace(" Of ", " of ").replace(" The ", " the ")
+                names.setdefault(int(number), outdoor.spelled(name))
     except OSError:
         pass
     return names

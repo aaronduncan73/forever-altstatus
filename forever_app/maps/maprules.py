@@ -6,7 +6,8 @@ from functools import partial
 from pathlib import Path
 import shutil
 
-from forever_app.maps import bundledjourneys, outdoor, travel, zoneborders
+from forever_app.equipment import gearplan
+from forever_app.maps import bundledjourneys, creatures, outdoor, travel, walknet, zoneborders
 from forever_app.program import errlog, ownfiles, safefile
 from forever_altstatus.journeys import book, edits
 from forever_altstatus.journeys.hazards import BLOCK, Guard
@@ -115,10 +116,12 @@ class MapRules:
         return {c: Guard(tuple(some), leaving & {r.id for r in some}) for c, some in found.items()}
 
     def walking(self, addons, row, key=None, named=None, extra=()):
-        """The walking networks with the walked paths, under the hazards that apply to this trip."""
-        guards = self.guards(row.get("level"), key, named.rules if named else None)
+        """The walking networks with the walked paths, under the hazards that apply to this trip, for a character of this level."""
+        level, race = row.get("level"), row.get("race")
+        guards = self.guards(level, key, named.rules if named else None)
         paths = (*(p for p in self.shown("paths") if p.on), *extra)
-        return travel.guarded(travel.walknets(addons, paths), guards)
+        side = 2 if race in gearplan.HORDE_RACES else 1 if race else 3
+        return creatures.wary(walknet.guarded(travel.walknets(addons, paths), guards), side, level)
 
     def edge_of(self, nets, key, goal, side):
         """Where to stop beside a closed destination, when the player chose that."""

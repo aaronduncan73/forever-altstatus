@@ -1,0 +1,20 @@
+Where hostile creatures notice a character
+Drawn by tools/make_creatures.py from QuestieDB 1.1.16 for Forever on 30 December 2026.
+
+Each picture is one continent, and a pixel is about 17 yards of ground. Its four values stand for
+four degrees of danger: the highest character level that is noticed there by a creature at most
+5 levels weaker, and by one at least 3, 6 or 10 levels stronger. An elite counts as 4 levels
+stronger than it is. 0.png and 1.png hold the creatures that are hostile to everybody in the
+Eastern Kingdoms and in Kalimdor. The pictures with an A hold those that only the Alliance can
+pass, and those with an H the Horde. They hold no names, numbers or exact places.
+
+Creatures are left out that are friendly or neutral to both sides, that have no level, or that
+stand beside a flight master of those who would fear them. One whose side nobody knows counts
+only if it came with Forever, stands in at least 12 places of at most 4 zones and has no task.
+
+https://github.com/Questie/Questie
+Code: Logonz. Data: Muehe, TheCrux (BreakBB), Drejjmit, Dyaxler, Cheeq, TechnoHunter,
+Yttrium and the other contributors. The Questie team is fine with others copying from it
+under the GPL-3.0 (see LICENSE). The Questie name and logo are not covered.
+
+Game names belong to Blizzard Entertainment. The application code has its own licence.

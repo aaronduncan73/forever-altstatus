@@ -14,6 +14,7 @@ Nothing is downloaded by these tools. Fetch the source yourself at the revision 
 | `atlasloot` | What drops in dungeons and raids, with their levels | GPL-2.0 | `make_atlasloot.py` | a game folder with AtlasLoot Forever installed |
 | `atlasmaps` | Atlas dungeon maps and their legends | GPL | `make_atlasmaps.py` | a VoidMap checkout |
 | `citystreets` | Streets of Stormwind and Ironforge | Our own walks | `make_citystreets.py` | recordings kept outside the repository, see [its guide](../tools/citystreets.md) |
+| `creatures` | Where hostile creatures notice a character, by level | GPL-3.0 | `make_creatures.py` | a game folder with QuestieDB installed |
 | `disenchant` | What an item may disenchant into | GPL-3.0 | `make_disenchant.py` | the CMaNGOS SQL file |
 | `elites` | Which quests need an elite, and the kills each asks for, for players without Questie | GPL-3.0 | `make_elites.py` | a game folder with Questie installed |
 | `example` | The made-up characters of **Look around first** | Our own | none | invented: change `characters.json` by hand |

@@ -1,5 +1,22 @@
 # What's new
 
+## Unreleased
+
+Safer ways, and directions that say where they lead:
+
+- **Walks keep away from danger.** The program now knows where creatures stand that are strong for your character, and the other side's
+  guards. A yard within their sight counts as up to seven, so a safer way can win although it takes longer. The time shown is always
+  the real one. At level 36 the way from Darkshire to Badlands used to lead past the elites of Twilight's Shroud. Now it is a flight
+  to Thelsamar and a walk south-east. This goes for What next?, for the way to a quest and for the way to a dungeon.
+- **Directions name the zones that a walk goes through,** such as "Head east through Deadwind Pass to Swamp of Sorrows, then
+  north-east to Riverglades". It used to say only "Head east".
+- **Walks on Kalimdor follow the paths again.** The newest Dungeon Journal writes them a little differently. The program could no
+  longer read them, and took straight lines instead.
+- **Un'Goro Crater and Shen'dralas have their map and their directions.** What next? could not say how to get to the 96 quests there.
+- A short walk from one zone to the next no longer leads straight over the mountains.
+- In Stormwind and Ironforge the walk between a flight master, the tram and the boats is measured along the streets. So the tram is
+  taken only where it is quicker than the flight.
+
 ## 1.94.0
 
 Swap quest times with your friends:

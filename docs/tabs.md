@@ -208,9 +208,9 @@ be done already.
   Quests whose objectives are done (seen by the companion addon) send you to
   hand them in. Quests done inside a dungeon are listed separately, not routed.
   Travel between zones follows the same flights, boats and roads as the entrance
-  directions, using only the flight points the character has learned, and each stop
-  shows the walks, flights and crossings behind its travel time, with a **Map** link
-  to see the route. A few other good places to start are listed at the end, and
+  directions, using only the flight points the character has learned, and [keeps away from
+  strong creatures](maps.md). Each stop shows the walks, flights and crossings behind its
+  travel time and the zones a walk goes through, with a **Map** link to see the route. A few other good places to start are listed at the end, and
   the route is compared with the dungeons worth running now ([Dungeon or questing](dungeons.md#dungeon-or-questing)).
 - **Quest chains** in What next?: when a stop opens up the next step of a longer chain, it says what to do with it.
   **Carry on** names the stop where the chain goes on. **Pick it up, do it later** means take the quest while you are

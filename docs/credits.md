@@ -25,6 +25,7 @@ credits).
 
 The lists of quests that need an elite and of what each quest asks for, in `data/elites`, were worked out from
 [Questie](https://github.com/Questie/Questie)'s database (GPL-3.0; see `data/elites/LICENSE` and `NOTICE.txt`).
+So were the maps of where hostile creatures notice a character, in `data/creatures` (with the same two files).
 
 The recipes, trainers and fees in `data/skillup` are reduced from
 [SkillUp Forever](https://github.com/cjber/skillup-forever) by cjber (GPL-3.0-or-later; see `data/skillup/LICENSE` and

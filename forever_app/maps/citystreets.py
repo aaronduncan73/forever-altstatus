@@ -82,7 +82,7 @@ def gates(base, mid, points, offset):
     cells = defaultdict(list)           # as wide as a gate, so that whatever is near enough is at most one cell away
     for j, (x, y) in enumerate(points):
         cells[x // GATE, y // GATE].append(j)
-    for i in base.at:
+    for i in dict.fromkeys(node for path in zip(base.A, base.B) for node in path):
         p = base.X[i], base.Y[i]
         if not inside(mid, p, -GATE):
             continue
@@ -97,7 +97,7 @@ class Overlay:
     """Select streets for covered pairs, the joined graph when one end is on a street
     and the original graph elsewhere."""
 
-    guard = None
+    guard = ground = None
 
     def __init__(self, base, docs, factory):
         self.base, self.factory = base, factory
@@ -117,10 +117,6 @@ class Overlay:
         shifted = [(a+n, b+n, d, c, f) for a, b, d, c, f in edges]
         self.through = factory(base.X+x, base.Y+y, old+shifted+links) if links else None
 
-    @property
-    def least(self):
-        return min(net.least for net in (self.base, self.local, self.through) if net)
-
     def rebuilt(self, guard, turned=False):
         """The same streets and paths, priced by the player's areas and barriers."""
         result = copy(self)
@@ -139,6 +135,15 @@ class Overlay:
                 *zip(base.A, base.B, base.L, base.C, base.F), *streets,
                 *zip(joined.A, joined.B, joined.L, joined.C, joined.F)])
             result.through.guard = guard
+        return result
+
+    def wary(self, ground):
+        """The same, with paths that are dearer where hostile creatures would notice the character. The streets are safe."""
+        result = copy(self)
+        result.ground, result.base = ground, self.base.wary(ground)
+        if self.through:        # the paths come first in it
+            tolls = result.base.T
+            result.through = self.through.wary(ground, tolls + [0] * (len(self.through.A) - len(tolls)))
         return result
 
     def vicinity(self, point, leaving=False):
@@ -172,7 +177,7 @@ class Overlay:
             total = a[0] + gap + b[0]
             if line:
                 return total, [tuple(start), a[3:], b[3:], tuple(target)]
-            return total, total, None, a[3:]
+            return total, total, None, a[3:], 0
         if graph not in field["fields"]:
             seeds = self.street_joins(graph, field["hits"]) or self.base._near(side, *target)
             field["fields"][graph] = graph.field(side, target, seeds=seeds)

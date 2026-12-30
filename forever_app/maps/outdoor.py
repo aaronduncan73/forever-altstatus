@@ -1,6 +1,7 @@
 """Zones and entrances, and OpenMap's terrain tiles: an installed OpenMap's, else the copies
 bundled in data/terrain."""
 import math
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import quote_plus
 
@@ -122,12 +123,37 @@ def terrain_available(addons=None):
 # buckets distinct and resolve their parent only when choosing a map.
 PARENT_MAPS = {"Stonewrought Dam": 1432, "Ashenvale Instance": 1440}
 CITIES = range(1453, 1459)
-_ZONE_IDS = {name.casefold(): mid for mid, (name, _) in ZONES.items()}
-_ZONE_IDS.update({name.casefold(): mid for name, mid in PARENT_MAPS.items()})
 
 
+def _letters(name):
+    return "".join(filter(str.isalpha, name.casefold()))
+
+
+_ZONE_IDS = {_letters(name): mid for mid, (name, _) in ZONES.items()}
+_ZONE_IDS.update({_letters(name): mid for name, mid in PARENT_MAPS.items()})
+
+
+@lru_cache(maxsize=1000)
 def zone_id(name):
-    return _ZONE_IDS.get((name or "").casefold())
+    """The map of a zone. Questie writes Un'Goro Crater and Shen'dralas without their apostrophes."""
+    return _ZONE_IDS.get(_letters(name or ""))
+
+
+def spelled(name):
+    """A zone's name as the game writes it."""
+    mid = zone_id(name)
+    return name if mid is None or name in PARENT_MAPS else ZONES[mid][0]
+
+
+def zone_at(c, X, Y):
+    """The smallest zone of ZONES holding a world spot, or None."""
+    best = None
+    for map_id, (_name, (zc, south, east, north, west)) in ZONES.items():
+        if zc == c and south <= X <= north and east <= Y <= west:
+            area = (north - south) * (west - east)
+            if best is None or area < best[0]:
+                best = (area, map_id)
+    return best and best[1]
 
 
 def web_map(map_id, spot=None):
@@ -250,3 +276,36 @@ def extent(continent):
         raise ValueError("No outdoor maps on this continent")
     return (continent, min(b[1] for b in boxes), min(b[2] for b in boxes),
             max(b[3] for b in boxes), max(b[4] for b in boxes))
+
+
+LAND_ORIGIN = {0: (1280, 1280), 1: (0, 0)}    # see tools/make_landmask.py
+
+
+@lru_cache(maxsize=4)
+def _coast(continent):
+    from PIL import Image
+    path = Path(folders.PROGRAM) / "data/landmask" / f"land{continent}.png"
+    if continent not in LAND_ORIGIN or not path.is_file():
+        return None
+    with Image.open(path) as image:
+        return image.convert("L")
+
+
+def land_mask(bounds, W, H):
+    """The bundled coastline (data/landmask) cropped to the view and scaled
+    to W x H: 255 land, 0 sea. None when it isn't there."""
+    c, south, east, north, west = bounds
+    coast = _coast(c)
+    if coast is None:
+        return None
+    from PIL import Image, ImageFilter
+
+    def pixel(yards):
+        return (32 - yards / (1600 / 3)) * 64
+
+    ox, oy = LAND_ORIGIN[c]
+    box = (pixel(west) - ox, pixel(north) - oy, pixel(east) - ox, pixel(south) - oy)
+    part = coast.transform((max(1, W // 2), max(1, H // 2)), Image.Transform.EXTENT, box,
+                           Image.Resampling.BILINEAR)
+    part = part.resize((W, H), Image.Resampling.BILINEAR).filter(ImageFilter.GaussianBlur(1.5))
+    return part.point([255 * (value > 127) for value in range(256)])

@@ -315,11 +315,13 @@ What every tab uses.
 | `maps/flightshareui.py` | The page for that. |
 | `maps/bundledflights.py` | Reviewed flight times that come with the program. |
 | `maps/travel.py` | Directions to a place, and the landmarks on the way. |
+| `maps/walknet.py` | The Dungeon Journal's paths, and the best way along them. |
+| `maps/creatures.py` | Where hostile creatures would notice a character on the way. |
 | `maps/whoserves.py` | Everyone who trains, sells or keeps an inn, in one list for every page. |
 | `maps/services.py` | The nearest vendor, trainer, inn and so on. |
 | `maps/shortestpath.py` | Portals, trams and vendors from the bundled travel data. |
 | `maps/citystreets.py` | Streets of the capitals. |
-| `maps/outdoor.py` | Zones, entrances and terrain tiles. |
+| `maps/outdoor.py` | Zones, entrances, the coastline and terrain tiles. |
 | `maps/outdoorview.py` | The zone map's page. |
 | `maps/zoneart.py` | Where each map style gets its picture, and what is painted on it. |
 | `maps/zoneborders.py` | Which zone owns each spot. |
@@ -365,6 +367,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `talents.py` | What talents say about a character's gear role, and how many points are still to spend. |
 | `facts.py` | What the game never saves: names and orders for the numbers in the saved files. |
 | `journeys/book.py` | The player's hazards and saved journeys as one checked JSON document. |
+| `journeys/creatures.py` | Walking within sight of hostile creatures, and what that costs. |
 | `journeys/edits.py` | Send the last walk of a journey through chosen points, or along the roads. |
 | `journeys/errands.py` | Several errands in one trip: which place to use for each, and in which order. |
 | `journeys/exchange.py` | Hazards and saved journeys as a file for another player, and what importing one would change. |
@@ -467,6 +470,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `make_atlasloot.py` | Builds the list of what dungeons and raids drop. |
 | `make_atlasmaps.py` | Builds the Atlas dungeon maps. |
 | `make_citystreets.py` | Builds the streets of the capitals from recorded walks. |
+| `make_creatures.py` | Builds where hostile creatures notice a character. |
 | `make_disenchant.py` | Builds the disenchanting estimates. |
 | `make_elites.py` | Builds the lists of quests that need an elite, and of what each quest asks for. |
 | `make_fastlevel.py` | Builds the levelling path. |
