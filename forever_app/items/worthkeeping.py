@@ -4,7 +4,7 @@ from dataclasses import replace
 from functools import partial
 
 from forever_altstatus.equipment import held
-from forever_altstatus.makeroom import AUCTION, DESTROY, NO, PERHAPS, SELL, YES, Around, Worth, sale
+from forever_altstatus.makeroom import AUCTION, DESTROY, NO, PERHAPS, SELL, YES, Around, Worth, sale, worth_posting
 from forever_altstatus.saved import endings
 from forever_altstatus.wording import listed
 from forever_app.equipment import heldgear
@@ -51,12 +51,23 @@ class WorthKeeping:
         holders = list(dict.fromkeys(who for who, _slot in copies))
         others = list(dict.fromkeys(w for who, slot in copies if not slot["bound"] for w in heldgear.family(self.app, who) if w not in holders))
         everyone, uses = (*holders, *others), self.uses.uses(holders, others, {item: copies[0][1]["name"]})[item]
+        if any(use.weak for use in uses) and not self.worth_posting(copies):
+            uses = [use for use in uses if not use.weak]
         if now := [use for use in uses if not use.later]:
             return [(TITLE, "sub"), ANSWERS[YES], *self.wanted(item, now, everyone)]
         answer, words = self.unwanted(item, holders, copies, everyone)
         if uses and answer != YES:
             return [(TITLE, "sub"), LATER, *self.wanted(item, uses, everyone), *(words if answer == NO else ())]
         return [(TITLE, "sub"), ANSWERS[answer], *words, *(self.outgrown(item, everyone) if answer == NO else ())]
+
+    def worth_posting(self, copies):
+        """Whether any of those who have some have enough to send, as Make room would say."""
+        stacks = defaultdict(list)
+        for who, slot in copies:
+            if not slot["bound"]:
+                stacks[who].append(slot)
+        verdicts = (self.verdict(who, some) for who, some in stacks.items())
+        return any(worth_posting(line.item, around) for _answer, line, around in verdicts)
 
     def came(self, item):
         """The gear was scored, or the quest items were looked up. Show the page again if it is still there."""

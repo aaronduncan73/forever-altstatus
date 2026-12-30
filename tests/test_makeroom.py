@@ -2,7 +2,7 @@
 import unittest
 
 from forever_app.characters import alerts
-from forever_altstatus import bagsize, locks, makeroom, stocks, todo
+from forever_altstatus import bagsize, locks, makeroom, stocks, todo, usedup
 from forever_altstatus.makeroom import BANK, DESTROY, KEEP, SELL, SEND, STACK, Around, Item, Room, Use
 from forever_app.items.roomui import TITLES
 from tests import realistic
@@ -81,6 +81,53 @@ class Advice(unittest.TestCase):
         self.assertEqual(about(herbs, uses={1: [Use("Ada", "for Alchemy")]}, bank={}, bank_free=5).action, KEEP)
         split = about(Item(1, "Shot", 300, 4, stack=200, apart=3, tool="for their gun"))
         self.assertEqual((split.action, split.frees), (STACK, 1))
+
+
+class Outgrown(unittest.TestCase):
+    """Food, potions and scrolls that are too weak for whoever has them, but right for somebody else."""
+    USE = Use("Bram", "who can use it now", weak=True)
+
+    def fish(self, count, slots=1, vendor=4, **around):
+        item = Item(1, "Catfish", count, slots, usable=True, requires=15, stack=20)
+        return about(item, level=36, uses={1: [self.USE]}, vendor={1: vendor}, **around)
+
+    def test_sent_when_it_is_worth_the_postage(self):
+        self.assertEqual(self.fish(1)[:3:2], (SELL, "to any vendor: weak for level 36"))
+        self.assertEqual(self.fish(7).action, SELL)                         # 28 copper, and a letter costs 30
+        line = self.fish(8)
+        self.assertEqual((line.action, line.why, line.to, line.worth), (SEND, "to Bram, who can use it now", "Bram", 0))
+        self.assertEqual(self.fish(8, slots=2).action, SELL)                # each stack costs postage
+        self.assertEqual(self.fish(1, vendor=None).action, SEND)            # nobody knows its price
+
+    def test_an_auction_is_named_as_well(self):
+        line = self.fish(10, asks={1: 100})
+        self.assertEqual((line.action, line.why, line.worth), (SEND, "to Bram, who can use it now; or sell at the auction house:", 950))
+
+    def test_any_other_use_comes_first(self):
+        item = Item(1, "Catfish", 10, 1, usable=True, requires=15)
+        line = about(item, level=36, uses={1: [self.USE, Use("Cora", "for Cooking")]}, vendor={1: 1})
+        self.assertEqual(line.to, "Cora")                                   # not worth the postage for Bram alone
+
+    def test_when_it_is_outgrown(self):
+        self.assertEqual([usedup.outgrown(15, level) for level in (29, 30)], [False, True])
+        self.assertFalse(usedup.outgrown(0, 60))
+
+    def test_who_gets_anything_out_of_it(self):
+        def suits(cls, *lines, **skills):
+            return usedup.suits(lines, cls, skills)
+        meal = "Use: Restores 295 health over 21 sec. If you spend at least 10 sec eating, you will gain 3 Intellect for 15 min."
+        self.assertTrue(suits("Warrior", meal))
+        water, strong = "Use: Restores 1046 mana over 24 sec.", "Use: Increases the target's Strength by 5 for 30 min."
+        self.assertEqual([suits(cls, water) for cls in ("Rogue", "Mage")], [False, True])
+        self.assertEqual([suits(cls, strong) for cls in ("Rogue", "Mage")], [True, False])
+        self.assertTrue(suits("Mage", "Use: Allows the Imbiber to breathe water for 30 min."))
+        only = "Item Level 25Classes: Mage, Warlock"
+        self.assertEqual([suits(cls, only, water) for cls in ("Priest", "Warlock")], [False, True])
+        kit = "Requires First Aid (75)", "Use: Heals 378 damage over 7 sec."
+        self.assertEqual([suits("Mage", *kit, **{"First Aid": (n, 150)}) for n in (74, 75)], [False, True])
+        self.assertFalse(suits("Mage", *kit))
+        self.assertFalse(suits("Mage", "Conjured Item", water))             # can't be sent
+        self.assertFalse(suits("Mage", "Use: Fill the crate with any bundle from the following list:"))
 
 
 class UsedUp(unittest.TestCase):
@@ -162,6 +209,34 @@ class InTheWindow(unittest.TestCase):
             lines = {line.item.id: line for line in room.lines("Ada")}
             self.assertEqual((lines[box].action, lines[box].why), (SEND, "to Cora, to pick its lock"))
             self.assertEqual((lines[900008].action, lines[900008].why), (SEND, "to Bram, a recipe for their Tailoring"))
+
+    def test_outgrown_food_goes_to_the_right_level(self):
+        fish, prices = 4593, {4593: 4}
+        with realistic.window(self) as ui:
+            app, room = ui.app, ui.bags.room
+            app.market_tab.sell_prices = lambda: prices
+            app.gear_tab.art["cache"][str(fish)] = {"lines": ["Bristle Whisker Catfish", "Requires Level 15",
+                                                              "Use: Restores 665 health over 24 sec.", "Max Stack: 20"]}
+            app.item_names[fish] = "Bristle Whisker Catfish"
+            held = {"id": fish, "name": "Bristle Whisker Catfish", "count": 15, "quality": 1, "bound": False, "link": None}
+            app.bags["Ada"]["bag_slots"][1][4] = held
+            for who, level in (("Ada", 36), ("Bram", 14), ("Cora", 22), ("Dora", 18)):
+                app.by_name[who]["level"] = level
+
+            def advice():
+                return next(line for line in room.lines("Ada") if line.item.id == fish)
+
+            def page():
+                return "".join(part[0] for part in ui.details.worth.parts(fish))
+            self.assertEqual((advice().action, advice().to), (SEND, "Dora"))    # Bram is too low, and Cora outgrows it sooner
+            self.assertIn("Who can use it now: Dora and Cora", page())
+            room.open("Ada")
+            self.assertIn("to Dora, who can use it now", app.panel.drawer_text.get("1.0", "end"))
+            held["count"] = 1
+            self.assertEqual(advice().action, SELL)
+            self.assertIn("No use found", page())
+            held["count"], app.by_name["Ada"]["level"] = 15, 29
+            self.assertEqual((advice().action, advice().why), (KEEP, "to use"))
 
     def test_the_page_accounts_for_every_item(self):
         with realistic.window(self) as ui:

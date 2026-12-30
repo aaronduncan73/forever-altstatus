@@ -300,11 +300,15 @@ A letter that nobody took for 30 days goes back to its sender. The app says so, 
 that is one of your characters. One that had been returned already is gone.
 
 **Make room** sorts what a character carries: what to **sell**, at the auction house or to a vendor, whichever pays
-more; what to **send** to a character whose quest or profession uses it, or who has a pile already; what to **put in
+more; what to **send** to a character whose quest or profession uses it, who is at the right level for it, or who has a pile already; what to **put in
 the bank** while there is space; and what to **keep**, such as quest items, tools, what their spells use up,
 ammunition for their weapon and materials kept for a plan. Each line gives its reason. It is advice only, and says so
 when it doesn't know enough about an item. What a character could only use after some more training is still offered for sale,
 with who that is.
+
+Food, potions, scrolls and the like are too weak once a character is 15 levels above what they ask for. They then go to a character
+at the right level whose class and professions can use them, if they would sell for more than the postage of 30 copper a stack.
+The lowest level comes first. When an auction would pay more than a vendor, the line says for how much, so that you can choose.
 
 Free slots are those that anything fits in. Slots in a quiver, ammo pouch, soul bag, herb bag or the like are counted
 apart.

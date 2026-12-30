@@ -96,14 +96,14 @@ class MakeRoom:
         frees, worth = sum(line.frees for line in lines), sum(line.worth for line in lines)
         note = "  ·  ".join(filter(None, (
             "frees %s" % plural(frees, "slot") if frees else "",
-            "about " + theme.money(worth) if worth >= 1 else "")))
+            "about " + theme.money(worth) if worth >= 1 and action != SEND else "")))
         parts += [("\n" + TITLES[action], "sub"), ("   " + note + "\n" if note else "\n", "dim")]
         for line in lines:
             item = line.item
             parts += [("\t", ""), (item.name, "", ("item", item.id)), (" x%d" % item.count if item.count > 1 else "", ""),
                       ("  " + line.why, "dim")]
             if line.worth >= 1:
-                doubt = self.app.auctions.doubt(item.kind, who) if line.why.startswith(AUCTION) else ""
+                doubt = self.app.auctions.doubt(item.kind, who) if AUCTION in line.why else ""
                 parts.append(("  " + theme.money(line.worth) + doubt, ""))
             if line.frees > 1:
                 parts.append(("  %d slots" % line.frees, "gain"))

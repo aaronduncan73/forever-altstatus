@@ -1,5 +1,12 @@
 # What's new
 
+## Unreleased
+
+- **Make room sends what a character has outgrown to one who can use it now.** Food, potions, scrolls and the like that were too weak
+  for a character were always offered for sale. Now they go to a character at the right level, whose class and professions can use
+  them, if they are worth the postage. When they would sell at the auction house, the line says for how much. **Worth keeping?** on an
+  item's page names everyone who can use it.
+
 ## 1.95.1
 
 This is 1.95.0 with two small fixes. That version has no downloads, because its build stopped at a test.

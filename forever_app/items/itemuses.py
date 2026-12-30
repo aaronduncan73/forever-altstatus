@@ -4,7 +4,7 @@ import re
 
 from forever_app.saved.altdata import BAGS_WARN_FREE
 from forever_app.items import disenchant
-from forever_altstatus import bagsize, locks
+from forever_altstatus import bagsize, locks, usedup
 from forever_altstatus.equipment import scoring
 from forever_altstatus.makeroom import Item, Use
 from forever_altstatus.professions import learnable
@@ -18,6 +18,7 @@ from forever_app.characters.supplies import Supplies
 GREY = 3                                            # a recipe that gives no more skill
 KEY = 13                                            # the game's class of items that open something
 BETTER = "better than what they wear"
+NOW = "who can use it now"
 SLOTS = {"head": (1,), "neck": (2,), "shoulder": (3,), "chest": (5,), "waist": (6,), "legs": (7,), "feet": (8,),
          "wrist": (9,), "hands": (10,), "finger": (11, 12), "trinket": (13, 14), "back": (15,), "mainhand": (16,),
          "onehand": (16,), "twohand": (16,), "offhand": (17,), "holdable": (17,), "ranged": (18,)}
@@ -105,7 +106,7 @@ class ItemUses:
         now, and the `others` could be sent them."""
         out, everyone = defaultdict(list), (*holders, *others)
         for item, use in (*self.for_quests(holders, everyone), *self.for_themselves(everyone, names),
-                          *self.crafts(everyone), *self.later(everyone, names)):
+                          *self.crafts(everyone), *self.weak(holders, others, names), *self.later(everyone, names)):
             if item in names and use not in out[item]:
                 out[item].append(use)
         for item in names:
@@ -131,6 +132,20 @@ class ItemUses:
             lines = self.tooltip(item)
             if itemstats.teaches(lines):
                 yield from ((item, Use(who, why)) for who in everyone if (why := self.to_learn(who, name, lines)))
+
+    def weak(self, holders, others, names):
+        """(item, Use) for food, potions and scrolls that every one of the `holders` has outgrown, for the `others` at the
+        right level. Whoever has the lowest level comes first, who gets the most out of it."""
+        levels = {who: self.app.by_name[who]["level"] for who in (*holders, *others)}
+        for item in names:
+            lines = self.tooltip(item)
+            requires = number(lines, "Requires Level") or 0
+            if self.about(item).get("slot") or not all(usedup.outgrown(requires, levels[who]) for who in holders):
+                continue
+            for who in sorted(others, key=lambda w: (levels[w], w)):
+                if requires <= levels[who] and not usedup.outgrown(requires, levels[who]) and usedup.suits(
+                        lines, self.app.by_name[who]["class"], self.app.prof_rows.get(who) or {}):
+                    yield item, Use(who, NOW, weak=True)
 
     def crafts(self, names, grey=False):
         """(item, Use) for what their recipes are made from, the highest skill first. `grey`: only the recipes that give no

@@ -5,6 +5,7 @@ import math
 from typing import NamedTuple
 
 from .saved.endings import Kind
+from .usedup import outgrown
 
 DESTROY, SELL, SEND, BANK, STACK, KEEP = "destroy", "sell", "send", "bank", "stack", "keep"
 ORDER = DESTROY, SELL, SEND, BANK, STACK, KEEP
@@ -12,7 +13,7 @@ ORDER = DESTROY, SELL, SEND, BANK, STACK, KEEP
 AUCTION, VENDOR = "at the auction house", "to any vendor"
 AH_KEEPS = .95                  # after the auction house's cut
 TROUBLE = 50                    # copper: an auction has to beat the vendor by this and a fifth
-OUTGROWN = 15                   # levels below the character at which food and potions are too weak
+POSTAGE = 30                    # copper, for each stack in a letter
 HOARD = 20                      # so many elsewhere make another character the one to hold them
 
 # Tools and other things that nobody wants to find gone, whatever their price.
@@ -63,6 +64,7 @@ class Use(NamedTuple):
     quest: bool = False
     makes: tuple[tuple[int, str], ...] = () # the recipes it goes into, with the skill for those they can't learn yet
     later: bool = False                     # only for those
+    weak: bool = False                      # too weak for whoever has it, and right for `who`: sent if that is worth the postage
 
 
 @dataclass(frozen=True)
@@ -98,6 +100,12 @@ def sale(item: Item, around: Around) -> tuple[str, float] | None:
     if ask is not None and auction >= shop * 1.2 + TROUBLE:
         return AUCTION, auction
     return (VENDOR, shop) if vendor is not None else None
+
+
+def worth_posting(item: Item, around: Around) -> bool:
+    """Whether something cheap would sell for more than it costs to send. True when no price is known."""
+    found = sale(item, around)
+    return not found or found[1] > POSTAGE * item.slots
 
 
 class Room:
@@ -149,18 +157,25 @@ class Room:
         if own:
             return self.bank(item, own.why)
         if not item.bound:
-            other = next(iter(uses), None)
+            other = next((u for u in uses if not u.weak or worth_posting(item, self.around)), None)
             if other:
-                return Line(SEND, item, "to %s, %s" % other[:2], item.room, to=other.who)
+                return self.send(item, other)
             hoard = max(self.around.held.get(item.id, {}).items(), key=lambda h: h[1], default=("", 0))
             own = item.count + (self.around.bank or {}).get(item.id, 0)     # or two who hold it are told to send it to each other
             if not item.gear and hoard[1] >= HOARD and hoard[1] > own:
                 return Line(SEND, item, "to %s, who has %d" % hoard, item.room, to=hoard[0])
-        if item.usable and (not item.requires or item.requires > self.around.level - OUTGROWN):
+        if item.usable and not outgrown(item.requires, self.around.level):
             return self.keep(item, "to use")
         if item.gear and item.requires > self.around.level:
             return self.keep(item, "for level %d" % item.requires)
         return None
+
+    def send(self, item: Item, use: Use) -> Line:
+        """What is merely too weak for this character may also be worth an auction: the choice is theirs."""
+        why, found = "to %s, %s" % use[:2], sale(item, self.around) if use.weak else None
+        if found and found[0] == AUCTION:
+            return Line(SEND, item, why + "; or sell " + AUCTION + ":", item.room, found[1], use.who)
+        return Line(SEND, item, why, item.room, to=use.who)
 
     def surplus(self, item: Item) -> Line:
         """Nobody here needs it."""
