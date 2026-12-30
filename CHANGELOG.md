@@ -13,7 +13,8 @@ Safer ways, and directions that say where they lead:
 - **Walks on Kalimdor follow the paths again.** The newest Dungeon Journal writes them a little differently. The program could no
   longer read them, and took straight lines instead.
 - **Un'Goro Crater and Shen'dralas have their map and their directions.** What next? could not say how to get to the 96 quests there.
-- A short walk from one zone to the next no longer leads straight over the mountains.
+- A short walk from one zone to the next no longer leads straight over the mountains. The time to where a quest chain leads on goes by
+  the roads as well: from Badlands to Burning Steppes it said 2 minutes, and now it says 6.
 - In Stormwind and Ironforge the walk between a flight master, the tram and the boats is measured along the streets. So the tram is
   taken only where it is quicker than the flight.
 

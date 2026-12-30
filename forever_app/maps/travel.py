@@ -541,9 +541,10 @@ def _spots(path, step):
     yield path[-1]
 
 
-def _zones(leg):
+def _zones(leg, goal=None):
     """[(zone, the way through it, or "" where that is short)] of a walk. A corner that it only touches is left out, and
-    without a known path only the zones of its two ends are sure."""
+    without a known path only the zones of its two ends are sure. `goal` is the zone it ends in, where that is known: for
+    one place in sixty the borders say another."""
     continent, parts = leg["start"][0], []
     for spot in _spots(leg["path"], 30) if leg.get("path") else (leg["start"][1:], leg["end"][1:]):
         zone = zoneborders.zone_of((continent, *spot))
@@ -552,6 +553,8 @@ def _zones(leg):
         if not parts or parts[-1][0] != zone:
             parts.append([zone, spot, spot])
         parts[-1][2] = spot
+    if goal and parts:
+        parts[-1][0] = goal
 
     def short(part):
         return math.dist(part[1], part[2]) < SHORT
@@ -564,13 +567,14 @@ def _zones(leg):
     return [(outdoor.ZONES[part[0]][0], "" if short(part) else compass((continent, *part[1]), (continent, *part[2]))) for part in kept]
 
 
-def heading(leg, goal_name=None):
-    """"east through Deadwind Pass to Swamp of Sorrows, then north to Riverglades": a walk by the zones it goes through."""
-    whole, zones = compass(leg["start"], leg["end"]), _zones(leg)
+def heading(leg, goal_name=None, alone=True):
+    """"east through Deadwind Pass to Swamp of Sorrows, then north to Riverglades": a walk by the zones it goes through.
+    One that isn't `alone` names its goal only when that is in another zone."""
+    whole, zones = compass(leg["start"], leg["end"]), _zones(leg, outdoor.zone_id(goal_name))
     if len(zones) > 1 and goal_name:
         zones = [*(zone for zone in zones[:-1] if zone[0] != goal_name or zone is zones[0]), (goal_name, zones[-1][1])]
     if len(zones) < 2:
-        return f"{whole} to {goal_name}" if goal_name else whole
+        return f"{whole} to {goal_name}" if goal_name and alone else whole
     steps = []          # [direction, the zones it leads to]
     for (_, way), (zone, onwards) in zip(zones, zones[1:]):
         way = way or onwards or whole
@@ -614,7 +618,7 @@ def describe(om, journey, goal_name, *, compact=False):
         else:
             if compact:
                 # Adjacent transport sentences already name the dock or flight master.
-                lines.append("Head %s." % heading(leg, goal_name if len(journey["legs"]) == 1 else None))
+                lines.append("Head %s." % heading(leg, goal_name if leg["dst"] == "G" else None, len(journey["legs"]) == 1))
                 continue
             towards = compass(leg["start"], leg["end"])
             if leg["dst"] == "G":

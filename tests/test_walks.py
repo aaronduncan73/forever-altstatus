@@ -94,6 +94,11 @@ class Words(unittest.TestCase):
         self.assertEqual(self.heading((0, -100), (500, -100)), "north")
         self.assertEqual(self.heading((0, -100), (500, -100), goal="Elwynn Forest"), "north to Elwynn Forest")
 
+    def test_a_stop_keeps_the_zone_it_names(self):
+        """Flame Crest is in Burning Steppes, and the borders count it to Badlands."""
+        self.assertEqual(self.heading((0, -100), (0, -1500), (300, -2100), goal="Deadwind Pass"), "east to Deadwind Pass")
+        self.assertEqual(self.heading((0, -1100), (0, -2500), goal="Deadwind Pass"), "east to Deadwind Pass")
+
     def test_without_a_known_path_only_the_ends_are_named(self):
         self.assertEqual(self.heading((0, -100), (0, -2500), known=False), "east to Swamp of Sorrows")
         self.assertEqual(self.heading((0, -100), (0, -900), known=False), "east")
@@ -103,10 +108,11 @@ class Words(unittest.TestCase):
         leg = dict(kind="walk", start=(0, *path[0]), end=(0, *path[1]), yards=2400, seconds=300, path=path, src="S", dst="G")
         flight = {**leg, "kind": "fly", "from": "Darkshire", "to": "Lakeshire", "dst": ("f", 1)}
         with patch.object(zoneborders, "zone_of", lambda spot: next(zone for edge, zone in self.BORDERS if spot[2] > edge)):
-            lines = [travel.describe(SimpleNamespace(), dict(legs=legs, kinds={}), "Swamp of Sorrows", compact=True)
-                     for legs in ([leg], [flight, leg])]
+            lines = [travel.describe(SimpleNamespace(), dict(legs=legs, kinds={}), goal, compact=True) for legs, goal in (
+                ([leg], "Swamp of Sorrows"), ([flight, leg], "Swamp of Sorrows"), ([flight, leg], "Riverglades"))]
         self.assertEqual(lines[0], ["Head east through Deadwind Pass to Swamp of Sorrows."])
         self.assertEqual(lines[1], ["Fly from Darkshire to Lakeshire.", "Head east through Deadwind Pass to Swamp of Sorrows."])
+        self.assertEqual(lines[2][1], "Head east through Deadwind Pass to Riverglades.")
 
 
 class Names(unittest.TestCase):

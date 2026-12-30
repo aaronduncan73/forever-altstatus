@@ -4,7 +4,7 @@ from functools import partial
 from typing import Any, NamedTuple
 
 from forever_altstatus.quests import chains
-from forever_altstatus.quests.routes import Finished
+from forever_altstatus.quests.routes import Finished, Journey
 from forever_app.equipment.gearplan import HORDE_RACES
 from forever_app.program import background, errlog
 from forever_ui.jobs import Slot
@@ -149,7 +149,7 @@ class RoutePlans:
         row, view = self.app.by_name[who], worker_view(zx)
         return chains.Reader(view, partial(view.chain_line, cls=row["class"], race=row["race"]), done, self.rewards(who),
                              max(self.app.zones_tab.zone_above(), 3), "H" if row["race"] in HORDE_RACES else "A",
-                             partial(view.travel_minutes, journey=journeys))
+                             Journey.bind(view.travel_minutes, journeys))
 
     def label(self, who, route):
         """Tell quests of one name apart, for as long as the route is shown."""

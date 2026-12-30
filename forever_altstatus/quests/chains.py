@@ -21,7 +21,7 @@ class Reader:
     rewards: dict
     reach: int                  # levels above the character that a fight may be
     friends: str
-    estimate: Callable          # (place, hub) -> minutes or None. It leaves a "journey" in the hub when the way is known
+    journey: Any                # routes.Journey: the ways between two places
 
 
 @dataclass(frozen=True)
@@ -77,11 +77,16 @@ def _away(place, hub):
     return bool(place) and (place[0] != hub["zone_id"] or math.dist(place[1:3], (hub["x"], hub["y"])) > HERE)
 
 
-def _minutes(read, start, zone, x, y):
-    """None when the way isn't known. A guess for the way between two zones isn't good enough to put in words."""
-    goal = {"zone_id": zone, "x": x, "y": y}
-    minutes = read.estimate(start, goal)
-    return minutes if zone == start[0] or goal.get("journey") else None
+def _minutes(read, start, zone, x, y, most=math.inf):
+    """By road: a straight line can cross mountains. None when the way isn't known or takes more than `most`. A guess for the
+    way between two zones isn't good enough to put in words."""
+    goal: dict[str, Any] = {"zone_id": zone, "x": x, "y": y}
+    goal["travel"] = read.journey.estimate(start, goal)
+    if goal["travel"] is None or goal["travel"] > most:
+        return None                                 # not worth the search
+    read.journey.refine(start, goal)                # between two zones
+    minutes = read.journey.by_road(start, goal)     # within one
+    return minutes if minutes <= most and (zone == start[0] or goal.get("journey")) else None
 
 
 def _way(read, left, hub, others) -> dict[str, Any]:
@@ -93,7 +98,7 @@ def _way(read, left, hub, others) -> dict[str, Any]:
     then = read.source.quest_places(left[1])
     back = any(then[kind] and then[kind][0] == hub["zone_id"] for kind in ("do", "end"))
     near = [(minutes, "%s %.0f,%.0f" % (h["zone"], h["x"], h["y"])) for h in others if h["zone_id"] != hub["zone_id"]
-            if (minutes := _minutes(read, goal[:3], h["zone_id"], h["x"], h["y"])) is not None and minutes <= CLOSE_BY]
+            if (minutes := _minutes(read, goal[:3], h["zone_id"], h["x"], h["y"], CLOSE_BY)) is not None]
     return dict(zone=read.source.zone_name(goal[0]), back=back, near=min(near, default=(0, ""))[1],
                 minutes=_minutes(read, (hub["zone_id"], hub["x"], hub["y"]), *goal[:3]))
 

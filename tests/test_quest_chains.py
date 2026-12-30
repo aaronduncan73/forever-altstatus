@@ -32,7 +32,7 @@ def plan(zx, rewards=None, journey=None, done=(), **time):
     route = zx.plan_route("Mage", "Human", 20, set(done), {1}, where=(1, 10, 20), finished={1}, rewards=rewards, journey=journey,
                           time=routes.Time(**time))
     read = chains.Reader(zx, partial(zx.chain_line, cls="Mage", race="Human"), frozenset(done), rewards or {}, 3, "A",
-                         partial(zx.travel_minutes, journey=journey))
+                         routes.Journey.bind(zx.travel_minutes, journey))
     return chains.explain(route, read)
 
 
@@ -65,6 +65,23 @@ class Answers(unittest.TestCase):
         self.assertIn("Pick it up, do it later\n\tIt leads to Duskwood and back, about 14 min each way. "
                       "The 3 steps left give 300 XP and a +5.1 upgrade.  Follow this chain", told(route))
         self.assertTrue(nextsteps.line("Dora", 0, route["stops"][0], print).where.endswith("  ·  Pick up Quest 2 for later"))
+
+    def test_the_ways_are_timed_by_road(self):
+        """Badlands and Burning Steppes lie side by side, and a straight line crosses the mountains between them."""
+        class Ways:
+            roads: dict = {1: 60, 2: 540, 3: 200}       # seconds to each zone. 2 looks like two minutes, and 3 like one
+
+            def __call__(self, _start, goal):
+                return {"seconds": 120 if goal["zone_id"] == 2 else 60, "legs": [{"kind": "walk"}]}
+
+            def refine(self, _start, goal):
+                goal["travel"] = self.roads[goal["zone_id"]] / 60
+        zx = world({**LONG, 7: (3, 40, 3, 40, 9000)})
+        words = told(plan(zx, journey=Ways(), budget=20))
+        self.assertIn("It leads to Duskwood and back, about 9 min each way.", words)
+        self.assertIn("Goes well with Elwynn Forest 40,20.", words)
+        with patch.dict(Ways.roads, {3: 500}):
+            self.assertNotIn("Goes well with", told(plan(zx, journey=Ways(), budget=20)))
 
     def test_a_way_that_is_only_guessed_gets_no_number(self):
         words = told(plan(world(LONG), budget=20))
