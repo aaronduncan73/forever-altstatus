@@ -40,8 +40,9 @@ class Ways(unittest.TestCase):
         root = patch.object(creatures, "ROOT", Path(folder.name))
         root.start()
         self.addCleanup(root.stop)
-        creatures.picture.cache_clear()
-        self.addCleanup(creatures.picture.cache_clear)
+        for kept in (creatures.picture, creatures._strength):       # other tests look at the real creatures
+            kept.cache_clear()
+            self.addCleanup(kept.cache_clear)
         self.nets = {0: network()}
 
     def stand(self, *found, friends=""):
