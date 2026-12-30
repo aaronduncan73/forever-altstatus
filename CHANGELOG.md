@@ -1,6 +1,8 @@
 # What's new
 
-## 1.95.0
+## 1.95.1
+
+This is 1.95.0 with two small fixes. That version has no downloads, because its build stopped at a test.
 
 Safer ways, and directions that say where they lead:
 
@@ -17,6 +19,12 @@ Safer ways, and directions that say where they lead:
   the roads as well: from Badlands to Burning Steppes it said 2 minutes, and now it says 6.
 - In Stormwind and Ironforge the walk between a flight master, the tram and the boats is measured along the streets. So the tram is
   taken only where it is quicker than the flight.
+
+The to-do list on the Characters tab:
+
+- A rare error is gone. It could happen when you left a character out while the list was being drawn again.
+- With several accounts, the list shows the next stops of the account you picked when it has up to three characters. It used to count
+  the characters of all your accounts.
 
 ## 1.94.0
 
