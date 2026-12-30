@@ -6,6 +6,8 @@
   for a character were always offered for sale. Now they go to a character at the right level, whose class and professions can use
   them, if they are worth the postage. When they would sell at the auction house, the line says for how much. **Worth keeping?** on an
   item's page names everyone who can use it.
+- **Errands has a mailbox stop for what Make room would send,** with who it is for. It leaves out what is worth less than the postage,
+  unless a quest asks for it or somebody would wear it.
 
 ## 1.95.1
 

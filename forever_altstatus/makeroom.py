@@ -88,6 +88,7 @@ class Line(NamedTuple):
     frees: int = 0
     worth: float = 0            # copper
     to: str = ""
+    trip: bool = True           # False: send it when passing, but it isn't worth a stop at a mailbox
 
 
 def sale(item: Item, around: Around) -> tuple[str, float] | None:
@@ -163,7 +164,7 @@ class Room:
             hoard = max(self.around.held.get(item.id, {}).items(), key=lambda h: h[1], default=("", 0))
             own = item.count + (self.around.bank or {}).get(item.id, 0)     # or two who hold it are told to send it to each other
             if not item.gear and hoard[1] >= HOARD and hoard[1] > own:
-                return Line(SEND, item, "to %s, who has %d" % hoard, item.room, to=hoard[0])
+                return Line(SEND, item, "to %s, who has %d" % hoard, item.room, to=hoard[0], trip=worth_posting(item, self.around))
         if item.usable and not outgrown(item.requires, self.around.level):
             return self.keep(item, "to use")
         if item.gear and item.requires > self.around.level:
@@ -175,7 +176,8 @@ class Room:
         why, found = "to %s, %s" % use[:2], sale(item, self.around) if use.weak else None
         if found and found[0] == AUCTION:
             return Line(SEND, item, why + "; or sell " + AUCTION + ":", item.room, found[1], use.who)
-        return Line(SEND, item, why, item.room, to=use.who)
+        trip = use.quest or bool(item.gear) or worth_posting(item, self.around)
+        return Line(SEND, item, why, item.room, to=use.who, trip=trip)
 
     def surplus(self, item: Item) -> Line:
         """Nobody here needs it."""

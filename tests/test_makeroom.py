@@ -103,6 +103,17 @@ class Outgrown(unittest.TestCase):
         line = self.fish(10, asks={1: 100})
         self.assertEqual((line.action, line.why, line.worth), (SEND, "to Bram, who can use it now; or sell at the auction house:", 950))
 
+    def test_what_is_worth_a_stop_at_a_mailbox(self):
+        def trip(item, use, **around):
+            return about(item, uses={1: [use]}, vendor={1: 1}, **around).trip
+        water, cooking = Item(1, "Water", 2, 1), Use("Bram", "for Cooking")
+        self.assertFalse(trip(water, cooking))
+        self.assertTrue(trip(water, cooking, asks={1: 90}))
+        self.assertTrue(trip(water, Use("Bram", "for a quest in the log", True)))
+        self.assertTrue(trip(Item(1, "Vest", 1, 1, gear=9), Use("Bram", "better than what they wear")))
+        fish = Item(1, "Snapper", 2, 1)
+        self.assertEqual([about(fish, held={1: {"Bram": 58}}, vendor={1: price}).trip for price in (1, 90)], [False, True])
+
     def test_any_other_use_comes_first(self):
         item = Item(1, "Catfish", 10, 1, usable=True, requires=15)
         line = about(item, level=36, uses={1: [self.USE, Use("Cora", "for Cooking")]}, vendor={1: 1})

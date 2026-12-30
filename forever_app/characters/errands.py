@@ -8,7 +8,7 @@ from forever_app.program import background
 from forever_altstatus import bagsize, makeroom, todo
 from forever_altstatus.journeys import errands as trips
 from forever_altstatus.professions import training
-from forever_altstatus.wording import plural
+from forever_altstatus.wording import listed, plural
 from forever_ui.jobs import Slot
 from forever_app.maps import travel
 from forever_app.professions import rankquests
@@ -188,11 +188,17 @@ class Errands:
         self.app.zones_tab.open_outdoor(zone=place["zone"], who=who, stop=stop)
 
     def mail(self, parts, who):
+        """What any mailbox will do for: the letters to collect, and before them what Make room would send."""
+        send = [line for line in self.app.bags_tab.room.lines(who) if line.action == makeroom.SEND and line.trip] if self.app.bags.get(who) else ()
+        if send:
+            parts += [("\nOn the way\n", "sub"), ("\t", ""),
+                      ("Send %s to %s" % (plural(len(send), "item"), listed(sorted({line.to for line in send}))), "",
+                       ("call", partial(self.app.bags_tab.room.open, who))), ("  at any mailbox\n", "dim")]
         letters = self.app.mail.get(who) or ()
         if not letters:
             return
         room = self.room_for(who, sum(bool(letter.get("item_id")) for letter in letters))
-        parts += [("\nAfter making room\n" if room else "\nOn the way\n", "sub"), ("\t", ""),
+        parts += [("\nAfter making room\n" if room else "" if send else "\nOn the way\n", "sub"), ("\t", ""),
                   ("Collect %s" % plural(len(letters), "mail item"), "", ("mail", who)), ("  at any mailbox\n", "dim"), *room]
 
     def room_for(self, who, items):

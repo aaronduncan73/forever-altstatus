@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from forever_altstatus.journeys import errands
 from forever_altstatus.journeys.errands import Option
+from forever_altstatus.makeroom import SELL, SEND, Item, Line
 from forever_altstatus.todo import RANK, SPELLS
 from tests import realistic
 
@@ -68,6 +69,26 @@ class InTheWindow(unittest.TestCase):
                 self.assertTrue(wanted)
                 for what in wanted:
                     self.assertIn(what, text)
+
+    def test_a_mailbox_for_what_make_room_sends(self):
+        def send(to, **more):
+            return Line(SEND, Item(1, "Thing", 1, 1), "to " + to, 1, to=to, **more)
+        with realistic.window(self) as ui:
+            app, page = ui.app, ui.app.routes.errands
+
+            def words(lines, letters=()):
+                parts = []
+                app.mail["Ada"] = letters
+                with patch.object(ui.bags.room, "lines", return_value=lines):
+                    page.mail(parts, "Ada")
+                return "".join(part[0] for part in parts)
+            self.assertEqual(words([send("Bram", trip=False), Line(SELL, Item(1, "Thing", 1, 1), "")]), "")
+            both = [send("Dora"), send("Bram"), send("Bram")]
+            self.assertEqual(words(both), "\nOn the way\n\tSend 3 items to Bram and Dora  at any mailbox\n")
+            self.assertEqual(words(both, [{"item_id": 1}]).count("On the way"), 1)
+            self.assertIn("\nOn the way\n\tCollect 1 mail item", words([], [{"item_id": 1}]))
+            app.bags.pop("Ada")
+            self.assertEqual(words(both), "")
 
 
 if __name__ == "__main__":
