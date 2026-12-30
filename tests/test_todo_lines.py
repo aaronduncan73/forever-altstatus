@@ -37,6 +37,7 @@ class InTheWindow(unittest.TestCase):
         self.enterContext(patch.object(self.app.saving, "persist_settings"))
         for who in ("Ada", "Bram", "Cora"):
             self.app.by_name[who]["rest_full_seconds"] = 0
+        self.app.mail.clear()
         self.app.mail["Cora"] = [{"id": 2589, "name": "Linen Cloth", "count": 1, "left": 1.0, "money": 0, "returned": False, "sender": "Ada"}]
         self.ui.characters.fill_characters()
 
@@ -71,6 +72,16 @@ class InTheWindow(unittest.TestCase):
             self.box.open(iid)
             self.assertEqual(self.box.menu(iid), [])
         opened.assert_not_called()
+
+    def test_somebody_left_out_before_the_list_is_filled_again(self):
+        """Behind another tab it is filled once it is opened, and a route can arrive before that."""
+        together = "Play any of them: rested XP is full"
+        self.app.who.shown["Bram"].set(False)
+        self.box.replace("Ada", todo.NEXT, [])
+        self.ui.characters.fit_rows()
+        self.assertIn(("3 characters", together), self.listed())
+        self.ui.characters.fill_characters()
+        self.assertIn(("2 characters", together), self.listed())
 
     def test_the_name_to_log_in_on_shows_their_list(self):
         self.app.who.choose_character("Ada")

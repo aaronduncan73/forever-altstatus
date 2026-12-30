@@ -111,6 +111,15 @@ class InTheWindow(unittest.TestCase):
         until(self.ui, self.stops)
         self.assertEqual({t.who for t in self.stops()}, {"Ada"})
 
+    def test_a_few_of_many(self):
+        """One account's characters, when the table shows only those."""
+        tab, few = self.ui.characters, ["Dora", "Ada"]
+        found = {who: tab.found_for(who) for who in few}
+        with patch.object(tab, "fill_characters"):
+            self.box.fill(few, found)
+            until(self.ui, lambda: not self.plans.wanted)
+        self.assertEqual({t.who for t in self.stops()}, set(few))
+
     def test_the_page_and_the_list_share_one_route(self):
         with patch.object(self.plans, "prepare", wraps=self.plans.prepare) as prepare:
             self.show("Dora")

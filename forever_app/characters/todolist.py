@@ -43,7 +43,9 @@ class TodoList:
     def __init__(self, tab):
         self.tab, self.app = tab, tab.app
         self.tasks, self.hidden, self.lines = [], [], {}
-        self.names, self.drawn = (), None       # whose tasks they are, and the one character the list shows if it isn't everyone
+        # Whose tasks they are, and the one character the list shows if it isn't everyone. Somebody left out a moment ago is
+        # still among the names, because the list is filled again a little later.
+        self.names, self.drawn = (), None
         self.reminders = Reminders(tab)
         self.watch = PriceWatch(tab)
         self.sending, self.supplies = Sending(self.app), Supplies(self.app)
@@ -265,7 +267,7 @@ class TodoList:
         if self.table.hidden != (("Character",) if alone else ()):
             self.table.hide_columns(*(["Character"] if alone else []))
         self.lines = {}
-        shown = todo.lines(self.tasks, self.app.who.visible(), who)
+        shown = todo.lines(self.tasks, self.names, who)
         for n, task in enumerate(shown):
             iid = self.table.add((task.who, task.what, task.where),
                                  {"Character": task.who.lower(), "To do": n, "Task": task.what, "Where": task.where.lower()}, (task.style,))
@@ -324,8 +326,7 @@ class TodoList:
         it doesn't change its height when another is picked."""
         if self.app.settings.get(CLOSED):
             return 0
-        order = self.app.who.visible()
-        return max((len(todo.lines(self.tasks, order, who)) for who in (self.names if self.drawn else (None,))), default=0)
+        return max((len(todo.lines(self.tasks, self.names, who)) for who in (self.names if self.drawn else (None,))), default=0)
 
     def fold(self):
         self.app.settings[CLOSED] = not self.app.settings.get(CLOSED)
