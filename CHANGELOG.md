@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## 1.95.0
 
 Safer ways, and directions that say where they lead:
 
