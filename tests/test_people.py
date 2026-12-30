@@ -1,5 +1,6 @@
 """Everybody's whole record from the companion addon or Alts Forever, with and without Altoholic (invented people)."""
 import copy
+import datetime as dt
 import time
 import unittest
 from unittest.mock import patch
@@ -24,6 +25,7 @@ class Day(unittest.TestCase):
             with self.subTest(day), patch.object(time, "time", side_effect=lambda ahead=day * 86400: clock() + ahead), \
                     realistic.sample() as sv:
                 self.assertEqual({row["offline_seconds"] // 3600 for row in altdata.load_all(sv)["characters"]}, {1})
+                self.assertEqual(dt.date.today(), dt.date.fromtimestamp(time.time()))       # a later Python may not ask time.time()
         self.assertIs(time.time, clock)
 
 
