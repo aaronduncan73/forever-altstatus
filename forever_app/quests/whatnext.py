@@ -4,8 +4,9 @@ import datetime as dt
 from functools import partial
 import time
 
+from forever_altstatus.journeys import casts
 from forever_altstatus.quests import chains, sitting
-from forever_altstatus.wording import plural, spell
+from forever_altstatus.wording import listed, plural, spell
 from forever_app.quests.routeui import title
 
 SAVED, MINUTES = "route_sittings", "route_minutes"          # settings
@@ -42,6 +43,9 @@ class Evening:
                                                  else "about %s left" % spell(left)), "gain"),
                       ("Another " + dict(sitting.CHOICES)[self.minutes], "link", ("call", partial(self.keep, now.again()))),
                       ("  ·  ", "dim"), ("Untick them", "link", ("call", partial(self.keep, now.restart()))), ("\n", "")]
+        if waiting := now.waiting(time.time()):
+            parts.append(("Not ready yet, going by your stops: %s.\n" % listed(
+                ["%s for about %s" % (casts.NAMES.get(cast, "the transporter"), spell(max(1, minutes))) for cast, minutes in waiting.items()]), "dim"))
         if now.skipped:
             parts += [("Skipped: %s. " % ", ".join(name for name, _ids, _until in now.skipped), "dim"),
                       ("Bring back", "link", ("call", partial(self.keep, now.bring_back()))), ("\n", "")]

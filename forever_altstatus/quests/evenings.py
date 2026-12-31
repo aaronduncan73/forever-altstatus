@@ -49,11 +49,12 @@ class Draft:
     def over(self, time, most):
         return len(self.stops) >= most or (self.elapsed >= time.budget or self.working >= time.stops) and not self.state.carried
 
-    def by_road(self, start):
-        """The same stops, with the time that every way takes by road."""
-        pos, stops, elapsed = start, [], 0.0
+    def by_road(self, start, journey):
+        """The same stops, with the time that every way really takes. `journey`: the ways of somebody who has cast nothing yet."""
+        pos, stops, elapsed, journey = start, [], 0.0, journey.fork()
         for hub in self.stops:
-            stops.append(dict(hub, start=elapsed, travel=self.state.journey.by_road(pos, hub)))
+            stops.append(dict(hub, start=elapsed))
+            journey.again(pos, stops[-1])
             pos, elapsed = (hub["zone_id"], hub["x"], hub["y"]), elapsed + hub["minutes"] + stops[-1]["travel"]
         return Draft(self.state, self.pos, stops, elapsed, self.working)
 
@@ -95,7 +96,8 @@ def as_planned(draft, firsts, most):
 
 def best(state, pos, firsts, most):
     """The stops of the best route that begins with one of `firsts`."""
-    begin = Draft(state, pos)
+    begin = Draft(state.fork(), pos)
+    begin.state.journey = state.journey.careful()
     usual, = grow(begin, firsts, most, 1, 1)
     if not usual.stops:
         return []
@@ -106,7 +108,7 @@ def best(state, pos, firsts, most):
     def good(draft):
         return draft.rate(full), -draft.elapsed
     final = [usual, *sorted(others, key=good, reverse=True)[:FINAL]]
-    found, planned = max((draft.by_road(pos) for draft in final), key=good), planned.by_road(pos)
+    found, planned = max((draft.by_road(pos, state.journey) for draft in final), key=good), planned.by_road(pos, state.journey)
     return planned.stops if state.options.time.planned and planned.rate(full) * STEADY >= found.rate(full) else found.stops
 
 

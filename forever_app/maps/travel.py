@@ -26,6 +26,7 @@ from forever_app.program import folders
 from forever_altstatus.maps import canvas, geometry, landmarks
 from forever_altstatus.screen import dense
 from forever_altstatus.journeys import network, search, tracks as walked
+from forever_altstatus.journeys.casts import HEARTHSTONE, RECALL
 
 RUN = 7.0          # yards a second on foot
 RIDE = 11.2        # on a 60% mount
@@ -37,6 +38,7 @@ HEARTH = 10        # seconds to cast Hearthstone
 DETOUR = 1.25      # roads and hills: walking is longer than a straight line
 NEAR_STOP = 700    # a dock and a flight point this close are one stop
 WORTH_A_CAST = 300   # seconds a hearthstone or teleport must save: it takes a cooldown or a rune
+WORTH_RECALL = 60    # and Astral Recall, which is ready again after a quarter of an hour
 ALREADY_THERE = 250  # a teleport landing this close to the start is no journey
 FLIER = 1.2        # Frequent Flier, a Legacy perk: flights are 20% faster
 OFF_NETWORK = 2.5  # a long walk the walking network can't find: mountains or sea
@@ -434,20 +436,21 @@ SPELLS = {
     3561: ("Mage", 20, 1, "Stormwind"), 3562: ("Mage", 20, 1, "Ironforge"),
     3563: ("Mage", 20, 2, "Undercity"), 3567: ("Mage", 20, 2, "Orgrimmar"),
     3565: ("Mage", 30, 1, "Darnassus"), 3566: ("Mage", 30, 2, "Thunder Bluff"),
-    18960: ("Druid", 10, 3, "Moonglade"), 556: ("Shaman", 30, 3, "Astral Recall"),
+    18960: ("Druid", 10, 3, "Moonglade"), RECALL: ("Shaman", 30, 3, "Astral Recall"),
 }
 DEVICES = {23442: ("Everlook", 20222), 23453: ("Gadgetzan", 20219)}
 
 
 def teleports(om, character, side, level):
-    """Available from the origin only. Unknown spellbooks cannot confirm a spell."""
+    """Available from the origin only. Unknown spellbooks cannot confirm a spell. With "careful" in `character` Astral Recall
+    has to save as much as a hearthstone."""
     if not character:
         return
     bags = character.get("bags", {})
     learned = character.get("known_spells") or ()
     # With no optional data keep the original ten-second bound-inn estimate,
     # but require a carried Hearthstone just as the normal path does.
-    casts = om.travel.get("teleports", [(8690, 6948, None, HEARTH, (), False)])
+    casts = om.travel.get("teleports", [(HEARTHSTONE, 6948, None, HEARTH, (), False)])
     for spell, item, dest, seconds, reagents, equip in casts:
         if spell in character.get("used", ()) or (item and bags.get(item, 0) < 1):
             continue
@@ -460,7 +463,7 @@ def teleports(om, character, side, level):
                     or spell not in learned or side & faction != side):
                 continue
             name = "Teleport to " + city if dest else "Cast Astral Recall to " + (bind or "")
-        elif spell == 8690 and item == 6948:
+        elif spell == HEARTHSTONE and item == 6948:
             name = "Hearth to " + (bind or "")
         elif spell in DEVICES and item:
             city, specialisation = DEVICES[spell]
@@ -472,7 +475,13 @@ def teleports(om, character, side, level):
         landing = tuple(dest) if dest else om.find(bind)
         if landing:
             yield landing, dict(kind="teleport", seconds=seconds, action=name, spell=spell,
-                                reagents=reagents, cooldown=bool(item or not dest))
+                                reagents=reagents, cooldown=bool(item or not dest),
+                                worth=WORTH_RECALL if spell == RECALL and not character.get("careful") else WORTH_A_CAST)
+
+
+def without_casts(om, character) -> dict:
+    """The same character with nothing ready to cast."""
+    return dict(character, used={cast[0] for cast in om.travel.get("teleports", ())} | {HEARTHSTONE})
 
 
 def ground_speed(om, character, level):
@@ -495,7 +504,7 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
     assume every flight point of the faction is known. A flight can only land
     at a known point, but can leave from an unknown one: you learn it when you
     talk to its flight master (that leg carries "learn": True).
-    A hearthstone or a teleport is used only where it saves WORTH_A_CAST."""
+    A hearthstone or a teleport is used only where it saves WORTH_A_CAST, and Astral Recall where it saves WORTH_RECALL."""
     if not start or not goal:
         return None
     speed = ground_speed(om, character, level)
@@ -515,21 +524,10 @@ def plan(om, start, goal, side=3, level=60, nets=None, start_label="your positio
             om.landings[point] = om.place_name(point) or outdoor.ZONES.get(zone_at(*point) or 0, ("arrival",))[0]
         return om.landings[point]
 
-    def way(casts):
-        graph = network.Network(start, goal, start_label, stops)
-        graph.casts(casts, landing_name)
-        graph.walking(nets or {}, side)
-        return search.result(graph, known, stops.docks, reach)
-
-    def weight(journey):
-        return journey["seconds"] + sum(leg.get("toll", 0) for leg in journey["legs"]) / speed
-
-    quickest = way(teleports(om, character, side, level))
-    if quickest and any(leg["kind"] == "teleport" for leg in quickest["legs"]):
-        without = way(())
-        if without and weight(without) - weight(quickest) < WORTH_A_CAST:
-            return without
-    return quickest
+    graph = network.Network(start, goal, start_label, stops)
+    graph.casts(teleports(om, character, side, level), landing_name)
+    graph.walking(nets or {}, side)
+    return search.result(graph, known, stops.docks, reach)
 
 
 def minutes(seconds):

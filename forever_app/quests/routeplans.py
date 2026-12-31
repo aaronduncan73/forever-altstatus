@@ -1,6 +1,7 @@
 """The route of What next? for each character, worked out once for its page and for the to-do list."""
 from dataclasses import replace
 from functools import partial
+import time
 from typing import Any, NamedTuple
 
 from forever_altstatus.quests import chains
@@ -126,7 +127,7 @@ class RoutePlans:
         log = app.quest_logs.get(who, ())
         worked = set(evening.sitting.worked)                    # and still to be handed in
         finished = Progress(app, who).finished(log)
-        journeys = routes.quest_journey(zx, row, who)
+        journeys = routes.quest_journey(zx, dict(row, used=evening.sitting.waiting(time.time())), who)
         plan_route = partial(
             worker_view(zx).plan_route, row["class"], row["race"], row["level"], app.reference.plan.completed.get(who, set()) | ticked,
             set(log).difference(ticked) | worked, app.zones_tab.zone_pace(), whereabouts.middle(where), self.rewards(who),

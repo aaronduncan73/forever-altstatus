@@ -14,14 +14,15 @@ def departures(graph, node, flying):
 
 
 def shortest(graph, all_stops=False):
-    """The cheapest cost to each node and how each (node, arrived by air) was reached.
+    """The cheapest cost to each node, with how much of it is only what a cast has to save, and how each (node, arrived by
+    air) was reached.
 
     Arriving by air can be the dearer way to a flight point and still the cheaper
     way through it, so both arrivals stay open until neither can win.
     A guessed walk waits on the heap at the least it can cost, and is measured when its
     turn comes. That never happens once the goal is reached for less."""
     start = "S", False
-    costs = {start: 0.0}
+    costs, worth = {start: 0.0}, {start: 0}
     best, back = {}, {}
     order = count()
     heap = [(0.0, next(order), start, None)]
@@ -29,7 +30,7 @@ def shortest(graph, all_stops=False):
     def reached(state, dest, total, leg):
         arrival = dest, leg["kind"] == "fly"
         if total < costs.get(arrival, 1e18):
-            costs[arrival], back[arrival] = total, (state, leg)
+            costs[arrival], back[arrival], worth[arrival] = total, (state, leg), worth[state] + leg.get("worth", 0)
             heapq.heappush(heap, (total, next(order), arrival, None))
 
     while heap:
@@ -44,7 +45,7 @@ def shortest(graph, all_stops=False):
             continue
         if node in best and not flying:
             continue  # already reached in the air for less, which leaves every option open
-        best.setdefault(node, cost)
+        best.setdefault(node, (cost, worth[state]))
         if node == "G" and not all_stops:
             break
         for dest, seconds, leg in departures(graph, node, flying):
@@ -122,10 +123,10 @@ def result(graph, known, docks, reach):
     best, back = shortest(graph, reach is not None)
     if reach is not None:
         # Service searches reuse the cost to every possible last walking origin.
-        for node, cost in best.items():
+        for node, (cost, worth) in best.items():
             if node == "S" or node[0] in ("a", "f"):
                 spot = graph.points[node]
-                reach.setdefault(spot[0], []).append((spot, cost))
+                reach.setdefault(spot[0], []).append((spot, cost, worth))
         return None
     if "G" not in best:
         return None

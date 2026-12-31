@@ -406,9 +406,8 @@ class RoutePanel:
                    "flight master's map with the companion addon" % who)
         parts.append(("\nThe time for a quest is evened out from how long it took your characters, how long it took other players "
                       "(Data > Quest times) and what it asks for: about half "
-                      "a minute for each creature to kill or thing to find. Travel within a zone is a rough guess (about 6 minutes across it); "
-                      "between zones the directions use approximate positions, %s. "
-                      "Without a route, travel time is an estimate.\n" % flights,
+                      "a minute for each creature to kill or thing to find. Travel is timed between approximate positions, %s. "
+                      "Without directions, it is an estimate.\n" % flights,
                       "dim"))
         self.app.panel.rich_text(text, parts)
 

@@ -178,6 +178,18 @@ class Services(unittest.TestCase):
         self.assertEqual(near["Mage"]["journey"]["legs"][0]["kind"], "teleport")
         self.assertEqual(services.Access(om, start, 1, dict(row, bags={})).nearest()["Mage"]["zone"], "Ironforge")
 
+    def test_a_hearthstone_that_saves_little_makes_nothing_nearer(self):
+        """The order and the times are those of the ways that are shown, and none of them takes it for less than five minutes."""
+        om, row = travel.OpenMap(None), {"class": "Warrior", "level": 20, "bind": "Stormwind", "bags": {6948: 1}}
+        goldshire, bank = om.find("Goldshire"), om.find("Stormwind")
+        near, on_foot = (services.Access(om, goldshire, 1, dict(row, bags=bags)) for bags in (row["bags"], {}))
+        self.assertEqual([(p["name"], p["estimate"]) for p in near.serving("Banker")[:3]],
+                         [(p["name"], p["estimate"]) for p in on_foot.serving("Banker")[:3]])
+        self.assertEqual(near.seconds(goldshire, [bank]), on_foot.seconds(goldshire, [bank]))
+        far = services.Access(om, om.find("Theramore"), 1, row)
+        self.assertLess(far.serving("Banker")[0]["estimate"], 60)           # 10 seconds for the cast, and not what it has to save
+        self.assertLess(far.seconds(far.start, [bank])[bank], 60)
+
     def test_faction_before_distance_and_questie_fallback(self):
         from types import SimpleNamespace
         om = travel.OpenMap(None)

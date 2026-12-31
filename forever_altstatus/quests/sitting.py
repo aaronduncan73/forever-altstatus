@@ -2,6 +2,8 @@
 import datetime as dt
 from dataclasses import dataclass, replace
 
+from forever_altstatus.journeys import casts
+
 from .experience import after
 from .routes import Time
 
@@ -32,14 +34,28 @@ class Sitting:
     gained: int = 0             # XP, from the stops done
     rested: int = 0             # how much of what they were rested for is used up
     ahead: tuple = ()           # the quest IDs of each stop that was to follow
+    cast: tuple = ()            # (spell, when it is ready again) of what the stops done have cast
 
     def ticked(self, hub, now):
         later = tuple(q["id"] for q in hub["quests"] if q.get("later"))
         ids = tuple(q["id"] for q in hub["quests"] if not q.get("later"))
-        return replace(self, when=now, used=self.used + hub["minutes"] + hub["travel"], done=self.done + ids,
+        return replace(self, when=now, used=self.used + hub["minutes"] + hub["travel"], done=self.done + ids, cast=self.casting(hub, now),
                        worked=tuple(q for q in self.worked if q not in ids) + later,
                        at=(hub["zone_id"], hub["x"], hub["y"]), stops=self.stops + 1,
                        gained=self.gained + sum(hub.get(kind, 0) for kind in ("xp", "kills", "rested")), rested=self.rested + 2 * hub.get("rested", 0))
+
+    def casting(self, hub, now):
+        """`cast` with the hearthstone or teleport of the way to this stop. They took it when they set out: after the tick before
+        this one, if that is more than the planned time ago and less than twice that. Nobody knows of a longer break."""
+        planned, since = 60 * (hub["minutes"] + hub["travel"]), now - self.when
+        began = now - (since if planned < since < 2 * planned else planned)
+        legs = (hub.get("journey") or {}).get("legs", ())
+        return tuple({**dict(self.cast), **{leg["spell"]: began + 60 * casts.READY.get(leg["spell"], casts.LONGEST)
+                                            for leg in legs if leg.get("cooldown")}}.items())
+
+    def waiting(self, now):
+        """{spell: how many minutes until they can cast it again}"""
+        return {spell: (ready - now) / 60 for spell, ready in self.cast if ready > now}
 
     def reached(self, row):
         """The character as the stops done leave them. The game says it itself once it saves them again."""
@@ -71,7 +87,7 @@ class Sitting:
     def saved(self):
         return dict(seen=self.seen, when=self.when, used=self.used, done=list(self.done), worked=list(self.worked), stops=self.stops,
                     at=list(self.at) if self.at else None, following=self.following, gained=self.gained, rested=self.rested,
-                    ahead=[list(ids) for ids in self.ahead],
+                    ahead=[list(ids) for ids in self.ahead], cast=[list(pair) for pair in self.cast],
                     skipped=[[name, list(ids), until] for name, ids, until in self.skipped])
 
 
@@ -88,8 +104,9 @@ def read(saved, seen, now):
     today = dt.date.fromtimestamp(now).isoformat()
     skipped = tuple((str(s[0]), numbers(s[1]), str(s[2])) for s in saved.get("skipped") or ()
                     if isinstance(s, (list, tuple)) and len(s) == 3 and numbers(s[1]) and str(s[2]) > today)
-    following = saved.get("following")
-    fresh = Sitting(seen=seen, skipped=skipped, following=following if isinstance(following, int) else 0)
+    following, cast = saved.get("following"), saved.get("cast")
+    waits = [pair for pair in (numbers(pair, 2) for pair in cast) if pair and 0 < pair[1] - now <= 60 * casts.LONGEST] if isinstance(cast, list) else ()
+    fresh = Sitting(seen=seen, skipped=skipped, following=following if isinstance(following, int) else 0, cast=tuple(waits))
     times = numbers([saved.get("when"), saved.get("used"), saved.get("stops")])
     if times is None:
         return fresh

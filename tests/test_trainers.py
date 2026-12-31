@@ -30,7 +30,7 @@ class Trainers(unittest.TestCase):
 
         def plan(om, start, dest, reach=None, **kw):
             if reach is not None:
-                reach[start[0]] = [(start, 0)]
+                reach[start[0]] = [(start, 0, 0)]
             return {"seconds": 123, "legs": []}
 
         roster = [(1215, 1, .40), (1246, 2, .42), (1386, 1, .55), (999, 1, .43)]

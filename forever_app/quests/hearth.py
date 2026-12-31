@@ -52,14 +52,10 @@ def richest(zx, row, done, log, finished, home=None):
     return max(stops, key=lambda h: (h["zone"] == home or not zoneworth.foreign(h["zone"], row["race"]), h["xp"]), default=None)
 
 
-def without_casts(om, row) -> dict:
-    """The hearthstone they have now would take them from any inn to where it is set, and then all inns are as near."""
-    return dict(row, used={cast[0] for cast in om.travel.get("teleports", ())} | {8690})
-
-
 def inns(goal, journey, plan):
-    """Every inn of theirs that the quests can be reached from."""
-    om, row, side = journey.om, without_casts(journey.om, journey.character), journey.side
+    """Every inn of theirs that the quests can be reached from. The hearthstone they have now would take them from any of them to
+    where it is set, and then all inns are as near."""
+    om, row, side = journey.om, travel.without_casts(journey.om, journey.character), journey.side
     found = []
     # Direction matters: a flight may depart from an unknown node but
     # cannot land at one. Do not reverse a single search from the hub.

@@ -107,8 +107,8 @@ class WhatNext(unittest.TestCase):
         args = ("Mage", "Human", self.level, set(), log)
         stops = zx.plan_route(*args, where=self.pos, journey=self.plan)["stops"]
         self.assertEqual([h["zone_id"] for h in stops], [2, 3])
-        self.assertIs(stops[0]["journey"], self.plan(self.pos, stops[0]))
-        self.assertIs(stops[1]["journey"], self.plan((2, 42, 50), stops[1]))
+        self.assertEqual(stops[0]["journey"], self.plan(self.pos, stops[0]))
+        self.assertEqual(stops[1]["journey"], self.plan((2, 42, 50), stops[1]))
         self.assertTrue(all(self.plan.directions(h) for h in stops))
         fallback = zx.plan_route(*args, where=self.pos)["stops"]
         self.assertTrue(all("journey" not in h for h in fallback))

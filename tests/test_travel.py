@@ -176,7 +176,7 @@ class TravelTest(unittest.TestCase):
         self.assertEqual(journey(*through, ("S", b, walk(40)))["legs"][1]["src"], b)    # 120 s: walking still wins
         reach = {}
         journey(*through, ("S", b, walk(65)), reach=reach)
-        self.assertEqual(sorted(cost for _spot, cost in reach[0]), [0, 1, 65, 131])
+        self.assertEqual(sorted(cost for _spot, cost, _worth in reach[0]), [0, 1, 65, 131])
 
     def test_horde_takes_zeppelin(self):
         journey = travel.plan(self.om, (0, -10.0, -400.0), (1, -1500.0, 0.0), side=2, level=20,

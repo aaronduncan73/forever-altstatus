@@ -169,7 +169,7 @@ class Network:
         self.edges[src].append((dst, seconds, leg))
 
     def casts(self, options, name_at):
-        # Cast from the origin only. A landing cannot be used to chain casts.
+        # Cast from the origin only. A landing cannot be used to chain casts. What a cast has to save is charged like time.
         start = self.points["S"]
         for i, (landing, cast) in enumerate(options, len(self.stops.docks)):
             if landing[0] == start[0] and yards(landing, start) < self.rules.arrival_radius:
@@ -178,7 +178,7 @@ class Network:
             self.points[key] = landing
             self.labels[key] = name_at(landing)
             self.landings.append(key)
-            self.add("S", key, cast["seconds"], cast)
+            self.add("S", key, cast["seconds"] + cast.get("worth", 0), cast)
 
     def walking(self, nets, side):
         self.nets = nets

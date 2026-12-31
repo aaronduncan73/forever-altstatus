@@ -179,4 +179,4 @@ class PlanningCatalogue(unittest.TestCase):
         self.assertGreaterEqual(seen.count(False), 2)
         self.assertTrue(seen[-1])
         self.assertEqual([bool(s.get("journey", {}).get("legs")) for s in result["stops"]], [True, False, False])
-        self.assertEqual(journey.character["used"], set())              # each route it compares has a hearthstone of its own
+        self.assertEqual(journey.character["used"], {})                 # each route it compares has a hearthstone of its own

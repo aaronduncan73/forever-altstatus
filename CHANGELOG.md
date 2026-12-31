@@ -15,6 +15,15 @@
 - **Directions say where to cross the water into the next zone.** No road leads from Swamp of Sorrows to Riverglades: the one you are on
   turns off to Redridge Mountains. What next? now says "north-east to 74,3, north across the water to Riverglades, then north-east", and
   a quest's page and the maps name the place too. This uses the Dungeon Journal's map of the water.
+- **Astral Recall counts as a second hearthstone.** It only has to save one minute, and What next? plans it again once it is ready, 15
+  minutes further on. The hearthstone still has to save five minutes, so it comes second. The ways to a quest, a dungeon or a trainer
+  go by the same rule.
+- **After Done, the plan knows what you cast.** It doesn't count on your hearthstone for the next hour, or on Astral Recall for the next
+  15 minutes, and the page says how long they still take.
+- **Walks inside a zone go at your own speed.** The time between two stops in one zone left out Ghost Wolf, and took a mount for granted
+  from level 40 on. A shaman's walks were shown up to 40% too long.
+- **Errands and the nearest trainers no longer count on a hearthstone that isn't worth its cooldown.** Errands could say 1 minute of
+  travel for a walk of 5, and a trainer farther away could come first.
 
 ## 1.96.0
 

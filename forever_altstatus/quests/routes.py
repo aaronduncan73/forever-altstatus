@@ -31,9 +31,18 @@ class Journey:
             self.planner.refine(pos, hub)
 
     def by_road(self, pos, hub):
-        """Minutes to a stop of the finished route, inside a zone as well."""
+        """Minutes to a place that may be in the same zone."""
         minutes = self.planner.by_road(pos, hub) if pos and hasattr(self.planner, "by_road") else None
         return hub["travel"] if minutes is None else minutes
+
+    def again(self, pos, hub):
+        """The real way to a stop of the finished route, with what they can cast by then."""
+        if hasattr(self.planner, "again"):
+            self.planner.again(pos, hub)
+
+    def careful(self):
+        """For the comparison of many routes."""
+        return Journey.bind(self.estimate.func, self.planner.careful()) if hasattr(self.planner, "careful") else self
 
     def fork(self):
         """For another way to go on. What one route casts or uses up is still there for the other."""

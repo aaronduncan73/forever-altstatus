@@ -205,7 +205,9 @@ be done already.
   a stop want the same creature, a kill counts for both, and one of them says how many more it needs. The XP of a
   quest counts where it is handed in, a quest that brings much
   less than the others stays out, and quests that open as the level rises on the way are planned in. A hearthstone or teleport is
-  used only where it saves five minutes. There is extra credit for
+  used only where it saves five minutes, and once on a route. Astral Recall has to save one minute, and is planned again as soon as it
+  is ready. After **Done** the page says how long what you cast on the way still takes, and the rest of the route goes by that. There
+  is extra credit for
   quests that lead on to more and for rewards that beat their gear. Each quest says
   who gives it or who to hand it in to, and quests with mobs more than 2 levels up are marked
   harder. Quests in the log with mobs more than 3 levels up are listed below the route, as too hard for now.

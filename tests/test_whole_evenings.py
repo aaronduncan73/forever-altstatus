@@ -74,8 +74,8 @@ class Weighing(unittest.TestCase):
         one = QuestJourneys(None, str, 1, 20, set(), {"bags": {17031: 1}})
         other = one.fork()
         other.accept({"journey": {"legs": [{"kind": "teleport", "reagents": [(17031, 1)], "cooldown": 3600, "spell": 8690}]}})
-        self.assertEqual((one.character["bags"], one.character["used"]), ({17031: 1}, set()))
-        self.assertEqual((other.character["bags"], other.character["used"]), ({17031: 0}, {8690}))
+        self.assertEqual((one.character["bags"], one.character["used"]), ({17031: 1}, {}))
+        self.assertEqual((other.character["bags"], [*other.character["used"]]), ({17031: 0}, [8690]))
 
     def test_what_is_known_of_the_ways_is_shared(self):
         """By all routes whose character can still cast the same."""

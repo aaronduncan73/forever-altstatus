@@ -369,6 +369,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `talents.py` | What talents say about a character's gear role, and how many points are still to spend. |
 | `facts.py` | What the game never saves: names and orders for the numbers in the saved files. |
 | `journeys/book.py` | The player's hazards and saved journeys as one checked JSON document. |
+| `journeys/casts.py` | The hearthstone and other casts that bring somebody somewhere: when each is ready again. |
 | `journeys/creatures.py` | Walking within sight of hostile creatures, and what that costs. |
 | `journeys/edits.py` | Send the last walk of a journey through chosen points, or along the roads. |
 | `journeys/errands.py` | Several errands in one trip: which place to use for each, and in which order. |
@@ -421,7 +422,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `quests/levelling.py` | Evaluate ordered Fast level steps against one character snapshot, without Tk. |
 | `quests/paths.py` | Literal VoidQuest Fast level data. |
 | `quests/ranking.py` | Selection and scoring rules for one stop, independent of saved files and Tk. |
-| `quests/sitting.py` | One evening with What next?: its length, and the stops done or skipped. |
+| `quests/sitting.py` | One evening with What next?: its length, the stops done or skipped, and what was cast on the way. |
 | `quests/parts.py` | Tells quests of one name in a chain apart. |
 | `quests/routes.py` | One What next calculation. |
 | `quests/zoneworth.py` | Which zone to quest in: its XP less the way there, with other races' starting zones last. |

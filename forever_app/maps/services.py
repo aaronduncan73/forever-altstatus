@@ -48,13 +48,18 @@ class Access:
         for npc, name, title, mid, spot, source in locations:
             if not mid or not spot or (self.start and spot[0] not in self.reach):
                 continue
-            cost = min((t + travel.yards(p, spot) * travel.DETOUR / self.speed
-                        for p, t in self.reach.get(spot[0], ())), default=float("inf"))
             x, y = travel.to_zone(mid, *spot)
             if 0 <= x <= 1 and 0 <= y <= 1:
                 found.append(dict(npc=npc, name=name, title=title, zone=towns.named(outdoor.ZONES[mid][0], x * 100, y * 100), mid=mid,
-                                  x=x, y=y, source=source, spot=spot, estimate=cost))
+                                  x=x, y=y, source=source, spot=spot, estimate=self.soonest(self.reach, spot)))
         return sorted(found, key=lambda p: (p["estimate"], p["name"], p["spot"]))
+
+    def soonest(self, reach, spot):
+        """The seconds to a spot from where `reach` was counted. As in the way that is shown for it, a cast is only taken where it
+        saves enough."""
+        cost, worth = min(((cost + travel.yards(place, spot) * travel.DETOUR / self.speed, worth)
+                           for place, cost, worth in reach.get(spot[0], ())), default=(float("inf"), 0))
+        return cost - worth
 
     @cached_property
     def everyone(self):
@@ -87,8 +92,7 @@ class Access:
         """{spot: seconds to get there from `start`}, for those that can be reached."""
         reach = {}
         travel.plan(self.om, start, start, reach=reach, **self.params)  # pyright: ignore[reportArgumentType]
-        return {spot: min(t + travel.yards(p, spot) * travel.DETOUR / self.speed for p, t in reach[spot[0]])
-                for spot in spots if reach.get(spot[0])}
+        return {spot: self.soonest(reach, spot) for spot in spots if reach.get(spot[0])}
 
     def visit(self, place):
         spot = place["spot"]

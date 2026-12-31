@@ -56,7 +56,7 @@ class Supplies(unittest.TestCase):
 
         def plan(om, origin, goal, reach=None, **kw):
             if reach is not None:
-                reach[0] = [(start, 0), (end, 10)]
+                reach[0] = [(start, 0, 0), (end, 10, 0)]
             return {"seconds": 10, "legs": []}
 
         db = Mock()
