@@ -51,10 +51,12 @@ class WindowTests(unittest.TestCase):
             ui.app.root.update()
             self.press(ui, bags.slot_keys)
             self.assertTrue(bags.inv_canvas.find_withtag(RING))
-            # Asked for, not still open: the page redraws itself once its size settles, which closes a tooltip.
+            # Asked for, not still open: the page redraws itself once its size settles, which closes a tooltip. A mouse
+            # that stands over the picture then gets one of its own, so only what the keys ask for counts.
             with mock.patch.object(ui.app.tooltip, "show") as shown:
                 self.press(ui, bags.slot_keys, "<Right>")
-            shown.assert_called_once()
+            asked = [call for call in shown.call_args_list if isinstance(call.args[0], SimpleNamespace)]
+            self.assertEqual(len(asked), 1, shown.call_args_list)
             cells = [cell[0] for cell in bags.hit_cells.values()]
             bags.slot_keys.at = next(i for i, item in enumerate(cells) if item)
             item = cells[bags.slot_keys.at]
