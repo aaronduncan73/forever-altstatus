@@ -24,11 +24,12 @@ class MakeRoom:
 
     # ---- What is known ----------------------------------------------------------------
     def wanted(self, who, family, names):
-        """item -> [Use]. Whoever has room comes first. The others are named with a warning."""
+        """item -> [Use]. Quests and the levelling of a main profession come first, then whoever has room. The others are named
+        with a warning."""
         def full(use):
             return use.who != who and not self.uses.spare(use.who)
         return {item: [use._replace(why=use.why + "; their bags are full, but mail keeps for 30 days") if full(use) else use
-                       for use in sorted(uses, key=full)]
+                       for use in sorted(uses, key=lambda use: (not use.quest and not use.levels, full(use)))]
                 for item, uses in self.uses.uses((who,), family, names).items()}
 
     def around(self, who, names):

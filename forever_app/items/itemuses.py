@@ -8,6 +8,7 @@ from forever_altstatus import bagsize, locks, usedup
 from forever_altstatus.equipment import scoring
 from forever_altstatus.makeroom import Item, Use
 from forever_altstatus.professions import learnable
+from forever_altstatus.professions.training import SECONDARY
 from forever_altstatus.saved import endings
 from forever_app.equipment import itemstats
 from forever_app.saved import inventoryfacts
@@ -42,6 +43,7 @@ class ItemUses:
     def reset(self):
         self.ahead = None               # what each could learn soon, worked out once for everyone
         self.asked = {}                 # character -> what their quests ask for
+        self.routes = {}                # character -> what the routes of their professions ask for
 
     # ---- The item itself --------------------------------------------------------------
     def tooltip(self, item):
@@ -106,7 +108,7 @@ class ItemUses:
         now, and the `others` could be sent them."""
         out, everyone = defaultdict(list), (*holders, *others)
         for item, use in (*self.for_quests(holders, everyone), *self.for_themselves(everyone, names),
-                          *self.crafts(everyone), *self.weak(holders, others, names), *self.later(everyone, names)):
+                          *self.levelling(everyone, names), *self.crafts(everyone), *self.weak(holders, others, names), *self.later(everyone, names)):
             if item in names and use not in out[item]:
                 out[item].append(use)
         for item in names:
@@ -147,6 +149,27 @@ class ItemUses:
                         lines, self.app.by_name[who]["class"], self.app.prof_rows.get(who) or {}):
                     yield item, Use(who, NOW, weak=True)
 
+    def levelling(self, everyone, names):
+        """(item, Use) for what the levelling routes of their main professions take, to the end of the next rank. It counts
+        although they can't make anything of it yet."""
+        for who in everyone:
+            if who not in self.routes:
+                self.routes[who] = self.on_routes(who)
+            for item, name in names.items():
+                for prof, makes in self.routes[who].get(name.lower(), {}).items():
+                    yield item, Use(who, "to level " + prof, makes=tuple(makes), levels=True)
+
+    def on_routes(self, who):
+        """{material, in small letters: {profession: [(skill that the step starts at, or 0 for now, what it makes)]}}"""
+        out = defaultdict(dict)
+        for prof, (skill, _most) in (self.app.prof_rows.get(who) or {}).items():
+            route = self.app.professions_tab.plan_route(who, prof, skill + learnable.RANK)
+            ahead = [e for e in route.plan if e["kind"] == "step" and e["to"] > skill] if route else ()
+            for step in ahead:
+                for material in route.materials(step):
+                    out[material].setdefault(prof, []).append((step["from"] if step["from"] > skill else 0, step["craft"]))
+        return out
+
     def crafts(self, names, grey=False):
         """(item, Use) for what their recipes are made from, the highest skill first. `grey`: only the recipes that give no
         more skill, which are left out otherwise."""
@@ -167,13 +190,13 @@ class ItemUses:
             self.ahead = self.look_ahead()
         found = [(makes[0][0] - skill, who, prof, item, [(needed if needed > skill else 0, made) for needed, made in makes])
                  for who in everyone for prof, skill, book in self.ahead.get(who, ()) for item, makes in book.items() if item in names]
-        for _away, who, prof, item, makes in sorted(found, key=lambda f: f[:4]):
-            yield item, Use(who, "for %s later" % prof, later=True, makes=tuple(
+        for _away, who, prof, item, makes in sorted(found, key=lambda f: (f[2] in SECONDARY, *f[:4])):
+            yield item, Use(who, "for %s later" % prof, later=True, levels=prof not in SECONDARY, makes=tuple(
                 (needed, self.app.item_names[made]) for needed, made in makes if made in self.app.item_names))
         dust = disenchant.materials()
         for item in (item for item, name in names.items() if name in dust):
             enchanting = {who for _away, who, prof, i, _makes in found if i == item and prof == "Enchanting"}
-            yield from ((item, Use(who, "for Enchanting later", later=True)) for who in everyone
+            yield from ((item, Use(who, "for Enchanting later", later=True, levels=True)) for who in everyone
                         if who not in enchanting and "Enchanting" in (self.app.prof_rows.get(who) or {}))
 
     def look_ahead(self):

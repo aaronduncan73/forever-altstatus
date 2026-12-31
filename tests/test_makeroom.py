@@ -83,6 +83,55 @@ class Advice(unittest.TestCase):
         self.assertEqual((split.action, split.frees), (STACK, 1))
 
 
+class Levelling(unittest.TestCase):
+    """What takes a main profession further isn't sold, although nobody can make anything of it yet."""
+    ROOT = Item(1, "Liferoot", 35, 2, stack=20)
+
+    def line(self, *uses, item=ROOT, **around):
+        return about(item, uses={1: list(uses)}, **{"asks": {1: 300}, "vendor": {1: 50}, **around})
+
+    def test_a_later_recipe_of_a_main_profession(self):
+        cooking, alchemy = Use("Cora", "for Cooking later", later=True), Use("Bram", "for Alchemy later", later=True, levels=True)
+        self.assertEqual(self.line(cooking).action, SELL)
+        line = self.line(cooking, alchemy)
+        self.assertEqual((line.action, line.to, line.why), (SEND, "Bram", "to Bram, for Alchemy later; or sell at the auction house:"))
+        cheap = self.line(alchemy, asks={}, vendor={1: 1})
+        self.assertEqual((cheap.action, cheap.why), (SELL, "to any vendor, or send it to Bram, for Alchemy later"))
+
+    def test_their_own_comes_first(self):
+        mine, other = (Use(who, "for Alchemy later", later=True, levels=True) for who in ("Ada", "Bram"))
+        self.assertEqual(self.line(other, mine, bank={}, bank_free=5).action, BANK)
+        self.assertEqual(self.line(other, mine).action, KEEP)
+
+    def test_the_route_of_an_alt(self):
+        """Snowbank was told to sell Liferoot, or send it to a cook with room, not to the alchemist whose bags were full."""
+        root = 3357
+        with realistic.window(self) as ui:
+            app, room = ui.app, ui.bags.room
+            app.market_tab.sell_prices = lambda: {root: 50}
+            app.bags["Ada"]["bag_slots"][1][4] = {"id": root, "name": "Liferoot", "count": 35, "quality": 1, "bound": False, "link": None}
+            app.item_names[root] = "Liferoot"
+            app.gear_tab.art["cache"][str(root)] = {"lines": ["Liferoot", "Max Stack: 20"]}
+            for who in app.prof_rows:
+                app.prof_rows[who].pop("Alchemy", None)
+
+            def line():
+                room.uses.reset()
+                return next(found for found in room.lines("Ada") if found.item.id == root)
+            self.assertEqual(line().action, SELL)
+            app.prof_rows["Cora"]["Alchemy"] = 150, 150
+            for bag in app.bags["Cora"]["bags"]:
+                bag["free"] = 0
+            self.assertEqual((line().action, line().to), (SEND, "Cora"))
+            self.assertIn("to Cora, to level Alchemy; their bags are full", line().why)
+            use = next(u for u in room.uses.uses(("Ada",), ["Cora"], {root: "Liferoot"})[root] if u.levels)
+            self.assertEqual(use.makes, ((195, "Nature Protection Potion"),))
+            app.prof_rows["Cora"]["Alchemy"] = 60, 75                           # not before 195
+            self.assertEqual(line().action, SELL)
+            app.prof_rows["Cora"]["Alchemy"] = 240, 300                         # past it
+            self.assertEqual(line().action, SELL)
+
+
 class Outgrown(unittest.TestCase):
     """Food, potions and scrolls that are too weak for whoever has them, but right for somebody else."""
     USE = Use("Bram", "who can use it now", weak=True)

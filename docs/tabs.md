@@ -307,8 +307,9 @@ that is one of your characters. One that had been returned already is gone.
 more; what to **send** to a character whose quest or profession uses it, who is at the right level for it, or who has a pile already; what to **put in
 the bank** while there is space; and what to **keep**, such as quest items, tools, what their spells use up,
 ammunition for their weapon and materials kept for a plan. Each line gives its reason. It is advice only, and says so
-when it doesn't know enough about an item. What a character could only use after some more training is still offered for sale,
-with who that is.
+when it doesn't know enough about an item. What the levelling route of a main profession takes, or a
+recipe they could learn by the end of their next rank, is kept for it or sent there. Only what is for a later recipe of cooking, first
+aid or fishing is still offered for sale, with who could use it.
 
 Food, potions, scrolls and the like are too weak once a character is 15 levels above what they ask for. They then go to a character
 at the right level whose class and professions can use them, if they would sell for more than the postage of 30 copper a stack.

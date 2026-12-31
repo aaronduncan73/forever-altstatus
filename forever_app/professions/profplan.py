@@ -155,6 +155,16 @@ class Route:
             if item and self.show(key) not in R.NOT_VENDOR and (item in vendor_ids or sellers(item)):
                 (self.a_few if self.show(key) in R.A_FEW else self.bought).add(key)
 
+    def materials(self, entry):
+        """What a step is made from in the end, and what is made on the way, without what vendors sell."""
+        found, look = set(), list(entry["reagents"])
+        while look:
+            key = look.pop()
+            if key not in found and key not in self.bought:
+                found.add(key)
+                look += self.make[key]["reagents"] if key in self.make else ()
+        return found
+
     def scarce(self, short):
         """A line on which of `short` a vendor may help with, or ""."""
         few = [self.show(k) for k in self.order(self.a_few & set(short))]

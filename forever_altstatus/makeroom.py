@@ -64,6 +64,7 @@ class Use(NamedTuple):
     quest: bool = False
     makes: tuple[tuple[int, str], ...] = () # the recipes it goes into, with the skill for those they can't learn yet
     later: bool = False                     # only for those
+    levels: bool = False                    # it takes a main profession further. Fishing, cooking and first aid are everybody's
     weak: bool = False                      # too weak for whoever has it, and right for `who`: sent if that is worth the postage
 
 
@@ -161,6 +162,9 @@ class Room:
             other = next((u for u in uses if not u.weak or worth_posting(item, self.around)), None)
             if other:
                 return self.send(item, other)
+            coming = self.coming(item)
+            if coming and (coming.who == self.around.who or worth_posting(item, self.around)):
+                return self.bank(item, coming.why) if coming.who == self.around.who else self.send(item, coming)
             hoard = max(self.around.held.get(item.id, {}).items(), key=lambda h: h[1], default=("", 0))
             own = item.count + (self.around.bank or {}).get(item.id, 0)     # or two who hold it are told to send it to each other
             if not item.gear and hoard[1] >= HOARD and hoard[1] > own:
@@ -172,12 +176,17 @@ class Room:
         return None
 
     def send(self, item: Item, use: Use) -> Line:
-        """What is merely too weak for this character may also be worth an auction: the choice is theirs."""
-        why, found = "to %s, %s" % use[:2], sale(item, self.around) if use.weak else None
+        """What isn't needed right away may also be worth an auction: the choice is theirs."""
+        why, found = "to %s, %s" % use[:2], sale(item, self.around) if use.weak or use.later else None
         if found and found[0] == AUCTION:
             return Line(SEND, item, why + "; or sell " + AUCTION + ":", item.room, found[1], use.who)
         trip = use.quest or bool(item.gear) or worth_posting(item, self.around)
         return Line(SEND, item, why, item.room, to=use.who, trip=trip)
+
+    def coming(self, item: Item) -> Use | None:
+        """What takes somebody's main profession further once they have trained: their own before anyone else's."""
+        found = [u for u in self.around.uses.get(item.id, ()) if u.later and u.levels]
+        return min(found, key=lambda u: u.who != self.around.who, default=None)
 
     def surplus(self, item: Item) -> Line:
         """Nobody here needs it."""

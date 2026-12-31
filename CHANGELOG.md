@@ -1,22 +1,21 @@
 # What's new
 
-## Unreleased
-
-- **Errands has a real stop at a mailbox,** with its place on the map and the travel time. The mailboxes come from Questie's data,
-  Forever's new ones among them, and the other side's are left out. It takes the one that is least out of the way. When your letters only
-  fit after making room, it comes after the bank and the auction house. A mailbox that would add more than five minutes stays a line
-  under **On the way**, and so does everything without Questie's data.
-
 ## 1.96.0
 
-What one character has outgrown, another can use:
+What one character has no use for, another can use:
 
 - **Make room sends what a character has outgrown to one who can use it now.** Food, potions, scrolls and the like that were too weak
   for a character were always offered for sale. Now they go to a character at the right level, whose class and professions can use
   them, if they are worth the postage. When they would sell at the auction house, the line says for how much. **Worth keeping?** on an
   item's page names everyone who can use it.
-- **Errands says what to post at a mailbox on the way,** and who it is for. It leaves out what is worth less than the postage,
-  unless a quest asks for it or somebody would wear it.
+- **Make room no longer sells what somebody needs to level a profession.** It knew only the recipes they have, so 35 Liferoot were for
+  sale while another character's Alchemy will take them. Now it looks at the levelling route and the recipes up to the end of their
+  next rank. A main profession also goes before cooking and first aid, even when that character's bags are full.
+- **Errands stops at a mailbox,** to collect the letters and to send what Make room would send. The stop has its place on the map and
+  counts in the travel time. The mailboxes come from Questie's data, Forever's new ones among them, and the other side's are left out.
+  It takes the one that is least out of the way, after the bank and the auction house when your letters only fit then. A mailbox that
+  would add more than five minutes stays a line under **On the way**, and so does everything without Questie's data.
+- What is worth less than its postage is no reason to stop at a mailbox, unless a quest asks for it or somebody would wear it.
 
 ## 1.95.1
 
