@@ -22,6 +22,12 @@ YOURS = "Ada", "Lovelace", "Bram", "Stoker", "Cora", "Pearl", "Dora", "Maar", "S
 def played(quests, level=12):
     """Ada did these one after another, each in its seconds, and with a long break after each."""
     def change(sv):
+        # This fixture specifies the entire journey. Avoid appending the demo
+        # hand-ins to a deliberately Questie-only exchange.
+        companion = realistic._companion()
+        for char in companion["chars"].values():
+            char["ledger"]["quests"] = []
+        (sv / "ForeverAltStatus.lua").write_text("ForeverAltStatusDB = " + lua(companion), encoding="utf-8")
         at, journey = realistic.NOW - 5_000_000, []
         for quest, seconds in quests:
             for kind, when in ("Accept", at), ("Complete", at + seconds):

@@ -1451,6 +1451,9 @@ SlashCmdList.FOREVERALTSTATUS = function(msg)
     if command == "quiet" and legacyIDs.Todo then return legacyIDs.Todo.Quiet() end
     local word, name = (msg or ""):match("^%s*[Ww][Aa][Ll][Kk]%s*(%S*)%s*(.-)%s*$")
     if word and legacyIDs.Walk then return legacyIDs.Walk.Command(word, name) end
+    if (command == "test error" or command == "clear test") and legacyIDs.TestError then
+        return legacyIDs.TestError(command == "clear test")
+    end
     if command == "status" and legacyIDs.Status then legacyIDs.Status.Report() end
     if command == "status" and legacyIDs.Diagnostics then
         legacyIDs.Diagnostics()

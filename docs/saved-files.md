@@ -95,13 +95,16 @@ date and count. A problem never opens a window. Use `/fas status` in the game, o
 Open Characters → a character → Last session for the most recent saved breakdown.
 
 Each character owns a `ledger`. Its `rows` and `session.rows` use map and level as keys. Each has at most
-1,500 rows, as does `areas` with the subzone added. The latest session continues on a UI reload. AFK seconds
+1,500 rows, as does `areas` with the subzone added. Up to 40 pending quests resume with the latest session on a UI reload. AFK seconds
 are part of the clock but excluded from play. Kill XP includes rested and group bonuses. The bar decides the total.
 `mobs` keeps up to 3,000 creature aggregates. `samples` keeps 1,500 groups of up to 20 timed single-target
 fights. Deaths with no evidence of credit are separate from kills. `quests` has the last 2,000 hand-ins.
 The time between progress observations is shared between advancing quests. No pause while offline is charged.
 For four or more measured times the planner uses the median of the faster half, rounded down to a whole sample count.
 Only the existing quest timing format is shared.
+
+For a reversible diagnostic check, use `/fas test error`, then `/fas status`. After saving and
+checking Setup, `/fas clear test` removes just that test. Other recorded problems are preserved.
 
 `money` uses signed copper. Mail and auctions reconcile the wallet separately. Only loot and quest money
 contribute to area income. Grey sales value is potential value only. Each of up to 512 zones keeps 300 distinct

@@ -88,6 +88,7 @@ for line in script:gmatch("[^\n]+") do
     clock=tonumber(at)
     actions[op](tonumber(id))
 end
+ns.Progress({},{[2]={{kind="monster",text="1 / 10"}}},{})
 local progress={{kind="monster",have=1}}
 ns.Progress({},{[1]=progress,[2]=progress},{})
 event("QUEST_TURNED_IN",1,0,0)
@@ -137,17 +138,37 @@ quest=false quality=0 receive(2)
 quality=1 send("UNIT_SPELLCAST_SUCCEEDED","player",nil,8613) receive(1)
 local part=L.data.zones[7].items[100].parts.Hill
 assert(part.kill==2 and part.skin==1 and r.grey==18)
+receive(0)
+holding=holding+2
+send("BAG_UPDATE_DELAYED")
+send("BAG_UPDATE_DELAYED")
+assert(part.kill==4)
+clock=clock+3 coins(42) send("CHAT_MSG_MONEY")
+clock=clock+3 send("CHAT_MSG_MONEY") coins(8)
+assert(r.money.loot==50 and L.area.money.loot==50)
 assert(not db.errors,db.errors and db.errors[1].message)
 ns.Run("test",error,"invented")
 ns.Run("test",error,"again")
+SlashCmdList.FOREVERALTSTATUS("test error")
+assert(db.errors[2].job=="diagnostic test" and db.errors[2].message=="Deliberate test")
+SlashCmdList.FOREVERALTSTATUS("clear test")
+assert(#db.errors==1)
 assert(db.errors[1].count==2 and db.errors[1].message=="invented")
 for i=1,60 do ns.Run("job"..i,error,"invented") end
 assert(#db.errors==50 and db.errors[1].job=="job11")
 local tiny={}
 for i=1,4 do clock=clock+1 L.Bucket(tiny,i,3) end
 assert(not tiny[1] and tiny[2])
+event("QUEST_ACCEPTED",9)
+clock=clock+10
+ns.Progress({},{[9]=progress},{})
+event("PLAYER_LOGOUT")
 local previous=L.data.session
+L.active={}
 L.events.PLAYER_LOGIN()
 event("PLAYER_ENTERING_WORLD",false,true)
-assert(L.data.session==previous)
+assert(L.data.session==previous and not previous.pending)
+clock=clock+5
+event("QUEST_TURNED_IN",9,0,0)
+assert(L.data.quests[4].seconds==15)
 print("Recording, isolation, migration, timing, receipts and diagnostics passed.")

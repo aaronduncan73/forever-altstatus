@@ -3,7 +3,7 @@
 -- A loot window offers items. Only receipts, not offers, belong to the player.
 local _, A = ...
 local L, Num, Str, Safe = A.Ledger, A.Num, A.Str, A.Safe
-local loot, cast, expected, last, repair, flying
+local loot, cast, expected, last, repair, flying, cash, pending
 local skills = { [8613]="skin", [2575]="mine", [2366]="herb", [7620]="fish" }
 local function spellName(id)
     return Str(Safe(C_Spell and C_Spell.GetSpellName or GetSpellInfo,id))
@@ -45,15 +45,16 @@ local function readSlot(i)
     local copper,class=price(id)
     local npc=L.Creature(Safe(GetLootSourceInfo,i))
     local kind=loot.skill or (npc and "kill" or "other")
-    if npc and kind=="kill" then loot.creature=true end
+    if npc and kind=="kill" then loot.creature=npc end
     if quest or (Num(qid) or 0)>0 or class==12 then return end
     loot.slots[i]={id=id,n=qty,quality=quality,copper=copper,kind=kind}
     if not loot.before[id] then loot.before[id]=held(id) end
 end
 
 local function opened()
-    if L.blocked then return end
+    if L.blocked or not L.area then return end
     if not loot then
+        L.Flush()
         local skill=cast and L.last-cast.t<4 and cast.kind
         if Safe(IsFishingLoot) then skill="fish" end
         loot={slots={},before={},skill=skill,ctx=L.Context(),group=Safe(IsInGroup)==true}
@@ -63,13 +64,13 @@ local function opened()
     for i=1,math.min(64,Num(Safe(GetNumLootItems)) or 0) do readSlot(i) end
 end
 
-local function received(s,n)
+local function received(s,n,ctx)
     if n<=0 then return end
     if s.quality==0 then
-        if s.copper then L.Add(nil,"grey",s.copper*n,loot.ctx) end
+        if s.copper then L.Add(nil,"grey",s.copper*n,ctx) end
         return
     end
-    local c=loot.ctx
+    local c=ctx
     local zone=L.Bucket(L.data.zones,c.map,512)
     zone.items=zone.items or {}
     local item=L.Bucket(zone.items,s.id,300)
@@ -78,22 +79,45 @@ local function received(s,n)
     part[s.kind]=(part[s.kind] or 0)+n
 end
 
-local function close()
-    if not loot then return end
-    if loot.creature or (not loot.skill and next(loot.slots)==nil) then L.looted=L.looted+1 end
-    local delta={}
-    for id,before in pairs(loot.before) do
+-- Some bag counts settle after LOOT_CLOSED. Recheck once on the next bag
+-- update or window. Never apply the same increase to two slots or two windows.
+local function receipts(window)
+    local delta,wait={},false
+    for id,before in pairs(window.before) do
         local after=held(id)
         if after then delta[id]=math.max(0,after-before) end
     end
-    for _,s in pairs(loot.slots) do
+    for _,s in pairs(window.slots) do
         local n=delta[s.id]
         if n then
-            received(s,math.min(s.n,n))
-            delta[s.id]=math.max(0,n-s.n)
-        elseif s.cleared and not loot.group then
-            received(s,s.n)
+            local got=math.min(s.n,n)
+            received(s,got-(s.booked or 0),window.ctx)
+            s.booked=math.max(s.booked or 0,got)
+            delta[s.id]=n-got
+            if s.cleared and got<s.n then wait=true end
+        elseif s.cleared and not window.group and not s.booked then
+            received(s,s.n,window.ctx)
+            s.booked=s.n
         end
+    end
+    return wait
+end
+
+function L.Flush()
+    local prior=pending
+    pending=nil
+    if prior and L.last-prior.closed<=2 then receipts(prior) end
+end
+
+local function close()
+    if not loot then return end
+    if loot.creature then
+        L.Confirm(loot.creature)
+        L.looted=L.looted+1
+    end
+    if receipts(loot) then
+        loot.closed=L.last
+        pending=loot
     end
     loot=nil
 end
@@ -133,7 +157,7 @@ local function reason(delta)
     end
     if w.TRAINER and delta<0 then return "training" end
     if delta<0 and ((flying and L.last-flying<=5) or L.flags.flight) then return "flight" end
-    if delta>0 and loot then return "loot" end
+    if delta>0 and (loot or (cash and L.last-cash<=1)) then cash=nil return "loot" end
     return "other"
 end
 
@@ -162,6 +186,19 @@ if hooksecurefunc then
     if RepairAllItems then A.Try(hooksecurefunc,"RepairAllItems",function() charge("repair") end) end
     if TakeTaxiNode then A.Try(hooksecurefunc,"TakeTaxiNode",function() charge("flight") end) end
 end
+-- Chat gives context only. The wallet supplies the amount, including in a party.
+L.On("CHAT_MSG_MONEY",function()
+    if last and last.amount>0 and L.last-last.t<=1 then
+        if last.kind=="other" then
+            wallet("other",-last.amount,last)
+            last.kind="loot"
+            wallet("loot",last.amount,last)
+        end
+        if last.kind=="loot" then return end
+    end
+    cash=L.last
+end)
+L.On("BAG_UPDATE_DELAYED",L.Flush)
 L.On("PLAYER_MONEY",money)
 L.On("UNIT_SPELLCAST_SUCCEEDED",spell)
 L.On("LOOT_READY",opened)

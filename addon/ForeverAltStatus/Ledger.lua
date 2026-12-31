@@ -178,6 +178,8 @@ end
 local function entering(_,reload)
     if not (issecretvalue and issecretvalue(reload)) and reload and L.previous then
         L.data.session = L.previous
+        if L.Resume then L.Resume(L.previous.pending) end
+        L.data.session.pending = nil
     end
     L.previous = nil
     place()
@@ -190,15 +192,20 @@ function L.On(event, fn)
     pcall(frame.RegisterEvent,frame,event)
 end
 
+local function handle(event,...)
+    if L.data then L.Book() end
+    L.events[event](...)
+end
+
 frame:SetScript("OnEvent",function(_,event,...)
     if not L.data and event ~= "PLAYER_LOGIN" then return end
-    local start = Num(Safe(debugprofilestop))
-    if L.data then A.Run("session clock",L.Book) end
-    A.Run(event,L.events[event],...)
-    local finish = start and Num(Safe(debugprofilestop))
-    if finish and finish >= start and L.data then
+    local _,_,elapsed=A.Run(event,handle,event,...)
+    if elapsed and L.data then
         local s = L.data.session
-        s.ms, s.calls = (s.ms or 0)+finish-start,(s.calls or 0)+1
+        s.ms, s.calls = (s.ms or 0)+elapsed,(s.calls or 0)+1
+        if event=="PARTY_KILL" or event=="UNIT_DIED" or event=="CHAT_MSG_COMBAT_XP_GAIN" then
+            s.killMs,s.killCalls=(s.killMs or 0)+elapsed,(s.killCalls or 0)+1
+        end
     end
 end)
 
@@ -232,6 +239,7 @@ L.On("BAG_UPDATE_COOLDOWN",hearth)
 L.On("PLAYER_CAMPING",hearth)
 L.On("PLAYER_LOGOUT",function()
     if L.Flush then L.Flush() end
+    if L.Suspend then L.Suspend() end
     L.data.session.at=now()
 end)
 
@@ -249,4 +257,7 @@ function L.Report()
     A.Print(string.format("Session: %.0f s online, %.0f s away, %d XP, %d kills, %+d copper.",
         seconds,away,xp,kills,net))
     if s.calls then A.Print(string.format("Recorder: %.4f ms/event (%d events).",s.ms/s.calls,s.calls)) end
+    if kills>0 and s.killMs then
+        A.Print(string.format("Kill events: %.4f ms/credited kill.",s.killMs/kills))
+    end
 end

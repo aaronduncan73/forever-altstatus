@@ -423,7 +423,7 @@ class CharactersTab:
 
     def _character_overview(self, name, row):
         gear = self.app.equipment.get(name) or {}
-        parts = [(name + "\n", "cls")]
+        parts: list[tuple] = [(name + "\n", "cls")]
         line = "Level %d %s %s" % (row["level"], row["race"], row["class"])
         if gear.get("guild"):
             line += "  <%s>" % gear["guild"]

@@ -58,7 +58,25 @@ function A.Run(job, fn, ...)
     if outer == "general" and finish and finish >= start then
         calls, measured = calls + 1, measured + finish - start
     end
-    return ok, answer
+    return ok, answer, finish and finish >= start and finish-start or nil
+end
+
+-- Explicit, reversible self-test. It never displaces a genuine diagnostic.
+function A.TestError(clear)
+    local db = A.DB()
+    local errors = db.errors or {}
+    local job = "diagnostic test"
+    if clear then
+        for i,e in ipairs(errors) do
+            if e.job == job then table.remove(errors,i) break end
+        end
+        A.Print("Diagnostic test cleared.")
+    elseif #errors < 50 and db.v == 2 then
+        A.Run(job, error, "Deliberate test", 0)
+        A.Print("Test recorded. Check /fas status, then /fas clear test.")
+    else
+        A.Print("Test skipped. Existing diagnostics retained.")
+    end
 end
 
 function A.Diagnostics()

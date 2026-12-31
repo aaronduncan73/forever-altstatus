@@ -1,6 +1,6 @@
 -- ledger.mobs aggregates creature/difference/area XP. ledger.samples stores sums
 -- over at most 20 single-target fights per map, player level and level difference.
--- ledger.quests is a FIFO of actual hand-ins. Unfinished quests stay in memory only.
+-- ledger.quests is a FIFO of actual hand-ins. Only a UI reload resumes pending work.
 local _, A = ...
 local L, Num, Str, Safe = A.Ledger, A.Num, A.Str, A.Safe
 local deaths, lines, formats = {}, {}, {}
@@ -110,7 +110,7 @@ local function count(d)
     d.mob,m.n = m,m.n+1
     L.Add(nil,"kills",1,c)
     L.kills=L.kills+1
-    if fight then fight.n,fight.diff=fight.n+1,diff end
+    if fight and fight.context == c then fight.n,fight.diff=fight.n+1,diff end
     for i,line in ipairs(lines) do
         if L.last-line.t<=1.5 then attach(d,table.remove(lines,i)) break end
     end
@@ -143,6 +143,19 @@ local function death(party, first, second)
     end
 end
 
+-- An NPC actually looted by this character corroborates a recent untagged
+-- death. Only match the newest event for this creature in this area.
+function L.Confirm(id)
+    for i=#deaths,1,-1 do
+        local d=deaths[i]
+        if L.last-d.t>10 then return end
+        if d.id==id and d.context.area==L.area then
+            if d.pending then count(d) end
+            return
+        end
+    end
+end
+
 local function xp(msg)
     if L.blocked or not Str(msg) then return end
     local amount,rest,group=decode(msg)
@@ -166,6 +179,23 @@ L.On("CHAT_MSG_COMBAT_XP_GAIN",xp)
 
 local mark, killed, looted = 0,0,0
 local function reset() mark,killed,looted=L.play,L.kills,L.looted end
+-- Carry progress through /reload without charging time spent offline. A fresh
+-- login starts a new session and ignores the previous snapshot.
+function L.Suspend()
+    local pending = {play=L.play,kills=L.kills,looted=L.looted,mark=mark,
+                     killed=killed,previousLoot=looted,quests={}}
+    for _,q in pairs(L.active) do A.Append(pending.quests,q,40) end
+    L.data.session.pending=pending
+end
+
+function L.Resume(p)
+    if not p then return end
+    L.play,L.kills,L.looted=p.play,p.kills,p.looted
+    mark,killed,looted=p.mark,p.killed,p.previousLoot
+    L.active={}
+    for _,q in ipairs(p.quests) do L.active[q.id]=q end
+end
+
 local function active(id)
     if not L.active[id] then L.active[id]={id=id,seconds=0,kills=0,looted=0,hits=0} end
     return L.active[id]
@@ -190,7 +220,10 @@ function A.Progress(before, counts, seen)
         local advanced,items=false,0
         for i,r in ipairs(rows) do
             local old=before[id] and before[id][i]
-            local delta = r.have - (old and old.have or (q.start and 0 or r.have))
+            -- Older clients expose only localised objective text.
+            local have=Num(r.have)
+            local prior=old and Num(old.have)
+            local delta=have and have-(prior or (q.start and 0 or have)) or 0
             if delta>0 then advanced=true end
             if r.kind=="item" then
                 q.item=true

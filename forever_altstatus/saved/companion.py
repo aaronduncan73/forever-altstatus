@@ -258,7 +258,7 @@ def _items(zones):
 def _ledger(data):
     last = data.get("session")
     last = last if isinstance(last, dict) else {}
-    return dict(session=dict(rows=list(_times(last.get("rows"))), **_metrics(last, "start at ms calls")),
+    return dict(session=dict(rows=list(_times(last.get("rows"))), **_metrics(last, "start at ms calls killMs killCalls")),
                 rows=list(_times(data.get("rows"))), areas=list(_times(data.get("areas"))),
                 mobs=list(_combat(data.get("mobs"), 3000)), samples=list(_combat(data.get("samples"), 1500, True)),
                 quests=list(_handins(data.get("quests"))), items=list(_items(data.get("zones"))),
