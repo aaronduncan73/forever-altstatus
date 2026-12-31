@@ -36,6 +36,9 @@ local function held(id)
 end
 
 local function readSlot(i)
+    -- Coin-only slots carry a source even when there is no item link.
+    local npc=L.Creature(Safe(GetLootSourceInfo,i))
+    if npc and not loot.skill then loot.creature=npc end
     local link=Str(Safe(GetLootSlotLink,i))
     local id=link and tonumber(link:match("item:(%d+)"))
     if not id or not GetLootSlotInfo then return end
@@ -43,9 +46,7 @@ local function readSlot(i)
     if not ok or not Num(qty) or qty<=0 or not Num(quality) then return end
     if (issecretvalue and (issecretvalue(quest) or issecretvalue(qid))) then return end
     local copper,class=price(id)
-    local npc=L.Creature(Safe(GetLootSourceInfo,i))
     local kind=loot.skill or (npc and "kill" or "other")
-    if npc and kind=="kill" then loot.creature=npc end
     if quest or (Num(qid) or 0)>0 or class==12 then return end
     loot.slots[i]={id=id,n=qty,quality=quality,copper=copper,kind=kind}
     if not loot.before[id] then loot.before[id]=held(id) end
@@ -157,7 +158,7 @@ local function reason(delta)
     end
     if w.TRAINER and delta<0 then return "training" end
     if delta<0 and ((flying and L.last-flying<=5) or L.flags.flight) then return "flight" end
-    if delta>0 and (loot or (cash and L.last-cash<=1)) then cash=nil return "loot" end
+    if delta>0 and (loot or (cash and L.last-cash<=1.5)) then cash=nil return "loot" end
     return "other"
 end
 
@@ -188,7 +189,7 @@ if hooksecurefunc then
 end
 -- Chat gives context only. The wallet supplies the amount, including in a party.
 L.On("CHAT_MSG_MONEY",function()
-    if last and last.amount>0 and L.last-last.t<=1 then
+    if last and last.amount>0 and L.last-last.t<=1.5 then
         if last.kind=="other" then
             wallet("other",-last.amount,last)
             last.kind="loot"

@@ -110,6 +110,15 @@ local function pair()
                 if math.abs(g.t-tag.t)<=2 and g.amount >= tag.amount then
                     L.Add("xp","other",-tag.amount,g)
                     L.Add("xp",tag.kind,tag.amount,g)
+                    -- Some clients omit rested text. Only infer a doubled
+                    -- solo kill when the whole bar change consumed rest.
+                    local line = tag.line
+                    if line and line.mob and line.rest == 0 and line.group == 0 and
+                            g.spent == tag.amount and g.original == tag.amount then
+                        local extra = math.floor(tag.amount/2)
+                        line.mob.rest = line.mob.rest + extra
+                        L.Add("xp","rest",extra,line.context)
+                    end
                     g.amount = g.amount - tag.amount
                     table.remove(L.tags,j)
                     if g.amount == 0 then table.remove(L.gains,i) break end
@@ -119,9 +128,9 @@ local function pair()
     end
 end
 
-function L.Tag(kind, amount)
+function L.Tag(kind, amount, line)
     if not amount or amount <= 0 then return end
-    A.Append(L.tags, {kind=kind, amount=amount, t=L.last}, 16)
+    A.Append(L.tags, {kind=kind, amount=amount, t=L.last, line=line}, 16)
     pair()
 end
 
@@ -129,6 +138,7 @@ local function bar()
     local xp, maximum = Num(Safe(UnitXP,"player")), Num(Safe(UnitXPMax,"player"))
     if not xp or not maximum then return end
     local level = A.Level() or L.level
+    local pool = Num(Safe(GetXPExhaustion))
     if L.bar then
         local diff = xp-L.bar
         if level > L.barLevel then
@@ -137,13 +147,14 @@ local function bar()
         elseif diff < 0 then return end
         if diff > 0 and L.barLevel < 60 then
             local g = L.Context()
-            g.amount, g.t = diff, L.last
+            g.amount, g.original, g.t = diff, diff, L.last
+            g.spent = pool and L.pool and L.pool - pool
             L.Add("xp","other",diff,g)
             A.Append(L.gains,g,16)
             pair()
         end
     end
-    L.bar, L.maximum, L.barLevel = xp, maximum, level
+    L.bar, L.maximum, L.barLevel, L.pool = xp, maximum, level, pool
 end
 
 local function hearth()
@@ -215,7 +226,16 @@ L.On("PLAYER_XP_UPDATE",bar)
 L.On("PLAYER_LEVEL_UP",function(level)
     if Num(level) then bar() L.level=level place() end
 end)
-L.On("PLAYER_STARTED_MOVING",function() L.flags.moving=true end)
+L.On("UPDATE_EXHAUSTION",function()
+    local pool=Num(Safe(GetXPExhaustion))
+    if pool and (not L.pool or pool>L.pool) then L.pool=pool end
+end)
+L.On("PLAYER_STARTED_MOVING",function()
+    L.flags.moving=true
+    -- MAIL_SHOW sometimes has no MAIL_CLOSED. Do not charge the rest of
+    -- the evening to the mailbox after walking away.
+    L.windows.MAIL=nil
+end)
 L.On("PLAYER_STOPPED_MOVING",function() L.flags.moving=false end)
 L.On("PLAYER_FLAGS_CHANGED",function() L.flags.away=Safe(UnitIsAFK,"player") end)
 local function taxi() L.flags.flight=Safe(UnitOnTaxi,"player") end

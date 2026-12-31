@@ -96,7 +96,10 @@ Open Characters → a character → Last session for the most recent saved break
 
 Each character owns a `ledger`. Its `rows` and `session.rows` use map and level as keys. Each has at most
 1,500 rows, as does `areas` with the subzone added. Up to 40 pending quests resume with the latest session on a UI reload. AFK seconds
-are part of the clock but excluded from play. Kill XP includes rested and group bonuses. The bar decides the total.
+are part of the clock but excluded from play. Kill XP includes rested and group bonuses.
+If chat omits the rested amount, half the XP is inferred only for a solo kill matching
+one entire XP gain and an equal drop in the rested pool. Unnamed XP chat needs a
+corroborating party kill, since quest hand-ins can produce the same message. The bar decides the total.
 `mobs` keeps up to 3,000 creature aggregates. `samples` keeps 1,500 groups of up to 20 timed single-target
 fights. Deaths with no evidence of credit are separate from kills. `quests` has the last 2,000 hand-ins.
 The time between progress observations is shared between advancing quests. No pause while offline is charged.

@@ -48,7 +48,7 @@ local function decode(msg)
             local at = fmt.unnamed and 1 or 2
             local amount = tonumber(v[at])
             if amount then
-                return amount,fmt.rest and bonus(v[at+1]) or 0,fmt.group and bonus(v[#v]) or 0
+                return amount,fmt.rest and bonus(v[at+1]) or 0,fmt.group and bonus(v[#v]) or 0,fmt.unnamed
             end
         end
     end
@@ -92,13 +92,25 @@ end
 local function attach(d, line)
     d.paid=true
     local m = d.mob
+    line.mob,line.context=m,d.context
+    L.Tag("kill",line.xp,line)
     m.xp,m.rest,m.group = m.xp+line.xp,m.rest+line.rest,m.group+line.group
     L.Add("xp","rest",line.rest,d.context)
     L.Add("xp","group",line.group,d.context)
 end
 
+local function matchLine(d)
+    if d.paid then return end
+    for i,line in ipairs(lines) do
+        if L.last-line.t<=1.5 and (not line.unnamed or d.party or d.paired) then
+            attach(d,table.remove(lines,i))
+            return
+        end
+    end
+end
+
 local function count(d)
-    if d.mob then return end
+    if d.mob then return matchLine(d) end
     if d.pending then L.Add(nil,"uncertain",-1,d.context) d.pending=nil end
     local c, t = d.context,d.target
     local diff = t and t.id==d.id and t.level and t.level>0 and t.level-c.level or nil
@@ -111,9 +123,7 @@ local function count(d)
     L.Add(nil,"kills",1,c)
     L.kills=L.kills+1
     if fight and fight.context == c then fight.n,fight.diff=fight.n+1,diff end
-    for i,line in ipairs(lines) do
-        if L.last-line.t<=1.5 then attach(d,table.remove(lines,i)) break end
-    end
+    matchLine(d)
 end
 
 local function death(party, first, second)
@@ -135,7 +145,8 @@ local function death(party, first, second)
         A.Append(deaths,d,20)
     end
     -- A nearby UNIT_DIED alone is not ours. A solo grey target can have no XP line.
-    if party or (fight and fight.id==id) or (lines[1] and L.last-lines[#lines].t<=1.5) then
+    local recent=lines[#lines]
+    if party or (fight and fight.id==id) or (recent and not recent.unnamed and L.last-recent.t<=1.5) then
         count(d)
     elseif not d.mob and not d.pending then
         d.pending=true
@@ -158,14 +169,18 @@ end
 
 local function xp(msg)
     if L.blocked or not Str(msg) then return end
-    local amount,rest,group=decode(msg)
+    local amount,rest,group,unnamed=decode(msg)
     if not amount then return end
-    L.Tag("kill",amount)
-    local line={xp=amount,rest=rest,group=group,t=L.last}
+    -- Quest hand-ins also fire XP chat, before or after QUEST_TURNED_IN.
+    -- Unnamed text alone is never evidence that a nearby death was ours.
+    local line={xp=amount,rest=rest,group=group,t=L.last,unnamed=unnamed}
     for i=#deaths,1,-1 do
         local d=deaths[i]
         if L.last-d.t>1.5 then break end
-        if not d.paid then count(d) attach(d,line) return end
+        if not d.paid and (not unnamed or d.party or d.paired) then
+            count(d)
+            if not d.paid then attach(d,line) return end
+        end
     end
     A.Append(lines,line,20)
 end
@@ -252,6 +267,9 @@ L.On("QUEST_REMOVED",function(id)
 end)
 L.On("QUEST_TURNED_IN",function(id,amount,coins)
     if not Num(id) then return end
+    for i=#lines,1,-1 do
+        if lines[i].unnamed and lines[i].xp==Num(amount) then table.remove(lines,i) break end
+    end
     L.Tag("quest",Num(amount))
     if L.Reward then L.Reward(Num(coins)) end
     local q=active(id)

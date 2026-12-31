@@ -45,6 +45,7 @@ C_Map={GetBestMapForUnit=function() return 7 end}
 C_Timer={After=function() end}
 SlashCmdList={}
 COMBATLOG_XPGAIN_FIRSTPERSON="%s: %d XP."
+COMBATLOG_XPGAIN_FIRSTPERSON_UNNAMED="You gain %d XP."
 COMBATLOG_XPGAIN_EXHAUSTION1_GROUP="%2$d XP, %1$s (%3$s, %4$s) +%5$d"
 local old={price=21,stack=1,seen=1}
 ForeverAltStatusDB={v=1,chars={Ada={played=900}},vendor={[1]=old},quotes={[1]={
@@ -146,6 +147,42 @@ assert(part.kill==4)
 clock=clock+3 coins(42) send("CHAT_MSG_MONEY")
 clock=clock+3 send("CHAT_MSG_MONEY") coins(8)
 assert(r.money.loot==50 and L.area.money.loot==50)
+-- Walking away without MAIL_CLOSED must end both service time and transfer attribution.
+clock=clock+3 event("MAIL_SHOW") coins(-10)
+send("PLAYER_STARTED_MOVING")
+coins(24)
+clock=clock+1.1 send("CHAT_MSG_MONEY")
+assert(not L.windows.MAIL and r.money.mail==190 and r.money.loot==74)
+-- Bare XP chat can be a quest, even with a nearby death and the bar changing first.
+clock=clock+4
+send("UNIT_DIED",88)
+send("CHAT_MSG_COMBAT_XP_GAIN","You gain 40 XP.")
+xp=xp+40 send("PLAYER_XP_UPDATE","player")
+event("QUEST_TURNED_IN",5,40,0)
+assert(r.xp.quest==45 and not r.xp.kill and r.kills==25)
+-- A stale bar at level-up, followed by a second XP event. No rested text.
+local pool=80
+function GetXPExhaustion() return pool end
+send("UPDATE_EXHAUSTION")
+clock=clock+3 actions.FIGHT()
+send("CHAT_MSG_COMBAT_XP_GAIN","You gain 100 XP.")
+send("UNIT_DIED",75)
+send("PARTY_KILL","Player-0-1",UnitGUID())
+send("PLAYER_LEVEL_UP",13)
+xp,maximum,pool=5,200,nil
+send("PLAYER_XP_UPDATE","player")
+send("PLAYER_XP_UPDATE","player")
+actions.CALM()
+assert(L.current.xp.kill==100 and (L.current.xp.other or 0)==0)
+assert(not r.xp.rest or r.xp.rest==0)
+clock=clock+3 pool=200 send("UPDATE_EXHAUSTION")
+actions.FIGHT()
+send("PARTY_KILL",75)
+send("CHAT_MSG_COMBAT_XP_GAIN","Boar: 36 XP.")
+xp,pool=xp+36,pool-36
+send("PLAYER_XP_UPDATE","player")
+actions.CALM()
+assert(L.current.xp.rest==18 and L.current.xp.kill==136)
 assert(not db.errors,db.errors and db.errors[1].message)
 ns.Run("test",error,"invented")
 ns.Run("test",error,"again")
@@ -170,5 +207,5 @@ event("PLAYER_ENTERING_WORLD",false,true)
 assert(L.data.session==previous and not previous.pending)
 clock=clock+5
 event("QUEST_TURNED_IN",9,0,0)
-assert(L.data.quests[4].seconds==15)
+assert(L.data.quests[5].seconds==15)
 print("Recording, isolation, migration, timing, receipts and diagnostics passed.")
