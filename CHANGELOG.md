@@ -1,6 +1,10 @@
 # What's new
 
-## Unreleased
+## 1.97.0
+
+Better evenings from What next?, after a close look at a real one in Riverglades.
+
+The companion addon is updated too, to version 1.20.0. The program offers **Update addon** when it starts.
 
 - **What next? counts the walk inside a stop.** A stop shows one place, but its quests can be given all around it, and their work can be
   farther still. The way to everybody who gives a quest there wasn't counted, and the way to the work and back only by half. Now it is
@@ -11,16 +15,6 @@
   in on the way. When the log is nearly full the page says so, and names quests with little left to gain that you could drop.
 - **What next? says where somebody is who isn't at the stop's own place,** such as "from Watcher Cornelius at 60,64". The same goes for
   hand-ins, and for the work of quests in your log.
-- **"Vendor" and "Sell on AH" are sections of their own** in Make room, each with its slots and its total. They used to be one, called
-  Sell. Errands has a line for what goes to a vendor too, under **On the way**, as there is one in every town.
-- **Make room keeps what a campfire takes.** It wanted to sell Flint and Tinder. That stays now, and so do up to 20 pieces of the wood
-  that a character can light a fire with. A few tools that were missing from the list stay as well, such as the Gyromatic
-  Micro-Adjustor and the Gnomish Army Knife.
-- **Places inside Dalaran say so.** The city has no map of its own, so Errands, the training pages, What next? and the rest only named
-  the zone. They now read "Dalaran, Alterac Mountains", and in Errands the city is a stop of its own. The search box finds who is there:
-  try "alchemist dalaran".
-- **The companion addon notes where a mailbox stands when you open it** (version 1.20.0). Errands then knows it for all your characters
-  of that side, also when Questie doesn't have it or isn't installed. `/fas status` says how many there are.
 - **Directions say where to cross the water into the next zone.** No road leads from Swamp of Sorrows to Riverglades: the one you are on
   turns off to Redridge Mountains. What next? now says "north-east to 74,3, north across the water to Riverglades, then north-east", and
   a quest's page and the maps name the place too. This uses the Dungeon Journal's map of the water.
@@ -31,6 +25,16 @@
   15 minutes, and the page says how long they still take.
 - **Walks inside a zone go at your own speed.** The time between two stops in one zone left out Ghost Wolf, and took a mount for granted
   from level 40 on. A shaman's walks were shown up to 40% too long.
+- **"Vendor" and "Sell on AH" are sections of their own** in Make room, each with its slots and its total. They used to be one, called
+  Sell. Errands has a line for what goes to a vendor too, under **On the way**, as there is one in every town.
+- **Make room keeps what a campfire takes.** It wanted to sell Flint and Tinder. That stays now, and so do up to 20 pieces of the wood
+  that a character can light a fire with. A few tools that were missing from the list stay as well, such as the Gyromatic
+  Micro-Adjustor and the Gnomish Army Knife.
+- **Places inside Dalaran say so.** The city has no map of its own, so Errands, the training pages, What next? and the rest only named
+  the zone. They now read "Dalaran, Alterac Mountains", and in Errands the city is a stop of its own. The search box finds who is there:
+  try "alchemist dalaran".
+- **The companion addon notes where a mailbox stands when you open it** (version 1.20.0). Errands then knows it for all your characters
+  of that side, also when Questie doesn't have it or isn't installed. `/fas status` says how many there are.
 - **Errands and the nearest trainers no longer count on a hearthstone that isn't worth its cooldown.** Errands could say 1 minute of
   travel for a walk of 5, and a trainer farther away could come first.
 
