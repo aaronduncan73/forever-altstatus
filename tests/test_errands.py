@@ -8,7 +8,7 @@ from unittest.mock import patch
 from forever_app.characters.errands import MAIL, Errand
 from forever_altstatus.journeys import errands
 from forever_altstatus.journeys.errands import Option
-from forever_altstatus.makeroom import SELL, SEND, Item, Line
+from forever_altstatus.makeroom import AUCTION, SEND, VENDOR, Item, Line
 from forever_altstatus.todo import RANK, SPELLS
 from tests import realistic
 
@@ -110,12 +110,15 @@ class InTheWindow(unittest.TestCase):
                 parts = []
                 app.mail["Ada"] = letters
                 with patch.object(ui.bags.room, "lines", return_value=lines):
-                    page.mail(parts, "Ada")
+                    page.on_the_way(parts, "Ada")
                 return "".join(part[0] for part in parts)
-            self.assertEqual(words([send("Bram", trip=False), Line(SELL, Item(1, "Thing", 1, 1), "")]), "")
+            self.assertEqual(words([send("Bram", trip=False), Line(AUCTION, Item(1, "Thing", 1, 1), "")]), "")
             both = [send("Dora"), send("Bram"), send("Bram")]
             self.assertEqual(words(both), "\nOn the way\n\tSend 3 items to Bram and Dora  at any mailbox\n")
             self.assertEqual(words(both, [{"item_id": 1}]).count("On the way"), 1)
+            junk = [Line(VENDOR, Item(n, "Junk", 1, 1), "junk", 1, 74) for n in (1, 2)]
+            self.assertEqual(words(junk), "\nOn the way\n\tVendor 2 items, about 1s 48c  to any vendor\n")
+            self.assertEqual(words([*junk, *both], [{"item_id": 1}]).count("On the way"), 1)
             self.assertIn("\nOn the way\n\tCollect 1 mail item", words([], [{"item_id": 1}]))
             app.bags.pop("Ada")
             self.assertEqual(words(both), "")

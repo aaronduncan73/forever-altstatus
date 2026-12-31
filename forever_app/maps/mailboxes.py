@@ -1,8 +1,9 @@
-"""Where the mailboxes stand, from the installed quest data."""
+"""Where the mailboxes stand, from the installed quest data and from those that the companion addon saw opened."""
 from forever_app.maps import outdoor, travel, whoserves
 from forever_app.quests import questiedb
 
 NAME = "Mailbox"
+SAME = 40            # yards: Questie's place and a character in front of the box are never quite the same
 SIDES = {**dict.fromkeys((12, 55, 80), "A"), **dict.fromkeys((29, 68, 104), "H")}      # the factions of the capitals
 
 
@@ -36,9 +37,15 @@ def beside(spot, people):
     return near[1] if near else ""
 
 
-def usable(plan, side):
-    """[(zone, spot, source)] for a character of this side (1 or 2)."""
-    if not plan or not plan.db:
-        return []
-    source = "Mailbox · " + questiedb.source(plan.db)
-    return [(zone, spot, source) for whose, zone, spot in quest_data(plan) if "?AH"[side] in whose]
+def usable(plan, side, opened=()):
+    """[(zone, spot, source)] for a character of this side (1 or 2). `opened`: the companion addon's, which are left out where the
+    quest data has them, and where another account opened the same one."""
+    found = []
+    if plan and plan.db:
+        source = "Mailbox · " + questiedb.source(plan.db)
+        found = [(zone, spot, source) for whose, zone, spot in quest_data(plan) if "?AH"[side] in whose]
+    for zone, x, y, sides in opened:
+        spot = travel.to_world(zone, x, y) if sides & side and zone in outdoor.ZONES else None
+        if spot and not any(spot[0] == other[0] and travel.yards(spot, other) <= SAME for _zone, other, _source in found):
+            found.append((zone, spot, "Mailbox · Companion addon"))
+    return found

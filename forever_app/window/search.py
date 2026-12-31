@@ -4,6 +4,7 @@ import difflib
 import itertools
 import re
 from typing import NamedTuple
+from forever_altstatus.maps import towns
 
 
 def parse(query):
@@ -75,14 +76,16 @@ def people(db, zones):
         if places and zones.get(places[0][0]):
             zone, x, y = places[0]
             out[npc] = Person(row[1], row.get(14) or "", {"A": "Alliance", "H": "Horde"}.get(row.get(13), ""),
-                              zones[zone], None if None in (x, y) else (x, y))
+                              towns.named(zones[zone], x, y), None if None in (x, y) else (x, y))
     return out
 
 
 def rank_people(query, folk, limit):
-    """By name, then by what they do: "innkeeper". -> [(NPC,)]"""
+    """By name, then by what they do: "innkeeper", and then by where: "innkeeper dalaran". -> [(NPC,)]"""
     found = rank(query, ((npc, p.name) for npc, p in folk.items()), limit)
     found += rank(query, ((npc, p.title) for npc, p in folk.items() if p.title), limit)
+    if len(set(found)) < limit:
+        found += rank(query, ((npc, "%s, %s" % (p.title, p.zone)) for npc, p in folk.items() if p.title), limit)
     return [(npc,) for npc in dict.fromkeys(npc for npc, _name in found)][:limit]
 
 

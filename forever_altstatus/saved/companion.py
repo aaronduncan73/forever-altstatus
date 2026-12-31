@@ -111,6 +111,17 @@ def quest_spots(fas):
     return out
 
 
+def mailboxes(fas):
+    """[(map ID, x, y from 0 to 1, 1 Alliance, 2 Horde or 3 both)] of those that somebody opened, from version 1.20.0 on."""
+    rows = fas.get("mailboxes")
+    found = []
+    for row in rows if isinstance(rows, list) else rows.values() if isinstance(rows, dict) else ():
+        if isinstance(row, dict) and type(row.get("map")) is int and row.get("side") in (1, 2, 3) and all(
+                type(row.get(k)) in (int, float) and 0 <= row[k] <= 1 for k in ("x", "y")):
+            found.append((row["map"], row["x"], row["y"], row["side"]))
+    return found
+
+
 def levels(fas, *, label=str):
     """Keep partial level-ups, without inventing elapsed or total play time."""
     def seconds(v):

@@ -4,6 +4,7 @@ from forever_app.legacy import legacy
 from forever_app.saved import whereabouts
 from forever_app.saved.altdata import money
 from forever_altstatus.facts import SKILL_NAMES
+from forever_altstatus.maps import towns
 from forever_altstatus.market.prices import price_basis
 from forever_altstatus.professions.training import next_rank
 from collections import Counter, defaultdict
@@ -168,8 +169,7 @@ class RoutePanel:
 
         def place(p):
             spot = (" %.1f, %.1f" % (p["x"], p["y"])) if p["x"] is not None else ""
-            return "%s, %s%s" % (p["name"], plan.zones.get(p["zone"])
-                                 or "zone %d" % p["zone"], spot)
+            return "%s, %s%s" % (p["name"], self._zone_words(plan, p), spot)
         cost = money(training.WEAPON_SKILL_COST.get(skill, 1000))
         need = training.WEAPON_SKILL_LEVEL.get(skill)
         return "Learn %s from %s%s (%s%s)" % (
@@ -213,12 +213,16 @@ class RoutePanel:
         return self._book_hint(found["item"], who, places, details)
 
     @staticmethod
+    def _zone_words(plan, p):
+        return towns.named(plan.zones.get(p["zone"]) or "zone %d" % p["zone"], p["x"], p["y"])
+
+    @staticmethod
     def _trainer_place(plan, p):
         """'Name (title), Zone 41.2, 55.0 (on the other continent)'."""
         spot = (" %.1f, %.1f" % (p["x"], p["y"])) if None not in (p["x"], p["y"]) else ""
         far = " (on the other continent)" if p["near"] == "far" and training.continent(p["zone"]) else ""
         return "%s%s, %s%s%s" % (p["name"], " (%s)" % p["title"] if p["title"] else "",
-                                 plan.zones.get(p["zone"]) or "zone %d" % p["zone"], spot, far)
+                                 RoutePanel._zone_words(plan, p), spot, far)
 
     def _trainer_hint(self, who, plan, places, details):
         """Who teaches the rank: a line under the alert, or a paragraph and a map for each on the panel."""
@@ -440,7 +444,7 @@ class RoutePanel:
             origin = self.origin_label(who, "last quest position") if exact else "approximate position in " + label
             side = 2 if row.get("race") in gearplan.HORDE_RACES else 1
             cache[key] = services.Access(om, start, side, self.traveller(who, row), tab.known_fp(om, who),
-                                         self.app.reference.plan), origin if start else ""
+                                         self.app.reference.plan, self.app.loaded.get("mailboxes") or ()), origin if start else ""
         return cache[key]
 
     def quest_label(self, zx, row, quest, name):

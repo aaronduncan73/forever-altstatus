@@ -3,6 +3,7 @@ from forever_app.program import errlog
 from forever_app.quests import questiedb
 from forever_app.saved.questheadway import Progress
 from forever_app.saved import whereabouts
+from forever_altstatus.maps import towns
 from forever_altstatus.quests import eligibility
 from collections import defaultdict
 from functools import partial
@@ -113,7 +114,7 @@ class DungeonQuests:
                 if spot:
                     zone, x, y = spot[:3]
                     person = spot[3] if len(spot) > 3 else ""
-                    label = view.zone_name(zone)
+                    label = towns.named(view.zone_name(zone), x, y)
                     pin = (x, y, None, person or name, "Preparation")
                     parts.append(("    " + action + " · " + (person + ", " if person else "") +
                                   f"{label} {x:.0f},{y:.0f}  ", ""))

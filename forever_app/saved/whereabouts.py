@@ -1,5 +1,6 @@
 """Where a character is, for a route to start from."""
 from forever_app.maps import outdoor
+from forever_altstatus.maps import towns
 
 
 def last_quest_time(events):
@@ -39,7 +40,7 @@ def saved_origin(pos, events, zones, zx):
         if not zone:
             zone = next((z for name, z in zones.items() if outdoor.zone_id(name) == mid), None)
         if zone:
-            return (zone, record["x"] * 100, record["y"] * 100), label
+            return (zone, record["x"] * 100, record["y"] * 100), towns.named(label, record["x"] * 100, record["y"] * 100)
         return None
 
     if not pos.get("instance"):

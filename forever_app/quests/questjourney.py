@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 
 from forever_app.equipment import gearplan
 from forever_app.maps import flighttimes, outdoor, travel, zoneart, zoneborders
+from forever_altstatus.maps import towns
 from forever_altstatus.maps.request import ZoneRequest
 from forever_altstatus.quests import itinerary
 from forever_altstatus.quests.destination import resolve
@@ -17,7 +18,7 @@ def position(point):
 
 def location(place):
     zone = outdoor.ZONES.get(place.map_id, (f"Map {place.map_id}",))[0]
-    return f"{zone} · {place.x:.2f}, {place.y:.2f}" if place.point else "Coordinates unknown"
+    return f"{towns.named(zone, place.x, place.y)} · {place.x:.2f}, {place.y:.2f}" if place.point else "Coordinates unknown"
 
 
 def duration(seconds):

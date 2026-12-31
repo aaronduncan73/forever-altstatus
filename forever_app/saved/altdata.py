@@ -607,6 +607,7 @@ def _companion_parts(fas, *, label=short):
             "lockouts": companion_data.lockouts(fas, label=label),
             "ticked": companion_data.ticked(fas, label=label),
             "quest_spots": companion_data.quest_spots(fas),
+            "mailboxes": companion_data.mailboxes(fas),
             "levels": companion_data.levels(fas, label=label),
             "positions": companion_data.positions(fas, label=label),
             "taxi": companion_data.taxi(fas, label=label),

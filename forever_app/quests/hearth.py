@@ -1,6 +1,7 @@
 """Which inn to set a hearthstone to: the one nearest to where most quest XP is waiting, if moving is worth it."""
 from typing import NamedTuple
 
+from forever_altstatus.maps import towns
 from forever_altstatus.quests import eligibility, zoneworth
 from forever_altstatus.quests.groups import hubs
 from forever_app.maps import outdoor, travel
@@ -97,7 +98,7 @@ def recommend(hub, journey, plan):
     town = "" if town in zone else town                         # "Stormwind" says no more than "Stormwind City"
     called = "%s in %s" % (inn.name, ", ".join(filter(None, (town, zone))))
     away = "%s from the most quest XP (%s at %s %.0f, %.0f)" % (
-        minutes(inn.seconds), format(hub["xp"], ","), hub["zone"], hub["x"], hub["y"])
+        minutes(inn.seconds), format(hub["xp"], ","), towns.named(hub["zone"], hub["x"], hub["y"]), hub["x"], hub["y"])
     if inn is now:
         text = "Your hearthstone is well placed: %s is %s." % (called, away)
     elif now:

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from forever_app.equipment import gearplan
 from forever_app.maps import outdoor
 from forever_app.quests import voidquest
+from forever_altstatus.maps import towns
 from forever_altstatus.quests import levelling, routes
 from forever_altstatus.quests.groups import hubs
 from forever_altstatus.quests import experience
@@ -90,7 +91,7 @@ class Guide:
             mid, x, y = step.point
             if mid not in outdoor.ZONES:
                 return None
-            return Stop(outdoor.ZONES[mid][0], dict(zone_id=self.zones.get(mid), x=x, y=y))
+            return Stop(towns.named(outdoor.ZONES[mid][0], x, y), dict(zone_id=self.zones.get(mid), x=x, y=y))
         entries = []
         for qid, action, allowed in visit.actions:
             if not allowed:
@@ -106,7 +107,7 @@ class Guide:
         group = hubs(entries, view.HUB_RADIUS)[0]
         first = group["quests"][0]
         x, y = first["where"]
-        return Stop(view.zone_name(group["zone_id"]), dict(zone_id=group["zone_id"], x=x, y=y), first["id"])
+        return Stop(towns.named(view.zone_name(group["zone_id"]), x, y), dict(zone_id=group["zone_id"], x=x, y=y), first["id"])
 
     def next_zones(self, visits):
         names = []

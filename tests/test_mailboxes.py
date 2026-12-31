@@ -2,6 +2,7 @@
 from types import SimpleNamespace
 import unittest
 
+from forever_altstatus.saved import companion
 from forever_app.maps import mailboxes, services, travel
 
 ZONES = {1: "Stormwind City", 2: "Orgrimmar", 3: "Duskwood"}
@@ -16,6 +17,28 @@ def quest_data(boxes, people):
     db = SimpleNamespace(npc_meta=rows, _small=rows.get, npc=npcs.get, npc_places=lambda n, most: [people[n-1][2:]],
                          object_places=lambda n, most: [boxes[n-1][2:]])
     return SimpleNamespace(db=db, zones=ZONES)
+
+
+class Opened(unittest.TestCase):
+    """Those of the companion addon."""
+
+    def test_only_what_is_a_place(self):
+        good = {"map": STORMWIND, "x": .5, "y": .25, "side": 1, "at": 9}
+        bad = [dict(good, **change) for change in ({"map": "1"}, {"x": 2}, {"y": None}, {"side": 4}, {"x": True})]
+        for rows in ([good, *bad, 7], {1: good, 3: bad[0]}):
+            self.assertEqual(companion.mailboxes({"mailboxes": rows}), [(STORMWIND, .5, .25, 1)])
+        self.assertEqual(companion.mailboxes({}), [])
+        self.assertEqual(companion.mailboxes({"mailboxes": 5}), [])
+
+    def test_beside_the_quest_data(self):
+        """One that it has already is no other one, and two accounts can have opened the same."""
+        def found(side, *opened, plan=Boxes.PLAN):
+            return [source for _zone, _spot, source in mailboxes.usable(plan, side, opened)].count("Mailbox · Companion addon")
+        near, new = (STORMWIND, .501, .5, 1), (STORMWIND, .3, .3, 1)
+        self.assertEqual(found(1, near, new, (STORMWIND, .301, .3, 3)), 1)
+        self.assertEqual(found(2, new), 0)
+        self.assertEqual(found(2, (STORMWIND, .3, .3, 3)), 1)
+        self.assertEqual(found(1, near, new, (999999, .5, .5, 1), plan=None), 2)
 
 
 class Boxes(unittest.TestCase):

@@ -2,6 +2,7 @@
 from functools import partial
 
 from forever_app.program import errlog
+from forever_altstatus.maps import towns
 from forever_altstatus.quests import danger
 from forever_altstatus.quests.chains import NOW
 from forever_altstatus.wording import listed, plural
@@ -13,7 +14,7 @@ from forever_app.window.theme import dense
 
 
 def title(h):
-    return "%s %.0f,%.0f" % (h["zone"], h["x"], h["y"])
+    return "%s %.0f,%.0f" % (towns.named(h["zone"], h["x"], h["y"]), h["x"], h["y"])
 
 
 def travel(h):
@@ -144,7 +145,7 @@ def stops(parts, route, journey, progress, show_map, own=None, chosen=((), None)
     for n, h in enumerate(hubs, 1):
         risen = "" if h.get("level") == level else " · about level %d by then" % h["level"]
         level = h.get("level")
-        parts.append(("\n%s · %s to %s%s\n" % ("Then" if n > 1 else "Start", travel(h), h["zone"], risen), "dim"))
+        parts.append(("\n%s · %s to %s%s\n" % ("Then" if n > 1 else "Start", travel(h), towns.named(h["zone"], h["x"], h["y"]), risen), "dim"))
         parts.append((f"{n}. {title(h)}", "sub"))
         directions = []
         if h.get("journey") and journey:

@@ -7,6 +7,7 @@ from urllib.parse import quote_plus
 
 from forever_app.program import folders
 from forever_app.saved import addonsource
+from forever_altstatus.maps import towns
 
 # Forever UI-map regions (continent, south, east, north, west) in world yards.
 # Source: https://foreverwowmap.com/data/maps.js . Exclude city and indoor maps.
@@ -131,6 +132,7 @@ def _letters(name):
 
 _ZONE_IDS = {_letters(name): mid for mid, (name, _) in ZONES.items()}
 _ZONE_IDS.update({_letters(name): mid for name, mid in PARENT_MAPS.items()})
+_ZONE_IDS.update({_letters(name): _ZONE_IDS[_letters(zone)] for name, zone in towns.NAMES.items()})
 
 
 @lru_cache(maxsize=1000)

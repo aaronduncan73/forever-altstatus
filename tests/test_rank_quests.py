@@ -101,7 +101,7 @@ class InTheWindow(unittest.TestCase):
             for bag in bags["bags"]:
                 bag["free"] = 0
             bags["bags"][0]["free"] = 5
-            self.assertIn("On the way\n\tCollect 6 mail items  at any mailbox\n", self.errands(ui, "Ada"))
+            self.assertRegex(self.errands(ui, "Ada"), r"On the way\n(\tVendor .*\n)?\tCollect 6 mail items  at any mailbox\n")
             bags["bags"][0]["free"] = 2
             for frees, words in ((0, "Only 2 of the 5 with an item fit: 2 bag slots are free."),
                                  (1, "2 bag slots are free, and Make room frees 1 more: 3 of the 5 with an item fit then."),

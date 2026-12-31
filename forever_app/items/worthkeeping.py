@@ -4,7 +4,7 @@ from dataclasses import replace
 from functools import partial
 
 from forever_altstatus.equipment import held
-from forever_altstatus.makeroom import AUCTION, DESTROY, NO, PERHAPS, SELL, YES, Around, Worth, sale, worth_posting
+from forever_altstatus.makeroom import AUCTION, DESTROY, NO, PERHAPS, VENDOR, WHERE, YES, Around, Worth, sale, sold, worth_posting
 from forever_altstatus.saved import endings
 from forever_altstatus.wording import listed
 from forever_app.equipment import heldgear
@@ -160,7 +160,7 @@ class WorthKeeping:
         `several` endings each for its own price."""
         out, together = defaultdict(list), defaultdict(list)
         for who, line, around in found:
-            if line.action == SELL:
+            if line.action in (VENDOR, AUCTION):
                 together[line.item.kind, around.asks.get(line.item.kind), around.vendor.get(line.item.id)].append((who, line, around))
             else:
                 out[("No quest can want it again: " if line.action == DESTROY else "") + sentence(line.why)].append(who)
@@ -171,10 +171,11 @@ class WorthKeeping:
     def sells(self, some, named):
         """Such as "Sells for 1g 42s at the auction house"."""
         who, line, around = some[0]
-        count, worth, where = sum(other.item.count for _w, other, _a in some), line.worth, line.why
+        count, worth, action, where = sum(other.item.count for _w, other, _a in some), line.worth, line.action, sold(line)
         if len(some) > 1:
-            where, worth = sale(replace(line.item, count=count), around) or (where, 0)
-        price = " for " + theme.money(worth) + (self.app.auctions.doubt(line.item.kind, who) if where.startswith(AUCTION) else "") if worth >= 1 else ""
+            action, worth = sale(replace(line.item, count=count), around) or (action, 0)
+            where = WHERE[action]
+        price = " for " + theme.money(worth) + (self.app.auctions.doubt(line.item.kind, who) if action == AUCTION else "") if worth >= 1 else ""
         what = "All %d sell" % count if count > 1 else "Sells"
         if named:
             what = line.item.name + (" sells" if count == 1 else " x%d sell" % count)

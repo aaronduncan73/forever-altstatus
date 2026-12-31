@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 from forever_app.dungeons import notemarkup
 from forever_app.program import about, errlog
+from forever_altstatus.maps import towns
 
 FORMAT = "forever-altstatus.quest-notes"
 LIMIT = 512 * 1024
@@ -290,7 +291,7 @@ class Book:
             if note["tip"]:
                 parts.append((note["tip"] + "\n", ""))
             for s in note["spots"]:
-                zone = outdoor.ZONES.get(s["zone"], (None,))[0]
+                zone = towns.named(outdoor.ZONES.get(s["zone"], (None,))[0], s["x"], s["y"])
                 label = s["kind"].title()
                 place = zone or f"map #{s['zone']}"
                 parts.append((f"{label}: {place} {s['x']:g}, {s['y']:g}  ", ""))

@@ -5,6 +5,7 @@ import math
 from typing import Any
 
 from . import danger
+from forever_altstatus.maps import towns
 
 NOW, LATER, NOT_YET = "now", "later", "not yet"
 HERE = 15               # map percent: a giver this close belongs to the stop
@@ -97,7 +98,7 @@ def _way(read, left, hub, others) -> dict[str, Any]:
         return {}
     then = read.source.quest_places(left[1])
     back = any(then[kind] and then[kind][0] == hub["zone_id"] for kind in ("do", "end"))
-    near = [(minutes, "%s %.0f,%.0f" % (h["zone"], h["x"], h["y"])) for h in others if h["zone_id"] != hub["zone_id"]
+    near = [(minutes, "%s %.0f,%.0f" % (towns.named(h["zone"], h["x"], h["y"]), h["x"], h["y"])) for h in others if h["zone_id"] != hub["zone_id"]
             if (minutes := _minutes(read, goal[:3], h["zone_id"], h["x"], h["y"], CLOSE_BY)) is not None]
     return dict(zone=read.source.zone_name(goal[0]), back=back, near=min(near, default=(0, ""))[1],
                 minutes=_minutes(read, (hub["zone_id"], hub["x"], hub["y"]), *goal[:3]))

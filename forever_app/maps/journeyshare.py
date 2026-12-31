@@ -7,6 +7,7 @@ from forever_app.program import errlog, ownfiles
 from forever_app.quests import questnotes
 from forever_altstatus import messages
 from forever_altstatus.journeys import book, exchange
+from forever_altstatus.maps import towns
 from forever_altstatus.maps.request import ZoneRequest
 from forever_ui.journey_share import ImportJourneys, ShareJourneys
 
@@ -63,7 +64,7 @@ def position(spot):
     if not mid:
         return "%.0f, %.0f" % spot[1:]
     x, y = travel.to_zone(mid, *spot)
-    return "%s %.1f, %.1f" % (outdoor.ZONES[mid][0], x*100, y*100)
+    return "%s %.1f, %.1f" % (towns.named(outdoor.ZONES[mid][0], x*100, y*100), x*100, y*100)
 
 
 def request(item, style, layers=frozenset(("zones", "route")), width=PREVIEW):

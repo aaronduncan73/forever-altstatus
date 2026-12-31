@@ -3,6 +3,7 @@ from copy import copy
 import math
 
 from forever_app.maps import outdoor, travel
+from forever_altstatus.maps import towns
 
 
 class QuestJourneys:
@@ -105,4 +106,4 @@ class QuestJourneys:
     def directions(self, hub):
         """Only format the few selected stops, not every scored candidate."""
         route = hub.get("journey")
-        return travel.describe(self.om, route, hub["zone"], compact=True) if route else []
+        return travel.describe(self.om, route, towns.named(hub["zone"], hub["x"], hub["y"]), compact=True) if route else []

@@ -12,6 +12,7 @@ from forever_app.equipment import gearplan
 
 
 from tkinter import ttk
+from forever_altstatus.maps import towns
 
 
 def wing(name):
@@ -155,7 +156,7 @@ class DungeonIndex:
         if not doors:
             return ""
         zone, x, y = doors[0]
-        return "%s %.1f, %.1f" % (zx.zones.get(zone) or "zone %d" % zone, x, y)
+        return "%s %.1f, %.1f" % (towns.named(zx.zones.get(zone) or "zone %d" % zone, x, y), x, y)
 
     def fill_dungeons(self, requested=None):
         self.tab.loot.sync_dungeon_scores()

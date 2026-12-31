@@ -8,11 +8,11 @@ from forever_app.items.itemuses import ItemUses
 from forever_app.window import theme
 from forever_app.saved.altdata import BAGS_WARN_FREE
 from forever_altstatus import bagsize, makeroom
-from forever_altstatus.makeroom import AUCTION, BANK, DESTROY, KEEP, SELL, SEND, STACK, Around
+from forever_altstatus.makeroom import AUCTION, BANK, DESTROY, KEEP, SEND, STACK, VENDOR, Around
 from forever_altstatus.saved import endings
 from forever_altstatus.wording import plural
 
-TITLES = {DESTROY: "Destroy", SELL: "Sell", SEND: "Send", BANK: "Put in the bank", STACK: "Put together", KEEP: "Keep"}
+TITLES = {DESTROY: "Destroy", VENDOR: "Vendor", AUCTION: "Sell on AH", SEND: "Send", BANK: "Put in the bank", STACK: "Put together", KEEP: "Keep"}
 
 
 class MakeRoom:
@@ -102,9 +102,9 @@ class MakeRoom:
         for line in lines:
             item = line.item
             parts += [("\t", ""), (item.name, "", ("item", item.id)), (" x%d" % item.count if item.count > 1 else "", ""),
-                      ("  " + line.why, "dim")]
+                      ("  " + line.why if line.why else "", "dim")]
             if line.worth >= 1:
-                doubt = self.app.auctions.doubt(item.kind, who) if AUCTION in line.why else ""
+                doubt = self.app.auctions.doubt(item.kind, who) if line.action != VENDOR else ""
                 parts.append(("  " + theme.money(line.worth) + doubt, ""))
             if line.frees > 1:
                 parts.append(("  %d slots" % line.frees, "gain"))

@@ -8,6 +8,7 @@ from typing import NamedTuple
 
 from forever_app.maps import outdoor
 from forever_app.program import errlog
+from forever_altstatus.maps import towns
 from forever_altstatus.quests import danger, kills
 from forever_altstatus.saved import cbor
 
@@ -176,6 +177,12 @@ class QuestieDB:
             self._rewards = index
         return self._rewards.get(quest_id, [])
 
+    def home(self, npc, zones):
+        """The name of where somebody lives, for a quest's window."""
+        zone = self.npc(npc).get(9) or 0
+        spot = next((place for place in self.npc_places(npc, most=1) if place[0] == zone), (zone, None, None))
+        return towns.named(zones.get(zone, ""), *spot[1:])
+
     def quest_details(self, quest_id, zones=None):
         """What a quest window shows: name, levels, zone, who starts and
         ends it, objectives, rewards, reputation and chain neighbours."""
@@ -194,7 +201,7 @@ class QuestieDB:
                     if kind == "npc":
                         n = self.npc(x)
                         out.append(("npc", x, n.get(1) or "NPC %d" % x,
-                                    zones.get(n.get(9) or 0, "")))
+                                    self.home(x, zones)))
                     elif kind == "object":
                         out.append(("object", x, self.object_name(x) or UNNAMED, ""))
                     else:

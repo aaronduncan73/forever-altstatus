@@ -198,6 +198,7 @@ def merge(parts, mtimes):
             state["_local"] = local
         out["legacies"][name] = state
     out["walks"] = tuple(walk for _, data in parts for walk in data.get("walks") or ())
+    out["mailboxes"] = [box for _, data in parts for box in data.get("mailboxes") or ()]
     out["flights"] = flightlog.combine([data.get("flights") for _, data in parts])
     professions = set(out["prof_names"])
     out["prof_names"] = sorted(professions.difference(altdata.SECONDARY))

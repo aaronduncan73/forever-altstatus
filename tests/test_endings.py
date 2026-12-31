@@ -12,7 +12,7 @@ from unittest.mock import patch
 import ahprice
 from forever_app.market import marketsalvage
 from forever_app.saved import accounts, altdata, inventoryfacts
-from forever_altstatus.makeroom import SELL, Around, Item, Room
+from forever_altstatus.makeroom import AUCTION, VENDOR, Around, Item, Room
 from forever_altstatus.market import auctionator, prices
 from forever_altstatus.saved import cbor, endings, mail
 from forever_altstatus.saved.luatext import literal
@@ -197,7 +197,7 @@ class Stacks(unittest.TestCase):
         around = Around("Ada", 30, asks={(1, BEAR): 9000, 1: 60}, vendor={1: 100})
         lines = Room(around).advise([Item(1, "Vest " + WORDS[n], 1, 1, quality=2, ending=n) for n in (BEAR, OWL)])
         self.assertEqual({(line.action, line.item.ending, line.why) for line in lines},
-                         {(SELL, BEAR, "at the auction house"), (SELL, OWL, "to any vendor")})
+                         {(AUCTION, BEAR, ""), (VENDOR, OWL, "")})
 
 
 HELD = {"Ada Lovelace": BEAR, "Bram Stoker": BEAR, "Cora Pearl": OWL, "Dora Maar": WOLF}

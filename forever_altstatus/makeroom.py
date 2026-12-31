@@ -7,10 +7,10 @@ from typing import NamedTuple
 from .saved.endings import Kind
 from .usedup import outgrown
 
-DESTROY, SELL, SEND, BANK, STACK, KEEP = "destroy", "sell", "send", "bank", "stack", "keep"
-ORDER = DESTROY, SELL, SEND, BANK, STACK, KEEP
+DESTROY, VENDOR, AUCTION, SEND, BANK, STACK, KEEP = "destroy", "vendor", "auction", "send", "bank", "stack", "keep"
+ORDER = DESTROY, VENDOR, AUCTION, SEND, BANK, STACK, KEEP
 
-AUCTION, VENDOR = "at the auction house", "to any vendor"
+WHERE = {AUCTION: "at the auction house", VENDOR: "to any vendor"}
 AH_KEEPS = .95                  # after the auction house's cut
 TROUBLE = 50                    # copper: an auction has to beat the vendor by this and a fifth
 POSTAGE = 30                    # copper, for each stack in a letter
@@ -105,6 +105,11 @@ def sale(item: Item, around: Around) -> tuple[str, float] | None:
     return (VENDOR, shop) if vendor is not None else None
 
 
+def sold(line: Line) -> str:
+    """Where to sell it and why, for a sentence that no heading does that for."""
+    return WHERE[line.action] + (", " if line.why.startswith("or ") else ": " if line.why else "") + line.why
+
+
 def worth_posting(item: Item, around: Around) -> bool:
     """Whether something cheap would sell for more than it costs to send. True when no price is known."""
     found = sale(item, around)
@@ -136,7 +141,7 @@ class Room:
         if item.leftover:
             return Line(DESTROY, item, "; ".join(item.leftover), item.room)
         if not item.quality:
-            return Line(SELL, item, VENDOR + ": junk", item.room, self.around.vendor.get(item.id, 0) * item.count)
+            return Line(VENDOR, item, "junk", item.room, self.around.vendor.get(item.id, 0) * item.count)
         return None
 
     def needed(self, item: Item) -> Line | None:
@@ -180,7 +185,7 @@ class Room:
         """What isn't needed right away may also be worth an auction: the choice is theirs."""
         why, found = "to %s, %s" % use[:2], sale(item, self.around) if use.weak or use.later else None
         if found and found[0] == AUCTION:
-            return Line(SEND, item, why + "; or sell " + AUCTION + ":", item.room, found[1], use.who)
+            return Line(SEND, item, why + "; or sell " + WHERE[AUCTION] + ":", item.room, found[1], use.who)
         trip = use.quest or bool(item.gear) or worth_posting(item, self.around)
         return Line(SEND, item, why, item.room, to=use.who, trip=trip)
 
@@ -197,8 +202,7 @@ class Room:
         if item.gear and item.bound:
             if item.worn is None or item.gear >= item.worn or not found:
                 return self.bank(item, "soulbound gear you may still want")
-            return Line(SELL, item, VENDOR + ": you wear better there (item level %d against %d)" % (
-                item.worn, item.gear), item.room, found[1])
+            return Line(VENDOR, item, "you wear better there (item level %d against %d)" % (item.worn, item.gear), item.room, found[1])
         if item.bound:
             return self.bank(item, "soulbound, so only this character can hold it")
         if not item.known:
@@ -206,11 +210,11 @@ class Room:
         later = next((u for u in self.around.uses.get(item.id, ()) if u.later), None)
         if not found:
             return self.bank(item, later.why if later else "no use found, and no price known")
-        where, worth = found
-        why = ": weak for level %d" % self.around.level if item.usable else ""
+        action, worth = found
+        why = "weak for level %d" % self.around.level if item.usable else ""
         if later:
-            why += ", or keep it " + later.why if later.who == self.around.who else ", or send it to %s, %s" % later[:2]
-        return Line(SELL, item, where + why, item.room, worth)
+            why += (", " if why else "") + ("or keep it " + later.why if later.who == self.around.who else "or send it to %s, %s" % later[:2])
+        return Line(action, item, why, item.room, worth)
 
     def bank(self, item: Item, why: str) -> Line:
         """Into the bank while there is room, on a stack that is there already if it fits."""
@@ -243,6 +247,6 @@ class Worth(Room):
         if item.quest and not item.leftover:
             return PERHAPS, Line(KEEP, item, "a quest item that no quest in the log asks for")
         line = self.line(item)
-        if line.action in (SELL, DESTROY):
+        if line.action in (VENDOR, AUCTION, DESTROY):
             return NO, line
         return YES if self.needed(item) or self.useful(item) else PERHAPS, line

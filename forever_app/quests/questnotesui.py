@@ -7,6 +7,7 @@ from tkinter import ttk
 from forever_app.maps import outdoor
 from forever_app.quests import questnotes as q
 from forever_app.window import theme
+from forever_altstatus.maps import towns
 
 
 def line(parent, text="", colour=None):
@@ -119,7 +120,7 @@ class Editor(ttk.Frame):
         if suggestions:
             line(self.body, "Companion · save a personal spot", theme.GOLD)
             for s in suggestions:
-                zone = outdoor.ZONES[s["zone"]][0]
+                zone = towns.named(outdoor.ZONES[s["zone"]][0], s["x"], s["y"])
                 row = bar(self.body)
                 button(row, "Use", lambda p=s: self.accept(p))
                 line(row, f"{s['kind'].title()} · {zone} {s['x']:g}, {s['y']:g}")
@@ -204,7 +205,7 @@ class Editor(ttk.Frame):
                           fg=theme.TEXT, selectbackground=theme.SELECT)
         view.pack(fill="x")
         for s in self.spots:
-            zone = outdoor.ZONES.get(s["zone"], (s["zone"],))[0]
+            zone = towns.named(outdoor.ZONES.get(s["zone"], (s["zone"],))[0], s["x"], s["y"])
             view.insert("end", f"{s['kind'].title()} · {zone} {s['x']:g}, {s['y']:g}")
         view.selection_set("end")
         view.see("end")
@@ -308,7 +309,7 @@ def summary(note):
         return "No shared entry"
     lines = [note["tip"]] if note["tip"] else []
     for s in note["spots"]:
-        zone = outdoor.ZONES.get(s["zone"], (s["zone"],))[0]
+        zone = towns.named(outdoor.ZONES.get(s["zone"], (s["zone"],))[0], s["x"], s["y"])
         lines.append(f"{s['kind'].title()} · {zone} {s['x']:g}, {s['y']:g}")
         if s.get("label"):
             lines.append(s["label"])

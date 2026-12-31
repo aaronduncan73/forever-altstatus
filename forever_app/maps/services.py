@@ -3,6 +3,7 @@ from functools import cached_property
 
 from forever_app.maps import outdoor
 from forever_app.quests import questiedb
+from forever_altstatus.maps import towns
 from forever_altstatus.professions import trainers, training
 from forever_app.maps import mailboxes, travel, whoserves, zoneborders
 
@@ -30,10 +31,11 @@ def ranks(title, name, professions):
 
 class Access:
     """What one character can get to, and how soon. One reach search per character: paths are only worked out for the
-    places that are shown. `plan` holds the quest data, when it has been read."""
+    places that are shown. `plan` holds the quest data, when it has been read, and `opened` the companion addon's mailboxes."""
 
-    def __init__(self, om, start, side, character, known=None, plan=None):
+    def __init__(self, om, start, side, character, known=None, plan=None, opened=()):
         self.om, self.start, self.side, self.plan = om, start, side, plan
+        self.opened = opened
         self.cls, self.level = character.get("class"), character.get("level") or 1
         self.params = dict(side=side, character=character, level=self.level, known=known)
         self.reach, self.trips = {}, {}
@@ -50,7 +52,7 @@ class Access:
                         for p, t in self.reach.get(spot[0], ())), default=float("inf"))
             x, y = travel.to_zone(mid, *spot)
             if 0 <= x <= 1 and 0 <= y <= 1:
-                found.append(dict(npc=npc, name=name, title=title, zone=outdoor.ZONES[mid][0], mid=mid,
+                found.append(dict(npc=npc, name=name, title=title, zone=towns.named(outdoor.ZONES[mid][0], x * 100, y * 100), mid=mid,
                                   x=x, y=y, source=source, spot=spot, estimate=cost))
         return sorted(found, key=lambda p: (p["estimate"], p["name"], p["spot"]))
 
@@ -67,9 +69,9 @@ class Access:
 
     @cached_property
     def mailboxes(self):
-        """Every mailbox this character can use, the nearest first. None without the quest data."""
+        """Every known mailbox this character can use, the nearest first."""
         return self.ranked((None, mailboxes.NAME, "", zone, spot, source)
-                           for zone, spot, source in mailboxes.usable(self.plan, self.side))
+                           for zone, spot, source in mailboxes.usable(self.plan, self.side, self.opened))
 
     def nearest(self):
         """{kind: the first of `serving`, with the way there}, for everything that anyone offers. A profession's ranks are

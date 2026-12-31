@@ -82,10 +82,11 @@ profession ranks, and better gear they have, can make or can get from a quest bu
 mark it done or change it. Right-click it to hide it for a week.
 
 **Errands** plans one trip for the picked character: class spells and profession ranks to train, what
-**Make room** would sell at the auction house, and what it would put in the bank. It picks places close to each other,
-and gives the travel time, a map link for each stop, and whatever it knows no place for. One stop is the mailbox that is least out of the way, for
+**Make room** would sell at the auction house, and what it would put in the bank. What it would give to a
+vendor is a line under **On the way**. It picks places close to each other, and gives the travel time, a map link for each stop, and whatever it knows no place for. One stop is the mailbox that is least out of the way, for
 the letters to collect and for what **Make room** would send to your other characters. It comes after the bank and the auction
-house when the letters only fit then. Without Questie's data, or when a mailbox would add more than five minutes, both are under
+house when the letters only fit then. The mailboxes come from Questie's data and from the companion addon,
+which notes each one you open. When none is known, or when it would add more than five minutes, both are under
 **On the way** instead. Something worth less than its postage is no reason to stop,
 unless a quest asks for it or somebody would wear it.
 

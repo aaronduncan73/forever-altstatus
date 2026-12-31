@@ -157,6 +157,36 @@ send("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 8)
 later()
 same(ada.bank[1].slots, ",,") same(ada.bank[3].slots, "118:5,")
 
+-- Where a mailbox stands. From another side it is still the same one, and nothing is noted without a position or in an instance.
+local spot, indoors, side = { x = .5, y = .5 }, false, "Alliance"
+function UnitFactionGroup() return side end
+function IsInInstance() return indoors end
+C_Map = { GetBestMapForUnit = function() return 1453 end, GetPlayerMapPosition = function() return spot end,
+          GetMapWorldSize = function() return 1000, 500 end }
+local function mailbox(x, y)
+    spot = x and { x = x, y = y }
+    send("MAIL_SHOW")
+    send("MAIL_CLOSED")
+    return ForeverAltStatusDB.mailboxes or {}
+end
+same(#mailbox(), 0)
+indoors = true
+same(#mailbox(.5, .5), 0)
+indoors = false
+local boxes = mailbox(.5, .5)
+same(#boxes, 1) same(boxes[1].map, 1453) same(boxes[1].x, .5) same(boxes[1].side, 1) same(boxes[1].at, 1010)
+same(#mailbox(.53, .5), 2)                  -- 30 yards along
+now = 1015
+same(#mailbox(.5, .53), 2)                  -- 15 yards from the first
+same(boxes[2].y, .5) same(boxes[2].at, 1015) same(boxes[1].x, .53)
+side = "Horde"
+mailbox(.5, .5)
+same(boxes[2].side, 3) same(boxes[1].side, 1)
+side, now = "Alliance", 1010
+ns.Status.BOXES = 2
+same(#mailbox(.9, .9), 2) same(boxes[1].x, .5) same(boxes[2].x, .9)
+ns.Status.BOXES = 300
+
 -- Mail, and a letter to another character of this account once the game has taken it.
 send("MAIL_INBOX_UPDATE")
 assert(not ada.mail, "the mailbox isn't open")
@@ -220,7 +250,7 @@ assert(next(ada.gear) == nil)
 -- What it says of itself.
 said = {}
 SlashCmdList.FOREVERALTSTATUS("status")
-assert(said[1]:find("2 stacks in the bags, the bank, 3 letters, 2 factions, 4 spells. It is saved when you log out.", 1, true), said[1])
+assert(said[1]:find("2 stacks in the bags, the bank, 3 letters, 2 factions, 4 spells, 2 mailboxes. It is saved when you log out.", 1, true), said[1])
 C_Container.GetContainerItemInfo = function() error("gone from this client") end
 C_Container.GetContainerNumSlots = nil
 UnitName = function() return nil end

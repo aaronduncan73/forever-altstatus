@@ -2,9 +2,16 @@
 
 ## Unreleased
 
+- **"Vendor" and "Sell on AH" are sections of their own** in Make room, each with its slots and its total. They used to be one, called
+  Sell. Errands has a line for what goes to a vendor too, under **On the way**, as there is one in every town.
 - **Make room keeps what a campfire takes.** It wanted to sell Flint and Tinder. That stays now, and so do up to 20 pieces of the wood
   that a character can light a fire with. A few tools that were missing from the list stay as well, such as the Gyromatic
   Micro-Adjustor and the Gnomish Army Knife.
+- **Places inside Dalaran say so.** The city has no map of its own, so Errands, the training pages, What next? and the rest only named
+  the zone. They now read "Dalaran, Alterac Mountains", and in Errands the city is a stop of its own. The search box finds who is there:
+  try "alchemist dalaran".
+- **The companion addon notes where a mailbox stands when you open it** (version 1.20.0). Errands then knows it for all your characters
+  of that side, also when Questie doesn't have it or isn't installed. `/fas status` says how many there are.
 
 ## 1.96.0
 

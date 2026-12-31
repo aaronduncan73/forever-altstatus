@@ -1,5 +1,6 @@
 """Who sells, gives or drops an item, as lines whose names can become links."""
 from forever_app.quests import questiedb
+from forever_altstatus.maps import towns
 
 FACTION_WORD = {"A": "Alliance", "H": "Horde"}
 MOST_VENDORS, MOST_QUESTS, MOST_NAMES = 4, 3, 3
@@ -28,7 +29,7 @@ class Sources:
         for zone, x, y in self.db.npc_places(npc_id):
             name = self.zones.get(zone, "")
             if name:
-                spots.append(name + (" %.1f, %.1f" % (x, y) if x is not None else ""))
+                spots.append(towns.named(name, x, y) + (" %.1f, %.1f" % (x, y) if x is not None else ""))
         return "; ".join(spots)
 
     def person(self, npc_id, where=True):

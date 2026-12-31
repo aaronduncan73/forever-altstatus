@@ -80,10 +80,10 @@ class Errands:
             return []
         room = self.app.bags_tab.room
         lines, out = room.lines(who), []
-        auction = [line for line in lines if line.action == makeroom.SELL and "auction house" in line.why]
+        auction = [line for line in lines if line.action == makeroom.AUCTION]
         worth = sum(line.worth for line in auction)
         if worth >= SELL_FROM:
-            out.append(Errand("Sell %s at the auction house, about %s" % (
+            out.append(Errand("Sell %s on the AH, about %s" % (
                 plural(len(auction), "item"), money(round(worth))),
                 access.serving("Auctioneer"), partial(room.open, who), "no auctioneer is known", frees=True))
         bank = [line for line in lines if line.action == makeroom.BANK]
@@ -163,14 +163,13 @@ class Errands:
         errands, elsewhere, trip, places = self.trips[who]
         if trip:
             self.show(parts, who, errands, trip, places)
-        elif not errands and not elsewhere:
+        elif not errands and not elsewhere and not self.vendoring(who):
             parts.append(("Nothing to train, sell or put in the bank.\n", ""))
         fees = self.app.characters_tab.todo.budget().total(who)
         if fees:
             parts.append(("\nThe training costs %s.\n" % fees, ""))
         done = {n for _spot, found in trip.stops for n in found} if trip else ()
-        if MAIL not in done:
-            self.mail(parts, who)
+        self.on_the_way(parts, who, MAIL in done)
         rest = [*elsewhere, *(errand for n, errand in enumerate(errands) if n not in done)]
         if rest:
             parts.append(("\nNot on this trip\n", "sub"))
@@ -240,18 +239,30 @@ class Errands:
     def collects(who, letters):
         return "Collect %s" % plural(len(letters), "mail item"), "", ("mail", who)
 
-    def mail(self, parts, who):
-        """What any mailbox will do for, when the trip has no stop at one: the letters to collect, and before them what Make room
-        would send."""
+    def vendoring(self, who):
+        """What Make room gives to a vendor. There is one in every town, so it is no stop of its own."""
+        lines = [line for line in self.app.bags_tab.room.lines(who) if line.action == makeroom.VENDOR] if self.app.bags.get(who) else ()
+        if not lines:
+            return []
+        worth = sum(line.worth for line in lines)
+        what = "Vendor %s%s" % (plural(len(lines), "item"), ", about " + money(round(worth)) if worth >= 1 else "")
+        return [("\t", ""), (what, "", ("call", partial(self.app.bags_tab.room.open, who))), ("  to any vendor\n", "dim")]
+
+    def posting(self, who):
+        """What Make room would send, when the trip has no stop at a mailbox."""
         send = self.sending(who)
-        if send:
-            parts += [("\nOn the way\n", "sub"), ("\t", ""),
-                      self.sends(who, send), ("  at any mailbox\n", "dim")]
-        letters = self.app.mail.get(who) or ()
+        return [("\t", ""), self.sends(who, send), ("  at any mailbox\n", "dim")] if send else []
+
+    def on_the_way(self, parts, who, posted=False):
+        """What any vendor and any mailbox will do for: selling, sending, and then the letters to collect. Without the last two
+        when the trip has `posted`, a stop at a mailbox."""
+        passing = self.vendoring(who) + ([] if posted else self.posting(who))
+        parts += [("\nOn the way\n", "sub"), *passing] if passing else []
+        letters = () if posted else self.app.mail.get(who) or ()
         if not letters:
             return
         room = self.room_for(who, self.with_items(letters))
-        parts += [("\nAfter making room\n" if room else "" if send else "\nOn the way\n", "sub"), ("\t", ""),
+        parts += [("\nAfter making room\n" if room else "" if passing else "\nOn the way\n", "sub"), ("\t", ""),
                   self.collects(who, letters), ("  at any mailbox\n", "dim"), *room]
 
     def room_for(self, who, items):

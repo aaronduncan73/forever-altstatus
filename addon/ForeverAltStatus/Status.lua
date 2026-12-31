@@ -17,11 +17,14 @@
 --     reps = { [factionID] = standing }, spells = "spellID,...",
 -- }. For everybody together: ForeverAltStatusDB.items = { [itemID] = "quality:name" } and
 -- ForeverAltStatusDB.factions = { [factionID] = { name = ..., under = the ID of its heading } }.
+-- Every mailbox that was opened, the latest last: ForeverAltStatusDB.mailboxes = { { map = UiMapID, x, y = where the character
+-- stood, side = 1 Alliance, 2 Horde, 3 both have used it, at }, ... }.
 local _, shared = ...
 local Num, Str, Safe, DB, Me, Soon = shared.Num, shared.Str, shared.Safe, shared.DB, shared.Me, shared.Soon
+local MapXY = shared.MapXY
 local secret = issecretvalue or function() return false end
 
-local Status = { changed = {}, tries = 0, LETTER = 30 }
+local Status = { changed = {}, tries = 0, LETTER = 30, BOXES = 300, BESIDE = 20 }
 shared.Status = Status
 
 local function True(value) return not secret(value) and value and true or nil end
@@ -339,6 +342,29 @@ function Status.Spells()
     end
 end
 
+-- A mailbox was opened. Within BESIDE yards of one that is known it is the same one, seen from another side: that keeps its place.
+function Status.Box()
+    if not C_Map or Safe(IsInInstance) then return end
+    local id = Num(Safe(C_Map.GetBestMapForUnit, "player"))
+    local x, y = MapXY(id)
+    if not x then return end
+    local faction = Safe(UnitFactionGroup, "player")
+    local side = faction == "Alliance" and 1 or faction == "Horde" and 2
+    if not side then return end
+    local rows, width, height = Shared("mailboxes"), shared.Walk.Size(id)
+    local box = { map = id, x = x, y = y, side = side }
+    for i, row in ipairs(rows) do
+        if row.map == id and ((row.x - x) * width) ^ 2 + ((row.y - y) * height) ^ 2 <= Status.BESIDE ^ 2 then
+            box = table.remove(rows, i)
+            if box.side ~= side then box.side = 3 end
+            break
+        end
+    end
+    box.at = time()
+    rows[#rows + 1] = box
+    while #rows > Status.BOXES do table.remove(rows, 1) end
+end
+
 ---------------------------------------------------------------------------
 -- When to read, and /fas status
 ---------------------------------------------------------------------------
@@ -380,10 +406,10 @@ function Status.Report()
     for _ in pairs(s.gear or {}) do worn = worn + 1 end
     for _, bag in pairs(s.bags or {}) do inside = inside + Counted(bag.slots) end
     for _ in pairs(s.reps or {}) do factions = factions + 1 end
-    shared.Print(string.format("Recorded: %d items worn, %d stacks in the bags, %s, %s, %d factions, %d spells.%s", worn, inside,
+    shared.Print(string.format("Recorded: %d items worn, %d stacks in the bags, %s, %s, %d factions, %d spells, %d mailboxes.%s", worn, inside,
         s.bank and "the bank" or "no bank yet (open it once)",
         letters and letters .. " letters" or "no mailbox yet (open it once)", factions,
-        select(2, (s.spells or ""):gsub("%d+", "")), wrong == 0 and " It is saved when you log out." or ""))
+        select(2, (s.spells or ""):gsub("%d+", "")), #Shared("mailboxes"), wrong == 0 and " It is saved when you log out." or ""))
 end
 
 local Banker = Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.Banker
@@ -431,7 +457,10 @@ local handlers = {
     BANK_TABS_CHANGED = function() Status.Bank(true) end,
     PLAYER_INTERACTION_MANAGER_FRAME_SHOW = function(kind) if Banker and kind == Banker then Bank(true) end end,
     PLAYER_INTERACTION_MANAGER_FRAME_HIDE = function(kind) if Banker and kind == Banker then Bank(false) end end,
-    MAIL_SHOW = function() Status.mailing = true end,
+    MAIL_SHOW = function()
+        Status.mailing = true
+        Status.Box()
+    end,
     MAIL_INBOX_UPDATE = Status.Mail,
     MAIL_CLOSED = function() Status.mailing = nil end,
     MAIL_SEND_SUCCESS = Status.Posted,

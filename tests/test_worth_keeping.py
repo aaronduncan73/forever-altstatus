@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from forever_altstatus import locks
-from forever_altstatus.makeroom import NO, PERHAPS, SELL, YES, Around, Item, Room, Use, Worth
+from forever_altstatus.makeroom import AUCTION, NO, PERHAPS, VENDOR, YES, Around, Item, Line, Room, Use, Worth, sold
 from forever_app.market import marketsalvage
 from tests import realistic
 from tests.test_held_gear import row
@@ -41,7 +41,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.answer(Item(2, "Bead", 1, 1)), (PERHAPS, "no use found, and no price known"))
 
     def test_what_can_go(self):
-        self.assertEqual(self.answer(Item(1, "Bead", 1, 1)), (NO, "at the auction house"))
+        self.assertEqual(self.answer(Item(1, "Bead", 1, 1)), (NO, ""))
         self.assertEqual(self.answer(Item(1, "Letter", 1, 1, quest=True, leftover=("A Quest, handed in",))), (NO, "A Quest, handed in"))
 
     def test_full_bags_and_a_full_bank_change_nothing(self):
@@ -51,9 +51,11 @@ class Rules(unittest.TestCase):
     def test_make_room_names_who_could_use_it_later(self):
         def line(use):
             return Room(Around("Ada", 30, vendor={1: 5}, uses={1: [use]})).advise([Item(1, "Silk", 5, 1)])[0]
-        self.assertEqual(line(Use("Ada", "for Tailoring later", later=True))[:4:3], (SELL, 1))
-        self.assertEqual(line(Use("Ada", "for Tailoring later", later=True)).why, "to any vendor, or keep it for Tailoring later")
-        self.assertEqual(line(Use("Bram", "for Tailoring later", later=True)).why, "to any vendor, or send it to Bram, for Tailoring later")
+        self.assertEqual(line(Use("Ada", "for Tailoring later", later=True))[:4:3], (VENDOR, 1))
+        self.assertEqual(line(Use("Ada", "for Tailoring later", later=True)).why, "or keep it for Tailoring later")
+        self.assertEqual(line(Use("Bram", "for Tailoring later", later=True)).why, "or send it to Bram, for Tailoring later")
+        self.assertEqual(sold(line(Use("Ada", "for Tailoring later", later=True))), "to any vendor, or keep it for Tailoring later")
+        self.assertEqual(sold(Line(AUCTION, Item(1, "Fish", 1, 1), "weak for level 30")), "at the auction house: weak for level 30")
 
 
 class Page(unittest.TestCase):

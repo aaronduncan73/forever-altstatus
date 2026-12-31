@@ -3,7 +3,7 @@ import unittest
 
 from forever_app.characters import alerts
 from forever_altstatus import bagsize, locks, makeroom, stocks, todo, usedup
-from forever_altstatus.makeroom import BANK, DESTROY, KEEP, SELL, SEND, STACK, Around, Item, Room, Use
+from forever_altstatus.makeroom import AUCTION, BANK, DESTROY, KEEP, SEND, STACK, VENDOR, Around, Item, Room, Use
 from forever_app.items.roomui import TITLES
 from tests import realistic
 
@@ -15,13 +15,13 @@ def about(item, **around):
 class Advice(unittest.TestCase):
     def test_sell_where_it_pays_more(self):
         cloth = Item(1, "Cloth", 20, 1, stack=20)
-        self.assertEqual(about(cloth, asks={1: 100}, vendor={1: 10})[:4], (SELL, cloth, "at the auction house", 1))
+        self.assertEqual(about(cloth, asks={1: 100}, vendor={1: 10})[:4], (AUCTION, cloth, "", 1))
         cheap = about(cloth, asks={1: 11}, vendor={1: 10})
-        self.assertEqual((cheap.why, cheap.worth), ("to any vendor", 200))
+        self.assertEqual((cheap.action, cheap.worth), (VENDOR, 200))
         self.assertEqual(about(cloth).action, KEEP)                         # no price, and no bank seen
         self.assertEqual(about(cloth, bank={}, bank_free=1).action, BANK)
         junk = Item(2, "Broken Tooth", 3, 1, quality=0)
-        self.assertEqual(about(junk, asks={2: 900}).why, "to any vendor: junk")
+        self.assertEqual(about(junk, asks={2: 900}).why, "junk")
 
     def test_what_is_needed_stays(self):
         prices = {"asks": {1: 9999}, "vendor": {1: 9999}}
@@ -33,7 +33,7 @@ class Advice(unittest.TestCase):
             self.assertEqual(about(item, **prices, **around).action, KEEP, item.name)
         self.assertEqual(about(Item(6948, "Hearthstone", 1, 1), **prices).action, KEEP)
         weak = about(Item(1, "Potion", 5, 1, usable=True, requires=5), **prices)
-        self.assertEqual(weak.action, SELL)
+        self.assertEqual(weak.action, VENDOR)
         self.assertIn("weak for level 30", weak.why)
 
     def test_a_quest_nobody_can_do_again(self):
@@ -44,7 +44,7 @@ class Advice(unittest.TestCase):
         line = about(cloth, uses={1: [Use("Bram", "for Tailoring")]}, asks={1: 100})
         self.assertEqual((line.action, line.why, line.to), (SEND, "to Bram, for Tailoring", "Bram"))
         self.assertEqual(about(cloth, held={1: {"Bram": 40, "Cora": 60}}, asks={1: 100}).to, "Cora")
-        self.assertEqual(about(cloth, held={1: {"Bram": 5}}, asks={1: 100}).action, SELL)
+        self.assertEqual(about(cloth, held={1: {"Bram": 5}}, asks={1: 100}).action, AUCTION)
         bound = Item(1, "Cloth", 20, 1, bound=True, stack=20)
         self.assertNotEqual(about(bound, uses={1: [Use("Bram", "for Tailoring")]}).action, SEND)
 
@@ -52,7 +52,7 @@ class Advice(unittest.TestCase):
         """Ada carries 34 and has 20 in the bank. Bram carries 18 of his 58."""
         ada = about(Item(1, "Snapper", 34, 2, stack=20), bank={1: 20}, held={1: {"Bram": 58}}, asks={1: 100})
         bram = about(Item(1, "Snapper", 18, 1, stack=20), bank={1: 40}, held={1: {"Ada": 54}}, asks={1: 100})
-        self.assertEqual((ada.action, ada.to, bram.action), (SEND, "Bram", SELL))
+        self.assertEqual((ada.action, ada.to, bram.action), (SEND, "Bram", AUCTION))
 
     def test_the_bank_fills_up(self):
         uses = {n: [Use("Ada", "for Alchemy")] for n in (1, 2, 3)}
@@ -76,7 +76,7 @@ class Advice(unittest.TestCase):
 
     def test_slots_in_an_ammo_pouch_are_no_room(self):
         shot = Item(1, "Shot", 500, 3, stack=200, apart=2)
-        self.assertEqual(about(shot, vendor={1: 1})[:4:3], (SELL, 1))               # one of the three was in a bag
+        self.assertEqual(about(shot, vendor={1: 1})[:4:3], (VENDOR, 1))               # one of the three was in a bag
         herbs = Item(1, "Herb", 20, 1, stack=20, apart=1)
         self.assertEqual(about(herbs, uses={1: [Use("Ada", "for Alchemy")]}, bank={}, bank_free=5).action, KEEP)
         split = about(Item(1, "Shot", 300, 4, stack=200, apart=3, tool="for their gun"))
@@ -110,11 +110,11 @@ class Levelling(unittest.TestCase):
 
     def test_a_later_recipe_of_a_main_profession(self):
         cooking, alchemy = Use("Cora", "for Cooking later", later=True), Use("Bram", "for Alchemy later", later=True, levels=True)
-        self.assertEqual(self.line(cooking).action, SELL)
+        self.assertEqual(self.line(cooking).action, AUCTION)
         line = self.line(cooking, alchemy)
         self.assertEqual((line.action, line.to, line.why), (SEND, "Bram", "to Bram, for Alchemy later; or sell at the auction house:"))
         cheap = self.line(alchemy, asks={}, vendor={1: 1})
-        self.assertEqual((cheap.action, cheap.why), (SELL, "to any vendor, or send it to Bram, for Alchemy later"))
+        self.assertEqual((cheap.action, cheap.why), (VENDOR, "or send it to Bram, for Alchemy later"))
 
     def test_their_own_comes_first(self):
         mine, other = (Use(who, "for Alchemy later", later=True, levels=True) for who in ("Ada", "Bram"))
@@ -136,7 +136,7 @@ class Levelling(unittest.TestCase):
             def line():
                 room.uses.reset()
                 return next(found for found in room.lines("Ada") if found.item.id == root)
-            self.assertEqual(line().action, SELL)
+            self.assertEqual(line().action, VENDOR)
             app.prof_rows["Cora"]["Alchemy"] = 150, 150
             for bag in app.bags["Cora"]["bags"]:
                 bag["free"] = 0
@@ -145,9 +145,9 @@ class Levelling(unittest.TestCase):
             use = next(u for u in room.uses.uses(("Ada",), ["Cora"], {root: "Liferoot"})[root] if u.levels)
             self.assertEqual(use.makes, ((195, "Nature Protection Potion"),))
             app.prof_rows["Cora"]["Alchemy"] = 60, 75                           # not before 195
-            self.assertEqual(line().action, SELL)
+            self.assertEqual(line().action, VENDOR)
             app.prof_rows["Cora"]["Alchemy"] = 240, 300                         # past it
-            self.assertEqual(line().action, SELL)
+            self.assertEqual(line().action, VENDOR)
 
 
 class Outgrown(unittest.TestCase):
@@ -159,11 +159,11 @@ class Outgrown(unittest.TestCase):
         return about(item, level=36, uses={1: [self.USE]}, vendor={1: vendor}, **around)
 
     def test_sent_when_it_is_worth_the_postage(self):
-        self.assertEqual(self.fish(1)[:3:2], (SELL, "to any vendor: weak for level 36"))
-        self.assertEqual(self.fish(7).action, SELL)                         # 28 copper, and a letter costs 30
+        self.assertEqual(self.fish(1)[:3:2], (VENDOR, "weak for level 36"))
+        self.assertEqual(self.fish(7).action, VENDOR)                         # 28 copper, and a letter costs 30
         line = self.fish(8)
         self.assertEqual((line.action, line.why, line.to, line.worth), (SEND, "to Bram, who can use it now", "Bram", 0))
-        self.assertEqual(self.fish(8, slots=2).action, SELL)                # each stack costs postage
+        self.assertEqual(self.fish(8, slots=2).action, VENDOR)                # each stack costs postage
         self.assertEqual(self.fish(1, vendor=None).action, SEND)            # nobody knows its price
 
     def test_an_auction_is_named_as_well(self):
@@ -266,7 +266,7 @@ class InTheWindow(unittest.TestCase):
             hers = advice(cora)
             self.assertEqual((hers[8067].action, hers[8067].why), (KEEP, "for their gun"))
             self.assertEqual((hers[17056].action, hers[17056].to), (SEND, ada))
-            self.assertEqual(hers[3464].action, SELL)                       # they carry no bow
+            self.assertEqual(hers[3464].action, VENDOR)                       # they carry no bow
 
             app.bags[cora]["bags"][0]["free"], app.bags[cora]["bags"][1]["free"] = 1, 1
             for bag in app.bags[cora]["bags"][3:]:
@@ -311,7 +311,7 @@ class InTheWindow(unittest.TestCase):
             room.open("Ada")
             self.assertIn("to Dora, who can use it now", app.panel.drawer_text.get("1.0", "end"))
             held["count"] = 1
-            self.assertEqual(advice().action, SELL)
+            self.assertEqual(advice().action, VENDOR)
             self.assertIn("No use found", page())
             held["count"], app.by_name["Ada"]["level"] = 15, 29
             self.assertEqual((advice().action, advice().why), (KEEP, "to use"))

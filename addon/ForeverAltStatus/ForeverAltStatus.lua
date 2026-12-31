@@ -5,6 +5,7 @@
 --   * active raid names and reset times when instance information arrives
 --   * outdoor quest starts, hand-ins and identifiable quest-object loot
 --   * position at logout, zone changes and once a minute
+--   * where the mailboxes stand that you open
 --   * observed Legacy progress, profession highs and readable Legacy allocations
 --   * how many talent points are in each tree, and how many Legacy points are left
 --   * which quests in the log have their objectives done
@@ -35,6 +36,7 @@
 --                  unknown, build, land = { map, x, y } }, ... } },   -- no character is named
 --   walks = see Walks.lua,
 --   items, factions = names for everybody's Status.lua records,
+--   mailboxes = see Status.lua,
 --   ticked, quiet, window = see Todo.lua,
 --   chars = { ["First Last"] = {
 --       class, level, seen, pos = { map, x, y, at, instance }, posOutside,
