@@ -29,9 +29,29 @@ class SetupCheck:
             return
         text.tag_configure("cap", tabs=(self.app.layout.px(184),), spacing1=theme.dense(6), font=theme.font(0, True))
         addons, rows, asked, steps = self.look()
-        self.app.panel.rich_text(text, [("Setup check\n", "head"), *self.to_do(asked, steps), *self.features(rows),
+        self.app.panel.rich_text(text, [("Setup check\n", "head"), *self.to_do(asked, steps), *self.recording_health(), *self.features(rows),
                                         *self.found(addons, asked), *self.characters(), *self.sources()])
         text.focus_set()
+
+    def recording_health(self):
+        for report in self.app.loaded.get("diagnostics", ()):
+            heading = f"Companion {report['addon']} · game {report['game']}"
+            lines = [heading]
+            yield "\n" + heading + "\n", "sub"
+            for e in report["errors"]:
+                when = e.get("at", 0)
+                stamp = dt.datetime.fromtimestamp(when).strftime("%Y-%m-%d") if 0 < when < 4102444800 else "Unknown date"
+                line = f"{stamp} · {e['job']} ({e['count']}) · {e['message']}"
+                lines.append(line)
+                yield line + "\n", "bad"
+            if report["errors"]:
+                yield "Copy diagnostic report\n", "link", ("call", partial(self.copy_report, "\n".join(lines)))
+            else:
+                yield "No recorded errors.\n", "dim"
+
+    def copy_report(self, value):
+        self.app.root.clipboard_clear()
+        self.app.root.clipboard_append(value)
 
     def look(self):
         """(the game's folder of addons, what each feature can work from, the addons and the steps in the game that are missing)"""

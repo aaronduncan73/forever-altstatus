@@ -55,6 +55,15 @@ class Accounts(unittest.TestCase):
         self.addCleanup(lambda: charread._SHARED_FIRST.update(old))
         self.addCleanup(charread._SHARED_FIRST.clear)
 
+    def test_session_times_follow_the_account(self):
+        for name, path in self.folders:
+            seconds = 90 if name == "MAIN" else 120
+            (Path(path) / "ForeverAltStatus.lua").write_text(
+                'ForeverAltStatusDB = {v=2,chars={Bram={ledger={quests={{id=1,level=12,seconds=%d,at=100}}}}}}' % seconds)
+        data = accounts.load(self.folders)
+        self.assertEqual(data["ledgers"]["Bram (BANK)"]["quests"][0]["seconds"], 120)
+        self.assertEqual(data["ledgers"]["Bram (MAIN)"]["quests"][0]["seconds"], 90)
+
     def test_completion_union_is_local_to_each_account(self):
         for name, path in self.folders:
             ids = "1, 1, 3" if name == "BANK" else "4"

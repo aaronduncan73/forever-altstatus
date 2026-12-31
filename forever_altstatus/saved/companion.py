@@ -2,6 +2,7 @@
 
 `fas` is its whole saved table (ForeverAltStatusDB). `label` turns a saved name into the name shown.
 """
+from itertools import islice
 import math
 import time
 
@@ -180,3 +181,96 @@ def taxi(fas, *, label=str):
                          and not str(k).startswith("zz")},
                         c.get("taxiAt"))
     return out
+
+
+# Layout 2. Validate each optional piece independently of older character data.
+def _rows(value, limit):
+    if isinstance(value, dict):
+        value = value.values()
+    elif not isinstance(value, list):
+        return []
+    return [r for r in islice(value, limit) if isinstance(r, dict)]
+
+
+def _number(value, minimum=0, maximum=10**14):
+    return type(value) in (int, float) and minimum <= value <= maximum
+
+
+def _id(value):
+    return type(value) is int and 0 < value <= 2147483647
+
+
+def _text(value):
+    return " ".join(value[:180].split()) if isinstance(value, str) else ""
+
+
+def _metrics(row, keys, signed=False):
+    if not isinstance(row, dict):
+        return {}
+    return {k: row[k] for k in keys.split() if _number(row.get(k), -10**14 if signed else 0)}
+
+
+def _times(rows):
+    for r in _rows(rows, 1500):
+        if not _id(r.get("level")) or r["level"] > 60 or not _number(r.get("map")):
+            continue
+        yield dict(level=r["level"], map=r["map"], zone=_text(r.get("zone")), part=_text(r.get("part")),
+                   s=_metrics(r.get("s"), "fight way still town dead flight away"),
+                   xp=_metrics(r.get("xp"), "kill quest other rest group"),
+                   money=_metrics(r.get("money"), "loot quest vendor repair purchase training flight other mail auction", True),
+                   **_metrics(r, "kills deaths grey at uncertain"))
+
+
+def _handins(rows):
+    for r in _rows(rows, 2000):
+        if (_id(r.get("id")) and _id(r.get("level")) and r["level"] <= 60 and
+                _number(r.get("seconds")) and _number(r.get("at"), 1, 4102444800)):
+            yield _metrics(r, "id level seconds at kills looted hits xp")
+
+
+def _combat(rows, limit, sample=False):
+    for r in _rows(rows, limit):
+        if not (_id(r.get("level")) and _number(r.get("map")) and _id(r.get("n"))):
+            continue
+        if (sample and r["n"] > 20) or (not sample and not _id(r.get("id"))):
+            continue
+        out = _metrics(r, "map level n seconds wait gaps at" if sample else "map level n id xp rest group at")
+        if _number(r.get("diff"), -60, 60):
+            out["diff"] = r["diff"]
+        yield dict(out, part=_text(r.get("part")))
+
+
+def _items(zones):
+    if not isinstance(zones, dict):
+        return
+    for zone, z in islice(zones.items(), 512):
+        if not _id(zone) or not isinstance(z, dict) or not isinstance(z.get("items"), dict):
+            continue
+        for item, record in islice(z["items"].items(), 300):
+            if not _id(item) or not isinstance(record, dict) or not isinstance(record.get("parts"), dict):
+                continue
+            for part, counts in islice(record["parts"].items(), 64):
+                amounts = _metrics(counts, "kill skin mine herb fish other")
+                if amounts:
+                    yield dict(map=zone, id=item, part=_text(part), amounts=amounts)
+
+
+def _ledger(data):
+    last = data.get("session")
+    last = last if isinstance(last, dict) else {}
+    return dict(session=dict(rows=list(_times(last.get("rows"))), **_metrics(last, "start at ms calls")),
+                rows=list(_times(data.get("rows"))), areas=list(_times(data.get("areas"))),
+                mobs=list(_combat(data.get("mobs"), 3000)), samples=list(_combat(data.get("samples"), 1500, True)),
+                quests=list(_handins(data.get("quests"))), items=list(_items(data.get("zones"))),
+                **_metrics(data, "hearthReady"))
+
+
+def recordings(fas, *, label=str):
+    v = fas.get("v")
+    warning = f"Companion save layout {v} is newer than supported (2). Update Forever Alt Status." if _id(v) and v > 2 else ""
+    errors = [dict(job=_text(e.get("job")), message=_text(e.get("message")), **_metrics(e, "at count"))
+              for e in _rows(fas.get("errors"), 50) if _text(e.get("job")) and _id(e.get("count"))]
+    report = dict(addon=_text(fas.get("addon")), game=_text(fas.get("game")), errors=errors)
+    ledgers = {who: _ledger(c["ledger"]) for who, c in characters(fas, label=label).items()
+               if isinstance(c.get("ledger"), dict)}
+    return dict(ledgers=ledgers, diagnostics=[report] if errors or report["addon"] else [], companion_warning=warning)

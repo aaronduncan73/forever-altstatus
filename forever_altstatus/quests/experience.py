@@ -68,7 +68,7 @@ class Took(NamedTuple):
     when: float = 0
 
 
-def quest_pace(journeys, quest_zone, gap=PACE_GAP):
+def quest_pace(journeys, quest_zone, gap=PACE_GAP, *, recordings=None):
     """How long quests really took, from Questie's journeys.
 
     journeys: {character: [event]} (altdata.collect_journeys).
@@ -113,6 +113,18 @@ def quest_pace(journeys, quest_zone, gap=PACE_GAP):
             if kind == "Complete":
                 z["quests"] += 1
                 quests.setdefault(qid, []).append(Took(secs, e.get("Level"), t))
-    return {"zones": zones, "quests": quests,
+    measured = recorded_times(recordings or {})
+    quests.update(measured)
+    return {"zones": zones, "quests": quests, "measured": measured,
             "secs": sum(z["secs"] for z in zones.values()),
             "count": sum(z["quests"] for z in zones.values())}
+
+
+def recorded_times(recordings):
+    """Pool positive observations. Keep the original Took shape for sharing."""
+    times = {}
+    for ledger in recordings.values():
+        for q in ledger["quests"]:
+            if q["seconds"] > 0:
+                times.setdefault(q["id"], []).append(Took(q["seconds"], q["level"], q["at"]))
+    return {qid: sorted(values, key=lambda t: t.when) for qid, values in times.items()}

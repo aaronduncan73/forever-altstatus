@@ -121,7 +121,12 @@ def _companion():
     chars = {}
     for n, (name, cls, _race, level, _zone, _sub, map_id, x, y) in enumerate(PEOPLE):
         spot = {"map": map_id, "x": x, "y": y, "at": NOW}
+        row = dict(map=map_id, zone=_zone, level=level, kills=4, deaths=0, s=dict(fight=90, way=120, still=90, away=60),
+                   xp=dict(quest=240, kill=180, rest=60), money=dict(quest=120, loot=30, purchase=-25))
+        ledger = dict(session=dict(start=NOW-360, at=NOW, rows={"sample": row}), rows={"sample": row},
+                      quests=[dict(id=7, at=NOW, level=level, seconds=180, kills=4, xp=240)])
         chars[name] = {
+            "ledger": ledger,
             "class": cls.upper(), "level": level, "seen": NOW, "played": level * 9000, "playedAt": NOW,
             "playedLevel": 4516, "levels": {level: {"at": NOW - 9000, "played": level * 8800, "took": 9496}},
             "pos": spot, "posOutside": spot, "professionsAt": NOW, "questsAt": NOW, "completedAt": NOW, "taxiAt": NOW,
@@ -139,7 +144,7 @@ def _companion():
     vendor = {2320: {"name": "Coarse Thread", "price": 10, "stack": 1, "seen": NOW, "vendor": "Tharynn",
                      "zone": "Elwynn Forest"}}
     trainers = {"Tailoring": {"Simple Kilt": {"seen": NOW, "item": 10047, "skill": 50, "cost": 200}}}
-    return {"v": 1, "categories": {10: {"name": "Chest", "order": 10}}, "chars": chars, "vendor": vendor, "trainers": trainers,
+    return {"v": 2, "addon": "1.21.0", "game": "1.60", "categories": {10: {"name": "Chest", "order": 10}}, "chars": chars, "vendor": vendor, "trainers": trainers,
             "items": {item: "%d:%s" % (quality, name) for item, (name, quality, _lines) in ITEMS.items()},
             "factions": {469: {"name": "Alliance"}, **{faction: {"name": name, "under": 469} for faction, name in (
                 (72, "Stormwind"), (47, "Ironforge"), (54, "Gnomeregan Exiles"))}}}

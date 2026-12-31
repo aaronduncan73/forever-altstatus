@@ -6,7 +6,6 @@
   "forever_altstatus/market/auctionator.py::decode": {"BLE001": 1},
   "forever_altstatus/market/scan.py::newest": {"BLE001": 1},
   "forever_altstatus/quests/itinerary.py::plan": {"B": 1},
-  "forever_app/characters/tab_characters.py::CharactersTab.open_character": {"PLR0915": 60},
   "forever_app/dungeons/defaultstrategies.py": {"module": 2885},
   "forever_app/dungeons/dungeonindex.py::DungeonIndex.entrance_text": {"BLE001": 1},
   "forever_app/dungeons/dungeonloot.py::DungeonLoot._show_access": {"PLR0912": 16},

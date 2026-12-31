@@ -1,5 +1,6 @@
 """The Characters tab: the list of everyone, and the alerts above it."""
 from forever_app.legacy import legacy
+from forever_app.characters import session
 from forever_app.saved import accounts, charread, levelling
 from forever_app.start import companion
 from forever_app.window import theme
@@ -420,21 +421,7 @@ class CharactersTab:
             (text.yview()[0] > 0 and text.dlineinfo("quest_log") is not None))
         self.open_character(who, show_log=log)
 
-    def open_character(self, name, *, show_log=False):
-        """A character at a glance in the details panel."""
-        row = self.app.by_name.get(name)
-        if not row:
-            return
-        self.app.who.choose_character(name, follow=False)
-        text = self.app.panel.detail_window(("char", name), name, lambda: self.open_character(name, show_log=show_log), who=name,
-                                               follow=self.follow_character)
-        if text is None:
-            if show_log:
-                self.app.panel.drawer_scroll("quest_log")
-            return
-        text.tag_configure("cls", foreground=theme.class_colour(row["class"]),
-                           font=theme.font(4, True))
-        text.tag_configure("warn", foreground=theme.WARN)
+    def _character_overview(self, name, row):
         gear = self.app.equipment.get(name) or {}
         parts = [(name + "\n", "cls")]
         line = "Level %d %s %s" % (row["level"], row["race"], row["class"])
@@ -460,6 +447,10 @@ class CharactersTab:
             parts.append(("   ·   item level %.1f" % gear["ail"], ""))
         parts.append(("\n", ""))
 
+        parts.extend(session.link(self.app, name))
+        return parts
+
+    def _level_links(self, parts, name, row):
         history = self.app.loaded.get("levels", {}).get(name)
         parts += [("\nLevelling", "head"), ("    Progress", "link", ("call", self.progress.open)),
                   ("    Next levels", "link", ("call", partial(self.coming_up.open, name))),
@@ -467,6 +458,25 @@ class CharactersTab:
         if len(self.histories()) >= 2:
             parts.append(("    Compare alts", "link", ("call", self.compare_levels)))
         parts.append(("\n" + levelling.summary(history, row["level"]) + "\n", "dim"))
+        return history
+
+    def open_character(self, name, *, show_log=False):
+        """A character at a glance in the details panel."""
+        row = self.app.by_name.get(name)
+        if not row:
+            return
+        self.app.who.choose_character(name, follow=False)
+        text = self.app.panel.detail_window(("char", name), name, lambda: self.open_character(name, show_log=show_log), who=name,
+                                               follow=self.follow_character)
+        if text is None:
+            if show_log:
+                self.app.panel.drawer_scroll("quest_log")
+            return
+        text.tag_configure("cls", foreground=theme.class_colour(row["class"]),
+                           font=theme.font(4, True))
+        text.tag_configure("warn", foreground=theme.WARN)
+        parts = self._character_overview(name, row)
+        history = self._level_links(parts, name, row)
         if history:
             table_line = 1 + sum(part[0].count("\n") for part in parts)
             parts.append(("\n", ""))
