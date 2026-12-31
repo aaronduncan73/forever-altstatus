@@ -12,6 +12,9 @@
   try "alchemist dalaran".
 - **The companion addon notes where a mailbox stands when you open it** (version 1.20.0). Errands then knows it for all your characters
   of that side, also when Questie doesn't have it or isn't installed. `/fas status` says how many there are.
+- **Directions say where to cross the water into the next zone.** No road leads from Swamp of Sorrows to Riverglades: the one you are on
+  turns off to Redridge Mountains. What next? now says "north-east to 74,3, north across the water to Riverglades, then north-east", and
+  a quest's page and the maps name the place too. This uses the Dungeon Journal's map of the water.
 
 ## 1.96.0
 

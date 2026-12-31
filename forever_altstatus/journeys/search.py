@@ -90,13 +90,20 @@ def combine(path, take_off):
             or leg["yards"] >= (1 if leg["dst"] == "G" else 80)]
 
 
+def draw(graph, leg, network, found):
+    """Give a walk its path, and the places where it crosses water into another zone."""
+    leg["yards"], leg["path"] = found
+    if network.water and (crossings := network.water.crossings(found[1], lambda spot: graph.rules.zone_of((leg["end"][0], *spot)))):
+        leg["water"] = crossings
+
+
 def final_walk(graph, last):
     if last["kind"] != "walk" or not graph.fields.get("G"):
         return
     network = graph.nets[last["end"][0]]
     found = network.line(graph.fields["G"], last["start"][1:])
     if found and graph.rules.believable(last["start"], last["end"], found[0]):
-        last["yards"], last["path"] = found
+        draw(graph, last, network, found)
 
 
 def street_walk(graph, leg):
@@ -108,7 +115,7 @@ def street_walk(graph, leg):
     walk = graph.side, start[1:], end[1:]
     found = net.route(*walk) if net.guard else by_street(net, *walk)
     if found and graph.rules.believable(start, end, found[0]):
-        leg["yards"], leg["path"] = found
+        draw(graph, leg, net, found)
 
 
 def result(graph, known, docks, reach):

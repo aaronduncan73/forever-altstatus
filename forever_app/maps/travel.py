@@ -18,6 +18,7 @@ import math
 import re
 from functools import lru_cache
 from pathlib import Path
+from typing import NamedTuple
 
 from forever_app.maps import bundledflights, citystreets, flighttimes, outdoor, shortestpath, zoneborders
 from forever_app.maps.walknet import WalkNet, parse
@@ -40,6 +41,7 @@ ALREADY_THERE = 250  # a teleport landing this close to the start is no journey
 FLIER = 1.2        # Frequent Flier, a Legacy perk: flights are 20% faster
 OFF_NETWORK = 2.5  # a long walk the walking network can't find: mountains or sea
 SHORT = 200        # yards through a zone that its directions don't mention
+SHORE = 40         # and yards to the water that they don't
 
 _cache = {}
 
@@ -335,7 +337,9 @@ class OpenMap:
 
 @lru_cache(maxsize=8)
 def _tracked(net, tracks):
-    return WalkNet(*walked.join(net, tracks))
+    result = WalkNet(*walked.join(net, tracks))
+    result.water = net.water and net.water.over(result, len(net.X))
+    return result
 
 
 def walknets(addons, paths=()):
@@ -541,10 +545,17 @@ def _spots(path, step):
     yield path[-1]
 
 
+class Part(NamedTuple):
+    """One zone of a walk."""
+    zone: str
+    way: str                # the direction through it, "" where that is short
+    water: tuple = ()       # where the water begins that leads out of it, and the direction across
+
+
 def _zones(leg, goal=None):
-    """[(zone, the way through it, or "" where that is short)] of a walk. A corner that it only touches is left out, and
-    without a known path only the zones of its two ends are sure. `goal` is the zone it ends in, where that is known: for
-    one place in sixty the borders say another."""
+    """The zones that a walk goes through. A corner that it only touches is left out, and without a known path only the
+    zones of its two ends are sure. `goal` is the zone it ends in, where that is known: for one place in sixty the borders
+    say another."""
     continent, parts = leg["start"][0], []
     for spot in _spots(leg["path"], 30) if leg.get("path") else (leg["start"][1:], leg["end"][1:]):
         zone = zoneborders.zone_of((continent, *spot))
@@ -555,36 +566,54 @@ def _zones(leg, goal=None):
         parts[-1][2] = spot
     if goal and parts:
         parts[-1][0] = goal
+    water = {zone: (begin, end) for begin, end in leg.get("water", ()) if (zone := zoneborders.zone_of((continent, *begin)))}
 
-    def short(part):
-        return math.dist(part[1], part[2]) < SHORT
     kept = []
     for n, (zone, first, last) in enumerate(parts):
         if kept and kept[-1][0] == zone:
             kept[-1][2] = last
-        elif n in (0, len(parts) - 1) or not short(parts[n]):
+        elif n in (0, len(parts) - 1) or zone in water or math.dist(first, last) >= SHORT:
             kept.append([zone, first, last])
-    return [(outdoor.ZONES[part[0]][0], "" if short(part) else compass((continent, *part[1]), (continent, *part[2]))) for part in kept]
+
+    def way(a, b, least=0):
+        return "" if math.dist(a, b) < least else compass((continent, *a), (continent, *b))
+    found = []
+    for zone, first, last in kept:
+        if zone in water:
+            begin, end = water[zone]
+            x, y = to_zone(zone, continent, *begin)
+            found.append(Part(outdoor.ZONES[zone][0], way(first, begin, SHORE), (f"{x * 100:.0f},{y * 100:.0f}", way(begin, end))))
+        else:
+            found.append(Part(outdoor.ZONES[zone][0], way(first, last, SHORT)))
+    return found
 
 
 def heading(leg, goal_name=None, alone=True):
     """"east through Deadwind Pass to Swamp of Sorrows, then north to Riverglades": a walk by the zones it goes through.
-    One that isn't `alone` names its goal only when that is in another zone."""
+    One that isn't `alone` names its goal only when that is in another zone. Nobody finds the way through water by its
+    direction, so the place where it begins is named: "north-east to 74,3, north across the water to Riverglades"."""
     whole, zones = compass(leg["start"], leg["end"]), _zones(leg, outdoor.zone_id(goal_name))
     if len(zones) > 1 and goal_name:
-        zones = [*(zone for zone in zones[:-1] if zone[0] != goal_name or zone is zones[0]), (goal_name, zones[-1][1])]
+        zones[-1] = Part(goal_name, zones[-1].way)
     if len(zones) < 2:
         return f"{whole} to {goal_name}" if goal_name and alone else whole
-    steps = []          # [direction, the zones it leads to]
-    for (_, way), (zone, onwards) in zip(zones, zones[1:]):
-        way = way or onwards or whole
-        if steps and steps[-1][0] == way:
-            steps[-1][1].append(zone)
+    steps = []          # [direction, what it leads to]
+    for here, there in zip(zones, zones[1:]):
+        way, lead = here.way or there.way or whole, [there.zone]
+        if here.water:
+            place, across = here.water
+            if steps and steps[-1][0] == here.way:
+                steps[-1][1][-1] = f"{place} in {here.zone}"
+            elif here.way:
+                steps.append([here.way, [place]])
+            steps.append([f"{across} across the water", lead])
+        elif steps and steps[-1][0] == way:
+            steps[-1][1] += lead
         else:
-            steps.append([way, [zone]])
+            steps.append([way, lead])
     words = [f"{way} through {' and '.join(through)} to {zone}" if through else f"{way} to {zone}" for way, (*through, zone) in steps]
-    if zones[-1][1] not in ("", steps[-1][0]):
-        words.append(zones[-1][1])
+    if zones[-1].way not in ("", steps[-1][0].split()[0]):
+        words.append(zones[-1].way)
     return ", ".join(words[:-1]) + ", then " + words[-1] if len(words) > 1 else words[0]
 
 
@@ -620,29 +649,31 @@ def describe(om, journey, goal_name, *, compact=False):
                 # Adjacent transport sentences already name the dock or flight master.
                 lines.append("Head %s." % heading(leg, goal_name if leg["dst"] == "G" else None, len(journey["legs"]) == 1))
                 continue
-            towards = compass(leg["start"], leg["end"])
-            if leg["dst"] == "G":
-                dest = goal_name
-            elif leg["dst"][0] == "d":
-                vehicle = journey["kinds"].get(leg["dst"], "boat")
-                dest = {"tram": "the Deeprun Tram station", "portal": "the portal at " + leg["to"]}.get(
-                    vehicle, "the %s dock" % vehicle)
-            elif leg["dst"][0] == "f":
-                dest = "the %s flight master" % leg["to"]
-            else:
-                dest = leg["to"]
-            src = leg["from"]
-            passing = _passing(om, leg) if leg["dst"] == "G" else []
-            how = "Follow the cyan path" if leg.get("path") else "Head"
-            if leg["src"] == "S":
-                text = "From %s, %s %s to %s" % (src, how.lower(), towards, dest)
-            else:
-                text = "At %s, %s %s to %s" % (src, how.lower(), towards, dest)
-            text += " (about %s yards" % format(int(round(leg["yards"], -1)), ",")
-            text += ", passing %s)." % " and ".join(passing) if passing else ")."
+            text = _follow(om, journey, leg, goal_name)
         duration = "%.0f s" % leg["seconds"] if leg["seconds"] < 60 else minutes(leg["seconds"])
         lines.append(text if compact else "%s — %s" % (text, duration))
     return lines
+
+
+def _follow(om, journey, leg, goal_name):
+    """A walk as a quest's page and the maps have it, with the length and what it goes past."""
+    if leg["dst"] == "G":
+        dest = goal_name
+    elif leg["dst"][0] == "d":
+        vehicle = journey["kinds"].get(leg["dst"], "boat")
+        dest = {"tram": "the Deeprun Tram station", "portal": "the portal at " + leg["to"]}.get(vehicle, "the %s dock" % vehicle)
+    elif leg["dst"][0] == "f":
+        dest = "the %s flight master" % leg["to"]
+    else:
+        dest = leg["to"]
+    how = "Follow the cyan path" if leg.get("path") else "Head"
+    notes = ["about %s yards" % format(int(round(leg["yards"], -1)), ",")]
+    if passing := _passing(om, leg) if leg["dst"] == "G" else []:
+        notes.append("passing " + " and ".join(passing))
+    if leg.get("water"):
+        notes += [f"crossing the water {part.water[1]} of {part.water[0]} in {part.zone}" for part in _zones(leg) if part.water]
+    return "%s %s, %s %s to %s (%s)." % ("From" if leg["src"] == "S" else "At", leg["from"], how.lower(),
+                                         compass(leg["start"], leg["end"]), dest, ", ".join(notes))
 
 
 def _passing(om, leg):

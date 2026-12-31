@@ -117,6 +117,10 @@ class Overlay:
         shifted = [(a+n, b+n, d, c, f) for a, b, d, c, f in edges]
         self.through = factory(base.X+x, base.Y+y, old+shifted+links) if links else None
 
+    @property
+    def water(self):
+        return self.base.water
+
     def rebuilt(self, guard, turned=False):
         """The same streets and paths, priced by the player's areas and barriers."""
         result = copy(self)

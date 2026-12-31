@@ -8,7 +8,10 @@ import heapq
 import math
 import re
 
-from forever_altstatus.journeys import hazards
+from forever_altstatus.journeys import hazards, water
+
+
+SIX = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-"      # the addon's letters for 0 to 63
 
 
 class WalkNet:
@@ -24,6 +27,7 @@ class WalkNet:
     NEAR, FAR, BUCKET = 300, 900, 250
     guard = None        # hazards.Guard when the player's areas and barriers apply
     ground = None       # creatures.Ground when hostile creatures count
+    water = None        # water.Water where the addon has a map of it
 
     def __init__(self, X, Y, edges):
         self.entries, self.open = {}, {}
@@ -45,6 +49,7 @@ class WalkNet:
         flags = [f & 3 | (f & 4) << 1 | (f & 8) >> 1 for f in self.F] if turned else self.F
         result = WalkNet(*hazards.split(self.X, self.Y, zip(self.A, self.B, self.L, self.C, flags), guard))
         result.guard = guard
+        result.water = self.water and self.water.over(result)
         return result
 
     def wary(self, ground, tolls=None):
@@ -247,4 +252,15 @@ def parse(text):
             if 0 < a < len(X) and 0 < b < len(X) and (a, b) not in shut:
                 edges.append((a, b, length, cost, flags))
         nets[c] = WalkNet(X, Y, edges)
+    for c, corner, rows in _wet(text):
+        if c in nets:
+            nets[c].water = water.Water(corner, rows, nets[c])
     return nets
+
+
+def _wet(text):
+    """(continent, corner, rows) of each map of the water. Every letter holds six squares."""
+    body = text.partition("FDJ.WALKWATER = {")[2].partition("\n}\n")[0]
+    for m in re.finditer(r"\[(\d+)\] = \{ x0 = (-?[\d.]+), y0 = (-?[\d.]+), rows = \{(.*?)\n    \} \}", body, re.S):
+        rows = [sum(SIX.index(letter) << 6 * n for n, letter in enumerate(row)) for row in re.findall(r'"([\w+-]*)"', m[4])]
+        yield int(m[1]), (float(m[2]), float(m[3])), rows

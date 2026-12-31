@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from forever_app.maps import outdoor, travel, walknet, zoneborders
 from forever_app.quests import questiedb
+from forever_altstatus.journeys.tracks import Track
 from tests.test_hazards import planned
 
 # Two continents, as the Dungeon Journal 3.0.15 writes them. The second has a field that older versions didn't have.
@@ -46,6 +47,51 @@ class Paths(unittest.TestCase):
 
     def test_no_path_is_shorter_than_the_straight_line(self):
         self.assertAlmostEqual(walknet.parse(PATHS)[1].L[0], 800 ** .5)     # the file says 28
+
+
+RIVER = '''FDJ.WALKNET = {
+    [0] = {
+        nodes = { "0 0 0 -100 0 -200 0 -300 " },
+        edges = { "1 2 100 80 15 2 3 100 250 15 3 4 100 100 15 " },
+    },
+}
+FDJ.WALKGRIDS = {
+}
+FDJ.WALKWATER = {
+    [0] = { x0 = -50.0000, y0 = -300.0000, rows = {
+        "", "4",
+    } },
+}
+'''
+
+
+class Crossings(unittest.TestCase):
+    """A road to the east, 100 yards of water, and open ground behind it."""
+
+    def walk(self, net, border=-150):
+        with patch.object(zoneborders, "zone_of", lambda spot: ELWYNN if spot[2] > border else DUSKWOOD):
+            return planned({0: net}, (0, 0), (0, -300))["legs"][0]
+
+    def test_the_map_of_the_water_is_read(self):
+        water = walknet.parse(RIVER)[0].water
+        self.assertEqual([water.wet(0, y) for y in (-50, -110, -150, -190, -210)], [False, True, True, True, False])
+        self.assertFalse(water.wet(99999, -150) or water.wet(-99999, -150) or water.wet(0, -99999))
+        self.assertIsNone(walknet.parse(PATHS)[0].water)            # an older version of the addon
+
+    def test_water_between_two_zones_is_noted(self):
+        net = walknet.parse(RIVER)[0]
+        self.assertEqual(self.walk(net)["water"], [((0, -100), (0, -200))])
+        self.assertNotIn("water", self.walk(net, border=-9999))     # a pier or a lake, and nobody leaves the zone
+
+    def test_a_bridge_or_a_slope_is_no_crossing(self):
+        for edges in (RIVER.replace("2 3 100 250", "2 3 100 80"), RIVER.replace('"", "4"', '"", "A"')):
+            self.assertNotIn("water", self.walk(walknet.parse(edges)[0]))
+
+    def test_the_ground_that_somebody_walked_can_be_water(self):
+        """Their recording says that it is a way, and not how wet it was."""
+        net = walknet.parse(RIVER.replace("2 3 100 250 15 ", ""))[0]
+        track = Track("t", "Across", 0, ((0, -100), (0, -150), (0, -200)))
+        self.assertEqual(self.walk(travel._tracked(net, (track,)))["water"], [((0, -100), (0, -200))])
 
 
 class Believable(unittest.TestCase):
@@ -102,6 +148,31 @@ class Words(unittest.TestCase):
     def test_without_a_known_path_only_the_ends_are_named(self):
         self.assertEqual(self.heading((0, -100), (0, -2500), known=False), "east to Swamp of Sorrows")
         self.assertEqual(self.heading((0, -100), (0, -900), known=False), "east")
+
+    def test_a_way_over_water_has_the_place_where_it_begins(self):
+        """The road out of Swamp of Sorrows leads to Redridge, and somebody followed it."""
+        spots = [travel.to_world(*spot) for spot in ((DUSKWOOD, .776, .444), (DEADWIND, .5, .4), (SWAMP, .3, .5), (SWAMP, .705, .11),
+                                                     (SWAMP, .739, .034), (SWAMP, .732, -.012), (RIVERGLADES, .63, .78))]
+        path = [spot[1:] for spot in spots]
+        leg = dict(kind="walk", start=spots[0], end=spots[-1], path=path, water=[(path[4], path[5])], yards=5470, seconds=560,
+                   src="S", dst="G", **{"from": "Darkshire"})
+        om, journey = SimpleNamespace(subzones=(), place_name=lambda *_: ""), dict(legs=[leg], kinds={})
+        self.assertEqual(travel.describe(om, journey, "Riverglades", compact=True),
+                         ["Head east through Deadwind Pass to Swamp of Sorrows, north-east to 74,3, north across the water to "
+                          "Riverglades, then north-east."])
+        self.assertIn("(about 5,470 yards, crossing the water north of 74,3 in Swamp of Sorrows)",
+                      travel.describe(om, journey, "Riverglades")[0])
+        nearby = dict(leg, start=spots[3], path=path[3:])
+        self.assertEqual(travel.heading(nearby, "Riverglades"),
+                         "north-east to 74,3, north across the water to Riverglades, then north-east")
+        self.assertEqual(travel.heading(dict(leg, start=spots[4], path=path[4:]), "Riverglades"),
+                         "north across the water to Riverglades, then north-east")
+
+    def test_the_place_joins_the_zone_when_the_direction_stays(self):
+        spots = [travel.to_world(DEADWIND, .5, .4), travel.to_world(SWAMP, .3, .5), travel.to_world(SWAMP, .7, .5)]
+        leg = dict(start=spots[0], end=(0, 0, 0), path=[spot[1:] for spot in spots] + [(0, 0)], water=[(spots[2][1:], (0, 0))])
+        with patch.object(zoneborders, "zone_of", lambda spot: {spots[0]: DEADWIND}.get(spot, SWAMP) if spot[1] else RIVERGLADES):
+            self.assertTrue(travel.heading(leg, "Riverglades").startswith("east to 70,50 in Swamp of Sorrows, then north"))
 
     def test_directions_use_them(self):
         path = [(0, -100), (0, -2500)]

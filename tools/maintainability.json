@@ -54,7 +54,7 @@
   "forever_app/maps/outdoorview.py::OutdoorView.run": {"PLR0912": 15, "PLR0915": 60},
   "forever_app/maps/outdoorview.py::OutdoorView.show": {"PLR0915": 59},
   "forever_app/maps/travel.py::clean_base": {"PLR0912": 13, "PLR0915": 55},
-  "forever_app/maps/travel.py::describe": {"PLR0912": 19},
+  "forever_app/maps/travel.py::describe": {"PLR0912": 13},
   "forever_app/maps/travel.py::plan": {"PLR0913": 10, "parameters": 10},
   "forever_app/maps/worldmap.py::Atlas.entrances": {"BLE001": 1, "PLR0912": 13, "depth": 6},
   "forever_app/maps/worldmap.py::_continent": {"B": 1, "BLE001": 1, "PLR0912": 16, "PLR0913": 9, "PLR0915": 66, "parameters": 9},

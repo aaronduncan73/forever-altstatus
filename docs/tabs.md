@@ -215,7 +215,8 @@ be done already.
   Travel between zones follows the same flights, boats and roads as the entrance
   directions, using only the flight points the character has learned, and [keeps away from
   strong creatures](maps.md). Each stop shows the walks, flights and crossings behind its
-  travel time and the zones a walk goes through, with a **Map** link to see the route. A few other good places to start are listed at the end, and
+  travel time, the zones a walk goes through, and the coordinates where it has to cross water into the next one, with a
+  **Map** link to see the route. A few other good places to start are listed at the end, and
   the route is compared with the dungeons worth running now ([Dungeon or questing](dungeons.md#dungeon-or-questing)).
 - **Quest chains** in What next?: when a stop opens up the next step of a longer chain, it says what to do with it.
   **Carry on** names the stop where the chain goes on. **Pick it up, do it later** means take the quest while you are

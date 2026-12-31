@@ -378,6 +378,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `journeys/recorded.py` | Walks recorded by the companion addon: reading, trimming and turning them into journeys. |
 | `journeys/search.py` | Settle travel costs and turn the chosen path into directions. |
 | `journeys/tracks.py` | Ground someone has walked where the walking network knows no path, and how it joins in. |
+| `journeys/water.py` | Where a walk has to cross water into the next zone. |
 | `maps/towns.py` | Cities without a map of their own, such as Dalaran: their edge, and what to call a spot inside. |
 | `maps/canvas.py` | Coordinate projection, marker placement and label collision handling. |
 | `maps/geometry.py` | Zone extents in world yards, including the approach to a destination. |
