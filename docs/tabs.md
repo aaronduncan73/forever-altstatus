@@ -83,8 +83,10 @@ mark it done or change it. Right-click it to hide it for a week.
 
 **Errands** plans one trip for the picked character: class spells and profession ranks to train, what
 **Make room** would sell at the auction house, and what it would put in the bank. It picks places close to each other,
-and gives the travel time, a map link for each stop, and whatever it knows no place for. **On the way** has what any mailbox will do for: the letters to
-collect, and what **Make room** would send to your other characters. Something worth less than its postage is no reason to stop,
+and gives the travel time, a map link for each stop, and whatever it knows no place for. One stop is the mailbox that is least out of the way, for
+the letters to collect and for what **Make room** would send to your other characters. It comes after the bank and the auction
+house when the letters only fit then. Without Questie's data, or when a mailbox would add more than five minutes, both are under
+**On the way** instead. Something worth less than its postage is no reason to stop,
 unless a quest asks for it or somebody would wear it.
 
 ![Errands for Ada: 3 things to do, about 15 minutes of travel. Two stops in Ironforge and one in Ashenvale, each with a map link, then what the training costs and the letters to collect on the way.](errands.png)

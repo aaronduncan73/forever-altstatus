@@ -1,5 +1,12 @@
 # What's new
 
+## Unreleased
+
+- **Errands has a real stop at a mailbox,** with its place on the map and the travel time. The mailboxes come from Questie's data,
+  Forever's new ones among them, and the other side's are left out. It takes the one that is least out of the way. When your letters only
+  fit after making room, it comes after the bank and the auction house. A mailbox that would add more than five minutes stays a line
+  under **On the way**, and so does everything without Questie's data.
+
 ## 1.96.0
 
 What one character has outgrown, another can use:

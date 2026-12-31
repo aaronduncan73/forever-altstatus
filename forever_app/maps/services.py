@@ -4,7 +4,7 @@ from functools import cached_property
 from forever_app.maps import outdoor
 from forever_app.quests import questiedb
 from forever_altstatus.professions import trainers, training
-from forever_app.maps import travel, whoserves, zoneborders
+from forever_app.maps import mailboxes, travel, whoserves, zoneborders
 
 
 def place_words(place):
@@ -64,6 +64,12 @@ class Access:
     def serving(self, kind):
         """Everyone who offers this, the nearest first: the character's class for its trainers, or one of COMMON."""
         return [place for kinds, place in self.everyone if kind in kinds]
+
+    @cached_property
+    def mailboxes(self):
+        """Every mailbox this character can use, the nearest first. None without the quest data."""
+        return self.ranked((None, mailboxes.NAME, "", zone, spot, source)
+                           for zone, spot, source in mailboxes.usable(self.plan, self.side))
 
     def nearest(self):
         """{kind: the first of `serving`, with the way there}, for everything that anyone offers. A profession's ranks are

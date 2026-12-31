@@ -317,6 +317,7 @@ What every tab uses.
 | `maps/travel.py` | Directions to a place, and the landmarks on the way. |
 | `maps/walknet.py` | The Dungeon Journal's paths, and the best way along them. |
 | `maps/creatures.py` | Where hostile creatures would notice a character on the way. |
+| `maps/mailboxes.py` | Where the mailboxes stand, and whose they are. |
 | `maps/whoserves.py` | Everyone who trains, sells or keeps an inn, in one list for every page. |
 | `maps/services.py` | The nearest vendor, trainer, inn and so on. |
 | `maps/shortestpath.py` | Portals, trams and vendors from the bundled travel data. |

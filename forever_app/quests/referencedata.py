@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from forever_app.dungeons import journal
 from forever_app.equipment import gearplan
-from forever_app.maps import whoserves
+from forever_app.maps import mailboxes, whoserves
 from forever_app.professions import skillup
 from forever_app.program import errlog
 from forever_app.quests import questdata, questiedb
@@ -63,6 +63,7 @@ def look_ahead(plan):
         training.skill_trainers(plan.db)
         plan.db.rewards_of(0)
         whoserves.quest_data(plan)
+        mailboxes.quest_data(plan)
     except UNREADABLE:
         errlog.note()                               # whoever asks for it says what is missing
 

@@ -14,6 +14,9 @@ from forever_app.maps import travel
 from forever_app.professions import rankquests
 
 SELL_FROM = 1000            # copper: less than this isn't worth a visit to the auction house
+MAIL = "mail"               # stands for the mailbox in a trip, where the others have their number
+DETOUR = 300                # seconds: a mailbox further out of the way is left to whichever comes along
+BOXES = 3                   # how many mailboxes near each place are looked at
 
 
 class Errand(NamedTuple):
@@ -23,6 +26,7 @@ class Errand(NamedTuple):
     open: Callable | None = None
     without: str = ""           # what to say when no place is known
     missing: tuple = ()         # what it needs first: ((name, how to get it), ...)
+    frees: bool = False         # whether it makes room in the bags
 
 
 class Errands:
@@ -81,16 +85,29 @@ class Errands:
         if worth >= SELL_FROM:
             out.append(Errand("Sell %s at the auction house, about %s" % (
                 plural(len(auction), "item"), money(round(worth))),
-                access.serving("Auctioneer"), partial(room.open, who), "no auctioneer is known"))
+                access.serving("Auctioneer"), partial(room.open, who), "no auctioneer is known", frees=True))
         bank = [line for line in lines if line.action == makeroom.BANK]
         if bank:
             out.append(Errand("Put %s in the bank" % plural(len(bank), "item"),
-                              access.serving("Banker"), partial(room.open, who), "no banker is known"))
+                              access.serving("Banker"), partial(room.open, who), "no banker is known", frees=True))
         return out
 
     # ---- The trip -----------------------------------------------------------------------
-    def plan(self, who, errands, access):
-        """On a thread of its own. -> (Trip or None, {place: its details})"""
+    def plan(self, errands, access, boxes=(), crowded=False):
+        """The trip with a stop at a mailbox, from `boxes`, when there is one that is hardly out of the way. `crowded`: their letters
+        only fit after making room."""
+        spots = {place["spot"]: place for place in boxes if place["estimate"] != float("inf")}
+        trip, places, start, between, near = self.route(errands, access, spots)
+        room = [n for n, (_spot, done) in enumerate(trip.stops, 1) if any(errands[e].frees for e in done)] if trip and crowded else ()
+        after = max(room, default=0)
+        start.update((spot, place["estimate"]) for spot, place in spots.items())
+        longer = trips.on_the_way(trip, MAIL, near, start, between, after, DETOUR if trip else float("inf"))
+        places.update(((MAIL, spot), place) for spot, place in spots.items())
+        return longer or trip, places
+
+    def route(self, errands, access, boxes):
+        """On a thread of its own. -> (Trip or None, {(errand, place): its details}, {place: seconds from here}, between, the
+        mailboxes to try)"""
         places, options = {}, {}
         for n, errand in enumerate(errands):
             options[n] = [trips.Option(p["spot"], p["zone"], p["estimate"]) for p in errand.places
@@ -98,13 +115,16 @@ class Errands:
             places.update({(n, p["spot"]): p for p in reversed(errand.places)})
         tried = trips.worth_trying(options)
         spots = {o.place for found in tried.values() for o in found}
+        start = {o.place: o.seconds for found in tried.values() for o in found}
+        near = set(list(boxes)[:BOXES])          # the nearest to where they are now
+        near |= {box for spot in {p["spot"] for p in places.values()} & spots for box in sorted((b for b in boxes if b[0] == spot[0]), key=partial(travel.yards, spot))[:BOXES]}
         known = {}
 
         def between(spot):
             if spot not in known:
-                known[spot] = access.seconds(spot, spots)
+                known[spot] = access.seconds(spot, spots | near)
             return known[spot]
-        return trips.shortest(tried, between), places
+        return trips.shortest(tried, between), places, start, between, near
 
     def look(self, who):
         """Work the trip out beside the window, then show it."""
@@ -117,7 +137,7 @@ class Errands:
             if self.search.finish(request):
                 self.trips[who] = errands, elsewhere, *result
                 self.again(who)
-        background.start(self.app.callbacks, partial(self.plan, who, errands, access),
+        background.start(self.app.callbacks, partial(self.plan, errands, access, *self.boxes(who, access)),
                          self.app.snapshot.guard(done), self.app.snapshot.guard(lambda _err: done((None, {}))))
 
     def again(self, who):
@@ -148,8 +168,9 @@ class Errands:
         fees = self.app.characters_tab.todo.budget().total(who)
         if fees:
             parts.append(("\nThe training costs %s.\n" % fees, ""))
-        self.mail(parts, who)
         done = {n for _spot, found in trip.stops for n in found} if trip else ()
+        if MAIL not in done:
+            self.mail(parts, who)
         rest = [*elsewhere, *(errand for n, errand in enumerate(errands) if n not in done)]
         if rest:
             parts.append(("\nNot on this trip\n", "sub"))
@@ -181,25 +202,57 @@ class Errands:
             x, y = place["x"] * 100, place["y"] * 100
             parts += [("%.1f, %.1f  " % (x, y), "dim"), ("Map", "link", ("call", partial(self.map, who, access, place))), ("\n", "")]
             for n in done:
-                parts += [("\t", ""), self.link(errands[n]), ("\n", "")]
+                parts += self.at_mailbox(who) if n == MAIL else [("\t", ""), self.link(errands[n]), ("\n", "")]
 
     def map(self, who, access, place):
         stop = place["x"] * 100, place["y"] * 100, access.visit(place)["journey"], place["name"], place["source"]
         self.app.zones_tab.open_outdoor(zone=place["zone"], who=who, stop=stop)
 
+    def sending(self, who):
+        """What Make room would send that is worth a stop."""
+        lines = self.app.bags_tab.room.lines(who) if self.app.bags.get(who) else ()
+        return [line for line in lines if line.action == makeroom.SEND and line.trip]
+
+    def boxes(self, who, access):
+        """-> (the mailboxes to choose from, whether the letters only fit after making room). None without anything to do there."""
+        letters = self.app.mail.get(who) or ()
+        if not letters and not self.sending(who):
+            return (), False
+        return access.mailboxes, bool(self.room_for(who, self.with_items(letters)))
+
+    @staticmethod
+    def with_items(letters):
+        return sum(bool(letter.get("item_id")) for letter in letters)
+
+    def at_mailbox(self, who):
+        """What there is to do at the mailbox of the trip."""
+        send, letters = self.sending(who), self.app.mail.get(who) or ()
+        parts = [("\t", ""), self.sends(who, send), ("\n", "")] if send else []
+        if letters:
+            parts += [("\t", ""), self.collects(who, letters), ("\n", ""), *self.room_for(who, self.with_items(letters))]
+        return parts
+
+    def sends(self, who, send):
+        return ("Send %s to %s" % (plural(len(send), "item"), listed(sorted({line.to for line in send}))), "",
+                ("call", partial(self.app.bags_tab.room.open, who)))
+
+    @staticmethod
+    def collects(who, letters):
+        return "Collect %s" % plural(len(letters), "mail item"), "", ("mail", who)
+
     def mail(self, parts, who):
-        """What any mailbox will do for: the letters to collect, and before them what Make room would send."""
-        send = [line for line in self.app.bags_tab.room.lines(who) if line.action == makeroom.SEND and line.trip] if self.app.bags.get(who) else ()
+        """What any mailbox will do for, when the trip has no stop at one: the letters to collect, and before them what Make room
+        would send."""
+        send = self.sending(who)
         if send:
             parts += [("\nOn the way\n", "sub"), ("\t", ""),
-                      ("Send %s to %s" % (plural(len(send), "item"), listed(sorted({line.to for line in send}))), "",
-                       ("call", partial(self.app.bags_tab.room.open, who))), ("  at any mailbox\n", "dim")]
+                      self.sends(who, send), ("  at any mailbox\n", "dim")]
         letters = self.app.mail.get(who) or ()
         if not letters:
             return
-        room = self.room_for(who, sum(bool(letter.get("item_id")) for letter in letters))
+        room = self.room_for(who, self.with_items(letters))
         parts += [("\nAfter making room\n" if room else "" if send else "\nOn the way\n", "sub"), ("\t", ""),
-                  ("Collect %s" % plural(len(letters), "mail item"), "", ("mail", who)), ("  at any mailbox\n", "dim"), *room]
+                  self.collects(who, letters), ("  at any mailbox\n", "dim"), *room]
 
     def room_for(self, who, items):
         """What to say when the letters hold more than the bags do. Nothing while they all fit."""

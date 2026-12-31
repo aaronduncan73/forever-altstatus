@@ -1,6 +1,7 @@
 """Several errands in one trip: which place to use for each, and in which order."""
 from collections import defaultdict
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
+import math
 from typing import NamedTuple
 
 NEAREST = 3                 # places kept for each errand, besides those where another can be done too
@@ -35,6 +36,29 @@ def worth_trying(errands: Mapping[Hashable, Iterable[Option]]) -> dict[Hashable,
         if kept:
             out[errand] = kept
     return out
+
+
+def on_the_way(trip: Trip | None, stop: Hashable, options: Iterable[Hashable], start: Mapping[Hashable, float],
+               between: Callable[[Hashable], Mapping[Hashable, float]], after: int = 0, most: float = float("inf")) -> Trip | None:
+    """The trip with one more stop, at whichever of the `options` adds the least. Not before the first `after` stops. `start`
+    gives the seconds from where the character is now. None when it would add more than `most`."""
+    options, far = [place for place in options if place in start], float("inf")
+    if trip is None:
+        place = min(options, key=start.__getitem__, default=None)
+        return Trip(((place, (stop,)),), start[place]) if place is not None else None
+    path, best = [place for place, _done in trip.stops], (far, 0, None)
+    for n in range(after, len(path) + 1):
+        there, following = between(path[n-1]) if n else start, path[n] if n < len(path) else None
+        for place in options:
+            added = there.get(place, far)
+            if following is not None:
+                added += between(place).get(following, far) - there.get(following, far)
+            if math.isfinite(added) and round(added) < best[0]:                  # among equals the earliest
+                best = round(added), n, place
+    added, n, place = best
+    if place is None or added > most:
+        return None
+    return Trip((*trip.stops[:n], (place, (stop,)), *trip.stops[n:]), trip.seconds + max(0, added))
 
 
 def shortest(errands: Mapping[Hashable, Sequence[Option]],
