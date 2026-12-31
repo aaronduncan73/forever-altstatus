@@ -40,7 +40,8 @@ end
 function Walk.Size(id)
     Walk.sizes = Walk.sizes or {}
     if not Walk.sizes[id] then
-        local ok, width, height = pcall(C_Map.GetMapWorldSize, id)
+        local ok, width, height = false
+        if C_Map.GetMapWorldSize then ok, width, height = pcall(C_Map.GetMapWorldSize, id) end
         width, height = ok and Num(width), ok and Num(height)
         Walk.sizes[id] = width and height and width > 0 and height > 0 and { width, height } or { 4000, 2667 }
     end

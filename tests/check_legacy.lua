@@ -5,7 +5,7 @@ function frame:RegisterEvent(name) self[name] = true end
 function frame:SetScript(_, handler) self.send = handler end
 SlashCmdList = {}
 C_Timer = {After = function(delay, fn)
-    if delay == 5 then timers[#timers + 1] = fn end
+    if delay == 5 or delay == 60 then timers[#timers + 1] = fn timers.delay = delay end
 end}
 local character, now = "Ada", 1000
 function UnitName() return character end
@@ -56,7 +56,7 @@ assert(row.criteria[1].text == "Step 1" and row.criteria[1].required == 4)
 character, now = "Bram", 2000
 frame:send("ACHIEVEMENT_EARNED")
 frame:send("CRITERIA_UPDATE")
-assert(#timers == 3)
+assert(#timers == 3 and timers.delay == 60)
 timers[3]()
 assert(state.who == "Bram" and state.updated == 2000)
 assert(row.done and row.points == 10 and row.count == 2)

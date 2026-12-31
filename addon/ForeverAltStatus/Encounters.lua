@@ -1,0 +1,230 @@
+-- ledger.mobs aggregates creature/difference/area XP. ledger.samples stores sums
+-- over at most 20 single-target fights per map, player level and level difference.
+-- ledger.quests is a FIFO of actual hand-ins. Unfinished quests stay in memory only.
+local _, A = ...
+local L, Num, Str, Safe = A.Ledger, A.Num, A.Str, A.Safe
+local deaths, lines, formats = {}, {}, {}
+local target, fight, pause
+
+local function creature(value)
+    if Num(value) then return value end
+    local s = Str(value)
+    return s and tonumber(s:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-") or s:match("^(%d+)$"))
+end
+L.Creature = creature
+
+-- Compile Blizzard's localised printf strings once, including reordered %2$d.
+local function escape(s) return (s:gsub("(%W)","%%%1")) end
+local function pattern(fmt)
+    local order, parts, pos = {}, {"^"}, 1
+    while true do
+        local i,j,index,kind = fmt:find("%%(%d*)%$?([sd])",pos)
+        if not i then break end
+        parts[#parts+1]=escape(fmt:sub(pos,i-1))
+        parts[#parts+1]=kind=="d" and "(%d+)" or "(.-)"
+        order[#order+1]=tonumber(index) or #order+1
+        pos=j+1
+    end
+    return table.concat(parts)..escape(fmt:sub(pos)).."$",order
+end
+
+for _,suffix in ipairs({"FIRSTPERSON","FIRSTPERSON_GROUP","EXHAUSTION1","EXHAUSTION2",
+        "EXHAUSTION1_GROUP","EXHAUSTION2_GROUP","FIRSTPERSON_UNNAMED","FIRSTPERSON_UNNAMED_GROUP"}) do
+    local fmt = Str(_G["COMBATLOG_XPGAIN_"..suffix])
+    if fmt then
+        local p,order = pattern(fmt)
+        formats[#formats+1]={p=p,order=order,rest=suffix:find("EXHAUSTION"),group=suffix:find("GROUP"),
+                             unnamed=suffix:find("UNNAMED")}
+    end
+end
+
+local function bonus(s) return s and tonumber(s:match("%d+")) or 0 end
+local function decode(msg)
+    for _,fmt in ipairs(formats) do
+        local found = {msg:match(fmt.p)}
+        if found[1] then
+            local v = {}
+            for i,k in ipairs(fmt.order) do v[k]=found[i] end
+            local at = fmt.unnamed and 1 or 2
+            local amount = tonumber(v[at])
+            if amount then
+                return amount,fmt.rest and bonus(v[at+1]) or 0,fmt.group and bonus(v[#v]) or 0
+            end
+        end
+    end
+end
+
+local function aim()
+    local id = creature(Safe(UnitGUID,"target"))
+    if id then
+        target = {id=id,level=Num(Safe(UnitLevel,"target")),name=Str(Safe(UnitName,"target"))}
+        if fight and fight.id ~= id then fight.multiple=true end
+    elseif not fight then target=nil end
+end
+
+local function begin()
+    L.flags.fight = true
+    if pause and pause.map == L.map then
+        local gap = L.play - pause.play
+        pause.sample.wait = pause.sample.wait + gap
+        pause.sample.gaps = pause.sample.gaps + 1
+    end
+    pause = nil
+    fight = {start=L.last,id=target and target.id,target=target,context=L.Context(),n=0}
+end
+
+local function finish()
+    L.flags.fight = false
+    local f = fight
+    fight=nil
+    target=nil
+    if not f or f.n ~= 1 or f.multiple or not f.diff or not f.context.area or L.blocked then return end
+    local c = f.context
+    local s = L.Bucket(L.data.samples,c.map..":"..c.level..":"..f.diff,1500)
+    if not s.n then
+        s.map,s.level,s.diff,s.n,s.seconds,s.wait,s.gaps=c.map,c.level,f.diff,0,0,0,0
+    end
+    if s.n >= 20 then return end
+    s.n,s.seconds = s.n+1,s.seconds+L.last-f.start
+    pause = {sample=s,play=L.play,map=L.map}
+end
+
+local function attach(d, line)
+    d.paid=true
+    local m = d.mob
+    m.xp,m.rest,m.group = m.xp+line.xp,m.rest+line.rest,m.group+line.group
+    L.Add("xp","rest",line.rest,d.context)
+    L.Add("xp","group",line.group,d.context)
+end
+
+local function count(d)
+    if d.mob then return end
+    if d.pending then L.Add(nil,"uncertain",-1,d.context) d.pending=nil end
+    local c, t = d.context,d.target
+    local diff = t and t.id==d.id and t.level and t.level>0 and t.level-c.level or nil
+    local m = L.Bucket(L.data.mobs,c.key..":"..d.id..":"..(diff or "?"),3000)
+    if not m.n then
+        m.n,m.xp,m.rest,m.group = 0,0,0,0
+        m.id,m.map,m.part,m.level,m.diff=d.id,c.map,c.area.part,c.level,diff
+    end
+    d.mob,m.n = m,m.n+1
+    L.Add(nil,"kills",1,c)
+    L.kills=L.kills+1
+    if fight then fight.n,fight.diff=fight.n+1,diff end
+    for i,line in ipairs(lines) do
+        if L.last-line.t<=1.5 then attach(d,table.remove(lines,i)) break end
+    end
+end
+
+local function death(party, first, second)
+    if L.blocked or not L.area then return end
+    local id = creature(second) or creature(first)
+    if not id or id<=0 then return end
+    local d
+    for i=#deaths,1,-1 do
+        local old=deaths[i]
+        if L.last-old.t>1.5 then break end
+        if old.id==id and old.party~=party and not old.paired then
+            d=old
+            d.paired=true
+            break
+        end
+    end
+    if not d then
+        d={id=id,t=L.last,party=party,context=fight and fight.context or L.Context(),target=fight and fight.target or target}
+        A.Append(deaths,d,20)
+    end
+    -- A nearby UNIT_DIED alone is not ours. A solo grey target can have no XP line.
+    if party or (fight and fight.id==id) or (lines[1] and L.last-lines[#lines].t<=1.5) then
+        count(d)
+    elseif not d.mob and not d.pending then
+        d.pending=true
+        L.Add(nil,"uncertain",1,d.context)
+    end
+end
+
+local function xp(msg)
+    if L.blocked or not Str(msg) then return end
+    local amount,rest,group=decode(msg)
+    if not amount then return end
+    L.Tag("kill",amount)
+    local line={xp=amount,rest=rest,group=group,t=L.last}
+    for i=#deaths,1,-1 do
+        local d=deaths[i]
+        if L.last-d.t>1.5 then break end
+        if not d.paid then count(d) attach(d,line) return end
+    end
+    A.Append(lines,line,20)
+end
+
+L.On("PLAYER_TARGET_CHANGED",aim)
+L.On("PLAYER_REGEN_DISABLED",begin)
+L.On("PLAYER_REGEN_ENABLED",finish)
+L.On("UNIT_DIED",function(...) death(false,...) end)
+L.On("PARTY_KILL",function(...) death(true,...) end)
+L.On("CHAT_MSG_COMBAT_XP_GAIN",xp)
+
+local mark, killed, looted = 0,0,0
+local function reset() mark,killed,looted=L.play,L.kills,L.looted end
+local function active(id)
+    if not L.active[id] then L.active[id]={id=id,seconds=0,kills=0,looted=0,hits=0} end
+    return L.active[id]
+end
+local function split(moved)
+    local n = #moved
+    if n==0 then return end
+    for _,q in ipairs(moved) do
+        q.seconds=q.seconds+(L.play-math.max(mark,q.start or 0))/n
+        q.kills=q.kills+(L.kills-math.max(killed,q.first or 0))/n
+    end
+    reset()
+end
+
+-- Called by the existing scan, before it publishes the new objective counts.
+function A.Progress(before, counts, seen)
+    if not L.data then return end
+    L.Book()
+    local moved={}
+    for id,rows in pairs(counts) do
+        local q=active(id)
+        local advanced,items=false,0
+        for i,r in ipairs(rows) do
+            local old=before[id] and before[id][i]
+            local delta = r.have - (old and old.have or (q.start and 0 or r.have))
+            if delta>0 then advanced=true end
+            if r.kind=="item" then
+                q.item=true
+                if delta>0 then items=items+delta end
+            end
+        end
+        if q.item then
+            local tries=L.looted-(q.lastLoot or looted)
+            q.looted=q.looted+tries
+            q.hits=q.hits+math.min(tries,items)
+            q.lastLoot=L.looted
+        end
+        if advanced then moved[#moved+1]=q end
+    end
+    split(moved)
+end
+
+L.On("QUEST_ACCEPTED",function(a,b)
+    local id=Num(b) or Num(a)
+    if not id then return end
+    local q=active(id)
+    q.start,q.first,q.lastLoot=L.play,L.kills,L.looted
+end)
+L.On("QUEST_REMOVED",function(id)
+    if Num(id) then L.active[id]=nil end
+end)
+L.On("QUEST_TURNED_IN",function(id,amount,coins)
+    if not Num(id) then return end
+    L.Tag("quest",Num(amount))
+    if L.Reward then L.Reward(Num(coins)) end
+    local q=active(id)
+    split({q})
+    q.level,q.at,q.xp=L.level,Num(Safe(time)),Num(amount)
+    q.start,q.first,q.item,q.lastLoot=nil,nil,nil,nil
+    A.Append(L.data.quests,q,2000)
+    L.active[id]=nil
+end)
