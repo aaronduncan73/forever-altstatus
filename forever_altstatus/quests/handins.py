@@ -18,7 +18,7 @@ def reckon(hub, estimate):
     there in "onward". `estimate(place, hub)` gives minutes, or None where there is no way: such quests are left out."""
     trips = {}
     for quest in hub["quests"]:
-        quest.update(minutes=quest["work"], kills=quest["alone"], onward=0, later=False)
+        quest.update(minutes=quest["work"] + quest["way"], kills=quest["alone"], onward=0, later=False)
         for kind, spot in (quest["places"] or {}).items():
             if spot and _elsewhere(kind, spot, hub):
                 key = kind, spot[0], round(spot[1] / CELL), round(spot[2] / CELL)
@@ -39,8 +39,8 @@ def reckon(hub, estimate):
 
 def walk(places, estimate, logged=False, far=0.0):
     """Minutes between the places of one quest: from its giver to the work, and on to the hand-in. Half of them, because the other
-    quests of a stop go the same ways. `far` is for each way that leads too far off to be part of the stop. A route needs none of
-    that: there it is left to `reckon`."""
+    quests of a stop go the same ways: once those are known, rounds.share counts the whole walk in its place. `far` is for each way
+    that leads too far off to be part of the stop. A route needs none of that: there it is left to `reckon`."""
     start, do, end = (places[kind] for kind in ("start", "do", "end"))
     last = do or (None if logged else start)
     ways = [(start, do, math.inf)] if start and do and not logged else []

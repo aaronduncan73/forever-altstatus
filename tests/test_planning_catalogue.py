@@ -56,8 +56,8 @@ def upgrades(prefs=None, unknown=False):
 # Bram in the Wetlands takes them all, so the XP comes when the route gets to him.
 # 117 minutes. Stop by stop it took 128 for the same XP: three ways between Wetlands and the south instead of two.
 EXPECTED = [("Westfall", 10, 20, [1], 0), ("Elwynn Forest", 10, 20, [3], 0), ("Wetlands", 65, 70, [1, 3, 9], 2450),
-            ("Wetlands", 10, 20, [6], 0), ("Wetlands", 65, 70, [6], 650),
-            ("Duskwood", 10, 20, [2], 0), ("Wetlands", 65, 70, [2], 800)]
+            ("Wetlands", 10, 20, [6], 0), ("Duskwood", 10, 20, [2], 0), ("Loch Modan", 10, 20, [5], 0),
+            ("Wetlands", 65, 70, [2, 5, 6], 2100)]
 BLOCKED = [(2, "Quest 2", [("Quest 1", 1)]), (7, "Quest 7", [("level 21", None)])]
 GEAR = ([(4, 16, 7.199999999999999, 9.0), (3, 16, 6.0, 6.0), (7, 11, 3.6, 2.4)],
         ["crafted", "quest", "dungeon"], [])

@@ -82,16 +82,22 @@ def grow(begin, firsts, most, kept, tried, pace=0.0):
     return finished
 
 
-def as_planned(draft, firsts, most):
-    """The stops that were to follow the one just done, as far as they are still there, and then on as usual."""
+def as_planned(draft, firsts, most, stops):
+    """These stops (the quest IDs of each), as far as they are still there, and then on as usual."""
     time = draft.state.options.time
-    for quests in map(set, time.planned):
+    for quests in map(set, stops):
         found = [(len(quests.intersection(quest["id"] for quest in hub["quests"])), hub) for hub in draft.next_stops(firsts, most)]
         same, hub = max(found, key=lambda pair: pair[0], default=(0, None))
         draft = draft.after(hub) if same else draft
         if draft.over(time, most):
             return draft
     return grow(draft, firsts, most, 1, 1)[0]
+
+
+def other_starts(draft):
+    """The stops of a route with each of them in turn as the first."""
+    stops = [[quest["id"] for quest in hub["quests"]] for hub in draft.stops]
+    return [[stops[at], *stops[:at], *stops[at + 1:]] for at in range(1, len(stops))]
 
 
 def best(state, pos, firsts, most):
@@ -101,12 +107,16 @@ def best(state, pos, firsts, most):
     usual, = grow(begin, firsts, most, 1, 1)
     if not usual.stops:
         return []
-    others = grow(begin, firsts, most, KEPT, TRIED, usual.rate())
-    planned = as_planned(begin, firsts, most) if state.options.time.planned else usual
-    full = FULL * min(state.options.time.budget, max(draft.elapsed for draft in [usual, planned, *others]))
+    # Each start by itself, or those with a good first stop would crowd out one that is better in the end.
+    starts = to_try(firsts, TRIED)
+    others = [draft for first in starts for draft in grow(begin, [first], most, KEPT, TRIED, usual.rate())]
+    full = FULL * min(state.options.time.budget, max(draft.elapsed for draft in [usual, *others]))
 
     def good(draft):
         return draft.rate(full), -draft.elapsed
+    if len(starts) > 1:
+        others += [as_planned(begin, firsts, most, stops) for stops in other_starts(max([usual, *others], key=good))]
+    planned = as_planned(begin, firsts, most, state.options.time.planned) if state.options.time.planned else usual
     final = [usual, *sorted(others, key=good, reverse=True)[:FINAL]]
     found, planned = max((draft.by_road(pos, state.journey) for draft in final), key=good), planned.by_road(pos, state.journey)
     return planned.stops if state.options.time.planned and planned.rate(full) * STEADY >= found.rate(full) else found.stops

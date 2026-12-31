@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Any
 
-from . import danger, effort, eligibility, evenings, handins, kills
+from . import danger, effort, eligibility, evenings, handins, kills, rounds
 from .groups import hubs, settle
 
 from .experience import after
@@ -155,6 +155,7 @@ class QuestRoute:
         self.journey = journey
         self.follow = quests.follow
         self.entries = {}       # what is known of each quest at a level. All forks share it
+        self.walks = {}         # the minutes of the walk inside each stop that was looked at. All forks share them too
         self.grown = False      # whether they gained a level and the quests that come with it weren't looked up yet
         self.used = set(options.time.skipped)
         self.carried = set()    # done at an earlier stop, to be handed in at a later one
@@ -194,30 +195,34 @@ class QuestRoute:
         hard = (mobs or q["level"]) > level + 2 and not ready
         made = {
             "id": qid, "name": q["name"], "level": q["level"], "xp": self.source.xp_at(qid, level),
-            **self.effort(qid, zone, hard), "carried": qid in self.carried,
+            **self.effort(qid, zone, hard, places), "carried": qid in self.carried,
             "places": None if ready else {kind: self.outside(places[kind]) for kind in ("do", "end")},
             "status": "log" if logged else "take", "ready": ready, "wanted": qid in self.options.time.follow,
             "upgrade": self.options.rewards.get(qid) or 0, "hard": hard, "mobs": mobs, "elites": elites,
             "zone_id": zone, "where": (spot[1], spot[2]) if spot else None,
             "from": (places["start"] or (0, 0, 0, ""))[3],
             "to": (places["end"] or (0, 0, 0, ""))[3]}
-        made.update(minutes=made["work"], kills=made["alone"])
+        made.update(minutes=made["work"] + made["way"], kills=made["alone"])
         if danger.alone(level, elites, q["level"]):
             return made
         self.group.append(dict(made, zone=self.source.zone_name(zone)))
         return None
 
-    def effort(self, qid, zone, hard):
-        """What it asks for ("asks"), the XP of its kills ("alone"), how long it takes ("work"), and how that is known ("how")."""
+    def effort(self, qid, zone, hard, places):
+        """What it asks for ("asks"), the XP of its kills ("alone"), how long it takes ("work"), how that is known ("how"),
+        and its part of the walk at a stop ("way"), which is known better once it is clear what else is done there."""
         if qid in self.finished:
-            return {"work": kills.HAND_IN, "how": "hand in", "asks": effort.NOTHING, "alone": 0}
+            return {"work": kills.HAND_IN, "way": 0, "how": "hand in", "asks": effort.NOTHING, "alone": 0}
         logged = qid in self.log
+        way = handins.walk(places, self.journey.estimate, logged)
         whole, minutes, how = effort.of(self.source, qid, self.source.zone_name(zone), self.options.friends, self.options.pace,
-                                        partial(handins.walk, estimate=self.journey.estimate, logged=logged))
+                                        lambda _places: way)
+        minutes = minutes or 5.0
+        way = min(way, minutes)
         left = self.left.get(qid, 1) if logged else 1
         asks = (whole or effort.NOTHING).part(left)
         rest = asks.minutes / whole.minutes if whole else left
-        return {"work": max(kills.HAND_IN, (minutes or 5.0) * rest) * (1.5 if hard else 1.0), "how": how,
+        return {"work": max(kills.HAND_IN, (minutes - way) * rest) * (1.5 if hard else 1.0), "way": way, "how": how,
                 "asks": asks, "alone": asks.xp(self.level)}
 
     def outside(self, spot):
@@ -253,9 +258,11 @@ class QuestRoute:
         if travel is None:              # across the sea, with no known way there
             return False
         handins.reckon(hub, self.journey.estimate)
-        quests = select_quests(hub["quests"], source.STOP_MINUTES, source.conflict, max(0, left - travel - OVERHEAD))
-        effort.share(quests, self.level)
-        hub["quests"] = quests
+        room = max(0, left - travel - OVERHEAD)
+        hub["quests"] = select_quests(hub["quests"], source.STOP_MINUTES, source.conflict, room)
+        effort.share(hub["quests"], self.level)
+        rounds.share(hub, self.journey.estimate, self.walks)
+        quests = hub["quests"]
         unlocks = self.unlocks({q["id"] for q in quests if not q["later"]})
         extra = sum(source.xp_at(qid, self.level) for qid in unlocks
                     if source.top_zone(self.records[qid]["zone"]) == hub["zone_id"])

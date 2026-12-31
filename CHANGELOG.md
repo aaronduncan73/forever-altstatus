@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **What next? counts the walk inside a stop.** A stop shows one place, but its quests can be given all around it, and their work can be
+  farther still. The way to everybody who gives a quest there wasn't counted, and the way to the work and back only by half. Now it is
+  one round through all of them, so a scattered stop no longer looks quicker than it is, and a compact one is chosen more often.
+- **What next? finds better places to start.** It could drop a good first stop too early, and send you north past a town full of quests
+  only to come back for them later. Each likely start is now followed to the end of the evening.
 - **"Vendor" and "Sell on AH" are sections of their own** in Make room, each with its slots and its total. They used to be one, called
   Sell. Errands has a line for what goes to a vendor too, under **On the way**, as there is one in every town.
 - **Make room keeps what a campfire takes.** It wanted to sell Flint and Tinder. That stays now, and so do up to 20 pieces of the wood

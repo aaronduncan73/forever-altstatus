@@ -424,6 +424,7 @@ No window code and no imports from `forever_app`, so all of it can be tested by 
 | `quests/ranking.py` | Selection and scoring rules for one stop, independent of saved files and Tk. |
 | `quests/sitting.py` | One evening with What next?: its length, the stops done or skipped, and what was cast on the way. |
 | `quests/parts.py` | Tells quests of one name in a chain apart. |
+| `quests/rounds.py` | The walk inside a stop, through every place its quests lead to. |
 | `quests/routes.py` | One What next calculation. |
 | `quests/zoneworth.py` | Which zone to quest in: its XP less the way there, with other races' starting zones last. |
 | `webpage.py` | The page itself, as one file of HTML. |
