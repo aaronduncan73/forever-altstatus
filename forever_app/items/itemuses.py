@@ -20,6 +20,7 @@ GREY = 3                                            # a recipe that gives no mor
 KEY = 13                                            # the game's class of items that open something
 BETTER = "better than what they wear"
 NOW = "who can use it now"
+SIMPLE_WOOD, FIRES = 4470, 20                       # the wood of the first campfire, and how many fires are plenty to carry
 SLOTS = {"head": (1,), "neck": (2,), "shoulder": (3,), "chest": (5,), "waist": (6,), "legs": (7,), "feet": (8,),
          "wrist": (9,), "hands": (10,), "finger": (11, 12), "trinket": (13, 14), "back": (15,), "mainhand": (16,),
          "onehand": (16,), "twohand": (16,), "offhand": (17,), "holdable": (17,), "ranged": (18,)}
@@ -68,7 +69,7 @@ class ItemUses:
         first = stacks[0]
         lines, about = self.tooltip(first["id"]), self.about(first["id"])
         slot, recipe = about.get("slot"), itemstats.teaches(lines)
-        tool = needed or self.tool(first, lines)
+        tool = needed or self.tool(first, lines) or self.firewood(who, stacks)
         if any(r["item"] == first["id"] for r in self.app.held.shared.get(who, ())):
             tool = BETTER
         if recipe:
@@ -91,6 +92,15 @@ class ItemUses:
             return "for fishing"
         db, _zones = self.app.reference.quest_db()
         return "a key" if db and (db.item(slot["id"]) or {}).get("class") == KEY else ""
+
+    def firewood(self, who, stacks):
+        """Why wood stays with whoever lights campfires with it. More than they need to carry goes by the other rules."""
+        item, books = stacks[0]["id"], self.app.recipes.get(who) or {}
+        if sum(s["count"] for s in stacks) > FIRES or "Cooking" not in (self.app.prof_rows.get(who) or {}):
+            return ""
+        fires = (r for r in (books.get("Cooking") or {}).get("recipes") or () if (r.get("name") or "").endswith("Campfire"))
+        burns = item == SIMPLE_WOOD or any(reagent[0] == item for r in fires for reagent in r.get("reagents") or ())
+        return "for campfires" if burns else ""
 
     def to_learn(self, who, name, lines):
         """Why to keep a recipe: they have its profession and don't know it yet."""

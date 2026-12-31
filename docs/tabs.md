@@ -305,7 +305,7 @@ that is one of your characters. One that had been returned already is gone.
 
 **Make room** sorts what a character carries: what to **sell**, at the auction house or to a vendor, whichever pays
 more; what to **send** to a character whose quest or profession uses it, who is at the right level for it, or who has a pile already; what to **put in
-the bank** while there is space; and what to **keep**, such as quest items, tools, what their spells use up,
+the bank** while there is space; and what to **keep**, such as quest items, tools, wood for campfires, what their spells use up,
 ammunition for their weapon and materials kept for a plan. Each line gives its reason. It is advice only, and says so
 when it doesn't know enough about an item. What the levelling route of a main profession takes, or a
 recipe they could learn by the end of their next rank, is kept for it or sent there. Only what is for a later recipe of cooking, first

@@ -1,5 +1,11 @@
 # What's new
 
+## Unreleased
+
+- **Make room keeps what a campfire takes.** It wanted to sell Flint and Tinder. That stays now, and so do up to 20 pieces of the wood
+  that a character can light a fire with. A few tools that were missing from the list stay as well, such as the Gyromatic
+  Micro-Adjustor and the Gnomish Army Knife.
+
 ## 1.96.0
 
 What one character has no use for, another can use:

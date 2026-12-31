@@ -83,6 +83,24 @@ class Advice(unittest.TestCase):
         self.assertEqual((split.action, split.frees), (STACK, 1))
 
 
+class Campfires(unittest.TestCase):
+    def test_flint_and_wood_stay(self):
+        simple, star = 4470, 11291
+        self.assertEqual(about(Item(4471, "Flint and Tinder", 1, 1), vendor={4471: 33}).action, KEEP)
+        with realistic.window(self) as ui:
+            app, uses = ui.app, ui.bags.room.uses
+
+            def why(item, count=20):
+                return uses.item("Ada", [{"id": item, "name": "Wood", "count": count, "quality": 1, "bound": False, "link": None}]).tool
+            app.prof_rows["Ada"]["Cooking"] = 100, 150
+            app.recipes.setdefault("Ada", {})["Cooking"] = {"skill": 100, "recipes": []}
+            self.assertEqual((why(simple), why(simple, 21), why(star)), ("for campfires", "", ""))
+            app.recipes["Ada"]["Cooking"]["recipes"] = [{"name": "Journeyman Campfire", "reagents": [(star, 1, 0)]}]
+            self.assertEqual(why(star), "for campfires")
+            app.prof_rows["Ada"].pop("Cooking")
+            self.assertEqual(why(simple), "")
+
+
 class Levelling(unittest.TestCase):
     """What takes a main profession further isn't sold, although nobody can make anything of it yet."""
     ROOT = Item(1, "Liferoot", 35, 2, stack=20)

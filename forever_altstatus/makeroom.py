@@ -17,11 +17,12 @@ POSTAGE = 30                    # copper, for each stack in a letter
 HOARD = 20                      # so many elsewhere make another character the one to hold them
 
 # Tools and other things that nobody wants to find gone, whatever their price.
-TOOLS = {6948: "it takes you home", 2901: "for mining", 7005: "for skinning", 5956: "for blacksmithing",
+TOOLS = {6948: "it takes you home", 4471: "for lighting campfires", 2901: "for mining", 7005: "for skinning", 5956: "for blacksmithing",
          6219: "for engineering", 9149: "for alchemy", 6218: "for enchanting", 6339: "for enchanting",
          11130: "for enchanting", 11145: "for enchanting", 16207: "for enchanting", 5060: "for opening locks",
          5175: "a shaman's totem", 5176: "a shaman's totem", 5177: "a shaman's totem", 5178: "a shaman's totem",
-         6265: "a warlock's spells use them"}
+         10498: "for engineering", 13503: "for alchemy", 285280: "for blacksmithing", 285281: "for blacksmithing",
+         260811: "it does for the tools of several professions", 6265: "a warlock's spells use them"}
 
 
 @dataclass(frozen=True)
