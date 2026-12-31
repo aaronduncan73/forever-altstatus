@@ -1,4 +1,5 @@
 """Shared rich text for What next, ranked starts and dungeon preparation."""
+import math
 from functools import partial
 
 from forever_app.program import errlog
@@ -15,6 +16,15 @@ from forever_app.window.theme import dense
 
 def title(h):
     return "%s %.0f,%.0f" % (towns.named(h["zone"], h["x"], h["y"]), h["x"], h["y"])
+
+
+APART = 3       # map percent: a place this far from the one that a stop is shown at is named
+
+
+def spot(e, h):
+    """' at 60,64' for a quest whose giver, work or hand-in isn't where the stop is shown."""
+    where = e.get("where")
+    return " at %.0f,%.0f" % where if where and math.dist(where, (h["x"], h["y"])) > APART else ""
 
 
 def travel(h):
@@ -110,11 +120,11 @@ def quests(parts, h, progress, turn_ins=None, chosen=((), None)):
         if e.get("action") and not e.get("ready"):
             bits.append(e["action"].lower())
         if e.get("ready"):
-            bits.append(hand_in(e, progress) + (" to %s" % e["to"] if e["to"] else ""))
+            bits.append(hand_in(e, progress) + (" to %s" % e["to"] if e["to"] else "") + spot(e, h))
         elif e["status"] == "log":
-            bits.append("in the log, " + progress.quest(e["id"]).summary())
+            bits += ["in the log, " + progress.quest(e["id"]).summary()] + ["work" + place for place in [spot(e, h)] if place]
         elif e["from"]:
-            bits.append("from %s" % e["from"])
+            bits.append("from %s" % e["from"] + spot(e, h))
         bits += handed_in(e, turn_ins or {})
         parts.append(("  (%s)" % ", ".join(bits), "dim"))
         parts.append(("  %s XP" % format(e["xp"], ","), ""))

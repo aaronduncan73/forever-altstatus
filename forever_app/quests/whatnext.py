@@ -6,10 +6,13 @@ import time
 
 from forever_altstatus.journeys import casts
 from forever_altstatus.quests import chains, sitting
+from forever_altstatus.quests.ranking import LOG
 from forever_altstatus.wording import listed, plural, spell
 from forever_app.quests.routeui import title
+from forever_app.saved.questlog import QuestLog
 
 SAVED, MINUTES = "route_sittings", "route_minutes"          # settings
+TIGHT = 5                   # with room for fewer quests than this, the page says so
 
 
 class Evening:
@@ -49,6 +52,19 @@ class Evening:
         if now.skipped:
             parts += [("Skipped: %s. " % ", ".join(name for name, _ids, _until in now.skipped), "dim"),
                       ("Bring back", "link", ("call", partial(self.keep, now.bring_back()))), ("\n", "")]
+
+    def log(self, parts):
+        """That the quest log is nearly full, and what they could drop."""
+        now = self.sitting
+        count = len(set(self.app.quest_logs.get(self.who, ())).difference(now.done).union(now.worked))
+        if LOG - count >= TIGHT:
+            return
+        parts.append(("Quest log: %d of %d. The route takes a new quest only where there is room for it. " % (count, LOG), "dim"))
+        if drop := QuestLog(self.app, self.who).to_drop():
+            parts.append(("%s left to gain, so you could drop %s: %s. " % (
+                "One has little" if len(drop) == 1 else "%d have little" % len(drop), "it" if len(drop) == 1 else "them",
+                listed(drop[:3] + (["%d more" % (len(drop) - 3)] if drop[3:] else []))), "dim"))
+        parts += [("See the quest log", "link", ("call", partial(self.app.characters_tab.open_character, self.who, show_log=True))), ("\n", "")]
 
     def after(self, hub):
         """The sitting with this stop done, and with it skipped. The stops after it stay ahead."""

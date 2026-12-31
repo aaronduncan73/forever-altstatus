@@ -7,6 +7,10 @@
   one round through all of them, so a scattered stop no longer looks quicker than it is, and a compact one is chosen more often.
 - **What next? finds better places to start.** It could drop a good first stop too early, and send you north past a town full of quests
   only to come back for them later. Each likely start is now followed to the end of the evening.
+- **What next? knows that the quest log holds 40.** A stop only has you take the quests there is room for by then, counting what you hand
+  in on the way. When the log is nearly full the page says so, and names quests with little left to gain that you could drop.
+- **What next? says where somebody is who isn't at the stop's own place,** such as "from Watcher Cornelius at 60,64". The same goes for
+  hand-ins, and for the work of quests in your log.
 - **"Vendor" and "Sell on AH" are sections of their own** in Make room, each with its slots and its total. They used to be one, called
   Sell. Errands has a line for what goes to a vendor too, under **On the way**, as there is one in every town.
 - **Make room keeps what a campfire takes.** It wanted to sell Flint and Tinder. That stays now, and so do up to 20 pieces of the wood

@@ -370,6 +370,7 @@ class RoutePanel:
             inside(parts, route.get("dungeon"), self.app.quest_progress.get(who), partial(self.app.links.instance, who=who))
 
         evening.head(parts)
+        evening.log(parts)
         if not stops:
             if not evening.over():
                 parts.append(("\nNo quests to plan%s: nothing in the log and nothing to take "

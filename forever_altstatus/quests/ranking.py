@@ -3,6 +3,7 @@
 
 OVERHEAD = 1                # minutes at a stop for selling and looking around: 480 visits to a giver took that on average
 WORTH = .5                  # of the best stop's XP a minute: a quest that gives less only fills the time
+LOG = 40                    # the most quests a character can have in the log
 
 
 def gives(quest):
@@ -15,22 +16,24 @@ def cost(quest):
     return quest["minutes"] + quest.get("onward", 0)
 
 
-def select_quests(quests, limit, conflict, room=float("inf")):
+def select_quests(quests, limit, conflict, room=float("inf"), free=LOG):
     """Keep log quests and the chain they follow even beyond the limit, then compatible pickups by XP/minute.
-    Past `room`, the time that is left, nothing is added to the first quest."""
+    Past `room`, the time that is left, nothing is added to the first quest. `free` is how many more fit in the log: what is ready
+    to hand in here makes room for others, but what is still to be done here doesn't, as it is worked on together with them."""
     ordered = sorted(quests, key=lambda q: (not q.get("wanted"), q["status"] != "log", -gives(q) / cost(q)))
     kept = []
-    total = 0.0
+    total, taken = 0.0, 0
     for quest in ordered:
         if kept and total + cost(quest) > room:
             continue
         if quest["status"] != "log" and not quest.get("wanted"):
-            if total + cost(quest) > limit:
+            if total + cost(quest) > limit or taken >= free:
                 continue
             if any(conflict(quest["id"], other["id"]) for other in kept):
                 continue
         kept.append(quest)
         total += cost(quest)
+        taken += (quest["status"] != "log") - bool(quest.get("ready"))
     return kept
 
 

@@ -209,8 +209,9 @@ be done already.
   is ready. After **Done** the page says how long what you cast on the way still takes, and the rest of the route goes by that. There
   is extra credit for
   quests that lead on to more and for rewards that beat their gear. Each quest says
-  who gives it or who to hand it in to, and quests with mobs more than 2 levels up are marked
-  harder. Quests in the log with mobs more than 3 levels up are listed below the route, as too hard for now.
+  who gives it or who to hand it in to, with the coordinates when that isn't where the stop is shown, and quests with mobs more
+  than 2 levels up are marked harder. The log holds 40 quests, so a stop only has you take what there is room for by then. When fewer
+  than 5 more fit, the page says so, and names quests with little left to gain that you could drop. Quests in the log with mobs more than 3 levels up are listed below the route, as too hard for now.
   Quests that need an elite are under **Worth a group** until the character is 4 levels above it.
   Quests whose objectives are done (seen by the companion addon) send you to
   hand them in. Quests done inside a dungeon are listed separately, not routed.

@@ -8,7 +8,7 @@ from . import danger, effort, eligibility, evenings, handins, kills, rounds
 from .groups import hubs, settle
 
 from .experience import after
-from .ranking import OVERHEAD, choose_start, gives, priority, score_stop, select_quests, worthwhile
+from .ranking import LOG, OVERHEAD, choose_start, gives, priority, score_stop, select_quests, worthwhile
 
 
 HOME = 2        # how much more a stop is worth to a new character in the zone they are in
@@ -145,6 +145,7 @@ class QuestRoute:
         self.counted, self.counted_at = quests.counted, quests.counted_at
         self.done = set(quests.done)
         self.log = (set(quests.active) - self.done).intersection(self.records)
+        self.unknown = len(set(quests.active) - self.done - self.log)       # they take up room in the log all the same
         self.finished = self.log.intersection(quests.finished or ())
         self.short = self.log.intersection(getattr(quests.finished, "short", ()))
         self.left = getattr(quests.finished, "left", {})
@@ -259,7 +260,8 @@ class QuestRoute:
             return False
         handins.reckon(hub, self.journey.estimate)
         room = max(0, left - travel - OVERHEAD)
-        hub["quests"] = select_quests(hub["quests"], source.STOP_MINUTES, source.conflict, room)
+        hub["quests"] = select_quests(hub["quests"], source.STOP_MINUTES, source.conflict, room,
+                                      LOG - len(self.log) - self.unknown)
         effort.share(hub["quests"], self.level)
         rounds.share(hub, self.journey.estimate, self.walks)
         quests = hub["quests"]
