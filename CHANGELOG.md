@@ -2,10 +2,19 @@
 
 ## Unreleased
 
-Update the companion addon to version 1.22.0. The program offers **Update addon** when it starts.
+Update the companion addon to version 1.23.0. The program offers **Update addon** when it starts.
 
 - **Setup check clears old addon errors after an update.** It shows the last date and count for each problem
   seen in the current version. If the problem persists, it appears again.
+
+## 1.98.1
+
+Corrections to what the companion addon records, from a close look at the first evenings with it.
+
+Update the companion addon to version 1.22.0. The program offers **Update addon** when it starts.
+
+These corrections have only been tried outside the game so far. So have time away, creatures too low to give XP, and play in a group, so
+please say if the numbers look wrong.
 
 - **A short visit no longer replaces your last session.** Logging in for a moment used to push an evening's numbers off the page.
   The last session of at least five minutes stays now, with its date, and a line says when a shorter visit came after it.
